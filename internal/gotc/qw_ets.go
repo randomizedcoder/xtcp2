@@ -112,8 +112,8 @@ func parseEtsQopt(r *runner, args []string, _ string) (func(*xtcpnl.AttrBuilder)
 				e.nstrict = v
 			}
 			e.prioMode, e.quantaMode = false, false
-		case "quanta", "priomap":
-			if (a == "quanta" && len(e.quanta) != 0) || (a == "priomap" && len(e.priomap) != 0) {
+		case "quanta", wordPriomap:
+			if (a == "quanta" && len(e.quanta) != 0) || (a == wordPriomap && len(e.priomap) != 0) {
 				r.errf("Duplicate \"%s\"\n", a)
 				return nil, errKindParse
 			}
@@ -121,7 +121,7 @@ func parseEtsQopt(r *runner, args []string, _ string) (func(*xtcpnl.AttrBuilder)
 				return nil, r.incomplete()
 			}
 			args = args[1:]
-			e.quantaMode, e.prioMode = a == "quanta", a == "priomap"
+			e.quantaMode, e.prioMode = a == "quanta", a == wordPriomap
 			err = r.etsWord(&e, args[0])
 		case helpWord:
 			r.etsExplain()

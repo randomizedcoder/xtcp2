@@ -266,13 +266,13 @@ func parseEtfQopt(r *runner, args []string, _ string) (func(*xtcpnl.AttrBuilder)
 				return nil, errKindParse
 			}
 			opt.Delta = v
-		case matches(a, "clockid"):
+		case matches(a, wordClockid):
 			if len(args) < 2 {
 				return nil, r.incomplete()
 			}
 			args = args[1:]
 			if opt.Clockid != clockidInvalid {
-				return nil, dup("clockid")
+				return nil, dup(wordClockid)
 			}
 			v, ok := getClockid(args[0])
 			if !ok {

@@ -74,8 +74,15 @@ type taprioArgs struct {
 
 // The words taprio_parse_opt takes more than twice.
 const (
-	wordBaseTime = "base-time"
-	wordFlags    = "flags"
+	wordBaseTime  = "base-time"
+	wordCycleTime = "cycle-time"
+	wordFlags     = "flags"
+)
+
+// The words etf, taprio, prio, fq and ets share.
+const (
+	wordClockid = "clockid"
+	wordPriomap = "priomap"
 )
 
 // taprioEntryCmd is str_to_entry_cmd: S, H and R.
@@ -175,7 +182,7 @@ func (r *runner) taprioWord(t *taprioArgs, args []string) ([]string, error) {
 // them.
 func (r *runner) taprioScalarWord(t *taprioArgs, args []string) (rest []string, ok bool, err error) {
 	switch args[0] {
-	case wordBaseTime, "cycle-time", "cycle-time-extension", "clockid", wordFlags, "txtime-delay":
+	case wordBaseTime, wordCycleTime, "cycle-time-extension", wordClockid, wordFlags, "txtime-delay":
 	default:
 		return nil, false, nil
 	}
@@ -191,11 +198,11 @@ func (r *runner) taprioScalarWord(t *taprioArgs, args []string) (rest []string, 
 		return errKindParse
 	}
 	switch a := args[0]; a {
-	case wordBaseTime, "cycle-time", "cycle-time-extension":
+	case wordBaseTime, wordCycleTime, "cycle-time-extension":
 		if err := next(); err != nil {
 			return nil, true, err
 		}
-		v := map[string]*int64{wordBaseTime: &t.base, "cycle-time": &t.cycleTime, "cycle-time-extension": &t.cycleTimeExt}[a]
+		v := map[string]*int64{wordBaseTime: &t.base, wordCycleTime: &t.cycleTime, "cycle-time-extension": &t.cycleTimeExt}[a]
 		if a != wordBaseTime && *v != 0 {
 			return nil, true, dup(a)
 		}
@@ -204,12 +211,12 @@ func (r *runner) taprioScalarWord(t *taprioArgs, args []string) (rest []string, 
 			return nil, true, errTaprioStop
 		}
 		*v = s
-	case "clockid":
+	case wordClockid:
 		if err := next(); err != nil {
 			return nil, true, err
 		}
 		if t.clockid != clockidInvalid {
-			return nil, true, dup("clockid")
+			return nil, true, dup(wordClockid)
 		}
 		v, ok := getClockid(args[0])
 		if !ok {

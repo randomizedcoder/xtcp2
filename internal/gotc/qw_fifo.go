@@ -76,7 +76,7 @@ func parsePrioQopt(r *runner, args []string, _ string) (func(*xtcpnl.AttrBuilder
 				return nil, errKindParse
 			}
 			opt.Bands = v
-		case "priomap":
+		case wordPriomap:
 			if pmap {
 				r.errf("Error: duplicate priomap\n")
 				return nil, errKindParse
