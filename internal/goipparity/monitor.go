@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
@@ -80,6 +82,45 @@ var ErrMonitorFloor = fmt.Errorf("goipparity: monitor row floor")
 // ErrMonitorSide is a monitor row whose three sides' helper rc disagree.
 var ErrMonitorSide = fmt.Errorf("goiparity: monitor row exit status")
 
+// ErrMonitorExit is a monitor row whose three sides agree on an rc that is
+// not the row's declared MonitorExpectRC.
+var ErrMonitorExit = fmt.Errorf("goipparity: monitor row unexpected exit status")
+
+// FacetMcastGroups is a monitor row's multicast group events: one element
+// per `inet mcast` or `inet6 mcast` stanza (print_addrinfo), as
+// `[Deleted ]IFINDEX: DEV FAMILY GROUP`. The dump facets do not see the
+// group — it carries no /prefix and `mcast` is not a keyword — so the
+// monitor comparison adds this one. It is DivergencePresence: a wrong group
+// is not allowlistable.
+const FacetMcastGroups StdoutFacet = "mcastgroups"
+
+// reMcastStanza is a multicast stanza line: the optional Deleted, the
+// ifindex, the device, the family and the group.
+var reMcastStanza = regexp.MustCompile(`^(Deleted )?(\d+): (\S+)\s+(inet6?) mcast (\S+)`)
+
+// mcastGroups is the FacetMcastGroups multiset of one monitor's output.
+func mcastGroups(s string) multiset {
+	m := multiset{}
+	for _, line := range splitLines(s) {
+		if g := reMcastStanza.FindStringSubmatch(line); g != nil {
+			m.add(g[1] + g[2] + ": " + g[3] + " " + g[4] + " " + g[5])
+		}
+	}
+	return m
+}
+
+// diffMcast is the FacetMcastGroups finding between two outputs, or nil.
+func diffMcast(command, ref, sub string) []StdoutDivergence {
+	r, s := mcastGroups(ref).diff(mcastGroups(sub))
+	if r == "" && s == "" {
+		return nil
+	}
+	return []StdoutDivergence{{
+		Command: command, Facet: FacetMcastGroups,
+		Class: nlparity.DivergencePresence, Ref: r, Sub: s,
+	}}
+}
+
 // collapseCanary keeps the last canary block and drops the rest.
 //
 // A block is a stanza line — column zero, `N: …` or `Deleted N: …` — plus
@@ -150,8 +191,19 @@ func isContinuation(line string) bool {
 func CompareMonitorWithControl(
 	command, ipA, goip, ipB string, al *nlparity.Allowlist,
 ) StdoutReport {
-	return CompareStdoutWithControl(command,
-		collapseCanary(ipA), collapseCanary(goip), collapseCanary(ipB), al)
+	a, g, b := collapseCanary(ipA), collapseCanary(goip), collapseCanary(ipB)
+	r := CompareStdoutWithControl(command, a, g, b, al)
+	// The multicast groups, under the same D_control subtraction; the
+	// finding is Presence, which the allowlist refuses to suppress.
+	control := diffMcast(command, a, b)
+	r.ControlSize += len(control)
+	test := diffMcast(command, a, g)
+	kept := SubtractStdout(test, control)
+	if len(kept) != len(test) {
+		r.ControlSuppressed = append(r.ControlSuppressed, test...)
+	}
+	r.Findings = append(r.Findings, kept...)
+	return r
 }
 
 // compareMonitorRow is one monitor row's whole comparison: the floor, then
@@ -191,15 +243,20 @@ func compareMonitorRow(dir string, c Command, al *nlparity.Allowlist) Result {
 		}
 	}
 
-	// The refusal rows' own rule: the helper's rc is the row's expect, so
-	// the value is the row's to choose and only the agreement is this's to
-	// check. A kernel that refused one tool's trigger and not the other's is
+	// The refusal rows' own rule: the helper's rc is the row's expect
+	// (MonitorExpectRC), so the sides must agree and then equal it. A kernel that refused one tool's trigger and not the other's is
 	// a divergence no stdout comparison would name — both stdouts would be
 	// canary blocks alone.
 	if rc[SideIPA] != rc[SideGoip] || rc[SideIPA] != rc[SideIPB] {
 		r.Status = StatusFail
 		r.Err = fmt.Errorf("%w: ip_a=%s goip=%s ip_b=%s",
 			ErrMonitorSide, rc[SideIPA], rc[SideGoip], rc[SideIPB])
+		return r
+	}
+	if want := strconv.Itoa(c.MonitorExpectRC); rc[SideIPA] != want {
+		r.Status = StatusFail
+		r.Err = fmt.Errorf("%w: rc %s on every side, want %s",
+			ErrMonitorExit, rc[SideIPA], want)
 		return r
 	}
 

@@ -73,6 +73,22 @@ class LinkTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "trailing whitespace"):
                 check_links(path)
 
+    def test_conflict_marker_rejected(self):
+        for marker in ("<<<<<<< HEAD", ">>>>>>> c71e5a1ad (feat: x)"):
+            files = dict(GOOD)
+            files["plan.md"] = f"# plan\n\n| a |\n{marker}\n| b |\n"
+            with tempfile.TemporaryDirectory() as tmp:
+                path = tree(Path(tmp), files) / "plan.md"
+                with self.assertRaisesRegex(ValueError, "merge conflict marker"):
+                    check_links(path)
+
+    def test_setext_underline_allowed(self):
+        files = dict(GOOD)
+        files["plan.md"] = "plan\n=======\n\nText.\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = tree(Path(tmp), files) / "plan.md"
+            check_links(path)
+
     def test_remote_link_skipped(self):
         files = dict(GOOD)
         files["plan.md"] = ("# plan\n\n"

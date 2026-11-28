@@ -26,6 +26,10 @@ def check_links(path):
     text = path.read_text()
     for line in text.splitlines():
         require(line.rstrip() == line, f"{path}: trailing whitespace")
+        # A bare ======= is also a setext heading underline, so only the
+        # two marker lines that carry a ref are refused.
+        require(not line.startswith(("<<<<<<< ", ">>>>>>> ")),
+                f"{path}: merge conflict marker")
     links = re.findall(r"\]\(([^)]+)\)", text)
     for link in links:
         if "://" in link:

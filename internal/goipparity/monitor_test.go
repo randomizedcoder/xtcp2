@@ -3,6 +3,7 @@
 package goipparity
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -252,7 +253,9 @@ func TestCompareMonitorRow(t *testing.T) {
 			writeMonRow(t, dir, row, monJoinBlock,
 				"ip route del 192.0.2.128/32 dev c0: RTNETLINK answers: "+errESRCHCst+"\n",
 				"1")
-			r := compareMonitorRow(dir, row, nil)
+			refusal := row
+			refusal.MonitorExpectRC = 1
+			r := compareMonitorRow(dir, refusal, nil)
 			if r.Status != StatusPass {
 				t.Fatalf("Status = %s (%v), want PASS", r.Status, r.Err)
 			}
@@ -338,3 +341,82 @@ func TestCompareMonitorRow(t *testing.T) {
 // errESRCHCst is the kernel's ESRCH spelling, as `ip` renders it on a
 // route delete that meets nothing.
 const errESRCHCst = "No such process"
+
+// TestMonitorGateReview holds PR 358's review findings: a helper exit that
+// is not the row's declared rc fails even when the three sides agree, and a
+// wrong multicast group (IPv4 or IPv6) fails a gated row, while the same
+// group moving between the two ip controls is D_control's.
+//
+// go test -tags goip_write ./internal/goipparity/ -run TestMonitorGateReview
+func TestMonitorGateReview(t *testing.T) {
+	const v6 = "Deleted 4: r0p    inet6 mcast ff02::1:ff00:1001 scope link \n" +
+		"       valid_lft forever preferred_lft forever\n"
+	ref := monText("UP", 0) + v6
+	al, err := nlparity.EmbeddedAllowlist()
+	if err != nil {
+		t.Fatalf("EmbeddedAllowlist: %v", err)
+	}
+	row := monitorRowFor(t)
+	if !al.IsGated(row.Name) {
+		t.Fatalf("%q is not gated; the rows below need it gated", row.Name)
+	}
+	type expected struct {
+		status Status
+		err    error // nil: no error
+	}
+	tests := []struct {
+		description string
+		expectRC    int
+		rc          string
+		errText     string
+		goip, ipB   string // "" is ref
+		expected    expected
+	}{
+		{"positive: clean row, rc 0", 0, "0", "", "", "", expected{StatusPass, nil}},
+		{"positive: refusal row, rc 1 declared", 1, "1", "", "", "", expected{StatusPass, nil}},
+		{"negative: killed helper, rc 137 on every side", 0, "137", "Killed\n", monJoinBlock, monJoinBlock,
+			expected{StatusFail, ErrMonitorExit}},
+		{"negative: usage error, rc 2 on every side", 0, "2", "", monJoinBlock, monJoinBlock,
+			expected{StatusFail, ErrMonitorExit}},
+		{"negative: not executable, rc 126", 0, "126", "", "", "", expected{StatusFail, ErrMonitorExit}},
+		{"negative: not found, rc 127", 0, "127", "", "", "", expected{StatusFail, ErrMonitorExit}},
+		{"boundary: rc 1 on a row that declares 0", 0, "1", "", "", "", expected{StatusFail, ErrMonitorExit}},
+		{"boundary: rc 0 on a refusal row", 1, "0", "", "", "", expected{StatusFail, ErrMonitorExit}},
+		{"negative: wrong IPv4 group", 0, "0", "",
+			strings.ReplaceAll(ref, "224.0.0.1 scope", "224.0.0.2 scope"), "", expected{StatusFail, nil}},
+		{"negative: wrong IPv6 group", 0, "0", "",
+			strings.ReplaceAll(ref, "ff02::1:ff00:1001", "ff02::1:ff00:1002"), "", expected{StatusFail, nil}},
+		{"negative: a group event dropped", 0, "0", "",
+			strings.ReplaceAll(ref, v6, ""), "", expected{StatusFail, nil}},
+		{"corner: Deleted dropped from the group event", 0, "0", "",
+			strings.ReplaceAll(ref, "Deleted 4: r0p    inet mcast", "4: r0p    inet mcast"), "",
+			expected{StatusFail, nil}},
+		{"corner: the same group drift on ip_b is control noise", 0, "0", "",
+			strings.ReplaceAll(ref, "224.0.0.1 scope", "224.0.0.2 scope"),
+			strings.ReplaceAll(ref, "224.0.0.1 scope", "224.0.0.3 scope"), expected{StatusPass, nil}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			dir := t.TempDir()
+			c := row
+			c.MonitorExpectRC = tc.expectRC
+			writeMonRow(t, dir, c, ref, tc.errText, tc.rc)
+			for side, text := range map[string]string{SideGoip: tc.goip, SideIPB: tc.ipB} {
+				if text == "" {
+					continue
+				}
+				if err := os.WriteFile(filepath.Join(dir, c.StdoutName(side)), []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r := compareOne(dir, c, al)
+			if r.Status != tc.expected.status {
+				t.Fatalf("Status = %s (%v, findings %v), want %s",
+					r.Status, r.Err, r.Stdout.Findings, tc.expected.status)
+			}
+			if tc.expected.err != nil && !errors.Is(r.Err, tc.expected.err) {
+				t.Errorf("Err = %v, want %v", r.Err, tc.expected.err)
+			}
+		})
+	}
+}

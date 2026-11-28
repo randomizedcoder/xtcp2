@@ -169,6 +169,13 @@ type Command struct {
 	// retry prints stays in the output, paired, the A1-T02 rule. Empty
 	// means no canary: not a row the EG1 table holds.
 	Canary string
+
+	// MonitorExpectRC is a monitor row's declared helper exit status: 0, the
+	// zero value, for a row whose trigger must succeed, and 1 for a refusal
+	// row whose trigger the kernel refuses. The three sides' rc must agree
+	// AND equal it, so a helper that was killed or never launched (rc 2,
+	// 126, 127, 137) cannot pass as three agreeing empty outputs.
+	MonitorExpectRC int
 }
 
 // ProtoGenericCst is Proto for a generic netlink row.
