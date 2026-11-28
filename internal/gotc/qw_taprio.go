@@ -63,15 +63,20 @@ type taprioSchedItem struct {
 
 // taprioArgs is taprio_parse_opt's locals.
 type taprioArgs struct {
-	maxSdu, fp                    [xtcpnl.TcQoptMaxQueueCst]uint32
+	qoptState
+	maxSdu                        [xtcpnl.TcQoptMaxQueueCst]uint32
 	clockid                       int32
-	opt                           xtcpnl.TcMqprioQopt
 	cycleTimeExt, cycleTime, base int64
 	entries                       []taprioSchedItem
-	haveTcEntries                 bool
-	numMaxSdu, numFp              uint32
+	numMaxSdu                     uint32
 	flags, txtimeDelay            uint32
 }
+
+// The words taprio_parse_opt takes more than twice.
+const (
+	wordBaseTime = "base-time"
+	wordFlags    = "flags"
+)
 
 // taprioEntryCmd is str_to_entry_cmd: S, H and R.
 func taprioEntryCmd(s string) (uint8, bool) {
@@ -94,16 +99,18 @@ var errTaprioStop = fmt.Errorf("gotc: taprio stops parsing")
 // taprioWord is one turn of taprio_parse_opt's loop; it returns the args
 // left, args[0] the last word the turn took.
 func (r *runner) taprioWord(t *taprioArgs, args []string) ([]string, error) {
+	if rest, ok := t.listWord(args); ok {
+		return rest, nil
+	}
+	if rest, ok, err := r.taprioScalarWord(t, args); ok {
+		return rest, err
+	}
 	next := func() error {
 		if len(args) < 2 {
 			return r.incomplete()
 		}
 		args = args[1:]
 		return nil
-	}
-	dup := func(name string) error {
-		r.errf("taprio: duplicate \"%s\" specification\n", name)
-		return errKindParse
 	}
 	switch a := args[0]; a {
 	case "num_tc":
@@ -116,48 +123,6 @@ func (r *runner) taprioWord(t *taprioArgs, args []string) ([]string, error) {
 			return nil, errKindParse
 		}
 		t.opt.NumTc = v
-	case "map":
-		var idx int
-		args, idx = mqprioList(args, func(idx int, a string) bool {
-			v, ok := getU8(a, 10)
-			if ok {
-				t.opt.PrioTcMap[idx] = v
-			}
-			return ok
-		})
-		for ; idx < xtcpnl.TcQoptMaxQueueCst; idx++ {
-			t.opt.PrioTcMap[idx] = 0
-		}
-	case "queues":
-		args, _ = mqprioList(args, func(idx int, a string) bool {
-			t1, ok1, t2, ok2 := strtokAt(a)
-			c, good := getU16(t1, 10)
-			if !ok1 || !good {
-				return false
-			}
-			t.opt.Count[idx] = c
-			o, good := getU16(t2, 10)
-			if !ok2 || !good {
-				return false
-			}
-			t.opt.Offset[idx] = o
-			return true
-		})
-	case "fp":
-		// A repeat restarts idx but keeps counting entries (W29).
-		args, _ = mqprioList(args, func(idx int, a string) bool {
-			switch a {
-			case "E":
-				t.fp[idx] = tcFpExpress
-			case "P":
-				t.fp[idx] = tcFpPreemptible
-			default:
-				return false
-			}
-			t.numFp++
-			return true
-		})
-		t.haveTcEntries = true
 	case "max-sdu":
 		args, _ = mqprioList(args, func(idx int, a string) bool {
 			v, ok := getU32(a, 10)
@@ -195,49 +160,6 @@ func (r *runner) taprioWord(t *taprioArgs, args []string) ([]string, error) {
 			return nil, errKindParse
 		}
 		t.entries = append(t.entries, taprioSchedItem{cmd, mask, interval})
-	case "base-time", "cycle-time", "cycle-time-extension":
-		if err := next(); err != nil {
-			return nil, err
-		}
-		v := map[string]*int64{"base-time": &t.base, "cycle-time": &t.cycleTime, "cycle-time-extension": &t.cycleTimeExt}[a]
-		if a != "base-time" && *v != 0 {
-			return nil, dup(a)
-		}
-		s, ok := getS64(args[0], 10)
-		if !ok {
-			return nil, errTaprioStop
-		}
-		*v = s
-	case "clockid":
-		if err := next(); err != nil {
-			return nil, err
-		}
-		if t.clockid != clockidInvalid {
-			return nil, dup("clockid")
-		}
-		v, ok := getClockid(args[0])
-		if !ok {
-			r.errf("taprio: illegal value for \"clockid\": \"%s\".\n", args[0])
-			r.errf("It must be a valid SYS-V id (i.e. CLOCK_TAI)\n")
-			return nil, errKindParse
-		}
-		t.clockid = v
-	case "flags", "txtime-delay":
-		if err := next(); err != nil {
-			return nil, err
-		}
-		v := &t.flags
-		if a == "txtime-delay" {
-			v = &t.txtimeDelay
-		}
-		if *v != 0 {
-			return nil, dup(a)
-		}
-		u, ok := getU32(args[0], 0)
-		if !ok {
-			return nil, errKindParse // no message (W35)
-		}
-		*v = u
 	case helpWord:
 		r.taprioExplain()
 		return nil, errKindParse
@@ -246,6 +168,74 @@ func (r *runner) taprioWord(t *taprioArgs, args []string) ([]string, error) {
 		return nil, errKindParse
 	}
 	return args, nil
+}
+
+// taprioScalarWord is the base-time, cycle-time, cycle-time-extension,
+// clockid, flags and txtime-delay arms; ok false is a word that is none of
+// them.
+func (r *runner) taprioScalarWord(t *taprioArgs, args []string) (rest []string, ok bool, err error) {
+	switch args[0] {
+	case wordBaseTime, "cycle-time", "cycle-time-extension", "clockid", wordFlags, "txtime-delay":
+	default:
+		return nil, false, nil
+	}
+	next := func() error {
+		if len(args) < 2 {
+			return r.incomplete()
+		}
+		args = args[1:]
+		return nil
+	}
+	dup := func(name string) error {
+		r.errf("taprio: duplicate \"%s\" specification\n", name)
+		return errKindParse
+	}
+	switch a := args[0]; a {
+	case wordBaseTime, "cycle-time", "cycle-time-extension":
+		if err := next(); err != nil {
+			return nil, true, err
+		}
+		v := map[string]*int64{wordBaseTime: &t.base, "cycle-time": &t.cycleTime, "cycle-time-extension": &t.cycleTimeExt}[a]
+		if a != wordBaseTime && *v != 0 {
+			return nil, true, dup(a)
+		}
+		s, ok := getS64(args[0], 10)
+		if !ok {
+			return nil, true, errTaprioStop
+		}
+		*v = s
+	case "clockid":
+		if err := next(); err != nil {
+			return nil, true, err
+		}
+		if t.clockid != clockidInvalid {
+			return nil, true, dup("clockid")
+		}
+		v, ok := getClockid(args[0])
+		if !ok {
+			r.errf("taprio: illegal value for \"clockid\": \"%s\".\n", args[0])
+			r.errf("It must be a valid SYS-V id (i.e. CLOCK_TAI)\n")
+			return nil, true, errKindParse
+		}
+		t.clockid = v
+	case wordFlags, "txtime-delay":
+		if err := next(); err != nil {
+			return nil, true, err
+		}
+		v := &t.flags
+		if a == "txtime-delay" {
+			v = &t.txtimeDelay
+		}
+		if *v != 0 {
+			return nil, true, dup(a)
+		}
+		u, ok := getU32(args[0], 0)
+		if !ok {
+			return nil, true, errKindParse // no message (W35)
+		}
+		*v = u
+	}
+	return args, true, nil
 }
 
 // parseTaprioQopt is taprio_parse_opt.

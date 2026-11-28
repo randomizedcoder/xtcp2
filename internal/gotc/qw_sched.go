@@ -172,7 +172,7 @@ func parseCbsQopt(r *runner, args []string, _ string) (func(*xtcpnl.AttrBuilder)
 			r.errf("cbs: duplicate \"%s\" specification\n", name)
 			return nil, errKindParse
 		}
-		ok := true
+		var ok bool
 		if s32 == nil {
 			opt.Offload, ok = getU8(args[0], 0)
 		} else {

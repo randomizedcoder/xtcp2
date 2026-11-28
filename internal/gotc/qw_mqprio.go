@@ -35,15 +35,21 @@ func (r *runner) mqprioExplain() {
 		"\t\t\t  max_rate MAX_RATE1 MAX_RATE2 ... }\n")
 }
 
+// qoptState is what mqprio_parse_opt and taprio_parse_opt share: the
+// tc_mqprio_qopt and the fp list. Only mqprio counts the queue pairs.
+type qoptState struct {
+	opt           xtcpnl.TcMqprioQopt
+	fp            [xtcpnl.TcQoptMaxQueueCst]uint32
+	numFp         uint32
+	haveTcEntries bool
+	cntOffPairs   int
+}
+
 // mqprioArgs is mqprio_parse_opt's locals.
 type mqprioArgs struct {
-	opt              xtcpnl.TcMqprioQopt
+	qoptState
 	minRate, maxRate [xtcpnl.TcQoptMaxQueueCst]uint64
 	shaper, mode     uint16
-	fp               [xtcpnl.TcQoptMaxQueueCst]uint32
-	haveTcEntries    bool
-	cntOffPairs      int
-	numFp            uint32
 	flags            uint32
 }
 
@@ -98,9 +104,76 @@ func (r *runner) mqprioRateList(m *mqprioArgs, args []string, rates *[xtcpnl.TcQ
 	return args, nil
 }
 
+// The list words mqprio and taprio share.
+const (
+	wordMap    = "map"
+	wordQueues = "queues"
+	wordFp     = "fp"
+)
+
+// listWord is the map, queues and fp arms, the same in q_mqprio.c and
+// q_taprio.c; ok false is a word that is none of them. A repeated queues
+// or fp restarts idx but keeps counting (W30, W28, W29); a count parsed
+// before a bad offset stays.
+func (q *qoptState) listWord(args []string) (rest []string, ok bool) {
+	switch args[0] {
+	case wordMap:
+		var idx int
+		args, idx = mqprioList(args, func(idx int, a string) bool {
+			v, ok := getU8(a, 10)
+			if ok {
+				q.opt.PrioTcMap[idx] = v
+			}
+			return ok
+		})
+		for ; idx < xtcpnl.TcQoptMaxQueueCst; idx++ {
+			q.opt.PrioTcMap[idx] = 0
+		}
+	case wordQueues:
+		args, _ = mqprioList(args, func(idx int, a string) bool {
+			t1, ok1, t2, ok2 := strtokAt(a)
+			c, good := getU16(t1, 10)
+			if !ok1 || !good {
+				return false
+			}
+			q.opt.Count[idx] = c
+			o, good := getU16(t2, 10)
+			if !ok2 || !good {
+				return false
+			}
+			q.opt.Offset[idx] = o
+			q.cntOffPairs++
+			return true
+		})
+	case wordFp:
+		args, _ = mqprioList(args, func(idx int, a string) bool {
+			switch a {
+			case "E":
+				q.fp[idx] = tcFpExpress
+			case "P":
+				q.fp[idx] = tcFpPreemptible
+			default:
+				return false
+			}
+			q.numFp++
+			return true
+		})
+		q.haveTcEntries = true
+	default:
+		return nil, false
+	}
+	return args, true
+}
+
 // mqprioWord is one turn of mqprio_parse_opt's loop; it returns the args
 // left, args[0] the last word the turn took.
 func (r *runner) mqprioWord(m *mqprioArgs, args []string) ([]string, error) {
+	if rest, ok := m.listWord(args); ok {
+		return rest, nil
+	}
+	if m.opt.Hw != 0 && (args[0] == "mode" || args[0] == "shaper") { // only after a nonzero hw (W31)
+		return r.mqprioHwWord(m, args)
+	}
 	next := func() error {
 		if len(args) < 2 {
 			return r.incomplete()
@@ -123,87 +196,6 @@ func (r *runner) mqprioWord(m *mqprioArgs, args []string) ([]string, error) {
 		} else {
 			m.opt.NumTc = v
 		}
-	case a == "map":
-		var idx int
-		args, idx = mqprioList(args, func(idx int, a string) bool {
-			v, ok := getU8(a, 10)
-			if ok {
-				m.opt.PrioTcMap[idx] = v
-			}
-			return ok
-		})
-		for ; idx < xtcpnl.TcQoptMaxQueueCst; idx++ {
-			m.opt.PrioTcMap[idx] = 0
-		}
-	case a == "queues":
-		// A repeat restarts idx but keeps counting pairs (W30); a count
-		// parsed before a bad offset stays.
-		args, _ = mqprioList(args, func(idx int, a string) bool {
-			t1, ok1, t2, ok2 := strtokAt(a)
-			c, good := getU16(t1, 10)
-			if !ok1 || !good {
-				return false
-			}
-			m.opt.Count[idx] = c
-			o, good := getU16(t2, 10)
-			if !ok2 || !good {
-				return false
-			}
-			m.opt.Offset[idx] = o
-			m.cntOffPairs++
-			return true
-		})
-	case a == "fp":
-		// A repeat restarts idx but keeps counting entries (W28).
-		args, _ = mqprioList(args, func(idx int, a string) bool {
-			switch a {
-			case "E":
-				m.fp[idx] = tcFpExpress
-			case "P":
-				m.fp[idx] = tcFpPreemptible
-			default:
-				return false
-			}
-			m.numFp++
-			return true
-		})
-		m.haveTcEntries = true
-	case m.opt.Hw != 0 && a == "mode": // only after a nonzero hw (W31)
-		if err := next(); err != nil {
-			return nil, err
-		}
-		switch v := args[0]; {
-		case matches(v, "dcb"):
-			m.mode = 0
-		case matches(v, "channel"):
-			m.mode = mqprioModeChannel
-		default:
-			r.errf("Illegal mode (%s)\n", v)
-			return nil, errKindParse
-		}
-		if m.mode != 0 {
-			m.flags |= mqprioFMode
-		}
-	case m.opt.Hw != 0 && a == "shaper":
-		if err := next(); err != nil {
-			return nil, err
-		}
-		switch v := args[0]; {
-		case matches(v, "dcb"):
-			m.shaper = 0
-		case matches(v, "bw_rlimit"):
-			m.shaper = mqprioShaperBwRate
-			if len(args) <= 1 {
-				r.errf("Incomplete shaper arguments\n")
-				return nil, errKindParse
-			}
-		default:
-			r.errf("Illegal shaper (%s)\n", v)
-			return nil, errKindParse
-		}
-		if m.shaper != 0 {
-			m.flags |= mqprioFShaper
-		}
 	case m.shaper == mqprioShaperBwRate && a == "min_rate":
 		var err error
 		if args, err = r.mqprioRateList(m, args, &m.minRate, "min_rate"); err != nil {
@@ -225,13 +217,56 @@ func (r *runner) mqprioWord(m *mqprioArgs, args []string) ([]string, error) {
 	return args, nil
 }
 
+// mqprioHwWord is the mode and shaper arms, taken only after a nonzero
+// hw (W31).
+func (r *runner) mqprioHwWord(m *mqprioArgs, args []string) ([]string, error) {
+	if len(args) < 2 {
+		return nil, r.incomplete()
+	}
+	a := args[0]
+	args = args[1:]
+	switch a {
+	case "mode":
+		switch v := args[0]; {
+		case matches(v, "dcb"):
+			m.mode = 0
+		case matches(v, "channel"):
+			m.mode = mqprioModeChannel
+		default:
+			r.errf("Illegal mode (%s)\n", v)
+			return nil, errKindParse
+		}
+		if m.mode != 0 {
+			m.flags |= mqprioFMode
+		}
+	case "shaper":
+		switch v := args[0]; {
+		case matches(v, "dcb"):
+			m.shaper = 0
+		case matches(v, "bw_rlimit"):
+			m.shaper = mqprioShaperBwRate
+			if len(args) <= 1 {
+				r.errf("Incomplete shaper arguments\n")
+				return nil, errKindParse
+			}
+		default:
+			r.errf("Illegal shaper (%s)\n", v)
+			return nil, errKindParse
+		}
+		if m.shaper != 0 {
+			m.flags |= mqprioFShaper
+		}
+	}
+	return args, nil
+}
+
 // parseMqprioQopt is mqprio_parse_opt.
 func parseMqprioQopt(r *runner, args []string, _ string) (func(*xtcpnl.AttrBuilder) error, error) {
-	m := &mqprioArgs{opt: xtcpnl.TcMqprioQopt{
+	m := &mqprioArgs{qoptState: qoptState{opt: xtcpnl.TcMqprioQopt{
 		NumTc:     8,
 		PrioTcMap: [16]uint8{0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 1, 1, 3, 3, 3, 3},
 		Hw:        1,
-	}}
+	}}}
 	for ; len(args) > 0; args = args[1:] {
 		var err error
 		if args, err = r.mqprioWord(m, args); err != nil {
