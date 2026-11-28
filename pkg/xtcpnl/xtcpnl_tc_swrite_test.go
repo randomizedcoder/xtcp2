@@ -54,6 +54,9 @@ func TestBuildTcSchedWrite(t *testing.T) {
 	q := func(kind string, opts func(*AttrBuilder) error) TcWrite {
 		return TcWrite{MsgType: unix.RTM_NEWQDISC, Flags: tcAdd, Handle: 0x10000, Parent: tcRoot, Kind: kind, Opts: opts}
 	}
+	// hfsc class (ec-057): rt m1 2mbit d 10ms m2 1mbit, ls m2 3mbit; rates
+	// in bytes/s, d in us, RSC before FSC (q_hfsc.c:150-179).
+	hc := TcWrite{MsgType: unix.RTM_NEWTCLASS, Flags: tcAdd, Handle: 0x10010, Parent: 0x10000, Kind: "hfsc", Opts: tcHfscCurves}
 	mq := TcMqprioQopt{NumTc: 2, PrioTcMap: [16]uint8{0, 0, 1, 1}, Count: [16]uint16{4, 4}, Offset: [16]uint16{0, 4}}
 	tests := []struct {
 		description string
@@ -108,15 +111,8 @@ func TestBuildTcSchedWrite(t *testing.T) {
 		{"positive: etf PARMS in a hand-made nest", "ec-040", q("etf", tcNest(TcaOptions, func(ab *AttrBuilder) error {
 			return ab.PutBytes(TcaEtfParms, TcEtfQopt{Delta: 300000, Clockid: unix.CLOCK_TAI, Flags: 4}.Append(nil))
 		}))},
+		{"positive: hfsc class curves in a plain nest", "ec-057", hc},
 	}
-	// hfsc class (ec-057): rt m1 2mbit d 10ms m2 1mbit, ls m2 3mbit; rates
-	// in bytes/s, d in us, RSC before FSC (q_hfsc.c:150-179).
-	hc := TcWrite{MsgType: unix.RTM_NEWTCLASS, Flags: tcAdd, Handle: 0x10010, Parent: 0x10000, Kind: "hfsc", Opts: tcHfscCurves}
-	tests = append(tests, struct {
-		description string
-		id          string
-		w           TcWrite
-	}{"positive: hfsc class curves in a plain nest", "ec-057", hc})
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			want := tcSwriteCaptured(t, tc.id)
