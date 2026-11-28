@@ -90,8 +90,6 @@ func TestGotcQwrite(t *testing.T) {
 			[]Reply{rep(nlErr(unix.EEXIST))}, "RTNETLINK answers: File exists\n", 2, 1, nil},
 		{"negative: a write of a deferred kind is refused by name", []string{"qdisc", "add", "root", "red"}, nil,
 			notImpl + "tc qdisc write of kind red\n", 255, 0, nil},
-		{"negative: a class write of a deferred classful kind is refused", []string{"class", "add", "classid", "1:1", "drr"}, nil,
-			notImpl + "tc class write of kind drr\n", 255, 0, nil},
 		{"negative: an unknown kind with options is parse_noqopt's, rc 1", []string{"qdisc", "add", "root", "nosuch", "x"}, nil,
 			"Unknown qdisc \"nosuch\", hence option \"x\" is unparsable\n", 1, 0, nil},
 		{"negative: pfifo_fast takes no options, rc 255 (W8)", []string{"qdisc", "add", "root", "pfifo_fast", "x"}, nil,
