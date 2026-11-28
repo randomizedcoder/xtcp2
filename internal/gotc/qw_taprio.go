@@ -74,15 +74,18 @@ type taprioArgs struct {
 
 // The words taprio_parse_opt takes more than twice.
 const (
-	wordBaseTime  = "base-time"
-	wordCycleTime = "cycle-time"
-	wordFlags     = "flags"
+	wordBaseTime     = "base-time"
+	wordCycleTime    = "cycle-time"
+	wordCycleTimeExt = "cycle-time-extension"
+	wordFlags        = "flags"
+	wordTxtimeDelay  = "txtime-delay"
 )
 
 // The words etf, taprio, prio, fq and ets share.
 const (
 	wordClockid = "clockid"
 	wordPriomap = "priomap"
+	wordQuanta  = "quanta"
 )
 
 // taprioEntryCmd is str_to_entry_cmd: S, H and R.
@@ -182,7 +185,7 @@ func (r *runner) taprioWord(t *taprioArgs, args []string) ([]string, error) {
 // them.
 func (r *runner) taprioScalarWord(t *taprioArgs, args []string) (rest []string, ok bool, err error) {
 	switch args[0] {
-	case wordBaseTime, wordCycleTime, "cycle-time-extension", wordClockid, wordFlags, "txtime-delay":
+	case wordBaseTime, wordCycleTime, wordCycleTimeExt, wordClockid, wordFlags, wordTxtimeDelay:
 	default:
 		return nil, false, nil
 	}
@@ -198,11 +201,11 @@ func (r *runner) taprioScalarWord(t *taprioArgs, args []string) (rest []string, 
 		return errKindParse
 	}
 	switch a := args[0]; a {
-	case wordBaseTime, wordCycleTime, "cycle-time-extension":
+	case wordBaseTime, wordCycleTime, wordCycleTimeExt:
 		if err := next(); err != nil {
 			return nil, true, err
 		}
-		v := map[string]*int64{wordBaseTime: &t.base, wordCycleTime: &t.cycleTime, "cycle-time-extension": &t.cycleTimeExt}[a]
+		v := map[string]*int64{wordBaseTime: &t.base, wordCycleTime: &t.cycleTime, wordCycleTimeExt: &t.cycleTimeExt}[a]
 		if a != wordBaseTime && *v != 0 {
 			return nil, true, dup(a)
 		}
@@ -225,12 +228,12 @@ func (r *runner) taprioScalarWord(t *taprioArgs, args []string) (rest []string, 
 			return nil, true, errKindParse
 		}
 		t.clockid = v
-	case wordFlags, "txtime-delay":
+	case wordFlags, wordTxtimeDelay:
 		if err := next(); err != nil {
 			return nil, true, err
 		}
 		v := &t.flags
-		if a == "txtime-delay" {
+		if a == wordTxtimeDelay {
 			v = &t.txtimeDelay
 		}
 		if *v != 0 {
