@@ -254,7 +254,7 @@ func TestSpray(t *testing.T) {
 				return
 			}
 			accepted <- struct{}{}
-			c.Close() //nolint:errcheck // test teardown
+			c.Close() //nolint:gosec // test teardown
 		}
 	}()
 
@@ -282,7 +282,7 @@ func TestSpray(t *testing.T) {
 		t.Fatalf("bind dead port: %v", err)
 	}
 	deadAddr := dead.Addr().String()
-	dead.Close() //nolint:errcheck // test teardown
+	dead.Close() //nolint:gosec // test teardown
 	started := time.Now()
 	if err := spray(context.Background(), sprayOpts{
 		addr:     deadAddr,
