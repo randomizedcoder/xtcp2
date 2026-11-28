@@ -184,7 +184,7 @@ func TestRunRequiresMode(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := run(context.Background(), tc.pairs, tc.perPort, 2000, tc.dialers, "127.0.0.1", "", "", 0); err == nil {
+			if err := run(context.Background(), tc.pairs, tc.perPort, 2000, tc.dialers, "127.0.0.1", "", "", 0, sprayOpts{}); err == nil {
 				t.Errorf("%s: expected an error", tc.description)
 			}
 		})
@@ -234,4 +234,65 @@ func keepAlive(t *testing.T, c *net.TCPConn) bool {
 		t.Fatal(serr)
 	}
 	return v != 0
+}
+
+// TestSpray dials a throwaway listener in a tight loop and asserts the
+// spray stops at its bounds: -sprayTotal is exact, the conntrack-linger
+// shape (close, never hold) leaves nothing open, and a dead target is
+// counted as dial errors fast, not a hang past the dial timeout.
+func TestSpray(t *testing.T) {
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer l.Close() //nolint:errcheck // test teardown
+	accepted := make(chan struct{}, 64)
+	go func() { // accept and discard: spray conns close immediately
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			accepted <- struct{}{}
+			c.Close() //nolint:errcheck // test teardown
+		}
+	}()
+
+	if err := spray(context.Background(), sprayOpts{
+		addr:     l.Addr().String(),
+		workers:  4,
+		total:    40,
+		duration: 10 * time.Second, // total must win first
+	}); err != nil {
+		t.Fatalf("spray: %v", err)
+	}
+	// The accept loop drains the backlog AFTER the dialers finish (the
+	// backlog accepts SYNs before Accept is called) — wait it out, bounded.
+	for i := 0; i < 200 && len(accepted) < 40; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := len(accepted); n != 40 {
+		t.Fatalf("accepted %d conns, want exactly the -sprayTotal 40", n)
+	}
+
+	// A dead port: 4 attempts, each a fast ECONNREFUSED — the call must
+	// return well inside the dial timeout, not hang.
+	dead, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("bind dead port: %v", err)
+	}
+	deadAddr := dead.Addr().String()
+	dead.Close() //nolint:errcheck // test teardown
+	started := time.Now()
+	if err := spray(context.Background(), sprayOpts{
+		addr:     deadAddr,
+		workers:  2,
+		total:    4,
+		duration: 10 * time.Second,
+	}); err != nil {
+		t.Fatalf("spray dead: %v", err)
+	}
+	if took := time.Since(started); took > 5*time.Second {
+		t.Fatalf("dead-port spray took %s — dial errors are not failing fast", took)
+	}
 }
