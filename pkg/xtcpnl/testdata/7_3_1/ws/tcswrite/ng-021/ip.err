@@ -1,0 +1,1 @@
+Error: mqprio TCA_OPTIONS can only contain netlink attributes in hardware mode.

@@ -1,0 +1,16 @@
+qdisc taprio 1: root refcnt 9 tc 2 map 0 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0
+queues offset 0 count 4 offset 4 count 4
+clockid TAI	base-time 1000000000 cycle-time 500000 cycle-time-extension 0
+	index 0 cmd H gatemask 0x1 interval 300000
+	index 1 cmd R gatemask 0x2 interval 200000
+max-sdu 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+fp E E E E E E E E E E E E E E E E
+
+qdisc pfifo 0: parent 1:8 limit 1000p
+qdisc pfifo 0: parent 1:7 limit 1000p
+qdisc pfifo 0: parent 1:6 limit 1000p
+qdisc pfifo 0: parent 1:5 limit 1000p
+qdisc pfifo 0: parent 1:4 limit 1000p
+qdisc pfifo 0: parent 1:3 limit 1000p
+qdisc pfifo 0: parent 1:2 limit 1000p
+qdisc pfifo 0: parent 1:1 limit 1000p

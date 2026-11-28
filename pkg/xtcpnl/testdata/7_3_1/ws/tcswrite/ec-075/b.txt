@@ -1,0 +1,3 @@
+qdisc add dev d0 root handle 1: hfsc default 10
+class add dev d0 parent 1: classid 1:1 hfsc sc rate 10mbit ul rate 20mbit
+class add dev d0 parent 1:1 classid 1:10 hfsc rt m2 1mbit ls m2 1mbit

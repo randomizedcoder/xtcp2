@@ -1,0 +1,2 @@
+class hfsc 1: root 
+class hfsc 1:10 parent 1: sc m1 1200Kbit d 10ms m2 1Mbit 

@@ -1,0 +1,3 @@
+cbs: unknown parameter "bogus"
+Usage: ... cbs hicredit BYTES locredit BYTES sendslope BPS idleslope BPS
+	   [offload 0|1]

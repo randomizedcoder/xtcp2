@@ -1,0 +1,65 @@
+{
+ "axes": {
+  "fix": "hfsc-class2",
+  "json": "0",
+  "words": "class add dev d0 parent 1: classid 1:10 hfsc sc umax 1500 dmax 10ms rate 1mbit"
+ },
+ "cmd": "tc class add dev d0 parent 1: classid 1:10 hfsc sc umax 1500 dmax 10ms rate 1mbit",
+ "desc": "positive: opt=plain cmd=hfsc-class2:class_add_dev_d0_parent_1:_classid_1:10_hfsc_sc_umax_1500_dmax_10ms_rate_1mbit",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "tcswrite/ec-058",
+ "modules": [
+  "sch_cbs",
+  "sch_drr",
+  "sch_etf",
+  "sch_ets",
+  "sch_hfsc",
+  "sch_mqprio",
+  "sch_multiq",
+  "sch_qfq",
+  "sch_taprio"
+ ],
+ "pre": [
+  "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 numtxqueues 8 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+  "tc qdisc add dev d0 root handle 1: hfsc default 10"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "tc -d qdisc show dev d0",
+   "name": "dump"
+  },
+  {
+   "cmd": "tc -d class show dev d0",
+   "name": "class"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 numtxqueues 8 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d0 root handle 1: hfsc default 10",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}
