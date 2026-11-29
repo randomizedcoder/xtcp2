@@ -255,14 +255,28 @@ func TestCollectors(t *testing.T) {
 	}
 }
 
+// OnDemandWait in the test sessions. Refresh waits on a real timer, not the
+// test clock, so the wait is wall time. Only a blocking session expects it to
+// expire; every other session asserts !TimedOut, which a 100 ms wait once
+// broke under -race at host load 120 (TestOnDemandRace/ttl-edge).
+const (
+	onDemandShortWait = 100 * time.Millisecond
+	onDemandLongWait  = 10 * time.Second
+)
+
 // onDemandSession runs a session with the host collector on a proc tree;
 // snmp is a FIFO when block is set, so each netstat read waits for a writer.
+// A blocking session gets onDemandShortWait, any other onDemandLongWait.
 func onDemandSession(t testing.TB, mode CollectionMode, block bool) (*Monitor, *testkit.Clock, func(), context.CancelFunc, <-chan error) {
 	t.Helper()
 	s, m, clock := sessionFixture(t)
+	wait := onDemandLongWait
+	if block {
+		wait = onDemandShortWait
+	}
 	// Advancing the clock past the TTL stays inside collectionBudget, so an
 	// attempt still in flight is not timed out by the jump.
-	m.cfg.CollectionMode, m.cfg.OnDemandTTL, m.cfg.OnDemandWait = mode, 2*time.Second, 100*time.Millisecond
+	m.cfg.CollectionMode, m.cfg.OnDemandTTL, m.cfg.OnDemandWait = mode, 2*time.Second, wait
 	s.hostStatistics, s.procRoot = true, t.TempDir()
 	snmp := filepath.Join(s.procRoot, "snmp")
 	if err := os.WriteFile(filepath.Join(s.procRoot, "netstat"), nil, 0600); err != nil {
