@@ -1,0 +1,59 @@
+{
+ "axes": {
+  "fix": "dualpi23",
+  "json": "0",
+  "words": "qdisc add dev d0 root handle 1: dualpi2 target 20ms tupdate 16ms alpha 0.16 beta 3.2 coupling_factor 2 l4s_ect split_gso"
+ },
+ "cmd": "tc qdisc add dev d0 root handle 1: dualpi2 target 20ms tupdate 16ms alpha 0.16 beta 3.2 coupling_factor 2 l4s_ect split_gso",
+ "desc": "positive: opt=plain cmd=dualpi23:qdisc_add_dev_d0_root_handle_1:_dualpi2_target_20ms_tupdate_16ms_alpha_0.16_beta_3.2_coupling_factor_2_l4s_ect_split_gso",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "tcawrite/ec-084",
+ "modules": [
+  "sch_cake",
+  "sch_choke",
+  "sch_codel",
+  "sch_dualpi2",
+  "sch_fq_pie",
+  "sch_gred",
+  "sch_hhf",
+  "sch_pie",
+  "sch_plug",
+  "sch_red",
+  "sch_sfb",
+  "sch_skbprio"
+ ],
+ "pre": [
+  "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 numtxqueues 4 type dummy && ip link set d1 addrgenmode none && ip link set d1 up"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "tc -d qdisc show dev d0",
+   "name": "dump"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 numtxqueues 4 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}

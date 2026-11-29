@@ -1,0 +1,7 @@
+What is "bogus"?
+Usage: ... hhf	[ limit PACKETS ] [ quantum BYTES]
+		[ hh_limit NUMBER ]
+		[ reset_timeout TIME ]
+		[ admit_bytes BYTES ]
+		[ evict_timeout TIME ]
+		[ non_hh_weight NUMBER ]

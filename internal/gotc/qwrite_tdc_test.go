@@ -21,11 +21,7 @@ import (
 // whose parser waits for increment 18 or 19 is refused, counted by kind.
 
 // tdcWriteSkips pins the refusals by kind.
-var tdcWriteSkips = map[string]int{
-	"cake": 21, "cake_mq": 22, "choke": 7, "codel": 13, "dualpi2": 12,
-	"fq_pie": 2, "gred": 7, "hhf": 16, "pie": 2, "plug": 9, "red": 9,
-	"sfb": 12, "skbprio": 4,
-}
+var tdcWriteSkips = map[string]int{}
 
 // tdcWriteKnown are the rows gotc cannot match, each with why.
 var tdcWriteKnown = map[string]string{
@@ -35,7 +31,7 @@ var tdcWriteKnown = map[string]string{
 }
 
 // tdcWritesSent pins how many tdc writes gotc sends exactly.
-const tdcWritesSent = 273
+const tdcWritesSent = 409
 
 var writeKindRefused = regexp.MustCompile(`not implemented: tc (?:qdisc|class) write of kind (\S+)`)
 

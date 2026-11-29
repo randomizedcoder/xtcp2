@@ -1,0 +1,2 @@
+plug: unknown parameter "bogus"
+Usage: ... plug [block | release | release_indefinite | limit NUMBER]

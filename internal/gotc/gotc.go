@@ -69,6 +69,7 @@ type runner struct {
 	batchMode bool    // batch_mode
 	brief     int     // brief
 	core      tcCore
+	nlFlags   uint16 // n->nlmsg_flags a kind parser ORs in (gred setup: NLM_F_CREATE)
 	names     *namesDB
 
 	cache    llCache
