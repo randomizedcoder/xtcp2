@@ -72,6 +72,19 @@ var qoptParsers = map[string]kindParser{
 	xtcpnl.TcKindEts:           parseEtsQopt,
 	xtcpnl.TcKindMqprio:        parseMqprioQopt,
 	xtcpnl.TcKindTaprio:        parseTaprioQopt,
+	xtcpnl.TcKindRed:           parseRedQopt,
+	xtcpnl.TcKindChoke:         parseChokeQopt,
+	xtcpnl.TcKindGred:          parseGredQopt,
+	xtcpnl.TcKindCodel:         flatParser(&codelSpec),
+	xtcpnl.TcKindPie:           flatParser(&pieSpec),
+	xtcpnl.TcKindFqPie:         flatParser(&fqPieSpec),
+	xtcpnl.TcKindHhf:           flatParser(&hhfSpec),
+	xtcpnl.TcKindSfb:           parseSfbQopt,
+	xtcpnl.TcKindPlug:          parsePlugQopt,
+	xtcpnl.TcKindSkbprio:       parseSkbprioQopt,
+	xtcpnl.TcKindCake:          parseCakeQopt,
+	xtcpnl.TcKindCakeMq:        parseCakeQopt,
+	xtcpnl.TcKindDualpi2:       parseDualpi2Qopt,
 }
 
 // coptParsers are the parse_copts gotc clones. A kind whose qdisc_util has
@@ -408,7 +421,9 @@ func (r *runner) modifyKind(m *qmod, qdisc bool) error {
 	if err != nil || p == nil {
 		return err
 	}
+	r.nlFlags = 0
 	opts, err := p(r, m.rest, m.dev)
+	m.w.Flags |= r.nlFlags
 	if errors.Is(err, errKindParse) {
 		return retCode(1)
 	}
