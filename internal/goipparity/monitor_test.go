@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -208,7 +209,9 @@ func writeMonRow(t *testing.T, dir string, c Command, out, errText, rc string) {
 // table's monitor rows, the write rows' writeCleanWriteRow shape.
 func writeCleanMonitorRow(t *testing.T, dir string, c Command) {
 	t.Helper()
-	writeMonRow(t, dir, c, monText("UP", 0), "", "0")
+	// The row's own declared rc, so a refusal row's clean fixture carries
+	// the 1 the kernel answered (V398: the esrch and eexist rows).
+	writeMonRow(t, dir, c, monText("UP", 0), "", strconv.Itoa(c.MonitorExpectRC))
 }
 
 // monitorRowFor finds the table's carrier row, the EG1-T01 probe's own.

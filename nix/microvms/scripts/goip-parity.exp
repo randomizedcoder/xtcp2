@@ -396,9 +396,11 @@ proc capture_monitor_triple {slug impl setup args tail} {
     }
 
     # The until-EREs and the trigger hold spaces and semicolons but no tabs
-    # (the table's own rule), and no $ or " either — the rows are the ev
-    # rows' own words. Double-quoted for the shell, inside the single-quoted
-    # argument `mon` runs with `sh -c`, as the write rows' commands are.
+    # (the table's own rule). The nsid rows' own words carry $ and " —
+    # shell-escaped exactly as the corpus's rows spell them (`\$` for the
+    # shell that runs this line, the helper's own sh -c taking the bare $
+    # the escape hands it), which the single-quoted argument below passes
+    # through to `mon` whole, as the write rows' commands are passed.
     set ipmon "xtcp2-nl-ipmon $canary \"$args\" \"$trigger\""
     foreach re $until {
         append ipmon " \"$re\""
@@ -444,7 +446,10 @@ proc capture_monitor_triple {slug impl setup args tail} {
 # A step is an `ip` argument list for nltopo::topo, or `sysctl KEY VALUE`,
 # which xtcp2-nlcap writes under /proc/sys in the namespace (the corpus's
 # pre_step form in addr-corpus.exp; `route get … iif` needs forwarding on),
-# or `smcroute CONF-LINE`, which xtcp2-nlcap mroute-start runs as smcrouted's
+# or `netnsid ID`, the row's own namespace's id — evSelfID's shape
+# (matrix_ev.go's `n=$(ip netns identify $$) && ip netns set "$n" 0`),
+# the driver's argv form, so a row whose trigger meets an already-assigned
+# id can pre-assign it — or `smcroute CONF-LINE`, which xtcp2-nlcap mroute-start runs as smcrouted's
 # whole configuration and holds in the namespace, its (S,G) entry listed,
 # until the namespace's next ns-add or ns-del (`ip mroute show`), or
 # `peer NAME [ID]`, a namespace made from the root (deleted first, so each
@@ -468,6 +473,13 @@ proc setup_step {ns step} {
         }
         lassign [vmlib::run_out "xtcp2-nlcap sysctl $ns $SUBDIR [lindex $step 1] [lindex $step 2]"] rc out
         return $rc
+    }
+    if {[lindex $step 0] eq "netnsid"} {
+        if {[llength $step] != 2} {
+            vmlib::log "setup: a netnsid step is {netnsid ID}: $step"
+            return 1
+        }
+        return [nltopo::topo $ns $SUBDIR netns set $ns [lindex $step 1]]
     }
     if {[lindex $step 0] eq "peer"} {
         if {[llength $step] ni {2 3}} {
