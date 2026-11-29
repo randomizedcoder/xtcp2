@@ -22,6 +22,9 @@
 //	      policy table some request in the corpus sent (coverage.go)
 //	verdiff compare two runs of the same rows, made with two iproute2
 //	      versions, row by row (verdiff.go)
+//	monfile write the .nl stream `ip -d monitor file` walks, from a crafted
+//	      message list (-spec) or a captured pcap's notifications (-pcap,
+//	      monfile.go)
 //
 // Output is deterministic: the same input tree gives the same bytes, so a
 // regenerated rows file diffs cleanly against the committed one.
@@ -46,6 +49,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "       nlcapgen kselftest -src DIR -out ROWS -skipped FILE")
 		fmt.Fprintln(stderr, "       nlcapgen coverage -linux DIR -ws DIR -out FILE")
 		fmt.Fprintln(stderr, "       nlcapgen verdiff -a DIR -b DIR -out FILE")
+		fmt.Fprintln(stderr, "       nlcapgen monfile -spec FILE | -pcap FILE [-all] -out FILE")
 		return 2
 	}
 	switch args[0] {
@@ -59,6 +63,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runCoverage(args[1:], stdout, stderr)
 	case "verdiff":
 		return runVerdiff(args[1:], stdout, stderr)
+	case "monfile":
+		return runMonfile(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "nlcapgen: unknown subcommand %q\n", args[0])
 		return 2
@@ -165,6 +171,7 @@ var families = map[string]func() []*space{
 // namedFamilies are families of named rows, written out as they are
 // rather than generated from a space.
 var namedFamilies = map[string]func() []row{
+	"ev":        evFamily,
 	"v730":      func() []row { return v730Family("7.3.0") },
 	"v730ip720": func() []row { return v730Family("7.2.0") },
 	"stats":     statsFamily,
@@ -173,7 +180,7 @@ var namedFamilies = map[string]func() []row{
 func runMatrix(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("matrix", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	family := fs.String("family", "", "the family to generate: route, rule, nexthop, addr, neigh, link, linkattr, routeget, fdb, mdb, ss, mpls, ethtool, devlink, vdpa, fou, mptcp, tipc, bridge, bridgex, bridgefdb, bridgemdb, tunnel, tuntap, tcqdisc, tcclass, tcfilter, tcflower, tcaction, tcaction2, tcmonitor, tcsched, tcaqm, kwlive, lwt, lwtx, lwtenc, nhstats, v730, v730ip720, stats")
+	family := fs.String("family", "", "the family to generate: ev, route, rule, nexthop, addr, neigh, link, linkattr, routeget, fdb, mdb, ss, mpls, ethtool, devlink, vdpa, fou, mptcp, tipc, bridge, bridgex, bridgefdb, bridgemdb, tunnel, tuntap, tcqdisc, tcclass, tcfilter, tcflower, tcaction, tcaction2, tcmonitor, tcsched, tcaqm, kwlive, lwt, lwtx, lwtenc, nhstats, v730, v730ip720, stats")
 	seed := fs.Uint64("seed", 1, "the random rows' seed, recorded in their ids")
 	random := fs.Int("random", 0, "random rows per space")
 	out := fs.String("out", "", "rows file to write")
@@ -185,7 +192,7 @@ func runMatrix(args []string, stdout, stderr io.Writer) int {
 		ok = true
 	}
 	if !ok || *out == "" || *random < 0 {
-		fmt.Fprintln(stderr, "nlcapgen matrix: -family (route, rule, nexthop, addr, neigh, link, linkattr, routeget, fdb, mdb, ss, mpls, ethtool, devlink, vdpa, fou, mptcp, tipc, bridge, bridgex, bridgefdb, bridgemdb, tunnel, tuntap, tcqdisc, tcclass, tcfilter, tcflower, tcaction, tcaction2, tcmonitor, tcsched, tcaqm, kwlive, lwt, lwtx, lwtenc, nhstats, v730, v730ip720, stats) and -out are required, -random must be >= 0")
+		fmt.Fprintln(stderr, "nlcapgen matrix: -family (ev, route, rule, nexthop, addr, neigh, link, linkattr, routeget, fdb, mdb, ss, mpls, ethtool, devlink, vdpa, fou, mptcp, tipc, bridge, bridgex, bridgefdb, bridgemdb, tunnel, tuntap, tcqdisc, tcclass, tcfilter, tcflower, tcaction, tcaction2, tcmonitor, tcsched, tcaqm, kwlive, lwt, lwtx, lwtenc, nhstats, v730, v730ip720, stats) and -out are required, -random must be >= 0")
 		return 2
 	}
 	var rows []row

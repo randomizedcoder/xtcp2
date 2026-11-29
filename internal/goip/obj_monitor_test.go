@@ -2,7 +2,9 @@ package goip
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -537,6 +539,176 @@ func TestMonitorFromFile(t *testing.T) {
 			}
 			if got != tc.expected {
 				t.Errorf("got %+v, want %+v", got, tc.expected)
+			}
+		})
+	}
+}
+
+// TestMonitorReadFileRoundTrip is the .nl contract from the writer's side:
+// the bytes `nlcapgen monfile` writes — each nlmsghdr, its body, then zero
+// padding to the 4-byte boundary — come back as the same messages, the
+// headers' lengths re-derived, so a converter that drifts from the reader's
+// walk fails here rather than at a replay.
+//
+// go test ./internal/goip/ -run TestMonitorReadFileRoundTrip
+func TestMonitorReadFileRoundTrip(t *testing.T) {
+	msg := func(typ, flags uint16, seq, pid uint32, body []byte) []byte {
+		l := uint32(xtcpnl.NlMsgHdrSizeCst + len(body))
+		b := catBytes(le32(l), le16(typ), le16(flags), le32(seq), le32(pid), body)
+		for len(b)%4 != 0 {
+			b = append(b, 0)
+		}
+		return b
+	}
+	// The third body is 2 bytes on a 4-byte boundary: its record carries the
+	// two padding bytes the reader consumes with it.
+	file := catBytes(
+		msg(unix.RTM_NEWLINK, 0, 1, 42, le32(7)),
+		msg(unix.RTM_NEWADDR, unix.NLM_F_REPLACE, 2, 43, nil),
+		msg(unix.RTM_NEWROUTE, unix.NLM_F_MULTI, 3, 44, []byte{9, 10}),
+	)
+	path := filepath.Join(t.TempDir(), "row.nl")
+	if err := os.WriteFile(path, file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var got []monitorMsg
+	if err := monitorReadFile(path, func(m monitorMsg) error {
+		// The shared nlmon reader reuses its buffer after this callback.
+		m.body = xtcpnl.CopyBytes(m.body)
+		got = append(got, m)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want := []monitorMsg{
+		{hdr: xtcpnl.NlMsgHdr{Len: 20, Type: unix.RTM_NEWLINK, Seq: 1, Pid: 42},
+			body: le32(7), nsid: -1},
+		{hdr: xtcpnl.NlMsgHdr{Len: 16, Type: unix.RTM_NEWADDR, Flags: unix.NLM_F_REPLACE,
+			Seq: 2, Pid: 43}, nsid: -1},
+		{hdr: xtcpnl.NlMsgHdr{Len: 18, Type: unix.RTM_NEWROUTE, Flags: unix.NLM_F_MULTI,
+			Seq: 3, Pid: 44}, body: []byte{9, 10}, nsid: -1},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d messages, want %d", len(got), len(want))
+	}
+	for i := range want {
+		if got[i].hdr != want[i].hdr || got[i].nsid != want[i].nsid ||
+			!bytes.Equal(got[i].body, want[i].body) {
+			t.Errorf("message %d: got %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+// TestMonitorDatagram is rtnl_listen's walk of one datagram: each message
+// to the callback with the datagram's nsid, and the malformed and remnant
+// refusals.
+//
+// go test ./internal/goip/ -run TestMonitorDatagram
+func TestMonitorDatagram(t *testing.T) {
+	msg := func(typ uint16, body []byte) []byte {
+		return monFileRecord(typ, body, uint32(xtcpnl.NlMsgHdrSizeCst+len(body)))
+	}
+	type result struct {
+		types   string
+		errText string
+	}
+	tests := []struct {
+		description string
+		datagram    []byte
+		expected    result
+	}{
+		{"positive: two messages", catBytes(msg(unix.RTM_NEWLINK, le32(1)), msg(unix.RTM_NEWADDR, nil)),
+			result{types: "16/5 20/5 "}},
+		{"boundary: an empty datagram", nil, result{}},
+		{"positive: the last body unpadded", msg(unix.RTM_NEWLINK, []byte{1})[:17], result{types: "16/5 "}},
+		{"negative: a length past the datagram", monFileRecord(unix.RTM_NEWLINK, nil, 64),
+			result{errText: "!!!malformed message: len=64"}},
+		{"negative: a length under the header's", monFileRecord(unix.RTM_NEWLINK, nil, 4),
+			result{errText: "!!!malformed message: len=4"}},
+		{"corner: a remnant under a header", catBytes(msg(unix.RTM_NEWLINK, nil), []byte{1, 2, 3, 4}),
+			result{types: "16/5 ", errText: "!!!Remnant of size 4"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			var types strings.Builder
+			err := nlmon.Datagram(tc.datagram, false, 5, func(m nlmon.Msg) error {
+				fmt.Fprintf(&types, "%d/%d ", m.Hdr.Type, m.Nsid)
+				return nil
+			})
+			got := result{types: types.String()}
+			if err != nil {
+				got.errText = err.Error()
+			}
+			if got != tc.expected {
+				t.Errorf("got %+v, want %+v", got, tc.expected)
+			}
+		})
+	}
+}
+
+// TestListenNsid is the nsid a NETLINK_LISTEN_ALL_NSID control message
+// carries.
+//
+// go test ./internal/goip/ -run TestListenNsid
+func TestListenNsid(t *testing.T) {
+	// cmsg is a cmsghdr on a 64-bit host, its length a size_t, then data
+	// padded to 8 bytes.
+	cmsg := func(level, typ int32, data []byte) []byte {
+		b := catBytes(binary.LittleEndian.AppendUint64(nil, uint64(unix.CmsgLen(len(data)))),
+			le32(uint32(level)), le32(uint32(typ)), data)
+		return append(b, make([]byte, unix.CmsgSpace(len(data))-len(b))...)
+	}
+	tests := []struct {
+		description string
+		oob         []byte
+		expected    int32
+	}{
+		{"positive: nsid 9", cmsg(unix.SOL_NETLINK, unix.NETLINK_LISTEN_ALL_NSID, le32(9)), 9},
+		{"boundary: none is -1", nil, -1},
+		{"negative: another level is -1", cmsg(unix.SOL_SOCKET, unix.NETLINK_LISTEN_ALL_NSID, le32(9)), -1},
+		{"negative: a short value is -1", cmsg(unix.SOL_NETLINK, unix.NETLINK_LISTEN_ALL_NSID, []byte{9}), -1},
+		{"corner: the last of two", catBytes(cmsg(unix.SOL_NETLINK, unix.NETLINK_LISTEN_ALL_NSID, le32(9)),
+			cmsg(unix.SOL_NETLINK, unix.NETLINK_LISTEN_ALL_NSID, le32(2))), 2},
+		{"negative: garbage is -1", []byte{1, 2, 3}, -1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			if got := nlmon.ListenNsid(tc.oob); got != tc.expected {
+				t.Errorf("got %d, want %d", got, tc.expected)
+			}
+		})
+	}
+}
+
+// TestReplayDumpEnd is the index past a recorded dump's NLMSG_DONE, where a
+// replayed monitor's notifications begin.
+//
+// go test ./internal/goip/ -run TestReplayDumpEnd
+func TestReplayDumpEnd(t *testing.T) {
+	m := func(typ, flags uint16, seq, pid uint32) nlmon.Msg {
+		return nlmon.Msg{Hdr: xtcpnl.NlMsgHdr{Type: typ, Flags: flags, Seq: seq, Pid: pid}}
+	}
+	dump := uint16(unix.NLM_F_REQUEST | unix.NLM_F_DUMP)
+	tests := []struct {
+		description string
+		msgs        []nlmon.Msg
+		expected    int
+	}{
+		{"positive: past the DONE", []nlmon.Msg{m(unix.RTM_NEWADDR, 0, 0, 0), m(unix.RTM_GETLINK, dump, 3, 0),
+			m(unix.RTM_NEWADDR, 0, 0, 0), m(unix.NLMSG_DONE, 2, 3, 100), m(unix.RTM_NEWADDR, 0, 0, 0)}, 4},
+		{"negative: no dump is 0", []nlmon.Msg{m(unix.RTM_NEWADDR, 0, 0, 0)}, 0},
+		{"negative: a dump with no DONE is 0", []nlmon.Msg{m(unix.RTM_GETLINK, dump, 3, 0)}, 0},
+		{"corner: a DONE of another seq is not the dump's", []nlmon.Msg{m(unix.RTM_GETLINK, dump, 3, 0),
+			m(unix.NLMSG_DONE, 2, 2, 100), m(unix.NLMSG_DONE, 2, 3, 100)}, 3},
+		{"corner: a get of the type is not a dump", []nlmon.Msg{m(unix.RTM_GETLINK, unix.NLM_F_REQUEST, 3, 0),
+			m(unix.NLMSG_DONE, 2, 3, 100)}, 0},
+		{"boundary: a reply from the kernel is not the request", []nlmon.Msg{m(unix.RTM_GETLINK, dump, 3, 100),
+			m(unix.NLMSG_DONE, 2, 3, 100)}, 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			if got := nlmon.DumpEnd(tc.msgs, unix.RTM_GETLINK); got != tc.expected {
+				t.Errorf("got %d, want %d", got, tc.expected)
 			}
 		})
 	}

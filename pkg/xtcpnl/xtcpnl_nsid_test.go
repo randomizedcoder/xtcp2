@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"reflect"
+
 	"golang.org/x/sys/unix"
 )
 
@@ -163,22 +165,22 @@ func TestParseNsidCorpus(t *testing.T) {
 		{
 			description: "positive: every NEWNSID the kernel sent decodes with an nsid",
 			got:         tally(unix.RTM_NEWNSID, false),
-			expected:    "206 decoded, 0 errors, 206 with an nsid, 0 with an fd",
+			expected:    "284 decoded, 0 errors, 284 with an nsid, 0 with an fd",
 		},
 		{
 			description: "positive: every DELNSID event decodes with an nsid",
 			got:         tally(unix.RTM_DELNSID, false),
-			expected:    "3 decoded, 0 errors, 3 with an nsid, 0 with an fd",
+			expected:    "7 decoded, 0 errors, 7 with an nsid, 0 with an fd",
 		},
 		{
 			description: "positive: every NEWNSID request ip sent names an fd and an nsid",
 			got:         tally(unix.RTM_NEWNSID, true),
-			expected:    "4 decoded, 0 errors, 4 with an nsid, 4 with an fd",
+			expected:    "12 decoded, 0 errors, 12 with an nsid, 12 with an fd",
 		},
 		{
 			description: "corner: ip's GETNSID asks by fd, except its two header-only dumps",
 			got:         tally(unix.RTM_GETNSID, true),
-			expected:    "202 decoded, 0 errors, 0 with an nsid, 200 with an fd",
+			expected:    "274 decoded, 0 errors, 0 with an nsid, 272 with an fd",
 		},
 		{
 			description: "negative: the kernel never sends a GETNSID",
@@ -193,4 +195,31 @@ func TestParseNsidCorpus(t *testing.T) {
 			}
 		})
 	}
+}
+
+// FuzzParseNsid ensures ParseNsid never panics on arbitrary bytes, and
+// decodes twice the same way. The seeds are the corpus's nsid shapes: the
+// unassigned netns's own reply (RTM_NEWNSID carrying NETNSA_NSID -1, the
+// answer evnsid-live's row holds, V381), the named add and del nsid-del's
+// row prints, and the fd+nsid request form.
+//
+//	go test ./pkg/xtcpnl/ -run FuzzParseNsid
+func FuzzParseNsid(f *testing.F) {
+	f.Add(mustHex(f, "0000000008000100ffffffff")) // nsid -1, unassigned
+	f.Add(mustHex(f, "000000000800010007000000"))
+	f.Add(mustHex(f, "000000000800010003000000"))
+	f.Add(mustHex(f, "0000000008000300050000000800010003000000"))
+	f.Add([]byte{})
+	f.Add(mustHex(f, "00000000"))
+	f.Add(mustHex(f, "0000000008000200040000"))
+	f.Fuzz(func(t *testing.T, body []byte) {
+		a, err := ParseNsid(body)
+		if err != nil {
+			return
+		}
+		b, err := ParseNsid(body)
+		if err != nil || !reflect.DeepEqual(a, b) {
+			t.Fatalf("two decodes differ: %+v / %+v (%v)", a, b, err)
+		}
+	})
 }

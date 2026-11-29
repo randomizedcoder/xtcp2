@@ -279,6 +279,39 @@ let
         echo "usage: xtcp2-nl-ipmon <canary-dev> <ip-args> <trigger> <until-ERE>..." >&2
         exit 2
       }
+      # NLCAP_IP_BIN: a directory whose `ip` runs instead of the iproute2
+      # in runtimeInputs, which writeShellApplication put first on PATH
+      # (EC0-T01, docs/netlink/goip-parity-events.md). The workbench's
+      # `batch --ip` sets it, so a row's monitor, its canary join and its
+      # trigger can run at two iproute2 versions in one guest.
+      if [ -n "''${NLCAP_IP_BIN:-}" ]; then
+        [ -x "$NLCAP_IP_BIN/ip" ] || {
+          echo "xtcp2-nl-ipmon: NLCAP_IP_BIN: no ip in $NLCAP_IP_BIN" >&2
+          exit 2
+        }
+        PATH="$NLCAP_IP_BIN:$PATH"
+      fi
+      # NLCAP_MON_BIN: a directory whose `ip` runs the MONITOR alone, the
+      # canary join, the trigger and the rest of the row keeping the PATH
+      # above (EG1-T01, docs/netlink/goip-parity-events.md). The parity
+      # harness's goip side needs the split, and it is forced by goip
+      # itself: goip's write verbs are dry runs that build the request and
+      # write it to GOIP_WRITE_OUT without sending it (internal/goip's
+      # usage), so a canary join or a trigger through goip would change
+      # nothing and the row would fail its own canary. Unset, the monitor
+      # runs NLCAP_IP_BIN's `ip` when set (the workbench's whole-row
+      # version discipline, exactly as before) and the helper's own
+      # iproute2 otherwise.
+      mon_ip=""
+      if [ -n "''${NLCAP_MON_BIN:-}" ]; then
+        [ -x "$NLCAP_MON_BIN/ip" ] || {
+          echo "xtcp2-nl-ipmon: NLCAP_MON_BIN: no ip in $NLCAP_MON_BIN" >&2
+          exit 2
+        }
+        mon_ip="$NLCAP_MON_BIN/ip"
+      elif [ -n "''${NLCAP_IP_BIN:-}" ]; then
+        mon_ip="$NLCAP_IP_BIN/ip"
+      fi
       canary_dev=$1
       read -ra ip_args <<<"$2"
       trigger=$3
@@ -286,7 +319,11 @@ let
 
       out=$(mktemp)
       trap 'rm -f "$out"' EXIT
-      ip "''${ip_args[@]}" >"$out" 2>/dev/null &
+      if [ -n "$mon_ip" ]; then
+        "$mon_ip" "''${ip_args[@]}" >"$out" 2>/dev/null &
+      else
+        ip "''${ip_args[@]}" >"$out" 2>/dev/null &
+      fi
       mpid=$!
 
       # wait_match <ERE> <tenths>: poll the monitor's output.
@@ -364,6 +401,16 @@ let
         echo "usage: xtcp2-nl-xfrmmon <ip-args> <trigger> <until-ERE>..." >&2
         exit 2
       }
+      # NLCAP_IP_BIN: as xtcp2-nl-ipmon's (EC0-T01,
+      # docs/netlink/goip-parity-events.md) — the monitor and the
+      # trigger's own `ip` both resolve from it.
+      if [ -n "''${NLCAP_IP_BIN:-}" ]; then
+        [ -x "$NLCAP_IP_BIN/ip" ] || {
+          echo "xtcp2-nl-xfrmmon: NLCAP_IP_BIN: no ip in $NLCAP_IP_BIN" >&2
+          exit 2
+        }
+        PATH="$NLCAP_IP_BIN:$PATH"
+      fi
       read -ra ip_args <<<"$1"
       trigger=$2
       shift 2
@@ -630,6 +677,22 @@ let
           exit 2
           ;;
       esac
+      # NLCAP_IP_BIN: as xtcp2-nl-ipmon's (EC0-T01,
+      # docs/netlink/goip-parity-events.md). The monitor is `bridge`, so
+      # the directory must hold one when NLCAP_BRIDGE names no stand-in;
+      # an iproute2 bin always does. NLCAP_BRIDGE still wins for the
+      # monitor itself, as it did.
+      if [ -n "''${NLCAP_IP_BIN:-}" ]; then
+        [ -x "$NLCAP_IP_BIN/ip" ] || {
+          echo "xtcp2-nl-brmon: NLCAP_IP_BIN: no ip in $NLCAP_IP_BIN" >&2
+          exit 2
+        }
+        if [ -z "''${NLCAP_BRIDGE:-}" ] && [ ! -x "$NLCAP_IP_BIN/bridge" ]; then
+          echo "xtcp2-nl-brmon: NLCAP_IP_BIN: no bridge in $NLCAP_IP_BIN" >&2
+          exit 2
+        fi
+        PATH="$NLCAP_IP_BIN:$PATH"
+      fi
       read -ra br_args <<<"$2"
       trigger=$3
       shift 3
@@ -766,7 +829,8 @@ let
     main()
   '';
 
-  # xtcp2-nl-ra <dev|-> <src-link-local> <prefix/len>
+  # xtcp2-nl-ra <dev|-> <src-link-local> <prefix/len> [router-lifetime
+  #   [preferred-lifetime]]
   #
   # One router advertisement, for the prefix event rows (C1-T04;
   # docs/netlink/goip-parity-gaps.md). The kernel sends RTM_NEWPREFIX only
@@ -776,8 +840,12 @@ let
   # limit 255 as ndisc requires, a router lifetime of 0 so the receiver
   # adds no default route, and one option: <prefix>, on-link, not
   # autonomous, so no address with a random interface id is made from it.
-  # The kernel fills in the ICMPv6 checksum. Multicast loop is off: <dev>
-  # would otherwise take its own RA, and send a second RTM_NEWPREFIX.
+  # The optional lifetimes widen that (EC2's prefix corners):
+  # <router-lifetime> nonzero lets the receiver add the default route the
+  # RA's source is the gateway of, and <preferred-lifetime> 0 is the
+  # deprecated prefix. The kernel fills in the ICMPv6 checksum. Multicast
+  # loop is off: <dev> would otherwise take its own RA, and send a second
+  # RTM_NEWPREFIX.
   #
   # The receiver is the other end of a veth in the same namespace, so it
   # needs accept_ra_from_local: the kernel drops an RA whose source is one
@@ -798,11 +866,11 @@ let
     ALL_NODES = "ff02::1"
 
 
-    def advert(prefix):
+    def advert(prefix, router_lifetime, preferred):
         head = struct.pack("!BBHBBHII", ND_ROUTER_ADVERT, 0, 0,
-                           CUR_HOP_LIMIT, 0, 0, 0, 0)
+                           CUR_HOP_LIMIT, 0, router_lifetime, 0, 0)
         pio = struct.pack("!BBBBIII", ND_OPT_PREFIX_INFORMATION, 4,
-                          prefix.prefixlen, PIO_ONLINK, VALID, PREFERRED, 0)
+                          prefix.prefixlen, PIO_ONLINK, VALID, preferred, 0)
         return head + pio + prefix.network_address.packed
 
 
@@ -811,10 +879,22 @@ let
         sys.exit(rc)
 
 
+    def num(arg, what):
+        try:
+            return int(arg)
+        except ValueError:
+            fail(2, "bad " + what + ": " + arg)
+
+
     def main():
-        if len(sys.argv) != 4:
-            fail(2, "usage: xtcp2-nl-ra <dev|-> <src-link-local> <prefix/len>")
-        dev, src, arg = sys.argv[1:]
+        if len(sys.argv) not in (4, 5, 6):
+            fail(2, "usage: xtcp2-nl-ra <dev|-> <src-link-local> <prefix/len>"
+                    " [router-lifetime [preferred-lifetime]]")
+        dev, src, arg = sys.argv[1:4]
+        router_lifetime = (num(sys.argv[4], "router-lifetime")
+                           if len(sys.argv) > 4 else 0)
+        preferred = (num(sys.argv[5], "preferred-lifetime")
+                     if len(sys.argv) > 5 else PREFERRED)
         try:
             prefix = ipaddress.IPv6Network(arg)
             source = ipaddress.IPv6Address(src)
@@ -822,7 +902,9 @@ let
             fail(2, str(e))
         if not source.is_link_local:
             fail(2, "not a link-local source: " + src)
-        msg = advert(prefix)
+        if preferred > VALID:
+            fail(2, "preferred beyond the valid lifetime: " + str(preferred))
+        msg = advert(prefix, router_lifetime, preferred)
         if dev == "-":
             print(msg.hex())
             return
@@ -955,6 +1037,7 @@ let
   # exits 2; a refused socket option or send, or no event, 1.
   ioam = pkgs.writers.writePython3Bin "xtcp2-nl-ioam" { } ''
     import ipaddress
+    import os
     import select
     import socket
     import struct
@@ -985,6 +1068,15 @@ let
 
 
     def main():
+        # NLCAP_IP_BIN: a directory whose `ip` runs the monitor instead of
+        # the iproute2 on PATH (EC0-T01, docs/netlink/goip-parity-events.md;
+        # see xtcp2-nlcap). Checked first, as xtcp2-nlcap does.
+        ip_bin = os.environ.get("NLCAP_IP_BIN", "")
+        if ip_bin:
+            if not os.access(os.path.join(ip_bin, "ip"), os.X_OK):
+                fail(2, "NLCAP_IP_BIN: no ip in " + ip_bin)
+            os.environ["PATH"] = (ip_bin + os.pathsep
+                                  + os.environ.get("PATH", ""))
         if len(sys.argv) not in (3, 4):
             fail(2, "usage: xtcp2-nl-ioam <dst|-> <ioam-namespace> [tries]")
         try:
@@ -1193,6 +1285,16 @@ let
 
 
     def main():
+        # NLCAP_IP_BIN: a directory whose `ip` runs the monitor instead of
+        # the iproute2 on PATH (EC0-T01, docs/netlink/goip-parity-events.md;
+        # see xtcp2-nlcap). Checked first, for every mode, as xtcp2-nlcap
+        # does.
+        ip_bin = os.environ.get("NLCAP_IP_BIN", "")
+        if ip_bin:
+            if not os.access(os.path.join(ip_bin, "ip"), os.X_OK):
+                fail(2, "NLCAP_IP_BIN: no ip in " + ip_bin)
+            os.environ["PATH"] = (ip_bin + os.pathsep
+                                  + os.environ.get("PATH", ""))
         if len(sys.argv) < 3:
             usage()
         if sys.argv[1] == "conn" and len(sys.argv) in (3, 4):
@@ -1215,11 +1317,13 @@ let
 in
 pkgs.writeShellApplication {
   name = "xtcp2-nlcap";
-  # For nix/checks/vm-lib-exp.nix, which runs xtcp2-nl-brmon's,
-  # xtcp2-nl-xfrmmon's, xtcp2-nl-espinudp's, xtcp2-nl-ra's, xtcp2-nl-tcp's,
-  # xtcp2-nl-ioam's and xtcp2-nl-mptcp's hermetic rows.
+  # For nix/checks/vm-lib-exp.nix, which runs xtcp2-nl-ipmon's,
+  # xtcp2-nl-brmon's, xtcp2-nl-xfrmmon's, xtcp2-nl-espinudp's,
+  # xtcp2-nl-ra's, xtcp2-nl-tcp's, xtcp2-nl-ioam's and xtcp2-nl-mptcp's
+  # hermetic rows.
   passthru = {
     inherit
+      ipmon
       brmon
       tcmon
       xfrmmon
@@ -1316,8 +1420,9 @@ pkgs.writeShellApplication {
     # iproute2 in runtimeInputs, which writeShellApplication put first on
     # PATH. The workbench's `batch --ip` sets it to a store path's bin, so
     # one guest captures the same rows at two iproute2 versions
-    # (docs/netlink/goip-parity-next.md, NC0-T01). The monitor helpers
-    # (ipmon and the rest) keep their own PATH and their own ip.
+    # (docs/netlink/goip-parity-next.md, NC0-T01). The monitor helpers put
+    # it first on their own PATH the same way (EC0-T01,
+    # docs/netlink/goip-parity-events.md).
     if [ -n "''${NLCAP_IP_BIN:-}" ]; then
       [ -x "$NLCAP_IP_BIN/ip" ] || die "NLCAP_IP_BIN: no ip in $NLCAP_IP_BIN"
       PATH="$NLCAP_IP_BIN:$PATH"
@@ -1600,6 +1705,46 @@ pkgs.writeShellApplication {
     # route rows this changes nothing.
     cmd_write() {
       capture "$1" "$2" "$3" "$4" "$5" "$3.out" write
+    }
+
+    # mon <ns> <subdir> <name> <command>
+    #
+    # One monitor row's side (EG1-T01, docs/netlink/goip-parity-events.md):
+    # <command> — an `xtcp2-nl-ipmon …` — run with `sh -c` INSIDE <ns>, its
+    # stdout, stderr and exit status recorded to <name>.out, <name>.err and
+    # <name>.rc, in the row's own directory as a write row's are.
+    #
+    # NO PCAP AND NO FLOOR
+    #
+    # A notification is the point of a monitor row, not pollution, so the
+    # pcap the other modes record is not taken at all — the hygiene rule
+    # that fails a dump row on a multicast delivery would fail exactly the
+    # traffic the row exists to compare. And the until-EREs are the row's
+    # own floor: the helper exits 1 when the canary never printed or an ERE
+    # never matched, and that rc is what lands in <name>.rc for the
+    # comparator, which fails the row on the helper's own complaint rather
+    # than on a datagram count nobody can know in advance — the canary
+    # retry's count is the race itself.
+    #
+    # ONE ATTEMPT, AND ALL THREE FILES LAND TOGETHER
+    #
+    # The write discipline, for the same reasons: the trigger has already
+    # changed the namespace, so a retry would meet a different state, and the
+    # staged `.new` names move into place only together — a crash between
+    # them leaves the row MISSING, which is the failure it is, rather than a
+    # text with no status the comparator would have to guess about.
+    cmd_mon() {
+      local ns=$1 subdir=$2 name=$3 command=$4
+      local dir="$OUT/$subdir"
+      mkdir -p "$dir"
+      local outnew="$dir/.$name.new.out" errnew="$dir/.$name.new.err"
+      local rc=0
+      ( cd "$dir" && ip netns exec "$ns" sh -c "$command" ) >"$outnew" 2>"$errnew" || rc=$?
+      mv -f "$outnew" "$dir/$name.out"
+      mv -f "$errnew" "$dir/$name.err"
+      echo "$rc" >"$dir/$name.rc"
+      echo "NLCAP_MON_OK $subdir/$name rc=$rc stdout=$subdir/$name.out bytes=$(wc -c <"$dir/$name.out")"
+      return 0
     }
 
     # capture — the shared body of cap, capio and write.
@@ -2671,7 +2816,7 @@ pkgs.writeShellApplication {
     }
 
     if [ $# -lt 1 ]; then
-      die "usage: xtcp2-nlcap <ns-add|ns-init|ns-del|topo|cap|capio|write|side|wait-lacp|wait-sysfs|wait-linkwatch|wait-addr-flag|sysctl|tcp|hmac|modules|kinds|note|wait-churn|strace|strace-monitor|wait-rdma-port|rdma-hold|rdma-hold-wait|rdma-hold-stop|rdma-user-cqn|mroute-start|mroute-stop|dir|inventory|pack|tcpdump-drops|filter> [--proto route|generic|xfrm|sock_diag] ..."
+      die "usage: xtcp2-nlcap <ns-add|ns-init|ns-del|topo|cap|capio|write|mon|side|wait-lacp|wait-sysfs|wait-linkwatch|wait-addr-flag|sysctl|tcp|hmac|modules|kinds|note|wait-churn|strace|strace-monitor|wait-rdma-port|rdma-hold|rdma-hold-wait|rdma-hold-stop|rdma-user-cqn|mroute-start|mroute-stop|dir|inventory|pack|tcpdump-drops|filter> [--proto route|generic|xfrm|sock_diag] ..."
     fi
 
     sub=$1
@@ -2696,6 +2841,7 @@ pkgs.writeShellApplication {
       cap)       cmd_cap "$@" ;;
       capio)     cmd_capio "$@" ;;
       write)     cmd_write "$@" ;;
+      mon)       cmd_mon "$@" ;;
       side)      cmd_side "$@" ;;
       wait-lacp) cmd_wait_lacp "$@" ;;
       wait-sysfs) cmd_wait_sysfs "$@" ;;
