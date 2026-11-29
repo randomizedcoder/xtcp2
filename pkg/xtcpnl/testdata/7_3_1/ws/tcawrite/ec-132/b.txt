@@ -1,0 +1,3 @@
+qdisc add dev d0 root handle 1: gred setup vqs 4 default 0
+qdisc change dev d0 root handle 1: gred limit 60KB min 15KB max 45KB avpkt 1000 burst 20 bandwidth 10Mbit vq 0 prio 1
+qdisc change dev d0 root handle 1: gred limit 60KB min 15KB max 45KB avpkt 1000 burst 20 bandwidth 10Mbit vq 1 prio 2

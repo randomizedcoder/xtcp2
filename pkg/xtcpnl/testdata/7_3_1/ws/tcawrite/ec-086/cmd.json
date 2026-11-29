@@ -1,0 +1,64 @@
+{
+ "axes": {
+  "fix": "dualpi2-change",
+  "json": "0",
+  "words": "qdisc change dev d0 root handle 1: dualpi2 step_thresh 30p min_qlen_step 2 overflow drop_dequeue"
+ },
+ "cmd": "tc qdisc change dev d0 root handle 1: dualpi2 step_thresh 30p min_qlen_step 2 overflow drop_dequeue",
+ "desc": "positive: opt=plain cmd=dualpi2-change:qdisc_change_dev_d0_root_handle_1:_dualpi2_step_thresh_30p_min_qlen_step_2_overflow_drop_dequeue",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "tcawrite/ec-086",
+ "modules": [
+  "sch_cake",
+  "sch_choke",
+  "sch_codel",
+  "sch_dualpi2",
+  "sch_fq_pie",
+  "sch_gred",
+  "sch_hhf",
+  "sch_pie",
+  "sch_plug",
+  "sch_red",
+  "sch_sfb",
+  "sch_skbprio"
+ ],
+ "pre": [
+  "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 numtxqueues 4 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+  "tc qdisc add dev d0 root handle 1: dualpi2"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "tc -d qdisc show dev d0",
+   "name": "dump"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 numtxqueues 4 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d0 root handle 1: dualpi2",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}
