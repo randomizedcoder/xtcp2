@@ -1,0 +1,2 @@
+class hfsc 1: root 
+class hfsc 1:10 parent 1: rt m1 0bit d 0us m2 10Mbit ls m1 0bit d 5ms m2 2Mbit ul m1 0bit d 0us m2 4Mbit 

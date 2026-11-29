@@ -191,3 +191,57 @@ func (g TcNetemGemodel) Append(b []byte) []byte {
 	}
 	return b
 }
+
+// The increment-15 kinds (gotc 18P): the fixed structs their parse_qopt
+// and parse_copt send (tc/q_{multiq,hfsc,mqprio,cbs,etf}.c at v7.2.0).
+// drr, qfq, ets and taprio send only scalar attributes and nests, which
+// gotc lays out with an AttrBuilder.
+
+// Append lays out q, struct tc_multiq_qopt (pkt_sched.h:155). multiq's
+// parse_qopt sends it zeroed; the kernel writes bands back (K27).
+func (q TcMultiqQopt) Append(b []byte) []byte {
+	b = appendU16(b, q.Bands)
+	return appendU16(b, q.MaxBands)
+}
+
+// Append lays out q, struct tc_hfsc_qopt (pkt_sched.h:453).
+func (q TcHfscQopt) Append(b []byte) []byte { return appendU16(b, q.Defcls) }
+
+// Append lays out c, struct tc_service_curve (pkt_sched.h:457).
+func (c TcServiceCurve) Append(b []byte) []byte {
+	b = appendU32(b, c.M1)
+	b = appendU32(b, c.D)
+	return appendU32(b, c.M2)
+}
+
+// Append lays out q, struct tc_mqprio_qopt (pkt_sched.h:629): 82 bytes,
+// which the attribute holding it pads to 84 (RTA_ALIGN).
+func (q TcMqprioQopt) Append(b []byte) []byte {
+	b = append(b, q.NumTc)
+	b = append(b, q.PrioTcMap[:]...)
+	b = append(b, q.Hw)
+	for _, c := range q.Count {
+		b = appendU16(b, c)
+	}
+	for _, o := range q.Offset {
+		b = appendU16(b, o)
+	}
+	return b
+}
+
+// Append lays out q, struct tc_cbs_qopt (pkt_sched.h:969): offload, three
+// pad bytes (zero, as tc's memset leaves them), then the four s32s.
+func (q TcCbsQopt) Append(b []byte) []byte {
+	b = append(b, q.Offload, 0, 0, 0)
+	b = appendS32(b, q.Hicredit)
+	b = appendS32(b, q.Locredit)
+	b = appendS32(b, q.Idleslope)
+	return appendS32(b, q.Sendslope)
+}
+
+// Append lays out q, struct tc_etf_qopt (pkt_sched.h:988).
+func (q TcEtfQopt) Append(b []byte) []byte {
+	b = appendS32(b, q.Delta)
+	b = appendS32(b, q.Clockid)
+	return appendU32(b, q.Flags)
+}

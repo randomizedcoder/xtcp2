@@ -22,16 +22,20 @@ import (
 
 // tdcWriteSkips pins the refusals by kind.
 var tdcWriteSkips = map[string]int{
-	"cake": 21, "cake_mq": 22, "cbs": 11, "choke": 7, "codel": 13, "drr": 3, "dualpi2": 12, "etf": 4, "ets": 49,
-	"fq_pie": 2, "gred": 7, "hfsc": 9, "hhf": 16, "mqprio": 4, "multiq": 4, "pie": 2, "plug": 9, "qfq": 10, "red": 9,
-	"sfb": 12, "skbprio": 4, "taprio": 7,
+	"cake": 21, "cake_mq": 22, "choke": 7, "codel": 13, "dualpi2": 12,
+	"fq_pie": 2, "gred": 7, "hhf": 16, "pie": 2, "plug": 9, "red": 9,
+	"sfb": 12, "skbprio": 4,
 }
 
 // tdcWriteKnown are the rows gotc cannot match, each with why.
-var tdcWriteKnown = map[string]string{}
+var tdcWriteKnown = map[string]string{
+	// W26: tc writes the 17th quantum past quanta[16] and sends what the
+	// stack holds; gotc refuses the 17th by name.
+	"tdc/qdiscs/ets/65b6": "W26: 17 ets quanta",
+}
 
 // tdcWritesSent pins how many tdc writes gotc sends exactly.
-const tdcWritesSent = 173
+const tdcWritesSent = 273
 
 var writeKindRefused = regexp.MustCompile(`not implemented: tc (?:qdisc|class) write of kind (\S+)`)
 

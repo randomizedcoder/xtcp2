@@ -38,8 +38,11 @@ var corpusRefused = map[string]string{
 }
 
 // qwriteSent are the corpusWrites rows the gotc_write build sends and
-// matches (17W).
-var qwriteSent = map[string]bool{"tcqdisc/ng-018": true, "tcclass/ng-011": true}
+// matches (17W, 18W).
+var qwriteSent = map[string]bool{
+	"tcqdisc/ng-018": true, "tcclass/ng-011": true,
+	"tcsched/ng-001": true, "tcsched/ng-002": true, "tcsched/ng-003": true, "tcsched/ng-004": true,
+}
 
 var corpusWrites = map[string]bool{
 	"tcqdisc/ng-018": true, "tcclass/ng-011": true, "tcfilter/ng-024": true, "tcflower/ng-009": true,
@@ -234,6 +237,8 @@ func TestGotcCorpus(t *testing.T) {
 	if writesBuilt {
 		spaces = append(spaces, "tcqwrite")
 		corpusRows["tcqwrite"] = 125
+		spaces = append(spaces, "tcswrite")
+		corpusRows["tcswrite"] = 114
 	}
 	for _, sp := range spaces {
 		more, err := filepath.Glob("../../pkg/xtcpnl/testdata/*/ws/" + sp)

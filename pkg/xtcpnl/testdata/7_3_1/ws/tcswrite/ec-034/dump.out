@@ -1,0 +1,2 @@
+qdisc cbs 1: root refcnt 2 hicredit 30 locredit -1470 sendslope -980000 idleslope 20000 offload 0 
+qdisc pfifo 0: parent 1: limit 1000p

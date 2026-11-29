@@ -499,7 +499,7 @@ func fqPriomap(r *runner, args []string, prio *xtcpnl.TcPrioQopt, dup bool) ([]s
 		return nil, r.incomplete()
 	}
 	args = args[1:]
-	if args[0] != "priomap" {
+	if args[0] != wordPriomap {
 		r.errf("\"priomap\" expected\n")
 		return nil, errKindParse
 	}

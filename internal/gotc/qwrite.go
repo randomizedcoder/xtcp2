@@ -63,12 +63,25 @@ var qoptParsers = map[string]kindParser{
 	xtcpnl.TcKindNetem:         parseNetemQopt,
 	xtcpnl.TcKindIngress:       parseIngressQopt,
 	xtcpnl.TcKindClsact:        parseClsactQopt,
+	xtcpnl.TcKindDrr:           parseDrrQopt,
+	xtcpnl.TcKindQfq:           parseQfqQopt,
+	xtcpnl.TcKindMultiq:        parseMultiqQopt,
+	xtcpnl.TcKindCbs:           parseCbsQopt,
+	xtcpnl.TcKindEtf:           parseEtfQopt,
+	xtcpnl.TcKindHfsc:          parseHfscQopt,
+	xtcpnl.TcKindEts:           parseEtsQopt,
+	xtcpnl.TcKindMqprio:        parseMqprioQopt,
+	xtcpnl.TcKindTaprio:        parseTaprioQopt,
 }
 
 // coptParsers are the parse_copts gotc clones. A kind whose qdisc_util has
 // a parse_copt (printCopt stands for it) but is not here is refused.
 var coptParsers = map[string]kindParser{
-	xtcpnl.TcKindHtb: parseHtbCopt,
+	xtcpnl.TcKindHtb:  parseHtbCopt,
+	xtcpnl.TcKindDrr:  parseDrrCopt,
+	xtcpnl.TcKindQfq:  parseQfqCopt,
+	xtcpnl.TcKindHfsc: parseHfscCopt,
+	xtcpnl.TcKindEts:  parseEtsCopt,
 }
 
 // Words the kind parsers take more than twice.

@@ -217,6 +217,19 @@ func (w *TcWrite) putStab(ab *AttrBuilder) error {
 	return ab.EndNest(m)
 }
 
+// BeginNestData is an attribute carrying data whose rta_len EndNest later
+// stretches over every attribute after it, to the cursor. q_mqprio sends
+// TCA_OPTIONS this way: addattr_l of tc_mqprio_qopt, then
+// tail->rta_len = NLMSG_TAIL(n) - tail (tc/q_mqprio.c:216,251), so the
+// 82-byte struct counts as its aligned 84 even with nothing after it.
+func (a *AttrBuilder) BeginNestData(atype uint16, data []byte) (NestMark, error) {
+	start := a.n
+	if err := a.PutBytes(atype, data); err != nil {
+		return NestMark{}, err
+	}
+	return NestMark{off: start}, nil
+}
+
 // NestCompat is an open addattr_nest_compat: the outer attribute holding a
 // struct, and the empty nest after it.
 type NestCompat struct {

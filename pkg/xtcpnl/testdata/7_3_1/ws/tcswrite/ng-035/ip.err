@@ -1,0 +1,2 @@
+etf: illegal value for "clockid": "BOGUS".
+It must be a valid SYS-V id (i.e. CLOCK_TAI)

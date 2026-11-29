@@ -1,0 +1,21 @@
+HFSC: What is "bogus" ?
+Usage: ... hfsc [ [ rt SC ] [ ls SC ] | [ sc SC ] ] [ ul SC ]
+
+SC := [ [ m1 BPS ] d SEC ] m2 BPS
+
+ m1 : slope of first segment
+ d  : x-coordinate of intersection
+ m2 : slope of second segment
+
+Alternative format:
+
+SC := [ [ umax BYTE ] dmax SEC ] rate BPS
+
+ umax : maximum unit of work
+ dmax : maximum delay
+ rate : rate
+
+Remarks:
+ - at least one of 'rt', 'ls' or 'sc' must be specified
+ - 'ul' can only be specified with 'ls' or 'sc'
+
