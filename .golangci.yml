@@ -31,6 +31,7 @@ run:
     - capture
     - dest_file
     - goip_write
+    - gotc_write
     - treatment
 
 formatters:
@@ -297,6 +298,13 @@ linters:
       # exactly what the thundering-herd design needs (see
       # docs/design-jitter-and-backoff.md). crypto/rand would be wrong here.
       - path: "pkg/misc/timing\\.go"
+        linters:
+          - gosec
+        text: "G404"
+      # gosec G404 (math/rand) in the ipfeed fixture generator: the random24
+      # shape must be reproducible from -seed; test data, not secrets.
+      # nix/checks/go-sec.nix carries the same scoped rule.
+      - path: "tools/ipfeed-fixture/main\\.go"
         linters:
           - gosec
         text: "G404"
