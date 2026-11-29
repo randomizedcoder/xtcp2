@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -262,5 +263,101 @@ func TestCDoubleToU8(t *testing.T) {
 				t.Errorf("cDoubleToU8(%v) = %d, want %d", tc.in, got, tc.expected)
 			}
 		})
+	}
+}
+
+// TestCSscanfDouble is sscanf(s, "%lg", &d) == 1 against glibc (each
+// expected value was printed by a C probe on the host): a prefix that
+// stops short of a complete number fails, unlike strtod (PR 362 review).
+func TestCSscanfDouble(t *testing.T) {
+	inf, nan := math.Inf(1), math.NaN()
+	tests := []struct {
+		description string
+		in          string
+		expected    float64
+		ok          bool
+	}{
+		{"positive: decimal", "0.02", 0.02, true},
+		{"positive: trailing junk after a complete number", "0.02junk", 0.02, true},
+		{"positive: exponent", "1e+5", 1e5, true},
+		{"positive: exponent then junk", "1e5x", 1e5, true},
+		{"positive: hex float", "0X1P-2", 0.25, true},
+		{"positive: hex without exponent stops at g", "0x1g", 1, true},
+		{"positive: leading space", " 1", 1, true},
+		{"boundary: trailing dot", "1.", 1, true},
+		{"boundary: leading dot", ".5", 0.5, true},
+		{"corner: inf then junk", "infx", inf, true},
+		{"corner: infinity", "infinity", inf, true},
+		{"corner: -inf", "-inf", math.Inf(-1), true},
+		{"corner: nan", "nan", nan, true},
+		{"corner: nan(chars)", "nan(1)", nan, true},
+		{"negative: bare exponent", "1e", 0, false},
+		{"negative: exponent sign only", "1e+", 0, false},
+		{"negative: exponent minus only", "1e-", 0, false},
+		{"negative: doubled e", "1ee", 0, false},
+		{"negative: 0x alone", "0x", 0, false},
+		{"negative: hex exponent missing", "0x1p", 0, false},
+		{"negative: hex exponent sign only", "0x1p+", 0, false},
+		{"negative: hex with no digits", "0x.p1", 0, false},
+		{"negative: partial infinity", "infin", 0, false},
+		{"negative: partial inf", "in", 0, false},
+		{"negative: partial nan", "na", 0, false},
+		{"negative: unclosed nan(", "nan(1", 0, false},
+		{"negative: dot alone", ".", 0, false},
+		{"negative: sign alone", "-", 0, false},
+		{"negative: empty", "", 0, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			got, ok := cSscanfDouble(tc.in)
+			same := got == tc.expected || math.IsNaN(got) && math.IsNaN(tc.expected)
+			if ok != tc.ok || (ok && !same) {
+				t.Errorf("cSscanfDouble(%q) = %v, %v; want %v, %v", tc.in, got, ok, tc.expected, tc.ok)
+			}
+		})
+	}
+}
+
+// TestRedProbabilityScanf holds red, gred and choke to tc's refusal of an
+// incomplete probability (sscanf "%lg" fails), and its acceptance of a
+// complete one followed by junk (PR 362 review).
+func TestRedProbabilityScanf(t *testing.T) {
+	kinds := []struct {
+		name  string
+		parse kindParser
+		base  string
+	}{
+		{"red", parseRedQopt, "limit 400k avpkt 1000 bandwidth 10Mbit"},
+		{"gred", parseGredQopt, "limit 60k min 15k max 45k avpkt 1000 bandwidth 10Mbit vq 1"},
+		{"choke", parseChokeQopt, "limit 1000 bandwidth 10Mbit"},
+	}
+	tests := []struct {
+		description string
+		prob        string
+		expected    string // "" for success, else tc's stderr
+	}{
+		{"negative: bare exponent", "1e", "Illegal \"probability\"\n"},
+		{"negative: hex exponent sign only", "0x1p+", "Illegal \"probability\"\n"},
+		{"negative: partial infinity", "infin", "Illegal \"probability\"\n"},
+		{"positive: trailing junk is accepted", "0.02junk", ""},
+	}
+	for _, k := range kinds {
+		for _, tc := range tests {
+			t.Run(k.name+"/"+tc.description, func(t *testing.T) {
+				var stderr bytes.Buffer
+				r := &runner{stderr: &stderr, core: tcCore{clockFactor: 1, tickInUsec: 1}}
+				_, err := k.parse(r, append(strings.Fields(k.base), "probability", tc.prob), "")
+				got := stderr.String()
+				if tc.expected == "" {
+					if err != nil {
+						t.Fatalf("err %v, stderr %q; want success", err, got)
+					}
+					return
+				}
+				if !errors.Is(err, errKindParse) || got != tc.expected {
+					t.Fatalf("err %v, stderr %q; want errKindParse and %q", err, got, tc.expected)
+				}
+			})
+		}
 	}
 }

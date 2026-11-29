@@ -72,11 +72,98 @@ func (r *runner) redEvalIdleDamping(wlog int, avpkt, bps uint32, sbuf *redStab) 
 	return clog
 }
 
-// cSscanfDouble is sscanf(s, "%lg", &d) == 1.
+// cSscanfDouble is sscanf(s, "%lg", &d) == 1. Unlike strtod, glibc's
+// scanf consumes the longest prefix that could still become a number and
+// never backs up, so a prefix that stops short of a complete number fails:
+// "1e", "1e+", "0x", "0x1p", "in", "infin", "nan(1". A complete number
+// followed by other characters ("0.02junk", "infx", "0x1g") converts.
 func cSscanfDouble(s string) (float64, bool) {
-	v, rest, _ := cStrtod(s)
-	return v, rest != s
+	s = strings.TrimLeft(s, " \t\n\v\f\r")
+	n, ok := scanfFloatPrefix(s)
+	if !ok {
+		return 0, false
+	}
+	v, _, _ := cStrtod(s[:n])
+	return v, true
 }
+
+// scanfFloatPrefix is the length scanf's %lg consumes from s, and whether
+// those characters are a complete floating-point number.
+func scanfFloatPrefix(s string) (int, bool) {
+	i := 0
+	if i < len(s) && (s[i] == '+' || s[i] == '-') {
+		i++
+	}
+	if i < len(s) && (s[i]|0x20 == 'i' || s[i]|0x20 == 'n') {
+		return scanfFloatWord(s, i)
+	}
+	digit, exp := isDecDigit, byte('e')
+	if i+1 < len(s) && s[i] == '0' && s[i+1]|0x20 == 'x' {
+		i += 2
+		digit, exp = isHexDigit, 'p'
+	}
+	nd := 0
+	for i < len(s) && digit(s[i]) {
+		i, nd = i+1, nd+1
+	}
+	if i < len(s) && s[i] == '.' {
+		i++
+		for i < len(s) && digit(s[i]) {
+			i, nd = i+1, nd+1
+		}
+	}
+	if nd == 0 {
+		return i, false
+	}
+	if i < len(s) && s[i]|0x20 == exp {
+		i++
+		if i < len(s) && (s[i] == '+' || s[i] == '-') {
+			i++
+		}
+		ne := 0
+		for i < len(s) && isDecDigit(s[i]) {
+			i, ne = i+1, ne+1
+		}
+		if ne == 0 {
+			return i, false
+		}
+	}
+	return i, true
+}
+
+// scanfFloatWord is scanfFloatPrefix for "inf", "infinity", "nan" and
+// "nan(chars)", starting at s[i].
+func scanfFloatWord(s string, i int) (int, bool) {
+	word := "nan"
+	if s[i]|0x20 == 'i' {
+		word = "infinity"
+	}
+	k := 0
+	for k < len(word) && i+k < len(s) && s[i+k]|0x20 == word[k] {
+		k++
+	}
+	i += k
+	switch {
+	case word == "infinity":
+		return i, k == 3 || k == 8
+	case k < 3:
+		return i, false
+	case i < len(s) && s[i] == '(':
+		i++
+		for i < len(s) && (isDecDigit(s[i]) || s[i]|0x20 >= 'a' && s[i]|0x20 <= 'z' || s[i] == '_') {
+			i++
+		}
+		if i < len(s) && s[i] == ')' {
+			return i + 1, true
+		}
+		return i, false
+	}
+	return i, true
+}
+
+func isDecDigit(c byte) bool { return c >= '0' && c <= '9' }
+
+func isHexDigit(c byte) bool { return isDecDigit(c) || c|0x20 >= 'a' && c|0x20 <= 'f' }
 
 // redBandwidth is the parsers' bandwidth: a '%' is get_percent_rate, else
 // get_rate (32-bit, W16).
