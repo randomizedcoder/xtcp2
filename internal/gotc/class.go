@@ -74,7 +74,7 @@ func (r *runner) classList(args []string) error {
 		a := args[0]
 		var err error
 		switch {
-		case a == wordDev, a == wordQdisc, a == "classid":
+		case a == wordDev, a == wordQdisc, a == wordClassid:
 			args, err = r.classArg(f, &dev, a, args)
 		case a == wordRoot:
 			if parent != 0 {
@@ -150,7 +150,7 @@ func (r *runner) classArg(f *classFilter, dev *string, a string, args []string) 
 		f.qdisc = h
 	default:
 		if f.classid != 0 {
-			return args, r.duparg("classid", v)
+			return args, r.duparg(wordClassid, v)
 		}
 		h, ok := tcClassid(v)
 		if !ok {
@@ -196,11 +196,7 @@ func (r *runner) printClass(m Msg) (int, error) {
 		r.errf("print_class: NULL kind\n")
 		return -1, nil
 	}
-	q, err := qdiscKind(ti.Kind)
-	if err != nil {
-		return 0, err
-	}
-	return 0, r.printClassBody(m, &ti, q)
+	return 0, r.printClassBody(m, &ti, qdiscKind(ti.Kind))
 }
 
 func (r *runner) printClassBody(m Msg, ti *xtcpnl.TcInfo, q *qdiscUtil) error {
@@ -224,7 +220,7 @@ func (r *runner) printClassBody(m Msg, ti *xtcpnl.TcInfo, q *qdiscUtil) error {
 		o.boolean(printAny, wordRoot, "root ", true)
 	} else {
 		p := r.classidUnder(t.Parent)
-		o.str(printAny, colorNone, "parent", "parent "+p+" ", p)
+		o.str(printAny, colorNone, wordParent, "parent "+p+" ", p)
 	}
 	if t.Info != 0 {
 		o.hex0x(printAny, "leaf", "leaf "+u32hex(t.Info>>16)+": ", uint64(t.Info>>16))
@@ -232,6 +228,9 @@ func (r *runner) printClassBody(m Msg, ti *xtcpnl.TcInfo, q *qdiscUtil) error {
 	if hasAttr(ti.Attrs, xtcpnl.TcaOptions) {
 		if q.printCopt != nil {
 			q.printCopt(r, q, ti.Options, true)
+			if err := r.takeKindErr(); err != nil {
+				return err
+			}
 		} else {
 			r.errf("[cannot parse class parameters]")
 		}
@@ -253,6 +252,9 @@ func (r *runner) printClassBody(m Msg, ti *xtcpnl.TcInfo, q *qdiscUtil) error {
 		}
 		if hasX && q.printXstats != nil {
 			q.printXstats(r, xs)
+			if err := r.takeKindErr(); err != nil {
+				return err
+			}
 			o.fp("\n")
 		}
 		o.closeObject()
@@ -341,14 +343,14 @@ func (r *runner) graphNodeShow(buf *strings.Builder, cls *graphNode) {
 		buf.WriteString(" " + kind + " ")
 		o.raw(buf.String())
 		buf.Reset()
-		q, err := qdiscKind(kind)
-		if err != nil {
-			r.cf.err, q = err, nil
-		}
-		if q != nil && q.printCopt != nil {
+		q := qdiscKind(kind)
+		if q.printCopt != nil {
 			q.printCopt(r, q, tb.Bytes(xtcpnl.TcaOptions), tb.Has(xtcpnl.TcaOptions))
+			if err := r.takeKindErr(); err != nil && r.cf.err == nil {
+				r.cf.err = err
+			}
 		}
-		if q != nil && r.stats > 0 {
+		if r.stats > 0 {
 			r.graphStats(buf, cls, q, id, tb)
 		}
 	}

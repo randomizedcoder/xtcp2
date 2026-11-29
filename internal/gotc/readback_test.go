@@ -14,24 +14,40 @@ import (
 // The tdc corpus's verify readbacks are tc's own oracle: each row of
 // pkg/xtcpnl/testdata/*/ws/tdc ran a tc command, then a readback whose
 // nlmon capture is netlink_route_verify.pcap and whose stdout is
-// verify.out. A readback that is a `tc qdisc` or `tc class` show must
-// render to verify.out byte for byte; one whose dump holds a kind gotc does
-// not print is refused, and counted by kind.
+// verify.out. A readback that is a `tc qdisc`, `tc class`, `tc filter` or
+// `tc chain` read must render to verify.out byte for byte; one whose dump
+// holds a kind gotc does not print is refused, and counted by kind.
 
 const tdcGlob = "../../pkg/xtcpnl/testdata/*/ws/tdc"
 
 // readbackSkips pins how many readbacks each out-of-slice kind takes away,
 // so a decoder that starts (or stops) refusing one shows.
-var readbackSkips = map[string]int{
-	"cake": 19, "cake_mq": 22, "cbs": 10, "choke": 7, "codel": 13, "drr": 13, "dualpi2": 14, "etf": 4,
-	"ets": 33, "fq_pie": 2, "gred": 6, "hfsc": 10, "hhf": 14, "mqprio": 2, "multiq": 3, "pie": 1,
-	"plug": 7, "qfq": 10, "red": 10, "sfb": 13, "skbprio": 4, "taprio": 8,
+var readbackSkips = map[string]int{}
+
+// readbackRendered pins how many readbacks render exactly: 216 qdisc and
+// class shows, 273 filter and chain shows and gets, and 398 `tc actions`
+// lists and gets (increment 12's 887), then increment 13's 138: 5 bpf
+// filter shows and 133 readbacks holding pedit, tunnel_key, ife, ct, gate
+// or bpf, in filters and in `tc actions`. None is eBPF. Increment 15's
+// nine kinds add 89 (two of them taprio under -d with a size table); 4
+// more readbacks of those kinds also hold plug, and are now plug's.
+// Increment 16's thirteen kinds add the 136 they refused, so none is.
+const readbackRendered = 1250
+
+// kindRefused is a refusal by name: a qdisc kind is its bare name, the
+// filter path's are prefixed (filter:, action:, ematch:).
+var kindRefused = regexp.MustCompile(`not implemented: (?:(qdisc|filter|action) kind|(ematch)) "([^"]+)"`)
+
+// refusedKey is a kindRefused match's readbackSkips key.
+func refusedKey(m []string) string {
+	switch {
+	case m[1] == "qdisc":
+		return m[3]
+	case m[2] != "":
+		return m[2] + ":" + m[3]
+	}
+	return m[1] + ":" + m[3]
 }
-
-// readbackRendered pins how many readbacks render exactly.
-const readbackRendered = 216
-
-var kindRefused = regexp.MustCompile(`not implemented: qdisc kind "([^"]+)"`)
 
 type tdcRow struct {
 	ID       string `json:"id"`
@@ -42,7 +58,8 @@ type tdcRow struct {
 }
 
 // tcShowObject is the object word of a tc command line, after its
-// options: "qdisc" or "class" for the readbacks gotc renders.
+// options: qdisc, class, filter, chain or actions (by prefix, as tc
+// matches it) for the readbacks gotc renders.
 func tcShowObject(args []string) string {
 	for _, a := range args {
 		if !strings.HasPrefix(a, "-") {
@@ -94,7 +111,8 @@ func TestGotcReadbacks(t *testing.T) {
 		if len(args) < 2 || args[0] != "tc" || strings.ContainsAny(cmd, "|;&<>") {
 			continue
 		}
-		if obj := tcShowObject(args[1:]); obj != "qdisc" && obj != "class" {
+		if obj := tcShowObject(args[1:]); obj != "qdisc" && obj != "class" && obj != "filter" && obj != "chain" &&
+			!matches(obj, "actions") {
 			continue
 		}
 		src, err := NewReplaySource(filepath.Join(dir, "netlink_route_verify.pcap"))
@@ -104,7 +122,7 @@ func TestGotcReadbacks(t *testing.T) {
 		var out, errb bytes.Buffer
 		run(config{src: src, sys: testSys(t, dir)}, args[1:], &out, &errb)
 		if m := kindRefused.FindStringSubmatch(errb.String()); m != nil {
-			skips[m[1]]++
+			skips[refusedKey(m)]++
 			continue
 		}
 		want := readFile(t, filepath.Join(dir, "verify.out"))

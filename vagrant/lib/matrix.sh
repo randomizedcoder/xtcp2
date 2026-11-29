@@ -31,10 +31,16 @@ xtcp2_matrix_defaults() {
   : "${XTCP2_EXPECT:=CONFIRMED}"
   : "${XTCP2_DEST:=tcp}"
   : "${XTCP2_ENRICH:=none}"
+  : "${XTCP2_NOFILE:=default}"
+  : "${XTCP2_CPUS:=0}"
+  : "${XTCP2_PPROF:=0}"
+  : "${XTCP2_MAX_RECORDS:=0}"
+  : "${XTCP2_SINK_IP:=}"
+  : "${XTCP2_TCP_WRITE_TIMEOUT:=}"
   # The Vagrantfile reads these from ITS environment (a child of this shell),
   # so they must be exported — a scenario-level default (`: "${XTCP2_AUTH:=raw}"`)
   # without export reaches the provisioner as the off row.
-  export XTCP2_MODE XTCP2_AUTH XTCP2_CAPS XTCP2_ATTACKER XTCP2_DEST XTCP2_ENRICH
+  export XTCP2_MODE XTCP2_AUTH XTCP2_CAPS XTCP2_ATTACKER XTCP2_DEST XTCP2_ENRICH XTCP2_NOFILE XTCP2_CPUS XTCP2_PPROF XTCP2_MAX_RECORDS XTCP2_SINK_IP XTCP2_TCP_WRITE_TIMEOUT
 
   case "$XTCP2_MODE" in
     host | bridge) ;;
@@ -60,12 +66,30 @@ xtcp2_matrix_defaults() {
     none | asn) ;;
     *) xtcp2_die "XTCP2_ENRICH='$XTCP2_ENRICH' (want none|asn)" ;;
   esac
+  case "$XTCP2_NOFILE" in
+    default) ;;
+    *[!0-9]*) xtcp2_die "XTCP2_NOFILE='$XTCP2_NOFILE' (want default or an integer)" ;;
+    "") xtcp2_die "XTCP2_NOFILE='$XTCP2_NOFILE' (want default or an integer)" ;;
+    0 | 1) xtcp2_die "XTCP2_NOFILE='$XTCP2_NOFILE' (want >= 2: the daemon needs FDs to serve anything)" ;;
+  esac
+  case "$XTCP2_CPUS" in
+    0) ;;
+    *[!0-9]* | "") xtcp2_die "XTCP2_CPUS='$XTCP2_CPUS' (want 0 = unlimited or an integer number of CPUs)" ;;
+  esac
+  case "$XTCP2_PPROF" in
+    0 | 1) ;;
+    *) xtcp2_die "XTCP2_PPROF='$XTCP2_PPROF' (want 0 or 1)" ;;
+  esac
+  case "$XTCP2_MAX_RECORDS" in
+    0) ;;
+    *[!0-9]* | "") xtcp2_die "XTCP2_MAX_RECORDS='$XTCP2_MAX_RECORDS' (want 0 = the daemon default, or an integer record budget)" ;;
+  esac
   case "$XTCP2_EXPECT" in
     BLOCKED | MITIGATED | CONFIRMED | NA) ;;
     *) xtcp2_die "XTCP2_EXPECT='$XTCP2_EXPECT' (want BLOCKED|MITIGATED|CONFIRMED|NA)" ;;
   esac
 
-  echo "rt: matrix MODE=$XTCP2_MODE AUTH=$XTCP2_AUTH CAPS=$XTCP2_CAPS ATTACKER=$XTCP2_ATTACKER DEST=$XTCP2_DEST ENRICH=$XTCP2_ENRICH EXPECT=$XTCP2_EXPECT"
+  echo "rt: matrix MODE=$XTCP2_MODE AUTH=$XTCP2_AUTH CAPS=$XTCP2_CAPS ATTACKER=$XTCP2_ATTACKER DEST=$XTCP2_DEST ENRICH=$XTCP2_ENRICH NOFILE=$XTCP2_NOFILE CPUS=$XTCP2_CPUS PPROF=$XTCP2_PPROF MAX_RECORDS=$XTCP2_MAX_RECORDS SINK_IP=$XTCP2_SINK_IP TCP_WRITE_TIMEOUT=$XTCP2_TCP_WRITE_TIMEOUT EXPECT=$XTCP2_EXPECT"
 }
 
 # The co-tenant vantage: the docker0 gateway in the victim VM's host netns.

@@ -13,7 +13,10 @@ import (
 )
 
 // corpusRows is how many rows each space holds (V002).
-var corpusRows = map[string]int{"tcqdisc": 142, "tcclass": 82}
+var corpusRows = map[string]int{
+	"tcqdisc": 142, "tcclass": 82, "tcfilter": 159, "tcflower": 97, "tcaction": 138, "tcaction2": 105,
+	"tcsched": 87, "tcaqm": 132,
+}
 
 // corpusKnown are the rows gotc cannot match byte for byte, each with the
 // reason, so the rest are held exactly.
@@ -26,7 +29,24 @@ var corpusKnown = map[string]string{
 
 // corpusWrites are the write rows 9C recorded so none could pass as a
 // read: gotc refuses each, exit 255, sending nothing.
-var corpusWrites = map[string]bool{"tcqdisc/ng-018": true, "tcclass/ng-011": true}
+// corpusRefused are the rows gotc refuses, exit 255, naming what: a
+// flower get with match keys.
+var corpusRefused = map[string]string{
+	// FL21: tc parses get's match keys, sends them, then fails on the
+	// words left; gotc refuses the key.
+	"tcflower/ng-004": "not implemented: flower ip_proto in a get",
+}
+
+// qwriteSent are the corpusWrites rows the gotc_write build sends and
+// matches (17W).
+var qwriteSent = map[string]bool{"tcqdisc/ng-018": true, "tcclass/ng-011": true}
+
+var corpusWrites = map[string]bool{
+	"tcqdisc/ng-018": true, "tcclass/ng-011": true, "tcfilter/ng-024": true, "tcflower/ng-009": true,
+	"tcaction/ng-006": true, "tcaction2/ng-007": true,
+	"tcsched/ng-001": true, "tcsched/ng-002": true, "tcsched/ng-003": true, "tcsched/ng-004": true,
+	"tcaqm/ng-001": true, "tcaqm/ng-002": true, "tcaqm/ng-003": true,
+}
 
 // pschedRow is the one row that reads the workbench's /proc/net/psched
 // beside its capture; pschedContent is what it read, loaded before any
@@ -34,6 +54,26 @@ var corpusWrites = map[string]bool{"tcqdisc/ng-018": true, "tcclass/ng-011": tru
 const pschedRow = "../../pkg/xtcpnl/testdata/7_3_1/ws/tcqdisc/pw-001/psched.out"
 
 var pschedContent string
+
+// shareDir holds the workbench tc's CONF_USR_DIR files (iproute2 7.2.0's
+// share/iproute2), as an absolute path taken before any row's Chdir.
+var shareDir = func() string {
+	d, err := filepath.Abs(filepath.Join("testdata", "share-iproute2"))
+	if err != nil {
+		panic(err)
+	}
+	return d
+}()
+
+// tcLibTestDir holds the workbench tc's LIBDIR/tc *.dist files, as an
+// absolute path taken before any row's Chdir.
+var tcLibTestDir = func() string {
+	d, err := filepath.Abs(filepath.Join("testdata", "tc-lib"))
+	if err != nil {
+		panic(err)
+	}
+	return d
+}()
 
 type cmdJSON struct {
 	ID     string `json:"id"`
@@ -95,6 +135,54 @@ func testSys(t *testing.T, rowDir string) sysFS {
 			t.Fatal(err)
 		}
 	}
+	// tc's CONF_USR_DIR files: the workbench tc's ematch_map and rt_realms.
+	if err := os.MkdirAll(filepath.Join(root, confUsrDirCst), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rt, err := os.OpenRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := rt.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	for _, name := range []string{ematchMapName, "rt_realms"} {
+		b, err := os.ReadFile(filepath.Join(shareDir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := rt.WriteFile(strings.TrimPrefix(confUsrDirCst, "/")+"/"+name, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// tc's LIBDIR/tc distribution tables (netem's get_distribution), the
+	// workbench iproute2 7.2.0's, at gotc's default tcLibDir.
+	dists, err := filepath.Glob(filepath.Join(tcLibTestDir, "*.dist"))
+	if err != nil || len(dists) == 0 {
+		t.Fatalf("no tc-lib dist files: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "usr", "lib", "tc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range dists {
+		b, err := os.ReadFile(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := rt.WriteFile("usr/lib/tc/"+filepath.Base(d), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The workbench's dummy d0 has no speed: its sysfs file opens and
+	// reads EINVAL, which read_prop's fgets reports as unknown (W9).
+	if err := os.MkdirAll(filepath.Join(root, "sys", "class", "net", "d0"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.WriteFile("sys/class/net/d0/speed", nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	return sysFS{root: root, usrDir: confUsrDirCst}
 }
 
@@ -142,11 +230,18 @@ func TestGotcCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	more, err := filepath.Glob("../../pkg/xtcpnl/testdata/*/ws/tcclass")
-	if err != nil {
-		t.Fatal(err)
+	spaces := []string{"tcclass", "tcfilter", "tcflower", "tcaction", "tcaction2", "tcsched", "tcaqm"}
+	if writesBuilt {
+		spaces = append(spaces, "tcqwrite")
+		corpusRows["tcqwrite"] = 125
 	}
-	bases = append(bases, more...)
+	for _, sp := range spaces {
+		more, err := filepath.Glob("../../pkg/xtcpnl/testdata/*/ws/" + sp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bases = append(bases, more...)
+	}
 	pschedContent = readFile(t, pschedRow)
 	if len(bases) == 0 {
 		t.Fatal("no tc ws corpus")
@@ -172,9 +267,15 @@ func TestGotcCorpus(t *testing.T) {
 			perBase[filepath.Base(base)]++
 			t.Run(c.ID, func(t *testing.T) {
 				got, want := corpusRow(t, dir, c)
-				if corpusWrites[c.ID] {
+				if corpusWrites[c.ID] && (!writesBuilt || !qwriteSent[c.ID]) {
 					if got.rc != 255 || !strings.Contains(got.stderr, "not implemented") || got.stdout != "" {
 						t.Fatalf("write row not refused: %#v", got)
+					}
+					return
+				}
+				if what, ok := corpusRefused[c.ID]; ok {
+					if got.rc != 255 || !strings.Contains(got.stderr, what) {
+						t.Fatalf("row not refused for %s: %#v", what, got)
 					}
 					return
 				}

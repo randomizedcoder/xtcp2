@@ -120,7 +120,7 @@ let
     # The production flavor, so the golden capture records what the fleet runs.
     goldenXtcp2Package = binaries.xtcp2-s3parquet-enrich;
     goldenTool = binaries.xtcp2-golden;
-    inherit rdmaCaptureManifest;
+    inherit rdmaCaptureManifest ernic;
   };
 
   # Static analysis + audit checks
@@ -189,9 +189,17 @@ let
       xtcp2ctl
       sockfill
       ipfeed-fixture
+      slowloris
+      grpcidle
+      grpcstorm
+      arppoison
       ;
     inherit (containers) oci-xtcp2 oci-xtcp2-tcp-stress;
   };
+
+  # rocm-ernic, read once (nix/ernic): the ionic VM checks and the golden
+  # VM's ionic NICs share these store paths.
+  ernic = import ./ernic { inherit pkgs lib rocmErnic; };
 
   # Guest tests that report through the serial console, each built around
   # microvms/mkVmCheck.nix's runner: checks.vm-<name>, run in the build
@@ -205,8 +213,8 @@ let
           inherit pkgs lib nixpkgs;
           artifact = tests.test-linkmonitor-rdma-build;
           monitor = linkmonitorPackages.go-link-monitor;
-          ernicModule = rocmErnic.nixosModules.ernic-guest;
-          ernicRun = rocmErnic.packages.${pkgs.stdenv.hostPlatform.system}.ernic-run;
+          ernicModule = ernic.guestModule;
+          ernicRun = ernic.run;
           inherit rdmaCaptureManifest faults;
         };
     in
@@ -398,6 +406,7 @@ let
       nix build --accept-flake-config \
         "$FLAKE_REF#test-focused-asn-locality" \
         "$FLAKE_REF#test-focused-goip" \
+        "$FLAKE_REF#test-focused-gotc-write" \
         "$FLAKE_REF#test-focused-gordma" \
         "$FLAKE_REF#test-focused-xtcp-enrich" \
         "$FLAKE_REF#test-focused-xtcp-treatment"
@@ -1076,8 +1085,8 @@ in
       demo-linkmonitor-ionic-profiles = import ./microvms/linkmonitor-ionic-demo.nix {
         inherit pkgs lib nixpkgs;
         monitor = linkmonitorPackages.go-link-monitor;
-        ernicModule = rocmErnic.nixosModules.ernic-guest;
-        ernicRun = rocmErnic.packages.${pkgs.stdenv.hostPlatform.system}.ernic-run;
+        ernicModule = ernic.guestModule;
+        ernicRun = ernic.run;
       };
       microvm-x86_64 = microvms.vms.x86_64;
       microvm-x86_64-coverage = microvms.vmsCoverage.x86_64;
@@ -1173,6 +1182,7 @@ in
       test-oci-link-monitor-env = tests.oci-link-monitor-env;
       test-focused-asn-locality = tests.focused.focused-asn-locality;
       test-focused-goip = tests.focused.focused-goip;
+      test-focused-gotc-write = tests.focused.focused-gotc-write;
       test-focused-gordma = tests.focused.focused-gordma;
       test-focused-xtcp-enrich = tests.focused.focused-xtcp-enrich;
       test-focused-xtcp-treatment = tests.focused.focused-xtcp-treatment;

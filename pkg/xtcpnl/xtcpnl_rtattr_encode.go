@@ -312,10 +312,10 @@ func (a *AttrBuilder) EndNest(m NestMark) error {
 // to do that.
 //
 // Message types this package does not model — FamilyHdrLen returns -1, e.g.
-// RTM_GETTFILTER, whose tcmsg no request here builds yet — are not checked.
+// RTM_GETDCB, whose dcbmsg no request here builds yet — are not checked.
 // There is nothing to check against, and refusing them would block every
-// family added later. RTM_GETRULE and then RTM_GETQDISC used to be the
-// example in this sentence and are now modeled; when the next family lands,
+// family added later. RTM_GETRULE, RTM_GETQDISC, RTM_GETTFILTER and then
+// RTM_GETACTION used to be the example in this sentence and are now modeled; when the next family lands,
 // move the example rather than deleting it, because an unchecked type is the
 // interesting case, not a footnote.
 func BuildRequest(msgType, flags uint16, seq uint32, familyHdr, attrs []byte) ([]byte, error) {
@@ -354,6 +354,9 @@ func BuildRequest(msgType, flags uint16, seq uint32, familyHdr, attrs []byte) ([
 // set` and `del` (ip/iptoken.c:173), the only `ip` command that sends it.
 // RTM_NEWNSID is `ip netns set` (set_netns_id_from_name, lib/namespace.c),
 // with no DEL beside it: a namespace's nsid goes when the namespace does.
+// The qdisc and class pairs are tc's: do_qdisc and do_class send
+// RTM_NEWQDISC/RTM_NEWTCLASS for add, change, replace and link, and
+// RTM_DELQDISC/RTM_DELTCLASS for delete (tc/tc_qdisc.c, tc/tc_class.c).
 func IsAdmittedWriteType(msgType uint16) bool {
 	switch msgType {
 	case uint16(unix.RTM_NEWROUTE), uint16(unix.RTM_DELROUTE),
@@ -365,7 +368,9 @@ func IsAdmittedWriteType(msgType uint16) bool {
 		uint16(unix.RTM_NEWADDRLABEL), uint16(unix.RTM_DELADDRLABEL),
 		uint16(unix.RTM_SETNEIGHTBL), uint16(unix.RTM_SETSTATS),
 		uint16(unix.RTM_NEWLINKPROP), uint16(unix.RTM_DELLINKPROP),
-		uint16(unix.RTM_SETLINK), uint16(unix.RTM_NEWNSID):
+		uint16(unix.RTM_SETLINK), uint16(unix.RTM_NEWNSID),
+		uint16(unix.RTM_NEWQDISC), uint16(unix.RTM_DELQDISC),
+		uint16(unix.RTM_NEWTCLASS), uint16(unix.RTM_DELTCLASS):
 		return true
 	}
 	return false
@@ -456,11 +461,15 @@ func FamilyHdrLen(msgType uint16) int {
 		// so a NETNSA_NSID of 8 against ip's 7 compared clean.
 		return RtGenMsgSizeCst
 	case uint16(unix.RTM_GETQDISC), uint16(unix.RTM_NEWQDISC), uint16(unix.RTM_DELQDISC),
-		uint16(unix.RTM_GETTCLASS), uint16(unix.RTM_NEWTCLASS), uint16(unix.RTM_DELTCLASS):
-		// struct tcmsg, 20: `tc qdisc show` and `tc class show` (gotc). The
-		// filter and chain messages carry it too and stay unmodeled until
-		// gotc sends them.
+		uint16(unix.RTM_GETTCLASS), uint16(unix.RTM_NEWTCLASS), uint16(unix.RTM_DELTCLASS),
+		uint16(unix.RTM_GETTFILTER), uint16(unix.RTM_NEWTFILTER), uint16(unix.RTM_DELTFILTER),
+		uint16(unix.RTM_GETCHAIN), uint16(unix.RTM_NEWCHAIN), uint16(unix.RTM_DELCHAIN):
+		// struct tcmsg, 20: `tc qdisc show`, `tc class show`, and `tc
+		// filter` and `tc chain` show and get (gotc).
 		return TcMsgSizeCst
+	case uint16(unix.RTM_GETACTION), uint16(unix.RTM_NEWACTION), uint16(unix.RTM_DELACTION):
+		// struct tcamsg, 4: `tc actions list` and `get` (gotc).
+		return TcaMsgSizeCst
 	case uint16(unix.NLMSG_DONE), uint16(unix.NLMSG_NOOP), uint16(unix.NLMSG_ERROR):
 		return 0
 	default:

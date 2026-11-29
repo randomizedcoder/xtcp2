@@ -1,7 +1,6 @@
 package gotc
 
 import (
-	"fmt"
 	"math"
 	"strconv"
 )
@@ -12,10 +11,27 @@ import (
 
 // The command words more than one parser tests.
 const (
-	wordDev   = "dev"
-	wordRoot  = "root"
-	wordNone  = "none"
-	wordQdisc = "qdisc"
+	wordDev     = "dev"
+	wordRoot    = "root"
+	wordNone    = "none"
+	wordQdisc   = "qdisc"
+	wordIngress = "ingress"
+	wordEgress  = "egress"
+	wordParent  = "parent"
+	// Words several printers share.
+	wordAction   = "action"
+	wordClassid  = "classid"
+	wordDst      = "dst"
+	wordSrc      = "src"
+	wordDstIP    = "dst_ip"
+	wordSrcIP    = "src_ip"
+	wordDstPort  = "dst_port"
+	wordIPv4     = "ipv4"
+	wordIPv6     = "ipv6"
+	wordMark     = "mark"
+	wordPriority = "priority"
+	wordTCP      = "tcp"
+	wordUDP      = "udp"
 )
 
 // The tc handle values (pkt_sched.h).
@@ -115,7 +131,7 @@ func sprintLinklayer(ll uint8) string {
 	case 2:
 		return "atm"
 	}
-	return "unknown"
+	return wordUnknown
 }
 
 // xmitsize is tc_calc_xmitsize: ((double)rate * tc_core_tick2time(ticks))
@@ -129,20 +145,20 @@ func (r *runner) xmitsize(rate uint64, ticks uint32) uint64 {
 func (c tcCore) tick2time(tick float64) float64 { return tick / c.tickInUsec }
 
 // cDoubleToU64 is C's (__u64) of a double on x86-64: truncation toward
-// zero; out of range (NaN, negative, too big) gives what cvttsd2si does,
-// 0x8000000000000000 for the big ones above 2^63.
+// zero, as gcc emits it. Below 2^63 it goes through cvttsd2si 64-bit
+// signed (so -1 gives 0xffff...ffff, and NaN or <= -2^63 gives
+// 0x8000000000000000). [2^63, 2^64) subtracts 2^63 first, and 2^64 or more
+// (+Inf too) gives 0. Checked against a gcc -O2 probe.
 func cDoubleToU64(v float64) uint64 {
 	switch {
-	case math.IsNaN(v) || v <= -1:
+	case math.IsNaN(v) || v <= -(1<<63):
 		return 0x8000000000000000
-	case v < 0:
-		return 0
 	case v < 1<<63:
-		return uint64(v)
+		return uint64(int64(v))
 	case v < 1<<64:
-		return uint64(v-(1<<63)) + 1<<63
+		return uint64(v)
 	}
-	return 0x8000000000000000
+	return 0
 }
 
 // cDoubleToU32 is C's (unsigned int) of a double on x86-64: through the
@@ -152,9 +168,4 @@ func cDoubleToU32(v float64) uint32 {
 		return 0
 	}
 	return uint32(uint64(int64(v)) & math.MaxUint32)
-}
-
-// errKind names an out-of-slice kind gotc refuses to print.
-func errKind(kind string) error {
-	return fmt.Errorf("%w: qdisc kind %q", errNotImplemented, kind)
 }

@@ -25,6 +25,134 @@ type Options struct {
 	Columns string
 	// KeyColumns pair rows for reporting; DefaultKeyColumns when nil.
 	KeyColumns []string
+	// LossyNetns name the namespaces whose sockets carry deliberate random
+	// loss; in their rows the lossyColumns are not compared, the rest are.
+	// DefaultLossyNetns when nil; empty for none.
+	LossyNetns []string
+	// FaultNetns and FaultEgress pick the rows carrying an emulated NIC's
+	// injected drops: a row in one of FaultNetns, or whose destination
+	// leaves by one of FaultEgress. In them neither the lossyColumns nor the
+	// faultOnlyColumns are compared. DefaultFaultNetns and
+	// DefaultFaultEgress when nil; empty for none.
+	FaultNetns  []string
+	FaultEgress []string
+	// SeqNetns name the namespaces of the one-way sequence flow; in their
+	// rows only the seqColumns are not compared. DefaultSeqNetns when nil;
+	// empty for none.
+	SeqNetns []string
+}
+
+// DefaultLossyNetns are the golden workload's netem pair
+// (nix/microvms/scripts/golden-workload.sh). netem drops and reorders at
+// random, so which of the lossyColumns a bulk transfer leaves nonzero, and
+// the reordering it settles on, differ from run to run. The profile still
+// requires them populated.
+var DefaultLossyNetns = []string{"golden-bulk-a", "golden-bulk-b"}
+
+// DefaultFaultNetns and DefaultFaultEgress are the golden workload's
+// rocm-ernic echo transfers (nix/microvms/golden-ernic.nix): the servers
+// in golden-ernic-b and the root namespace's clients out of ionic0. The
+// emulator drops fixed frame numbers, but which segments those frames
+// carry depends on how data and ACKs interleave, so the counters vary as
+// netem's do. The sequence flow from golden-ernic-c (ionic2) to
+// golden-ernic-d (ionic3) is one-way: every frame ionic2 sends is data, so
+// each drop is one retransmit and its rows are compared.
+var (
+	DefaultFaultNetns  = []string{"golden-ernic-b"}
+	DefaultFaultEgress = []string{"ionic0"}
+)
+
+// DefaultSeqNetns are the one-way sequence flow's namespaces
+// (golden-workload.sh). Its drops and retransmits are exact, so its rows are
+// compared but for the seqColumns.
+var DefaultSeqNetns = []string{"golden-ernic-c", "golden-ernic-d"}
+
+// seqColumns are the sequence rows' columns four captures showed differ.
+// rwnd_limited counts time the receiver's window held the sender back: the
+// server reads into io.Discard as fast as it is scheduled, so whether its
+// window ever closes depends on host load (nonzero in two of four).
+// dsack_dups: under load the sender may retransmit spuriously (a TLP), and
+// the receiver reports the duplicate with a DSACK, so total_retrans reads 13
+// for 12 drops with dsack_dups 1. The guest row seq_retrans checks
+// total_retrans - dsack_dups == 12 exactly; total_retrans stays compared
+// here (nonzero either way).
+var seqColumns = map[string]bool{
+	rwndLimitedColumn: true,
+	dsackDupsColumn:   true,
+}
+
+// faultOnlyColumns are, beyond the lossyColumns, the columns five captures
+// showed differ on fault rows. Only ACKs are dropped on the servers' path,
+// so a server retransmits only after an RTO, in some runs and not others;
+// the clients' retransmits are checked in the VM (ernic_loss).
+var faultOnlyColumns = map[string]bool{
+	"tcp_info_total_retrans": true,
+	"tcp_info_bytes_retrans": true,
+}
+
+// faultColumn reports whether column c is left out of a fault row's
+// comparison.
+func faultColumn(c string) bool { return lossyColumns[c] || faultOnlyColumns[c] }
+
+// exemptions returns, for a row, which of its columns Diff leaves out: the
+// lossyColumns in a LossyNetns row, the faultColumns in a fault row, the
+// seqColumns in a sequence row.
+func exemptions(opts Options) func(Row) func(string) bool {
+	orDefault := func(v, d []string) []string {
+		if v == nil {
+			return d
+		}
+		return v
+	}
+	lossyNetns := orDefault(opts.LossyNetns, DefaultLossyNetns)
+	faultNetns := orDefault(opts.FaultNetns, DefaultFaultNetns)
+	faultEgress := orDefault(opts.FaultEgress, DefaultFaultEgress)
+	seqNetns := orDefault(opts.SeqNetns, DefaultSeqNetns)
+	none := func(string) bool { return false }
+	lossy := func(c string) bool { return lossyColumns[c] }
+	seq := func(c string) bool { return seqColumns[c] }
+	return func(r Row) func(string) bool {
+		switch {
+		case slices.Contains(faultNetns, r[netnsColumn]) || slices.Contains(faultEgress, r[egressColumn]):
+			return faultColumn
+		case slices.Contains(lossyNetns, r[netnsColumn]):
+			return lossy
+		case slices.Contains(seqNetns, r[netnsColumn]):
+			return seq
+		}
+		return none
+	}
+}
+
+// lossyColumns are the columns seen to differ between captures of the
+// netem rows, in strict diffs of five captures. The RTO group moves only
+// when a tail loss ends in a retransmission timeout (net/ipv4/tcp_timer.c:
+// tcp_write_timeout rehashes, tcp_retransmit_timer counts), which one
+// capture in five showed. sk_mem_info_drops moves on a listener when netem
+// drops a SYN-ACK: the retransmitted SYN reaches the request socket,
+// tcp_check_req resends the SYN-ACK, and tcp_v4_rcv counts the segment as
+// a drop on the listener (discard_and_relse). rqueue and the receive
+// memory move when a transfer's last echoed bytes, retransmitted late, are
+// still unread at the poll (one netem and one ionic row in six captures).
+// Every other column of those rows, such as total_retrans or
+// bytes_received, is compared.
+var lossyColumns = map[string]bool{
+	"tcp_info_total_rto":                 true,
+	"tcp_info_total_rto_recoveries":      true,
+	"tcp_info_total_rto_time":            true,
+	"tcp_info_rehash":                    true,
+	dsackDupsColumn:                      true,
+	"tcp_info_reord_seen":                true,
+	rwndLimitedColumn:                    true,
+	"tcp_info_probes":                    true,
+	"tcp_info_delivery_rate_app_limited": true,
+	"inet_diag_msg_retrans":              true,
+	"dctcp_info_alpha":                   true,
+	"sk_mem_info_drops":                  true,
+	"inet_diag_msg_rqueue":               true,
+	"sk_mem_info_rmem_alloc":             true,
+	"sk_mem_info_fwd_alloc":              true,
+	reorderingColumn:                     true,
 }
 
 // Difference is one way a candidate differs from the golden capture: a
@@ -65,10 +193,15 @@ func Diff(golden, candidate []Row, table Table, opts Options) ([]Difference, err
 	if keyCols == nil {
 		keyCols = DefaultKeyColumns
 	}
+	exempt := exemptions(opts)
 	cmp := func(r Row) (key string, cols []string, vals map[string]string) {
 		vals = make(map[string]string, len(r))
+		skip := exempt(r)
 		for c, v := range r {
 			if filter != nil && !filter.MatchString(c) {
+				continue
+			}
+			if skip(c) {
 				continue
 			}
 			vals[c] = compareForm(idx[c], v)

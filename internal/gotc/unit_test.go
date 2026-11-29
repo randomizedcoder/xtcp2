@@ -128,10 +128,12 @@ func TestGotcOptions(t *testing.T) {
 			want{stderr: "Option \"-zz\" is unknown, try \"tc -help\".\n", rc: 255}},
 		{"negative: an unknown object", []string{"bogus"}, nil,
 			want{stderr: "Object \"bogus\" is unknown, try \"tc help\".\n", rc: 255}},
-		{"negative: filter show is refused, no request sent", []string{"filter", "show"}, nil,
-			want{stderr: notImpl + "tc filter\n", rc: 255}},
-		{"negative: actions, monitor, exec and chain are refused", []string{"mon"}, nil,
-			want{stderr: notImpl + "tc monitor\n", rc: 255}},
+		{"negative: actions list with no kind is act_usage, no request sent", []string{"actions", "list"}, nil,
+			want{stderr: actUsageText, rc: 255}},
+		{"negative: a live monitor on a source that cannot subscribe is refused", []string{"mon"}, nil,
+			want{stderr: notImpl + "tc monitor on this source\n", rc: 255}},
+		{"negative: exec is refused", []string{"exec"}, nil,
+			want{stderr: notImpl + "tc exec\n", rc: 255}},
 		{"negative: a qdisc write is refused", []string{"qdisc", "add", "dev", "d0", "root", "fq"}, nil,
 			want{stderr: notImpl + "tc qdisc add\n", rc: 255}},
 		{"negative: a class write is refused", []string{"class", "change"}, nil,
@@ -177,6 +179,10 @@ func TestGotcOptions(t *testing.T) {
 			want{stderr: "Command \"-s\" is unknown, try \"tc qdisc help\".\n", rc: 255}},
 	}
 	for _, tc := range tests {
+		if writesBuilt && strings.Contains(tc.expected.stderr, notImpl+"tc qdisc") ||
+			writesBuilt && strings.Contains(tc.expected.stderr, notImpl+"tc class") {
+			continue // the gotc_write build sends these (qwrite_test.go)
+		}
 		t.Run(tc.description, func(t *testing.T) {
 			t.Parallel()
 			src := &fakeSource{replies: tc.replies}
@@ -257,8 +263,8 @@ func TestGotcBatch(t *testing.T) {
 			want{stderr: "Cannot open file \"" + missing + "\" for reading: No such file or directory\n", rc: 1, reqs: 1}},
 		{"negative: a failed link dump exits 1", []string{"-batch", "-"}, "qdisc help\n", []Reply{rep(nlErr(unix.EPERM))},
 			want{stderr: "RTNETLINK answers: Operation not permitted\nDump terminated\n", rc: 1, reqs: 1}},
-		{"negative: a refused object ends even a -force batch", []string{"-force", "-batch", "-"}, "filter show\nqdisc help\n",
-			[]Reply{links()}, want{stderr: notImpl + "tc filter\n", rc: 255, reqs: 1}},
+		{"negative: a refused object ends even a -force batch", []string{"-force", "-batch", "-"}, "monitor\nqdisc help\n",
+			[]Reply{links()}, want{stderr: notImpl + "tc monitor on this source\n", rc: 255, reqs: 1}},
 		{"boundary: an empty batch", []string{"-batch", "-"}, "", []Reply{links()}, want{reqs: 1}},
 		{"boundary: Command failed counts physical lines", []string{"-batch", "-"}, "\n# c\nqdisc \\\nhelp\nbogus\n",
 			[]Reply{links()}, want{stderr: qdiscUsageText + "Object \"bogus\" is unknown, try \"tc help\".\nCommand failed -:5\n", rc: 1, reqs: 1}},

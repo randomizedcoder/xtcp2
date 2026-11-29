@@ -25,6 +25,12 @@ CAPS="$3"
 ATTACKER_TIER="$4"
 DEST="${5:-tcp}"
 ENRICH="${6:-none}"
+NOFILE="${7:-default}"
+CPUS="${8:-0}"
+PPROF="${9:-0}"
+MAX_RECORDS="${10:-0}"
+SINK_IP="${11:-}"
+TCP_WRITE_TIMEOUT="${12:-}"
 
 die() {
   echo "victim.sh: $*" >&2
@@ -55,6 +61,32 @@ case "$ENRICH" in
   none | asn) ;;
   *) die "invalid XTCP2_ENRICH '$ENRICH' (want none|asn)" ;;
 esac
+case "$NOFILE" in
+  default) ;;
+  "" | *[!0-9]*) die "invalid XTCP2_NOFILE '$NOFILE' (want default or an integer)" ;;
+  0 | 1) die "invalid XTCP2_NOFILE '$NOFILE' (want >= 2)" ;;
+esac
+case "$CPUS" in
+  0) ;;
+  "" | *[!0-9]*) die "invalid XTCP2_CPUS '$CPUS' (want 0 or an integer)" ;;
+esac
+case "$PPROF" in
+  0 | 1) ;;
+  *) die "invalid XTCP2_PPROF '$PPROF' (want 0 or 1)" ;;
+esac
+case "$MAX_RECORDS" in
+  0) ;;
+  "" | *[!0-9]*) die "invalid XTCP2_MAX_RECORDS '$MAX_RECORDS' (want 0 = the daemon default, or an integer record budget)" ;;
+esac
+case "$SINK_IP" in
+  "") ;;
+  *.*.*.*) ;;
+  *) die "invalid XTCP2_SINK_IP '$SINK_IP' (want an IPv4)" ;;
+esac
+case "$TCP_WRITE_TIMEOUT" in
+  "" | 0 | 0s) ;;
+  *[!0-9a-z.]*) die "invalid XTCP2_TCP_WRITE_TIMEOUT '$TCP_WRITE_TIMEOUT' (want a Go duration like 5s or 1m, or empty)" ;;
+esac
 
 HARNESS_DIR=/home/vagrant/xtcp2-redteam
 DAEMON_IMAGE=xtcp2:latest
@@ -71,6 +103,13 @@ docker load <"$HARNESS_DIR/xtcp2-oci.tar.gz"
 [ -f "$HARNESS_DIR/xtcp2-tcp-stress.tar.gz" ] \
   || die "$HARNESS_DIR/xtcp2-tcp-stress.tar.gz missing — run via nix run .#redteam-*"
 docker load <"$HARNESS_DIR/xtcp2-tcp-stress.tar.gz"
+
+# The attacker tools (static ELFs) also unpack on the victim: the co-tenant
+# vantage (rt-4-1/rt-4-2) docker-cp's them into the rt-attacker container.
+if [ -f "$HARNESS_DIR/xtcp2-redteam-attacker-tools.tar" ]; then
+  mkdir -p /opt/xtcp2-redteam
+  tar -xf "$HARNESS_DIR/xtcp2-redteam-attacker-tools.tar" -C /opt/xtcp2-redteam
+fi
 
 # --- catcher ----------------------------------------------------------------
 # socat appends every connection's bytes to records.jsonl. The daemon connects
@@ -183,6 +222,21 @@ case "$MODE" in
     ;;
 esac
 
+# SINK_IP: move the tcp dest off the gateway onto a dedicated docker0 alias —
+# a separate "sibling endpoint on the bridge" (rt-11-5's L2-kill shape: the
+# attacker can ARP-blackhole the sink WITHOUT touching the gateway path the
+# published metrics/gRPC listeners use; poisoning 172.17.0.1 itself takes
+# the docker-proxy replies down with it — measured, probe 2026-11-25).
+# 172.17.99.2 sits far from docker's sequential IPAM (.2, .3, ...) so the
+# alias cannot collide with a container assignment. The catcher stays
+# 0.0.0.0:9999, so it accepts the alias too.
+if [ -n "$SINK_IP" ] && [ "$MODE" = bridge ] && [ "$DEST" = tcp ]; then
+  if ! ip -4 addr show docker0 | grep -q "$SINK_IP/"; then
+    ip addr add "$SINK_IP/16" dev docker0
+  fi
+  DEST_ADDR="$SINK_IP"
+fi
+
 CAP_ARGS=()
 case "$CAPS" in
   # priv: docker's defaults DROP NET_ADMIN/SYS_ADMIN — the §29 prod shape
@@ -289,11 +343,65 @@ if [ "$ENRICH" = asn ]; then
   ENRICH_MOUNTS=(-v /var/lib/xtcp2/asn:/var/lib/xtcp2/asn)
 fi
 
+# --- FD/CPU deploy limits (Phase 4 knees) ------------------------------------
+# NOFILE: default = docker's own (524287 on 24.04 — too wide to walk); an
+# integer pins a walkable FD knee (rt-4-1/rt-11-2). CPUS: 0 = unlimited; an
+# integer sets --cpus (rt-4-8's cgroup-protection variant).
+LIMIT_ARGS=()
+if [ "$NOFILE" != default ]; then
+  LIMIT_ARGS+=(--ulimit "nofile=$NOFILE:$NOFILE")
+fi
+if [ "$CPUS" != 0 ]; then
+  LIMIT_ARGS+=(--cpus "$CPUS")
+fi
+
+# PPROF: 1 = a loopback, token-gated debug listener (pprof) so scenarios can
+# assert goroutine counts (rt-4-3/rt-11-3 leak asserts). Loopback-only and
+# behind the read token in raw/hmac modes — an observability axis, not a
+# surface change: host mode binds the VM's loopback directly, bridge mode
+# publishes 127.0.0.1 only.
+PPROF_ARGS=()
+PPROF_PUBLISH=()
+if [ "$PPROF" = 1 ]; then
+  case "$AUTH" in
+    off)
+      PPROF_ARGS=(-listener "name=debug,serves=debug,address=127.0.0.1:9090,network=tcp,auth=disabled")
+      ;;
+    raw)
+      PPROF_ARGS=(-listener "name=debug,serves=debug,address=:9090,network=tcp,tokenFile=/run/secrets/read")
+      PPROF_PUBLISH=(-p 127.0.0.1:9090:9090)
+      ;;
+    hmac)
+      PPROF_ARGS=(-listener "name=debug,serves=debug,address=:9090,network=tcp,hmacKeyFile=/run/secrets/read")
+      PPROF_PUBLISH=(-p 127.0.0.1:9090:9090)
+      ;;
+  esac
+fi
+
+# MAX_RECORDS: 0 = the daemon's own -maxRecordsPerPoll default (1M); an
+# integer pins a walkable record budget — rt-11-4's degradation-valve half
+# (over the budget, namespaces above their fair share stop asking for
+# TIME_WAIT/SYN_RECV, then are port-sampled: xtcp_poll_degraded_total).
+MAX_RECORDS_ARGS=()
+if [ "$MAX_RECORDS" != 0 ] && [ -n "$MAX_RECORDS" ]; then
+  MAX_RECORDS_ARGS=(-maxRecordsPerPoll "$MAX_RECORDS")
+fi
+
+# TCP_WRITE_TIMEOUT: empty = the daemon's own 30s default; a duration pins
+# the per-write deadline so rt-11-5's fixed variant can watch the deadline
+# bound a wedged route (#345).
+TCP_WRITE_TIMEOUT_ARGS=()
+if [ -n "$TCP_WRITE_TIMEOUT" ] && [ "$TCP_WRITE_TIMEOUT" != 0 ] && [ "$TCP_WRITE_TIMEOUT" != 0s ]; then
+  TCP_WRITE_TIMEOUT_ARGS=(-tcpWriteTimeout "$TCP_WRITE_TIMEOUT")
+fi
+
 docker run -d --name rt-xtcp2 \
   "${NET_ARGS[@]}" \
+  "${PPROF_PUBLISH[@]}" \
   "${CAP_ARGS[@]}" \
   "${SECRET_MOUNTS[@]}" \
   "${ENRICH_MOUNTS[@]}" \
+  "${LIMIT_ARGS[@]}" \
   -v /var/lib/xtcp2:/var/lib/xtcp2 \
   -v /run/netns:/run/netns:ro,rslave \
   -v /run/docker/netns:/run/docker/netns:ro,rslave \
@@ -301,10 +409,13 @@ docker run -d --name rt-xtcp2 \
   -v /sys/fs/cgroup:/sys/fs/cgroup:ro \
   "$DAEMON_IMAGE" \
   "${LISTENER_ARGS[@]}" \
+  "${PPROF_ARGS[@]}" \
   "${DEST_ARGS[@]}" \
   "${ENRICH_ARGS[@]}" \
   -frequency 2s \
   -timeout 1s \
+  "${MAX_RECORDS_ARGS[@]}" \
+  "${TCP_WRITE_TIMEOUT_ARGS[@]}" \
   -hostname rt-victim
 
 # --- RT-11 work population -------------------------------------------------

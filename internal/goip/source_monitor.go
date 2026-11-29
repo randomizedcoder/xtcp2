@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/randomizedcoder/xtcp2/internal/nlmon"
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
@@ -26,12 +27,6 @@ type MonitorConn interface {
 	Listen(fn func(monitorMsg) error) error
 	Close() error
 }
-
-// monitorRecvBufCst is rtnl_listen's buffer.
-const monitorRecvBufCst = 16384
-
-// monitorCmsgBufCst is room for rtnl_listen's one control message, an int.
-const monitorCmsgBufCst = 64
 
 // Subscribe is rtnl_open with the groups, then each rtnl_add_nl_group and,
 // for all-nsid, rtnl_listen_all_nsid. The socket is a new one, as `ip`'s
@@ -105,93 +100,26 @@ func (c *netlinkMonitorConn) Listen(fn func(monitorMsg) error) error {
 	return listenFd(c.fd, c.allNsid, c.errOut, fn)
 }
 
-// listenFd is rtnl_listen: EINTR and EAGAIN are retried, ENOBUFS, the
-// kernel's word for messages dropped on a full queue, is reported and
-// retried, and any other receive error ends the listen.
+// listenFd is nlmon.Listen with each message as a monitorMsg.
 func listenFd(fd int, allNsid bool, errOut io.Writer, fn func(monitorMsg) error) error {
-	buf := make([]byte, monitorRecvBufCst)
-	oob := make([]byte, monitorCmsgBufCst)
-	for {
-		n, oobn, _, _, err := unix.Recvmsg(fd, buf, oob, 0)
-		switch {
-		case errors.Is(err, unix.EINTR), errors.Is(err, unix.EAGAIN):
-			continue
-		case errors.Is(err, unix.ENOBUFS):
-			if _, werr := fmt.Fprintf(errOut, "netlink receive error %s (%d)\n", unix.ENOBUFS.Error(), int(unix.ENOBUFS)); werr != nil {
-				return werr
-			}
-			continue
-		case err != nil:
-			return fmt.Errorf("netlink receive error %w", err)
-		case n == 0:
-			return errors.New("EOF on netlink")
-		}
-		nsid := int32(-1)
-		if allNsid {
-			nsid = listenNsid(oob[:oobn])
-		}
-		if err := monitorDatagram(buf[:n], nsid, fn); err != nil {
-			return err
-		}
-	}
-}
-
-// listenNsid is the netns id a NETLINK_LISTEN_ALL_NSID control message
-// carries, the last one if more came, or -1.
-func listenNsid(oob []byte) int32 {
-	nsid := int32(-1)
-	cmsgs, err := unix.ParseSocketControlMessage(oob)
-	if err != nil {
-		return nsid
-	}
-	for _, cm := range cmsgs {
-		if cm.Header.Level == unix.SOL_NETLINK && cm.Header.Type == unix.NETLINK_LISTEN_ALL_NSID &&
-			len(cm.Data) >= 4 {
-			nsid = int32(xtcpnl.NativeEndian().Uint32(cm.Data[:4]))
-		}
-	}
-	return nsid
-}
-
-// monitorDatagram is rtnl_listen's walk of one datagram: each message to
-// fn, until one's length is under its header or past the datagram.
-func monitorDatagram(b []byte, nsid int32, fn func(monitorMsg) error) error {
-	for len(b) >= xtcpnl.NlMsgHdrSizeCst {
-		var h xtcpnl.NlMsgHdr
-		if _, err := xtcpnl.DeserializeNlMsgHdr(b, &h); err != nil {
-			return err
-		}
-		if h.Len < xtcpnl.NlMsgHdrSizeCst || int(h.Len) > len(b) {
-			return fmt.Errorf("!!!malformed message: len=%d", int32(h.Len))
-		}
-		if err := fn(monitorMsg{hdr: h, body: b[xtcpnl.NlMsgHdrSizeCst:h.Len], nsid: nsid}); err != nil {
-			return err
-		}
-		next := nlmsgAlign(int(h.Len))
-		if next > len(b) {
-			return nil
-		}
-		b = b[next:]
-	}
-	if len(b) != 0 {
-		return fmt.Errorf("!!!Remnant of size %d", len(b))
-	}
-	return nil
+	return nlmon.Listen(fd, nlmon.ListenOpts{AllNsid: allNsid, ErrOut: errOut}, func(m nlmon.Msg) error {
+		return fn(monitorMsg{hdr: m.Hdr, body: m.Body, nsid: m.Nsid})
+	})
 }
 
 // Subscribe on a replay is its capture's notifications, whatever the
 // groups: the capture holds what the kernel sent the subscriber that was
 // running, and nothing in a message says which group it came on.
 func (s *ReplaySource) Subscribe(monitorSub) (MonitorConn, error) {
-	msgs := s.cap.Msgs()
-	return &replayMonitorConn{src: s, msgs: msgs, notes: nlparity.NotificationIndexes(msgs)}, nil
+	msgs := nlmonMsgs(s.cap.Msgs())
+	return &replayMonitorConn{src: s, msgs: msgs, notes: nlmon.Notifications(msgs)}, nil
 }
 
 // replayMonitorConn plays notifications: those from start on, start being
 // past the end of the dump run on it.
 type replayMonitorConn struct {
 	src   *ReplaySource
-	msgs  []nlparity.Msg
+	msgs  []nlmon.Msg
 	notes []int
 	start int
 }
@@ -203,25 +131,9 @@ type replayMonitorConn struct {
 func (c *replayMonitorConn) Dump(request []byte, msgType uint16) ([][]byte, error) {
 	if len(request) >= xtcpnl.NlMsgHdrSizeCst {
 		typ := xtcpnl.NativeEndian().Uint16(request[4:6])
-		c.start = max(c.start, replayDumpEnd(c.msgs, typ))
+		c.start = max(c.start, nlmon.DumpEnd(c.msgs, typ))
 	}
 	return c.src.Dump(request, msgType)
-}
-
-// replayDumpEnd is the index past a recorded dump of typ's NLMSG_DONE, or
-// 0 when the capture has none.
-func replayDumpEnd(msgs []nlparity.Msg, typ uint16) int {
-	req := -1
-	for i := range msgs {
-		h := &msgs[i].Hdr
-		switch {
-		case req < 0 && h.Type == typ && h.Flags&unix.NLM_F_DUMP == unix.NLM_F_DUMP && h.Pid == 0:
-			req = i
-		case req >= 0 && h.Type == unix.NLMSG_DONE && h.Seq == msgs[req].Hdr.Seq:
-			return i + 1
-		}
-	}
-	return 0
 }
 
 // Listen hands each notification from start on to fn, as from a socket
@@ -241,3 +153,12 @@ func (c *replayMonitorConn) Listen(fn func(monitorMsg) error) error {
 
 // Close has nothing to release.
 func (c *replayMonitorConn) Close() error { return nil }
+
+// nlmonMsgs is a capture's messages as nlmon walks them.
+func nlmonMsgs(msgs []nlparity.Msg) []nlmon.Msg {
+	out := make([]nlmon.Msg, len(msgs))
+	for i := range msgs {
+		out[i] = nlmon.Msg{Hdr: msgs[i].Hdr, Body: msgs[i].Body, Nsid: -1}
+	}
+	return out
+}

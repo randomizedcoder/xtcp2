@@ -275,6 +275,21 @@ let
     # (docs/redteam-plan.md rt-7-1..3). Rides the attacker-tools tar into
     # the red-team attacker VM.
     "ipfeed-fixture"
+    # slowloris: holds HTTP connections open with partial, slowly-dripped
+    # requests — the rt-4-2 slowloris shape. Rides the attacker-tools tar.
+    "slowloris"
+    # grpcidle: holds N idle gRPC connections (15-min MaxConnectionIdle on
+    # server) — the rt-11-2 FD-pin shape. Rides the attacker-tools tar.
+    "grpcidle"
+    # grpcstorm: drives authenticated FlatRecords/PollFlatRecords stream
+    # shapes — never-reading streams (rt-11-3 wedge), paced readers (rt-4-4
+    # backpressure), conns×streams storm (rt-4-3), and the oversize
+    # recv-cap probe. Rides the attacker-tools tar.
+    "grpcstorm"
+    # arppoison: sends gratuitous ARP replies claiming the delivery
+    # endpoint's IP for a poison MAC — the rt-11-5 L2 blackhole of the
+    # daemon→sink path. Rides the attacker tools tar.
+    "arppoison"
   ];
   toolBinaries = lib.genAttrs toolBinaryNames (
     name:
@@ -405,6 +420,10 @@ defaultBinaries
     rtnlmon-probe
     sockfill
     ipfeed-fixture
+    slowloris
+    grpcidle
+    grpcstorm
+    arppoison
     ;
 
   # Internal nested sets for downstream consumers (containers/).

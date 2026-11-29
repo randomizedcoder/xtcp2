@@ -20,19 +20,6 @@ type qdiscUtil struct {
 	printXstats func(r *runner, xs []byte)
 }
 
-// tcBuiltinKinds is every qdisc_util id the tc binary links (tc/q_*.c at
-// v7.2.0): one gotc does not print is refused rather than misprinted. A
-// kind outside this list is dlsym's miss, which tc prints with
-// print_noqopt.
-var tcBuiltinKinds = map[string]bool{
-	"cake": true, "cake_mq": true, "cbs": true, "choke": true, "clsact": true, "codel": true,
-	"drr": true, "dualpi2": true, "etf": true, "ets": true, "bfifo": true, "pfifo": true,
-	"pfifo_head_drop": true, "pfifo_fast": true, "fq": true, "fq_codel": true, "fq_pie": true,
-	"gred": true, "hfsc": true, "hhf": true, "htb": true, "ingress": true, "mqprio": true,
-	"multiq": true, "netem": true, "pie": true, "plug": true, "prio": true, "qfq": true,
-	"red": true, "sfb": true, "sfq": true, "skbprio": true, "taprio": true, "tbf": true,
-}
-
 // qdiscUtils are the kinds gotc prints.
 var qdiscUtils = map[string]*qdiscUtil{
 	xtcpnl.TcKindPrio:          {id: xtcpnl.TcKindPrio, printQopt: printPrioOpt},
@@ -48,19 +35,78 @@ var qdiscUtils = map[string]*qdiscUtil{
 	xtcpnl.TcKindNetem:         {id: xtcpnl.TcKindNetem, printQopt: printNetemOpt, printXstats: printNetemXstats},
 	xtcpnl.TcKindIngress:       {id: xtcpnl.TcKindIngress, printQopt: printIngressOpt},
 	xtcpnl.TcKindClsact:        {id: xtcpnl.TcKindClsact, printQopt: func(*runner, *qdiscUtil, []byte, bool) {}},
+	xtcpnl.TcKindDrr:           {id: xtcpnl.TcKindDrr, printQopt: printDrrOpt, printCopt: printDrrOpt, printXstats: printDrrXstats},
+	xtcpnl.TcKindQfq:           {id: xtcpnl.TcKindQfq, printQopt: printQfqOpt, printCopt: printQfqOpt},
+	xtcpnl.TcKindHfsc:          {id: xtcpnl.TcKindHfsc, printQopt: printHfscOpt, printCopt: printHfscClassOpt, printXstats: printHfscXstats},
+	xtcpnl.TcKindEts:           {id: xtcpnl.TcKindEts, printQopt: printEtsOpt, printCopt: printEtsCopt},
+	xtcpnl.TcKindMqprio:        {id: xtcpnl.TcKindMqprio, printQopt: printMqprioOpt},
+	xtcpnl.TcKindTaprio:        {id: xtcpnl.TcKindTaprio, printQopt: printTaprioOpt, printXstats: printTaprioXstats},
+	xtcpnl.TcKindMultiq:        {id: xtcpnl.TcKindMultiq, printQopt: printMultiqOpt},
+	xtcpnl.TcKindCbs:           {id: xtcpnl.TcKindCbs, printQopt: printCbsOpt},
+	xtcpnl.TcKindEtf:           {id: xtcpnl.TcKindEtf, printQopt: printEtfOpt},
+	xtcpnl.TcKindRed:           {id: xtcpnl.TcKindRed, printQopt: printRedOpt, printXstats: printRedXstats},
+	xtcpnl.TcKindSfb:           {id: xtcpnl.TcKindSfb, printQopt: printSfbOpt, printXstats: printSfbXstats},
+	xtcpnl.TcKindCodel:         {id: xtcpnl.TcKindCodel, printQopt: printCodelOpt, printXstats: printCodelXstats},
+	xtcpnl.TcKindPie:           {id: xtcpnl.TcKindPie, printQopt: printPieOpt, printXstats: printPieXstats},
+	xtcpnl.TcKindFqPie:         {id: xtcpnl.TcKindFqPie, printQopt: printFqPieOpt, printXstats: printFqPieXstats},
+	xtcpnl.TcKindHhf:           {id: xtcpnl.TcKindHhf, printQopt: printHhfOpt, printXstats: printHhfXstats},
+	xtcpnl.TcKindPlug:          {id: xtcpnl.TcKindPlug, printQopt: printPlugOpt},
+	xtcpnl.TcKindSkbprio:       {id: xtcpnl.TcKindSkbprio, printQopt: printSkbprioOpt},
+	xtcpnl.TcKindDualpi2:       {id: xtcpnl.TcKindDualpi2, printQopt: printDualpi2Opt, printXstats: printDualpi2Xstats},
+	xtcpnl.TcKindCake:          {id: xtcpnl.TcKindCake, printQopt: printCakeOpt, printXstats: printCakeXstats},
+	xtcpnl.TcKindCakeMq:        {id: xtcpnl.TcKindCakeMq, printQopt: printCakeOpt, printXstats: printCakeXstats},
+	xtcpnl.TcKindGred:          {id: xtcpnl.TcKindGred, printQopt: printGredOpt},
+	xtcpnl.TcKindChoke:         {id: xtcpnl.TcKindChoke, printQopt: printChokeOpt, printXstats: printChokeXstats},
 }
 
-// qdiscKind is get_qdisc_kind: a printed kind's util, print_noqopt's for a
-// kind tc does not link (noqueue, mq), and errNotImplemented for one it
-// links that gotc does not print.
-func qdiscKind(kind string) (*qdiscUtil, error) {
+// refuseKind records a qdisc_util printer's refusal of what tc would read
+// unchecked. The print hooks return nothing, as print_qdisc and print_class
+// ignore tc's returns, so their callers take the refusal after each hook.
+func (r *runner) refuseKind(err error) {
+	if r.kindErr == nil {
+		r.kindErr = err
+	}
+}
+
+// takeKindErr is the refusal a hook recorded, cleared.
+func (r *runner) takeKindErr() error {
+	err := r.kindErr
+	r.kindErr = nil
+	return err
+}
+
+// kindNeed refuses an attribute tc reads n bytes of without testing its
+// length; ok is false after a refusal.
+func (r *runner) kindNeed(kind, what string, b []byte, n int) bool {
+	if err := attrNeed(kind, what, b, n); err != nil {
+		r.refuseKind(err)
+		return false
+	}
+	return true
+}
+
+// rtaWalk is the RTA_OK/RTA_NEXT loop over data: fn sees each attribute's
+// raw type, flags included, and payload, and a malformed attribute ends the
+// walk silently.
+func rtaWalk(data []byte, fn func(raw uint16, val []byte)) {
+	for n := 0; len(data)-n >= xtcpnl.RTAttrSizeCst; {
+		l := int(attrLenAt(data, n))
+		if l < xtcpnl.RTAttrSizeCst || l > len(data)-n {
+			return
+		}
+		fn(uint16(data[n+2])|uint16(data[n+3])<<8, data[n+xtcpnl.RTAttrSizeCst:n+l])
+		n += (l + 3) &^ 3
+	}
+}
+
+// qdiscKind is get_qdisc_kind: a printed kind's util, which is every
+// kind the tc binary links (tc/q_*.c at v7.2.0), and print_noqopt's for
+// one it does not (noqueue, mq), dlsym's miss.
+func qdiscKind(kind string) *qdiscUtil {
 	if q, ok := qdiscUtils[kind]; ok {
-		return q, nil
+		return q
 	}
-	if tcBuiltinKinds[kind] {
-		return nil, errKind(kind)
-	}
-	return &qdiscUtil{id: kind, printQopt: printNoqopt}, nil
+	return &qdiscUtil{id: kind, printQopt: printNoqopt}
 }
 
 // printNoqopt is tc.c print_noqopt: "[Unknown qdisc, optlen=N] " for a

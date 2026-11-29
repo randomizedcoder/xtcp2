@@ -1,6 +1,6 @@
 // Package gotc is a read-only Go clone of iproute2's tc(8), the version the
-// flake pins (7.2.0), for its qdisc and class reads, built on pkg/xtcpnl's
-// tcmsg decoders.
+// flake pins (7.2.0), for its qdisc, class, filter and chain reads, built on
+// pkg/xtcpnl's tcmsg decoders.
 //
 // Like gobridge, it exists to make xtcpnl's coverage something a diff can
 // check: replaying tc's nlmon (ws) pcap corpus must reproduce tc's stdout,
@@ -8,9 +8,9 @@
 // (docs/netlink/gotc.md, docs/netlink/upstream/iproute2-tc-qdisc-class.md).
 // The comments cite the tc/*.c and lib/*.c function each piece follows.
 //
-// Scope is qdisc and class show, alone or in a -batch (file or stdin,
-// -force), with -netns. filter, chain, actions, monitor and exec, and every
-// write, are refused: gotc never writes.
+// Scope is qdisc and class show, and filter and chain show and get, alone
+// or in a -batch (file or stdin, -force), with -netns. actions, monitor and
+// exec, and every write, are refused: gotc never writes.
 package gotc
 
 import (
@@ -21,6 +21,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // exitCode is tc leaving with exit(code), or main returning it; -1 is 255.
@@ -37,7 +38,7 @@ type retCode int
 func (e retCode) Error() string { return "return " + strconv.Itoa(int(e)) }
 
 // errNotImplemented is a command gotc does not clone: a write, an object
-// outside qdisc and class, or a qdisc kind outside the slice.
+// outside qdisc, class, filter and chain, or a kind outside the slice.
 var errNotImplemented = errors.New("gotc: not implemented")
 
 // The tc version strings -Version prints: the flake's iproute2 and the
@@ -73,8 +74,21 @@ type runner struct {
 	cache    llCache
 	llInited bool // ll_init_map's initialized: one link dump a process
 
-	qf qdiscFilter // tc_qdisc.c's statics, kept across batch lines (Q29)
-	cf classFilter // tc_class.c's statics, kept across batch lines (Q30)
+	qf qdiscFilter  // tc_qdisc.c's statics, kept across batch lines (Q29)
+	cf classFilter  // tc_class.c's statics, kept across batch lines (Q30)
+	ff filterFilter // tc_filter.c's statics, kept across batch lines (Q29f)
+
+	kindErr error // a qdisc_util printer's refusal; see refuseKind
+
+	timestamp int              // timestamp: -timestamp and -tshort each add one
+	tshort    int              // timestamp_short: -tshort
+	now       func() time.Time // the monitor's clock (GOTC_NOW for a replay)
+	tabFlush  bool             // m_action.c's static tab_flush: a flush event's, kept until printed (MO15)
+
+	fProto uint16     // f_proto: the last filter's htons'd protocol, u32 -p's key
+	realms rtRealmTab // rt_names.c's realm table
+
+	wroteOut bool // a write has gone to GOTC_WRITE_OUT, so the next appends
 }
 
 func (r *runner) errf(format string, a ...any) {
@@ -92,8 +106,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 type config struct {
 	src    Source // overrides replay when set
 	replay string
-	stdin  io.Reader // -batch -
-	sys    sysFS     // /proc/net/psched and the class names files
+	stdin  io.Reader        // -batch -
+	sys    sysFS            // /proc/net/psched and the class names files
+	now    func() time.Time // the monitor's clock; nil is GOTC_NOW, else the wall clock
 }
 
 func run(cfg config, args []string, stdout, stderr io.Writer) int {
@@ -104,7 +119,10 @@ func run(cfg config, args []string, stdout, stderr io.Writer) int {
 // runWith is run, keeping the runner for the tests to look at.
 func runWith(cfg config, args []string, stdout, stderr io.Writer) (*runner, int) {
 	w := bufio.NewWriter(stdout)
-	r := &runner{o: newOut(w), stderr: stderr, sys: cfg.sys}
+	r := &runner{o: newOut(w), stderr: stderr, sys: cfg.sys, now: cfg.now}
+	if r.now == nil {
+		r.now = nowFunc()
+	}
 	r.o.under = stdout
 	return r, r.exit(r.main(cfg, args), w)
 }
@@ -317,8 +335,12 @@ func (r *runner) options(args []string, st *options) ([]string, error) {
 				r.confFile = &args[0]
 			}
 		case matchesColor(opt, &st.color):
-		case matches(opt, "-timestamp"), matches(opt, "-tshort"):
-			// Only monitor prints a timestamp, and gotc refuses monitor.
+		case matches(opt, "-timestamp"):
+			r.timestamp++
+		case matches(opt, "-tshort"):
+			// ++timestamp; ++timestamp_short: -tshort alone stamps.
+			r.timestamp++
+			r.tshort++
 		case matches(opt, "-json"):
 			st.json++
 		case matches(opt, "-oneline"):
@@ -350,10 +372,10 @@ func (r *runner) doCmd(obj string, args []string) error {
 	}{
 		{wordQdisc, r.doQdisc},
 		{"class", r.doClass},
-		{"filter", r.refuse("filter")},
-		{"chain", r.refuse("chain")},
-		{"actions", r.refuse("actions")},
-		{"monitor", r.refuse("monitor")},
+		{"filter", r.doFilter},
+		{"chain", r.doChain},
+		{"actions", r.doAction},
+		{"monitor", r.doMonitor},
 		{"exec", r.refuse("exec")},
 		{helpWord, func([]string) error { r.usage(); return nil }},
 	} {
@@ -405,7 +427,7 @@ func (r *runner) doQdisc(args []string) error {
 	}
 	switch w := args[0]; {
 	case writeVerb(w, "add", "change", "replace", "link", "delete"):
-		return fmt.Errorf("%w: tc qdisc %s", errNotImplemented, w)
+		return r.qdiscWrite(w, args[1:])
 	case listWords(w):
 		return r.qdiscList(args[1:])
 	case matches(w, helpWord):
@@ -423,7 +445,7 @@ func (r *runner) doClass(args []string) error {
 	}
 	switch w := args[0]; {
 	case writeVerb(w, "add", "change", "replace", "delete"):
-		return fmt.Errorf("%w: tc class %s", errNotImplemented, w)
+		return r.classWrite(w, args[1:])
 	case listWords(w):
 		return r.classList(args[1:])
 	case matches(w, helpWord):

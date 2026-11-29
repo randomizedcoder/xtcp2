@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
+	"github.com/randomizedcoder/xtcp2/internal/nlmon"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
 )
@@ -511,13 +511,13 @@ func TestMonitorFromFile(t *testing.T) {
 			result{errText: "rtnl-from_file: truncated message", exit: ExitUsage}},
 		{"negative: a length under the header's", monFileRecord(unix.RTM_NEWADDR, nil, 8),
 			result{errText: "!!!malformed message: len=8 @16", exit: ExitUsage}},
-		{"boundary: a length over the 16384-byte buffer", monFileRecord(unix.RTM_NEWADDR, nil, monitorBufCst+1),
+		{"boundary: a length over the 16384-byte buffer", monFileRecord(unix.RTM_NEWADDR, nil, nlmon.RecvBufCst+1),
 			result{errText: "!!!malformed message: len=16385 @16", exit: ExitUsage}},
 		{"corner: a short route stops the walk with -1", catBytes(
 			monFileRecord(unix.RTM_NEWROUTE, make([]byte, 4), 20), rec(addr)),
 			result{errText: errMonitorStop.Error(), exit: ExitUsage}},
 		{"negative: no such file is fopen's exit(-1)", nil,
-			result{errText: "Cannot fopen: no such file or directory", exit: ExitMinusOne}},
+			result{errText: "Cannot fopen: No such file or directory", exit: ExitMinusOne}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -573,6 +573,8 @@ func TestMonitorReadFileRoundTrip(t *testing.T) {
 	}
 	var got []monitorMsg
 	if err := monitorReadFile(path, func(m monitorMsg) error {
+		// The shared nlmon reader reuses its buffer after this callback.
+		m.body = xtcpnl.CopyBytes(m.body)
 		got = append(got, m)
 		return nil
 	}); err != nil {
@@ -629,8 +631,8 @@ func TestMonitorDatagram(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			var types strings.Builder
-			err := monitorDatagram(tc.datagram, 5, func(m monitorMsg) error {
-				fmt.Fprintf(&types, "%d/%d ", m.hdr.Type, m.nsid)
+			err := nlmon.Datagram(tc.datagram, false, 5, func(m nlmon.Msg) error {
+				fmt.Fprintf(&types, "%d/%d ", m.Hdr.Type, m.Nsid)
 				return nil
 			})
 			got := result{types: types.String()}
@@ -671,7 +673,7 @@ func TestListenNsid(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			if got := listenNsid(tc.oob); got != tc.expected {
+			if got := nlmon.ListenNsid(tc.oob); got != tc.expected {
 				t.Errorf("got %d, want %d", got, tc.expected)
 			}
 		})
@@ -683,29 +685,29 @@ func TestListenNsid(t *testing.T) {
 //
 // go test ./internal/goip/ -run TestReplayDumpEnd
 func TestReplayDumpEnd(t *testing.T) {
-	m := func(typ, flags uint16, seq, pid uint32) nlparity.Msg {
-		return nlparity.Msg{Hdr: xtcpnl.NlMsgHdr{Type: typ, Flags: flags, Seq: seq, Pid: pid}}
+	m := func(typ, flags uint16, seq, pid uint32) nlmon.Msg {
+		return nlmon.Msg{Hdr: xtcpnl.NlMsgHdr{Type: typ, Flags: flags, Seq: seq, Pid: pid}}
 	}
 	dump := uint16(unix.NLM_F_REQUEST | unix.NLM_F_DUMP)
 	tests := []struct {
 		description string
-		msgs        []nlparity.Msg
+		msgs        []nlmon.Msg
 		expected    int
 	}{
-		{"positive: past the DONE", []nlparity.Msg{m(unix.RTM_NEWADDR, 0, 0, 0), m(unix.RTM_GETLINK, dump, 3, 0),
+		{"positive: past the DONE", []nlmon.Msg{m(unix.RTM_NEWADDR, 0, 0, 0), m(unix.RTM_GETLINK, dump, 3, 0),
 			m(unix.RTM_NEWADDR, 0, 0, 0), m(unix.NLMSG_DONE, 2, 3, 100), m(unix.RTM_NEWADDR, 0, 0, 0)}, 4},
-		{"negative: no dump is 0", []nlparity.Msg{m(unix.RTM_NEWADDR, 0, 0, 0)}, 0},
-		{"negative: a dump with no DONE is 0", []nlparity.Msg{m(unix.RTM_GETLINK, dump, 3, 0)}, 0},
-		{"corner: a DONE of another seq is not the dump's", []nlparity.Msg{m(unix.RTM_GETLINK, dump, 3, 0),
+		{"negative: no dump is 0", []nlmon.Msg{m(unix.RTM_NEWADDR, 0, 0, 0)}, 0},
+		{"negative: a dump with no DONE is 0", []nlmon.Msg{m(unix.RTM_GETLINK, dump, 3, 0)}, 0},
+		{"corner: a DONE of another seq is not the dump's", []nlmon.Msg{m(unix.RTM_GETLINK, dump, 3, 0),
 			m(unix.NLMSG_DONE, 2, 2, 100), m(unix.NLMSG_DONE, 2, 3, 100)}, 3},
-		{"corner: a get of the type is not a dump", []nlparity.Msg{m(unix.RTM_GETLINK, unix.NLM_F_REQUEST, 3, 0),
+		{"corner: a get of the type is not a dump", []nlmon.Msg{m(unix.RTM_GETLINK, unix.NLM_F_REQUEST, 3, 0),
 			m(unix.NLMSG_DONE, 2, 3, 100)}, 0},
-		{"boundary: a reply from the kernel is not the request", []nlparity.Msg{m(unix.RTM_GETLINK, dump, 3, 100),
+		{"boundary: a reply from the kernel is not the request", []nlmon.Msg{m(unix.RTM_GETLINK, dump, 3, 100),
 			m(unix.NLMSG_DONE, 2, 3, 100)}, 0},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			if got := replayDumpEnd(tc.msgs, unix.RTM_GETLINK); got != tc.expected {
+			if got := nlmon.DumpEnd(tc.msgs, unix.RTM_GETLINK); got != tc.expected {
 				t.Errorf("got %d, want %d", got, tc.expected)
 			}
 		})
