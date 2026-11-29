@@ -49,20 +49,39 @@ let
     tier2 = ".golangci-comprehensive.yml";
   };
 
+  # The order the tiers run in, slowest cap first. The tiers share one GOCACHE,
+  # so whichever runs first pays the whole cold type-check (the build-tag files
+  # and the parquet-go graph behind them). Alphabetical order put that on tier0,
+  # whose 180s cap is the tightest: on a CI runner it took 190s and exited 4,
+  # while tier1 and tier2 then took 78s and 80s warm. Run first, tier2 pays the
+  # cold cost inside its 15m cap, and tier0's timeout measures linting again.
+  runOrder = [
+    "tier2"
+    "tier1"
+    "tier0"
+  ];
+
   # Pre-computed as a flat string in this `let` rather than interpolated as a
   # multi-line ${...} inside the '' '' body below: nixfmt reflows an entire
   # shell body around a multi-line interpolation, which has cost this repo a
   # 200-line reindent before now.
-  runTiers = pkgs.lib.concatStringsSep "\n" (
-    pkgs.lib.mapAttrsToList (name: config: ''
-      echo "==> ${name} (${config})"
+  #
+  # <tier>.seconds is the tier's wall time, so the log shows how close each one
+  # runs to its run.timeout.
+  runTiers =
+    assert pkgs.lib.assertMsg (
+      pkgs.lib.sort (a: b: a < b) runOrder == builtins.attrNames tiers
+    ) "lint-baseline-measure: runOrder must name every tier exactly once";
+    pkgs.lib.concatMapStringsSep "\n" (name: ''
+      echo "==> ${name} (${tiers.${name}})"
       rc=0
-      golangci-lint run --config ${config} --output.json.path "$out/${name}.json" \
+      start=$SECONDS
+      golangci-lint run --config ${tiers.${name}} --output.json.path "$out/${name}.json" \
         > "$out/${name}.log" 2>&1 || rc=$?
+      echo "$((SECONDS - start))" > "$out/${name}.seconds"
       echo "$rc" > "$out/${name}.exit"
-      echo "    exit $rc"
-    '') tiers
-  );
+      echo "    exit $rc after $(cat "$out/${name}.seconds")s"
+    '') runOrder;
 in
 pkgs.runCommand "xtcp2-lint-baseline-measure"
   {
