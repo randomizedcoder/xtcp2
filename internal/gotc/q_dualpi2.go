@@ -76,7 +76,7 @@ func printDualpi2Opt(r *runner, _ *qdiscUtil, opt []byte, has bool) {
 		o.uint(printAny, "coupling", "coupling_factor "+u32s(uint32(v))+" ", uint32(v))
 	}
 	printDualpi2Choice(o, tb, xtcpnl.TcaDualpi2DropOverload, "drop-overload",
-		[2]string{"overflow", "drop_on_overload"}, [2]string{"overflow", "drop"})
+		[2]string{wordOverflow, "drop_on_overload"}, [2]string{wordOverflow, "drop"})
 	printDualpi2Choice(o, tb, xtcpnl.TcaDualpi2DropEarly, "drop-early",
 		[2]string{"drop_dequeue", "drop_enqueue"}, [2]string{"drop-dequeue", "drop-enqueue"})
 	if v, ok := tb.U8(xtcpnl.TcaDualpi2CProtection); ok {

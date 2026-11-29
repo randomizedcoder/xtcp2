@@ -56,8 +56,8 @@ const (
 func pieTris(ecn, bytemode, dq uint16) []flatItem {
 	return []flatItem{
 		{on: wordEcn, off: wordNoecn, attr: ecn},
-		{on: "bytemode", off: "nobytemode", attr: bytemode},
-		{on: "dq_rate_estimator", off: "no_dq_rate_estimator", attr: dq},
+		{on: wordBytemode, off: "nobytemode", attr: bytemode},
+		{on: wordDqRateEstimator, off: "no_dq_rate_estimator", attr: dq},
 	}
 }
 
@@ -68,7 +68,7 @@ var (
 			"\t\t [ ce_threshold TIME ]\n",
 		items: []flatItem{
 			{word: wordLimit, how: flatUnsigned, attr: xtcpnl.TcaCodelLimit},
-			{word: "interval", how: flatTime, attr: xtcpnl.TcaCodelInterval},
+			{word: wordInterval, how: flatTime, attr: xtcpnl.TcaCodelInterval},
 			{word: wordTarget, how: flatTime, attr: xtcpnl.TcaCodelTarget},
 			{on: wordEcn, off: wordNoecn, attr: xtcpnl.TcaCodelEcn},
 			{word: wordCeThreshold, how: flatTime, unset: math.MaxUint32, attr: xtcpnl.TcaCodelCeThreshold},
@@ -97,13 +97,13 @@ var (
 		nested: true,
 		items: append([]flatItem{
 			{word: wordLimit, how: flatUnsigned, attr: xtcpnl.TcaFqPieLimit},
-			{word: "flows", how: flatUnsigned, attr: xtcpnl.TcaFqPieFlows},
+			{word: wordFlows, how: flatUnsigned, attr: xtcpnl.TcaFqPieFlows},
 			{word: wordTarget, how: flatTime, attr: xtcpnl.TcaFqPieTarget},
 			{word: wordTupdate, how: flatTime, attr: xtcpnl.TcaFqPieTupdate},
 			{word: wordAlpha, how: flatUnsigned, bound: pieMax, attr: xtcpnl.TcaFqPieAlpha},
 			{word: wordBeta, how: flatUnsigned, bound: pieMax, attr: xtcpnl.TcaFqPieBeta},
 			{word: wordQuantum, how: flatSize, attr: xtcpnl.TcaFqPieQuantum},
-			{word: "memory_limit", how: flatSize, attr: xtcpnl.TcaFqPieMemoryLimit},
+			{word: wordMemoryLimit, how: flatSize, attr: xtcpnl.TcaFqPieMemoryLimit},
 			{word: "ecn_prob", how: flatUnsigned, bound: 100, ge: true, attr: xtcpnl.TcaFqPieEcnProb},
 		}, pieTris(xtcpnl.TcaFqPieEcn, xtcpnl.TcaFqPieBytemode, xtcpnl.TcaFqPieDqRateEstimator)...),
 	}

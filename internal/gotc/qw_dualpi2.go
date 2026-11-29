@@ -173,7 +173,7 @@ func (r *runner) dpiWord(d *dpiArgs, word, v string) bool {
 	switch word {
 	case wordLimit:
 		return r.dpiU32(word, v, &d.limit)
-	case "memlimit":
+	case wordMemlimit:
 		return r.dpiU32(word, v, &d.memoryLimit)
 	case "min_qlen_step":
 		d.setMinQlenStep = true
@@ -227,7 +227,7 @@ func (d *dpiArgs) dpiFlag(word string) bool {
 		d.ecnMask = xtcpnl.TcDualpi2EcnMaskL4sEct
 	case "any_ect":
 		d.ecnMask = xtcpnl.TcDualpi2EcnMaskAnyEct
-	case "overflow":
+	case wordOverflow:
 		d.dropOverload = dpiDropOverloadOverflow
 	case "drop_on_overload":
 		d.dropOverload = dpiDropOverloadDrop
@@ -254,7 +254,7 @@ func parseDualpi2Qopt(r *runner, args []string, _ string) (func(*xtcpnl.AttrBuil
 	for ; len(args) > 0; args = args[1:] {
 		a := args[0]
 		switch a {
-		case wordLimit, "memlimit", wordTarget, wordTupdate, wordAlpha, wordBeta, "coupling_factor",
+		case wordLimit, wordMemlimit, wordTarget, wordTupdate, wordAlpha, wordBeta, "coupling_factor",
 			"step_thresh", "min_qlen_step", "classic_protection", "max_rtt", "typical_rtt":
 			if len(args) < 2 {
 				return nil, r.incomplete()

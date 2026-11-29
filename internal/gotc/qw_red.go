@@ -160,13 +160,12 @@ const redSupportedFlags = xtcpnl.TcRedEcn | xtcpnl.TcRedHarddrop | xtcpnl.TcRedA
 
 // redArgs is red_parse_opt's locals.
 type redArgs struct {
-	opt                 xtcpnl.TcRedQopt
-	burst, avpkt, rate  uint32
-	prob                float64
-	flags               uint32
-	qe                  []redQevent
-	sbuf                redStab
-	haveBurst, haveRate bool
+	opt                xtcpnl.TcRedQopt
+	burst, avpkt, rate uint32
+	prob               float64
+	flags              uint32
+	qe                 []redQevent
+	sbuf               redStab
 }
 
 // redSize is a get_size word: limit, min, max, avpkt.

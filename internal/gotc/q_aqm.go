@@ -8,6 +8,18 @@ import (
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 )
 
+// The words the AQM printers and, in the gotc_write build, their parsers
+// (sfq, fq, codel, pie, fq_pie, cake, dualpi2) share more than twice.
+const (
+	wordFlows           = "flows"
+	wordInterval        = "interval"
+	wordBytemode        = "bytemode"
+	wordDqRateEstimator = "dq_rate_estimator"
+	wordMemoryLimit     = "memory_limit"
+	wordMemlimit        = "memlimit"
+	wordOverflow        = "overflow"
+)
+
 // The flat AQM printers: tc/q_sfb.c, q_codel.c, q_pie.c, q_fq_pie.c,
 // q_hhf.c, q_plug.c and q_skbprio.c. Every option read is length-checked,
 // so none refuses.
@@ -127,7 +139,7 @@ var codelFields = []aqmField{
 	{xtcpnl.TcaCodelLimit, wordLimit, aqmPkts},
 	{xtcpnl.TcaCodelTarget, wordTarget, aqmTime},
 	{xtcpnl.TcaCodelCeThreshold, wordCeThreshold, aqmTime},
-	{xtcpnl.TcaCodelInterval, "interval", aqmTime},
+	{xtcpnl.TcaCodelInterval, wordInterval, aqmTime},
 	{xtcpnl.TcaCodelEcn, wordEcn, aqmFlag},
 }
 
@@ -174,8 +186,8 @@ var pieFields = []aqmField{
 	{xtcpnl.TcaPieAlpha, wordAlpha, aqmUint},
 	{xtcpnl.TcaPieBeta, wordBeta, aqmUint},
 	{xtcpnl.TcaPieEcn, wordEcn, aqmFlag},
-	{xtcpnl.TcaPieBytemode, "bytemode", aqmFlag},
-	{xtcpnl.TcaPieDqRateEstimator, "dq_rate_estimator", aqmFlag},
+	{xtcpnl.TcaPieBytemode, wordBytemode, aqmFlag},
+	{xtcpnl.TcaPieDqRateEstimator, wordDqRateEstimator, aqmFlag},
 }
 
 // printPieOpt is pie_print_opt.
@@ -210,17 +222,17 @@ func printPieXstats(r *runner, xs []byte) {
 
 var fqPieFields = []aqmField{
 	{xtcpnl.TcaFqPieLimit, wordLimit, aqmPkts},
-	{xtcpnl.TcaFqPieFlows, "flows", aqmUint},
+	{xtcpnl.TcaFqPieFlows, wordFlows, aqmUint},
 	{xtcpnl.TcaFqPieTarget, wordTarget, aqmTime},
 	{xtcpnl.TcaFqPieTupdate, "tupdate", aqmTime},
 	{xtcpnl.TcaFqPieAlpha, wordAlpha, aqmUint},
 	{xtcpnl.TcaFqPieBeta, wordBeta, aqmUint},
 	{xtcpnl.TcaFqPieQuantum, "quantum", aqmSize},
-	{xtcpnl.TcaFqPieMemoryLimit, "memory_limit", aqmSize},
+	{xtcpnl.TcaFqPieMemoryLimit, wordMemoryLimit, aqmSize},
 	{xtcpnl.TcaFqPieEcnProb, "ecn_prob", aqmUint},
 	{xtcpnl.TcaFqPieEcn, wordEcn, aqmFlag},
-	{xtcpnl.TcaFqPieBytemode, "bytemode", aqmFlag},
-	{xtcpnl.TcaFqPieDqRateEstimator, "dq_rate_estimator", aqmFlag},
+	{xtcpnl.TcaFqPieBytemode, wordBytemode, aqmFlag},
+	{xtcpnl.TcaFqPieDqRateEstimator, wordDqRateEstimator, aqmFlag},
 }
 
 // printFqPieOpt is fq_pie_print_opt.

@@ -14,7 +14,6 @@ import (
 
 // The words sfq_parse_opt and tbf_parse_opt take more than twice.
 const (
-	wordFlows        = "flows"
 	wordRedflowlimit = "redflowlimit"
 	wordMin          = "min"
 	wordMax          = "max"

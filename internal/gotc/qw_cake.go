@@ -62,7 +62,7 @@ const (
 	cakeEnumCount
 )
 
-// cakeEnumWord is a word that sets one of the -1-initialised ints.
+// cakeEnumWord is a word that sets one of the -1-initialized ints.
 type cakeEnumWord struct {
 	slot int
 	val  int32
@@ -77,7 +77,7 @@ var cakeEnumWords = map[string]cakeEnumWord{
 	"split-gso": {cakeGso, 1}, "no-split-gso": {cakeGso, 0},
 	"flowblind": {cakeFlow, xtcpnl.CakeFlowNone}, "srchost": {cakeFlow, xtcpnl.CakeFlowSrcIP},
 	"dsthost": {cakeFlow, xtcpnl.CakeFlowDstIP}, "hosts": {cakeFlow, xtcpnl.CakeFlowHosts},
-	"flows": {cakeFlow, xtcpnl.CakeFlowFlows}, "dual-srchost": {cakeFlow, xtcpnl.CakeFlowDualSrc},
+	wordFlows: {cakeFlow, xtcpnl.CakeFlowFlows}, "dual-srchost": {cakeFlow, xtcpnl.CakeFlowDualSrc},
 	"dual-dsthost": {cakeFlow, xtcpnl.CakeFlowDualDst}, "triple-isolate": {cakeFlow, xtcpnl.CakeFlowTriple},
 	"nat": {cakeNat, 1}, "nonat": {cakeNat, 0},
 	"ingress": {cakeIngress, 1}, "egress": {cakeIngress, 0},
@@ -188,7 +188,7 @@ func (r *runner) cakeWord(c *cakeArgs, word, v string) bool {
 			return false
 		}
 		c.mpu = n
-	case "memlimit":
+	case wordMemlimit:
 		if c.memlimit, ok = getSize(v); !ok {
 			r.errf("Illegal value for \"memlimit\": \"%s\"\n", v)
 			return false
@@ -254,7 +254,7 @@ func parseCakeQopt(r *runner, args []string, _ string) (func(*xtcpnl.AttrBuilder
 	for ; len(args) > 0; args = args[1:] {
 		a := args[0]
 		switch a {
-		case wordBandwidth, "rtt", wordOverhead, wordMpu, "memlimit", "fwmark":
+		case wordBandwidth, "rtt", wordOverhead, wordMpu, wordMemlimit, "fwmark":
 			if len(args) < 2 {
 				return nil, r.incomplete()
 			}

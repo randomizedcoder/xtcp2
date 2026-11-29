@@ -14,7 +14,7 @@ import (
 
 var (
 	cakeDiffservNames = [xtcpnl.CakeDiffservMax]string{"diffserv3", "diffserv4", "diffserv8", "besteffort", "precedence"}
-	cakeFlowmodeNames = [xtcpnl.CakeFlowMax]string{"flowblind", "srchost", "dsthost", "hosts", "flows",
+	cakeFlowmodeNames = [xtcpnl.CakeFlowMax]string{"flowblind", "srchost", "dsthost", "hosts", wordFlows,
 		"dual-srchost", "dual-dsthost", "triple-isolate"}
 )
 
@@ -114,7 +114,7 @@ func printCakeOpt(r *runner, _ *qdiscUtil, opt []byte, has bool) {
 		o.uint(printAny, "mpu", "mpu "+u32s(mpu)+" ", mpu)
 	}
 	if memlimit != 0 {
-		o.size(printAny, "memlimit", "memlimit ", " ", uint64(memlimit))
+		o.size(printAny, wordMemlimit, "memlimit ", " ", uint64(memlimit))
 	}
 	if fwmark != 0 {
 		o.fp("fwmark 0x" + strconv.FormatUint(uint64(fwmark), 16) + " ")
@@ -143,7 +143,7 @@ func printCakeXstats(r *runner, xs []byte) {
 		o.fp(" memory used: " + sprintSize(uint64(used)))
 		o.fp(" of " + sprintSize(uint64(limit)) + "\n")
 		o.uint(printJSON, "memory_used", "", used)
-		o.uint(printJSON, "memory_limit", "", limit)
+		o.uint(printJSON, wordMemoryLimit, "", limit)
 	}
 	if v, ok := st.Get(xtcpnl.TcaCakeStatsCapacityEstimate64); ok {
 		o.rate(r.iec > 0, printAny, "capacity_estimate", " capacity estimate: ", "\n", v)
