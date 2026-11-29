@@ -297,7 +297,7 @@ func (r *runner) redWord(e *redArgs, word, v, dev string) bool {
 // parseRedQopt is red_parse_opt.
 func parseRedQopt(r *runner, args []string, dev string) (func(*xtcpnl.AttrBuilder) error, error) {
 	e := &redArgs{prob: redProbDefault, qe: []redQevent{
-		{"early_drop", xtcpnl.TcaRedEarlyDropBlock, 0}, {"mark", xtcpnl.TcaRedMarkBlock, 0}}}
+		{"early_drop", xtcpnl.TcaRedEarlyDropBlock, 0}, {wordMark, xtcpnl.TcaRedMarkBlock, 0}}}
 	for len(args) > 0 {
 		a := args[0]
 		switch a {

@@ -14,7 +14,7 @@ var csumFlags = []struct {
 	name string
 }{
 	{xtcpnl.TcaCsumUpdateFlagIPv4Hdr, "iph"},
-	{xtcpnl.TcaCsumUpdateFlagICMP, "icmp"},
+	{xtcpnl.TcaCsumUpdateFlagICMP, wordICMP},
 	{xtcpnl.TcaCsumUpdateFlagIGMP, "igmp"},
 	{xtcpnl.TcaCsumUpdateFlagTCP, wordTCP},
 	{xtcpnl.TcaCsumUpdateFlagUDP, wordUDP},

@@ -48,21 +48,26 @@ func checkTriggerAfterDump(t *testing.T, pcap string) {
 	}
 }
 
-// shellWords splits a command line the way the rows write them: words
-// apart on spaces, and '...' quoting.
+// shellWords splits a command line the way sh -c reads the rows: words
+// apart on spaces, '...' quoting, and "..." quoting with sh's backslash
+// escapes of $ ` " \ inside it. A quoted empty string is a word.
 func shellWords(s string) []string {
 	var out []string
 	var w strings.Builder
-	in, quoted := false, false
+	in := false
+	var quote byte // 0, '\'' or '"'
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		switch {
-		case quoted && c == '\'':
-			quoted = false
-		case quoted:
+		case quote != 0 && c == quote:
+			quote = 0
+		case quote == '"' && c == '\\' && i+1 < len(s) && strings.IndexByte("$`\"\\", s[i+1]) >= 0:
+			i++
+			w.WriteByte(s[i])
+		case quote != 0:
 			w.WriteByte(c)
-		case c == '\'':
-			quoted, in = true, true
+		case c == '\'' || c == '"':
+			quote, in = c, true
 		case c == ' ':
 			if in {
 				out = append(out, w.String())

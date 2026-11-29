@@ -87,7 +87,7 @@ func printRedOpt(r *runner, _ *qdiscUtil, opt []byte, has bool) {
 var redQevents = [...]struct {
 	id string
 	t  uint16
-}{{"early_drop", xtcpnl.TcaRedEarlyDropBlock}, {"mark", xtcpnl.TcaRedMarkBlock}}
+}{{"early_drop", xtcpnl.TcaRedEarlyDropBlock}, {wordMark, xtcpnl.TcaRedMarkBlock}}
 
 // readRedQevents is qevents_init then qevents_read: read_block_idx reads
 // each present block's u32 unchecked (a short one is refused), and a zero

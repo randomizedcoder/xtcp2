@@ -86,8 +86,9 @@ type runner struct {
 	now       func() time.Time // the monitor's clock (GOTC_NOW for a replay)
 	tabFlush  bool             // m_action.c's static tab_flush: a flush event's, kept until printed (MO15)
 
-	fProto uint16     // f_proto: the last filter's htons'd protocol, u32 -p's key
-	realms rtRealmTab // rt_names.c's realm table
+	fProto   uint16     // f_proto: the last filter's htons'd protocol, u32 -p's key
+	realms   rtRealmTab // rt_names.c's realm table
+	realmA2N realmCache // rtnl_rtrealm_a2n's statics (W122)
 
 	wroteOut bool // a write has gone to GOTC_WRITE_OUT, so the next appends
 }
@@ -316,7 +317,7 @@ func (r *runner) options(args []string, st *options) ([]string, error) {
 		case matches(opt, "-netns"):
 			// NEXT_ARG counts argv[0], so with no name it goes on with
 			// argv[argc], NULL, which glibc prints "(null)".
-			name := "(null)"
+			name := wordNull
 			if len(args) > 1 {
 				args = args[1:]
 				name = args[0]

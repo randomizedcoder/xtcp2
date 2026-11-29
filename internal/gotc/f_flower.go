@@ -399,7 +399,7 @@ func (r *runner) flowerIPProto(p uint8) {
 	case ipprotoSCTP:
 		out = "sctp"
 	case ipprotoICMP:
-		out = "icmp"
+		out = wordICMP
 	case ipprotoICMPv6:
 		out = "icmpv6"
 	case ipprotoL2TP:
@@ -733,7 +733,7 @@ func (r *runner) flowerEncParts(kind, key, msk string) {
 	keys, masks := strings.Split(key, ","), strings.Split(msk, ",")
 	parts := make([]string, len(keys))
 	for i, k := range keys {
-		m := "(null)"
+		m := wordNull
 		if i < len(masks) {
 			m = masks[i]
 		}
@@ -845,10 +845,10 @@ var flowerKeywords = []struct {
 	kw     string
 	strict bool
 }{
-	{wordClassid, false}, {"flowid", false}, {"hw_tc", false}, {"ip_flags", false},
-	{"l2_miss", true}, {"verbose", false}, {"skip_hw", false}, {"skip_sw", false},
+	{wordClassid, false}, {wordFlowid, false}, {"hw_tc", false}, {"ip_flags", false},
+	{"l2_miss", true}, {"verbose", false}, {wordSkipHw, false}, {"skip_sw", false},
 	{"ct_state", false}, {"ct_zone", false}, {"ct_mark", false}, {"ct_label", false},
-	{"indev", false}, {"num_of_vlans", true}, {"vlan_id", false}, {"vlan_prio", false},
+	{wordIndev, false}, {"num_of_vlans", true}, {"vlan_id", false}, {"vlan_prio", false},
 	{"vlan_ethtype", false}, {"cvlan_id", false}, {"cvlan_prio", false},
 	{"cvlan_ethtype", false}, {"mpls", false}, {"mpls_label", false}, {"mpls_tc", false},
 	{"mpls_bos", false}, {"mpls_ttl", false}, {"dst_mac", false}, {"src_mac", false},
