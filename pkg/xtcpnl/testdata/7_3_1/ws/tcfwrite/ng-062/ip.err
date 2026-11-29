@@ -1,0 +1,7 @@
+Usage: ... fw [ classid CLASSID ] [ indev DEV ] [ action ACTION_SPEC ]
+	CLASSID := Push matching packets to the class identified by CLASSID with format X:Y
+		CLASSID is parsed as hexadecimal input.
+	DEV := specify device for incoming device classification.
+	ACTION_SPEC := Apply an action on matching packets.
+	NOTE: handle is represented as HANDLE[/FWMASK].
+		FWMASK is 0xffffffff by default.

@@ -1,0 +1,3 @@
+filter protocol ip pref 9 u32 chain 0 
+filter protocol ip pref 9 u32 chain 0 fh 2: ht divisor 16 
+filter protocol ip pref 9 u32 chain 0 fh 800: ht divisor 1 

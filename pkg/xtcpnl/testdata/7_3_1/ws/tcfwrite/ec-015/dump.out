@@ -1,0 +1,5 @@
+filter protocol ip pref 9 u32 chain 0 
+filter protocol ip pref 9 u32 chain 0 fh 2: ht divisor 16 
+filter protocol ip pref 9 u32 chain 0 fh 2:1:800 order 2048 key ht 2 bkt 1 flowid 1:1 not_in_hw 
+  match 0a000001/ffffffff at 12
+filter protocol ip pref 9 u32 chain 0 fh 800: ht divisor 1 

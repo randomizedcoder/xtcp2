@@ -1,0 +1,2 @@
+filter protocol ip pref 24 route chain 0 
+filter protocol ip pref 24 route chain 0 fh 0x00008000 flowid 1:1 from unknown 

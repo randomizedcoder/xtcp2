@@ -1,0 +1,2 @@
+filter protocol ip pref 12 fw chain 0 
+filter protocol ip pref 12 fw chain 0 handle 0x7 classid 1:2 input dev d0 

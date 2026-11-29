@@ -1,0 +1,9 @@
+filter protocol ipv6 pref 1 u32 chain 0 
+filter protocol ipv6 pref 1 u32 chain 0 fh 800: ht divisor 1 
+filter protocol ipv6 pref 1 u32 chain 0 fh 800::800 order 2048 key ht 800 bkt 0 terminal flowid not_in_hw 
+  match 80000000/ff000000 at 40
+  match 00000000/00ff0000 at nexthdr+40
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

@@ -1,0 +1,2 @@
+filter protocol ip pref 21 route chain 0 
+filter protocol ip pref 21 route chain 0 fh 0x80030003 flowid 1:1 to 3 fromif d0

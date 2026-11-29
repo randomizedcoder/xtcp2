@@ -1,0 +1,6 @@
+filter protocol ip pref 10 u32 chain 0 
+filter protocol ip pref 10 u32 chain 0 fh 800: ht divisor 1 
+filter protocol ip pref 10 u32 chain 0 fh 800::a order 10 key ht 800 bkt 0 flowid 1:1 skip_hw not_in_hw 
+  match 0a000000/ff000000 at 12
+  input dev d1
+

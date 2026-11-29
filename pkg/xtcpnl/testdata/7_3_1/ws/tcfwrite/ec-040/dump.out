@@ -1,0 +1,2 @@
+filter protocol ip pref 31 flow chain 0 
+filter protocol ip pref 31 flow chain 0 handle 0x2 map keys priority and 0x000000ef xor 0x00000001 or 0x00000010 rshift 2 addend 0x3 divisor 16 baseclass 1:1 

@@ -1,0 +1,6 @@
+filter protocol ip pref 23 route chain 0 
+filter protocol ip pref 23 route chain 0 fh 0xffff0005 flowid 1:2 to 5 
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

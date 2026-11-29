@@ -1,0 +1,2 @@
+filter protocol ip pref 32 flow chain 0 
+filter protocol ip pref 32 flow chain 0 handle 0x3 hash keys iif,priority,mark,nfct,nfct-src,nfct-dst,nfct-proto-src,nfct-proto-dst,rt-classid,sk-uid,sk-gid,vlan-tag,rxhash divisor 64 baseclass 1:1 
