@@ -1,0 +1,1 @@
+qdisc choke 1: root refcnt 2 limit 2000p min 166p max 500p ewma 7 probability 0.05 Scell_log 14

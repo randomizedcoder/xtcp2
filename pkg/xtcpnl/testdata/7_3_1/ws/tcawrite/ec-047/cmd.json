@@ -1,0 +1,64 @@
+{
+ "axes": {
+  "fix": "hhf-change",
+  "json": "0",
+  "words": "qdisc change dev d0 root handle 1: hhf limit 500 quantum 1514 hh_limit 1024 reset_timeout 50ms admit_bytes 65536 evict_timeout 500ms non_hh_weight 4"
+ },
+ "cmd": "tc qdisc change dev d0 root handle 1: hhf limit 500 quantum 1514 hh_limit 1024 reset_timeout 50ms admit_bytes 65536 evict_timeout 500ms non_hh_weight 4",
+ "desc": "positive: opt=plain cmd=hhf-change:qdisc_change_dev_d0_root_handle_1:_hhf_limit_500_quantum_1514_hh_limit_1024_reset_timeout_50ms_admit_bytes_65536_evict_timeout_500ms_non_hh_weight_4",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "tcawrite/ec-047",
+ "modules": [
+  "sch_cake",
+  "sch_choke",
+  "sch_codel",
+  "sch_dualpi2",
+  "sch_fq_pie",
+  "sch_gred",
+  "sch_hhf",
+  "sch_pie",
+  "sch_plug",
+  "sch_red",
+  "sch_sfb",
+  "sch_skbprio"
+ ],
+ "pre": [
+  "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 numtxqueues 4 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+  "tc qdisc add dev d0 root handle 1: hhf"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "tc -d qdisc show dev d0",
+   "name": "dump"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 numtxqueues 4 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d0 root handle 1: hhf",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}

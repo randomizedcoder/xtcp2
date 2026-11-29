@@ -83,9 +83,9 @@ func parseFqCodelQopt(r *runner, args []string, _ string) (func(*xtcpnl.AttrBuil
 			dst = &target
 		case wordCeThreshold:
 			dst = &ceThreshold
-		case "memory_limit":
+		case wordMemoryLimit:
 			dst, get = &memory, getSize
-		case "interval":
+		case wordInterval:
 			dst = &interval
 		case "ce_threshold_selector":
 			var err error

@@ -1,0 +1,5 @@
+What is "help"?
+Usage: ... sfb [ rehash SECS ] [ db SECS ]
+	    [ limit PACKETS ] [ max PACKETS ] [ target PACKETS ]
+	    [ increment FLOAT ] [ decrement FLOAT ]
+	    [ penalty_rate PPS ] [ penalty_burst PACKETS ]

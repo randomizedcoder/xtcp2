@@ -1,0 +1,1 @@
+qdisc cake 1: root refcnt 2 bandwidth unlimited diffserv4 hosts nonat nowash no-ack-filter split-gso rtt 100ms ptm overhead 22 

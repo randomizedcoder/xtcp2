@@ -1,0 +1,3 @@
+property "speed" in file /sys/class/net/d0/speed is currently unknown
+Failed to parse /sys/class/net/d0/speed
+Illegal "bandwidth"

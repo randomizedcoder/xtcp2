@@ -1,0 +1,16 @@
+What is "bogus"?
+Usage: ... cake [ bandwidth RATE | unlimited* | autorate-ingress ]
+                [ rtt TIME | datacentre | lan | metro | regional |
+                  internet* | oceanic | satellite | interplanetary ]
+                [ besteffort | diffserv8 | diffserv4 | diffserv3* ]
+                [ flowblind | srchost | dsthost | hosts | flows |
+                  dual-srchost | dual-dsthost | triple-isolate* ]
+                [ nat | nonat* ]
+                [ wash | nowash* ]
+                [ split-gso* | no-split-gso ]
+                [ ack-filter | ack-filter-aggressive | no-ack-filter* ]
+                [ memlimit LIMIT ]
+                [ fwmark MASK ]
+                [ ptm | atm | noatm* ] [ overhead N | conservative | raw* ]
+                [ mpu N ] [ ingress | egress* ]
+                (* marks defaults)

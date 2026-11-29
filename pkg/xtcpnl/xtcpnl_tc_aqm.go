@@ -732,13 +732,13 @@ func (q *TcQopt) parseGred(opt []byte) error {
 	if len(sb) < TcGredSoptSizeCst || len(pb) < TcGredQoptSizeCst*GredMaxDPsCst {
 		return ErrTcGredSmall
 	}
-	r := tcRd{b: sb}
-	g.Sopt = TcGredSopt{DPs: r.u32(), DefDP: r.u32(), Grio: r.u8(), Flags: r.u8(), Pad1: r.u16()}
+	if g.Sopt, err = DecodeTcGredSopt(sb); err != nil {
+		return err
+	}
 	for i := range g.Qopts {
-		r := tcRd{b: pb[i*TcGredQoptSizeCst:]}
-		g.Qopts[i] = TcGredQopt{Limit: r.u32(), QthMin: r.u32(), QthMax: r.u32(), DP: r.u32(), Backlog: r.u32(),
-			Qave: r.u32(), Forced: r.u32(), Early: r.u32(), Other: r.u32(), Pdrop: r.u32(), Wlog: r.u8(),
-			Plog: r.u8(), ScellLog: r.u8(), Prio: r.u8(), Packets: r.u32(), Bytesin: r.u32()}
+		if g.Qopts[i], err = DecodeTcGredQopt(pb[i*TcGredQoptSizeCst:]); err != nil {
+			return err
+		}
 	}
 	if tb.Has(TcaGredVqList) {
 		g.HasVQ = true

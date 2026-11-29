@@ -16,7 +16,14 @@ const tdTcswrite = "testdata/7_3_1/ws/tcswrite/"
 // capture.
 func tcSwriteCaptured(t testing.TB, id string) []byte {
 	t.Helper()
-	for _, m := range pcapNlMsgs(t, tdTcswrite+id+"/ip.pcap") {
+	return tcWriteCapturedIn(t, tdTcswrite, id)
+}
+
+// tcWriteCapturedIn is the first qdisc or class write in the capture of
+// row id under the corpus directory dir.
+func tcWriteCapturedIn(t testing.TB, dir, id string) []byte {
+	t.Helper()
+	for _, m := range pcapNlMsgs(t, dir+id+"/ip.pcap") {
 		if m.h.Flags&unix.NLM_F_REQUEST == 0 || !IsAdmittedWriteType(m.h.Type) {
 			continue
 		}
