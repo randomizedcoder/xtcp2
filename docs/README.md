@@ -109,6 +109,7 @@ See **[CONTRIBUTING.md](../CONTRIBUTING.md)** for the development environment, t
 - [Socket analysis](socket-analysis.md) — finding RTT bands and other socket groupings by clustering (data-team methodology).
 - [Netlink documentation](netlink/) — the whole netlink cluster: the [production read path](netlink/collection.md), the [coverage audit](netlink/parsing-comparison.md) against `vishvananda/netlink`, the [expansion roadmap](netlink/coverage-expansion.md) (read-only constraint, target subpackage layout, generalising the `nlmon` capture harness to every protocol family, the multicast listener), and its [status tracker](netlink/coverage-status.md).
 - [One inet_diag dump for every namespace](kernel/inet-diag-all-netns.md) — why per-namespace dumps each walk the host's whole TCP table, and where an all-namespace dump would go in the kernel.
+- [The first IPv6 neighbor solicitation after veth link-up](kernel/veth-linkup-nd-loss.md) — why about one fresh veth pair in eight stalls its first IPv6 packet for 1 s, two workarounds, and an upstream idea.
 - [Non-blocking netlink](netlink/nonblocking.md) — replacing the blocking `recvmsg` read path, and why it bounds OS-thread scaling.
 - [Build flavors](build-flavors.md) — the build-variant × destination-flavor matrix.
 - [Integration testing](integration-testing.md) — the QEMU microVM test harness.
