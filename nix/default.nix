@@ -673,7 +673,7 @@ let
       m=$(nix build --no-link --print-out-paths --accept-flake-config .#lint-baseline-measure)
 
       for t in "''${tiers[@]}"; do
-        echo "    $t: golangci-lint exited $(cat "$m/$t.exit")"
+        echo "    $t: golangci-lint exited $(cat "$m/$t.exit") after $(cat "$m/$t.seconds")s"
       done
 
       # Built as an array rather than written out flag by flag so that the set of
