@@ -23,13 +23,14 @@ import (
 //
 // # The three noise classes (V391's measurements)
 //
-//  1. The canary retry's pair. The helper joins 224.0.0.250 on the canary
-//     device until the monitor prints it, deleting and rejoining while it
-//     does not, and whichever side the race hits prints the extra `Deleted …`
-//     and re-join blocks. The retry count is the race itself, so it cannot be
-//     a finding: collapseCanary keeps each side's FIRST canary block — the
-//     join, the readiness signal, whose rendered text IS compared — and
-//     drops the retry's twins.
+//  1. The canary retry's blocks. The helper joins 224.0.0.250 on the
+//     canary device until the monitor prints it, deleting and rejoining
+//     while it does not, and whichever side the race hits prints the extra
+//     Deleted blocks — four stanza shapes, isCanaryStanza's, from the mcast
+//     stanza to the IGMP neighbor the join solicits. The retry count is the
+//     race itself, so it cannot be a finding: collapseCanary drops every
+//     Deleted canary block and keeps the join run the helper's loop broke
+//     on — the readiness signal, whose rendered text IS compared.
 //  2. The random veth MAC and its derived addresses. Not this file's
 //     problem, and deliberately so: the rows' Setup pins the veth MACs (the
 //     corpus's own device rule, the addr corpus's 02:00:00:00:d0:00 dummy),
@@ -68,6 +69,15 @@ import (
 // group whose join makes the monitor's subscription observable. Named here so
 // collapseCanary and the helper cannot drift apart silently.
 const canaryAddrCst = "224.0.0.250"
+
+// igmpReportCst is the IGMPv3 membership-report group (RFC 3376): the
+// canary's autojoin solicits a report on it and the kernel keeps a NOARP
+// neighbor for the report on the canary device, whose deletion the retry
+// prints — the V398 live gate's capture: `Deleted 224.0.0.22 dev c0
+// lladdr 01:00:5e:00:00:16 NOARP` (01:00:5e:00:00:16 is the group's own
+// MAC). Named beside canaryAddrCst for the same reason: the helper's
+// canary and the collapse must not drift apart silently.
+const igmpReportCst = "224.0.0.22"
 
 // monitorComplaintCst is the prefix the helper puts on its own complaints
 // (the canary that never printed, an until-ERE that never matched), which is
@@ -121,61 +131,108 @@ func diffMcast(command, ref, sub string) []StdoutDivergence {
 	}}
 }
 
-// collapseCanary keeps the last canary block and drops the rest.
+// collapseCanary drops the canary retry's blocks and keeps the join the
+// helper's loop broke on.
 //
-// A block is a stanza line — column zero, `N: …` or `Deleted N: …` — plus
-// the indented lines that follow it, which is how the monitor's own output
-// is shaped. A canary block is one whose stanza line names the canary
-// address; only the helper's canary join and its retry ever print one, and
-// the last is the readiness join: the helper joins the canary, waits one
-// second for the monitor to print it, and deletes and rejoins it when it
-// has not, so the join the loop broke on is always the last canary block,
-// the shapes the race prints being the join alone (a monitor subscribed in
-// time, V391's no-retry run) and the Deleted pair (the retry — the last
-// block is the re-join, whose stanza the first run's WARN held absent).
-// The earlier twins are dropped, not the join: the join's own rendered text
-// is the comparison's to make, and a goip that printed the canary block
-// differently must be a finding.
-func collapseCanary(text string) string {
+// A block is a stanza line — column zero, `N: …` or `Deleted N: …`, with
+// or without ipmonitor's `all` banner — plus the indented lines that
+// follow it, which is how the monitor's own output is shaped. A canary
+// block is one whose stanza line is a canary stanza (isCanaryStanza's
+// four shapes). The helper joins the canary, waits one second for the
+// monitor to print it, and deletes and rejoins it when it has not, so
+// every Deleted canary block is a retry's and what the loop broke on is
+// the last run of canary blocks no delete follows: the readiness join's
+// own run, one block per stanza shape the row's monitor subscribes to
+// (the link rows' `mcast` alone, the addr rows' `mcast` and `/32`, the all
+// rows' route and neighbor with them). The shapes the race prints are
+// that run alone (a monitor subscribed in time, V391's no-retry run) and
+// the Deleted blocks before it (the retry — V398's capture: the goip side
+// saw the delete, the two ip sides did not). The Deleted twins go, not the
+// join: the join's own rendered text is the comparison's to make, and a
+// goip that printed the canary block differently must be a finding.
+func collapseCanary(text, canaryDev string) string {
 	lines := strings.Split(text, "\n")
-	last := -1
-	for i := 0; i < len(lines); i++ {
-		if isCanaryStanza(lines[i]) {
-			last = i
-		}
+
+	// A stanza line opens a block at column zero; the indented lines
+	// that follow it are the block's. A leading continuation line or a
+	// blank line is a block of its own, kept as it stands.
+	type block struct {
+		start, end int
+		canary     bool
+		deleted    bool
 	}
-	out := make([]string, 0, len(lines))
+	blocks := make([]block, 0, len(lines))
 	for i := 0; i < len(lines); i++ {
-		if !isCanaryStanza(lines[i]) {
-			out = append(out, lines[i])
+		if i > 0 && isContinuation(lines[i]) {
 			continue
 		}
-		// A canary block: itself and its continuation lines. The last
-		// block's stay and every earlier one's go.
-		j := i
-		for j+1 < len(lines) && isContinuation(lines[j+1]) {
-			j++
+		end := i + 1
+		for end < len(lines) && isContinuation(lines[end]) {
+			end++
 		}
-		if i == last {
-			for ; i <= j; i++ {
-				out = append(out, lines[i])
-			}
-			i--
-		} else {
-			i = j
+		blocks = append(blocks, block{
+			start: i, end: end,
+			canary:  isCanaryStanza(lines[i], canaryDev),
+			deleted: isDeletedStanza(lines[i]),
+		})
+		i = end - 1
+	}
+
+	// The readiness join: the last canary block the retry did not delete,
+	// and the run of consecutive undeleted canary blocks ending there.
+	last := -1
+	for b := range blocks {
+		if blocks[b].canary && !blocks[b].deleted {
+			last = b
 		}
+	}
+	keepFrom := 0
+	if last >= 0 {
+		keepFrom = last
+		for keepFrom > 0 && blocks[keepFrom-1].canary &&
+			!blocks[keepFrom-1].deleted {
+			keepFrom--
+		}
+	}
+
+	out := make([]string, 0, len(lines))
+	for b := range blocks {
+		if blocks[b].canary && (b < keepFrom || b > last) {
+			continue
+		}
+		out = append(out, lines[blocks[b].start:blocks[b].end]...)
 	}
 	return strings.Join(out, "\n")
 }
 
 // isCanaryStanza reports whether the line is a canary block's stanza line.
-// The `mcast ` form is print_addrinfo's, on both families (`inet mcast` and
-// `inet6 mcast`), and only the helper's canary ever carries this address.
-// A stanza opens at column zero, which is what tells the join's own line
-// apart from a continuation line that happened to name the address.
-func isCanaryStanza(line string) bool {
-	return !isContinuation(line) &&
-		strings.Contains(line, " mcast "+canaryAddrCst+" ")
+// The canary is the helper's own 224.0.0.250 autojoin on the canary device
+// (netlink-capture.nix's ipmon), and its events print four stanza shapes:
+// the `mcast` stanza the autojoin's RTM_NEWMULTICAST prints (print_addrinfo's,
+// both families), the `inet ADDR/32 … autojoin` stanza its RTM_NEWADDR
+// prints, the local route the address brings, and the NOARP neighbor on
+// the IGMPv3 report group (igmpReportCst) on the canary device. A stanza
+// opens at column zero, which is what tells the join's own line apart from
+// a continuation line that happened to name the address.
+func isCanaryStanza(line, canaryDev string) bool {
+	if isContinuation(line) {
+		return false
+	}
+	return strings.Contains(line, " "+canaryAddrCst+" ") ||
+		strings.Contains(line, " "+canaryAddrCst+"/") ||
+		strings.Contains(line, " "+igmpReportCst+" dev "+canaryDev+" ")
+}
+
+// isDeletedStanza reports whether the line is a delete event's stanza
+// line: ipmonitor prints `Deleted ` before the stanza, after any `all`
+// banner the row's monitor prefixed it with.
+func isDeletedStanza(line string) bool {
+	if strings.HasPrefix(line, "[") {
+		if i := strings.IndexByte(line, ']'); i >= 0 {
+			line = line[i+1:]
+		}
+	}
+	return strings.HasPrefix(line, "Deleted ")
 }
 
 // isContinuation reports whether the line belongs to the stanza above it: a
@@ -187,11 +244,14 @@ func isContinuation(line string) bool {
 
 // CompareMonitorWithControl is the monitor rows' stdout comparison: the
 // canary retry collapsed on each side, then the dumps' own comparison — the
-// facets, D_control, the allowlist — unchanged.
+// facets, D_control, the allowlist — unchanged. canaryDev is the row's
+// canary device, the canary stanza's own anchor (the IGMP neighbor's).
 func CompareMonitorWithControl(
-	command, ipA, goip, ipB string, al *nlparity.Allowlist,
+	command, canaryDev, ipA, goip, ipB string, al *nlparity.Allowlist,
 ) StdoutReport {
-	a, g, b := collapseCanary(ipA), collapseCanary(goip), collapseCanary(ipB)
+	a := collapseCanary(ipA, canaryDev)
+	g := collapseCanary(goip, canaryDev)
+	b := collapseCanary(ipB, canaryDev)
 	r := CompareStdoutWithControl(command, a, g, b, al)
 	// The multicast groups, under the same D_control subtraction; the
 	// finding is Presence, which the allowlist refuses to suppress.
@@ -271,7 +331,8 @@ func compareMonitorRow(dir string, c Command, al *nlparity.Allowlist) Result {
 		texts[side] = string(b)
 	}
 	r.Stdout = CompareMonitorWithControl(
-		c.Name, texts[SideIPA], texts[SideGoip], texts[SideIPB], al)
+		c.Name, c.Canary, texts[SideIPA], texts[SideGoip],
+		texts[SideIPB], al)
 
 	gated := al != nil && al.IsGated(c.Name)
 	switch {
