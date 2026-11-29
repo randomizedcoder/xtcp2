@@ -190,6 +190,13 @@ func TestGotcFilterWrite(t *testing.T) {
 		{"corner: mark as the last words is NEXT_ARG's exit (W82)",
 			with("pref", "1", "protocol", "ip", "u32", "match", "mark", "1", "0xff"), d0[:1],
 			"Command line is not complete. Try option \"help\"\n", 255, 1, nil},
+		{"boundary: fw past its 4096 bound is refused, not truncated (W97)", func() []string {
+			a := []string{"filter", "add", "dev", "d0", "parent", "1:", "handle", "5", "fw"}
+			for range 520 {
+				a = append(a, "classid", "1:1")
+			}
+			return a
+		}(), d0[:1], notImpl + "a request tc would truncate or cannot be laid out: addattr_l exceeded its bound of 4096\n", 255, 1, nil},
 		{"corner: block 5 overwrites parent 1: (W67)",
 			[]string{"filter", "add", "block", "5", "parent", "1:", "pref", "2", "handle", "2", "matchall", "action", "pass"},
 			[]Reply{rep(done()), rep(ack())}, "", 0, 2,
