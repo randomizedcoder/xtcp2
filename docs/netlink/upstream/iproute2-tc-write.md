@@ -1,6 +1,6 @@
 # iproute2 tc qdisc and class writes: help that carries on, ingress that eats words, silent failures and copy-paste messages
 
-**Status (2026-11-27, increments 17 and 18):**
+**Status (2026-11-28, increments 17, 18 and 19):**
 
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
@@ -43,6 +43,8 @@
 - [K44, K45. Kernel notes](#k44-k45-kernel-notes)
 - [Increment 18: W26–W41, the increment-15 kinds](#increment-18-w26w41-the-increment-15-kinds)
 - [K46. Kernel note](#k46-kernel-note)
+- [Increment 19: W42–W63, the increment-16 kinds](#increment-19-w42w63-the-increment-16-kinds)
+- [K47, K48. Kernel notes](#k47-k48-kernel-notes)
 
 ## Summary
 
@@ -216,3 +218,69 @@ W9's percent rate on a dummy (`ls m2 10%`, ng-009).
   and replace succeed (ec-002/003, ec-006/007). mqprio and etf have none either but always send options, and get
   EINVAL `Change operation not supported by specified qdisc.` (ng-036..039, as K31). multiq's succeed for another
   reason: it has a change op, `multiq_tune` (sch_multiq.c:394 at v7.4-rc4) (ec-010/011).
+
+## Increment 19: W42–W63, the increment-16 kinds
+
+**Scope:** parse_qopt of red, gred, choke, sfb, codel, pie, fq_pie, hhf, cake, cake_mq, dualpi2, plug and skbprio
+(tc/q_*.c and tc/tc_red.c at v7.2.0). None has a parse_copt. **At HEAD:** the GitHub mirror's `main` is still
+`35033e4713fe` (2026-11-27), and none of these files has a commit since v7.2.0. The latest are q_cake.c
+`24236c0eb5dd` (2026-01-15), q_gred.c `68ba2bc6e2d0` (2025-09-07), q_dualpi2.c `0ad8fef32236` (2025-08-08),
+tc_red.c `b3a091d10004` (2023-01-14), and `8576afbb893b` (2024-03-12) for the other nine. **Every finding is present
+at HEAD.** **Corpus:** `pkg/xtcpnl/testdata/7_3_1/ws/tcawrite/` (160 rows, V046). "ec-N" and "ng-N" in this section
+are its rows. **Reproduced** by gotc's port (V048), which replays all 160 rows byte for byte. Every expected outcome
+was first checked twice on the host's tc 7.2.0. No lead crashes tc or overruns memory, so gotc refuses none.
+
+| lead | where (v7.2.0) | what | pinned by | gotc |
+|---|---|---|---|---|
+| W42 | q_gred.c:195-199 | `prio` is strtol'd with no check into a `__u8`: `prio 300` is sent as 44, `prio abc` as 0, rc 0 | ec-104, unit | same |
+| W43 | q_red.c:174, q_gred.c:267, q_choke.c:159 | `max_P = probability * pow(2, 32)` into a u32: `probability 1` is 2^32, which x86 sends as MAX_P 0 | ec-105, ec-106 | same |
+| W44 | q_choke.c:131,140 | the evals get `qth_min*avpkt` and `qth_max*avpkt` in 32 bits: large values wrap into a wrong Wlog/Plog, or a bogus `Burst ... too large` and `failed to calculate probability` | ng-011 | same |
+| W45 | q_gred.c:65-77 | `vqs`/`default` are taken in order with no cross-check: `setup vqs 4 default 3 vqs 2` sends DPs 2 with def_DP 3 (K47) | ng-001 | same |
+| W46 | q_gred.c:142-147 | `ecn`/`harddrop` (and any per-DP word) before `setup` don't count toward setup's `ok`: `ecn setup ...` drops the ecn silently; `limit 1k setup ...` is `Illegal "setup"` | ec-107, ng-002 | same |
+| W47 | q_cake.c:131-139 | `rtt 0` makes interval 0, which is never sent, while `target = interval/20` is forced to 1: RTT absent, TARGET 1 | ec-108, ec-109 | same |
+| W48 | q_cake.c:117-130 | `bandwidth` sets autorate 0 and `autorate-ingress` sets 1, so the later word wins: `autorate-ingress bandwidth 10Mbit` sends AUTORATE 0, the reverse 1 | ec-110, ec-111, ec-112 | same |
+| W49 | q_cake.c:192-296 | each framing keyword adds to `overhead` (`ether-vlan ether-vlan` is 8) with no cap, while `overhead N` replaces the total and is capped at 256; `raw` stays set under a later framing | ec-113..116 | same |
+| W50 | q_cake.c:140-145 | a second preset is `duparg`, exit 255 (every other cake error is 1); `rtt` and a preset override each other silently | ng-005, ec-117 | same |
+| W51 | q_cake.c:375-387 | `mpu`, `memlimit` and `fwmark` are sent only when nonzero: `ethernet mpu 0` keeps ethernet's mpu 84, and 0 can't be set | ec-118, ec-119 | same |
+| W52 | q_dualpi2.c:128-135 | `alpha nan` passes get_float_min_max's `< 0 \|\| > ALPHA_BETA_MAX` (both comparisons false) and `(uint32_t)(nan * 256)` is sent as 0, which the kernel refuses (K48); `alpha inf` is caught | ng-010, ng-014 | same |
+| W53 | q_dualpi2.c:296-297 | `rtt_max = rtt_typ * 6` in 32 bits: `typical_rtt 2147.483648s` makes max_rtt 0, reported as `max_rtt=0us is too low and cause beta to overflow!` | ng-009 | same |
+| W54 | q_dualpi2.c:220-233,358 | a bare `step_thresh 10` is a time (µs), `10p` packets; `step_thresh 0` is not sent; errno isn't reset before the packets strtoul | ec-120..122 | same |
+| W55 | q_dualpi2.c:140-147,253-259 | `classic_protection %` parses an empty number as 0 and is accepted | ec-123 | same |
+| W56 | q_red.c:148, q_gred.c:237 | the default burst divides by `3*avpkt` in 32 bits: avpkt 1431655766 wraps to 2, giving a huge burst and `failed to calculate EWMA constant` | ng-012 | same |
+| W57 | q_red.c:143-146 | red checks neither `limit < max` nor `min < max` (choke does, ng-016): `limit 10000 max 90000` and `min 90000 max 90000` are sent | ec-124, ec-125 | same |
+| W58 | q_choke.c:82 | `avpkt 0` is accepted; the EWMA eval then divides 0 by 0: `failed to calculate EWMA constant` | ng-015 | same |
+| W59 | q_sfb.c:112-126 | `bin_size*5+1` and `max*4+3` are 32-bit (`target 1000000000` sends max 176258176); `help` is not a keyword, so it's `What is "help"?` | ec-126, ng-021 | same |
+| W60 | q_plug.c:32-48 | the last action wins and `limit` stays in the struct: `limit 100 block` sends TCQ_PLUG_BUFFER with limit 100 | ec-128 | same |
+| W62 | q_cake.c:304,316 | the overhead and mpu range messages end in a literal `\n` (backslash, n) and no newline | ng-006, ng-007 | same |
+| W63 | q_cake.c:301,313 | strtol's long is stored in an int before the range check: `overhead 4294967296` is accepted as 0; an empty `overhead ""` is accepted as 0 too (strtol consumes nothing and `*p` is the terminator) | ec-127, unit | same |
+
+Earlier leads that recur here: W10's unchecked get_time (`codel target 5000s` sends 705 s, ec-131); W16/W17's
+32-bit rates in red, gred and choke (`bandwidth 40gbit` is `Illegal "bandwidth"`, ng-019); W9's percent rate on a
+dummy (ng-020). "Zero means unset" recurs in red/choke's defaults and in codel, pie, fq_pie and hhf, where a 0 is
+not sent (ec-129, ec-130); it is W51's class.
+
+**Notes:**
+
+- **W43.** C's double-to-u32 conversion of 2^32 is undefined; x86-64's cvttsd2si into 64 bits then truncation gives
+  0, which the kernel takes as "compute max_P from Plog". gotc goes through `cDoubleToU32`, as for W40.
+- **W45.** The kernel answers `default virtual queue above virtual queue count` (K47), so the bad request is caught,
+  but tc's own `vqs` check (`DPs > MAX_DPs`) runs on whichever `vqs` came last.
+- **W49.** `ethernet overhead 10` sends 10 and `overhead 10 ethernet` sends 48 (ec-114, ec-115): the order decides.
+- **W63.** On LP64, `strtol` returns a long and `overhead` is an int, so 2^32 truncates to 0 before the `-64..256`
+  check. The same is true of `mpu`.
+- **W61** (dropped). The sweep suspected that red's stab table could wrap; tc_red_eval_idle_damping's xmit time is
+  at least one tick, so the entries stay in range.
+
+**Bug classes** (for [bug-classes.md](bug-classes.md), left to the user): a zero that means unset, so 0 can't be
+sent (W51, W54, and the defaults above); an accumulating keyword whose cap only the explicit form checks (W49);
+NaN passing a range check because both comparisons are false (W52, and sfb's get_prob); a long narrowed to an int
+before its range check (W63).
+
+## K47, K48. Kernel notes
+
+- **K47.** sch_gred refuses a def_DP at or above DPs (`default virtual queue above virtual queue count`, ng-001),
+  and a per-DP configuration on a gred that has had no `setup` (`virtual queue configuration can't be specified at
+  initialization time`, ng-003). Both are EINVAL with an extack, rc 2.
+- **K48.** sch_dualpi2's policy gives ALPHA and BETA the range 1..ALPHA_BETA_MAX (sch_dualpi2.c:764-777 at
+  v7.4-rc4), so W52's NaN, sent as 0, is refused with `integer out of range` (ERANGE, ng-010). So is any alpha or
+  beta under 1/256: tc warns that it `will be rounded to zero` and sends the 0 anyway.
