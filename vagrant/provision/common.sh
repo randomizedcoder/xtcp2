@@ -10,6 +10,14 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
+# Unbounded growth, both measured filling the 19G disk after ~34 scenarios
+# (evidence: 2026-11-28, /var/lib/xtcp2-catcher 5.8G + docker json logs 8.1G,
+# apt's "No space left on device"). Each provisioning is a fresh deployment:
+# the previous run's evidence was already copied out at scenario end, so start
+# the catcher file and the container logs empty.
+truncate -s 0 /var/lib/xtcp2-catcher/*.jsonl 2>/dev/null || true
+truncate -s 0 /var/lib/docker/containers/*/*-json.log 2>/dev/null || true
+
 # The cloud image's unattended-upgrades can grab the dpkg frontend lock for
 # minutes at a time, and the matrix re-provisions the same VMs for hours —
 # rt-11-3..rt-11-5 all failed on it in one run (evidence 20261127T061142).
