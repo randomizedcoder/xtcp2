@@ -230,6 +230,33 @@ func TestMonfileCommittedSpecs(t *testing.T) {
 	}
 }
 
+// TestMonfileCommittedPcap is the pcap corner's own half of the
+// regeneration golden: the committed .nl (evnhb-bucket, the EG2-T01 row's
+// input) is what monfile -pcap writes from the committed capture —
+// TestMonfilePcap holds that stream to its hex golden, and this holds the
+// committed FILE to it, the spec pairs' own discipline the crafted blobs
+// ride.
+//
+// go test ./tools/nlcapgen/ -run TestMonfileCommittedPcap
+func TestMonfileCommittedPcap(t *testing.T) {
+	const (
+		pcap = "../../pkg/xtcpnl/testdata/7_3_1/ws/ev/evnhb-bucket/ip.pcap"
+		nl   = "../../internal/goip/testdata/monitor/evnhb-bucket.nl"
+	)
+	want, err := os.ReadFile(nl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "regen.nl")
+	rc, stdout, stderr, got := monfileRun(t, "-pcap", pcap, "-out", out)
+	if rc != 0 || stdout != "3 of 16 messages\n" || stderr != "" {
+		t.Fatalf("rc %d, stdout %q, stderr %q", rc, stdout, stderr)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("regenerated %x, committed %x", got, want)
+	}
+}
+
 // walkMonfile walks .nl bytes as rtnl_from_file does — each header, then its
 // body to the 4-byte boundary — failing unless the walk ends exactly at the
 // end of the stream.

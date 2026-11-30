@@ -96,6 +96,21 @@ var ErrMonitorSide = fmt.Errorf("goiparity: monitor row exit status")
 // not the row's declared MonitorExpectRC.
 var ErrMonitorExit = fmt.Errorf("goipparity: monitor row unexpected exit status")
 
+// ErrMonfileSide is a monfile row whose three sides' replay rc disagree.
+var ErrMonfileSide = fmt.Errorf("goipparity: monfile row exit status")
+
+// ErrMonfileExit is a monfile row whose three sides agree on an rc that is
+// not the row's declared one — the replay's own, the tools' decoder's.
+var ErrMonfileExit = fmt.Errorf("goipparity: monfile row unexpected exit status")
+
+// ErrMonfileStderr is a monfile row whose stderr broke the rc rule: a side
+// that complained on a clean replay, or a refusal side that did not.
+var ErrMonfileStderr = fmt.Errorf("goipparity: monfile row stderr")
+
+// ErrMonfileGolden is a monfile row whose side did not print the committed
+// record it is held to — the measurement of record, T03's hermetic twin.
+var ErrMonfileGolden = fmt.Errorf("goipparity: monfile row golden")
+
 // FacetMcastGroups is a monitor row's multicast group events: one element
 // per `inet mcast` or `inet6 mcast` stanza (print_addrinfo), as
 // `[Deleted ]IFINDEX: DEV FAMILY GROUP`. The dump facets do not see the
@@ -342,4 +357,152 @@ func compareMonitorRow(dir string, c Command, al *nlparity.Allowlist) Result {
 		r.Status = StatusWarn
 	}
 	return r
+}
+
+// The golden release suffixes, the committed records' own naming.
+const (
+	ip730Cst = "ip730"
+	ip720Cst = "ip720"
+)
+
+// compareMonfileRow is one monfile row's whole comparison: the replay's own
+// rc, the stderr rule, then the stdout — held to the committed records when
+// Golden names a stem (the ip sides the .ip730 one, the goip side the one
+// its Knob names), compared three-side when it does not. The netlink half is
+// zero by construction, as a monitor row's is, and there is no canary to
+// collapse and no control to subtract: the blob's bytes are the row's whole
+// input, so the three renders cannot legitimately differ.
+func compareMonfileRow(dir string, c Command, al *nlparity.Allowlist) Result {
+	r := Result{Command: c, Status: StatusPass, MonitorRC: ""}
+
+	rc := map[string]string{}
+	for _, side := range Sides() {
+		b, err := os.ReadFile(filepath.Join(dir, c.RCName(side)))
+		if err != nil {
+			r.Status = StatusFail
+			r.Err = fmt.Errorf("%s: %w", c.RCName(side), err)
+			return r
+		}
+		rc[side] = strings.TrimSpace(string(b))
+	}
+	r.MonitorRC = rc[SideGoip]
+
+	// The rc rule, the monitor row's own: the sides must agree and then
+	// equal the declared one, so a replay that was killed (rc 2, 126, 127,
+	// 137) cannot pass as three agreeing empty outputs.
+	if rc[SideIPA] != rc[SideGoip] || rc[SideIPA] != rc[SideIPB] {
+		r.Status = StatusFail
+		r.Err = fmt.Errorf("%w: ip_a=%s goip=%s ip_b=%s",
+			ErrMonfileSide, rc[SideIPA], rc[SideGoip], rc[SideIPB])
+		return r
+	}
+	if want := strconv.Itoa(c.MonitorExpectRC); rc[SideIPA] != want {
+		r.Status = StatusFail
+		r.Err = fmt.Errorf("%w: rc %s on every side, want %s",
+			ErrMonfileExit, rc[SideIPA], want)
+		return r
+	}
+
+	// The stderr rule, the rc's own: a clean replay (rc 0) complained about
+	// nothing on any side, and a refusal (rc 1) complained on every one —
+	// the complaint is the point, and it is never compared, goip prefixing
+	// its name (the T03 record).
+	for _, side := range Sides() {
+		b, err := os.ReadFile(filepath.Join(dir, c.ErrName(side)))
+		if err != nil {
+			r.Status = StatusFail
+			r.Err = fmt.Errorf("%s: %w", c.ErrName(side), err)
+			return r
+		}
+		complaint := strings.TrimSpace(string(b))
+		switch {
+		case rc[side] == "0" && complaint != "":
+			r.Status = StatusFail
+			r.Err = fmt.Errorf("%w: %s complained on a clean replay: %s",
+				ErrMonfileStderr, side, complaint)
+			return r
+		case rc[side] != "0" && complaint == "":
+			r.Status = StatusFail
+			r.Err = fmt.Errorf("%w: %s refused without a complaint",
+				ErrMonfileStderr, side)
+			return r
+		}
+	}
+
+	texts := map[string]string{}
+	for _, side := range Sides() {
+		b, err := os.ReadFile(filepath.Join(dir, c.StdoutName(side)))
+		if err != nil {
+			r.Status = StatusFail
+			r.Err = fmt.Errorf("%s: %w", c.StdoutName(side), err)
+			return r
+		}
+		texts[side] = string(b)
+	}
+
+	// The stdout. A golden row is held to its records — each side its own —
+	// and a mismatch is a hard fail, T03's hermetic twin: there is no
+	// control noise to subtract and nothing to allowlist, the record is the
+	// row's whole claim. A `-` row is the three-side equality, the monitor
+	// row's own shape (the text refusal's stdouts are empty on every side).
+	if c.Golden != "-" {
+		for _, side := range Sides() {
+			release := ip730Cst
+			if side == SideGoip && c.Knob == 0 {
+				release = ip720Cst
+			}
+			b, err := os.ReadFile(filepath.Join(dir, c.GoldenName(release)))
+			if err != nil {
+				r.Status = StatusFail
+				r.Err = fmt.Errorf("%s: %w", c.GoldenName(release), err)
+				return r
+			}
+			if got, want := texts[side], string(b); got != want {
+				rec, printed := firstDiffLine(string(b), got)
+				r.Status = StatusFail
+				r.Err = fmt.Errorf("%w: %s vs %s: record %q, printed %q",
+					ErrMonfileGolden, side, c.GoldenName(release),
+					rec, printed)
+				return r
+			}
+		}
+		r.Stdout = StdoutReport{Command: c.Name, Compared: true}
+		return r
+	}
+
+	r.Stdout = CompareStdoutWithControl(
+		c.Name, texts[SideIPA], texts[SideGoip], texts[SideIPB], al)
+	gated := al != nil && al.IsGated(c.Name)
+	switch {
+	case gated && r.Stdout.Failed():
+		r.Status = StatusFail
+	case len(r.Stdout.Findings) != 0:
+		r.Status = StatusWarn
+	}
+	return r
+}
+
+// firstDiffLine is the first pair of lines that differ, the golden mismatch's
+// own evidence — the record's line and the side's, in that order. A side
+// that ran out of lines first is named by its end, not by an empty string,
+// which would read as "nothing on this side".
+func firstDiffLine(record, printed string) (string, string) {
+	rs := strings.Split(record, "\n")
+	ps := strings.Split(printed, "\n")
+	n := len(rs)
+	if len(ps) < n {
+		n = len(ps)
+	}
+	for i := 0; i < n; i++ {
+		if rs[i] != ps[i] {
+			return rs[i], ps[i]
+		}
+	}
+	switch {
+	case len(rs) > n:
+		return rs[n], "<end of output>"
+	case len(ps) > n:
+		return "<end of record>", ps[n]
+	}
+	return "<identical>", "<identical>"
 }

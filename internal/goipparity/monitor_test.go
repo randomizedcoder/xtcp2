@@ -319,6 +319,229 @@ func writeCleanMonitorRow(t *testing.T, dir string, c Command) {
 	writeMonRow(t, dir, c, monText("UP", 0), "", strconv.Itoa(c.MonitorExpectRC))
 }
 
+// monfileDirCst is the committed monitor files' directory: the EG2 rows'
+// inputs and records.
+const monfileDirCst = "../goip/testdata/monitor"
+
+// monfileRowsFor finds the table's carrier rows: the =1 crafted row, the =0
+// row the versions print differently, and the text refusal.
+func monfileRowsFor(t *testing.T) (Command, Command, Command) {
+	t.Helper()
+	fast, err := Lookup("monitor file bond-partner-fast.nl")
+	if err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+	hibyte, err := Lookup("monitor file bond-partner-hibyte.nl")
+	if err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+	text, err := Lookup("monitor file notnetlink.txt")
+	if err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+	return fast, hibyte, text
+}
+
+// TestCompareMonfileRow holds the offline row's own floor: the rc rule
+// (agree, then equal the declared one), the stderr rule (a clean replay
+// complained about nothing, a refusal complained on every side), and the
+// records (each side its own — the =0 row's goip side the .ip720 one, the
+// versions' difference the row's whole point).
+func TestCompareMonfileRow(t *testing.T) {
+	fast, hibyte, text := monfileRowsFor(t)
+
+	t.Run("positive: a clean =1 row passes, every side its .ip730 record", func(t *testing.T) {
+		dir := t.TempDir()
+		writeCleanMonfileRow(t, dir, fast)
+		r := compareMonfileRow(dir, fast, nil)
+		if r.Status != StatusPass {
+			t.Fatalf("Status = %s (%v), want PASS", r.Status, r.Err)
+		}
+		if !r.Stdout.Compared {
+			t.Error("the stdout report says it was not compared")
+		}
+	})
+
+	t.Run("positive: a clean =0 row passes, goip held to the .ip720 record the ip sides do not print", func(t *testing.T) {
+		dir := t.TempDir()
+		writeCleanMonfileRow(t, dir, hibyte)
+		r := compareMonfileRow(dir, hibyte, nil)
+		if r.Status != StatusPass {
+			t.Fatalf("Status = %s (%v), want PASS", r.Status, r.Err)
+		}
+	})
+
+	t.Run("positive: the text refusal passes on the declared rc and the complaints", func(t *testing.T) {
+		dir := t.TempDir()
+		writeCleanMonfileRow(t, dir, text)
+		r := compareMonfileRow(dir, text, nil)
+		if r.Status != StatusPass {
+			t.Fatalf("Status = %s (%v), want PASS", r.Status, r.Err)
+		}
+		if r.MonitorRC != "1" {
+			t.Errorf("MonitorRC = %q, want the declared 1", r.MonitorRC)
+		}
+	})
+
+	t.Run("negative: a golden mismatch fails naming the side and the first differing line", func(t *testing.T) {
+		dir := t.TempDir()
+		writeCleanMonfileRow(t, dir, hibyte)
+		// goip prints the .ip730 record (319) where its knob's .ip720 one
+		// holds 63 — the exact shape the =0 row exists to catch.
+		rec := monfileRead(t, hibyte.GoldenName(ip730Cst))
+		monfileWriteSide(t, dir, hibyte, SideGoip, string(rec), "", "0")
+		r := compareMonfileRow(dir, hibyte, nil)
+		if r.Status != StatusFail {
+			t.Fatalf("Status = %s, want FAIL", r.Status)
+		}
+		for _, want := range []string{ErrMonfileGolden.Error(), "goip",
+			"ad_partner_oper_port_state 63", "ad_partner_oper_port_state 319"} {
+			if !strings.Contains(r.Err.Error(), want) {
+				t.Errorf("error %q does not name %q", r.Err, want)
+			}
+		}
+	})
+
+	t.Run("negative: the three sides' rc disagree", func(t *testing.T) {
+		dir := t.TempDir()
+		writeCleanMonfileRow(t, dir, fast)
+		monfileWriteSide(t, dir, fast, SideGoip, "", "", "1")
+		r := compareMonfileRow(dir, fast, nil)
+		if r.Status != StatusFail || !strings.Contains(r.Err.Error(),
+			ErrMonfileSide.Error()) {
+			t.Fatalf("Status = %s (%v), want the sides' disagreement", r.Status, r.Err)
+		}
+	})
+
+	t.Run("negative: the agreed rc is not the declared one", func(t *testing.T) {
+		dir := t.TempDir()
+		writeCleanMonfileRow(t, dir, fast)
+		for _, side := range Sides() {
+			monfileWriteSide(t, dir, fast, side, "", "", "1")
+		}
+		r := compareMonfileRow(dir, fast, nil)
+		if r.Status != StatusFail || !strings.Contains(r.Err.Error(),
+			ErrMonfileExit.Error()) {
+			t.Fatalf("Status = %s (%v), want the unexpected exit", r.Status, r.Err)
+		}
+	})
+
+	t.Run("negative: a complaint on a clean replay fails naming it", func(t *testing.T) {
+		dir := t.TempDir()
+		writeCleanMonfileRow(t, dir, fast)
+		rec := string(monfileRead(t, fast.GoldenName(ip730Cst)))
+		monfileWriteSide(t, dir, fast, SideGoip, rec, "goip: no", "0")
+		r := compareMonfileRow(dir, fast, nil)
+		if r.Status != StatusFail || !strings.Contains(r.Err.Error(),
+			ErrMonfileStderr.Error()) {
+			t.Fatalf("Status = %s (%v), want the stderr rule", r.Status, r.Err)
+		}
+	})
+
+	t.Run("negative: a refusal without a complaint fails naming the side", func(t *testing.T) {
+		dir := t.TempDir()
+		writeCleanMonfileRow(t, dir, text)
+		monfileWriteSide(t, dir, text, SideIPB, "", "", "1")
+		r := compareMonfileRow(dir, text, nil)
+		if r.Status != StatusFail || !strings.Contains(r.Err.Error(),
+			ErrMonfileStderr.Error()) {
+			t.Fatalf("Status = %s (%v), want the stderr rule", r.Status, r.Err)
+		}
+	})
+
+	t.Run("boundary: the three-side row's divergence is a finding, the monitor row's own rule", func(t *testing.T) {
+		dir := t.TempDir()
+		writeCleanMonfileRow(t, dir, text)
+		// One side renders the text file's bytes (it cannot, which is the
+		// point — the stdout comparison is what would catch a goip that
+		// printed something anyway). The complaint stays, so the stderr
+		// rule holds and the divergence is the row's finding.
+		monfileWriteSide(t, dir, text, SideGoip, "something",
+			"goip: monitor file: !!!malformed message: len=16 @16", "1")
+		r := compareMonfileRow(dir, text, nil)
+		if r.Status != StatusWarn {
+			t.Fatalf("Status = %s (%v), want WARN", r.Status, r.Err)
+		}
+		if !r.Stdout.Failed() || len(r.Stdout.Findings) != 1 {
+			t.Errorf("findings = %v, want the one line-count divergence", r.Stdout.Findings)
+		}
+	})
+}
+
+// monfileWriteSide writes one side's three files — writeMonRow's shape, one
+// side at a time, because a monfile row's three sides print three different
+// texts (a =0 row's goip side its own record, the refusal's complaint its
+// own name).
+func monfileWriteSide(t *testing.T, dir string, c Command,
+	side, out, errText, rc string,
+) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, c.StdoutName(side)),
+		[]byte(out), 0o600); err != nil {
+		t.Fatalf("%s: %v", c.StdoutName(side), err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, c.RCName(side)),
+		[]byte(rc), 0o600); err != nil {
+		t.Fatalf("%s: %v", c.RCName(side), err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, c.ErrName(side)),
+		[]byte(errText), 0o600); err != nil {
+		t.Fatalf("%s: %v", c.ErrName(side), err)
+	}
+}
+
+// writeCleanMonfileRow writes one monfile row's clean files — the row
+// TestRender's "every implemented command clean" setup writes for the
+// table's monfile rows. A golden row's three sides print their own records
+// (the ip sides the .ip730 one, the goip side the one its knob names), and
+// the records land beside the captures as the driver ships them — the
+// committed files ARE the fixture, the row's whole claim being that the
+// tools print them. The text refusal's stdout is empty, its rc the declared
+// 1, its .err each side's own complaint (goip prefixing its name, which is
+// why the comparator never compares them).
+func writeCleanMonfileRow(t *testing.T, dir string, c Command) {
+	t.Helper()
+	if c.Golden == "-" {
+		for _, side := range Sides() {
+			complaint := "!!!malformed message: len=16 @16\n"
+			if side == SideGoip {
+				complaint = "goip: monitor file: " + complaint
+			}
+			monfileWriteSide(t, dir, c, side, "", complaint,
+				strconv.Itoa(c.MonitorExpectRC))
+		}
+		return
+	}
+	for _, side := range Sides() {
+		release := ip730Cst
+		if side == SideGoip && c.Knob == 0 {
+			release = ip720Cst
+		}
+		rec := monfileRead(t, c.GoldenName(release))
+		monfileWriteSide(t, dir, c, side, string(rec), "", "0")
+	}
+	for _, release := range []string{ip730Cst, ip720Cst} {
+		if release == ip720Cst && c.Knob != 0 {
+			continue
+		}
+		rec := monfileRead(t, c.GoldenName(release))
+		if err := os.WriteFile(filepath.Join(dir, c.GoldenName(release)),
+			rec, 0o600); err != nil {
+			t.Fatalf("%s: %v", c.GoldenName(release), err)
+		}
+	}
+}
+
+// monfileRead reads one committed monitor file by basename.
+func monfileRead(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(monfileDirCst, name))
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	return b
+}
+
 // monitorRowFor finds the table's carrier row, the EG1-T01 probe's own.
 func monitorRowFor(t *testing.T) Command {
 	t.Helper()

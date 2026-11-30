@@ -231,10 +231,11 @@ proc read_command_table {} {
             continue
         }
         set f [split $line "\t"]
-        # Ten fields, or thirteen and more: a monitor row — the marker, the
-        # canary, the trigger, then each until-ERE its own field. Anything
-        # between 10 and 13 is a row the driver would misread, which is
-        # precisely the failure this check exists to catch.
+        # Ten fields, or thirteen and more: a monitor row (the marker, the
+        # canary, the trigger, then each until-ERE its own field) or a
+        # monfile row (the marker, the knob, the golden stem — always
+        # thirteen). Anything between 10 and 13 is a row the driver would
+        # misread, which is precisely the failure this check exists to catch.
         if {[llength $f] != 10 && [llength $f] < 13} {
             vmlib::log "FATAL: unparseable table row ([llength $f] fields): $line"
             puts "GOIP_PARITY_DRIVER_FAIL"
@@ -271,7 +272,16 @@ proc capture_triple {row dev} {
     # check below because the monitor flow does its own.
     set tail [lassign $row slug floor impl needs_dev write proto setup stdin args name]
     if {[llength $tail] > 0} {
-        capture_monitor_triple $slug $impl $setup $args $tail
+        # The marker names the row kind: `monitor`, the EG1 rows (canary,
+        # trigger, then each until-ERE its own field), or `monfile`, the EG2
+        # rows (the knob, then the golden stem). Anything else is a row this
+        # driver would misread — the pair rule's other half.
+        if {[lindex $tail 0] eq "monfile"} {
+            capture_monfile_triple $slug $impl $setup $args \
+                [lindex $tail 1] [lindex $tail 2]
+        } else {
+            capture_monitor_triple $slug $impl $setup $args $tail
+        }
         return
     }
 
@@ -430,6 +440,85 @@ proc capture_monitor_triple {slug impl setup args tail} {
         # floor, and the row lands in write_skipped for the report to name.
         lassign [vmlib::run_out \
             "xtcp2-nlcap mon $NSW $SUBDIR $slug.$side 'NLCAP_IP_BIN=$ipdir NLCAP_MON_BIN=$monbin $ipmon'" \
+            120] mon_rc mon_out
+        if {$mon_rc != 0} {
+            lappend short_caps "$SUBDIR/$slug.$side"
+            vmlib::log "MISSED FLOOR $SUBDIR/$slug.$side: [string trim $mon_out]"
+            continue
+        }
+        vmlib::log [string trim $mon_out]
+    }
+}
+
+###############################################################################
+# capture_monfile_triple <slug> <impl> <setup> <args> <knob> <golden> - one
+# EG2 row's three replays, `ip -d monitor file` twice around
+# `goip -d monitor file` at the knob, each side in a fresh namespace with the
+# row's Setup applied (the pcap row's c0, landing at ifindex 3 as the corpus
+# layout has it; the crafted blobs' rows carry none, an empty namespace, so
+# ifindex 7 misses and prints if7 — the no-sandbox-index rule, the T03
+# sandbox's own). The blob, the text refusal and the goldens were copied to
+# the capture dir before any row ran, so the replay's file name is bare and
+# the evidence ships in the blob. No helper and no canary: the blob's bytes
+# are the row's whole input, and the rc the tools exit is their own.
+###############################################################################
+
+proc capture_monfile_triple {slug impl setup args knob golden} {
+    global NSW SUBDIR short_caps write_skipped capture_dir
+
+    if {$impl ni {yes ip}} {
+        lappend skipped "$slug"
+        vmlib::log "SKIP $slug: goip does not implement the replay yet"
+        return
+    }
+
+    # The pin's sbin, resolved once, before the sides, so a store path
+    # moving mid-row cannot hand one side a different binary than another.
+    lassign [vmlib::run_out "dirname \$(readlink -f \$(command -v ip))"] rc ipdir
+    set ipdir [string trim $ipdir]
+    if {$rc != 0 || $ipdir eq ""} {
+        lappend short_caps "$SUBDIR/$slug"
+        vmlib::log "MISSED FLOOR $SUBDIR/$slug: no ip on the guest PATH"
+        return
+    }
+
+    # The row's input is its argv's last word, already copied to the
+    # capture dir — the replay runs from there (cmd_mon's own cd), so the
+    # floor check reads the path the same way. A missing one is a
+    # driver/setup disagreement, named rather than run.
+    set file [lindex $args end]
+    if {[vmlib::run "test -r $capture_dir/$file"] != 0} {
+        lappend short_caps "$SUBDIR/$slug"
+        vmlib::log "MISSED FLOOR $SUBDIR/$slug: the input $file is not readable"
+        return
+    }
+
+    set steps {}
+    if {$setup ne "-"} {
+        set steps [split $setup ";"]
+    }
+
+    set plan [list \
+        ip_a "$ipdir/ip -d monitor file $file" \
+        goip "GOIP_IP730=$knob goip -d monitor file $file" \
+        ip_b "$ipdir/ip -d monitor file $file"]
+
+    foreach {side command} $plan {
+        vmlib::must "xtcp2-nlcap ns-add $NSW"
+        set refused 0
+        foreach step $steps {
+            if {[setup_step $NSW $step] != 0} {
+                set refused 1
+                break
+            }
+        }
+        if {$refused} {
+            lappend write_skipped "$slug.$side"
+            continue
+        }
+        settle_links $NSW
+        lassign [vmlib::run_out \
+            "xtcp2-nlcap mon $NSW $SUBDIR $slug.$side '$command'" \
             120] mon_rc mon_out
         if {$mon_rc != 0} {
             lappend short_caps "$SUBDIR/$slug.$side"
@@ -699,6 +788,12 @@ if {$dir_rc != 0 || $capture_dir eq ""} {
 # from the store path the runner passed; they then ship in the blob beside
 # the captures.
 vmlib::must "cp $save_blobs/restore_fresh.save $save_blobs/restore_existing.save $save_blobs/route_save.save $save_blobs/rule_save.save $capture_dir/"
+
+# The EG2 rows' inputs and records, the same discipline: the blobs the rows
+# replay, the text refusal and the goldens the comparator holds the sides to,
+# copied wholesale — the replay's file name is bare (the row's command runs
+# from the capture dir) and the evidence ships in the blob.
+vmlib::must "cp $save_blobs/monfile/* $capture_dir/"
 
 set table [read_command_table]
 if {$section ne ""} {

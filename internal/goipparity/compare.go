@@ -142,7 +142,7 @@ func compareOne(dir string, c Command, al *nlparity.Allowlist) Result {
 		// row's artifact is its stdout, not a pcap — it records none — so that
 		// is the file whose presence this checks for it.
 		art := c.CaptureName(SideGoip)
-		if c.Monitor {
+		if c.Monitor || c.Monfile {
 			art = c.StdoutName(SideGoip)
 		}
 		if p := filepath.Join(dir, art); fileExists(p) {
@@ -173,6 +173,14 @@ func compareOne(dir string, c Command, al *nlparity.Allowlist) Result {
 	// the netlink half at all.
 	if c.Monitor {
 		return compareMonitorRow(dir, c, al)
+	}
+
+	// A monfile row is the offline twin: the blob's bytes are the row's
+	// whole input, so the comparison is the replay's own three sides and
+	// the committed records — monitor.go's again, and the netlink half is
+	// zero by the same construction.
+	if c.Monfile {
+		return compareMonfileRow(dir, c, al)
 	}
 
 	proto, ok := nlparity.ProtocolByName(c.Protocol())
@@ -265,6 +273,13 @@ func (c Command) expectedFiles() []string {
 			out = append(out, c.StdoutName(side), c.RCName(side), c.ErrName(side))
 			continue
 		}
+		// A monfile row's are the same three — the replay's stdout, its rc
+		// and its stderr — and its goldens are named once, below: they are
+		// per-row, not per-side.
+		if c.Monfile {
+			out = append(out, c.StdoutName(side), c.RCName(side), c.ErrName(side))
+			continue
+		}
 		out = append(out, c.CaptureName(side), c.StdoutName(side))
 		if c.Write {
 			out = append(out, c.RCName(side))
@@ -272,6 +287,14 @@ func (c Command) expectedFiles() []string {
 	}
 	if c.Write {
 		out = append(out, c.WriteName())
+	}
+	// The records a golden row is held to: the .ip730 one on every side but
+	// the goip side of a =0 row, whose compat print the .ip720 record holds.
+	if c.Monfile && c.Golden != "-" {
+		out = append(out, c.GoldenName(ip730Cst))
+		if c.Knob == 0 {
+			out = append(out, c.GoldenName(ip720Cst))
+		}
 	}
 	return out
 }
@@ -389,10 +412,14 @@ func Render(w io.Writer, results []Result) bool {
 		// sides ran 2 transactions" is the statement that makes a clean
 		// report believable. A monitor row has no netlink half, so it names
 		// the floor it does have — the helper's rc, and the stdout control.
-		if c.Monitor {
+		switch {
+		case c.Monitor:
 			fmt.Fprintf(w, "  monitor: rc=%s control: stdout=%d\n",
 				r.MonitorRC, r.Stdout.ControlSize)
-		} else {
+		case c.Monfile:
+			fmt.Fprintf(w, "  monfile: rc=%s knob=%d golden=%s\n",
+				r.MonitorRC, c.Knob, c.Golden)
+		default:
 			fmt.Fprintf(w, "  txns: ip=%d goip=%d  pids: ip=%v goip=%v  control: nl=%d stdout=%d\n",
 				r.Netlink.RefTxns, r.Netlink.SubTxns,
 				r.Netlink.RefPids, r.Netlink.SubPids,
