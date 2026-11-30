@@ -96,6 +96,22 @@ daemon_restarts() {
   vm_exec victim "sudo docker inspect rt-xtcp2 --format '{{.RestartCount}}'"
 }
 
+# cleanup: idempotent teardown for the pass path, the set -e path (wait_for
+# returns 1 on timeout — an un-trapped exit would leave the churn driver and
+# its containers running on the victim VM, biting the next scenario), and
+# the finish() exit below (trap fires on both exit codes). Registered before
+# the driver launches so every path after deploy is covered.
+cleanup() {
+  vm_exec_root victim "pkill -f rt-4-6-churn.sh" >/dev/null 2>&1 || true
+  local i=1
+  while [ "$i" -le "${RT_CHURN_SLOTS:-4}" ]; do
+    vm_exec victim "sudo docker rm -f rt-churn-$i" >/dev/null 2>&1 || true
+    i=$((i + 1))
+  done
+  vm_exec_root victim "cat /tmp/rt-4-6-churn.log" >"$RT_EVIDENCE/churn.log" 2>/dev/null || true
+}
+trap cleanup EXIT
+
 # =============================================================================
 # deploy + baseline
 # =============================================================================
@@ -110,7 +126,11 @@ B_FDS="$(mval 'process_open_fds')"
 B_GORO="$(mval 'go_goroutines')"
 B_SOCK="$(mval 'poll_sockets ')"
 B_INCOMPLETE="$(msum 'reconcile_incomplete')"
-B_RECONCILES="$(mval 'variable=\"start\"')" # reconcile/start: one per poll
+# NOTE: reconcile/start is matched with its FULL label set — 'variable="start"'
+# alone is ambiguous (NINE series carry it; sorted first is Deserialize/start,
+# the envelope-deserialization counter, ~60/s here — a run measured +14730 of
+# those and mislabeled them reconcile starts).
+B_RECONCILES="$(mval 'function=\"reconcile\",type=\"count\",variable=\"start\"')" # reconcile/start: one per poll
 B_CPU="$(daemon_cpu_pct)"
 ok "baseline: FDs=$B_FDS goroutines=$B_GORO poll_sockets=$B_SOCK cpu=${B_CPU}% incomplete=$B_INCOMPLETE reconciles=$B_RECONCILES"
 
@@ -214,7 +234,7 @@ settle_bound() { # settle_bound <metric> <bound> — poll up to 180s for <= boun
 }
 
 B_RECONCILES="${B_RECONCILES:-0}"
-A_RECONCILES="$(mval 'variable=\"start\"')"
+A_RECONCILES="$(mval 'function=\"reconcile\",type=\"count\",variable=\"start\"')"
 
 if settle_bound 'go_goroutines' $((B_GORO + 10)); then
   A_GORO="$(mval 'go_goroutines')"
@@ -231,35 +251,46 @@ else
   not_ok "FD leak: process_open_fds $B_FDS -> $A_FDS never settled below baseline+30 — see evidence"
 fi
 
-# the netns map drained — proven by the socket gauge, not mapReconciler
-# counters (see the observability finding below): every tracked namespace's
-# sockstat feeds poll_sockets, and an entry that leaked past its dead netns
-# counts as unknown = -maxRecordsPerNetns (1M), so a single leaked entry
-# would spike the gauge; baseline-level means every churn netns was
-# forgotten.
+# the socket map settled — note what this can and cannot prove. Each map
+# entry holds an open sockstat fd (pkg/xtcp/sockstat.go: opened once in
+# netNamespaceInstance, re-read at offset 0 each poll) that KEEPS its
+# namespace alive, so an entry that leaked past its dead netns keeps
+# reading ~0 sockets from the (empty) namespace — it never reads as
+# "unknown" and the gauge returns to baseline either way. The FD
+# convergence above is the leak detector (a leaked entry = one leaked
+# fd). This check catches residual SOCKETS: a stalled dump pipeline would
+# leave the gauge elevated mid-baseline.
 if settle_bound 'poll_sockets ' $((B_SOCK + 500)); then
   A_SOCK="$(mval 'poll_sockets ')"
-  ok "the netns map drained: poll_sockets back to $A_SOCK (baseline $B_SOCK; a leaked dead netns would count 1M unknown sockets)"
+  ok "the socket map settled: poll_sockets back to $A_SOCK (baseline $B_SOCK; the FD convergence above is the netns-drain proof — a leaked entry reads ~0 sockets, not a spike, so the gauge alone cannot discriminate)"
 else
   A_SOCK="$(mval 'poll_sockets ')"
-  not_ok "poll_sockets stuck at $A_SOCK vs baseline $B_SOCK — dead namespaces not forgotten; see evidence"
+  not_ok "poll_sockets stuck at $A_SOCK vs baseline $B_SOCK — residual sockets from dead namespaces; see evidence"
 fi
 
-# OBSERVABILITY FINDING (measured, asserted): the row's core mechanism —
-# netns add/del under churn — is invisible in metrics in the default shape.
-# mapReconciler's stores/dels counters only fire on the 6h background
-# ticker (never in a 4-min run); the per-poll reconcile (reconcile/start,
-# one per poll — the ACTUAL discovery path, reconcileBeforePoll) returns its
-# deltas uncounted (poller.go reconcileThenPoll logs them at debug>10 and
-# drops them).
-A_STORES="$(mval 'variable=\"stores\"')"
-A_DELS="$(mval 'variable=\"dels\"')"
+# OBSERVABILITY FINDING (measured, informational): the row's core
+# mechanism — netns add/del under churn — is invisible in metrics in the
+# default shape. mapReconciler's stores/dels counters only fire on the 6h
+# background ticker; the per-poll reconcile (reconcile/start, one per poll
+# — the ACTUAL discovery path, reconcileBeforePoll) returns its deltas
+# uncounted (poller.go reconcileThenPoll logs them at debug>10 and drops
+# them). INFORMATIONAL, not a hard assert: a 24 h soak (RT_CHURN_SECS=86400)
+# DOES see the 6h ticker fire, and the day #370 lands the per-poll deltas
+# become counted — neither is a failure of this row.
+A_STORES="$(mval 'function=\"mapReconciler\",type=\"count\",variable=\"stores\"')"
+A_DELS="$(mval 'function=\"mapReconciler\",type=\"count\",variable=\"dels\"')"
 RECON_DELTA=$((A_RECONCILES - B_RECONCILES))
-echo "rt-4-6: post-storm reconcile/start delta=$RECON_DELTA mapReconciler stores=$A_STORES dels=$A_DELS"
-if [ "$RECON_DELTA" -ge $((CYCLES / 2)) ] 2>/dev/null && [ "$A_STORES" -eq 0 ] && [ "$A_DELS" -eq 0 ]; then
-  ok "the churn reconciled per-poll (reconcile/start +$RECON_DELTA) but netns add/del is UNCOUNTED in this shape (mapReconciler stores/dels=0: the 6h ticker never ticks; the per-poll deltas are dropped) — observability gap, filed"
+# reconcile/start fires once per poll (2s); the window is the storm + the
+# ~30s warmup + up to 180s of settle polling, so half the window's expected
+# polls is a safe floor (a vanished series reads 0 -> negative delta -> fail).
+EXP_POLLS=$(( (RT_CHURN_SECS + 240) / 2 ))
+echo "rt-4-6: post-storm reconcile/start delta=$RECON_DELTA (expected ~$EXP_POLLS polls) mapReconciler stores=$A_STORES dels=$A_DELS"
+if [ "$RECON_DELTA" -ge $((EXP_POLLS / 2)) ] 2>/dev/null && [ "$A_STORES" -eq 0 ] && [ "$A_DELS" -eq 0 ]; then
+  ok "the poller ran through the storm (reconcile/start +$RECON_DELTA, ~1/poll) while netns add/del stayed UNCOUNTED in this window (mapReconciler stores/dels=0: the 6h ticker never ticked; the per-poll deltas are dropped) — observability gap, filed as #370"
+elif [ "$RECON_DELTA" -ge $((EXP_POLLS / 2)) ] 2>/dev/null; then
+  ok "the poller ran through the storm (reconcile/start +$RECON_DELTA) and mapReconciler counted stores=$A_STORES dels=$A_DELS (the 6h ticker fired — a $((RT_CHURN_SECS / 3600))h window sees it; the per-poll deltas remain #370)"
 else
-  not_ok "reconcile/start delta=$RECON_DELTA vs $CYCLES cycles, stores=$A_STORES dels=$A_DELS — the churn may not have reached the reconciler; see evidence"
+  not_ok "reconcile/start delta=$RECON_DELTA vs ~$EXP_POLLS expected polls — the poller may have stalled under churn; see evidence"
 fi
 
 A_INCOMPLETE="$(msum 'reconcile_incomplete')"
@@ -288,15 +319,9 @@ else
 fi
 
 # =============================================================================
-# teardown
+# teardown (the EXIT trap runs it on the pass, fail, and set -e paths)
 # =============================================================================
 
-vm_exec_root victim "pkill -f rt-4-6-churn.sh" >/dev/null 2>&1 || true
-i=1
-while [ "$i" -le "$RT_CHURN_SLOTS" ]; do
-  vm_exec victim "sudo docker rm -f rt-churn-$i" >/dev/null 2>&1 || true
-  i=$((i + 1))
-done
-vm_exec_root victim "cat /tmp/rt-4-6-churn.log" >"$RT_EVIDENCE/churn.log" 2>/dev/null || true
+cleanup
 
 finish rt-4-6 "$XTCP2_EXPECT"

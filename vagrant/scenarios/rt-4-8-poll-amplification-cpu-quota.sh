@@ -76,6 +76,24 @@ scrape_code() {
   vm_exec victim "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics"
 }
 
+mval() { # mval <series substring> — one metrics series' value (absent = 0)
+  local v
+  v="$(vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | head -1" || true)"
+  echo "${v:-0}"
+}
+
+# cleanup: restore the harness-default poll cadence on the fail paths (a
+# set -e exit mid-burst would otherwise leave the 1 s floor set; the pass
+# path restores explicitly below — idempotent). Registered before the burst.
+RT_BURST_RUN=0
+cleanup() {
+  if [ "$RT_BURST_RUN" = 1 ]; then
+    vm_exec attacker "$CTL set-poll-frequency $CTL_ARGS '$admin_token' -frequency 2s -timeout 1s" \
+      >"$RT_EVIDENCE/restore-trap.log" 2>&1 || true
+  fi
+}
+trap cleanup EXIT
+
 # rate <seconds>: victim-catcher records/s over the last <seconds> window
 rate() {
   local secs="$1" a b
@@ -93,12 +111,14 @@ xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
   "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
+xtcp2_victim_read_token # the mval/poke reads below need the bearer token
 
 QUOTA_SET="$(vm_exec victim "sudo docker inspect rt-xtcp2 --format '{{.HostConfig.NanoCpus}}'")"
-if [ "${QUOTA_SET:-0}" -ge 2000000000 ] 2>/dev/null; then
-  ok "the quota is set on the daemon container (NanoCpus=$QUOTA_SET = $XTCP2_CPUS CPUs)"
+QUOTA_NANO=$((XTCP2_CPUS * 1000000000))
+if [ "${QUOTA_SET:-0}" -eq "$QUOTA_NANO" ] 2>/dev/null; then
+  ok "the quota is set on the daemon container (NanoCpus=$QUOTA_SET = $XTCP2_CPUS CPUs, worked out from XTCP2_CPUS)"
 else
-  not_ok "no cpu quota on the daemon container (NanoCpus=${QUOTA_SET:-unset}) — the XTCP2_CPUS axis did not deploy; see evidence"
+  not_ok "the cpu quota on the daemon container is NanoCpus=${QUOTA_SET:-unset}, want $QUOTA_NANO — the XTCP2_CPUS axis did not deploy; see evidence"
 fi
 
 admin_token="$(vm_exec victim 'sudo docker exec rt-attacker cat /run/secrets/admin')"
@@ -133,12 +153,21 @@ vm_exec attacker "$CTL poll-burst $CTL_ARGS '$admin_token' -count 120 -interval 
   >"$RT_EVIDENCE/poll-burst.log" 2>&1 || true
 if grep -q "ok: burst" "$RT_EVIDENCE/poll-burst.log"; then
   ok "the admin burst was accepted and ran (120 polls at the 1 s floor)"
+  RT_BURST_RUN=1 # the EXIT trap restores the cadence from here on
 else
   not_ok "the poll burst did not run — see evidence"
 fi
 
 # measure DURING the burst: the CPU samples and the record rate over the
-# same window (the burst writes one poll per second for ~2 min)
+# same window. ATTRIBUTION (measured, run 1): the burst interval is 1 s AND
+# the SetPollFrequency above set the ticker to the 1 s floor — the daemon
+# runs BOTH (pollBurstRunner pokes pollRequestCh independently; the ticker
+# keeps ticking), so the mid-burst poll rate is ~2/s (ticker 1/s + burst
+# 1/s) against the 2 s-cadence baseline of 0.5/s: roughly HALF the
+# amplification is the ticker itself, half the burst. Both are the row's
+# premise (the floor is the maximum honored cadence an admin can force —
+# the burst stacks on top), but the number is the TOTAL, not the burst's
+# alone.
 CPU1="$(daemon_cpu_pct)"
 R_RATE="$(rate 20)"
 CPU2="$(daemon_cpu_pct)"
@@ -146,17 +175,18 @@ R_RSS="$(daemon_rss_kb)"
 echo "rt-4-8: mid-burst cpu=$CPU1%/$CPU2% rate=${R_RATE} rec/s rss=${R_RSS}kB (baseline ${B_RATE} rec/s, ${B_RSS}kB)"
 
 if [ "${R_RATE:-0}" -ge $((B_RATE * 2)) ] 2>/dev/null; then
-  ok "the amplification is real: record rate ${B_RATE} -> ${R_RATE} rec/s under the burst (the full-dump-per-poll cost)"
+  ok "the amplification is real: record rate ${B_RATE} -> ${R_RATE} rec/s mid-burst (ticker 1/s + burst 1/s = ~4x the 0.5/s baseline — the full-dump-per-poll cost at the maximum forced cadence; ~half is the 1 s-floor ticker, half the burst)"
 else
   not_ok "record rate only ${B_RATE} -> ${R_RATE} rec/s — the burst may not have amplified; see evidence"
 fi
 
-# THE ROW'S CLAUSE: the quota bounds the CPU. 4 vCPUs on the victim; the
-# 2-CPU quota caps docker stats at ~200%; slack for the sampling window.
-if [ "${CPU1%.*}" -le 210 ] 2>/dev/null && [ "${CPU2%.*}" -le 210 ] 2>/dev/null; then
-  ok "cgroup protection: daemon CPU ${CPU1}% then ${CPU2}% under the burst, inside the ${XTCP2_CPUS}-CPU quota (< 210% of the 4-vCPU host)"
+# THE ROW'S CLAUSE: the quota bounds the CPU. Worked out from XTCP2_CPUS
+# (not hard-coded): 100% per quota CPU + 10% slack for the sampling window.
+RT_CPU_BOUND=$((XTCP2_CPUS * 100 + 10))
+if [ "${CPU1%.*}" -le "$RT_CPU_BOUND" ] 2>/dev/null && [ "${CPU2%.*}" -le "$RT_CPU_BOUND" ] 2>/dev/null; then
+  ok "cgroup protection: daemon CPU ${CPU1}% then ${CPU2}% under the burst, inside the ${XTCP2_CPUS}-CPU quota (< ${RT_CPU_BOUND}% of the 4-vCPU host)"
 else
-  not_ok "daemon CPU ${CPU1}%/${CPU2}% exceeded the ${XTCP2_CPUS}-CPU quota bound — see evidence"
+  not_ok "daemon CPU ${CPU1}%/${CPU2}% exceeded the ${XTCP2_CPUS}-CPU quota bound (${RT_CPU_BOUND}%) — see evidence"
 fi
 
 if [ "${CPU1%.*}" -ge 20 ] 2>/dev/null || [ "${CPU2%.*}" -ge 20 ] 2>/dev/null; then
@@ -186,17 +216,37 @@ fi
 # after the burst: healthy, restored, bounded
 # =============================================================================
 
-# restore the harness defaults (poll 2s / timeout 1s — the rt-3-3 restore)
+# WAIT OUT THE BURST before sampling (run 1's lesson): the poll-burst RPC
+# returns immediately and SetPollFrequency does NOT stop a running burst
+# (pollBurstRunner pokes on its own 1 s cadence for -count seconds), so a
+# sample taken before the last poke lands MID-burst — at the restored 2 s
+# ticker + 1 s burst ≈ 1.5 polls/s = 3x the 0.5/s baseline, exactly at the
+# assert bound below (flaky). The poke counter (pollBurstRunner/poke, one
+# per poke) reaching 120 is the daemon's own view of burst completion.
+# RESTORE FIRST (also on this path, so the wait measures the ticker at its
+# harness default; the EXIT trap makes it idempotent).
 vm_exec attacker "$CTL set-poll-frequency $CTL_ARGS '$admin_token' -frequency 2s -timeout 1s" \
   >"$RT_EVIDENCE/restore.log" 2>&1 || true
 
-sleep 10 # let the burst drain
+burst_done() {
+  # poke + pokeDropped (disjoint branches in pollBurstRunner) = every poke
+  # the burst issued; poke alone can stall below 120 when a poke is subsumed
+  # by an already-queued poll (pokeDropped is not a completion failure).
+  local p pd
+  p="$(mval 'function=\"pollBurstRunner\",type=\"count\",variable=\"poke\"')"
+  pd="$(mval 'function=\"pollBurstRunner\",type=\"count\",variable=\"pokeDropped\"')"
+  case "$p$pd" in '' | *[!0-9]*) return 1 ;; esac
+  [ $((p + pd)) -ge 120 ]
+}
+wait_for 240 "the burst ran to completion (pollBurstRunner poke+pokeDropped reached 120)" burst_done
+
+sleep 10 # let the in-flight dump drain
 A_RATE="$(rate 12)"
 A_CPU="$(daemon_cpu_pct)"
 A_RSS="$(daemon_rss_kb)"
 echo "rt-4-8: post-burst rate=${A_RATE} rec/s cpu=${A_CPU}% rss=${A_RSS}kB"
-if [ "$A_RATE" -le $((B_RATE * 3)) ] 2>/dev/null; then
-  ok "the record rate settles back (post-burst ${A_RATE} rec/s vs baseline ${B_RATE})"
+if [ "$A_RATE" -le $((B_RATE * 2)) ] 2>/dev/null; then
+  ok "the record rate settles back (post-burst ${A_RATE} rec/s vs baseline ${B_RATE}, ticker at its 2 s default again)"
 else
   not_ok "record rate still ${A_RATE} rec/s post-burst vs baseline ${B_RATE} — see evidence"
 fi

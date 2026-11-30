@@ -225,7 +225,7 @@ W2B="$(tcp_write_err)"
 # Widen the error window before settling for a verdict: cycle 1's error
 # burst can leave the queue worker in a full-jitter BACKOFF window, where
 # no write is ATTEMPTED so nothing errors — poll for the counter while the
-# poison is still active (measured race: matrix run 20261130T05xx, cycle 2
+# poison is still active (measured race: matrix run 20261130T064858, cycle 2
 # flat at 9->9 over the fixed 18 s window, dark the whole time, healed on
 # de-poison — every verdict criterion held; the solo re-run errored 11->13
 # in-window).

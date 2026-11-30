@@ -60,7 +60,12 @@ mval() { # mval <series substring> — one metrics series' value (absent = 0)
 }
 
 msum() { # msum <series substring> — SUM of all matching series (label fan-out)
-  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk '{s+=\\$1} END{print s+0}'" || echo 0
+  # NOTE: the awk program sits inside a double-quoted string, so $1 must be
+  # escaped ONCE (\$1) — the file carried \\$1, which expands locally to the
+  # series substring and gives awk a syntax error that || echo 0 then hid
+  # as a permanent 0 (this exact bug made every msum read in this scenario
+  # return 0 until the review caught it; rt-4-6's copy was correct).
+  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk '{s+=\$1} END{print s+0}'" || echo 0
 }
 
 qval() { # qval <series substring> <quantile> — a summary quantile's value
@@ -70,6 +75,19 @@ qval() { # qval <series substring> <quantile> — a summary quantile's value
 daemon_restarts() {
   vm_exec victim "sudo docker inspect rt-xtcp2 --format '{{.RestartCount}}'"
 }
+
+# cleanup: idempotent teardown for the pass path, the set -e path (wait_for
+# returns 1 on timeout — an un-trapped exit would leave the restart driver
+# and its sockfill running on the victim VM, biting the next scenario), and
+# the finish() exit below (trap fires on both exit codes). Registered before
+# the driver launches so every path after deploy is covered.
+cleanup() {
+  vm_exec_root victim "pkill -f rt-11-8-self.sh" >/dev/null 2>&1 || true
+  vm_exec victim "sudo docker exec rt-attacker pkill -f sockfill" >/dev/null 2>&1 || true
+  vm_exec_root victim "cat /tmp/rt-11-8-self.log" >"$RT_EVIDENCE/self-churn.log" 2>/dev/null || true
+  vm_exec victim "sudo docker restart rt-attacker" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
 
 # victim_lag_s: worst age of the two victim namespaces' newest records at
 # the catcher (the rt-11-4 helper verbatim — one line: multi-line payloads
@@ -230,19 +248,20 @@ else
   not_ok "FD leak: process_open_fds $B_FDS -> $A_FDS never settled below baseline+30 — see evidence"
 fi
 
-# the netns map drained — proven by the socket gauge (a leaked dead netns
-# counts as unknown = -maxRecordsPerNetns = 1M sockets in poll_sockets); the
-# mapReconciler stores/dels counters are NOT usable here: the 6h background
-# ticker never ticks in a 4-min run, and the per-poll reconcile (the ACTUAL
-# discovery path) returns its deltas uncounted — the rt-4-6 observability
-# finding applies verbatim. sockfill is killed above, so baseline is the
-# honest target.
+# the socket map settled — note what this can and cannot prove. Each map
+# entry holds an open sockstat fd (pkg/xtcp/sockstat.go: opened once in
+# netNamespaceInstance, re-read at offset 0 each poll) that KEEPS its
+# namespace alive, so an entry that leaked past its dead netns keeps
+# reading ~0 sockets from the (empty) namespace — the gauge returns to
+# baseline either way, so it is NOT a leak detector. The FD convergence
+# above is the leak detector (a leaked entry = one leaked fd). sockfill is
+# killed above, so baseline is the honest target for residual sockets.
 if settle_bound 'poll_sockets ' $((B_SOCK + 1000)); then
   A_SOCK="$(mval 'poll_sockets ')"
-  ok "the netns map drained: poll_sockets back to $A_SOCK (baseline $B_SOCK, ~$((RT_PAIRS * 2)) attacker sockets gone)"
+  ok "the socket map settled: poll_sockets back to $A_SOCK (baseline $B_SOCK, ~$((RT_PAIRS * 2)) attacker sockets gone; the FD convergence above is the netns-drain proof — a leaked entry reads ~0 sockets, not a spike, so the gauge alone cannot discriminate)"
 else
   A_SOCK="$(mval 'poll_sockets ')"
-  not_ok "poll_sockets stuck at $A_SOCK — dead namespaces not forgotten; see evidence"
+  not_ok "poll_sockets stuck at $A_SOCK — residual sockets from dead namespaces; see evidence"
 fi
 
 if [ "$A_ADDRATE" -eq 0 ] 2>/dev/null; then
@@ -276,12 +295,9 @@ else
 fi
 
 # =============================================================================
-# teardown
+# teardown (the EXIT trap runs it on the pass, fail, and set -e paths)
 # =============================================================================
 
-vm_exec_root victim "pkill -f rt-11-8-self.sh" >/dev/null 2>&1 || true
-vm_exec victim "sudo docker exec rt-attacker pkill -f sockfill" >/dev/null 2>&1 || true
-vm_exec_root victim "cat /tmp/rt-11-8-self.log" >"$RT_EVIDENCE/self-churn.log" 2>/dev/null || true
-vm_exec victim "sudo docker restart rt-attacker" >/dev/null 2>&1 || true
+cleanup
 
 finish rt-11-8 "$XTCP2_EXPECT"
