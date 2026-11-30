@@ -1,0 +1,2 @@
+dst MAC address <02:00:00:00:00:01>
+skbmod etype 0x86dd

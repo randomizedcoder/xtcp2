@@ -1,0 +1,12 @@
+Usage: mpls pop [ protocol MPLS_PROTO ] [CONTROL]
+       mpls push [ protocol MPLS_PROTO ] [ label MPLS_LABEL ] [ tc MPLS_TC ]
+                 [ ttl MPLS_TTL ] [ bos MPLS_BOS ] [CONTROL]
+       mpls mac_push [ protocol MPLS_PROTO ] [ label MPLS_LABEL ] [ tc MPLS_TC ]
+                     [ ttl MPLS_TTL ] [ bos MPLS_BOS ] [CONTROL]
+       mpls modify [ label MPLS_LABEL ] [ tc MPLS_TC ] [ ttl MPLS_TTL ]
+                   [ bos MPLS_BOS ] [CONTROL]
+           for pop, MPLS_PROTO is next header of packet - e.g. ip or mpls_uc
+           for push and mac_push, MPLS_PROTO is one of mpls_uc or mpls_mc
+               with default: mpls_uc
+       CONTROL := reclassify | pipe | drop | continue | pass |
+                  goto chain <CHAIN_INDEX>

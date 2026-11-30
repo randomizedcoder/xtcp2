@@ -1,0 +1,13 @@
+Usage: ... skbedit <[QM] [PM] [MM] [PT] [IF]>
+QM = queue_mapping QUEUE_MAPPING
+PM = priority PRIORITY
+MM = mark MARK[/MASK]
+PT = ptype PACKETYPE
+IF = inheritdsfield
+PACKETYPE = is one of:
+  host, otherhost, broadcast, multicast
+QUEUE_MAPPING = device transmit queue to use
+PRIORITY = classID to assign to priority field
+MARK = firewall mark to set
+MASK = mask applied to firewall mark (0xffffffff by default)
+note: inheritdsfield maps DS field to skb->priority

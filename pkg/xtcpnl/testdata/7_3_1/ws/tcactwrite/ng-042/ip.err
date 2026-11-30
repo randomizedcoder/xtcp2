@@ -1,0 +1,4 @@
+Usage: ... csum <UPDATE>
+Where: UPDATE := <TARGET> [<UPDATE>]
+       TARGET := { ip4h | icmp | igmp | tcp | udp | udplite | sctp | <SWEETS> }
+       SWEETS := { and | or | '+' }

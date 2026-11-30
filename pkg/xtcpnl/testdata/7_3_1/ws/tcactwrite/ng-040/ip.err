@@ -1,0 +1,9 @@
+Usage: vlan pop [CONTROL]
+       vlan push [ protocol VLANPROTO ] id VLANID [ priority VLANPRIO ] [CONTROL]
+       vlan modify [ protocol VLANPROTO ] id VLANID [ priority VLANPRIO ] [CONTROL]
+       vlan pop_eth [CONTROL]
+       vlan push_eth dst_mac LLADDR src_mac LLADDR [CONTROL]
+       VLANPROTO is one of 802.1Q or 802.1AD
+            with default: 802.1Q
+       CONTROL := reclassify | pipe | drop | continue | pass |
+                  goto chain <CHAIN_INDEX>

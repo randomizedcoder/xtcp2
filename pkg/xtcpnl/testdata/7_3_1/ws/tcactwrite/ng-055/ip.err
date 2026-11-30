@@ -1,0 +1,4 @@
+ctinfo: dscp mask must be 6 contiguous bits long
+bad action parsing
+parse_action: bad value (5:ctinfo)!
+Illegal "action"
