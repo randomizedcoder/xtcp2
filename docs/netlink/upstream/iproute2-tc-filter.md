@@ -212,6 +212,9 @@ Under `-p` (pretty), `show_keys` picks a printer by `f_proto`, the last filter's
   ahead by parser"). When the ematch is the last word on the line, the parser had nothing to look ahead at, so the
   undo backs up onto the ematch itself. `basic_parse_opt` then reads it again: `What is "cmp(...)"?`. The 10C
   fixtures put a `classid` or an `action` after every `match` for this reason.
+  - **Increment 21:** the same undo gives `What is "<tree>"?` for cgroup and flow as well (tcematch ng-019–ng-021).
+    Its siblings, W127 (the undo lands on `match` and loops) and W146 (the look-ahead takes flow's `and`), are in
+    [iproute2-tc-ematch-write.md](iproute2-tc-ematch-write.md).
 
 ## K1–K4. Kernel notes
 
@@ -222,6 +225,9 @@ Under `-p` (pretty), `show_keys` picks a printer by `f_proto`, the last filter's
   sequence number.
 - **K2:** `cls_cgroup_get` returns NULL, so `tc filter get ... cgroup` is always "Specified filter handle not found",
   rc 2. The filter can be listed but never got.
+  - **Increment 21:** a cgroup is one filter per prio and protocol. Its change is `Need both RTM_NEWTFILTER and
+    NLM_F_CREATE`, delete-by-handle is `Specified filter handle not found`, a second handle is ENOENT and no handle
+    is EINVAL (tcematch ng-103–ng-106; [iproute2-tc-ematch-write.md](iproute2-tc-ematch-write.md)).
 - **K3:** `tcf_fill_node` returns -EOPNOTSUPP (`cls_op_not_supp`) for a terse dump of a kind without
   `terse_dump`. What reaches user space at the end of the dump is EMSGSIZE.
 - **K4:** `meta_int_change` stores 8 bytes when the attribute has at least `sizeof(unsigned long)`, and
