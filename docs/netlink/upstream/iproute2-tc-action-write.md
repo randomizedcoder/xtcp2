@@ -1,6 +1,6 @@
 # iproute2 tc action writes: parsers that hand unknown words to the next action, a copy that sends the environment, and "0 means unset"
 
-**Status (2026-11-30, increment 22, tasks 22C and 22W):**
+**Status (2026-11-30, increment 22, tasks 22C, 22W and 22B):**
 
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
@@ -13,12 +13,25 @@
   - The helpers they reach: `tc/tc_util.c` (parse_action_control and its slash form, get_size_and_cell), `tc/tc_core.c`
     (tc_calc_rtable, tc_calc_xmittime), `lib/utils.c` (get_addr, get_prefix), `lib/ll_addr.c` (ll_addr_a2n).
 - **Numbering:** leads continue [iproute2-tc-ematch-write.md](iproute2-tc-ematch-write.md) at **W156**, and kernel
-  notes continue at **K63**. W187 and W188 were kept free for leads found while capturing, and both are used.
+  notes continue at **K63**. W187 and W188 were kept free for leads found while capturing. W187 is new; W188 turned
+  out to be AC33 of [iproute2-tc-action.md](iproute2-tc-action.md) and is dropped as a duplicate, keeping its number.
 - **Source:**
   - Line numbers are iproute2 **v7.2.0**, the version the corpus was captured with. Kernel behaviour is from the
     corpus (kernel 7.3.1) and linux **v7.4-rc4**.
-  - The HEAD check (GitHub mirror, `gh api …/commits?path=…&since=2026-08-17`) is 22B's. At planning time no file above
-    had a commit after v7.2.0 apart from one merge into m_action.c that changes nothing.
+  - **HEAD check (22B, 2026-11-30):** iproute2's GitHub mirror at 7f88aa3c8bab (2026-11-30), with
+    `gh api "repos/iproute2/iproute2/commits?path=<file>&since=2026-08-18"`. Every commit found was checked with
+    `gh api …/compare/v7.2.0...<sha>` (all are ahead of v7.2.0).
+    - **No commit after v7.2.0:** m_action.c, the twelve m_*.c, tc_util.c, tc_core.c, tc.c, q_tbf.c and
+      utils_math.c. Every lead in those files is open at HEAD.
+    - **lib/ll_addr.c, 5faf18f672c1 (2026-08-23) "lib: fix warning from ll_addr_a2n":** this fixes part of W172. At
+      HEAD, eight groups and trailing garbage (`00:11:zz`, `00:11:`) are refused, and the error names the whole
+      argument because arg is no longer cut. A short MAC (`aa`) is still zero-filled, and a dotted quad still taken as
+      bytes. See W172.
+    - **lib/utils.c:** fde561a2a135 and e11870d5b941 free getcmdline's buffers on its error paths (a missing
+      continuation line, realloc failure). The normal path is unchanged, so W189's line buffer is what it was.
+      552d9842b1f4 bounds resolve_address's hostname cache, which nat's get_addr doesn't reach. No lead changes.
+    - **Kernel:** torvalds/linux at fe6ff8d5d675 (2026-11-29) has no commit after v7.4-rc4 (2026-11-22) in any
+      net/sched/act_*.c these notes cite, so K63–K76 stand at HEAD.
 - **How they were found:**
   - The plan's bug-class sweep ([bug-classes.md](bug-classes.md)) over the files above listed W156–W186 and W189–W215.
   - 22C wrote a capture row for each one and ran them on the workbench.
@@ -32,7 +45,7 @@
     on the host a standalone action needs CAP_NET_ADMIN in the initial user namespace, so every request is refused
     with EPERM.
 - **What changed from the sweep after the trial batch:**
-  - New, W187 and W188.
+  - New, W187. W188 was new to the sweep but is AC33, found live in increment 12; it is dropped as a duplicate.
   - Corrected: W169's goto, W203 and W207 are refused by the kernel; W166's NaN and `police index N` with no rate are
     accepted; W167's burst wraps rather than clamps.
   - Corrected kernel answers: `ctinfo index 1` (neither dscp nor cpmark) is accepted; label 3 is EINVAL, not ERANGE;
@@ -67,70 +80,71 @@
 
 "Confirmed" means the capture shows the outcome: stderr, rc, the readback or the request. "Request bytes (22W)" means
 the bytes that show the lead are in tc's captured request, and gotc's replay sends the same bytes (internal/gotc's
-aw_test.go names the row).
+aw_test.go names the row). The gotc column is what 22W's port does; "copies it" means the same request bytes, stdout,
+stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's partial fix (see the status block).
 
-| lead | where (v7.2.0) | what | pinned by | status |
-|---|---|---|---|---|
-| W156 | m_police.c:177-186 | the message is inverted: `police rate 1mbit` prints `'burst' requires 'rate'.`; pps prints `'pkts_burst' requires 'pkts_rate'.` | ng-001, ng-002 | confirmed |
-| W157 | m_police.c:117-127 | jump and trap aren't police controls: `… burst 10k trap` is police (reclassify) then a gact trap | ec-106 | confirmed (readback reclassify); request bytes (22W) |
-| W158 | m_mirred.c:224-226 | only mirror reads a control: `redirect dev d1 pipe` is mirred (stolen), then a gact pipe | ec-117 | confirmed (readback stolen); request bytes (22W) |
-| W159 | m_mirred.c:128-207 | an unknown word is skipped: `egress bogus egress redirect dev d1` is accepted | ec-118 | confirmed |
-| W160 | m_mirred.c:181 | `blockid 0` prints `invalid block IDbad action parsing` (no newline) | ng-022 | confirmed |
-| W161 | m_mirred.c:142,172,194,210 | the dev/blockid exclusion is dead: `dev d1 blockid 5` reads blockid as the next kind (`Bad action type blockid` and gact's usage) | ng-028 | confirmed |
-| W162 | m_mirred.c:197,216-218 | `dev if3junk` redirects to an existing device (ifindex 3); a missing device prints four lines, rc 255 | ec-119, ng-021 | confirmed |
-| W163 | m_police.c:207,223 | `mpu 65536` goes into a u16; without a rate, mpu and overhead are dropped silently | ec-098, ec-099 | request bytes (22W) |
-| W164 | tc_core.c:157-161 | mtu 255, or `burst 10k/1`, gives cell_log 0, and the kernel's rtab refusal is ENOMEM (K63) | ng-007, ng-008 | confirmed |
-| W165 | tc_core.c:164 | `(i+1)<<cell_log` is int UB from cell_log 24: `mtu 4294967295` is accepted, and rtab[255] wraps on x86 | ec-100 | request bytes (22W) |
-| W166 | m_police.c:101-113; utils_math.c:73-102 | a rate that rounds to 0 is absent (`rate 7bit` reads back rate 0, burst 0); `rate 0 rate 1mbit` passes duparg; `rate nan` is a UB cast, accepted with burst 590295810358b | ec-101, ec-108, ec-109 | confirmed |
-| W167 | m_police.c:249-253; tc_core.c | the pps burst goes through tc_calc_xmittime's u32: `pkts_rate 1 pkts_burst 1000` reads back `pkts_burst 274` (a wrap, not the clamp the sweep guessed) | ec-102 | confirmed; request bytes (22W) |
-| W168 | m_police.c:128-133; tc_util.c:486-511 | `conform-exceed drop pass`: the one-word form takes only `drop`, as exceed; `pass` is then police's own `pass` | ec-103 | confirmed (readback `action pass`) |
-| W169 | tc_util.c:537-547 | `conform-exceed goto/pass` is goto chain 0, refused by the kernel (K67); `pass/goto` likewise; `foo/pass` returns -1 with no message; the slash form takes no jump | ng-006, ng-011, ng-012, ng-020 | confirmed |
-| W170 | the twelve kinds, m_action.c:188 | prefix collisions: `p` is peakrate, `o` is ok, mirred `i` is ingress, vlan `p` is pop, csum `i u` is iph and udp, skbedit `p` is priority, `hw_stats d` is delayed | ec-104, ec-105, ec-120, ec-136, ec-149, ec-162, ec-228 | confirmed |
-| W171 | m_vlan.c:119 | `id` is base 0 with no 0..4094 check: `id 010` is 8; `id 4095` is ERANGE with no extack (K68) | ec-146, ng-034 | confirmed |
-| W172 | m_vlan.c:143,151; ll_addr.c:46-84 | `dst_mac aa` is aa:00:…; `src_mac 1.2.3.4` is 01:02:03:04:00:00; eight groups are cut to six; the error is cut at the first `:` | ec-147, ec-148, ng-038 | confirmed |
-| W173 | m_csum.c:97-103,128 | `csum index 5` sends flags 0 (readback `?empty`), past the empty-list check | ec-160, ec-161 | confirmed |
-| W174 | m_skbedit.c:75,80-101 | priority is hex (`10` is :10, i.e. 0x10) and wraps (`100000001` is :1); `mark 5/0xff mark 6` is 6/0xff; mark is base 0 (`010` is 8) | ec-132–ec-135 | confirmed |
-| W175 | m_mirred.c:228, m_skbedit.c:135, m_vlan.c:166, m_csum.c:126 | control then index, in that order: `mark 1 index 5 pipe` is skbedit, then a gact pipe | ec-121, ec-137, ec-150, ec-163 | request bytes (22W) |
-| W176 | m_action.c:235-238,918-922 | `actions add action drop flowid 1:1`: the add is ACKed, then `Command "flowid" is unknown`, rc 255 | ng-084 | confirmed |
-| W177 | m_action.c:241-260,344 | `actions add action get …` sends an empty TAB, which the kernel accepts, then a get | ec-236 | confirmed; request bytes (22W) |
-| W178 | m_action.c:678-679 | `delete action gact index 0` sends no INDEX: `Invalid TC action index value` (K70), then W187 | ng-085 | confirmed |
-| W179 | m_action.c:629-682 | a delete has no 32-action bound: 33 deletes are sent, rc 0 | ec-231 | confirmed; request bytes (22W) |
-| W180 | m_action.c:805-830 | `flush … since N` sends TIME_DELTA, rc 0 | ec-237 | request bytes (22W) |
-| W181 | m_action.c:901-913 | `actions flush foo gact` flushes gact: the word after flush is skipped unread | ec-238 | confirmed |
-| W182 | m_action.c:792-798,855-857 | `flush action nosuch` prints `bad action nosuch`, rc 0 | ec-239 | confirmed |
-| W183 | m_action.c:321-337 | `skip_sw skip_hw` are both sent: EINVAL, no extack (K69) | ng-077 | confirmed |
-| W184 | m_police.c:85-110; tc_util.c:264-275 | `burst 10x` prints `argument "10x" is wrong: buffer`; `burst 10k/x` prints `"10k"` | ng-009, ng-010 | confirmed |
-| W185 | m_police.c and four other invarg/duparg paths | exit(-1) ends a `-force` batch: line 2 never runs, rc 255 | ng-092 (ng-094 is the -1 return that carries on, rc 1) | confirmed |
-| W186 | m_action.c:874 | `tc actions` alone prints nothing, rc 0 | ec-241 | confirmed |
-| **W187** | m_action.c:697-699,715,886-889,925-926 | **new:** tc_action_gd returns 1 when the kernel refuses and leaves argv where it was; do_action stops only on `ret < 0`, so it reads `action` as a command: `Command "action" is unknown, try "tc actions help".` after the kernel's error | ng-085, ng-086 | confirmed |
-| **W188** | m_police.c:167-168 | **new:** `rate … avrate` returns -1 with no message of its own: only `bad action parsing` and parse_action's lines | ng-004 | confirmed |
-| W189 | m_simple.c:150 | the 32 bytes of DEF_DATA are copied from argv whatever sdata's length: `sdata hi index 7` sends `hi\0index\07\0SHELL=/run/current-sy`, the **process environment**; in a batch, the line buffer's leftover from line 1 | ec-178, ec-179, ec-269 | confirmed (request bytes) |
-| W190 | m_simple.c:80,119-134 | the usage says `[sdata] [index] [CONTROL]`, but `sdata x index 5 drop` is two actions | ec-179 | request bytes (22W) |
-| W191 | m_simple.c:104, m_nat.c:90, m_skbmod.c:64-73, m_mpls.c:92 | a bare kind prints `Command line is not complete`, not the kind's explain | ng-047, ng-048, ng-061 | confirmed |
-| W192 | m_nat.c:93-95 | the error names the direction word: `Illegal nat construct (ingress)` | ng-044 | confirmed |
-| W193 | m_nat.c:48,88-100 | a repeated `nat` keeps the first direction with the second addresses: `egress A B nat ingress C D` reads back `egress C D` | ec-169 | confirmed |
-| W194 | m_nat.c:26-27,62-65 | NEW's prefix length is dropped: `1.2.3.4/16` reads back `1.2.3.4` | ec-170 | confirmed |
-| W195 | lib/utils.c:177-195,490-520,688-720 | legacy base-0 IPv4: `010.0.0.1` is 8.0.0.1, `10.1` is 10.1.0.0, `/0x10` and `/255.255.0.0` are /16 | ec-171–ec-173 | confirmed |
-| W196 | m_skbmod.c:85-101 | `sscanf %hhx` MACs: `…:01:junk` and `0x02:1aa:…` are accepted | ec-202, ec-203 | confirmed; request bytes (22W) |
-| W197 | m_skbmod.c:66-74 | `set dmac X swap mac` sends both; the kernel's SWAPMAC drops the dmac (K73); `skbmod mac` alone is swap mac (W210's loop) | ec-204, ec-205 | confirmed |
-| W198 | m_skbmod.c:147 | `set etype 0` sends the flag with no ETYPE: EINVAL, no extack | ng-062 | confirmed |
-| W199 | m_skbmod.c:79,93,107 | every set writes debug text to stderr (`dst MAC address <…>`, `skbmod etype 0x0`) | ec-202–ec-204, ng-062 | confirmed |
-| W200 | m_skbmod.c:127 | skbmod's index is base 0 (`010` is 8); the other kinds' are base 10 | ec-206 | request bytes (22W) |
-| W201 | m_skbmod.c, m_sample.c, m_mpls.c | exit(-1) on the parse path ends a `-force` batch: `mpls push` without a label | ng-093 | confirmed |
-| W202 | m_mpls.c:26-37 | the usage omits dec_ttl and index, and shows push's label as optional | ng-076 (mpls help) | reading |
-| W203 | m_mpls.c:178-179 | only push requires a label: `mac_push` without one is sent, and the kernel refuses it (`Label is required for MPLS push`, K74) | ng-071 | confirmed |
-| W204 | m_mpls.c:182-199 | 0 means unset: `pop protocol 0` prints `argument "protocol" is required`; `push label 5 protocol 0` sends no PROTO (readback mpls_uc) | ng-069, ec-215 | confirmed |
-| W205 | m_mpls.c:94,162-163 | no action word: `mpls pipe` and `mpls ind 5` (strcmp) print `Command line is not complete` | ng-066, ng-067 | confirmed |
-| W206 | m_mpls.c:98-140 | `p` is pop, `t` is tc: `push label 5 t 64` prints `tc field is 3 bits max` | ec-216, ng-068 | confirmed |
-| W207 | m_mpls.c:123 | label 3 passes tc's check; the kernel refuses it as `MPLS label out of range` (EINVAL, K74) | ng-070 | confirmed |
-| W208 | m_ctinfo.c:75-78 | a junk statemask is left unconsumed and read as the next kind: `Bad action type 0x1junk` | ng-056 | confirmed |
-| W209 | m_ctinfo.c:143-151 | `cpmark 0` sends no CPMARK: the readback is `ctinfo zone 0`, as with no mode | ec-189 | confirmed |
-| W210 | m_ctinfo.c:51, m_connmark.c:45, m_skbmod.c:63 | the kind-word loop eats any word: `ctinfo c dscp …`, `connmark co zone 5` | ec-191, ec-192 | confirmed |
-| W211 | m_sample.c:17-20,48-49 | `sample` alone prints `argument "sample count" is required` | ng-057 | confirmed |
-| W212 | m_sample.c:107-115 | `index` skips the rate and group checks: `sample rate 5 index 3` is refused by the kernel (`sample rate and group are required`, K75) | ng-058 | confirmed |
-| W213 | m_simple.c:122-139 | `simple index 5` with no sdata: EINVAL, no extack (K72) | ng-049 | confirmed |
-| W214 | m_connmark.c:38 | the struct's tail padding is zeroed by `= {}` | ec-180–ec-183 | request bytes (22W) |
-| W215 | tc_util.c:391-418 | `connmark goto chain x` prints `Illegal "chain index"` twice, then gact's usage, rc 255 | ng-054 | confirmed |
+| lead | where (v7.2.0) | what | pinned by | status | gotc |
+|---|---|---|---|---|---|
+| W156 | m_police.c:177-186 | the message is inverted: `police rate 1mbit` prints `'burst' requires 'rate'.`; pps prints `'pkts_burst' requires 'pkts_rate'.` | ng-001, ng-002 | confirmed | copies it |
+| W157 | m_police.c:117-127 | jump and trap aren't police controls: `… burst 10k trap` is police (reclassify) then a gact trap | ec-106 | confirmed (readback reclassify); request bytes (22W) | copies it |
+| W158 | m_mirred.c:224-226 | only mirror reads a control: `redirect dev d1 pipe` is mirred (stolen), then a gact pipe | ec-117 | confirmed (readback stolen); request bytes (22W) | copies it |
+| W159 | m_mirred.c:128-207 | an unknown word is skipped: `egress bogus egress redirect dev d1` is accepted | ec-118 | confirmed | copies it |
+| W160 | m_mirred.c:181 | `blockid 0` prints `invalid block IDbad action parsing` (no newline) | ng-022 | confirmed | copies it |
+| W161 | m_mirred.c:142,172,194,210 | the dev/blockid exclusion is dead: `dev d1 blockid 5` reads blockid as the next kind (`Bad action type blockid` and gact's usage) | ng-028 | confirmed | copies it |
+| W162 | m_mirred.c:197,216-218 | `dev if3junk` redirects to an existing device (ifindex 3); a missing device prints four lines, rc 255 | ec-119, ng-021 | confirmed | copies it |
+| W163 | m_police.c:207,223 | `mpu 65536` goes into a u16; without a rate, mpu and overhead are dropped silently | ec-098, ec-099 | request bytes (22W) | copies it |
+| W164 | tc_core.c:157-161 | mtu 255, or `burst 10k/1`, gives cell_log 0, and the kernel's rtab refusal is ENOMEM (K63) | ng-007, ng-008 | confirmed | copies it |
+| W165 | tc_core.c:164 | `(i+1)<<cell_log` is int UB from cell_log 24: `mtu 4294967295` is accepted, and rtab[255] wraps on x86 | ec-100 | request bytes (22W) | copies it |
+| W166 | m_police.c:101-113; utils_math.c:73-102 | a rate that rounds to 0 is absent (`rate 7bit` reads back rate 0, burst 0); `rate 0 rate 1mbit` passes duparg; `rate nan` is a UB cast, accepted with burst 590295810358b | ec-101, ec-108, ec-109 | confirmed | copies x86's cast |
+| W167 | m_police.c:249-253; tc_core.c | the pps burst goes through tc_calc_xmittime's u32: `pkts_rate 1 pkts_burst 1000` reads back `pkts_burst 274` (a wrap, not the clamp the sweep guessed) | ec-102 | confirmed; request bytes (22W) | copies it |
+| W168 | m_police.c:128-133; tc_util.c:486-511 | `conform-exceed drop pass`: the one-word form takes only `drop`, as exceed; `pass` is then police's own `pass` | ec-103 | confirmed (readback `action pass`) | copies it |
+| W169 | tc_util.c:537-547 | `conform-exceed goto/pass` is goto chain 0, refused by the kernel (K67); `pass/goto` likewise; `foo/pass` returns -1 with no message; the slash form takes no jump | ng-006, ng-011, ng-012, ng-020 | confirmed | copies it |
+| W170 | the twelve kinds, m_action.c:188 | prefix collisions: `p` is peakrate, `o` is ok, mirred `i` is ingress, vlan `p` is pop, csum `i u` is iph and udp, skbedit `p` is priority, `hw_stats d` is delayed | ec-104, ec-105, ec-120, ec-136, ec-149, ec-162, ec-228 | confirmed | copies it |
+| W171 | m_vlan.c:119 | `id` is base 0 with no 0..4094 check: `id 010` is 8; `id 4095` is ERANGE with no extack (K68) | ec-146, ng-034 | confirmed | copies it |
+| W172 | m_vlan.c:143,151; ll_addr.c:46-84 | `dst_mac aa` is aa:00:…; `src_mac 1.2.3.4` is 01:02:03:04:00:00; eight groups are cut to six; the error is cut at the first `:` | ec-147, ec-148, ng-038 | confirmed; partly fixed at HEAD (5faf18f672c1) | copies v7.2.0 |
+| W173 | m_csum.c:97-103,128 | `csum index 5` sends flags 0 (readback `?empty`), past the empty-list check | ec-160, ec-161 | confirmed | copies it |
+| W174 | m_skbedit.c:75,80-101 | priority is hex (`10` is :10, i.e. 0x10) and wraps (`100000001` is :1); `mark 5/0xff mark 6` is 6/0xff; mark is base 0 (`010` is 8) | ec-132–ec-135 | confirmed | copies it |
+| W175 | m_mirred.c:228, m_skbedit.c:135, m_vlan.c:166, m_csum.c:126 | control then index, in that order: `mark 1 index 5 pipe` is skbedit, then a gact pipe | ec-121, ec-137, ec-150, ec-163 | request bytes (22W) | copies it |
+| W176 | m_action.c:235-238,918-922 | `actions add action drop flowid 1:1`: the add is ACKed, then `Command "flowid" is unknown`, rc 255 | ng-084 | confirmed | copies it |
+| W177 | m_action.c:241-260,344 | `actions add action get …` sends an empty TAB, which the kernel accepts, then a get | ec-236 | confirmed; request bytes (22W) | copies it |
+| W178 | m_action.c:678-679 | `delete action gact index 0` sends no INDEX: `Invalid TC action index value` (K70), then W187 | ng-085 | confirmed | copies it |
+| W179 | m_action.c:629-682 | a delete has no 32-action bound: 33 deletes are sent, the kernel deletes 32 and silently keeps the 33rd (K8), rc 0 | ec-231 | confirmed (readback: index 33 is left); request bytes (22W) | copies it |
+| W180 | m_action.c:805-830 | `flush … since N` sends TIME_DELTA, rc 0 | ec-237 | request bytes (22W) | copies it |
+| W181 | m_action.c:901-913 | `actions flush foo gact` flushes gact: the word after flush is skipped unread | ec-238 | confirmed | copies it |
+| W182 | m_action.c:792-798,855-857 | `flush action nosuch` prints `bad action nosuch`, rc 0 | ec-239 | confirmed | copies it |
+| W183 | m_action.c:321-337 | `skip_sw skip_hw` are both sent: EINVAL, no extack (K69) | ng-077 | confirmed | copies it |
+| W184 | m_police.c:85-110; tc_util.c:264-275 | `burst 10x` prints `argument "10x" is wrong: buffer`; `burst 10k/x` prints `"10k"` | ng-009, ng-010 | confirmed | copies it |
+| W185 | m_police.c and four other invarg/duparg paths | exit(-1) ends a `-force` batch: line 2 never runs, rc 255 | ng-092 (ng-094 is the -1 return that carries on, rc 1) | confirmed | copies it |
+| W186 | m_action.c:874 | `tc actions` alone prints nothing, rc 0 | ec-241 | confirmed | copies it |
+| **W187** | m_action.c:697-699,715,886-889,925-926 | **new:** tc_action_gd returns 1 when the kernel refuses and leaves argv where it was; do_action stops only on `ret < 0`, so it reads `action` as a command: `Command "action" is unknown, try "tc actions help".` after the kernel's error | ng-085, ng-086 | confirmed | copies it |
+| W188 | m_police.c:167-168 | `rate … avrate` returns -1 with no message of its own: only `bad action parsing` and parse_action's lines | ng-004 | dropped: a duplicate of AC33 (confirmed again by ng-004) | copies it |
+| W189 | m_simple.c:150 | the 32 bytes of DEF_DATA are copied from argv whatever sdata's length: `sdata hi index 7` sends `hi\0index\07\0SHELL=/run/current-sy`, the **process environment**; in a batch, the line buffer's leftover from line 1 | ec-178, ec-179, ec-269 | confirmed (request bytes) | copies argv and the line buffer; zeros past them, masked in the replay |
+| W190 | m_simple.c:80,119-134 | the usage says `[sdata] [index] [CONTROL]`, but `sdata x index 5 drop` is two actions | ec-179 | request bytes (22W) | copies it |
+| W191 | m_simple.c:104, m_nat.c:90, m_skbmod.c:64-73, m_mpls.c:92 | a bare kind prints `Command line is not complete`, not the kind's explain | ng-047, ng-048, ng-061 | confirmed | copies it |
+| W192 | m_nat.c:93-95 | the error names the direction word: `Illegal nat construct (ingress)` | ng-044 | confirmed | copies it |
+| W193 | m_nat.c:48,88-100 | a repeated `nat` keeps the first direction with the second addresses: `egress A B nat ingress C D` reads back `egress C D` | ec-169 | confirmed | copies it |
+| W194 | m_nat.c:26-27,62-65 | NEW's prefix length is dropped: `1.2.3.4/16` reads back `1.2.3.4` | ec-170 | confirmed | copies it |
+| W195 | lib/utils.c:177-195,490-520,688-720 | legacy base-0 IPv4: `010.0.0.1` is 8.0.0.1, `10.1` is 10.1.0.0, `/0x10` and `/255.255.0.0` are /16 | ec-171–ec-173 | confirmed | copies it |
+| W196 | m_skbmod.c:85-101 | `sscanf %hhx` MACs: `…:01:junk` and `0x02:1aa:…` are accepted | ec-202, ec-203 | confirmed; request bytes (22W) | copies it |
+| W197 | m_skbmod.c:66-74 | `set dmac X swap mac` sends both; the kernel's SWAPMAC drops the dmac (K73); `skbmod mac` alone is swap mac (W210's loop) | ec-204, ec-205 | confirmed | copies it |
+| W198 | m_skbmod.c:147 | `set etype 0` sends the flag with no ETYPE: EINVAL, no extack | ng-062 | confirmed | copies it |
+| W199 | m_skbmod.c:79,93,107 | every set writes debug text to stderr (`dst MAC address <…>`, `skbmod etype 0x0`) | ec-202–ec-204, ng-062 | confirmed | copies it |
+| W200 | m_skbmod.c:127 | skbmod's index is base 0 (`010` is 8); the other kinds' are base 10 | ec-206 | request bytes (22W) | copies it |
+| W201 | m_skbmod.c, m_sample.c, m_mpls.c | exit(-1) on the parse path ends a `-force` batch: `mpls push` without a label | ng-093 | confirmed | copies it |
+| W202 | m_mpls.c:26-37 | the usage omits dec_ttl and index, and shows push's label as optional | ng-076 (mpls help) | reading | copies it |
+| W203 | m_mpls.c:178-179 | only push requires a label: `mac_push` without one is sent, and the kernel refuses it (`Label is required for MPLS push`, K74) | ng-071 | confirmed | copies it |
+| W204 | m_mpls.c:182-199 | 0 means unset: `pop protocol 0` prints `argument "protocol" is required`; `push label 5 protocol 0` sends no PROTO (readback mpls_uc) | ng-069, ec-215 | confirmed | copies it |
+| W205 | m_mpls.c:94,162-163 | no action word: `mpls pipe` and `mpls ind 5` (strcmp) print `Command line is not complete` | ng-066, ng-067 | confirmed | copies it |
+| W206 | m_mpls.c:98-140 | `p` is pop, `t` is tc: `push label 5 t 64` prints `tc field is 3 bits max` | ec-216, ng-068 | confirmed | copies it |
+| W207 | m_mpls.c:123 | label 3 passes tc's check; the kernel refuses it as `MPLS label out of range` (EINVAL, K74) | ng-070 | confirmed | copies it |
+| W208 | m_ctinfo.c:75-78 | a junk statemask is left unconsumed and read as the next kind: `Bad action type 0x1junk` | ng-056 | confirmed | copies it |
+| W209 | m_ctinfo.c:143-151 | `cpmark 0` sends no CPMARK: the readback is `ctinfo zone 0`, as with no mode | ec-189 | confirmed | copies it |
+| W210 | m_ctinfo.c:51, m_connmark.c:45, m_skbmod.c:63 | the kind-word loop eats any word: `ctinfo c dscp …`, `connmark co zone 5` | ec-191, ec-192 | confirmed | copies it |
+| W211 | m_sample.c:17-20,48-49 | `sample` alone prints `argument "sample count" is required` | ng-057 | confirmed | copies it |
+| W212 | m_sample.c:107-115 | `index` skips the rate and group checks: `sample rate 5 index 3` is refused by the kernel (`sample rate and group are required`, K75) | ng-058 | confirmed | copies it |
+| W213 | m_simple.c:122-139 | `simple index 5` with no sdata: EINVAL, no extack (K72) | ng-049 | confirmed | copies it |
+| W214 | m_connmark.c:38 | the struct's tail padding is zeroed by `= {}` | ec-180–ec-183 | request bytes (22W) | copies it |
+| W215 | tc_util.c:391-418 | `connmark goto chain x` prints `Illegal "chain index"` twice, then gact's usage, rc 255 | ng-054 | confirmed | copies it |
 
 ## m_action.c: W176–W183, W186, W187
 
@@ -148,8 +162,13 @@ aw_test.go names the row).
   - **Outcome:** tc_action_gd adds INDEX only when it isn't 0 (m_action.c:678-679). The kernel answers
     `Error: Invalid TC action index value.` (act_api.c:1770-1774), then W187 follows.
   - **AC34's correction:** the delete reaches the kernel and is refused there; tc doesn't refuse it.
-- **W179:** 33 `action gact index N` pairs in one delete are all sent, and the kernel deletes them (rc 0). The add
-  side's 33 is the kernel's `Only 32 actions supported per filter` (K71, ng-083).
+- **W179:** 33 `action gact index N` pairs in one delete are all sent, rc 0. The kernel deletes only the first 32:
+  ec-231's readback still lists gact index 33. tca_action_gd parses the tab with TCA_ACT_MAX_PRIO
+  (act_api.c:2081-2082) and its loop stops at order 32 (act_api.c:2094), so order 33 is dropped with no error or
+  extack. That is K8 (a get of 33 answers 32) on the delete side, recorded as K8's extension in
+  [iproute2-tc-action.md](iproute2-tc-action.md). tc says nothing either, so the user is told every delete worked.
+  The add side's 33 is the kernel's `Only 32 actions supported per filter` (K71, ng-083).
+  - **Correction (22B):** this entry said the kernel deleted all 33 until the readback was checked.
 - **W180:** `since 1000` on a flush is sent as TCA_ROOT_TIME_DELTA, rc 0. gotc's request matches (ec-237).
 - **W181:** tc_act_list_or_flush is called with argv advanced by two (m_action.c:911-912), so `flush foo gact` flushes
   gact.
@@ -205,7 +224,10 @@ aw_test.go names the row).
   - **Extended in 22W to tbf:** q_tbf.c's `burst` and `mtu` go through the same helper, so its explain1 prints the cut
     word too. Before 22W, gotc's tbf printed the whole word; `sizeCellShown` now serves both, pinned by
     TestSizeCellShown.
-- **W188** (new)
+- **W188** (dropped: a duplicate of AC33)
+  - **Why dropped:** [iproute2-tc-action.md](iproute2-tc-action.md)'s AC33 is this lead, found live in increment 12
+    (V014). The sweep missed it because AC33 was recorded against the read increment. The number is kept; AC33 has
+    the write-side evidence below as an extension.
   - **Where:** m_police.c:167-168.
   - **Trigger:** `police rate 1mbit burst 10k avrate 1mbit index 1`.
   - **Outcome:** `if (rate64 && avrate) return -1;` prints nothing, so the user sees only `bad action parsing`,
@@ -232,6 +254,11 @@ aw_test.go names the row).
 - **W172:** ll_addr_a2n zero-fills a short MAC, takes a dotted quad as bytes, and stops at six groups.
   `zz:00:…` prints `"zz" is invalid lladdr.` then `argument "zz" is wrong: dst_mac is invalid`: both are cut at the
   first `:`.
+  - **At HEAD** (5faf18f672c1, 2026-08-23, after v7.2.0): ll_addr_a2n parses with strtoul and no longer writes to
+    arg. Eight groups and trailing garbage are refused, and both messages name the whole argument. A short MAC is still
+    zero-filled and a dotted quad still taken as bytes, so ec-147 and ec-148 would still pass at HEAD, and ng-038's
+    stderr would change.
+  - **gotc:** `llAddrA2N` copies v7.2.0, the version the corpus was captured with.
 - **W173:** with `index` first, csum's loop never sees an UPDATE word. The kernel stores flags 0, and tc prints them
   as `csum (?empty)`.
 - **W174:**
@@ -298,8 +325,15 @@ aw_test.go names the row).
 - **W198 and W199**
   - **W198:** etype 0 sends the flag with no ETYPE attribute; the kernel refuses with EINVAL, no extack.
   - **W199:** the debug lines are printed on success too.
+- **W200:** skbmod reads its index with `get_u32(&p.index, *argv, 0)` (m_skbmod.c:127), base 0, where the other
+  eleven kinds pass base 10: `skbmod swap mac index 010` creates index 8 (ec-206). gotc copies it, and a mutant that
+  reads it in base 10 is killed by that row.
 - **W201:** mpls's missarg is exit(-1), so the rest of a `-force` batch never runs (ng-093). Compare nat's -1 return in
   ng-094, which carries on, rc 1.
+- **W202:** `mpls help` (ng-076, rc 255) prints usage() from m_mpls.c:26-37. It lists pop, push, mac_push and modify,
+  but not dec_ttl, which the parser takes (m_mpls.c:114), nor `index`. It shows push's label in brackets, though
+  push without a label is a missarg exit (m_mpls.c:179; W201, ng-093). This is from reading the text against the
+  parser: the row pins the text, not a wrong outcome. gotc prints the same usage.
 - **W203 and W207:** the kernel refuses both, each with an extack (K74). `mac_push` with no label passes tc's check.
 - **W204:**
   - `pop protocol 0` is tc's own refusal.
@@ -334,7 +368,9 @@ Each note is cited to linux v7.4-rc4 and observed on 7.3.1.
 | K75 | act_sample.c:83-97 | rate and group are required (`sample rate and group are required`), and rate 0 is `invalid sample rate` | ng-058, ng-060 |
 | K76 | act_ctinfo.c:171-186 | only TCA_CTINFO_ACT is required: a ctinfo with neither dscp nor cpmark is created and does nothing | ec-190, ec-189 |
 
-22B checks every note's HEAD status. The m_action.c claim in K64 was checked at v7.2.0: no `estimator` or TCA_RATE appears in it.
+22B's HEAD check: none of the act_*.c files these notes cite has a commit after v7.4-rc4 at torvalds/linux
+fe6ff8d5d675 (2026-11-29), so every note stands. K8 of [iproute2-tc-action.md](iproute2-tc-action.md) also covers the
+delete side (W179). The m_action.c claim in K64 was checked at v7.2.0: no `estimator` or TCA_RATE appears in it.
 
 ## Bug-class candidates
 
