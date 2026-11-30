@@ -258,8 +258,10 @@
 - **W154.** em_ipt drives iptables' getopt_long but never resets `optind`, so a second ipt() in a tree or a batch
   starts mid-argv. Its default branch prints `optarg`, which is NULL for an option without an argument. This is found
   by reading; W152 aborts first.
-- **W155.** em_ipset resolves the set name with an ipset socket while parsing. As non-root it prints `Can't open
-  socket to ipset.` and then `unknown set name` (ng-109, ng-110). The kernel is never asked. gotc refuses the kind by
+- **W155.** em_ipset resolves the set name with an ipset socket while parsing, so the kernel's tc side is never asked:
+  - As root, and in a user namespace, an unknown set is `ipset: unknown set name 'foo'` (ng-109, ng-110).
+  - As a plain user on the host, tc first prints `Can't open socket to ipset.` (checked with the host's tc 7.2.0).
+    The failure to open the socket is reported as an unknown set. gotc refuses the kind by
   name.
 
 ## Extensions to earlier leads
@@ -303,8 +305,13 @@
   Buffer too small for object.` (libnetlink.c:758) and `Dump terminated`.
   - The kernel's first dump skb is max(NLMSG_GOODSIZE, max_recvmsg_len) (af_netlink.c:2310-2321 at v7.4-rc4).
   - tc's first recv is a zero-length MSG_PEEK (libnetlink.c:828-831).
-  - That points at the filter not fitting a page-sized skb before tc's 32 KiB reads raise max_recvmsg_len. This
-    isn't traced; 21L can confirm it by varying the rule count.
+  - So a filter that doesn't fit a page-sized skb can't be listed by tc. 21L's probe confirms the threshold on the
+    workbench: a basic filter of `canid(400 rules) or canid(k rules)` adds for every k and lists for k = 0, 25 and
+    50, then fails the same way for k = 75, 100, 150, 200, 300 and 400. That is between 3600 and 3800 bytes of
+    rules, about one 4 KiB page less skb overhead. ec-137 (4840 bytes of tree) is past it, and ec-130 (one 400-rule
+    canid) is under it.
+  - The kernel accepts a filter that tc's own `filter show` can't list. Which side should give way (the kernel
+    sizing the first dump skb from the object, or tc's first read) is open.
 
   gotc's read side prints the same for the same pcap.
 
