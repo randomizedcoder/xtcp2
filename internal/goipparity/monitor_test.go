@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -25,6 +26,57 @@ const monJoinBlock = "3: c0    inet mcast 224.0.0.250 scope global \n" +
 // monDeletedBlock is the canary's deletion's block, print_addrinfo's
 // `Deleted` shape — one block, the .out's retry shape's first.
 const monDeletedBlock = "Deleted 3: c0    inet mcast 224.0.0.250 scope global \n" +
+	"       valid_lft forever preferred_lft forever\n"
+
+// monAddrJoinBlock is the canary join's /32 stanza — the RTM_NEWADDR the
+// autojoin itself prints beside the mcast stanza's RTM_NEWMULTICAST, so an
+// address monitor prints both (V398's capture, the dad row's sides).
+const monAddrJoinBlock = "3: c0    inet 224.0.0.250/32 scope global autojoin c0\n" +
+	"       valid_lft forever preferred_lft forever\n"
+
+// monAddrDeletedBlock is the same stanza's Deleted — the retry's.
+const monAddrDeletedBlock = "Deleted 3: c0    inet 224.0.0.250/32 scope global autojoin c0\n" +
+	"       valid_lft forever preferred_lft forever\n"
+
+// monRouteJoinLine is the canary join's local route stanza — the route the
+// address brings, which a route monitor prints beside the mcast stanza
+// (V398's capture, the prefix row's sides).
+const monRouteJoinLine = "local 224.0.0.250 dev c0 table local proto kernel " +
+	"scope host src 224.0.0.250 \n"
+
+// monNeighDeletedLine is the canary's IGMPv3 report neighbor's Deleted
+// stanza — igmpReportCst's, which a neigh monitor prints at the retry's
+// delete (V398's capture, the neigh row's ip_a side).
+const monNeighDeletedLine = "Deleted 224.0.0.22 dev c0 lladdr 01:00:5e:00:00:16 NOARP \n"
+
+// monAllJoinBlocks is the canary join's run under ipmonitor's `all`
+// banners: the two address stanzas and the route (V398's capture, the all
+// row's sides). The neighbor's join stanza never printed — only its
+// delete did.
+const monAllJoinBlocks = "[ADDR]" + monJoinBlock +
+	"[ADDR]" + monAddrJoinBlock +
+	"[ROUTE]" + monRouteJoinLine
+
+// monAllDeletedBlocks is the retry's run under the banners: the two
+// address stanzas', the route's and the IGMP neighbor's Deletes.
+const monAllDeletedBlocks = "[ADDR]" + monDeletedBlock +
+	"[ADDR]" + monAddrDeletedBlock +
+	"[ROUTE]Deleted " + monRouteJoinLine +
+	"[NEIGH]" + monNeighDeletedLine
+
+// monDadBlocks is the dad row's trigger events: the v6 address's tentative
+// stanza and its settled one (V398's capture, both ip sides).
+const monDadBlocks = "4: d0    inet6 2001:db8:1::1/64 scope global tentative \n" +
+	"       valid_lft forever preferred_lft forever\n" +
+	"4: d0    inet6 2001:db8:1::1/64 scope global \n" +
+	"       valid_lft forever preferred_lft forever\n"
+
+// monAllTriggerBlocks is the all row's trigger events under the banners:
+// the link down and the address add (V398's capture, both ip sides — one
+// MAC, the pin's, so the case is the retry's alone).
+const monAllTriggerBlocks = "[LINK]4: d0: <BROADCAST,NOARP> mtu 1500 qdisc noqueue state DOWN group default \n" +
+	"    link/ether 02:00:00:00:20:01 brd ff:ff:ff:ff:ff:ff\n" +
+	"[ADDR]4: d0    inet 192.0.2.1/24 scope global d0\n" +
 	"       valid_lft forever preferred_lft forever\n"
 
 // monText renders one side's monitor output: `retries` canary
@@ -90,10 +142,45 @@ func TestCollapseCanary(t *testing.T) {
 			want: "Deleted 4: r0p    inet mcast 224.0.0.1 scope global \n" +
 				"       valid_lft forever preferred_lft forever\n",
 		},
+		{
+			description: "positive: the address monitor's retry — the /32 " +
+				"stanza's Deleted twin collapses with the mcast one " +
+				"(V398's dad row)",
+			in: monDeletedBlock + monAddrDeletedBlock + monJoinBlock +
+				monAddrJoinBlock,
+			want: monJoinBlock + monAddrJoinBlock,
+		},
+		{
+			description: "positive: the route monitor's retry — the local " +
+				"route's Deleted twin collapses (V398's prefix row)",
+			in: monDeletedBlock + "Deleted " + monRouteJoinLine +
+				monJoinBlock + monRouteJoinLine,
+			want: monJoinBlock + monRouteJoinLine,
+		},
+		{
+			description: "positive: the neigh monitor's retry — the IGMP " +
+				"neighbor's Deleted stanza collapses (V398's neigh row)",
+			in:   monDeletedBlock + monNeighDeletedLine + monJoinBlock,
+			want: monJoinBlock,
+		},
+		{
+			description: "positive: the all monitor's retry, banners and all " +
+				"— the four shapes' Deleted run collapses to the join's " +
+				"three (V398's all row)",
+			in:   monAllDeletedBlocks + monAllJoinBlocks,
+			want: monAllJoinBlocks,
+		},
+		{
+			description: "corner: Deleted canary blocks with no join to keep " +
+				"go — the helper never breaks its loop without the join, " +
+				"and the collapse refuses to invent one",
+			in:   monAllDeletedBlocks,
+			want: "",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
-			if got := collapseCanary(tt.in); got != tt.want {
+			if got := collapseCanary(tt.in, "c0"); got != tt.want {
 				t.Errorf("collapseCanary:\ngot  %q\nwant %q", got, tt.want)
 			}
 		})
@@ -163,10 +250,29 @@ func TestCompareMonitorWithControl(t *testing.T) {
 			ipB:          monText("UP", 0),
 			wantFindings: 1,
 		},
+		{
+			description: "positive: the address monitor's retry, on the goip " +
+				"side the race hit, is not a finding — the /32 stanza's " +
+				"Deleted twin collapses (V398's dad row, the live run's " +
+				"WARN)",
+			ipA: monJoinBlock + monAddrJoinBlock + monDadBlocks,
+			goipTxt: monDeletedBlock + monAddrDeletedBlock + monJoinBlock +
+				monAddrJoinBlock + monDadBlocks,
+			ipB: monJoinBlock + monAddrJoinBlock + monDadBlocks,
+		},
+		{
+			description: "positive: the all monitor's retry, banners and all, " +
+				"is not a finding — the four shapes' Deleted run " +
+				"collapses (V398's all row, the live run's WARN)",
+			ipA: monAllJoinBlocks + monAllTriggerBlocks,
+			goipTxt: monAllDeletedBlocks + monAllJoinBlocks +
+				monAllTriggerBlocks,
+			ipB: monAllJoinBlocks + monAllTriggerBlocks,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
-			r := CompareMonitorWithControl("monitor link maddress carrier",
+			r := CompareMonitorWithControl("monitor link maddress carrier", "c0",
 				tt.ipA, tt.goipTxt, tt.ipB, nil)
 			if len(r.Findings) != tt.wantFindings {
 				t.Errorf("Findings = %d, want %d:\n", len(r.Findings), tt.wantFindings)
@@ -208,7 +314,9 @@ func writeMonRow(t *testing.T, dir string, c Command, out, errText, rc string) {
 // table's monitor rows, the write rows' writeCleanWriteRow shape.
 func writeCleanMonitorRow(t *testing.T, dir string, c Command) {
 	t.Helper()
-	writeMonRow(t, dir, c, monText("UP", 0), "", "0")
+	// The row's own declared rc, so a refusal row's clean fixture carries
+	// the 1 the kernel answered (V398: the esrch and eexist rows).
+	writeMonRow(t, dir, c, monText("UP", 0), "", strconv.Itoa(c.MonitorExpectRC))
 }
 
 // monitorRowFor finds the table's carrier row, the EG1-T01 probe's own.

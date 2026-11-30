@@ -149,6 +149,15 @@ func TestCommandTable(t *testing.T) {
 					if len(c.Until) == 0 {
 						t.Errorf("%q has no until-ERE, so its floor is nothing", c.Name)
 					}
+					// The declared rc is the helper's own outcome: 0 a trigger
+					// that must succeed, 1 the refusal the kernel answered (V397).
+					// The rc checks run in compareMonitorRow, so a value a row
+					// cannot have (2, 126, 127, 137) is a typo, and this row
+					// catches it at review time, not on a live run's FAIL.
+					if c.MonitorExpectRC != 0 && c.MonitorExpectRC != 1 {
+						t.Errorf("%q declares MonitorExpectRC %d, want 0 (the trigger must succeed) or 1 (the kernel's refusal)",
+							c.Name, c.MonitorExpectRC)
+					}
 				}
 			},
 		},
@@ -1223,9 +1232,23 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	expected := []string{
 		"addr show dynamic",
 		// The two monitor rows EG1-T01 added (V393, commands.go) gated on
-		// their first two clean live runs — see TestMonitorRowsGated. They
-		// hold no pcap, so the gate holds the stdout comparison (the driver's
-		// own monitor triple's .out), not the capture.
+		// their first two clean live runs — see TestMonitorRowsGated. The
+		// thirteen EG1-T02 added (V398) hold this list until theirs, the
+		// two refusal rows (esrch, eexist) last: the kernel's refusal is the
+		// freshest shape the section holds.
+		"monitor address maddress dad",
+		"monitor route maddress autoconf",
+		"monitor neigh maddress v4",
+		"monitor nexthop maddress bucket",
+		"monitor netconf maddress del",
+		"monitor rule maddress v4",
+		"monitor stats maddress l3",
+		"monitor nsid maddress live",
+		"monitor prefix route maddress ra",
+		"monitor acaddress maddress anycast",
+		"monitor all mixed",
+		"monitor maddress esrch",
+		"monitor nsid maddress eexist",
 	}
 
 	tests := []struct {
@@ -2795,7 +2818,7 @@ func TestRouteGetRowsGated(t *testing.T) {
 		})
 	}
 
-	t.Run("corner: only the forwarding route get row's and the MPLS rows' Setups carry sysctl steps", func(t *testing.T) {
+	t.Run("corner: the Setups that carry sysctl steps are the ones the corpus's pre spelled them for", func(t *testing.T) {
 		for _, c := range Commands() {
 			n := 0
 			for _, step := range c.Setup {
@@ -2810,6 +2833,16 @@ func TestRouteGetRowsGated(t *testing.T) {
 			case strings.HasPrefix(c.Slug, "mpls_route_"):
 				// platform_labels and d0's input (mplsRouteSetup).
 				expected = 2
+			case c.Slug == "monitor_route_autoconf", c.Slug == "monitor_prefix_route_ra":
+				// The RA rows' two: accept_ra and accept_ra_from_local on r0.
+				expected = 2
+			case c.Slug == "monitor_netconf_del":
+				// The netconf event prints d0's forwarding state.
+				expected = 1
+			case c.Slug == "monitor_acaddress_anycast", c.Slug == "monitor_all_mixed":
+				// default.forwarding before d0 exists, the subnet-router
+				// anycast (V398, the corpus's own pre).
+				expected = 1
 			}
 			if n != expected {
 				t.Errorf("%s: %d sysctl steps, want %d", c.Slug, n, expected)

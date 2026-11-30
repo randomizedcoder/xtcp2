@@ -279,6 +279,289 @@ var commands = withArgs([]Command{
 		Until:   []string{"r0@r0p: <BROADCAST,MULTICAST> .*state DOWN", "r0@r0p: .*state UP"},
 	},
 	{
+		// evaddr-dad, the EP1 twelve's first after the probe's own: the v6
+		// address's duplicate-address detection prints the tentative line then
+		// the settled one — the address's own lifecycle, one add, two shapes
+		// (print_addrinfo's valid_lft print beside the flags). d0's
+		// addrgenmode none keeps its address the trigger's alone, so the only
+		// v6 line d0 prints is the row's own address, never a SLAAC one.
+		Name: "monitor address maddress dad", Slug: "monitor_address_dad",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "address", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"link add c0 type dummy",
+			"link set c0 up",
+			"link add d0 type dummy",
+			"link set d0 addrgenmode none",
+			"link set d0 up",
+		},
+		Trigger: "ip -6 addr add 2001:db8:1::1/64 dev d0",
+		Until: []string{
+			"2001:db8:1::1/64 scope global tentative",
+			"2001:db8:1::1/64 scope global $",
+		},
+	},
+	{
+		// evroute-autoconf: the RA xtcp2-nl-ra sends installs the on-link
+		// route with proto kernel, r0's SLAAC address printing no line of its
+		// own (addrgenmode none). accept_ra=2 takes RA's on a link that
+		// already has an address; accept_ra_from_local=1 takes one from the
+		// fe80::2 the Setup itself wrote on r0p — the row's own pre, and the
+		// only shape that puts the RA's route in one trigger window.
+		Name: "monitor route maddress autoconf", Slug: "monitor_route_autoconf",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "route", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"modules veth",
+			"link add c0 type dummy",
+			"link set c0 up",
+			"link add r0 type veth peer name r0p",
+			"link set r0 addrgenmode none",
+			"link set r0p addrgenmode none",
+			"sysctl net.ipv6.conf.r0.accept_ra 2",
+			"sysctl net.ipv6.conf.r0.accept_ra_from_local 1",
+			"link set r0p up",
+			"link set r0 up",
+			"-6 addr add fe80::2/64 dev r0p nodad",
+		},
+		Trigger: "xtcp2-nl-ra r0p fe80::2 2001:db8:5::/64",
+		Until:   []string{"2001:db8:5::/64 dev r0 proto kernel"},
+	},
+	{
+		// evneigh-v4: one neighbor through PERMANENT, STALE and its delete,
+		// the lladdr pinned in the ev row's own trigger — the corpus's device
+		// rule, the address comparable rather than normalized away.
+		Name: "monitor neigh maddress v4", Slug: "monitor_neigh_v4",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "neigh", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"link add c0 type dummy",
+			"link set c0 up",
+		},
+		Trigger: "ip neigh replace 192.0.2.254 lladdr 02:00:00:00:00:01 dev c0 nud permanent; " +
+			"ip neigh chg 192.0.2.254 dev c0 nud stale; ip neigh del 192.0.2.254 dev c0",
+		Until: []string{
+			"192.0.2.254 dev c0 lladdr 02:00:00:00:00:01 PERMANENT",
+			"192.0.2.254 dev c0 lladdr 02:00:00:00:00:01 STALE",
+			"^Deleted 192.0.2.254 dev c0",
+		},
+	},
+	{
+		// evnhb-bucket: the resilient group's forced imbalance — 64 UDP flows
+		// on the route the Setup wrote over id 10 — moves a bucket, and the
+		// replace (members 1 and 2, weights 3 and 1; GROUP is
+		// <id[,weight]>/..., ip-nexthop.8) prints the bucket event the ERE
+		// reads. The trigger's $ are the corpus's own shell-escaped words:
+		// the driver's sh -c consumes the backslash, the helper's the $.
+		Name: "monitor nexthop maddress bucket", Slug: "monitor_nexthop_bucket",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "nexthop", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"link add c0 type dummy",
+			"link set c0 up",
+			"addr add 192.0.2.1/24 dev c0",
+			"nexthop add id 1 via 192.0.2.254 dev c0",
+			"nexthop add id 2 via 192.0.2.253 dev c0",
+			"nexthop add id 10 group 1/2 type resilient buckets 4 idle_timer 60 unbalanced_timer 1",
+			"route add 198.51.100.0/24 nhid 10",
+		},
+		Trigger: "for i in \\$(seq 64); do echo x > /dev/udp/198.51.100.\\$i/9; done; " +
+			"ip nexthop replace id 10 group 1,3/2,1 type resilient buckets 4 idle_timer 60 unbalanced_timer 1",
+		Until: []string{"id 10 index [0-9]+ .*nhid 1"},
+	},
+	{
+		// evconf-del: the netconf event the delete prints — `Deleted inet d0`,
+		// the flag line (the sysctl in the row's own pre; the netconf event
+		// prints the forwarding state d0's delete took).
+		Name: "monitor netconf maddress del", Slug: "monitor_netconf_del",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "netconf", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"link add c0 type dummy",
+			"link set c0 up",
+			"link add d0 type dummy",
+			"link set d0 up",
+			"sysctl net.ipv4.conf.d0.forwarding 1",
+		},
+		Trigger: "ip link del d0",
+		Until:   []string{"Deleted inet d0"},
+	},
+	{
+		// evrule-v4: the rule pair, add then delete, the selector's whole
+		// shape printing (tos 4 read as the 0x04 the row's ERE spells, the
+		// lookup word ip prints for table).
+		Name: "monitor rule maddress v4", Slug: "monitor_rule_v4",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "rule", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"link add c0 type dummy",
+			"link set c0 up",
+		},
+		Trigger: "ip rule add pref 100 from 192.0.2.0/24 to 198.51.100.0/24 tos 4 fwmark 0x64/0xff " +
+			"iif c0 oif c0 table 100; ip rule del pref 100",
+		Until: []string{
+			"100:.*from 192.0.2.0/24 to 198.51.100.0/24 tos 0x04 fwmark 0x64/0xff iif c0 oif c0 lookup 100",
+			"^Deleted 100:.*from 192.0.2.0/24",
+		},
+	},
+	{
+		// evstats-l3: the l3_stats off; on pair's `used` lines — the stats
+		// event's own shape, `l3_stats <state> used` (the used count the
+		// monitor prints beside the state word).
+		Name: "monitor stats maddress l3", Slug: "monitor_stats_l3",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "stats", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"link add c0 type dummy",
+			"link set c0 up",
+			"stats set dev c0 l3_stats on",
+		},
+		Trigger: "ip stats set dev c0 l3_stats off; ip stats set dev c0 l3_stats on",
+		Until:   []string{"l3_stats off used", "l3_stats on used"},
+	},
+	{
+		// evnsid-live: the own namespace's id assigned by the trigger, the
+		// name printing from /var/run/netns — goipw, the driver's own ns
+		// name, the same on every side, so the name renders on all three
+		// (print_nsid's `(iproute2 netns name: …)`, the name the walk finds).
+		// The $ and the quotes are the corpus's own shell-escaped words.
+		Name: "monitor nsid maddress live", Slug: "monitor_nsid_live",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "nsid", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"link add c0 type dummy",
+			"link set c0 up",
+		},
+		Trigger: "n=\\$(ip netns identify \\$\\$) && ip netns set \\\"\\$n\\\" 3",
+		Until:   []string{"nsid 3 "},
+	},
+	{
+		// evprefix-route: the RA's default route (proto ra) and the prefix
+		// — the `/64dev` shape ip's own print carries (print_prefix has no
+		// space between the len and `dev`), the ERE the corpus's own row
+		// spells. The Setup is the autoconf row's: one veth, the two accept_ra
+		// sysctls, the fe80::2 on r0p.
+		Name: "monitor prefix route maddress ra", Slug: "monitor_prefix_route_ra",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "prefix", "route", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"modules veth",
+			"link add c0 type dummy",
+			"link set c0 up",
+			"link add r0 type veth peer name r0p",
+			"link set r0 addrgenmode none",
+			"link set r0p addrgenmode none",
+			"sysctl net.ipv6.conf.r0.accept_ra 2",
+			"sysctl net.ipv6.conf.r0.accept_ra_from_local 1",
+			"link set r0p up",
+			"link set r0 up",
+			"-6 addr add fe80::2/64 dev r0p nodad",
+		},
+		Trigger: "xtcp2-nl-ra r0p fe80::2 2001:db8:5::/64 600",
+		Until: []string{
+			"default via fe80::2 dev r0 proto ra",
+			"prefix 2001:db8:5::/64dev r0",
+		},
+	},
+	{
+		// ev/anycast-del: the subnet-router anycast the v6 address's add and
+		// del print — `any 2001:db8:1:: `, the address the kernel joins for the
+		// prefix when forwarding is on (the default.forwarding sysctl set
+		// BEFORE d0 exists, so the interface inherits it; print_addrinfo's
+		// anycast line beside the mcast one).
+		Name: "monitor acaddress maddress anycast", Slug: "monitor_acaddress_anycast",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "acaddress", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"sysctl net.ipv6.conf.default.forwarding 1",
+			"link add c0 type dummy",
+			"link set c0 up",
+			"link add d0 type dummy",
+			"link set d0 addrgenmode none",
+		},
+		Trigger: "ip link set d0 up; ip -6 addr add 2001:db8:1::1/64 dev d0 nodad; " +
+			"ip -6 addr del 2001:db8:1::1/64 dev d0",
+		Until: []string{"any 2001:db8:1:: ", "Deleted .*any 2001:db8:1:: "},
+	},
+	{
+		// evseq-mixed: the all monitor through five families — the link's
+		// down and up, the address, the route, the neighbor, and the netconf
+		// event the forwarding sysctl prints — `all` the objects word that
+		// needs no maddress append (the corpus's own ev row words).
+		Name: "monitor all mixed", Slug: "monitor_all_mixed",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "all"},
+		Canary: "c0",
+		Setup: []string{
+			"sysctl net.ipv6.conf.default.forwarding 1",
+			"link add c0 type dummy",
+			"link set c0 up",
+			"link add d0 type dummy",
+			"link set d0 addrgenmode none",
+			"link set d0 up",
+		},
+		Trigger: "ip link set d0 down; ip link set d0 up; ip addr add 192.0.2.1/24 dev d0; " +
+			"ip route add 198.51.100.0/24 dev d0; " +
+			"ip neigh replace 192.0.2.254 lladdr 02:00:00:00:00:01 dev d0; " +
+			"echo 1 > /proc/sys/net/ipv4/conf/d0/forwarding",
+		Until: []string{
+			"d0: <",
+			"192.0.2.1/24",
+			"198.51.100.0/24 dev d0",
+			"192.0.2.254 dev d0 lladdr",
+			"inet d0 forwarding on",
+		},
+	},
+	{
+		// everr-esrch, the refusal: the trigger's route del meets nothing
+		// (192.0.2.128/32 is not in c0's /24) and the kernel answers ESRCH;
+		// the monitor prints the canary block alone, and the row's declared
+		// rc is the helper's own 1 (V391's measured record — the trigger
+		// failed, the monitor's exit is not the trigger's).
+		Name: "monitor maddress esrch", Slug: "monitor_maddress_esrch",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"link add c0 type dummy",
+			"link set c0 up",
+			"addr add 192.0.2.1/24 dev c0",
+		},
+		Trigger: "ip route del 192.0.2.128/32 dev c0",
+		Until:   []string{"mcast 224.0.0.250 "},
+		// The refusal row's own rc: the helper's, not 0.
+		MonitorExpectRC: 1,
+	},
+	{
+		// evnsid-eexist, the refusal: the Setup pre-assigns the namespace's
+		// own id (the netnsid step, evSelfID's shape — a row's monitor's init
+		// needs the id answered, so the trigger's second set meets it) and
+		// the trigger's set answers EEXIST — the canary block alone, rc 1.
+		Name: "monitor nsid maddress eexist", Slug: "monitor_nsid_eexist",
+		Floor: 1, Implemented: true, Monitor: true,
+		Args:   []string{"monitor", "nsid", "maddress"},
+		Canary: "c0",
+		Setup: []string{
+			"netnsid 0",
+			"link add c0 type dummy",
+			"link set c0 up",
+		},
+		Trigger: "n=\\$(ip netns identify \\$\\$) && ip netns set \\\"\\$n\\\" 3",
+		Until:   []string{"mcast 224.0.0.250 "},
+		// The refusal row's own rc: the helper's, not 0.
+		MonitorExpectRC: 1,
+	},
+	{
 		Name: "link show", Slug: "link_show",
 		// Two datagrams: the request and the multipart reply. `link show`
 		// has no oversend and no side transaction — see internal/goip's
