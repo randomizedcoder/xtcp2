@@ -15,7 +15,9 @@
 #                     runs are not counted as execs: with a 10s budget and a
 #                     slow target (FuzzRowFromProto writes Parquet) the whole
 #                     budget went on minimizing.
-#   FUZZ_TAGS         build tags (default: dest_s3parquet enrich_asn enrich_locality)
+#   FUZZ_TAGS         build tags (default: dest_s3parquet enrich_asn enrich_locality
+#                     gotc_write; gotc_write so FuzzGotcFilterWrite reaches gotc's
+#                     write parsers, which compile only with it)
 #   FUZZ_FILTER       extended regex on "pkg:target"; only matches run
 #   FUZZ_MIN_TARGETS  fail if discovery finds fewer (default 50)
 #   FUZZ_LOG_DIR      per-target logs (default: a new temporary directory)
@@ -27,7 +29,7 @@ set -euo pipefail
 fuzztime=${FUZZTIME:-10s}
 parallel=${FUZZ_PARALLEL:-2}
 minimize=${FUZZ_MINIMIZE:-5s}
-tags=${FUZZ_TAGS-dest_s3parquet enrich_asn enrich_locality}
+tags=${FUZZ_TAGS-dest_s3parquet enrich_asn enrich_locality gotc_write}
 filter=${FUZZ_FILTER:-}
 min_targets=${FUZZ_MIN_TARGETS:-50}
 log_dir=${FUZZ_LOG_DIR:-$(mktemp -d -t fuzz-all.XXXXXX)}

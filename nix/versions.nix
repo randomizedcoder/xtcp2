@@ -147,7 +147,8 @@
   # to disk; it is reachable only through the dedicated `xtcp2-capture` attr.
   # `goip_write` compiles in goip's write verbs (the netlink request
   # encoders); only goip and goip-parity carry it (goipWriteTags below).
-  # `gotc_write` compiles in gotc's qdisc and class writes (gotcWriteTags).
+  # `gotc_write` compiles in gotc's qdisc, class, filter and chain writes
+  # (gotcWriteTags).
   # nix/checks/flavor-tags.nix fails if one of these reaches a flavor.
   optInOnlyTags = [
     "capture"

@@ -239,7 +239,7 @@ nix build .#checks.x86_64-linux.test-fuzz-all -L          # sandboxed, 10 s each
 | `FUZZTIME` | `10s` | Budget per target |
 | `FUZZ_PARALLEL` | `2` | Fuzz workers per target |
 | `FUZZ_MINIMIZE` | `5s` | `-fuzzminimizetime`. Go's 60 s default spends a short budget minimizing new inputs on slow targets |
-| `FUZZ_TAGS` | `dest_s3parquet enrich_asn enrich_locality` | Build tags, so tagged fuzzers such as `FuzzRowFromProto` are found |
+| `FUZZ_TAGS` | `dest_s3parquet enrich_asn enrich_locality gotc_write` | Build tags, so tagged fuzzers such as `FuzzRowFromProto` and `FuzzGotcFilterWrite` are found |
 | `FUZZ_FILTER` | none | Extended regex on `pkg:target` |
 | `FUZZ_MIN_TARGETS` | `50` | Fail if discovery finds fewer, so a broken discovery can't pass |
 | `FUZZ_LOG_DIR` | a temporary directory | One log per target |
