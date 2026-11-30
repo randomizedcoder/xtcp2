@@ -1,0 +1,9 @@
+filter protocol ip pref 30 flow chain 0 
+filter protocol ip pref 30 flow chain 0 handle 0x1 hash keys dst divisor 8 baseclass 1:1 
+  nbyte(61 62 "ab" at 0 layer 1)
+
+
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

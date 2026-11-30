@@ -1,0 +1,5 @@
+filter protocol all pref 1 basic chain 0 
+filter protocol all pref 1 basic chain 0 handle 0x1 flowid 1:1 
+  nbyte(78 79 63 "xyc" at 0 layer 1)
+  OR nbyte(78 79 "xy" at 0 layer 1)
+

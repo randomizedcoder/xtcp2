@@ -1,0 +1,4 @@
+filter protocol ip pref 30 flow chain 0 
+filter protocol ip pref 30 flow chain 0 handle 0x1 hash keys src divisor 8 baseclass 1:2 
+  cmp(u8 at 0 layer 1 eq 2)
+

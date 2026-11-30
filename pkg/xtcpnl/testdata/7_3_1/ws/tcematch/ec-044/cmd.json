@@ -1,0 +1,85 @@
+{
+ "axes": {
+  "fix": "u32-u8",
+  "json": "0",
+  "words": "filter add dev d0 ingress pref 1 protocol all handle 1 basic match 'u32(u8 0x11 0xff at 3)' classid 1:1"
+ },
+ "cmd": "tc filter add dev d0 ingress pref 1 protocol all handle 1 basic match 'u32(u8 0x11 0xff at 3)' classid 1:1",
+ "desc": "positive: opt=plain cmd=u32-u8:filter_add_dev_d0_ingress_pref_1_protocol_all_handle_1_basic_match_'u32(u8_0x11_0xff_at_3)'_classid_1:1",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "tcematch/ec-044",
+ "modules": [
+  "sch_htb",
+  "sch_ingress",
+  "cls_basic",
+  "cls_cgroup",
+  "cls_flow",
+  "em_canid",
+  "em_cmp",
+  "em_ipset",
+  "em_meta",
+  "em_nbyte",
+  "em_u32",
+  "act_gact",
+  "act_police"
+ ],
+ "pre": [
+  "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+  "tc qdisc add dev d0 clsact",
+  "tc qdisc add dev d1 root handle 1: htb",
+  "tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit",
+  "tc class add dev d1 parent 1: classid 1:2 htb rate 1mbit",
+  "tc qdisc add dev d1 ingress_block 10 clsact"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "tc -d filter show dev d0 ingress",
+   "name": "dump"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d0 clsact",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d1 root handle 1: htb",
+    "rc": 0
+   },
+   {
+    "cmd": "tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit",
+    "rc": 0
+   },
+   {
+    "cmd": "tc class add dev d1 parent 1: classid 1:2 htb rate 1mbit",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d1 ingress_block 10 clsact",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}

@@ -19,7 +19,8 @@ const fuzzFilterMaxIn = 16384
 // against a d0 that exists, words split on single spaces so an empty word
 // (W64's kind "") is reachable. A run must not panic, must exit with one of
 // tc's codes, and every request it sends must be one well-formed netlink
-// message within tc_filter_modify's MAX_MSG.
+// message within tc_filter_modify's MAX_MSG. The sys has the workbench's
+// ematch_map, so the ematch kinds resolve (21W).
 func FuzzGotcFilterWrite(f *testing.F) {
 	for _, s := range []string{
 		"filter add dev d0 ingress pref 1 protocol ip u32 match ip src 10.0.0.0/8 classid 1:1",
@@ -47,10 +48,19 @@ func FuzzGotcFilterWrite(f *testing.F) {
 		"chain del dev d0 ingress chain 5",
 		"filter add dev d0 ingress matchall action gact random netrand pass abc",
 		"filter add dev d0 ingress basic match cmp(u8 at 0 eq 1)",
+		"filter add dev d0 ingress pref 1 basic match cmp(u16 at 3 layer 2 mask 0xff00 trans gt 20) and not nbyte(\"ab\\x41\\101\" at 2 layer 1) classid 1:1",
+		"filter add dev d0 ingress basic match (u32(u8 1 0xff at nexthdr+3) or meta(priority shift 1 mask 0xf gt 2)) and canid(sff 0x123 eff 0x1:0x1fffffff)",
+		"filter add dev d0 ingress basic match meta(dev eq \"eth0\") or meta(\"x\" eq priority) action pass",
+		"filter add dev d0 egress cgroup match u32(u16 0x1122 0xffff at 1) action drop",
+		"filter add dev d0 parent 1: flow hash keys dst divisor 8 match nbyte(\"abc\" at 0) or nbyte(\"xy\" at 0) perturb 5",
+		"filter add dev d0 ingress basic match cmp( classid 1:1",
+		"filter add dev d0 ingress basic match \"abc",
+		"filter add dev d0 ingress basic match ipt(-m mark --mark 1) classid 1:1",
+		"filter del dev d0 ingress pref 1 handle 08 basic",
 	} {
 		f.Add(s)
 	}
-	sys := sysFS{root: f.TempDir(), usrDir: confUsrDirCst}
+	sys := shareSys(f)
 	f.Fuzz(func(t *testing.T, s string) {
 		if len(s) > fuzzFilterMaxIn {
 			t.Skip()
@@ -69,6 +79,50 @@ func FuzzGotcFilterWrite(f *testing.F) {
 			}
 			if n := binary.LittleEndian.Uint32(req[0:4]); int(n) != len(req) {
 				t.Fatalf("request %d: nlmsg_len %d, %d bytes sent, for %q", i, n, len(req), s)
+			}
+		}
+	})
+}
+
+// FuzzGotcEmatchBatch runs two lines as one `-force -batch -`, so the
+// state parse_ematch carries from line to line (flex's leftover buffer and
+// start condition, strbuf, ematch_root: W124, W128, W129) is driven from
+// both sides. A run must not panic or hang, must exit with one of tc's
+// codes, and every request must be one well-formed message.
+//
+// go test -tags gotc_write ./internal/gotc/ -run '^$' -fuzz FuzzGotcEmatchBatch -fuzztime 60s
+func FuzzGotcEmatchBatch(f *testing.F) {
+	for _, s := range [][2]string{
+		{`basic match "cmp(u8 at 0 eq 1)" classid 1:1`, `basic match 'nbyte("ab" at 0) and u32(u8 1 0xff at 0)' classid 1:2`},
+		{`basic match "cmp(u8 at 0 eq 1)" "x not"`, `basic match "cmp(u8 at 0 eq 2)" classid 1:1`},
+		{`basic match '"abc'`, `basic match "cmp(u8 at 0 eq 2)" classid 1:1`},
+		{`basic match "(cmp(u8 at 0 eq 1))" classid 1:1`, `basic match '"' classid 1:1`},
+		{`basic match 'nbyte("cmp" at 0)' classid 1:1`, `basic match '"cmp"(u8 at 0 eq 1)' classid 1:2`},
+		{`cgroup match 'meta(priority eq 2)' action drop`, `cgroup match 'canid(sff 0x123)' action pass`},
+	} {
+		f.Add(s[0], s[1])
+	}
+	sys := shareSys(f)
+	f.Fuzz(func(t *testing.T, a, b string) {
+		if len(a)+len(b) > fuzzFilterMaxIn || strings.ContainsAny(a+b, "\n\\#") {
+			t.Skip()
+		}
+		const pre = "filter add dev d0 ingress pref 1 protocol all handle 1 "
+		stdin := pre + a + "\n" + pre + b + "\n"
+		src := &fakeSource{replies: []Reply{links(), rep(ack()), rep(ack())}}
+		var out, errb strings.Builder
+		rc := run(config{src: src, stdin: strings.NewReader(stdin), sys: sys}, []string{"-force", "-batch", "-"}, &out, &errb)
+		switch rc {
+		case 0, 1, 2, 255:
+		default:
+			t.Fatalf("rc %d for %q; tc exits 0, 1, 2 or 255", rc, stdin)
+		}
+		for i, req := range src.reqs {
+			if len(req) < nlHeaderLen || len(req) > xtcpnl.TcFilterWriteBufCst {
+				t.Fatalf("request %d is %d bytes for %q", i, len(req), stdin)
+			}
+			if n := binary.LittleEndian.Uint32(req[0:4]); int(n) != len(req) {
+				t.Fatalf("request %d: nlmsg_len %d, %d bytes sent, for %q", i, n, len(req), stdin)
 			}
 		}
 	})

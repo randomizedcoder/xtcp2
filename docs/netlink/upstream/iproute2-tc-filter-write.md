@@ -8,7 +8,8 @@
   `chain del` go through too), the parse_fopt of u32, fw, route, flow and matchall (`tc/f_*.c`), the filter side of
   the actions (`tc/m_action.c` parse_action, `tc/m_gact.c` parse_gact, `tc/tc_util.c` action_a2n and
   parse_action_control), and the shared helpers they reach (`lib/utils.c`, `lib/rt_names.c`, `lib/ll_map.c`,
-  `tc/m_estimator.c`). basic, cgroup and the ematch grammar are increment 21's. Leads continue
+  `tc/m_estimator.c`). basic, cgroup and the ematch grammar are increment 21's: W123–W155 and K56–K62 are in
+  [iproute2-tc-ematch-write.md](iproute2-tc-ematch-write.md). Leads continue
   [iproute2-tc-write.md](iproute2-tc-write.md)'s numbering at **W64**, so every tc write lead has one number; kernel
   notes continue at **K49**.
 - **Source:**
@@ -193,6 +194,8 @@
 - **W95.** None of the five parsers checks for a repeated keyword. Each repeated classid, link, divisor, indev, mark,
   to, from, keys or rshift adds another attribute, and the kernel's nla_parse keeps the last: `classid 1:1 classid
   1:2` installs 1:2 (ec-097). u32's `ht`, `order` and flags take the last value locally.
+  - **Increment 21:** basic and cgroup don't check either. A second classid or `match` wins (tcematch ec-136), and
+    with both police and action the kernel keeps the police alone (K59, ec-139) ([iproute2-tc-ematch-write.md](iproute2-tc-ematch-write.md)).
 
 ## W96–W109. fw, route, matchall and flow
 
@@ -202,6 +205,8 @@
 - **W97.** fw, route and flow pass 4096 as addattr's maxlen while the request buffer is MAX_MSG (16384). Past 4096
   bytes (a long action list), addattr_l prints `addattr_l ERROR: message exceeded bound of 4096`, the callers ignore
   the -1 and the request goes out without that attribute. gotc refuses a request tc would truncate (W6's rule).
+  - **Increment 21:** a large flow `match` hits the same bound: tcematch ec-137's two 300-rule canids send a 4900-byte
+    request without MODE, DIVISOR and BASECLASS, and its readback ends in EMSGSIZE (K62, [iproute2-tc-ematch-write.md](iproute2-tc-ematch-write.md)).
 - **W98.** route's `order` is shifted and masked into the handle's 0x7F00 without a check: `order 200` is 72 in the
   handle, 0xffff4804 (ec-098).
 - **W99, W100.** route's explain says `fromif TAG` (a device name) and omits order, police and flowid (ng-023).

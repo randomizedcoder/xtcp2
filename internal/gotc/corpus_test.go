@@ -41,12 +41,26 @@ var corpusRefused = map[string]string{
 	"tcfwrite/ec-111": "not implemented: tc filter fw police",
 	"tcfwrite/ec-112": "not implemented: tc filter u32 police",
 	"tcfwrite/ec-113": "not implemented: tc filter action kind mirred",
-	"tcfwrite/ec-114": "not implemented: tc filter write of kind basic",
-	"tcfwrite/ec-115": "not implemented: tc filter write of kind cgroup",
 	"tcfwrite/ec-116": "not implemented: tc filter write of kind flower",
 	"tcfwrite/ec-117": "not implemented: tc filter write of kind bpf",
-	"tcfwrite/ec-118": "not implemented: tc filter flow match",
 	"tcfwrite/ng-033": "uninitialised tc_gact_p (W110)",
+	// 21W: where tc writes or reads memory it does not own, police and the
+	// two ematch kinds refused by name, and trees past their bound, which
+	// tc truncates and sends (W97, W151).
+	"tcematch/ec-104": "quoted run past strbuf (W123)",
+	"tcematch/ng-100": "quoted run past strbuf (W123)",
+	"tcematch/ng-101": "quoted run past strbuf (W123)",
+	"tcematch/ng-068": "meta mask walk past its NUL (W125)",
+	"tcematch/ng-016": "kind of 63 bytes or more (W126)",
+	"tcematch/ng-017": "kind of 63 bytes or more (W126)",
+	"tcematch/ec-138": "not implemented: tc filter basic police",
+	"tcematch/ec-139": "not implemented: tc filter basic police",
+	"tcematch/ec-140": "not implemented: tc filter cgroup police",
+	"tcematch/ng-108": "not implemented: tc filter write of ematch kind ipt",
+	"tcematch/ng-109": "not implemented: tc filter write of ematch kind ipset",
+	"tcematch/ng-110": "not implemented: tc filter write of ematch kind ipset",
+	"tcematch/ec-137": "addattr_l exceeded its bound of 4096",
+	"tcematch/ng-095": "addraw_l exceeded its bound of 16384",
 }
 
 // qwriteSent are the corpusWrites rows the gotc_write build sends and
@@ -259,6 +273,8 @@ func TestGotcCorpus(t *testing.T) {
 		corpusRows["tcawrite"] = 160
 		spaces = append(spaces, "tcfwrite")
 		corpusRows["tcfwrite"] = 183
+		spaces = append(spaces, "tcematch")
+		corpusRows["tcematch"] = 257
 	}
 	for _, sp := range spaces {
 		more, err := filepath.Glob("../../pkg/xtcpnl/testdata/*/ws/" + sp)

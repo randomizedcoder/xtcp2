@@ -1,0 +1,2 @@
+filter add dev d1 parent 1: pref 2 protocol ip handle 2 basic match "cmp(u8 at 0 eq 1)" classid 1:1
+filter add dev d1 parent 1: pref 30 protocol ip handle 1 flow keys dst divisor 8 match '"' hash

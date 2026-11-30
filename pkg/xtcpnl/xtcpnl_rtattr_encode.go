@@ -231,6 +231,26 @@ func (a *AttrBuilder) PutBytes(atype uint16, v []byte) error {
 	return nil
 }
 
+// PutRaw appends v with no attribute header, iproute2's addraw_l
+// (lib/libnetlink.c:1395 at v7.2.0): the bytes, then zeros to the next
+// four-byte boundary. tc's ematch tree carries each match's header and
+// payload this way, inside the match's nest. Like every Put, one that
+// doesn't fit writes nothing and is ErrAttrNoSpace.
+func (a *AttrBuilder) PutRaw(v []byte) error {
+	adv := len(v) + FourByteAlignPadding(len(v))
+	// Written as a subtraction so a large v cannot overflow the sum.
+	if adv > len(a.buf)-a.n {
+		return ErrAttrNoSpace
+	}
+	b := a.buf[a.n : a.n+adv]
+	n := copy(b, v)
+	for i := n; i < adv; i++ {
+		b[i] = 0
+	}
+	a.n += adv
+	return nil
+}
+
 // NestMark is an open nest: the offset of its header in the builder. It is
 // returned by BeginNest and consumed by EndNest.
 type NestMark struct {

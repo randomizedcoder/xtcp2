@@ -1,0 +1,9 @@
+What is "cmp(u8 at 0 eq 1) cmp(u8 at 1 eq 2)"?
+Usage: ... basic [ match EMATCH_TREE ]
+                 [ action ACTION_SPEC ] [ classid CLASSID ]
+
+Where:	SELECTOR := SAMPLE SAMPLE ...
+	FILTERID := X:Y:Z
+	ACTION_SPEC := ... look at individual actions
+
+NOTE: CLASSID is parsed as hexadecimal input.

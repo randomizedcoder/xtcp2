@@ -26,6 +26,9 @@ const (
 	TcfEmSimple  = 1 << 3
 	TcfEmRelMask = 3
 
+	// TcfEmProgTc is TCF_EM_PROG_TC, the only tcf_ematch_tree_hdr.progid.
+	TcfEmProgTc = 0
+
 	// TCF_EM_* kinds: tcf_ematch_hdr.kind.
 	TcfEmKindContainer = 0
 	TcfEmKindCmp       = 1

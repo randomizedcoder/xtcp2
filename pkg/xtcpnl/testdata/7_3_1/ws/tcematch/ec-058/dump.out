@@ -1,0 +1,4 @@
+filter protocol all pref 1 basic chain 0 
+filter protocol all pref 1 basic chain 0 handle 0x1 flowid 1:1 
+  meta(priority mask 0x000000ff eq tc_index shift 2 mask 0x0000000f)
+

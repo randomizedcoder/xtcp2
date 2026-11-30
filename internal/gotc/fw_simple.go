@@ -16,9 +16,13 @@ import (
 // tests in tc's order, NEXT_ARG's exit for a missing value, and the
 // attributes in argv order.
 
-// errPolice is a filter's police keyword: parse_police waits for the
-// actions increment.
-func errPolice(kind string) error {
+// policeArm is a filter's police keyword: NEXT_ARG first, as every
+// kind's parse_opt does, so a trailing police is tc's incomplete; then
+// parse_police, which waits for the actions increment.
+func (r *runner) policeArm(args []string, kind string) error {
+	if _, err := r.nextArg(args); err != nil {
+		return err
+	}
 	return fmt.Errorf("%w: tc filter %s police", errNotImplemented, kind)
 }
 
@@ -79,7 +83,7 @@ func parseFwFopt(r *runner, m *fmod) error {
 			}
 			m.ops.u32(fwBound, xtcpnl.TcaFwClassid, c)
 		case matches(a, "police"):
-			return errPolice(xtcpnl.TcFKindFw)
+			return r.policeArm(args, xtcpnl.TcFKindFw)
 		case matches(a, wordAction):
 			v, err := r.nextArg(args)
 			if err != nil {
@@ -222,7 +226,7 @@ func (r *runner) routeWord(m *fmod, rs *routeState, args []string) ([]string, bo
 		}
 		m.ops.u32(fwBound, xtcpnl.TcaRoute4Classid, c)
 	case matches(a, "police"):
-		return nil, false, errPolice(xtcpnl.TcFKindRoute)
+		return nil, false, r.policeArm(args, xtcpnl.TcFKindRoute)
 	case matches(a, wordAction):
 		v, err := r.nextArg(args)
 		if err != nil {

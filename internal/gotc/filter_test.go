@@ -78,7 +78,7 @@ func ematchTree(matches ...[]byte) []byte {
 }
 
 // shareSys is a root whose CONF_USR_DIR has the workbench tc's ematch_map.
-func shareSys(t *testing.T) sysFS {
+func shareSys(t testing.TB) sysFS {
 	t.Helper()
 	s := emptySys(t)
 	b, err := os.ReadFile(filepath.Join("testdata", "share-iproute2", ematchMapName))
@@ -120,7 +120,7 @@ func TestGotcFilterUnit(t *testing.T) {
 		description string
 		args        []string
 		stdin       string
-		sys         func(*testing.T) sysFS
+		sys         func(testing.TB) sysFS
 		replies     []Reply
 		info        uint32 // when non-zero, the last request's tcm_info
 		expected    result

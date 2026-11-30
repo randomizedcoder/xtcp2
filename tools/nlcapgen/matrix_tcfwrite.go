@@ -18,7 +18,7 @@ import (
 // Each write is the captured command, its setup in Pre, and a readback
 // (`tc -d filter show`, or `tc chain show`) records what the kernel kept.
 // The rows pin the plan's leads
-// (docs/netlink/upstream/iproute2-tc-filter-write.md, W64-W121): an empty
+// (docs/netlink/upstream/iproute2-tc-filter-write.md, W64-W122): an empty
 // kind (W64), dev cut to 15 bytes (W65), no dev at all (W66), block over
 // parent (W67), the nonzero duplicate checks (W68), the unreachable
 // Garbage arm (W69), the device looked up before parse_fopt (W70), the

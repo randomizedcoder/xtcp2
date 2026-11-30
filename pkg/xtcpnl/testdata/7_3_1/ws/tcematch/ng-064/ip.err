@@ -1,0 +1,13 @@
+meta: invalid mask, must be numeric
+... >>meta(priority mask zz eq 1)<< ...
+... meta(priority mask >>zz<< eq 1)...
+Usage: meta(OBJECT { eq | lt | gt } OBJECT)
+where: OBJECT  := { META_ID | VALUE }
+       META_ID := id [ shift SHIFT ] [ mask MASK ]
+
+Example: meta(nf_mark gt 24)
+         meta(indev shift 1 eq "ppp")
+         meta(tcindex mask 0xf0 eq 0xf0)
+
+For a list of meta identifiers, use meta(list).
+Illegal "ematch"

@@ -1,0 +1,8 @@
+filter protocol ip pref 2 basic chain 0 
+filter protocol ip pref 2 basic chain 0 handle 0x2 flowid 1:1 
+  cmp(u8 at 0 layer 1 eq 1)
+
+filter protocol ip pref 30 flow chain 0 
+filter protocol ip pref 30 flow chain 0 handle 0x1 hash keys dst divisor 8 baseclass 1:1 
+  cmp(u8 at 0 layer 1 eq 1)
+
