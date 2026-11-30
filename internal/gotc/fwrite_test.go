@@ -190,6 +190,14 @@ func TestGotcFilterWrite(t *testing.T) {
 		{"corner: mark as the last words is NEXT_ARG's exit (W82)",
 			with("pref", "1", "protocol", "ip", "u32", "match", "mark", "1", "0xff"), d0[:1],
 			"Command line is not complete. Try option \"help\"\n", 255, 1, nil},
+		{"negative: fw's trailing police is NEXT_ARG's exit, before parse_police",
+			[]string{"filter", "add", "dev", "d0", "parent", "1:", "handle", "5", "fw", "police"}, d0[:1], "Command line is not complete. Try option \"help\"\n", 255, 1, nil},
+		{"negative: route's trailing police is NEXT_ARG's exit",
+			[]string{"filter", "add", "dev", "d0", "parent", "1:", "pref", "22", "protocol", "ip", "route", "police"}, d0[:1], "Command line is not complete. Try option \"help\"\n", 255, 1, nil},
+		{"negative: u32's trailing police is NEXT_ARG's exit",
+			with("pref", "1", "protocol", "ip", "u32", "police"), d0[:1], "Command line is not complete. Try option \"help\"\n", 255, 1, nil},
+		{"negative: flow's trailing police is NEXT_ARG's exit",
+			[]string{"filter", "add", "dev", "d0", "parent", "1:", "handle", "5", "flow", "police"}, d0[:1], "Command line is not complete. Try option \"help\"\n", 255, 1, nil},
 		{"boundary: fw past its 4096 bound is refused, not truncated (W97)", func() []string {
 			a := make([]string, 0, 9+2*520)
 			a = append(a, "filter", "add", "dev", "d0", "parent", "1:", "handle", "5", "fw")

@@ -109,6 +109,20 @@ func TestGotcEmatchWrite(t *testing.T) {
 	be := func(ms ...[]byte) []byte { return emTreeA(xtcpnl.TcaBasicEmatches, ms...) }
 	cls11 := u32a(xtcpnl.TcaBasicClassid, 0x10001)
 	xs := func(n int) string { return strings.Repeat("x", n) }
+	// nest is n separate ( words around one cmp, then n ), then a classid:
+	// each ( holds two parser states (invert and the paren).
+	nest := func(n int) []string {
+		w := make([]string, 0, 2*n+4)
+		w = append(w, "match")
+		for range n {
+			w = append(w, "(")
+		}
+		w = append(w, "cmp(u8 at 0 eq 1)")
+		for range n {
+			w = append(w, ")")
+		}
+		return basic(append(w, "classid", "1:1")...)
+	}
 	canid := func(n int) string { return "canid(" + strings.Repeat("sff 0x123 ", n) + ")" }
 	canidRules := func(n int) []byte {
 		var b []byte
@@ -183,6 +197,13 @@ func TestGotcEmatchWrite(t *testing.T) {
 			basic("match", "foo(x)", "classid", "1:1"), "", d0, "Unknown ematch \"foo\"\nIllegal \"ematch\"\n", false, 1, 1, nil},
 		{"negative: a tree that ends the line is put back: What is (F25)",
 			basic("match", "cmp(u8 at 0 eq 1)"), "", d0, "What is \"cmp(u8 at 0 eq 1)\"?\n" + emBasicUsage, false, 1, 1, nil},
+		{"negative: a trailing police is NEXT_ARG's exit, before parse_police",
+			basic("match", "cmp(u8 at 0 eq 1)", "police"), "", d0, "Command line is not complete. Try option \"help\"\n", false, 255, 1, nil},
+		{"negative: cgroup's trailing police is NEXT_ARG's exit",
+			[]string{"filter", "add", "dev", "d0", "egress", "pref", "1", "protocol", "all", "handle", "1", "cgroup", "police"}, "", d0,
+			"Command line is not complete. Try option \"help\"\n", false, 255, 1, nil},
+		{"negative: police with a word is refused by name",
+			basic("police", "rate"), "", d0, "gotc: not implemented: tc filter basic police\n", false, 255, 1, nil},
 		{"boundary: a quoted run of 511 bytes is sent",
 			basic("match", `nbyte("`+xs(511)+`" at 0)`, "classid", "1:1"), "", d0, "", false, 0, 2,
 			bf(be(emNbyteM(0, 0, 511, 1, []byte(xs(511)))), cls11)},
@@ -192,6 +213,11 @@ func TestGotcEmatchWrite(t *testing.T) {
 		{"boundary: a quoted run of 513 bytes writes past strbuf: refused (W123)",
 			basic("match", `nbyte("`+xs(513)+`" at 0)`, "classid", "1:1"), "", d0,
 			"gotc: not implemented: tc ematch quoted run past strbuf (W123)\n", false, 255, 1, nil},
+		{"boundary: 4995 nested parens fit bison's 10000 states: parsed, then past the 16384 bound (W151)",
+			nest(4995), "", d0, "addraw_l exceeded its bound of 16384", true, 255, 1, nil},
+		{"boundary: 4996 nested parens exhaust YYMAXDEPTH: tc 7.2.0's stderr, byte for byte",
+			nest(4996), "", d0, "Parse error: memory exhausted\n... " + strings.Repeat("( ", 4996) + ">>cmp(u8 at 0 eq 1)<< ...\n" +
+				emExprUsage + "Illegal \"ematch\"\n", false, 1, 1, nil},
 		{"boundary: an escape after 512 bytes grows strbuf by 512: a 513-byte needle is sent",
 			basic("match", `nbyte("`+xs(512)+`\x41" at 0)`, "classid", "1:1"), "", d0, "", false, 0, 2,
 			bf(be(emNbyteM(0, 0, 513, 1, []byte(xs(512)+"A"))), cls11)},

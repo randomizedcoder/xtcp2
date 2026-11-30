@@ -670,7 +670,10 @@ func (r *runner) parseEmatch(m *fmod, args []string, tcaID uint16) ([]string, er
 			return nil, emRefuse("stale root with a container (W128)")
 		}
 		root.flattened = true
-		hdr := xtcpnl.TcfEmatchTreeHdr{NMatches: uint16(emFlatten(root, root) & 0xFFFF)}
+		hdr := xtcpnl.TcfEmatchTreeHdr{
+			NMatches: uint16(emFlatten(root, root) & 0xFFFF),
+			ProgID:   xtcpnl.TcfEmProgTc,
+		}
 		tail := m.ops.begin(maxMsg, tcaID)
 		m.ops.put(maxMsg, xtcpnl.TcaEmatchTreeHdr, hdr.Append(nil))
 		list := m.ops.begin(maxMsg, xtcpnl.TcaEmatchTreeList)
