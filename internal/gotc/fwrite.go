@@ -39,6 +39,10 @@ var ethPAllBE = bits.ReverseBytes16(unix.ETH_P_ALL)
 // without the attribute (W97); gotc refuses it.
 var errAddattrBound = errors.New("addattr_l exceeded its bound")
 
+// errAddrawBound is addraw_l past its maxlen, which tc ignores as it does
+// addattr_l's (W151); gotc refuses it.
+var errAddrawBound = errors.New("addraw_l exceeded its bound")
+
 // filterWrite is do_filter's write verbs.
 func (r *runner) filterWrite(verb string, args []string) error {
 	switch {
@@ -162,9 +166,11 @@ func (r *runner) filterModifyArgs(m *fmod, args []string) (done bool, err error)
 // or an exitCode for invarg and the like.
 type foptParser func(r *runner, m *fmod) error
 
-// foptParsers are the parse_fopts gotc clones: increment 10's kinds but
-// basic and cgroup, whose ematch grammar is increment 21's.
+// foptParsers are the parse_fopts gotc clones: increment 20's kinds, and
+// increment 21's basic and cgroup with their ematch trees.
 var foptParsers = map[string]foptParser{
+	xtcpnl.TcFKindBasic:    parseBasicFopt,
+	xtcpnl.TcFKindCgroup:   parseCgroupFopt,
 	xtcpnl.TcFKindU32:      parseU32Fopt,
 	xtcpnl.TcFKindFw:       parseFwFopt,
 	xtcpnl.TcFKindRoute:    parseRouteFopt,
@@ -217,6 +223,7 @@ const (
 	fopPut   fopKind = iota // addattr_l
 	fopBegin                // addattr_nest
 	fopEnd                  // addattr_nest_end of the nest at begin
+	fopRaw                  // addraw_l: the bytes, no attribute header
 )
 
 // fop is one addattr call, with its maxlen.
@@ -250,6 +257,11 @@ func (f *fops) str(maxlen int, t uint16, s string) {
 	f.put(maxlen, t, append([]byte(s), 0))
 }
 
+// raw is addraw_l(n, maxlen, b, len(b)).
+func (f *fops) raw(maxlen int, b []byte) {
+	f.ops = append(f.ops, fop{kind: fopRaw, b: b, maxlen: maxlen})
+}
+
 // begin is addattr_nest; end takes what it returns.
 func (f *fops) begin(maxlen int, t uint16) int {
 	f.ops = append(f.ops, fop{kind: fopBegin, t: t, maxlen: maxlen})
@@ -269,6 +281,15 @@ func (f *fops) replay(ab *xtcpnl.AttrBuilder) error {
 		switch o.kind {
 		case fopEnd:
 			if err := ab.EndNest(marks[o.begin]); err != nil {
+				return err
+			}
+			continue
+		case fopRaw:
+			// addraw_l's own test and message: NLMSG_ALIGN(len) past maxlen.
+			if tcReqHdr+ab.Len()+len(o.b)+xtcpnl.FourByteAlignPadding(len(o.b)) > o.maxlen {
+				return fmt.Errorf("%w of %d", errAddrawBound, o.maxlen)
+			}
+			if err := ab.PutRaw(o.b); err != nil {
 				return err
 			}
 			continue

@@ -33,11 +33,11 @@ type emPrinter func(r *runner, data []byte) int
 
 // ematchUtils are the ematches tc links (tc/Makefile) by kind name.
 var ematchUtils = map[string]emPrinter{
-	"cmp":   printEmCmp,
-	"nbyte": printEmNbyte,
-	wordU32: printEmU32,
-	"meta":  printEmMeta,
-	"canid": printEmCanid,
+	emNameCmp:   printEmCmp,
+	emNameNbyte: printEmNbyte,
+	wordU32:     printEmU32,
+	emNameMeta:  printEmMeta,
+	emNameCanid: printEmCanid,
 }
 
 // printEmatch is print_ematch. Its return is ignored by every filter
@@ -145,7 +145,7 @@ func (r *runner) ematchKind(kind uint16) (string, emPrinter, error) {
 	if err != nil {
 		return "", nil, nil
 	}
-	if name == "ipset" || name == "ipt" {
+	if name == emNameIpset || name == emNameIpt {
 		return "", nil, fmt.Errorf("%w: ematch %q", errNotImplemented, name)
 	}
 	return name, ematchUtils[name], nil
@@ -312,11 +312,11 @@ var metaNames = []struct {
 	id   uint16
 	name string
 }{
-	{0, "Generic"}, {1, "random"}, {2, "loadavg_1"}, {3, "loadavg_5"}, {4, "loadavg_15"},
+	{0, "Generic"}, {1, wordRandom}, {2, "loadavg_1"}, {3, "loadavg_5"}, {4, "loadavg_15"},
 	{0, "Interfaces"}, {5, "dev"}, {0, "Packet attributes"}, {6, wordPriority}, {7, wordProtocol},
 	{8, "pkt_type"}, {9, "pkt_len"}, {10, "data_len"}, {11, "mac_len"}, {0, "Netfilter"},
-	{12, "nf_mark"}, {12, "fwmark"}, {0, "Traffic Control"}, {13, "tc_index"}, {0, "Routing"},
-	{14, "rt_classid"}, {15, "rt_iif"}, {48, "vlan"}, {0, "Sockets"}, {16, "sk_family"},
+	{12, "nf_mark"}, {12, wordFwmark}, {0, "Traffic Control"}, {13, "tc_index"}, {0, "Routing"},
+	{14, "rt_classid"}, {15, "rt_iif"}, {46, "vlan"}, {0, "Sockets"}, {16, "sk_family"},
 	{17, "sk_state"}, {18, "sk_reuse"}, {19, "sk_bind_if"}, {20, "sk_refcnt"}, {21, "sk_shutdown"},
 	{22, "sk_proto"}, {23, "sk_type"}, {24, "sk_rcvbuf"}, {25, "sk_rmem"}, {26, "sk_wmem"},
 	{27, "sk_omem"}, {28, "sk_wmem_queue"}, {30, "sk_snd_queue"}, {29, "sk_rcv_queue"},

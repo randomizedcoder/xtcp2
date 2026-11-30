@@ -51,13 +51,13 @@ func nlErr(e unix.Errno) Msg {
 }
 
 // emptySys is a root with none of tc's files.
-func emptySys(t *testing.T) sysFS {
+func emptySys(t testing.TB) sysFS {
 	t.Helper()
 	return sysFS{root: t.TempDir(), usrDir: confUsrDirCst}
 }
 
 // writeFiles puts each path's content under root.
-func writeFiles(t *testing.T, root string, files map[string]string) {
+func writeFiles(t testing.TB, root string, files map[string]string) {
 	t.Helper()
 	for p, c := range files {
 		full := filepath.Join(root, p)

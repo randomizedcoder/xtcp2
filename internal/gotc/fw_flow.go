@@ -4,7 +4,6 @@ package gotc
 
 import (
 	"encoding/binary"
-	"fmt"
 	"strings"
 
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -258,7 +257,8 @@ func (r *runner) flowTail(m *fmod, args []string) ([]string, bool, error) {
 		}
 		return rest, false, nil
 	case matches(a, "match"):
-		return nil, false, fmt.Errorf("%w: tc filter flow match (an ematch tree, increment 21)", errNotImplemented)
+		rest, err := r.emMatchArm(m, args, xtcpnl.TcaFlowEmatches)
+		return rest, false, err
 	case matches(a, helpWord):
 		r.flowExplain()
 		return nil, false, errKindParse
