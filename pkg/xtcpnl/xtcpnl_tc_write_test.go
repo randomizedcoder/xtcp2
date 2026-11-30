@@ -193,8 +193,8 @@ func TestBuildTcWriteRefusals(t *testing.T) {
 	}
 }
 
-// TestTcWriteAdmitted is the eight tc write types through the write gate:
-// qdisc, class, filter and chain, each NEW and DEL.
+// TestTcWriteAdmitted is the ten tc write types through the write gate:
+// qdisc, class, filter, chain and action, each NEW and DEL.
 func TestTcWriteAdmitted(t *testing.T) {
 	tests := []struct {
 		description string
@@ -212,7 +212,10 @@ func TestTcWriteAdmitted(t *testing.T) {
 		{"negative: RTM_GETQDISC", unix.RTM_GETQDISC, false},
 		{"negative: RTM_GETTFILTER", unix.RTM_GETTFILTER, false},
 		{"boundary: RTM_GETCHAIN, the type after DELCHAIN", unix.RTM_GETCHAIN, false},
-		{"corner: RTM_NEWACTION is not yet", unix.RTM_NEWACTION, false},
+		{"positive: RTM_NEWACTION (gotc 22P)", unix.RTM_NEWACTION, true},
+		{"positive: RTM_DELACTION (gotc 22P)", unix.RTM_DELACTION, true},
+		{"negative: RTM_GETACTION", unix.RTM_GETACTION, false},
+		{"boundary: type 0x33, the one after RTM_GETACTION, names nothing", unix.RTM_GETACTION + 1, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
