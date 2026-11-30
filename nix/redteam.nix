@@ -246,6 +246,7 @@ in
               redteam-rt-11-4
               redteam-rt-11-5
               redteam-rt-11-6
+              redteam-rt-11-7
             )
             failed=0
             for s in "''${scenarios[@]}"; do

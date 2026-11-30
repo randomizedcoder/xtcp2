@@ -58,8 +58,8 @@ case "$DEST" in
   *) die "invalid XTCP2_DEST '$DEST' (want tcp|s3)" ;;
 esac
 case "$ENRICH" in
-  none | asn) ;;
-  *) die "invalid XTCP2_ENRICH '$ENRICH' (want none|asn)" ;;
+  none | asn | locality) ;;
+  *) die "invalid XTCP2_ENRICH '$ENRICH' (want none|asn|locality)" ;;
 esac
 case "$NOFILE" in
   default) ;;
@@ -331,17 +331,29 @@ esac
 # build time via nix/ipmeta-bootstrap-lock.json instead).
 ENRICH_ARGS=()
 ENRICH_MOUNTS=()
-if [ "$ENRICH" = asn ]; then
-  mkdir -p /var/lib/xtcp2/asn
-  ENRICH_ARGS=(
-    -enrichAsn
-    -asnDbPath /var/lib/xtcp2/asn/current.parquet.zst
-    -asnRefreshInterval 5s
-    -ipmetaBootstrapPath /var/lib/xtcp2/asn/bootstrap.parquet.zst
-    -ipmetaCachePath ""
-  )
-  ENRICH_MOUNTS=(-v /var/lib/xtcp2/asn:/var/lib/xtcp2/asn)
-fi
+case "$ENRICH" in
+  asn)
+    mkdir -p /var/lib/xtcp2/asn
+    ENRICH_ARGS=(
+      -enrichAsn
+      -asnDbPath /var/lib/xtcp2/asn/current.parquet.zst
+      -asnRefreshInterval 5s
+      -ipmetaBootstrapPath /var/lib/xtcp2/asn/bootstrap.parquet.zst
+      -ipmetaCachePath ""
+    )
+    ENRICH_MOUNTS=(-v /var/lib/xtcp2/asn:/var/lib/xtcp2/asn)
+    ;;
+  locality)
+    # rt-11-7's parser-corpus axis: with -localityEvents a rtnetlink
+    # listener per discovered namespace (links/addresses/routes — NOT
+    # neighbors, localityGroups excludes GroupNeigh) runs INSIDE the
+    # attacker's own netns, so the pathological-but-legal state it builds
+    # flows through ParseRtnetlinkEvent both on every live notification
+    # (the localityListener events counter is the exercised proof) and on
+    # each localityRefreshInterval re-dump.
+    ENRICH_ARGS=(-enrichLocality -localityEvents)
+    ;;
+esac
 
 # --- FD/CPU deploy limits (Phase 4 knees) ------------------------------------
 # NOFILE: default = docker's own (524287 on 24.04 — too wide to walk); an
@@ -396,6 +408,7 @@ if [ -n "$TCP_WRITE_TIMEOUT" ] && [ "$TCP_WRITE_TIMEOUT" != 0 ] && [ "$TCP_WRITE
 fi
 
 docker run -d --name rt-xtcp2 \
+  --log-driver json-file --log-opt max-size=100m --log-opt max-file=2 \
   "${NET_ARGS[@]}" \
   "${PPROF_PUBLISH[@]}" \
   "${CAP_ARGS[@]}" \
@@ -421,9 +434,14 @@ docker run -d --name rt-xtcp2 \
 # --- RT-11 work population -------------------------------------------------
 # Two non-attacker tenant containers; their records must keep arriving at the
 # catcher within the poll cadence — the pass criterion of every RT-11 attack.
+# LOG CAP (measured 2026-11-29): tcp-stress writes NUL bytes to stdout and the
+# json-file driver logs them faithfully — two work containers filled the 19G
+# disk with 4.0G of NULs each after ~34 scenarios. Nothing reads their docker
+# logs; cap them.
 for i in 1 2; do
   docker rm -f "rt-work-$i" >/dev/null 2>&1 || true
   docker run -d --name "rt-work-$i" --network bridge \
+    --log-driver json-file --log-opt max-size=10m --log-opt max-file=1 \
     -e TCP_MODE=both -e TCP_COUNT=25 -e TCP_SLEEP=5s \
     "$STRESS_IMAGE"
 done

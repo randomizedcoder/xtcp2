@@ -19,9 +19,12 @@
 #                                  in-VM jsonl catcher; s3 = s3parquet to the
 #                                  in-VM Garage fixture (rt-3-2, the §29 S3
 #                                  sink shape)
-#   XTCP2_ENRICH   none | asn       add the ASN enricher with a bind-mounted
-#                                  artifact dir (rt-7-1..3, the artifact
-#                                  poisoner rows)
+#   XTCP2_ENRICH   none | asn | locality
+#                                  none = no enricher; asn = the ASN
+#                                  enricher with a bind-mounted artifact dir
+#                                  (rt-7-1..3); locality = -enrichLocality, a
+#                                  rtnetlink listener per namespace so
+#                                  rt-11-7's parser corpus is actually parsed
 #   XTCP2_NOFILE    default | <n>    the daemon container's nofile ulimit:
 #                                  default = docker's own (524287 on
 #                                  24.04); an integer pins a walkable FD

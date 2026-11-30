@@ -63,8 +63,8 @@ xtcp2_matrix_defaults() {
     *) xtcp2_die "XTCP2_DEST='$XTCP2_DEST' (want tcp|s3)" ;;
   esac
   case "$XTCP2_ENRICH" in
-    none | asn) ;;
-    *) xtcp2_die "XTCP2_ENRICH='$XTCP2_ENRICH' (want none|asn)" ;;
+    none | asn | locality) ;;
+    *) xtcp2_die "XTCP2_ENRICH='$XTCP2_ENRICH' (want none|asn|locality)" ;;
   esac
   case "$XTCP2_NOFILE" in
     default) ;;
