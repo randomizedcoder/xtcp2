@@ -1,0 +1,20 @@
+What is ""abc"?
+Usage: ... basic [ match EMATCH_TREE ]
+                 [ action ACTION_SPEC ] [ classid CLASSID ]
+
+Where:	SELECTOR := SAMPLE SAMPLE ...
+	FILTERID := X:Y:Z
+	ACTION_SPEC := ... look at individual actions
+
+NOTE: CLASSID is parsed as hexadecimal input.
+Command failed b.txt:1
+What is "1:1"?
+Usage: ... basic [ match EMATCH_TREE ]
+                 [ action ACTION_SPEC ] [ classid CLASSID ]
+
+Where:	SELECTOR := SAMPLE SAMPLE ...
+	FILTERID := X:Y:Z
+	ACTION_SPEC := ... look at individual actions
+
+NOTE: CLASSID is parsed as hexadecimal input.
+Command failed b.txt:2

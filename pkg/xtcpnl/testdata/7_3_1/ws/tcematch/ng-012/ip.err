@@ -1,0 +1,10 @@
+Parse error: syntax error
+...  classid >>1:1<< ...
+Usage: EXPR
+where: EXPR  := TERM [ { and | or } EXPR ]
+       TERM  := [ not ] { MATCH | '(' EXPR ')' }
+       MATCH := module '(' ARGS ')'
+       ARGS := ARG1 ARG2 ...
+
+Example: a(x y) and not (b(x) or c(x y z))
+Illegal "ematch"

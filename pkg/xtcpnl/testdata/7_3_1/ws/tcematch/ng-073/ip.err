@@ -1,0 +1,10 @@
+canid: invalid key
+... >>canid(xff 1)<< ...
+... canid(>>xff<< 1)...
+Usage: canid(IDLIST)
+where: IDLIST := IDSPEC [ IDLIST ]
+       IDSPEC := { ’sff’ CANID | ’eff’ CANID }
+       CANID := ID[:MASK]
+       ID, MASK := hexadecimal number (i.e. 0x123)
+Example: canid(sff 0x123 sff 0x124 sff 0x125:0xf)
+Illegal "ematch"

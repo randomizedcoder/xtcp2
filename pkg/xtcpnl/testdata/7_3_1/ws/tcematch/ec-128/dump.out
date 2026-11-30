@@ -1,0 +1,5 @@
+filter protocol all pref 1 basic chain 0 
+filter protocol all pref 1 basic chain 0 handle 0x1 flowid 1:1 
+  cmp(u8 at 12 layer 1 eq 1)
+  AND u32(01000000/ff000000 at 4)
+

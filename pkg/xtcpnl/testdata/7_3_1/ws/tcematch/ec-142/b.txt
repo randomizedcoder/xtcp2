@@ -1,0 +1,3 @@
+filter add dev d0 egress pref 1 protocol all handle 1 cgroup match "cmp(u8 at 0 eq 1)" action pass
+filter replace dev d0 egress pref 1 protocol all handle 1 cgroup match 'meta(priority eq 2)' action drop
+filter add dev d0 egress pref 2 protocol all handle 2 basic match "canid(sff 1)" action pass

@@ -169,6 +169,7 @@ var families = map[string]func() []*space{
 	"tcswrite":  func() []*space { return []*space{tcswriteSpace()} },
 	"tcawrite":  func() []*space { return []*space{tcawriteSpace()} },
 	"tcfwrite":  func() []*space { return []*space{tcfwriteSpace()} },
+	"tcematch":  func() []*space { return []*space{tcematchSpace()} },
 }
 
 // namedFamilies are families of named rows, written out as they are

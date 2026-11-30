@@ -1,0 +1,2 @@
+filter add dev d0 ingress pref 1 protocol all handle 1 basic match '"abc'
+filter add dev d0 ingress pref 2 protocol all handle 2 basic match "cmp(u8 at 0 eq 2)" classid 1:1

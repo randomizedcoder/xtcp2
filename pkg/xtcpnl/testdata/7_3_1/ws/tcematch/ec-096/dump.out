@@ -1,0 +1,4 @@
+filter protocol ip pref 31 flow chain 0 
+filter protocol ip pref 31 flow chain 0 handle 0x2 map keys mark divisor 16 baseclass 1:1 
+  cmp(u8 at 0 layer 1 eq 1)
+
