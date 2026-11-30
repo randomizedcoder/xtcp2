@@ -325,6 +325,25 @@ func getSize64AndCell(s string, cellLog *int) (uint64, bool) {
 	return v, true
 }
 
+// sizeCellShown is s as tc prints it after get_size64_and_cell fails:
+// the slash is written to NUL before SIZE is parsed and put back only once
+// CELL is an integer, so a bad SIZE or CELL leaves argv cut at the slash
+// ("10k/x" is printed "10k", W184), and a CELL that is no power of 2 does
+// not.
+func sizeCellShown(s string) string {
+	sz, cell, slash := strings.Cut(s, "/")
+	if !slash {
+		return s
+	}
+	if _, ok := getSize64(sz); !ok {
+		return sz
+	}
+	if _, ok := getInteger(cell, 0); !ok {
+		return sz
+	}
+	return s
+}
+
 // getSizeAndCell is get_size_and_cell: the same within 32 bits.
 func getSizeAndCell(s string, cellLog *int) (uint32, bool) {
 	v, ok := getSize64AndCell(s, cellLog)

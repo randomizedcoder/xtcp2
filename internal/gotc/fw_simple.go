@@ -3,7 +3,6 @@
 package gotc
 
 import (
-	"fmt"
 	"math"
 	"strings"
 
@@ -15,16 +14,6 @@ import (
 // (tc/f_matchall.c) at iproute2 v7.2.0, each its C loop: the keyword
 // tests in tc's order, NEXT_ARG's exit for a missing value, and the
 // attributes in argv order.
-
-// policeArm is a filter's police keyword: NEXT_ARG first, as every
-// kind's parse_opt does, so a trailing police is tc's incomplete; then
-// parse_police, which waits for the actions increment.
-func (r *runner) policeArm(args []string, kind string) error {
-	if _, err := r.nextArg(args); err != nil {
-		return err
-	}
-	return fmt.Errorf("%w: tc filter %s police", errNotImplemented, kind)
-}
 
 // fwExplain is f_fw.c explain.
 func (r *runner) fwExplain() {
@@ -83,7 +72,12 @@ func parseFwFopt(r *runner, m *fmod) error {
 			}
 			m.ops.u32(fwBound, xtcpnl.TcaFwClassid, c)
 		case matches(a, "police"):
-			return r.policeArm(args, xtcpnl.TcFKindFw)
+			rest, err := r.policeArm(m, args, xtcpnl.TcaFwPolice)
+			if err != nil {
+				return err
+			}
+			args = rest
+			continue
 		case matches(a, wordAction):
 			v, err := r.nextArg(args)
 			if err != nil {
@@ -226,7 +220,11 @@ func (r *runner) routeWord(m *fmod, rs *routeState, args []string) ([]string, bo
 		}
 		m.ops.u32(fwBound, xtcpnl.TcaRoute4Classid, c)
 	case matches(a, "police"):
-		return nil, false, r.policeArm(args, xtcpnl.TcFKindRoute)
+		rest, err := r.policeArm(m, args, xtcpnl.TcaRoute4Police)
+		if err != nil {
+			return nil, false, err
+		}
+		return rest, false, nil
 	case matches(a, wordAction):
 		v, err := r.nextArg(args)
 		if err != nil {

@@ -90,14 +90,14 @@ func (r *runner) tbfWord(t *tbfArgs, a, v, dev string) bool {
 			return dup("buffer/burst/maxburst")
 		}
 		if t.buf64, ok = getSize64AndCell(v, &t.rcell); !ok {
-			r.tbfExplain1(a, v)
+			r.tbfExplain1(a, sizeCellShown(v))
 		}
 	case a == wordMtu, a == "minburst":
 		if t.mtu != 0 {
 			return dup("mtu/minburst")
 		}
 		if t.mtu, ok = getSizeAndCell(v, &t.pcell); !ok {
-			r.tbfExplain1(a, v)
+			r.tbfExplain1(a, sizeCellShown(v))
 		}
 	case a == wordMpu:
 		if t.mpu != 0 {

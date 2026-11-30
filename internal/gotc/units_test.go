@@ -249,3 +249,32 @@ func TestTcEstimatorTables(t *testing.T) {
 		})
 	}
 }
+
+// TestSizeCellShown is argv as get_size64_and_cell leaves it for the
+// message after a failure (W184): the slash is a NUL until CELL parses.
+// police's burst and mtu and tbf's burst and mtu print it.
+//
+// go test -tags gotc_write ./internal/gotc/ -run TestSizeCellShown
+func TestSizeCellShown(t *testing.T) {
+	tests := []struct {
+		description string
+		in          string
+		expected    string
+	}{
+		{"positive: no slash is the word itself", "10x", "10x"},
+		{"positive: a bad CELL is cut at the slash", "10k/x", "10k"},
+		{"negative: a bad SIZE is cut at the slash", "10x/8", "10x"},
+		{"negative: a CELL that is no power of 2 has the slash put back", "10k/3", "10k/3"},
+		{"boundary: an empty CELL is cut", "10k/", "10k"},
+		{"boundary: a SIZE past u32 has the slash put back (get_size_and_cell's own check)", "5gb/8", "5gb/8"},
+		{"corner: only the first slash is cut", "10k/x/8", "10k"},
+		{"corner: an empty SIZE is cut to nothing", "/8", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			if got := sizeCellShown(tc.in); got != tc.expected {
+				t.Errorf("sizeCellShown(%q) = %q, want %q", tc.in, got, tc.expected)
+			}
+		})
+	}
+}

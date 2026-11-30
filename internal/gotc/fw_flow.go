@@ -241,7 +241,11 @@ func (r *runner) flowTail(m *fmod, args []string) ([]string, bool, error) {
 	a := args[0]
 	switch {
 	case matches(a, "police"):
-		return nil, false, r.policeArm(args, xtcpnl.TcFKindFlow)
+		rest, err := r.policeArm(m, args, xtcpnl.TcaFlowPolice)
+		if err != nil {
+			return nil, false, err
+		}
+		return rest, false, nil
 	case matches(a, wordAction):
 		v, err := r.nextArg(args)
 		if err != nil {

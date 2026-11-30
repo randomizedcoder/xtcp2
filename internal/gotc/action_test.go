@@ -380,6 +380,9 @@ func TestGotcActionUnit(t *testing.T) {
 		},
 	}
 	for _, tc := range tests {
+		if writesBuilt && strings.Contains(tc.expected.stderr, notImpl+"tc actions ") {
+			continue // the gotc_write build sends these (awrite_test.go)
+		}
 		t.Run(tc.description, func(t *testing.T) {
 			src := &fakeSource{replies: tc.replies}
 			var out, errb bytes.Buffer
@@ -511,6 +514,9 @@ func TestDoActionArgs(t *testing.T) {
 			want{req: dump("gact", false, 16)}},
 	}
 	for _, tc := range tests {
+		if writesBuilt && strings.Contains(tc.expected.stderr, notImpl+"tc actions ") {
+			continue // the gotc_write build sends these (awrite_test.go)
+		}
 		t.Run(tc.description, func(t *testing.T) {
 			src := &fakeSource{replies: tc.replies}
 			var out, errb bytes.Buffer
