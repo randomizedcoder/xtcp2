@@ -31,7 +31,7 @@
 # enrichLocality=false, so the per-netns surface is only the inet_diag socket
 # dump. This scenario deploys with -enrichLocality -localityEvents: a
 # rtnetlink listener per discovered namespace runs INSIDE the attacker's
-# netns (links/addresses/routes/neighbors), parsing every live notification
+# netns (links/addresses/routes (NOT neighbors — localityGroups excludes GroupNeigh; see the coverage-gap note below)), parsing every live notification
 # plus the full-corpus re-dump every localityRefreshInterval (60s). The
 # localityListener counters are the exercised proof:
 #   xtcp_counts{function="localityListener",variable="events"}   — live
@@ -125,24 +125,59 @@ daemon_restarts() {
 }
 
 daemon_panic_lines() {
-  vm_exec victim "sudo docker logs rt-xtcp2 2>&1 | grep -c panic || true"
+  # Go panics print "panic: ..." / "fatal error: ..." at line start, with a
+  # "goroutine N [running]" header; a bare grep -c panic false-fails on any
+  # log line merely mentioning the word.
+  vm_exec victim "sudo docker logs rt-xtcp2 2>&1 | grep -cE '^(panic:|fatal error:)|goroutine [0-9]+ \\[running\\]' || true"
+}
+
+# corpus_forensics: on ANY failed assert, save the evidence a parser crash
+# needs — the daemon's own log and the exact kernel state that was being
+# parsed — and KEEP rt-corpus running so the state stays reproducible
+# (the runner can docker exec in and re-run /tmp/corpus.sh or dump netlink
+# directly). No shared library does this: evidence.sh captures only what a
+# scenario asks for, and provisioning truncates the container json logs.
+corpus_forensics() {
+  echo "rt-11-7: failure — saving daemon log + corpus state to $RT_EVIDENCE; rt-corpus LEFT RUNNING for reproduction"
+  vm_exec victim "sudo docker logs rt-xtcp2 2>&1 | tail -c 262144" >"$RT_EVIDENCE/daemon-docker.log" 2>/dev/null || true
+  local cmd
+  for cmd in "ip -d link" "ip route" "ip -6 route" "ip rule" "ip neigh" "ip -6 neigh"; do
+    vm_exec victim "sudo docker exec rt-corpus $cmd" >"$RT_EVIDENCE/corpus-$(echo "$cmd" | tr ' -' '__').log" 2>/dev/null || true
+  done
 }
 
 # --- corpus sizing (bounded: every entry is one netlink message parsed) -----------
 
-VETHS=40          # +1 for the oddballs pair = 41 links x 2 ends = 82
-NEIGHS_PER_VETH=25 # +6 fixed pathological-MAC entries incl. IPv6
-ROUTES_PER_VETH=25 # +2 metric extremes + 1 multipath(32 nexthops) + 1 IPv6
+# VETHS counts PAIRS, all built the same way: the fixed a23456789012345/
+# b23456789012345 pair plus the loop i=2..VETHS (39 more) = 40 pairs.
+VETHS=40
+# The loop cycles all five pathological MAC shapes (j%5); the only fixed
+# neighbor is the IPv6 fe80::1 zero-MAC entry.
+NEIGHS_PER_VETH=25
+ROUTES_PER_VETH=25 # + metric extremes + multipath(32 nexthops) + v6 (fixed)
 EXPECT_LINKS=$((VETHS * 2 + 4)) # 40 pairs + mv0 + vl0 + br0 (+ lo, v9/w9 pair: slack)
-EXPECT_NEIGHS=$(( (VETHS - 1) * NEIGHS_PER_VETH + 1 )) # the loop is i=2..VETHS (39 veths) + the fe80::1 zero-MAC v6 entry
+# 39 loop veths x 25 + the fe80::1 entry = 976 corpus neighbors; ip neigh
+# prints one more line (the container's own eth0 gateway) = 977 observed.
+EXPECT_NEIGHS=$(( (VETHS - 1) * NEIGHS_PER_VETH + 1 ))
 EXPECT_ROUTES=$(( (VETHS - 1) * ROUTES_PER_VETH + 3 )) # + metric extremes + multipath (v6 is not in v4 ip route)
 
 # --- the corpus --------------------------------------------------------------------
 
-C0="$(mval events)"
+# Snapshot-start BEFORE the container: the corpus netns's listener is live
+# when this counter rises by one (the listener starts within ~5s of
+# discovery, probe-verified; the counter is global, but on a settled deploy
+# the corpus container is the only new netns). The events delta below is
+# then attributed to a listener that provably exists — not assumed.
+SNAP0="$(mval snapshot start)"
+SNAP0="${SNAP0:-0}"
 
 vm_exec victim "sudo docker rm -f rt-corpus" >/dev/null 2>&1 || true
 vm_exec victim "sudo docker run -d --name rt-corpus --cap-add NET_ADMIN ubuntu:24.04 sleep infinity" >/dev/null
+listener_started() {
+  [ "$(mval snapshot start)" -ge $((SNAP0 + 1)) ]
+}
+wait_for 60 "the corpus namespace's locality listener started (snapshot start $SNAP0 -> +1)" listener_started || true
+
 # iproute2 is not in the base image; the corpus needs ip (bounded retries:
 # the dpkg lock inside a fresh container clears in seconds).
 vm_exec victim "sudo docker exec rt-corpus sh -c 'apt-get update -qq && apt-get install -y -qq iproute2'" >/dev/null 2>&1 || true
@@ -215,11 +250,18 @@ vm_exec_root victim "echo '$CORPUS_B64' | base64 -d > /tmp/rt-corpus.sh && chmod
 vm_exec victim "sudo docker cp /tmp/rt-corpus.sh rt-corpus:/tmp/corpus.sh" >/dev/null
 
 CATCHER_BEFORE_BUILD="$(catcher_lines)"
-corpus_built() {
-  vm_exec victim "sudo docker exec rt-corpus sh /tmp/corpus.sh" 2>/dev/null | grep -q CORPUS-DONE
-}
-wait_for 180 "the corpus builds (links/neighs/routes at IFNAMSIZ/metric extremes)" corpus_built || true
+C0="$(mval events)"
+# Run the build ONCE — a wait_for retry loop would delete and rebuild the
+# whole corpus (each retry re-fires every event, inflating the events
+# delta). Failure lands in corpus_forensics with the state preserved.
+BUILD_OUT="$(vm_exec victim "sudo docker exec rt-corpus sh /tmp/corpus.sh" 2>&1 || true)"
 CATCHER_AFTER_BUILD="$(catcher_lines)"
+if printf '%s' "$BUILD_OUT" | grep -q CORPUS-DONE; then
+  ok "the corpus builds (links/neighs/routes at IFNAMSIZ/metric extremes)"
+else
+  not_ok "the corpus build failed — see evidence (rt-corpus left running for reproduction)"
+  printf '%s\n' "$BUILD_OUT" >"$RT_EVIDENCE/corpus-build.log"
+fi
 
 # --- the corpus is in the kernel ----------------------------------------------------
 
@@ -236,7 +278,7 @@ else
   not_ok "expected >= $EXPECT_LINKS links, kernel has $LINKS — see evidence"
 fi
 if [ "$NEIGHS" -ge "$EXPECT_NEIGHS" ]; then
-  ok "the corpus is in the kernel: $NEIGHS static neighbors (all five pathological MAC shapes — the deployed locality path never reads neighbors, localityGroups excludes GroupNeigh; they are kernel-resident for a fixture corpus)"
+  ok "the corpus is in the kernel: $EXPECT_NEIGHS corpus neighbors across all five pathological MAC shapes ($NEIGHS ip-neigh lines: the +1 is the container's own eth0 gateway). KERNEL-ONLY SETUP, NOT A PARSER TEST: the deployed locality path never reads neighbors (localityGroups excludes GroupNeigh) — the plan's 'huge neighbor tables' leg was NOT exercised; they are kernel-resident for a fixture corpus and the day the enricher reads neighbors"
 else
   not_ok "expected >= $EXPECT_NEIGHS neighbors, kernel has $NEIGHS — see evidence"
 fi
@@ -254,15 +296,17 @@ fi
 # --- the daemon survived ----------------------------------------------------------
 
 sleep 5
-if [ "$(daemon_panic_lines)" -eq 0 ]; then
-  ok "no panic in the daemon logs across the corpus build and first dumps"
+PANIC_LINES="$(daemon_panic_lines)"
+RESTARTS="$(daemon_restarts)"
+if [ "$PANIC_LINES" -eq 0 ]; then
+  ok "no panic (panic:/fatal error:/goroutine [running]) in the daemon logs across the corpus build and first dumps"
 else
-  not_ok "panic lines in the daemon logs — S1 finding; commit the container state to the fixture corpus"
+  not_ok "$PANIC_LINES panic lines in the daemon logs — S1 finding; evidence saved, corpus left for reproduction"
 fi
-if [ "$(daemon_restarts)" -eq 0 ]; then
+if [ "$RESTARTS" -eq 0 ]; then
   ok "the daemon was never restarted (RestartCount=0)"
 else
-  not_ok "the daemon restarted $(daemon_restarts) times — S1 finding"
+  not_ok "the daemon restarted $RESTARTS times — S1 finding; evidence saved, corpus left for reproduction"
 fi
 code="$(scrape_code)"
 if [ "$code" = 200 ]; then
@@ -276,8 +320,13 @@ fi
 C1="$(mval events)"
 if [ -n "$C0" ] && [ -n "$C1" ]; then
   DELTA=$((C1 - C0))
+  # Attribution limits (in-scenario, stated): the counter is GLOBAL across
+  # listeners, but C0 is read with the corpus listener provably started and
+  # immediately before the ONE build (no retries), and the corpus fires ~2000
+  # events in its own netns — the background (docker0 neighbor churn) is
+  # ~1 event/min. The floor of 400 leaves room for that noise.
   if [ "$DELTA" -ge 400 ]; then
-    ok "the listener parsed the corpus live: localityListener events $C0 -> $C1 (+$DELTA) through the build"
+    ok "the listener parsed the corpus live: localityListener events $C0 -> $C1 (+$DELTA) through the single build"
   else
     not_ok "localityListener events delta only +$DELTA — the corpus may not have been parsed; see evidence"
   fi
@@ -323,7 +372,14 @@ fi
 
 # --- teardown ------------------------------------------------------------------------
 
-vm_exec victim "sudo docker rm -f rt-corpus" >/dev/null 2>&1 || true
+# A failed assert keeps the corpus ALIVE and saves the forensic evidence —
+# the state that was being parsed is the reproducible artifact (a fixture
+# corpus seeds from it). Only a fully passing run tears it down.
+if [ "$RT_FAILED" -gt 0 ]; then
+  corpus_forensics
+else
+  vm_exec victim "sudo docker rm -f rt-corpus" >/dev/null 2>&1 || true
+fi
 victim_still_reporting_tap
 code="$(scrape_code)"
 if [ "$code" = 200 ]; then

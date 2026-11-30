@@ -13,7 +13,12 @@ xtcp2_deploy() { # xtcp2_deploy <vm>… e.g. xtcp2_deploy victim attacker
   for vm in "${vms[@]}"; do
     # The delivery dir exists only after common.sh; create it now so the scp
     # that precedes the first `vagrant provision` has somewhere to land.
-    vm_exec "$vm" 'mkdir -p xtcp2-redteam'
+    # Truncate the unbounded working state FIRST (measured 2026-11-29: a full
+    # disk kills the tarball scp itself, before common.sh's own truncation
+    # can run — catcher 5.8G + work-container NUL logs 4.0G each filled the
+    # 19G disk and the deploy died on "scp: write remote ... Failure").
+    # No-op on a fresh VM; on the attacker VM there is no catcher.
+    vm_exec "$vm" 'mkdir -p xtcp2-redteam && sudo truncate -s 0 /var/lib/xtcp2-catcher/*.jsonl 2>/dev/null; sudo truncate -s 0 /var/lib/docker/containers/*/*-json.log 2>/dev/null; true'
     case "$vm" in
       victim)
         vm_push victim "$XTCP2_OCI_TAR" xtcp2-redteam/xtcp2-oci.tar.gz
