@@ -346,7 +346,7 @@ func (r *runner) emU32Offset(a *emArg, perr func(*emArg, string, ...any) error) 
 		return offset, -1, a, nil
 	case string(b) == nh:
 		if a = a.next; a == nil {
-			return 0, 0, a, perr(a, "u32: missing offset")
+			return 0, 0, nil, perr(nil, "u32: missing offset")
 		}
 	}
 	return r.emToul(a), 0, a, nil
