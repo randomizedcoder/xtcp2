@@ -33,6 +33,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -170,9 +171,33 @@ type Command struct {
 	// means no canary: not a row the EG1 table holds.
 	Canary string
 
-	// MonitorExpectRC is a monitor row's declared helper exit status: 0, the
-	// zero value, for a row whose trigger must succeed, and 1 for a refusal
-	// row whose trigger the kernel refuses. The three sides' rc must agree
+	// Monfile marks the row kind EG2-T01 adds: a monitor-file replay
+	// row — `ip -d monitor file <blob>` against `goip -d monitor file
+	// <blob>` at Knob, in an empty namespace per side (ifindex 7 misses
+	// — the if7 fallback, the no-sandbox-index rule), no canary and no
+	// trigger: the blob's bytes are the row's whole input. The plan's row
+	// kind (docs/netlink/goip-parity-events.md, "EG2-T01 the offline
+	// rows").
+	Monfile bool
+
+	// Knob is a monfile row's GOIP_IP730 value: 1, the parity release
+	// the guest's `ip` prints, or 0, the 7.2.0 behavior the .ip720.out
+	// goldens hold.
+	Knob int
+
+	// Golden is a monfile row's committed golden stem: `-`, the
+	// three-side equality rows (the crafted inputs gated live), or the
+	// stem whose `.ip730.out` and `.ip720.out` files the driver ships
+	// beside the captures and the comparator holds each side to — the ip
+	// sides the .ip730 record always, the goip side the record its Knob
+	// names.
+	Golden string
+
+	// MonitorExpectRC is a row's declared tool exit status: 0, the
+	// zero value, for a row whose run must succeed, and 1 for a refusal
+	// row — a monitor row's trigger the kernel refuses (the helper's own
+	// exit, V391's measured record), a monfile row's text file the tools'
+	// decoder refuses (the T03 record). The three sides' rc must agree
 	// AND equal it, so a helper that was killed or never launched (rc 2,
 	// 126, 127, 137) cannot pass as three agreeing empty outputs.
 	MonitorExpectRC int
@@ -559,6 +584,169 @@ var commands = withArgs([]Command{
 		Trigger: "n=\\$(ip netns identify \\$\\$) && ip netns set \\\"\\$n\\\" 3",
 		Until:   []string{"mcast 224.0.0.250 "},
 		// The refusal row's own rc: the helper's, not 0.
+		MonitorExpectRC: 1,
+	},
+	{
+		// The EG2 rows, the offline section: EP2's crafted blobs joined to
+		// the matrix, each replayed through `ip -d monitor file` and
+		// `goip -d monitor file` in an empty namespace per side — ifindex 7
+		// misses, so every crafted blob's dev prints if7, the
+		// no-sandbox-index rule the T03 sandbox relies on. The comparator
+		// holds the ip sides to the .ip730 record and the goip side to the
+		// record its Knob names; the two =0 rows are the blobs the versions
+		// print differently, so goip's 7.2.0 compat print is judged against
+		// the committed .ip720 goldens — the measurement of record, the
+		// guest carrying no 7.2.0 ip (T03's check is what gates that knob
+		// against the real 7.2.0 binary).
+		Name:  "monitor file bond-partner-fast.nl",
+		Slug:  "monitor_file_bond_partner_fast",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "bond-partner-fast.nl"},
+		Golden: "bond-partner-fast",
+	},
+	{
+		// 0x003d, every state bit but short_timeout.
+		Name:  "monitor file bond-partner-slow.nl",
+		Slug:  "monitor_file_bond_partner_slow",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "bond-partner-slow.nl"},
+		Golden: "bond-partner-slow",
+	},
+	{
+		// 0x0000, no LACP state bits at all.
+		Name:  "monitor file bond-partner-zero.nl",
+		Slug:  "monitor_file_bond_partner_zero",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "bond-partner-zero.nl"},
+		Golden: "bond-partner-zero",
+	},
+	{
+		// 0x00ff, all eight LACP names, defaulted and expired included.
+		Name:  "monitor file bond-partner-all.nl",
+		Slug:  "monitor_file_bond_partner_all",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "bond-partner-all.nl"},
+		Golden: "bond-partner-all",
+	},
+	{
+		// 0x013f on the wire (3f 01): the u8 read keeps 63, the u16 is 319
+		// with a trailing comma — one of the two prints the versions hold
+		// differently, so the row runs goip at the =0 knob and holds it to
+		// the .ip720 record while the ip sides print the .ip730 one.
+		Name:  "monitor file bond-partner-hibyte.nl",
+		Slug:  "monitor_file_bond_partner_hibyte",
+		Floor: 1, Implemented: true, Monfile: true,
+		Args: []string{"monitor", "file", "bond-partner-hibyte.nl"},
+		Knob: 0, Golden: "bond-partner-hibyte",
+	},
+	{
+		// 0x0100 on the wire (00 01): no LACP name bit, 0 at u8 and 256 at
+		// u16 — the versions' other differing print, the =0 row's twin.
+		Name:  "monitor file bond-partner-hionly.nl",
+		Slug:  "monitor_file_bond_partner_hionly",
+		Floor: 1, Implemented: true, Monfile: true,
+		Args: []string{"monitor", "file", "bond-partner-hionly.nl"},
+		Knob: 0, Golden: "bond-partner-hionly",
+	},
+	{
+		// no partner attribute at all, the print's whole line absent.
+		Name:  "monitor file bond-partner-absent.nl",
+		Slug:  "monitor_file_bond_partner_absent",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "bond-partner-absent.nl"},
+		Golden: "bond-partner-absent",
+	},
+	{
+		// a one-byte partner attr 0x3f: 63 at both versions, the u16 takes
+		// the zero pad.
+		Name:  "monitor file bond-partner-trunc1.nl",
+		Slug:  "monitor_file_bond_partner_trunc1",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "bond-partner-trunc1.nl"},
+		Golden: "bond-partner-trunc1",
+	},
+	{
+		// the actor attr is u8 at both versions; crafted pad garbage that
+		// an over-eager u16 read would print.
+		Name:  "monitor file bond-actor-u8.nl",
+		Slug:  "monitor_file_bond_actor_u8",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "bond-actor-u8.nl"},
+		Golden: "bond-actor-u8",
+	},
+	{
+		// reason VALUE 0x9: the u8 read prints <0,3> (P14, the u32 the
+		// kernel sends read as a u8).
+		Name: "monitor file linkpd-0009.nl", Slug: "monitor_file_linkpd_0009",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "linkpd-0009.nl"},
+		Golden: "linkpd-0009",
+	},
+	{
+		// reason VALUE 0x100: the u8 read prints no reasons.
+		Name: "monitor file linkpd-0100.nl", Slug: "monitor_file_linkpd_0100",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "linkpd-0100.nl"},
+		Golden: "linkpd-0100",
+	},
+	{
+		// reason VALUE 0x80000001: the u8 read prints <0> alone.
+		Name:  "monitor file linkpd-80000001.nl",
+		Slug:  "monitor_file_linkpd_80000001",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "linkpd-80000001.nl"},
+		Golden: "linkpd-80000001",
+	},
+	{
+		// the RTA_METRICS attr with NLA_F_NESTED set, which parse_rtattr
+		// does not mask so ip drops it whole.
+		Name:  "monitor file route-metrics-nested.nl",
+		Slug:  "monitor_file_route_metrics_nested",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "route-metrics-nested.nl"},
+		Golden: "route-metrics-nested",
+	},
+	{
+		// CC_ALG rta_len 12, cubic\0p\0 as eight data bytes past the first
+		// NUL — the C-string read prints the pad.
+		Name:  "monitor file route-metrics-overlong.nl",
+		Slug:  "monitor_file_route_metrics_overlong",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "route-metrics-overlong.nl"},
+		Golden: "route-metrics-overlong",
+	},
+	{
+		// CC_ALG rta_len 10, cubic\0, with crafted garbage p\0 in the
+		// alignment pad — the rta_addattr fault (UB0-T01).
+		Name:  "monitor file route-metrics-v038pad.nl",
+		Slug:  "monitor_file_route_metrics_v038pad",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "route-metrics-v038pad.nl"},
+		Golden: "route-metrics-v038pad",
+	},
+	{
+		// The pcap corner: a real capture's bytes, the fixture rule's own
+		// class — the evnhb-bucket migration (RTM_NEWNEXTHOPBUCKET with
+		// NLM_F_REPLACE), the .nl nlcapgen monfile writes from the committed
+		// pcap, notifications only. The render is the corpus .out's own
+		// lines with -d's detail words; the ifname is the no-sandbox-index
+		// rule's own class — ifindex 3 misses in an empty namespace, so the
+		// record holds if3, the corpus .out's c0 its own VM's name.
+		Name:  "monitor file evnhb-bucket.nl",
+		Slug:  "monitor_file_evnhb_bucket",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "evnhb-bucket.nl"},
+		Golden: "evnhb-bucket",
+	},
+	{
+		// The refusal: a file that is not netlink. No stdout and rc 1 on
+		// every tool, the complaint each tool's own (goip prefixes its
+		// name, so stderr is never compared) — the T03 record, gated live.
+		Name: "monitor file notnetlink.txt", Slug: "monitor_file_notnetlink",
+		Floor: 1, Implemented: true, Monfile: true, Knob: 1,
+		Args:   []string{"monitor", "file", "notnetlink.txt"},
+		Golden: "-",
+		// The refusal row's own rc: the replay's, not 0.
 		MonitorExpectRC: 1,
 	},
 	{
@@ -9059,6 +9247,15 @@ func (c Command) ErrName(side string) string {
 	return c.Slug + "." + side + ".err"
 }
 
+// GoldenName is the basename of a monfile row's committed record in the
+// capture dir: what `ip -d monitor file` printed at the release the suffix
+// names, the driver shipping the store's copy beside the captures. The ip
+// sides are held to the .ip730 record and the goip side to the one its Knob
+// names.
+func (c Command) GoldenName(release string) string {
+	return c.Golden + "." + release + ".out"
+}
+
 // ipStandInCst is String's impl field for an IPStandIn row.
 const ipStandInCst = "ip"
 
@@ -9115,6 +9312,13 @@ func (c Command) String() string {
 	if c.Monitor {
 		fields = append(fields, "monitor", c.Canary, c.Trigger)
 		fields = append(fields, c.Until...)
+	}
+	// A monfile row grows the row to its fixed thirteen: the marker, the
+	// knob and the golden stem — the driver's lassign reads all three, and
+	// the golden field's `-` names the three-side equality rows (no
+	// golden), mirroring the setup field's `-`.
+	if c.Monfile {
+		fields = append(fields, "monfile", strconv.Itoa(c.Knob), c.Golden)
 	}
 	return strings.Join(fields, "\t")
 }

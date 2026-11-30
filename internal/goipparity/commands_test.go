@@ -162,6 +162,41 @@ func TestCommandTable(t *testing.T) {
 			},
 		},
 		{
+			description: "positive: a monfile row carries a golden or the three-side marker, no canary and no trigger, and the fields the driver reads",
+			check: func(t *testing.T) {
+				// The EG2 rows' own check on the fields past the ten fixed
+				// ones: the marker, the knob and the golden stem. The golden
+				// is `-` (the three-side equality rows) or a committed stem
+				// — never empty, which would name no record and pass nothing
+				// as a golden. The knob is 0 or 1 (GOIP_IP730's own values),
+				// a row is never both kinds, and a monfile row carries none of
+				// the monitor row's own machinery (canary, trigger, until):
+				// the blob's bytes are the row's whole input.
+				for _, c := range Commands() {
+					if c.Monitor && c.Monfile {
+						t.Errorf("%q is both a monitor and a monfile row", c.Name)
+					}
+					if !c.Monfile {
+						continue
+					}
+					if c.Golden == "" {
+						t.Errorf("%q has no golden stem and no `-`, so it names no record", c.Name)
+					}
+					if c.Knob != 0 && c.Knob != 1 {
+						t.Errorf("%q carries Knob %d, want 0 or 1 (GOIP_IP730's own values)",
+							c.Name, c.Knob)
+					}
+					if c.Canary != "" || c.Trigger != "" || len(c.Until) != 0 {
+						t.Errorf("%q carries the monitor row's machinery, which an offline row cannot use", c.Name)
+					}
+					if c.MonitorExpectRC != 0 && c.MonitorExpectRC != 1 {
+						t.Errorf("%q declares MonitorExpectRC %d, want 0 (the replay succeeds) or 1 (the refusal)",
+							c.Name, c.MonitorExpectRC)
+					}
+				}
+			},
+		},
+		{
 			description: "positive: Lookup finds an implemented command and returns its row",
 			check: func(t *testing.T) {
 				c, err := Lookup("link show")
@@ -655,10 +690,15 @@ func TestCommandString(t *testing.T) {
 			// (10+1 is the marker (`monitor`), 10+2 the canary device, 10+3 the
 			// trigger, and each remaining field one until-ERE — the driver's
 			// lassign reads the tail as the EREs, so the count is the row's own
-			// and cannot be one fixed number (V391, EG1-T01)).
+			// and cannot be one fixed number (V391, EG1-T01)). A monfile row
+			// carries the fixed thirteen: 10+1 the marker (`monfile`), 10+2 the
+			// knob, 10+3 the golden stem (EG2-T01).
 			want := 10
 			if c.Monitor {
 				want = 13 + len(c.Until)
+			}
+			if c.Monfile {
+				want = 13
 			}
 			if n := len(strings.Split(c.String(), "\t")); n != want {
 				t.Errorf("%q renders %d fields, want %d", c.Name, n, want)
@@ -1249,6 +1289,26 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 		"monitor all mixed",
 		"monitor maddress esrch",
 		"monitor nsid maddress eexist",
+		// The seventeen EG2-T01 added (the offline rows) hold this list until
+		// theirs, the text refusal last: the refusal is the section's own
+		// negative, and the crafted rows land in the table's order.
+		"monitor file bond-partner-fast.nl",
+		"monitor file bond-partner-slow.nl",
+		"monitor file bond-partner-zero.nl",
+		"monitor file bond-partner-all.nl",
+		"monitor file bond-partner-hibyte.nl",
+		"monitor file bond-partner-hionly.nl",
+		"monitor file bond-partner-absent.nl",
+		"monitor file bond-partner-trunc1.nl",
+		"monitor file bond-actor-u8.nl",
+		"monitor file linkpd-0009.nl",
+		"monitor file linkpd-0100.nl",
+		"monitor file linkpd-80000001.nl",
+		"monitor file route-metrics-nested.nl",
+		"monitor file route-metrics-overlong.nl",
+		"monitor file route-metrics-v038pad.nl",
+		"monitor file evnhb-bucket.nl",
+		"monitor file notnetlink.txt",
 	}
 
 	tests := []struct {

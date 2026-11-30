@@ -827,6 +827,10 @@ func TestRender(t *testing.T) {
 						writeCleanMonitorRow(t, dir, c)
 						continue
 					}
+					if c.Monfile {
+						writeCleanMonfileRow(t, dir, c)
+						continue
+					}
 					if c.Proto != "" {
 						writeGenlReadRow(t, dir, c)
 						continue
@@ -888,6 +892,8 @@ func TestRender(t *testing.T) {
 					switch {
 					case c.Write:
 						writeCleanWriteRow(t, dir, c)
+					case c.Monfile:
+						writeCleanMonfileRow(t, dir, c)
 					case c.Monitor:
 						writeCleanMonitorRow(t, dir, c)
 					case c.IPStandIn:

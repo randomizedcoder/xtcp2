@@ -1142,6 +1142,7 @@ let
     let
       dir = ../../pkg/xtcpnl/testdata/7_1_4/link-write/addr-save;
       rtnl = ../../pkg/xtcpnl/testdata/7_1_4/link-write/rtnl;
+      monfile = ../../internal/goip/testdata/monitor;
     in
     pkgs.runCommand "xtcp2-goip-parity-save-blobs"
       {
@@ -1156,6 +1157,16 @@ let
         cp $restoreExisting $out/restore_existing.save
         cp $routeSave $out/route_save.save
         cp $ruleSave $out/rule_save.save
+        # The EG2 monfile rows' own inputs and records, the same discipline
+        # the restore rows' .save files ride: the blobs the rows replay, the
+        # text refusal, and the committed goldens the comparator holds the
+        # sides to — the ip sides the .ip730 record, the goip side the one
+        # its knob names. The specs stay host-side: the .nl is the input,
+        # the spec its reviewable source (T03 regenerates the one from the
+        # other hermetically).
+        mkdir -p $out/monfile
+        cp ${monfile}/*.nl ${monfile}/*.txt $out/monfile/
+        cp ${monfile}/*.ip730.out ${monfile}/*.ip720.out $out/monfile/
       '';
 
   # goip/ip parity runner (Tier C): boots the goip-parity VM, drives it with

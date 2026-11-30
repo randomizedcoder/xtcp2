@@ -84,6 +84,15 @@ pkgs.runCommand "xtcp2-test-goip-monitorfile"
         replays=0
         for nl in "$blobs"/*.nl; do
           stem=$(basename "$nl" .nl)
+          # The pcap corner's .nl has no spec — nlcapgen monfile writes it
+          # from the committed capture (its own test holds the two equal),
+          # and a real capture's bytes cannot move: its ifindex 3 is not the
+          # no-sandbox-index rule's 7, so the sandbox names it. The live
+          # row's own Setup is what the golden records — c0 at ifindex 3,
+          # the corpus layout — and that replay is the row's, gated there.
+          if [ ! -e "$blobs/$stem.spec" ]; then
+            continue
+          fi
           run() {
             label=$1
             golden=$2
@@ -101,23 +110,25 @@ pkgs.runCommand "xtcp2-test-goip-monitorfile"
           run ip720-by-goip "$blobs/$stem.ip720.out" env GOIP_IP730=0 "$goip"
         done
 
-        # 3. The refusal row: a file that is not netlink. Both ips and goip, at
-        #    both knobs — the monitor file walk is the parser's, not the
-        #    release's. The parity claim is the empty stdout and rc 1; the
-        #    stderr is each tool's own complaint (goip prefixes its name).
-        printf 'this is not a netlink file at all, just text\n' > not-nl.txt
+        # 3. The refusal row: the committed text file, the live row's own
+        #    input (EG2-T01) — one source, the row's and the check's. Both
+        #    ips and goip, at both knobs — the monitor file walk is the
+        #    parser's, not the release's. The parity claim is the empty
+        #    stdout and rc 1; the stderr is each tool's own complaint (goip
+        #    prefixes its name).
+        notnl="$blobs/notnetlink.txt"
         for label in ip730 ip720; do
           ip=$ip730
           [ "$label" = ip720 ] && ip=$ip720
           rc=0
-          "$ip" -d monitor file not-nl.txt >got.txt 2>err.txt || rc=$?
+          "$ip" -d monitor file "$notnl" >got.txt 2>err.txt || rc=$?
           [ "$rc" -eq 1 ] || red "refusal/$label: rc $rc, want 1"
           [ ! -s got.txt ] || red "refusal/$label: stdout is not empty"
           [ -s err.txt ] || red "refusal/$label: no complaint"
         done
         for knob in 1 0; do
           rc=0
-          GOIP_IP730=$knob "$goip" -d monitor file not-nl.txt >got.txt 2>err.txt || rc=$?
+          GOIP_IP730=$knob "$goip" -d monitor file "$notnl" >got.txt 2>err.txt || rc=$?
           [ "$rc" -eq 1 ] || red "refusal/goip-knob$knob: rc $rc, want 1"
           [ ! -s got.txt ] || red "refusal/goip-knob$knob: stdout is not empty"
           [ -s err.txt ] || red "refusal/goip-knob$knob: no complaint"
