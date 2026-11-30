@@ -1,6 +1,6 @@
 # iproute2 tc action writes: parsers that hand unknown words to the next action, a copy that sends the environment, and "0 means unset"
 
-**Status (2026-11-30, increment 22, tasks 22C, 22W and 22B):**
+**Status (2026-11-30, increment 22, tasks 22C, 22W, 22B and 22L):**
 
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
@@ -36,7 +36,11 @@
   - The plan's bug-class sweep ([bug-classes.md](bug-classes.md)) over the files above listed W156–W186 and W189–W215.
   - 22C wrote a capture row for each one and ran them on the workbench.
   - 22W ported the parsers. gotc's replay of all 363 rows matches tc's requests byte for byte, which confirms the
-    leads whose evidence is in the request bytes ("request bytes (22W)" below). 22L (the live diff) is still to come.
+    leads whose evidence is in the request bytes ("request bytes (22W)" below).
+  - 22L ran tc 7.2.0 and the gotc_write build side by side on the workbench (kernel 7.3.1) for all 363 rows and
+    tcfwrite's ec-111–ec-113. tc's stdout, stderr and rc equal the corpus on every row, so each kernel answer behind
+    K63–K76 recurred. gotc's requests equal tc's apart from W189's masked bytes, d1's ifindex (the capture
+    namespace's nlmon0 shifts it by one) and increment 23's six refusals by name. No new lead and no new K note.
 - **Corpus:** `pkg/xtcpnl/testdata/7_3_1/ws/tcactwrite/` (363 rows), kernel 7.3.1, tc 7.2.0. "ec-N" and "ng-N" below
   are its rows.
   - Two batches on one boot agree on every row's rc, stdout, stderr and readback, and on all 295 requests byte for byte
