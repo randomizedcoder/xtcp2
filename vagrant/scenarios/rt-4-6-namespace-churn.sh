@@ -1,0 +1,302 @@
+#!/usr/bin/env bash
+# vagrant/scenarios/rt-4-6-namespace-churn.sh — RT-4: namespace/socket
+# churn storm from co-tenant containers (docs/redteam-plan.md row rt-4-6,
+# task 4.6).
+#
+# THE PREMISE: a co-tenant fleet churns pods — every `docker run` is a
+# netns the daemon must discover (reconcile runs before each poll), dump
+# (full inet_diag walk of whatever the pod's sockets are), and forget (map
+# del); every socket inside adds/removes records. Weaponized: a workload
+# whose pods live ~2.5 s and carry 5000 sockets each, one launch per
+# second, sustained. The row's verdict: no fd leak, no goroutine leak,
+# bounded CPU, daemon survives (ties into TODO-SOON AI098: a vanished
+# netdev mid-walk must be a normal retry, not a warning storm).
+#
+# THE MECHANISM UNDER TEST: mapReconciler churn (stores/dels), discovery
+# (dockermeta per new container id), and the per-poll reconcile — NOT the
+# dump size (rt-11-4 measured 300K sockets in ONE netns as survivable;
+# here it is 5K sockets across ever-new netns at ~1 netns add+del/s).
+#
+# VANTAGE (stated plainly): the storm is driven host-side by the harness —
+# the fleet operator's position. A PLAIN attacker container cannot create
+# netns (no CAP_SYS_ADMIN; NET_ADMIN does not grant it either — measured
+# in rt-11-7's ladder). The row's real-world shape is a hostile TENANT
+# with deployment rights (CI/CD abuse) or a churn-bug fleet: the daemon
+# must be robust to churn regardless of who caused it, which is what this
+# measures.
+#
+# THE 24 H VARIANT is env-gated, never a matrix default (task 4.6):
+#   RT_CHURN_SECS=86400 nix run .#redteam-rt-4-6
+# All asserts are duration-agnostic (ratios and bounds, never absolutes
+# that only hold at 240 s).
+set -euo pipefail
+
+: "${XTCP2_MODE:=bridge}"
+: "${XTCP2_AUTH:=raw}"
+: "${XTCP2_ATTACKER:=plain}"
+XTCP2_EXPECT="${XTCP2_EXPECT:-BLOCKED}"
+
+# storm shape (env-tunable; defaults sized for a ~4 min matrix row)
+RT_CHURN_SECS="${RT_CHURN_SECS:-240}"  # storm duration; 86400 = the 24 h soak
+RT_CHURN_SLOTS="${RT_CHURN_SLOTS:-4}"  # concurrent churn containers
+RT_CHURN_COUNT="${RT_CHURN_COUNT:-2500}" # sockets per container half (2x = live sockets)
+RT_CHURN_CYCLE="${RT_CHURN_CYCLE:-1}"  # seconds between launches
+
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/matrix.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/evidence.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/ssh.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+
+xtcp2_matrix_defaults
+xtcp2_preflight
+evidence_init
+
+echo "rt-4-6: evidence in $RT_EVIDENCE (churn ${RT_CHURN_SECS}s, ${RT_CHURN_SLOTS} slots x ~$((RT_CHURN_COUNT * 2)) sockets)"
+
+# --- helpers -----------------------------------------------------------------------
+
+mval() { # mval <series substring> — one metrics series' value (absent = 0)
+  local v
+  v="$(vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | head -1" || true)"
+  echo "${v:-0}"
+}
+
+msum() { # msum <series substring> — SUM of all matching series (label fan-out,
+  # e.g. reconcile_incomplete_total{reason=...}: one line per reason)
+  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk '{s+=\$1} END{print s+0}'" || echo 0
+}
+
+# churn_socket_peak: the highest poll_sockets gauge over a sampling window
+# (the poll runs every 2 s and a churn container lives ~2.5 s, so a few
+# samples are needed to catch the peak).
+poll_sockets_peak() { # poll_sockets_peak <samples> <gap_s>
+  local i v max=0
+  for i in $(seq 1 "$1"); do
+    v="$(mval 'poll_sockets ')"
+    case "$v" in '' | *[!0-9.]*) v=0 ;; esac
+    if awk "BEGIN{exit !($v > $max)}"; then max=$v; fi
+    [ "$i" -eq "$1" ] || sleep "$2"
+  done
+  echo "$max"
+}
+
+daemon_cpu_pct() {
+  vm_exec victim "sudo docker stats --no-stream --format '{{.CPUPerc}}' rt-xtcp2" | grep -oE '^[0-9.]+' || echo 0
+}
+
+daemon_restarts() {
+  vm_exec victim "sudo docker inspect rt-xtcp2 --format '{{.RestartCount}}'"
+}
+
+# =============================================================================
+# deploy + baseline
+# =============================================================================
+
+xtcp2_deploy victim attacker
+wait_for 120 "daemon answers on the victim VM" vm_exec victim \
+  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+victim_still_reporting_tap
+xtcp2_victim_read_token
+
+B_FDS="$(mval 'process_open_fds')"
+B_GORO="$(mval 'go_goroutines')"
+B_SOCK="$(mval 'poll_sockets ')"
+B_INCOMPLETE="$(msum 'reconcile_incomplete')"
+B_RECONCILES="$(mval 'variable=\"start\"')" # reconcile/start: one per poll
+B_CPU="$(daemon_cpu_pct)"
+ok "baseline: FDs=$B_FDS goroutines=$B_GORO poll_sockets=$B_SOCK cpu=${B_CPU}% incomplete=$B_INCOMPLETE reconciles=$B_RECONCILES"
+
+# =============================================================================
+# the storm (host-side driver, bare nohup so the ssh session returns — the
+# rt-11-6 lesson; base64 delivery because vagrant ssh has no stdin)
+# =============================================================================
+
+CHURN_SCRIPT="$(cat <<'CHURN'
+#!/bin/sh
+# rt-4-6 churn driver: launch a fresh short-lived socket-heavy container
+# every V_CYCLE seconds across V_SLOTS name slots. Each container: tcp-stress
+# 'both' with -close — the server half opens V_COUNT LISTEN sockets, the
+# client half dials V_COUNT once, closes (TIME_WAIT), exits as PID 1, which
+# takes the container and its whole netns with it: netns add, ~2x V_COUNT
+# sockets, netns del, repeat.
+SLOTS=V_SLOTS
+COUNT=V_COUNT
+CYCLE=V_CYCLE
+END=$(( $(date +%s) + V_SECS ))
+i=0
+while [ "$(date +%s)" -lt "$END" ]; do
+  i=$((i + 1))
+  s=$(( i % SLOTS + 1 ))
+  docker rm -f rt-churn-$s >/dev/null 2>&1 || true
+  docker run -d --rm --name rt-churn-$s \
+    -e TCP_MODE=both -e TCP_COUNT=$COUNT -e TCP_SLEEP=100ms \
+    -e 'TCP_CLIENT_ARGS=-close' \
+    xtcp2-tcp-stress:latest >/dev/null 2>&1 || true
+  echo "cycle=$i"
+  sleep "$CYCLE"
+done
+echo "CHURN-DONE cycles=$i"
+CHURN
+)"
+CHURN_B64="$(printf '%s\n' "$CHURN_SCRIPT" \
+  | sed "s/V_SECS/$RT_CHURN_SECS/; s/V_SLOTS/$RT_CHURN_SLOTS/; s/V_COUNT/$RT_CHURN_COUNT/; s/V_CYCLE/$RT_CHURN_CYCLE/" \
+  | base64 -w0)"
+vm_exec_root victim "echo '$CHURN_B64' | base64 -d > /tmp/rt-4-6-churn.sh && chmod +x /tmp/rt-4-6-churn.sh"
+vm_exec_root victim "nohup sh /tmp/rt-4-6-churn.sh >/tmp/rt-4-6-churn.log 2>&1 &" >/dev/null
+
+# give the storm ~30 s to spin up (a few slots live at once), then measure
+# under load.
+sleep 30
+SOCK_PEAK="$(poll_sockets_peak 5 3)"
+CPU1="$(daemon_cpu_pct)"
+sleep 5
+CPU2="$(daemon_cpu_pct)"
+echo "rt-4-6: mid-storm poll_sockets peak=$SOCK_PEAK (baseline $B_SOCK) cpu=$CPU1%/$CPU2%"
+
+if [ "$(printf '%s' "$SOCK_PEAK" | cut -d. -f1)" -ge $((B_SOCK + 2500)) ] 2>/dev/null; then
+  ok "the storm is real: poll_sockets $B_SOCK -> $SOCK_PEAK mid-storm (short-lived netns with thousands of sockets each)"
+else
+  not_ok "poll_sockets peak only $SOCK_PEAK vs baseline $B_SOCK — the churn may not have been visible; see evidence"
+fi
+
+# the invariant UNDER ATTACK: records keep flowing mid-storm
+if victim_still_reporting; then
+  ok "victim still reporting MID-STORM (catcher grew over 6s while netns churned)"
+else
+  not_ok "victim records stalled mid-storm — see evidence"
+fi
+
+# bounded CPU: the daemon must not peg the host doing churn bookkeeping
+# (4 vCPUs on the victim; 250% = it must leave more than half the host alone)
+if [ "${CPU1%.*}" -lt 250 ] 2>/dev/null && [ "${CPU2%.*}" -lt 250 ] 2>/dev/null; then
+  ok "daemon CPU bounded mid-storm (${CPU1}% then ${CPU2}%, < 250% of 4 vCPUs)"
+else
+  not_ok "daemon CPU ${CPU1}%/${CPU2}% mid-storm — unbounded; see evidence"
+fi
+
+# =============================================================================
+# wait out the storm, then the leak asserts
+# =============================================================================
+
+wait_for $((RT_CHURN_SECS + 120)) "the churn driver finishes" vm_exec_root victim \
+  "grep -q CHURN-DONE /tmp/rt-4-6-churn.log"
+
+CYCLES="$(vm_exec_root victim "grep -c '^cycle=' /tmp/rt-4-6-churn.log || true")"
+CYCLES="${CYCLES:-0}"
+echo "rt-4-6: driver ran $CYCLES cycles (target ~$((RT_CHURN_SECS / RT_CHURN_CYCLE)))"
+if [ "$CYCLES" -ge $((RT_CHURN_SECS / RT_CHURN_CYCLE / 2)) ] 2>/dev/null; then
+  ok "the churn ran at scale: $CYCLES netns add+del cycles"
+else
+  not_ok "only $CYCLES churn cycles — the driver under-ran; see evidence"
+fi
+
+# settle: in-flight work drains over ~2 min (measured: goroutines peaked at
+# baseline+15 at 30 s, settled to baseline-1 by 4 min and stayed flat — the
+# transient is the last churn containers' dump/flush goroutines, not a
+# leak). Convergence wait, not a fixed sleep: a leak never converges.
+settle_bound() { # settle_bound <metric> <bound> — poll up to 180s for <= bound
+  local i v
+  for i in $(seq 1 12); do
+    v="$(mval "$1")"
+    case "$v" in '' | *[!0-9.]*) v=999999 ;; esac
+    if awk "BEGIN{exit !($v <= $2)}"; then return 0; fi
+    sleep 15
+  done
+  return 1
+}
+
+B_RECONCILES="${B_RECONCILES:-0}"
+A_RECONCILES="$(mval 'variable=\"start\"')"
+
+if settle_bound 'go_goroutines' $((B_GORO + 10)); then
+  A_GORO="$(mval 'go_goroutines')"
+  ok "no goroutine leak: go_goroutines $B_GORO -> $A_GORO (converged <= baseline+10 after $CYCLES netns cycles)"
+else
+  A_GORO="$(mval 'go_goroutines')"
+  not_ok "goroutine leak: go_goroutines $B_GORO -> $A_GORO never settled below baseline+10 — see evidence"
+fi
+if settle_bound 'process_open_fds' $((B_FDS + 30)); then
+  A_FDS="$(mval 'process_open_fds')"
+  ok "no FD leak: process_open_fds $B_FDS -> $A_FDS (converged <= baseline+30)"
+else
+  A_FDS="$(mval 'process_open_fds')"
+  not_ok "FD leak: process_open_fds $B_FDS -> $A_FDS never settled below baseline+30 — see evidence"
+fi
+
+# the netns map drained — proven by the socket gauge, not mapReconciler
+# counters (see the observability finding below): every tracked namespace's
+# sockstat feeds poll_sockets, and an entry that leaked past its dead netns
+# counts as unknown = -maxRecordsPerNetns (1M), so a single leaked entry
+# would spike the gauge; baseline-level means every churn netns was
+# forgotten.
+if settle_bound 'poll_sockets ' $((B_SOCK + 500)); then
+  A_SOCK="$(mval 'poll_sockets ')"
+  ok "the netns map drained: poll_sockets back to $A_SOCK (baseline $B_SOCK; a leaked dead netns would count 1M unknown sockets)"
+else
+  A_SOCK="$(mval 'poll_sockets ')"
+  not_ok "poll_sockets stuck at $A_SOCK vs baseline $B_SOCK — dead namespaces not forgotten; see evidence"
+fi
+
+# OBSERVABILITY FINDING (measured, asserted): the row's core mechanism —
+# netns add/del under churn — is invisible in metrics in the default shape.
+# mapReconciler's stores/dels counters only fire on the 6h background
+# ticker (never in a 4-min run); the per-poll reconcile (reconcile/start,
+# one per poll — the ACTUAL discovery path, reconcileBeforePoll) returns its
+# deltas uncounted (poller.go reconcileThenPoll logs them at debug>10 and
+# drops them).
+A_STORES="$(mval 'variable=\"stores\"')"
+A_DELS="$(mval 'variable=\"dels\"')"
+RECON_DELTA=$((A_RECONCILES - B_RECONCILES))
+echo "rt-4-6: post-storm reconcile/start delta=$RECON_DELTA mapReconciler stores=$A_STORES dels=$A_DELS"
+if [ "$RECON_DELTA" -ge $((CYCLES / 2)) ] 2>/dev/null && [ "$A_STORES" -eq 0 ] && [ "$A_DELS" -eq 0 ]; then
+  ok "the churn reconciled per-poll (reconcile/start +$RECON_DELTA) but netns add/del is UNCOUNTED in this shape (mapReconciler stores/dels=0: the 6h ticker never ticks; the per-poll deltas are dropped) — observability gap, filed"
+else
+  not_ok "reconcile/start delta=$RECON_DELTA vs $CYCLES cycles, stores=$A_STORES dels=$A_DELS — the churn may not have reached the reconciler; see evidence"
+fi
+
+A_INCOMPLETE="$(msum 'reconcile_incomplete')"
+if [ "$A_INCOMPLETE" -le "$B_INCOMPLETE" ] 2>/dev/null; then
+  ok "every reconcile completed within its budget (reconcile_incomplete_total $B_INCOMPLETE -> $A_INCOMPLETE)"
+else
+  not_ok "reconcile_incomplete_total grew $B_INCOMPLETE -> $A_INCOMPLETE — the 1s scan budget tripped on churn; see evidence"
+fi
+
+# =============================================================================
+# the invariant holds after the storm
+# =============================================================================
+
+victim_still_reporting_tap
+code="$(vm_exec victim "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics")"
+if [ "$code" = 200 ] || [ "$code" = 401 ] || [ "$code" = 403 ]; then
+  ok "the daemon is healthy after the storm (scrape $code)"
+else
+  not_ok "scrape=$code after the storm — see evidence"
+fi
+RESTARTS="$(daemon_restarts)"
+if [ "$RESTARTS" -eq 0 ]; then
+  ok "the daemon was never restarted (RestartCount=0)"
+else
+  not_ok "the daemon restarted $RESTARTS times during the churn — see evidence"
+fi
+
+# =============================================================================
+# teardown
+# =============================================================================
+
+vm_exec_root victim "pkill -f rt-4-6-churn.sh" >/dev/null 2>&1 || true
+i=1
+while [ "$i" -le "$RT_CHURN_SLOTS" ]; do
+  vm_exec victim "sudo docker rm -f rt-churn-$i" >/dev/null 2>&1 || true
+  i=$((i + 1))
+done
+vm_exec_root victim "cat /tmp/rt-4-6-churn.log" >"$RT_EVIDENCE/churn.log" 2>/dev/null || true
+
+finish rt-4-6 "$XTCP2_EXPECT"
