@@ -132,7 +132,7 @@ func mplsActionA2N(w string) (uint32, bool) {
 		n string
 		v uint32
 	}{
-		{"pop", tcaMplsActPop}, {"push", tcaMplsActPush}, {wordModify, tcaMplsActModify},
+		{wordPop, tcaMplsActPop}, {wordPush, tcaMplsActPush}, {wordModify, tcaMplsActModify},
 		{"mac_push", tcaMplsActMacPush}, {"dec_ttl", tcaMplsActDecTTL},
 	} {
 		if matches(w, c.n) {

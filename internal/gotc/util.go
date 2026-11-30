@@ -47,6 +47,8 @@ const (
 	wordReclassify = "reclassify"
 	wordIndex      = "index"
 	wordModify     = "modify"
+	wordPop        = "pop"
+	wordPush       = "push"
 	wordMinburst   = "minburst"
 	wordPerturb    = "perturb"
 	wordPrecedence = "precedence"
