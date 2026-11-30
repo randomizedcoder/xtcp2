@@ -173,28 +173,13 @@ func (r *runner) routeWord(m *fmod, rs *routeState, args []string) ([]string, bo
 	a := args[0]
 	var err error
 	switch {
-	case matches(a, "to"):
+	case matches(a, "to"), matches(a, "from"): // no prefix is both
 		if args, err = r.nextArg(args); err != nil {
 			return nil, false, err
 		}
-		id, ok := r.rtrealmA2N(args[0])
-		if !ok {
-			r.errf("Illegal \"to\"\n")
-			return nil, false, errKindParse
-		}
-		m.ops.u32(fwBound, xtcpnl.TcaRoute4To, id)
-		rs.fh = rs.fh&^0x80FF | id&0xFF
-	case matches(a, "from"):
-		if args, err = r.nextArg(args); err != nil {
+		if err := r.routeRealm(m, rs, matches(a, "to"), args[0]); err != nil {
 			return nil, false, err
 		}
-		id, ok := r.rtrealmA2N(args[0])
-		if !ok {
-			r.errf("Illegal \"from\"\n")
-			return nil, false, errKindParse
-		}
-		m.ops.u32(fwBound, xtcpnl.TcaRoute4From, id)
-		rs.fh = rs.fh&0xFFFF | id<<16
 	case matches(a, "fromif"):
 		if args, err = r.nextArg(args); err != nil {
 			return nil, false, err
@@ -258,6 +243,27 @@ func (r *runner) routeWord(m *fmod, rs *routeState, args []string) ([]string, bo
 		return nil, false, errKindParse
 	}
 	return args, true, nil
+}
+
+// routeRealm is the to and from arms' value: the realm, its attribute,
+// and its bits in the handle tc computes.
+func (r *runner) routeRealm(m *fmod, rs *routeState, to bool, v string) error {
+	id, ok := r.rtrealmA2N(v)
+	switch {
+	case !ok && to:
+		r.errf("Illegal \"to\"\n")
+		return errKindParse
+	case !ok:
+		r.errf("Illegal \"from\"\n")
+		return errKindParse
+	case to:
+		m.ops.u32(fwBound, xtcpnl.TcaRoute4To, id)
+		rs.fh = rs.fh&^0x80FF | id&0xFF
+	default:
+		m.ops.u32(fwBound, xtcpnl.TcaRoute4From, id)
+		rs.fh = rs.fh&0xFFFF | id<<16
+	}
+	return nil
 }
 
 // rtrealmA2N is rt_names.c rtnl_rtrealm_a2n: the one-entry cache, the

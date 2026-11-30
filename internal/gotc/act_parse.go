@@ -67,9 +67,9 @@ func actionA2N(arg string) (int32, bool) {
 		a string
 		n int32
 	}{
-		{"continue", tcActUnspec}, {wordDrop, tcActShot}, {"shot", tcActShot}, {"pass", tcActOK},
-		{"ok", tcActOK}, {"reclassify", tcActReclassify}, {"pipe", tcActPipe},
-		{"goto", tcActGotoChain}, {"jump", tcActJump}, {"trap", tcActTrap},
+		{wordContinue, tcActUnspec}, {wordDrop, tcActShot}, {"shot", tcActShot}, {wordPass, tcActOK},
+		{"ok", tcActOK}, {wordReclassify, tcActReclassify}, {wordPipe, tcActPipe},
+		{wordGoto, tcActGotoChain}, {"jump", tcActJump}, {"trap", tcActTrap},
 	} {
 		if matches(arg, c.a) {
 			return c.n, true

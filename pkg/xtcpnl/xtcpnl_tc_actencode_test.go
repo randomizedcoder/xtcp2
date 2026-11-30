@@ -241,7 +241,7 @@ func TestAppendTcActStructs(t *testing.T) {
 // go test ./pkg/xtcpnl/ -run TestAppendTcActStructsEdges
 func TestAppendTcActStructsEdges(t *testing.T) {
 	t.Run("negative: a full destination grows and keeps its bytes", func(t *testing.T) {
-		dst := make([]byte, 3, 3)
+		dst := make([]byte, 3)
 		copy(dst, "abc")
 		got := TcMirred{Ifindex: 1}.Append(dst)
 		if len(got) != 3+TcMirredSizeCst || string(got[:3]) != "abc" {

@@ -32,7 +32,7 @@ loop:
 			if args, err = r.nextArg(args); err != nil {
 				return nil, false, err
 			}
-			if args[0] == "index" {
+			if args[0] == wordIndex {
 				skip = true
 				break loop
 			}
@@ -57,7 +57,7 @@ loop:
 		if args, sel.Action, err = r.parseActionControlDflt(args, tcActOK); err != nil {
 			return nil, false, err
 		}
-		skip = len(args) > 0 && matches(args[0], "index")
+		skip = len(args) > 0 && matches(args[0], wordIndex)
 	}
 	if skip {
 		if args, err = r.nextArg(args); err != nil {

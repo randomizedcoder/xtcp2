@@ -230,9 +230,8 @@ func TestGotcActionCmd(t *testing.T) {
 //
 // go test -tags gotc_write ./internal/gotc/ -run TestGotcActParsers
 func TestGotcActParsers(t *testing.T) {
-	cases := []awCase{
-		{"positive: gact's flow is unchanged (hw_stats d is delayed, W170)", "ec-228", nil, awExpected{}},
-	}
+	cases := make([]awCase, 0, 21)
+	cases = append(cases, awCase{"positive: gact's flow is unchanged (hw_stats d is delayed, W170)", "ec-228", nil, awExpected{}})
 	for _, r := range []struct{ kind, row string }{
 		{"police", "ec-244"}, {"mirred", "ec-245"}, {"skbedit", "ec-246"}, {"vlan", "ec-247"},
 		{"csum", "ec-248"}, {"nat", "ec-249"}, {"simple", "ec-250"}, {"connmark", "ec-251"},
@@ -460,7 +459,7 @@ func TestGotcCsumWrite(t *testing.T) {
 		{"negative: no target is the empty list (W173)", "ng-041", nil,
 			awExpected{rc: 255, stderr: "Illegal csum construct, empty <UPDATE> list\n" + parseTail(4, "csum")}},
 		{"boundary: one target is its bit", "", []string{"csum", "sctp"}, awExpected{reqs: 1, opts: flags(0x40)}},
-		{"boundary: udplite is udp's prefix-free neighbour", "", []string{"csum", "udplite"}, awExpected{reqs: 1, opts: flags(0x20)}},
+		{"boundary: udplite is not read as udp's prefix", "", []string{"csum", "udplite"}, awExpected{reqs: 1, opts: flags(0x20)}},
 		{"corner: index straight after csum skips the list check (W173)", "ec-160", nil, awExpected{}},
 		{"corner: i and u are iph and udp (W170)", "ec-162", nil, awExpected{}},
 		{"corner: a second csum word starts another list", "", []string{"csum", "tcp", "c", "udp"}, awExpected{reqs: 1, opts: flags(0x18)}},

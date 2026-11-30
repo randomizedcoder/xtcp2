@@ -162,7 +162,7 @@ func vlanActionA2N(w string) (uint32, bool) {
 		n string
 		v uint32
 	}{
-		{"pop", tcaVlanActPop}, {"push", tcaVlanActPush}, {"modify", tcaVlanActModify},
+		{"pop", tcaVlanActPop}, {"push", tcaVlanActPush}, {wordModify, tcaVlanActModify},
 		{"pop_eth", tcaVlanActPopEth}, {"push_eth", tcaVlanActPushEth},
 	} {
 		if matches(w, c.n) {

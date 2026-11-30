@@ -64,7 +64,7 @@ func (r *runner) parseMpls(ops *fops, args []string, tcaID uint16) ([]string, bo
 		return nil, false, err
 	}
 	a := mplsArgs{label: mplsLabelUnset, bos: 0xff, tc: 0xff}
-	skip := args[0] == "index"
+	skip := args[0] == wordIndex
 	if !skip {
 		var done bool
 		if args, done, err = r.mplsLoop(&a, args); err != nil || done {
@@ -76,7 +76,7 @@ func (r *runner) parseMpls(ops *fops, args []string, tcaID uint16) ([]string, bo
 		if args, a.parm.Action, err = r.parseActionControlDflt(args, tcActPipe); err != nil {
 			return nil, false, err
 		}
-		skip = len(args) > 0 && matches(args[0], "index")
+		skip = len(args) > 0 && matches(args[0], wordIndex)
 	}
 	if skip {
 		if args, err = r.nextArg(args); err != nil {
@@ -132,7 +132,7 @@ func mplsActionA2N(w string) (uint32, bool) {
 		n string
 		v uint32
 	}{
-		{"pop", tcaMplsActPop}, {"push", tcaMplsActPush}, {"modify", tcaMplsActModify},
+		{"pop", tcaMplsActPop}, {"push", tcaMplsActPush}, {wordModify, tcaMplsActModify},
 		{"mac_push", tcaMplsActMacPush}, {"dec_ttl", tcaMplsActDecTTL},
 	} {
 		if matches(w, c.n) {

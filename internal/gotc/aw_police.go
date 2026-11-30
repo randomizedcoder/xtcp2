@@ -147,90 +147,18 @@ func (r *runner) actParsePolice(ops *fops, args []string, tcaID uint16) ([]strin
 func (r *runner) policeLoop(a *policeArgs, args []string) (rest []string, done bool, err error) {
 	for len(args) > 0 {
 		w := args[0]
-		var v []string
-		switch {
-		case matches(w, "index"):
-			if v, err = r.nextArg(args); err != nil {
+		switch policeWordClass(w) {
+		case polValue:
+			v, err := r.nextArg(args)
+			if err != nil {
 				return nil, false, err
 			}
-			i, ok := getU32(v[0], 10)
-			if !ok {
-				return nil, false, r.invarg("index", v[0])
-			}
-			a.p.Index = i
-		case matches(w, "burst"), w == "buffer", w == "maxburst":
-			if v, err = r.nextArg(args); err != nil {
+			if err := r.policeValue(a, w, v[0]); err != nil {
 				return nil, false, err
 			}
-			if a.buf64 != 0 {
-				return nil, false, r.duparg("buffer/burst", v[0])
-			}
-			b, ok := getSize64AndCell(v[0], &a.rcell)
-			if !ok {
-				return nil, false, r.invarg("buffer", sizeCellShown(v[0]))
-			}
-			a.buf64 = b
-		case w == "mtu", w == "minburst":
-			if v, err = r.nextArg(args); err != nil {
-				return nil, false, err
-			}
-			if a.mtu != 0 {
-				return nil, false, r.duparg("mtu/minburst", v[0])
-			}
-			m, ok := getSizeAndCell(v[0], &a.pcell)
-			if !ok {
-				return nil, false, r.invarg("mtu", sizeCellShown(v[0]))
-			}
-			a.mtu = m
-		case w == "mpu":
-			if v, err = r.nextArg(args); err != nil {
-				return nil, false, err
-			}
-			if a.mpu != 0 {
-				return nil, false, r.duparg("mpu", v[0])
-			}
-			m, ok := getSize(v[0])
-			if !ok {
-				return nil, false, r.invarg("mpu", v[0])
-			}
-			a.mpu = m
-		case w == "rate":
-			if v, err = r.nextArg(args); err != nil {
-				return nil, false, err
-			}
-			if a.rate64 != 0 { // a rate that came out 0 is no rate (W166)
-				return nil, false, r.duparg("rate", v[0])
-			}
-			rt, ok := getRate64(v[0])
-			if !ok {
-				return nil, false, r.invarg("rate", v[0])
-			}
-			a.rate64 = rt
-		case w == "avrate":
-			if v, err = r.nextArg(args); err != nil {
-				return nil, false, err
-			}
-			if a.avrate != 0 {
-				return nil, false, r.duparg("avrate", v[0])
-			}
-			rt, ok := getRate(v[0])
-			if !ok {
-				return nil, false, r.invarg("avrate", v[0])
-			}
-			a.avrate = rt
-		case matches(w, "peakrate"):
-			if v, err = r.nextArg(args); err != nil {
-				return nil, false, err
-			}
-			if a.prate64 != 0 {
-				return nil, false, r.duparg("peakrate", v[0])
-			}
-			rt, ok := getRate64(v[0])
-			if !ok {
-				return nil, false, r.invarg("peakrate", v[0])
-			}
-			a.prate64 = rt
-		case policeControlWord(w):
+			args = v[1:] // NEXT_ARG_FWD
+			a.ok++
+		case polControl:
 			// jump and trap are not among them: they end police, and the
 			// next action is a gact (W157).
 			rest, res, ok, err := r.parseActionControlNum(args, false)
@@ -243,9 +171,9 @@ func (r *runner) policeLoop(a *policeArgs, args []string) (rest []string, done b
 			a.p.Action = res
 			args = rest
 			a.ok++
-			continue
-		case w == "conform-exceed":
-			if v, err = r.nextArg(args); err != nil {
+		case polConform:
+			v, err := r.nextArg(args)
+			if err != nil {
 				return nil, false, err
 			}
 			rest, ok, err := r.parseActionControlSlash(v, &a.p.Action, &a.presult)
@@ -257,50 +185,7 @@ func (r *runner) policeLoop(a *policeArgs, args []string) (rest []string, done b
 			}
 			args = rest
 			a.ok++
-			continue
-		case matches(w, "overhead"):
-			if v, err = r.nextArg(args); err != nil {
-				return nil, false, err
-			}
-			o, ok := getU16(v[0], 10)
-			if !ok {
-				return nil, false, r.invarg("overhead", v[0])
-			}
-			a.overhead = o
-		case matches(w, "linklayer"):
-			if v, err = r.nextArg(args); err != nil {
-				return nil, false, err
-			}
-			l, ok := getLinklayer(v[0])
-			if !ok {
-				return nil, false, r.invarg("linklayer", v[0])
-			}
-			a.linklayer = l
-		case matches(w, "pkts_rate"):
-			if v, err = r.nextArg(args); err != nil {
-				return nil, false, err
-			}
-			if a.pps64 != 0 {
-				return nil, false, r.duparg("pkts_rate", v[0])
-			}
-			n, ok := getU64(v[0], 10)
-			if !ok {
-				return nil, false, r.invarg("pkts_rate", v[0])
-			}
-			a.pps64 = n
-		case matches(w, "pkts_burst"):
-			if v, err = r.nextArg(args); err != nil {
-				return nil, false, err
-			}
-			if a.ppsburst64 != 0 {
-				return nil, false, r.duparg("pkts_burst", v[0])
-			}
-			n, ok := getU64(v[0], 10)
-			if !ok {
-				return nil, false, r.invarg("pkts_burst", v[0])
-			}
-			a.ppsburst64 = n
-		case w == helpWord:
+		case polHelp:
 			return nil, false, r.policeUsage()
 		default:
 			if a.ok == 0 {
@@ -308,8 +193,6 @@ func (r *runner) policeLoop(a *policeArgs, args []string) (rest []string, done b
 			}
 			return args, false, nil
 		}
-		args = v[1:] // NEXT_ARG_FWD
-		a.ok++
 	}
 	if a.ok == 0 {
 		return nil, true, nil
@@ -317,10 +200,146 @@ func (r *runner) policeLoop(a *policeArgs, args []string) (rest []string, done b
 	return args, false, nil
 }
 
+// police's keywords that no other file names.
+const (
+	wordAvrate    = "avrate"
+	wordPktsRate  = "pkts_rate"
+	wordPktsBurst = "pkts_burst"
+)
+
+// The classes of a word in act_parse_police's loop.
+const (
+	polOther = iota
+	polValue
+	polControl
+	polConform
+	polHelp
+)
+
+// policeWordClass is act_parse_police's arms in their order, which the
+// prefixes need (W170: `p` is peakrate, before pass and pipe; `o` is ok,
+// before overhead).
+func policeWordClass(w string) int {
+	switch {
+	case matches(w, wordIndex), matches(w, wordBurst), w == wordBuffer, w == wordMaxburst,
+		w == wordMtu, w == wordMinburst, w == wordMpu, w == wordRate, w == wordAvrate, matches(w, wordPeakrate):
+		return polValue
+	case policeControlWord(w):
+		return polControl
+	case w == "conform-exceed":
+		return polConform
+	case matches(w, wordOverhead), matches(w, wordLinklayer), matches(w, wordPktsRate), matches(w, wordPktsBurst):
+		return polValue
+	case w == helpWord:
+		return polHelp
+	}
+	return polOther
+}
+
+// policeValue is a value keyword's arm after its NEXT_ARG: duparg, then
+// the parse's invarg. The arms keep act_parse_police's order.
+func (r *runner) policeValue(a *policeArgs, w, v string) error {
+	switch {
+	case matches(w, wordIndex):
+		i, ok := getU32(v, 10)
+		if !ok {
+			return r.invarg(wordIndex, v)
+		}
+		a.p.Index = i
+	case matches(w, wordBurst), w == wordBuffer, w == wordMaxburst:
+		if a.buf64 != 0 {
+			return r.duparg("buffer/burst", v)
+		}
+		b, ok := getSize64AndCell(v, &a.rcell)
+		if !ok {
+			return r.invarg(wordBuffer, sizeCellShown(v))
+		}
+		a.buf64 = b
+	case w == wordMtu, w == wordMinburst:
+		if a.mtu != 0 {
+			return r.duparg("mtu/minburst", v)
+		}
+		m, ok := getSizeAndCell(v, &a.pcell)
+		if !ok {
+			return r.invarg(wordMtu, sizeCellShown(v))
+		}
+		a.mtu = m
+	case w == wordMpu:
+		if a.mpu != 0 {
+			return r.duparg(wordMpu, v)
+		}
+		m, ok := getSize(v)
+		if !ok {
+			return r.invarg(wordMpu, v)
+		}
+		a.mpu = m
+	case w == wordRate, w == wordAvrate, matches(w, wordPeakrate):
+		return r.policeRateValue(a, w, v)
+	case matches(w, wordOverhead):
+		o, ok := getU16(v, 10)
+		if !ok {
+			return r.invarg(wordOverhead, v)
+		}
+		a.overhead = o
+	case matches(w, wordLinklayer):
+		l, ok := getLinklayer(v)
+		if !ok {
+			return r.invarg(wordLinklayer, v)
+		}
+		a.linklayer = l
+	default: // pkts_rate, pkts_burst
+		return r.policeRateValue(a, w, v)
+	}
+	return nil
+}
+
+// policeRateValue is the rate, avrate, peakrate, pkts_rate and pkts_burst
+// arms. A rate that came out 0 is no rate to duparg (W166).
+func (r *runner) policeRateValue(a *policeArgs, w, v string) error {
+	switch {
+	case w == wordRate, matches(w, wordPeakrate):
+		dst, name := &a.rate64, wordRate
+		if w != wordRate {
+			dst, name = &a.prate64, wordPeakrate
+		}
+		if *dst != 0 {
+			return r.duparg(name, v)
+		}
+		rt, ok := getRate64(v)
+		if !ok {
+			return r.invarg(name, v)
+		}
+		*dst = rt
+	case w == wordAvrate:
+		if a.avrate != 0 {
+			return r.duparg(wordAvrate, v)
+		}
+		rt, ok := getRate(v)
+		if !ok {
+			return r.invarg(wordAvrate, v)
+		}
+		a.avrate = rt
+	default: // pkts_rate, pkts_burst
+		dst, name := &a.pps64, wordPktsRate
+		if !matches(w, wordPktsRate) {
+			dst, name = &a.ppsburst64, wordPktsBurst
+		}
+		if *dst != 0 {
+			return r.duparg(name, v)
+		}
+		n, ok := getU64(v, 10)
+		if !ok {
+			return r.invarg(name, v)
+		}
+		*dst = n
+	}
+	return nil
+}
+
 // policeControlWord is the control-word arm's matches() list: no jump, no
 // trap.
 func policeControlWord(w string) bool {
-	for _, c := range [...]string{"reclassify", wordDrop, "shot", "continue", "pass", "ok", "pipe", "goto"} {
+	for _, c := range [...]string{wordReclassify, wordDrop, "shot", wordContinue, wordPass, "ok", wordPipe, wordGoto} {
 		if matches(w, c) {
 			return true
 		}

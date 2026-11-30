@@ -314,21 +314,21 @@ func probN2A(p uint16) string {
 func actionN2A(a int32) string {
 	switch a &^ tcActExtValMask {
 	case tcActGotoChain:
-		return "goto"
+		return wordGoto
 	case tcActJump:
 		return "jump"
 	}
 	switch a {
 	case tcActUnspec:
-		return "continue"
+		return wordContinue
 	case tcActOK:
-		return "pass"
+		return wordPass
 	case tcActShot:
 		return wordDrop
 	case tcActReclassify:
-		return "reclassify"
+		return wordReclassify
 	case tcActPipe:
-		return "pipe"
+		return wordPipe
 	case tcActStolen:
 		return "stolen"
 	case tcActTrap:

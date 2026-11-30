@@ -92,7 +92,7 @@ func (r *runner) tbfWord(t *tbfArgs, a, v, dev string) bool {
 		if t.buf64, ok = getSize64AndCell(v, &t.rcell); !ok {
 			r.tbfExplain1(a, sizeCellShown(v))
 		}
-	case a == wordMtu, a == "minburst":
+	case a == wordMtu, a == wordMinburst:
 		if t.mtu != 0 {
 			return dup("mtu/minburst")
 		}
@@ -138,7 +138,7 @@ func (r *runner) tbfWord(t *tbfArgs, a, v, dev string) bool {
 // value) or "help"/unknown.
 func tbfTakesValue(a string) bool {
 	return matches(a, wordLimit) || matches(a, wordLatency) || matches(a, wordBurst) || a == wordBuffer ||
-		a == wordMaxburst || a == wordMtu || a == "minburst" || a == wordMpu || a == wordRate ||
+		a == wordMaxburst || a == wordMtu || a == wordMinburst || a == wordMpu || a == wordRate ||
 		matches(a, wordPeakrate) || matches(a, wordOverhead) || matches(a, wordLinklayer)
 }
 
