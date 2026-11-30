@@ -72,7 +72,12 @@ let
 
   # The files goip_write and gotc_write gate, in the packages that hold them.
   writePkgs = "^github.com/randomizedcoder/xtcp2/(internal/goip|internal/gotc|pkg/xtcpnl|pkg/nlparity)$";
-  writeFiles = "(_write[a-z0-9_]*|_flush|_restore|link_property|stats_set)[.]go$";
+  # gotc's write files are not named *_write (qwrite.go, qw_htb.go, fwrite.go,
+  # fw_u32.go, act_parse.go, inet.go, units.go), so they are matched by name;
+  # the gotc control in the script fails when a gotc_write file in
+  # internal/gotc falls outside gotcWriteFiles, or any other file inside it.
+  gotcWriteFiles = "^(qwrite|fwrite|qw_[a-z0-9]+|fw_[a-z0-9]+|act_parse|inet|units)[.]go$";
+  writeFiles = "${gotcWriteFiles}|(_write[a-z0-9_]*|_flush|_restore|link_property|stats_set)[.]go$";
 
   # minio-go's process credential provider (the s3parquet destination) runs
   # credential_process from an AWS config; xtcp2 builds static credentials
@@ -107,6 +112,18 @@ pkgs.runCommand "xtcp2-no-write-encoders"
         | awk -v p='${writePkgs}' -v f='${writeFiles}' \
             '$1 ~ p { for (i = 2; i <= NF; i++) if ($i ~ f) print $1 "/" $i }'
     }
+
+    # gotcWriteFiles is complete and exact: every non-test file of
+    # internal/gotc that carries gotc_write matches writeFiles, and no other.
+    for f in internal/gotc/*.go; do
+      case $f in *_test.go) continue ;; esac
+      b=''${f##*/}
+      want=0; grep -qx '//go:build gotc_write' "$f" && want=1
+      got=0; printf '%s\n' "$b" | grep -qE '${writeFiles}' && got=1
+      if [ "$want" != "$got" ]; then
+        echo "FAIL: internal/gotc/$b: gotc_write tag $want, writeFiles match $got; gotcWriteFiles is stale"; fail=1
+      fi
+    done
 
     # has_tag TAGS TAG: TAGS (comma-separated, as go version -m prints them)
     # includes TAG.

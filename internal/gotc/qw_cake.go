@@ -70,7 +70,7 @@ type cakeEnumWord struct {
 
 // cakeEnumWords are the plain enum and flag words.
 var cakeEnumWords = map[string]cakeEnumWord{
-	"besteffort": {cakeDiffserv, xtcpnl.CakeBesteffort}, "precedence": {cakeDiffserv, xtcpnl.CakePrecedence},
+	"besteffort": {cakeDiffserv, xtcpnl.CakeBesteffort}, wordPrecedence: {cakeDiffserv, xtcpnl.CakePrecedence},
 	"diffserv8": {cakeDiffserv, xtcpnl.CakeDiffserv8}, "diffserv4": {cakeDiffserv, xtcpnl.CakeDiffserv4},
 	"diffserv": {cakeDiffserv, xtcpnl.CakeDiffserv4}, "diffserv3": {cakeDiffserv, xtcpnl.CakeDiffserv3},
 	"nowash": {cakeWash, 0}, "wash": {cakeWash, 1},

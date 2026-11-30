@@ -48,7 +48,7 @@ func (r *runner) doFilter(args []string) error {
 	}
 	switch w := args[0]; {
 	case writeVerb(w, "add", "change", "replace", "delete"):
-		return fmt.Errorf("%w: tc filter %s", errNotImplemented, w)
+		return r.filterWrite(w, args[1:])
 	case matches(w, "get"):
 		return r.filterGet(unix.RTM_GETTFILTER, args[1:])
 	case listWords(w):
@@ -68,7 +68,7 @@ func (r *runner) doChain(args []string) error {
 	}
 	switch w := args[0]; {
 	case writeVerb(w, "add", "delete"):
-		return fmt.Errorf("%w: tc chain %s", errNotImplemented, w)
+		return r.chainWrite(w, args[1:])
 	case matches(w, "get"):
 		return r.filterGet(unix.RTM_GETCHAIN, args[1:])
 	case listWords(w):
@@ -811,7 +811,8 @@ func getU32(s string, base uint64) (uint32, bool) {
 
 // getU32Handle is f_u32.c get_u32_handle: "0x..." without a colon, else
 // up to three hex fields after any one separator each, trailing garbage
-// after the node id ignored (F6).
+// after the node id ignored (F6). Each field is strtoul's unsigned long
+// stored into a __u32 before its range test, so 100000800: is 800: (W76).
 func getU32Handle(s string) (uint32, bool) {
 	if !strings.Contains(s, ":") {
 		if strings.HasPrefix(s, "0x") {
@@ -819,34 +820,34 @@ func getU32Handle(s string) (uint32, bool) {
 		}
 		return 0, false
 	}
-	htid, rest, ok := strtoul(s, 16)
+	v, rest, ok := strtoul(s, 16)
 	if !ok && s[0] != ':' {
 		return 0, false
 	}
+	htid := cint.Low32(v)
 	if htid >= 0x1000 {
 		return 0, false
 	}
-	var hash, node uint64
+	var hash, node uint32
 	if rest != "" {
 		str := rest[1:]
-		if hash, rest, ok = strtoul(str, 16); !ok && str != "" && str[0] != ':' {
+		if v, rest, ok = strtoul(str, 16); !ok && str != "" && str[0] != ':' {
 			return 0, false
 		}
-		if hash >= 0x100 {
+		if hash = cint.Low32(v); hash >= 0x100 {
 			return 0, false
 		}
 		if rest != "" {
 			str = rest[1:]
-			if node, _, ok = strtoul(str, 16); !ok && str != "" {
+			if v, _, ok = strtoul(str, 16); !ok && str != "" {
 				return 0, false
 			}
-			if node >= 0x1000 {
+			if node = cint.Low32(v); node >= 0x1000 {
 				return 0, false
 			}
 		}
 	}
-	h, _ := cint.U32From64(htid<<20 | hash<<12 | node)
-	return h, true
+	return htid<<20 | hash<<12 | node, true
 }
 
 // strtoul is C strtoul on a 64-bit long: leading space, a sign, base 0's

@@ -13,7 +13,7 @@ import (
 // cake_print_json_tin; cake_mq shares them (K39).
 
 var (
-	cakeDiffservNames = [xtcpnl.CakeDiffservMax]string{"diffserv3", "diffserv4", "diffserv8", "besteffort", "precedence"}
+	cakeDiffservNames = [xtcpnl.CakeDiffservMax]string{"diffserv3", "diffserv4", "diffserv8", "besteffort", wordPrecedence}
 	cakeFlowmodeNames = [xtcpnl.CakeFlowMax]string{"flowblind", "srchost", "dsthost", "hosts", wordFlows,
 		"dual-srchost", "dual-dsthost", "triple-isolate"}
 )

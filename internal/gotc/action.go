@@ -212,8 +212,8 @@ func (r *runner) printActFlags(tb xtcpnl.AttrTable, bind bool) {
 			isSkipHw bool
 		}{
 			{xtcpnl.TcaActFlagsNoPercpuStats, "no_percpu", false, false},
-			{xtcpnl.TcaActFlagsSkipHw, "skip_hw", true, true},
-			{xtcpnl.TcaActFlagsSkipSw, "skip_sw", true, false},
+			{xtcpnl.TcaActFlagsSkipHw, wordSkipHw, true, true},
+			{xtcpnl.TcaActFlagsSkipSw, wordSkipSw, true, false},
 		} {
 			if (f.unbound && bind) || fl.Selector&f.bit == 0 {
 				continue
@@ -324,7 +324,7 @@ func actionN2A(a int32) string {
 	case tcActOK:
 		return "pass"
 	case tcActShot:
-		return "drop"
+		return wordDrop
 	case tcActReclassify:
 		return "reclassify"
 	case tcActPipe:
@@ -379,6 +379,15 @@ func (r *runner) printTm(tm xtcpnl.TcfT) {
 type rtRealmTab struct {
 	names  [256]string
 	inited bool
+}
+
+// realmCache is rtnl_rtrealm_a2n's statics: the name last found in the
+// table, and res, which every parse writes, a number's too. A cached name
+// therefore answers with the last number parsed after it (W122).
+type realmCache struct {
+	name string
+	set  bool
+	res  uint64
 }
 
 // rtrealmN2A is rtnl_rtrealm_n2a: a negative id, one past 255, or -N is

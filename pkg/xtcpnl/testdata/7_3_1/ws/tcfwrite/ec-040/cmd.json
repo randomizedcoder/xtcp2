@@ -1,0 +1,87 @@
+{
+ "axes": {
+  "fix": "flow-1",
+  "json": "0",
+  "words": "filter add dev d1 parent 1: pref 31 protocol ip handle 2 flow map key priority and 0xff or 0x10 xor 0x1 rshift 2 addend 3 divisor 16 baseclass 1:1"
+ },
+ "cmd": "tc filter add dev d1 parent 1: pref 31 protocol ip handle 2 flow map key priority and 0xff or 0x10 xor 0x1 rshift 2 addend 3 divisor 16 baseclass 1:1",
+ "desc": "positive: opt=plain cmd=flow-1:filter_add_dev_d1_parent_1:_pref_31_protocol_ip_handle_2_flow_map_key_priority_and_0xff_or_0x10_xor_0x1_rshift_2_addend_3_divisor_16_baseclass_1:1",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "tcfwrite/ec-040",
+ "modules": [
+  "sch_htb",
+  "sch_ingress",
+  "cls_basic",
+  "cls_bpf",
+  "cls_cgroup",
+  "cls_flow",
+  "cls_flower",
+  "cls_fw",
+  "cls_matchall",
+  "cls_route",
+  "cls_u32",
+  "act_gact",
+  "act_mirred",
+  "act_police",
+  "em_cmp"
+ ],
+ "pre": [
+  "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+  "tc qdisc add dev d0 clsact",
+  "tc qdisc add dev d1 root handle 1: htb",
+  "tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit",
+  "tc class add dev d1 parent 1: classid 1:2 htb rate 1mbit",
+  "tc qdisc add dev d1 ingress_block 10 clsact"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "tc -d filter show dev d1 parent 1:",
+   "name": "dump"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d0 clsact",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d1 root handle 1: htb",
+    "rc": 0
+   },
+   {
+    "cmd": "tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit",
+    "rc": 0
+   },
+   {
+    "cmd": "tc class add dev d1 parent 1: classid 1:2 htb rate 1mbit",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d1 ingress_block 10 clsact",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}

@@ -1,0 +1,2 @@
+filter protocol ip pref 30 flow chain 0 
+filter protocol ip pref 30 flow chain 0 handle 0x1 map keys src,dst divisor 16 baseclass 1:1 

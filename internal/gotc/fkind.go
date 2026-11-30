@@ -36,7 +36,7 @@ var filterUtils = map[string]filterPrinter{
 // at v7.2.0): one gotc does not print is refused rather than misprinted. A
 // kind outside it is dlsym's miss, which tc prints with print_nofopt.
 var tcBuiltinFilters = map[string]bool{
-	"u32": true, "route": true, "fw": true, "basic": true, "bpf": true,
+	wordU32: true, "route": true, "fw": true, "basic": true, "bpf": true,
 	"flow": true, "cgroup": true, "flower": true, "matchall": true,
 }
 

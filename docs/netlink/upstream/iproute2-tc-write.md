@@ -2,6 +2,9 @@
 
 **Status (2026-11-28, increments 17, 18 and 19):**
 
+- **Filter and chain writes** (increment 20, W64–W122, K49–K55) are in
+  [iproute2-tc-filter-write.md](iproute2-tc-filter-write.md).
+
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
 - **Scope:** the write paths of `tc qdisc` and `tc class` (`tc/tc_qdisc.c` tc_qdisc_modify, `tc/tc_class.c`

@@ -1,6 +1,6 @@
 //go:build gotc_write
 
-// gotc_write builds this for gotc's qdisc and class writes. Like goip's
+// gotc_write builds this for gotc's qdisc, class, filter and chain writes. Like goip's
 // write builders it is compiled only behind its tag, so the default build
 // of this package cannot lay out a tc write at all.
 
@@ -15,17 +15,21 @@ import (
 )
 
 // This file encodes the request `tc qdisc` and `tc class` add, change,
-// replace, link and delete send: tc_qdisc_modify (tc/tc_qdisc.c:43) and
-// tc_class_modify (tc/tc_class.c:52) at iproute2 v7.2.0. The tcmsg comes
-// first, then the attributes in the order those functions write them,
-// whatever the argv order was:
+// replace, link and delete send, tc_qdisc_modify (tc/tc_qdisc.c:43) and
+// tc_class_modify (tc/tc_class.c:52), and the one `tc filter` add, change,
+// replace and delete and `tc chain` add and delete send, tc_filter_modify
+// (tc/tc_filter.c:55), at iproute2 v7.2.0. The tcmsg comes first, then the
+// attributes in the order those functions write them, whatever the argv
+// order was:
 //
-//	qdisc: TCA_KIND, TCA_RATE, TCA_INGRESS_BLOCK, TCA_EGRESS_BLOCK,
-//	       the kind's parse_qopt attributes, TCA_STAB {BASE, DATA}
-//	class: TCA_KIND, TCA_RATE, the kind's parse_copt attributes
+//	qdisc:  TCA_KIND, TCA_RATE, TCA_INGRESS_BLOCK, TCA_EGRESS_BLOCK,
+//	        the kind's parse_qopt attributes, TCA_STAB {BASE, DATA}
+//	class:  TCA_KIND, TCA_RATE, the kind's parse_copt attributes
+//	filter: TCA_CHAIN, TCA_KIND, the kind's parse_fopt attributes, TCA_RATE
 //
-// The kind's own attributes are its parser's business (gotc's q_*.go), so
-// they come in through Opts, which writes into the same builder.
+// The kind's own attributes are its parser's business (gotc's qw_*.go and
+// fw_*.go), so they come in through Opts, which writes into the same
+// builder.
 //
 // Nothing here sends. BuildTcWriteRequest goes through BuildWriteRequest,
 // and gotc compares the bytes with a replay or writes them to a file
@@ -38,6 +42,9 @@ const (
 	// TcClassWriteBufCst is tc_class_modify's char buf[4096]: a class
 	// write has a sixteenth of a qdisc write's room (lead W6).
 	TcClassWriteBufCst = 4096
+	// TcFilterWriteBufCst is tc_filter_modify's char buf[MAX_MSG]
+	// (tc/tc_filter.c:60; MAX_MSG is 16384, tc/tc_util.h:5).
+	TcFilterWriteBufCst = TcActMaxMsgCst
 	// tcReqHdrCst is sizeof(struct nlmsghdr) + sizeof(struct tcmsg),
 	// what addattr_l's maxlen counts before the attributes.
 	tcReqHdrCst = NlMsgHdrSizeCst + TcMsgSizeCst
@@ -45,18 +52,20 @@ const (
 
 var (
 	// ErrTcWriteType is a TcWrite whose MsgType is not one of
-	// RTM_NEWQDISC, RTM_DELQDISC, RTM_NEWTCLASS or RTM_DELTCLASS.
-	ErrTcWriteType = errors.New("xtcpnl: a tc write is RTM_NEW/DELQDISC or RTM_NEW/DELTCLASS")
+	// RTM_NEWQDISC, RTM_DELQDISC, RTM_NEWTCLASS, RTM_DELTCLASS,
+	// RTM_NEWTFILTER, RTM_DELTFILTER, RTM_NEWCHAIN or RTM_DELCHAIN.
+	ErrTcWriteType = errors.New("xtcpnl: a tc write is RTM_NEW/DEL of QDISC, TCLASS, TFILTER or CHAIN")
 	// ErrTcWriteStab is a TcWrite whose StabData length is not the
 	// sizespec's tsize: tc sends tsize __u16s.
 	ErrTcWriteStab = errors.New("xtcpnl: TCA_STAB_DATA is not tsize entries")
 )
 
-// TcWrite is one qdisc or class write as tc_qdisc_modify or
-// tc_class_modify assembles it.
+// TcWrite is one qdisc, class or filter write as tc_qdisc_modify,
+// tc_class_modify or tc_filter_modify assembles it.
 type TcWrite struct {
 	// MsgType is RTM_NEWQDISC or RTM_DELQDISC (qdisc), RTM_NEWTCLASS or
-	// RTM_DELTCLASS (class).
+	// RTM_DELTCLASS (class), RTM_NEWTFILTER or RTM_DELTFILTER (filter),
+	// RTM_NEWCHAIN or RTM_DELCHAIN (chain).
 	MsgType uint16
 	// Flags are the NLM_F_* bits besides NLM_F_REQUEST, as do_qdisc and
 	// do_class pass them: EXCL|CREATE for add, 0 for change, 0 for
@@ -64,11 +73,18 @@ type TcWrite struct {
 	// class; link (qdisc only) is REPLACE. tc's rtnl_talk adds NLM_F_ACK.
 	Flags uint16
 
-	// The struct tcmsg; tcm_family is always AF_UNSPEC.
+	// The struct tcmsg; tcm_family is always AF_UNSPEC. A filter's Info
+	// is TC_H_MAKE(prio << 16, htons(protocol)); a block filter's Ifindex
+	// is TCM_IFINDEX_MAGIC_BLOCK and its Parent the block index
+	// (tcm_block_index aliases tcm_parent).
 	Ifindex int32
 	Handle  uint32
 	Parent  uint32
 	Info    uint32
+
+	// Chain is TCA_CHAIN, sent when ChainSet (filter and chain only).
+	Chain    uint32
+	ChainSet bool
 
 	// Kind is TCA_KIND, sent as strlen+1 when non-empty.
 	Kind string
@@ -99,11 +115,29 @@ func isTcClassWrite(msgType uint16) bool {
 	return msgType == uint16(unix.RTM_NEWTCLASS) || msgType == uint16(unix.RTM_DELTCLASS)
 }
 
+// IsTcFilterWrite reports whether msgType is a filter or chain write:
+// tc_filter_modify sends both.
+func IsTcFilterWrite(msgType uint16) bool {
+	switch msgType {
+	case uint16(unix.RTM_NEWTFILTER), uint16(unix.RTM_DELTFILTER),
+		uint16(unix.RTM_NEWCHAIN), uint16(unix.RTM_DELCHAIN):
+		return true
+	}
+	return false
+}
+
 // TcWriteRoom is the attribute room a write of msgType has: the request
-// buffer after the tcmsg (TCA_BUF_MAX for a qdisc, 4096 for a class).
+// buffer after the tcmsg (TCA_BUF_MAX for a qdisc, 4096 for a class). A
+// filter's is MAX_MSG less the nlmsghdr and tcmsg, the room every
+// parse_fopt's addattr_l(n, MAX_MSG, ...) leaves; TCA_CHAIN and TCA_KIND,
+// which come first, and TCA_RATE, last, are added against sizeof(req)
+// instead, 36 bytes more, which no request near the bound reaches.
 func TcWriteRoom(msgType uint16) int {
-	if IsTcQdiscWrite(msgType) {
+	switch {
+	case IsTcQdiscWrite(msgType):
 		return TcQdiscWriteBufCst
+	case IsTcFilterWrite(msgType):
+		return TcFilterWriteBufCst - tcReqHdrCst
 	}
 	return TcClassWriteBufCst
 }
@@ -128,20 +162,25 @@ func EncodeTcMsg(w *TcWrite) [TcMsgSizeCst]byte {
 	return [TcMsgSizeCst]byte(b)
 }
 
-// BuildTcWriteRequest lays out w in tc_qdisc_modify's or tc_class_modify's
-// order. An attribute that does not fit the buffer is an error, where tc
-// prints "addattr_l ERROR" and sends what it has (W6): gotc refuses a
-// request tc would truncate rather than send it.
+// BuildTcWriteRequest lays out w in tc_qdisc_modify's, tc_class_modify's
+// or tc_filter_modify's order. An attribute that does not fit the buffer is
+// an error, where tc prints "addattr_l ERROR" and sends what it has (W6,
+// W97): gotc refuses a request tc would truncate rather than send it.
 func BuildTcWriteRequest(w *TcWrite, seq uint32) ([]byte, error) {
 	qdisc := IsTcQdiscWrite(w.MsgType)
-	if !qdisc && !isTcClassWrite(w.MsgType) {
+	filter := IsTcFilterWrite(w.MsgType)
+	if !qdisc && !filter && !isTcClassWrite(w.MsgType) {
 		return nil, ErrTcWriteType
 	}
 	// One allocation holds the builder and its buffer: Opts is a call the
 	// compiler cannot see into, so the builder it is handed escapes.
 	r := new(tcWriteBuf)
 	r.ab = NewAttrBuilder(r.raw[:TcWriteRoom(w.MsgType)])
-	if err := w.putFrame(&r.ab, qdisc); err != nil {
+	put := w.putFrame
+	if filter {
+		put = func(ab *AttrBuilder, _ bool) error { return w.putFilterFrame(ab) }
+	}
+	if err := put(&r.ab, qdisc); err != nil {
 		return nil, err
 	}
 	hdr := EncodeTcMsg(w)
@@ -187,6 +226,32 @@ func (w *TcWrite) putFrame(ab *AttrBuilder, qdisc bool) error {
 	}
 	if qdisc && w.HasStab {
 		return w.putStab(ab)
+	}
+	return nil
+}
+
+// putFilterFrame is tc_filter_modify's order: TCA_CHAIN when a chain was
+// given, TCA_KIND when the kind word was not empty (W64), the kind's
+// parse_fopt attributes, then TCA_RATE when an estimator was given.
+func (w *TcWrite) putFilterFrame(ab *AttrBuilder) error {
+	if w.ChainSet {
+		if err := ab.PutU32(TcaChain, w.Chain); err != nil {
+			return err
+		}
+	}
+	if w.Kind != "" {
+		if err := ab.PutString(TcaKind, w.Kind); err != nil {
+			return err
+		}
+	}
+	if w.Opts != nil {
+		if err := w.Opts(ab); err != nil {
+			return err
+		}
+	}
+	if w.Est.EwmaLog != 0 {
+		var e [TcEstimatorSizeCst]byte
+		return ab.PutBytes(TcaRate, w.Est.Append(e[:0]))
 	}
 	return nil
 }

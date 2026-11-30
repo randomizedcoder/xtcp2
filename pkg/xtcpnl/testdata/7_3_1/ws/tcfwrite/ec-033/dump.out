@@ -1,0 +1,6 @@
+filter protocol ip pref 22 route chain 0 
+filter protocol ip pref 22 route chain 0 fh 0xffff0504 order 5 to 4 
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

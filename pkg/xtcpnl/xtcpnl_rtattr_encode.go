@@ -357,6 +357,10 @@ func BuildRequest(msgType, flags uint16, seq uint32, familyHdr, attrs []byte) ([
 // The qdisc and class pairs are tc's: do_qdisc and do_class send
 // RTM_NEWQDISC/RTM_NEWTCLASS for add, change, replace and link, and
 // RTM_DELQDISC/RTM_DELTCLASS for delete (tc/tc_qdisc.c, tc/tc_class.c).
+// The filter and chain pairs are tc_filter_modify's: do_filter sends
+// RTM_NEWTFILTER for add, change and replace and RTM_DELTFILTER for
+// delete, do_chain RTM_NEWCHAIN for add and RTM_DELCHAIN for delete
+// (tc/tc_filter.c:752-803).
 func IsAdmittedWriteType(msgType uint16) bool {
 	switch msgType {
 	case uint16(unix.RTM_NEWROUTE), uint16(unix.RTM_DELROUTE),
@@ -370,7 +374,9 @@ func IsAdmittedWriteType(msgType uint16) bool {
 		uint16(unix.RTM_NEWLINKPROP), uint16(unix.RTM_DELLINKPROP),
 		uint16(unix.RTM_SETLINK), uint16(unix.RTM_NEWNSID),
 		uint16(unix.RTM_NEWQDISC), uint16(unix.RTM_DELQDISC),
-		uint16(unix.RTM_NEWTCLASS), uint16(unix.RTM_DELTCLASS):
+		uint16(unix.RTM_NEWTCLASS), uint16(unix.RTM_DELTCLASS),
+		uint16(unix.RTM_NEWTFILTER), uint16(unix.RTM_DELTFILTER),
+		uint16(unix.RTM_NEWCHAIN), uint16(unix.RTM_DELCHAIN):
 		return true
 	}
 	return false

@@ -1,0 +1,11 @@
+filter protocol all pref 7 u32 chain 0 
+filter protocol all pref 7 u32 chain 0 fh 800: ht divisor 1 
+filter protocol all pref 7 u32 chain 0 fh 800::800 order 2048 key ht 800 bkt 0 terminal flowid not_in_hw 
+  match aabbccdd/ffffffff at -8
+  match eeff0000/ffff0000 at -4
+  match 00000200/0000ffff at -16
+  match 00000200/ffffffff at -12
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

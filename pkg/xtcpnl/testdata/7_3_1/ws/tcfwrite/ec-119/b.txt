@@ -1,0 +1,2 @@
+filter add dev d0 egress pref 1 protocol all handle 1 matchall action drop
+filter add dev d1 parent 1: pref 10 protocol ip handle 5 fw classid 1:1

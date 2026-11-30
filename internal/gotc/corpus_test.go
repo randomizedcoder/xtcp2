@@ -35,14 +35,29 @@ var corpusRefused = map[string]string{
 	// FL21: tc parses get's match keys, sends them, then fails on the
 	// words left; gotc refuses the key.
 	"tcflower/ng-004": "not implemented: flower ip_proto in a get",
+	// 20W: what waits for a later increment (police and the other actions,
+	// basic, cgroup, flower, bpf and flow's ematch), and W110, where tc
+	// prints a tc_gact_p nothing set.
+	"tcfwrite/ec-111": "not implemented: tc filter fw police",
+	"tcfwrite/ec-112": "not implemented: tc filter u32 police",
+	"tcfwrite/ec-113": "not implemented: tc filter action kind mirred",
+	"tcfwrite/ec-114": "not implemented: tc filter write of kind basic",
+	"tcfwrite/ec-115": "not implemented: tc filter write of kind cgroup",
+	"tcfwrite/ec-116": "not implemented: tc filter write of kind flower",
+	"tcfwrite/ec-117": "not implemented: tc filter write of kind bpf",
+	"tcfwrite/ec-118": "not implemented: tc filter flow match",
+	"tcfwrite/ng-033": "uninitialised tc_gact_p (W110)",
 }
 
 // qwriteSent are the corpusWrites rows the gotc_write build sends and
-// matches (17W, 18W, 19W).
+// matches (17W, 18W, 19W), or answers as tc does before it sends (20W:
+// the device is looked up before parse_fopt, so a missing one is "Cannot
+// find device", rc 1, even for flower, whose parser waits).
 var qwriteSent = map[string]bool{
 	"tcqdisc/ng-018": true, "tcclass/ng-011": true,
 	"tcsched/ng-001": true, "tcsched/ng-002": true, "tcsched/ng-003": true, "tcsched/ng-004": true,
 	"tcaqm/ng-001": true, "tcaqm/ng-002": true, "tcaqm/ng-003": true,
+	"tcfilter/ng-024": true, "tcflower/ng-009": true,
 }
 
 var corpusWrites = map[string]bool{
@@ -242,6 +257,8 @@ func TestGotcCorpus(t *testing.T) {
 		corpusRows["tcswrite"] = 114
 		spaces = append(spaces, "tcawrite")
 		corpusRows["tcawrite"] = 160
+		spaces = append(spaces, "tcfwrite")
+		corpusRows["tcfwrite"] = 183
 	}
 	for _, sp := range spaces {
 		more, err := filepath.Glob("../../pkg/xtcpnl/testdata/*/ws/" + sp)
@@ -320,7 +337,7 @@ func corpusRow(t *testing.T, dir string, c cmdJSON) (got, want result) {
 	if c.Result.Status != "OK" {
 		t.Fatalf("row status %s", c.Result.Status)
 	}
-	args := strings.Fields(c.Cmd)
+	args := shellWords(c.Cmd) // "" and quoted ematch words (tcfwrite)
 	if len(args) == 0 || args[0] != "tc" {
 		t.Fatalf("cmd %q is not a tc command", c.Cmd)
 	}

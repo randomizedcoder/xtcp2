@@ -1,0 +1,75 @@
+//go:build gotc_write
+
+package gotc
+
+import (
+	"encoding/binary"
+	"strings"
+	"testing"
+
+	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
+)
+
+// fuzzFilterMaxIn bounds an input: W97's row, 520 classid pairs, is about
+// 6 KiB, so 16 KiB reaches every bound the parsers have.
+const fuzzFilterMaxIn = 16384
+
+// FuzzGotcFilterWrite runs `tc filter|chain <words>` through the write
+// parsers (tc_filter_modify, the five kinds, the action frame and gact)
+// against a d0 that exists, words split on single spaces so an empty word
+// (W64's kind "") is reachable. A run must not panic, must exit with one of
+// tc's codes, and every request it sends must be one well-formed netlink
+// message within tc_filter_modify's MAX_MSG.
+func FuzzGotcFilterWrite(f *testing.F) {
+	for _, s := range []string{
+		"filter add dev d0 ingress pref 1 protocol ip u32 match ip src 10.0.0.0/8 classid 1:1",
+		"filter add dev d0 parent 1: handle 2: u32 divisor 16",
+		"filter add dev d0 parent 1: u32 link 2: hashkey mask 0xff00 at 12 match ip dst 1.2.3.4/32",
+		"filter add dev d0 parent 1: u32 ht 2: sample ip src 10.0.0.1/32 divisor 16 match u8 0 0",
+		"filter add dev d0 parent 1: u32 match ip6 dst ::1/128 match ether src 00:11:22:33:44:55 offset plus 4 at 0 mask 0x0f00 shift 6 eat",
+		"filter add dev d0 parent 1: u32 match mark 1 0xff order 5 indev d0 classid 1:2",
+		"filter add dev d0 parent 1: handle 5/0xff fw classid 1:1 indev d0 action drop",
+		"filter add dev d0 parent 1: route to 5 from 6 classid 1:1",
+		"filter add dev d0 parent 1: route fromif d0 order 200 flowid 1:2",
+		"filter add dev d0 parent 1: handle 1 flow hash keys src,dst,proto-src perturb 10 divisor 16 baseclass 1:1",
+		"filter add dev d0 parent 1: flow map key nfct-src and 0xff or 1 xor 2 rshift 3 addend -10.0.0.1",
+		"filter add dev d0 ingress matchall skip_sw action gact pass random determ drop 10 index 5 cookie aabb",
+		"filter add dev d0 ingress matchall action drop action pass action goto chain 3 action jump 2 action pipe",
+		"filter replace dev d0 ingress pref 1 protocol all matchall action continue no_percpu hw_stats delayed",
+		"filter change dev d0 ingress pref 1 handle 1 matchall classid 1:1",
+		"filter del dev d0 ingress pref 1 protocol ip handle 800::800 u32",
+		"filter delete dev d0 ingress",
+		"filter add block 5 parent 1: pref 2 handle 2 matchall action pass",
+		"filter add dev d0 ingress chain 4 estimator 1sec 8sec matchall",
+		"filter add dev d0 ingress  ",
+		"chain add dev d0 ingress chain 5",
+		"chain add dev d0 ingress chain 6 u32 match ip src 0.0.0.0/0",
+		"chain del dev d0 ingress chain 5",
+		"filter add dev d0 ingress matchall action gact random netrand pass abc",
+		"filter add dev d0 ingress basic match cmp(u8 at 0 eq 1)",
+	} {
+		f.Add(s)
+	}
+	sys := sysFS{root: f.TempDir(), usrDir: confUsrDirCst}
+	f.Fuzz(func(t *testing.T, s string) {
+		if len(s) > fuzzFilterMaxIn {
+			t.Skip()
+		}
+		src := &fakeSource{replies: []Reply{rep(linkMsg(2, "d0")), rep(ack()), rep(ack()), rep(ack()), rep(ack())}}
+		var out, errb strings.Builder
+		rc := run(config{src: src, stdin: strings.NewReader(""), sys: sys}, strings.Split(s, " "), &out, &errb)
+		switch rc {
+		case 0, 1, 2, 255:
+		default:
+			t.Fatalf("rc %d for %q; tc exits 0, 1, 2 or 255", rc, s)
+		}
+		for i, req := range src.reqs {
+			if len(req) < nlHeaderLen || len(req) > xtcpnl.TcFilterWriteBufCst {
+				t.Fatalf("request %d is %d bytes for %q", i, len(req), s)
+			}
+			if n := binary.LittleEndian.Uint32(req[0:4]); int(n) != len(req) {
+				t.Fatalf("request %d: nlmsg_len %d, %d bytes sent, for %q", i, n, len(req), s)
+			}
+		}
+	})
+}

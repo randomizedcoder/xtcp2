@@ -124,7 +124,8 @@ func tcQdiscHandle(s string) (uint32, error) {
 }
 
 // tcClassid is get_tc_classid (tc/tc_util.c): "root", "none", "maj:min"
-// in hex with either half omitted, or a bare number taken unshifted.
+// in hex with either half omitted, or a bare number taken unshifted and
+// cut to 32 bits.
 func tcClassid(s string) (uint32, error) {
 	switch s {
 	case "root":
@@ -138,10 +139,12 @@ func tcClassid(s string) (uint32, error) {
 		return 0, bad
 	}
 	if !strings.HasPrefix(rest, ":") {
-		if rest != "" || maj > 0xFFFFFFFF {
+		if rest != "" {
 			return 0, bad
 		}
-		return uint32(maj), nil
+		// The unsigned long is stored in the __u32 with no range check
+		// (W74): 1ffffffff is ffff:ffff.
+		return uint32(maj & 0xFFFFFFFF), nil
 	}
 	if maj >= 1<<16 {
 		return 0, bad
@@ -712,6 +715,8 @@ func TestTcClassid(t *testing.T) {
 		{"positive: the minor omitted", "1:", 0x10000, false},
 		{"positive: the major omitted", ":5", 0x5, false},
 		{"corner: a bare number is taken unshifted", "10", 0x10, false},
+		{"boundary: a bare number past 32 bits is cut to them (W74)", "100000001", 0x1, false},
+		{"corner: 1ffffffff is root's ffff:ffff (W74)", "1ffffffff", tcHRoot, false},
 		{"positive: the ingress parent", "ffff:fff1", tcHIngress, false},
 		{"boundary: the largest minor", "1:ffff", 0x1FFFF, false},
 		{"boundary: one past the largest minor", "1:10000", 0, true},

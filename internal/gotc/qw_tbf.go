@@ -352,7 +352,7 @@ func (r *runner) sfqWord(s *sfqArgs, a, v string) bool {
 		}
 		s.opt.V0.Quantum = u
 		s.ok++
-	case "perturb":
+	case wordPerturb:
 		n, ok := getInteger(v, 0)
 		if !ok {
 			r.errf("Illegal \"perturb\"\n")

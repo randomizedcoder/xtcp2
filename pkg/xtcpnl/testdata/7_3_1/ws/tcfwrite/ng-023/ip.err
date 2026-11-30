@@ -1,0 +1,6 @@
+Usage: ... route [ from REALM | fromif TAG ] [ to REALM ]
+                [ classid CLASSID ] [ action ACTION_SPEC ]
+       ACTION_SPEC := ... look at individual actions
+       CLASSID := X:Y
+
+NOTE: CLASSID is parsed as hexadecimal input.
