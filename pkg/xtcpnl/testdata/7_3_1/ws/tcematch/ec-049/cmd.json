@@ -1,0 +1,85 @@
+{
+ "axes": {
+  "fix": "meta-all",
+  "json": "0",
+  "words": "filter add dev d0 ingress pref 1 protocol all handle 1 basic match 'meta(random eq 0) and meta(loadavg_1 eq 1) and meta(loadavg_5 eq 2) and meta(loadavg_15 eq 3) and meta(priority eq 4) and meta(protocol eq 5) and meta(pkt_type eq 6) and meta(pkt_len eq 7) and meta(data_len eq 8) and meta(mac_len eq 9) and meta(nf_mark eq 10) and meta(fwmark eq 11) and meta(tc_index eq 12) and meta(rt_classid eq 13) and meta(rt_iif eq 14) and meta(vlan eq 15) and meta(sk_family eq 16) and meta(sk_state eq 17) and meta(sk_reuse eq 18) and meta(sk_refcnt eq 19) and meta(sk_shutdown eq 20) and meta(sk_proto eq 21) and meta(sk_type eq 22) and meta(sk_rcvbuf eq 23) and meta(sk_rmem eq 24) and meta(sk_wmem eq 25) and meta(sk_omem eq 26) and meta(sk_wmem_queue eq 27) and meta(sk_snd_queue eq 28) and meta(sk_rcv_queue eq 29) and meta(sk_err_queue eq 30) and meta(sk_fwd_alloc eq 31) and meta(sk_sndbuf eq 32) and meta(dev eq 33) and meta(sk_bind_if eq 34)' classid 1:1"
+ },
+ "cmd": "tc filter add dev d0 ingress pref 1 protocol all handle 1 basic match 'meta(random eq 0) and meta(loadavg_1 eq 1) and meta(loadavg_5 eq 2) and meta(loadavg_15 eq 3) and meta(priority eq 4) and meta(protocol eq 5) and meta(pkt_type eq 6) and meta(pkt_len eq 7) and meta(data_len eq 8) and meta(mac_len eq 9) and meta(nf_mark eq 10) and meta(fwmark eq 11) and meta(tc_index eq 12) and meta(rt_classid eq 13) and meta(rt_iif eq 14) and meta(vlan eq 15) and meta(sk_family eq 16) and meta(sk_state eq 17) and meta(sk_reuse eq 18) and meta(sk_refcnt eq 19) and meta(sk_shutdown eq 20) and meta(sk_proto eq 21) and meta(sk_type eq 22) and meta(sk_rcvbuf eq 23) and meta(sk_rmem eq 24) and meta(sk_wmem eq 25) and meta(sk_omem eq 26) and meta(sk_wmem_queue eq 27) and meta(sk_snd_queue eq 28) and meta(sk_rcv_queue eq 29) and meta(sk_err_queue eq 30) and meta(sk_fwd_alloc eq 31) and meta(sk_sndbuf eq 32) and meta(dev eq 33) and meta(sk_bind_if eq 34)' classid 1:1",
+ "desc": "positive: opt=plain cmd=meta-all:filter_add_dev_d0_ingress_pref_1_protocol_all_handle_1_basic_match_'meta(random_eq_0)_and_meta(loadavg_1_eq_1)_and_meta(loadavg_5_eq_2)_and_meta(loadavg_15_eq_3)_and_meta(priority_eq_4)_and_meta(protocol_eq_5)_and_meta(pkt_type_eq_6)_and_meta(pkt_len_eq_7)_and_meta(data_len_eq_8)_and_meta(mac_len_eq_9)_and_meta(nf_mark_eq_10)_and_meta(fwmark_eq_11)_and_meta(tc_index_eq_12)_and_meta(rt_classid_eq_13)_and_meta(rt_iif_eq_14)_and_meta(vlan_eq_15)_and_meta(sk_family_eq_16)_and_meta(sk_state_eq_17)_and_meta(sk_reuse_eq_18)_and_meta(sk_refcnt_eq_19)_and_meta(sk_shutdown_eq_20)_and_meta(sk_proto_eq_21)_and_meta(sk_type_eq_22)_and_meta(sk_rcvbuf_eq_23)_and_meta(sk_rmem_eq_24)_and_meta(sk_wmem_eq_25)_and_meta(sk_omem_eq_26)_and_meta(sk_wmem_queue_eq_27)_and_meta(sk_snd_queue_eq_28)_and_meta(sk_rcv_queue_eq_29)_and_meta(sk_err_queue_eq_30)_and_meta(sk_fwd_alloc_eq_31)_and_meta(sk_sndbuf_eq_32)_and_meta(dev_eq_33)_and_meta(sk_bind_if_eq_34)'_classid_1:1",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "tcematch/ec-049",
+ "modules": [
+  "sch_htb",
+  "sch_ingress",
+  "cls_basic",
+  "cls_cgroup",
+  "cls_flow",
+  "em_canid",
+  "em_cmp",
+  "em_ipset",
+  "em_meta",
+  "em_nbyte",
+  "em_u32",
+  "act_gact",
+  "act_police"
+ ],
+ "pre": [
+  "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+  "tc qdisc add dev d0 clsact",
+  "tc qdisc add dev d1 root handle 1: htb",
+  "tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit",
+  "tc class add dev d1 parent 1: classid 1:2 htb rate 1mbit",
+  "tc qdisc add dev d1 ingress_block 10 clsact"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "tc -d filter show dev d0 ingress",
+   "name": "dump"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d0 clsact",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d1 root handle 1: htb",
+    "rc": 0
+   },
+   {
+    "cmd": "tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit",
+    "rc": 0
+   },
+   {
+    "cmd": "tc class add dev d1 parent 1: classid 1:2 htb rate 1mbit",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d1 ingress_block 10 clsact",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}

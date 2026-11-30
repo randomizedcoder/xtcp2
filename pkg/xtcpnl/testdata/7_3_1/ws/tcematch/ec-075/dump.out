@@ -1,0 +1,4 @@
+filter protocol ip pref 2 basic chain 0 
+filter protocol ip pref 2 basic chain 0 handle 0x2 flowid 1:1 
+  u32(00060000/00ff0000 at 8)
+

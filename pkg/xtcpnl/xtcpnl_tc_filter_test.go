@@ -696,6 +696,15 @@ func walkTcEmatches(b []byte) (int, error) {
 		if err != nil {
 			return n, err
 		}
+		// Before v7.4-rc1 (528de6832b21) tcf_em_tree_dump ignored
+		// nla_put_nohdr's failure, so a module with no dump op whose data
+		// outgrows the dump skb (tcematch's 4095-byte needle) is dumped
+		// with its header alone, and tc prints "NByte header size
+		// mismatch". gotc 21's K56.
+		if len(data) == 0 && (h.Kind == TcfEmKindCmp || h.Kind == TcfEmKindNbyte || h.Kind == TcfEmKindU32) {
+			n++
+			continue
+		}
 		switch h.Kind {
 		case TcfEmKindCmp:
 			_, err = DecodeTcfEmCmp(data)

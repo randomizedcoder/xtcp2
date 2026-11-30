@@ -730,7 +730,7 @@ func (r *runner) u32Word2(m *fmod, st *u32State, args []string) ([]string, bool,
 		st.terminal = true
 		return rest, false, nil
 	case matches(w, "police"):
-		return nil, false, errPolice(xtcpnl.TcFKindU32)
+		return nil, false, r.policeArm(args, xtcpnl.TcFKindU32)
 	case w == wordSkipHw:
 		st.flags |= xtcpnl.TcaClsFlagsSkipHw
 	case w == wordSkipSw:

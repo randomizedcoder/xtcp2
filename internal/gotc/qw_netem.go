@@ -301,7 +301,7 @@ func (r *runner) netemLossArg(n *netemArgs, a []string) ([]string, error) {
 	switch {
 	case a[0] != "" && isDigitByte(a[0][0]):
 		return r.netemRandomLoss(n, a)
-	case a[0] == "random":
+	case a[0] == wordRandom:
 		if a, err = r.nextArg(a); err != nil {
 			return nil, err
 		}

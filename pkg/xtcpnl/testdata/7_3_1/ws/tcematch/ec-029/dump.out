@@ -1,0 +1,4 @@
+filter protocol all pref 1 basic chain 0 
+filter protocol all pref 1 basic chain 0 handle 0x1 flowid 1:1 
+  cmp(u8 at 3 layer 1 mask 0xf trans eq 1)
+

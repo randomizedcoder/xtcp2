@@ -42,6 +42,15 @@ const (
 	wordDrop       = "drop"
 	wordPerturb    = "perturb"
 	wordPrecedence = "precedence"
+	wordRandom     = "random"
+	wordFwmark     = "fwmark"
+	// The ematch kinds by name, as ematch_map spells them.
+	emNameCmp   = "cmp"
+	emNameNbyte = "nbyte"
+	emNameMeta  = "meta"
+	emNameCanid = "canid"
+	emNameIpset = "ipset"
+	emNameIpt   = "ipt"
 	// wordNull is glibc's printf of a NULL %s.
 	wordNull = "(null)"
 )

@@ -1,0 +1,11 @@
+error: invalid octale escape sequence
+Parse error: syntax error
+... >>nbyte("\9" at 0)<< ...
+Usage: EXPR
+where: EXPR  := TERM [ { and | or } EXPR ]
+       TERM  := [ not ] { MATCH | '(' EXPR ')' }
+       MATCH := module '(' ARGS ')'
+       ARGS := ARG1 ARG2 ...
+
+Example: a(x y) and not (b(x) or c(x y z))
+Illegal "ematch"

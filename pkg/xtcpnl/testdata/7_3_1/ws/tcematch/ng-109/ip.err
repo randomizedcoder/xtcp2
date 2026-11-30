@@ -1,0 +1,10 @@
+ipset: unknown set name 'foo'
+... >>ipset(foo src)<< ...
+... ipset(>>foo<< src)...
+Usage: ipset(SETNAME FLAGS)
+where: SETNAME:= string
+       FLAGS  := { FLAG[,FLAGS] }
+       FLAG   := { src | dst }
+
+Example: 'ipset(bulk src,dst)'
+Illegal "ematch"

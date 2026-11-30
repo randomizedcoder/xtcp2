@@ -1,0 +1,53 @@
+--------------------------------------------------------
+  ID               Type       Description
+--------------------------------------------------------
+Generic:
+  random           INT        Random value (32 bit)
+  loadavg_1        INT        Load average in last minute
+  loadavg_5        INT        Load average in last 5 minutes
+  loadavg_15       INT        Load average in last 15 minutes
+
+Interfaces:
+  dev              INT,VAR    Device the packet is on
+
+Packet attributes:
+  priority         INT        Priority of packet
+  protocol         INT        Link layer protocol
+  pkt_type         INT        Packet type (uni|multi|broad|...)cast
+  pkt_len          INT        Length of packet
+  data_len         INT        Length of data in packet
+  mac_len          INT        Length of link layer header
+
+Netfilter:
+  nf_mark          INT        Netfilter mark
+  fwmark           INT        Alias for nf_mark
+
+Traffic Control:
+  tc_index         INT        TC Index
+
+Routing:
+  rt_classid       INT        Routing ClassID (cls_route)
+  rt_iif           INT        Incoming interface index
+  vlan             INT        Vlan tag
+
+Sockets:
+  sk_family        INT        Address family
+  sk_state         INT        State
+  sk_reuse         INT        Reuse Flag
+  sk_bind_if       INT,VAR    Bound interface
+  sk_refcnt        INT        Reference counter
+  sk_shutdown      INT        Shutdown mask
+  sk_proto         INT        Protocol
+  sk_type          INT        Type
+  sk_rcvbuf        INT        Receive buffer size
+  sk_rmem          INT        RMEM
+  sk_wmem          INT        WMEM
+  sk_omem          INT        OMEM
+  sk_wmem_queue    INT        WMEM queue
+  sk_snd_queue     INT        Send queue length
+  sk_rcv_queue     INT        Receive queue length
+  sk_err_queue     INT        Error queue length
+  sk_fwd_alloc     INT        Forward allocations
+  sk_sndbuf        INT        Send buffer size
+--------------------------------------------------------
+Illegal "ematch"

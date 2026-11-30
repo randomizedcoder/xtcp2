@@ -1,0 +1,2 @@
+Error: Need both RTM_NEWTFILTER and NLM_F_CREATE to create a new filter.
+We have an error talking to the kernel

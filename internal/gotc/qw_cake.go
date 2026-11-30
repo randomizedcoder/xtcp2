@@ -254,7 +254,7 @@ func parseCakeQopt(r *runner, args []string, _ string) (func(*xtcpnl.AttrBuilder
 	for ; len(args) > 0; args = args[1:] {
 		a := args[0]
 		switch a {
-		case wordBandwidth, "rtt", wordOverhead, wordMpu, wordMemlimit, "fwmark":
+		case wordBandwidth, "rtt", wordOverhead, wordMpu, wordMemlimit, wordFwmark:
 			if len(args) < 2 {
 				return nil, r.incomplete()
 			}

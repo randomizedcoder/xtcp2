@@ -89,6 +89,7 @@ type runner struct {
 	fProto   uint16     // f_proto: the last filter's htons'd protocol, u32 -p's key
 	realms   rtRealmTab // rt_names.c's realm table
 	realmA2N realmCache // rtnl_rtrealm_a2n's statics (W122)
+	em       emState    // the ematch lexer's and parser's statics (W124, W128, W129)
 
 	wroteOut bool // a write has gone to GOTC_WRITE_OUT, so the next appends
 }

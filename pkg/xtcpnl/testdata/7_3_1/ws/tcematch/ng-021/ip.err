@@ -1,0 +1,16 @@
+What is "cmp(u8 at 0 eq 1)"?
+Usage: ... flow ...
+
+ [mapping mode]: map key KEY [ OPS ] ...
+ [hashing mode]: hash keys KEY-LIST ... [ perturb SECS ]
+
+                 [ divisor NUM ] [ baseclass ID ] [ match EMATCH_TREE ]
+                 [ action ACTION_SPEC ]
+
+KEY-LIST := [ KEY-LIST , ] KEY
+KEY      := [ src | dst | proto | proto-src | proto-dst | iif | priority |
+              mark | nfct | nfct-src | nfct-dst | nfct-proto-src |
+              nfct-proto-dst | rt-classid | sk-uid | sk-gid |
+              vlan-tag | rxhash ]
+OPS      := [ or NUM | and NUM | xor NUM | rshift NUM | addend NUM ]
+ID       := X:Y

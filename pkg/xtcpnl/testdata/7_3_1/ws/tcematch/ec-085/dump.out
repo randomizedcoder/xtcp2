@@ -1,0 +1,10 @@
+filter protocol all pref 1 cgroup chain 0 
+filter protocol all pref 1 cgroup chain 0 handle 0x1 
+  NOT (
+    cmp(u8 at 0 layer 1 eq 1)
+    OR u32(00010000/00ff0000 at 0)
+  ) 
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

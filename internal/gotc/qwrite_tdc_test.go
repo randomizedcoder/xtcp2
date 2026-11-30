@@ -129,13 +129,14 @@ func TestGotcTdcWrites(t *testing.T) {
 }
 
 // tdcFilterSkips pins the tdc filter writes gotc refuses, by what it
-// names: a filter kind (basic, cgroup, flower, bpf), police, an action
-// kind, or flow's match.
+// names: a filter kind (flower, bpf), police, an action kind, an ematch
+// kind, or an ematch lead. basic, cgroup and flow's match are sent since
+// 21W; five of their rows carry skbedit.
 var tdcFilterSkips = map[string]int{
-	"kind basic": 60, "kind cgroup": 55, "kind bpf": 4, "kind flower": 2, "flow match": 1,
+	"kind bpf": 4, "kind flower": 2,
 	"action bpf": 1, "action connmark": 1, "action csum": 1, "action ct": 7, "action ctinfo": 1,
 	"action gate": 1, "action ife": 2, "action mirred": 10, "action mpls": 1, "action nat": 1,
-	"action pedit": 1, "action police": 6, "action sample": 1, "action skbedit": 2, "action skbmod": 1,
+	"action pedit": 1, "action police": 6, "action sample": 1, "action skbedit": 7, "action skbmod": 1,
 	"action tunnel_key": 1, "action vlan": 1,
 }
 
@@ -143,13 +144,13 @@ var tdcFilterSkips = map[string]int{
 var tdcFilterKnown = map[string]string{}
 
 // tdcFilterWritesSent pins how many tdc filter and chain writes gotc
-// matches exactly (20W).
-const tdcFilterWritesSent = 134
+// matches exactly (20W 134, 21W's basic, cgroup and flow match 111 more).
+const tdcFilterWritesSent = 245
 
-var filterWriteRefused = regexp.MustCompile(`not implemented: tc filter (?:write of kind (\S+)|(\S+) police|action kind (\S+)|flow match)`)
+var filterWriteRefused = regexp.MustCompile(`not implemented: (?:tc filter (?:write of kind (\S+)|(\S+) police|action kind (\S+)|write of ematch kind (\S+))|tc ematch .*\((W\d+)\))`)
 
 // filterRefusal is the name a refusal gives: the kind, "police", the
-// action kind, or "flow match".
+// action kind, the ematch kind, or the ematch lead.
 func filterRefusal(stderr string) (string, bool) {
 	m := filterWriteRefused.FindStringSubmatch(stderr)
 	switch {
@@ -161,8 +162,10 @@ func filterRefusal(stderr string) (string, bool) {
 		return "police", true
 	case m[3] != "":
 		return "action " + m[3], true
+	case m[4] != "":
+		return "ematch " + m[4], true
 	}
-	return "flow match", true
+	return "ematch " + m[5], true
 }
 
 // TestGotcTdcFilterWrites replays every tdc filter and chain write: the

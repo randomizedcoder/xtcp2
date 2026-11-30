@@ -17,3 +17,7 @@ func (r *runner) filterWrite(verb string, _ []string) error {
 func (r *runner) chainWrite(verb string, _ []string) error {
 	return fmt.Errorf("%w: tc chain %s", errNotImplemented, verb)
 }
+
+// emState is fw_ematch.go's ematch parser statics, which only a write
+// keeps.
+type emState struct{}

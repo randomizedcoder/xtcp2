@@ -1,0 +1,10 @@
+cmp: invalid offset, must be numeric
+... >>cmp(u8 at x eq 1)<< ...
+... cmp(u8 at >>x<< eq 1)...
+Usage: cmp(ALIGN at OFFSET [ ATTRS ] { eq | lt | gt } VALUE)
+where: ALIGN  := { u8 | u16 | u32 }
+       ATTRS  := [ layer LAYER ] [ mask MASK ] [ trans ]
+       LAYER  := { link | network | transport | 0..2 }
+
+Example: cmp(u16 at 3 layer 2 mask 0xff00 gt 20)
+Illegal "ematch"
