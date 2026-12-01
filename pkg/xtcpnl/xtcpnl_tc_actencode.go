@@ -63,3 +63,68 @@ func (s TcSkbmod) Append(b []byte) []byte {
 	b = append(s.TcGen.Append(b), 0, 0, 0, 0)
 	return appendU64(b, s.Flags)
 }
+
+// The parms structs of increment 13's kinds (gotc 23P). ct, gate and the
+// bpf action's parms are plain tc_gen (tc_ct.h:40, tc_gate.h:9,
+// tc_bpf.h:11), which TcGen.Append lays out as is.
+
+// Append lays out k, struct tc_pedit_key (tc_pedit.h:52): mask, val, off,
+// at, offmask, shift. Val and Mask are as the host reads them; pack_key32
+// and its kin (tc/m_pedit.c:153) store them in network order already.
+func (k TcPeditKey) Append(b []byte) []byte {
+	b = appendU32(appendU32(appendU32(b, k.Mask), k.Val), k.Off)
+	return appendU32(appendU32(appendU32(b, k.At), k.Offmask), k.Shift)
+}
+
+// TcPeditSel is struct tc_pedit_sel (tc_pedit.h:61) with its keys, as
+// m_pedit.c:697-703 sends it in PARMS or PARMS_EX: sizeof(sel.sel) plus
+// nkeys keys. Nkeys is its own field, as on the read side (TcPeditOpt);
+// tc always sends len(Keys).
+type TcPeditSel struct {
+	TcGen
+	Nkeys uint8
+	Flags uint8
+	Keys  []TcPeditKey
+}
+
+// Append lays out s: tc_gen, nkeys, flags, the two bytes of padding that
+// align keys[] to 4 (zero: m_pedit.c:626 starts from `= {}`), then each
+// key.
+func (s TcPeditSel) Append(b []byte) []byte {
+	b = append(s.TcGen.Append(b), s.Nkeys, s.Flags, 0, 0)
+	for _, k := range s.Keys {
+		b = k.Append(b)
+	}
+	return b
+}
+
+// TcTunnelKey is struct tc_tunnel_key (tc_tunnel_key.h:15): tc_gen and
+// t_action (TcaTunnelKeyActSet or TcaTunnelKeyActRelease, 0 when tc sends
+// neither, W253).
+type TcTunnelKey struct {
+	TcGen
+	TAction int32
+}
+
+// Append lays out t, 24 bytes.
+func (t TcTunnelKey) Append(b []byte) []byte { return appendS32(t.TcGen.Append(b), t.TAction) }
+
+// TcIfe is struct tc_ife (tc_ife.h:13): tc_gen and flags (IfeEncode or 0).
+type TcIfe struct {
+	TcGen
+	Flags uint16
+}
+
+// Append lays out i: tc_gen, flags, and the two bytes of tail padding the
+// struct's 4-byte alignment adds. m_ife.c:53 zeroes the struct with
+// `= { 0 }`, so tc sends zeros there (W275, as W214 for connmark).
+func (i TcIfe) Append(b []byte) []byte {
+	return append(appendU16(i.TcGen.Append(b), i.Flags), 0, 0)
+}
+
+// Append lays out x, struct sock_filter (filter.h:24): code, jt, jf, k,
+// in host order, as bpf_parse_ops (lib/bpf_legacy.c:320) fills it and the
+// kernel copies it.
+func (x TcBpfInsn) Append(b []byte) []byte {
+	return appendU32(append(appendU16(b, x.Code), x.Jt, x.Jf), x.K)
+}
