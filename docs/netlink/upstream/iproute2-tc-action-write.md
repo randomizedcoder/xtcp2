@@ -438,7 +438,7 @@ These are for the user's review. [bug-classes.md](bug-classes.md) is unchanged.
 
 ## Increment 23: pedit, tunnel_key, ife, ct, gate, bpf and the bpf filter (W216–W320, K77–K89)
 
-**Status (2026-11-30, increment 23: 23C captures, 23W gotc, 23B write-up):**
+**Status (2026-12-01, increment 23: 23C captures, 23W gotc, 23B write-up, 23L live diff):**
 
 - **Not submitted to netdev.** Drafts for the user's review, recorded only here, like the rest of this directory.
 - **Scope:** the parse side of `tc/m_pedit.c` with `p_ip.c`, `p_ip6.c`, `p_icmp.c`, `p_tcp.c`, `p_udp.c` and
@@ -486,6 +486,12 @@ These are for the user's review. [bug-classes.md](bug-classes.md) is unchanged.
   ng-154), W280's 63-byte nat range (ec-168) and W297's inf, nan and 1e30 times (ec-204–ec-206). W294 is refused by
   name in a unit test. tcactwrite ec-217–ec-222 and tcfwrite ec-117 are sent byte for byte, and of the tdc writes
   only flower's two filter rows stay refused. gotc found no lead beyond W216–W320 and no kernel note beyond K89.
+- **Live diff (23L):** tc 7.2.0 and the gotc_write build ran side by side on the workbench (kernel 7.3.1) for all 418
+  rows, tcactwrite ec-217–ec-222 and tcfwrite ec-117. tc's stdout, stderr and rc equal the corpus on every row, so
+  each kernel answer behind K77–K89 recurred on a second boot, and W280's and W297's sends gave the same bytes again.
+  gotc's requests equal tc's on every row but the 12 it refuses by name (eBPF, W280, W297). Where they differ in
+  stderr, it is only the kernel's reply, which a dry run never hears: for example gate's `Warning: Attribute isn't
+  type 'entry'.` after W293's broken entries. No lead was added or changed.
 
 | lead | where (v7.2.0) | what | pinned by | status | gotc |
 |---|---|---|---|---|---|
