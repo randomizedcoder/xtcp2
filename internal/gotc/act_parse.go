@@ -15,10 +15,10 @@ import (
 // m_action.c parse_action (each action's prio nest, kind, options, cookie,
 // hw_stats and flags), tc_util.c action_a2n and parse_action_control, and
 // each kind's parse_aopt by name (actParsers: m_gact.c here, the 12 kinds
-// of increment 22 in aw_*.go). pedit, tunnel_key, ife, ct, gate and bpf
-// are refused by name until increment 23; an unknown name is
-// get_action_kind's fallback to gact's parser, with the name kept as
-// TCA_ACT_KIND (W114).
+// of increment 22 and increment 23's pedit in aw_*.go). tunnel_key, ife,
+// ct, gate and bpf are refused by name until increment 23 ports them; an
+// unknown name is get_action_kind's fallback to gact's parser, with the
+// name kept as TCA_ACT_KIND (W114).
 
 // actParser is an action_util's parse_aopt(a, &argc, &argv, tca_id, n):
 // args starts at the kind word (for gact, possibly a control word); it
@@ -43,6 +43,7 @@ var actParsers = map[string]actParser{
 	xtcpnl.TcActKindMpls:     (*runner).parseMpls,
 	xtcpnl.TcActKindSimple:   (*runner).parseSimple,
 	xtcpnl.TcActKindBpf:      (*runner).parseBpf,
+	xtcpnl.TcActKindPedit:    (*runner).parsePedit,
 }
 
 // tcCookieMax is TC_COOKIE_MAX_SIZE.
