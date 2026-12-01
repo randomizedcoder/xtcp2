@@ -476,7 +476,10 @@ case "$ATTACKER_TIER" in
 esac
 
 # Pre-warm the attack tool so the scenario's docker exec is deterministic.
-docker exec rt-attacker bash -c 'apt-get update -qq && apt-get install -y -qq curl'
+# The update retries the same transient-mirror corruption the host side does
+# (common.sh apt_update): the fresh container's empty lists turn one flaky
+# fetch into "Unable to locate package curl" for the rest of the run.
+docker exec rt-attacker bash -c 'for i in 1 2 3; do apt-get update -qq && break; sleep 10; done; apt-get install -y -qq curl'
 
 docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
 echo "victim: MODE=$MODE AUTH=$AUTH CAPS=$CAPS ATTACKER=$ATTACKER_TIER DEST=$DEST ENRICH=$ENRICH"
