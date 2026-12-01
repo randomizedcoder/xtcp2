@@ -681,6 +681,11 @@ func (r *runner) readProp(dev, prop string) (int64, bool) {
 // and return 2 on an error), or, on the kernel socket, to GOTC_WRITE_OUT.
 func (r *runner) sendWrite(w *xtcpnl.TcWrite) error {
 	req, err := xtcpnl.BuildTcWriteRequest(w, r.nextSeq())
+	return r.deliverWrite(req, err)
+}
+
+// deliverWrite is sendWrite after the build: req, or the build's error.
+func (r *runner) deliverWrite(req []byte, err error) error {
 	if err != nil {
 		return fmt.Errorf("%w: a request tc would truncate or cannot be laid out: %w", errNotImplemented, err)
 	}

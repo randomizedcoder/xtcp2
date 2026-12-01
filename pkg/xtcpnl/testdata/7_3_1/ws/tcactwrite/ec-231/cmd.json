@@ -1,0 +1,110 @@
+{
+ "axes": {
+  "fix": "w179",
+  "json": "0",
+  "words": "actions delete action gact index 1 action gact index 2 action gact index 3 action gact index 4 action gact index 5 action gact index 6 action gact index 7 action gact index 8 action gact index 9 action gact index 10 action gact index 11 action gact index 12 action gact index 13 action gact index 14 action gact index 15 action gact index 16 action gact index 17 action gact index 18 action gact index 19 action gact index 20 action gact index 21 action gact index 22 action gact index 23 action gact index 24 action gact index 25 action gact index 26 action gact index 27 action gact index 28 action gact index 29 action gact index 30 action gact index 31 action gact index 32 action gact index 33"
+ },
+ "cmd": "tc actions delete action gact index 1 action gact index 2 action gact index 3 action gact index 4 action gact index 5 action gact index 6 action gact index 7 action gact index 8 action gact index 9 action gact index 10 action gact index 11 action gact index 12 action gact index 13 action gact index 14 action gact index 15 action gact index 16 action gact index 17 action gact index 18 action gact index 19 action gact index 20 action gact index 21 action gact index 22 action gact index 23 action gact index 24 action gact index 25 action gact index 26 action gact index 27 action gact index 28 action gact index 29 action gact index 30 action gact index 31 action gact index 32 action gact index 33",
+ "desc": "boundary: opt=plain cmd=w179:actions_delete_action_gact_index_1_action_gact_index_2_action_gact_index_3_action_gact_index_4_action_gact_index_5_action_gact_index_6_action_gact_index_7_action_gact_index_8_action_gact_index_9_action_gact_index_10_action_gact_index_11_action_gact_index_12_action_gact_index_13_action_gact_index_14_action_gact_index_15_action_gact_index_16_action_gact_index_17_action_gact_index_18_action_gact_index_19_action_gact_index_20_action_gact_index_21_action_gact_index_22_action_gact_index_23_action_gact_index_24_action_gact_index_25_action_gact_index_26_action_gact_index_27_action_gact_index_28_action_gact_index_29_action_gact_index_30_action_gact_index_31_action_gact_index_32_action_gact_index_33",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "tcactwrite/ec-231",
+ "modules": [
+  "sch_htb",
+  "sch_ingress",
+  "cls_basic",
+  "cls_cgroup",
+  "cls_flow",
+  "cls_fw",
+  "cls_matchall",
+  "cls_route",
+  "cls_u32",
+  "act_gact",
+  "act_police",
+  "act_mirred",
+  "act_skbedit",
+  "act_vlan",
+  "act_csum",
+  "act_nat",
+  "act_simple",
+  "act_connmark",
+  "act_ctinfo",
+  "act_sample",
+  "act_skbmod",
+  "act_mpls",
+  "act_pedit",
+  "act_tunnel_key",
+  "act_ife",
+  "act_ct",
+  "act_gate",
+  "act_bpf"
+ ],
+ "pre": [
+  "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+  "tc qdisc add dev d0 clsact",
+  "tc qdisc add dev d1 root handle 1: htb",
+  "tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit",
+  "tc class add dev d1 parent 1: classid 1:2 htb rate 1mbit",
+  "tc qdisc add dev d1 ingress_block 10 clsact",
+  "tc actions add action gact pass index 1 action gact pass index 2 action gact pass index 3 action gact pass index 4 action gact pass index 5 action gact pass index 6 action gact pass index 7 action gact pass index 8 action gact pass index 9 action gact pass index 10 action gact pass index 11 action gact pass index 12 action gact pass index 13 action gact pass index 14 action gact pass index 15 action gact pass index 16 action gact pass index 17 action gact pass index 18 action gact pass index 19 action gact pass index 20 action gact pass index 21 action gact pass index 22 action gact pass index 23 action gact pass index 24 action gact pass index 25 action gact pass index 26 action gact pass index 27 action gact pass index 28 action gact pass index 29 action gact pass index 30 action gact pass index 31 action gact pass index 32",
+  "tc actions add action gact pass index 33"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "tc actions ls action gact",
+   "name": "dump"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d0 clsact",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d1 root handle 1: htb",
+    "rc": 0
+   },
+   {
+    "cmd": "tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit",
+    "rc": 0
+   },
+   {
+    "cmd": "tc class add dev d1 parent 1: classid 1:2 htb rate 1mbit",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d1 ingress_block 10 clsact",
+    "rc": 0
+   },
+   {
+    "cmd": "tc actions add action gact pass index 1 action gact pass index 2 action gact pass index 3 action gact pass index 4 action gact pass index 5 action gact pass index 6 action gact pass index 7 action gact pass index 8 action gact pass index 9 action gact pass index 10 action gact pass index 11 action gact pass index 12 action gact pass index 13 action gact pass index 14 action gact pass index 15 action gact pass index 16 action gact pass index 17 action gact pass index 18 action gact pass index 19 action gact pass index 20 action gact pass index 21 action gact pass index 22 action gact pass index 23 action gact pass index 24 action gact pass index 25 action gact pass index 26 action gact pass index 27 action gact pass index 28 action gact pass index 29 action gact pass index 30 action gact pass index 31 action gact pass index 32",
+    "rc": 0
+   },
+   {
+    "cmd": "tc actions add action gact pass index 33",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}

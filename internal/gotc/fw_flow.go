@@ -42,9 +42,11 @@ func (r *runner) flowExplain() {
 
 // flowParseKeys is flow_parse_keys: comma-separated keys, each the first
 // flow_keys entry (fkind.go's flowKeys) it is a prefix of, so "p" is
-// proto; nkeys counts duplicates (W107).
-func (r *runner) flowParseKeys(arg string) (keys, nkeys uint32, ok bool) {
-	for s := range strings.SplitSeq(arg, ",") {
+// proto; nkeys counts duplicates (W107). Each comma reached is written to
+// NUL before its key is matched, and stays so in argv's memory (W189).
+func (r *runner) flowParseKeys(words []string) (keys, nkeys uint32, ok bool) {
+	for s := range strings.SplitSeq(words[0], ",") {
+		r.mem.nulEach(words, ',', 1+int(nkeys))
 		i := 0
 		for i < len(flowKeys) && !matches(s, flowKeys[i]) {
 			i++
@@ -175,7 +177,7 @@ func (r *runner) flowWord(m *fmod, f *flowState, args []string) (rest []string, 
 			return nil, false, err
 		}
 		var ok bool
-		if f.keys, f.nkeys, ok = r.flowParseKeys(args[0]); !ok {
+		if f.keys, f.nkeys, ok = r.flowParseKeys(args); !ok {
 			return nil, false, errKindParse
 		}
 		m.ops.u32(fwBound, xtcpnl.TcaFlowKeys, f.keys)
@@ -241,7 +243,11 @@ func (r *runner) flowTail(m *fmod, args []string) ([]string, bool, error) {
 	a := args[0]
 	switch {
 	case matches(a, "police"):
-		return nil, false, r.policeArm(args, xtcpnl.TcFKindFlow)
+		rest, err := r.policeArm(m, args, xtcpnl.TcaFlowPolice)
+		if err != nil {
+			return nil, false, err
+		}
+		return rest, false, nil
 	case matches(a, wordAction):
 		v, err := r.nextArg(args)
 		if err != nil {

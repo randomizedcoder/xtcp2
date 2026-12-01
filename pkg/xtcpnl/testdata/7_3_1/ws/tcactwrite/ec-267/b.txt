@@ -1,0 +1,2 @@
+actions add action gact drop index 1
+actions add action police rate 1mbit burst 10k index 1

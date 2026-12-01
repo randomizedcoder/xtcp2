@@ -61,13 +61,14 @@ func (r *runner) doBatch(name string, stdin io.Reader, force bool) error {
 		if !ok {
 			break
 		}
-		argv, err := r.makeargs(line)
+		argv, offs, nuls, err := r.makeargs(line)
 		if err != nil {
 			return err
 		}
 		if len(argv) == 0 {
 			continue // a blank line
 		}
+		r.mem = r.lineMem.args(argv, offs, nuls)
 		if err := r.doCmd(argv[0], argv[1:]); err != nil {
 			var ret retCode
 			if !errors.As(err, &ret) {
@@ -106,6 +107,10 @@ func (r *runner) getcmdline(br *bufio.Reader, lineno *int) (string, bool) {
 		return "", false
 	}
 	*lineno++
+	r.lineMem.load(line)
+	if i := commentAt(line); i >= 0 {
+		r.lineMem.cut(i)
+	}
 	line = cstr(line)
 	if i := strings.IndexByte(line, '#'); i >= 0 {
 		line = line[:i]
@@ -126,16 +131,17 @@ func (r *runner) getcmdline(br *bufio.Reader, lineno *int) (string, bool) {
 			line1 = line1[:j]
 		}
 		line = line[:i] + line1
+		r.lineMem.joined(line)
 	}
 	return line, true
 }
 
 // makeargs is lib/utils.c makeargs: words split on " \t\r\n"; a word that
 // begins with a quote runs to the next same quote, which ends it even with
-// no space after. An unterminated quote and a 512th word exit 1.
-func (r *runner) makeargs(line string) ([]string, error) {
+// no space after. An unterminated quote and a 512th word exit 1. offs are
+// the words' offsets in line, nuls where makeargs wrote a NUL.
+func (r *runner) makeargs(line string) (argv []string, offs, nuls []int, err error) {
 	const ws = " \t\r\n"
-	var argv []string
 	cp := 0
 	for cp < len(line) {
 		for cp < len(line) && strings.IndexByte(ws, line[cp]) >= 0 {
@@ -146,27 +152,28 @@ func (r *runner) makeargs(line string) ([]string, error) {
 		}
 		if len(argv) >= maxArgs-1 {
 			r.errf("Too many arguments to command\n")
-			return nil, exitCode(1)
+			return nil, nil, nil, exitCode(1)
 		}
 		if q := line[cp]; q == '\'' || q == '"' {
 			cp++
 			j := strings.IndexByte(line[cp:], q)
 			if j < 0 {
 				r.errf("Unterminated quoted string\n")
-				return nil, exitCode(1)
+				return nil, nil, nil, exitCode(1)
 			}
-			argv = append(argv, line[cp:cp+j])
+			argv, offs = append(argv, line[cp:cp+j]), append(offs, cp)
 			cp += j
 		} else {
 			j := strings.IndexAny(line[cp:], ws)
 			if j < 0 {
-				argv = append(argv, line[cp:])
+				argv, offs = append(argv, line[cp:]), append(offs, cp)
 				break
 			}
-			argv = append(argv, line[cp:cp+j])
+			argv, offs = append(argv, line[cp:cp+j]), append(offs, cp)
 			cp += j
 		}
+		nuls = append(nuls, cp)
 		cp++ // *cp++ = 0: the separator or closing quote
 	}
-	return argv, nil
+	return argv, offs, nuls, nil
 }

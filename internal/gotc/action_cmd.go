@@ -9,7 +9,8 @@ import (
 
 // tc/m_action.c do_action, tc_action_gd (get), tc_act_list_or_flush
 // (list), print_action and act_usage (iproute2 v7.2.0). The writes (add,
-// change, replace, delete and flush) are refused.
+// change, replace, delete and flush) are awrite.go's, behind gotc_write;
+// without it they are refused (awrite_off.go).
 
 // actUsageText is act_usage's text.
 const actUsageText = "usage: tc actions <ACTSPECOP>*\n" +
@@ -43,16 +44,33 @@ func actKindArg(s string) string {
 	return s
 }
 
-// doAction is do_action: each sub-command in turn. A get that fails to
-// talk returns 1 with its words unconsumed, so the loop meets the word
-// after "get" as a command (AC8); list returns whatever follows the kind
-// unread (AC7).
+// doAction is do_action: each sub-command in turn. A get or delete that
+// fails to talk returns 1 with its words unconsumed, so the loop meets the
+// word after "get" or "delete" as a command (AC8, W187); list and flush
+// return whatever follows the kind unread (AC7). An add's words after its
+// actions are the next command (W176).
 func (r *runner) doAction(args []string) error {
 	for len(args) > 0 {
 		w := args[0]
 		switch {
-		case matches(w, "add"), matches(w, "change"), matches(w, "replace"), matches(w, "delete"):
-			return fmt.Errorf("%w: tc actions %s", errNotImplemented, w)
+		case matches(w, "add"):
+			rest, err := r.actionModify(unix.NLM_F_EXCL|unix.NLM_F_CREATE, args)
+			if err != nil {
+				return err
+			}
+			args = rest
+		case matches(w, "change"), matches(w, "replace"):
+			rest, err := r.actionModify(unix.NLM_F_CREATE|unix.NLM_F_REPLACE, args)
+			if err != nil {
+				return err
+			}
+			args = rest
+		case matches(w, "delete"):
+			rest, err := r.actionDelete(args)
+			if err != nil {
+				return err
+			}
+			args = rest
 		case matches(w, "get"):
 			rest, ret, err := r.actionGet(args[1:])
 			if err != nil {
@@ -68,7 +86,7 @@ func (r *runner) doAction(args []string) error {
 			}
 			return r.actList(args[2:])
 		case matches(w, "flush"):
-			return fmt.Errorf("%w: tc actions %s", errNotImplemented, w)
+			return r.actionFlush(args)
 		case matches(w, helpWord):
 			return r.actUsage()
 		default:
@@ -84,11 +102,43 @@ func (r *runner) doAction(args []string) error {
 // (AC9). On success the words are consumed (rest is empty); on a failed
 // talk or print it returns 1 and args as given.
 func (r *runner) actionGet(args []string) (rest []string, ret int, err error) {
+	acts, ret, err := r.actGDRefs(args, "get")
+	if err != nil || ret < 0 {
+		return nil, ret, err
+	}
+	req, berr := xtcpnl.BuildTcActionGet(acts, r.nextSeq())
+	m, ok, err := r.talkAnswer(req, berr)
+	if err != nil {
+		return nil, 0, err
+	}
+	if !ok {
+		r.errf("We have an error talking to the kernel\n")
+		return args, 1, nil
+	}
+	r.o.newJSONObj()
+	rc, err := r.printAction(m)
+	if err != nil {
+		return nil, 0, err
+	}
+	if rc < 0 {
+		r.errf("Dump terminated\n")
+		r.o.deleteJSONObj()
+		return args, 1, nil
+	}
+	r.o.deleteJSONObj()
+	return nil, 0, nil
+}
+
+// actGDRefs is tc_action_gd's loop, the same for a get and a delete: it
+// skips the word after the verb whatever it is (AC9), then reads `[action]
+// KIND index N` until the words run out. ret -1 is its return -1, after its
+// message. A request past MAX_MSG, which tc truncates and sends (AC38), is
+// refused.
+func (r *runner) actGDRefs(args []string, verb string) (acts []xtcpnl.TcActRef, ret int, err error) {
 	g := args
 	if len(g) > 0 {
 		g = g[1:]
 	}
-	var acts []xtcpnl.TcActRef
 	for len(g) > 0 {
 		switch g[0] {
 		case wordAction:
@@ -120,31 +170,11 @@ func (r *runner) actionGet(args []string) (rest []string, ret int, err error) {
 		acts = append(acts, xtcpnl.TcActRef{Kind: k, Index: i})
 	}
 	if n := xtcpnl.TcActGetLen(acts); n > xtcpnl.TcActMaxMsgCst {
-		return nil, 0, fmt.Errorf("%w: tc actions get of %d actions is %d bytes, past tc's MAX_MSG of %d: "+
+		return nil, 0, fmt.Errorf("%w: tc actions %s of %d actions is %d bytes, past tc's MAX_MSG of %d: "+
 			"tc ignores addattr_l's failures and sends what fit (AC38)",
-			errNotImplemented, len(acts), n, xtcpnl.TcActMaxMsgCst)
+			errNotImplemented, verb, len(acts), n, xtcpnl.TcActMaxMsgCst)
 	}
-	req, berr := xtcpnl.BuildTcActionGet(acts, r.nextSeq())
-	m, ok, err := r.talkAnswer(req, berr)
-	if err != nil {
-		return nil, 0, err
-	}
-	if !ok {
-		r.errf("We have an error talking to the kernel\n")
-		return args, 1, nil
-	}
-	r.o.newJSONObj()
-	rc, err := r.printAction(m)
-	if err != nil {
-		return nil, 0, err
-	}
-	if rc < 0 {
-		r.errf("Dump terminated\n")
-		r.o.deleteJSONObj()
-		return args, 1, nil
-	}
-	r.o.deleteJSONObj()
-	return nil, 0, nil
+	return acts, 0, nil
 }
 
 // actList is tc_act_list_or_flush(RTM_GETACTION) on the words after the
@@ -152,22 +182,9 @@ func (r *runner) actionGet(args []string) (rest []string, ret int, err error) {
 // returns 0 (AC6); only `since` is read after the kind (AC7), and it
 // sends TCA_ROOT_TIME_DELTA only when non-zero.
 func (r *runner) actList(args []string) error {
-	k := actKindArg(args[0])
-	if !linkedActKinds[k] {
-		r.errf("bad action %s\n", k)
-		return nil
-	}
-	args = args[1:]
-	var since uint32
-	if len(args) > 0 && args[0] == "since" {
-		if len(args) < 2 {
-			return r.incomplete()
-		}
-		v, ok := getU32(args[1], 0)
-		if !ok {
-			return r.invarg("dump time \"since\" is invalid", args[1])
-		}
-		since = v
+	k, since, ok, err := r.actListArgs(args)
+	if err != nil || !ok {
+		return err
 	}
 	req, berr := xtcpnl.BuildTcActionDump(k, r.brief > 0, since, since != 0, r.nextSeq())
 	r.o.newJSONObj()
@@ -191,6 +208,29 @@ func (r *runner) actList(args []string) error {
 		return retCode(-1)
 	}
 	return nil
+}
+
+// actListArgs is tc_act_list_or_flush's words, the same for a list and a
+// flush: the kind, then only `since` (AC7). ok false is "bad action" for a
+// kind tc does not link, which returns 0 with nothing sent (AC6).
+func (r *runner) actListArgs(args []string) (kind string, since uint32, ok bool, err error) {
+	k := actKindArg(args[0])
+	if !linkedActKinds[k] {
+		r.errf("bad action %s\n", k)
+		return "", 0, false, nil
+	}
+	args = args[1:]
+	if len(args) > 0 && args[0] == "since" {
+		if len(args) < 2 {
+			return "", 0, false, r.incomplete()
+		}
+		v, ok := getU32(args[1], 0)
+		if !ok {
+			return "", 0, false, r.invarg("dump time \"since\" is invalid", args[1])
+		}
+		since = v
+	}
+	return k, since, true, nil
 }
 
 // printAction is print_action: "total acts" from TCA_ROOT_COUNT, read

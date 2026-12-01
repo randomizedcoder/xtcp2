@@ -30,6 +30,10 @@ const fwBound = 4096
 // addattr_l's maxlen counts before the attributes.
 const tcReqHdr = xtcpnl.NlMsgHdrSizeCst + xtcpnl.TcMsgSizeCst
 
+// tcaReqHdr is sizeof(struct nlmsghdr) + sizeof(struct tcamsg): what it
+// counts in a `tc actions` request.
+const tcaReqHdr = xtcpnl.NlMsgHdrSizeCst + xtcpnl.TcaMsgSizeCst
+
 // ethPAllBE is htons(ETH_P_ALL), the protocol an add or replace sends when
 // none is given.
 var ethPAllBE = bits.ReverseBytes16(unix.ETH_P_ALL)
@@ -74,6 +78,9 @@ type fmod struct {
 	rest   []string
 	ops    fops
 	handle string // fhandle; "" with hasHandle false is NULL
+	// standalone is a `tc actions` request, which parse_action writes into
+	// with no filter around it.
+	standalone bool
 }
 
 // filterModify is tc_filter_modify.
@@ -240,6 +247,18 @@ type fop struct {
 // ended keeps addattr_nest's rta_len of 4, as tc leaves it.
 type fops struct {
 	ops []fop
+	// hdr is what addattr_l's maxlen counts before the attributes: 0 is a
+	// filter's nlmsghdr and tcmsg (tcReqHdr), and a standalone action's is
+	// nlmsghdr and tcamsg (tcaReqHdr).
+	hdr int
+}
+
+// reqHdr is f.hdr, or tcReqHdr when unset.
+func (f *fops) reqHdr() int {
+	if f.hdr == 0 {
+		return tcReqHdr
+	}
+	return f.hdr
 }
 
 // put is addattr_l(n, maxlen, t, b, len(b)).
@@ -286,7 +305,7 @@ func (f *fops) replay(ab *xtcpnl.AttrBuilder) error {
 			continue
 		case fopRaw:
 			// addraw_l's own test and message: NLMSG_ALIGN(len) past maxlen.
-			if tcReqHdr+ab.Len()+len(o.b)+xtcpnl.FourByteAlignPadding(len(o.b)) > o.maxlen {
+			if f.reqHdr()+ab.Len()+len(o.b)+xtcpnl.FourByteAlignPadding(len(o.b)) > o.maxlen {
 				return fmt.Errorf("%w of %d", errAddrawBound, o.maxlen)
 			}
 			if err := ab.PutRaw(o.b); err != nil {
@@ -296,7 +315,7 @@ func (f *fops) replay(ab *xtcpnl.AttrBuilder) error {
 		case fopPut, fopBegin:
 		}
 		alen := xtcpnl.RTAttrSizeCst + len(o.b)
-		if tcReqHdr+ab.Len()+alen+xtcpnl.FourByteAlignPadding(alen) > o.maxlen {
+		if f.reqHdr()+ab.Len()+alen+xtcpnl.FourByteAlignPadding(alen) > o.maxlen {
 			return fmt.Errorf("%w of %d", errAddattrBound, o.maxlen)
 		}
 		if o.kind == fopBegin {

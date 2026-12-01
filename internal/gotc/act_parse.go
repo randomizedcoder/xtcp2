@@ -11,12 +11,38 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// The filter side of tc's actions at iproute2 v7.2.0: m_action.c
-// parse_action (each action's prio nest, kind, options, cookie, hw_stats
-// and flags), tc_util.c action_a2n and parse_action_control, and m_gact.c
-// parse_gact. Every other action kind is refused by name until the
-// actions increment; an unknown name is get_action_kind's fallback to
-// gact's parser, with the name kept as TCA_ACT_KIND (W114).
+// tc's action parsing at iproute2 v7.2.0, for filters and `tc actions`:
+// m_action.c parse_action (each action's prio nest, kind, options, cookie,
+// hw_stats and flags), tc_util.c action_a2n and parse_action_control, and
+// each kind's parse_aopt by name (actParsers: m_gact.c here, the 12 kinds
+// of increment 22 in aw_*.go). pedit, tunnel_key, ife, ct, gate and bpf
+// are refused by name until increment 23; an unknown name is
+// get_action_kind's fallback to gact's parser, with the name kept as
+// TCA_ACT_KIND (W114).
+
+// actParser is an action_util's parse_aopt(a, &argc, &argv, tca_id, n):
+// args starts at the kind word (for gact, possibly a control word); it
+// records its options nest, of type tcaID, in ops and returns the words
+// after it. ok false is its -1, after which parse_action prints "bad
+// action parsing"; a non-nil error is an exit, or a refusal.
+type actParser func(r *runner, ops *fops, args []string, tcaID uint16) (rest []string, ok bool, err error)
+
+// actParsers are the parse_aopts gotc clones, by action_util id.
+var actParsers = map[string]actParser{
+	xtcpnl.TcActKindGact:     (*runner).parseGact,
+	xtcpnl.TcActKindPolice:   (*runner).parsePoliceAct,
+	xtcpnl.TcActKindMirred:   (*runner).parseMirred,
+	xtcpnl.TcActKindSkbedit:  (*runner).parseSkbedit,
+	xtcpnl.TcActKindVlan:     (*runner).parseVlan,
+	xtcpnl.TcActKindCsum:     (*runner).parseCsum,
+	xtcpnl.TcActKindNat:      (*runner).parseNat,
+	xtcpnl.TcActKindConnmark: (*runner).parseConnmark,
+	xtcpnl.TcActKindCtinfo:   (*runner).parseCtinfo,
+	xtcpnl.TcActKindSample:   (*runner).parseSample,
+	xtcpnl.TcActKindSkbmod:   (*runner).parseSkbmod,
+	xtcpnl.TcActKindMpls:     (*runner).parseMpls,
+	xtcpnl.TcActKindSimple:   (*runner).parseSimple,
+}
 
 // tcCookieMax is TC_COOKIE_MAX_SIZE.
 const tcCookieMax = 16
@@ -41,9 +67,9 @@ func actionA2N(arg string) (int32, bool) {
 		a string
 		n int32
 	}{
-		{"continue", tcActUnspec}, {wordDrop, tcActShot}, {"shot", tcActShot}, {"pass", tcActOK},
-		{"ok", tcActOK}, {"reclassify", tcActReclassify}, {"pipe", tcActPipe},
-		{"goto", tcActGotoChain}, {"jump", tcActJump}, {"trap", tcActTrap},
+		{wordContinue, tcActUnspec}, {wordDrop, tcActShot}, {"shot", tcActShot}, {wordPass, tcActOK},
+		{"ok", tcActOK}, {wordReclassify, tcActReclassify}, {wordPipe, tcActPipe},
+		{wordGoto, tcActGotoChain}, {"jump", tcActJump}, {"trap", tcActTrap},
 	} {
 		if matches(arg, c.a) {
 			return c.n, true
@@ -56,12 +82,40 @@ func actionA2N(arg string) (int32, bool) {
 // control word, with goto's "chain N" and jump's count, and the step past
 // it. ok false is its -1, after its message.
 func (r *runner) parseActionControl(args []string) (rest []string, result int32, ok bool, err error) {
+	return r.parseActionControlNum(args, false)
+}
+
+// parseActionControlNum is parse_action_control with allow_num: with it, a
+// whole decimal is a control too (police's conform-exceed).
+func (r *runner) parseActionControlNum(args []string, allowNum bool) (rest []string, result int32, ok bool, err error) {
+	return r.parseActionControlMiss(args, allowNum, false)
+}
+
+// parseActionControlDflt is parse_action_control_dflt(…, allow_num false,
+// dflt): a word that is no control is silently dflt with args unmoved, as
+// is a bad goto chain or jump count, after its message.
+func (r *runner) parseActionControlDflt(args []string, dflt int32) (rest []string, result int32, err error) {
+	rest, result, ok, err := r.parseActionControlMiss(args, false, true)
+	if err != nil {
+		return nil, 0, err
+	}
+	if !ok {
+		return args, dflt, nil
+	}
+	return rest, result, nil
+}
+
+// parseActionControlMiss is __parse_action_control: ignoreMiss leaves a
+// word that is no control unremarked.
+func (r *runner) parseActionControlMiss(args []string, allowNum, ignoreMiss bool) (rest []string, result int32, ok bool, err error) {
 	if len(args) == 0 {
 		return nil, 0, false, nil
 	}
-	result, found := actionA2N(args[0])
+	result, found := actionA2NNum(args[0], allowNum)
 	if !found {
-		r.errf("Bad action type %s\n", args[0])
+		if !ignoreMiss {
+			r.errf("Bad action type %s\n", args[0])
+		}
 		return nil, 0, false, nil
 	}
 	switch result {
@@ -178,8 +232,16 @@ func (r *runner) parseOneAction(m *fmod, args []string, prio int, ck *actionCook
 	if _, isCtl := actionA2N(args[0]); !isCtl {
 		k = truncKind(args[0])
 	}
-	if k != xtcpnl.TcActKindGact && linkedActKinds[k] {
-		return nil, false, fmt.Errorf("%w: tc filter action kind %s", errNotImplemented, k)
+	parse, ok := actParsers[k]
+	if !ok {
+		if linkedActKinds[k] {
+			where := "filter"
+			if m.standalone {
+				where = "actions"
+			}
+			return nil, false, fmt.Errorf("%w: tc %s action kind %s", errNotImplemented, where, k)
+		}
+		parse = (*runner).parseGact // get_action_kind's fallback (W114)
 	}
 	if prio > math.MaxUint16 {
 		return nil, false, fmt.Errorf("%w: action prio %d past a u16 attribute type", errNotImplemented, prio)
@@ -187,7 +249,7 @@ func (r *runner) parseOneAction(m *fmod, args []string, prio int, ck *actionCook
 	nest := m.ops.begin(maxMsg, uint16(prio))
 	m.ops.str(maxMsg, xtcpnl.TcaActKind, k)
 	kindAt := args
-	args, ok, err = r.parseGact(m, args, xtcpnl.TcaActOptions|unix.NLA_F_NESTED)
+	args, ok, err = parse(r, &m.ops, args, xtcpnl.TcaActOptions|unix.NLA_F_NESTED)
 	if err != nil {
 		return nil, false, err
 	}
@@ -296,7 +358,7 @@ func (r *runner) gactUsage() error {
 // parseGact is m_gact.c parse_gact: args starts at the kind word (a
 // control word, "gact", or the unknown name gact stands in for). ok false
 // is its -1.
-func (r *runner) parseGact(m *fmod, args []string, tcaID uint16) (rest []string, ok bool, err error) {
+func (r *runner) parseGact(ops *fops, args []string, tcaID uint16) (rest []string, ok bool, err error) {
 	var p xtcpnl.TcGact
 	var pp xtcpnl.TcGactP
 	rd := false
@@ -346,12 +408,12 @@ func (r *runner) parseGact(m *fmod, args []string, tcaID uint16) (rest []string,
 			return nil, false, r.gactUsage()
 		}
 	}
-	nest := m.ops.begin(maxMsg, tcaID)
-	m.ops.put(maxMsg, xtcpnl.TcaGactParms, p.Append(nil))
+	nest := ops.begin(maxMsg, tcaID)
+	ops.put(maxMsg, xtcpnl.TcaGactParms, p.Append(nil))
 	if rd {
-		m.ops.put(maxMsg, xtcpnl.TcaGactProb, pp.Append(nil))
+		ops.put(maxMsg, xtcpnl.TcaGactProb, pp.Append(nil))
 	}
-	m.ops.end(nest)
+	ops.end(nest)
 	return args, true, nil
 }
 

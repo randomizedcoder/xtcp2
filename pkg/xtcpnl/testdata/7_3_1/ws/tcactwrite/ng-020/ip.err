@@ -1,0 +1,4 @@
+Invalid "jump count" (1/pass)
+bad action parsing
+parse_action: bad value (10:police)!
+Illegal "action"

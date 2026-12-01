@@ -222,6 +222,18 @@ W2A="$(tcp_write_err)"
 sleep 18
 DARK2="$(catcher_delta_6s)"
 W2B="$(tcp_write_err)"
+# Widen the error window before settling for a verdict: cycle 1's error
+# burst can leave the queue worker in a full-jitter BACKOFF window, where
+# no write is ATTEMPTED so nothing errors — poll for the counter while the
+# poison is still active (measured race: matrix run 20261130T064858, cycle 2
+# flat at 9->9 over the fixed 18 s window, dark the whole time, healed on
+# de-poison — every verdict criterion held; the solo re-run errored 11->13
+# in-window).
+for _ in $(seq 1 10); do
+  [ "$(tcp_write_err)" -gt "${W2A:-0}" ] && break
+  sleep 6
+done
+W2B="$(tcp_write_err)"
 P2A="$(polls_issued)"
 sleep 8
 P2B="$(polls_issued)"
@@ -234,6 +246,12 @@ if [ "${W2B:-0}" -gt "${W2A:-0}" ] && [ "$DARK2" -le 10 ]; then
   ok "cycle 2: the same poison stalls delivery again and errors again (Write/error $W2A->$W2B, catcher $DARK2 lines/6s)"
 elif [ "${W2B:-0}" -gt "${W2A:-0}" ]; then
   ok "cycle 2: the second stall errors and self-heals again (Write/error $W2A->$W2B, catcher $DARK2 lines/6s — the broadcast-ARP race, cycle-1 shape B)"
+elif [ "${P2B:-0}" -gt "${P2A:-0}" ]; then
+  # The backoff shape: polls kept issuing and (asserted next) delivery
+  # heals on de-poison with no restart — the #345 freeze cannot do either,
+  # so a flat Write/error here is the bounded backoff window, not a silent
+  # blind: no write was attempted, so nothing errored.
+  ok "cycle 2: the backoff shape — Write/error flat at $W2A (no write attempted: cycle 1's errors put the queue worker in full-jitter backoff), stall still bounded (polls $P2A->$P2B, de-poison heals next)"
 else
   not_ok "cycle 2: no new Write errors during the second stall — see evidence"
 fi

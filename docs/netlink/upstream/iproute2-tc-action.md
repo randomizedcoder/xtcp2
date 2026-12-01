@@ -1,7 +1,10 @@
 # iproute2 `tc actions` and action printers: totals that aren't totals, JSON that drops or doubles keys, spacing by kind, and reads tc never checked
 
-**Status (2026-11-24, increment 12; extended 2026-11-25, increment 13):**
+**Status (2026-11-24, increment 12; extended 2026-11-25, increment 13; extended 2026-11-30, increment 22):**
 
+- **The write side** of these twelve kinds and m_action.c is
+  [iproute2-tc-action-write.md](iproute2-tc-action-write.md) (W156–W215, K63–K76). Increment 22 extends AC6, AC7,
+  AC33, AC34 (a correction) and AC70 and K8 below, each marked "Extended in increment 22".
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
 - **Source:**
@@ -171,8 +174,14 @@
 
 - **AC6:** `tc_act_list_or_flush` prints `bad action %s` for a kind it can't find and returns 0 (`goto bad_val` with
   `ret = 0`). `actions ls action nosuch` exits 0 (ec-004).
+  - **Extended in increment 22:** the flush takes the same path (W182 in
+    [iproute2-tc-action-write.md](iproute2-tc-action-write.md)): `actions flush action nosuch` prints `bad action
+    nosuch` and exits 0 (tcactwrite/ec-239). gotc copies it (22W).
 - **AC7:** `do_action` passes `argv + 2` to the list: the word after `list` is skipped whatever it is. After the
   kind, only `since` is read. `actions list foo gact bar` lists every gact (ec-056).
+  - **Extended in increment 22:** flush is passed `argv + 2` too (W181 in
+    [iproute2-tc-action-write.md](iproute2-tc-action-write.md)): `actions flush foo gact` flushes every gact
+    (tcactwrite/ec-238). gotc copies it (22W).
 - **AC8:** when `rtnl_talk` fails, `tc_action_gd` prints "We have an error talking to the kernel" and returns 1
   without updating `*argc_p`/`*argv_p`. 1 is not < 0, so `do_action` loops on the words it already passed, from
   `action`: `Command "action" is unknown, try "tc actions help".`, rc 255 (ng-004 for a missing index, ng-005 for a
@@ -189,6 +198,10 @@
 - **AC34:** `tc_action_gd` requires `index` after each kind, though it puts `TCA_ACT_INDEX` only when the index is
   non-zero and the kernel accepts a get without it. `get action gact` is `Error: no index specified action: gact`,
   rc 255 (ng-002).
+  - **Extended in increment 22:** **correction** (W178 in [iproute2-tc-action-write.md](iproute2-tc-action-write.md)).
+    The kernel doesn't answer a get or delete without TCA_ACT_INDEX: tcf_action_get_1 refuses it with `Invalid TC
+    action index value` (act_api.c:1770-1774, K70). tc reaches that with `delete action gact index 0`, which sends no
+    INDEX (tcactwrite/ng-085); its `index` check only stops a get or delete with no index word at all.
 - **AC38:** `tc_action_gd` builds into `MAX_MSG` (16384, tc_util.h:5) and never checks the return values of
   `addattr_nest`, `addattr_l` or `addattr32` (m_action.c:627, 676-679). Past the bound, `addattr_l` prints
   `addattr_l ERROR: message exceeded bound of 16384` and appends nothing (libnetlink.c:1380-1384). The loop goes
@@ -224,6 +237,11 @@ gotc refuses the writes, so these are from the source only.
   0bit burst 0b mtu 4Gb pkts_rate 1000 pkts_burst 10` (ec-015).
 - **AC33:** `act_parse_police` returns -1 with no message when both `rate` and `avrate` are given, so tc says only
   "bad action parsing" (V014, live).
+  - **Extended in increment 22:** confirmed on the write side by tcactwrite/ng-004 (`police rate 1mbit burst 10k avrate
+    1mbit index 1`): stderr is only `bad action parsing`, `parse_action: bad value (9:police)!` and `Illegal
+    "action"`, rc 255. The sweep listed it again as W188, which
+    [iproute2-tc-action-write.md](iproute2-tc-action-write.md) drops as a duplicate. The slash form's `foo/pass`
+    (W169) is the same silent -1. gotc now sends police (22W) and copies both.
 - **AC37:** `print_police` prints `"kind"` with `PRINT_JSON`; the text kind is the `" police 0x%x "` inside the
   options. A terse dump sends no options, so `-br` text has no kind at all: `action order 0: \t index 1` (ec-010),
   where the other kinds print theirs first (`mirred \t index 1`, ec-021). JSON has `"kind":"police"` (pw-010).
@@ -331,6 +349,10 @@ no NUL, a skbmod MAC of length 0 or over 21, and a tab of more than 1024 orders.
   the length; an empty one prints `allow`. JSON's `"mark"` is then a number or the string `"allow"` (pw-018).
 - **AC70:** on the write side, `parse_ife` reports what it parsed on stderr: `IFE type 0x%04X` for a given type and,
   at m_ife.c:179, `IFE type 0xED3E` when none was given, plus the MAC addresses. Seen in every ife pre step of 13C.
+  - **Extended in increment 22:** skbmod does the same (W199 in
+    [iproute2-tc-action-write.md](iproute2-tc-action-write.md)): every `set` writes `dst MAC address <…>`, `src MAC
+    address <…>` or `skbmod etype 0x…` to stderr (tcactwrite/ec-202–ec-204, ng-062). gotc copies skbmod's lines (22W);
+    ife stays refused until increment 23.
 
 ## AC54–AC58. ct
 
@@ -410,6 +432,10 @@ no NUL, a skbmod MAC of length 0 or over 21, and a tab of more than 1024 orders.
   So a get of 33 actions is answered with the first 32, with no error or extack. tc prints them, `action order 1:`
   to `32:`, and exits 0 (ec-066, pw-066). A gap stops the loop early too: orders 1, 2 and 4 are answered with 1
   and 2. That is from the code: tc numbers its orders without gaps.
+  - **Extended in increment 22:** a delete is parsed the same way (W179 in
+    [iproute2-tc-action-write.md](iproute2-tc-action-write.md)): 33 `action gact index N` pairs in one `tc actions
+    delete` delete the first 32, and the 33rd is kept with no error or extack, rc 0. tcactwrite/ec-231's readback
+    still lists index 33.
 - **K9:** `tunnel_key_dump` puts TOS and TTL only when non-zero (act_tunnel_key.c:762-766), so tc's `!= 0` tests
   never fail on a dump.
 - **K10:** `tcf_pedit_dump` puts PARMS_EX and KEYS_EX when any key is extended, otherwise PARMS
