@@ -772,9 +772,10 @@ func TestGotcBatchArgvNuls(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			replies := []Reply{links()}
-			for range 6 {
-				replies = append(replies, rep(ack()))
+			replies := make([]Reply, 7)
+			replies[0] = links()
+			for i := 1; i < len(replies); i++ {
+				replies[i] = rep(ack())
 			}
 			src := &fakeSource{replies: replies}
 			var out, errb bytes.Buffer
