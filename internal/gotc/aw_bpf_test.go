@@ -43,7 +43,8 @@ type bwCase struct {
 // runBwCases runs a table.
 func runBwCases(t *testing.T, cases []bwCase) {
 	t.Helper()
-	for _, tc := range cases {
+	for i := range cases {
+		tc := &cases[i]
 		t.Run(tc.description, func(t *testing.T) {
 			var got result
 			var reqs [][]byte
