@@ -406,45 +406,52 @@ func TestLlAddrA2N(t *testing.T) {
 		expected    struct {
 			addr   [6]byte
 			shown  string
+			cut    int
 			ok     bool
 			stderr string
 		}
 	}{
-		{"positive: six groups", "02:00:00:00:00:01", exp6([6]byte{2, 0, 0, 0, 0, 1}, "02", true, "")},
-		{"negative: a group past 255", "100:00", exp6([6]byte{}, "100", false, "\"100\" is invalid lladdr.\n")},
-		{"negative: a group that is no hex is printed cut at its colon", "aa:zz:cc", exp6([6]byte{0xaa}, "aa", false, "\"zz\" is invalid lladdr.\n")},
-		{"negative: -1 is negative as an int", "-1", exp6([6]byte{}, "-1", false, "\"-1\" is invalid lladdr.\n")},
-		{"boundary: one group zero-pads", "aa", exp6([6]byte{0xaa}, "aa", true, "")},
-		{"boundary: eight groups keep the first six", "1:2:3:4:5:6:7:8", exp6([6]byte{1, 2, 3, 4, 5, 6}, "1", true, "")},
-		{"corner: a dot is an IPv4 address in the first four", "1.2.3.4", exp6([6]byte{1, 2, 3, 4}, "1.2.3.4", true, "")},
-		{"corner: an empty group", "aa::bb", exp6([6]byte{0xaa}, "aa", false, "\"\" is invalid lladdr.\n")},
+		{"positive: six groups", "02:00:00:00:00:01", exp6([6]byte{2, 0, 0, 0, 0, 1}, "02", 5, true, "")},
+		{"positive: 0x on each group", "0x2:0x0:0x0:0x0:0x0:0x1", exp6([6]byte{2, 0, 0, 0, 0, 1}, "0x2", 5, true, "")},
+		{"negative: a group past 255", "100:00", exp6([6]byte{}, "100", 1, false, "\"100\" is invalid lladdr.\n")},
+		{"negative: a group that is no hex is printed cut at its colon", "aa:zz:cc", exp6([6]byte{0xaa}, "aa", 2, false, "\"zz\" is invalid lladdr.\n")},
+		{"negative: -1 is negative as an int", "-1", exp6([6]byte{}, "-1", 0, false, "\"-1\" is invalid lladdr.\n")},
+		{"negative: 0x with no digit is no conversion", "0x:2:3:4:5:6", exp6([6]byte{}, "0x", 1, false, "\"0x\" is invalid lladdr.\n")},
+		{"negative: 0x in the last group", "1:2:3:4:5:0x", exp6([6]byte{1, 2, 3, 4, 5}, "1", 5, false, "\"0x\" is invalid lladdr.\n")},
+		{"boundary: one group zero-pads", "aa", exp6([6]byte{0xaa}, "aa", 0, true, "")},
+		{"boundary: eight groups keep the first six, cutting six colons", "1:2:3:4:5:6:7:8", exp6([6]byte{1, 2, 3, 4, 5, 6}, "1", 6, true, "")},
+		{"corner: a dot is an IPv4 address in the first four, nothing cut", "1.2.3.4", exp6([6]byte{1, 2, 3, 4}, "1.2.3.4", 0, true, "")},
+		{"corner: an empty group", "aa::bb", exp6([6]byte{0xaa}, "aa", 2, false, "\"\" is invalid lladdr.\n")},
+		{"corner: trailing junk in a group is ignored, as sscanf does", "aaz:1", exp6([6]byte{0xaa, 1}, "aaz", 1, true, "")},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			var errb bytes.Buffer
 			r := &runner{stderr: &errb}
 			var addr [6]byte
-			shown, ok := r.llAddrA2N(addr[:], tc.arg)
+			shown, cut, ok := r.llAddrA2N(addr[:], tc.arg)
 			e := tc.expected
-			if addr != e.addr || shown != e.shown || ok != e.ok || errb.String() != e.stderr {
-				t.Errorf("got (% x, %q, %v, %q), want (% x, %q, %v, %q)", addr, shown, ok, errb.String(), e.addr, e.shown, e.ok, e.stderr)
+			if addr != e.addr || shown != e.shown || cut != e.cut || ok != e.ok || errb.String() != e.stderr {
+				t.Errorf("got (% x, %q, %d, %v, %q), want (% x, %q, %d, %v, %q)", addr, shown, cut, ok, errb.String(), e.addr, e.shown, e.cut, e.ok, e.stderr)
 			}
 		})
 	}
 }
 
-func exp6(a [6]byte, shown string, ok bool, stderr string) struct {
+func exp6(a [6]byte, shown string, cut int, ok bool, stderr string) struct {
 	addr   [6]byte
 	shown  string
+	cut    int
 	ok     bool
 	stderr string
 } {
 	return struct {
 		addr   [6]byte
 		shown  string
+		cut    int
 		ok     bool
 		stderr string
-	}{a, shown, ok, stderr}
+	}{a, shown, cut, ok, stderr}
 }
 
 // TestGotcCsumWrite is aw_csum.go.
@@ -637,7 +644,11 @@ func TestScanfMac(t *testing.T) {
 		{"negative: nothing to convert", "zz", macN([6]byte{}, 0)},
 		{"boundary: a group's low byte (1aa is aa)", "1aa:1:2:3:4:5", macN([6]byte{0xaa, 1, 2, 3, 4, 5}, 6)},
 		{"boundary: -1 is ff", "-1:0:0:0:0:0", macN([6]byte{0xff}, 6)},
-		{"corner: 0x with no digit is 0, its x taken", "0x:1:2:3:4:5", macN([6]byte{0, 1, 2, 3, 4, 5}, 6)},
+		{"negative: 0x with no digit is no conversion", "0x:1:2:3:4:5", macN([6]byte{}, 0)},
+		{"negative: 0X in a later group stops it there", "1:0X:3:4:5:6", macN([6]byte{1}, 1)},
+		{"boundary: 0x with one digit", "0x1:2:3:4:5:6", macN([6]byte{1, 2, 3, 4, 5, 6}, 6)},
+		{"corner: 00x is 0, the second 0 a digit and the x left", "00x:1:2:3:4:5", macN([6]byte{}, 1)},
+		{"corner: a lone 0 is a digit", "0:1:2:3:4:5", macN([6]byte{0, 1, 2, 3, 4, 5}, 6)},
 		{"corner: trailing junk after the sixth", "1:2:3:4:5:6junk", macN([6]byte{1, 2, 3, 4, 5, 6}, 6)},
 		{"corner: leading space in a group", "1: 2:3:4:5:6", macN([6]byte{1, 2, 3, 4, 5, 6}, 6)},
 	}
@@ -714,4 +725,75 @@ func TestGotcActionBatchExits(t *testing.T) {
 			awExpected{rc: 1, has: "Illegal nat construct (sideways)\n"}},
 		{"corner: the line buffer survives between lines (W189)", "ec-269", nil, awExpected{}},
 	})
+}
+
+// TestGotcBatchArgvNuls is the NULs tc's parsers write into argv and leave
+// there, read back by the next, shorter batch line's sdata copy (W189).
+// Line 2 is padded so its sdata word sits two bytes before line 1's
+// mutated word. Each expected DEF_DATA is the bytes gotc knows (line 1's
+// leftover up to its NUL, then zeros where tc reads the heap), each
+// checked against tc 7.2.0's request under strace, which matched every
+// known byte.
+func TestGotcBatchArgvNuls(t *testing.T) {
+	sdata := func(pad int) string { return strings.Repeat(" ", pad) + "actions add action simple sdata x" }
+	tests := []struct {
+		description string
+		lines       [2]string
+		expected    string // DEF_DATA's known bytes; the rest of the 32 are zero
+	}{
+		{"positive: vlan's MAC colons are NULs (ll_addr_a2n)",
+			[2]string{"actions add action vlan push_eth dst_mac 01:02:03:04:05:06 src_mac 0a:0b:0c:0d:0e:0f", sdata(7)},
+			"x\x00\x001\x0002\x0003\x0004\x0005\x0006\x00src_mac\x000a\x000"},
+		{"positive: skbedit's mark slash is a NUL",
+			[2]string{"actions add action skbedit mark 0x12345/0xffff", sdata(0)}, "x\x00\x002345\x000xffff\x00"},
+		{"positive: flow's key commas are NULs",
+			[2]string{"filter add dev d0 prio 1 flow hash keys src,dst,proto divisor 4", sdata(6)},
+			"x\x00\x00rc\x00dst\x00proto\x00divisor\x004\x00"},
+		{"positive: fw's handle slash is a NUL",
+			[2]string{"filter add dev d0 parent ffff: handle 0x10/0xff fw classid 1:1", sdata(4)},
+			"x\x00\x00x10\x000xff\x00fw\x00classid\x001:1\x00"},
+		{"negative: tbf's failed burst size leaves its slash a NUL",
+			[2]string{"qdisc add dev d0 root tbf rate 1mbit burst 10x/8 latency 10ms", sdata(9)},
+			"x\x00\x000x\x008\x00latency\x0010ms\x00"},
+		{"negative: tbf's failed cell leaves its slash a NUL",
+			[2]string{"qdisc add dev d0 root tbf rate 1mbit burst 10k/z latency 10ms", sdata(9)},
+			"x\x00\x000k\x00z\x00latency\x0010ms\x00"},
+		{"negative: htb's failed burst leaves its slash a NUL",
+			[2]string{"class add dev d0 parent 1: classid 1:1 htb rate 1mbit burst 10x/8", sdata(26)}, "x\x00\x000x\x008\x00"},
+		{"negative: flow's unknown key: the comma after it is cut too",
+			[2]string{"filter add dev d0 prio 1 flow hash keys src,nosuch,proto divisor 4", sdata(6)},
+			"x\x00\x00rc\x00nosuch\x00proto\x00divisor\x004\x00"},
+		{"boundary: eight MAC groups: six colons cut, the seventh kept",
+			[2]string{"actions add action vlan push_eth dst_mac 1:2:3:4:5:6:7:8", sdata(7)},
+			"x\x00\x00\x002\x003\x004\x005\x006\x007:8\x00"},
+		{"corner: a size and cell that parse put the slash back",
+			[2]string{"qdisc add dev d0 root tbf rate 1mbit burst 10k/8 latency 10ms", sdata(9)},
+			"x\x00\x000k/8\x00latency\x0010ms\x00"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			replies := []Reply{links()}
+			for range 6 {
+				replies = append(replies, rep(ack()))
+			}
+			src := &fakeSource{replies: replies}
+			var out, errb bytes.Buffer
+			stdin := strings.NewReader(tc.lines[0] + "\n" + tc.lines[1] + "\n")
+			run(config{src: src, stdin: stdin, sys: shareSys(t)}, []string{"-force", "-batch", "-"}, &out, &errb)
+			var last []byte // line 2's add: the last RTM_NEWACTION
+			for _, req := range src.reqs {
+				if binary.NativeEndian.Uint16(req[4:6]) == unix.RTM_NEWACTION {
+					last = req
+				}
+			}
+			if last == nil {
+				t.Fatalf("no action add sent; stderr %q", errb.String())
+			}
+			got := firstActOpts(t, last)[xtcpnl.TcaDefData]
+			want := []byte(tc.expected + strings.Repeat("\x00", simpMaxData-len(tc.expected)))
+			if !bytes.Equal(got, want) {
+				t.Errorf("DEF_DATA\n got  %q\n want %q", got, want)
+			}
+		})
+	}
 }

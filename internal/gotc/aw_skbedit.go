@@ -140,6 +140,9 @@ func (r *runner) skbeditLoop(a *skbeditArgs, args []string) (rest []string, done
 				return nil, false, err
 			}
 			mark, mask, slash := strings.Cut(args[0], "/")
+			if slash {
+				r.mem.nul(args, len(mark)) // m_skbedit.c:86, never put back
+			}
 			a.flags |= skbeditFMark
 			v, ok := getU32(mark, 0)
 			if !ok {

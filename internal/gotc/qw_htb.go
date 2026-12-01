@@ -308,6 +308,7 @@ func (r *runner) htbClassArg(c *htbCopt, args *[]string, dev string) error {
 			return err
 		}
 		if c.buffer, ok = getSize64AndCell(w, &c.cellLog); !ok {
+			r.sizeCellCut(*args)
 			return r.htbExplain1(a)
 		}
 	case matches(a, "cburst"), a == "cbuffer", a == "cmaxburst":
@@ -316,6 +317,7 @@ func (r *runner) htbClassArg(c *htbCopt, args *[]string, dev string) error {
 			return err
 		}
 		if c.cbuffer, ok = getSizeAndCell(w, &c.ccellLog); !ok {
+			r.sizeCellCut(*args)
 			return r.htbExplain1(a)
 		}
 	case a == "ceil", a == wordRate:

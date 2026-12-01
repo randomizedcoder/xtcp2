@@ -34,6 +34,9 @@ func parseFwFopt(r *runner, m *fmod) error {
 	maskSet := false
 	if m.a.hasHandle {
 		h, ms, slash := strings.Cut(m.handle, "/")
+		if slash {
+			r.mem.nul(m.a.handleAt, len(h)) // f_fw.c:43, never put back
+		}
 		v, ok := getU32(h, 0)
 		if !ok {
 			r.errf("Illegal \"handle\"\n")

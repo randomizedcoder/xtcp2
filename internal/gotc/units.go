@@ -344,6 +344,17 @@ func sizeCellShown(s string) string {
 	return s
 }
 
+// sizeCellCut is sizeCellShown for words[0], argv's word, with the NUL
+// get_size64_and_cell leaves at the slash written into argv's memory
+// (W189's batch buffer).
+func (r *runner) sizeCellCut(words []string) string {
+	shown := sizeCellShown(words[0])
+	if len(shown) < len(words[0]) {
+		r.mem.nul(words, len(shown))
+	}
+	return shown
+}
+
 // getSizeAndCell is get_size_and_cell: the same within 32 bits.
 func getSizeAndCell(s string, cellLog *int) (uint32, bool) {
 	v, ok := getSize64AndCell(s, cellLog)

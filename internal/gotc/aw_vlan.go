@@ -223,7 +223,8 @@ func (r *runner) vlanMac(a *vlanArgs, args []string) ([]string, error) {
 	if matches(w, "src_mac") {
 		dst, msg = &a.src, "src_mac is invalid"
 	}
-	shown, ok := r.llAddrA2N(dst[:], args[0])
+	shown, cut, ok := r.llAddrA2N(dst[:], args[0])
+	r.mem.nulEach(args, ':', cut)
 	if !ok {
 		return nil, r.invarg(msg, shown)
 	}
@@ -237,31 +238,36 @@ func (r *runner) vlanMac(a *vlanArgs, args []string) ([]string, error) {
 
 // llAddrA2N is ll_addr_a2n(lladdr, len(lladdr), arg): with a dot anywhere,
 // get_addr_1's IPv4 address in the first 4 bytes; otherwise up to
-// len(lladdr) colon-separated groups, each sscanf "%x" in 0..255, so `aa`
-// is one byte and an eighth group is never read (W172). Each colon reached
-// is written to NUL, so shown is argv as tc then prints it: cut at its
-// first colon.
-func (r *runner) llAddrA2N(lladdr []byte, arg string) (shown string, ok bool) {
+// len(lladdr) colon-separated groups, each glibc sscanf "%x" (scanfHex,
+// so `0x` with no digit is no conversion) in 0..255, so `aa` is one byte
+// and an eighth group is never read (W172). Each colon reached is written
+// to NUL before its group is read, and cut is how many: shown is argv as
+// tc then prints it, cut at its first colon, and the caller writes the
+// NULs into argv's memory.
+func (r *runner) llAddrA2N(lladdr []byte, arg string) (shown string, cut int, ok bool) {
 	if strings.Contains(arg, ".") {
 		pfx, ok := getAddr1(arg, unix.AF_INET)
 		if !ok {
 			r.errf("\"%s\" is invalid lladdr.\n", arg)
-			return arg, false
+			return arg, 0, false
 		}
 		if len(lladdr) < 4 {
-			return arg, false
+			return arg, 0, false
 		}
 		copy(lladdr, pfx.data[:4])
-		return arg, true
+		return arg, 0, true
 	}
 	shown, _, _ = strings.Cut(arg, ":")
 	for i := range lladdr {
 		g, next, more := strings.Cut(arg, ":")
-		v, _, ok := strtoul16(g)
+		if more {
+			cut++
+		}
+		v, _, ok := scanfHex(g)
 		temp := cint.Int(cint.Low32(v)) // sscanf %x into an int
 		if !ok || temp < 0 || temp > 255 {
 			r.errf("\"%s\" is invalid lladdr.\n", g)
-			return shown, false
+			return shown, cut, false
 		}
 		lladdr[i] = byte(temp)
 		if !more {
@@ -269,5 +275,5 @@ func (r *runner) llAddrA2N(lladdr []byte, arg string) (shown string, ok bool) {
 		}
 		arg = next
 	}
-	return shown, true
+	return shown, cut, true
 }

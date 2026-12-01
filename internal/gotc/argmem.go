@@ -39,6 +39,41 @@ func (m *argMem) bytesAt(words []string, n int) (out []byte, known int) {
 	return out, copy(out, words[0]+"\x00")
 }
 
+// nul is a parser's write of a NUL at byte k of word words[0], words being
+// a tail of the command's argv, which tc does not undo: ll_addr_a2n's
+// colons, skbedit's mark slash, get_size64_and_cell's slash on a failure,
+// flow_parse_keys' commas and fw's handle slash. In a batch the byte stays
+// in getline's buffer, where a later, shorter line's sdata copy reads it
+// (W189). A word that is not argv's, or a k past the bytes gotc knows,
+// changes nothing.
+func (m *argMem) nul(words []string, k int) {
+	if len(words) == 0 || k < 0 {
+		return
+	}
+	for i := range m.argv {
+		if &m.argv[i] == &words[0] {
+			if j := m.off[i] + k; k < len(words[0]) && j < len(m.b) {
+				m.b[j] = 0
+			}
+			return
+		}
+	}
+}
+
+// nulEach is nul at each of the first n bytes c in words[0].
+func (m *argMem) nulEach(words []string, c byte, n int) {
+	if len(words) == 0 {
+		return
+	}
+	w := words[0]
+	for k := 0; k < len(w) && n > 0; k++ {
+		if w[k] == c {
+			m.nul(words, k)
+			n--
+		}
+	}
+}
+
 // batchMem is getline's buffer across a batch's lines.
 type batchMem struct {
 	b []byte

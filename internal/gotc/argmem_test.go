@@ -83,3 +83,42 @@ func argExp(b string, known int) struct {
 		known int
 	}{b, known}
 }
+
+// TestArgMemNul is a parser's NUL written into argv's memory: at the word's
+// offset when the word is argv's, nothing otherwise.
+func TestArgMemNul(t *testing.T) {
+	tests := []struct {
+		description string
+		word        int    // the argv word written into; -1 is a word not argv's
+		k           int    // the byte, or for nulEach the count
+		each        byte   // nulEach's byte; 0 is nul
+		expected    string // the memory after
+	}{
+		{"positive: a byte inside the word", 1, 1, 0, "ab\x00a\x00f\x00c:d:e\x00"},
+		{"positive: nulEach cuts the first n colons", 2, 1, ':', "ab\x00a/f\x00c\x00d:e\x00"},
+		{"negative: a word that is not argv's changes nothing", -1, 0, 0, "ab\x00a/f\x00c:d:e\x00"},
+		{"negative: a negative byte changes nothing", 1, -1, 0, "ab\x00a/f\x00c:d:e\x00"},
+		{"boundary: the word's last byte", 1, 2, 0, "ab\x00a/\x00\x00c:d:e\x00"},
+		{"boundary: k at the word's length (its own NUL) changes nothing", 0, 2, 0, "ab\x00a/f\x00c:d:e\x00"},
+		{"corner: nulEach with more than there are cuts them all", 2, 9, ':', "ab\x00a/f\x00c\x00d\x00e\x00"},
+		{"corner: nulEach with none asked changes nothing", 2, 0, ':', "ab\x00a/f\x00c:d:e\x00"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			argv := []string{"ab", "a/f", "c:d:e"}
+			m := cmdlineMem(argv)
+			words := []string{"zz"}
+			if tc.word >= 0 {
+				words = argv[tc.word:]
+			}
+			if tc.each != 0 {
+				m.nulEach(words, tc.each, tc.k)
+			} else {
+				m.nul(words, tc.k)
+			}
+			if string(m.b) != tc.expected {
+				t.Errorf("memory %q, want %q", m.b, tc.expected)
+			}
+		})
+	}
+}

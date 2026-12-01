@@ -290,6 +290,17 @@ stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's parti
     - makeargs writes a NUL at the first separator after each word. A second space stays a space, and a `#` comment's
       `#` becomes a NUL with the comment text left after it.
     - A continued line (`\` at the end) is joined in a heap buffer, so what follows is heap: gotc sends zeros there.
+  - **Other parsers' NULs** (22R, PR #375 review): several parsers write a NUL into their argv word and never put it
+    back, so a later, shorter batch line's sdata copies the NUL, not the original byte:
+    - ll_addr_a2n's colons (ll_addr.c:65; vlan's `dst_mac` and `src_mac`), each written before its group is read;
+    - skbedit's `mark A/B` slash (m_skbedit.c:86);
+    - get_size64_and_cell's slash (tc_util.c:265), only when the size or the cell fails to parse, which is put back
+      otherwise (police's invarg ends the batch, so this is seen after tbf and htb);
+    - flow_parse_keys' commas (f_flow.c:70), up to the comma after an unknown key;
+    - fw's `handle A/B` slash (f_fw.c:43).
+    Checked against host tc 7.2.0 under strace in an unprivileged netns: every byte gotc knows matches
+    (TestGotcBatchArgvNuls). get_prefix_1 and the `/` of a control word put the byte back. flower (whose writes gotc
+    doesn't port yet), ct and gate (increment 23) do the same.
   - **In a filter:** `filter add … matchall action simple sdata hi` is the end of argv, then the environment (ec-250).
   - **tdc:** the tdc simple rows send the tdc runner's environment. Their replay masks it, as for the corpus.
   - **gotc:** sends what tc reads from argv or the line buffer (TestArgMem), zeros past them, and the replay masks those
@@ -322,6 +333,11 @@ stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's parti
 ## skbmod and mpls: W196–W207
 
 - **W196:** `sscanf("%hhx:%hhx:…")` takes the first six fields and ignores what follows.
+  - **A bare `0x`** (22R, PR #375 review): glibc's `%x` takes `0x` as a prefix and can't give the `x` back, so a group
+    that is `0x` with no hex digit after it is no conversion. `skbmod set dmac 0x:2:3:4:5:6` is refused with
+    `Invalid dst mac address`, rc 255, and vlan's `dst_mac 0x:…` (ll_addr_a2n's `%x`) with `"0x" is invalid lladdr.`
+    `00x:` is 0, the second 0 being a digit. Checked against glibc 2.44 and host tc 7.2.0. gotc had read `0x` as 0
+    and sent the request; it now refuses as tc does (TestScanfMac, TestLlAddrA2N).
 - **W197:**
   - act_skbmod.c:152-155 replaces the whole flag set with SWAPMAC, so the dmac in `set dmac X swap mac` is dropped
     (readback `swap mac`).

@@ -153,7 +153,7 @@ func (r *runner) policeLoop(a *policeArgs, args []string) (rest []string, done b
 			if err != nil {
 				return nil, false, err
 			}
-			if err := r.policeValue(a, w, v[0]); err != nil {
+			if err := r.policeValue(a, w, v); err != nil {
 				return nil, false, err
 			}
 			args = v[1:] // NEXT_ARG_FWD
@@ -238,7 +238,8 @@ func policeWordClass(w string) int {
 
 // policeValue is a value keyword's arm after its NEXT_ARG: duparg, then
 // the parse's invarg. The arms keep act_parse_police's order.
-func (r *runner) policeValue(a *policeArgs, w, v string) error {
+func (r *runner) policeValue(a *policeArgs, w string, vs []string) error {
+	v := vs[0]
 	switch {
 	case matches(w, wordIndex):
 		i, ok := getU32(v, 10)
@@ -252,7 +253,7 @@ func (r *runner) policeValue(a *policeArgs, w, v string) error {
 		}
 		b, ok := getSize64AndCell(v, &a.rcell)
 		if !ok {
-			return r.invarg(wordBuffer, sizeCellShown(v))
+			return r.invarg(wordBuffer, r.sizeCellCut(vs))
 		}
 		a.buf64 = b
 	case w == wordMtu, w == wordMinburst:
@@ -261,7 +262,7 @@ func (r *runner) policeValue(a *policeArgs, w, v string) error {
 		}
 		m, ok := getSizeAndCell(v, &a.pcell)
 		if !ok {
-			return r.invarg(wordMtu, sizeCellShown(v))
+			return r.invarg(wordMtu, r.sizeCellCut(vs))
 		}
 		a.mtu = m
 	case w == wordMpu:

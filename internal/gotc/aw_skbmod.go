@@ -185,9 +185,11 @@ func sscanfMac(s string) (b [ethAlenCst]byte, n int) {
 }
 
 // scanfHex is one glibc scanf %x conversion: leading space, a sign, a
-// leading 0 and its x (taken even with no digit after it, the 0 being the
-// number), then hex digits, as strtoul reads them: a minus negates and
-// overflow is ULONG_MAX. ok is false when no digit was read.
+// leading 0 and its x, then hex digits, as strtoul reads them: a minus
+// negates and overflow is ULONG_MAX. ok is false when no digit was read,
+// and a 0x with no hex digit after it is no conversion at all: glibc has
+// taken the x and cannot give it back, so `0x:` fails where strtoul reads
+// the 0 (checked against glibc 2.44: sscanf("0x:2", "%x") is 0).
 func scanfHex(s string) (v uint64, rest string, ok bool) {
 	t := skipSpace(s)
 	neg := false
@@ -200,6 +202,7 @@ func scanfHex(s string) (v uint64, rest string, ok bool) {
 		t = t[1:]
 		if t != "" && t[0]|0x20 == 'x' {
 			t = t[1:]
+			zero = false // the 0 was the prefix's, so a digit must follow
 		}
 	}
 	i, over := 0, false
