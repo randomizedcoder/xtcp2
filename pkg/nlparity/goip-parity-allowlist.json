@@ -1155,7 +1155,17 @@
     "first with CONTROL_NOISY 4, the carrier transient D_control subtracts. The",
     "run before them WARNed both rows on the comparator's own keep-first bug,",
     "the readiness join dropped for its Deleted twin, which the keep-last",
-    "collapse fixed. The ungated surface is `addr show dynamic` alone again."
+    "collapse fixed. The ungated surface is `addr show dynamic` alone again.",
+    "",
+    "EG1-T02 and EG2-T01 (goip-parity-events.md) gate their thirty monitor",
+    "rows on the two consecutive clean `--section monitor` runs each: the",
+    "thirteen live rows (V398-V399) - dad, autoconf, v4, bucket, del, rule",
+    "v4, l3, live, ra, anycast, all mixed, and the two refusals (esrch,",
+    "eexist) - and the seventeen offline rows (V400) - the bond partner",
+    "states, the actor-stays-u8 pair, the P14 reason u32s, the three metrics",
+    "shapes, evnhb-bucket.nl and notnetlink.txt. Each row's second clean run",
+    "is EG2-T02's (V401); the first was its own landing's. The ungated",
+    "surface is `addr show dynamic` alone, as it has been since V396."
   ],
   "_note_version_skew": [
     "Empty since 2026-10-21, when the pin moved from iproute2 7.1.0 to 7.2.0",
@@ -1203,19 +1213,19 @@
       "command": "link set dev d0 netns c1mv",
       "locus": "request:RTM_NEWLINK:IFLA_NET_NS_FD:write",
       "kind": "accepted-divergence",
-      "reason": "NX2. `ip link set|add \u2026 netns NAME|PATH|PID` opens the namespace (netns_get_fd, lib/namespace.c) and sends IFLA_NET_NS_FD, the descriptor of that open file in the sender, at the keyword's place (iplink_parse, ip/iplink.c): fd 4 in ip (linkns/ec-002, ec-003 and add-index ip.pcap), whatever slot is free in goip: fd 6 in the NX2 VM runs. It is the netns set entry's reason on RTM_NEWLINK: the kernel resolves either number to the same namespace, and matching ip's would mean padding goip's table. Every other attribute, IFLA_NEW_IFINDEX and IFLA_IFNAME among them, is compared and not covered here."
+      "reason": "NX2. `ip link set|add … netns NAME|PATH|PID` opens the namespace (netns_get_fd, lib/namespace.c) and sends IFLA_NET_NS_FD, the descriptor of that open file in the sender, at the keyword's place (iplink_parse, ip/iplink.c): fd 4 in ip (linkns/ec-002, ec-003 and add-index ip.pcap), whatever slot is free in goip: fd 6 in the NX2 VM runs. It is the netns set entry's reason on RTM_NEWLINK: the kernel resolves either number to the same namespace, and matching ip's would mean padding goip's table. Every other attribute, IFLA_NEW_IFINDEX and IFLA_IFNAME among them, is compared and not covered here."
     },
     {
       "command": "link set dev d0 netns /proc/self/ns/net",
       "locus": "request:RTM_NEWLINK:IFLA_NET_NS_FD:write",
       "kind": "accepted-divergence",
-      "reason": "NX2. `ip link set|add \u2026 netns NAME|PATH|PID` opens the namespace (netns_get_fd, lib/namespace.c) and sends IFLA_NET_NS_FD, the descriptor of that open file in the sender, at the keyword's place (iplink_parse, ip/iplink.c): fd 4 in ip (linkns/ec-002, ec-003 and add-index ip.pcap), whatever slot is free in goip: fd 6 in the NX2 VM runs. It is the netns set entry's reason on RTM_NEWLINK: the kernel resolves either number to the same namespace, and matching ip's would mean padding goip's table. Every other attribute, IFLA_NEW_IFINDEX and IFLA_IFNAME among them, is compared and not covered here."
+      "reason": "NX2. `ip link set|add … netns NAME|PATH|PID` opens the namespace (netns_get_fd, lib/namespace.c) and sends IFLA_NET_NS_FD, the descriptor of that open file in the sender, at the keyword's place (iplink_parse, ip/iplink.c): fd 4 in ip (linkns/ec-002, ec-003 and add-index ip.pcap), whatever slot is free in goip: fd 6 in the NX2 VM runs. It is the netns set entry's reason on RTM_NEWLINK: the kernel resolves either number to the same namespace, and matching ip's would mean padding goip's table. Every other attribute, IFLA_NEW_IFINDEX and IFLA_IFNAME among them, is compared and not covered here."
     },
     {
       "command": "link add d9 netns c1mv index 100 type dummy",
       "locus": "request:RTM_NEWLINK:IFLA_NET_NS_FD:write",
       "kind": "accepted-divergence",
-      "reason": "NX2. `ip link set|add \u2026 netns NAME|PATH|PID` opens the namespace (netns_get_fd, lib/namespace.c) and sends IFLA_NET_NS_FD, the descriptor of that open file in the sender, at the keyword's place (iplink_parse, ip/iplink.c): fd 4 in ip (linkns/ec-002, ec-003 and add-index ip.pcap), whatever slot is free in goip: fd 6 in the NX2 VM runs. It is the netns set entry's reason on RTM_NEWLINK: the kernel resolves either number to the same namespace, and matching ip's would mean padding goip's table. Every other attribute, IFLA_NEW_IFINDEX and IFLA_IFNAME among them, is compared and not covered here."
+      "reason": "NX2. `ip link set|add … netns NAME|PATH|PID` opens the namespace (netns_get_fd, lib/namespace.c) and sends IFLA_NET_NS_FD, the descriptor of that open file in the sender, at the keyword's place (iplink_parse, ip/iplink.c): fd 4 in ip (linkns/ec-002, ec-003 and add-index ip.pcap), whatever slot is free in goip: fd 6 in the NX2 VM runs. It is the netns set entry's reason on RTM_NEWLINK: the kernel resolves either number to the same namespace, and matching ip's would mean padding goip's table. Every other attribute, IFLA_NEW_IFINDEX and IFLA_IFNAME among them, is compared and not covered here."
     }
   ],
   "gated_commands": [
@@ -2682,6 +2692,36 @@
     "-M route get 100",
     "-M route get 100 as 200",
     "monitor link maddress carrier",
-    "monitor link maddress admin"
+    "monitor link maddress admin",
+    "monitor address maddress dad",
+    "monitor route maddress autoconf",
+    "monitor neigh maddress v4",
+    "monitor nexthop maddress bucket",
+    "monitor netconf maddress del",
+    "monitor rule maddress v4",
+    "monitor stats maddress l3",
+    "monitor nsid maddress live",
+    "monitor prefix route maddress ra",
+    "monitor acaddress maddress anycast",
+    "monitor all mixed",
+    "monitor maddress esrch",
+    "monitor nsid maddress eexist",
+    "monitor file bond-partner-fast.nl",
+    "monitor file bond-partner-slow.nl",
+    "monitor file bond-partner-zero.nl",
+    "monitor file bond-partner-all.nl",
+    "monitor file bond-partner-hibyte.nl",
+    "monitor file bond-partner-hionly.nl",
+    "monitor file bond-partner-absent.nl",
+    "monitor file bond-partner-trunc1.nl",
+    "monitor file bond-actor-u8.nl",
+    "monitor file linkpd-0009.nl",
+    "monitor file linkpd-0100.nl",
+    "monitor file linkpd-80000001.nl",
+    "monitor file route-metrics-nested.nl",
+    "monitor file route-metrics-overlong.nl",
+    "monitor file route-metrics-v038pad.nl",
+    "monitor file evnhb-bucket.nl",
+    "monitor file notnetlink.txt"
   ]
 }

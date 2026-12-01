@@ -29,8 +29,9 @@ import (
 // set (G4-T04); `link set` still sends RTM_NEWLINK. The qdisc and class
 // pairs joined with gotc's tc write builder (gotc 17P), whose parity target
 // is the captured ws/tcqwrite corpus; the filter and chain pairs with its
-// filter writes (gotc 20W, ws/tcfwrite), and the action pair with its
-// action writes (gotc 22P, ws/tcactwrite).
+// filter writes (gotc 20W, ws/tcfwrite — tc_filter_modify's sends,
+// tc/tc_filter.c:752-803), and the action pair with its action writes
+// (gotc 22P, ws/tcactwrite).
 var admittedWriteTypes = map[uint16]bool{
 	uint16(unix.RTM_NEWROUTE):     true,
 	uint16(unix.RTM_DELROUTE):     true,

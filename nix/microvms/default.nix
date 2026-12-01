@@ -570,30 +570,11 @@ let
       sink = "socket-scale";
     };
 
-  # nlmon-capture: root VM that triggers a scripted sequence of real kernel
-  # network events, captures them off an nlmon device, emits the pcap +
-  # sidecars over the serial console, then powers off. No xtcp2 daemon — a
-  # netlink-silent guest is the whole point (see mkVm.nix isNlmonCapture).
-  mkOneNlmonCapture =
-    arch:
-    import ./mkVm.nix {
-      inherit
-        pkgs
-        lib
-        microvm
-        nixpkgs
-        arch
-        xtcp2Package
-        xtcp2AllPackage
-        ipfeedCollectorPackage
-        ;
-      sink = "nlmon-capture";
-    };
-
   # netlink-dump-capture: root VM that records RTM_GET* DUMP requests and their
   # replies into pcaps, with the `ip -d` / `ip -j` sidecars those fixtures are
   # checked against, then emits the lot over the serial console and powers off.
-  # Unlike nlmon-capture the sequence is not baked in — the host drives it with
+  # Unlike the retired nlmon-capture oneshot (V401) the sequence is not baked
+  # in — the host drives it with
   # scripts/capture-netlink-dumps.exp. See mkVm.nix isNetlinkDumpCapture.
   mkOneNetlinkDumpCapture = mkOneNetlinkDumpCaptureOn null;
 
@@ -800,8 +781,6 @@ let
   vmsDiscoveryBench = lib.genAttrs constants.supportedArchs mkOneDiscoveryBench;
 
   vmsSocketScale = lib.genAttrs constants.supportedArchs mkOneSocketScale;
-
-  vmsNlmonCapture = lib.genAttrs constants.supportedArchs mkOneNlmonCapture;
 
   vmsNetlinkDumpCapture = lib.genAttrs constants.supportedArchs mkOneNetlinkDumpCapture;
 
@@ -1070,17 +1049,6 @@ let
     runner = microvmLib.mkSocketScaleRunner {
       inherit arch;
       vm = vmsSocketScale.${arch};
-    };
-  });
-
-  # rtnetlink event-capture runner: boots the nlmon-capture VM, waits for
-  # NLCAP_DONE (or --timeout), scrapes the base64 pcap blob off the serial
-  # console and writes it into pkg/xtcpnl/testdata/<guest kernel>/. Must be a
-  # runner, not a check — see mkNlmonCaptureRunner's comment.
-  nlmonCapture = lib.genAttrs constants.supportedArchs (arch: {
-    runner = microvmLib.mkNlmonCaptureRunner {
-      inherit arch;
-      vm = vmsNlmonCapture.${arch};
     };
   });
 
@@ -1401,7 +1369,6 @@ in
     vmsCapCheckFail
     vmsDiscoveryBench
     vmsSocketScale
-    vmsNlmonCapture
     vmsNetlinkDumpCapture
     vmsGoipParity
     vmsLinkWriteCapture
@@ -1413,7 +1380,6 @@ in
     s3parquetLong
     discoveryBench
     socketScale
-    nlmonCapture
     goldenCapture
     tcpFamilies
     netlinkDumpCapture

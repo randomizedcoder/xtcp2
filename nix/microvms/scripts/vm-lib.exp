@@ -14,7 +14,8 @@
 # Every other runner in nix/microvms/lib.nix drives the guest the same way:
 # `nc` the serial port into a transcript file, then poll it with `grep` for a
 # sentinel. That is fine for a fire-and-forget guest that runs one systemd
-# oneshot and prints a DONE line, which is what nlmon-capture is. It is not
+# oneshot and prints a DONE line, which is what the retired nlmon-capture
+# oneshot was (V401). It is not
 # fine for a capture sequence, because the host has no way to know a guest
 # command FINISHED - only that some text appeared. The existing capture
 # scripts paper over that with `sleep 1` / `sleep 2` / `WARMUP=3`, and

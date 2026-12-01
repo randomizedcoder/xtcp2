@@ -1113,7 +1113,6 @@ in
       microvm-x86_64-s3parquet-stress = microvms.vmsS3ParquetStress.x86_64;
       microvm-x86_64-s3parquet-lowfreq = microvms.vmsS3ParquetLowfreq.x86_64;
       microvm-x86_64-capcheck-fail = microvms.vmsCapCheckFail.x86_64;
-      microvm-x86_64-nlmon-capture = microvms.vmsNlmonCapture.x86_64;
       microvm-x86_64-netlink-dump-capture = microvms.vmsNetlinkDumpCapture.x86_64;
       # Boots nothing under `nix build`: mkVm.nix returns
       # config.microvm.declaredRunner, so this builds the guest closure and
@@ -1579,22 +1578,6 @@ in
       program = "${microvms.socketScale.x86_64.runner}/bin/xtcp2-socket-scale-x86_64";
     };
 
-    # rtnetlink EVENT capture: boots a quiet root microvm (no xtcp2 daemon),
-    # triggers link up/down + addr add/del + route add/del + neigh add/del on a
-    # veth pair, records them off an nlmon device, and writes the pcap plus the
-    # `ip -d` sidecars into pkg/xtcpnl/testdata/<guest kernel>/. Run from the
-    # repo root. Pass `--timeout <sec>` to bound the wait or `--out <dir>` to
-    # override the destination. Not in `nix flake check` — it needs /dev/kvm and
-    # it writes to the working tree, neither of which a check can do.
-    #
-    # Its sibling below captures DUMPS in the same controlled guest. Between
-    # them they are the fixture source; `nix run .#capture-netlink-fixtures`
-    # captures dumps on the HOST and is now only a diagnostic fallback.
-    microvm-x86_64-nlmon-capture = {
-      type = "app";
-      program = "${microvms.nlmonCapture.x86_64.runner}/bin/xtcp2-nlmon-capture-x86_64";
-    };
-
     # rtnetlink DUMP capture: boots the same quiet root microvm, then drives it
     # over the serial console with expect rather than running a baked-in
     # oneshot. Builds a dummy-only topology in a throwaway netns — chosen so
@@ -1603,7 +1586,8 @@ in
     # dump off an nlmon device in that namespace, records the matching `ip -d`
     # and `ip -j` sidecars, and writes the lot into
     # pkg/xtcpnl/testdata/<guest kernel>/dumps/ — a subdirectory, because five
-    # sidecar names collide with the event set above and mean something
+    # sidecar names collide with the committed event set (the retired
+    # nlmon-capture oneshot's, V401) and mean something
     # different in each. A second, advisory set (bridge + veth, under
     # dumps/mesh/) carries the IFLA_MASTER / IFLA_LINKINFO replies the clean
     # set deliberately cannot produce; `--skip-mesh` omits it.

@@ -343,7 +343,8 @@ which is kept only as the explanation of what they do.
 
 ```sh
 nix run .#capture-netlink-fixtures        # DUMPS (RTM_GET* replies), host + sudo
-nix run .#microvm-x86_64-nlmon-capture    # EVENTS (link/addr/route/neigh), hermetic microVM
+# The EVENTS oneshot (microvm-x86_64-nlmon-capture) was retired in V401; the
+# 7_1_4 event corpus is frozen and committed.
 ```
 
 Both write into `pkg/xtcpnl/testdata/<kernel>/` and must be run from the repo

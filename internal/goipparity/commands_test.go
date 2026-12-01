@@ -1246,7 +1246,10 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	//   - the seventeen `xfrm state` write rows G7-T02 added, likewise —
 	//     see TestXfrmStateRows;
 	//   - the two monitor rows EG1-T01 added, the harness's first, on their
-	//     first two clean live runs — see TestMonitorRowsGated.
+	//     first two clean live runs — see TestMonitorRowsGated;
+	//   - the thirteen live monitor rows EG1-T02 added and the seventeen
+	//     offline ones EG2-T01 added, on their own landing's first clean run
+	//     and EG2-T02's second (V401) — see TestMonitorRowsGated.
 	//
 	// The last four were the permanent set, measured divergent on the wire;
 	// TestPermanentWireDivergences records that it is empty.
@@ -1271,44 +1274,6 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	// held out by design.
 	expected := []string{
 		"addr show dynamic",
-		// The two monitor rows EG1-T01 added (V393, commands.go) gated on
-		// their first two clean live runs — see TestMonitorRowsGated. The
-		// thirteen EG1-T02 added (V398) hold this list until theirs, the
-		// two refusal rows (esrch, eexist) last: the kernel's refusal is the
-		// freshest shape the section holds.
-		"monitor address maddress dad",
-		"monitor route maddress autoconf",
-		"monitor neigh maddress v4",
-		"monitor nexthop maddress bucket",
-		"monitor netconf maddress del",
-		"monitor rule maddress v4",
-		"monitor stats maddress l3",
-		"monitor nsid maddress live",
-		"monitor prefix route maddress ra",
-		"monitor acaddress maddress anycast",
-		"monitor all mixed",
-		"monitor maddress esrch",
-		"monitor nsid maddress eexist",
-		// The seventeen EG2-T01 added (the offline rows) hold this list until
-		// theirs, the text refusal last: the refusal is the section's own
-		// negative, and the crafted rows land in the table's order.
-		"monitor file bond-partner-fast.nl",
-		"monitor file bond-partner-slow.nl",
-		"monitor file bond-partner-zero.nl",
-		"monitor file bond-partner-all.nl",
-		"monitor file bond-partner-hibyte.nl",
-		"monitor file bond-partner-hionly.nl",
-		"monitor file bond-partner-absent.nl",
-		"monitor file bond-partner-trunc1.nl",
-		"monitor file bond-actor-u8.nl",
-		"monitor file linkpd-0009.nl",
-		"monitor file linkpd-0100.nl",
-		"monitor file linkpd-80000001.nl",
-		"monitor file route-metrics-nested.nl",
-		"monitor file route-metrics-overlong.nl",
-		"monitor file route-metrics-v038pad.nl",
-		"monitor file evnhb-bucket.nl",
-		"monitor file notnetlink.txt",
 	}
 
 	tests := []struct {
@@ -1381,14 +1346,16 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	}
 }
 
-// TestMonitorRowsGated pins the two monitor rows' gating, the harness's first
-// (EG1-T01's own): GOIP_PARITY_PASS on a monitor row is the three sides'
-// stdout agreement after the canary collapse, a shape no pcap holds, so this
-// is the readable statement that the rows the clean runs earned are the rows
-// the gate holds. They gated on their first two clean live runs, and the
-// ungated surface they left is `addr show dynamic` alone.
+// TestMonitorRowsGated pins the monitor rows' gating — the harness's first
+// two (EG1-T01's own), the thirteen live rows EG1-T02 added and the seventeen
+// offline ones EG2-T01 added: GOIP_PARITY_PASS on a monitor row is the three
+// sides' stdout agreement after the canary collapse, a shape no pcap holds,
+// so this is the readable statement that the rows the clean runs earned are
+// the rows the gate holds. Each cohort gated on its own landing's first
+// clean `--section monitor` run and EG2-T02's second (V401), and the ungated
+// surface they left is `addr show dynamic` alone.
 //
-// go test ./internal/goipparity/ -run TestMonitorRowsGated
+// go test ./internal/goiparity/ -run TestMonitorRowsGated
 func TestMonitorRowsGated(t *testing.T) {
 	al, err := nlparity.EmbeddedAllowlist()
 	if err != nil {
@@ -1413,17 +1380,72 @@ func TestMonitorRowsGated(t *testing.T) {
 			}
 		})
 	}
-	// The gated rows are the monitor shape, so a row renamed or re-shaped
-	// without this test being told fails here, not on a live run.
-	for _, name := range []string{
+	// The two EG1-T01 rows above are the table's own; the thirty that
+	// followed gate the same way, each on its own landing's first clean run
+	// and EG2-T02's second (V398-V401). The thirteen live rows carry the
+	// monitor shape; the seventeen offline ones the monfile shape, their
+	// crafted blobs replayed through `ip/goip monitor file`.
+	live := []string{
+		"monitor address maddress dad",
+		"monitor route maddress autoconf",
+		"monitor neigh maddress v4",
+		"monitor nexthop maddress bucket",
+		"monitor netconf maddress del",
+		"monitor rule maddress v4",
+		"monitor stats maddress l3",
+		"monitor nsid maddress live",
+		"monitor prefix route maddress ra",
+		"monitor acaddress maddress anycast",
+		"monitor all mixed",
+		"monitor maddress esrch",
+		"monitor nsid maddress eexist",
+	}
+	offline := []string{
+		"monitor file bond-partner-fast.nl",
+		"monitor file bond-partner-slow.nl",
+		"monitor file bond-partner-zero.nl",
+		"monitor file bond-partner-all.nl",
+		"monitor file bond-partner-hibyte.nl",
+		"monitor file bond-partner-hionly.nl",
+		"monitor file bond-partner-absent.nl",
+		"monitor file bond-partner-trunc1.nl",
+		"monitor file bond-actor-u8.nl",
+		"monitor file linkpd-0009.nl",
+		"monitor file linkpd-0100.nl",
+		"monitor file linkpd-80000001.nl",
+		"monitor file route-metrics-nested.nl",
+		"monitor file route-metrics-overlong.nl",
+		"monitor file route-metrics-v038pad.nl",
+		"monitor file evnhb-bucket.nl",
+		"monitor file notnetlink.txt",
+	}
+	for _, name := range append(live, offline...) {
+		t.Run("positive: "+name+" is gated", func(t *testing.T) {
+			if !al.IsGated(name) {
+				t.Errorf("%q: IsGated() = false, want the earned gating", name)
+			}
+		})
+	}
+	// The gated rows are the monitor and monfile shapes, so a row renamed or
+	// re-shaped without this test being told fails here, not on a live run.
+	for _, name := range append([]string{
 		"monitor link maddress carrier", "monitor link maddress admin",
-	} {
+	}, live...) {
 		c, lookupErr := Lookup(name)
 		if lookupErr != nil {
 			t.Fatalf("Lookup(%q): %v", name, lookupErr)
 		}
 		if !c.Monitor {
 			t.Errorf("%q: Monitor = false, want the monitor shape", name)
+		}
+	}
+	for _, name := range offline {
+		c, lookupErr := Lookup(name)
+		if lookupErr != nil {
+			t.Fatalf("Lookup(%q): %v", name, lookupErr)
+		}
+		if !c.Monfile {
+			t.Errorf("%q: Monfile = false, want the monfile shape", name)
 		}
 	}
 }

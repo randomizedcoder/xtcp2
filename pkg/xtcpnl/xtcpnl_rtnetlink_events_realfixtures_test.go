@@ -14,8 +14,8 @@ import (
 // Real-fixture assertions for the rtnetlink event parsers.
 //
 // The fixtures under testdata/7_1_4/ are real kernel bytes captured off an
-// nlmon device inside the hermetic microVM
-// (`nix run .#microvm-x86_64-nlmon-capture`), sliced per family by
+// nlmon device inside the hermetic microVM (the retired nlmon-capture
+// oneshot, V401), sliced per family by
 // TestExtractEventFixtures. 7_1_4 is the guest kernel.
 //
 // Two kinds of assertion, for two different reasons:
