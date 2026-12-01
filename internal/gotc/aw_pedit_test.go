@@ -15,7 +15,7 @@ import (
 //
 // go test -tags gotc_write ./internal/gotc/ -run TestGotcPeditWrite
 func TestGotcPeditWrite(t *testing.T) {
-	row := func(id string) string { return "../tcact2write/" + id }
+	row := func(id string) string { return "tcact2write/" + id }
 	const (
 		badParse = "bad pedit parsing\n"
 		// A standalone add of non-ex keys: no KEYS_EX, so tcf_pedit_cmd is

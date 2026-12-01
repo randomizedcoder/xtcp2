@@ -57,8 +57,6 @@ var corpusRefused = map[string]string{
 	"tcematch/ng-109": "not implemented: tc filter write of ematch kind ipset",
 	"tcematch/ng-110": "not implemented: tc filter write of ematch kind ipset",
 	// 22W: the kinds increment 23 ports, refused by name.
-	"tcactwrite/ec-218": "not implemented: tc actions action kind tunnel_key",
-	"tcactwrite/ec-219": "not implemented: tc actions action kind ife",
 	"tcactwrite/ec-220": "not implemented: tc actions action kind ct",
 	"tcactwrite/ec-221": "not implemented: tc actions action kind gate",
 }

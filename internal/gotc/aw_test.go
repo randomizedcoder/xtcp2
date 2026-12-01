@@ -85,10 +85,15 @@ func runAwCases(t *testing.T, cases []awCase) {
 	}
 }
 
-// awReplayRow runs a tcactwrite row's cmd against its capture.
+// awReplayRow runs a tcactwrite row's cmd against its capture; an id with
+// a space's name, as tcact2write/ec-112, is that space's row.
 func awReplayRow(t *testing.T, id string) result {
 	t.Helper()
-	dir, err := filepath.Abs(filepath.Join(tcactwriteDir, id))
+	rel := filepath.Join(tcactwriteDir, id)
+	if strings.Contains(id, "/") {
+		rel = filepath.Join(tcactwriteDir, "..", id)
+	}
+	dir, err := filepath.Abs(rel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,8 +245,12 @@ func TestGotcActParsers(t *testing.T) {
 	} {
 		cases = append(cases, awCase{"positive: matchall carries " + r.kind, r.row, nil, awExpected{}})
 	}
+	cases = append(cases,
+		awCase{"positive: increment 23's tunnel_key is parsed and sent", "ec-218", nil, awExpected{}},
+		awCase{"positive: increment 23's ife is parsed and sent", "ec-219", nil, awExpected{stderr: "IFE type 0xED3E\n"}},
+	)
 	for _, r := range []struct{ kind, row string }{
-		{"tunnel_key", "ec-218"}, {"ife", "ec-219"}, {"ct", "ec-220"}, {"gate", "ec-221"},
+		{"ct", "ec-220"}, {"gate", "ec-221"},
 	} {
 		cases = append(cases, awCase{"negative: increment 23's " + r.kind + " is refused by name", "", []string{r.kind, "index", "1"},
 			awExpected{rc: 255, stderr: "gotc: not implemented: tc actions action kind " + r.kind + "\n"}})

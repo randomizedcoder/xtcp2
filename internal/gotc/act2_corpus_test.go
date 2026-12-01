@@ -67,7 +67,7 @@ func act2Unported(stderr string) bool {
 	if !strings.Contains(stderr, "not implemented: tc ") {
 		return false
 	}
-	for _, k := range []string{"tunnel_key", "ife", "ct", "gate"} {
+	for _, k := range []string{"ct", "gate"} {
 		if strings.Contains(stderr, "action kind "+k+"\n") || strings.Contains(stderr, "filter write of kind "+k+"\n") {
 			return true
 		}

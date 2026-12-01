@@ -15,8 +15,8 @@ import (
 // m_action.c parse_action (each action's prio nest, kind, options, cookie,
 // hw_stats and flags), tc_util.c action_a2n and parse_action_control, and
 // each kind's parse_aopt by name (actParsers: m_gact.c here, the 12 kinds
-// of increment 22 and increment 23's pedit in aw_*.go). tunnel_key, ife,
-// ct, gate and bpf are refused by name until increment 23 ports them; an
+// of increment 22 and increment 23's pedit, tunnel_key, ife and bpf in
+// aw_*.go). ct and gate are refused by name until 23W ports them; an
 // unknown name is get_action_kind's fallback to gact's parser, with the
 // name kept as TCA_ACT_KIND (W114).
 
@@ -29,21 +29,23 @@ type actParser func(r *runner, ops *fops, args []string, tcaID uint16) (rest []s
 
 // actParsers are the parse_aopts gotc clones, by action_util id.
 var actParsers = map[string]actParser{
-	xtcpnl.TcActKindGact:     (*runner).parseGact,
-	xtcpnl.TcActKindPolice:   (*runner).parsePoliceAct,
-	xtcpnl.TcActKindMirred:   (*runner).parseMirred,
-	xtcpnl.TcActKindSkbedit:  (*runner).parseSkbedit,
-	xtcpnl.TcActKindVlan:     (*runner).parseVlan,
-	xtcpnl.TcActKindCsum:     (*runner).parseCsum,
-	xtcpnl.TcActKindNat:      (*runner).parseNat,
-	xtcpnl.TcActKindConnmark: (*runner).parseConnmark,
-	xtcpnl.TcActKindCtinfo:   (*runner).parseCtinfo,
-	xtcpnl.TcActKindSample:   (*runner).parseSample,
-	xtcpnl.TcActKindSkbmod:   (*runner).parseSkbmod,
-	xtcpnl.TcActKindMpls:     (*runner).parseMpls,
-	xtcpnl.TcActKindSimple:   (*runner).parseSimple,
-	xtcpnl.TcActKindBpf:      (*runner).parseBpf,
-	xtcpnl.TcActKindPedit:    (*runner).parsePedit,
+	xtcpnl.TcActKindGact:      (*runner).parseGact,
+	xtcpnl.TcActKindPolice:    (*runner).parsePoliceAct,
+	xtcpnl.TcActKindMirred:    (*runner).parseMirred,
+	xtcpnl.TcActKindSkbedit:   (*runner).parseSkbedit,
+	xtcpnl.TcActKindVlan:      (*runner).parseVlan,
+	xtcpnl.TcActKindCsum:      (*runner).parseCsum,
+	xtcpnl.TcActKindNat:       (*runner).parseNat,
+	xtcpnl.TcActKindConnmark:  (*runner).parseConnmark,
+	xtcpnl.TcActKindCtinfo:    (*runner).parseCtinfo,
+	xtcpnl.TcActKindSample:    (*runner).parseSample,
+	xtcpnl.TcActKindSkbmod:    (*runner).parseSkbmod,
+	xtcpnl.TcActKindMpls:      (*runner).parseMpls,
+	xtcpnl.TcActKindSimple:    (*runner).parseSimple,
+	xtcpnl.TcActKindTunnelKey: (*runner).parseTunnelKey,
+	xtcpnl.TcActKindIfe:       (*runner).parseIfe,
+	xtcpnl.TcActKindBpf:       (*runner).parseBpf,
+	xtcpnl.TcActKindPedit:     (*runner).parsePedit,
 }
 
 // tcCookieMax is TC_COOKIE_MAX_SIZE.
