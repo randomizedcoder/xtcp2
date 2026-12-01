@@ -275,66 +275,98 @@ fd_protocol() { # fd_protocol <fd> -> echo "unresolved" on no match
 # CREATE(0x400)|APPEND(0x800)|ECHO(0x8) are unambiguous write/odd flags.
 BAD_TYPES=0
 BAD_FLAG_ROWS=""
+REUSE=0
 GENL_GETS=" 3  2  4  6  15  17  21  29  5 "
 RDMA_GETS=" 1  5  6  9  10  11  12  13  14  15  17  19  20  21  22  23  24 "
+# read-class on SOME protocol the daemon speaks — the residual rule, used
+# for fds the window-end table cannot resolve AND for fd-number reuse:
+#   (a) SOCK_DIAG_BY_FAMILY (20 — numerically RTM_NEWADDR, but an effective
+#       NEWADDR write always carries CREATE|EXCL/REPLACE, which the absolute
+#       flag rule below rejects);
+#   (b) the route GET third {18,22,26,30};
+#   (c) an RDMA NLDEV GET (client 5, self-identifying type).
+# A send's read/write class is carried by its OWN type/flags/cmd: the
+# kernel routes a message by the SOCKET's protocol, so a GET-type send on
+# a foreign socket is an EINVAL read attempt, never a state change — a
+# strict per-protocol miss that this rule accepts is a fd-reuse artifact,
+# not a write.
+residual_read_class() { # residual_read_class <ty> — 0 iff read-class somewhere
+  [ "$1" -eq 20 ] && return 0
+  [ "$1" -ge 18 ] && [ "$1" -le 30 ] && [ "$(( ($1 - 16) % 4 ))" -eq 2 ] && return 0
+  if [ "$(( $1 >> 10 ))" -eq 5 ]; then
+    printf '%s' "$RDMA_GETS" | grep -q " $(( $1 & 1023 )) " && return 0
+  fi
+  return 1
+}
+# flags_clean <fl> — the absolute write-flag rule: NLM_F_REQUEST set, and
+# only REQUEST|ACK|ROOT|MATCH (DUMP) may appear. CREATE/EXCL/REPLACE/
+# APPEND — the bits every effective write carries — are never set.
+flags_clean() {
+  [ "$(( $1 & 1 ))" -eq 1 ] && [ "$(( $1 & ~0x305 ))" -eq 0 ]
+}
 while read -r FD TY FL CMD; do
   proto="$(fd_protocol "$FD")"
+  bad_line=""
   case "$proto" in
     0) # NETLINK_ROUTE: only the GET third
       if [ "$TY" -lt 16 ] || [ "$TY" -gt 30 ] || [ "$(( (TY - 16) % 4 ))" -ne 2 ]; then
-        BAD_TYPES=$((BAD_TYPES + 1))
-        echo "  BAD route type: fd=$FD type=$TY flags=0x$(printf %x "$FL")" >&2
+        bad_line="route type: fd=$FD type=$TY flags=0x$(printf %x "$FL")"
       fi
       ;;
     4) # NETLINK_INET_DIAG: only SOCK_DIAG_BY_FAMILY
       if [ "$TY" -ne 20 ]; then
-        BAD_TYPES=$((BAD_TYPES + 1))
-        echo "  BAD diag type: fd=$FD type=$TY flags=0x$(printf %x "$FL")" >&2
+        bad_line="diag type: fd=$FD type=$TY flags=0x$(printf %x "$FL")"
       fi
       ;;
     16) # NETLINK_GENERIC: any family id; the cmd byte must be one of the
-      # daemon's built GET cmds
+      # daemon's built GET cmds (the one residual ambiguity: a foreign
+      # family's write cmd byte colliding with a daemon GET cmd — the
+      # static leg's gate 5 is the backstop: no write builder is compiled
+      # in, so no such send exists to send)
       case "$GENL_GETS" in
         *" $CMD "*) ;;
-        *)
-          BAD_TYPES=$((BAD_TYPES + 1))
-          echo "  BAD generic cmd: fd=$FD type=$TY cmd=$CMD flags=0x$(printf %x "$FL")" >&2
-          ;;
+        *) bad_line="generic cmd: fd=$FD type=$TY cmd=$CMD flags=0x$(printf %x "$FL")" ;;
       esac
       ;;
     20) # NETLINK_RDMA: client 5 (RDMA_NL_NLDEV) and a GET op only
       if [ "$((TY >> 10))" -ne 5 ] ||
         ! printf '%s' "$RDMA_GETS" | grep -q " $((TY & 1023)) "; then
-        BAD_TYPES=$((BAD_TYPES + 1))
-        echo "  BAD rdma type: fd=$FD type=$TY client=$((TY >> 10)) op=$((TY & 1023))" >&2
+        bad_line="rdma type: fd=$FD type=$TY client=$((TY >> 10)) op=$((TY & 1023))"
       fi
       ;;
     unresolved)
-      # A fd closed (or fd-number-reused) before the window-end snapshot.
-      # Residual rule — types that are read-class on the only protocols the
-      # daemon speaks: route GETs {18,22,26,30}, SOCK_DIAG 20 (an RTM_NEWADDR
-      # write carries REQUEST|ACK|EXCL|CREATE — the flag assert below), or an
-      # RDMA NLDEV GET (self-identifying type).
-      if [ "$TY" -ne 20 ] && { [ "$TY" -lt 18 ] || [ "$TY" -gt 30 ] || [ "$(( (TY - 16) % 4 ))" -ne 2 ]; } &&
-        { [ "$((TY >> 10))" -ne 5 ] || ! printf '%s' "$RDMA_GETS" | grep -q " $((TY & 1023)) "; }; then
-        BAD_TYPES=$((BAD_TYPES + 1))
-        echo "  BAD unresolved-fd send: fd=$FD type=$TY flags=0x$(printf %x "$FL")" >&2
+      # A fd closed (or was fd-number-reused) before the window-end
+      # snapshot: classify by the send itself (the residual rule).
+      if ! residual_read_class "$TY"; then
+        bad_line="unresolved-fd send: fd=$FD type=$TY flags=0x$(printf %x "$FL")"
       fi
       ;;
     *)
-      BAD_TYPES=$((BAD_TYPES + 1))
-      echo "  BAD protocol: fd=$FD proto=$proto type=$TY flags=0x$(printf %x "$FL")" >&2
+      bad_line="protocol: fd=$FD proto=$proto type=$TY flags=0x$(printf %x "$FL")"
       ;;
   esac
+  if [ -n "$bad_line" ] && flags_clean "$FL" && residual_read_class "$TY"; then
+    # fd-number reuse (the matrix's second catch): the window-end fd table
+    # maps the fd to a LATER socket that took the number after the earlier
+    # one closed — the 60 s locality refresh opens per-refresh route sockets
+    # that close at refresh end, and a later diag socket can take the number
+    # (measured: fd 40 sent 96 type-20 dumps plus ONE type-18 GETLINK). The
+    # send's own type/flags/cmd are read-class — an artifact, not a write.
+    REUSE=$((REUSE + 1))
+    echo "  reuse: $bad_line (fd-number reuse — read-class by type/flags)" >&2
+  elif [ -n "$bad_line" ]; then
+    BAD_TYPES=$((BAD_TYPES + 1))
+    echo "  BAD $bad_line" >&2
+  fi
   # Write-shaped flags on ANY protocol: only REQUEST|ACK|DUMP(ROOT|MATCH)
   # are ever legitimate; CREATE/APPEND/ECHO (and stray MULTI/DUMP_INTR/
   # DUMP_FILTERED bits) are the write or never-legitimate shape.
-  if [ "$((FL & 1))" -eq 0 ] || [ "$((FL & ~0x305))" -ne 0 ]; then
+  if ! flags_clean "$FL"; then
     BAD_FLAG_ROWS="$BAD_FLAG_ROWS fd=$FD type=$TY flags=0x$(printf %x "$FL")"
   fi
 done <"$RT_EVIDENCE/nlmsg.tsv"
 if [ "$BAD_TYPES" -eq 0 ]; then
-  ok "all $SENDS netlink sends are read-class: RTM_GET* on route sockets, type 20 on the diag sockets, GET cmds on generic sockets"
+  ok "all $SENDS netlink sends are read-class: RTM_GET* on route sockets, type 20 on the diag sockets, GET cmds on generic sockets ($REUSE fd-reuse artifact(s) reclassified by type/flags)"
 else
   not_ok "$BAD_TYPES write-class netlink sends observed — see nlmsg.tsv and the BAD lines above"
 fi
