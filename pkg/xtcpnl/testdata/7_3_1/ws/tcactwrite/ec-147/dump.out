@@ -1,0 +1,6 @@
+total acts 1
+
+	action order 0: vlan  push_eth dst_mac aa:00:00:00:00:00 src_mac 01:02:03:04:00:00 pipe
+	 index 1 ref 1 bind 0
+	not_in_hw
+	used_hw_stats disabled

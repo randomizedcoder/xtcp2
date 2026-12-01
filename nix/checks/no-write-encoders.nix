@@ -73,10 +73,11 @@ let
   # The files goip_write and gotc_write gate, in the packages that hold them.
   writePkgs = "^github.com/randomizedcoder/xtcp2/(internal/goip|internal/gotc|pkg/xtcpnl|pkg/nlparity)$";
   # gotc's write files are not named *_write (qwrite.go, qw_htb.go, fwrite.go,
-  # fw_u32.go, act_parse.go, inet.go, units.go), so they are matched by name;
+  # fw_u32.go, awrite.go, aw_police.go, act_parse.go, inet.go, units.go), so
+  # they are matched by name;
   # the gotc control in the script fails when a gotc_write file in
   # internal/gotc falls outside gotcWriteFiles, or any other file inside it.
-  gotcWriteFiles = "^(qwrite|fwrite|qw_[a-z0-9]+|fw_[a-z0-9]+|act_parse|inet|units)[.]go$";
+  gotcWriteFiles = "^(qwrite|fwrite|awrite|qw_[a-z0-9]+|fw_[a-z0-9]+|aw_[a-z0-9]+|act_parse|inet|units)[.]go$";
   writeFiles = "${gotcWriteFiles}|(_write[a-z0-9_]*|_flush|_restore|link_property|stats_set)[.]go$";
 
   # minio-go's process credential provider (the s3parquet destination) runs

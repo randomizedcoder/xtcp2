@@ -1,0 +1,100 @@
+{
+ "axes": {
+  "fix": "fr32",
+  "json": "0",
+  "words": "actions add action gact pass index 1 action gact pass index 2 action gact pass index 3 action gact pass index 4 action gact pass index 5 action gact pass index 6 action gact pass index 7 action gact pass index 8 action gact pass index 9 action gact pass index 10 action gact pass index 11 action gact pass index 12 action gact pass index 13 action gact pass index 14 action gact pass index 15 action gact pass index 16 action gact pass index 17 action gact pass index 18 action gact pass index 19 action gact pass index 20 action gact pass index 21 action gact pass index 22 action gact pass index 23 action gact pass index 24 action gact pass index 25 action gact pass index 26 action gact pass index 27 action gact pass index 28 action gact pass index 29 action gact pass index 30 action gact pass index 31 action gact pass index 32"
+ },
+ "cmd": "tc actions add action gact pass index 1 action gact pass index 2 action gact pass index 3 action gact pass index 4 action gact pass index 5 action gact pass index 6 action gact pass index 7 action gact pass index 8 action gact pass index 9 action gact pass index 10 action gact pass index 11 action gact pass index 12 action gact pass index 13 action gact pass index 14 action gact pass index 15 action gact pass index 16 action gact pass index 17 action gact pass index 18 action gact pass index 19 action gact pass index 20 action gact pass index 21 action gact pass index 22 action gact pass index 23 action gact pass index 24 action gact pass index 25 action gact pass index 26 action gact pass index 27 action gact pass index 28 action gact pass index 29 action gact pass index 30 action gact pass index 31 action gact pass index 32",
+ "desc": "boundary: opt=plain cmd=fr32:actions_add_action_gact_pass_index_1_action_gact_pass_index_2_action_gact_pass_index_3_action_gact_pass_index_4_action_gact_pass_index_5_action_gact_pass_index_6_action_gact_pass_index_7_action_gact_pass_index_8_action_gact_pass_index_9_action_gact_pass_index_10_action_gact_pass_index_11_action_gact_pass_index_12_action_gact_pass_index_13_action_gact_pass_index_14_action_gact_pass_index_15_action_gact_pass_index_16_action_gact_pass_index_17_action_gact_pass_index_18_action_gact_pass_index_19_action_gact_pass_index_20_action_gact_pass_index_21_action_gact_pass_index_22_action_gact_pass_index_23_action_gact_pass_index_24_action_gact_pass_index_25_action_gact_pass_index_26_action_gact_pass_index_27_action_gact_pass_index_28_action_gact_pass_index_29_action_gact_pass_index_30_action_gact_pass_index_31_action_gact_pass_index_32",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "tcactwrite/ec-230",
+ "modules": [
+  "sch_htb",
+  "sch_ingress",
+  "cls_basic",
+  "cls_cgroup",
+  "cls_flow",
+  "cls_fw",
+  "cls_matchall",
+  "cls_route",
+  "cls_u32",
+  "act_gact",
+  "act_police",
+  "act_mirred",
+  "act_skbedit",
+  "act_vlan",
+  "act_csum",
+  "act_nat",
+  "act_simple",
+  "act_connmark",
+  "act_ctinfo",
+  "act_sample",
+  "act_skbmod",
+  "act_mpls",
+  "act_pedit",
+  "act_tunnel_key",
+  "act_ife",
+  "act_ct",
+  "act_gate",
+  "act_bpf"
+ ],
+ "pre": [
+  "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+  "tc qdisc add dev d0 clsact",
+  "tc qdisc add dev d1 root handle 1: htb",
+  "tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit",
+  "tc class add dev d1 parent 1: classid 1:2 htb rate 1mbit",
+  "tc qdisc add dev d1 ingress_block 10 clsact"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "tc actions ls action gact",
+   "name": "dump"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add d0 address 02:00:00:00:02:00 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip link add d1 address 02:00:00:00:02:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 up",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d0 clsact",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d1 root handle 1: htb",
+    "rc": 0
+   },
+   {
+    "cmd": "tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit",
+    "rc": 0
+   },
+   {
+    "cmd": "tc class add dev d1 parent 1: classid 1:2 htb rate 1mbit",
+    "rc": 0
+   },
+   {
+    "cmd": "tc qdisc add dev d1 ingress_block 10 clsact",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}

@@ -7,9 +7,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/randomizedcoder/xtcp2/internal/wsreplay"
 )
 
 // corpusRows is how many rows each space holds (V002).
@@ -38,14 +41,12 @@ var corpusRefused = map[string]string{
 	// 20W: what waits for a later increment (police and the other actions,
 	// basic, cgroup, flower, bpf and flow's ematch), and W110, where tc
 	// prints a tc_gact_p nothing set.
-	"tcfwrite/ec-111": "not implemented: tc filter fw police",
-	"tcfwrite/ec-112": "not implemented: tc filter u32 police",
-	"tcfwrite/ec-113": "not implemented: tc filter action kind mirred",
 	"tcfwrite/ec-116": "not implemented: tc filter write of kind flower",
 	"tcfwrite/ec-117": "not implemented: tc filter write of kind bpf",
 	"tcfwrite/ng-033": "uninitialised tc_gact_p (W110)",
-	// 21W: where tc writes or reads memory it does not own, police and the
-	// two ematch kinds refused by name, and trees past their bound, which
+	// 21W: where tc writes or reads memory it does not own, the two
+	// ematch kinds refused by name (police went live in 22W), and trees
+	// past their bound, which
 	// tc truncates and sends (W97, W151).
 	"tcematch/ec-104": "quoted run past strbuf (W123)",
 	"tcematch/ng-100": "quoted run past strbuf (W123)",
@@ -53,14 +54,18 @@ var corpusRefused = map[string]string{
 	"tcematch/ng-068": "meta mask walk past its NUL (W125)",
 	"tcematch/ng-016": "kind of 63 bytes or more (W126)",
 	"tcematch/ng-017": "kind of 63 bytes or more (W126)",
-	"tcematch/ec-138": "not implemented: tc filter basic police",
-	"tcematch/ec-139": "not implemented: tc filter basic police",
-	"tcematch/ec-140": "not implemented: tc filter cgroup police",
 	"tcematch/ng-108": "not implemented: tc filter write of ematch kind ipt",
 	"tcematch/ng-109": "not implemented: tc filter write of ematch kind ipset",
 	"tcematch/ng-110": "not implemented: tc filter write of ematch kind ipset",
 	"tcematch/ec-137": "addattr_l exceeded its bound of 4096",
 	"tcematch/ng-095": "addraw_l exceeded its bound of 16384",
+	// 22W: the kinds increment 23 ports, refused by name.
+	"tcactwrite/ec-217": "not implemented: tc actions action kind pedit",
+	"tcactwrite/ec-218": "not implemented: tc actions action kind tunnel_key",
+	"tcactwrite/ec-219": "not implemented: tc actions action kind ife",
+	"tcactwrite/ec-220": "not implemented: tc actions action kind ct",
+	"tcactwrite/ec-221": "not implemented: tc actions action kind gate",
+	"tcactwrite/ec-222": "not implemented: tc actions action kind bpf",
 }
 
 // qwriteSent are the corpusWrites rows the gotc_write build sends and
@@ -72,6 +77,9 @@ var qwriteSent = map[string]bool{
 	"tcsched/ng-001": true, "tcsched/ng-002": true, "tcsched/ng-003": true, "tcsched/ng-004": true,
 	"tcaqm/ng-001": true, "tcaqm/ng-002": true, "tcaqm/ng-003": true,
 	"tcfilter/ng-024": true, "tcflower/ng-009": true,
+	// 22W: the deletes 9C recorded; tc's failed talk leaves "action" for
+	// do_action to read as a command (W187).
+	"tcaction/ng-006": true, "tcaction2/ng-007": true,
 }
 
 var corpusWrites = map[string]bool{
@@ -222,13 +230,59 @@ func testSys(t *testing.T, rowDir string) sysFS {
 // replayIn replays dir's ip.pcap through gotc, with stdin for `-batch -`.
 func replayIn(t *testing.T, dir string, stdin io.Reader, args ...string) result {
 	t.Helper()
-	src, err := NewReplaySource(filepath.Join(dir, "ip.pcap"))
+	return replayCanon(t, dir, stdin, nil, args...)
+}
+
+// replayCanon is replayIn with requests matched through canon (nil is
+// CanonSeqPID).
+func replayCanon(t *testing.T, dir string, stdin io.Reader, canon func([]byte) []byte, args ...string) result {
+	t.Helper()
+	path := filepath.Join(dir, "ip.pcap")
+	r, err := wsreplay.Open(path, wsreplay.Options{Err: ErrReplay, Canon: canon, Clone: "gotc", Tool: "tc"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	src := &ReplaySource{Replay: r, path: path}
 	var out, errb bytes.Buffer
 	rc := run(config{src: src, stdin: stdin, sys: testSys(t, dir)}, args, &out, &errb)
 	return result{stdout: out.String(), stderr: errb.String(), rc: rc, pending: src.Pending()}
+}
+
+// w189Canon is the canon for a command line whose simple actions copy
+// SIMP_MAX_DATA bytes from their sdata word on (W189): past the words'
+// NULs tc copies its environment, which gotc sends as zeros, so each
+// TCA_DEF_DATA is masked from the end of argv on, worked out here from the
+// row's own words. Nil (CanonSeqPID) when nothing reaches past argv, and
+// for a batch, whose line buffer gotc rebuilds in full.
+func w189Canon(args []string) func([]byte) []byte {
+	var known []int // per sdata word, in order: the bytes argv holds from it
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "-batch" || args[i] == "-b" {
+			return nil
+		}
+		if args[i] == "sdata" {
+			n := len(strings.Join(args[i+1:], "\x00")) + 1
+			known = append(known, min(n, 32))
+		}
+	}
+	if !slices.ContainsFunc(known, func(n int) bool { return n < 32 }) {
+		return nil
+	}
+	// tc_defact PARMS (an rtattr of 24, type 2), then DEF_DATA (36, type 3).
+	parms, data := []byte{24, 0, 2, 0}, []byte{36, 0, 3, 0}
+	return func(req []byte) []byte {
+		b := wsreplay.CanonSeqPID(req)
+		k := 0
+		for i := 0; i+4+20+4+32 <= len(b) && k < len(known); i++ {
+			if !bytes.Equal(b[i:i+4], parms) || !bytes.Equal(b[i+24:i+28], data) {
+				continue
+			}
+			clear(b[i+28+known[k] : i+28+32])
+			k++
+			i += 24 + 4 + 32 - 1
+		}
+		return b
+	}
 }
 
 // jsonStream checks s is one or more JSON documents and nothing else.
@@ -275,6 +329,8 @@ func TestGotcCorpus(t *testing.T) {
 		corpusRows["tcfwrite"] = 183
 		spaces = append(spaces, "tcematch")
 		corpusRows["tcematch"] = 257
+		spaces = append(spaces, "tcactwrite")
+		corpusRows["tcactwrite"] = 363
 	}
 	for _, sp := range spaces {
 		more, err := filepath.Glob("../../pkg/xtcpnl/testdata/*/ws/" + sp)
@@ -372,7 +428,7 @@ func corpusRow(t *testing.T, dir string, c cmdJSON) (got, want result) {
 		stdin, args = f, args[:n-2]
 	}
 	t.Chdir(dir)
-	got = replayIn(t, dir, stdin, args...)
+	got = replayCanon(t, dir, stdin, w189Canon(args), args...)
 	wantRC, err := strconv.Atoi(strings.TrimSpace(readFile(t, filepath.Join(dir, "ip.rc"))))
 	if err != nil {
 		t.Fatal(err)

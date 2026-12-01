@@ -1,0 +1,15 @@
+filter protocol all pref 1 matchall chain 0 
+filter protocol all pref 1 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1:  police 0x1 rate 1Mbit burst 10Kb mtu 2Kb action reclassify overhead 0b linklayer ethernet 
+	ref 1 bind 1 
+
+	action order 2: vlan  push id 5 protocol 802.1Q priority 0 pipe
+	 index 1 ref 1 bind 1
+
+	action order 3: csum (iph) action pass
+	index 1 ref 1 bind 1
+
+	action order 4:  nat egress 10.0.0.1/32 10.0.0.2 pass
+	 index 1 ref 1 bind 1
+

@@ -115,7 +115,10 @@ func parseBasicFopt(r *runner, m *fmod) error {
 			}
 			continue
 		case matches(a, "police"):
-			return r.policeArm(args, xtcpnl.TcFKindBasic)
+			if args, err = r.policeArm(m, args, xtcpnl.TcaBasicPolice); err != nil {
+				return err
+			}
+			continue
 		case a == helpWord: // strcmp: "h" is not help (W150)
 			r.basicExplain()
 			return errKindParse
@@ -147,7 +150,7 @@ func parseCgroupFopt(r *runner, m *fmod) error {
 		case matches(a, wordAction):
 			args, err = r.emActionArm(m, args, xtcpnl.TcaCgroupAct)
 		case matches(a, "police"):
-			return r.policeArm(args, xtcpnl.TcFKindCgroup)
+			args, err = r.policeArm(m, args, xtcpnl.TcaCgroupPolice)
 		case a == helpWord:
 			r.cgroupExplain()
 			return errKindParse

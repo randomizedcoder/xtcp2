@@ -10,7 +10,7 @@ import (
 
 // vlanActionNames is m_vlan.c action_names, TCA_VLAN_ACT_POP (1) to
 // TCA_VLAN_ACT_PUSH_ETH (5).
-var vlanActionNames = [...]string{"", "pop", "push", "modify", "pop_eth", "push_eth"}
+var vlanActionNames = [...]string{"", wordPop, wordPush, wordModify, "pop_eth", "push_eth"}
 
 // The tc_vlan v_action values print_vlan switches on.
 const (

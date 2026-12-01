@@ -1,0 +1,10 @@
+total acts 2
+
+	action order 0: Simple <LLLLLLLLLLLLLLLLLLLL>
+	 index 1 ref 1 bind 0
+	cookie abababababababababababababababab
+	not_in_hw
+
+	action order 1: Simple <hi>
+	 index 2 ref 1 bind 0
+	not_in_hw

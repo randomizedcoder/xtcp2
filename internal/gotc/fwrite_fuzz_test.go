@@ -57,6 +57,14 @@ func FuzzGotcFilterWrite(f *testing.F) {
 		"filter add dev d0 ingress basic match \"abc",
 		"filter add dev d0 ingress basic match ipt(-m mark --mark 1) classid 1:1",
 		"filter del dev d0 ingress pref 1 handle 08 basic",
+		"filter add dev d0 ingress matchall action mirred egress redirect dev d0 pipe action police rate 1mbit burst 10k trap",
+		"filter add dev d0 ingress u32 match u32 0 0 action skbedit mark 1 index 5 pipe action vlan pop action csum i",
+		"filter add dev d0 ingress matchall action nat egress 10.1 1.2.3.4 action simple sdata hi action connmark zone 1",
+		"filter add dev d0 ingress matchall action ctinfo dscp 0xfc000000 0x1junk action sample rate 5 index 3",
+		"filter add dev d0 ingress matchall action skbmod set etype 0 action mpls mac_push action pedit ex munge",
+		"filter add dev d0 parent 1: basic police rate 1mbit burst 10k mtu 255 conform-exceed drop/pipe classid 1:1",
+		"filter add dev d0 parent 1: handle 1 fw police pkts_rate 1000 pkts_burst 100 action drop",
+		"filter add dev d0 parent 1: route to 5 police rate 1mbit burst 10k/x",
 	} {
 		f.Add(s)
 	}

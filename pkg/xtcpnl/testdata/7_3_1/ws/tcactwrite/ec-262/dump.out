@@ -1,0 +1,4 @@
+filter protocol ip pref 41 route chain 0 
+filter protocol ip pref 41 route chain 0 fh 0xffff0005 to 5  police 0x1 rate 1Mbit burst 10Kb mtu 2Kb action drop overhead 0b linklayer ethernet 
+	ref 1 bind 1 
+

@@ -1,0 +1,9 @@
+Usage: ... police [ rate BPS burst BYTES[/BYTES] ] 
+		[ pkts_rate RATE pkts_burst PACKETS ] [ mtu BYTES[/BYTES] ]
+		[ peakrate BPS ] [ avrate BPS ] [ overhead BYTES ]
+		[ linklayer TYPE ] [ CONTROL ]
+Where: CONTROL := conform-exceed <EXCEEDACT>[/NOTEXCEEDACT]
+		  Define how to handle packets which exceed (<EXCEEDACT>)
+		  or conform (<NOTEXCEEDACT>) the configured bandwidth limit.
+       EXCEEDACT/NOTEXCEEDACT := { pipe | ok | reclassify | drop | continue |
+				   goto chain <CHAIN_INDEX> }

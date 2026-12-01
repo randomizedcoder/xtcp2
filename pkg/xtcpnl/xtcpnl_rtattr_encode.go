@@ -380,7 +380,10 @@ func BuildRequest(msgType, flags uint16, seq uint32, familyHdr, attrs []byte) ([
 // The filter and chain pairs are tc_filter_modify's: do_filter sends
 // RTM_NEWTFILTER for add, change and replace and RTM_DELTFILTER for
 // delete, do_chain RTM_NEWCHAIN for add and RTM_DELCHAIN for delete
-// (tc/tc_filter.c:752-803).
+// (tc/tc_filter.c:752-803). The action pair is do_action's: RTM_NEWACTION
+// for add, change and replace (tc_action_modify), RTM_DELACTION for delete
+// (tc_action_gd) and flush (tc_act_list_or_flush with NLM_F_ROOT)
+// (tc/m_action.c:869-914).
 func IsAdmittedWriteType(msgType uint16) bool {
 	switch msgType {
 	case uint16(unix.RTM_NEWROUTE), uint16(unix.RTM_DELROUTE),
@@ -396,7 +399,8 @@ func IsAdmittedWriteType(msgType uint16) bool {
 		uint16(unix.RTM_NEWQDISC), uint16(unix.RTM_DELQDISC),
 		uint16(unix.RTM_NEWTCLASS), uint16(unix.RTM_DELTCLASS),
 		uint16(unix.RTM_NEWTFILTER), uint16(unix.RTM_DELTFILTER),
-		uint16(unix.RTM_NEWCHAIN), uint16(unix.RTM_DELCHAIN):
+		uint16(unix.RTM_NEWCHAIN), uint16(unix.RTM_DELCHAIN),
+		uint16(unix.RTM_NEWACTION), uint16(unix.RTM_DELACTION):
 		return true
 	}
 	return false

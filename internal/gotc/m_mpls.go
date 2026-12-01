@@ -6,7 +6,7 @@ import "github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 
 // mplsActionNames is m_mpls.c action_names, TCA_MPLS_ACT_POP (1) to
 // TCA_MPLS_ACT_MAC_PUSH (5).
-var mplsActionNames = [...]string{"", "pop", "push", "modify", "dec_ttl", "mac_push"}
+var mplsActionNames = [...]string{"", wordPop, wordPush, wordModify, "dec_ttl", "mac_push"}
 
 // The tc_mpls m_action values print_mpls switches on.
 const (

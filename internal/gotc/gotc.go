@@ -58,16 +58,18 @@ type runner struct {
 	seq    uint32
 	sys    sysFS
 
-	stats     int     // show_stats
-	details   int     // show_details
-	raw       int     // show_raw
-	graph     bool    // show_graph
-	iec       int     // use_iec
-	numeric   int     // numeric
-	useNames  bool    // use_names
-	confFile  *string // conf_file, nil for NULL
-	batchMode bool    // batch_mode
-	brief     int     // brief
+	stats     int      // show_stats
+	details   int      // show_details
+	raw       int      // show_raw
+	graph     bool     // show_graph
+	iec       int      // use_iec
+	numeric   int      // numeric
+	useNames  bool     // use_names
+	confFile  *string  // conf_file, nil for NULL
+	batchMode bool     // batch_mode
+	mem       argMem   // the memory the command's words sit in (W189)
+	lineMem   batchMem // getline's buffer, across batch lines
+	brief     int      // brief
 	core      tcCore
 	nlFlags   uint16 // n->nlmsg_flags a kind parser ORs in (gred setup: NLM_F_CREATE)
 	names     *namesDB
@@ -240,6 +242,7 @@ func (r *runner) main(cfg config, args []string) error {
 			return err
 		}
 	}
+	r.mem = cmdlineMem(args)
 	return r.doCmd(args[0], args[1:])
 }
 

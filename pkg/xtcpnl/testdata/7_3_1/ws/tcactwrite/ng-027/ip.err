@@ -1,0 +1,10 @@
+Usage: mirred <DIRECTION> <ACTION> [index INDEX] <TARGET>
+where:
+	DIRECTION := <ingress | egress>
+	ACTION := <mirror | redirect>
+	INDEX  is the specific policy instance id
+	TARGET := <BLOCK | DEVICE>
+	DEVICE := dev DEVICENAME
+	DEVICENAME is the devicename
+	BLOCK := blockid BLOCKID
+	BLOCKID := 32-bit unsigned block ID

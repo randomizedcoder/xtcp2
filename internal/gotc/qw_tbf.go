@@ -59,7 +59,8 @@ func (r *runner) tbfRate(name, arg, dev string, v *uint64) bool {
 
 // tbfWord is one turn of tbf_parse_opt's loop; args[0] is the word, and
 // the value (NEXT_ARG) is args[1]. It returns false for tc's return -1.
-func (r *runner) tbfWord(t *tbfArgs, a, v, dev string) bool {
+func (r *runner) tbfWord(t *tbfArgs, a string, vs []string, dev string) bool {
+	v := vs[0]
 	dup := func(what string) bool { r.errf("tbf: duplicate \"%s\" specification\n", what); return false }
 	ok := true
 	switch {
@@ -90,14 +91,14 @@ func (r *runner) tbfWord(t *tbfArgs, a, v, dev string) bool {
 			return dup("buffer/burst/maxburst")
 		}
 		if t.buf64, ok = getSize64AndCell(v, &t.rcell); !ok {
-			r.tbfExplain1(a, v)
+			r.tbfExplain1(a, r.sizeCellCut(vs))
 		}
-	case a == wordMtu, a == "minburst":
+	case a == wordMtu, a == wordMinburst:
 		if t.mtu != 0 {
 			return dup("mtu/minburst")
 		}
 		if t.mtu, ok = getSizeAndCell(v, &t.pcell); !ok {
-			r.tbfExplain1(a, v)
+			r.tbfExplain1(a, r.sizeCellCut(vs))
 		}
 	case a == wordMpu:
 		if t.mpu != 0 {
@@ -138,7 +139,7 @@ func (r *runner) tbfWord(t *tbfArgs, a, v, dev string) bool {
 // value) or "help"/unknown.
 func tbfTakesValue(a string) bool {
 	return matches(a, wordLimit) || matches(a, wordLatency) || matches(a, wordBurst) || a == wordBuffer ||
-		a == wordMaxburst || a == wordMtu || a == "minburst" || a == wordMpu || a == wordRate ||
+		a == wordMaxburst || a == wordMtu || a == wordMinburst || a == wordMpu || a == wordRate ||
 		matches(a, wordPeakrate) || matches(a, wordOverhead) || matches(a, wordLinklayer)
 }
 
@@ -158,7 +159,7 @@ func parseTbfQopt(r *runner, args []string, dev string) (func(*xtcpnl.AttrBuilde
 			return nil, r.incomplete()
 		}
 		args = args[1:]
-		if !r.tbfWord(&t, a, args[0], dev) {
+		if !r.tbfWord(&t, a, args, dev) {
 			return nil, errKindParse
 		}
 	}

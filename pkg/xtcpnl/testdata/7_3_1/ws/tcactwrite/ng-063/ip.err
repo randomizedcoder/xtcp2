@@ -1,0 +1,4 @@
+Invalid dst mac address zz
+bad action parsing
+parse_action: bad value (6:skbmod)!
+Illegal "action"

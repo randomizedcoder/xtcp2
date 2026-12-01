@@ -1,0 +1,2 @@
+actions add action mpls push index 1
+actions add action gact pass index 2

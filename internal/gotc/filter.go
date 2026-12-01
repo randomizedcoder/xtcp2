@@ -108,6 +108,7 @@ type filterArgs struct {
 	blockIndex uint32
 	parent     uint32
 	handle     string
+	handleAt   []string // argv from the handle's word, for fw's NUL
 	hasHandle  bool
 	prio       uint32
 	protocol   uint16
@@ -173,6 +174,7 @@ func (r *runner) filterWord(a *filterArgs, args []string, get bool) (rest []stri
 			return nil, true, r.duparg("handle", v)
 		}
 		a.handle, a.hasHandle = v, true // a list parses it and never uses it (Q29h)
+		a.handleAt = args[1:]
 	case matches(w, "preference") || matches(w, wordPriority):
 		err = r.prioArg(a, v, get)
 	case matches(w, "protocol"):

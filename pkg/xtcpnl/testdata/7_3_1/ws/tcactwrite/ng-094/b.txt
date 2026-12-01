@@ -1,0 +1,2 @@
+actions add action nat sideways 10.0.0.0/8 1.1.1.1 index 1
+actions add action gact pass index 2

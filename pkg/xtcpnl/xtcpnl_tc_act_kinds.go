@@ -507,22 +507,30 @@ const (
 // NLA_F_NESTED.
 func BuildTcActionDump(kind string, terse bool, since uint32, hasSince bool, seq uint32) ([]byte, error) {
 	ab := NewAttrBuilder(make([]byte, tcActReqAttrsCst))
-	if err := putActTab(&ab, kind); err != nil {
+	if err := putActListAttrs(&ab, kind, terse, since, hasSince); err != nil {
 		return nil, err
+	}
+	return BuildRequest(uint16(unix.RTM_GETACTION), uint16(unix.NLM_F_DUMP), seq, make([]byte, TcaMsgSizeCst), ab.Bytes())
+}
+
+// putActListAttrs writes tc_act_list_or_flush's attributes, the same for a
+// list and a flush (tc/m_action.c:782-829): TCA_ACT_TAB{1{KIND}},
+// TCA_ROOT_FLAGS and, when hasSince, TCA_ROOT_TIME_DELTA.
+func putActListAttrs(ab *AttrBuilder, kind string, terse bool, since uint32, hasSince bool) error {
+	if err := putActTab(ab, kind); err != nil {
+		return err
 	}
 	flags := uint32(TcaActFlagLargeDumpOn)
 	if terse {
 		flags |= TcaActFlagTerseDump
 	}
 	if err := ab.PutBytes(TcaRootFlags, appendBitfield32(nil, flags, flags)); err != nil {
-		return nil, err
+		return err
 	}
 	if hasSince {
-		if err := ab.PutU32(TcaRootTimeDelta, since); err != nil {
-			return nil, err
-		}
+		return ab.PutU32(TcaRootTimeDelta, since)
 	}
-	return BuildRequest(uint16(unix.RTM_GETACTION), uint16(unix.NLM_F_DUMP), seq, make([]byte, TcaMsgSizeCst), ab.Bytes())
+	return nil
 }
 
 // TcActRef is one action a get names: its kind and, unless 0, index.
@@ -540,21 +548,28 @@ type TcActRef struct {
 // The attribute buffer is sized from acts, so any number of actions builds.
 func BuildTcActionGet(acts []TcActRef, seq uint32) ([]byte, error) {
 	ab := NewAttrBuilder(make([]byte, TcActGetLen(acts)-NlMsgHdrSizeCst-TcaMsgSizeCst))
+	if err := putActRefTab(&ab, acts); err != nil {
+		return nil, err
+	}
+	return BuildRequest(uint16(unix.RTM_GETACTION), 0, seq, make([]byte, TcaMsgSizeCst), ab.Bytes())
+}
+
+// putActRefTab writes tc_action_gd's TCA_ACT_TAB, the same for a get and a
+// delete (tc/m_action.c:627-684): at orders 1, 2, ..., each action's KIND
+// and, unless its index is 0, INDEX.
+func putActRefTab(ab *AttrBuilder, acts []TcActRef) error {
 	tab, err := ab.BeginNest(TcaRootTab)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var order uint16
 	for _, a := range acts {
 		order++
-		if err := putActOrder(&ab, order, a.Kind, a.Index); err != nil {
-			return nil, err
+		if err := putActOrder(ab, order, a.Kind, a.Index); err != nil {
+			return err
 		}
 	}
-	if err := ab.EndNest(tab); err != nil {
-		return nil, err
-	}
-	return BuildRequest(uint16(unix.RTM_GETACTION), 0, seq, make([]byte, TcaMsgSizeCst), ab.Bytes())
+	return ab.EndNest(tab)
 }
 
 // putActTab writes TCA_ACT_TAB{1{KIND}}, a list's tab.

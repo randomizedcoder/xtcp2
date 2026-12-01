@@ -1,0 +1,6 @@
+filter protocol all pref 1 matchall chain 0 
+filter protocol all pref 1 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1:  nat ingress 10.0.0.0/8 192.168.0.1 pass
+	 index 1 ref 1 bind 1
+

@@ -1,7 +1,9 @@
 # iproute2 tc filter writes: narrowed selectors, a renamed check, sticky cookies and a realm cache that answers with the wrong number
 
-**Status (2026-11-29, increment 20):**
+**Status (2026-11-29, increment 20; extended 2026-11-30, increment 22):**
 
+- **Increment 22** extends W65, W68, W74, W75, W85, W113, W114, W117 and W121 below, each marked "Extended in
+  increment 22", from the action write-up [iproute2-tc-action-write.md](iproute2-tc-action-write.md).
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
 - **Scope:** the write path of `tc filter` and `tc chain` (`tc/tc_filter.c` tc_filter_modify, which `chain add` and
@@ -120,6 +122,8 @@
 - **W65.** `strncpy(d, *argv, sizeof(d)-1)` into `d[IFNAMSIZ]`: a 17-byte altname is looked up as its first 15
   bytes, `Cannot find device "abcdefghijklmno"`, rc 1 (ng-002), naming text the user never typed. tc_class.c:74,408
   does the same; W1–W63 don't list it.
+  - **Extended in increment 22:** mirred's `dev` is copied the same way, `strncpy(d, *argv, sizeof(d) - 1)` at
+    m_mirred.c:197 (W162 in [iproute2-tc-action-write.md](iproute2-tc-action-write.md)).
 - **W66.** With no `dev` and no `block`, modify calls ll_init_map (a link dump) and sends tcm_ifindex 0, which the
   kernel refuses with ENODEV (K49): `RTNETLINK answers: No such device`, `We have an error talking to the kernel`,
   rc 2 (ng-003). tc_filter_get refuses the case itself (`Must specify netdevice`).
@@ -128,6 +132,8 @@
 - **W68.** `if (prio) duparg(...)`, `if (req.t.tcm_parent) duparg(...)`, `if (d[0]) duparg(...)`: a first value of 0
   is not a value. `pref 0 pref 5` installs pref 5 (ec-079); `parent none ingress` installs on ingress (ec-080). W3's
   class for the qdisc `handle`.
+  - **Extended in increment 22:** police's duparg tests rate64 != 0, so `police rate 0 rate 1mbit burst 10k` is accepted
+    (W166 in [iproute2-tc-action-write.md](iproute2-tc-action-write.md)).
 - **W69, W70.** get_filter_kind never returns NULL and the loop leaves only at the kind or the last word, so the
   no-kind `Garbage instead of arguments` and its `help` can't be reached; no kind at all is the kernel's refusal
   (ng-004). The device is looked up after the loop and before parse_fopt, so `dev nosuch ingress pref 1 u32 bogus`
@@ -143,8 +149,12 @@
   `classid 100000001` is 0:1 (ec-081), `classid -1` is ffff:ffff (ec-082), and `parent 1ffffffff` is root, where
   htb has no class ffff (ng-009). With a colon both halves are range-checked as unsigned longs, so `100000001:1` is
   refused. This hits every `classid`, `flowid`, `baseclass` and `parent`.
+  - **Extended in increment 22:** skbedit's `priority` is get_tc_classid too: `priority 10` is :10 (hex) and `100000001`
+    wraps to :1 (W174 in [iproute2-tc-action-write.md](iproute2-tc-action-write.md), tcactwrite/ec-132–ec-135).
 - **W75.** ll_name_to_index's last fallback is `sscanf(name, "if%u")`, which takes trailing text: `dev if1junk` is
   ifindex 1 (lo, ec-083) when no device has that name. The bridge write-up's ng-022 note is the same line.
+  - **Extended in increment 22:** mirred's `dev if3junk` redirects to ifindex 3 the same way (W162 in
+    [iproute2-tc-action-write.md](iproute2-tc-action-write.md), tcactwrite/ec-119).
 
 ## W76–W95. u32
 
@@ -173,6 +183,9 @@
   "mark" mask`.
 - **W85.** parse_ether_addr is `sscanf("%hhx:%hhx:%hhx:%hhx:%hhx:%hhx")`: anything after the sixth byte is ignored
   (`aa:bb:cc:dd:ee:ffzz`, ec-089), and each part is strtoul cut to a byte (`1ff` is ff, `-1` is ff, ec-090).
+  - **Extended in increment 22:** skbmod's dmac and smac are `sscanf %hhx` per byte as well: `…:01:junk` and
+    `0x02:1aa:-1:…` are accepted (W196 in [iproute2-tc-action-write.md](iproute2-tc-action-write.md),
+    tcactwrite/ec-202, ec-203).
 - **W86–W89.** parse_offset and parse_hashkey read ints with get_integer and store them in narrower fields:
   `plus` into the `__u16` off (`70000` is 4464, ec-091); `at` into the `short` offoff, after an even test on the int
   (`65538` is 2, ec-092); `shift` into the `__u8` offshift (`258` is 2 and accepted, ec-093; `300` is 44, which the
@@ -245,11 +258,17 @@
   length to 0 and turns it off again.
 - **W113.** parse_action numbers actions 1, 2, … with no TCA_ACT_MAX_PRIO (32) check; 33 actions are sent and the
   kernel refuses the whole filter, `Only 32 actions supported per filter` (K51, ng-035).
+  - **Extended in increment 22:** a delete has no bound either: 33 actions in `tc actions delete` are all sent, and the
+    kernel deletes 32 and silently keeps the 33rd (W179 and K8's extension, tcactwrite/ec-231). A standalone add of 33
+    is refused as K51 is, `Only 32 actions supported per filter` (K71, ng-083).
 - **W114.** A word that is not a control word is the kind, and get_action_kind falls back to gact's util when no
   `m_<kind>.so` or `<kind>_action_util` exists, but TCA_ACT_KIND keeps the typed word. After `action drop cookie
   aa`, `index 5` is a second action of kind "index" with gact's PARMS {index 5} and the sticky cookie; the kernel
   can't load act_index (`Failed to load TC action module`, ng-036). `action foo` is `Bad action type foo` and gact's
   usage, rc 255 (ng-037). The `noact` stub is dead code: CONFIG_GACT is always set.
+  - **Extended in increment 22:** the kinds' own parsers hand words on as kinds too: mirred's `dev d1 blockid 5` reads
+    blockid as a kind (W161, ng-028), and ctinfo's unconsumed statemask `0x1junk` is `Bad action type 0x1junk` (W208,
+    ng-056), both in [iproute2-tc-action-write.md](iproute2-tc-action-write.md).
 - **W115.** parse_action_control checks a jump count only against TC_ACT_EXT_VAL_MASK: `jump 0` and `jump 512` are
   sent (ec-104, ec-105) and fail only at run time. A gact `random … goto chain 5` is built and sent; the workbench
   kernel has no CONFIG_GACT_PROB (ng-038, EOPNOTSUPP).
@@ -260,6 +279,10 @@
   `action drop act pass` is `Bad action type act` and gact's usage, rc 255 (ng-040). After each action the modifiers
   are taken in a fixed order, cookie, hw_stats, no_percpu, skip flags, and a modifier out of that order is a new
   action.
+  - **Extended in increment 22:** each kind takes its control word and then `index`, in that order, and a word out of
+    order is another action: mirred redirect takes no control (W158), `skbedit mark 1 index 5 pipe` is skbedit then a
+    gact pipe (W175), and `simple sdata x index 5 drop` is two actions (W190), all in
+    [iproute2-tc-action-write.md](iproute2-tc-action-write.md).
 - **W118.** gact takes control, then random, then index: `action drop index 5 random determ pass 10` makes `random`
   a new action (ng-041). After the control word, `h` is gact's help, rc 255 (ng-042), where parse_action would read
   `h` as `hw_stats`.
@@ -271,6 +294,9 @@
 - **W121.** gact's usage() and parse_action's invarg and NEXT_ARG call exit(-1) on the parse path, so in `tc -force
   -batch` one bad action ends the batch before its next line (ng-064); an ordinary parse failure returns 1 and
   `-force` goes on. W4's and the bridge write-up's B30 class.
+  - **Extended in increment 22:** police and four other invarg/duparg paths (W185, tcactwrite/ng-092), and skbmod's,
+    sample's and mpls' usage and missarg paths (W201, ng-093), exit(-1) the same way and end a `-force` batch; see
+    [iproute2-tc-action-write.md](iproute2-tc-action-write.md).
 
 ## W122. The rt_names caches
 

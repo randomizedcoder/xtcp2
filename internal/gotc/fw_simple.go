@@ -3,7 +3,6 @@
 package gotc
 
 import (
-	"fmt"
 	"math"
 	"strings"
 
@@ -15,16 +14,6 @@ import (
 // (tc/f_matchall.c) at iproute2 v7.2.0, each its C loop: the keyword
 // tests in tc's order, NEXT_ARG's exit for a missing value, and the
 // attributes in argv order.
-
-// policeArm is a filter's police keyword: NEXT_ARG first, as every
-// kind's parse_opt does, so a trailing police is tc's incomplete; then
-// parse_police, which waits for the actions increment.
-func (r *runner) policeArm(args []string, kind string) error {
-	if _, err := r.nextArg(args); err != nil {
-		return err
-	}
-	return fmt.Errorf("%w: tc filter %s police", errNotImplemented, kind)
-}
 
 // fwExplain is f_fw.c explain.
 func (r *runner) fwExplain() {
@@ -45,6 +34,9 @@ func parseFwFopt(r *runner, m *fmod) error {
 	maskSet := false
 	if m.a.hasHandle {
 		h, ms, slash := strings.Cut(m.handle, "/")
+		if slash {
+			r.mem.nul(m.a.handleAt, len(h)) // f_fw.c:43, never put back
+		}
 		v, ok := getU32(h, 0)
 		if !ok {
 			r.errf("Illegal \"handle\"\n")
@@ -83,7 +75,12 @@ func parseFwFopt(r *runner, m *fmod) error {
 			}
 			m.ops.u32(fwBound, xtcpnl.TcaFwClassid, c)
 		case matches(a, "police"):
-			return r.policeArm(args, xtcpnl.TcFKindFw)
+			rest, err := r.policeArm(m, args, xtcpnl.TcaFwPolice)
+			if err != nil {
+				return err
+			}
+			args = rest
+			continue
 		case matches(a, wordAction):
 			v, err := r.nextArg(args)
 			if err != nil {
@@ -179,28 +176,13 @@ func (r *runner) routeWord(m *fmod, rs *routeState, args []string) ([]string, bo
 	a := args[0]
 	var err error
 	switch {
-	case matches(a, "to"):
+	case matches(a, "to"), matches(a, "from"): // no prefix is both
 		if args, err = r.nextArg(args); err != nil {
 			return nil, false, err
 		}
-		id, ok := r.rtrealmA2N(args[0])
-		if !ok {
-			r.errf("Illegal \"to\"\n")
-			return nil, false, errKindParse
-		}
-		m.ops.u32(fwBound, xtcpnl.TcaRoute4To, id)
-		rs.fh = rs.fh&^0x80FF | id&0xFF
-	case matches(a, "from"):
-		if args, err = r.nextArg(args); err != nil {
+		if err := r.routeRealm(m, rs, matches(a, "to"), args[0]); err != nil {
 			return nil, false, err
 		}
-		id, ok := r.rtrealmA2N(args[0])
-		if !ok {
-			r.errf("Illegal \"from\"\n")
-			return nil, false, errKindParse
-		}
-		m.ops.u32(fwBound, xtcpnl.TcaRoute4From, id)
-		rs.fh = rs.fh&0xFFFF | id<<16
 	case matches(a, "fromif"):
 		if args, err = r.nextArg(args); err != nil {
 			return nil, false, err
@@ -226,7 +208,11 @@ func (r *runner) routeWord(m *fmod, rs *routeState, args []string) ([]string, bo
 		}
 		m.ops.u32(fwBound, xtcpnl.TcaRoute4Classid, c)
 	case matches(a, "police"):
-		return nil, false, r.policeArm(args, xtcpnl.TcFKindRoute)
+		rest, err := r.policeArm(m, args, xtcpnl.TcaRoute4Police)
+		if err != nil {
+			return nil, false, err
+		}
+		return rest, false, nil
 	case matches(a, wordAction):
 		v, err := r.nextArg(args)
 		if err != nil {
@@ -260,6 +246,27 @@ func (r *runner) routeWord(m *fmod, rs *routeState, args []string) ([]string, bo
 		return nil, false, errKindParse
 	}
 	return args, true, nil
+}
+
+// routeRealm is the to and from arms' value: the realm, its attribute,
+// and its bits in the handle tc computes.
+func (r *runner) routeRealm(m *fmod, rs *routeState, to bool, v string) error {
+	id, ok := r.rtrealmA2N(v)
+	switch {
+	case !ok && to:
+		r.errf("Illegal \"to\"\n")
+		return errKindParse
+	case !ok:
+		r.errf("Illegal \"from\"\n")
+		return errKindParse
+	case to:
+		m.ops.u32(fwBound, xtcpnl.TcaRoute4To, id)
+		rs.fh = rs.fh&^0x80FF | id&0xFF
+	default:
+		m.ops.u32(fwBound, xtcpnl.TcaRoute4From, id)
+		rs.fh = rs.fh&0xFFFF | id<<16
+	}
+	return nil
 }
 
 // rtrealmA2N is rt_names.c rtnl_rtrealm_a2n: the one-entry cache, the
