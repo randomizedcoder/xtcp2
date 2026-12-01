@@ -109,7 +109,6 @@ const (
 	wordMtu       = "mtu"
 	wordOverhead  = "overhead"
 	wordPeakrate  = "peakrate"
-	wordPrio      = "prio"
 	wordRate      = "rate"
 )
 

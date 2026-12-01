@@ -77,7 +77,6 @@ const (
 	wordBaseTime     = "base-time"
 	wordCycleTime    = "cycle-time"
 	wordCycleTimeExt = "cycle-time-extension"
-	wordFlags        = "flags"
 	wordTxtimeDelay  = "txtime-delay"
 )
 

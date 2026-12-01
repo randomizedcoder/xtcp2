@@ -27,28 +27,39 @@ import (
 // action parsing"; a non-nil error is an exit, or a refusal.
 type actParser func(r *runner, ops *fops, args []string, tcaID uint16) (rest []string, ok bool, err error)
 
-// actParsers are the parse_aopts gotc clones, by action_util id.
-var actParsers = map[string]actParser{
-	xtcpnl.TcActKindGact:      (*runner).parseGact,
-	xtcpnl.TcActKindPolice:    (*runner).parsePoliceAct,
-	xtcpnl.TcActKindMirred:    (*runner).parseMirred,
-	xtcpnl.TcActKindSkbedit:   (*runner).parseSkbedit,
-	xtcpnl.TcActKindVlan:      (*runner).parseVlan,
-	xtcpnl.TcActKindCsum:      (*runner).parseCsum,
-	xtcpnl.TcActKindNat:       (*runner).parseNat,
-	xtcpnl.TcActKindConnmark:  (*runner).parseConnmark,
-	xtcpnl.TcActKindCtinfo:    (*runner).parseCtinfo,
-	xtcpnl.TcActKindSample:    (*runner).parseSample,
-	xtcpnl.TcActKindSkbmod:    (*runner).parseSkbmod,
-	xtcpnl.TcActKindMpls:      (*runner).parseMpls,
-	xtcpnl.TcActKindSimple:    (*runner).parseSimple,
-	xtcpnl.TcActKindTunnelKey: (*runner).parseTunnelKey,
-	xtcpnl.TcActKindIfe:       (*runner).parseIfe,
-	xtcpnl.TcActKindBpf:       (*runner).parseBpf,
-	xtcpnl.TcActKindPedit:     (*runner).parsePedit,
-	xtcpnl.TcActKindCt:        (*runner).parseCt,
-	xtcpnl.TcActKindGate:      (*runner).parseGate,
-}
+// actParsers are the parse_aopts gotc clones, by action_util id, built
+// from a kind and parser list as action_util is.
+var actParsers = func() map[string]actParser {
+	kinds := []struct {
+		kind  string
+		parse actParser
+	}{
+		{xtcpnl.TcActKindGact, (*runner).parseGact},
+		{xtcpnl.TcActKindPolice, (*runner).parsePoliceAct},
+		{xtcpnl.TcActKindMirred, (*runner).parseMirred},
+		{xtcpnl.TcActKindSkbedit, (*runner).parseSkbedit},
+		{xtcpnl.TcActKindVlan, (*runner).parseVlan},
+		{xtcpnl.TcActKindCsum, (*runner).parseCsum},
+		{xtcpnl.TcActKindNat, (*runner).parseNat},
+		{xtcpnl.TcActKindConnmark, (*runner).parseConnmark},
+		{xtcpnl.TcActKindCtinfo, (*runner).parseCtinfo},
+		{xtcpnl.TcActKindSample, (*runner).parseSample},
+		{xtcpnl.TcActKindSkbmod, (*runner).parseSkbmod},
+		{xtcpnl.TcActKindMpls, (*runner).parseMpls},
+		{xtcpnl.TcActKindSimple, (*runner).parseSimple},
+		{xtcpnl.TcActKindTunnelKey, (*runner).parseTunnelKey},
+		{xtcpnl.TcActKindIfe, (*runner).parseIfe},
+		{xtcpnl.TcActKindBpf, (*runner).parseBpf},
+		{xtcpnl.TcActKindPedit, (*runner).parsePedit},
+		{xtcpnl.TcActKindCt, (*runner).parseCt},
+		{xtcpnl.TcActKindGate, (*runner).parseGate},
+	}
+	m := make(map[string]actParser, len(kinds))
+	for _, k := range kinds {
+		m[k.kind] = k.parse
+	}
+	return m
+}()
 
 // tcCookieMax is TC_COOKIE_MAX_SIZE.
 const tcCookieMax = 16

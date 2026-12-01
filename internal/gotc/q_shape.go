@@ -61,7 +61,7 @@ func (r *runner) htbParms(tb xtcpnl.AttrTable, h *xtcpnl.TcHtbOpt) {
 	o := r.o
 	if h.Level == 0 {
 		prio := cint.Int(h.Prio)
-		o.int(printAny, "prio", "prio "+strconv.Itoa(int(prio))+" ", prio)
+		o.int(printAny, wordPrio, "prio "+strconv.Itoa(int(prio))+" ", prio)
 		if r.details > 0 {
 			q := cint.Int(h.Quantum)
 			o.int(printAny, "quantum", "quantum "+strconv.Itoa(int(q))+" ", q)

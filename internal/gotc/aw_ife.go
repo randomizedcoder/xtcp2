@@ -159,7 +159,7 @@ func (r *runner) ifeLoop(a *ifeArgs, args []string) ([]string, error) {
 			if args, err = r.ifeUse(a, args); err != nil {
 				return nil, err
 			}
-		case matches(w, "type"):
+		case matches(w, wordType):
 			if args, err = r.nextArg(args); err != nil {
 				return nil, err
 			}
@@ -169,11 +169,11 @@ func (r *runner) ifeLoop(a *ifeArgs, args []string) ([]string, error) {
 			}
 			a.ifeType, a.userType = t, true
 			r.errf("IFE type 0x%04X\n", t)
-		case matches(w, "dst"), matches(w, "src"):
+		case matches(w, wordDst), matches(w, wordSrc):
 			if args, err = r.nextArg(args); err != nil {
 				return nil, err
 			}
-			if err = r.ifeMac(a, matches(w, "dst"), args[0]); err != nil {
+			if err = r.ifeMac(a, matches(w, wordDst), args[0]); err != nil {
 				return nil, err
 			}
 		case matches(w, helpWord):
@@ -191,7 +191,7 @@ func (r *runner) ifeAllow(a *ifeArgs, v string) error {
 	switch {
 	case matches(v, "mark"):
 		a.mark = true
-	case matches(v, "prio"):
+	case matches(v, wordPrio):
 		a.prio = true
 	case matches(v, "tcindex"):
 		a.tcindex = true
@@ -213,8 +213,8 @@ func (r *runner) ifeUse(a *ifeArgs, args []string) ([]string, error) {
 	switch {
 	case matches(attr, "mark"):
 		name = "mark"
-	case matches(attr, "prio"):
-		name = "prio"
+	case matches(attr, wordPrio):
+		name = wordPrio
 	case matches(attr, "tcindex"):
 		name = "tcindex"
 	default:
@@ -228,7 +228,7 @@ func (r *runner) ifeUse(a *ifeArgs, args []string) ([]string, error) {
 	switch name {
 	case "mark":
 		a.markV, good = getU32(v, 0)
-	case "prio":
+	case wordPrio:
 		a.prioV, good = getU32(v, 0)
 	default:
 		a.tcindexV, good = getU16(v, 0)

@@ -348,23 +348,23 @@ func (r *runner) printU32IP(k xtcpnl.TcU32Key, v6 bool) {
 		lo, hi := k.Val&0xffff, k.Val>>16
 		switch {
 		case k.Mask == 0x0000ffff && !v6:
-			o.uint(printAny, "dport", "match dport "+u32s(lo), lo)
+			o.uint(printAny, wordDport, "match dport "+u32s(lo), lo)
 		case k.Mask == 0x0000ffff:
 			o.nl()
-			o.uint(printAny, "sport", "  match sport "+u32s(lo), lo)
+			o.uint(printAny, wordSport, "  match sport "+u32s(lo), lo)
 		case k.Mask == 0xffff0000 && !v6:
 			o.nl()
-			o.uint(printAny, "sport", "  match sport "+u32s(hi), hi)
+			o.uint(printAny, wordSport, "  match sport "+u32s(hi), hi)
 		case k.Mask == 0xffff0000:
-			o.uint(printAny, "dport", "match dport "+u32s(hi), hi)
+			o.uint(printAny, wordDport, "match dport "+u32s(hi), hi)
 		case k.Mask == 0xffffffff && !v6:
 			o.nl()
-			o.uint(printAny, "dport", "  match dport "+u32s(lo)+", ", lo)
-			o.uint(printAny, "sport", "match sport "+u32s(hi), hi)
+			o.uint(printAny, wordDport, "  match dport "+u32s(lo)+", ", lo)
+			o.uint(printAny, wordSport, "match sport "+u32s(hi), hi)
 		case k.Mask == 0xffffffff:
 			o.nl()
-			o.uint(printAny, "sport", "  match sport "+u32s(lo)+", ", lo)
-			o.uint(printAny, "dport", "match dport "+u32s(hi), hi)
+			o.uint(printAny, wordSport, "  match sport "+u32s(lo)+", ", lo)
+			o.uint(printAny, wordDport, "match dport "+u32s(hi), hi)
 		}
 	}
 	o.closeObject()

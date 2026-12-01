@@ -122,7 +122,7 @@ func (r *runner) tunnelKeyLoop(ops *fops, a *tunnelKeyArgs, args []string) (rest
 		case matches(w, "help"):
 			r.tunnelKeyExplain()
 			return nil, false, exitCode(-1)
-		case w == "nofrag":
+		case w == wordNofrag:
 			a.nofrag = true
 		default:
 			var known bool
@@ -155,10 +155,10 @@ func (r *runner) tunnelKeyOpt(ops *fops, a *tunnelKeyArgs, args []string) (rest 
 		name, parse = "vxlan_opts", tunnelKeyVxlanOpt
 	case matches(w, "erspan_opts"):
 		name, parse = "erspan_opts", r.tunnelKeyErspanOpt
-	case matches(w, "tos"):
-		name, parse = "tos", func(o *fops, v []string) bool { return putTosTTL(o, v[0], xtcpnl.TcaTunnelKeyEncTos) }
-	case matches(w, "ttl"):
-		name, parse = "ttl", func(o *fops, v []string) bool { return putTosTTL(o, v[0], xtcpnl.TcaTunnelKeyEncTTL) }
+	case matches(w, wordTos):
+		name, parse = wordTos, func(o *fops, v []string) bool { return putTosTTL(o, v[0], xtcpnl.TcaTunnelKeyEncTos) }
+	case matches(w, wordTTL):
+		name, parse = wordTTL, func(o *fops, v []string) bool { return putTosTTL(o, v[0], xtcpnl.TcaTunnelKeyEncTTL) }
 	case matches(w, "csum"):
 		a.csum = true
 		return args, true, true, nil

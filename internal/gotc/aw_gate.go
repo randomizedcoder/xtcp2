@@ -119,12 +119,12 @@ loop:
 			if a.clockid, good = getClockid(args[0]); !good {
 				return nil, false, r.invarg("clockid", args[0])
 			}
-		case matches(args[0], "flags"):
+		case matches(args[0], wordFlags):
 			if args, err = r.nextArg(args); err != nil {
 				return nil, false, err
 			}
 			if a.flags, good = getU32(args[0], 0); !good {
-				return nil, false, r.invarg("flags", args[0])
+				return nil, false, r.invarg(wordFlags, args[0])
 			}
 		case matches(args[0], "sched-entry"):
 			var e gateEntry
@@ -216,27 +216,20 @@ func (r *runner) gateS64Time(args []string, v *int64, name string) ([]string, er
 }
 
 // gateTime64 is get_time64, refusing by name the strtod results tc casts
-// to __s64 out of range, inf and nan among them: undefined behaviour
+// to __s64 out of range, inf and nan among them: undefined behavior
 // (W297). Fractions truncate.
 func gateTime64(s string) (int64, bool, error) {
 	ns, p, erange := cStrtod(s)
 	if p == s || ns < 0 || (math.IsInf(ns, 1) && erange) {
 		return 0, false, nil
 	}
-	switch strings.ToLower(p) {
-	case "":
-	case "s", "sec", "secs":
-		ns *= nsecPerSec
-	case "ms", "msec", "msecs":
-		ns *= nsecPerMsec
-	case "us", "usec", "usecs":
-		ns *= nsecPerUsec
-	case "ns", "nsec", "nsecs":
-	default:
+	k, ok := time64Scale(p)
+	if !ok {
 		return 0, false, nil
 	}
+	ns *= k
 	if math.IsNaN(ns) || ns >= 1<<63 {
-		return 0, false, fmt.Errorf("%w: gate time %q: tc casts %g to __s64, undefined behaviour (W297)",
+		return 0, false, fmt.Errorf("%w: gate time %q: tc casts %g to __s64, undefined behavior (W297)",
 			errNotImplemented, s, ns)
 	}
 	return cDoubleToI64(ns), true, nil
@@ -345,23 +338,11 @@ func gateGetSize(s string) (v uint32, wrote, ok bool) {
 	if p == s || sz < 0 || (math.IsInf(sz, 1) && erange) {
 		return 0, false, false
 	}
-	switch strings.ToLower(p) {
-	case "", "b":
-	case "kb", "k":
-		sz *= 1024
-	case "gb", "g":
-		sz *= 1024 * 1024 * 1024
-	case "gbit":
-		sz *= 1024 * 1024 * 1024 / 8
-	case "mb", "m":
-		sz *= 1024 * 1024
-	case "mbit":
-		sz *= 1024 * 1024 / 8
-	case "kbit":
-		sz *= 1024 / 8
-	default:
+	k, ok := size64Scale(p)
+	if !ok {
 		return 0, false, false
 	}
+	sz *= k
 	v64 := cDoubleToU64(sz)
 	return cint.Low32(v64), true, float64(v64) == math.Floor(sz) && v64 <= math.MaxUint32
 }

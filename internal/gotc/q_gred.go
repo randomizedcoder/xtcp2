@@ -61,7 +61,7 @@ func printGredOpt(r *runner, _ *qdiscUtil, opt []byte, has bool) {
 		}
 		o.openObject("")
 		o.uint(printAny, "vq", "\n vq "+u32s(qo.DP)+" ", qo.DP)
-		o.hhu(printAny, "prio", "prio "+u32s(uint32(qo.Prio))+" ", qo.Prio)
+		o.hhu(printAny, wordPrio, "prio "+u32s(uint32(qo.Prio))+" ", qo.Prio)
 		o.size(printAny, "limit", "limit ", " ", uint64(qo.Limit))
 		o.size(printAny, "min", "min ", " ", uint64(qo.QthMin))
 		o.size(printAny, "max", "max ", " ", uint64(qo.QthMax))

@@ -50,13 +50,8 @@ func (r *runner) bpfFoptExplain() {
 // the loop's order: `s` is skip_hw, `f` flowid, `p` police (W318). An
 // object file is refused after the whole loop, where tc loads it.
 func parseBpfFopt(r *runner, m *fmod) error {
-	if m.a.hasHandle {
-		v, ok := getU32(m.handle, 0)
-		if !ok {
-			r.errf("Illegal \"handle\"\n")
-			return errKindParse
-		}
-		m.w.Handle = v
+	if err := r.bpfFoptHandle(m); err != nil {
+		return err
 	}
 	args := m.rest
 	if len(args) == 0 {
@@ -80,15 +75,9 @@ func parseBpfFopt(r *runner, m *fmod) error {
 			}
 			prog = true
 		case matches(a, wordClassid) || matches(a, wordFlowid):
-			if args, err = r.nextArg(args); err != nil {
+			if args, err = r.bpfFoptClassid(m, args); err != nil {
 				return err
 			}
-			c, ok := tcClassid(args[0])
-			if !ok {
-				r.errf("Illegal \"classid\"\n")
-				return errKindParse
-			}
-			m.ops.u32(maxMsg, xtcpnl.TcaBpfClassid, c)
 		case matches(a, "direct-action") || matches(a, "da"):
 			flags |= xtcpnl.TcaBpfFlagActDirect
 		case matches(a, wordSkipHw):
@@ -96,19 +85,9 @@ func parseBpfFopt(r *runner, m *fmod) error {
 		case matches(a, wordSkipSw):
 			genFlags |= xtcpnl.TcaClsFlagsSkipSw
 		case matches(a, wordAction):
-			v, err := r.nextArg(args)
-			if err != nil {
+			if args, err = r.bpfFoptAction(m, args); err != nil {
 				return err
 			}
-			rest, ok, err := r.parseAction(m, v, xtcpnl.TcaBpfAct)
-			if err != nil {
-				return err
-			}
-			if !ok {
-				r.errf("Illegal \"action\"\n")
-				return errKindParse
-			}
-			args = rest
 			continue
 		case matches(a, "police"):
 			rest, err := r.policeArm(m, args, xtcpnl.TcaBpfPolice)
@@ -155,4 +134,52 @@ func parseBpfFopt(r *runner, m *fmod) error {
 	}
 	m.ops.end(tail)
 	return nil
+}
+
+// bpfFoptHandle is bpf_parse_opt's handle: get_u32 base 0.
+func (r *runner) bpfFoptHandle(m *fmod) error {
+	if !m.a.hasHandle {
+		return nil
+	}
+	v, ok := getU32(m.handle, 0)
+	if !ok {
+		r.errf("Illegal \"handle\"\n")
+		return errKindParse
+	}
+	m.w.Handle = v
+	return nil
+}
+
+// bpfFoptClassid is the classid and flowid arm: NEXT_ARG, then get_tc_classid
+// and TCA_BPF_CLASSID, sent each time the word comes (W317).
+func (r *runner) bpfFoptClassid(m *fmod, args []string) ([]string, error) {
+	args, err := r.nextArg(args)
+	if err != nil {
+		return nil, err
+	}
+	c, ok := tcClassid(args[0])
+	if !ok {
+		r.errf("Illegal \"classid\"\n")
+		return nil, errKindParse
+	}
+	m.ops.u32(maxMsg, xtcpnl.TcaBpfClassid, c)
+	return args, nil
+}
+
+// bpfFoptAction is the action arm: NEXT_ARG, then parse_action into
+// TCA_BPF_ACT; it returns the words after the actions, already advanced.
+func (r *runner) bpfFoptAction(m *fmod, args []string) ([]string, error) {
+	v, err := r.nextArg(args)
+	if err != nil {
+		return nil, err
+	}
+	rest, ok, err := r.parseAction(m, v, xtcpnl.TcaBpfAct)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		r.errf("Illegal \"action\"\n")
+		return nil, errKindParse
+	}
+	return rest, nil
 }

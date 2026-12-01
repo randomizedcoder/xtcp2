@@ -58,14 +58,14 @@ var corpusRefused = map[string]string{
 	"tcematch/ng-110": "not implemented: tc filter write of ematch kind ipset",
 	// 23W: tc reaches bpf(2), libbpf or the ELF loader (eBPF), which gotc
 	// never does (W314); ct reads past its 63-byte nat copy (W280); gate
-	// casts inf, nan and out-of-range times with undefined behaviour (W297).
+	// casts inf, nan and out-of-range times with undefined behavior (W297).
 	"tcact2write/ng-139": "eBPF program via bpf(2)", "tcact2write/ng-140": "eBPF program via bpf(2)",
 	"tcact2write/ng-141": "eBPF program via bpf(2)", "tcact2write/ng-142": "eBPF program via bpf(2)",
 	"tcact2write/ng-143": "eBPF program via bpf(2)", "tcact2write/ng-144": "eBPF program via bpf(2)",
 	"tcact2write/ng-153": "eBPF program via bpf(2)", "tcact2write/ng-154": "eBPF program via bpf(2)",
 	"tcact2write/ec-168": "reads past its unterminated 63-byte copy (W280)",
-	"tcact2write/ec-204": "undefined behaviour (W297)", "tcact2write/ec-205": "undefined behaviour (W297)",
-	"tcact2write/ec-206": "undefined behaviour (W297)",
+	"tcact2write/ec-204": "undefined behavior (W297)", "tcact2write/ec-205": "undefined behavior (W297)",
+	"tcact2write/ec-206": "undefined behavior (W297)",
 }
 
 // qwriteSent are the corpusWrites rows the gotc_write build sends and

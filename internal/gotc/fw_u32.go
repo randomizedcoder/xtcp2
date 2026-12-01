@@ -296,26 +296,26 @@ type u32Field struct {
 var (
 	u32IPFields = []u32Field{
 		{name: wordSrc, addr: unix.AF_INET, off: 12}, {name: wordDst, addr: unix.AF_INET, off: 16},
-		{name: "tos", width: 8, off: 1}, {name: "dsfield", prefix: true, width: 8, off: 1},
+		{name: wordTos, width: 8, off: 1}, {name: "dsfield", prefix: true, width: 8, off: 1},
 		{name: wordPrecedence, prefix: true, width: 8, off: 1},
 		{name: "ihl", width: 8}, {name: wordProtocol, width: 8, off: 9},
-		{name: "nofrag", flag: [2]uint32{0, 0x3FFF}}, {name: "firstfrag", flag: [2]uint32{0x2000, 0x3FFF}},
+		{name: wordNofrag, flag: [2]uint32{0, 0x3FFF}}, {name: wordFirstfrag, flag: [2]uint32{0x2000, 0x3FFF}},
 		{name: "df", flag: [2]uint32{0x4000, 0x4000}}, {name: "mf", flag: [2]uint32{0x2000, 0x2000}},
-		{name: "dport", width: 16, off: 22}, {name: "sport", width: 16, off: 20},
-		{name: "icmp_type", width: 8, off: 20}, {name: "icmp_code", width: 8, off: 21},
+		{name: wordDport, width: 16, off: 22}, {name: wordSport, width: 16, off: 20},
+		{name: wordIcmpType, width: 8, off: 20}, {name: wordIcmpCode, width: 8, off: 21},
 	}
 	u32IP6Fields = []u32Field{
 		{name: wordSrc, addr: unix.AF_INET6, off: 8}, {name: wordDst, addr: unix.AF_INET6, off: 24},
 		{name: "priority", class: true}, {name: wordProtocol, width: 8, off: 6},
-		{name: "flowlabel", width: 32}, {name: "dport", width: 16, off: 42}, {name: "sport", width: 16, off: 40},
-		{name: "icmp_type", width: 8, off: 40},
-		{name: "icmp_code", width: 8, off: 41, offmask: 1}, // offmask 1, every other field 0 (W80)
+		{name: "flowlabel", width: 32}, {name: wordDport, width: 16, off: 42}, {name: wordSport, width: 16, off: 40},
+		{name: wordIcmpType, width: 8, off: 40},
+		{name: wordIcmpCode, width: 8, off: 41, offmask: 1}, // offmask 1, every other field 0 (W80)
 	}
 	u32UDPFields = []u32Field{
 		{name: wordSrc, width: 16, offmask: -1}, {name: wordDst, width: 16, off: 2, offmask: -1},
 	}
 	u32ICMPFields = []u32Field{
-		{name: "type", width: 8, offmask: -1}, {name: "code", width: 8, off: 1, offmask: -1},
+		{name: wordType, width: 8, offmask: -1}, {name: "code", width: 8, off: 1, offmask: -1},
 	}
 )
 

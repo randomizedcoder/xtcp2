@@ -64,28 +64,28 @@ const (
 // always returns -1 (W239).
 var peditHdrs = map[string]*peditHdr{
 	"ip": {htype: xtcpnl.PeditHtypeIP4, exCut: 13, fields: []peditField{
-		{name: "src", off: 12, len: 4, typ: peditTIPv4, retain: ru32},
-		{name: "dst", off: 16, len: 4, typ: peditTIPv4, retain: ru32},
-		{name: "tos", off: 1, len: 1, typ: peditTU32, retain: ru8},
+		{name: wordSrc, off: 12, len: 4, typ: peditTIPv4, retain: ru32},
+		{name: wordDst, off: 16, len: 4, typ: peditTIPv4, retain: ru32},
+		{name: wordTos, off: 1, len: 1, typ: peditTU32, retain: ru8},
 		{name: "dsfield", prefix: true, off: 1, len: 1, typ: peditTU32, retain: ru8},
 		{name: "ihl", off: 0, len: 1, typ: peditTU32, retain: 0x0f},
-		{name: "ttl", off: 8, len: 1, typ: peditTU32, retain: ru8, flags: peditAllowDec},
+		{name: wordTTL, off: 8, len: 1, typ: peditTU32, retain: ru8, flags: peditAllowDec},
 		{name: "protocol", off: 9, len: 1, typ: peditTU32, retain: ru8},
 		{name: "precedence", prefix: true, off: 1, len: 1, typ: peditTU32, retain: ru8},
-		{name: "nofrag", off: 6, len: 1, typ: peditTU32, retain: 0x3F},
-		{name: "firstfrag", off: 6, len: 1, typ: peditTU32, retain: 0x1F},
+		{name: wordNofrag, off: 6, len: 1, typ: peditTU32, retain: 0x3F},
+		{name: wordFirstfrag, off: 6, len: 1, typ: peditTU32, retain: 0x1F},
 		{name: "ce", off: 6, len: 1, typ: peditTU32, retain: 0x80},
 		{name: "df", off: 6, len: 1, typ: peditTU32, retain: 0x40},
 		{name: "mf", off: 6, len: 1, typ: peditTU32, retain: 0x20},
 		// exCut: the rest assume a 20-byte IP header (W237).
-		{name: "dport", off: 22, len: 2, typ: peditTU32, retain: ru16},
-		{name: "sport", off: 20, len: 2, typ: peditTU32, retain: ru16},
-		{name: "icmp_type", off: 20, len: 1, typ: peditTU32, retain: ru8},
-		{name: "icmp_code", off: 20, len: 1, typ: peditTU32, retain: ru8}, // the type byte (W236)
+		{name: wordDport, off: 22, len: 2, typ: peditTU32, retain: ru16},
+		{name: wordSport, off: 20, len: 2, typ: peditTU32, retain: ru16},
+		{name: wordIcmpType, off: 20, len: 1, typ: peditTU32, retain: ru8},
+		{name: wordIcmpCode, off: 20, len: 1, typ: peditTU32, retain: ru8}, // the type byte (W236)
 	}},
 	"ip6": {needEx: true, htype: xtcpnl.PeditHtypeIP6, exCut: -1, fields: []peditField{
-		{name: "src", off: 8, len: 16, typ: peditTIPv6, retain: ru32},
-		{name: "dst", off: 24, len: 16, typ: peditTIPv6, retain: ru32},
+		{name: wordSrc, off: 8, len: 16, typ: peditTIPv6, retain: ru32},
+		{name: wordDst, off: 24, len: 16, typ: peditTIPv6, retain: ru32},
 		{name: "flow_lbl", off: 0, len: 4, typ: peditTU32, retain: 0x0007ffff}, // 19 bits (W238)
 		{name: "payload_len", off: 4, len: 2, typ: peditTU32, retain: ru16},
 		{name: "nexthdr", off: 6, len: 1, typ: peditTU32, retain: ru8},
@@ -94,18 +94,18 @@ var peditHdrs = map[string]*peditHdr{
 	}},
 	"icmp": {exCut: -1},
 	"tcp": {needEx: true, htype: xtcpnl.PeditHtypeTCP, exCut: -1, fields: []peditField{
-		{name: "sport", off: 0, len: 2, typ: peditTU32, retain: ru16},
-		{name: "dport", off: 2, len: 2, typ: peditTU32, retain: ru16},
-		{name: "flags", off: 13, len: 1, typ: peditTU32, retain: ru8},
+		{name: wordSport, off: 0, len: 2, typ: peditTU32, retain: ru16},
+		{name: wordDport, off: 2, len: 2, typ: peditTU32, retain: ru16},
+		{name: wordFlags, off: 13, len: 1, typ: peditTU32, retain: ru8},
 	}},
 	"udp": {needEx: true, htype: xtcpnl.PeditHtypeUDP, exCut: -1, fields: []peditField{
-		{name: "sport", off: 0, len: 2, typ: peditTU32, retain: ru16},
-		{name: "dport", off: 2, len: 2, typ: peditTU32, retain: ru16},
+		{name: wordSport, off: 0, len: 2, typ: peditTU32, retain: ru16},
+		{name: wordDport, off: 2, len: 2, typ: peditTU32, retain: ru16},
 	}},
 	"eth": {needEx: true, htype: xtcpnl.PeditHtypeEth, exCut: -1, fields: []peditField{
-		{name: "type", off: 12, len: 2, typ: peditTU32, retain: ru16},
-		{name: "dst", off: 0, len: 6, typ: peditTMAC, retain: ru32},
-		{name: "src", off: 6, len: 6, typ: peditTMAC, retain: ru32},
+		{name: wordType, off: 12, len: 2, typ: peditTU32, retain: ru16},
+		{name: wordDst, off: 0, len: 6, typ: peditTMAC, retain: ru32},
+		{name: wordSrc, off: 6, len: 6, typ: peditTMAC, retain: ru32},
 	}},
 }
 

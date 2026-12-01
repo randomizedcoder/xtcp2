@@ -55,7 +55,7 @@ type flowerFlag struct {
 // flowerFlagsStr is f_flower.c flags_str.
 var flowerFlagsStr = []flowerFlag{
 	{xtcpnl.TcaFlowerKeyFlagsIsFragment, false, "frag"},
-	{xtcpnl.TcaFlowerKeyFlagsFragIsFirst, false, "firstfrag"},
+	{xtcpnl.TcaFlowerKeyFlagsFragIsFirst, false, wordFirstfrag},
 	{xtcpnl.TcaFlowerKeyFlagsTunnelCsum, true, "tuncsum"},
 	{xtcpnl.TcaFlowerKeyFlagsTunnelDontFragment, true, "tundf"},
 	{xtcpnl.TcaFlowerKeyFlagsTunnelOam, true, "tunoam"},
@@ -215,10 +215,10 @@ func (r *runner) flowerL3Keys(tb xtcpnl.AttrTable, ethType uint16, ipProto uint8
 	}
 
 	if t, m, ok := flowerICMPAttrs(ethType, ipProto, false); ok {
-		r.flowerMaskedU8("icmp_type", tb, t, m, nil)
+		r.flowerMaskedU8(wordIcmpType, tb, t, m, nil)
 	}
 	if t, m, ok := flowerICMPAttrs(ethType, ipProto, true); ok {
-		r.flowerMaskedU8("icmp_code", tb, t, m, nil)
+		r.flowerMaskedU8(wordIcmpCode, tb, t, m, nil)
 	}
 
 	if tb.Has(xtcpnl.TcaFlowerKeyL2tpv3Sid) {
@@ -575,7 +575,7 @@ func (r *runner) flowerMplsOpts(b []byte) {
 		}
 		u8(xtcpnl.TcaFlowerKeyMplsOptLseTc, "tc")
 		u8(xtcpnl.TcaFlowerKeyMplsOptLseBos, "bos")
-		u8(xtcpnl.TcaFlowerKeyMplsOptLseTTL, "ttl")
+		u8(xtcpnl.TcaFlowerKeyMplsOptLseTTL, wordTTL)
 		o.closeObject()
 	}
 	r.deficit(m.Deficit)
@@ -762,7 +762,7 @@ func (r *runner) flowerGeneveOpts(name string, b []byte) (string, error) {
 	for _, opt := range g.Opts {
 		o.openObject("")
 		o.uint(printJSON, "class", "", uint32(opt.Class))
-		o.uint(printJSON, "type", "", uint32(opt.Type))
+		o.uint(printJSON, wordType, "", uint32(opt.Type))
 		o.openArray(printJSON, "data")
 		for _, c := range opt.Data {
 			o.uint(printJSON, "", "", uint32(c))
@@ -832,7 +832,7 @@ func (r *runner) flowerPfcpOpts(name string, b []byte) (string, error) {
 	o := r.o
 	o.openArray(printJSON, name)
 	o.openObject("")
-	o.uint(printJSON, "type", "", uint32(p.Type))
+	o.uint(printJSON, wordType, "", uint32(p.Type))
 	o.uint(printJSON, "seid", "", uint32(p.Seid&0xffffffff))
 	o.closeObject()
 	o.closeArray(printJSON, name)
@@ -854,7 +854,7 @@ var flowerKeywords = []struct {
 	{"mpls_bos", false}, {"mpls_ttl", false}, {"dst_mac", false}, {"src_mac", false},
 	{"ip_proto", false}, {"ip_tos", false}, {"ip_ttl", false}, {wordDstIP, false},
 	{wordSrcIP, false}, {wordDstPort, false}, {"src_port", false}, {"tcp_flags", false},
-	{"type", false}, {"code", false}, {"l2tpv3_sid", true}, {"spi", true},
+	{wordType, false}, {"code", false}, {"l2tpv3_sid", true}, {"spi", true},
 	{"arp_tip", false}, {"arp_sip", false}, {"arp_op", false}, {"arp_tha", false},
 	{"arp_sha", false}, {"pppoe_sid", true}, {"ppp_proto", true}, {"enc_dst_ip", false},
 	{"enc_src_ip", false}, {"enc_key_id", false}, {"enc_dst_port", false},

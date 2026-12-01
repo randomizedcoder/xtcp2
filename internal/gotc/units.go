@@ -215,6 +215,44 @@ func getRate64(s string) (uint64, bool) {
 	return cDoubleToU64(bps), true
 }
 
+// time64Scale is get_time64's suffix, case-insensitive, as nanoseconds
+// per unit: none is nanoseconds.
+func time64Scale(p string) (float64, bool) {
+	switch strings.ToLower(p) {
+	case "", "ns", "nsec", "nsecs":
+		return 1, true
+	case "s", "sec", "secs":
+		return nsecPerSec, true
+	case "ms", "msec", "msecs":
+		return nsecPerMsec, true
+	case "us", "usec", "usecs":
+		return nsecPerUsec, true
+	}
+	return 0, false
+}
+
+// size64Scale is get_size64's suffix, case-insensitive, as bytes per
+// unit: k, m and g and their bit forms are powers of 1024.
+func size64Scale(p string) (float64, bool) {
+	switch strings.ToLower(p) {
+	case "", "b":
+		return 1, true
+	case "kb", "k":
+		return 1024, true
+	case "gb", "g":
+		return 1024 * 1024 * 1024, true
+	case "gbit":
+		return 1024 * 1024 * 1024 / 8, true
+	case "mb", "m":
+		return 1024 * 1024, true
+	case "mbit":
+		return 1024 * 1024 / 8, true
+	case "kbit":
+		return 1024 / 8, true
+	}
+	return 0, false
+}
+
 // getSize64 is get_size64: the k, m, g and their bit forms are powers of
 // 1024; the result must equal floor(sz).
 func getSize64(s string) (uint64, bool) {
@@ -222,25 +260,11 @@ func getSize64(s string) (uint64, bool) {
 	if p == s || sz < 0 || (math.IsInf(sz, 1) && erange) {
 		return 0, false
 	}
-	if p != "" {
-		switch strings.ToLower(p) {
-		case "kb", "k":
-			sz *= 1024
-		case "gb", "g":
-			sz *= 1024 * 1024 * 1024
-		case "gbit":
-			sz *= 1024 * 1024 * 1024 / 8
-		case "mb", "m":
-			sz *= 1024 * 1024
-		case "mbit":
-			sz *= 1024 * 1024 / 8
-		case "kbit":
-			sz *= 1024 / 8
-		case "b":
-		default:
-			return 0, false
-		}
+	k, ok := size64Scale(p)
+	if !ok {
+		return 0, false
 	}
+	sz *= k
 	v := cDoubleToU64(sz)
 	if float64(v) != math.Floor(sz) {
 		return 0, false
@@ -285,19 +309,11 @@ func getTime64(s string) (int64, bool) {
 	if p == s || ns < 0 || (math.IsInf(ns, 1) && erange) {
 		return 0, false
 	}
-	if p != "" {
-		switch strings.ToLower(p) {
-		case "s", "sec", "secs":
-			ns *= nsecPerSec
-		case "ms", "msec", "msecs":
-			ns *= nsecPerMsec
-		case "us", "usec", "usecs":
-			ns *= nsecPerUsec
-		case "ns", "nsec", "nsecs":
-		default:
-			return 0, false
-		}
+	k, ok := time64Scale(p)
+	if !ok {
+		return 0, false
 	}
+	ns *= k
 	return cDoubleToI64(ns), true
 }
 

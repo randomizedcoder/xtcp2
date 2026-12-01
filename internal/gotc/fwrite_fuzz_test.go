@@ -69,6 +69,9 @@ func FuzzGotcFilterWrite(f *testing.F) {
 		"filter add dev d0 ingress bpf run bc 65537,6\t0\t0\t0xffff s f 1:2 police rate 1mbit burst 10k drop",
 		"filter replace dev d0 ingress bpf classid 1:1",
 		"filter add dev d0 ingress matchall action bpf bytecode 2,6\t0\t0\t0,6\t0\t0\t1 drop index 1",
+		"filter add dev d0 ingress matchall action pedit munge ip ttl set 5 p action tunnel_key unset",
+		"filter add dev d0 ingress matchall action ife encode allow mark action ct commit pipe index 5",
+		"filter add dev d0 ingress matchall action gate sched-entry open 1ms -1 -1 sched-entry close 1ms action drop",
 	} {
 		f.Add(s)
 	}

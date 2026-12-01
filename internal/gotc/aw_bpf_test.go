@@ -318,7 +318,8 @@ func TestCbpfParseOps(t *testing.T) {
 		{"corner: a NUL in a file ends the text", "bpf.txt", ptr("1,6 0 0 0\x00,6 0 0 0\n"), expected{n: 1, first: ret0}},
 		{"corner: a file that fills the buffer is E2BIG", "bpf.txt", ptr(strings.Repeat("x", bpfFileBuf)), expected{n: -1}},
 	}
-	for _, tc := range tests {
+	for i := range tests {
+		tc := &tests[i]
 		t.Run(tc.description, func(t *testing.T) {
 			fromFile := tc.file != nil || tc.arg == "nosuch.txt"
 			if fromFile {

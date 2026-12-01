@@ -54,6 +54,18 @@ const (
 	wordPrecedence = "precedence"
 	wordRandom     = "random"
 	wordFwmark     = "fwmark"
+	wordPrio       = "prio"
+	wordFlags      = "flags"
+	wordType       = "type"
+	// Header fields the u32, flower and pedit selectors and tunnel_key share.
+	wordTos       = "tos"
+	wordTTL       = "ttl"
+	wordNofrag    = "nofrag"
+	wordFirstfrag = "firstfrag"
+	wordSport     = "sport"
+	wordDport     = "dport"
+	wordIcmpType  = "icmp_type"
+	wordIcmpCode  = "icmp_code"
 	// The ematch kinds by name, as ematch_map spells them.
 	emNameCmp   = "cmp"
 	emNameNbyte = "nbyte"

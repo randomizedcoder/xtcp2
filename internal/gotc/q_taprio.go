@@ -98,11 +98,11 @@ func (r *runner) taprioTop(tb xtcpnl.AttrTable) bool {
 		o.str(printAny, colorNone, "clockid", "clockid "+c, c)
 	}
 	if b := tb.Bytes(xtcpnl.TcaTaprioAttrFlags); tb.Has(xtcpnl.TcaTaprioAttrFlags) {
-		if !r.kindNeed(k, "flags", b, 4) {
+		if !r.kindNeed(k, wordFlags, b, 4) {
 			return false
 		}
 		v, _ := tb.U32(xtcpnl.TcaTaprioAttrFlags)
-		o.hex0x(printAny, "flags", " flags "+cHashX(uint64(v)), uint64(v))
+		o.hex0x(printAny, wordFlags, " flags "+cHashX(uint64(v)), uint64(v))
 	}
 	if b := tb.Bytes(xtcpnl.TcaTaprioAttrTxtimeDelay); tb.Has(xtcpnl.TcaTaprioAttrTxtimeDelay) {
 		if !r.kindNeed(k, "txtime delay", b, 4) {

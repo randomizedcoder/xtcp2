@@ -58,8 +58,8 @@ var tunnelKeyChecks = []struct {
 	{xtcpnl.TcaTunnelKeyEncKeyID, "key_id", 4},
 	{xtcpnl.TcaTunnelKeyEncDstPort, wordDstPort, 2},
 	{xtcpnl.TcaTunnelKeyNoCsum, "no_csum", 1},
-	{xtcpnl.TcaTunnelKeyEncTos, "tos", 1},
-	{xtcpnl.TcaTunnelKeyEncTTL, "ttl", 1},
+	{xtcpnl.TcaTunnelKeyEncTos, wordTos, 1},
+	{xtcpnl.TcaTunnelKeyEncTTL, wordTTL, 1},
 }
 
 // tunnelKeySet is the TCA_TUNNEL_KEY_ACT_SET branch.
@@ -114,15 +114,15 @@ func (r *runner) tunnelKeySet(t xtcpnl.TcTunnelKeyOpt) error {
 	if tb.Has(xtcpnl.TcaTunnelKeyNoFrag) {
 		o.fp("\tnofrag")
 	}
-	o.boolean(printJSON, "nofrag", "", tb.Has(xtcpnl.TcaTunnelKeyNoFrag))
+	o.boolean(printJSON, wordNofrag, "", tb.Has(xtcpnl.TcaTunnelKeyNoFrag))
 	// tunnel_key_print_tos_ttl.
 	if b := tb.Bytes(xtcpnl.TcaTunnelKeyEncTos); b != nil && b[0] != 0 {
 		o.nl()
-		o.uint(printAny, "tos", fmt.Sprintf("\ttos 0x%x", b[0]), uint32(b[0]))
+		o.uint(printAny, wordTos, fmt.Sprintf("\ttos 0x%x", b[0]), uint32(b[0]))
 	}
 	if b := tb.Bytes(xtcpnl.TcaTunnelKeyEncTTL); b != nil && b[0] != 0 {
 		o.nl()
-		o.uint(printAny, "ttl", "\tttl "+u32s(uint32(b[0])), uint32(b[0]))
+		o.uint(printAny, wordTTL, "\tttl "+u32s(uint32(b[0])), uint32(b[0]))
 	}
 	return nil
 }
@@ -168,7 +168,7 @@ func (r *runner) tunnelKeyOpts(e xtcpnl.TcTunnelKeyEncOpts) {
 		for _, g := range e.Geneve {
 			o.openObject("")
 			o.uint(printJSON, "class", "", uint32(g.Class))
-			o.uint(printJSON, "type", "", uint32(g.Type))
+			o.uint(printJSON, wordType, "", uint32(g.Type))
 			o.openArray(printJSON, "data")
 			for _, c := range g.Data {
 				o.uint(printJSON, "", "", uint32(c))

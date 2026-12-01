@@ -158,9 +158,9 @@ func (r *runner) ctNat(ops *fops, args []string, act *uint16) (rest []string, ag
 		return nil, false, false, err
 	}
 	switch {
-	case matches(args[0], "src"):
+	case matches(args[0], wordSrc):
 		*act |= xtcpnl.TcaCtActNatSrc
-	case matches(args[0], "dst"):
+	case matches(args[0], wordDst):
 		*act |= xtcpnl.TcaCtActNatDst
 	default:
 		return args, true, true, nil
