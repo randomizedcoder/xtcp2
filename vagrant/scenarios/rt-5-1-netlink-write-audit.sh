@@ -246,7 +246,12 @@ awk '
 ' "$RT_EVIDENCE/netlink-sends.log" >"$RT_EVIDENCE/nlmsg.tsv" || true
 SENDS="$(wc -l <"$RT_EVIDENCE/nlmsg.tsv")"
 echo "rt-5-1: $SENDS netlink sends decoded (fd type flags genl-cmd):"
-sed 's/^/  /' "$RT_EVIDENCE/nlmsg.tsv" | head -6
+# head FIRST, sed second: a producer (sed) before head can die of SIGPIPE
+# when head exits after 6 lines of a >4 KiB stream — under pipefail that
+# kills the scenario (measured 54% of runs; the matrix caught it, two solo
+# runs did not). head-as-producer reads its 6 lines and exits 0; sed then
+# consumes 6 lines to EOF — no early exit anywhere in the pipe.
+head -6 "$RT_EVIDENCE/nlmsg.tsv" | sed 's/^/  /'
 
 # fd -> protocol (0 ROUTE, 4 SOCK_DIAG, 16 GENERIC), via the fd table's
 # inode -> the merged /proc/net/netlink Inode column.
