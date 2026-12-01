@@ -374,6 +374,8 @@ Done (V400). Seventeen rows: the bond partner states — fast, slow, zero, all, 
 
 The gates: O5/O9/O10 regenerated, `differs` and `sends` at 0, no row moved away from `same`; the full suites; the checks; the docs. The two decisions the plan's follow-ups leave to EG's close, answered in the task's own ledger row: the kernel spread for events (whether any decoder branch depends on a kernel-conditional attribute first — if none does, the spread is deferred with the reason recorded) and the oneshot's retirement (whether `nlmon-capture` stays as the one baked-in, zero-driver capture; if it goes, `flake.nix`'s header, `nix/README.md`'s fixture table and `docs/netlink/collection.md` name the retirement in the same task).
 
+Done (V401). Both decisions answered, the measurements in the ledger row and the decision log: the **kernel spread is deferred** — the probe over both corpora found ten old-only attributes, every one device-, path- or filter-mask-conditional, its fill conditional byte-identical between the corpora's kernels (v7.1 and v7.3), so no decoder branch depends on a kernel-conditional attribute because none exists to depend on — and **`nlmon-capture` is retired**, its product staying committed and the three docs naming it. The thirty monitor rows gate: the thirteen live and the seventeen offline, each on its own landing's first clean `--section monitor` run and EG2-T02's second (`GOIP_PARITY_OVERALL_PASS` + `GOIP_PARITY_DRIVER_PASS` + `HYGIENE_PASS` + `CONTROL_NOISY 1` + `UNGATED_CLEAN` both times), the gated rerun clean, the ungated surface `addr show dynamic` alone. The tier's gates all hold: O5/O9/O10 regenerated with no drift, both full suites, gofmt, vet, the nine checks, `test-focused-goip`, the docs check, the full run (`GOIP_PARITY_OVERALL_PASS` + `GOIP_PARITY_DRIVER_PASS` + `HYGIENE_PASS` + `CONTROL_NOISY 1168` + `UNGATED_CLEAN`, all 1495 commands; the first attempt's 12000 s timeout a loaded-host artifact — the rerun at `--timeout 36000` on the quiet host finished clean), and the whole-repo `test-go-race`. Two pre-existing main reds, both from gotc commits that landed after EG2-T01's runs, fixed in the same task: the write-gate test's `admittedWriteTypes` map (the four tc write types) and the upstream index (gotc's two tc write notes).
+
 ## Tier UB: the iproute2 findings record
 
 Can start immediately; UB0-T01 is debt already owed, not new work.
@@ -411,8 +413,19 @@ A section of `upstream/README.md`, written once, that says when a note is owed, 
 
 ## Follow-ups after Tier EG
 
-- **Kernel spread for events.** The rdma capture's per-kernel suffix pattern (`microvm-x86_64-rdma-capture-6_1` …) applied to the event rows, so notification attribute presence is grounded across kernels the way the sock_diag and rdma corpora are. Decide at EG's close whether any decoder branch depends on a kernel-conditional attribute first.
-- **The oneshot's retirement.** Once `ev*` rows hold everything `nlmon-capture` captures, decide whether the flavor stays (as the one baked-in, zero-driver capture) or is retired. `flake.nix`'s header, `nix/README.md`'s fixture table and `docs/netlink/collection.md` name it either way; that update is part of the task that decides it.
+- **Kernel spread for events — decided at EG's close (V401): deferred.** No decoder
+  branch depends on a kernel-conditional attribute, because none exists to depend
+  on: the probe over both corpora found ten old-only attributes, and every one is
+  device-, path- or filter-mask-conditional, its fill conditional identical between
+  the corpora's kernels. Nine of the ten are decoder-read, and none needs a second
+  kernel to ground its branch — the measurements and citations are the ledger
+  row's. The spread stays deferred until a decoder branch or a capture needs one.
+- **The oneshot's retirement — decided at EG's close (V401): retired.** The `ev*`
+  rows hold everything new the corpus needs, the oneshot's machinery predates
+  every driven-machinery fix, and nothing gated or checked boots it. The product
+  stays committed (`pkg/xtcpnl/testdata/7_1_4/netlink_route_events*.pcap`, the
+  base event corpus); `flake.nix`'s header, `nix/README.md`'s fixture table and
+  `docs/netlink/collection.md` name the retirement.
 - **`RTM_NEWNDUSEROPT`.** A custom subscriber and a decoder, daemon-side, if locality ever needs RA options; the exclusion above records where it would go.
 - **A `pkgsCross.s390x` monitorfile check**, if the note-documented procedure proves its keep across further findings.
 

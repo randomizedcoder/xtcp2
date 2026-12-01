@@ -393,7 +393,9 @@ prefer the verdict/lifecycle apps for verification. The raw base package is
 - `clickhouse-http`, `clickhouse-pipeline`, `clickhouse-pipeline-rate`, `clickhouse-pipeline-stress`, `clickhouse-pipeline-parquet`.
 - `s3parquet-pipeline`, `s3parquet-long`, `s3parquet-stress`, `s3parquet-lowfreq`, plus the six `s3parquet-stress-*` variants above.
 - `valkey`, `tcp-sink`, `udp-sink`, `unix-sink`, `unixgram-sink`, `nats`, `nsq`.
-- `nlmon-capture`, `netlink-dump-capture`, `goip-parity`, `link-write-capture`, `lacp-a`, `lacp-b`.
+- `netlink-dump-capture`, `goip-parity`, `link-write-capture`, `lacp-a`, `lacp-b`.
+  (The `nlmon-capture` oneshot was retired in V401 — see
+  `docs/netlink/goip-parity-events.md`, EG2-T02.)
 
 An app may share a raw package name but execute a different wrapper. For
 example, building `microvm-x86_64-goip-parity` prepares the guest; running that
@@ -409,7 +411,6 @@ capture destinations can replace existing fixtures, not just append new ones.
 
 | App (`nix run path:.#NAME -- ARGS`) | Capture or verification | Output / useful arguments |
 |---|---|---|
-| `microvm-x86_64-nlmon-capture` | rtnetlink link/address/route/neighbor events | `pkg/xtcpnl/testdata/<kernel>/`; `--out DIR`, `--timeout SECONDS` |
 | `microvm-x86_64-netlink-dump-capture` | Clean RTM_GET dump corpus, matching text/JSON sidecars, optional bridge/veth mesh | `<kernel>/dumps/`; `--out DIR`, `--timeout SECONDS`, `--skip-mesh` |
 | `microvm-x86_64-link-write-capture` | Bond/LACP readbacks with a real partner in two guest namespaces | `<kernel>/link-write/`; `--out DIR`, `--timeout SECONDS` |
 | `microvm-x86_64-lacp-pair-capture` | LACP partner in a second VM over virtio-net links, including link loss/recovery | `<kernel>/link-write/lacp-pair/`; `--out DIR`, `--timeout SECONDS` |

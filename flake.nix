@@ -55,6 +55,11 @@
 #   nix run    .#microvm-x86_64-goip-parity  # ip vs goip netlink comparison (needs /dev/kvm)
 #
 # Capturing netlink fixtures — use the microVM, not the host:
+#   (RETIRED, V401: microvm-x86_64-nlmon-capture, the rtnetlink EVENT capture
+#    oneshot — its product, the 7_1_4 event corpus, stays committed at
+#    pkg/xtcpnl/testdata/7_1_4/netlink_route_events*.pcap; the driven
+#    goip-parity rows are the event path now. See
+#    docs/netlink/goip-parity-events.md, EG2-T02.)
 #   nix run    .#microvm-x86_64-netlink-dump-capture
 #       THE SANCTIONED CAPTURE PATH. Boots a root guest, drives it over serial
 #       with tcl/expect, captures in a clean namespace with no side traffic,

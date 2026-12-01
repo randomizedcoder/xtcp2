@@ -48,8 +48,8 @@
 #
 # WHY THE SPLIT IS THIS WAY ROUND
 #
-# The existing nlmon-capture flavor puts the whole capture sequence in a
-# systemd oneshot baked into the VM. That is the right shape for a
+# The retired nlmon-capture oneshot (V401) put the whole capture sequence in
+# a systemd service baked into the VM. That was the right shape for a
 # fire-and-forget event capture, and the wrong shape here, for two reasons:
 #
 #   - Changing the sequence means rebuilding the VM. A capture set is
@@ -2802,7 +2802,8 @@ pkgs.writeShellApplication {
     # pack
     #
     # tar | gzip -n | base64, between sentinels, the same exfil path coverage
-    # and nlmon-capture use. `gzip -n` omits the mtime so the blob is
+    # and the retired nlmon-capture oneshot (V401) used. `gzip -n` omits the
+    # mtime so the blob is
     # byte-reproducible for an unchanged capture.
     #
     # base64 is WRAPPED, not `-w0`. The host side reads the console with

@@ -276,21 +276,29 @@ let
   # 10^5 sockets (tools/sockfill), a SYN flood, and a namespace flood. The run
   # script starts and stops xtcp2 itself, so services.xtcp2 is off.
   isSocketScale = sink == "socket-scale";
-  # nlmon-capture = a root VM whose only job is to record REAL rtnetlink
-  # NOTIFICATIONS (link up/down, addr add/del, route add/del, neigh add/del)
-  # into a pcap, base64 it out over the serial console, and power off.
+  # RETIRED (V401): the nlmon-capture oneshot is gone. It was a root VM
+  # whose only job was to record REAL rtnetlink NOTIFICATIONS (link up/down,
+  # addr add/del, route add/del, neigh add/del) into a pcap, base64 it out
+  # over the serial console, and power off. Its product is committed and stays
+  # — pkg/xtcpnl/testdata/7_1_4/netlink_route_events*.pcap, the base event
+  # corpus — but the flavor itself predates every driven-machinery fix
+  # (WARMUP sleeps, no bind wait, no immediate mode, no ring buffer, no stop
+  # sentinel, no drop-count readback, no floors), so re-running it regenerates
+  # nothing the corpus compares against. The event shapes are the goip-parity
+  # VM's `ev*` rows now; the decision and the reason are recorded in
+  # docs/netlink/goip-parity-events.md (EG2-T02).
   #
-  # Why a VM and not the existing host script (nix/capture-netlink-fixtures.nix):
+  # Why it was a VM and not the host script (nix/capture-netlink-fixtures.nix):
   # `nlmon` mirrors EVERY netlink datagram in its namespace, so on a real
   # workstation the capture is buried in NetworkManager / nl80211 / systemd
   # chatter — the host script's `ether[14:2]==0` filter exists solely to survive
   # that. A guest we control is quiet, so the events we trigger are the events
   # we capture. It also needs no sudo.
   #
-  # This flavor captures EVENTS. Its sibling below captures DUMPS. They used
+  # It captured EVENTS. Its sibling below captures DUMPS. They used
   # to be split guest-vs-host, which is no longer true - see
   # isNetlinkDumpCapture and docs/netlink/collection.md.
-  isNlmonCapture = sink == "nlmon-capture";
+  #
   # netlink-dump-capture = a root VM whose only job is to record RTM_GET*
   # DUMP requests and their replies into pcaps, with the `ip -d` / `ip -j`
   # sidecars that are those fixtures' source of truth, then base64 the lot out
@@ -317,8 +325,8 @@ let
   #     to run the same nixpkgs.
   #   - No sudo.
   #
-  # Unlike nlmon-capture, the sequence is NOT baked in as a systemd oneshot:
-  # the host drives it over the console with expect, so the capture set can be
+  # Unlike the retired nlmon-capture oneshot (V401), the sequence is NOT
+  # baked in as a systemd service: the host drives it over the console with expect, so the capture set can be
   # changed without rebuilding the VM. See nix/microvms/netlink-capture.nix
   # (mechanism) and scripts/capture-netlink-dumps.exp (policy).
   isNetlinkDumpCapture = sink == "netlink-dump-capture";
@@ -339,7 +347,8 @@ let
   # (scripts/netlink-topology.exp), the same expect library. What differs is
   # policy, which lives in scripts/goip-parity.exp.
   #
-  # `ip monitor` is deliberately NOT started here, unlike nlmon-capture: for
+  # `ip monitor` is deliberately NOT started here, unlike the retired
+  # nlmon-capture oneshot (V401): for
   # dumps it multiplies deliveries, and a multicast notification inside a
   # read-only capture window is a capture-hygiene FAILURE by the comparator's
   # design - so a monitor would fail the run it was meant to observe.
@@ -405,15 +414,11 @@ let
   # the guest shape alone: it captures nothing, but a daemon on the partner
   # would be one more thing that is not the switch it stands in for.
   isNetlinkQuiet =
-    isNlmonCapture
-    || isNetlinkDumpCapture
-    || isGoipParity
-    || isLinkWriteCapture
-    || isLacpPair
-    || isNlcapWorkbench;
-  # The ones that are driven over the serial console by an expect script, as
-  # opposed to nlmon-capture's baked-in oneshot. These are the ones that need
-  # `xtcp2-nlcap` on the guest PATH.
+    isNetlinkDumpCapture || isGoipParity || isLinkWriteCapture || isLacpPair || isNlcapWorkbench;
+  # The ones that are driven over the serial console by an expect script —
+  # every netlink flavor since the nlmon-capture oneshot retired (V401); its
+  # baked-in sequence is why the contrast used to need naming. These are the
+  # ones that need `xtcp2-nlcap` on the guest PATH.
   isNetlinkDriven = isNetlinkDumpCapture || isGoipParity || isLinkWriteCapture || isLacpA;
 
   # The VM's identity: hostname (which also names microvm.nix's QMP socket,
@@ -2102,219 +2107,6 @@ let
       systemd
     ];
     text = builtins.readFile ./scripts/socket-scale-run.sh;
-  };
-
-  # nlmon-capture flavor: record REAL rtnetlink notifications into a pcap.
-  #
-  # The guest is quiet by construction — services.xtcp2 is disabled for this
-  # flavor (below), so the daemon's periodic RTM_GETLINK/GETADDR/GETROUTE dumps
-  # cannot drown the events. `ip` itself still issues an RTM_GET* dump before
-  # most subcommands, so the capture IS a mix of solicited replies and
-  # unsolicited events; that is expected and is filtered in Go, not in BPF.
-  # The separation is done on nlmsg_flags by xtcpnl.IsRtnetlinkNotification
-  # (NLM_F_REQUEST clear and NLM_F_MULTI clear) — NOT on nlmsg_pid/nlmsg_seq,
-  # which looks right and is not; see that function and
-  # pkg/xtcpnl/xtcpnl_extract_event_fixtures_test.go.
-  #
-  # Output leaves the VM the same way coverage does: tar | gzip -n | base64 -w0
-  # between sentinel lines on the serial console (see self-test.nix's coverage
-  # dump and lib.nix's extractor). gzip -n keeps the blob byte-reproducible by
-  # omitting the mtime.
-  nlmonCaptureRunScript = pkgs.writeShellApplication {
-    name = "nlmon-capture-run";
-    runtimeInputs = with pkgs; [
-      coreutils
-      gnutar
-      gzip
-      iproute2
-      kmod
-      tcpdump
-    ];
-    text = ''
-      OUT=/tmp/nlcap
-      PCAP="$OUT/netlink_route_events.pcap"
-      TRIGGERS="$OUT/nlcap_triggers"
-      IFACE=nlmon0
-      # Seconds to let tcpdump bind before the first trigger. A miss here costs
-      # the whole first phase, and boot is the one moment the VM is busy.
-      WARMUP=''${NLCAP_WARMUP:-3}
-
-      mkdir -p "$OUT"
-      : > "$TRIGGERS"
-
-      echo "NLCAP_START"
-
-      # run logs every trigger to the console AND to a committed sidecar, then
-      # tolerates its failure. Tolerance is required, not defensive: one phase
-      # deliberately deletes a route that does not exist so the capture contains
-      # a genuine NLMSG_ERROR, and errexit would otherwise kill the unit before
-      # the pcap is flushed.
-      run() {
-        echo "NLCAP_RUN $*" | tee -a "$TRIGGERS"
-        if "$@"; then
-          :
-        else
-          echo "NLCAP_RUN_FAIL rc=$? $*" | tee -a "$TRIGGERS"
-        fi
-      }
-
-      phase() {
-        echo "NLCAP_PHASE $1" | tee -a "$TRIGGERS"
-      }
-
-      run modprobe nlmon
-      run ip link add "$IFACE" type nlmon
-      run ip link set dev "$IFACE" up
-
-      # The NETLINK_ROUTE filter (family at offset 14-15 of the 16-byte Linux
-      # SLL cooked header, NETLINK_ROUTE == 0) is cheap and documents intent
-      # even in a quiet guest. -U flushes per packet so a SIGINT loses nothing.
-      tcpdump -i "$IFACE" -w "$PCAP" -U -q 'ether[14:2]==0' >/dev/null 2>&1 &
-      tp=$!
-
-      # `ip monitor` here is load-bearing, not decoration.
-      #
-      # nlmon mirrors netlink datagrams that are actually DELIVERED, and the
-      # kernel only generates a multicast notification when some socket has
-      # joined the relevant RTNLGRP_* group. A group with no subscriber
-      # produces no traffic at all, so nlmon records nothing. This guest has a
-      # subscriber for link/addr/route (systemd) but none for RTNLGRP_NEIGH —
-      # so without this line, `ip neigh add/del` put our REQUESTS on the wire
-      # and not a single RTM_NEWNEIGH/RTM_DELNEIGH notification, and the
-      # neighbour fixture came out empty. `ip monitor all` joins every group
-      # the four families need.
-      #
-      # Its decoded output is kept as a sidecar: an ordered, human-readable
-      # ground truth for the events in the pcap — the event-side counterpart
-      # to the ip_link_n / ip_addr_n sidecars the dump fixtures cite.
-      ip -t monitor all label > "$OUT/ip_monitor_all" 2>&1 &
-      mon=$!
-
-      sleep "$WARMUP"
-
-      # ── link: create, carrier loss, carrier restore, admin down/up ─────────
-      # A veth pair is the only cheap way to produce a REAL carrier transition:
-      # downing the peer clears IFF_RUNNING on nlcap0 while IFF_UP stays set,
-      # which is exactly the case LinkInfo.IsCarrierDown exists to distinguish
-      # from LinkInfo.IsAdminDown.
-      phase link
-      run ip link add nlcap0 type veth peer name nlcap1
-      run ip link set dev nlcap0 up
-      run ip link set dev nlcap1 up
-      sleep 1
-      run ip link set dev nlcap1 down
-      sleep 1
-      run ip link set dev nlcap1 up
-      sleep 1
-      run ip link set dev nlcap0 down
-      sleep 1
-      run ip link set dev nlcap0 up
-      sleep 1
-      # A dummy add/del gives a second ARPHRD type and a clean RTM_DELLINK
-      # that is not entangled with a veth peer.
-      run ip link add nlcapd0 type dummy
-      run ip link set dev nlcapd0 up
-      run ip link del nlcapd0
-      sleep 1
-
-      # ── addr: IPv4 /24 and IPv6 /64, added then removed ────────────────────
-      phase addr
-      run ip addr add 192.0.2.1/24 dev nlcap0
-      run ip -6 addr add 2001:db8::1/64 dev nlcap0
-      # IPv6 DAD holds the address tentative for ~1 s; wait so the RTM_NEWADDR
-      # for the final (non-tentative) state is in the capture too.
-      sleep 2
-      run ip addr del 192.0.2.1/24 dev nlcap0
-      run ip -6 addr del 2001:db8::1/64 dev nlcap0
-      sleep 1
-
-      # ── route: on-link, via-gateway, non-main table, blackhole, IPv6 ───────
-      # The addresses go back on first: an on-link or via-gateway route needs a
-      # matching prefix on the device or the add fails with ENETUNREACH.
-      phase route
-      run ip addr add 192.0.2.1/24 dev nlcap0
-      run ip -6 addr add 2001:db8::1/64 dev nlcap0
-      sleep 2
-      run ip route add 198.51.100.0/24 dev nlcap0
-      run ip route del 198.51.100.0/24 dev nlcap0
-      run ip route add 203.0.113.0/24 via 192.0.2.254 dev nlcap0
-      run ip route del 203.0.113.0/24 via 192.0.2.254 dev nlcap0
-      # table 100 exercises RTA_TABLE: rtm_table is 8-bit, so any id above 255
-      # arrives in the attribute instead. 100 fits in the header; the attribute
-      # is present regardless, which is what the parser reads.
-      run ip route add 198.18.0.0/24 dev nlcap0 table 100
-      run ip route del 198.18.0.0/24 dev nlcap0 table 100
-      # blackhole exercises rtm_type != RTN_UNICAST with no oif.
-      run ip route add blackhole 198.19.0.0/24
-      run ip route del blackhole 198.19.0.0/24
-      run ip -6 route add 2001:db8:1::/64 dev nlcap0
-      run ip -6 route del 2001:db8:1::/64 dev nlcap0
-      sleep 1
-
-      # ── neigh: add permanent, transition to stale, delete; v4 and v6 ───────
-      phase neigh
-      run ip neigh add 192.0.2.50 lladdr 02:00:00:00:00:01 dev nlcap0 nud permanent
-      sleep 1
-      run ip neigh change 192.0.2.50 lladdr 02:00:00:00:00:01 dev nlcap0 nud stale
-      sleep 1
-      run ip neigh del 192.0.2.50 dev nlcap0
-      run ip -6 neigh add 2001:db8::50 lladdr 02:00:00:00:00:02 dev nlcap0 nud permanent
-      sleep 1
-      run ip -6 neigh del 2001:db8::50 dev nlcap0
-      sleep 1
-
-      # ── deliberate negative: delete a route that does not exist ────────────
-      # Produces a real NLMSG_ERROR (-ESRCH) in the capture, so the parser's
-      # "not an event" path has a genuine fixture rather than a synthetic one.
-      phase error
-      run ip route del 203.0.113.99/32
-
-      # ── sidecars, taken BEFORE teardown ────────────────────────────────────
-      # The dump fixtures cite ip_link_n / ip_addr_n line numbers as their
-      # source of truth; keep that for events by recording the state while
-      # nlcap0 still exists and is configured.
-      phase sidecars
-      uname -a > "$OUT/uname"
-      ip -d link show > "$OUT/ip_link_n"
-      ip -d addr show > "$OUT/ip_addr_n"
-      ip -d route show table all > "$OUT/ip_route_table_all_n"
-      ip -d neigh show > "$OUT/ip_neigh_n"
-
-      # ── teardown: RTM_DELLINK for both ends of the pair ────────────────────
-      phase teardown
-      run ip link del nlcap0
-      sleep 2
-
-      # Stop the subscriber first so its last notifications are already on the
-      # wire when tcpdump stops, then SIGINT tcpdump — SIGINT (not SIGTERM) is
-      # what tcpdump treats as "stop and flush".
-      kill "$mon" 2>/dev/null || true
-      wait "$mon" 2>/dev/null || true
-      kill -INT "$tp" 2>/dev/null || true
-      wait "$tp" 2>/dev/null || true
-
-      if [ ! -s "$PCAP" ]; then
-        echo "NLCAP_ERR capture is missing or empty: $PCAP"
-        exit 1
-      fi
-
-      # `tcpdump --count` reports the packet count directly. Do NOT count lines
-      # of `tcpdump -q` output instead: on DLT_NETLINK it prints several lines
-      # per packet, which reported 13249 for a 384-packet capture.
-      pkts="$(tcpdump --count -r "$PCAP" 2>&1 | tail -n 1 || true)"
-      echo "NLCAP_PACKETS $pkts"
-      echo "NLCAP_EVENTS $(grep -c . "$OUT/ip_monitor_all" 2>/dev/null || echo 0) decoded by ip monitor"
-
-      # Drop the monitor before dumping so the blob is not chasing its own tail.
-      ip link del "$IFACE" 2>/dev/null || true
-
-      echo "XTCP2_NLCAP_DUMP_START"
-      tar c -C "$OUT" . | gzip -n | base64 -w0
-      echo
-      echo "XTCP2_NLCAP_DUMP_END"
-
-      echo "NLCAP_DONE"
-    '';
   };
 
   # The three long-running s3parquet flavors (long/stress/lowfreq) share one
@@ -4735,38 +4527,6 @@ in
           '';
         };
 
-        # nlmon-capture flavor: trigger a scripted sequence of real kernel
-        # network events on boot, capture them off an nlmon device, emit the
-        # pcap + sidecars as a base64 blob on the serial console, then let the
-        # host runner power the VM off.
-        systemd.services.nlmon-capture-run = lib.mkIf isNlmonCapture {
-          description = "xtcp2 — rtnetlink event capture (nlmon)";
-          after = [ "network.target" ];
-          wantedBy = [ "multi-user.target" ];
-          path = with pkgs; [
-            iproute2
-            coreutils
-            kmod
-            tcpdump
-          ];
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            # CAP_NET_ADMIN creates the nlmon/veth/dummy links and edits the
-            # route + neighbour tables; CAP_NET_RAW is what tcpdump needs to
-            # open the capture socket. CAP_SYS_MODULE covers the `modprobe`
-            # fallback when boot.kernelModules has not already loaded nlmon.
-            AmbientCapabilities = [
-              "CAP_NET_ADMIN"
-              "CAP_NET_RAW"
-              "CAP_SYS_MODULE"
-            ];
-            ExecStart = "${nlmonCaptureRunScript}/bin/nlmon-capture-run";
-            StandardOutput = "journal+console";
-            StandardError = "journal+console";
-          };
-        };
-
         environment.systemPackages =
           (with pkgs; [
             coreutils
@@ -4780,16 +4540,6 @@ in
             systemd
           ])
           ++ lib.optionals isTcpStress (with pkgs; [ docker ])
-          # nlmon-capture tars + gzips + base64s the pcap out over the console,
-          # and modprobes nlmon; none of those are in the base set above.
-          ++ lib.optionals isNlmonCapture (
-            with pkgs;
-            [
-              kmod
-              gzip
-              gnutar
-            ]
-          )
           # The two driven flavors need the same exfil tools, plus the helper
           # itself: each driver's first act is `command -v xtcp2-nlcap`, and it
           # aborts naming this entry if the helper is not here. iproute2 and

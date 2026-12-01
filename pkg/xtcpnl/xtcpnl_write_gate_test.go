@@ -28,7 +28,8 @@ import (
 // RTM_SETLINK with token set and del (G4-T03), and RTM_NEWNSID with netns
 // set (G4-T04); `link set` still sends RTM_NEWLINK. The qdisc and class
 // pairs joined with gotc's tc write builder (gotc 17P), whose parity target
-// is the captured ws/tcqwrite corpus.
+// is the captured ws/tcqwrite corpus, and the filter and chain pairs with it
+// — tc_filter_modify's sends (tc/tc_filter.c:752-803).
 var admittedWriteTypes = map[uint16]bool{
 	uint16(unix.RTM_NEWROUTE):     true,
 	uint16(unix.RTM_DELROUTE):     true,
@@ -54,6 +55,10 @@ var admittedWriteTypes = map[uint16]bool{
 	uint16(unix.RTM_DELQDISC):     true,
 	uint16(unix.RTM_NEWTCLASS):    true,
 	uint16(unix.RTM_DELTCLASS):    true,
+	uint16(unix.RTM_NEWTFILTER):   true,
+	uint16(unix.RTM_DELTFILTER):   true,
+	uint16(unix.RTM_NEWCHAIN):     true,
+	uint16(unix.RTM_DELCHAIN):     true,
 }
 
 // TestBuildWriteRequestAdmitsOnlyListedWrites walks every named rtnetlink type

@@ -2007,6 +2007,40 @@ func TestAllowlistCommitted(t *testing.T) {
 		// (goip-parity-events-status.md, V395).
 		"monitor link maddress carrier",
 		"monitor link maddress admin",
+		// The thirty that follow (EG1-T02's thirteen live rows, EG2-T01's
+		// seventeen offline rows) gated on the two consecutive clean
+		// `--section monitor` runs each: their own landing's first run and
+		// EG2-T02's (V401) second (goip-parity-events-status.md, V398-V401).
+		"monitor address maddress dad",
+		"monitor route maddress autoconf",
+		"monitor neigh maddress v4",
+		"monitor nexthop maddress bucket",
+		"monitor netconf maddress del",
+		"monitor rule maddress v4",
+		"monitor stats maddress l3",
+		"monitor nsid maddress live",
+		"monitor prefix route maddress ra",
+		"monitor acaddress maddress anycast",
+		"monitor all mixed",
+		"monitor maddress esrch",
+		"monitor nsid maddress eexist",
+		"monitor file bond-partner-fast.nl",
+		"monitor file bond-partner-slow.nl",
+		"monitor file bond-partner-zero.nl",
+		"monitor file bond-partner-all.nl",
+		"monitor file bond-partner-hibyte.nl",
+		"monitor file bond-partner-hionly.nl",
+		"monitor file bond-partner-absent.nl",
+		"monitor file bond-partner-trunc1.nl",
+		"monitor file bond-actor-u8.nl",
+		"monitor file linkpd-0009.nl",
+		"monitor file linkpd-0100.nl",
+		"monitor file linkpd-80000001.nl",
+		"monitor file route-metrics-nested.nl",
+		"monitor file route-metrics-overlong.nl",
+		"monitor file route-metrics-v038pad.nl",
+		"monitor file evnhb-bucket.nl",
+		"monitor file notnetlink.txt",
 	}
 
 	tests := []struct {

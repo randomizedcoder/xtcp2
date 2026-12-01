@@ -150,7 +150,8 @@ const (
 	tdRouteGetRouteDump_7_1_8  = tdBase + "/7_1_8/netlink_route_getroute_dump.pcap"
 
 	// 7.1.4 rtnetlink EVENT captures (nlmon, NETLINK_ROUTE only), produced by
-	// `nix run .#microvm-x86_64-nlmon-capture`. 7_1_4 is the microVM's guest
+	// the retired nlmon-capture oneshot (V401; the app is gone, the corpus
+	// frozen). 7_1_4 is the microVM's guest
 	// kernel, not this host's — the fixture is versioned by the kernel that
 	// actually emitted the bytes.
 	//

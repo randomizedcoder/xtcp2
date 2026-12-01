@@ -10,7 +10,7 @@ import (
 )
 
 // TestExtractEventFixtures slices the bulk nlmon EVENT capture under
-// testdata/7_1_4/ (produced by `nix run .#microvm-x86_64-nlmon-capture`) into
+// testdata/7_1_4/ (produced by the retired nlmon-capture oneshot, V401) into
 // one clean per-family pcap each, which the event tests read.
 //
 // Why a generator, and why the filtering is not optional: the bulk capture is

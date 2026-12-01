@@ -69,8 +69,8 @@
 #
 # NO `ip monitor`, DELIBERATELY — EXCEPT IN THE MONITOR SECTION
 #
-# The nlmon-capture flavor starts `ip -t monitor all` because its subject is
-# notifications. Here it would be actively harmful: for dumps it multiplies
+# The retired nlmon-capture oneshot (V401) started `ip -t monitor all`
+# because its subject was notifications. Here it would be actively harmful: for dumps it multiplies
 # deliveries, and every extra socket in the namespace is another portid the
 # comparator's attribution has to discard. A multicast notification inside a
 # read-only capture window is a capture-hygiene FAILURE by design
