@@ -19,15 +19,15 @@ import (
 // tdcActionSkips pins the tdc `tc actions` writes gotc refuses, by the
 // action kind named: increment 23's six.
 var tdcActionSkips = map[string]int{
-	"bpf": 7, "ct": 17, "gate": 8, "ife": 48, "pedit": 69, "tunnel_key": 35,
+	"ct": 17, "gate": 8, "ife": 48, "pedit": 69, "tunnel_key": 35,
 }
 
 // tdcActionKnown are the `tc actions` rows gotc cannot match, each with why.
 var tdcActionKnown = map[string]string{}
 
 // tdcActionWritesSent pins how many tdc `tc actions` writes gotc matches
-// exactly (22W: gact and the 12 kinds of increment 12).
-const tdcActionWritesSent = 332
+// exactly (22W: gact and the 12 kinds of increment 12; 23W: bpf 7).
+const tdcActionWritesSent = 339
 
 var actionWriteRefused = regexp.MustCompile(`not implemented: tc actions action kind (\S+)`)
 

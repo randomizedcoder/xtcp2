@@ -42,7 +42,6 @@ var corpusRefused = map[string]string{
 	// basic, cgroup, flower, bpf and flow's ematch), and W110, where tc
 	// prints a tc_gact_p nothing set.
 	"tcfwrite/ec-116": "not implemented: tc filter write of kind flower",
-	"tcfwrite/ec-117": "not implemented: tc filter write of kind bpf",
 	"tcfwrite/ng-033": "uninitialised tc_gact_p (W110)",
 	// 21W: where tc writes or reads memory it does not own, and the two
 	// ematch kinds refused by name (police went live in 22W). Trees past
@@ -63,7 +62,6 @@ var corpusRefused = map[string]string{
 	"tcactwrite/ec-219": "not implemented: tc actions action kind ife",
 	"tcactwrite/ec-220": "not implemented: tc actions action kind ct",
 	"tcactwrite/ec-221": "not implemented: tc actions action kind gate",
-	"tcactwrite/ec-222": "not implemented: tc actions action kind bpf",
 }
 
 // qwriteSent are the corpusWrites rows the gotc_write build sends and
