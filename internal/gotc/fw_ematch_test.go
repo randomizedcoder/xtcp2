@@ -213,8 +213,8 @@ func TestGotcEmatchWrite(t *testing.T) {
 		{"boundary: a quoted run of 513 bytes writes past strbuf: refused (W123)",
 			basic("match", `nbyte("`+xs(513)+`" at 0)`, "classid", "1:1"), "", d0,
 			"gotc: not implemented: tc ematch quoted run past strbuf (W123)\n", false, 255, 1, nil},
-		{"boundary: 4995 nested parens fit bison's 10000 states: parsed, then past the 16384 bound (W151)",
-			nest(4995), "", d0, "addraw_l exceeded its bound of 16384", true, 255, 1, nil},
+		{"boundary: 4995 nested parens fit bison's 10000 states: parsed, then past the 16384 bound: tc's errors, and what fit is sent (W151)",
+			nest(4995), "", d0, "addraw_l ERROR: message exceeded bound of 16384\naddattr_l ERROR: message exceeded bound of 16384\n", true, 0, 2, nil},
 		{"boundary: 4996 nested parens exhaust YYMAXDEPTH: tc 7.2.0's stderr, byte for byte",
 			nest(4996), "", d0, "Parse error: memory exhausted\n... " + strings.Repeat("( ", 4996) + ">>cmp(u8 at 0 eq 1)<< ...\n" +
 				emExprUsage + "Illegal \"ematch\"\n", false, 1, 1, nil},

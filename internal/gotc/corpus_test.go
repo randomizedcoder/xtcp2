@@ -44,10 +44,10 @@ var corpusRefused = map[string]string{
 	"tcfwrite/ec-116": "not implemented: tc filter write of kind flower",
 	"tcfwrite/ec-117": "not implemented: tc filter write of kind bpf",
 	"tcfwrite/ng-033": "uninitialised tc_gact_p (W110)",
-	// 21W: where tc writes or reads memory it does not own, the two
-	// ematch kinds refused by name (police went live in 22W), and trees
-	// past their bound, which
-	// tc truncates and sends (W97, W151).
+	// 21W: where tc writes or reads memory it does not own, and the two
+	// ematch kinds refused by name (police went live in 22W). Trees past
+	// their bound, which tc truncates and sends (W97, W151), are sent as
+	// tc sends them since 23W.
 	"tcematch/ec-104": "quoted run past strbuf (W123)",
 	"tcematch/ng-100": "quoted run past strbuf (W123)",
 	"tcematch/ng-101": "quoted run past strbuf (W123)",
@@ -57,8 +57,6 @@ var corpusRefused = map[string]string{
 	"tcematch/ng-108": "not implemented: tc filter write of ematch kind ipt",
 	"tcematch/ng-109": "not implemented: tc filter write of ematch kind ipset",
 	"tcematch/ng-110": "not implemented: tc filter write of ematch kind ipset",
-	"tcematch/ec-137": "addattr_l exceeded its bound of 4096",
-	"tcematch/ng-095": "addraw_l exceeded its bound of 16384",
 	// 22W: the kinds increment 23 ports, refused by name.
 	"tcactwrite/ec-217": "not implemented: tc actions action kind pedit",
 	"tcactwrite/ec-218": "not implemented: tc actions action kind tunnel_key",

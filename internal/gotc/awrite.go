@@ -23,7 +23,7 @@ import (
 // do_action then reads as a command (W176).
 func (r *runner) actionModify(flags int, args []string) (rest []string, err error) {
 	m := &fmod{standalone: true}
-	m.ops.hdr = tcaReqHdr
+	m.ops.hdr, m.ops.errf = tcaReqHdr, r.errf
 	rest, ok, err := r.parseAction(m, args[1:], xtcpnl.TcaRootTab)
 	if err != nil {
 		return nil, err

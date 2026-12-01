@@ -12,7 +12,7 @@ import (
 
 // lib/utils.c's address parsers at iproute2 v7.2.0, as far as the filter
 // writes reach them: get_prefix_1 (u32's ip and ip6 selectors), get_addr
-// (flow's addend) and get_netmask with mask2bits. goip has its own port
+// (flow's addend, tunnel_key, ct, pedit) and get_netmask with mask2bits. goip has its own port
 // (internal/goip/inet_prefix.go), tied to goip's types; gotc may not
 // import goip.
 
@@ -64,6 +64,43 @@ func getAddr1(name string, family uint8) (inetPrefix, bool) {
 	}
 	return p, true
 }
+
+// familyNameVerbose is utils.c family_name_verbose: "any valid" for
+// AF_UNSPEC, else family_name.
+func familyNameVerbose(family uint8) string {
+	switch family {
+	case unix.AF_UNSPEC:
+		return "any valid"
+	case unix.AF_INET:
+		return "inet"
+	case unix.AF_INET6:
+		return "inet6"
+	case unix.AF_PACKET:
+		return "link"
+	case unix.AF_MPLS:
+		return "mpls"
+	case unix.AF_BRIDGE:
+		return "bridge"
+	}
+	return "???"
+}
+
+// getAddr is get_addr (utils.c:738): getAddr1, or its message and exit(1),
+// which ends a -force batch too. A parser's own message for a bad address
+// after it can never print (flow's addend W104, tunnel_key W250, ct W279).
+func (r *runner) getAddr(arg string, family uint8) (inetPrefix, error) {
+	a, ok := getAddr1(arg, family)
+	if !ok {
+		r.errf("Error: %s address is expected rather than \"%s\".\n", familyNameVerbose(family), arg)
+		return inetPrefix{}, exitCode(1)
+	}
+	return a, nil
+}
+
+// byteLen is inet_prefix's bytelen as __get_addr_1 sets it: 4 or 16 for
+// an address, and af_byte_len(family) for default, all and any, which is 0
+// for AF_UNSPEC (tunnel_key's and ct's 0-byte addresses, W251, W281).
+func (p inetPrefix) byteLen() int { return afBitLen(p.family) / 8 }
 
 // getAddrIPv4 is get_addr_ipv4: up to four parts split on '.', each
 // strtoul base 0 and at most 255 ("010" is 8, "10.8" is 10.8.0.0).

@@ -272,6 +272,14 @@ func (a *AttrBuilder) BeginNest(atype uint16) (NestMark, error) {
 	return m, nil
 }
 
+// Mark is the nest a failed addattr_nest returns: NLMSG_TAIL, with no
+// header written there. EndNest on it then sets the rta_len of whatever
+// attribute was written at the mark since, to everything from there to the
+// cursor, as addattr_nest_end does to tc's message (the broken nest of
+// gotc's W293); with nothing written since, EndNest is ErrNestNotOpen and
+// changes nothing, as tc's write lands past nlmsg_len.
+func (a *AttrBuilder) Mark() NestMark { return NestMark{off: a.n} }
+
 // EndNest closes the nest m opened, iproute2's addattr_nest_end: rta_len
 // becomes everything from the nest header to the cursor, inner padding
 // included, because every inner attribute already advanced the cursor by its

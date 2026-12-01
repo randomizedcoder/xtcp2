@@ -81,10 +81,9 @@ func (r *runner) flowAddend(arg string, keys uint32) (uint32, bool, error) {
 		if keys&(flowKeySrc|flowKeyDst|flowKeyNfctSrc|flowKeyNfctDst) == 0 {
 			return 0, false, nil
 		}
-		a, good := getAddr1(arg, unix.AF_UNSPEC)
-		if !good {
-			r.errf("Error: any valid address is expected rather than \"%s\".\n", arg)
-			return 0, false, exitCode(1)
+		a, err := r.getAddr(arg, unix.AF_UNSPEC)
+		if err != nil {
+			return 0, false, err
 		}
 		switch a.family {
 		case unix.AF_INET:
