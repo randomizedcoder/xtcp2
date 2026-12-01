@@ -65,12 +65,16 @@ func FuzzGotcFilterWrite(f *testing.F) {
 		"filter add dev d0 parent 1: basic police rate 1mbit burst 10k mtu 255 conform-exceed drop/pipe classid 1:1",
 		"filter add dev d0 parent 1: handle 1 fw police pkts_rate 1000 pkts_burst 100 action drop",
 		"filter add dev d0 parent 1: route to 5 police rate 1mbit burst 10k/x",
+		"filter add dev d0 ingress pref 1 protocol ip handle 1 bpf bytecode 1,6\t0\t0\t0 classid 1:1 da skip_hw action gact pass",
+		"filter add dev d0 ingress bpf run bc 65537,6\t0\t0\t0xffff s f 1:2 police rate 1mbit burst 10k drop",
+		"filter replace dev d0 ingress bpf classid 1:1",
+		"filter add dev d0 ingress matchall action bpf bytecode 2,6\t0\t0\t0,6\t0\t0\t1 drop index 1",
 	} {
 		f.Add(s)
 	}
 	sys := shareSys(f)
 	f.Fuzz(func(t *testing.T, s string) {
-		if len(s) > fuzzFilterMaxIn {
+		if len(s) > fuzzFilterMaxIn || bpfFuzzDevice(s) {
 			t.Skip()
 		}
 		src := &fakeSource{replies: []Reply{rep(linkMsg(2, "d0")), rep(ack()), rep(ack()), rep(ack()), rep(ack())}}
@@ -112,7 +116,7 @@ func FuzzGotcEmatchBatch(f *testing.F) {
 	}
 	sys := shareSys(f)
 	f.Fuzz(func(t *testing.T, a, b string) {
-		if len(a)+len(b) > fuzzFilterMaxIn || strings.ContainsAny(a+b, "\n\\#") {
+		if len(a)+len(b) > fuzzFilterMaxIn || strings.ContainsAny(a+b, "\n\\#") || bpfFuzzDevice(a+b) {
 			t.Skip()
 		}
 		const pre = "filter add dev d0 ingress pref 1 protocol all handle 1 "

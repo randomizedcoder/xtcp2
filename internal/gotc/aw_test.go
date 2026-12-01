@@ -240,11 +240,12 @@ func TestGotcActParsers(t *testing.T) {
 		cases = append(cases, awCase{"positive: matchall carries " + r.kind, r.row, nil, awExpected{}})
 	}
 	for _, r := range []struct{ kind, row string }{
-		{"pedit", "ec-217"}, {"tunnel_key", "ec-218"}, {"ife", "ec-219"}, {"ct", "ec-220"}, {"gate", "ec-221"}, {"bpf", "ec-222"},
+		{"pedit", "ec-217"}, {"tunnel_key", "ec-218"}, {"ife", "ec-219"}, {"ct", "ec-220"}, {"gate", "ec-221"},
 	} {
 		cases = append(cases, awCase{"negative: increment 23's " + r.kind + " is refused by name", "", []string{r.kind, "index", "1"},
 			awExpected{rc: 255, stderr: "gotc: not implemented: tc actions action kind " + r.kind + "\n"}})
 	}
+	cases = append(cases, awCase{"positive: increment 23's bpf is sent as tc sends it", "ec-222", nil, awExpected{}})
 	cases = append(cases,
 		awCase{"boundary: an unlinked name falls back to gact, which reads it as a control (W114)", "", []string{"nosuchkind", "drop"},
 			awExpected{rc: 255, stderr: "Bad action type nosuchkind\n" + gactExplainText}},

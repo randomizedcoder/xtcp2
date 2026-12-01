@@ -42,6 +42,7 @@ var actParsers = map[string]actParser{
 	xtcpnl.TcActKindSkbmod:   (*runner).parseSkbmod,
 	xtcpnl.TcActKindMpls:     (*runner).parseMpls,
 	xtcpnl.TcActKindSimple:   (*runner).parseSimple,
+	xtcpnl.TcActKindBpf:      (*runner).parseBpf,
 }
 
 // tcCookieMax is TC_COOKIE_MAX_SIZE.

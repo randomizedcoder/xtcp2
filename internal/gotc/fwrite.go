@@ -185,6 +185,7 @@ var foptParsers = map[string]foptParser{
 	xtcpnl.TcFKindRoute:    parseRouteFopt,
 	xtcpnl.TcFKindFlow:     parseFlowFopt,
 	xtcpnl.TcFKindMatchall: parseMatchallFopt,
+	xtcpnl.TcFKindBpf:      parseBpfFopt,
 }
 
 // parseFoptWrite is q->parse_fopt(q, fhandle, argc, argv, &req.n): a kind

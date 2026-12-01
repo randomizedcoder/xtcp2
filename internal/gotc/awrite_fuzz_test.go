@@ -36,6 +36,16 @@ var awFuzzSeeds = []string{
 	"actions add action get",
 	"actions add action drop flowid 1:1",
 	"actions add action gact pass index 1 skip_sw skip_hw no_percpu hw_stats d",
+	"actions add action bpf bytecode 1,6\t0\t0\t0 index 1",
+	"actions replace action bpf run bc 4,40\t0\t0\t12,21\t0\t1\t2048,6\t0\t0\t262144,6\t0\t0\t0 drop index 2",
+	"actions add action bpf index 5 action bpf drop",
+}
+
+// bpfFuzzDevice is an input whose bytecode-file could name a device or a
+// FIFO (bpf_parse_string reads it to EOF, as tc would, and stdin or a tty
+// never ends): such inputs are skipped, as the fuzzer cannot finish them.
+func bpfFuzzDevice(s string) bool {
+	return strings.Contains(s, "dev/") || strings.Contains(s, "proc/") || strings.Contains(s, "sys/")
 }
 
 // FuzzGotcActionWrite runs `tc <words>` through do_action's write verbs
@@ -50,7 +60,7 @@ func FuzzGotcActionWrite(f *testing.F) {
 	}
 	sys := shareSys(f)
 	f.Fuzz(func(t *testing.T, s string) {
-		if len(s) > fuzzFilterMaxIn {
+		if len(s) > fuzzFilterMaxIn || bpfFuzzDevice(s) {
 			t.Skip()
 		}
 		src := &fakeSource{replies: []Reply{rep(linkMsg(2, "d0")), rep(ack()), rep(ack()), rep(ack())}}
@@ -76,7 +86,7 @@ func FuzzGotcActionBatch(f *testing.F) {
 	}
 	sys := shareSys(f)
 	f.Fuzz(func(t *testing.T, a, b string) {
-		if len(a)+len(b) > fuzzFilterMaxIn || strings.ContainsAny(a+b, "\n") {
+		if len(a)+len(b) > fuzzFilterMaxIn || strings.ContainsAny(a+b, "\n") || bpfFuzzDevice(a+b) {
 			t.Skip()
 		}
 		stdin := a + "\n" + b + "\n"
