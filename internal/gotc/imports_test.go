@@ -23,12 +23,13 @@ var gotcPackages = []string{modulePath + "/cmd/gotc", modulePath + "/internal/go
 // each other, and why: the same hermetic rule internal/gordma's imports_test.go
 // explains, so `go test ./internal/gotc/` runs without nix, root or a VM.
 var gotcMayImport = map[string]string{
-	"golang.org/x/sys/unix":           "the NLM_F_*/NLMSG_*/IFLA_* constants, the errno names and the live socket",
-	modulePath + "/pkg/xtcpnl":        "the subject under test: the request builders, the pcap reader and the tcmsg decoders",
-	modulePath + "/pkg/cint":          "the C integer conversions tc's scans and prints make (int of a u32, s64 of a u64)",
-	modulePath + "/internal/wsreplay": "the ws pcap replay core shared with the other read-only clones; xtcpnl only",
-	modulePath + "/internal/jsonw":    "json_writer.c's string escaping, shared with gobridge; stdlib only",
-	modulePath + "/internal/nlmon":    "the monitor core shared with goip: rtnl_listen, rtnl_from_file, the stamp; xtcpnl only",
+	"golang.org/x/sys/unix":              "the NLM_F_*/NLMSG_*/IFLA_* constants, the errno names and the live socket",
+	modulePath + "/pkg/xtcpnl":           "the subject under test: the request builders, the pcap reader and the tcmsg decoders",
+	modulePath + "/pkg/cint":             "the C integer conversions tc's scans and prints make (int of a u32, s64 of a u64)",
+	modulePath + "/internal/wsreplay":    "the ws pcap replay core shared with the other read-only clones; xtcpnl only",
+	modulePath + "/internal/jsonw":       "json_writer.c's string escaping, shared with gobridge; stdlib only",
+	modulePath + "/internal/nlmon":       "the monitor core shared with goip: rtnl_listen, rtnl_from_file, the stamp; xtcpnl only",
+	modulePath + "/internal/goip/render": "getprotobyname of the workbench's /etc/protocols, compiled in, for ct's helper (inet_proto_a2n); xtcpnl, jsonw and cint only",
 }
 
 // gotcClosure is the first-party closure of gotc's non-test files.
@@ -36,7 +37,7 @@ var gotcClosure = []string{
 	modulePath + "/cmd/gotc", modulePath + "/internal/gotc",
 	modulePath + "/pkg/xtcpnl", modulePath + "/internal/wsreplay",
 	modulePath + "/pkg/cint", modulePath + "/internal/jsonw",
-	modulePath + "/internal/nlmon",
+	modulePath + "/internal/nlmon", modulePath + "/internal/goip/render",
 	// Reached through xtcpnl's congestion-name decoder; stdlib only.
 	modulePath + "/pkg/strpolicy",
 	// Reached through xtcpnl's inet_diag decoders; see internal/gordma.

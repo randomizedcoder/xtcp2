@@ -241,7 +241,7 @@ func TestGotcActParsers(t *testing.T) {
 		{"police", "ec-244"}, {"mirred", "ec-245"}, {"skbedit", "ec-246"}, {"vlan", "ec-247"},
 		{"csum", "ec-248"}, {"nat", "ec-249"}, {"simple", "ec-250"}, {"connmark", "ec-251"},
 		{"ctinfo", "ec-252"}, {"sample", "ec-253"}, {"skbmod", "ec-254"}, {"mpls", "ec-255"},
-		{"pedit", "ec-217"},
+		{"pedit", "ec-217"}, {"ct", "ec-220"}, {"gate", "ec-221"},
 	} {
 		cases = append(cases, awCase{"positive: matchall carries " + r.kind, r.row, nil, awExpected{}})
 	}
@@ -249,12 +249,6 @@ func TestGotcActParsers(t *testing.T) {
 		awCase{"positive: increment 23's tunnel_key is parsed and sent", "ec-218", nil, awExpected{}},
 		awCase{"positive: increment 23's ife is parsed and sent", "ec-219", nil, awExpected{stderr: "IFE type 0xED3E\n"}},
 	)
-	for _, r := range []struct{ kind, row string }{
-		{"ct", "ec-220"}, {"gate", "ec-221"},
-	} {
-		cases = append(cases, awCase{"negative: increment 23's " + r.kind + " is refused by name", "", []string{r.kind, "index", "1"},
-			awExpected{rc: 255, stderr: "gotc: not implemented: tc actions action kind " + r.kind + "\n"}})
-	}
 	cases = append(cases, awCase{"positive: increment 23's bpf is sent as tc sends it", "ec-222", nil, awExpected{}})
 	cases = append(cases,
 		awCase{"boundary: an unlinked name falls back to gact, which reads it as a control (W114)", "", []string{"nosuchkind", "drop"},
