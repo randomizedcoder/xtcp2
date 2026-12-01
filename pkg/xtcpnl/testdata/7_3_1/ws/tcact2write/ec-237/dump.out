@@ -1,0 +1,6 @@
+filter protocol all pref 1 matchall chain 0 
+filter protocol all pref 1 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: bpf bytecode '1,6 0 0 0' default-action pipe
+	 index 1 ref 2 bind 1
+ 

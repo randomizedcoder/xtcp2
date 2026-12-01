@@ -1,0 +1,2 @@
+actions add action tunnel_key set src_ip bogus dst_ip 10.0.0.2 id 1 index 1
+actions add action gact pass index 2

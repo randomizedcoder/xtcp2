@@ -1,0 +1,4 @@
+Couldn't retrieve pinned program '/sys/fs/bpf/nosuch': No such file or directory
+bad action parsing
+parse_action: bad value (5:bpf)!
+Illegal "action"

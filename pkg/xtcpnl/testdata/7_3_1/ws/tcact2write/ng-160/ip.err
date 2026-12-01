@@ -1,0 +1,5 @@
+ct: clear can only be used alone
+bad action parsing
+parse_action: bad value (5:ct)!
+Illegal "action"
+Command failed b.txt:1

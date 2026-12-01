@@ -1,0 +1,2 @@
+actions add action bpf bytecode-file bpf.txt index 1
+filter add dev d0 ingress pref 1 protocol ip handle 1 bpf bytecode-file bpf.txt action bpf index 1

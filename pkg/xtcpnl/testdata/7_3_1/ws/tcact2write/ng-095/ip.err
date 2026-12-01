@@ -1,0 +1,4 @@
+ct: src and dst nat can't be used together
+bad action parsing
+parse_action: bad value (12:ct)!
+Illegal "action"

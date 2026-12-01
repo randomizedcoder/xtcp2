@@ -79,6 +79,7 @@
 - [Batches: W185, W201](#batches-w185-w201)
 - [K63–K76. Kernel notes](#k63k76-kernel-notes)
 - [Bug-class candidates](#bug-class-candidates)
+- [Increment 23: pedit, tunnel_key, ife, ct, gate, bpf and the bpf filter (W216–W320, K77–K89)](#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89)
 
 ## Summary
 
@@ -404,3 +405,176 @@ These are for the user's review. [bug-classes.md](bug-classes.md) is unchanged.
   the user's typo becomes a gact action, or a `Bad action type` with gact's usage.
 - **A positive error return that the caller's `< 0` test misses** (W187): the loop carries on over words it has
   already used.
+
+## Increment 23: pedit, tunnel_key, ife, ct, gate, bpf and the bpf filter (W216–W320, K77–K89)
+
+**Status (2026-11-30, increment 23, task 23C):**
+
+- **Not submitted to netdev.** Drafts for the user's review, recorded only here, like the rest of this directory.
+- **Scope:** the parse side of `tc/m_pedit.c` with `p_ip.c`, `p_ip6.c`, `p_icmp.c`, `p_tcp.c`, `p_udp.c` and
+  `p_eth.c`; `m_tunnel_key.c`; `m_ife.c`; `m_ct.c`; `m_gate.c`; `m_bpf.c`; `f_bpf.c`; and `lib/bpf_legacy.c`'s cBPF
+  parser (bpf_parse_string, bpf_ops_parse, bpf_do_parse, bpf_load_common). eBPF (object-file, object-pinned, pinned,
+  fd) reaches bpf(2) or the ELF loader and is out of scope.
+- **Numbering:** leads continue at **W216**; kernel notes at **K77**. The sweep listed W216–W320; capturing found no
+  lead outside them.
+- **Source:** iproute2 **v7.2.0** line numbers, read with `git show`; kernel behaviour from the corpus (kernel 7.3.1)
+  and linux **v7.4-rc4**.
+- **Corpus:** `pkg/xtcpnl/testdata/7_3_1/ws/tcact2write/` (418 rows: 258 writes, 160 refusals), kernel 7.3.1, tc
+  7.2.0. "ec-N" and "ng-N" in this part are its rows.
+  - Two batches on one boot agree on every row's rc, stdout, stderr and readback, and on all 336 requests byte for byte
+    (seq and pid zeroed).
+- **What the trial batches changed:**
+  - **Corrected:** W220 (key 129 is followed by the generic message), W267 (accepted while a meta module is loaded),
+    W288 and W303 (the kernel refuses the stray `index` kind; tc sends it), W295 (`1.5` is consumed), W307 (the edges
+    are 2039 and 2042).
+  - **Kernel answers corrected:** W251 and W281 are ERANGE; W259's short DATA is ERANGE; W283's unknown helper is
+    EINVAL and its long name ERANGE; W320's skip_sw is ENOTSUP (EOPNOTSUPP).
+  - **Accepted, refused by name in gotc:** W280's 63-byte range and W297's UB time casts are sent and accepted.
+  - **W294 has no corpus row.** Its value is uninitialised stack memory that differed in every run (see its entry), so
+    no two batches could agree. 23W pins gotc's refusal by name with a unit test.
+  - **Determinism:** a fresh `ife decode` with no meta module loaded is EINVAL (K79), so the first trial's outcome
+    depended on whether an encode row had loaded act_meta_* first. The rows now load the three meta modules up front.
+- **gotc:** 23W ports these parsers; the gotc column below is filled in then.
+
+| lead | where (v7.2.0) | what | pinned by | status | gotc |
+|---|---|---|---|---|---|
+| W216 | m_pedit.c:489-511 | the man page's `at A offmask M shift S` is refused: the parser is positional (`at A M S`), so `offmask` fails get_u32 and the error names the offset, `Bad pedit construct (12)` | ec-089, ng-002 | confirmed | 23W |
+| W217 | m_pedit.c:500 | offmask is get_u32 base 16 with no `0x` (`10` is 0x10); at and shift are base 0 | ec-090 | confirmed (request bytes in 23W) | 23W |
+| W218 | m_pedit.c:430-436,513-517,664 | the word in `Bad pedit construct (X)` is wherever parse_munge left argv: the offset for a parse failure, the next word after a pack failure, `(null)` at the end of the line, the kind for a layered failure | ng-003, ng-004 | confirmed | 23W |
+| W219 | m_pedit.c:547 | every layered failure first prints `bad pedit parsing` | ng-005 | confirmed | 23W |
+| W220 | m_pedit.c:122-123 | key 129 fails in pack_key with no message of its own; only the generic `Bad pedit construct (index)` follows (the kernel takes 255). *Corrected:* the sweep said silent | ec-088, ng-006 | confirmed, corrected | 23W |
+| W221 | m_pedit.c:173-175,203-205 | `pack_key8 bad value (val 100 mask 0` has no closing parenthesis; pack_key16's message has no values | ng-007, ng-008 | confirmed | 23W |
+| W222 | m_pedit.c:394-397 | `retain is not supported for fields longer the 32 bits` (sic), also for `eth dst preserve` and an ip6 retain | ng-009, ng-010 | confirmed | 23W |
+| W223 | m_pedit.c:351-352,400-406 | `invert` on eth or ip6 fields sets 0xff… (mask 0) instead of inverting: pack_mac and pack_ipv6 zero the mask | ec-091, ec-092 | confirmed (request bytes in 23W) | 23W |
+| W224 | m_pedit.c:376-392 | `preserve` sets retain 0, and a following `retain M` overrides it; `set V retain M` masks V silently | ec-093, ec-094 | confirmed (request bytes in 23W) | 23W |
+| W225 | m_pedit.c:386 | `r` after a command is retain: `ip ttl set 5 r` ends in NEXT_ARG, rc 255 | ng-011 | confirmed | 23W |
+| W226 | m_pedit.c:636 | a bare `p` after a key is `pedit`, not pass: NEXT_ARG, rc 255 | ng-012 | confirmed | 23W |
+| W227 | m_pedit.c:466-489 | `a` is `at`; `u` is u32 and `u1` u16 (matches() against u32 first) | ec-095, ec-096, ec-097 | confirmed | 23W |
+| W228 | m_pedit.c:33-41 | the usage contradicts the parser: `munge [ex]` (ex goes before munge), retain listed as a CMD, eth missing, icmp listed | ng-013 | confirmed | 23W |
+| W229 | m_pedit.c:141-145,438-440 | `Munge parameters not supported` is dead code; `only 'set' command is supported` also covers decrement, while invert, clear and preserve pass without ex | ng-014, ng-015 | confirmed | 23W |
+| W230 | m_pedit.c:59-66,73-114 | an unknown kind prints `Unknown action  hence option "bar" is unparsable` (two spaces; it names the next word), then bad pedit parsing and `Bad pedit construct (foo)`; at the end of the line, NEXT_ARG | ng-016, ng-017 | confirmed | 23W |
+| W231 | m_pedit.c:535-538 | a kind of 16 or more bytes leaves `k[16]` unterminated and reads past it into the dlopen name; the output is the unknown-kind output, naming the whole word | ng-018 | confirmed (output deterministic) | 23W |
+| W232 | ll_addr.c via m_pedit.c:318 | eth MACs: exactly six groups; trailing junk after the sixth is accepted; a dotted quad or a short MAC is refused; the colon NULs persist in a batch line (line 2's simple shows `th\0dst\0set\002\000…`) | ec-098, ec-255, ng-019, ng-020, ng-021, ng-022 | confirmed | 23W |
+| W233 | m_pedit.c:298-301 | `ip src` drops a prefix length (`10.0.0.1/8`), takes legacy IPv4 (`010.1` is 8.1.0.0) and any/all/default as 0.0.0.0 | ec-099, ec-100, ec-101 | confirmed (request bytes in 23W) | 23W |
+| W234 | m_pedit.c:308-311 | `ip6 src any` sets :: (bytelen 0, val stays zero); `/64` is dropped | ec-102, ec-103 | confirmed (request bytes in 23W) | 23W |
+| W235 | m_pedit.c:456 | the offset is get_integer, base 0 and signed: `-4` passes the alignment check and is sent as 0xfffffffc; the kernel accepts it | ec-104 | confirmed | 23W |
+| W236 | p_ip.c:139-143 | `icmp_code` edits the type byte: offset 20, the same as icmp_type | ec-105 | confirmed (request bytes in 23W) | 23W |
+| W237 | p_ip.c:51,76 | `d` is dsfield and `p` precedence (both offset 1, the tos byte) | ec-106, ec-107 | confirmed | 23W |
+| W238 | p_ip6.c:51 | flow_lbl's retain is 0x7ffff (19 bits), so bit 19 of the 20-bit label can't be set | ec-108 | confirmed (request bytes in 23W) | 23W |
+| W239 | p_icmp.c:25 | `icmp` always fails (its parser returns -1), though the usage and man page list it | ng-023 | confirmed | 23W |
+| W240 | p_ip6/tcp/udp/eth.c:31; p_ip.c:115-119 | without `ex`, ip6, tcp, udp and eth fail with only `bad pedit parsing`; with `ex`, `ip sport`, `ip dport` and icmp_* fail the same way | ng-024, ng-025, ng-026, ng-027, ng-028, ng-029 | confirmed | 23W |
+| W241 | m_pedit.c:640-646 | `ok>1` counts `pedit` words too: `pedit pedit ex munge` prints `'ex' must be before first 'munge'` | ng-030 | confirmed | 23W |
+| W242 | m_pedit.c:633-681 | `pedit pipe` sends nkeys 0 (with ex, an empty KEYS_EX): the kernel refuses a create (`Pedit requires keys to be passed`) but binds an existing index (K86) | ec-235, ng-031, ng-032 | confirmed | 23W |
+| W243 | m_pedit.c:681-693 | index after control: `… set 1 index 5 pipe` leaves `pipe` for m_action.c, which adds a second (gact) action | ec-109 | confirmed (request bytes in 23W) | 23W |
+| W244 | m_pedit.c:681 | `goto chain x` is reported twice (`Illegal "chain index"`), then gact's usage | ng-033 | confirmed | 23W |
+| W245 | m_pedit.c:670-672 | an unknown word after a key becomes the next action kind: `Bad action type foo` and gact's usage | ng-034 | confirmed | 23W |
+| W246 | m_pedit.c:52,653; NEXT_ARG sites | `help` and every NEXT_ARG site exit(-1); a bare `ip src` returns -1 (argc < 2) | ng-035, ng-036 | confirmed | 23W |
+| W247 | m_pedit.c:686 | index is base 10: `index 0x5` prints `Pedit: Illegal "index"` | ng-037 | confirmed | 23W |
+| W248 | m_pedit.c:697-705 | addattr results are ignored: three 128-key ex actions pass 16384, `addattr_l ERROR` is printed and the rest is sent; the kernel refuses with `Not enough extended keys to parse` | ec-238, ng-157 | confirmed | 23W |
+| W249 | m_pedit.c:153-165 | an ex `add` on ip6 or eth sends independent 32- and 16-bit ADD keys, with no carry between them | ec-110, ec-111 | confirmed (request bytes in 23W) | 23W |
+| W250 | m_tunnel_key.c:45,357-370; utils.c:738 | `src_ip bogus` is get_addr's `Error: any valid address is expected rather than "bogus".` and exit(1), which also ends a `-force` batch; `Illegal "src_ip"` can't be reached | ng-045, ng-159 | confirmed | 23W |
+| W251 | m_tunnel_key.c:49-50; utils.c:578 | `src_ip any` (or default) is AF_UNSPEC with bytelen 0: a 0-byte IPV6_SRC, ERANGE with `Failed to parse nested tunnel key attributes` (K81) | ng-046 | confirmed | 23W |
+| W252 | m_tunnel_key.c:49 | a v4 src with a v6 dst is sent; the kernel refuses `Missing either ipv4 or ipv6 src and dst` | ng-047 | confirmed | 23W |
+| W253 | m_tunnel_key.c:321,459-466 | no set or unset word sends t_action 0: `Unknown tunnel key action` | ng-048 | confirmed | 23W |
+| W254 | m_tunnel_key.c:327-332 | `tunnel_key` alone ends in NEXT_ARG | ng-049 | confirmed | 23W |
+| W255 | m_tunnel_key.c:335-431 | prefixes: `s` is set, `d` dst_ip, `i` id, `t` tos, `n` nocsum (matches() order); `nofrag` is a strcmp | ec-126 | confirmed | 23W |
+| W256 | m_tunnel_key.c:61,73,450 | id, dst_port and index are base 10; the port's message is `Illegal "dst port"` (with a space) | ng-050, ng-051, ng-052 | confirmed | 23W |
+| W257 | m_tunnel_key.c:303-305 | tos and ttl are tried in base 10, then base 16: `tos 1a` is 26, but `ttl 010` is 10 | ec-127 | confirmed (request bytes in 23W) | 23W |
+| W258 | m_tunnel_key.c:150-190 | geneve's strtok_r merges empty fields, so `0102::01020304` shifts DATA into TYPE and fails; a missing DATA is refused by the kernel (`Missing tunnel key geneve option class, type or data`) | ng-053, ng-054 | confirmed | 23W |
+| W259 | m_tunnel_key.c:170-180; utils.c:1216 | geneve DATA is len/2 bytes: an odd last nibble is dropped unchecked and 1 char gives 0 bytes; the kernel refuses under 4 bytes (`less than 4 bytes long`, ERANGE) for both | ec-128, ng-055, ng-056 | confirmed | 23W |
+| W260 | m_tunnel_key.c:204-213 | `geneve_opts ''` sends an empty ENC_OPTS: `Empty list of tunnel options` | ng-058 | confirmed | 23W |
+| W261 | m_tunnel_key.c:252-289 | erspan's fields shift the same way: `2::1:16` is ver 2, index 1, dir 16, no hwid: `Missing tunnel key erspan option dir or hwid` | ng-057 | confirmed | 23W |
+| W262 | m_tunnel_key.c:391-405 | two option kinds send two ENC_OPTS nests; the kernel accepts it and keeps the last | ec-129 | confirmed | 23W |
+| W263 | m_tunnel_key.c:439 | NO_CSUM is always sent, even for unset; unset also sends the addresses, which the kernel accepts | ec-130 | confirmed | 23W |
+| W264 | m_tunnel_key.c:444-457 | index then control: `unset index 5 pipe` adds a second (gact) action | ec-131 | confirmed (request bytes in 23W) | 23W |
+| W265 | m_tunnel_key.c:150-288 | strtok_r writes NULs into argv, which persist in a batch line: line 2's simple shows `e_opts\0` `0102\080\000880022\00103\0` | ec-256 | confirmed | 23W |
+| W266 | m_tunnel_key.c:18-31,321-339 | the usage omits tos, ttl, index and CONTROL; a second set/unset prints `unexpected "set" - action already specified` | ng-059 | confirmed | 23W |
+| W267 | m_ife.c:150-163 | `ife index 5` counts as ok and sends flags 0 (decode) with no METALST; accepted while a meta module is loaded, EINVAL with no extack otherwise (K79). *Corrected:* the sweep predicted EINVAL | ec-138 | confirmed, corrected | 23W |
+| W268 | m_ife.c:163-166 | `ife pipe` prints `IFE requires decode/encode specified`, the usage, exit(-1), which ends a `-force` batch; every invarg exits too | ng-066, ng-158 | confirmed | 23W |
+| W269 | m_ife.c:73-75 | the kind-word loop eats `ife` and `i`; at the end of the line, NEXT_ARG | ec-139, ng-067 | confirmed | 23W |
+| W270 | m_ife.c:76-80,119,129 | `d` is decode (so dst needs `ds`), `e` encode, `a` allow, `t` type; the last of decode/encode wins | ec-140, ec-141 | confirmed | 23W |
+| W271 | m_ife.c:184-202 | `use mark 0` sends nothing for mark; use overrides allow; METALST is always mark, prio, tcindex in that order | ec-142, ec-143, ec-144 | confirmed (request bytes in 23W) | 23W |
+| W272 | m_ife.c:97-153 | mark, prio, tcindex, type and index are base 0 (`use mark 010` is 8; `index 0x5` is 5) | ec-145 | confirmed | 23W |
+| W273 | m_ife.c:171-172 | decode silently drops dst, src, type and allow/use (but still prints `dst MAC address <…>` and `IFE type`) | ec-146 | confirmed | 23W |
+| W274 | m_ife.c:168,177 | the nest opens after parsing; TYPE is a host-order u16 (0xED3E is sent 3e ed); encode always sends METALST | ec-132 | confirmed (request bytes in 23W) | 23W |
+| W275 | m_ife.c:53 | tc_ife's 2 bytes of tail padding are zeroed by `= { 0 }`; gotc pins zeros | ec-133 | confirmed (request bytes in 23W) | 23W |
+| W276 | m_ct.c:274 | `ct commit nat src addr 1.1.1.1` as the last words ends in NEXT_ARG: something must follow the range | ng-077 | confirmed | 23W |
+| W277 | m_ct.c:255 | `ct nat` as the last word ends in NEXT_ARG, though the usage shows `[nat]` | ng-078 | confirmed | 23W |
+| W278 | m_ct.c:263-265 | `nat src foo` prints the usage and exits | ng-079 | confirmed | 23W |
+| W279 | m_ct.c:50,58 | a bad nat address is get_addr's message and exit(1); the second address takes the first's family (`inet address is expected rather than "2001:db8::1"`); `Illegal nat address range` can't be reached | ng-080, ng-081 | confirmed | 23W |
+| W280 | m_ct.c:37-76 | SPRINT_BUF(64) with strncpy 63: a 63-byte range is left unterminated and parsed past buffer[63]. On the workbench the next stack byte was NUL in every run, so the full range was sent; gotc refuses it by name | ec-167, ec-168 | confirmed (stack byte NUL in 3 runs) | 23W |
+| W281 | m_ct.c:53-64 | `addr any` sends a 0-byte IPV6_MIN/MAX: ERANGE `binary attribute size out of range` (K82); with no second address, MAX repeats MIN | ec-169, ng-082 | confirmed | 23W |
+| W282 | m_ct.c:85-95 | ports are base 10; `80-` prints `ct: Illegal nat port range`; min ≤ max is unchecked (2000-1000 is accepted) | ec-170, ng-083, ng-084 | confirmed | 23W |
+| W283 | m_ct.c:167-183 | helper `%[^-]` keeps 3 fields: `ipv4-udp-netbios-ns` sends `netbios`, which the kernel can't find (`act_ct: Failed to add helper`); a 22-byte name passes tc's 32 and fails the kernel's 16 (ERANGE, K83) | ng-085, ng-086 | confirmed | 23W |
+| W284 | m_ct.c:177; inet_proto.c:42 | proto is base 10, then getprotobyname: `6` works, `0x6` is `ct: Illegal "helper"` | ec-171, ng-087 | confirmed | 23W |
+| W285 | m_ct.c:201-212 | the too-long message names the label even when the mask is too long (`argument "01" is wrong: 2 Max allowed size 32`) | ec-166, ng-088, ng-089 | confirmed | 23W |
+| W286 | m_ct.c:211-217 | the hex invarg messages embed `\n`, so they end with a blank line | ng-090 | confirmed | 23W |
+| W287 | m_ct.c:211-222 | odd lengths aren't refused: `00g` sends 1 byte, `0` sends 0 bytes, and the default mask is 16 bytes of 0xff | ec-172, ec-173 | confirmed (request bytes in 23W) | 23W |
+| W288 | m_ct.c:290-295,353 | index is parsed only inside the loop: in `ct commit pipe index 5` the word `index` becomes a second action kind, sent, and refused `Failed to load TC action module` (ENOENT). *Corrected:* the sweep said tc refuses it | ng-091 | confirmed, corrected | 23W |
+| W289 | m_ct.c:328-332 | `ct clear zone 5 mark 1` is sent and accepted (clear returns early); `force` without commit passes | ec-174, ec-175 | confirmed | 23W |
+| W290 | m_ct.c:107-111 | zone's slash split is dead (mask_type UNSPEC): `zone 5/1` is `ct: Illegal "zone"`; zone and mark are base 0 | ec-176, ng-092 | confirmed | 23W |
+| W291 | m_ct.c:138,196 | the NULs written at `/` for mark and label persist in a batch line: line 2's simple shows `x1\00xff\0label\001\0ff` | ec-257 | confirmed | 23W |
+| W292 | m_ct.c:240-321 | prefixes: `c` is clear, `co` commit, `z` zone, `m` mark, `h`/`hel` help (exits) | ec-177, ec-178, ng-093 | confirmed | 23W |
+| W293 | m_gate.c:110 | each entry nest is bounded by 1024 against the whole message: the 31st open entry gets `addattr_l ERROR: … bound of 1024`, its header is dropped and addattr_nest_end rewrites the first child's length to cover the entry; the kernel warns `Attribute isn't type 'entry'`, skips it and returns 0 with a shorter schedule (K80) | ec-196, ec-197, ec-198, ec-199 | confirmed | 23W |
+| W294 | m_gate.c:280-290; utils_math.c:145-160 | a numeric ipv followed by a word that isn't a size reads get_size's uninitialised sz64 into maxoctets_uint. The value is a stack fragment that changes per run: three runs of `sched-entry open 1ms 1 index 1` sent maxoctets 0x33874a91, 0x4c352a91 and 0x7fec5a91 (low byte fixed, as of an address), and `… 1 sched-entry close 1ms` was twice refused as `"maxoctets" is too large`, once sent as 0x365b8a7b. It sends an ASLR-derived value to the kernel, readable back with `tc actions ls`. No corpus row (not reproducible); gotc refuses it by name | (none, see the entry) | confirmed (trial batches; not in the corpus) | 23W |
+| W295 | m_gate.c:280-290 | a fractional or suffixed maxoctets goes through get_size: `1.5` is 1 and `0kb` leaves -1. *Corrected:* the sweep said `1.5` is passed on as a kind; it is consumed | ec-200, ec-201, ng-103 | confirmed, corrected | 23W |
+| W296 | m_gate.c:169-280 | bases: interval and the times try base 0/10 then strtod (`0x10` is 16 ns via strtod's hex); priority, flags, ipv and maxoctets are base 0; index is base 10 (`argument "0x1" is wrong: index`) | ec-202, ec-203, ng-104 | confirmed | 23W |
+| W297 | utils.c:1695-1730 | strtod times: inf, nan and 1e30 reach `*time = nsec`, a UB cast, and are sent (x86 gives 2^63) and accepted; fractions truncate (`1.9ns` is 1); interval 0.5 is 0, refused `Invalid interval for schedule entry`. gotc refuses the UB casts by name | ec-204, ec-205, ec-206, ec-207, ng-105 | confirmed | 23W |
+| W298 | m_gate.c:181-197 | `base-time -1` is get_s64 and sent as u64 max; `-1ms` fails get_time64 (negative) and invarg exits | ec-208, ng-106 | confirmed | 23W |
+| W299 | m_gate.c:327-347 | 0 means unset: priority -1 and zero flags, base-time and cycle-time aren't sent, so a replace can't reset them | ec-209 | confirmed (request bytes in 23W) | 23W |
+| W300 | m_gate.c:41-57,161,230-255 | a bad state, a missing interval or a bad interval prints the entry usage and `"sched-entry" is incomplete`; `pas` typo in the usage; `index` missing from the usage | ng-107, ng-108, ng-109, ng-110 | confirmed | 23W |
+| W301 | m_gate.c:51,365 | invarg and `help` exit(-1); sched-entry errors return -1 | ng-111, ng-112 | confirmed | 23W |
+| W302 | m_gate.c:167-212 | `c` is cycle-time, `p` priority, `h` help (exits) | ec-210, ng-113 | confirmed | 23W |
+| W303 | m_gate.c:308-317 | a control word ends the options: in `… pipe index 5` the word `index` becomes a second action kind, refused `Failed to load TC action module`; a bad `goto chain` is reported twice. *Corrected:* the sweep said tc refuses it | ng-114, ng-115 | confirmed, corrected | 23W |
+| W304 | m_gate.c:272,292 | a closed entry's ipv and maxoctets are forced to -1 silently | ec-211 | confirmed (request bytes in 23W) | 23W |
+| W305 | m_gate.c:319,349 | `gate index 5` sends an empty ENTRY_LIST: `The entry list is empty` on create, accepted on bind | ec-236, ng-116 | confirmed | 23W |
+| W306 | m_gate.c loop | no check of the entry count, cycle-time against the intervals, or repeats: `cycle-time 1000` with two 1 ms entries is accepted | ec-212 | confirmed | 23W |
+| W307 | m_bpf.c:56; f_bpf.c:58 | the 16384 bound: 2038 instructions fit; from 2039 PARMS no longer fits and from 2042 OPS no longer fits, each with `addattr_l ERROR` and EINVAL with no extack (K84); past 4096 is refused with no message. *Corrected:* the sweep put the edge at 2040/2041 | ec-222, ng-120, ng-121, ng-122, ng-123 | confirmed, corrected | 23W |
+| W308 | bpf_legacy.c:284-310 | the header is `%hu%c`: `65537,` wraps to 1; `4 ,` and `0,` fail with no message of their own | ec-223, ng-124, ng-125 | confirmed | 23W |
+| W309 | bpf_legacy.c:320-322 | instruction fields are scanf'd: `0xffff` reads k 0 (text after k is ignored), code 65542 wraps to 6 and jt 256 to 0; a hex code is `Error at instruction 0!` | ec-224, ec-225, ng-126 | confirmed | 23W |
+| W310 | bpf_legacy.c:313-335 | a trailing `, ` is `Real program length exceeds encoded length parameter!`; too few instructions is `Parsed program length is less than encoded length parameter!`; a trailing `,` alone is accepted | ng-127, ng-128 | confirmed | 23W |
+| W311 | bpf_legacy.c:229-278 | bytecode-file: newlines become `,`, runs of blanks one blank; a leading blank line, CRLF or a directory fail with no message; a missing file is `Cannot fopen: No such file or directory`; `-` is a file name, not stdin | ec-221, ng-129, ng-130, ng-131, ng-132 | confirmed | 23W |
+| W312 | m_bpf.c:93-140 | `index` ends the loop: `bpf index 5` sends PARMS only (EINVAL with no extack on create, a bind works); a second program word is the next kind (`Bad action type bytecode`); `bpf drop` is `What mode is "drop"?` | ec-237, ng-133, ng-134, ng-135 | confirmed | 23W |
+| W313 | m_bpf.c:89,113-135 | bare `bpf` ends in NEXT_ARG; `help` prints the usage and returns -1 (bad action parsing); a bad index is `bpf: Illegal "index"` | ng-136, ng-137, ng-138 | confirmed | 23W |
+| W314 | bpf_legacy.c:838-858 | mode prefixes: `b` is bytecode; `o` object-file (an ELF load: `Error opening object nosuch.o`), `p` pinned and `f` fd (both bpf(2): `Couldn't retrieve pinned program`) | ec-226, ng-139, ng-140, ng-141 | confirmed | 23W |
+| W315 | f_bpf.c:81,172 | options with no program word leave cfg.mode 0 (CBPF_BYTECODE), so OPS_LEN 0 and an empty OPS are sent: EINVAL with no extack | ng-145 | confirmed | 23W |
+| W316 | f_bpf.c:94-95 | `… bpf` with no words sends no OPTIONS: EINVAL with no extack | ng-146 | confirmed | 23W |
+| W317 | f_bpf.c:132-180 | CLASSID, ACT and POLICE go out in command order, then OPS_LEN, OPS, FLAGS_GEN, FLAGS; a repeated classid is sent twice and the kernel keeps the last | ec-253 | confirmed (request bytes in 23W) | 23W |
+| W318 | f_bpf.c:101-158 | `s` is skip_hw, `f` flowid (not fd as in the action's mode words) | ec-254 | confirmed | 23W |
+| W319 | f_bpf.c:112-164 | `What is "bogus"?` and the usage, rc 1; flowid's error says `Illegal "classid"`; a parse failure adds `Unable to parse bpf command line` | ng-147, ng-148, ng-149 | confirmed | 23W |
+| W320 | f_bpf.c:136-140 | `skip_hw skip_sw` is EINVAL with no extack; skip_sw on a dummy is EOPNOTSUPP with no extack (K85) | ng-150, ng-151 | confirmed | 23W |
+
+### K77–K89. Kernel notes
+
+Each note is cited to linux v7.4-rc4 and observed on 7.3.1.
+
+| note | where | what | pinned by |
+|---|---|---|---|
+| K77 | act_pedit.c:604-622; include/net/tc_act/tc_pedit.h:65-77 | every legacy pedit add (no KEYS_EX) warns `act_pedit: Unsupported pedit command offload`: tcf_pedit_cmd returns __PEDIT_CMD_MAX without keys_ex, so the offload translation tried for a software-only action fails on its first key. An ex pedit whose keys mix set and add warns the same way | ec-001 and 45 other legacy rows |
+| K78 | act_ct.c:1654-1662; act_api.c:269-273 | a ct with a helper warns `act_api: Failed to setup tc actions for offload.`: the helper makes offload setup return -EOPNOTSUPP, and the generic message is the one shown (K66's pattern) | ec-162, ec-163, ec-171 |
+| K79 | act_ife.c:348-366,600-612 | an ife with no METALST (decode, or `ife index N`) uses every meta kind loaded; with none loaded it is EINVAL with no extack | first trial batch (scratch): `ife decode index 1` refused, then accepted once act_meta_* were loaded |
+| K80 | act_gate.c:275-290 | an ENTRY_LIST member that isn't TCA_GATE_ONE_ENTRY gets the warning `Attribute isn't type 'entry'` and is skipped; the action is created (rc 0) with the shorter schedule | ec-197, ec-198, ec-199 |
+| K81 | act_tunnel_key.c:386-393 | a 0-byte address attribute fails the policy (ERANGE), and the specific message is replaced by `Failed to parse nested tunnel key attributes` | ng-046 |
+| K82 | act_ct.c:1190,1230-1245 | NAT_IPV4/IPV6 MIN and MAX are EXACT_LEN: a 0-byte address is ERANGE `binary attribute size out of range` | ng-082 |
+| K83 | act_ct.c:1194,1356-1372 | HELPER_NAME is limited to NF_CT_HELPER_NAME_LEN (16): longer is ERANGE `Attribute failed policy validation`; an unknown helper is EINVAL `act_ct: Failed to add helper` | ng-085, ng-086 |
+| K84 | act_bpf.c:330-339; cls_bpf.c:348 | act_bpf with neither OPS (with OPS_LEN) nor FD is EINVAL with no extack, so PARMS alone (`bpf index 5`) and OPS_LEN without OPS (W307) look the same; OPS_LEN 0 or past 4096 is EINVAL in both act_bpf and cls_bpf | ng-120–ng-122, ng-135, ng-145 |
+| K85 | cls_bpf.c:30,516-520; cls_api.c tc_flags_valid | SKIP_HW with SKIP_SW is EINVAL with no extack; SKIP_SW on a device that can't offload is EOPNOTSUPP with no extack; no OPTIONS at all is EINVAL | ng-146, ng-150, ng-151 |
+| K86 | act_pedit.c:95-110,190-222 | the keys check comes after the idr lookup: a bind of an existing index with nkeys 0 succeeds; a create is refused `Pedit requires keys to be passed`; a KEYS_EX shorter than nkeys is `Not enough extended keys to parse` | ec-235, ng-031, ng-032, ng-157 |
+| K87 | act_gate.c:195-200,445-452 | a create with an empty ENTRY_LIST is `The entry list is empty` (a bind works); an interval of 0 is `Invalid interval for schedule entry` | ng-116, ec-236, ng-105 |
+| K88 | act_tunnel_key.c:95-112,185-195,270-280,465-503 | geneve: class, type and data are all required, and data under 4 bytes is ERANGE; an empty ENC_OPTS, a v4/v6 mix and t_action 0 are refused with their own messages; erspan needs dir or hwid | ng-047, ng-048, ng-054–ng-058 |
+| K89 | act_gate.c:181-182,484-491 | base-time and cycle-time take any u64: x86's 2^63 from W297's UB casts, and W298's u64 max, are accepted | ec-204–ec-206, ec-208 |
+
+### Bug-class candidates (increment 23)
+
+These are for the user's review. [bug-classes.md](bug-classes.md) is unchanged.
+
+- **A helper that exits inside a parser, so the parser's own error is unreachable** (W250, W279): get_addr's exit(1)
+  makes `Illegal "src_ip"` and `Illegal nat address range` dead, and ends a `-force` batch.
+- **strtok-style splitting that merges empty fields and shifts positional fields** (W258, W261): `a::b` silently
+  becomes `a:b`, so a field lands in the next slot.
+- **A per-nest bound smaller than the message bound** (W293): addattr_nest(n, 1024, …) inside a 16384-byte message
+  drops the nest header and leaves its children with a rewritten length.
+- **An out-parameter written from an uninitialised local on an early return** (W294): get_size stores sz64 even when
+  get_size64 failed before setting it, and the stack value reaches the kernel.
+- **A word that ends one action's options and becomes the next action's kind** (W243, W264, W288, W303, W312): when
+  index is parsed only before (or only inside) the loop, `… pipe index 5` sends an action of kind `index`.

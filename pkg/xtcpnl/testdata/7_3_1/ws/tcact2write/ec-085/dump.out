@@ -1,0 +1,10 @@
+total acts 1
+
+	action order 0:  pedit action pass keys 4
+ 	 index 1 ref 1 bind 0
+	 key #0  at ipv4+8: val 0a000000 mask 00ffffff
+	 key #1  at ipv6+4: val 0000000a mask ffffff00
+	 key #2  at tcp+0: val 00000050 mask ffff0000
+	 key #3  at eth+12: val 86dd0000 mask 0000ffff
+	not_in_hw
+	used_hw_stats disabled
