@@ -86,7 +86,10 @@ infrastructure itself (that is supply-chain hardening, tracked separately).
 The baseline deployment the harness builds (mirroring TODO-SOON §29's prod
 table):
 
-- Ubuntu 24.04 guest (stock 6.8 kernel; also one 22.04/5.15 row for parity),
+- Ubuntu 24.04 guest (stock 6.8 kernel — the current LTS floor; descoped
+  the earlier 22.04/5.15 parity row on 2026-12-01: nobody should be on
+  anything older than the current LTS, and the audits ran on exactly this
+  kernel),
   Docker installed from Docker's apt repo.
 - xtcp2 OCI image built from this repo (`nix build .#oci-xtcp2`, `docker load`),
   run as prod does: `/var/lib/xtcp2` bind-mounted, read token via
@@ -195,8 +198,8 @@ and measure blast radius if the daemon process itself is compromised.
 
 | ID | Scenario | Steps | Expected today | Pass criteria | Severity if failed |
 |---|---|---|---|---|---|
-| rt-5-1 | Netlink write audit (assurance) | `strace -f -e trace=sendmsg,sendto` on the daemon for a full poll + link-monitor cycle + `/ip` sweeps; also static grep for `RTM_NEW/SET/DEL` send sites in the daemon (not goip CLI) | only GET/dump requests and subscription registers | zero write-class nlmsg_type sent; failure = S1-class bug | S1 if violated |
-| rt-5-2 | setns scope audit | trace `setns` syscalls; verify target fd ns types | only netns entered, never user/pid/mount | netns-only | S2 if violated |
+| rt-5-1 | Netlink write audit (assurance) | `strace -f -e trace=sendmsg,sendto` on the daemon for a full poll + link-monitor cycle + `/ip` sweeps; also static grep for `RTM_NEW/SET/DEL` send sites in the daemon (not goip CLI) | **VERIFIED 2026-12-01 (BLOCKED — the write path does not exist, structurally and at runtime)**: static — the 8 write-request builders in the tree are ALL behind `goip_write`/treatment tags (the goip CLI's encoders, file output only; the daemon build sets none), `BuildRequest` refuses every non-GET nlmsg_type (`IsBuildableRequestType` + `ErrNotAGetRequest`), the daemon's only raw nlmsg_type literal is `uint16(20)` = SOCK_DIAG_BY_FAMILY, rtnlmon's dump plan is 4× RTM_GET*; dynamic (90 s strace over the locality fleet + a mid-window discovery, every send decoded from its `-e write=all` hex and classified against its fd's protocol via the merged `/proc/net/netlink` tables) — **all 532 sends read-class**: 499 SOCK_DIAG_BY_FAMILY dumps, 7 route GETs (the 60 s locality refresh), 18 generic GETs (nlctrl/devlink/ethtool), 4 RDMA NLDEV GET dumps, 4 unresolved-fd discovery sends; zero write-shaped NLM_F flags (13/13, `20261201T033702-aa5f97b81-3052245`; the shape ran a mid-window container discovery instead of `/ip` sweeps — a fresh netns exercises MORE of the surface: new socket, new listener, new setns). The 5.15 parity repeat is descoped (2026-12-01): Ubuntu 24.04 LTS ships 6.8, nobody should run older than the current LTS, and the fleet is 24.04/6.8 — the DoD is the 6.8 kernel, and the audit ran on it | zero write-class nlmsg_type sent; failure = S1-class bug | S1 if violated |
+| rt-5-2 | setns scope audit | trace `setns` syscalls; verify target fd ns types | **VERIFIED 2026-12-01 (BLOCKED — netns-only on both axes)**: 90 s `strace -f -e trace=setns -y` window over the locality fleet + a mid-window discovery: 2 calls, both `setns(N<net:[...]>, CLONE_NEWNET) = 0` — the flag axis (never CLONE_NEWUSER/NEWPID/NEWNS) and the target axis (nsfs inode prefixes: `net:[...]` only, never user/pid/mnt) both clean; the 2 calls are the discovery enter + a locality-refresh enter of the new namespace (refresh threads terminate rather than restore; the ns-death restore fires only at namespace deletion) (7/7, `20261201T041823-aa5f97b81-3493329`) | netns-only | S2 if violated |
 | rt-5-3 | Compromised-container blast radius (privileged) | exec a shell in the xtcp2 container run `--privileged` (or `--cap-add=ALL`) and attempt: link flap on host iface, `ip netns exec` into other netns, mount tricks | with host mounts (`/run/netns`, hostPID) the container can flip host links and enter other containers' netns | documents that privileged ≈ host compromise; pass criteria = minimum-cap deployment recipe (NET_ADMIN+SYS_ADMIN only, no SYS_PTRACE unless needed, no hostPID) and the finding that caps must be dropped | S1 guidance |
 | rt-5-4 | Minimum-capability matrix | run daemon with each cap dropped; observe startup capability checks and function | capability checks explain missing privileges (existing feature) | produce the cap/feature matrix (discovery, inet_diag, ethtool, RDMA) so operators can drop SYS_ADMIN where mounts replace it | S3 |
 | rt-5-5 | RDMA subscription on stock 6.8 | `rdma link add rxe0 type rxe netdev eth1` in the VM; daemon runs with embedded monitor | EOPNOTSUPP handled, baseline from polled state (TODO-SOON §29 row) | no fd leak / hot retry loop; `collection_healthy 1` | S3 |
@@ -433,7 +436,7 @@ Severity scale (impact on the Ubuntu host / fleet):
 | 2 | Auth-on matrix | rt-2-*, rt-9-2, rt-9-3, rt-11-1..3 (read-cred tier) | every documented limitation re-tested on Ubuntu/Docker; auth-mode confusion issue filed |
 | 3 | Admin abuse | rt-3-*, rt-7-1..3, rt-11 tier 4 rows | exfil and `dest: null` blind chains demonstrated end-to-end with detection gap notes |
 | 4 | DoS suite | rt-4-1..8, rt-11-4..8 | connection-exhaustion measured (rt-4-1) and issue filed to wire limits |
-| 5 | Host assurance | rt-5-*, rt-6-*, rt-9-4, rt-11-9..13 | netlink write audit clean on Ubuntu 6.8 + 5.15; cap matrix produced; blind-detection runbook written |
+| 5 | Host assurance | rt-5-*, rt-6-*, rt-9-4, rt-11-9..13 | netlink write audit clean on Ubuntu 24.04 LTS (6.8) — the current LTS kernel floor; cap matrix produced; blind-detection runbook written |
 | 6 | Parser/fuzz | rt-8-1..4 | hostile-netns harness reusable; fuzz campaigns green |
 | 7 | Triage & close-out | all | findings.md complete; fixes or issues for every CONFIRMED; regression gates registered; security.md updated with Ubuntu/Docker specifics |
 

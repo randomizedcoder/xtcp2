@@ -35,8 +35,27 @@ for _ in $(seq 1 120); do # bounded: 10 min — an upgrade can run long
   sleep 5
 done
 
+# apt-get update with transient-mirror retry: one corrupted Packages.gz
+# fetch ("File has unexpected size", archive.ubuntu.com) once cascaded 21
+# scenarios — apt discards the old index when a fetch fails, and on a fresh
+# VM/container there is nothing old to fall back to, so the next install
+# fails with "Unable to locate package" until the mirror heals. Three
+# tries, 10 s apart, fails the provision only when the mirror is truly down.
+apt_update() {
+  local i
+  for i in 1 2 3; do
+    if apt-get update -qq; then
+      return 0
+    fi
+    echo "provision: apt-get update failed (attempt $i/3) — retrying in 10s" >&2
+    sleep 10
+  done
+  echo "provision: apt-get update failed 3x — the mirror is down, not flaky" >&2
+  return 1
+}
+
 if ! command -v docker >/dev/null 2>&1; then
-  apt-get update -qq
+  apt_update
   apt-get install -y -qq ca-certificates curl gnupg
   install -m 0755 -d /etc/apt/keyrings
   curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
@@ -46,7 +65,7 @@ if ! command -v docker >/dev/null 2>&1; then
     "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg]" \
     "https://download.docker.com/linux/ubuntu noble stable" \
     >/etc/apt/sources.list.d/docker.list
-  apt-get update -qq
+  apt_update
   apt-get install -y -qq docker-ce docker-ce-cli containerd.io
 fi
 
