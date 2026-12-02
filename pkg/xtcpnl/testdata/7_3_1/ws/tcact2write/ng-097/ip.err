@@ -1,0 +1,4 @@
+ct: src or dst is only valid if commit is set
+bad action parsing
+parse_action: bad value (7:ct)!
+Illegal "action"

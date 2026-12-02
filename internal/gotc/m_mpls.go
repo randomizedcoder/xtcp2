@@ -62,7 +62,7 @@ func (r *runner) printMpls(opt []byte, has bool) (int, error) {
 		for _, f := range []struct {
 			t   uint16
 			key string
-		}{{xtcpnl.TcaMplsTC, "tc"}, {xtcpnl.TcaMplsBos, "bos"}, {xtcpnl.TcaMplsTTL, "ttl"}} {
+		}{{xtcpnl.TcaMplsTC, "tc"}, {xtcpnl.TcaMplsBos, "bos"}, {xtcpnl.TcaMplsTTL, wordTTL}} {
 			if tb.Has(f.t) {
 				v := uint32(rtaU8(tb.Bytes(f.t)))
 				o.uint(printAny, f.key, " "+f.key+" "+u32s(v), v)

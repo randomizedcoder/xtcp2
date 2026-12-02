@@ -343,7 +343,7 @@ func (r *runner) printActionControl(prefix string, a int32, suffix string) {
 	o.fp(prefix)
 	o.openObject("control_action")
 	t := actionN2A(a)
-	o.str(printAny, colorNone, "type", t, t)
+	o.str(printAny, colorNone, wordType, t, t)
 	v := cint.Bits(a) & tcActExtValMask
 	if a&^tcActExtValMask == tcActGotoChain {
 		o.uint(printAny, "chain", " chain "+u32s(v), v)

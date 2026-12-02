@@ -1,0 +1,4 @@
+gate: must add at least one entry
+bad action parsing
+parse_action: bad value (3:gate)!
+Illegal "action"

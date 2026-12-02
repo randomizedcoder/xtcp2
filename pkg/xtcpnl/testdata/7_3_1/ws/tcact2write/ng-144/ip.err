@@ -1,0 +1,5 @@
+Error opening object nosuch.o: No such file or directory
+Cannot initialize ELF context!
+bad action parsing
+parse_action: bad value (6:bpf)!
+Illegal "action"

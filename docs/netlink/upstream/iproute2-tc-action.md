@@ -1,10 +1,12 @@
 # iproute2 `tc actions` and action printers: totals that aren't totals, JSON that drops or doubles keys, spacing by kind, and reads tc never checked
 
-**Status (2026-11-24, increment 12; extended 2026-11-25, increment 13; extended 2026-11-30, increment 22):**
+**Status (2026-11-24, increment 12; extended 2026-11-25, increment 13; extended 2026-11-30, increments 22 and 23):**
 
 - **The write side** of these twelve kinds and m_action.c is
   [iproute2-tc-action-write.md](iproute2-tc-action-write.md) (W156–W215, K63–K76). Increment 22 extends AC6, AC7,
   AC33, AC34 (a correction) and AC70 and K8 below, each marked "Extended in increment 22".
+  Increment 23 (W216–W320, the same file's "Increment 23" part) extends AC38 and AC70, each marked "Extended in
+  increment 23".
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
 - **Source:**
@@ -212,6 +214,7 @@
     actions (K8) and exits 0.
   - **gotc:** it refuses a get whose request would pass `MAX_MSG`, naming its length, rather than send a truncated
     request.
+  - **Extended in increment 23:** the write side ignores addattr's result the same way: pedit's 16 KiB echo (W248, tcact2write ng-157), gate's 1024 entry nest (W293) and bpf past 16384 (W307). See [increment 23](iproute2-tc-action-write.md#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
 
 ## AC4, AC5, AC11. The writes' messages
 
@@ -353,6 +356,7 @@ no NUL, a skbmod MAC of length 0 or over 21, and a tab of more than 1024 orders.
     [iproute2-tc-action-write.md](iproute2-tc-action-write.md)): every `set` writes `dst MAC address <…>`, `src MAC
     address <…>` or `skbmod etype 0x…` to stderr (tcactwrite/ec-202–ec-204, ng-062). gotc copies skbmod's lines (22W);
     ife stays refused until increment 23.
+  - **Extended in increment 23:** ife's decode prints the same stderr lines for dst, type and allow, though it drops them (W273, tcact2write ec-146). See [increment 23](iproute2-tc-action-write.md#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
 
 ## AC54–AC58. ct
 

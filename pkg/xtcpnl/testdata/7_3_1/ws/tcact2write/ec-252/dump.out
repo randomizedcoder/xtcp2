@@ -1,0 +1,2 @@
+filter protocol ip pref 1 bpf chain 0 
+filter protocol ip pref 1 bpf chain 0 handle 0x7 flowid 1:2 not_in_hw bytecode '1,6 0 0 0'

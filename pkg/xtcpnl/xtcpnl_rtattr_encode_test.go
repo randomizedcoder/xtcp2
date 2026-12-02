@@ -349,6 +349,92 @@ func TestAttrBuilderReset(t *testing.T) {
 	}
 }
 
+// TestAttrBuilderMark is the nest a failed addattr_nest returns: no header
+// at the tail, which EndNest then patches into whatever was written there
+// (gotc's broken gate entry, W293). The positive bytes are tc's own, in
+// gotc's replay of tcact2write ec-197..ec-199; these rows are the builder's
+// edges.
+//
+// go test ./pkg/xtcpnl/ -run TestAttrBuilderMark
+func TestAttrBuilderMark(t *testing.T) {
+	tests := []struct {
+		description string
+		steps       func(a *AttrBuilder) error
+		expected    []byte
+		expectedErr error
+	}{
+		{
+			description: "corner: EndNest on a Mark sets the next attribute's rta_len to everything after the mark",
+			steps: func(a *AttrBuilder) error {
+				m := a.Mark()
+				if err := a.PutU32(1, 7); err != nil {
+					return err
+				}
+				if err := a.PutU8(2, 1); err != nil {
+					return err
+				}
+				return a.EndNest(m)
+			},
+			// The first attribute's rta_len becomes 8+8: it now spans the second.
+			expected: append(append([]byte{16, 0, 1, 0}, le32(7)...), rtattr(2, []byte{1})...),
+		},
+		{
+			description: "negative: EndNest on a Mark with nothing written since is ErrNestNotOpen and changes nothing",
+			steps: func(a *AttrBuilder) error {
+				if err := a.PutU8(2, 1); err != nil {
+					return err
+				}
+				return a.EndNest(a.Mark())
+			},
+			expected:    rtattr(2, []byte{1}),
+			expectedErr: ErrNestNotOpen,
+		},
+		{
+			description: "boundary: a Mark on a full buffer is at its end, and EndNest on it is ErrNestNotOpen",
+			steps: func(a *AttrBuilder) error {
+				if err := a.PutU32(1, 7); err != nil {
+					return err
+				}
+				if err := a.PutU16(3, 2); err != nil {
+					return err
+				}
+				return a.EndNest(a.Mark())
+			},
+			expected:    append(rtattr(1, le32(7)), rtattr(3, []byte{2, 0})...),
+			expectedErr: ErrNestNotOpen,
+		},
+		{
+			description: "corner: a Mark inside a real nest patches the attribute at the mark to its aligned span (5 becomes 8); the nest's own length is kept",
+			steps: func(a *AttrBuilder) error {
+				n, err := a.BeginNest(5)
+				if err != nil {
+					return err
+				}
+				m := a.Mark()
+				if err := a.PutU8(2, 9); err != nil {
+					return err
+				}
+				if err := a.EndNest(m); err != nil {
+					return err
+				}
+				return a.EndNest(n)
+			},
+			expected: []byte{12, 0, 5, 0, 8, 0, 2, 0, 9, 0, 0, 0},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			ab := NewAttrBuilder(make([]byte, 16))
+			if err := tc.steps(&ab); !errors.Is(err, tc.expectedErr) {
+				t.Fatalf("err = %v, want %v", err, tc.expectedErr)
+			}
+			if got := ab.Bytes(); !bytes.Equal(got, tc.expected) {
+				t.Fatalf("Bytes() = % x, want % x", got, tc.expected)
+			}
+		})
+	}
+}
+
 // ---- the read-only invariant -------------------------------------------------
 
 // TestIsGetRequestType checks the arithmetic GET predicate, including the two

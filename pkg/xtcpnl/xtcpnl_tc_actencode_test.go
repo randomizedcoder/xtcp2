@@ -17,7 +17,13 @@ const tdTcactwrite = "testdata/7_3_1/ws/tcactwrite/"
 // the nlmsghdr rebuilt so seq and pid read 0.
 func tcActCapturedReq(t testing.TB, id string) []byte {
 	t.Helper()
-	for _, m := range pcapNlMsgs(t, tdTcactwrite+id+"/ip.pcap") {
+	return tcActCapturedReqIn(t, tdTcactwrite, id)
+}
+
+// tcActCapturedReqIn is tcActCapturedReq for a row of the corpus in dir.
+func tcActCapturedReqIn(t testing.TB, dir, id string) []byte {
+	t.Helper()
+	for _, m := range pcapNlMsgs(t, dir+id+"/ip.pcap") {
 		if m.h.Flags&unix.NLM_F_REQUEST == 0 ||
 			(m.h.Type != unix.RTM_NEWACTION && m.h.Type != unix.RTM_DELACTION) {
 			continue
@@ -51,7 +57,14 @@ func tcAttr(t testing.TB, attrs []byte, typ uint16) []byte {
 // row's first action write: TAB, order 1, OPTIONS.
 func tcActCapturedOptions(t testing.TB, id string) []byte {
 	t.Helper()
-	req := tcActCapturedReq(t, id)
+	return tcActCapturedOptionsIn(t, tdTcactwrite, id)
+}
+
+// tcActCapturedOptionsIn is tcActCapturedOptions for a row of the corpus
+// in dir.
+func tcActCapturedOptionsIn(t testing.TB, dir, id string) []byte {
+	t.Helper()
+	req := tcActCapturedReqIn(t, dir, id)
 	tab := tcAttr(t, req[NlMsgHdrSizeCst+TcaMsgSizeCst:], TcaRootTab)
 	opts := tcAttr(t, tcAttr(t, tab, 1), TcaActOptions)
 	if opts == nil {

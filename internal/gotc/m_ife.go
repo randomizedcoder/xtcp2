@@ -28,7 +28,7 @@ var ifeMetas = []struct {
 }{
 	{xtcpnl.IfeMetaSkbmark, wordMark, 4},
 	{xtcpnl.IfeMetaTcindex, "tcindex", 2},
-	{xtcpnl.IfeMetaPrio, "prio", 4},
+	{xtcpnl.IfeMetaPrio, wordPrio, 4},
 }
 
 // printIfe is print_ife: type prints "%#llX" (AC51); the break after it is
@@ -54,7 +54,7 @@ func (r *runner) printIfe(opt []byte, has bool) (int, error) {
 		return 0, actShort(kind, f.ParmsLen)
 	}
 	tb := f.Tb
-	if err := attrNeed(kind, "type", tb.Bytes(xtcpnl.TcaIfeType), 2); err != nil {
+	if err := attrNeed(kind, wordType, tb.Bytes(xtcpnl.TcaIfeType), 2); err != nil {
 		return 0, err
 	}
 	if f.HasMeta {
@@ -85,7 +85,7 @@ func (r *runner) printIfe(opt []byte, has bool) (int, error) {
 	if b := tb.Bytes(xtcpnl.TcaIfeType); b != nil {
 		v := uint64(rtaU16(b))
 		hasOptional = true
-		o.hex0x(printAny, "type", "type "+cHashXUpper(v)+" ", v)
+		o.hex0x(printAny, wordType, "type "+cHashXUpper(v)+" ", v)
 	}
 	if hasOptional {
 		o.fp(o.sl + "\t")

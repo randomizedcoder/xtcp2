@@ -1,9 +1,11 @@
 # iproute2 tc filter writes: narrowed selectors, a renamed check, sticky cookies and a realm cache that answers with the wrong number
 
-**Status (2026-11-29, increment 20; extended 2026-11-30, increment 22):**
+**Status (2026-11-29, increment 20; extended 2026-11-30, increments 22 and 23):**
 
 - **Increment 22** extends W65, W68, W74, W75, W85, W113, W114, W117 and W121 below, each marked "Extended in
   increment 22", from the action write-up [iproute2-tc-action-write.md](iproute2-tc-action-write.md).
+- **Increment 23** extends W70, W95, W97, W114 and W117, each marked "Extended in increment 23", from the same file's
+  "Increment 23" part (W216–W320).
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
 - **Scope:** the write path of `tc filter` and `tc chain` (`tc/tc_filter.c` tc_filter_modify, which `chain add` and
@@ -140,6 +142,7 @@
   reports only `Cannot find device "nosuch"`, rc 1 (ng-005), and the parser's error is never seen. Exit codes by
   path: a missing device and every parse_fopt failure (its `help` too) 1; modify's own checks, invarg, duparg and
   NEXT_ARG 255; a kernel error 2; top-level `help` 0.
+  - **Extended in increment 23:** the bpf filter's parse failures (`What is "X"?`, `Illegal "classid"`, `Unable to parse bpf command line`) take rc 1 by the same path (W319; tcact2write ng-147–ng-149, ng-152). See [increment 23](iproute2-tc-action-write.md#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
 - **W72.** m_estimator.c calls `invarg("invalid estimator interval", *argv)` with the arguments in the wrong order
   for `invarg(msg, arg)`, so `estimator zz 1s` prints `Error: argument "invalid estimator interval" is wrong:
   estimator`, rc 255 (ng-007). The same line serves qdisc and class writes; W7 looked only at the argv step.
@@ -209,6 +212,7 @@
   1:2` installs 1:2 (ec-097). u32's `ht`, `order` and flags take the last value locally.
   - **Increment 21:** basic and cgroup don't check either. A second classid or `match` wins (tcematch ec-136), and
     with both police and action the kernel keeps the police alone (K59, ec-139) ([iproute2-tc-ematch-write.md](iproute2-tc-ematch-write.md)).
+  - **Extended in increment 23:** cls_bpf has no repeat check either: a second classid is sent as a second TCA_BPF_CLASSID (W317, tcact2write ec-245). See [increment 23](iproute2-tc-action-write.md#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
 
 ## W96–W109. fw, route, matchall and flow
 
@@ -220,6 +224,7 @@
   the -1 and the request goes out without that attribute. gotc refuses a request tc would truncate (W6's rule).
   - **Increment 21:** a large flow `match` hits the same bound: tcematch ec-137's two 300-rule canids send a 4900-byte
     request without MODE, DIVISOR and BASECLASS, and its readback ends in EMSGSIZE (K62, [iproute2-tc-ematch-write.md](iproute2-tc-ematch-write.md)).
+  - **Extended in increment 23:** increment 23 meets the same ignored bound in actions: gate's per-entry nest is held to 1024 of the whole message (W293, tcact2write ec-196–ec-199), and a bpf program past 16384 drops PARMS or OPS (W307, tcact2write ng-120–ng-122). Since 23W gotc copies each addattr_l error and drop and sends what fits, here too. See [increment 23](iproute2-tc-action-write.md#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
 - **W98.** route's `order` is shifted and masked into the handle's 0x7F00 without a check: `order 200` is 72 in the
   handle, 0xffff4804 (ec-098).
 - **W99, W100.** route's explain says `fromif TAG` (a device name) and omits order, police and flowid (ng-023).
@@ -269,6 +274,7 @@
   - **Extended in increment 22:** the kinds' own parsers hand words on as kinds too: mirred's `dev d1 blockid 5` reads
     blockid as a kind (W161, ng-028), and ctinfo's unconsumed statemask `0x1junk` is `Bad action type 0x1junk` (W208,
     ng-056), both in [iproute2-tc-action-write.md](iproute2-tc-action-write.md).
+  - **Extended in increment 23:** bpf takes `drop` as a mode word, not a gact control (W312, tcact2write ng-134). See [increment 23](iproute2-tc-action-write.md#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
 - **W115.** parse_action_control checks a jump count only against TC_ACT_EXT_VAL_MASK: `jump 0` and `jump 512` are
   sent (ec-104, ec-105) and fail only at run time. A gact `random … goto chain 5` is built and sent; the workbench
   kernel has no CONFIG_GACT_PROB (ng-038, EOPNOTSUPP).
@@ -283,6 +289,7 @@
     order is another action: mirred redirect takes no control (W158), `skbedit mark 1 index 5 pipe` is skbedit then a
     gact pipe (W175), and `simple sdata x index 5 drop` is two actions (W190), all in
     [iproute2-tc-action-write.md](iproute2-tc-action-write.md).
+  - **Extended in increment 23:** gate's maxoctets keeps get_size's partial value past 32 bits and leaves the word, which starts the next action: `5G` becomes `Bad action type 5G` (W295). See [increment 23](iproute2-tc-action-write.md#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
 - **W118.** gact takes control, then random, then index: `action drop index 5 random determ pass 10` makes `random`
   a new action (ng-041). After the control word, `h` is gact's help, rc 255 (ng-042), where parse_action would read
   `h` as `hw_stats`.

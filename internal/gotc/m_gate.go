@@ -38,7 +38,7 @@ var gateChecks = []struct {
 }{
 	{xtcpnl.TcaGatePriority, wordPriority, 4},
 	{xtcpnl.TcaGateClockid, "clockid", 4},
-	{xtcpnl.TcaGateFlags, "flags", 4},
+	{xtcpnl.TcaGateFlags, wordFlags, 4},
 	{xtcpnl.TcaGateBaseTime, "base-time", 8},
 	{xtcpnl.TcaGateCycleTime, "cycle-time", 8},
 	{xtcpnl.TcaGateCycleTimeExt, "cycle-time-ext", 8},
@@ -97,7 +97,7 @@ func (r *runner) printGate(opt []byte, has bool) (int, error) {
 	o.str(printAny, colorNone, "clockid", "\tclockid "+cn, cn)
 	if b := tb.Bytes(xtcpnl.TcaGateFlags); b != nil {
 		f := rtaU32(b)
-		o.hex0x(printAny, "flags", "\tflags "+cHashX(uint64(f)), uint64(f))
+		o.hex0x(printAny, wordFlags, "\tflags "+cHashX(uint64(f)), uint64(f))
 	}
 	o.fp("\n")
 	for _, t := range []struct {

@@ -158,7 +158,7 @@ func (r *runner) mplsLoop(a *mplsArgs, args []string) (rest []string, done bool,
 			continue
 		}
 		switch {
-		case matches(w, "label"), matches(w, "tc"), matches(w, "ttl"), matches(w, "bos"):
+		case matches(w, "label"), matches(w, "tc"), matches(w, wordTTL), matches(w, "bos"):
 			if args, err = r.mplsField(a, args); err != nil {
 				return nil, false, err
 			}
@@ -210,7 +210,7 @@ func (r *runner) mplsField(a *mplsArgs, args []string) ([]string, error) {
 			return nil, r.invarg("tc field is 3 bits max", v)
 		}
 		a.tc = t
-	case matches(w, "ttl"):
+	case matches(w, wordTTL):
 		t, ok := getU8(v, 0)
 		if !ok || t == 0 {
 			return nil, r.invarg("ttl must be >0 and <=255", v)

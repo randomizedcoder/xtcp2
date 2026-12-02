@@ -1,0 +1,5 @@
+Usage: sched-entry <open | close> <interval> [ <interval ipv> <octets max bytes> ]
+"sched-entry" is incomplete
+bad action parsing
+parse_action: bad value (3:gate)!
+Illegal "action"

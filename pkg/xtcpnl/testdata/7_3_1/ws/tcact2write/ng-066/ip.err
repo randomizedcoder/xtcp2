@@ -1,0 +1,14 @@
+IFE requires decode/encode specified
+Usage:... ife {decode|encode} [{ALLOW|USE} ATTR] [dst DMAC] [src SMAC] [type TYPE] [CONTROL] [index INDEX]
+	ALLOW := Encode direction. Allows encoding specified metadata
+		 e.g "allow mark"
+	USE := Encode direction. Enforce Static encoding of specified metadata
+		 e.g "use mark 0x12"
+	ATTR := mark (32-bit), prio (32-bit), tcindex (16-bit)
+	DMAC := 6 byte Destination MAC address to encode
+	SMAC := optional 6 byte Source MAC address to encode
+	TYPE := optional 16 bit ethertype to encode
+	CONTROL := reclassify|pipe|drop|continue|ok
+	INDEX := optional IFE table index value used
+encode is used for sending IFE packets
+decode is used for receiving IFE packets

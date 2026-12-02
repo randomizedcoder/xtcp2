@@ -124,8 +124,8 @@ func TestGotcFilterWrite(t *testing.T) {
 		{"negative: fw police rate with no burst is W156's inverted message, after the device",
 			with("pref", "1", "handle", "5", "fw", "police", "rate", "1mbit"),
 			d0[:1], "'burst' requires 'rate'.\nIllegal \"police\"\n", 1, 1, nil},
-		{"negative: an increment-23 action is refused by name", m("action", "pedit", "ex", "munge", "ip", "ttl", "set", "10"),
-			d0[:1], notImpl + "tc filter action kind pedit\n", 255, 1, nil},
+		{"positive: pedit, ported in increment 23, is sent in a filter", m("action", "pedit", "ex", "munge", "ip", "ttl", "set", "10"),
+			d0, "", 0, 2, nil},
 		{"negative: flower on a missing device is nodev first", []string{"filter", "add", "dev", "nosuch", "ingress", "flower"},
 			[]Reply{rep(nlErr(unix.ENODEV))}, "Cannot find device \"nosuch\"\n", 1, 1, nil},
 		{"negative: flow addend foo is get_addr's exit 1 (W104)",
@@ -199,14 +199,14 @@ func TestGotcFilterWrite(t *testing.T) {
 			with("pref", "1", "protocol", "ip", "u32", "police"), d0[:1], "Command line is not complete. Try option \"help\"\n", 255, 1, nil},
 		{"negative: flow's trailing police is NEXT_ARG's exit",
 			[]string{"filter", "add", "dev", "d0", "parent", "1:", "handle", "5", "flow", "police"}, d0[:1], "Command line is not complete. Try option \"help\"\n", 255, 1, nil},
-		{"boundary: fw past its 4096 bound is refused, not truncated (W97)", func() []string {
+		{"boundary: fw past its 4096 bound: tc's error per classid that does not fit, and the 506 that do are sent (W97)", func() []string {
 			a := make([]string, 0, 9+2*520)
 			a = append(a, "filter", "add", "dev", "d0", "parent", "1:", "handle", "5", "fw")
 			for range 520 {
 				a = append(a, "classid", "1:1")
 			}
 			return a
-		}(), d0[:1], notImpl + "a request tc would truncate or cannot be laid out: addattr_l exceeded its bound of 4096\n", 255, 1, nil},
+		}(), d0, strings.Repeat("addattr_l ERROR: message exceeded bound of 4096\n", 520-506), 0, 2, nil},
 		{"corner: block 5 overwrites parent 1: (W67)",
 			[]string{"filter", "add", "block", "5", "parent", "1:", "pref", "2", "handle", "2", "matchall", "action", "pass"},
 			[]Reply{rep(done()), rep(ack())}, "", 0, 2,

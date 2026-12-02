@@ -1,0 +1,28 @@
+Usage: ... bpf ... [ index INDEX ]
+
+BPF use case:
+ bytecode BPF_BYTECODE
+ bytecode-file FILE
+
+eBPF use case:
+ object-file FILE [ section ACT_NAME ] [ export UDS_FILE ] [ verbose ]
+ object-pinned FILE
+
+Where BPF_BYTECODE := 's,c t f k,c t f k,c t f k,...'
+c,t,f,k and s are decimals; s denotes number of 4-tuples
+
+Where FILE points to a file containing the BPF_BYTECODE string,
+an ELF file containing eBPF map definitions and bytecode, or a
+pinned eBPF program.
+
+Where ACT_NAME refers to the section name containing the
+action (default 'action').
+
+Where UDS_FILE points to a unix domain socket file in order
+to hand off control of all created eBPF maps to an agent.
+
+Where optionally INDEX points to an existing action, or
+explicitly specifies an action index upon creation.
+bad action parsing
+parse_action: bad value (2:bpf)!
+Illegal "action"

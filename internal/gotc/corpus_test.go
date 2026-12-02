@@ -42,12 +42,11 @@ var corpusRefused = map[string]string{
 	// basic, cgroup, flower, bpf and flow's ematch), and W110, where tc
 	// prints a tc_gact_p nothing set.
 	"tcfwrite/ec-116": "not implemented: tc filter write of kind flower",
-	"tcfwrite/ec-117": "not implemented: tc filter write of kind bpf",
 	"tcfwrite/ng-033": "uninitialised tc_gact_p (W110)",
-	// 21W: where tc writes or reads memory it does not own, the two
-	// ematch kinds refused by name (police went live in 22W), and trees
-	// past their bound, which
-	// tc truncates and sends (W97, W151).
+	// 21W: where tc writes or reads memory it does not own, and the two
+	// ematch kinds refused by name (police went live in 22W). Trees past
+	// their bound, which tc truncates and sends (W97, W151), are sent as
+	// tc sends them since 23W.
 	"tcematch/ec-104": "quoted run past strbuf (W123)",
 	"tcematch/ng-100": "quoted run past strbuf (W123)",
 	"tcematch/ng-101": "quoted run past strbuf (W123)",
@@ -57,15 +56,16 @@ var corpusRefused = map[string]string{
 	"tcematch/ng-108": "not implemented: tc filter write of ematch kind ipt",
 	"tcematch/ng-109": "not implemented: tc filter write of ematch kind ipset",
 	"tcematch/ng-110": "not implemented: tc filter write of ematch kind ipset",
-	"tcematch/ec-137": "addattr_l exceeded its bound of 4096",
-	"tcematch/ng-095": "addraw_l exceeded its bound of 16384",
-	// 22W: the kinds increment 23 ports, refused by name.
-	"tcactwrite/ec-217": "not implemented: tc actions action kind pedit",
-	"tcactwrite/ec-218": "not implemented: tc actions action kind tunnel_key",
-	"tcactwrite/ec-219": "not implemented: tc actions action kind ife",
-	"tcactwrite/ec-220": "not implemented: tc actions action kind ct",
-	"tcactwrite/ec-221": "not implemented: tc actions action kind gate",
-	"tcactwrite/ec-222": "not implemented: tc actions action kind bpf",
+	// 23W: tc reaches bpf(2), libbpf or the ELF loader (eBPF), which gotc
+	// never does (W314); ct reads past its 63-byte nat copy (W280); gate
+	// casts inf, nan and out-of-range times with undefined behavior (W297).
+	"tcact2write/ng-139": "eBPF program via bpf(2)", "tcact2write/ng-140": "eBPF program via bpf(2)",
+	"tcact2write/ng-141": "eBPF program via bpf(2)", "tcact2write/ng-142": "eBPF program via bpf(2)",
+	"tcact2write/ng-143": "eBPF program via bpf(2)", "tcact2write/ng-144": "eBPF program via bpf(2)",
+	"tcact2write/ng-153": "eBPF program via bpf(2)", "tcact2write/ng-154": "eBPF program via bpf(2)",
+	"tcact2write/ec-168": "reads past its unterminated 63-byte copy (W280)",
+	"tcact2write/ec-204": "undefined behavior (W297)", "tcact2write/ec-205": "undefined behavior (W297)",
+	"tcact2write/ec-206": "undefined behavior (W297)",
 }
 
 // qwriteSent are the corpusWrites rows the gotc_write build sends and
@@ -331,6 +331,8 @@ func TestGotcCorpus(t *testing.T) {
 		corpusRows["tcematch"] = 257
 		spaces = append(spaces, "tcactwrite")
 		corpusRows["tcactwrite"] = 363
+		spaces = append(spaces, "tcact2write")
+		corpusRows["tcact2write"] = 418
 	}
 	for _, sp := range spaces {
 		more, err := filepath.Glob("../../pkg/xtcpnl/testdata/*/ws/" + sp)

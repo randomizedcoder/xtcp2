@@ -23,7 +23,7 @@ func printBpfOpt(r *runner, opt []byte, handle uint32) error {
 	for _, c := range []struct {
 		t    uint16
 		what string
-	}{{xtcpnl.TcaBpfClassid, wordClassid}, {xtcpnl.TcaBpfFlags, "flags"}, {xtcpnl.TcaBpfFlagsGen, "gen flags"}} {
+	}{{xtcpnl.TcaBpfClassid, wordClassid}, {xtcpnl.TcaBpfFlags, wordFlags}, {xtcpnl.TcaBpfFlagsGen, "gen flags"}} {
 		if err := attrNeed(kind, c.what, tb.Bytes(c.t), 4); err != nil {
 			return err
 		}

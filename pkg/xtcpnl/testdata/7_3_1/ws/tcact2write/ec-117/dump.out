@@ -1,0 +1,11 @@
+total acts 1
+
+	action order 0: tunnel_key  set
+	src_ip 10.0.0.1
+	dst_ip 10.0.0.2
+	key_id 7
+	geneve_opts 0102:80:00880022
+	csum pipe
+	 index 1 ref 1 bind 0
+	not_in_hw
+	used_hw_stats disabled

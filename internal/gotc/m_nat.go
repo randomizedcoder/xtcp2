@@ -15,7 +15,7 @@ import (
 // 33 - ffs(mask), wrong for a mask that is not contiguous (AC23).
 func (r *runner) printNat(opt []byte, has bool) (int, error) {
 	o := r.o
-	o.str(printAny, colorNone, "type", " nat ", xtcpnl.TcActKindNat)
+	o.str(printAny, colorNone, wordType, " nat ", xtcpnl.TcActKindNat)
 	if !has {
 		return 0, nil
 	}

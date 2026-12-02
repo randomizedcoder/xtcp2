@@ -1,0 +1,20 @@
+Usage: gate [ priority PRIO-SPEC ] [ base-time BASE-TIME ]
+       [ cycle-time CYCLE-TIME ]
+       [ cycle-time-ext CYCLE-TIME-EXT ]
+       [ clockid CLOCKID ] [flags FLAGS]
+       [ sched-entry GATE0 INTERVAL [ INTERNAL-PRIO-VALUE MAX-OCTETS ] ]
+       [ sched-entry GATE1 INTERVAL [ INTERNAL-PRIO-VALUE MAX-OCTETS ] ]
+       ......
+       [ sched-entry GATEn INTERVAL [ INTERNAL-PRIO-VALUE MAX-OCTETS ] ]
+       [ CONTROL ]
+       GATEn := open | close
+       INTERVAL : nanoseconds period of gate slot
+       INTERNAL-PRIO-VALUE : internal priority decide which
+                             rx queue number direct to.
+                             default to be -1 which means wildcard.
+       MAX-OCTETS : maximum number of MSDU octets that are
+                    permitted to pas the gate during the
+                    specified TimeInterval.
+                    default to be -1 which means wildcard.
+       CONTROL := pipe | drop | continue | pass |
+                  goto chain <CHAIN_INDEX>

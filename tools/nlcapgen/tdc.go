@@ -95,7 +95,7 @@ var tdcGuestModules = map[string]bool{}
 
 func init() {
 	for _, m := range strings.Fields(`act_bpf act_connmark act_csum act_ctinfo act_ct act_gact
-		act_gate act_ife act_mirred act_mpls act_nat act_pedit act_police act_sample act_simple
+		act_gate act_ife act_meta_mark act_meta_skbprio act_meta_skbtcindex act_mirred act_mpls act_nat act_pedit act_police act_sample act_simple
 		act_skbedit act_skbmod act_tunnel_key act_vlan cls_basic cls_bpf cls_cgroup cls_flower
 		cls_flow cls_fw cls_matchall cls_route cls_u32 em_canid em_cmp em_ipset em_meta
 		em_nbyte em_text em_u32 sch_cake sch_cbs sch_choke sch_codel

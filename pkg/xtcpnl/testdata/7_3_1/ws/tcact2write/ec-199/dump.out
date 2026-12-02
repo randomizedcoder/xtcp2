@@ -1,0 +1,44 @@
+total acts 1
+
+	action order 0: 
+	priority wildcard	clockid TAI	flags 0
+	base-time 0ns	cycle-time 34us	cycle-time-ext 0ns
+	schedule:
+	 number    0	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number    1	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number    2	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number    3	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number    4	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number    5	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number    6	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number    7	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number    8	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number    9	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   10	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   11	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   12	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   13	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   14	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   15	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   16	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   17	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   18	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   19	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   20	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   21	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   22	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   23	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   24	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   25	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   26	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   27	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   28	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   29	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   30	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   31	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   32	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	 number   33	gate-state close 	interval 1us	 ipv wildcard	 max-octets wildcard
+	pipe
+	 index 1 ref 1 bind 0
+	not_in_hw
+	used_hw_stats disabled

@@ -1,0 +1,4 @@
+ct: Illegal nat port range
+bad action parsing
+parse_action: bad value (10:ct)!
+Illegal "action"
