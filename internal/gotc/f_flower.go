@@ -141,7 +141,7 @@ func (r *runner) flowerL2Keys(tb xtcpnl.AttrTable, nested xtcpnl.TcFlowerNested)
 		name string
 		u8   bool
 	}{
-		{xtcpnl.TcaFlowerKeyNumOfVlans, "num_of_vlans", true},
+		{xtcpnl.TcaFlowerKeyNumOfVlans, wordNumOfVlans, true},
 		{xtcpnl.TcaFlowerKeyVlanID, "vlan_id", false},
 		{xtcpnl.TcaFlowerKeyVlanPrio, "vlan_prio", true},
 		{xtcpnl.TcaFlowerKeyVlanEthType, "vlan_ethtype", false},
@@ -241,7 +241,7 @@ func (r *runner) flowerL3Keys(tb xtcpnl.AttrTable, ethType uint16, ipProto uint8
 	if tb.Has(xtcpnl.TcaFlowerKeyPppoeSid) {
 		v := uint32(rtaBE16(tb.Bytes(xtcpnl.TcaFlowerKeyPppoeSid)))
 		o.nl()
-		o.uint(printAny, "pppoe_sid", "  pppoe_sid "+u32s(v), v)
+		o.uint(printAny, wordPppoeSid, "  pppoe_sid "+u32s(v), v)
 	}
 	if tb.Has(xtcpnl.TcaFlowerKeyPppProto) {
 		p := r.pppProtoN2A(rtaBE16(tb.Bytes(xtcpnl.TcaFlowerKeyPppProto)))
@@ -568,7 +568,7 @@ func (r *runner) flowerMplsOpts(b []byte) {
 				o.hhu(printAny, key, " "+key+" "+u32s(uint32(v)), v)
 			}
 		}
-		u8(xtcpnl.TcaFlowerKeyMplsOptLseDepth, "depth")
+		u8(xtcpnl.TcaFlowerKeyMplsOptLseDepth, wordDepth)
 		if l.Tb.Has(xtcpnl.TcaFlowerKeyMplsOptLseLabel) {
 			v := rtaU32(l.Tb.Bytes(xtcpnl.TcaFlowerKeyMplsOptLseLabel))
 			o.uint(printAny, "label", " label "+u32s(v), v)
@@ -848,7 +848,7 @@ var flowerKeywords = []struct {
 	{wordClassid, false}, {wordFlowid, false}, {"hw_tc", false}, {"ip_flags", false},
 	{"l2_miss", true}, {"verbose", false}, {wordSkipHw, false}, {"skip_sw", false},
 	{"ct_state", false}, {"ct_zone", false}, {"ct_mark", false}, {"ct_label", false},
-	{wordIndev, false}, {"num_of_vlans", true}, {"vlan_id", false}, {"vlan_prio", false},
+	{wordIndev, false}, {wordNumOfVlans, true}, {"vlan_id", false}, {"vlan_prio", false},
 	{"vlan_ethtype", false}, {"cvlan_id", false}, {"cvlan_prio", false},
 	{"cvlan_ethtype", false}, {"mpls", false}, {"mpls_label", false}, {"mpls_tc", false},
 	{"mpls_bos", false}, {"mpls_ttl", false}, {"dst_mac", false}, {"src_mac", false},
@@ -856,7 +856,7 @@ var flowerKeywords = []struct {
 	{wordSrcIP, false}, {wordDstPort, false}, {"src_port", false}, {"tcp_flags", false},
 	{wordType, false}, {"code", false}, {"l2tpv3_sid", true}, {"spi", true},
 	{"arp_tip", false}, {"arp_sip", false}, {"arp_op", false}, {"arp_tha", false},
-	{"arp_sha", false}, {"pppoe_sid", true}, {"ppp_proto", true}, {"enc_dst_ip", false},
+	{"arp_sha", false}, {wordPppoeSid, true}, {"ppp_proto", true}, {"enc_dst_ip", false},
 	{"enc_src_ip", false}, {"enc_key_id", false}, {"enc_dst_port", false},
 	{"enc_tos", false}, {"enc_ttl", false}, {"geneve_opts", false}, {"vxlan_opts", false},
 	{"erspan_opts", false}, {"gtp_opts", true}, {"pfcp_opts", true}, {"enc_flags", true},

@@ -76,6 +76,7 @@ func (r *runner) doBatch(name string, stdin io.Reader, force bool) error {
 			}
 			r.errf("Command failed %s:%d\n", name, lineno)
 			failed = true
+			r.batchFailed = true
 			if !force {
 				break
 			}

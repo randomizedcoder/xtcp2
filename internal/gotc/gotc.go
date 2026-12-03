@@ -69,10 +69,13 @@ type runner struct {
 	batchMode bool     // batch_mode
 	mem       argMem   // the memory the command's words sit in (W189)
 	lineMem   batchMem // getline's buffer, across batch lines
-	brief     int      // brief
-	core      tcCore
-	nlFlags   uint16 // n->nlmsg_flags a kind parser ORs in (gred setup: NLM_F_CREATE)
-	names     *namesDB
+	// batchFailed is a batch line has failed: what gotc knows of the errno
+	// tc never resets, which get_u64 reads (W397).
+	batchFailed bool
+	brief       int // brief
+	core        tcCore
+	nlFlags     uint16 // n->nlmsg_flags a kind parser ORs in (gred setup: NLM_F_CREATE)
+	names       *namesDB
 
 	cache    llCache
 	llInited bool // ll_init_map's initialized: one link dump a process

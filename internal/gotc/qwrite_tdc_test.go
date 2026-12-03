@@ -132,10 +132,8 @@ func TestGotcTdcWrites(t *testing.T) {
 // names: a filter kind, police, an action kind, an ematch kind, or an
 // ematch lead. basic, cgroup and flow's match are sent since 21W; police
 // and the other 11 increment-12 action kinds since 22W; increment 23's six
-// and the bpf filter since 23W, which leaves flower (increment 24).
-var tdcFilterSkips = map[string]int{
-	"kind flower": 2,
-}
+// and the bpf filter since 23W, and flower since 24W, which leaves none.
+var tdcFilterSkips = map[string]int{}
 
 // tdcFilterKnown are the filter rows gotc cannot match, each with why.
 var tdcFilterKnown = map[string]string{}
@@ -144,8 +142,8 @@ var tdcFilterKnown = map[string]string{}
 // matches exactly (20W 134, 21W's basic, cgroup and flow match 111 more,
 // 22W's police and the other 11 action kinds 31 more, 23W's bpf filter
 // and action 5 more, pedit 1, ife 2, tunnel_key 1,
-// ct 7 and gate 1).
-const tdcFilterWritesSent = 293
+// ct 7 and gate 1, and 24W's flower 2).
+const tdcFilterWritesSent = 295
 
 var filterWriteRefused = regexp.MustCompile(`not implemented: (?:tc filter (?:write of kind (\S+)|(\S+) police|action kind (\S+)|write of ematch kind (\S+))|tc ematch .*\((W\d+)\))`)
 

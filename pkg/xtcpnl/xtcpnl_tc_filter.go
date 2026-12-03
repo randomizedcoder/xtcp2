@@ -56,11 +56,13 @@ const (
 	TcU32VarOffset = 4
 	TcU32Eat       = 8
 
-	// TCA_CLS_FLAGS_* (pkt_cls.h): u32's and matchall's FLAGS.
+	// TCA_CLS_FLAGS_* (pkt_cls.h:206-210): u32's, matchall's and
+	// flower's FLAGS.
 	TcaClsFlagsSkipHw  = 1 << 0
 	TcaClsFlagsSkipSw  = 1 << 1
 	TcaClsFlagsInHw    = 1 << 2
 	TcaClsFlagsNotInHw = 1 << 3
+	TcaClsFlagsVerbose = 1 << 4
 )
 
 // TCA_FW_* (pkt_cls.h).

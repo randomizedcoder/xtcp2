@@ -72,6 +72,13 @@ func FuzzGotcFilterWrite(f *testing.F) {
 		"filter add dev d0 ingress matchall action pedit munge ip ttl set 5 p action tunnel_key unset",
 		"filter add dev d0 ingress matchall action ife encode allow mark action ct commit pipe index 5",
 		"filter add dev d0 ingress matchall action gate sched-entry open 1ms -1 -1 sched-entry close 1ms action drop",
+		"filter add dev d0 ingress pref 1 protocol 802.1ad handle 1 flower vlan_id 1 vlan_ethtype 802.1q cvlan_id 2 dst_mac 02:00:00:00:00:01/24 action pass",
+		"filter add dev d0 ingress pref 1 protocol mpls_uc flower mpls lse depth 1 label 5 tc 3 lse depth 2 bos 1 mpls_ttl 4",
+		"filter add dev d0 ingress pref 1 protocol ip flower ip_proto tcp dst_port 80-90 src_port 1/0xff tcp_flags 0x2/0x12 ip_tos 16/16 ip_flags frag/nofirstfrag",
+		"filter add dev d0 ingress pref 1 protocol ip flower enc_dst_ip 10.0.0.1 enc_key_id 5 geneve_opts 0102:80:00880022,1:2:33/ffff:ff:ff vxlan_opts 1/9 erspan_opts 1:2:0:0 gtp_opts 1:2 pfcp_opts 1:-1 enc_flags tundf",
+		"filter add dev d0 ingress pref 1 protocol ip flower ct_state +trk+est ct_zone 1/0xff ct_mark 1/0xff ct_label 01/ff action drop action pass",
+		"filter add dev d0 ingress pref 1 protocol cfm flower cfm mdl 3 op 1 skip_hw verbose classid 1:1",
+		"chain add dev d0 ingress chain 1 protocol ip flower dst_ip 0.0.0.0/16",
 	} {
 		f.Add(s)
 	}

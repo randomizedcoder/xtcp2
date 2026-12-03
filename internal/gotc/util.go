@@ -57,6 +57,9 @@ const (
 	wordPrio       = "prio"
 	wordFlags      = "flags"
 	wordType       = "type"
+	wordDepth      = "depth"
+	wordNumOfVlans = "num_of_vlans"
+	wordPppoeSid   = "pppoe_sid"
 	// Header fields the u32, flower and pedit selectors and tunnel_key share.
 	wordTos       = "tos"
 	wordTTL       = "ttl"

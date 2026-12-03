@@ -175,8 +175,9 @@ func (r *runner) filterModifyArgs(m *fmod, args []string) (done bool, err error)
 // or an exitCode for invarg and the like.
 type foptParser func(r *runner, m *fmod) error
 
-// foptParsers are the parse_fopts gotc clones: increment 20's kinds, and
-// increment 21's basic and cgroup with their ematch trees.
+// foptParsers are the parse_fopts gotc clones: increment 20's kinds,
+// increment 21's basic and cgroup with their ematch trees, and increment
+// 24's flower, which `tc chain add ... flower` templates reach too.
 var foptParsers = map[string]foptParser{
 	xtcpnl.TcFKindBasic:    parseBasicFopt,
 	xtcpnl.TcFKindCgroup:   parseCgroupFopt,
@@ -186,6 +187,7 @@ var foptParsers = map[string]foptParser{
 	xtcpnl.TcFKindFlow:     parseFlowFopt,
 	xtcpnl.TcFKindMatchall: parseMatchallFopt,
 	xtcpnl.TcFKindBpf:      parseBpfFopt,
+	xtcpnl.TcFKindFlower:   parseFlowerFopt,
 }
 
 // parseFoptWrite is q->parse_fopt(q, fhandle, argc, argv, &req.n): a kind
