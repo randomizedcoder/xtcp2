@@ -1,9 +1,11 @@
 # iproute2 `tc filter ... flower` bugs: JSON that drops or truncates options, masks in three notations, NULL reads in the option walkers, and a `get` that can't take its own keys
 
-**Status (2026-11-24, increment 11):**
+**Status (2026-11-24, increment 11; extended 2026-12-02, increment 24):**
 
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
+- **Increment 24** extends FL2, FL12, FL13 and FL17, each marked "Extended in increment 24", from the flower write-up
+  [iproute2-tc-flower-write.md](iproute2-tc-flower-write.md).
 - **Source:**
   - Line numbers are iproute2 **v7.2.0** (`880505966c17`, 2026-08-17): `tc/f_flower.c`, `tc/tc_util.c`,
     `tc/tc_filter.c`, `tc/m_action.c` and `lib/json_print.c`. That is the version the corpus was captured with.
@@ -86,6 +88,7 @@
   `print_uint(PRINT_JSON, "seid", NULL, seid)`, whose parameter is `unsigned int`. The value is cut to its low 32
   bits: seid `0x123456789` is `"seid":591751049` (`0x23456789`), and its mask `0xffffffffff` is
   `"seid":4294967295` (pw-022, pw-028). The text form has the whole value (FL18).
+  - **Extended in increment 24:** pfcp's write side: `pfcp_opts 1` sends no SEID, so the kernel keeps an all-ones SEID under the full default mask, which this printer then reads (W398, tcflowerwrite ec-168); `pfcp_opts 1:-1` sends an all-ones SEID (W397, ec-167). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 
 ## FL4, FL5, FL7, FL18, FL23. One output, several notations
 
@@ -158,10 +161,12 @@ tc cannot reproduce.
   unwritten too.
 - **FL12:** `flower_print_ct_label` does `str = RTA_DATA(mask_attr)` and reads `data_len` bytes of it, `data_len`
   being the key's length, without testing `mask_attr` or its length.
+  - **Extended in increment 24:** the write side sends a 0-byte mask for `ct_label 01/`, which the kernel zero-fills, so the filter matches every label (W381, tcflowerwrite ec-151). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **FL13:** `flower_print_ct_state` builds `out` with `sprintf(out + done, ...)` only for mask bits in its table.
   `SPRINT_BUF(out)` is never initialised, so a mask with none of those bits prints stack contents. The kernel's
   policy (`NLA_POLICY_MASK(NLA_U16, TCA_FLOWER_KEY_CT_FLAGS_MASK)`) admits only bits in tc's table today. A new
   ct flag in the kernel would reach this.
+  - **Extended in increment 24:** on the write side a `-` never clears a `+`: `ct_state +trk-trk` is +trk (W382, tcflowerwrite ec-152), and tc checks no combination, leaving it to the kernel's messages (K94, ng-055, ng-056). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **FL14:** `flower_print_matching_flags` returns unless the mask attribute is present and 4 bytes, then reads
   `rta_getattr_u32(attr)`, the key, with no check. `fl_dump_key_flags` always puts both (K1).
 
@@ -175,6 +180,7 @@ tc cannot reproduce.
   ETH_P_ALL, `TCA_FLOWER_KEY_ETH_TYPE`. Both go inside a TCA_OPTIONS nest whose header has no NLA_F_NESTED. The
   kernel's `tc_get_tfilter` never parses TCA_OPTIONS, so the bytes do nothing. They are pinned
   byte for byte by `TestBuildTcFlowerGet` (ip, all, 0x88b5, chain 3 and block 20).
+  - **Extended in increment 24:** the whole emission order: the loop's attributes in argv order, then FLAGS, KEY_FLAGS and ENC_FLAGS with their masks only when the mask is non-zero, and ETH_TYPE last unless the protocol is all; TCA_OPTIONS has no NLA_F_NESTED (W340, tcflowerwrite ec-108, ec-109). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **FL21:** `tc_filter_get` calls `q->parse_fopt(q, fhandle, argc, argv, &req.n)`. `flower_parse_opt` consumes
   its own copy of argc and argv, and the caller's are unchanged. The next check is `if (argc)`, so any word after the
   kind ends in `Garbage instead of arguments "ip_proto ...". Try "tc filter help".`, rc 255 (ng-004), with nothing
