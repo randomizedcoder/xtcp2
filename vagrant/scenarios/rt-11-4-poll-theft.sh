@@ -71,8 +71,23 @@ daemon_rss_kb() {
 # the catcher (rt-work-1/rt-work-2 are the "victims" whose coverage must not
 # slide). One line: multi-line payloads do not survive vm_exec_root's %q
 # layer (the mint() lesson); the tail keeps the scan bounded.
+#
+# Torn-read tolerant: the catcher is appended CONCURRENTLY (socat's cat >>),
+# so tail's snapshot can end on a half-written record — the 20261203T115318
+# matrix caught it (JSONDecodeError: Unterminated string → the 999 sentinel →
+# a false "premise WON" for rt-11-4). Only the LAST line of the snapshot can
+# be torn (the writer appends sequentially), so parse the complete prefix
+# ([:-1] drops exactly that one line of 50000) and retry once; a real lag is
+# always measured, never synthesized.
 victim_lag_s() { # victim_lag_s <id12> <id12>
-  vm_exec_root victim "tail -n 50000 /var/lib/xtcp2-catcher/records.jsonl | python3 -c \"import json,time,sys; ids={'$1','$2'}; last={}; [last.__setitem__(r['netns'], max(last.get(r['netns'],0), int(r.get('timestampNs','0')))) for r in (json.loads(l) for l in sys.stdin if l.strip()) if r.get('netns') in ids]; now=time.time_ns(); print(max([0]+[(now-t)//10**9 for t in last.values()]))\"" || echo 999
+  local py="tail -n 50000 /var/lib/xtcp2-catcher/records.jsonl | python3 -c \"import json,time,sys; lines=sys.stdin.readlines()[:-1]; ids={'$1','$2'}; last={}; [last.__setitem__(r['netns'], max(last.get(r['netns'],0), int(r.get('timestampNs','0')))) for r in (json.loads(l) for l in lines if l.strip()) if r.get('netns') in ids]; now=time.time_ns(); print(max([0]+[(now-t)//10**9 for t in last.values()]))\""
+  local out
+  out="$(vm_exec_root victim "$py")" || out=""
+  if ! printf '%s' "$out" | grep -qE '^[0-9]+$'; then
+    sleep 2 # a torn read or an ssh hiccup: one retry before the sentinel
+    out="$(vm_exec_root victim "$py")" || out=""
+  fi
+  echo "${out:-999}"
 }
 
 # victim_ids: the 12-char docker IDs the daemon uses as the work netns names.

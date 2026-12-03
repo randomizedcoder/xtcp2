@@ -65,6 +65,8 @@ let
   # Static client binaries the attacker VM and the co-tenant attacker container
   # run. The build-time linkage assertion is the whole point: these unpack on
   # stock Ubuntu, where a dynamic ELF would die on a missing /nix/store loader.
+  # busybox is the swiss army knife rt-5-3's blast-radius battery docker-cp's
+  # into the (shell-less, scratch) daemon container to exec probes there.
   attackerToolsBinaries = {
     inherit
       xtcp2client
@@ -76,6 +78,7 @@ let
       grpcstorm
       arppoison
       ;
+    busybox = pkgs.pkgsStatic.busybox; # static musl build; argv[0] must be busybox
   };
   attackerTools =
     pkgs.runCommand "xtcp2-redteam-attacker-tools.tar"
@@ -93,7 +96,9 @@ let
         for b in ${
           lib.concatStringsSep " " (lib.mapAttrsToList (_: drv: "${drv}/bin/*") attackerToolsBinaries)
         }; do
-          file "$b" | grep -q 'statically linked' || {
+          # -L follows symlinks: busybox's /bin is one real ELF plus one
+          # symlink per applet, and the applets must pass the check too.
+          file -L "$b" | grep -q 'statically linked' || {
             echo "redteam-attacker-tools: $b is not a static ELF — it would not run on the Ubuntu guests" >&2
             exit 1
           }
@@ -252,6 +257,8 @@ in
               redteam-rt-11-8
               redteam-rt-5-1
               redteam-rt-5-2
+              redteam-rt-5-3
+              redteam-rt-5-4
             )
             failed=0
             for s in "''${scenarios[@]}"; do
