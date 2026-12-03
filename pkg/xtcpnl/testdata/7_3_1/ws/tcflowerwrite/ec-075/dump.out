@@ -1,0 +1,8 @@
+filter protocol 802.1ad pref 1 flower chain 0 
+filter protocol 802.1ad pref 1 flower chain 0 handle 0x1 
+  vlan_id 1
+  vlan_ethtype 802.1ad
+  cvlan_id 2
+  cvlan_ethtype ip
+  eth_type ipv4
+  not_in_hw

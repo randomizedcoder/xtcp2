@@ -1,0 +1,2 @@
+filter add dev d0 ingress pref 1 protocol 802.1q handle 1 flower vlan_ethtype bogus
+filter add dev d0 ingress pref 2 protocol ip handle 1 flower action pass

@@ -1,0 +1,6 @@
+filter protocol ppp_ses pref 1 flower chain 0 
+filter protocol ppp_ses pref 1 flower chain 0 handle 0x1 
+  eth_type ipv6
+  pppoe_sid 65535
+  ppp_proto ipv6
+  not_in_hw

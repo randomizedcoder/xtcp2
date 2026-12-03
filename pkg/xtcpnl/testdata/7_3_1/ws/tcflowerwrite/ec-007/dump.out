@@ -1,0 +1,10 @@
+filter protocol ppp_ses pref 7 flower chain 0 
+filter protocol ppp_ses pref 7 flower chain 0 handle 0x1 
+  eth_type ipv4
+  pppoe_sid 1234
+  ppp_proto ip
+  not_in_hw
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

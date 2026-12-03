@@ -1,0 +1,7 @@
+filter protocol ip pref 1 flower chain 0 
+filter protocol ip pref 1 flower chain 0 handle 0x1 
+  eth_type ipv4
+  ct_state +trk+est
+  ct_zone 65535
+  ct_mark 4294967295
+  not_in_hw

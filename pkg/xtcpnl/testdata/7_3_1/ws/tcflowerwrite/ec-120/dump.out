@@ -1,0 +1,6 @@
+filter protocol ipv6 pref 1 flower chain 0 
+filter protocol ipv6 pref 1 flower chain 0 handle 0x1 
+  eth_type ipv6
+  ip_proto icmpv6
+  icmp_type 135
+  not_in_hw

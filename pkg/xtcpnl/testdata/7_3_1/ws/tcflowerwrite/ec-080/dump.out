@@ -1,0 +1,6 @@
+filter protocol mpls_mc pref 1 flower chain 0 
+filter protocol mpls_mc pref 1 flower chain 0 handle 0x1 
+  eth_type 8848
+  mpls_label 16
+  mpls_ttl 1
+  not_in_hw

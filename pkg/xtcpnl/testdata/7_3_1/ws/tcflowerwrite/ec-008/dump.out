@@ -1,0 +1,12 @@
+filter protocol mpls_uc pref 8 flower chain 0 
+filter protocol mpls_uc pref 8 flower chain 0 handle 0x1 
+  eth_type 8847
+  mpls_label 100
+  mpls_tc 3
+  mpls_bos 1
+  mpls_ttl 64
+  not_in_hw
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

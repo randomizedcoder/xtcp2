@@ -1,0 +1,5 @@
+filter protocol ip pref 1 flower chain 0 
+filter protocol ip pref 1 flower chain 0 handle 0x1 
+  dst_mac aa:47:fc:7f:00:00
+  eth_type ipv4
+  not_in_hw

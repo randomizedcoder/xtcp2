@@ -1,0 +1,1 @@
+Can't set "vlan_id" if ethertype isn't 802.1Q or 802.1AD and num_of_vlans is 0

@@ -1,0 +1,8 @@
+filter protocol 802.1Q pref 5 flower chain 0 
+filter protocol 802.1Q pref 5 flower chain 0 handle 0x1 
+  num_of_vlans 2
+  not_in_hw
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

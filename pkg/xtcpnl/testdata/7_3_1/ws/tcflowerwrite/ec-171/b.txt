@@ -1,0 +1,2 @@
+filter add dev d0 ingress pref 1 protocol ip handle 1 flower ip_proto tcp dst_port 10-20 ct_zone 2/3 ct_mark 1/0xff
+                                                 actions add action simple sdata x
