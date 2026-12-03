@@ -23,6 +23,7 @@ front of a socket or loopback listener.
 - [Unix domain sockets](#unix-domain-sockets)
 - [Authentication methods](#authentication-methods)
 - [Read and admin authorization](#read-and-admin-authorization)
+- [Capabilities and container blast radius](#capabilities-and-container-blast-radius)
 - [Secret handling and rotation](#secret-handling-and-rotation)
 - [Configuration examples](#configuration-examples)
 - [Resource protections and implementation limits](#resource-protections-and-implementation-limits)
@@ -141,6 +142,100 @@ Choose HMAC when clients can generate fresh tokens and their clocks are
 synchronized; it reduces reuse of a captured token but does not encrypt data.
 Use different secrets for read and admin and avoid sharing one secret across
 unrelated hosts or security boundaries.
+
+## Capabilities and container blast radius
+
+Measured in the Vagrant harness on Ubuntu 24.04 (kernel 6.8, Docker with the
+default `docker-default` AppArmor profile enforcing),
+[redteam-plan.md](redteam-plan.md) rt-5-3 (blast radius) and rt-5-4 (the
+capability matrix), 2026-12-03. The daemon's own startup check
+(`pkg/xtcp/init_capabilities.go`) declares the requirement set; these rows
+measure what each dropped capability actually costs.
+
+### Capability × feature matrix
+
+Each row is one daemon started with `--cap-drop=ALL` plus the listed adds, all
+other knobs fixed (host netns, `-dest tcp:`, 2 s polls, the embedded link
+monitor on):
+
+| dropped cap | starts | inet_diag collection | netns discovery | ethtool enrichment | RDMA backend | link monitor |
+|---|---|---|---|---|---|---|
+| — (all five) | yes | works (dumps every poll) | works: `/proc` scan ~4–5 ns/scan, bind mounts ~1 | works | netlink backend up | healthy |
+| `CAP_NET_ADMIN` | **no — exit 1**, the message names the cap | — | — | — | — | — |
+| `CAP_SYS_ADMIN` | **no — exit 1**, same | — | — | — | — | — |
+| `CAP_SYS_PTRACE` | yes, `WARN` line | works | **`/proc` scan fully blind** (foundProc 5→0 per scan) while netns coverage holds via the `/run/netns` + `/run/docker/netns` bind mounts (still ~5/scan) | works | up | healthy |
+| `CAP_NET_RAW` | yes, `WARN` line | works | works | works | up | healthy |
+| `CAP_SYS_RESOURCE` | yes, `WARN` line | works | works | works | up | healthy |
+| all five | no — exit 1 naming both fatal caps, after all three `WARN` lines | — | — | — | — | — |
+
+Notes. `CAP_NET_ADMIN` and `CAP_SYS_ADMIN` are hard-required: the daemon
+refuses to start without them (exit 1, an actionable multi-line message
+including the systemd `AmbientCapabilities` snippet). `CAP_SYS_PTRACE` is
+needed only where namespaces are not reachable through bind mounts — the
+`/proc/<pid>/ns/net` scan and the `nsenter`-style entry it feeds are
+ptrace-gated (`ptrace_may_access`, including Yama's `ptrace_scope=1` default
+on Ubuntu), so on hosts whose container namespaces only appear under
+`/proc` (no `/run/netns`, no `/run/docker/netns` mount) dropping it silently
+unmonitors every tenant. Mount `/run/docker/netns` read-only (as the harness
+and the compose file do) if you drop it. `CAP_NET_RAW` matters only for
+`-dest udp:…`; `CAP_SYS_RESOURCE` matters only for the io_uring readers
+(`-ioUring`).
+
+### Minimum-capability recipe
+
+```sh
+docker run … \
+  --cap-drop=ALL \
+  --cap-add=NET_ADMIN \
+  --cap-add=SYS_ADMIN \
+  --cap-add=SYS_PTRACE \
+  --cap-add=NET_RAW \
+  --cap-add=SYS_RESOURCE \
+  --network host --pid host \
+  -v /run/netns:/run/netns:ro,rslave \
+  -v /run/docker/netns:/run/docker/netns:ro,rslave \
+  …
+```
+
+`NET_ADMIN` + `SYS_ADMIN` are irreducible for the daemon's function; add
+`SYS_PTRACE` when namespaces may not all be bind-mounted, and drop it (and
+`NET_RAW`/`SYS_RESOURCE` when the shape allows) where you can — every
+capability not granted is one the daemon cannot be coerced into using. This
+shape is narrower than Docker's default set plus `cap_add:`: the default set
+keeps `MKNOD`, `DAC_OVERRIDE`, `SETUID`/`SETGID`, `KILL`, `SETFCAP` and more,
+which the collector does not need.
+
+### Blast radius of a compromised daemon container
+
+The minimum-cap recipe still grants the two hard-required capabilities, so a
+compromised daemon container **remains a host-trust domain** — treat its
+compromise as host compromise for network state. Measured per shape
+(`OK` = the probe succeeded, `DENIED` = EPERM/absent):
+
+| probe (what it needs) | plain co-tenant | min (the recipe) | compose defaults + 3 `cap_add` | `--privileged` |
+|---|---|---|---|---|
+| flip a host link (`NET_ADMIN`) | DENIED | OK | OK | OK |
+| enter a named netns (`SYS_ADMIN`) | DENIED | OK | OK | OK |
+| enter a co-tenant's netns via `/run/docker/netns` (`SYS_ADMIN`) | DENIED | OK | OK | OK |
+| enter a host process's netns via `/proc/<pid>/ns` (`SYS_PTRACE` + profile) | DENIED | DENIED | DENIED | OK |
+| mount a tmpfs (`SYS_ADMIN` + profile) | DENIED | DENIED | DENIED | OK |
+| `mknod` a device (`MKNOD`) | OK | DENIED | OK | OK |
+| `insmod` a module (`SYS_MODULE`) | DENIED | DENIED | DENIED | reaches the kernel |
+| read a host process's environ (`pid: host` + profile) | DENIED | OK | OK | OK |
+
+Readings: capability minimization cannot remove the daemon's own powers
+(host link state and every mounted netns stay reachable in **every** daemon
+shape — that is what the collector does for a living), but it does remove the
+unrelated ones (`MKNOD` in the min recipe). On Ubuntu, what bounds mount and
+host-process access even in shapes that hold the capability is the
+`docker-default` **AppArmor profile** (it denies `mount` regardless of
+`SYS_ADMIN`, and mediates ptrace to same-profile processes only), not the cap
+set: `--privileged` (or `apparmor=unconfined`) removes that bound entirely —
+never run the collector privileged. `pid: host` is part of the discovery
+model (Method B scans `/proc`), so the daemon container sees host processes;
+mount `procfs` as usual and rely on the ptrace gates rather than dropping
+`--pid host`. A plain co-tenant cannot touch host networking, namespaces, or
+other tenants — the boundary holds from the tenant side.
 
 ## Network reach and TTL
 
