@@ -1,0 +1,2 @@
+filter add dev d0 ingress pref 1 protocol ip handle 1 flower dst_ip 1.2.3.400
+filter add dev d0 ingress pref 2 protocol ip handle 1 flower action pass

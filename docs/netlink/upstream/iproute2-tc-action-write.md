@@ -1,9 +1,13 @@
 # iproute2 tc action writes: parsers that hand unknown words to the next action, a copy that sends the environment, and "0 means unset"
 
-**Status (2026-11-30, increment 22, tasks 22C, 22W, 22B and 22L):**
+**Status (2026-11-30, increment 22, tasks 22C, 22W, 22B and 22L; extended 2026-12-02, increment 24):**
 
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
+- **Increment 24** extends W170, W171, W172, W185 (the batches section), W189, W191, W195, W206, W227, W232, W245, W246, W248,
+  W250, W251, W256, W257, W259, W261, W262, W265, W279, W280, W281, W285–W287, W290, W291, W293, W297, W307, W320
+  and K69, each marked "Extended in increment 24", from the flower write-up
+  [iproute2-tc-flower-write.md](iproute2-tc-flower-write.md).
 - **Scope:**
   - The write paths of `tc/m_action.c`: tc_action_modify, tc_action_gd(RTM_DELACTION), tc_act_list_or_flush(RTM_DELACTION)
     and do_action's dispatch.
@@ -23,8 +27,10 @@
     `gh api …/compare/v7.2.0...<sha>` (all are ahead of v7.2.0).
     - **No commit after v7.2.0:** the twelve m_*.c, tc_util.c, tc_core.c, tc.c, q_tbf.c and utils_math.c. Every
       lead in those files is open at HEAD.
-    - **tc/m_action.c, c4d6334c55aa (2026-11-30, after v7.3.0) "tc: actions: fail list and flush of an unknown action
-      kind":** found by 23B's re-check at 3f4b36e5b10a. It sets ret to -1 on tc_act_list_or_flush's two `bad action`
+    - **tc/m_action.c, 55c024f3475a (2026-11-30, after v7.3.0) "tc: actions: fail list and flush of an unknown action
+      kind":** found by 23B's re-check at 3f4b36e5b10a as c4d6334c55aa. The mirror's main was rewritten after that:
+      24B's re-check (d7e038f99479, 2026-12-02) finds the same change as 55c024f3475a, and c4d6334c55aa has diverged
+      from main. It sets ret to -1 on tc_act_list_or_flush's two `bad action`
       paths, which fixes W182: at HEAD, `flush action nosuch` exits non-zero. No other lead in m_action.c changes.
     - **lib/ll_addr.c, 5faf18f672c1 (2026-08-23) "lib: fix warning from ll_addr_a2n":** this fixes part of W172. At
       HEAD, eight groups and trailing garbage (`00:11:zz`, `00:11:`) are refused, and the error names the whole
@@ -119,7 +125,7 @@ stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's parti
 | W179 | m_action.c:629-682 | a delete has no 32-action bound: 33 deletes are sent, the kernel deletes 32 and silently keeps the 33rd (K8), rc 0 | ec-231 | confirmed (readback: index 33 is left); request bytes (22W) | copies it |
 | W180 | m_action.c:805-830 | `flush … since N` sends TIME_DELTA, rc 0 | ec-237 | request bytes (22W) | copies it |
 | W181 | m_action.c:901-913 | `actions flush foo gact` flushes gact: the word after flush is skipped unread | ec-238 | confirmed | copies it |
-| W182 | m_action.c:792-798,855-857 | `flush action nosuch` prints `bad action nosuch`, rc 0 | ec-239 | confirmed; fixed at HEAD (c4d6334c55aa) | copies it |
+| W182 | m_action.c:792-798,855-857 | `flush action nosuch` prints `bad action nosuch`, rc 0 | ec-239 | confirmed; fixed at HEAD (55c024f3475a) | copies it |
 | W183 | m_action.c:321-337 | `skip_sw skip_hw` are both sent: EINVAL, no extack (K69) | ng-077 | confirmed | copies it |
 | W184 | m_police.c:85-110; tc_util.c:264-275 | `burst 10x` prints `argument "10x" is wrong: buffer`; `burst 10k/x` prints `"10k"` | ng-009, ng-010 | confirmed | copies it |
 | W185 | m_police.c and four other invarg/duparg paths | exit(-1) ends a `-force` batch: line 2 never runs, rc 255 | ng-092 (ng-094 is the -1 return that carries on, rc 1) | confirmed | copies it |
@@ -181,7 +187,7 @@ stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's parti
 - **W181:** tc_act_list_or_flush is called with argv advanced by two (m_action.c:911-912), so `flush foo gact` flushes
   gact.
 - **W182:** `flush action nosuch` prints `bad action nosuch` and returns 0, so the rc is 0.
-  - **At HEAD** (c4d6334c55aa, 2026-11-30, after v7.3.0): both `bad action` paths set ret to -1, so `ls` and `flush`
+  - **At HEAD** (55c024f3475a, first seen as c4d6334c55aa before main was rewritten; 2026-11-30, after v7.3.0): both `bad action` paths set ret to -1, so `ls` and `flush`
     of an unknown kind now fail. gotc copies v7.2.0, the version the corpus was captured with.
 - **W183:** `skip_sw skip_hw` are both sent; act_api.c:171-176's validity check fails with EINVAL and no extack (K69).
   - **Extended in increment 23:** cls_bpf: `skip_hw skip_sw` is EINVAL with no extack, and skip_sw on dummy is EOPNOTSUPP (W320, tcact2write ng-150, ng-151). See [increment 23](#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
@@ -231,6 +237,7 @@ stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's parti
   - **Other forms:** `foo/pass` returns -1 with no message of its own. `jump 1/pass` is `Invalid "jump count" (1/pass)`.
 - **W170:** `p 2mbit` is peakrate, and `o` is `ok` (readback `action pass`).
   - **Extended in increment 23:** the six increment-23 kinds collide the same way: pedit's `r` is retain, a bare `p` is pedit, `a` is at and `u` u32 (W225–W227, W237); tunnel_key's `s`, `d`, `t`, `c`, `n` and `e` (W255); ife's `d`, `e`, `t`, `s`, `a` and `u` (W270); ct's `c`, `co`, `h` and `helpe` (W292); gate's `c`, `p` and `h` (W302); bpf's mode words and the bpf filter's `s` and `f` (W314, W318). See [increment 23](#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
+  - **Extended in increment 24:** flower's keyword chain captures common prefixes the same way: `i`, `ip` and `ip_` are ip_flags (W321, tcflowerwrite ng-001), `skip` is skip_hw (W322, ec-098), `t` is tcp_flags (W323, ec-116), `a` is arp_tip (W324, ng-002), `d` and `dst` are dst_mac (W325, ec-069), and `c`, `co`, `ct`, `v`, `e` and `g` win too (W326, ec-099–ec-103, ec-117). Inside `mpls lse`, `t` is tc (W400, ng-078). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W184:** get_size_and_cell writes a NUL over the `/` before invarg prints, so `burst 10k/x` names `"10k"`.
   - The slash is put back only once CELL parses as an integer. A CELL that isn't a power of 2 (`10k/3`), or a SIZE past
     u32, prints the whole word.
@@ -266,6 +273,7 @@ stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's parti
 
 - **W171:** `id 010` is 8 (readback `push id 8`). `id 4095` reaches the kernel: ERANGE with no extack (K68).
   - **Extended in increment 23:** pedit's offmask is base 16 with no `0x` and at and shift base 0 (W217); its offset is signed base 0 (W235); gate's interval, priority, flags, ipv and maxoctets are base 0 (W296). See [increment 23](#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
+  - **Extended in increment 24:** flower's bases are as mixed: spi, tcp_flags, the geneve, gtp and pfcp fields and the tos mask are hex; ct_zone, ct_mark, masked ports, vxlan and erspan are base 0; the rest base 10. The usage's NOTE names only CLASSID and IP-PROTO as hex (W357, tcflowerwrite ng-031). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W172:** ll_addr_a2n zero-fills a short MAC, takes a dotted quad as bytes, and stops at six groups.
   `zz:00:…` prints `"zz" is invalid lladdr.` then `argument "zz" is wrong: dst_mac is invalid`: both are cut at the
   first `:`.
@@ -275,6 +283,7 @@ stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's parti
     stderr would change.
   - **gotc:** `llAddrA2N` copies v7.2.0, the version the corpus was captured with.
   - **Extended in increment 23:** pedit's `eth src/dst` goes through ll_addr_a2n too, but pedit wants exactly six groups, so a short MAC and a dotted quad fail with no message (W232, tcact2write ng-019, ng-020). At HEAD (5faf18f672c1) trailing junk and seven groups are refused with a message and the colons are no longer written. See [increment 23](#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
+  - **Extended in increment 24:** flower takes ll_addr_a2n's length unchecked: `dst_mac aa` sends `aa` and five uninitialised stack bytes, which differed between two runs, and `dst_mac 1.2.3.4` four bytes and two stack bytes (W370, tcflowerwrite ec-066–ec-068). Still present at HEAD; gotc refuses it by name. See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W173:** with `index` first, csum's loop never sees an UPDATE word. The kernel stores flags 0, and tc prints them
   as `csum (?empty)`.
 - **W174:**
@@ -319,10 +328,12 @@ stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's parti
   - **gotc:** sends what tc reads from argv or the line buffer (TestArgMem), zeros past them, and the replay masks those
     bytes.
   - **Extended in increment 23:** the same persistence for argv NULs: pedit's MAC colons (W232), tunnel_key's strtok_r (W265) and ct's `/` for mark and label (W291) each show up in a later line's `simple sdata` (tcact2write ec-255, ec-256, ec-257). See [increment 23](#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
+  - **Extended in increment 24:** flower leaves NULs in argv that persist in a batch line: the port `-`; the `/` of ct_zone, ct_mark, ct_label, masked ports, vxlan, erspan, gtp, pfcp and the flags; geneve's `,`; the MAC `:`. Line 2's simple sdata shows each (W406, tcflowerwrite ec-171–ec-174). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W190:** simple reads `index` and then stops; `drop` after it is a gact action.
 - **W191:** a bare kind word hits NEXT_ARG first, so the user sees `Command line is not complete. Try option "help"`
   rather than the kind's explain text.
   - **Extended in increment 23:** tunnel_key (W254), ife (W269), ct's `nat` (W277), gate's sched-entry (W300) and bpf (W313) print `Command line is not complete` for a bare word too. See [increment 23](#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
+  - **Extended in increment 24:** flower's mpls messages lack context the same way: `mpls lse depth` at the end of the line is `Command line is not complete`, rc 255, and a bad field is `Illegal "tc"` with no mention of mpls (W401, tcflowerwrite ng-079; W400, ng-078). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W192:** `nat ingress 10.0.0.0/33 1.1.1.1` prints `Illegal nat construct (ingress)` then nat's usage.
 - **W193:** parse_nat_args ORs the egress flag into sel.flags and overwrites the addresses, so the second `nat`'s
   addresses are kept under the first's direction: readback `egress 11.0.0.0/8 3.0.0.0`.
@@ -331,6 +342,7 @@ stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's parti
 - **W195:** get_addr_ipv4's inet_aton accepts `010` (octal) and `10.1`. get_prefix accepts `/0x10` and a dotted
   netmask.
   - **Extended in increment 23:** pedit's `ip src` takes legacy IPv4 and any/all/default as 0.0.0.0 (W233). See [increment 23](#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
+  - **Extended in increment 24:** flower's addresses go through get_prefix: `dst_ip 010.0.0.1` is 8.0.0.1 and `dst_ip 10.1` is 10.1.0.0 (W363, tcflowerwrite ec-136, ec-137). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W213:** with no sdata no DEF_DATA is sent, and act_simple.c:127-133 refuses with EINVAL, no extack.
 
 ## connmark, ctinfo, sample: W208–W212, W214, W215
@@ -387,6 +399,7 @@ stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's parti
   - **Extended in increment 23:** ife's `use mark 0` sends nothing (W271); gate's priority -1 and zero flags or times are not sent, so replace can't reset them (W299). See [increment 23](#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
 - **W205 and W206:** `ind` is compared with strcmp, so it isn't `index`, and the action word is never found. `t` is
   matches()' prefix of `tc`.
+  - **Extended in increment 24:** flower's `mpls lse` has the same prefixes: `t` is tc, `l` label, `d` depth and `b` bos, so `t 64` is `Illegal "tc"` (W400, tcflowerwrite ng-078). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 
 ## Batches: W185, W201
 
@@ -397,6 +410,7 @@ stderr and rc as tc. Every lead is open at iproute2 HEAD apart from W172's parti
   `nat src foo` usage (W278), gate's invarg and help (W301) and get_addr's exit(1) (W250, tcact2write ng-159) end
   a `-force` batch the same way; ct's -1 return carries on. See
   [increment 23](#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
+- **Extended in increment 24:** flower's exits end a `-force` batch the same way: get_prefix's exit(1) (W403, tcflowerwrite ng-085) and invarg's exit(-1) (W375, ng-086), while a -1 return carries on to line 2 (ng-087); `mpls lse`'s missarg `"depth" is required` (W399, ng-077) exits too. See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 
 ## K63–K76. Kernel notes
 
@@ -410,7 +424,7 @@ Each note is cited to linux v7.4-rc4 and observed on 7.3.1.
 | K66 | act_api.c:269-273; act_police.c:411-436 | every software-only police whose conform or exceed is reclassify (the default) gets `Warning: act_api: Failed to setup tc actions for offload.`: the offload translation is tried with no device to offload to, and the generic message overwrites act_police.c:424's specific `Offload not supported when conform/exceed action is "reclassify"` | every police row with the default action (ec-001 …) |
 | K67 | act_api.c:84-90; act_police.c:136-141 | a standalone action can't goto a chain (`can't goto NULL proto/chain`); police's RESULT can't either (`goto chain not allowed on fallback`) | ng-006, ng-012 |
 | K68 | act_vlan.c:165-172 | a push vid ≥ 4095 is ERANGE with no extack | ng-034 |
-| K69 | act_api.c:171-176,1452-1458; 280-281,1582-1584 | SKIP_SW with SKIP_HW is EINVAL with no extack; SKIP_SW alone on a standalone action is EINVAL with no extack when nothing took it into hardware | ng-077, ng-078 |
+| K69 | act_api.c:171-176,1452-1458; 280-281,1582-1584 | SKIP_SW with SKIP_HW is EINVAL with no extack; SKIP_SW alone on a standalone action is EINVAL with no extack when nothing took it into hardware. *Extended in increment 24:* flower's `skip_sw skip_hw` and skip_sw alone on a dummy (K107; tcflowerwrite ng-025, ng-026). | ng-077, ng-078 |
 | K70 | act_api.c:1770-1774 | a delete or get with no INDEX is `Invalid TC action index value` (EINVAL); a missing index is `TC action with specified index not found` (ENOENT) | ng-085, ng-086 |
 | K71 | act_api.c:1516-1519 | 33 actions in a standalone add are refused as `Only 32 actions supported per filter`: the message says filter for a request with no filter | ng-083 |
 | K72 | act_simple.c:127-133 | no DEF_DATA is EINVAL with no extack; DEF_DATA is kept only up to its first NUL, so W189's trailing bytes are dropped | ng-049, ec-178 |
@@ -474,10 +488,13 @@ These are for the user's review. [bug-classes.md](bug-classes.md) is unchanged.
     and no colon is written, so ec-255's second line would carry no NULs. A short MAC (`aa`, ng-019) and a dotted
     quad (ng-020) still return 1 and 4, and pedit still fails them with no message. W172 is the same change.
   - **lib/libnetlink.c:** the receive path (sender checks, `NLMSG_OK` walking, the remnant check) and the opening
-    seq changed; addattr_l, addraw_l and addattr_nest did not, so W248, W293 and W307 stand at HEAD.
+    seq changed; addattr_l, addraw_l and addattr_nest did not, so W248, W293 and W307 stand at HEAD. 24B's re-check
+    (d7e038f99479) finds cf4eec518462, which zeroes addattr_l's alignment padding; its bound check is unchanged, so
+    they still stand.
   - **lib/utils.c:** getcmdline's error paths and resolve_address's cache (see increment 22's check); get_addr,
     get_integer, get_u32 and get_size are unchanged, so W250, W279 and W295 stand.
-  - **tc/m_action.c:** c4d6334c55aa fixes increment 22's W182 (see its entry); no increment-23 lead changes.
+  - **tc/m_action.c:** 55c024f3475a (c4d6334c55aa before main was rewritten) fixes increment 22's W182 (see its
+    entry); no increment-23 lead changes.
   - **Kernel:** torvalds/linux at 19cc08c1a6a6 (2026-11-30) has no commit after v7.4-rc4 (2026-11-22) in
     act_pedit.c, act_tunnel_key.c, act_ife.c, net/ife/ife.c, act_ct.c, act_gate.c, act_bpf.c, cls_bpf.c, act_api.c,
     act_meta_mark.c or tc_pedit.h, so K77–K89 stand at HEAD.
@@ -679,6 +696,7 @@ includes 23W's replay and 23B's HEAD check.
     - ec-097: `tc actions add action pedit munge offset 12 u1 set 1 index 1` → rc 0; stderr `Warning: act_pedit: Unsupported pedit command offload.` (sent and accepted)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's ip_proto mixes names and hex the same way: `t` is tcp, but `a` and `e` are 0x0a and 0x0e, and `ip_proto 17` is 0x17 (W328, W329; tcflowerwrite ec-113–ec-115, ng-007). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W228** (m_pedit.c:33-41): the usage contradicts the parser: `munge [ex]` (ex goes before munge), retain listed as a CMD, eth missing, icmp listed
   - **Trigger and outcome:**
     - ng-013: `tc actions add action pedit help` → rc 255; stderr `Usage: ... pedit munge [ex] <MUNGE> [CONTROL]`; `Where: MUNGE := <RAW>|<LAYERED>`; `\t<RAW>:= <OFFSETC>[ATC]<CMD>` (tc fails it; no kernel refusal)
@@ -710,6 +728,7 @@ includes 23W's replay and 23B's HEAD check.
     - also ng-021, ng-022
   - **gotc:** copies (23W).
   - **Status:** confirmed; partly fixed at HEAD (5faf18f672c1).
+  - **Extended in increment 24:** flower's MACs go through the same ll_addr_a2n: seven groups and trailing junk are accepted at v7.2.0 and sent as the first six bytes (W374, tcflowerwrite ec-064, ec-065), and the colon NULs persist in a batch line (W406, ec-173). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W233** (m_pedit.c:298-301): `ip src` drops a prefix length (`10.0.0.1/8`), takes legacy IPv4 (`010.1` is 8.1.0.0) and any/all/default as 0.0.0.0
   - **Trigger and outcome:**
     - ec-099: `tc actions add action pedit munge ip src set 10.0.0.1/8 index 1` → rc 0; stderr `Warning: act_pedit: Unsupported pedit command offload.` (sent and accepted)
@@ -785,12 +804,14 @@ includes 23W's replay and 23B's HEAD check.
     - ng-034: `tc actions add action pedit munge ip ttl set 1 foo index 1` → rc 255; stderr `Bad action type foo`; `Usage: ... gact <ACTION> [RAND] [INDEX]`; `Where: \tACTION := reclassify | drop | continue | pass | pipe |` (tc fails it; no kernel refusal)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower: a key after `action` is the next action kind (W339, tcflowerwrite ng-019). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W246** (m_pedit.c:52,653; NEXT_ARG sites): `help` and every NEXT_ARG site exit(-1); a bare `ip src` returns -1 (argc < 2)
   - **Trigger and outcome:**
     - ng-035: `tc actions add action pedit munge ip src` → rc 255; stderr `bad pedit parsing`; `Bad pedit construct (ip)`; `Usage: ... pedit munge [ex] <MUNGE> [CONTROL]` (tc fails it; no kernel refusal)
     - ng-036: `tc actions add action pedit munge ip src set` → rc 255; stderr `Command line is not complete. Try option "help"` (tc fails it; no kernel refusal)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's NEXT_ARG sites and `mpls lse`'s missarg (`"depth" is required`) exit(-1) (W399, W405; tcflowerwrite ng-077, ng-079); flower's own `help` returns -1 instead (ng-031, rc 1). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W247** (m_pedit.c:686): index is base 10: `index 0x5` prints `Pedit: Illegal "index"`
   - **Trigger and outcome:**
     - ng-037: `tc actions add action pedit munge ip ttl set 1 index 0x5` → rc 255; stderr `Pedit: Illegal "index"`; `bad action parsing`; `parse_action: bad value (8:pedit)!` (tc fails it; no kernel refusal)
@@ -802,6 +823,7 @@ includes 23W's replay and 23B's HEAD check.
     - ng-157: `tc actions add action pedit ex munge offset 0 u32 set 1 munge offset 0 u32 set 1 munge offset 0 u32 set 1 munge offset 0 u32 set 1 munge offset 0 u32 set 1 munge offset 0 u32 set 1 munge offset 0 u32 set 1 munge offset 0 u32 set 1 munge off … (9686 bytes)` → rc 255; stderr `addattr_l ERROR: message exceeded bound of 16384`; `Error: act_pedit: Not enough extended keys to parse.`; `We have an error talking to the kernel` (sent; the kernel refuses)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower ignores addattr's result inside its loop: pedit actions past 16384 in a flower filter print `addattr_l ERROR` and drop the key, but parse_done's addattr32s then fail and return -1, so nothing is sent (W341, tcflowerwrite ng-020). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W249** (m_pedit.c:153-165): an ex `add` on ip6 or eth sends independent 32- and 16-bit ADD keys, with no carry between them
   - **Trigger and outcome:**
     - ec-110: `tc actions add action pedit ex munge ip6 src add ::1 index 1` → rc 0; stderr empty (sent and accepted)
@@ -817,11 +839,13 @@ includes 23W's replay and 23B's HEAD check.
     - ng-159: `tc -force -batch b.txt with b.txt: actions add action tunnel_key set src_ip bogus dst_ip 10.0.0.2 id 1 index 1 / actions add action gact pass index 2` → rc 1; stderr `Error: any valid address is expected rather than "bogus".` (ack-then-fail)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's addresses are get_prefix's message and exit(1), which ends a `-force` batch: `dst_ip 1.2.3.400` (W403, tcflowerwrite ng-081, ng-085). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W251** (m_tunnel_key.c:49-50; utils.c:578): `src_ip any` (or default) is AF_UNSPEC with bytelen 0: a 0-byte IPV6_SRC, ERANGE with `Failed to parse nested tunnel key attributes` (K81)
   - **Trigger and outcome:**
     - ng-046: `tc actions add action tunnel_key set src_ip any dst_ip 10.0.0.2 id 1 index 1` → rc 255; stderr `Error: Failed to parse nested tunnel key attributes.`; `We have an error talking to the kernel` (sent; the kernel refuses)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's `dst_ip any` sends a 0-byte IPV4_DST and mask, and `enc_dst_ip any` a 0-byte ENC_IPV6_DST: ERANGE with no extack (W368, tcflowerwrite ng-038, ng-039). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W252** (m_tunnel_key.c:49): a v4 src with a v6 dst is sent; the kernel refuses `Missing either ipv4 or ipv6 src and dst`
   - **Trigger and outcome:**
     - ng-047: `tc actions add action tunnel_key set src_ip 10.0.0.1 dst_ip 2001:db8::2 id 1 index 1` → rc 255; stderr `Error: Missing either ipv4 or ipv6 src and dst.`; `We have an error talking to the kernel` (sent; the kernel refuses)
@@ -849,11 +873,13 @@ includes 23W's replay and 23B's HEAD check.
     - ng-052: `tc actions add action tunnel_key set src_ip 10.0.0.1 dst_ip 10.0.0.2 id 7 index 0x1` → rc 255; stderr `tunnel_key: Illegal "index"`; `bad action parsing`; `parse_action: bad value (10:tunnel_key)!` (tc fails it; no kernel refusal)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's enc_key_id and l2tpv3_sid are base 10 too (`enc_key_id 0x64` is `Illegal "enc_key_id"`), an icmp mask is base 10, and enc_dst_port takes no mask (W369, tcflowerwrite ng-040–ng-044). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W257** (m_tunnel_key.c:303-305): tos and ttl are tried in base 10, then base 16: `tos 1a` is 26, but `ttl 010` is 10
   - **Trigger and outcome:**
     - ec-127: `tc actions add action tunnel_key set src_ip 10.0.0.1 dst_ip 10.0.0.2 id 7 tos 1a ttl 010 index 1` → rc 0; stderr empty (sent and accepted)
   - **gotc:** copies (23W).
   - **Status:** confirmed (request bytes held by the 23W replay).
+  - **Extended in increment 24:** flower's ip_tos, ip_ttl, enc_tos and enc_ttl are the same base 10 then base 16, with a hex mask: `ip_tos 16/16` is 0x10/0x16 and `1a` is 26 (W358, tcflowerwrite ec-127, ec-128). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W258** (m_tunnel_key.c:150-190): geneve's strtok_r merges empty fields, so `0102::01020304` shifts DATA into TYPE and fails; a missing DATA is refused by the kernel (`Missing tunnel key geneve option class, type or data`)
   - **Trigger and outcome:**
     - ng-053: `tc actions add action tunnel_key set src_ip 10.0.0.1 dst_ip 10.0.0.2 id 7 geneve_opts 0102::01020304 index 1` → rc 255; stderr `Illegal "geneve_opts"`; `bad action parsing`; `parse_action: bad value (12:tunnel_key)!` (tc fails it; no kernel refusal)
@@ -867,6 +893,7 @@ includes 23W's replay and 23B's HEAD check.
     - ng-056: `tc actions add action tunnel_key set src_ip 10.0.0.1 dst_ip 10.0.0.2 id 7 geneve_opts 0102:80:0011223 index 1` → rc 255; stderr `Error: Tunnel key geneve option data is less than 4 bytes long.`; `We have an error talking to the kernel` (sent; the kernel refuses)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's geneve DATA is the same len/2 hex2mem: a 9-nibble DATA drops the last (W388, tcflowerwrite ec-156), and 3 bytes is the kernel's `less than 4 bytes long` (ng-065). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W260** (m_tunnel_key.c:204-213): `geneve_opts ''` sends an empty ENC_OPTS: `Empty list of tunnel options`
   - **Trigger and outcome:**
     - ng-058: `tc actions add action tunnel_key set src_ip 10.0.0.1 dst_ip 10.0.0.2 id 7 geneve_opts '' index 1` → rc 255; stderr `Error: Empty list of tunnel options.`; `We have an error talking to the kernel` (sent; the kernel refuses)
@@ -877,11 +904,13 @@ includes 23W's replay and 23B's HEAD check.
     - ng-057: `tc actions add action tunnel_key set src_ip 10.0.0.1 dst_ip 10.0.0.2 id 7 erspan_opts 2::1:16 index 1` → rc 255; stderr `Error: Missing tunnel key erspan option dir or hwid.`; `We have an error talking to the kernel` (sent; the kernel refuses)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's erspan fields are base 0 and unchecked, the kernel truncating dir and hwid to their bitfields (W393, tcflowerwrite ec-164, ng-069). flower splits with strsep, not strtok_r, so an empty field is skipped and still counted. See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W262** (m_tunnel_key.c:391-405): two option kinds send two ENC_OPTS nests; the kernel accepts it and keeps the last
   - **Trigger and outcome:**
     - ec-129: `tc actions add action tunnel_key set src_ip 10.0.0.1 dst_ip 10.0.0.2 id 7 geneve_opts 0102:80:00880022 vxlan_opts 4660 index 1` → rc 0; stderr empty (sent and accepted)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower likewise: `geneve_opts … vxlan_opts 5` sends two ENC_OPTS pairs and the readback shows the last (W350, tcflowerwrite ec-158). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W263** (m_tunnel_key.c:439): NO_CSUM is always sent, even for unset; unset also sends the addresses, which the kernel accepts
   - **Trigger and outcome:**
     - ec-130: `tc actions add action tunnel_key unset src_ip 10.0.0.1 dst_ip 10.0.0.2 nocsum index 1` → rc 0; stderr empty (sent and accepted)
@@ -897,6 +926,7 @@ includes 23W's replay and 23B's HEAD check.
     - ec-256: `tc -batch b.txt with b.txt: actions add action tunnel_key geneve_opts 0102:80:00880022,0103:81:00a000b0 set src_ip 10.0.0.1 dst_ip 10.0.0.2 id 1 index 1 / actions add action simple sdata x` → rc 0; stderr empty (sent and accepted)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's option NULs persist the same way: geneve's `,` and the `/` of vxlan, erspan, gtp, pfcp and the flags (W406, tcflowerwrite ec-172, ec-174). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W266** (m_tunnel_key.c:18-31,321-339): the usage omits tos, ttl, index and CONTROL; a second set/unset prints `unexpected "set" - action already specified`
   - **Trigger and outcome:**
     - ng-059: `tc actions add action tunnel_key set set src_ip 10.0.0.1 dst_ip 10.0.0.2 index 1` → rc 255; stderr `unexpected "set" - action already specified`; `Usage: tunnel_key unset`; `       tunnel_key set <TUNNEL_KEY>` (tc fails it; no kernel refusal)
@@ -979,18 +1009,21 @@ includes 23W's replay and 23B's HEAD check.
     - ng-081: `tc actions add action ct commit nat src addr 10.0.0.1-2001:db8::1 index 1` → rc 1; stderr `Error: inet address is expected rather than "2001:db8::1".` (tc fails it; no kernel refusal)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's addresses take get_prefix's message and exit(1) the same way (W403, tcflowerwrite ng-081, ng-082). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W280** (m_ct.c:37-76): SPRINT_BUF(64) with strncpy 63: a 63-byte range is left unterminated and parsed past buffer[63]. On the workbench the next stack byte was NUL in every run, so the full range was sent; gotc refuses it by name
   - **Trigger and outcome:**
     - ec-167: `tc actions add action ct commit nat src addr 2001:0db8:0000:0000:0000:0000:0000:0001-2001:0db8:0000:0000::9 index 1` → rc 0; stderr empty (sent and accepted)
     - ec-168: `tc actions add action ct commit nat src addr 2001:0db8:0000:0000:0000:0000:0000:0001-2001:0db8:0000:0000::09 index 1` → rc 0; stderr empty (sent and accepted)
   - **gotc:** refuses by name (23W): `ct nat argument of N bytes: tc reads past its unterminated 63-byte copy (W280)`.
   - **Status:** confirmed (stack byte NUL in 3 runs).
+  - **Extended in increment 24:** flower: a MAC shorter than six bytes sends uninitialised stack bytes (W370, tcflowerwrite ec-066–ec-068), which gotc refuses by name like this read. See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W281** (m_ct.c:53-64): `addr any` sends a 0-byte IPV6_MIN/MAX: ERANGE `binary attribute size out of range` (K82); with no second address, MAX repeats MIN
   - **Trigger and outcome:**
     - ec-169: `tc actions add action ct commit nat src addr 10.0.0.1 index 1` → rc 0; stderr empty (sent and accepted)
     - ng-082: `tc actions add action ct commit nat src addr any index 1` → rc 255; stderr `Error: binary attribute size out of range.`; `We have an error talking to the kernel` (sent; the kernel refuses)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's `dst_ip any` and `enc_dst_ip any` send 0-byte addresses the same way (W368, tcflowerwrite ng-038, ng-039). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W282** (m_ct.c:85-95): ports are base 10; `80-` prints `ct: Illegal nat port range`; min ≤ max is unchecked (2000-1000 is accepted)
   - **Trigger and outcome:**
     - ec-170: `tc actions add action ct commit nat src addr 10.0.0.1 port 2000-1000 index 1` → rc 0; stderr empty (sent and accepted)
@@ -1017,17 +1050,20 @@ includes 23W's replay and 23B's HEAD check.
     - ng-089: `tc actions add action ct commit label 01/0123456789abcdef0123456789abcdef01 index 1` → rc 255; stderr `Error: argument "01" is wrong: 2 Max allowed size 32` (tc fails it; no kernel refusal)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's ct_label shares the message: a too-long mask names the label (W378, tcflowerwrite ng-062, ng-063). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W286** (m_ct.c:211-217): the hex invarg messages embed `\n`, so they end with a blank line
   - **Trigger and outcome:**
     - ng-090: `tc actions add action ct commit label zz index 1` → rc 255; stderr `Error: argument "zz" is wrong: ct: labels must be a hex string` (tc fails it; no kernel refusal)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's `ct_label zz` is the same invarg with an embedded newline, so its `Illegal "ct_label"` can't be reached (W379, tcflowerwrite ng-064). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W287** (m_ct.c:211-222): odd lengths aren't refused: `00g` sends 1 byte, `0` sends 0 bytes, and the default mask is 16 bytes of 0xff
   - **Trigger and outcome:**
     - ec-172: `tc actions add action ct commit label 00g index 1` → rc 0; stderr empty (sent and accepted)
     - ec-173: `tc actions add action ct commit label 0 index 1` → rc 0; stderr empty (sent and accepted)
   - **gotc:** copies (23W).
   - **Status:** confirmed (request bytes held by the 23W replay).
+  - **Extended in increment 24:** flower's ct_label: `123` sends 1 byte and `1` sends 0 bytes with a 16-byte ff mask (W380, tcflowerwrite ec-149, ec-150); `01/` sends a 0-byte mask (W381, ec-151). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W288** (m_ct.c:290-295,353): index is parsed only inside the loop: in `ct commit pipe index 5` the word `index` becomes a second action kind, sent, and refused `Failed to load TC action module` (ENOENT). *Corrected:* the sweep said tc refuses it
   - **Trigger and outcome:**
     - ng-091: `tc actions add action ct commit pipe index 5` → rc 255; stderr `Error: Failed to load TC action module.`; `We have an error talking to the kernel` (sent; the kernel refuses)
@@ -1045,11 +1081,13 @@ includes 23W's replay and 23B's HEAD check.
     - ng-092: `tc actions add action ct zone 5/1 index 1` → rc 255; stderr `ct: Illegal "zone"`; `bad action parsing`; `parse_action: bad value (5:ct)!` (tc fails it; no kernel refusal)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's ct_zone and ct_mark are base 0 too: `ct_zone 010` is 8 (W377, tcflowerwrite ec-147). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W291** (m_ct.c:138,196): the NULs written at `/` for mark and label persist in a batch line: line 2's simple shows `x1\00xff\0label\001\0ff`
   - **Trigger and outcome:**
     - ec-257: `tc -batch b.txt with b.txt: actions add action ct commit mark 0x1/0xff label 01/ff index 1 / actions add action simple sdata x` → rc 0; stderr empty (sent and accepted)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's ct_zone, ct_mark and ct_label slashes persist the same way (W406, tcflowerwrite ec-171, ec-173). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W292** (m_ct.c:240-321): prefixes: `c` is clear, `co` commit, `z` zone, `m` mark, `h`/`hel` help (exits)
   - **Trigger and outcome:**
     - ec-177: `tc actions add action ct co z 5 m 1 index 1` → rc 0; stderr empty (sent and accepted)
@@ -1068,6 +1106,7 @@ includes 23W's replay and 23B's HEAD check.
     - ec-199: `tc actions add action gate sched-entry close 1000 sched-entry close 1000 sched-entry close 1000 sched-entry close 1000 sched-entry close 1000 sched-entry close 1000 sched-entry close 1000 sched-entry close 1000 sched-entry close 1000 sched- … (862 bytes)` → rc 0; stderr `addattr_l ERROR: message exceeded bound of 1024`; `addattr_l ERROR: message exceeded bound of 1024`; `Warning: Attribute isn't type 'entry'.` (sent and accepted)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's loop ignores addattr's result the same way, though parse_done's own addattr32s then end the parse (W341, tcflowerwrite ng-020). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W294** (m_gate.c:280-290; utils_math.c:145-160): a numeric ipv followed by a word that isn't a size reads get_size's uninitialised sz64 into maxoctets_uint. The value is a stack fragment that changes per run: three runs of `sched-entry open 1ms 1 index 1` sent maxoctets 0x33874a91, 0x4c352a91 and 0x7fec5a91 (low byte fixed, as of an address), and `… 1 sched-entry close 1ms` was twice refused as `"maxoctets" is too large`, once sent as 0x365b8a7b. It sends an ASLR-derived value to the kernel, readable back with `tc actions ls`. No corpus row (not reproducible); gotc refuses it by name
   - **Trigger and outcome:** no corpus row. In 23C's trial runs `tc actions add action gate sched-entry open 1ms 1 index 1` sent the maxoctets values above with rc 0, and `… 1 sched-entry close 1ms` was refused twice and sent once; gotc's refusal is pinned by TestGotcGateWrite.
   - **gotc:** refuses by name (23W, unit test): `gate maxoctets "X": get_size stores an uninitialised value (W294)`.
@@ -1095,6 +1134,7 @@ includes 23W's replay and 23B's HEAD check.
     - also ng-105
   - **gotc:** refuses by name (23W): `gate time "X": tc casts V to __s64, undefined behavior (W297)`.
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower's MAC prefix length: `/0` and `/65` and over shift a 64-bit value by 64 or more, which is undefined; `/49`–`/64` are defined but give wrong masks (W372, tcflowerwrite ec-057–ec-060). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W298** (m_gate.c:181-197): `base-time -1` is get_s64 and sent as u64 max; `-1ms` fails get_time64 (negative) and invarg exits
   - **Trigger and outcome:**
     - ec-208: `tc actions add action gate base-time -1 sched-entry open 1000000 -1 -1 index 1` → rc 0; stderr empty (sent and accepted)
@@ -1160,6 +1200,7 @@ includes 23W's replay and 23B's HEAD check.
     - also ng-123
   - **gotc:** copies (23W).
   - **Status:** confirmed, corrected.
+  - **Extended in increment 24:** flower meets the same 16384 bound, and there the request is not sent (W341, tcflowerwrite ng-020). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W308** (bpf_legacy.c:284-310): the header is `%hu%c`: `65537,` wraps to 1; `4 ,` and `0,` fail with no message of their own
   - **Trigger and outcome:**
     - ec-223: `tc actions add action bpf bytecode '65537,6 0 0 0' index 1` → rc 0; stderr empty (sent and accepted)
@@ -1245,6 +1286,7 @@ includes 23W's replay and 23B's HEAD check.
     - ng-151: `tc filter add dev d0 ingress pref 1 protocol ip handle 1 bpf bytecode '1,6 0 0 0' skip_sw` → rc 2; stderr `RTNETLINK answers: Operation not supported`; `We have an error talking to the kernel` (sent; the kernel refuses)
   - **gotc:** copies (23W).
   - **Status:** confirmed.
+  - **Extended in increment 24:** flower: `skip_sw skip_hw` is EINVAL with no extack, and skip_sw on a dummy EOPNOTSUPP (W351, K107; tcflowerwrite ng-025, ng-026). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 
 ### K77–K89. Kernel notes
 

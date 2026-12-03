@@ -1,11 +1,13 @@
 # iproute2 tc filter writes: narrowed selectors, a renamed check, sticky cookies and a realm cache that answers with the wrong number
 
-**Status (2026-11-29, increment 20; extended 2026-11-30, increments 22 and 23):**
+**Status (2026-11-29, increment 20; extended 2026-11-30, increments 22 and 23, and 2026-12-02, increment 24):**
 
 - **Increment 22** extends W65, W68, W74, W75, W85, W113, W114, W117 and W121 below, each marked "Extended in
   increment 22", from the action write-up [iproute2-tc-action-write.md](iproute2-tc-action-write.md).
 - **Increment 23** extends W70, W95, W97, W114 and W117, each marked "Extended in increment 23", from the same file's
   "Increment 23" part (W216–W320).
+- **Increment 24** extends W95, W100, W114, W117 and W121, each marked "Extended in increment 24", from the flower write-up
+  [iproute2-tc-flower-write.md](iproute2-tc-flower-write.md).
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
 - **Scope:** the write path of `tc filter` and `tc chain` (`tc/tc_filter.c` tc_filter_modify, which `chain add` and
@@ -213,6 +215,7 @@
   - **Increment 21:** basic and cgroup don't check either. A second classid or `match` wins (tcematch ec-136), and
     with both police and action the kernel keeps the police alone (K59, ec-139) ([iproute2-tc-ematch-write.md](iproute2-tc-ematch-write.md)).
   - **Extended in increment 23:** cls_bpf has no repeat check either: a second classid is sent as a second TCA_BPF_CLASSID (W317, tcact2write ec-245). See [increment 23](iproute2-tc-action-write.md#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
+  - **Extended in increment 24:** flower has no repeat check either: `ip_proto tcp dst_port 80 ip_proto udp` sends both, and the kernel keeps the last, so the filter matches all UDP (W346, tcflowerwrite ec-104–ec-106). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 
 ## W96–W109. fw, route, matchall and flow
 
@@ -230,6 +233,7 @@
 - **W99, W100.** route's explain says `fromif TAG` (a device name) and omits order, police and flowid (ng-023).
   matchall's explain is u32's, with a SELECTOR and an X:Y:Z FILTERID it has neither of (ng-024); basic's is the same,
   for increment 21.
+  - **Extended in increment 24:** flower's usage has the same kind of mismatch: `MASKED-LLADDR` used and `MASKED_LLADDR` defined, about 15 metavariables never defined, and u32's `FILTERID := X:Y:Z` (W407, source only). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W101.** matchall's `skip_hw` and `skip_sw` arms step with NEXT_ARG, so either as the last word exits 255 with
   `Command line is not complete` (ng-025). u32's step with the loop's own argv++.
 - **W102.** After an action, parse_action takes `skip_sw` and `skip_hw` as the action's TCA_ACT_FLAGS. `matchall
@@ -275,6 +279,7 @@
     blockid as a kind (W161, ng-028), and ctinfo's unconsumed statemask `0x1junk` is `Bad action type 0x1junk` (W208,
     ng-056), both in [iproute2-tc-action-write.md](iproute2-tc-action-write.md).
   - **Extended in increment 23:** bpf takes `drop` as a mode word, not a gact control (W312, tcact2write ng-134). See [increment 23](iproute2-tc-action-write.md#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
+  - **Extended in increment 24:** flower has no police: `police rate 1mbit burst 10k` is `What is "police"?` and the usage, rc 1 (W338, tcflowerwrite ng-018). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W115.** parse_action_control checks a jump count only against TC_ACT_EXT_VAL_MASK: `jump 0` and `jump 512` are
   sent (ec-104, ec-105) and fail only at run time. A gact `random … goto chain 5` is built and sent; the workbench
   kernel has no CONFIG_GACT_PROB (ng-038, EOPNOTSUPP).
@@ -290,6 +295,7 @@
     gact pipe (W175), and `simple sdata x index 5 drop` is two actions (W190), all in
     [iproute2-tc-action-write.md](iproute2-tc-action-write.md).
   - **Extended in increment 23:** gate's maxoctets keeps get_size's partial value past 32 bits and leaves the word, which starts the next action: `5G` becomes `Bad action type 5G` (W295). See [increment 23](iproute2-tc-action-write.md#increment-23-pedit-tunnel_key-ife-ct-gate-bpf-and-the-bpf-filter-w216w320-k77k89).
+  - **Extended in increment 24:** flower's action list ends the same way, so a key after `action` is an action kind (`action drop ip_proto tcp`: `Bad action type ip_proto`, rc 255; W339, tcflowerwrite ng-019), and `action drop classid 1:1 action pass` is two tables, of which the kernel keeps the last (W347, ec-107). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 - **W118.** gact takes control, then random, then index: `action drop index 5 random determ pass 10` makes `random`
   a new action (ng-041). After the control word, `h` is gact's help, rc 255 (ng-042), where parse_action would read
   `h` as `hw_stats`.
@@ -304,6 +310,7 @@
   - **Extended in increment 22:** police and four other invarg/duparg paths (W185, tcactwrite/ng-092), and skbmod's,
     sample's and mpls' usage and missarg paths (W201, ng-093), exit(-1) the same way and end a `-force` batch; see
     [iproute2-tc-action-write.md](iproute2-tc-action-write.md).
+  - **Extended in increment 24:** flower's exits: get_prefix's exit(1) (W403) and invarg's exit(-1) for vlan_ethtype, cvlan_ethtype, ppp_proto and ct_label, mpls's missarg and every NEXT_ARG (W405) end a `-force` batch, while a -1 return carries on (tcflowerwrite ng-085, ng-086, ng-087). See [increment 24](iproute2-tc-flower-write.md#lead-entries).
 
 ## W122. The rt_names caches
 

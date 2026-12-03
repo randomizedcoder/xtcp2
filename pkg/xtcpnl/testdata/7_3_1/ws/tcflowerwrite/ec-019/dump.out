@@ -1,0 +1,10 @@
+filter protocol ip pref 6 flower chain 0 
+filter protocol ip pref 6 flower chain 0 handle 0x1 
+  eth_type ipv4
+  ip_proto l2tp
+  l2tpv3_sid 1234
+  not_in_hw
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

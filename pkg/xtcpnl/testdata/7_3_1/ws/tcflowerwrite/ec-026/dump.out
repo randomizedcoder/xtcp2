@@ -1,0 +1,10 @@
+filter protocol ip pref 2 flower chain 0 
+filter protocol ip pref 2 flower chain 0 handle 0x1 
+  eth_type ipv4
+  enc_dst_ip 2001:db8::1
+  enc_src_ip 2001:db8::/64
+  not_in_hw
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

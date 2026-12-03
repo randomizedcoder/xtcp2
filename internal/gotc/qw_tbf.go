@@ -314,7 +314,7 @@ func (s *sfqArgs) sfqU32(a string) (*uint32, string, *int) {
 		return &s.opt.V0.Divisor, wordDivisor, &s.ok
 	case wordFlows:
 		return &s.opt.V0.Flows, wordFlows, &s.ok
-	case "depth":
+	case wordDepth:
 		return &s.opt.Depth, wordFlows, &s.ok
 	case wordRedflowlimit:
 		return &s.opt.Limit, wordRedflowlimit, &s.red
@@ -399,7 +399,7 @@ func parseSfqQopt(r *runner, args []string, _ string) (func(*xtcpnl.AttrBuilder)
 			s.opt.Flags |= xtcpnl.TcRedHarddrop
 			s.red++
 			continue
-		case wordQuantum, "perturb", wordLimit, wordDivisor, wordFlows, "depth", wordRedflowlimit, wordMin, wordMax,
+		case wordQuantum, "perturb", wordLimit, wordDivisor, wordFlows, wordDepth, wordRedflowlimit, wordMin, wordMax,
 			wordBurst, "avpkt", "probability":
 		default:
 			if a != helpWord {

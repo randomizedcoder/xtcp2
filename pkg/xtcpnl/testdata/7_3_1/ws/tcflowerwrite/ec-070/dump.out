@@ -1,0 +1,5 @@
+filter protocol 802.1Q pref 1 flower chain 0 
+filter protocol 802.1Q pref 1 flower chain 0 handle 0x1 
+  vlan_id 4094
+  vlan_prio 7
+  not_in_hw

@@ -1,0 +1,5 @@
+filter protocol cfm pref 1 flower chain 0 
+filter protocol cfm pref 1 flower chain 0 handle 0x1 
+  eth_type 8902
+  cfm mdl 7 op 255
+  not_in_hw

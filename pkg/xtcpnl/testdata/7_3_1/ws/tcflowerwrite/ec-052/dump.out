@@ -1,0 +1,2 @@
+chain parent ffff: flower chain 2 
+  dst_mac 00:00:00:00:00:00/24

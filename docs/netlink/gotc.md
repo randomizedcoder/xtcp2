@@ -411,3 +411,20 @@ submitted to netdev).
   tdc `tc actions` readbacks render.
 
 The ledger is in [gotc-status.md](gotc-status.md) (V014–V017, DOC004).
+
+## Writes (increments 17–24, the `gotc_write` build)
+
+Increments 17 to 24 add tc's write paths behind the `gotc_write` build tag: qdisc and class writes, `tc filter` and
+`tc chain` with every filter kind tc 7.2.0 links (u32, fw, route, flow, matchall, basic, cgroup, bpf and, since 24W,
+flower), the ematch trees, and `tc actions` with every action kind. Each write sends tc's request byte for byte,
+quirks included. The untagged build still refuses every write.
+
+- **What gotc still refuses** (`gotc: not implemented: …`, rc 255, nothing sent):
+  - anything that reaches bpf(2), libbpf or the ELF loader (eBPF modes, W314);
+  - the ematch kinds ipt and ipset;
+  - the named (R) leads, where tc reads or writes memory it doesn't own, crashes or relies on undefined behaviour.
+    For flower these are W370, W372, W383–W387 and W397
+    ([upstream/iproute2-tc-flower-write.md](upstream/iproute2-tc-flower-write.md)).
+- **Out of scope still:** `filter get` with flower match keys (FL21) is a read path, so it stays refused in both builds.
+
+The ledger is in [gotc-status.md](gotc-status.md) (V037 on; increment 24 is V069–V071 and DOC017).

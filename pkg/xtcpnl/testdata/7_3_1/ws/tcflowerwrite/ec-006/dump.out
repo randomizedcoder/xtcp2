@@ -1,0 +1,13 @@
+filter protocol arp pref 6 flower chain 0 
+filter protocol arp pref 6 flower chain 0 handle 0x1 
+  eth_type arp
+  arp_sip 10.0.0.1/24
+  arp_tip 10.0.0.2
+  arp_op request
+  arp_sha 02:00:00:00:00:01
+  arp_tha 02:00:00:00:00:02/24
+  not_in_hw
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

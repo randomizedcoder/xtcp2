@@ -23,6 +23,9 @@ type inetPrefix struct {
 	family uint8
 	data   [16]byte
 	bitlen int
+	// anyAll is all or any, whose bytelen __get_addr_1 sets to 0 whatever
+	// the family (default's is the family's).
+	anyAll bool
 }
 
 // afBitLen is af_bit_len for the families here.
@@ -42,8 +45,10 @@ func afBitLen(f uint8) int {
 // anything else is get_addr_ipv4. ok false is its -1.
 func getAddr1(name string, family uint8) (inetPrefix, bool) {
 	switch name {
-	case "default", "all", "any":
+	case "default":
 		return inetPrefix{family: family, bitlen: -2}, true
+	case "all", "any":
+		return inetPrefix{family: family, bitlen: -2, anyAll: true}, true
 	}
 	if strings.IndexByte(name, ':') >= 0 {
 		if family != unix.AF_UNSPEC && family != unix.AF_INET6 {
@@ -98,9 +103,15 @@ func (r *runner) getAddr(arg string, family uint8) (inetPrefix, error) {
 }
 
 // byteLen is inet_prefix's bytelen as __get_addr_1 sets it: 4 or 16 for
-// an address, and af_byte_len(family) for default, all and any, which is 0
-// for AF_UNSPEC (tunnel_key's and ct's 0-byte addresses, W251, W281).
-func (p inetPrefix) byteLen() int { return afBitLen(p.family) / 8 }
+// an address, af_byte_len(family) for default, which is 0 for AF_UNSPEC
+// (tunnel_key's and ct's 0-byte addresses, W251, W281), and 0 for all and
+// any in any family (flower's, W368).
+func (p inetPrefix) byteLen() int {
+	if p.anyAll {
+		return 0
+	}
+	return afBitLen(p.family) / 8
+}
 
 // getAddrIPv4 is get_addr_ipv4: up to four parts split on '.', each
 // strtoul base 0 and at most 255 ("010" is 8, "10.8" is 10.8.0.0).

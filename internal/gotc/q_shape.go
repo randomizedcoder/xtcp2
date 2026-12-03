@@ -224,7 +224,7 @@ func printSfqOpt(r *runner, _ *qdiscUtil, opt []byte, has bool) {
 	o.uint(printAny, "limit", "limit "+u32s(q.Limit)+"p ", q.Limit)
 	o.size(printAny, "quantum", "quantum ", " ", uint64(q.Quantum))
 	if ext != nil && ext.Depth != 0 {
-		o.uint(printAny, "depth", "depth "+u32s(ext.Depth)+" ", ext.Depth)
+		o.uint(printAny, wordDepth, "depth "+u32s(ext.Depth)+" ", ext.Depth)
 	}
 	if ext != nil && ext.Headdrop != 0 {
 		o.boolean(printAny, "headdrop", "headdrop ", true)

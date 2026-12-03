@@ -1,0 +1,9 @@
+filter protocol ip pref 2 flower chain 0 
+filter protocol ip pref 2 flower chain 0 handle 0x1 
+  dst_mac aa:bb:cc:dd:ee:ff/ff:00:ff:00:ff:00
+  eth_type ipv4
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

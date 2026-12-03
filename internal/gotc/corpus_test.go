@@ -38,10 +38,8 @@ var corpusRefused = map[string]string{
 	// FL21: tc parses get's match keys, sends them, then fails on the
 	// words left; gotc refuses the key.
 	"tcflower/ng-004": "not implemented: flower ip_proto in a get",
-	// 20W: what waits for a later increment (police and the other actions,
-	// basic, cgroup, flower, bpf and flow's ematch), and W110, where tc
-	// prints a tc_gact_p nothing set.
-	"tcfwrite/ec-116": "not implemented: tc filter write of kind flower",
+	// 20W: W110, where tc prints a tc_gact_p nothing set (flower, the last
+	// kind waiting, went live in 24W).
 	"tcfwrite/ng-033": "uninitialised tc_gact_p (W110)",
 	// 21W: where tc writes or reads memory it does not own, and the two
 	// ematch kinds refused by name (police went live in 22W). Trees past
@@ -66,6 +64,20 @@ var corpusRefused = map[string]string{
 	"tcact2write/ec-168": "reads past its unterminated 63-byte copy (W280)",
 	"tcact2write/ec-204": "undefined behavior (W297)", "tcact2write/ec-205": "undefined behavior (W297)",
 	"tcact2write/ec-206": "undefined behavior (W297)",
+	// 24W: flower MACs that send uninitialised stack bytes (W370) or shift
+	// by 64 or more (W372), option copies past tc's 4096-byte buffers
+	// (W383, W384, W386), tc's crashes on an erspan option with no ':'
+	// (W385) and a gtp option with no QFI (W387), and get_u64's stale
+	// errno after a failed batch line (W397).
+	"tcflowerwrite/ec-059": "is undefined, W372)", "tcflowerwrite/ec-060": "is undefined, W372)",
+	"tcflowerwrite/ec-066": "uninitialised stack bytes, W370)", "tcflowerwrite/ec-067": "uninitialised stack bytes, W370)",
+	"tcflowerwrite/ec-068": "uninitialised stack bytes, W370)", "tcflowerwrite/ec-069": "uninitialised stack bytes, W370)",
+	"tcflowerwrite/ec-162": "4096-byte buffer (W384)",
+	"tcflowerwrite/ng-070": "NULL minus the word, W385)",
+	"tcflowerwrite/ng-071": "4096-byte buffer (W386)",
+	"tcflowerwrite/ng-074": "4096-byte buffer (W383)",
+	"tcflowerwrite/ng-075": "segfaults, W387)", "tcflowerwrite/ng-076": "segfaults, W387)",
+	"tcflowerwrite/ng-088": "stale errno, W397)",
 }
 
 // qwriteSent are the corpusWrites rows the gotc_write build sends and
@@ -333,6 +345,8 @@ func TestGotcCorpus(t *testing.T) {
 		corpusRows["tcactwrite"] = 363
 		spaces = append(spaces, "tcact2write")
 		corpusRows["tcact2write"] = 418
+		spaces = append(spaces, "tcflowerwrite")
+		corpusRows["tcflowerwrite"] = 262
 	}
 	for _, sp := range spaces {
 		more, err := filepath.Glob("../../pkg/xtcpnl/testdata/*/ws/" + sp)

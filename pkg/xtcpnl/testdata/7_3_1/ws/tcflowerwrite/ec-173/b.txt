@@ -1,0 +1,2 @@
+filter add dev d0 ingress pref 1 protocol ip handle 1 flower dst_mac 2:0:0:0:0:1 ct_label 01/ff
+                                 actions add action simple sdata x

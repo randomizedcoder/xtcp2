@@ -92,7 +92,7 @@ loop:
 			if args, err = r.nextArg(args); err != nil {
 				return nil, false, err
 			}
-			if !r.ctMark(ops, args) {
+			if !r.ctMark(ops, args, xtcpnl.TcaCtMark, xtcpnl.TcaCtMarkMask) {
 				r.errf("ct: Illegal \"mark\"\n")
 				return nil, false, nil
 			}
@@ -100,7 +100,7 @@ loop:
 			if args, err = r.nextArg(args); err != nil {
 				return nil, false, err
 			}
-			if err = r.ctLabels(ops, args); err != nil {
+			if err = r.ctLabels(ops, args, ctLabelAttrs); err != nil {
 				return nil, false, err
 			}
 		case matches(args[0], helpWord):
@@ -261,10 +261,11 @@ func ctNatPort(ops *fops, s string) (bool, error) {
 	return true, nil
 }
 
-// ctMark is ct_parse_mark (ct_parse_u32): VALUE[/MASK], each get_u32 base
-// 0, the mask all ones without one. The NUL written at the '/' is never
-// put back (W291).
-func (r *runner) ctMark(ops *fops, args []string) bool {
+// ctMark is ct_parse_mark (ct_parse_u32), and flower's ct_mark
+// (flower_parse_u32): VALUE[/MASK], each get_u32 base 0, the mask all
+// ones without one, sent as t and mt. The NUL written at the '/' is never
+// put back (W291, W406).
+func (r *runner) ctMark(ops *fops, args []string, t, mt uint16) bool {
 	s := args[0]
 	v, m, slash := strings.Cut(s, "/")
 	if slash {
@@ -280,18 +281,29 @@ func (r *runner) ctMark(ops *fops, args []string) bool {
 			return false
 		}
 	}
-	ops.u32(maxMsg, xtcpnl.TcaCtMark, val)
-	ops.u32(maxMsg, xtcpnl.TcaCtMarkMask, mask)
+	ops.u32(maxMsg, t, val)
+	ops.u32(maxMsg, mt, mask)
 	return true
 }
 
-// ctLabels is ct_parse_labels: LABEL[/MASK] in hex. Either longer than 32
+// ctLabelTypes is what differs between m_ct.c ct_parse_labels and f_flower.c
+// flower_parse_ct_labels: the attributes, and the invarg messages' prefix.
+type ctLabelTypes struct {
+	labels, mask uint16
+	prefix       string
+}
+
+// ctLabelAttrs is ct's.
+var ctLabelAttrs = ctLabelTypes{xtcpnl.TcaCtLabels, xtcpnl.TcaCtLabelsMask, "ct: "}
+
+// ctLabels is ct_parse_labels, and flower_parse_ct_labels with flower's
+// attributes and no prefix: LABEL[/MASK] in hex. Either longer than 32
 // is invarg naming the label and its length (W285); each sends its length
 // halved, so an odd last digit is dropped and "0" sends nothing (W287);
 // a bad digit is invarg with a doubled newline (W286). The mask is 16
 // bytes of 0xff without one. The NUL written at the '/' is never put back
 // (W291).
-func (r *runner) ctLabels(ops *fops, args []string) error {
+func (r *runner) ctLabels(ops *fops, args []string, at ctLabelTypes) error {
 	s, mask, slash := strings.Cut(args[0], "/")
 	if slash {
 		r.mem.nul(args, len(s))
@@ -301,21 +313,21 @@ func (r *runner) ctLabels(ops *fops, args []string) error {
 	}
 	labels := make([]byte, len(s)/2)
 	if !hex2mem(s, labels) {
-		return r.invarg("ct: labels must be a hex string\n", s)
+		return r.invarg(at.prefix+"labels must be a hex string\n", s)
 	}
-	ops.put(maxMsg, xtcpnl.TcaCtLabels, labels)
+	ops.put(maxMsg, at.labels, labels)
 	lmask := make([]byte, ctLabelsSize)
 	if slash {
 		lmask = lmask[:len(mask)/2]
 		if !hex2mem(mask, lmask) {
-			return r.invarg("ct: labels mask must be a hex string\n", mask)
+			return r.invarg(at.prefix+"labels mask must be a hex string\n", mask)
 		}
 	} else {
 		for i := range lmask {
 			lmask[i] = 0xff
 		}
 	}
-	ops.put(maxMsg, xtcpnl.TcaCtLabelsMask, lmask)
+	ops.put(maxMsg, at.mask, lmask)
 	return nil
 }
 

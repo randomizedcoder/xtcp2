@@ -1,0 +1,6 @@
+filter protocol ip pref 1 flower chain 0 
+filter protocol ip pref 1 flower chain 0 handle 0x1 
+  eth_type ipv4
+  dst_ip 10.0.0.1
+  ip_flags frag
+  not_in_hw

@@ -1,0 +1,14 @@
+filter protocol ip pref 1 flower chain 0 
+filter protocol ip pref 1 flower chain 0 handle 0x1 
+  eth_type ipv4
+  enc_dst_ip 10.0.0.1
+  enc_src_ip 10.0.0.0/24
+  enc_key_id 100
+  enc_dst_port 4789
+  enc_tos 16/0xf0
+  enc_ttl 64
+  not_in_hw
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

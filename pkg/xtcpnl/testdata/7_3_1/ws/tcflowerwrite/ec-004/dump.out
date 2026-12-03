@@ -1,0 +1,13 @@
+filter protocol 802.1ad pref 4 flower chain 0 
+filter protocol 802.1ad pref 4 flower chain 0 handle 0x1 
+  vlan_id 10
+  vlan_ethtype 802.1Q
+  cvlan_id 20
+  cvlan_prio 2
+  cvlan_ethtype ipv6
+  eth_type ipv6
+  not_in_hw
+	action order 1: gact action pass
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+
