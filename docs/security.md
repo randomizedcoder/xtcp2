@@ -18,12 +18,13 @@ front of a socket or loopback listener.
 - [Listeners](#listeners)
 - [Interfaces and defaults](#interfaces-and-defaults)
 - [Choosing a deployment](#choosing-a-deployment)
+- [Capabilities and container blast radius](#capabilities-and-container-blast-radius)
+- [Blind detection](#blind-detection)
 - [Network reach and TTL](#network-reach-and-ttl)
 - [Optional loopback inspection listener](#optional-loopback-inspection-listener)
 - [Unix domain sockets](#unix-domain-sockets)
 - [Authentication methods](#authentication-methods)
 - [Read and admin authorization](#read-and-admin-authorization)
-- [Capabilities and container blast radius](#capabilities-and-container-blast-radius)
 - [Secret handling and rotation](#secret-handling-and-rotation)
 - [Configuration examples](#configuration-examples)
 - [Resource protections and implementation limits](#resource-protections-and-implementation-limits)
@@ -236,6 +237,20 @@ model (Method B scans `/proc`), so the daemon container sees host processes;
 mount `procfs` as usual and rely on the ptrace gates rather than dropping
 `--pid host`. A plain co-tenant cannot touch host networking, namespaces, or
 other tenants — the boundary holds from the tenant side.
+
+## Blind detection
+
+The daemon cannot be its own watchdog: several verified attack shapes
+(conntrack exhaustion making a fresh scrape need a conntrack entry the full
+table cannot give; a co-tenant with the docker socket stopping the container;
+an admin `Set` of `dest: null`) leave a healthy-looking daemon that reports
+nothing. **Absence of metrics must itself alert** — run an external liveness
+watchdog on the container/process and an arrival check at the sink, not only
+gauges the daemon exports. The full link-by-link matrix (discover, dump,
+enrich, batch, deliver, scrape, process × four attacker tiers, each cell
+naming the metric, log, or absence-alert that reveals the cut) is the
+[blind-detection runbook](../vagrant/redteam/RUNBOOK.md), written from the
+red-team program's measured rows.
 
 ## Network reach and TTL
 
