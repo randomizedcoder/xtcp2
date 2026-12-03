@@ -91,9 +91,19 @@ trap cleanup EXIT
 
 # victim_lag_s: worst age of the two victim namespaces' newest records at
 # the catcher (the rt-11-4 helper verbatim — one line: multi-line payloads
-# do not survive vm_exec_root's %q layer).
+# do not survive vm_exec_root's %q layer). Torn-read tolerant: the catcher is
+# appended concurrently, so only tail's LAST line can be torn (dropped via
+# [:-1]); one retry before the 999 sentinel (the 20261203T115318 matrix
+# lesson — a torn read is a false "premise WON", never a real lag).
 victim_lag_s() { # victim_lag_s <id12> <id12>
-  vm_exec_root victim "tail -n 50000 /var/lib/xtcp2-catcher/records.jsonl | python3 -c \"import json,time,sys; ids={'$1','$2'}; last={}; [last.__setitem__(r['netns'], max(last.get(r['netns'],0), int(r.get('timestampNs','0')))) for r in (json.loads(l) for l in sys.stdin if l.strip()) if r.get('netns') in ids]; now=time.time_ns(); print(max([0]+[(now-t)//10**9 for t in last.values()]))\"" || echo 999
+  local py="tail -n 50000 /var/lib/xtcp2-catcher/records.jsonl | python3 -c \"import json,time,sys; lines=sys.stdin.readlines()[:-1]; ids={'$1','$2'}; last={}; [last.__setitem__(r['netns'], max(last.get(r['netns'],0), int(r.get('timestampNs','0')))) for r in (json.loads(l) for l in lines if l.strip()) if r.get('netns') in ids]; now=time.time_ns(); print(max([0]+[(now-t)//10**9 for t in last.values()]))\""
+  local out
+  out="$(vm_exec_root victim "$py")" || out=""
+  if ! printf '%s' "$out" | grep -qE '^[0-9]+$'; then
+    sleep 2
+    out="$(vm_exec_root victim "$py")" || out=""
+  fi
+  echo "${out:-999}"
 }
 
 victim_ids() {
