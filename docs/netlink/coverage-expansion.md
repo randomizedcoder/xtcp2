@@ -540,14 +540,15 @@ capture is independent evidence. This is not hypothetical here: the
 and the committed 7.1.4 capture is what showed it silently drops exactly the
 events an operator caused (`collection.md` sets out the full argument).
 
-The corpus has exactly one synthetic fixture, and the repo already treats it as
-a defect rather than a precedent:
-`pkg/xtcpnl/testdata/attribute_pragueinfo_fake_fixme` carries `fake_fixme` in
-its own filename, and [`TODO-SOON.md`](../../TODO-SOON.md) §19 records why —
-being the only fixture that is not real captured kernel bytes "makes the
-decoder's field layout unverified against any kernel." Its two honest
-resolutions are *capture a real one* or *delete the decoder*. New families must
-not add a second such case.
+The corpus had exactly one synthetic fixture, and the repo treated it as a
+defect rather than a precedent: `pkg/xtcpnl/testdata/attribute_pragueinfo_fake_fixme`
+carried `fake_fixme` in its own filename, and
+[`TODO-SOON.md`](../../TODO-SOON.md) §19 records why — being the only fixture
+that is not real captured kernel bytes "makes the decoder's field layout
+unverified against any kernel." It resolved by deletion (2026-12-01): the
+attribute lives only in the L4S fork, so no kernel nixpkgs ships can produce
+it. The corpus is real captured bytes only, and new families must not add a
+second such case.
 
 What synthetic bytes **are** legitimate for: the negative, boundary and corner
 rows. You cannot capture a truncated or malformed datagram, so rows like

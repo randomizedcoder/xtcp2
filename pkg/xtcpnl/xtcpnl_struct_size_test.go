@@ -20,7 +20,6 @@ type VerifySizeOfStructsTest struct {
 	CGroupIDSize         int
 	ClassIDSize          int
 	DCTCPInfoSize        int
-	PragueInfoSize       int
 	ShutdownSize         int
 	SkMemInfoSize        int
 	SockOptSize          int
@@ -61,7 +60,6 @@ func TestVerifySizeOfStructs(t *testing.T) {
 			CGroupIDSize:      CGroupIDSizeCst,
 			ClassIDSize:       ClassIDSizeCst,
 			DCTCPInfoSize:     DCTCPInfoSizeCst,
-			PragueInfoSize:    PragueInfoSizeCst,
 			ShutdownSize:      ShutdownSizeCst,
 			SkMemInfoSize:     SkMemInfoSizeCst,
 			SockOptSize:       SockOptSizeCst,
@@ -146,11 +144,6 @@ func TestVerifySizeOfStructs(t *testing.T) {
 		di := new(DCTCPInfo)
 		if binary.Size(*di) != test.DCTCPInfoSize {
 			t.Errorf("Test i:%d Failed: binary.Size(*di):%d != test.DCTCPInfoSize:%d", i, binary.Size(*di), test.DCTCPInfoSize)
-		}
-
-		pi := new(PragueInfo)
-		if binary.Size(*pi) != test.PragueInfoSize {
-			t.Errorf("Test i:%d Failed: binary.Size(*pi):%d != test.PragueInfoSize:%d", i, binary.Size(*pi), test.PragueInfoSize)
 		}
 
 		s := new(Shutdown)

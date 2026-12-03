@@ -1525,30 +1525,48 @@ Found by the audit in `docs/netlink/parsing-comparison.md`.
 
 ---
 
-## 19. `INET_DIAG_PRAGUEINFO` is an orphaned decoder with a fake fixture — OPEN
+## 19. `INET_DIAG_PRAGUEINFO` is an orphaned decoder with a fake fixture — RESOLVED 2026-12-01, deleted
 
-`pkg/xtcpnl/xtcpnl_inet_diag_pragueinfo.go` defines `PragueInfo` with a manual
+`pkg/xtcpnl/xtcpnl_inet_diag_pragueinfo.go` defined `PragueInfo` with a manual
 decoder, in the same shape as the other twelve attribute decoders (plus a
-test-only reflection twin in `xtcpnl_reflection_twins_test.go`). Unlike them, it is **never registered in `dispatchTable`**
-(`pkg/xtcp/deserializers.go`), so no live capture can ever reach it — there is
-no `DeserializePragueInfoXTCP` and nothing writes it into an `XtcpFlatRecord`.
+test-only reflection twin in `xtcpnl_reflection_twins_test.go`). Unlike them, it was **never registered in `dispatchTable`**
+(`pkg/xtcp/deserializers.go`), so no live capture could ever reach it — there
+was no `DeserializePragueInfoXTCP` and nothing wrote it into an `XtcpFlatRecord`.
 
-Its only test fixture is synthetic, and says so in its own filename:
-`pkg/xtcpnl/testdata/attribute_pragueinfo_fake_fixme`. It is the sole fixture
+Its only test fixture was synthetic, and said so in its own filename:
+`pkg/xtcpnl/testdata/attribute_pragueinfo_fake_fixme`. It was the sole fixture
 in the corpus that is not real captured kernel bytes, which makes the decoder's
 field layout unverified against any kernel.
 
-Two honest resolutions, and the choice depends on whether TCP Prague is
-something the fleet will actually run:
+**Resolution: deleted, because no kernel nixpkgs ships can produce the
+attribute.** Measured against the kernel tree before deciding:
 
-- **Wire it up.** Capture a real `INET_DIAG_PRAGUEINFO` attribute from a kernel
-  with TCP Prague enabled, replace the fake fixture, and add the dispatch entry
-  plus the `XTCP` variant. Note the attribute number (23) has moved in the past
-  during Prague's out-of-tree life, so the capture must pin it.
-- **Delete it.** Remove the file, its test, and the fake fixture.
+- `INET_DIAG_PRAGUEINFO` does not exist in any mainline kernel.
+  `include/uapi/linux/inet_diag.h`'s enum ends at `INET_DIAG_SOCKOPT` (22) /
+  `__INET_DIAG_MAX` (23) in both v7.3 and net-next v7.4-rc4. The attribute
+  itself, and the `struct tcp_prague_info` it carries, live only in the
+  [L4STeam/linux](https://github.com/L4STeam/linux) fork — which the deleted
+  file's own header comment cited (L4STeam/linux@56eae305).
+- There is no `tcp_prague` congestion-control module in `net/ipv4/` (no
+  Makefile or Kconfig entry), so the CC cannot even be selected on an
+  nixpkgs guest — the tcp-controller integration harness can set CC per
+  socket, but `prague` is not a loadable algorithm there.
+- "Wire it up" therefore meant building and booting the L4S fork — against the
+  recorded kernel policy (new captures on the newest kernel nixpkgs provides,
+  and the older corpora stay committed and frozen).
 
-Either is better than the current state: a decoder that looks tested and
-supported but cannot be reached, resting on bytes nobody's kernel produced.
+Deleted with it: the decoder, its test, the fake fixture, the reflection twin,
+the struct-size rows, the short-test entry, the `tdAttrPragueinfoFake` const
+and the commented-out zeroizer in `pkg/xtcp/zeroizers.go`. Kept:
+`congKnown`'s `"prague"` name case (`xtcpnl_inet_diag_conginfo.go`) — the
+`INET_DIAG_CONG` *name* path is real and cheap, so a fork kernel's sockets
+still name their congestion control in records. Against mainline the deleted
+decoder was actively wrong: attribute 23 is the enum's own bound there, and
+the TODO's warning that the number moved during the fork's out-of-tree life
+is another reason not to keep bytes no kernel produced.
+
+If L4S ever lands mainline, the decoder comes back from git history with a
+real capture that pins the attribute number it landed with.
 
 Found by the audit in `docs/netlink/parsing-comparison.md`.
 
