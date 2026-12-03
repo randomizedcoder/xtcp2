@@ -9728,9 +9728,11 @@ a checklist so a phase can be signed off against it.
       module loaded in the guest, subscriber joined to its multicast group, and
       a trigger phase that causes traffic. A family missing any of the three
       captures silently nothing.
-- [ ] No new fixture follows the `attribute_pragueinfo_fake_fixme` pattern —
-      the corpus's one synthetic fixture, which
-      [`TODO-SOON.md`](../../TODO-SOON.md) §19 tracks as a defect.
+- [x] No new fixture follows the `attribute_pragueinfo_fake_fixme` pattern —
+      the corpus's former one synthetic fixture, which
+      [`TODO-SOON.md`](../../TODO-SOON.md) §19 tracked as a defect and
+      resolved by deletion (2026-12-01): the corpus holds real captured bytes
+      only now.
 - [ ] `nix build .#checks.x86_64-linux.netlink-audit` passes.
 - [ ] The layout oracle's `$out/unallowlisted-gated.json` is `[]` — and any new
       allowlist entry carries a reason establishing *which side* is wrong, not

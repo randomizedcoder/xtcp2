@@ -44,11 +44,6 @@ func TestReflectionShortBuffers(t *testing.T) {
 			_, err := deserializeDCTCPInfoReflection(short, d)
 			return err
 		}},
-		{"PragueInfo", func() error {
-			p := new(PragueInfo)
-			_, err := deserializePragueInfoReflection(short, p)
-			return err
-		}},
 		{"VegasInfo", func() error {
 			v := new(VegasInfo)
 			_, err := deserializeVegasInfoReflection(short, v)

@@ -228,18 +228,6 @@ func deserializePcapRecordHeaderReflection(data []byte, prh *PcapRecordHeader) (
 	return PcapRecordHeaderSizeCst, err
 }
 
-func deserializePragueInfoReflection(data []byte, p *PragueInfo) (n int, err error) {
-
-	reader := bytes.NewReader(data)
-
-	err = binary.Read(reader, binary.LittleEndian, p)
-	if err != nil {
-		return 0, err
-	}
-
-	return PragueInfoReadCst, err
-}
-
 func deserializeRTAttrReflection(data []byte, rta *RTAttr) (n int, err error) {
 
 	reader := bytes.NewReader(data)

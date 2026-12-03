@@ -202,10 +202,13 @@ type before dispatch; in xtcp2 that is `NlaTypeMaskCst`
   possible ones. The bool carries exactly the information the only consumer
   needs; walking the list would add fidelity (*which* of the N paths), not fix
   an error.
-- **`INET_DIAG_PRAGUEINFO` is orphaned.** The struct and both decoders exist
-  (`xtcpnl_inet_diag_pragueinfo.go`), but it is never registered in the dispatch
-  table, so no live capture can reach it — and its only fixture is synthetic
-  (`testdata/attribute_pragueinfo_fake_fixme`).
+- **`INET_DIAG_PRAGUEINFO` was orphaned — deleted 2026-12-01 (TODO-SOON §19).**
+  The struct and both decoders existed (`xtcpnl_inet_diag_pragueinfo.go`), but
+  were never registered in the dispatch table, so no live capture could reach
+  them — and the only fixture was synthetic
+  (`testdata/attribute_pragueinfo_fake_fixme`). Deleted with the fixture;
+  `congKnown`'s `"prague"` name case stays, so a fork kernel's sockets still
+  name their congestion control through `INET_DIAG_CONG`.
 - **`INET_DIAG_PROTOCOL` / `SKV6ONLY` / `LOCALS` / `PEERS` / `MARK` / `MD5SIG` /
   `ULP_INFO` / `SK_BPF_STORAGES`** appear only in the kernel-enum comment blocks
   at the head of each decoder file — no type, no decoder, no dispatch entry.
@@ -329,9 +332,10 @@ Ranked by value to xtcp2's actual mission.
    routes. ~~[§12](../../TODO-SOON.md) — `walkRTAttrs` nested descent — its
    first real caller~~ is already **closed**, by the `IFLA_LINKINFO` →
    `IFLA_INFO_KIND` descent.
-4. **`INET_DIAG_PRAGUEINFO` is orphaned** — [TODO-SOON §19](../../TODO-SOON.md).
-   Either wire it into the dispatch table with a real capture, or delete it and
-   its synthetic fixture. A decoder no live path can reach is worse than none.
+4. **`INET_DIAG_PRAGUEINFO` was orphaned — deleted** ([TODO-SOON
+   §19](../../TODO-SOON.md), 2026-12-01): the attribute does not exist in any
+   mainline kernel (the enum ends at `INET_DIAG_SOCKOPT` 22, v7.3 and v7.4-rc4
+   alike), so no nixpkgs guest could produce it.
 5. **Duplicate netlink parser in `pkg/nsdiscover`** — [TODO-SOON §15](../../TODO-SOON.md),
    reinforced by this audit: the fork maintains exactly one wire layer (`nl/`)
    for seven protocol families, while xtcp2 has two for one.

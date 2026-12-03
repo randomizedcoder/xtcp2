@@ -400,9 +400,6 @@ const (
 	tdMcdumpMulticastV4_7_1_4 = tdLinkWrite_7_1_4 + "/addr-mcdump/mc_any/netlink_route_getmulticast_v4.pcap"
 	tdMcdumpMulticastV6_7_1_4 = tdLinkWrite_7_1_4 + "/addr-mcdump/mc_any/netlink_route_getmulticast_v6.pcap"
 	tdMcdumpAnycastV6_7_1_4   = tdLinkWrite_7_1_4 + "/addr-mcdump/mc_any/netlink_route_getanycast_v6.pcap"
-
-	// Bare testdata/ (no kernel subdir — placeholder fixtures)
-	tdAttrPragueinfoFake = tdBase + "/attribute_pragueinfo_fake_fixme"
 )
 
 // rdmaKernel is one kernel the RDMA corpus was captured on, and how its nldev

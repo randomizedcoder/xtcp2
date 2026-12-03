@@ -44,10 +44,6 @@ func (x *XTCP) InitZeroizers(wg *sync.WaitGroup) {
 		// x.xtcpRecordZeroizer[xtcp_flat_record.Envelope_XtcpFlatRecord_CONGESTION_ALGORITHM_VEGAS] = func(xtcpRecord *xtcp_flat_record.Envelope_XtcpFlatRecord) {
 		xtcpnl.ZeroizeVegasInfoXTCP(xtcpRecord)
 	}
-
-	// x.xtcpRecordZeroizer[xtcp_flat_record.XtcpFlatRecord_CONGESTION_ALGORITHM_PRAGUE] = func(xtcpRecord *xtcp_flat_record.XtcpFlatRecord) {
-	// 	xtcpnl.ZeroizePragueInfoXTCP(xtcpRecord)
-	// }
 }
 
 // recycleRecord clears r for the record pool but keeps the capacity of its
