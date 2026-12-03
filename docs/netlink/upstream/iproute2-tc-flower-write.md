@@ -1,6 +1,6 @@
 # iproute2 tc flower writes: a keyword chain that captures common prefixes, a MAC length nobody checks, and option buffers one byte short
 
-**Status (2026-12-02, increment 24: 24C captures, 24W gotc, 24B write-up):**
+**Status (2026-12-02, increment 24: 24C captures, 24W gotc, 24B write-up, 24L live diff):**
 
 - **Not submitted to netdev.** Drafts for the user's review, recorded only here, like the rest of this directory.
 - **Scope:** the parse side of `tc/f_flower.c` (explain, the helpers from flower_parse_eth_addr to flower_parse_cfm,
@@ -11,6 +11,9 @@
   capturing found no lead outside them.
 - **Source:** iproute2 **v7.2.0** line numbers (`f_flower.c` unless named), read with `git show`; kernel behaviour from
   the corpus (kernel 7.3.1) and linux **v7.4-rc4**'s `net/sched/cls_flower.c`.
+- **Live diff (24L):** on the workbench, tc 7.2.0 and gotc matched on 252 of 265 rows (the 262 tcflowerwrite rows,
+  tcfwrite ec-116 and the two tdc flower rows); the other 13 are gotc's refusals by name. tc matched the corpus on every row, so each kernel
+  answer K90–K112 cite recurred on a second boot, and the crash rows crashed again.
 - **HEAD check (24B, 2026-12-02):** iproute2's GitHub mirror at main `d7e038f99479` (`gh api …/compare/v7.2.0...main`:
   98 commits, v7.3.0 among them), with `gh api "repos/iproute2/iproute2/commits?path=<file>&since=2026-08-17"` for
   each file cited here.
