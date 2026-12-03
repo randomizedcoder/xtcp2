@@ -67,9 +67,8 @@ const (
 	monitorDeletedCst = "Deleted "
 	monitorAllNsidCst = "all-nsid"
 	monitorHelpCst    = "help"
-	// nlmsgTstampCst is NLMSG_TSTAMP (include/libnetlink.h), the record
-	// rtmon writes ahead of each batch in its file.
-	nlmsgTstampCst = 15
+	// nlmsgTstampCst is NLMSG_TSTAMP (nlmon.NlmsgTstampCst).
+	nlmsgTstampCst = nlmon.NlmsgTstampCst
 	// The rtnetlink multicast families of an mroute, RTNL_FAMILY_IPMR and
 	// RTNL_FAMILY_IP6MR.
 	rtnlFamilyIPMRCst  = 128
@@ -406,7 +405,7 @@ func (m *monitor) render(msg *monitorMsg) (out, errOut string, err error) {
 	case unix.RTM_NEWRULE, unix.RTM_DELRULE:
 		return m.rule(msg)
 	case nlmsgTstampCst:
-		return tstampText(body), "", nil
+		return nlmon.TstampText(body), "", nil
 	case unix.RTM_NEWNETCONF, unix.RTM_DELNETCONF:
 		return m.netconf(msg)
 	case unix.RTM_NEWNSID, unix.RTM_DELNSID:
@@ -464,17 +463,6 @@ const asctimeLayoutCst = "Mon Jan _2 15:04:05 2006"
 
 // timestampText is print_timestamp (nlmon.Timestamp).
 func timestampText(t time.Time, short bool) string { return nlmon.Timestamp(t, short) }
-
-// tstampText is print_nlmsg_timestamp, an NLMSG_TSTAMP record's seconds and
-// microseconds, two u32s. `ip` reads them whatever the length; a short body
-// reads as zeros here.
-func tstampText(body []byte) string {
-	var w [8]byte
-	copy(w[:], body)
-	secs := int64(xtcpnl.NativeEndian().Uint32(w[0:4]))
-	usecs := xtcpnl.NativeEndian().Uint32(w[4:8])
-	return fmt.Sprintf("Timestamp: %s %d us\n", time.Unix(secs, 0).Local().Format(asctimeLayoutCst), usecs)
-}
 
 // route is accept_msg's route arm: a cache entry is skipped, an mroute
 // family goes to print_mroute, and the rest to print_route under

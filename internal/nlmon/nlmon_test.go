@@ -298,6 +298,45 @@ func TestTimestamp(t *testing.T) {
 	}
 }
 
+// TestNlmonTstampText is print_nlmsg_timestamp: asctime of the record's
+// seconds and its microseconds u32, printed whole.
+//
+// go test ./internal/nlmon/ -run TestNlmonTstampText
+func TestNlmonTstampText(t *testing.T) {
+	t.Setenv("TZ", "UTC")
+	rec := func(secs, usecs uint32) []byte {
+		b := make([]byte, 8)
+		xtcpnl.NativeEndian().PutUint32(b[0:4], secs)
+		xtcpnl.NativeEndian().PutUint32(b[4:8], usecs)
+		return b
+	}
+	tests := []struct {
+		description string
+		body        []byte
+		expected    string
+	}{
+		{"positive: seconds and microseconds", rec(1795600800, 7), "Timestamp: Wed Nov 25 10:00:00 2026 7 us\n"},
+		{"positive: a longer body reads the first eight bytes", append(rec(0, 1), 0xff, 0xff),
+			"Timestamp: Thu Jan  1 00:00:00 1970 1 us\n"},
+		{"negative: an empty body reads as zeros", nil, "Timestamp: Thu Jan  1 00:00:00 1970 0 us\n"},
+		{"negative: a short body reads as zeros past its end", []byte{1}, "Timestamp: Thu Jan  1 00:00:01 1970 0 us\n"},
+		{"boundary: the epoch", rec(0, 0), "Timestamp: Thu Jan  1 00:00:00 1970 0 us\n"},
+		{"boundary: 2^31 seconds, past the 32-bit time_t rollover", rec(1<<31, 0),
+			"Timestamp: Tue Jan 19 03:14:08 2038 0 us\n"},
+		{"boundary: the largest u32 seconds", rec(^uint32(0), 0), "Timestamp: Sun Feb  7 06:28:15 2106 0 us\n"},
+		{"corner: microseconds past a second print as the u32 they are", rec(0, 999999999),
+			"Timestamp: Thu Jan  1 00:00:00 1970 999999999 us\n"},
+		{"corner: the largest u32 microseconds", rec(0, ^uint32(0)), "Timestamp: Thu Jan  1 00:00:00 1970 4294967295 us\n"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			if got := TstampText(tc.body); got != tc.expected {
+				t.Errorf("got %q, want %q", got, tc.expected)
+			}
+		})
+	}
+}
+
 // TestNowFunc is the replay clock.
 //
 // go test ./internal/nlmon/ -run TestNowFunc

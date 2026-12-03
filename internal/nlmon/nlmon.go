@@ -1,7 +1,7 @@
 // Package nlmon is the monitor core the iproute2 clones share (goip's
 // `ip monitor` and its xfrm, genl and mptcp siblings, gotc's `tc monitor`):
 // lib/libnetlink.c's rtnl_listen and rtnl_from_file, lib/utils.c's
-// print_timestamp, and the split of an nlmon capture into what a subscriber
+// print_timestamp and print_nlmsg_timestamp, and the split of an nlmon capture into what a subscriber
 // was sent.
 //
 // Errors carry the tool's own text, so a clone prints err.Error() as the C
@@ -285,6 +285,23 @@ func Timestamp(t time.Time, short bool) string {
 		return fmt.Sprintf("[%s.%06d] ", t.Format("2006-01-02T15:04:05"), usec)
 	}
 	return fmt.Sprintf("Timestamp: %s %d usec\n", t.Format(asctimeLayoutCst), usec)
+}
+
+// NlmsgTstampCst is NLMSG_TSTAMP (include/libnetlink.h), the record rtmon
+// writes ahead of each batch in its file; `ip monitor` and `bridge monitor`
+// print it.
+const NlmsgTstampCst = 15
+
+// TstampText is print_nlmsg_timestamp, an NLMSG_TSTAMP record's seconds and
+// microseconds, two native u32s: asctime of the local time, then the
+// microseconds as the u32 they are. The C reads both whatever the record's
+// length; a short body reads as zeros here.
+func TstampText(body []byte) string {
+	var w [8]byte
+	copy(w[:], body)
+	secs := int64(xtcpnl.NativeEndian().Uint32(w[0:4]))
+	usecs := xtcpnl.NativeEndian().Uint32(w[4:8])
+	return fmt.Sprintf("Timestamp: %s %d us\n", time.Unix(secs, 0).Local().Format(asctimeLayoutCst), usecs)
 }
 
 // NowFunc is the clock a monitor stamps each message with: the instant the
