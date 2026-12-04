@@ -128,6 +128,31 @@ cmd_up() {
     fi
     sleep 3
   done
+  # ssh answers before the guest's boot is done, and a batch fired in
+  # that window fails: the netns bind mounts the rows create under
+  # /var/run/netns are disturbed by the boot still settling (V402's
+  # first boot: 34 of 113 rows, the whole first wave). So up is up only
+  # when the guest's units are: is-system-running says running or
+  # degraded (a failed unit is still a settled boot), or the timeout
+  # expires with a warning that a batch now may crosstalk. The
+  # mechanism was not pinned down; the wait is measured - 24 s after
+  # qemu starts is too early, running is enough.
+  local sysstate
+  sysstate=$(gssh 'systemctl is-system-running' 2>/dev/null) || sysstate=
+  if [ "$(date +%s)" -lt "$deadline" ] && \
+     [ "$sysstate" != running ] && [ "$sysstate" != degraded ]; then
+    echo "NLCAP_WS_BOOTING: ssh up, waiting for the guest's units ($sysstate)" >&2
+    until [ "$(date +%s)" -ge "$deadline" ]; do
+      sysstate=$(gssh 'systemctl is-system-running' 2>/dev/null) || sysstate=
+      case "$sysstate" in
+        running | degraded) break ;;
+        *) sleep 3 ;;
+      esac
+    done
+    if [ "$sysstate" != running ] && [ "$sysstate" != degraded ]; then
+      echo "NLCAP_WS_UP: is-system-running still '$sysstate'; a batch now may fail" >&2
+    fi
+  fi
   gssh 'uname -r; ip -V' >"$STATE/env"
   echo "NLCAP_WS_UP $(tr '\n' ' ' <"$STATE/env")"
 }

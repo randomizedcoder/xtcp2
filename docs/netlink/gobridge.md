@@ -332,6 +332,17 @@ the latest code" section the ethtool doc uses.
 - **Unit only** (no stock-kernel reply shows them): B4, B7, B8, B9, B11, B12, B13, B15,
   B16, B18, B19, B20, B23, B27 (found in 6P). B17 is clean: every `-j -s` output parses.
 
+**Fresh boots (V402).** The 6C gate's fresh-boot batches ran 2026-12-04: two batches,
+one on the first boot once settled and one on a second boot, 344 of 344 rows over the
+four `ws/bridge*` families each, and `verdiff` agrees with the corpus everywhere but the
+named timer rows (bridgex ec-021/022/023 and pw-021/022/023; bridgemdb ec-005/006/008
+and pw-005/006/008) — boot against boot, the same 0/6/0/6. A body-level pass (seq and
+pid zeroed) finds only V097's two classes: `IFLA_BRPORT_FORWARD_DELAY_TIMER` and the
+NLMSG_ERROR bodies' echoed request seq. The first fresh-boot attempt lost 34 rows to the
+batch firing 24 s after qemu started, `up` returning at ssh before the guest's systemd
+settles; `up` now waits for `is-system-running` (the first wave's ns crosstalk is
+recorded in V402; the mechanism is not pinned down, the wait is measured).
+
 **Boundaries the columns must survive.** `VXLAN_ID_LEN` is 17, exactly the width of
 `16777214-16777215`, and `VLAN_ID_LEN` is 9. The capture pins vni range `16777214-16777215`
 and vlan range `2-4094`; 6R mirrors the `%-*s` padding, including a negative width if one
