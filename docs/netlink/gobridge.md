@@ -659,3 +659,35 @@ path leaves JSON writer depth > 0 → assert", if it isn't already covered by C6
 Run gobridge next to `bridge` in a named netns in the guest, over the `fdbF`, `fdbVx`, `mdbM` and `mdbVx`
 fixtures: every 7C read command plus batch. The target is all identical, with exceptions named. A divergence is
 fixed with a unit row added.
+
+## Increment 25 — `bridge monitor` (V110–V114, DOC035)
+
+`bridge monitor`, live and `file F`, with `-t`, `-j`, `-d`, `-s` and the batch forms, byte for byte. This finishes
+gobridge's read side; only the writes are still refused. Planned 2026-12-03, after tc's increment 24, going
+bottom-up. Leads are in [upstream/iproute2-bridge-monitor.md](upstream/iproute2-bridge-monitor.md) (B58-B76,
+K10-K17), not submitted to netdev. The ledger rows in [gobridge-status.md](gobridge-status.md) have the detail.
+
+| task | what | ledger |
+|---|---|---|
+| 25X | `nlmon.TstampText` (from goip); `xtcp2-nl-tcmon` made a generator; `xtcp2-nl-brmon-ws`, ready when the monitor's own socket (found by inode) is idle in recvmsg; `nix/checks/nlcap-brmon-ws.nix` | V110 |
+| 25C | `ws/brmonitor`, 44 rows: 18 live over five fixtures, 12 file and batch rows over the live rows' own notifications, 14 negatives | V111 |
+| 25P | `xtcpnl.BrEventKind`; `TestWsBrMonitor` decodes all 307 bridge events | V112 |
+| 25R | `monitor.go` and `source_monitor.go`; corpus replay, 31 unit rows, a file fuzz, 8 mutants | V113 |
+| 25B | the doc's HEAD check, summary and checklist; extension lines in [upstream/iproute2-bridge-print-paths.md](upstream/iproute2-bridge-print-paths.md) | DOC035 |
+| 25L | gobridge next to `bridge` 7.2.0 on the workbench, every `brmonitor` row | V114 |
+
+**How the clone is put together:**
+
+- **Words:** do_monitor's order and matching (`f` is `file`; `vni` and `all` need the whole word). A selector
+  zeroes the bind mask, and `all` restores `~RTMGRP_TC` with vlan, vni and the banner.
+- **Live:** `MonitorSource.Subscribe` is rtnl_open on the mask, with `AddGroup` for BRVLAN (33) and TUNNEL (35).
+  ll_init_map runs on the monitor's socket, then `nlmon` listens.
+- **Replay:** a replay subscription plays the capture's notifications and answers the monitor's own dump from it.
+- **File:** `nlmon.ReadFile`, every record to accept_msg. There's no ll_init_map, so names come from the main
+  source.
+- **Printing:** accept_msg dispatches on `xtcpnl.BrEventKind` to the show printers. Each calls `printHeaders`
+  after its filters, as C does.
+- **Batch state carried as bridge carries it:** the closed rth (B63), `prefix_banner` (B62), and a `-t` counter
+  that every show zeroes (B64).
+- **Crashes:** the crash bridge has on a crafted file (B20 through `monitor file`) is refused by name, as 6R's
+  are.

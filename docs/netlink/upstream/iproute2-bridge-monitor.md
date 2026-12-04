@@ -1,6 +1,6 @@
 # iproute2 `bridge monitor`: groups a bare monitor never joins, word order that matters, `-j` ignored, a file mode that ignores its selectors, and statics that outlive their command
 
-**Status (2026-12-03, increment 25):**
+**Status (2026-12-04, increment 25):**
 
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
@@ -9,19 +9,24 @@
     `bridge/link.c`, `bridge/fdb.c`, `bridge/mdb.c`, `bridge/vlan.c`, `bridge/vni.c`, `lib/libnetlink.c`,
     `lib/ll_map.c` and `lib/utils.c`, read with `git show v7.2.0:<path>`. That is the version the corpus is captured
     with.
-  - **"At HEAD"** is checked in 25B (DOC035) against the GitHub mirror's `main`.
+  - **"At HEAD"** is the [HEAD check](#head-check) (25B, DOC035): every B lead is still present, and every K
+    note's kernel code is unchanged.
 - **How they were found:** in increment 25 ([gobridge.md](../gobridge.md), [gobridge-status.md](../gobridge-status.md)).
   - The plan's bug-class sweep listed leads B58–B75 and kernel notes K10–K16. The numbers continue
     [iproute2-bridge-print-paths.md](iproute2-bridge-print-paths.md) (B1–B57, K1–K9), so B and K stay unique across
     the bridge docs.
   - 25C (V111) settled each lead against a `ws/brmonitor` row: 20 confirmed, B62 and K11 corrected, B71 dropped,
     B68 and B74 source only, and B76 and K17 new. Each entry keeps its prediction where the capture differed.
+  - 25P (V112) decoded every notification in the corpus; none was rejected, and K11 gained a detail.
+  - 25R (V113) cloned the monitor in gobridge. Its fuzz run found B20 reachable through `monitor file`
+    ([B65's section](#b65-b66-b75-file-mode)).
 - **Kernel cross-check:** `net/bridge/br_netlink.c`, `br_if.c`, `br_fdb.c`, `br_mdb.c`, `br_vlan.c`,
   `br_vlan_options.c` and `drivers/net/vxlan/vxlan_vnifilter.c` at v7.4-rc4.
 - **Corpus:** `pkg/xtcpnl/testdata/7_3_1/ws/brmonitor/`, cited below as `brmonitor/<id>` (25C).
 
 ## Contents
 
+- [HEAD check](#head-check)
 - [Summary](#summary)
 - [B58, B68. The groups a monitor joins](#b58-b68-the-groups-a-monitor-joins)
 - [B59, B60, B72. Arguments](#b59-b60-b72-arguments)
@@ -32,37 +37,69 @@
 - [K10–K17. Kernel notes](#k10k17-kernel-notes)
 - [Bug-class candidates](#bug-class-candidates)
 
+## HEAD check
+
+Checked 2026-12-04 (25B, DOC035).
+
+- **iproute2:** the GitHub mirror's `main`, `d7e038f99479` (2026-12-02), is 98 commits past v7.2.0.
+  - `bridge/monitor.c`, `bridge/link.c`, `bridge/fdb.c`, `bridge/mdb.c`, `bridge/vlan.c`, `lib/ll_map.c` and
+    `man/man8/bridge.8` are byte-identical to v7.2.0. In `bridge/`, the only change is `1392041d`, which fixes the
+    typo in vni.c's "Dump ternminated", half of B3 (recorded on B3 in [iproute2-bridge-print-paths.md](iproute2-bridge-print-paths.md#b3-message-typos-dump-ternminated-cannon-send-dump-request)). No lead here is affected.
+  - In `lib/utils.c`, `print_timestamp` and `print_nlmsg_timestamp` are unchanged (B64, B75). The commits there are
+    `getcmdline` (`fde561a2`, `e11870d5`) and `resolve_address`.
+  - `include/libnetlink.h` gains RTM_GETMULTICAST helpers (`b8cdda55`) and loses a cast (`65af2682`).
+    `NLMSG_TSTAMP` and `rtnl_add_nl_group` are unchanged.
+  - Four commits touch `lib/libnetlink.c`. Each was checked against every lead:
+    - `255cac0a`: `rtnl_open` connects the socket to the kernel. Notifications come from port 0, so a live
+      monitor still receives them.
+    - `9a5e7be5`: the sequence number is a counter, not `time(NULL)`.
+    - `9bfcf248`: `rtnl_listen` and `__rtnl_recvmsg` drop datagrams that a non-kernel sender sent.
+    - `c6d58ffb`: the NLMSG_OK loops change. `rtnl_listen`'s `!!!malformed message: len=N` (exit 1) becomes
+      `!!!Remnant of size N` (still exit 1). That path is live only; no row reaches it. ng-009 and ng-010 are file
+      mode, and `rtnl_from_file` is unchanged.
+
+    `rtnl_close` still sets `fd = -1`, so B63 is present. None of the four touches the group arithmetic, the file
+    branch or the printers, so **every B lead is still present at HEAD**. B71 stays dropped.
+- **Linux:** torvalds `master`, `007722b8211f` (2026-12-03, the net-7.4-rc6 merge).
+  - Since v7.4-rc4, `net/bridge/` has two commits:
+    - `da4a53461d46` ("bridge: mcast: Fix source list rollback on failure", `br_mdb.c`). It changes only the
+      rollback of a failed add or replace with a source list. K14's rows are successful adds, deletes and router
+      changes, so K14 is unaffected.
+    - `75dc1bad7897`: bridge netfilter conntrack.
+  - `drivers/net/vxlan/vxlan_vnifilter.c`, `include/uapi/linux/rtnetlink.h` and `include/uapi/linux/if_bridge.h`
+    have no commits. **Every K note's code is unchanged.**
+
 ## Summary
 
 | ID | File:line (v7.2.0) | Class | Finding | Pinned by | Status | At HEAD | gobridge |
 |---|---|---|---|---|---|---|---|
-| B58 | monitor.c:80, :108-112 | C9, C14 | A bare monitor joins neither RTNLGRP_BRVLAN nor RTNLGRP_TUNNEL; only `all`, `vlan` and `vni` do | ec-008, ec-009 | confirmed | 25B | copied |
-| B59 | monitor.c:90-113 | C9 | `f` is `file`, not `fdb`; `vni` and `all` need the whole word | ng-002, ng-003, ng-005, ng-006, ec-012, ec-013 | confirmed | 25B | copied |
-| B60 | monitor.c:93-112 | C9 | Word order changes the groups: `all link` is the link group with `all`'s vlan, vni and banners | ec-010, ec-011 | confirmed | 25B | copied |
-| B61 | monitor.c (do_monitor) | C5 | `-j` prints text: no JSON object is ever opened | ec-016, ec-023 | confirmed | 25B | copied |
-| B62 | monitor.c:25, :112 | C16 | `prefix_banner` is never reset: a later `monitor` line in the batch prints `[LINK]`, `[NEIGH]`… | ec-028, ng-013 | corrected | 25B | copied |
-| B63 | monitor.c:87; libnetlink.c:185 | C16 | `rtnl_close(&rth)` closes the batch's socket; a later show fails with EBADF, exit 1 | ng-012 | confirmed | 25B | copied |
-| B64 | fdb.c:949, link.c:691, mdb.c:1083, vlan.c:1346, vni.c:389 | C16 | Every show command zeroes `timestamp`, so a later `monitor` line prints no stamps | ec-029 | confirmed | 25B | copied |
-| B65 | monitor.c:133-145 | C14 | File mode ignores the selectors | ec-020 | confirmed | 25B | copied |
-| B66 | monitor.c:133-145; ll_map.c | C14 | File mode names each ifindex by asking the live host, not the recording | ec-019, ng-011 | confirmed | 25B | copied |
-| B67 | link.c:252 | C14 | `print_linkinfo` takes AF_UNSPEC: every netdev event prints as a bridge link line | ec-001, ec-014 | confirmed | 25B | copied |
-| B68 | monitor.c:80 | C14 | `~RTMGRP_TC` joins about 30 unrelated groups, read and dropped | source | source only | 25B | copied |
-| B69 | batch | C16 | An earlier show line's filters apply to a later `monitor` line | ec-027 | confirmed | 25B | copied |
-| B70 | vlan.c:1071 | C14 | The vlan monitor resets the current port, so every event prints its port name again | ec-005 | confirmed | 25B | copied |
-| B71 | mdb.c:430-433 | C6 | `print_mdb_mon`'s JSON branch is unreachable while B61 holds | ec-023 | dropped | 25B | — |
-| B72 | monitor.c:29; bridge.8 | C10 | The usage hides `file`'s argument; `help` exits 255; the man page omits `vni` and `file` | ng-001, ng-007 | confirmed | 25B | copied |
-| B73 | monitor.c:63 | C10 | Unknown message types are dropped silently | ec-019 | confirmed | 25B | copied |
-| B74 | batch | C16 | A live `monitor` line never returns, so the batch's later lines never run | source | source only | 25B | copied |
-| B75 | monitor.c:51, :70 | C14 | `-t` in file mode stamps each record with the current time, and prints the file's own stamps | ec-022 | confirmed | 25B | copied |
-| B76 | vlan.c:948, :966-967, :1007 | C3 | An RTM_DELVLAN entry carries no STATE, and `print_vlan_rtm` prints `state disabled` for it | ec-005, ec-019 | new in 25C | 25B | copied |
-| K10 | br_netlink.c:786-804 | kernel | `bridge vlan add` sends RTM_NEWLINK AF_BRIDGE and RTM_NEWVLAN | ec-008, ec-009 | confirmed | 25B | — |
-| K11 | br_if.c:351, :685 | kernel | A port add sends two AF_UNSPEC and three AF_BRIDGE RTM_NEWLINKs for the port; a delete ends with RTM_DELLINK AF_BRIDGE | ec-001 | corrected | 25B | — |
-| K12 | br_vlan.c:2004 | kernel | A vlan range add is one RTM_NEWVLAN with a range entry | ec-005 | confirmed | 25B | — |
-| K13 | vxlan_vnifilter.c:758 | kernel | A vni range add is one RTM_NEWTUNNEL per VNI | ec-006 | confirmed | 25B | — |
-| K14 | br_mdb.c:582-593, :617 | kernel | mdb add, replace and delete send one MDBA_MDB entry; a router port change MDBA_ROUTER with the port alone | ec-004 | confirmed | 25B | — |
-| K15 | br_fdb.c:199 | kernel | AF_INET neighbour events arrive on RTNLGRP_NEIGH too | ec-002 | confirmed | 25B | — |
-| K16 | br_fdb.c | kernel | An fdb replace is one RTM_NEWNEIGH, with no RTM_DELNEIGH first | ec-002 | confirmed | 25B | — |
-| K17 | br_vlan.c:364; br_fdb.c:457 | kernel | A vlan add on a port also sends RTM_NEWNEIGH for the port's own address in that vid | ec-007, ec-008, ec-009, ec-011 | new in 25C | 25B | — |
+| B58 | monitor.c:80, :108-112 | C9, C14 | A bare monitor joins neither RTNLGRP_BRVLAN nor RTNLGRP_TUNNEL; only `all`, `vlan` and `vni` do | ec-008, ec-009 | confirmed | present | copied |
+| B59 | monitor.c:90-113 | C9 | `f` is `file`, not `fdb`; `vni` and `all` need the whole word | ng-002, ng-003, ng-005, ng-006, ec-012, ec-013 | confirmed | present | copied |
+| B60 | monitor.c:93-112 | C9 | Word order changes the groups: `all link` is the link group with `all`'s vlan, vni and banners | ec-010, ec-011 | confirmed | present | copied |
+| B61 | monitor.c (do_monitor) | C5 | `-j` prints text: no JSON object is ever opened | ec-016, ec-023 | confirmed | present | copied |
+| B62 | monitor.c:25, :112 | C16 | `prefix_banner` is never reset: a later `monitor` line in the batch prints `[LINK]`, `[NEIGH]`… | ec-028, ng-013 | corrected | present | copied |
+| B63 | monitor.c:87; libnetlink.c:185 | C16 | `rtnl_close(&rth)` closes the batch's socket; a later show fails with EBADF, exit 1 | ng-012 | confirmed | present | copied |
+| B64 | fdb.c:949, link.c:691, mdb.c:1083, vlan.c:1346, vni.c:389 | C16 | Every show command zeroes `timestamp`, so a later `monitor` line prints no stamps | ec-029 | confirmed | present | copied |
+| B65 | monitor.c:133-145 | C14 | File mode ignores the selectors | ec-020 | confirmed | present | copied |
+| B66 | monitor.c:133-145; ll_map.c | C14 | File mode names each ifindex by asking the live host, not the recording | ec-019, ng-011 | confirmed | present | copied |
+| B67 | link.c:252 | C14 | `print_linkinfo` takes AF_UNSPEC: every netdev event prints as a bridge link line | ec-001, ec-014 | confirmed | present | copied |
+| B68 | monitor.c:80 | C14 | `~RTMGRP_TC` joins about 30 unrelated groups, read and dropped | source | source only | present | copied |
+| B69 | batch | C16 | An earlier show line's filters apply to a later `monitor` line | ec-027 | confirmed | present | copied |
+| B70 | vlan.c:1071 | C14 | The vlan monitor resets the current port, so every event prints its port name again | ec-005 | confirmed | present | copied |
+| B71 | mdb.c:430-433 | C6 | `print_mdb_mon`'s JSON branch is unreachable while B61 holds | ec-023 | dropped | — | — |
+| B72 | monitor.c:29; bridge.8 | C10 | The usage hides `file`'s argument; `help` exits 255; the man page omits `vni` and `file` | ng-001, ng-007 | confirmed | present | copied |
+| B73 | monitor.c:63 | C10 | Unknown message types are dropped silently | ec-019 | confirmed | present | copied |
+| B74 | batch | C16 | A live `monitor` line never returns, so the batch's later lines never run | source | source only | present | copied |
+| B75 | monitor.c:51, :70 | C14 | `-t` in file mode stamps each record with the current time, and prints the file's own stamps | ec-022 | confirmed | present | copied |
+| B76 | vlan.c:948, :966-967, :1007 | C3 | An RTM_DELVLAN entry carries no STATE, and `print_vlan_rtm` prints `state disabled` for it | ec-005, ec-019 | new in 25C | present | copied |
+| K10 | br_netlink.c:786-804 | kernel | `bridge vlan add` sends RTM_NEWLINK AF_BRIDGE and RTM_NEWVLAN | ec-008, ec-009 | confirmed | unchanged | — |
+| K11 | br_if.c:351, :685 | kernel | A port add sends two AF_UNSPEC and three AF_BRIDGE RTM_NEWLINKs for the port; a delete ends with RTM_DELLINK AF_BRIDGE | ec-001 | corrected | unchanged | — |
+| K12 | br_vlan.c:2004 | kernel | A vlan range add is one RTM_NEWVLAN with a range entry | ec-005 | confirmed | unchanged | — |
+| K13 | vxlan_vnifilter.c:758 | kernel | A vni range add is one RTM_NEWTUNNEL per VNI | ec-006 | confirmed | unchanged | — |
+| K14 | br_mdb.c:582-593, :617 | kernel | mdb add, replace and delete send one MDBA_MDB entry; a router port change MDBA_ROUTER with the port alone | ec-004 | confirmed | unchanged | — |
+| K15 | br_fdb.c:199 | kernel | AF_INET neighbour events arrive on RTNLGRP_NEIGH too | ec-002 | confirmed | unchanged | — |
+| K16 | br_fdb.c | kernel | An fdb replace is one RTM_NEWNEIGH, with no RTM_DELNEIGH first | ec-002 | confirmed | unchanged | — |
+| K17 | br_vlan.c:364; br_fdb.c:457 | kernel | A vlan add on a port also sends RTM_NEWNEIGH for the port's own address in that vid | ec-007, ec-008, ec-009, ec-011 | new in 25C | unchanged | — |
 
 ## B58, B68. The groups a monitor joins
 
