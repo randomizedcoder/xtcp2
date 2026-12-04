@@ -20,6 +20,10 @@
   - 25P (V112) decoded every notification in the corpus; none was rejected, and K11 gained a detail.
   - 25R (V113) cloned the monitor in gobridge. Its fuzz run found B20 reachable through `monitor file`
     ([B65's section](#b65-b66-b75-file-mode)).
+  - 25L (V114) ran gobridge beside `bridge` 7.2.0 on the workbench, every row, live rows side by side: identical on
+    44 of 44 in two batches, and `bridge` identical to its corpus on 44 of 44. That repeat was on the corpus's own
+    boot, not a second one (the VM is shared and was not rebooted). No lead or K note behaved differently live, and
+    nothing new was found; B66 was also seen with the ifindexes shifted.
 - **Kernel cross-check:** `net/bridge/br_netlink.c`, `br_if.c`, `br_fdb.c`, `br_mdb.c`, `br_vlan.c`,
   `br_vlan_options.c` and `drivers/net/vxlan/vxlan_vnifilter.c` at v7.4-rc4.
 - **Corpus:** `pkg/xtcpnl/testdata/7_3_1/ws/brmonitor/`, cited below as `brmonitor/<id>` (25C).
@@ -185,6 +189,9 @@ These extend [B28, B29](iproute2-bridge-print-paths.md#b28-b29-batch-lines-inher
   vni 500 recorded on vx0 and vx1, ifindex 4. In the row's netns ifindex 4 is d1, so bridge prints
   `00:00:00:00:00:00 dev d1 dst 192.0.2.2 port 4790 vni 200 self permanent` and `d1 500`. ng-011's record names
   ifindex 9, which the netns lacks: the kernel answers ENODEV, bridge prints `if9 500` and exits 0.
+  25L (V114) saw it again with every ifindex one lower than in the recording (two batches run without the capture's
+  `nlmon0` at ifindex 2): the port record's master, br0 at ifindex 3 when recorded, is named after the netns's
+  ifindex 3, so `bridge monitor file m.bin` (ec-019) prints `6: d3: … master d1 state forwarding priority 32 cost 9`.
 - **B75 (confirmed, ec-022):** with `-t`, every record in the file gets a `Timestamp: <now> usec` line, and the
   file's own NLMSG_TSTAMP record prints as well, as `Timestamp: Thu Jan  1 00:00:00 1970 7 us`, with no stamp of
   its own.
@@ -219,6 +226,10 @@ These extend [B28, B29](iproute2-bridge-print-paths.md#b28-b29-batch-lines-inher
 
 Read at v7.4-rc4. K1–K9 are in
 [iproute2-bridge-print-paths.md](iproute2-bridge-print-paths.md#k1-k2-k3-kernel-notes).
+
+25L (V114) reproduced every live row's notifications on the workbench, two batches identical to the corpus with
+stamps masked, so no K note changed. It ran on the boot the corpus was captured on, so it is a repeat, not a second
+boot.
 
 - **K10 (confirmed, ec-008 and ec-009):** `bridge vlan add` goes through RTM_SETLINK, and sends RTM_NEWLINK AF_BRIDGE
   on RTNLGRP_LINK (`br_ifinfo_notify`) and RTM_NEWVLAN on RTNLGRP_BRVLAN (`br_vlan_notify`, br_netlink.c:786-804),
