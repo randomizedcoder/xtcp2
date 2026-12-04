@@ -107,6 +107,19 @@ func rec(m Msg) []byte {
 	return b
 }
 
+// recs is ms as one rtnl_from_file file, each record padded to 4 bytes.
+func recs(ms ...Msg) []byte {
+	n := 0
+	for _, m := range ms {
+		n += (nlHeaderLen + len(m.Body) + 3) &^ 3
+	}
+	b := make([]byte, 0, n)
+	for _, m := range ms {
+		b = append(b, rec(m)...)
+	}
+	return b
+}
+
 func as(typ uint16, m Msg) Msg { m.Type = typ; return m }
 
 // tunMsg is an RTM_NEWTUNNEL on index holding one VNI entry.
@@ -142,12 +155,8 @@ func TestGobridgeMonitorUnit(t *testing.T) {
 	t.Setenv("GOBRIDGE_NOW", "2026-12-03T10:00:00Z")
 	dir := t.TempDir()
 	write := func(n string, ms ...Msg) string {
-		var b []byte
-		for _, m := range ms {
-			b = append(b, rec(m)...)
-		}
 		p := filepath.Join(dir, n)
-		if err := os.WriteFile(p, b, 0o600); err != nil {
+		if err := os.WriteFile(p, recs(ms...), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return p
@@ -269,9 +278,9 @@ func TestGobridgeMonitorUnit(t *testing.T) {
 //
 // go test ./internal/gobridge/ -run '^$' -fuzz FuzzGobridgeMonitorFile -fuzztime 60s
 func FuzzGobridgeMonitorFile(f *testing.F) {
-	var all []byte
-	for _, m := range monEvents() {
-		all = append(all, rec(m)...)
+	evs := monEvents()
+	all := recs(evs...)
+	for _, m := range evs {
 		f.Add(rec(m), uint8(0))
 	}
 	f.Add(all, uint8(1))

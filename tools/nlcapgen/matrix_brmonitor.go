@@ -230,7 +230,8 @@ func brmonitorSpace() *space {
 		vlanFdb = "bridge vlan add dev d1 vid 20 && bridge fdb add 02:00:00:00:0a:01 dev d1 master static vlan 10"
 		fdbAdd  = "bridge fdb add 02:00:00:00:0a:01 dev d1 master static vlan 10"
 	)
-	cmds := []value{
+	cmds := make([]value, 0, 30)
+	cmds = append(cmds,
 		// Each selector, with a NEW and a DEL of its kind.
 		brmLive(brPos, "link", "monitor link", brmFix, brmTrig(portLife, brmMarkLink), brmSeeLink),       // K11, B67
 		brmLive(brPos, "fdb", "monitor fdb", brmFix, brmTrig(fdbLife, brmMarkFdb), brmSeeFdb),            // K15, K16
@@ -253,7 +254,7 @@ func brmonitorSpace() *space {
 		brmLive(brCorner, "json", "-j monitor fdb", brmFix, brmTrig(fdbAdd, brmMarkFdb), brmSeeFdb), // B61
 		brmLive(brPos, "details", "-d monitor link", brmFix, brmTrig(portLife, brmMarkLink), brmSeeLink),
 		brmLive(brPos, "stats", "-s monitor vlan", brmVlanFix, brmTrig(vlan20, brmMarkVlan), brmSeeVlan),
-	}
+	)
 	// File mode over brmFix, whose names the records' ifindexes resolve to
 	// by RTM_GETLINK (no ll_init_map, B66).
 	events := append(clonePre(brmFix), monFile(brmEvents()))
