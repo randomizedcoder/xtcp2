@@ -329,6 +329,11 @@ so an error happens to clear it; nothing else does.
 **Fix sketch:** reset the filters at the top of each `*_show`, and test duplicates with a
 local flag, as `filter_dev` already is.
 
+- **Extended in increment 25:** the statics reach `bridge monitor`, whose printers are the shows'. After
+  `fdb show dev d1`, a `monitor file m.bin` line prints d1's fdb events without `dev d1` and drops the delete on d2
+  (B69, brmonitor/ec-027). `monitor ... all` adds a static of its own, `prefix_banner`, which a later `monitor` line
+  inherits (B62, ec-028). See [iproute2-bridge-monitor.md](iproute2-bridge-monitor.md#b62b64-b69-b74-state-that-outlives-its-command).
+
 ## B30. A failed dump ends a `-force` batch
 
 `-force` is meant to keep a batch going past a failed command: `do_batch` breaks on a
@@ -339,6 +344,12 @@ non-zero return only without it. But every show except `mst` handles a failed du
 never runs and no "Command failed" is printed (ng-007). `mst show` returns -1 (B4), so a
 `-force` batch does go past it (ng-005). Usage, `duparg` and `incomplete_command` exit
 too (ng-008: `link help`).
+
+- **Extended in increment 25:** `bridge monitor` makes every later dump line fail this way. `do_monitor` closes the
+  batch's socket (`rtnl_close(&rth)`), so the next show's dump request fails with
+  `Cannot send dump request: Bad file descriptor` and `exit(1)` (B63, brmonitor/ng-012). A missing file in
+  `monitor file` exits -1, which ends a `-force` batch too (ng-014). See
+  [iproute2-bridge-monitor.md](iproute2-bridge-monitor.md#b62b64-b69-b74-state-that-outlives-its-command).
 
 ## B31. A missing continuation line ends the batch with exit 0
 

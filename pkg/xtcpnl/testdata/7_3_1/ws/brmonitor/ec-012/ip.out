@@ -1,0 +1,4 @@
+d1                20
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 
+d2                3999
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 

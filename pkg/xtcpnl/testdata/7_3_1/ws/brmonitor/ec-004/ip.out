@@ -1,0 +1,7 @@
+dev br0 port d1 grp 239.1.1.1 permanent vid 10
+dev br0 port d2 grp ff0e::1 permanent vid 10
+dev br0 port d2 grp 01:02:03:04:05:06 permanent vid 10
+dev br0 port d1 grp 239.1.1.1 permanent vid 10
+Deleted dev br0 port d1 grp 239.1.1.1 permanent vid 10
+router port dev d2 master br0
+dev br0 port d1 grp 239.9.9.9 permanent vid 10

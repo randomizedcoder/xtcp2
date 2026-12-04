@@ -1,0 +1,4 @@
+00:00:00:00:00:00 dev vx0 dst 192.0.2.1 self permanent
+00:00:00:00:00:00 dev vx0 dst 192.0.2.2 port 4790 vni 200 self permanent
+Deleted 00:00:00:00:00:00 dev vx0 dst 192.0.2.1 self permanent
+02:00:00:00:0f:ff dev vx0 dst 192.0.2.9 self permanent

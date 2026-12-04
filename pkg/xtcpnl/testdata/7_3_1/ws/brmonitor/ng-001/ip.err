@@ -1,0 +1,1 @@
+Usage: bridge monitor [file | link | fdb | mdb | vlan | vni | all]

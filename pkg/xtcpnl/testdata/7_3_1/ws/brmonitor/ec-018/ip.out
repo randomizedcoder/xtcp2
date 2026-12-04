@@ -1,0 +1,8 @@
+d1                20
+                    state forwarding mcast_router 1 mcast_n_groups 0 mcast_max_groups 0 neigh_suppress off neigh_forward_grat off 
+                    RX: 0 bytes 0 packets
+                    TX: 0 bytes 0 packets
+d2                3999
+                    state forwarding mcast_router 1 mcast_n_groups 0 mcast_max_groups 0 neigh_suppress off neigh_forward_grat off 
+                    RX: 0 bytes 0 packets
+                    TX: 0 bytes 0 packets
