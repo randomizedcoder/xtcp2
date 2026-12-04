@@ -189,8 +189,9 @@ Read at v7.4-rc4. K1–K9 are in
     AF_BRIDGE (br_if.c:351).
   - *Seen:* `ip link set d3 master br0` sends two AF_UNSPEC RTM_NEWLINKs for d3, then three AF_BRIDGE ones (the last
     two byte-identical; `br_ifinfo_notify` at br_if.c:685 and the STP port-state changes), then one AF_UNSPEC for
-    br0. `bridge` prints all five port lines. `ip link set d3 nomaster` sends an AF_BRIDGE RTM_NEWLINK with state
-    disabled, the RTM_DELLINK AF_BRIDGE, then AF_UNSPEC for d3 and for br0.
+    br0. The first AF_BRIDGE message differs from the other two only in `IFLA_BRPORT_FORWARD_DELAY_TIMER`, 0 and then
+    1500 (25P, `TestWsBrMonitor`). `bridge` prints all five port lines. `ip link set d3 nomaster` sends an AF_BRIDGE
+    RTM_NEWLINK with state disabled, the RTM_DELLINK AF_BRIDGE, then AF_UNSPEC for d3 and for br0.
 - **K12 (confirmed, ec-005):** `bridge vlan add dev d2 vid 30-32` sends one RTM_NEWVLAN whose entry holds
   `ENTRY_INFO` vid 30 and `ENTRY_RANGE` 32.
 - **K13 (confirmed, ec-006):** `bridge vni add dev vx1 vni 600-602`, one request with a range, sends three
