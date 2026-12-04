@@ -14,13 +14,14 @@
 // function each piece follows.
 //
 // Scope is the reads: link, vlan (show, -d, -s, -com, tunnelshow, global
-// show with -s router ports), vni, mst, fdb (show, get) and mdb (show,
-// get), alone or in a -batch (file or stdin, -force), with -netns,
-// -family, -4 and -6. A batch keeps bridge's process state between
-// lines, its leftover filters included (B28-B32, F2, M3). Every write
-// (link set, vlan add/del/set, vlan global set, vni add/del, mst set,
-// fdb add/append/replace/del/flush, mdb add/replace/del/flush) and
-// monitor are refused. gobridge never writes.
+// show with -s router ports), vni, mst, fdb (show, get), mdb (show, get)
+// and monitor (live, or file, with -t), alone or in a -batch (file or
+// stdin, -force), with -netns, -family, -4 and -6. A batch keeps bridge's
+// process state between lines, its leftover filters included (B28-B32,
+// F2, M3), and monitor's banner, closed socket and stamp counter
+// (B62-B64). Every write (link set, vlan add/del/set, vlan global set,
+// vni add/del, mst set, fdb add/append/replace/del/flush, mdb
+// add/replace/del/flush) is refused. gobridge never writes.
 package gobridge
 
 import (
@@ -31,6 +32,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/randomizedcoder/xtcp2/pkg/cint"
 )
@@ -49,8 +51,7 @@ type retCode int
 
 func (e retCode) Error() string { return "return " + strconv.Itoa(int(e)) }
 
-// errNotImplemented is a command gobridge does not clone (a write or
-// monitor).
+// errNotImplemented is a command gobridge does not clone: a write.
 var errNotImplemented = errors.New("gobridge: not implemented")
 
 // runner is bridge's globals: the output, the option counters, the
@@ -85,6 +86,13 @@ type runner struct {
 	mdbVlan    int32  // mdb.c filter_vlan
 	vlanCurIdx int64  // vlan.c vlan_rtm_cur_ifidx; -1 for none
 	llInited   bool   // ll_init_map's initialized: one link dump a process
+
+	// monitor.c and bridge.c's monitor state, as long-lived as the rest.
+	timestamp    int              // bridge.c timestamp: -t counts, every show zeroes it (B64)
+	prefixBanner bool             // monitor.c prefix_banner: set by all, never reset (B62)
+	now          func() time.Time // print_timestamp's clock
+	mainSrc      Source           // the source main opened, which a live monitor subscribes on
+	rthClosed    bool             // do_monitor has closed rth (B63)
 }
 
 func (r *runner) errf(format string, a ...any) {
@@ -108,7 +116,7 @@ type config struct {
 
 func run(cfg config, args []string, stdout, stderr io.Writer) int {
 	w := bufio.NewWriter(stdout)
-	r := &runner{o: newOut(w), stderr: stderr, vlanCurIdx: -1}
+	r := &runner{o: newOut(w), stderr: stderr, vlanCurIdx: -1, now: nowFunc()}
 	err := r.main(cfg, args)
 	if errors.Is(err, errSegv) {
 		return 139 // bridge died: its buffered stdout never reached the pipe
@@ -197,6 +205,7 @@ func (r *runner) main(cfg config, args []string) error {
 		}()
 		r.src = s
 	}
+	r.mainSrc = r.src
 	if st.batch {
 		// Words after -batch FILE are never looked at (B32).
 		return r.batch(st.batchFile, cfg.stdin, st.force)
@@ -238,7 +247,9 @@ func (r *runner) options(args []string, st *options) ([]string, error) {
 		case matches(opt, "-oneline"):
 			r.o.sl = "\\"
 		case matches(opt, "-timestamp"):
-			// do_link, do_vlan and do_vni reset it; mst never prints one.
+			// ++timestamp; do_link, do_fdb, do_mdb, do_vlan and do_vni
+			// zero it, so only monitor prints a stamp (B64).
+			r.timestamp++
 		case matches(opt, "-family"):
 			if len(args) < 2 {
 				return nil, r.usage()
@@ -317,7 +328,7 @@ func (r *runner) doCmd(obj string, args []string) error {
 		{"mst", r.doMst},
 		{"vlan", r.doVlan},
 		{wordVni, r.doVni},
-		{"monitor", r.refuse("monitor")},
+		{"monitor", r.doMonitor},
 		{helpWord, func([]string) error { return r.usage() }},
 	} {
 		if matches(obj, c.name) {

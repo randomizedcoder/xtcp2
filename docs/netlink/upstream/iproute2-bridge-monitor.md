@@ -151,6 +151,8 @@ These extend [B28, B29](iproute2-bridge-print-paths.md#b28-b29-batch-lines-inher
 - **B75 (confirmed, ec-022):** with `-t`, every record in the file gets a `Timestamp: <now> usec` line, and the
   file's own NLMSG_TSTAMP record prints as well, as `Timestamp: Thu Jan  1 00:00:00 1970 7 us`, with no stamp of
   its own.
+- **Extended B20:** `monitor file` hands a crafted RTM_NEWVLAN to `print_vlan_rtm`, which reaches B20's NULL read.
+  See [iproute2-bridge-print-paths.md](iproute2-bridge-print-paths.md#b18-b19-b20-null-reads-in-the-vlan-option-printers).
 
 ## B67, B70, B73, B76. The printers in monitor mode
 

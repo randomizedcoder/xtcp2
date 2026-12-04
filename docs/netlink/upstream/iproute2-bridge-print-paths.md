@@ -277,6 +277,8 @@ The fix is `return 0` for a message without `AF_SPEC`, and testing the filter fi
 
 The kernel always sends these today, so all three are latent. `gobridge` exits 139 with stdout lost, as bridge would (unit rows B18, B19, B20).
 
+- **Extended in increment 25:** B20 is reachable without the kernel through `bridge monitor file F`, which hands every record to `print_vlan_rtm` (`monitor.c:63`, B65). A 36-byte file of one `RTM_NEWVLAN` record whose `BRIDGE_VLANDB_ENTRY` holds an 8-byte attribute but no `ENTRY_INFO` gets bridge to the NULL read: exit 139, stdout lost (checked with nixpkgs' `bridge` 7.2.0: rc 139 and 0 bytes of output to a file, nothing on a terminal). `FuzzGobridgeMonitorFile` found it (seed `internal/gobridge/testdata/fuzz/FuzzGobridgeMonitorFile/8ef34ef20cf93c8e`), and the fuzz oracle accepts 139 for it. Because `monitor file` reads any file, the latent NULL read becomes a crash a user can trigger with a crafted capture. See [iproute2-bridge-monitor.md](iproute2-bridge-monitor.md#b65-b66-b75-file-mode).
+
 ## B21. `vlan global` dispatches with `strcmp`
 
 `do_vlan` matches its sub-commands by prefix (`matches`), so `bridge vlan sh` works. `vlan_global` (`vlan.c:1325-1338`) uses `strcmp`, so `bridge vlan global sh` prints the vlan usage and exits 255 (ng-009). `do_vni` uses `strcmp` throughout (`bridge vni sh`, ng-008), so prefixes work for some objects and not others.

@@ -50,6 +50,7 @@ func (r *runner) doMdb(args []string) error {
 	if err := r.initMap(); err != nil {
 		return err
 	}
+	r.timestamp = 0 // every show resets -t, so a later monitor line prints no stamps (B64)
 	if len(args) == 0 {
 		return r.mdbShow(nil)
 	}
@@ -171,6 +172,12 @@ func (r *runner) printMdbs(m Msg) (int, error) {
 	if !tb.Has(xtcpnl.MdbaMdb) {
 		return 0, nil
 	}
+	return r.mdbEntries(tb, ifindex)
+}
+
+// mdbEntries is print_mdb_entries: every MDBA_MDB_ENTRY_INFO of every
+// entry under MDBA_MDB.
+func (r *runner) mdbEntries(tb xtcpnl.AttrTable, ifindex uint32) (int, error) {
 	var perr error
 	err := xtcpnl.WalkRawAttrs(tb.Bytes(xtcpnl.MdbaMdb), func(_ uint16, ent []byte) {
 		if perr != nil {
@@ -425,13 +432,42 @@ func (r *runner) printRtrs(m Msg) (int, error) {
 	if !tb.Has(xtcpnl.MdbaRouter) {
 		return 0, nil
 	}
+	return r.routerEntries(tb, ifindex, m.Type)
+}
+
+// printMdbMon is print_mdb_mon, bridge monitor's: the stamp and banner
+// after the dev filter, "Deleted " once for the message, then its entries
+// and router ports, whatever -d says.
+func (r *runner) printMdbMon(m Msg) (int, error) {
+	tb, ifindex, rc, ok := r.parseMdbNlmsg(m)
+	if !ok {
+		return rc, nil
+	}
+	r.printHeaders("[MDB]")
+	if m.Type == unix.RTM_DELMDB {
+		r.o.boolean(printAny, "deleted", "Deleted ", true)
+	}
+	if tb.Has(xtcpnl.MdbaMdb) {
+		if rc, err := r.mdbEntries(tb, ifindex); rc < 0 || err != nil {
+			return rc, err
+		}
+	}
+	if tb.Has(xtcpnl.MdbaRouter) {
+		return r.routerEntries(tb, ifindex, m.Type)
+	}
+	return 0, nil
+}
+
+// routerEntries is print_router_entries: a bridge's (RTM_GETMDB) router
+// ports only under -d; otherwise the first port as a line.
+func (r *runner) routerEntries(tb xtcpnl.AttrTable, ifindex uint32, typ uint16) (int, error) {
 	br, err := r.indexToName(ifindex)
 	if err != nil {
 		return -1, err
 	}
 	router := tb.Bytes(xtcpnl.MdbaRouter)
 	o := r.o
-	if m.Type == unix.RTM_GETMDB {
+	if typ == unix.RTM_GETMDB {
 		if r.details {
 			if err := r.routerPorts(router, br); err != nil {
 				return -1, err

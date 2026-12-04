@@ -36,6 +36,7 @@ func (r *runner) doFdb(args []string) error {
 	if err := r.initMap(); err != nil {
 		return err
 	}
+	r.timestamp = 0 // every show resets -t, so a later monitor line prints no stamps (B64)
 	if len(args) == 0 {
 		return r.fdbShow(nil)
 	}
@@ -324,6 +325,7 @@ func (r *runner) printFdb(m Msg) (int, error) {
 	if r.fdbDynamic && state&unix.NUD_PERMANENT != 0 {
 		return 0, nil
 	}
+	r.printHeaders("[NEIGH]")
 	o := r.o
 	o.openObject("")
 	if m.Type == unix.RTM_DELNEIGH {

@@ -28,13 +28,14 @@ var gobridgeMayImport = map[string]string{
 	modulePath + "/pkg/cint":          "the C integer conversions bridge's prints make (int of a u32, s64 of a u64)",
 	modulePath + "/internal/jsonw":    "jsonw_puts, the string escaper shared with the other json_writer ports; stdlib only",
 	modulePath + "/internal/wsreplay": "the ws pcap replay core shared with the other read-only clones; xtcpnl only",
+	modulePath + "/internal/nlmon":    "the monitor core shared with goip and gotc: rtnl_listen, rtnl_from_file and both stamps; xtcpnl only",
 }
 
 // gobridgeClosure is the first-party closure of gobridge's non-test files.
 var gobridgeClosure = []string{
 	modulePath + "/cmd/gobridge", modulePath + "/internal/gobridge",
 	modulePath + "/pkg/xtcpnl", modulePath + "/internal/jsonw", modulePath + "/internal/wsreplay",
-	modulePath + "/pkg/cint",
+	modulePath + "/internal/nlmon", modulePath + "/pkg/cint",
 	// Reached through xtcpnl's congestion-name decoder; stdlib only.
 	modulePath + "/pkg/strpolicy",
 	// Reached through xtcpnl's inet_diag decoders; see internal/gordma.
