@@ -206,6 +206,24 @@ shape is narrower than Docker's default set plus `cap_add:`: the default set
 keeps `MKNOD`, `DAC_OVERRIDE`, `SETUID`/`SETGID`, `KILL`, `SETFCAP` and more,
 which the collector does not need.
 
+The `rslave` propagation on the two netns mounts is not cosmetic, and a
+default `rprivate` mount fails worse than "newer namespaces are not
+collected" (the daemon's own WARN text). Measured (rt-5-6): with `rprivate`,
+a namespace created after the daemon started reaches it only as
+`ip netns add`'s bare staging file — mode 0000, with no nsfs mount over it
+— so the daemon's open fails `EACCES`, and the namespace collector proceeds
+anyway: it opens the diag socket in its **own** netns and stores it as that
+namespace's collector, silently emitting the daemon's own (host) netns's
+socket inventory under the tenant's name every poll, while the real
+namespace is never collected (the `/proc`-scan fallback is also blind:
+the `docker-default` AppArmor profile denies ptrace-read of unconfined
+host peers regardless of `SYS_PTRACE`). The records look perfectly healthy;
+the only signals are the private-mount gauge and WARN
+(`xtcp_gauges{function="checkNetnsPropagation",variable="private"}`) and the
+`openAndSetNSWithRetries` open-error counter. Deploy with `rslave` (or
+`rshared`) and alert on both signals — the full detection matrix is the
+[blind-detection runbook](../vagrant/redteam/RUNBOOK.md).
+
 ### Blast radius of a compromised daemon container
 
 The minimum-cap recipe still grants the two hard-required capabilities, so a
