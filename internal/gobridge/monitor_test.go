@@ -229,7 +229,7 @@ func TestGobridgeMonitorUnit(t *testing.T) {
 		{"corner: file mode ignores the selectors (B65)", "monitor file " + one + " link", fakeMonSource{}, want{stdout: "02:00:00:00:00:01 dev d1 vlan 10 master master br0 static\n"}},
 		{"corner: -j prints text (B61)", "-j monitor file " + one, fakeMonSource{}, want{stdout: "02:00:00:00:00:01 dev d1 vlan 10 master master br0 static\n"}},
 		{"corner: -t stamps each record, and a TSTAMP prints (B75)", "-t monitor file " + odd, fakeMonSource{}, want{stdout: "Timestamp: Thu Dec  3 10:00:00 2026 0 usec\n7: mk0: <BROADCAST,UP,LOWER_UP> mtu 1500 \nTimestamp: Thu Jan  1 00:00:00 1970 7 us\n"}},
-		{"corner: an AF_INET neighbour and a route dropped, an AF_UNSPEC link printed (B67, B73)",
+		{"corner: an AF_INET neighbor and a route dropped, an AF_UNSPEC link printed (B67, B73)",
 			"monitor file " + odd, fakeMonSource{}, want{stdout: "7: mk0: <BROADCAST,UP,LOWER_UP> mtu 1500 \nTimestamp: Thu Jan  1 00:00:00 1970 7 us\n"}},
 		{"corner: a show's dev filter applies to a later monitor (B69)",
 			"-batch " + batch("fdb show dev d1", "monitor file "+twoPorts), fakeMonSource{fakeSource: fakeSource{replies: fdbShowD1}}, want{stdout: "02:00:00:00:00:01 vlan 10 master master br0 static\n"}},

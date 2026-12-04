@@ -212,7 +212,7 @@ func TestWsBrMonitor(t *testing.T) {
 			}
 			return errors.New("no fdb event for 02:00:00:00:01:01 vlan 20")
 		}, ""},
-		{"positive: K15, the AF_INET neighbour arrives and decodes (ec-002)", func() error {
+		{"positive: K15, the AF_INET neighbor arrives and decodes (ec-002)", func() error {
 			for _, e := range evOf("ec-002", unix.RTM_NEWNEIGH) {
 				n, err := ParseNeigh(e.body)
 				if err != nil {
@@ -222,7 +222,7 @@ func TestWsBrMonitor(t *testing.T) {
 					return nil
 				}
 			}
-			return errors.New("no AF_INET neighbour event")
+			return errors.New("no AF_INET neighbor event")
 		}, ""},
 		{"negative: K16, an fdb replace sends no RTM_DELNEIGH for the old port (ec-002)", func() error {
 			var dels []int32

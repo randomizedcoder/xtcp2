@@ -52,7 +52,7 @@ func TestBrMonitorSpace(t *testing.T) {
 	}{
 		// Positive: each selector live, with a NEW and a DEL of its kind.
 		{"positive: link, a port's add and delete (K11)", "link:live:monitor_link", "positive 0 none | live | 1"},
-		{"positive: fdb, add, replace, delete and an AF_INET neighbour (K15, K16)", "fdb:live:monitor_fdb", "positive 0 none | live | 1"},
+		{"positive: fdb, add, replace, delete and an AF_INET neighbor (K15, K16)", "fdb:live:monitor_fdb", "positive 0 none | live | 1"},
 		{"positive: fdb, a vxlan remote", "fdbvx:live:monitor_fdb", "positive 0 none | live | 1"},
 		{"positive: mdb, IPv4, IPv6 and L2 groups and a router port (K14)", "mdb:live:monitor_mdb", "positive 0 none | live | 1"},
 		{"positive: vlan, a range and vlan global (K10, K12, B70)", "vlan:live:monitor_vlan", "positive 0 none | live | 1"},
