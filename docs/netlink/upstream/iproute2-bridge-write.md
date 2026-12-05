@@ -1,6 +1,6 @@
 # iproute2 `bridge` writes: `link set` and `mst set` narrow their numbers, send an empty container, and disagree on errors
 
-**Status (2026-12-05, increment 26, complete through 26B):**
+**Status (2026-12-05, increment 26, complete):**
 
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
@@ -9,7 +9,9 @@
   accepted write against the kernel's own readback dump and found K27 and K28. 26B (DOC036) ran the
   [HEAD check](#head-check): every B lead is still present, and every K note's kernel code is unchanged. K25 and K27
   stand on their own as kernel defects, in [kernel-bridge-setport-partial-apply.md](kernel-bridge-setport-partial-apply.md)
-  and [kernel-bridge-learning-sync-ignored.md](kernel-bridge-learning-sync-ignored.md). Later write increments (27 vlan, 28 vni, 29 fdb, 30 mdb) add their sections here.
+  and [kernel-bridge-learning-sync-ignored.md](kernel-bridge-learning-sync-ignored.md). 26L (V119) ran gobridge beside
+  `bridge` on every row live: requests identical on 141 of 141, and `bridge` identical to its corpus on 141 of 141,
+  so every lead and K note behaved live as captured; nothing new was found. Later write increments (27 vlan, 28 vni, 29 fdb, 30 mdb) add their sections here.
 - **Source:**
   - Line numbers are iproute2 **v7.2.0** (`880505966c17`, 2026-08-17): `bridge/link.c` (`brlink_modify`, 332-639;
     `parse_stp_state`, 82-95; `do_link`, 688-708), `bridge/mst.c` (`mst_set`, 164-242; `do_mst`, 244-263) and
