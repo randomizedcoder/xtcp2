@@ -12,7 +12,7 @@
   and [kernel-bridge-learning-sync-ignored.md](kernel-bridge-learning-sync-ignored.md). 26L (V119) ran gobridge beside
   `bridge` on every row live: requests identical on 141 of 141, and `bridge` identical to its corpus on 141 of 141,
   so every lead and K note behaved live as captured; nothing new was found. Later write increments (27 vlan, 28 vni, 29 fdb, 30 mdb) add their sections here.
-- **Increment 27 (vlan writes), in progress:** B91–B106 and K29–K44, settled against 230 `ws/brvlanwrite` rows
+- **Increment 27 (vlan writes), complete:** B91–B106 and K29–K44, settled against 230 `ws/brvlanwrite` rows
   (27C, V121; 27W, V123), in [their own section](#increment-27-vlan-add-del-set-global-set). K29, K30 and K44 stand on their
   own, in [kernel-bridge-dellink-drops-extack.md](kernel-bridge-dellink-drops-extack.md),
   [kernel-bridge-vlan-del-missing-acked.md](kernel-bridge-vlan-del-missing-acked.md) and
@@ -309,7 +309,9 @@ is corrected: the clamp is logged by `br_info`, so it is not silent, but the cal
 only, because `parse_on_off` can send only 0 or 1. Three of 27C's own rows were predicted wrong and corrected after
 the first batch: `ng-015`, `ng-044` and `ng-045`. Their observations are in the entries below. 27W (V123) cloned the
 four writes in gobridge, which replays all 230 rows byte for byte, and found B106 while modelling `addattr_l`'s
-bound; three rows (`ec-122`–`ec-124`), captured twice on one boot, confirm it.
+bound; three rows (`ec-122`–`ec-124`), captured twice on one boot, confirm it. 27L (V124) ran gobridge beside `bridge`
+on every row live: requests identical on 230 of 230, and `bridge` identical to its corpus on 230 of 230, so every lead
+and K note behaved live as captured; nothing new was found.
 
 - **Source:** iproute2 **v7.2.0** `bridge/vlan.c`: `parse_tunnel_info` (63-96), `vlan_modify` (156-264),
   `vlan_option_set` (266-401), `vlan_global_option_set` (403-575), `vlan_global` (1325) and `do_vlan` (1343-1372),
