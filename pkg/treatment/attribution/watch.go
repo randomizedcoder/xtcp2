@@ -3,6 +3,7 @@ package attribution
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -163,21 +164,27 @@ func (w *Watcher) note(msg string) {
 
 // Run watches until ctx is done. It never returns an error: attribution is
 // best effort and a broken watch degrades to polling.
+//
+// The inotify descriptor is owned by an *os.File, not passed around as an
+// int, because a separate goroutine reads it. With a bare int the reader could
+// be past its last ctx check when Run closed the descriptor, and its next read
+// then hit whatever the process opened next under the same number: a test that
+// captured stdout through os.Pipe lost a contiguous 17-line chunk that way.
+// Closing the *os.File wakes a blocked Read with os.ErrClosed, and the runtime
+// releases the number only after any in-flight Read has returned. Run also
+// waits for the reader, so nothing it started outlives it.
 func (w *Watcher) Run(ctx interface {
 	Done() <-chan struct{}
 	Err() error
 }) {
 	refreshed := w.Refresh(true)
+	var inotify *os.File
 	fd, err := unix.InotifyInit1(unix.IN_CLOEXEC | unix.IN_NONBLOCK)
 	if err != nil {
 		w.cfg.Log("treatment attribution: inotify unavailable (%v); polling every %s", err, w.cfg.Poll)
 		fd = -1
 	} else {
-		defer func() {
-			if cerr := unix.Close(fd); cerr != nil {
-				w.cfg.Log("treatment attribution: inotify close: %v", cerr)
-			}
-		}()
+		inotify = os.NewFile(uintptr(fd), "inotify")
 	}
 	watching := false
 	addWatch := func() {
@@ -188,12 +195,21 @@ func (w *Watcher) Run(ctx interface {
 		watching = err == nil
 	}
 	addWatch()
-	buf := make([]byte, 64<<10)
 	timer := time.NewTimer(w.pollAfter(refreshed))
 	defer timer.Stop()
 	events := make(chan bool, 1) // true: the snapshot changed; false: the directory itself went away
-	if fd >= 0 {
-		go w.readEvents(ctx, fd, buf, events)
+	if inotify != nil {
+		readerDone := make(chan struct{})
+		go func() {
+			defer close(readerDone)
+			w.readEvents(inotify, events)
+		}()
+		defer func() {
+			if cerr := inotify.Close(); cerr != nil {
+				w.cfg.Log("treatment attribution: inotify close: %v", cerr)
+			}
+			<-readerDone
+		}()
 	}
 	for {
 		select {
@@ -220,39 +236,20 @@ func (w *Watcher) Run(ctx interface {
 	}
 }
 
-// readEvents turns inotify events for the snapshot into notifications.
-func (w *Watcher) readEvents(ctx interface{ Err() error }, fd int, buf []byte, events chan<- bool) {
-	for ctx.Err() == nil {
-		p := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
-		if _, err := unix.Poll(p, 1000); err != nil && err != unix.EINTR {
-			return
-		}
-		if p[0].Revents == 0 {
-			continue
-		}
-		n, err := unix.Read(fd, buf)
-		if err == unix.EAGAIN || err == unix.EINTR {
-			continue
-		}
+// readEvents turns inotify events for the snapshot into notifications until
+// r is closed. Any other read error ends the watch too, and Run's poll timer
+// carries on alone, so that one is logged.
+func (w *Watcher) readEvents(r io.Reader, events chan<- bool) {
+	buf := make([]byte, 64<<10)
+	for {
+		n, err := r.Read(buf)
 		if err != nil {
+			if !errors.Is(err, os.ErrClosed) {
+				w.cfg.Log("treatment attribution: inotify read: %v; polling every %s", err, w.cfg.Poll)
+			}
 			return
 		}
-		changed, gone := false, false
-		for off := 0; off+unix.SizeofInotifyEvent <= n; {
-			ev := (*unix.InotifyEvent)(unsafe.Pointer(&buf[off]))
-			nameLen := int(ev.Len)
-			name := ""
-			if nameLen > 0 && off+unix.SizeofInotifyEvent+nameLen <= n {
-				name = unix.ByteSliceToString(buf[off+unix.SizeofInotifyEvent : off+unix.SizeofInotifyEvent+nameLen])
-			}
-			switch {
-			case ev.Mask&(unix.IN_DELETE_SELF|unix.IN_MOVE_SELF|unix.IN_IGNORED) != 0:
-				gone = true
-			case ev.Mask&unix.IN_Q_OVERFLOW != 0 || name == reconcile.SnapshotFile:
-				changed = true
-			}
-			off += unix.SizeofInotifyEvent + nameLen
-		}
+		changed, gone := classifyEvents(buf[:n])
 		if gone {
 			select {
 			case events <- false:
@@ -265,4 +262,26 @@ func (w *Watcher) readEvents(ctx interface{ Err() error }, fd int, buf []byte, e
 			}
 		}
 	}
+}
+
+// classifyEvents reports whether a read of inotify events touched the
+// snapshot (changed) or removed the watched directory itself (gone). A
+// trailing partial event, which the kernel never produces, is ignored.
+func classifyEvents(b []byte) (changed, gone bool) {
+	for off := 0; off+unix.SizeofInotifyEvent <= len(b); {
+		ev := (*unix.InotifyEvent)(unsafe.Pointer(&b[off]))
+		nameLen := int(ev.Len)
+		name := ""
+		if nameLen > 0 && off+unix.SizeofInotifyEvent+nameLen <= len(b) {
+			name = unix.ByteSliceToString(b[off+unix.SizeofInotifyEvent : off+unix.SizeofInotifyEvent+nameLen])
+		}
+		switch {
+		case ev.Mask&(unix.IN_DELETE_SELF|unix.IN_MOVE_SELF|unix.IN_IGNORED) != 0:
+			gone = true
+		case ev.Mask&unix.IN_Q_OVERFLOW != 0 || name == reconcile.SnapshotFile:
+			changed = true
+		}
+		off += unix.SizeofInotifyEvent + nameLen
+	}
+	return changed, gone
 }

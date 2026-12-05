@@ -1,0 +1,142 @@
+# xtcp2 blind-detection runbook
+
+How to tell, from outside a healthy-looking daemon, that TCP statistics about
+the host or a tenant stopped being reported. The red-team program's RT-11
+family asked: *what can an attacker do so records stop arriving **while the
+daemon looks healthy*** — and this runbook is the answer's operational half:
+for every cut link in the reporting chain, the metric or log that reveals it,
+and the alert rules that make silence itself page.
+
+Evidence cited is `vagrant/redteam/findings.md` rows (scenario, run id); the
+deployment hardening (minimum caps, blast radius, listener exposure) is
+[docs/security.md](../../docs/security.md).
+
+## The reporting chain and who can cut it
+
+```
+discover -> dump -> enrich -> batch -> deliver -> (sink)   + scrape + process
+(netns     (inet_   (name/   (envelope/  (tcp/s3     )      (ops       (the
+ entry)      diag)    image)   flush)      write)             view)       daemon)
+```
+
+Tier 1 = an unprivileged co-tenant, no credentials. Tier 2 = the same
+container plus a read (scraper) token. Tier 3 = privileged co-tenant
+(CAP_SYS_ADMIN/NET_ADMIN or `docker.sock`). Tier 4 = admin access on the
+daemon's own API (stolen admin token or `auth=disabled`).
+
+## The first rule: absence of metrics must itself alert
+
+The daemon cannot be its own watchdog. Two measured cases prove it:
+
+- **rt-11-6 (conntrack spray, VERIFIED 2026-11-28)**: a fresh scrape through
+  docker-proxy needs a new conntrack entry for the proxy's backend leg, so
+  `/metrics` times out (000) **while records keep flowing**. The monitoring
+  path is the casualty; from the fleet's seat, the host silently vanished
+  from dashboards. The absent scrape IS the incident signal.
+- **rt-11-9 (docker.sock / hostPID kill, tier 3)**: `docker stop` or SIGKILL
+  takes the process down with zero daemon-side defense possible.
+
+**Required**: an external liveness watchdog on the *process/container*
+(docker events, kubelet/container-runtime health, a systemd `Restart=`
+telemetry stream) and on the *sink* (see "The catcher-side check" below) —
+never only `up`-style gauges the daemon itself exports. A host whose scrape
+goes absent must page as loudly as one whose error counters fire.
+
+## The catcher-side check (the RT-11 invariant)
+
+Every RT-11 attack scenario asserts the same thing this runbook tells
+operators to watch: **records still arriving at the sink** — read at the
+sink, not from a daemon gauge, precisely because a blinded or coerced daemon
+cannot forge the sink's file. The harness form (`victim_still_reporting_tap`)
+watches sink growth over 3× the poll cadence. The fleet form: alert when a
+host's record arrival at the destination (Kafka/Redpanda/S3) stops for more
+than a few poll cadences — `count(rate(records_by_host[2m])) == 0` per host.
+
+## Link-by-link detection matrix
+
+Legend: **V** = the row landed and the detection is measured;
+**P** = the row is pending (rt-11-9..12); the detector named is the
+designed/asserted one until its scenario lands.
+
+| Link | Tier 1 (no creds) | Tier 2 (read token) | Tier 3 (privileged) | Tier 4 (admin) |
+|---|---|---|---|---|
+| **discover** | — | — | netns flood **P** rt-11-11: `xtcp_reconcile_incomplete_total{reason="scan_cap\|timeout"}`, `xtcp_netns_dropped_total{reason="max_netns\|owner_quota\|add_rate"}`; netns-entry poisoning **P** rt-11-12: setns error path + per-namespace absence (open: no per-ns gauge, #371) | — |
+| **dump** | poll-theft rt-11-4 **V** (the 1 s timeout valve holds: thief delays only itself; watch `Poller/PollTimeout` rate and pollToDone p99); parser corpus rt-11-7 **V** (no panic; a panic = no defense); self-churn rt-11-8 **V** | same vectors, same detectors | netns flood **P** rt-11-11 (scan caps + coverage lag) | poll abuse rt-3-3 **V**: config-change audit — `SetPollFrequency` in logs; poll cadence counters (`poller/poll`, `ticker` vs `pollRequestCh` rates) |
+| **enrich** | procfs starvation rt-11-6 **V**: `discoverNamespaces` scan p99 (`xtcp_histograms{function="discoverNamespaces",variable="complete"}`), `skipped` counter rate | same | netns flood **P** rt-11-11 | — |
+| **batch** | FD/memory pressure rt-11-2 **V**: `process_open_fds` pinned at the RLIMIT (the API darks at exactly 4096/4096 while **the catcher keeps flowing** — the collection path opens zero new FDs per poll; the symptom is scrape 000 + `accept4: too many open files` in the daemon log, NOT missing records) | same | same | envelope extremes rt-3-4 **V** |
+| **deliver** | L2 kill rt-11-5 **V** (MITIGATED, #345/#339): `xtcp_counts{function="destTCP",type="error",variable="Write"}`, `Dial/error`, `xtcp_tcp_dropped_total`, reconnects — the blind is VISIBLE and COUNTED while dark; conntrack spray rt-11-6 **V**: `Dial/error`, `xtcp_tcp_dropped_total`, `nf_conntrack: table full` in dmesg | same | host netfilter blind **P** rt-11-10: the same delivery-error counters must light (a DROP on the daemon→sink path is only detectable via delivery health — **these must page**); docker.sock kill rt-11-9: external watchdog (process gone) | `dest: null` soft restart rt-3-1 **V**: config-change audit — `ConfigService.Set` in logs/metrics; the fleet symptom is the catcher-side check (records stop, no error) |
+| **scrape** | slot starvation rt-11-1 **V-REFUTED** (the cap exists and holds — a body-size or buffer regression flips it; assert 200); FD crossover rt-11-2 **V** (scrape 000 while catcher flows — the tier-1/tier-2 split); stream-slot grazing rt-11-3 **V-CONFIRMED, the strongest open finding (#337, S2)**: ONE never-reading `FlatRecords` stream wedges the whole collection (catcher → 0 lines/6 s) while the API stays 200 — detect via the catcher-side check + `flatRecordServiceSend` latency/absence; fix = Send timeout or decoupled fan-out | same (rt-11-3 needs only a read token) | INPUT DROP on :9088/:8889 **P** rt-11-10 (scrape 000/timeout from the scraper's side — the scraper is the detector) | — |
+| **process** | parser panic rt-11-7 **V** (none tripped; a panic anywhere takes the whole daemon — no recover() in the listener path): container restart count, docker events, external liveness | same | docker.sock / hostPID kill rt-11-9 **P**: restart count = 0 and process absent — **only the external watchdog sees this**; deployment invariant: never share docker.sock or hostPID with untrusted tenants | pprof OOM loops / soft-restart churn rt-3-5/6 **V** |
+
+## Alert rules (the concrete set)
+
+1. **Catcher-side (per host, at the sink)** — the primary blind detector:
+   record arrival stops for > 3 poll cadences → page. Catches: deliver
+   (every variant), rt-11-3 grazing, `dest: null`, process death.
+2. **Scrape-side**: Prometheus `up == 0` or scrape timeout for > 2 cycles →
+   page. Catches: rt-11-2 FD knee, rt-11-6 conntrack, rt-11-10 INPUT DROP.
+   (Note the false-positive direction: records can keep flowing while scrape
+   is dark — that split is itself a tier-1/tier-2 diagnostic.)
+3. **Delivery health** (`xtcp_counts{function="destTCP|destS3Parquet",
+   type="error",...}`, `xtcp_tcp_dropped_total`, `xtcp_s3_dropped_total`): any
+   sustained rate > 0 → page. Catches: L2 kills, netfilter tampering,
+   conntrack re-dials. These must page — firewall tampering is *only*
+   visible here.
+3bis. **Namespace entry-point failures** (`xtcp_counts{function="openAndSetNSWithRetries",type="error",variable="open|SetnsAfterRetries"}`): any sustained value > 0 →
+   investigate — a namespace entry the daemon cannot enter is being retried
+   every pass (rt-5-6's misattribution shape: the count is the detector, the
+   records themselves look perfectly healthy).
+4. **Poll cadence** (`poller/poll` rate vs the configured frequency,
+   `PollTimeout` rate, pollToDone p99): deviation → investigate dump/stretch.
+5. **Discovery health** (`xtcp_reconcile_incomplete_total{reason}`,
+   `xtcp_netns_dropped_total{reason}`, `xtcp_poll_degraded_total`): any
+   non-zero → namespace pressure or a cap engaging (add/del storms, floods).
+6. **Resource gauges** (`process_open_fds` vs the RLIMIT, `go_goroutines`,
+   RSS): pinning/monotone growth → batch pressure.
+7. **Config-change audit** (`ConfigService.Set`, `SetPollFrequency`,
+   rebaseline RPCs in logs/metrics): any change outside a deploy window →
+   page. The tier-4 blinds are all config-shaped.
+8. **External liveness** (container restart count, docker events, systemd):
+   restart or process absence → page. The only defense for rt-11-9.
+
+## Known detection gaps (measured, filed)
+
+- **#337 (S2, open)**: one read-credential `FlatRecords` stream wedges
+  collection fleet-wide via the blocking `flatRecordServiceSend` — the daemon
+  looks healthy, scrape is 200, only the catcher-side check catches it.
+- **rt-5-6's stale-entry misattribution** (measured 2026-12-03): an
+  `/run/netns` entry that reaches the daemon as a bare FILE (rprivate
+  mounts) enters its namespace set — `ip netns add(8)` creates the entry
+  with mode 0000 (the nsfs mount covers it on the host, so the mode never
+  matters there), so the daemon's open of the raw file fails EACCES — and
+  `netNamespaceInstance` proceeds anyway, opening the diag socket in its
+  **own** netns and emitting the HOST's sockets under the tenant's name,
+  silently, every poll (the real namespace never collected: the /proc-scan
+  fallback is also blind under the `docker-default` AppArmor profile,
+  which denies ptrace-read of unconfined host peers regardless of
+  CAP_SYS_PTRACE; `netnsInode` in the records is the file's tmpfs inode,
+  not an nsfs inode). Detector:
+  `xtcp_counts{function="openAndSetNSWithRetries",type="error",variable="open"}`
+  > 0 sustained (or `SetnsAfterRetries` for the deleted-then-recreated
+  shape), alongside the private-mount gauge — the misattributed records
+  themselves look perfectly healthy. Product fix candidates: abort
+  `netNamespaceInstance` when `openAndSetNSWithRetries` returns a negative
+  fd, or gate file-leg entries on an nsfs `fstat`.
+- **#371**: no per-namespace coverage gauge — a single namespace's records
+  can silently stop (the rt-11-12 poisoning shape) with only aggregate
+  health looking fine. Until it lands, the catcher-side check must be
+  per-host, not per-fleet.
+- **#370**: netns add/del under churn is invisible (`mapReconciler`
+  stores/dels only fire on the 6 h ticker; the per-poll reconcile drops its
+  deltas) — a discover-link cut that races in and out between scrapes.
+- **rt-11-12's open question** (pending its row): does a poisoned netns
+  entry increment an error counter and a namespace-level gauge, or does the
+  namespace silently vanish? Silent = S2.
+
+## Deployment invariants that prevent (rather than detect) blinds
+
+From [docs/security.md](../../docs/security.md) and the RT-5 rows: minimum
+caps (`--cap-drop=ALL` + the five), never `--privileged`, never share
+`docker.sock`/hostPID with untrusted tenants, `rslave` netns mounts (the
+`checkNetnsPropagation` gauge must be 0), pinned CPU quota, and distinct
+read/admin credentials so a scraper token cannot reach admin RPCs.
