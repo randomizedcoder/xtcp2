@@ -43,6 +43,26 @@ wait_for() {
   done
 }
 
+# quiet <timeout_s> <cmd…>: run cmd until it exits 0 — a SILENT bounded poll.
+# Unlike wait_for it emits no TAP line and never counts as an assertion, so
+# a fork built on it can finish either verdict green: the decision must not
+# assert, the BRANCH does (the shape observed is the finding — the wait_for
+# fork's timeout would not_ok and fail a build whose own expected path is
+# the other branch, e.g. rt-11-11's survives path). Structure: fork on
+# quiet, assert the observed shape with ok, finish the shape's verdict.
+quiet() {
+  local timeout_s="$1"
+  shift
+  local deadline=$((SECONDS + timeout_s))
+  while ! "$@" >/dev/null 2>&1; do
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      return 1
+    fi
+    sleep 2
+  done
+  return 0
+}
+
 # finish <scenario-id> <actual-outcome>: the summary + exit code.
 # Blocks the scenario until actual == EXPECT (docs/redteam-implementation.md
 # contract) and no assertion failed.
