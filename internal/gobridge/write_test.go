@@ -84,32 +84,43 @@ func TestGobridgeLiveTalkRefusesWrites(t *testing.T) {
 	}
 }
 
-// TestGobridgeWriteRefusedUntagged is the default build: link set and mst
-// set are refused by name after ll_init_map's one dump, as before
-// increment 26.
+// TestGobridgeWriteRefusedUntagged is the default build: link set, mst set
+// and the vlan writes are refused by name after ll_init_map's one dump, as
+// before increment 26.
 func TestGobridgeWriteRefusedUntagged(t *testing.T) {
 	if writesBuilt {
-		t.Skip("gobridge_write lays out link set and mst set")
+		t.Skip("gobridge_write lays out the writes")
 	}
 	type want struct {
 		stderr   string
 		rc, reqs int
+		stdout   bool // anything printed
 	}
 	const linkSet = "gobridge: not implemented: bridge link set\n"
 	const mstSet = "gobridge: not implemented: bridge mst set\n"
+	const vlanSet = "gobridge: not implemented: bridge vlan set\n"
 	tests := []struct {
 		description string
 		args        string
 		expected    want
 	}{
-		{"positive: link set", "link set dev d1 cost 5", want{linkSet, 255, 1}},
-		{"positive: mst set", "mst set dev d1 msti 5 state 3", want{mstSet, 255, 1}},
-		{"negative: link change is set's alias", "link change dev d1 hairpin on", want{linkSet, 255, 1}},
-		{"negative: a write with bad words is still refused, not parsed", "link set dev d1 bogus", want{linkSet, 255, 1}},
-		{"boundary: link set with no words", "link set", want{linkSet, 255, 1}},
-		{"boundary: link s is set by prefix", "link s dev d1", want{linkSet, 255, 1}},
-		{"corner: mst s is set, matched before show (B88)", "mst s dev d1 msti 5 state 3", want{mstSet, 255, 1}},
-		{"corner: -force -batch, a refusal ends the batch", "-force -batch -", want{mstSet, 255, 1}},
+		{"positive: link set", "link set dev d1 cost 5", want{linkSet, 255, 1, false}},
+		{"positive: mst set", "mst set dev d1 msti 5 state 3", want{mstSet, 255, 1, false}},
+		{"positive: vlan add is refused by name", "vlan add dev d1 vid 10", want{"gobridge: not implemented: bridge vlan add\n", 255, 1, false}},
+		{"positive: vlan del", "vlan del dev d1 vid 10", want{"gobridge: not implemented: bridge vlan del\n", 255, 1, false}},
+		{"positive: vlan set", "vlan set dev d1 vid 10 state 3", want{vlanSet, 255, 1, false}},
+		{"positive: vlan global set", "vlan global set dev br0 vid 10 mcast_snooping 1", want{"gobridge: not implemented: bridge vlan global set\n", 255, 1, false}},
+		{"positive: vlan a, a prefix, is echoed as typed", "vlan a dev d1 vid 10", want{"gobridge: not implemented: bridge vlan a\n", 255, 1, false}},
+		{"negative: link change is set's alias", "link change dev d1 hairpin on", want{linkSet, 255, 1, false}},
+		{"negative: a write with bad words is still refused, not parsed", "link set dev d1 bogus", want{linkSet, 255, 1, false}},
+		{"negative: vlan show still works", "vlan show", want{"", 0, 2, true}},
+		{"boundary: link set with no words", "link set", want{linkSet, 255, 1, false}},
+		{"boundary: link s is set by prefix", "link s dev d1", want{linkSet, 255, 1, false}},
+		{"boundary: vlan s is show, matched before set", "vlan s", want{"", 0, 2, true}},
+		{"boundary: vlan se is set", "vlan se dev d1 vid 10", want{vlanSet, 255, 1, false}},
+		{"corner: mst s is set, matched before show (B88)", "mst s dev d1 msti 5 state 3", want{mstSet, 255, 1, false}},
+		{"corner: vlan global se is not set: vlan usage (B21)", "vlan global se dev br0 vid 10", want{"", 255, 1, false}},
+		{"corner: -force -batch, a refusal ends the batch", "-force -batch -", want{mstSet, 255, 1, false}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -118,8 +129,11 @@ func TestGobridgeWriteRefusedUntagged(t *testing.T) {
 			var out, errb bytes.Buffer
 			cfg := config{src: src, stdin: strings.NewReader("mst set dev d1 msti 5 state 3\nlink show\n")}
 			rc := run(cfg, strings.Fields(tc.args), &out, &errb)
-			got := want{errb.String(), rc, len(src.reqs)}
-			if got != tc.expected || out.Len() != 0 {
+			got := want{errb.String(), rc, len(src.reqs), out.Len() != 0}
+			if strings.HasPrefix(got.stderr, "Usage: bridge vlan") {
+				got.stderr = "" // the usage text is vlan's own test's
+			}
+			if got != tc.expected {
 				t.Errorf("bridge %s\n got  %#v stdout %q\n want %#v", tc.args, got, out.String(), tc.expected)
 			}
 		})

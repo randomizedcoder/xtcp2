@@ -76,13 +76,13 @@ func (r *runner) doVlan(args []string) error {
 	}
 	switch w := args[0]; {
 	case matches(w, "add"), matches(w, "delete"):
-		return r.refuse("vlan " + w)(nil)
+		return r.vlanModify(w, args[1:])
 	case showWords(w, false):
 		return r.vlanShow(args[1:], subjectVlan)
 	case matches(w, "tunnelshow"):
 		return r.vlanShow(args[1:], subjectTunnel)
 	case matches(w, "set"):
-		return r.refuse("vlan set")(nil)
+		return r.vlanSet(args[1:])
 	case w == "global":
 		return r.vlanGlobal(args[1:])
 	case matches(w, helpWord):
@@ -100,7 +100,7 @@ func (r *runner) vlanGlobal(args []string) error {
 	case showWords(args[0], true):
 		return r.vlanGlobalShow(args[1:])
 	case args[0] == "set":
-		return r.refuse("vlan global set")(nil)
+		return r.vlanGlobalSet(args[1:])
 	}
 	return r.vlanUsage()
 }

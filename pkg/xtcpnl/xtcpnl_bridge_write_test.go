@@ -369,10 +369,39 @@ func TestBrLinkWriteEncode(t *testing.T) {
 	if attrHdr(a) != IflaProtinfoCst|unix.NLA_F_NESTED || attrHdr(a[4:]) != IflaAfSpecCst {
 		t.Errorf("link nests %#x %#x, want PROTINFO|NESTED then AF_SPEC", attrHdr(a), attrHdr(a[4:]))
 	}
+}
 
-	// The gate: RTM_NEWVLAN is not an admitted write until increment 27.
-	if _, err := BuildWriteRequest(unix.RTM_NEWVLAN, unix.NLM_F_ACK, 1, make([]byte, 8), nil); !errors.Is(err, ErrNotAnAdmittedWrite) {
-		t.Errorf("RTM_NEWVLAN through the gate: %v, want ErrNotAnAdmittedWrite", err)
+// TestBridgeWriteAdmittedBuild lays an RTM_NEWVLAN out through the write
+// gate (TestBridgeWriteAdmitted is the gate's untagged half).
+func TestBridgeWriteAdmittedBuild(t *testing.T) {
+	type want struct {
+		len   int
+		flags uint16
+		err   error
+	}
+	tests := []struct {
+		description string
+		msgType     uint16
+		hdr         int
+		expected    want
+	}{
+		{"boundary: a bare br_vlan_msg is a 24-byte REQUEST|ACK", unix.RTM_NEWVLAN, 8, want{24, unix.NLM_F_REQUEST | unix.NLM_F_ACK, nil}},
+		{"positive: vlan add's RTM_SETLINK", unix.RTM_SETLINK, 16, want{32, unix.NLM_F_REQUEST | unix.NLM_F_ACK, nil}},
+		{"negative: RTM_DELVLAN is refused at the gate", unix.RTM_DELVLAN, 8, want{0, 0, ErrNotAnAdmittedWrite}},
+		{"corner: a 4-byte header for RTM_NEWVLAN is refused", unix.RTM_NEWVLAN, 4, want{0, 0, ErrBadFamilyHdr}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			req, err := BuildWriteRequest(tc.msgType, unix.NLM_F_ACK, 1, make([]byte, tc.hdr), nil)
+			got := want{len(req), 0, err}
+			if err == nil {
+				got.flags = binary.LittleEndian.Uint16(req[6:8])
+			}
+			if got.len != tc.expected.len || got.flags != tc.expected.flags || !errors.Is(err, tc.expected.err) {
+				t.Errorf("got %+v, want %+v", got, tc.expected)
+			}
+		})
 	}
 }
 

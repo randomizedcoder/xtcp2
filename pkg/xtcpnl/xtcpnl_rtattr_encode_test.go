@@ -1174,6 +1174,8 @@ func TestFamilyHdrLen(t *testing.T) {
 		{"positive: RTM_GETACTION is struct tcamsg, 4", uint16(unix.RTM_GETACTION), TcaMsgSizeCst},
 		{"positive: RTM_NEWACTION is struct tcamsg, 4", uint16(unix.RTM_NEWACTION), TcaMsgSizeCst},
 		{"positive: RTM_DELACTION is struct tcamsg, 4", uint16(unix.RTM_DELACTION), TcaMsgSizeCst},
+		{"positive: RTM_NEWVLAN, bridge vlan set's write, is struct br_vlan_msg, 8", uint16(unix.RTM_NEWVLAN), BrVlanMsgSizeCst},
+		{"negative: RTM_GETVLAN is not modeled yet, -1", uint16(unix.RTM_GETVLAN), -1},
 		{"negative: RTM_GETDCB is not modeled, -1", uint16(unix.RTM_GETDCB), -1},
 		{"negative: message type 0 is not modeled, -1", 0, -1},
 		{"corner: 0xffff is not modeled, -1", 0xffff, -1},
