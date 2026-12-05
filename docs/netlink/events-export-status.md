@@ -22,7 +22,11 @@
   `gen/` targets; the conversion (`pkg/xtcp/events_export_convert.go`) and
   the round-trip gate over every committed event pcap and crafted blob
   (458 link, 165 addr, 303 route, 107 neigh, 10 rule — all five families,
-  the totals pinned). Next: Tier EXD, the destination.
+  the totals pinned). Tier EXD is designed, its constraints measured in the
+  tree before written (see the decision log): the Handler interface carries
+  no nlmsghdr, Run's startup Snapshot is resync state the export must not
+  emit, and the destinations' factories are single-dest. Next: Tier EXD, the
+  destination.
 
 ## Contents
 
@@ -45,7 +49,7 @@
 |---|---|---|---|---|
 | [Tier EXM](events-export.md#tier-exm-the-policy-measured) | the constants, measured from the corpora | EXM-T02 | done | V403 |
 | [Tier EXP](events-export.md#tier-exp-the-proto) | the messages, the generation, the conversion | EXP-T02 | done | V404 |
-| [Tier EXD](events-export.md#tier-exd-the-destination) | the producer, the config, the self-test gate | EXD-T03 | not started | — |
+| [Tier EXD](events-export.md#tier-exd-the-destination) | the producer, the config, the self-test gate | EXD-T03 | in progress (designed, V404's findings) | — |
 | [Tier EXC](events-export.md#tier-exc-clickhouse) | the table, the topic, the flavor | EXC-T03 | not started | — |
 | [Tier EXU](events-export.md#tier-exu-the-close) | §14 resolved, the deferrals unwound | EXU-T01 | not started | — |
 
@@ -73,6 +77,27 @@
 | V403 | EXM | **Measured:** `TestEventsExportPolicyInputs` (`pkg/xtcpnl/xtcpnl_events_export_policy_test.go`) walks the committed event corpora — the five 7.1.4 oneshot pcaps (a 41-second boot window; the base pcap the union of the four family splits, 355 = 66+125+44+120) and the 66 ev rows at both iproute2 versions — and pins the measured shape: events, datagrams, the per-event body sizes, the peak 100 ms and 1 s windows, the quiet gaps. **The finding that reshaped the tier:** one notification per datagram, every corpus, both kernel eras, every family (max events per datagram = 1, asserted over all 71 pcaps) — the plan's premise that the kernel batches notifications into one recvmsg is falsified; the flush policy is the batching. **The numbers:** the boot flood peaks at 56 events in 100 ms (60 in the worst second); a churn row's whole window peaks at 17; the quiet gaps run to 16.69 s (steady state); the event bodies run 40 bytes (the smallest route/nsid event) to 1548 (a full link event), median 40-116. **The constants** (`pkg/xtcp/events_export_policy.go`): `EventsFlushIntervalCst` = 1 s (the locality consumer's own chosen latency, the §13 close's "within a 1s debounce"; a lone event waits at most this), `EventsFlushThresholdRowsCst` = 64 (above the 56-per-100 ms boot peak, ~4× the churn rows' worst window), `EventsFlushThresholdBytesCst` = 64 KiB (~41 of the widest 1548-byte rows; the record path's rows-primary/bytes-secondary pair). The queue needs no events-specific depth: the destination's default (16 envelopes) holds over 1.5 s of the measured worst flood, and drop-oldest is the record path's answer. The test's walk treats a zero nlmsghdr as end-of-datagram padding (the 7.1.4 oneshot zero-pads its records — measured at base-pcap record 515) and is manual, not `WalkNlMsgsHdr`, because the latter's seq filter drops exactly the userspace-caused notifications (`IsRtnetlinkNotification`'s own documented trap). The crafted monitor files carry no timestamps, so they are EXP's round-trip inputs, not this measurement's. Gates: `go test ./pkg/xtcpnl/ -run TestEventsExportPolicyInputs`, both full suites, vet both modes, gofmt, `lint-baseline`, `test-goip-docs`, `netlink-audit`, `nix-fmt`. |
 
 ## Decision log
+
+- **2026-12-04: EXD designed against three measured constraints (V404's
+  groundwork).** (1) `rtnlmon`'s `Handler.Event(ev any)` carries no
+  nlmsghdr — the wrapper's nlmsg_seq/nlmsg_pid (the originating process's
+  echo, the §13 note's own trap) vanish at the interface. The fix: an
+  optional header-carrying interface (`EventHdr(h, ev)`) the walk already
+  can hand the handler — it holds the header at the dispatch point. (2)
+  `Run` delivers a startup Snapshot (drain-then-dump resync); the export's
+  handler no-ops it — a namespace's whole table at startup is not events.
+  (3) The destinations' factories are single-dest — every one reads the
+  record's `-dest` at build (`newFileDest`, `newKafkaDest`), so a second
+  instance for `-eventsDest` cannot resolve through the registry as the
+  plan first said. The v1 exporter owns the file sink (the self-test
+  gate's destination); the factory generalization is EXC's measured need.
+  And the namespace question: the events listener needs an in-namespace
+  thread (a socket in the root namespace sees no other namespace's
+  notifications), and `netNamespaceInstance`'s wait-thread hosts one
+  listener — the locality fold when `-localityEvents` is on. The both-on
+  composition (the union of groups on one socket, the snapshot to the
+  fold alone) is the plan's own "shared listener" follow-up, promoted to
+  v1's design if the second in-namespace thread measures as a cost.
 
 - **2026-12-04: the nests are presence bits, not payloads (EXP, V404).** The
   structs decode forty per-kind link nests and five route nests; the export's
