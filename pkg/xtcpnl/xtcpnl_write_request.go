@@ -1,9 +1,10 @@
-//go:build goip_write || treatment || gotc_write
+//go:build goip_write || treatment || gotc_write || gobridge_write
 
 // goip_write builds this for goip's write verbs. treatment builds it, and only
 // the route and rule builders, for internal/goip/actuate; link, address, nsid,
 // genl and xfrm writes stay goip_write-only (FP-8b). gotc_write builds it for
-// gotc's qdisc and class writes (xtcpnl_tc_write.go).
+// gotc's qdisc and class writes (xtcpnl_tc_write.go). gobridge_write builds it
+// for gobridge's link set and mst set (xtcpnl_bridge_write.go).
 
 package xtcpnl
 

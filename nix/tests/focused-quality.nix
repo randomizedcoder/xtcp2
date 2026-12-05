@@ -84,6 +84,18 @@ in
     ];
   };
 
+  # With gobridge_write: gobridge's link and mst writes and pkg/xtcpnl's bridge
+  # write builder build only so. The untagged half runs in the default
+  # `go test`.
+  focused-gobridge-write = mkFocusedTest "gobridge-write" {
+    tags = lib.concatStringsSep " " versions.gobridgeWriteTags;
+    paths = [
+      "./internal/gobridge/..."
+      "./pkg/xtcpnl/..."
+      "./pkg/cint/..."
+    ];
+  };
+
   # gordma's corpus replay reads pkg/xtcpnl/testdata/*/rdma, which the
   # vendored source carries.
   focused-gordma = mkFocusedTest "gordma" {

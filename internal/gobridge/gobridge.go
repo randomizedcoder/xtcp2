@@ -93,6 +93,8 @@ type runner struct {
 	now          func() time.Time // print_timestamp's clock
 	mainSrc      Source           // the source main opened, which a live monitor subscribes on
 	rthClosed    bool             // do_monitor has closed rth (B63)
+
+	wroteOut bool // GOBRIDGE_WRITE_OUT truncated by this run's first write
 }
 
 func (r *runner) errf(format string, a ...any) {
