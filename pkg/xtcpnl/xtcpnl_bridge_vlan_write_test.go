@@ -48,7 +48,7 @@ func brVlanModifyFromRequest(t testing.TB, req []byte) BrVlanModify {
 	m := BrVlanModify{Ifindex: l.Index}
 	m.Flags, _ = l.AFSpec.U16(IflaBridgeFlags)
 	for _, v := range l.Vlans {
-		m.Vlans = append(m.Vlans, BrVlanVinfo{Flags: v.Flags, Vid: v.Vid})
+		m.Vlans = append(m.Vlans, BrVlanVinfo(v))
 	}
 	for _, tu := range l.Tunnels {
 		var x BrVlanTunnel
@@ -493,7 +493,7 @@ func TestBrVlanWriteEncode(t *testing.T) {
 			}})
 		}, want{nil, func(t *testing.T, req []byte) {
 			o := brVlanOptsFromRequest(t, req)
-			var got []uint64
+			got := make([]uint64, 0, len(o.Opts))
 			for _, x := range o.Opts {
 				got = append(got, uint64(x.Type)<<16|brLeUint(x.Val))
 			}

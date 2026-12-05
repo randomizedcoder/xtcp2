@@ -287,7 +287,7 @@ func TestGobridgeVlanGlobalSet(t *testing.T) {
 		return vlanWant{sent: vsent{newvlan, 3, strings.TrimSpace("G 1=10 " + opts), 1}}
 	}
 	bad := func(stderr string) vlanWant { return vlanWant{stderr: stderr, rc: 255} }
-	rows := []vlanRow{}
+	rows := make([]vlanRow, 0, 29)
 	for _, c := range []struct {
 		word string
 		typ  int

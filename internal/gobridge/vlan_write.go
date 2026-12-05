@@ -361,14 +361,14 @@ func (r *runner) vlanGlobalSet(args []string) error {
 			return r.incomplete()
 		}
 		v := args[i]
-		switch {
-		case w == wordDev:
+		switch w {
+		case wordDev:
 			idx, err := r.vlanDev(v)
 			if err != nil {
 				return err
 			}
 			ifindex, haveDev = idx, true
-		case w == wordVid:
+		case wordVid:
 			var end int16
 			var err error
 			if vid, end, err = r.vlanOptVid(v); err != nil {

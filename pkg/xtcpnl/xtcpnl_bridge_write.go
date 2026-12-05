@@ -385,8 +385,8 @@ type BrVlanOpt struct {
 	Val  []byte
 }
 
-// BrVlanOptU8, BrVlanOptU16, BrVlanOptU32 and BrVlanOptU64 are the
-// addattr8/16/32/64 values; BrVlanOptInfo is ENTRY_INFO's struct.
+// BrVlanOptU8 is addattr8's value. BrVlanOptU16, BrVlanOptU32 and
+// BrVlanOptU64 are addattr16/32/64's; BrVlanOptInfo is ENTRY_INFO's struct.
 func BrVlanOptU8(t uint16, v uint8) BrVlanOpt { return BrVlanOpt{t, []byte{v}} }
 
 func BrVlanOptU16(t, v uint16) BrVlanOpt {
