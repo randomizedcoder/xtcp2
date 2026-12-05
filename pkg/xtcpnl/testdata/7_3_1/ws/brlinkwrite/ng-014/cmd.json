@@ -1,0 +1,53 @@
+{
+ "axes": {
+  "fix": "brlstp",
+  "json": "0",
+  "words": "link set dev d1 state forwarding"
+ },
+ "cmd": "bridge link set dev d1 state forwarding",
+ "desc": "negative: opt=plain cmd=ng:brlstp:link_set_dev_d1_state_forwarding: kernel STP owns the state (K21)",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "errno": "EBUSY",
+  "rc": 255,
+  "refused_by": "kernel"
+ },
+ "id": "brlinkwrite/ng-014",
+ "modules": [
+  "bridge"
+ ],
+ "pre": [
+  "ip link add br0 address 02:00:00:00:01:00 type bridge vlan_filtering 1 && ip link set br0 addrgenmode none",
+  "ip link add d1 address 02:00:00:00:01:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 master br0 && ip link set d1 up && ip link add d2 address 02:00:00:00:01:02 type dummy && ip link set d2 addrgenmode none && ip link set d2 master br0 && ip link set d2 up && ip link set br0 up",
+  "ip link set br0 type bridge stp_state 1"
+ ],
+ "proto": "route",
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add br0 address 02:00:00:00:01:00 type bridge vlan_filtering 1 && ip link set br0 addrgenmode none",
+    "rc": 0
+   },
+   {
+    "cmd": "ip link add d1 address 02:00:00:00:01:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 master br0 && ip link set d1 up && ip link add d2 address 02:00:00:00:01:02 type dummy && ip link set d2 addrgenmode none && ip link set d2 master br0 && ip link set d2 up && ip link set br0 up",
+    "rc": 0
+   },
+   {
+    "cmd": "ip link set br0 type bridge stp_state 1",
+    "rc": 0
+   }
+  ],
+  "rc": 255,
+  "status": "OK"
+ }
+}

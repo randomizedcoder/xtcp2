@@ -1,0 +1,2 @@
+link set dev d1 cost 9 hairpin on
+link show dev d1

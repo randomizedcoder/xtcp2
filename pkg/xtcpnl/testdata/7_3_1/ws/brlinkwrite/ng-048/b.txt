@@ -1,0 +1,2 @@
+link set dev d1 bogus on
+link set dev d1 hairpin on

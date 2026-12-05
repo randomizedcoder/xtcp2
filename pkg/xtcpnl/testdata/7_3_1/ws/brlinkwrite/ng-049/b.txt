@@ -1,0 +1,2 @@
+link set dev d1 hairpin on cost 70000
+link show dev d1
