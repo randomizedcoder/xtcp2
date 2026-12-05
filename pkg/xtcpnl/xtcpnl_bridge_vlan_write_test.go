@@ -283,11 +283,11 @@ func TestWsBrVlanWrite(t *testing.T) {
 			readback++
 		})
 	}
-	// 121 accepted, 46 kernel refusals with a write (the three ENODEV
+	// 124 accepted, 46 kernel refusals with a write (the three ENODEV
 	// lookups send none), the five partial -force batches' one each, and
 	// the rc-234 batch's second line.
-	if rebuilt != 173 || readback != 121 {
-		t.Errorf("%d requests rebuilt, %d readbacks checked; want 173 and 121", rebuilt, readback)
+	if rebuilt != 176 || readback != 124 {
+		t.Errorf("%d requests rebuilt, %d readbacks checked; want 176 and 124", rebuilt, readback)
 	}
 }
 

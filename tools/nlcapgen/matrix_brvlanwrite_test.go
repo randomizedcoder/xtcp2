@@ -22,8 +22,8 @@ func TestBrVlanWriteSpace(t *testing.T) {
 	if err := checkRows(rows); err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 227 {
-		t.Errorf("%d rows, want 227 (121 accepted, 106 refused)", len(rows))
+	if len(rows) != 230 {
+		t.Errorf("%d rows, want 230 (124 accepted, 106 refused)", len(rows))
 	}
 	seen := map[string]bool{}
 	accepted := 0
@@ -63,8 +63,8 @@ func TestBrVlanWriteSpace(t *testing.T) {
 		}
 		seen[k] = true
 	}
-	if accepted != 121 {
-		t.Errorf("%d accepted, want 121", accepted)
+	if accepted != 124 {
+		t.Errorf("%d accepted, want 124", accepted)
 	}
 
 	// Every keyword is in an accepted row of its command.
@@ -147,6 +147,10 @@ func TestBrVlanWriteSpace(t *testing.T) {
 		{"lead: B97 global's vid_end", "vlan global set dev br0 vid 5-10 vid 20 mcast_snooping 0", "brv",
 			kern("EINVAL", "End vlan id is less than or equal to start vlan id")},
 		{"lead: B97 set sends two entries", "vlan set dev d1 vid 10 vid 20 state 1", "brv", acc("opts")},
+		{"lead: B106 set's state past 1048 is dropped", "vlan set dev d1 vid 10" + strings.Repeat(" neigh_suppress on", 126) + " state 2",
+			"brv", acc("opts")},
+		{"lead: B106 global set's option past 1024 is dropped", "vlan global set dev br0 vid 10" + strings.Repeat(" mcast_querier 1", 123) +
+			" mcast_snooping 0", "brv", acc("global")},
 		{"lead: B105 a negative wraps to 1", "vlan set dev d1 vid 10 mcast_max_groups -18446744073709551615", "brvmc", acc("opts")},
 		{"lead: B98 tunnel flags dropped", "vlan add dev vx0 vid 10 tunnel_info id 1010 pvid untagged", "brvtun", acc("tunnel")},
 		{"lead: B98 end id 0", "vlan add dev vx0 vid 10-12 tunnel_info id 1010", "brvtun", kern("EINVAL", "")},

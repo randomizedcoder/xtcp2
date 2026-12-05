@@ -299,8 +299,22 @@ func getS32(s string) (int32, bool) {
 }
 
 // getU32 is lib/utils.c get_u32(&v, s, 0): strtoul, the whole string, at
-// most 0xffffffff. strtoul negates a "-" magnitude, so only "-0" passes.
+// most 0xffffffff.
 func getU32(s string) (uint32, bool) {
+	n, ok := getUnsigned(s, math.MaxUint32)
+	if !ok {
+		return 0, false
+	}
+	return cint.U32From64(n)
+}
+
+// getUnsigned is lib/utils.c get_u8, get_u16, get_u32 and get_u64 with base
+// 0 (319-410): strtoul (strtoull), the whole string, overflow refused, and
+// the result at most max. strtoul negates a "-" magnitude, so "-1" is
+// 2^64-1, past every max but get_u64's, and "-18446744073709551615" is 1
+// (B105). get_u64's overflow test reads a stale errno; no capture can say
+// what it holds, so only a real overflow is refused here.
+func getUnsigned(s string, maxV uint64) (uint64, bool) {
 	if s == "" {
 		return 0, false
 	}
@@ -311,5 +325,5 @@ func getU32(s string) (uint32, bool) {
 	if neg {
 		mag = -mag
 	}
-	return cint.U32From64(mag)
+	return mag, mag <= maxV
 }

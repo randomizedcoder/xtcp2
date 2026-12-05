@@ -1,7 +1,8 @@
 // Package gobridge is a Go clone of iproute2's bridge(8), the version the
 // flake pins (7.2.0), for its link, vlan, vni, mst, fdb and mdb reads and,
-// built with gobridge_write, its link set and mst set writes, on pkg/xtcpnl's
-// AF_BRIDGE link, vnifilter, vlan, neighbor and mdb decoders.
+// built with gobridge_write, its link set, mst set and vlan add, del, set and
+// global set writes, on pkg/xtcpnl's AF_BRIDGE link, vnifilter, vlan,
+// neighbor and mdb decoders.
 //
 // Like gotipc and govdpa, it exists to make xtcpnl's coverage something a
 // diff can check: replaying bridge's nlmon (ws) pcap corpus
@@ -20,11 +21,12 @@
 // process state between lines, its leftover filters included (B28-B32,
 // F2, M3), and monitor's banner, closed socket and stamp counter
 // (B62-B64). With gobridge_write, link set and mst set lay out the
-// RTM_SETLINK bridge sends (link_write.go, mst_write.go) and deliver it dry:
-// to a replay, or to GOBRIDGE_WRITE_OUT (send_write.go); without the tag
-// they are refused, as every other write is (vlan add/del/set, vlan global
-// set, vni add/del, fdb add/append/replace/del/flush, mdb
-// add/replace/del/flush). gobridge never applies a write.
+// RTM_SETLINK bridge sends (link_write.go, mst_write.go), and vlan add, del,
+// set and global set the RTM_SETLINK, RTM_DELLINK or RTM_NEWVLAN
+// (vlan_write.go), and deliver it dry: to a replay, or to GOBRIDGE_WRITE_OUT
+// (send_write.go); without the tag they are refused, as every other write is
+// (vni add/del, fdb add/append/replace/del/flush, mdb add/replace/del/flush).
+// gobridge never applies a write.
 package gobridge
 
 import (
@@ -55,7 +57,8 @@ type retCode int
 func (e retCode) Error() string { return "return " + strconv.Itoa(int(e)) }
 
 // errNotImplemented is a command gobridge does not clone: a write other than
-// link set and mst set, or those two in a build without gobridge_write.
+// link set, mst set and the vlan writes, or those in a build without
+// gobridge_write.
 var errNotImplemented = errors.New("gobridge: not implemented")
 
 // runner is bridge's globals: the output, the option counters, the

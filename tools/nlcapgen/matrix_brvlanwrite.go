@@ -259,6 +259,16 @@ func brvlanwriteSpace() *space {
 		rb[val.Name] = b.readbacked
 	}
 
+	// B106 (27W): an attribute past addattr_l's bound is dropped with its
+	// message and the request sent without it, rc 0. set's bound is
+	// sizeof(req), 1048: 126 one-byte options fit after the vid, so the
+	// state is dropped. global set's options are bound by 1024: 123 fit, so
+	// mcast_snooping is dropped; a vid is still bound by 1048 and fits.
+	// Appended after the batches so no earlier row's id moves.
+	add(brCorner, "brv", "vlan set dev d1 vid 10"+strings.Repeat(" neigh_suppress on", 126)+" state 2")
+	add(brCorner, "brv", "vlan global set dev br0 vid 10"+strings.Repeat(" mcast_querier 1", 123)+" mcast_snooping 0")
+	add(brCorner, "brv", "vlan global set dev br0 vid 10"+strings.Repeat(" mcast_querier 1", 124)+" vid 20")
+
 	ack := expect{RC: intp(255), RefusedBy: refAckThenFail}
 	onoff := expect{RC: intp(234), RefusedBy: refAckThenFail}
 	kern := func(errno, extack string) expect {
