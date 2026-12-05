@@ -698,7 +698,7 @@ let
     '';
     sockAwkArgs = ''-v inodes="$(mon_inodes)" '';
     sockBegin = ''BEGIN { n = split(inodes, a, " "); for (i = 1; i <= n; i++) mine[a[i]] = 1 } '';
-    sockMatch = ''$2 == 0 && ($10 in mine)'';
+    sockMatch = "$2 == 0 && ($10 in mine)";
   };
 
   # xtcp2-nl-brmon <canary-dev> <bridge-args> <trigger> <until-ERE>...
