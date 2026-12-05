@@ -230,22 +230,31 @@ producer and read the boot's own numbers back.
 
 #### EXD-T01: the producer
 
-A second `rtnlmon` consumer per monitored
-  namespace (the `-localityEvents` wiring pattern: the injected `run`, the
-  off-by-default flag), whose Handler converts each event and appends to the
-  events envelope. Flush on rows cap, bytes cap, the time interval (armed like
-  the s3 staleness timer — the record path's cycle is the only trigger events
-  do not have) and shutdown; the constants are EXM's. The producer Sends the
-  marshaled rows (the ProtobufList wire — each row a message, no wrapper on
-  the wire, the record path's own form) through the existing `Destination`
-  registry: no destination code changes, and the bounded drop-oldest queue
-  answers the slow-sink question the same way it does for records.
+The design is measured against three constraints the plan's first shape did
+not survive (the status doc's decision log): a `rtnlmon` consumer per
+monitored namespace, on the namespace's own in-namespace thread (the
+`-localityEvents` wiring pattern: the injected `run`, the off-by-default
+flag). Its Handler no-ops Run's startup Snapshot (the drain-then-dump is
+resync state, not events — the export must not emit a namespace's whole
+table at startup), and its Event is the header-carrying variant `rtnlmon`
+gains for this: an optional interface, the existing walk hands the handler
+the `nlmsghdr` it already holds at the dispatch point, so the wrapper's
+nlmsg_seq/nlmsg_pid — the originating process's echo, the §13 note's own
+trap — reach the export instead of vanishing at the interface. Flush on
+rows cap, bytes cap, the time interval (armed like the s3 staleness timer
+— the record path's cycle is the only trigger events do not have) and
+shutdown; the constants are EXM's.
+
 #### EXD-T02: the config and the flag
 
-`-eventsEnable` with
-  `events_enable`, `-eventsDest` with `events_dest` (a destinations URL,
-  resolved through the same registry), and the three flush knobs, defaults
-  from EXM. The record path's flags, config and behavior untouched.
+`-eventsEnable` with `events_enable`, `-eventsDest` with `events_dest`
+(a destinations URL), and the three flush knobs, defaults from EXM. The
+record path's flags, config and behavior untouched. The registry's
+factories are single-dest — every one reads the record's `-dest` at build
+(`newFileDest`, `newKafkaDest`), so a second instance for `-eventsDest`
+cannot resolve through the registry as the plan first said: the v1
+exporter owns the file sink (the self-test gate's destination), and the
+factory generalization is EXC's measured need, not this arc's refactor.
 #### EXD-T03: the gate
 
 The self-test's rtnl flavor grows
