@@ -34,45 +34,54 @@ const (
 // which main returns as 234.
 const rcEINVAL = retCode(-int(unix.EINVAL))
 
+// linkArgs is brlink_modify's locals: the PROTINFO's on/off words set in
+// place, and the values kept as the C keeps them until the send decides.
+type linkArgs struct {
+	dev         string
+	haveDev     bool
+	p           xtcpnl.BrPortProtinfo
+	mcastRouter int8 // __s8, -1 unset
+	maxGroups   int32
+	cost        uint32
+	priority    int16
+	state       int8
+	mode        xtcpnl.BrU16 // __s16 mode = -1: Set is mode >= 0
+	flags       uint16
+	backupPort  xtcpnl.BrU32 // int backup_port_idx = -1: Set is != -1
+	backupNhid  xtcpnl.BrU32
+}
+
+// linkValueWords are brlink_modify's keywords that take a value (NEXT_ARG),
+// besides the on/off words.
+var linkValueWords = map[string]bool{
+	wordDev: true, wordMcastRouter: true, wordMcastMaxGroups: true, "cost": true, "priority": true,
+	wordState: true, "hwmode": true, "backup_port": true, "backup_nhid": true,
+}
+
 // linkWrite is brlink_modify; args follow `set` (or `change`).
 func (r *runner) linkWrite(args []string) error {
-	var (
-		dev         string
-		haveDev     bool
-		p           xtcpnl.BrPortProtinfo
-		mcastRouter int8  = -1
-		maxGroups   int32 = -1
-		cost        uint32
-		priority    int16        = -1
-		state       int8         = -1
-		mode        xtcpnl.BrU16 // __s16 mode = -1: Set is mode >= 0
-		flags       uint16
-		backupPort  xtcpnl.BrU32 // int backup_port_idx = -1: Set is != -1
-		backupNhid  xtcpnl.BrU32
-	)
+	a := linkArgs{mcastRouter: -1, maxGroups: -1, priority: -1, state: -1}
+	p := &a.p
 	onOff := map[string]*xtcpnl.BrU8{
 		"guard": &p.Guard, "hairpin": &p.Mode, "fastleave": &p.FastLeave, "root_block": &p.Protect,
-		"learning": &p.Learning, "learning_sync": &p.LearningSync, "flood": &p.UnicastFlood,
+		wordLearning: &p.Learning, "learning_sync": &p.LearningSync, "flood": &p.UnicastFlood,
 		"mcast_flood": &p.McastFlood, "bcast_flood": &p.BcastFlood, "mcast_to_unicast": &p.McastToUcast,
-		"neigh_suppress": &p.NeighSuppress, "neigh_vlan_suppress": &p.NeighVlanSupp,
-		"neigh_forward_grat": &p.NeighFwdGrat, "vlan_tunnel": &p.VlanTunnel, "isolated": &p.Isolated,
-		"locked": &p.Locked, "mab": &p.Mab,
+		wordNeighSuppress: &p.NeighSuppress, "neigh_vlan_suppress": &p.NeighVlanSupp,
+		wordNeighForwardGrat: &p.NeighFwdGrat, "vlan_tunnel": &p.VlanTunnel, "isolated": &p.Isolated,
+		wordLocked: &p.Locked, "mab": &p.Mab,
 	}
 	for i := 0; i < len(args); i++ {
 		w := args[i]
-		// NEXT_ARG: the word's value, or incomplete_command's exit.
-		next := func() (string, error) {
-			i++
+		dst, isOnOff := onOff[w]
+		var v string
+		if isOnOff || linkValueWords[w] {
+			i++ // NEXT_ARG
 			if i >= len(args) {
-				return "", r.incomplete()
+				return r.incomplete()
 			}
-			return args[i], nil
+			v = args[i]
 		}
-		if dst, ok := onOff[w]; ok {
-			v, err := next()
-			if err != nil {
-				return err
-			}
+		if isOnOff {
 			on, err := r.parseOnOff(w, v)
 			if err != nil {
 				return err
@@ -80,102 +89,102 @@ func (r *runner) linkWrite(args []string) error {
 			*dst = xtcpnl.BrU8{Set: true, V: on}
 			continue
 		}
-		var v string
-		switch w {
-		case wordDev, "mcast_router", "mcast_max_groups", "cost", "priority", "state", "hwmode",
-			"backup_port", "backup_nhid":
-			var err error
-			if v, err = next(); err != nil {
-				return err
-			}
-		}
-		switch w {
-		case wordDev:
-			dev, haveDev = v, true
-		case "mcast_router":
-			mcastRouter = cint.IntToSChar(atoi(v)) // B77
-		case "mcast_max_groups":
-			g, ok := getS32(v)
-			if !ok {
-				return r.invarg("invalid mcast_max_groups", v)
-			}
-			maxGroups = g
-		case "cost":
-			cost = cint.Bits(atoi(v)) // B78
-		case "priority":
-			priority = cint.IntToShort(atoi(v)) // B79
-		case "state":
-			n, end, _ := strtol(v, 10)
-			state = cint.LongToSChar(n) // B80
-			if v == "" || end != len(v) {
-				s := parseStpState(v)
-				if s < 0 {
-					r.errf("Error: invalid STP port state\n")
-					return retCode(-1)
-				}
-				state = s
-			}
-		case "hwmode":
-			flags = bridgeFlagsSelf // assigned, not ORed: B81
-			switch v {
-			case "vepa":
-				mode = xtcpnl.BrU16{Set: true, V: bridgeModeVepa}
-			case "veb":
-				mode = xtcpnl.BrU16{Set: true, V: bridgeModeVeb}
-			default:
-				r.errf("Mode argument must be \"vepa\" or \"veb\".\n")
-				return retCode(-1)
-			}
-		case "self":
-			flags |= bridgeFlagsSelf
-		case "master":
-			flags |= bridgeFlagsMaster
-		case "backup_port":
-			idx, err := r.nameToIndex(v)
-			if err != nil {
-				return err
-			}
-			if idx == 0 {
-				r.errf("Error: device %s does not exist\n", v)
-				return retCode(-1)
-			}
-			backupPort = xtcpnl.BrU32{Set: true, V: idx}
-		case "nobackup_port":
-			backupPort = xtcpnl.BrU32{Set: true}
-		case "backup_nhid":
-			n, ok := getU32(v)
-			if !ok {
-				return r.invarg("invalid backup_nhid", v)
-			}
-			backupNhid = xtcpnl.BrU32{Set: true, V: n}
-		default:
-			return r.linkUsage() // B85
+		if err := r.linkWord(&a, w, v); err != nil {
+			return err
 		}
 	}
-	if !haveDev {
+	if !a.haveDev {
 		r.errf("Device is a required argument.\n") // B90
 		return retCode(-1)
 	}
-	idx, err := r.nameToIndex(dev)
+	idx, err := r.nameToIndex(a.dev)
 	if err != nil {
 		return err
 	}
 	if idx == 0 {
-		r.errf("Cannot find bridge device \"%s\"\n", dev) // B89
+		r.errf("Cannot find bridge device \"%s\"\n", a.dev) // B89
 		return retCode(-1)
 	}
 
 	// The sends' tests, link.c:546-614: the sentinels, and cost's > 0.
-	p.McastRouter = xtcpnl.BrU8{Set: mcastRouter >= 0, V: cint.SCharBits(mcastRouter)}
-	p.McastMaxGroups = xtcpnl.BrU32{Set: maxGroups >= 0, V: cint.Bits(maxGroups)}
-	p.Cost = xtcpnl.BrU32{Set: cost > 0, V: cost}
-	p.Priority = xtcpnl.BrU16{Set: priority >= 0, V: cint.ShortBits(priority)}
-	p.State = xtcpnl.BrU8{Set: state >= 0, V: cint.SCharBits(state)}
-	p.BackupPort = backupPort
-	p.BackupNhid = backupNhid
+	p.McastRouter = xtcpnl.BrU8{Set: a.mcastRouter >= 0, V: cint.SCharBits(a.mcastRouter)}
+	p.McastMaxGroups = xtcpnl.BrU32{Set: a.maxGroups >= 0, V: cint.Bits(a.maxGroups)}
+	p.Cost = xtcpnl.BrU32{Set: a.cost > 0, V: a.cost}
+	p.Priority = xtcpnl.BrU16{Set: a.priority >= 0, V: cint.ShortBits(a.priority)}
+	p.State = xtcpnl.BrU8{Set: a.state >= 0, V: cint.SCharBits(a.state)}
+	p.BackupPort = a.backupPort
+	p.BackupNhid = a.backupNhid
 	// ifi_index is an int assigned ll_name_to_index's unsigned.
-	w := xtcpnl.BrLinkWrite{Ifindex: cint.Int(idx), Protinfo: &p, AfSpec: xtcpnl.BrAfSpecFlags{Flags: flags, Mode: mode}}
+	w := xtcpnl.BrLinkWrite{Ifindex: cint.Int(idx), Protinfo: p, AfSpec: xtcpnl.BrAfSpecFlags{Flags: a.flags, Mode: a.mode}}
 	return r.deliverWrite(xtcpnl.BuildBrLinkWriteRequest(&w, r.nextSeq()))
+}
+
+// linkWord is one non-on/off arm of brlink_modify's loop; v is its value
+// when it takes one.
+func (r *runner) linkWord(a *linkArgs, w, v string) error {
+	switch w {
+	case wordDev:
+		a.dev, a.haveDev = v, true
+	case wordMcastRouter:
+		a.mcastRouter = cint.IntToSChar(atoi(v)) // B77
+	case wordMcastMaxGroups:
+		g, ok := getS32(v)
+		if !ok {
+			return r.invarg("invalid mcast_max_groups", v)
+		}
+		a.maxGroups = g
+	case "cost":
+		a.cost = cint.Bits(atoi(v)) // B78
+	case "priority":
+		a.priority = cint.IntToShort(atoi(v)) // B79
+	case wordState:
+		n, end, _ := strtol(v, 10)
+		a.state = cint.LongToSChar(n) // B80
+		if v == "" || end != len(v) {
+			s := parseStpState(v)
+			if s < 0 {
+				r.errf("Error: invalid STP port state\n")
+				return retCode(-1)
+			}
+			a.state = s
+		}
+	case "hwmode":
+		a.flags = bridgeFlagsSelf // assigned, not ORed: B81
+		switch v {
+		case "vepa":
+			a.mode = xtcpnl.BrU16{Set: true, V: bridgeModeVepa}
+		case "veb":
+			a.mode = xtcpnl.BrU16{Set: true, V: bridgeModeVeb}
+		default:
+			r.errf("Mode argument must be \"vepa\" or \"veb\".\n")
+			return retCode(-1)
+		}
+	case wordSelf:
+		a.flags |= bridgeFlagsSelf
+	case wordMaster:
+		a.flags |= bridgeFlagsMaster
+	case "backup_port":
+		idx, err := r.nameToIndex(v)
+		if err != nil {
+			return err
+		}
+		if idx == 0 {
+			r.errf("Error: device %s does not exist\n", v)
+			return retCode(-1)
+		}
+		a.backupPort = xtcpnl.BrU32{Set: true, V: idx}
+	case "nobackup_port":
+		a.backupPort = xtcpnl.BrU32{Set: true}
+	case "backup_nhid":
+		n, ok := getU32(v)
+		if !ok {
+			return r.invarg("invalid backup_nhid", v)
+		}
+		a.backupNhid = xtcpnl.BrU32{Set: true, V: n}
+	default:
+		return r.linkUsage() // B85
+	}
+	return nil
 }
 
 // parseOnOff is lib/utils.c parse_on_off: "off" 0, "on" 1 (strcmp), or

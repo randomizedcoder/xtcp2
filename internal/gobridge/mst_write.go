@@ -24,7 +24,7 @@ func (r *runner) mstWrite(args []string) error {
 			dst = &dev
 		case "msti":
 			dst = &msti
-		case "state":
+		case wordState:
 			dst = &state
 		default:
 			if matches(args[i], helpWord) {

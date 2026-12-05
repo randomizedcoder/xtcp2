@@ -551,12 +551,12 @@ func (r *runner) printVlanOpts(val []byte, index uint32) error {
 	r.printSTPState(state)
 	if vtb.Has(entryMcastRouter) {
 		v, _ := vtb.U8(entryMcastRouter)
-		o.uint(printAny, "mcast_router", "mcast_router "+strconv.Itoa(int(v))+" ", uint32(v))
+		o.uint(printAny, wordMcastRouter, "mcast_router "+strconv.Itoa(int(v))+" ", uint32(v))
 	}
 	for _, g := range []struct {
 		id  uint16
 		key string
-	}{{entryMcastNGroups, "mcast_n_groups"}, {entryMcastMaxGroup, "mcast_max_groups"}} {
+	}{{entryMcastNGroups, "mcast_n_groups"}, {entryMcastMaxGroup, wordMcastMaxGroups}} {
 		if vtb.Has(g.id) {
 			v, _ := vtb.U32(g.id)
 			o.uint(printAny, g.key, g.key+" "+strconv.FormatUint(uint64(v), 10)+" ", v)
@@ -565,7 +565,7 @@ func (r *runner) printVlanOpts(val []byte, index uint32) error {
 	for _, g := range []struct {
 		id  uint16
 		key string
-	}{{entryNeighSuppress, "neigh_suppress"}, {entryNeighFwdGrat, "neigh_forward_grat"}} {
+	}{{entryNeighSuppress, wordNeighSuppress}, {entryNeighFwdGrat, wordNeighForwardGrat}} {
 		if vtb.Has(g.id) {
 			v, _ := vtb.U8(g.id)
 			o.onOff(printAny, g.key, g.key+" %s ", v != 0)

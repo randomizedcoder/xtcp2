@@ -167,6 +167,17 @@ const (
 	wordVni       = "vni"
 	wordSrcVni    = "src_vni"
 	wordPermanent = "permanent"
+
+	// Port flags and words link set parses and the printers print.
+	wordLocked           = "locked"
+	wordMaster           = "master"
+	wordSelf             = "self"
+	wordState            = "state"
+	wordLearning         = "learning"
+	wordMcastMaxGroups   = "mcast_max_groups"
+	wordMcastRouter      = "mcast_router"
+	wordNeighForwardGrat = "neigh_forward_grat"
+	wordNeighSuppress    = "neigh_suppress"
 )
 
 // matches is lib/utils.c matches(prefix, s) == 0: prefix is a non-empty

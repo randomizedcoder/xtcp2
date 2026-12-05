@@ -357,7 +357,8 @@ func FuzzGobridgeLinkSet(f *testing.F) {
 				args = append(args, string([]byte{p}))
 			}
 		}
-		replies := []Reply{cache()}
+		replies := make([]Reply, 0, 17)
+		replies = append(replies, cache())
 		for range 16 {
 			replies = append(replies, ack())
 		}
