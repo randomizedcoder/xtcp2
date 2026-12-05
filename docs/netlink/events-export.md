@@ -153,27 +153,39 @@ from measurement:
 
 #### EXM-T01: the corpora are the workload
 
-The committed event captures hold
-  every shape the producer will see, with pcap timestamps: the 7.2.0-era
-  oneshot boot flood (`pkg/xtcpnl/testdata/7_1_4/netlink_route_events*.pcap`
-  — five pcaps, a real boot's stream), the 66 workbench ev rows at both
-  iproute2 versions (carrier flaps, DAD, autoconf routes, the canary join,
-  the bucket upkeep), and the fifteen crafted monitor files. Measure and
-  record: events per datagram (the kernel's own batching — what one `recvmsg`
-  already carries), the boot flood's total and its peak per-second and
-  per-100 ms rates, the idle inter-event gaps, the per-event wire size over
-  the proto shape (EXP's message set, or the pcap body sizes as the floor).
+The committed event captures hold every shape the producer will see, with
+pcap timestamps: the 7.2.0-era oneshot boot flood
+(`pkg/xtcpnl/testdata/7_1_4/netlink_route_events*.pcap` — five pcaps, a real
+boot's stream), the 66 workbench ev rows at both iproute2 versions (carrier
+flaps, DAD, autoconf routes, the canary join, the bucket upkeep), and the
+fifteen crafted monitor files (which carry no timestamps — they are EXP's
+round-trip inputs, not this measurement's). Measure and record: events per
+datagram, the boot flood's total and its peak per-second and per-100 ms
+rates, the idle inter-event gaps, the per-event wire size (the pcap body
+sizes as the floor; EXP's message set is the shape above it).
+
+**The premise correction (V403):** this tier expected the kernel to batch
+notifications into one `recvmsg`. It does not — **one notification per
+datagram**, every corpus, both kernel eras, every family (the only shapes a
+datagram ever holds beyond its notification are request echoes and dump
+replies, which the export filters). The record path flushes per poll cycle;
+events have no cycle, and nothing upstream batches for them — the flush
+policy is the batching, and the rows cap, not a recvmsg, is what turns a
+flood into envelopes.
+
 #### EXM-T02: the constants, and the test that pins them
 
-The flush interval (larger than the typical idle gap at steady state; smaller than a
-  boot's whole flood), the rows and bytes caps, and the queue depth, written
-  as named constants with the measured numbers in their comments — and a
-  committed test that walks the corpora and asserts the measured shape the
-  constants cite (peak rates, datagram sizes), so a corpus that changes the
-  shape fails the test rather than silently stranding the constants.
-- The live confirmation is EXD's gate, not EXM's: the self-test's rtnl flavor
-  already drives events and an overrun, and EXD extends it to run the
-  producer and read the boot's own numbers back.
+The flush interval (a lone event must not wait on a cap the quiet never
+reaches), the rows and bytes caps (sized above the measured flood peaks),
+and the queue-depth question, written as named constants with the measured
+numbers in their comments — and a committed test that walks the corpora and
+asserts the measured shape the constants cite (peak rates, datagram sizes,
+the one-event-per-datagram rule), so a corpus that changes the shape fails
+the test rather than silently stranding the constants.
+
+The live confirmation is EXD's gate, not EXM's: the self-test's rtnl flavor
+already drives events and an overrun, and EXD extends it to run the
+producer and read the boot's own numbers back.
 
 ## Tier EXP: the proto
 
