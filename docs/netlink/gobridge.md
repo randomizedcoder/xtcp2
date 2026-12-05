@@ -702,3 +702,45 @@ K10-K17), not submitted to netdev. The ledger rows in [gobridge-status.md](gobri
   that every show zeroes (B64).
 - **Crashes:** the crash bridge has on a crafted file (B20 through `monitor file`) is refused by name, as 6R's
   are.
+
+## Increment 26 — writes: `bridge link set` and `bridge mst set` (V115–V119, DOC036)
+
+gobridge's first writes, built only with the `gobridge_write` tag: `bridge link set` (and `change`) and `bridge mst
+set`, each one RTM_SETLINK for PF_BRIDGE, byte for byte with bridge 7.2.0. The default `gobridge` stays untagged
+and refuses them by name, as it refuses every other write. Planned 2026-12-04 after increment 25, going bottom-up:
+the port first, then 27 vlan (add/del/set, global set), 28 vni, 29 fdb, 30 mdb. Leads are in
+[upstream/iproute2-bridge-write.md](upstream/iproute2-bridge-write.md) (B77-B90, K18-K28). Two kernel defects have
+their own docs: [kernel-bridge-setport-partial-apply.md](upstream/kernel-bridge-setport-partial-apply.md) (K25)
+and [kernel-bridge-learning-sync-ignored.md](upstream/kernel-bridge-learning-sync-ignored.md) (K27). None is
+submitted to netdev. The ledger rows in [gobridge-status.md](gobridge-status.md) have the detail.
+
+| task | what | ledger |
+|---|---|---|
+| 26X | the `gobridge_write` tag wired as `gotc_write` is; no-write-encoders over internal/gobridge; `send_write.go` (dry-run delivery); `LiveSource.Talk` refuses anything but a GET in every build | V115 |
+| 26C | `ws/brlinkwrite`, 141 rows over five fixtures: 92 accepted writes with readbacks, 46 refusals, 3 `-force` batches; two batches on one boot | V116 |
+| 26P | `pkg/xtcpnl/xtcpnl_bridge_write.go` (tagged); `TestWsBrLinkWrite` rebuilds all 118 captured SETLINKs and checks 91 against the kernel's readback | V117 |
+| 26W | `link_write.go` and `mst_write.go`; the corpus replay, 77 unit rows, a fuzz, 8 mutants | V118 |
+| 26B | the doc's HEAD check; K25 and K27 written up on their own; B64's extension line | DOC036 |
+| 26L | gobridge next to `bridge` 7.2.0 on the workbench, every `brlinkwrite` row | V119 |
+
+**The dry-run model** (gotc's, from increment 17):
+
+- **Nothing is applied.** A replay source matches the request with bridge's, byte for byte (seq and pid aside),
+  and answers with the recorded ack, so a NAK prints as bridge prints it (`RTNETLINK answers: …`, or the extack)
+  and returns -1.
+- **On the kernel socket,** the request goes to the file `GOBRIDGE_WRITE_OUT` names, truncated by the run's first
+  write. Without that variable, gobridge refuses with `ErrWriteNotApplied` (rc 1).
+- **The socket never carries a write.** `LiveSource.Talk` refuses anything but an RTM_GET*, whatever the build.
+
+**How the clone is put together:**
+
+- **Words:** brlink_modify's strcmp, in its order. An unknown word is usage (B85); `dev` is checked after the loop
+  (B90).
+- **Values are narrowed as the C narrows them,** through `pkg/cint`: `atoi` into `__s8` (mcast_router, B77), `__u32`
+  (cost, sent only when > 0, B78) and `__s16` (priority, B79), `strtol` into `__s8` (state, B80), `get_s32`
+  (mcast_max_groups, B83) and `get_u32` (backup_nhid).
+- **parse_on_off's failure is `retCode(-EINVAL)`:** rc 234, and a `-force` batch carries on (B84).
+- **The request:** `xtcpnl.BuildBrLinkWriteRequest` writes PROTINFO always, even empty (B82), and with NLA_F_NESTED.
+  It writes AF_SPEC only for a flag or a mode, and without NLA_F_NESTED. `hwmode` assigns the flags (B81).
+- **mst set:** unknown words are ignored; the MSTI check reads the state (B86); the MSTI is a `__u16` (B87).
+  `mst s` is a set, because do_mst matches set before show (B88).
