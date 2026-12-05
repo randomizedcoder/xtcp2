@@ -19,6 +19,14 @@ const corpusGlob = "../../pkg/xtcpnl/testdata/*/ws/bridge*"
 // corpusRows is how many rows each corpus holds (V097, V101, V108).
 var corpusRows = map[string]int{"bridge": 113, "bridgex": 63, "bridgefdb": 94, "bridgemdb": 74}
 
+// writeCorpusGlob is 26C's link set and mst set corpus, which only the
+// gobridge_write build replays; the default build refuses every row
+// (TestGobridgeWriteCorpusRefused).
+const writeCorpusGlob = "../../pkg/xtcpnl/testdata/*/ws/brlinkwrite"
+
+// writeCorpusRows is brlinkwrite's row count (V116).
+const writeCorpusRows = 141
+
 type cmdJSON struct {
 	Cmd    string            `json:"cmd"`
 	Axes   map[string]string `json:"axes"`
@@ -108,6 +116,14 @@ func TestGobridgeCorpus(t *testing.T) {
 	if len(bases) == 0 {
 		t.Fatal("no bridge ws corpus under testdata/*/ws/bridge*")
 	}
+	if writesBuilt {
+		w, err := filepath.Glob(writeCorpusGlob)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bases = append(bases, w...)
+		corpusRows["brlinkwrite"] = writeCorpusRows
+	}
 	rows, jsonRows := 0, 0
 	perBase := map[string]int{}
 	for _, base := range bases {
@@ -132,7 +148,7 @@ func TestGobridgeCorpus(t *testing.T) {
 				if c.Result.Status != "OK" {
 					t.Fatalf("row status %s", c.Result.Status)
 				}
-				args := strings.Fields(c.Cmd)
+				args := shellWords(c.Cmd)
 				if len(args) == 0 || args[0] != "bridge" {
 					t.Fatalf("cmd %q is not a bridge command", c.Cmd)
 				}
@@ -182,5 +198,56 @@ func TestGobridgeCorpus(t *testing.T) {
 		if perBase[name] != want {
 			t.Errorf("%s: %d rows, want %d", name, perBase[name], want)
 		}
+	}
+}
+
+// TestGobridgeWriteCorpusRefused is the default build over brlinkwrite:
+// each row's first command is a link set or mst set (a batch's first line
+// included), which gobridge refuses by name after ll_init_map's dump, with
+// nothing on stdout.
+//
+// go test ./internal/gobridge/ -run TestGobridgeWriteCorpusRefused
+func TestGobridgeWriteCorpusRefused(t *testing.T) {
+	if writesBuilt {
+		t.Skip("gobridge_write replays brlinkwrite in TestGobridgeCorpus")
+	}
+	bases, err := filepath.Glob(writeCorpusGlob)
+	if err != nil || len(bases) == 0 {
+		t.Fatalf("no brlinkwrite corpus (%v)", err)
+	}
+	rows := 0
+	for _, base := range bases {
+		base, err := filepath.Abs(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries, err := os.ReadDir(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			dir := filepath.Join(base, e.Name())
+			c := readCmdJSON(t, dir)
+			rows++
+			t.Run(e.Name(), func(t *testing.T) {
+				args := shellWords(c.Cmd)[1:]
+				first := c.Cmd
+				if c.Axes["batch"] != "" {
+					first = strings.SplitN(readFile(t, filepath.Join(dir, "b.txt")), "\n", 2)[0]
+				}
+				want := "gobridge: not implemented: bridge link set\n"
+				if strings.Contains(" "+first+" ", " mst ") {
+					want = "gobridge: not implemented: bridge mst set\n"
+				}
+				t.Chdir(dir)
+				got := replay(t, dir, args...)
+				if got.rc != 255 || got.stdout != "" || got.stderr != want {
+					t.Errorf("bridge %s: rc %d stdout %q stderr %q; want 255, \"\", %q", c.Cmd, got.rc, got.stdout, got.stderr, want)
+				}
+			})
+		}
+	}
+	if rows != writeCorpusRows {
+		t.Errorf("%d brlinkwrite rows, want %d", rows, writeCorpusRows)
 	}
 }

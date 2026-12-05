@@ -19,7 +19,7 @@ func (r *runner) doLink(args []string) error {
 	if len(args) > 0 {
 		switch {
 		case matches(args[0], "set"), matches(args[0], "change"):
-			return r.refuse("link set")(nil)
+			return r.linkWrite(args[1:])
 		case showWords(args[0], false):
 			return r.linkShow(args[1:])
 		case matches(args[0], helpWord):

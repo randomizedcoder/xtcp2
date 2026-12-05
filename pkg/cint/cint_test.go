@@ -312,3 +312,45 @@ func TestShortSChar(t *testing.T) {
 		})
 	}
 }
+
+// TestCNarrowings is the C narrowings bridge's argument parsers make:
+// (signed char) and (short) of an int, (signed char) and (__u16) of a long.
+//
+// go test ./pkg/cint/ -run TestCNarrowings
+func TestCNarrowings(t *testing.T) {
+	type want struct {
+		schar int8   // IntToSChar(int32(n)) and LongToSChar(n)
+		short int16  // IntToShort(int32(n))
+		u16   uint16 // LongToU16(n)
+	}
+	tests := []struct {
+		description string
+		n           int64
+		expected    want
+	}{
+		{"positive: small values fit", 3, want{3, 3, 3}},
+		{"negative: -1 stays -1 signed, 0xffff unsigned", -1, want{-1, -1, 0xffff}},
+		{"boundary: 127, 128 and 255 around the char", 128, want{-128, 128, 128}},
+		{"boundary: 200 is -56 as a char (B77, B80)", 200, want{-56, 200, 200}},
+		{"boundary: 300 is 44 as a char", 300, want{44, 300, 300}},
+		{"corner: 40000 is -25536 as a short (B79)", 40000, want{64, -25536, 40000}},
+		{"corner: 70000 is 4464 as a short and a u16 (B79, B87)", 70000, want{112, 4464, 4464}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.description, func(t *testing.T) {
+			n32 := LongToInt(tt.n)
+			if got := IntToSChar(n32); got != tt.expected.schar {
+				t.Errorf("IntToSChar(%d) = %d, expected %d", n32, got, tt.expected.schar)
+			}
+			if got := LongToSChar(tt.n); got != tt.expected.schar {
+				t.Errorf("LongToSChar(%d) = %d, expected %d", tt.n, got, tt.expected.schar)
+			}
+			if got := IntToShort(n32); got != tt.expected.short {
+				t.Errorf("IntToShort(%d) = %d, expected %d", n32, got, tt.expected.short)
+			}
+			if got := LongToU16(tt.n); got != tt.expected.u16 {
+				t.Errorf("LongToU16(%d) = %d, expected %d", tt.n, got, tt.expected.u16)
+			}
+		})
+	}
+}
