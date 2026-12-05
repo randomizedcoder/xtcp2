@@ -3,7 +3,8 @@
 # The daemons, xtcp2 and go-link-monitor, must not be able to build a netlink
 # mutation: goip's write verbs and pkg/xtcpnl's write builders compile only
 # with the goip_write tag, which cmd/goip and cmd/goip-parity alone carry, and
-# gotc's tc write builder only with gotc_write, which no daemon carries.
+# gotc's tc write builder only with gotc_write, which no daemon carries, and
+# gobridge's link and mst writes only with gobridge_write, which neither does.
 #
 # One exemption: a build with the `treatment` tag embeds the route treatment
 # actuator (internal/goip/actuate), which encodes routes and rules. It may
@@ -18,11 +19,14 @@
 #            built with, names no write file of internal/goip, pkg/xtcpnl or
 #            pkg/nlparity, bar treatmentFiles under `treatment` (which must
 #            all be named, or the list is stale). The same listing with
-#            goip_write must name more.
+#            goip_write, gotc_write or gobridge_write must name more (for
+#            gobridge_write, pkg/xtcpnl's xtcpnl_bridge_write.go), and so
+#            must cmd/gobridge's with gobridge_write.
 #   symbols  `go tool nm` on xtcp2-debug (unstripped, treatment) and
 #            go-link-monitor finds no write builder, no Encode*InfoData and
 #            no goip write arm, bar treatmentSyms under `treatment`. goip,
-#            built with goip_write, must have BuildWriteRequest. The slim
+#            built with goip_write, must have BuildWriteRequest; the default
+#            gobridge, built without gobridge_write, must not. The slim
 #            xtcp2 is stripped, so it gets the files and no_exec proofs only.
 #   no_exec  no package in either daemon's deps imports os/exec, bar the
 #            third-party ones in execAllowed: the daemons never run a
@@ -70,14 +74,17 @@ let
   ];
   treatmentSyms = "pkg/xtcpnl[.](BuildWriteRequest|BuildRouteWriteRequest|BuildRuleWriteRequest)$";
 
-  # The files goip_write and gotc_write gate, in the packages that hold them.
-  writePkgs = "^github.com/randomizedcoder/xtcp2/(internal/goip|internal/gotc|pkg/xtcpnl|pkg/nlparity)$";
+  # The files goip_write, gotc_write and gobridge_write gate, in the packages
+  # that hold them.
+  writePkgs = "^github.com/randomizedcoder/xtcp2/(internal/goip|internal/gotc|internal/gobridge|pkg/xtcpnl|pkg/nlparity)$";
   # gotc's write files are not named *_write (qwrite.go, qw_htb.go, fwrite.go,
   # fw_u32.go, awrite.go, aw_police.go, aw_tunnel_key.go, act_parse.go,
   # cbpf.go, inet.go, units.go), so they are matched by name;
   # the gotc control in the script fails when a gotc_write file in
   # internal/gotc falls outside gotcWriteFiles, or any other file inside it.
   gotcWriteFiles = "^(qwrite|fwrite|awrite|qw_[a-z0-9_]+|fw_[a-z0-9_]+|aw_[a-z0-9_]+|act_parse|cbpf|inet|units)[.]go$";
+  # gobridge's write files are all named *_write.go; the gobridge control in
+  # the script fails when the tag and the name disagree.
   writeFiles = "${gotcWriteFiles}|(_write[a-z0-9_]*|_flush|_restore|link_property|stats_set)[.]go$";
 
   # minio-go's process credential provider (the s3parquet destination) runs
@@ -126,6 +133,18 @@ pkgs.runCommand "xtcp2-no-write-encoders"
       fi
     done
 
+    # internal/gobridge likewise: a file carries gobridge_write exactly when
+    # its name matches writeFiles (write_off.go, the untagged stub, does not).
+    for f in internal/gobridge/*.go; do
+      case $f in *_test.go) continue ;; esac
+      b=''${f##*/}
+      want=0; grep -qx '//go:build gobridge_write' "$f" && want=1
+      got=0; printf '%s\n' "$b" | grep -qE '${writeFiles}' && got=1
+      if [ "$want" != "$got" ]; then
+        echo "FAIL: internal/gobridge/$b: gobridge_write tag $want, writeFiles match $got; name it *_write.go or drop the tag"; fail=1
+      fi
+    done
+
     # has_tag TAGS TAG: TAGS (comma-separated, as go version -m prints them)
     # includes TAG.
     has_tag() {
@@ -155,6 +174,9 @@ pkgs.runCommand "xtcp2-no-write-encoders"
       if [ "$(write_files ${d.pkg} "''${t:+$t,}gotc_write" | wc -l)" -le "$(printf '%s' "$all" | grep -c . || true)" ]; then
         echo "FAIL: ${d.name} with gotc_write names no further write file; the pattern is stale"; fail=1
       fi
+      if [ "$(write_files ${d.pkg} "''${t:+$t,}gobridge_write" | wc -l)" -le "$(printf '%s' "$all" | grep -c . || true)" ]; then
+        echo "FAIL: ${d.name} with gobridge_write names no further write file; the pattern is stale"; fail=1
+      fi
 
       ${lib.optionalString d.nm ''
         s=$(go tool nm ${d.bin} | grep -E '${writeSyms}' || true)
@@ -178,8 +200,17 @@ pkgs.runCommand "xtcp2-no-write-encoders"
       echo "FAIL: goip lacks xtcpnl.BuildWriteRequest; goip_write is not wired"; fail=1
     fi
 
+    # gobridge's control: with gobridge_write, cmd/gobridge compiles more write
+    # files than without (send_write.go at least), so the pattern sees them.
+    if [ "$(write_files ./cmd/gobridge gobridge_write | wc -l)" -le "$(write_files ./cmd/gobridge "" | wc -l)" ]; then
+      echo "FAIL: gobridge with gobridge_write names no further write file; the pattern is stale"; fail=1
+    fi
+    if [ -n "$(go tool nm ${binaries.byVariant.debug.gobridge}/bin/gobridge | grep -E '${writeSyms}' || true)" ]; then
+      echo "FAIL: the default gobridge links a write builder; gobridge_write leaked into its tags"; fail=1
+    fi
+
     [ "$fail" = 0 ] || exit 1
     echo "ok: ${
       lib.concatMapStringsSep " " (d: d.name) daemons
-    } carry no write encoders (bar treatment's route and rule builders) and no unlisted os/exec; goip has them" > $out
+    } carry no write encoders (bar treatment's route and rule builders) and no unlisted os/exec; goip has them; the default gobridge does not" > $out
   ''

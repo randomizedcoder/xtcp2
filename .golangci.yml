@@ -32,6 +32,7 @@ run:
     - dest_file
     - goip_write
     - gotc_write
+    - gobridge_write
     - treatment
 
 formatters:

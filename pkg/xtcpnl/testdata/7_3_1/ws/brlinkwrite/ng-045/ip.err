@@ -1,0 +1,2 @@
+Usage: bridge mst set dev DEV msti MSTI state STATE
+       bridge mst {show} [ dev DEV ]

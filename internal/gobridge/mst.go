@@ -23,7 +23,7 @@ func (r *runner) doMst(args []string) error {
 	}
 	switch w := args[0]; {
 	case matches(w, "set"):
-		return r.refuse("mst set")(nil)
+		return r.mstWrite(args[1:])
 	case showWords(w, false):
 		return r.mstShow(args[1:])
 	case matches(w, helpWord):

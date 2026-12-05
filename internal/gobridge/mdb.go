@@ -255,7 +255,7 @@ func (r *runner) printMdbEntry(ifindex uint32, info []byte) error {
 	if e.State&mdbPermanent != 0 {
 		state = wordPermanent
 	}
-	o.str(printAny, colorNone, "state", " "+state, state)
+	o.str(printAny, colorNone, wordState, " "+state, state)
 	if r.details {
 		if err := r.mdbDetails(tb, af); err != nil {
 			return err

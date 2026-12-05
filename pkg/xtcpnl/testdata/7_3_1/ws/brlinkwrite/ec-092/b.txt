@@ -1,0 +1,2 @@
+mst set dev d1 msti 5 state 3
+mst show dev d1

@@ -148,12 +148,14 @@
   # `goip_write` compiles in goip's write verbs (the netlink request
   # encoders); only goip and goip-parity carry it (goipWriteTags below).
   # `gotc_write` compiles in gotc's qdisc, class, filter and chain writes
-  # (gotcWriteTags).
+  # (gotcWriteTags). `gobridge_write` compiles in gobridge's link and mst
+  # writes (gobridgeWriteTags).
   # nix/checks/flavor-tags.nix fails if one of these reaches a flavor.
   optInOnlyTags = [
     "capture"
     "goip_write"
     "gotc_write"
+    "gobridge_write"
   ];
 
   # goip's write path: internal/goip's write verbs and pkg/xtcpnl's write
@@ -166,6 +168,12 @@
   # GOTC_WRITE_OUT, never to a live socket. The default gotc is built
   # without it and refuses writes.
   gotcWriteTags = [ "gotc_write" ];
+
+  # gobridge's write path: internal/gobridge's link set and mst set and
+  # pkg/xtcpnl's bridge write builder. Dry-run like gotc's: a write goes to a
+  # replay or to GOBRIDGE_WRITE_OUT, never to a live socket. The default
+  # gobridge is built without it and refuses writes.
+  gobridgeWriteTags = [ "gobridge_write" ];
 
   # Enrichment flavors — the third build axis, alongside buildVariants and
   # destinationFlavors. Each maps to a list of `enrich_<feature>` build tags.

@@ -116,7 +116,7 @@ func (r *runner) fdbShow(args []string) error {
 				return r.duparg("vlan", args[i])
 			}
 			r.fdbVlan = cint.Bits(atoi(args[i]))
-		case w == "state":
+		case w == wordState:
 			if !next() {
 				return r.incomplete()
 			}
@@ -351,7 +351,7 @@ func (r *runner) printFdb(m Msg) (int, error) {
 	}
 	// A hard newline: -o is not honored (F11).
 	st := r.stateN2A(state)
-	o.str(printAny, colorNone, "state", st+"\n", st)
+	o.str(printAny, colorNone, wordState, st+"\n", st)
 	o.closeObject()
 	return 0, nil
 }
@@ -391,7 +391,7 @@ func (r *runner) fdbMasterName(tb xtcpnl.AttrTable) error {
 	if err != nil {
 		return err
 	}
-	r.o.str(printAny, colorNone, "master", "master "+name+" ", name)
+	r.o.str(printAny, colorNone, wordMaster, "master "+name+" ", name)
 	return nil
 }
 
@@ -520,13 +520,13 @@ func (r *runner) fdbFlags(flags uint8, ext uint32) {
 		set  bool
 		name string
 	}{
-		{flags&unix.NTF_SELF != 0, "self"},
+		{flags&unix.NTF_SELF != 0, wordSelf},
 		{flags&unix.NTF_ROUTER != 0, "router"},
 		{flags&unix.NTF_EXT_LEARNED != 0, "extern_learn"},
 		{flags&unix.NTF_OFFLOADED != 0, "offload"},
-		{flags&unix.NTF_MASTER != 0, "master"},
+		{flags&unix.NTF_MASTER != 0, wordMaster},
 		{flags&xtcpnl.NtfSticky != 0, "sticky"},
-		{ext&xtcpnl.NtfExtLocked != 0, "locked"},
+		{ext&xtcpnl.NtfExtLocked != 0, wordLocked},
 	} {
 		if f.set {
 			o.str(printAny, colorNone, "", f.name+" ", f.name)
@@ -621,9 +621,9 @@ func (r *runner) fdbGetParse(args []string) (fdbGetArgs, error) {
 				return a, r.invarg("invalid VNI\n", args[i])
 			}
 			a.vni = v
-		case w == "self":
+		case w == wordSelf:
 			a.g.Flags |= unix.NTF_SELF
-		case matches(w, "master"):
+		case matches(w, wordMaster):
 			a.g.Flags |= unix.NTF_MASTER
 		case matches(w, "vlan"):
 			// The duplicate test comes before NEXT_ARG, so it names "vlan".

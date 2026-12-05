@@ -19,7 +19,7 @@ func (r *runner) doLink(args []string) error {
 	if len(args) > 0 {
 		switch {
 		case matches(args[0], "set"), matches(args[0], "change"):
-			return r.refuse("link set")(nil)
+			return r.linkWrite(args[1:])
 		case showWords(args[0], false):
 			return r.linkShow(args[1:])
 		case matches(args[0], helpWord):
@@ -30,8 +30,8 @@ func (r *runner) doLink(args []string) error {
 	return r.linkShow(nil)
 }
 
-// linkShow is brlink_show. Its loop tests "master" after "dev" with no
-// else (B1): a dev value of "master" is read again as the keyword.
+// linkShow is brlink_show. Its loop tests wordMaster after "dev" with no
+// else (B1): a dev value of wordMaster is read again as the keyword.
 func (r *runner) linkShow(args []string) error {
 	var dev, master string
 	for i := 0; i < len(args); i++ {
@@ -45,13 +45,13 @@ func (r *runner) linkShow(args []string) error {
 			}
 			dev = args[i]
 		}
-		if args[i] == "master" {
+		if args[i] == wordMaster {
 			if i+1 >= len(args) {
 				return r.incomplete()
 			}
 			i++
 			if master != "" {
-				return r.duparg("master", args[i])
+				return r.duparg(wordMaster, args[i])
 			}
 			master = args[i]
 		}
@@ -117,15 +117,15 @@ func (r *runner) linkUsage() error {
 }
 
 // stpStates is link.c stp_states[].
-var stpStates = [...]string{"disabled", "listening", "learning", "forwarding", "blocking"}
+var stpStates = [...]string{"disabled", "listening", wordLearning, "forwarding", "blocking"}
 
 // printSTPState is print_stp_state.
 func (r *runner) printSTPState(state uint8) {
 	if int(state) < len(stpStates) {
-		r.o.str(printAny, colorNone, "state", "state "+stpStates[state]+" ", stpStates[state])
+		r.o.str(printAny, colorNone, wordState, "state "+stpStates[state]+" ", stpStates[state])
 		return
 	}
-	r.o.uint(printAny, "state", "state ("+strconv.Itoa(int(state))+") ", uint32(state))
+	r.o.uint(printAny, wordState, "state ("+strconv.Itoa(int(state))+") ", uint32(state))
 }
 
 // printLinkinfo is print_linkinfo. It returns the callback's int (-1 ends
@@ -178,7 +178,7 @@ func (r *runner) printLinkinfo(m Msg) (int, error) {
 		if err != nil {
 			return -1, err
 		}
-		o.str(printAny, colorNone, "master", "master "+n+" ", n)
+		o.str(printAny, colorNone, wordMaster, "master "+n+" ", n)
 	}
 	if l.Attrs.Has(xtcpnl.IflaProtinfoCst) {
 		r.printProtinfo(l)
@@ -299,16 +299,16 @@ var brportDetail = []struct {
 	{unix.IFLA_BRPORT_GUARD, "guard", false},
 	{unix.IFLA_BRPORT_PROTECT, "root_block", false},
 	{unix.IFLA_BRPORT_FAST_LEAVE, "fastleave", false},
-	{unix.IFLA_BRPORT_LEARNING, "learning", false},
+	{unix.IFLA_BRPORT_LEARNING, wordLearning, false},
 	{unix.IFLA_BRPORT_LEARNING_SYNC, "learning_sync", false},
 	{unix.IFLA_BRPORT_UNICAST_FLOOD, "flood", false},
 	{unix.IFLA_BRPORT_MCAST_FLOOD, "mcast_flood", false},
 	{unix.IFLA_BRPORT_BCAST_FLOOD, "bcast_flood", false},
-	{unix.IFLA_BRPORT_MULTICAST_ROUTER, "mcast_router", true},
+	{unix.IFLA_BRPORT_MULTICAST_ROUTER, wordMcastRouter, true},
 	{unix.IFLA_BRPORT_MCAST_TO_UCAST, "mcast_to_unicast", false},
-	{unix.IFLA_BRPORT_NEIGH_SUPPRESS, "neigh_suppress", false},
+	{unix.IFLA_BRPORT_NEIGH_SUPPRESS, wordNeighSuppress, false},
 	{unix.IFLA_BRPORT_NEIGH_VLAN_SUPPRESS, "neigh_vlan_suppress", false},
-	{xtcpnl.IflaBrportNeighForwardGrat, "neigh_forward_grat", false},
+	{xtcpnl.IflaBrportNeighForwardGrat, wordNeighForwardGrat, false},
 	{unix.IFLA_BRPORT_VLAN_TUNNEL, "vlan_tunnel", false},
 }
 
@@ -319,10 +319,10 @@ var brportTail = []struct {
 	u32 bool
 }{
 	{unix.IFLA_BRPORT_ISOLATED, "isolated", false},
-	{unix.IFLA_BRPORT_LOCKED, "locked", false},
+	{unix.IFLA_BRPORT_LOCKED, wordLocked, false},
 	{unix.IFLA_BRPORT_MAB, "mab", false},
 	{unix.IFLA_BRPORT_MCAST_N_GROUPS, "mcast_n_groups", true},
-	{unix.IFLA_BRPORT_MCAST_MAX_GROUPS, "mcast_max_groups", true},
+	{unix.IFLA_BRPORT_MCAST_MAX_GROUPS, wordMcastMaxGroups, true},
 }
 
 // printProtinfo is print_protinfo: the nest's state, priority and cost,

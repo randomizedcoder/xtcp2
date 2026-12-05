@@ -150,3 +150,26 @@ func U32From64(v uint64) (uint32, bool) {
 	}
 	return uint32(v), true
 }
+
+// IntToSChar is (signed char)n: an int's low 8 bits read as a signed char,
+// as gcc narrows it, so 200 is -56 and 300 is 44.
+func IntToSChar(n int32) int8 {
+	return SChar(uint8(Bits(n) & math.MaxUint8))
+}
+
+// IntToShort is (short)n: an int's low 16 bits read as a short, so 70000 is
+// 4464 and 40000 is -25536.
+func IntToShort(n int32) int16 {
+	return Short(uint16(Bits(n) & math.MaxUint16))
+}
+
+// LongToSChar is (signed char)l: a long's low 8 bits read as a signed char.
+func LongToSChar(l int64) int8 {
+	return SChar(uint8(LongBits(l) & math.MaxUint8))
+}
+
+// LongToU16 is (__u16)l: a long's low 16 bits, so -1 is 0xffff and 70000 is
+// 4464.
+func LongToU16(l int64) uint16 {
+	return uint16(LongBits(l) & math.MaxUint16)
+}

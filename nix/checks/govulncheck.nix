@@ -8,7 +8,7 @@
 # does not call is reported but does not fail.
 #
 # Two passes: no build tags (the min flavor), and every destination,
-# enrichment, goip_write and gotc_write tag, so code behind a tag is scanned too.
+# enrichment, goip_write, gotc_write and gobridge_write tag, so code behind a tag is scanned too.
 #
 # The snapshot ages; `nix run .#govulncheck-fresh` checks the working tree
 # against the live database, and moving the pin in nix/lib/govulndb.nix brings
@@ -26,6 +26,7 @@ let
     ++ map (e: "enrich_${e}") versions.allEnrichmentFeatures
     ++ versions.goipWriteTags
     ++ versions.gotcWriteTags
+    ++ versions.gobridgeWriteTags
   );
 
   # Reachable findings accepted for now, each with why and what removes it.

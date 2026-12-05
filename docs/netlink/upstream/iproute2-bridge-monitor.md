@@ -173,6 +173,10 @@ These extend [B28, B29](iproute2-bridge-print-paths.md#b28-b29-batch-lines-inher
 - **B64 (confirmed, ec-029):** `fdb show`, `link show`, `mdb show`, `vlan show` and `vni show` each set
   `timestamp = 0`. `bridge -t -batch` with `fdb show` then `monitor file m.bin` prints no `print_timestamp` lines;
   the one `Timestamp:` line is the file's own NLMSG_TSTAMP record.
+  - **Extended in increment 26:** `mst` is the one object that never zeroes it. `do_mst` (mst.c:244-263) has no
+    `timestamp = 0`, unlike `do_link` (link.c:691) and the others, so neither `mst show` nor `mst set` resets
+    `-t`: `bridge -t -batch` with an `mst` line then `monitor file m.bin` keeps the stamps. Source only, no row
+    (B88 in [iproute2-bridge-write.md](iproute2-bridge-write.md#b86-b88-mst-sets-checks-and-dispatch)).
 - **B69 (confirmed, ec-027):** the show commands' filters are statics too, and the printers apply them in monitor
   mode. After `fdb show dev d1`, `monitor file m.bin` prints the fdb events on d1 without `dev d1` (the filter
   hides the column) and drops the delete on d2 altogether. Link, mdb, vlan and vni events are unaffected.

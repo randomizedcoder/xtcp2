@@ -1,0 +1,127 @@
+package gobridge
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"strings"
+	"testing"
+
+	"golang.org/x/sys/unix"
+)
+
+// reqHdr is a bare nlmsghdr of the type, the length isGetRequest needs.
+func reqHdr(typ uint16) []byte {
+	b := make([]byte, nlHeaderLen)
+	binary.LittleEndian.PutUint32(b[0:4], nlHeaderLen)
+	binary.LittleEndian.PutUint16(b[4:6], typ)
+	return b
+}
+
+// TestGobridgeIsGetRequest is the kernel socket's guard: only RTM_GET*
+// goes out, whatever the build.
+func TestGobridgeIsGetRequest(t *testing.T) {
+	tests := []struct {
+		description string
+		req         []byte
+		expected    bool
+	}{
+		// Positive: every get gobridge's reads send.
+		{"positive: RTM_GETLINK (ll_init_map, link and mst show)", reqHdr(unix.RTM_GETLINK), true},
+		{"positive: RTM_GETNEIGH (fdb show and get)", reqHdr(unix.RTM_GETNEIGH), true},
+		{"positive: RTM_GETMDB (mdb show and get)", reqHdr(unix.RTM_GETMDB), true},
+		{"positive: RTM_GETVLAN (vlan show -d, global show)", reqHdr(unix.RTM_GETVLAN), true},
+		{"positive: RTM_GETTUNNEL (vni show)", reqHdr(unix.RTM_GETTUNNEL), true},
+		// Negative: the writes bridge sends.
+		{"negative: RTM_SETLINK (link set, mst set)", reqHdr(unix.RTM_SETLINK), false},
+		{"negative: RTM_NEWNEIGH (fdb add)", reqHdr(unix.RTM_NEWNEIGH), false},
+		{"negative: RTM_DELMDB (mdb del)", reqHdr(unix.RTM_DELMDB), false},
+		{"negative: RTM_NEWVLAN (vlan global set)", reqHdr(unix.RTM_NEWVLAN), false},
+		// Boundary.
+		{"boundary: type 0 is under RTM_BASE", reqHdr(0), false},
+		{"boundary: type 0xffff (3 mod 4)", reqHdr(0xffff), false},
+		{"boundary: type 0xfffe (2 mod 4) passes the arithmetic", reqHdr(0xfffe), true},
+		{"boundary: RTM_BASE-2 (14) is 2 mod 4 but under RTM_BASE", reqHdr(unix.RTM_BASE - 2), false},
+		// Corner.
+		{"corner: a request one byte short of a header", make([]byte, nlHeaderLen-1), false},
+		{"corner: an empty request", nil, false},
+		{"corner: NLMSG_DONE (3)", reqHdr(unix.NLMSG_DONE), false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			if got := isGetRequest(tc.req); got != tc.expected {
+				t.Errorf("isGetRequest = %t, want %t", got, tc.expected)
+			}
+		})
+	}
+}
+
+// TestGobridgeLiveTalkRefusesWrites is the guard in LiveSource.Talk: a
+// write is refused before the send. The fd is -1, so a send would fail
+// with EBADF instead of the refusal.
+func TestGobridgeLiveTalkRefusesWrites(t *testing.T) {
+	tests := []struct {
+		description string
+		req         []byte
+		expected    string // a substring of the error
+	}{
+		{"positive: RTM_GETLINK reaches the send (EBADF on fd -1)", reqHdr(unix.RTM_GETLINK), "send:"},
+		{"negative: RTM_SETLINK is refused unsent", reqHdr(unix.RTM_SETLINK), "refusing to send"},
+		{"negative: RTM_DELNEIGH is refused unsent", reqHdr(unix.RTM_DELNEIGH), "refusing to send"},
+		{"boundary: a short request is refused unsent", make([]byte, 4), "refusing to send"},
+		{"corner: an empty request is refused unsent", nil, "refusing to send"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			s := &LiveSource{fd: -1}
+			_, err := s.Talk(tc.req)
+			if !errors.Is(err, errLive) || !strings.Contains(err.Error(), tc.expected) {
+				t.Errorf("Talk = %v, want errLive containing %q", err, tc.expected)
+			}
+		})
+	}
+}
+
+// TestGobridgeWriteRefusedUntagged is the default build: link set and mst
+// set are refused by name after ll_init_map's one dump, as before
+// increment 26.
+func TestGobridgeWriteRefusedUntagged(t *testing.T) {
+	if writesBuilt {
+		t.Skip("gobridge_write lays out link set and mst set")
+	}
+	type want struct {
+		stderr   string
+		rc, reqs int
+	}
+	const linkSet = "gobridge: not implemented: bridge link set\n"
+	const mstSet = "gobridge: not implemented: bridge mst set\n"
+	tests := []struct {
+		description string
+		args        string
+		expected    want
+	}{
+		{"positive: link set", "link set dev d1 cost 5", want{linkSet, 255, 1}},
+		{"positive: mst set", "mst set dev d1 msti 5 state 3", want{mstSet, 255, 1}},
+		{"negative: link change is set's alias", "link change dev d1 hairpin on", want{linkSet, 255, 1}},
+		{"negative: a write with bad words is still refused, not parsed", "link set dev d1 bogus", want{linkSet, 255, 1}},
+		{"boundary: link set with no words", "link set", want{linkSet, 255, 1}},
+		{"boundary: link s is set by prefix", "link s dev d1", want{linkSet, 255, 1}},
+		{"corner: mst s is set, matched before show (B88)", "mst s dev d1 msti 5 state 3", want{mstSet, 255, 1}},
+		{"corner: -force -batch, a refusal ends the batch", "-force -batch -", want{mstSet, 255, 1}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			src := &fakeSource{replies: []Reply{cache(), cache()}}
+			var out, errb bytes.Buffer
+			cfg := config{src: src, stdin: strings.NewReader("mst set dev d1 msti 5 state 3\nlink show\n")}
+			rc := run(cfg, strings.Fields(tc.args), &out, &errb)
+			got := want{errb.String(), rc, len(src.reqs)}
+			if got != tc.expected || out.Len() != 0 {
+				t.Errorf("bridge %s\n got  %#v stdout %q\n want %#v", tc.args, got, out.String(), tc.expected)
+			}
+		})
+	}
+}
