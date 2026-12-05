@@ -1252,6 +1252,10 @@ in `docs/netlink/parsing-comparison.md`.
 
 ## 14. Kernel network events have no export path — OPEN
 
+The plan for this is [docs/netlink/events-export.md](docs/netlink/events-export.md)
+(EXM–EXU: the policy measured, the proto, the destination, ClickHouse, the
+close); progress is in its status doc.
+
 Parsed events stay inside `pkg/xtcpnl`. They cannot ride the existing pipeline:
 `XtcpFlatRecord` is strictly one row per socket, and a link going down is not a
 socket.
