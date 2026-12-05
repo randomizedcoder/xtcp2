@@ -6,7 +6,7 @@
   this directory. No patch, no PR, no sign-off.
 - **Settled against the corpus.** 26C (V116) captured 141 `ws/brlinkwrite` rows and settled every lead and kernel
   note: B77–B90 confirmed, K18–K22 confirmed, K23 and K24 corrected, and K25 and K26 new. 26P (V117) checked every
-  accepted write against the kernel's own readback dump and found K27 and K28. 26B (DOC036) ran the
+  accepted write against the kernel's own readback dump and found K27 and K28. 26B (DOC039) ran the
   [HEAD check](#head-check): every B lead is still present, and every K note's kernel code is unchanged. K25 and K27
   stand on their own as kernel defects, in [kernel-bridge-setport-partial-apply.md](kernel-bridge-setport-partial-apply.md)
   and [kernel-bridge-learning-sync-ignored.md](kernel-bridge-learning-sync-ignored.md). 26L (V119) ran gobridge beside
@@ -50,7 +50,7 @@
 
 ## HEAD check
 
-Checked 2026-12-05 (26B, DOC036), read-only through the GitHub mirrors.
+Checked 2026-12-05 (26B, DOC039), read-only through the GitHub mirrors.
 
 - **iproute2:** the mirror's `main`, `d7e038f99479` (2026-12-02), as in 25B.
   - `bridge/link.c`, `bridge/mst.c`, `bridge/bridge.c` and `include/uapi/linux/if_bridge.h` are byte-identical to

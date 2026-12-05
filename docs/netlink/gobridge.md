@@ -703,7 +703,7 @@ K10-K17), not submitted to netdev. The ledger rows in [gobridge-status.md](gobri
 - **Crashes:** the crash bridge has on a crafted file (B20 through `monitor file`) is refused by name, as 6R's
   are.
 
-## Increment 26 — writes: `bridge link set` and `bridge mst set` (V115–V119, DOC036)
+## Increment 26 — writes: `bridge link set` and `bridge mst set` (V115–V119, DOC039)
 
 gobridge's first writes, built only with the `gobridge_write` tag: `bridge link set` (and `change`) and `bridge mst
 set`, each one RTM_SETLINK for PF_BRIDGE, byte for byte with bridge 7.2.0. The default `gobridge` stays untagged
@@ -720,7 +720,7 @@ submitted to netdev. The ledger rows in [gobridge-status.md](gobridge-status.md)
 | 26C | `ws/brlinkwrite`, 141 rows over five fixtures: 92 accepted writes with readbacks, 46 refusals, 3 `-force` batches; two batches on one boot | V116 |
 | 26P | `pkg/xtcpnl/xtcpnl_bridge_write.go` (tagged); `TestWsBrLinkWrite` rebuilds all 118 captured SETLINKs and checks 91 against the kernel's readback | V117 |
 | 26W | `link_write.go` and `mst_write.go`; the corpus replay, 77 unit rows, a fuzz, 8 mutants | V118 |
-| 26B | the doc's HEAD check; K25 and K27 written up on their own; B64's extension line | DOC036 |
+| 26B | the doc's HEAD check; K25 and K27 written up on their own; B64's extension line | DOC039 |
 | 26L | gobridge next to `bridge` 7.2.0 on the workbench, every `brlinkwrite` row | V119 |
 
 **The dry-run model** (gotc's, from increment 17):
