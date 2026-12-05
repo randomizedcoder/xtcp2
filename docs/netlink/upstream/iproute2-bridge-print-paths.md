@@ -289,6 +289,10 @@ The kernel always sends these today, so all three are latent. `gobridge` exits 1
 
 `do_vlan` matches its sub-commands by prefix (`matches`), so `bridge vlan sh` works. `vlan_global` (`vlan.c:1325-1338`) uses `strcmp`, so `bridge vlan global sh` prints the vlan usage and exits 255 (ng-009). `do_vni` uses `strcmp` throughout (`bridge vni sh`, ng-008), so prefixes work for some objects and not others.
 
+**Extended in increment 27:** `vlan_global` takes `set` by `strcmp` too, so `bridge vlan global se dev br0 vid 10`
+prints the vlan usage, rc 255, where `bridge vlan se` is `vlan set` (`ws/brvlanwrite` ng-098, ec-081;
+[iproute2-bridge-write.md](iproute2-bridge-write.md), increment 27).
+
 ## B22. `-s vlan tunnelshow` prints VLAN statistics
 
 `vlan_show` (`vlan.c:1140-1190`) tests `show_details && subject == VLAN_SHOW_VLAN` for the `-d` path, and otherwise only `show_stats`. Under `-s`, `tunnelshow` takes the statistics path and prints the per-VLAN counters with the "port vlan-id" header, not tunnels (ec-027, pw-027).

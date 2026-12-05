@@ -12,8 +12,11 @@
   and [kernel-bridge-learning-sync-ignored.md](kernel-bridge-learning-sync-ignored.md). 26L (V119) ran gobridge beside
   `bridge` on every row live: requests identical on 141 of 141, and `bridge` identical to its corpus on 141 of 141,
   so every lead and K note behaved live as captured; nothing new was found. Later write increments (27 vlan, 28 vni, 29 fdb, 30 mdb) add their sections here.
-- **Increment 27 (vlan writes), in progress:** B91–B104 and K29–K43, predicted from source (27X, V120), in
-  [their own section](#increment-27-vlan-add-del-set-global-set).
+- **Increment 27 (vlan writes), in progress:** B91–B105 and K29–K44, settled against 227 `ws/brvlanwrite` rows
+  (27C, V121), in [their own section](#increment-27-vlan-add-del-set-global-set). K29, K30 and K44 stand on their
+  own, in [kernel-bridge-dellink-drops-extack.md](kernel-bridge-dellink-drops-extack.md),
+  [kernel-bridge-vlan-del-missing-acked.md](kernel-bridge-vlan-del-missing-acked.md) and
+  [kernel-bridge-vlan-interval-readback-overflow.md](kernel-bridge-vlan-interval-readback-overflow.md).
 - **Source:**
   - Line numbers are iproute2 **v7.2.0** (`880505966c17`, 2026-08-17): `bridge/link.c` (`brlink_modify`, 332-639;
     `parse_stp_state`, 82-95; `do_link`, 688-708), `bridge/mst.c` (`mst_set`, 164-242; `do_mst`, 244-263) and
@@ -203,6 +206,8 @@ by name.
     already matches this in the default build: it is refused as `bridge mst set`
     (`TestGobridgeWriteRefusedUntagged`, "corner: mst s is set").
   - **Status:** confirmed.
+  - **Extended in increment 27:** `do_vlan` tests `show` before `set`, so `bridge vlan s` is show and `bridge vlan se`
+    is set (`ws/brvlanwrite` ec-081), the opposite of `mst s`.
 
 ## B89. Device texts
 
@@ -214,6 +219,9 @@ by name.
 - **Seen:** the three texts, each rc 255, each after `ll_link_get`'s RTM_GETLINK draws the kernel's ENODEV, and none
   sends a SETLINK (ng-035, ng-036, ng-037).
 - **Status:** confirmed.
+- **Extended in increment 27:** a fifth text. `vlan set` and `vlan global set` look the device up inline and print
+  `Cannot find network device "nosuch"` (`ws/brvlanwrite` ng-071, ng-096); `vlan add` and `del` print
+  `Cannot find bridge device "nosuch"` after the loop (ng-031). Each is rc 255 after the kernel's ENODEV.
 
 ## K18–K28. Kernel notes
 
@@ -280,80 +288,182 @@ For the user's review; [bug-classes.md](bug-classes.md) is untouched.
 
 ## Increment 27: vlan add, del, set, global set
 
-**Status (2026-12-05, 27X): predicted.** Every lead and kernel note below has been read in source and is a prediction
-until a `ws/brvlanwrite` row (27C) confirms, corrects or drops it.
+**Status (2026-12-05, 27C): settled against the corpus.** 27X (V120) predicted B91–B104 and K29–K43 from source. 27C
+(V121) captured 227 `ws/brvlanwrite` rows twice on one boot, identical in rc, stderr, stdout, readbacks and request
+bytes. **B91–B104 are confirmed.** B98's entry gains a case (`ng-045`), and two leads are new: B105 (`get_u64` and a
+wrapped negative) and K44 (an interval that reads back as another number). **K29–K38 and K40–K42 are confirmed.** K43
+is corrected: the clamp is logged by `br_info`, so it is not silent, but the caller is still not told. K39 is source
+only, because `parse_on_off` can send only 0 or 1. Three of 27C's own rows were predicted wrong and corrected after
+the first batch: `ng-015`, `ng-044` and `ng-045`. Their observations are in the entries below.
 
 - **Source:** iproute2 **v7.2.0** `bridge/vlan.c`: `parse_tunnel_info` (63-96), `vlan_modify` (156-264),
   `vlan_option_set` (266-401), `vlan_global_option_set` (403-575), `vlan_global` (1325) and `do_vlan` (1343-1372),
-  with `lib/utils.c`'s `get_u8`/`get_u16`/`get_u32`/`get_u64` (base 0) and `parse_on_off`. The local clone's `main`,
-  `d7e038f9`, has `bridge/vlan.c`, `bridge/link.c` and `lib/utils.c` unchanged from v7.2.0.
+  with `lib/utils.c`'s `get_u8`/`get_u16`/`get_u32`/`get_u64` (319-410, base 0), `matches` (909) and `parse_on_off`
+  (1830). The local clone's `main`, `d7e038f9`, has `bridge/vlan.c`, `bridge/link.c` and `lib/utils.c` unchanged from
+  v7.2.0.
 - **Requests:** `add` sends RTM_SETLINK and `del` RTM_DELLINK, an `ifinfomsg` (PF_BRIDGE) with `IFLA_AF_SPEC` (no
   NLA_F_NESTED) holding an optional `IFLA_BRIDGE_FLAGS` u16 and then either `IFLA_BRIDGE_VLAN_INFO` (one entry, or
   a RANGE_BEGIN and a RANGE_END entry) or `IFLA_BRIDGE_VLAN_TUNNEL_INFO` nests (ID u32, VID u16, FLAGS u16; no
   NLA_F_NESTED), never both. `set` and `global set` send RTM_NEWVLAN, a `br_vlan_msg` with one
-  `BRIDGE_VLANDB_ENTRY|NESTED` or `BRIDGE_VLANDB_GLOBAL_OPTIONS|NESTED`, its options in command-line order.
+  `BRIDGE_VLANDB_ENTRY|NESTED` or `BRIDGE_VLANDB_GLOBAL_OPTIONS|NESTED`, its options in command-line order. In
+  27C's pcaps: 52 SETLINK, 19 DELLINK and 102 NEWVLAN requests, all REQUEST|ACK.
+- **Corpus:** `pkg/xtcpnl/testdata/7_3_1/ws/brvlanwrite/`, cited as `ec-NNN` (accepted) and `ng-NNN` (refused). Each
+  accepted write has one readback: `bridge vlan show`, `bridge vlan tunnelshow dev vx0`, `bridge -d vlan show` or
+  `bridge vlan global show dev br0`.
 - **Notation:** **A** is `vlan add`, **D** `vlan del`, **S** `vlan set`, **G** `vlan global set`. Exit codes as at the
   top of this doc.
 
 ### Summary (increment 27)
 
-| Lead | Where (v7.2.0 vlan.c) | Class | What (predicted) | Pinned by | Status | At HEAD | gobridge |
+| Lead | Where (v7.2.0) | Class | What | Pinned by | Status | At HEAD | gobridge |
 |---|---|---|---|---|---|---|---|
-| B91 | 169-195, 228 | C9, C2 | `vid` is `atoi` into `short`: `A … vid 70000` prints `Invalid VLAN ID "4464"`; `vid 65536` sends vid 0 | 27C | predicted | present | refused (27X) |
-| B92 | 169, 217 | C9 | the `-1` "unset" sentinel is a value input can produce: `A … vid 65535` prints `Device and VLAN ID are required arguments.` | 27C | predicted | present | refused (27X) |
-| B93 | 228, 315, 455 | C9, C11 | a negative `short` passes `vid >= 4096`: `vid 40000` is sent, and only the kernel refuses it | 27C | predicted | present | refused (27X) |
-| B94 | 186-191 | C9 | a leading `-` makes a range: `A … vid -5` sends range 0–5 | 27C | predicted | present | refused (27X) |
-| B95 | 190-194 | C9 | `atoi` garbage: `vid abc` is 0, `vid 10abc` is 10, `vid 10-20-30` is 10–20; vid 0 and 4095 are never refused by the client | 27C | predicted | present | refused (27X) |
-| B96 | 169-194 | C9, C16 | a repeated `vid` keeps the earlier range: `vid 5-8 vid 3` sends 3–8; `vid 5-8 vid 10` prints `Invalid VLAN range "10-8"` | 27C | predicted | present | refused (27X) |
-| B97 | 416, 460-464 | C9, C11 | G's `vid_end` is function-scoped: `vid 5-10 vid 20` sends ID 5, RANGE 10, ID 20, RANGE 10; S sends two ENTRY_INFO | 27C | predicted | present | refused (27X) |
-| B98 | 206-211, 251-256 | C9, C11 | `tunnel_info` replaces VLAN_INFO: pvid and untagged dropped silently; `id 100-200` on one vid drops the end id; a vid range with one id sends end id 0 | 27C | predicted | present | refused (27X) |
-| B99 | 74-81 | C10 | the tunnel error names the start token: `tunnel_info id 5-abc` prints `Error: argument "5" is wrong: invalid tun id` | 27C | predicted | present | refused (27X) |
-| B100 | 211-213, 382, 557 | C9 | `help` in A, D and S is a prefix match that swallows the next word and never prints usage; G needs the exact word | 27C | predicted | present | refused (27X) |
-| B101 | 211-213, 382 | C9 | unknown words are ignored: `S dev d1 vid 10 stat forwarding` sends an option-less ENTRY and exits 0 | 27C | predicted | present | refused (27X) |
-| B102 | 333-341 | C9, C11 | `state` is strtol into u8: `256` sends 0, `-2` sends 254; only `-1` and a bad name print `Error: invalid STP state` | 27C | predicted | present | refused (27X) |
-| B103 | 347-371 | C8, C16 | one command, two error paths: `neigh_suppress yes` is -EINVAL (234, `-force` carries on), `mcast_router 300` is invarg (255, ends the batch); S's `mcast_max_groups` is get_u32 where link set's is get_s32 | 27C | predicted | present | refused (27X) |
-| B104 | get_u8/u16/u32/u64 | C9 | base 0: `mcast_router 010` sends 8, `msti 0x10` sends 16 | 27C | predicted | present | refused (27X) |
+| B91 | vlan.c:169-195, 228 | C9, C2 | `vid` is `atoi` into `short`: `vid 70000` prints `Invalid VLAN ID "4464"`; `vid 65536` sends vid 0 | ng-017, ng-076, ng-004 | confirmed | present | refused (27X) |
+| B92 | vlan.c:169, 217, 393, 567 | C9 | the `-1` "unset" sentinel is a value input produces: `vid 65535` prints `Device and VLAN ID are required arguments.` in A, S and G | ng-018, ng-074, ng-095 | confirmed | present | refused (27X) |
+| B93 | vlan.c:228, 315, 455 | C9, C11 | a negative `short` passes `vid >= 4096`: `vid 40000` is sent as 40000 and only the kernel refuses it | ng-003, ng-049 | confirmed | present | refused (27X) |
+| B94 | vlan.c:186-191, 301-306 | C9 | a leading `-` makes a range: `vid -5` sends 0–5 | ng-005, ng-051 | confirmed | present | refused (27X) |
+| B95 | vlan.c:190-194 | C9 | `atoi` garbage: `vid abc` sends 0, `vid 50abc` adds 50, `vid 50-60-70` adds 50–60; vid 0 and 4095 reach the kernel | ng-006, ec-022, ec-023, ng-001, ng-002 | confirmed | present | refused (27X) |
+| B96 | vlan.c:169-194 | C9, C16 | A's range state outlives its `vid`: `vid 5-8 vid 3` adds 3–8; `vid 50-58 vid 60` prints `Invalid VLAN range "60-58"` | ec-029, ng-023 | confirmed | present | refused (27X) |
+| B97 | vlan.c:416, 460-464; 297, 320-324 | C9, C11 | G's `vid_end` is function-scoped: `vid 5-10 vid 20` sends ID 5, RANGE 10, ID 20, RANGE 10, refused `End vlan id is less than or equal to start vlan id`; S sends two ENTRY_INFO and the kernel keeps the last | ng-082, ec-082, ec-117 | confirmed | present | refused (27X) |
+| B98 | vlan.c:206-211, 239-242, 251-256 | C9, C11 | `tunnel_info` replaces VLAN_INFO: pvid and untagged dropped silently on one vid, the end id dropped on one vid, end id 0 sent for a vid range with one id; but `pvid` on a range is still refused by the VLAN_INFO check | ec-042, ec-043, ng-038, ng-045 | confirmed (ng-045 new) | present | refused (27X) |
+| B99 | vlan.c:74-81 | C10 | the tunnel error names the start token: `id 5-abc` prints `Error: argument "5" is wrong: invalid tun id` | ng-033 | confirmed | present | refused (27X) |
+| B100 | vlan.c:210-213, 384-387, 558-561 | C9 | `help` in A, D and S is a prefix match that swallows the next word: `add help dev d1 vid 50` loses `dev`, `vid 50 h untagged` loses `untagged`, `vid 10 help state 3` sets nothing; G's is exact (`h` ignored, `help` swallows) | ng-025, ec-030, ec-083, ec-114, ec-115 | confirmed | present | refused (27X) |
+| B101 | vlan.c:210-213, 384-387 | C9 | unknown words are ignored, and S and G send an option-less request, acked: `set … vid 10 stat forwarding`, `global set … vid 10 bogus 1` | ec-079, ec-080, ec-113, ec-116, ec-031 | confirmed | present | refused (27X) |
+| B102 | vlan.c:333-341 | C9, C11 | `state` is strtol into u8: `256` stores disabled, `-2` sends 254 (`Invalid vlan state`); only `-1`, `""` and a bad name print `Error: invalid STP state` | ec-078, ng-046, ng-062, ng-063, ng-064 | confirmed | present | refused (27X) |
+| B103 | vlan.c:347-371 | C8, C16 | one command, two error paths: `neigh_suppress yes` is -EINVAL (234, `-force` carries on), `mcast_router 300` is invarg (255, ends the batch); S's `mcast_max_groups` is get_u32 where link set's is get_s32 | ng-069, ng-065, ng-099, ng-100 | confirmed | present | refused (27X) |
+| B104 | utils.c get_u8/u16/u32/u64 | C9 | base 0: `mcast_router 010` sends 8 (EINVAL), `msti 0x10` stores 16, `mcast_max_groups 0x10` stores 16, `tunnel_info id 0x10` maps 16 | ng-058, ec-106, ec-074, ec-038 | confirmed | present | refused (27X) |
+| B105 | utils.c:319-410 | C9 | `strtoul` and `strtoull` take a sign: `mcast_membership_interval -1` sends 2^64-1 (K44), and get_u8/get_u32 turn `-18446744073709551615` into 1; `get_u64` also tests a stale `errno` | ec-110, ec-076, ec-077 | new (27C) | present | refused (27X) |
 
-**Extended, not new:** B89 gains a fifth device text, S and G's `Cannot find network device "X"` (they look the
-device up inline, before the vid; A and D check it after the loop). B88 and B21: `bridge vlan s` is show where
-`bridge mst s` is set, and `vlan global se` is usage (255).
+**Extended, not new:**
 
-### K29–K43. Kernel notes (increment 27, predicted)
+- **B89** gains a fifth device text: S and G print `Cannot find network device "nosuch"` (ng-071, ng-096). They look
+  the device up inline as the loop reads `dev`; A and D look it up after the loop (`Cannot find bridge device`,
+  ng-031).
+- **B88 and B21:** `bridge vlan s` is show, while `bridge mst s` is set. `bridge vlan se` is set (ec-081), and
+  `vlan global se` is vlan usage (ng-098).
 
-linux v7.4-rc4 (`b6a9fa34ce41`); torvalds `master` unchanged for `net/bridge/` and `net/core/rtnetlink.c`'s bridge
-paths since 26B.
+### B91–B96. Narrowed and unchecked vids
 
-- **K29:** `br_dellink` passes a NULL extack to `br_afspec` (br_netlink.c:1185): `D dev d1 vid 4095` gets a bare
-  EINVAL where A gets `Vlan id is invalid`. Stands alone if confirmed (`kernel-bridge-dellink-drops-extack.md`).
-- **K30:** deleting a vid the port does not have is acked: `nbp_vlan_delete`'s ENOENT is ignored (br_netlink.c:724-731;
-  br_vlan.c:856, 1387). Stands alone if confirmed (`kernel-bridge-vlan-del-missing-acked.md`).
-- **K31:** `A dev br0 vid 10` without `self` is EOPNOTSUPP (as K23); `master self` on a port with no
-  `ndo_bridge_setlink` is partly applied (K25's upper level, rtnetlink.c:5736-5756).
-- **K32:** A on a bridge with `vlan_filtering 0` is accepted (no BROPT_VLAN_ENABLED check on the add path).
-- **K33:** tunnel mappings (br_netlink_tunnel.c:239-335; br_vlan_tunnel.c:71): vid 4095 is ERANGE where VLAN_INFO
-  gives EINVAL; a port without `vlan_tunnel` is a bare EINVAL; the same mapping again is EEXIST; ranges of different
-  lengths are a bare EINVAL.
-- **K34:** S on a missing vid is ENOENT `Vlan range start doesn't exist, can't process options`; a hole inside a range
-  is ENOENT with the earlier vids applied (br_vlan_options.c:318-332).
-- **K35:** `state 5` is `Invalid vlan state`; with kernel STP, EBUSY `Can't modify vlan state when using kernel STP`;
-  with MST, EBUSY `Can't modify vlan state directly when MST is enabled` (br_vlan_options.c:122-138).
-- **K36:** per-vid options are written in a fixed order and a later failure leaves the earlier ones applied, with no
-  notification: `S dev br0 vid 10 state 3 neigh_suppress on` writes the state, then fails with `Can't set
-  neigh_suppress for non-port vlans` (br_vlan_options.c:213-298, 338). Extends K25.
-- **K37:** `mcast_router 3` on a bridge vlan, or above 3 anywhere, is a bare EINVAL; an unchanged value still notifies
-  (br_vlan_options.c:244; br_multicast.c:4571-4675).
-- **K38:** `mcast_max_groups` without per-vlan snooping is `Multicast snooping disabled on this VLAN`, and the value is
-  left out of the dump while snooping is off (br_vlan_options.c:250-254, 87).
-- **K39:** `neigh_suppress` or `neigh_forward_grat` 2 is ERANGE `integer out of range`, from the policy
-  (br_vlan.c:2201-2212).
-- **K40:** G on a port is `Global vlan options can only be set on bridge device`; a range with a missing vid is
-  ENOENT with the earlier vids applied (br_vlan_options.c:694-736).
-- **K41:** G `msti N` with `mst_enabled 0` is accepted; `msti 4096` is ERANGE (br_mst.c:156-189; policy 663-679).
-- **K42:** G's multicast options with `mcast_vlan_snooping 0` are accepted and stored; `mcast_snooping 1
-  mcast_igmp_version 4` is a bare EINVAL after the snooping was written (br_vlan_options.c:557-658;
-  br_multicast.c:4884-4910). Extends K25.
-- **K43:** `mcast_query_interval` and `mcast_startup_query_interval` out of bounds are clamped silently, so the
-  readback differs from the request (br_multicast.c:4925-4963). Stands alone if the readback shows it.
+- **Where:** `vlan_modify` keeps `vid` and `vid_end` in `short` and fills them with `atoi` (vlan.c:169-194). The
+  client's checks are `vid >= 4096` and, for a range, `vid_end == -1 || vid_end >= 4096 || vid >= vid_end`
+  (228-243). `vlan_option_set` (297-324) and `vlan_global_option_set` (437-464) repeat the parse with the same
+  types.
+- **Seen:** `vid 70000` truncates to 4464, which the client refuses and prints (ng-017, ng-076). `vid 65536`
+  truncates to 0 and `vid 40000` to −25536, both of which pass the client's check. The kernel then refuses them with
+  `Vlan id is invalid` (ng-004, ng-003, ng-049). `vid 65535` is −1, the "not given" sentinel, so bridge says the vid
+  is missing (ng-018, ng-074, ng-095). `strchr` finds a leading `-`, so `vid -5` is the range 0–5 (ng-005, ng-051).
+  `atoi` stops at the first non-digit (ec-022: vid 50; ec-023: 50–60; ng-006: vid 0). In A, the range flag and
+  `vid_end` stay set when `vid` is given again (ec-029: 3–8; ng-023: `"60-58"`).
+- **gobridge:** refused by name until 27W, which copies each.
+- **At HEAD:** present (`d7e038f9`, vlan.c unchanged).
+- **Fix sketch:** parse with `get_u16`, refuse anything outside 1–4094 and anything after the digits, and keep the
+  range state local to one `vid` word.
+
+### B97. A range end that outlives its keyword
+
+- **Where:** `vlan_global_option_set` declares `vid_end` at function scope (vlan.c:416) and emits `GOPTS_RANGE`
+  whenever it is not −1 (460-464). `vlan_option_set` scopes it to the `vid` arm (297), but appends a new ENTRY_INFO
+  for each `vid` word.
+- **Seen:** `global set dev br0 vid 5-10 vid 20` sends ID 5, RANGE 10, ID 20, RANGE 10. The kernel keeps the last of
+  each and refuses with `End vlan id is less than or equal to start vlan id` (ng-082). With no range, the last ID
+  wins (ec-117: vid 20 changes, vid 10 does not). In S, `vid 10 vid 20 state 1` sets only vid 20 (ec-082).
+- **gobridge / HEAD:** refused until 27W; present.
+
+### B98, B99. `tunnel_info`
+
+- **Where:** `vlan_modify` sends TUNNEL_INFO *instead of* VLAN_INFO when `tunnel_info` was given (251-256).
+  `add_tunnel_info_range` sends a BEGIN/END pair only when the vid is a range (113-127).
+- **Seen:** on one vid, `pvid untagged` is dropped (ec-042), and so is the end of `id 1010-1020` (ec-043). A vid
+  range with one id sends the END entry with id 0, which the kernel refuses with a bare EINVAL (ng-038). The
+  pvid-in-range check still reads the VLAN_INFO flags, so `vid 11-12 tunnel_info id 1011-1012 pvid` is refused
+  before anything is sent (ng-045). 27C had predicted this row accepted. `parse_tunnel_info` writes `'\0'` over the
+  `-` and then reports `*argv`, the start, for an error in either half (ng-033: `"5"`). `tunnel_info` with no `id`
+  is `tunnel id expected` (ng-035).
+- **gobridge / HEAD:** refused until 27W; present.
+
+### B100, B101. `help` and unknown words
+
+- **Where:** the final `else` of each loop (vlan.c:210-213, 384-387, 558-561) is `if (matches(*argv, "help") == 0)
+  NEXT_ARG();` in A, D and S, and `strcmp` in G. Nothing else is refused.
+- **Seen:** the "help" word and the word after it are skipped, and no usage is printed (ng-025, ec-030, ec-083). As
+  the last word, `help` is NEXT_ARG's `Command line is not complete` (ng-026). In G only `help` itself does this
+  (ec-114, ec-115). A typo is ignored: S and G then send a request with nothing but the vid, and it is acked
+  (ec-079, ec-080, ec-113, ec-116).
+- **gobridge / HEAD:** refused until 27W; present.
+
+### B102–B105. Option values
+
+- **B102:** `state` is `strtol`, else `parse_stp_state`, stored with `addattr8` (vlan.c:333-341). `256` stores
+  `disabled` (ec-078). `-2` sends 254, refused by the kernel (ng-046). `-1`, `""` and `bogus` print `Error: invalid
+  STP state` (ng-062–ng-064).
+- **B103:** `neigh_suppress` and `neigh_forward_grat` return `parse_on_off`'s −EINVAL: rc 234, and under `-force` the
+  next line runs (ng-069, ng-070, ng-099). Every `get_u*` failure is `invarg`: rc 255, and the batch ends (ng-065,
+  ng-100, ng-101).
+- **B104:** every number is parsed with base 0 (ng-058, ec-106, ec-074, ec-075, ec-038).
+- **B105, new:** `get_u64` (utils.c:319-339) is `strtoull` with no sign check, so `-1` is 2^64−1 (ec-110, which then
+  shows K44). `get_u8`, `get_u16` and `get_u32` check the result against their maximum, which catches `-1`
+  (ng-066, ng-068, ng-091), but `strtoul("-18446744073709551615")` is 1, which passes (ec-076: `mcast_max_groups`
+  1; ec-077: `mcast_querier` 1). `get_u64`'s overflow test, `res == ULLONG_MAX && errno == ERANGE`, never clears
+  `errno` first. Source only: no row triggers a stale `errno`.
+- **gobridge / HEAD:** refused until 27W; present. Fix sketch: refuse a leading `-` in `get_u*`, and set `errno = 0`
+  before `strtoull`.
+
+### K29–K44. Kernel notes (increment 27)
+
+linux v7.4-rc4 (`b6a9fa34ce41`). On torvalds `master` at `8e5ca834ee39` (2026-12-05), `br_netlink.c`, `br_vlan.c`,
+`br_vlan_options.c`, `br_netlink_tunnel.c`, `br_multicast.c`, `net/core/rtnetlink.c` and `kernel/time/time.c` have
+no commits since rc4.
+
+- **K29, confirmed:** `br_dellink` passes a NULL extack to `br_afspec` (br_netlink.c:1185), and
+  `ndo_bridge_dellink` has no extack argument. `del dev d1 vid 4095` gets a bare EINVAL (ng-008, ng-009), where
+  add gets `Vlan id is invalid` (ng-001, ng-002). Written up in
+  [kernel-bridge-dellink-drops-extack.md](kernel-bridge-dellink-drops-extack.md).
+- **K30, confirmed:** deleting a vid the port lacks is acked: `br_vlan_info` ignores `nbp_vlan_delete`'s ENOENT
+  (br_netlink.c:724-731). Seen in ec-024, ec-025, and the batch ec-119. Written up in
+  [kernel-bridge-vlan-del-missing-acked.md](kernel-bridge-vlan-del-missing-acked.md).
+- **K31, confirmed:** `add dev br0 vid 50` without `self` (ng-010) and `del dev br0 vid 10` (ng-011) are
+  EOPNOTSUPP: br0 has no master. `self` on a dummy port is EOPNOTSUPP too (ng-012). `master self` on d1 applies the
+  master half and then fails (ng-013). The batch ng-102's `vlan show` lists vid 50 on d1 after the refusal.
+  `self master` on br0 runs the master half first, which fails (ng-015); 27C had predicted it accepted. Added to
+  [kernel-bridge-setport-partial-apply.md](kernel-bridge-setport-partial-apply.md).
+- **K32, confirmed:** with `vlan_filtering 0` an add and a delete are accepted and stored (ec-034, ec-035).
+- **K33, confirmed:** on the tunnel path, vid 4095 is ERANGE (ng-040) where VLAN_INFO gives EINVAL. A port without
+  `vlan_tunnel` (ng-042) and a vid not on the port (ng-041) are bare EINVALs, and so are ranges of different lengths
+  (ng-039). A mapped vid is EEXIST whether the id differs (ng-043) or is the same one (ng-044; 27C had predicted that
+  row accepted). Tunnel id 0 is stored as a mapping (ec-040).
+- **K34, confirmed:** S on a vid the port lacks is ENOENT `Vlan range start doesn't exist, can't process options`
+  (ng-048). A hole inside a range is ENOENT `Vlan in range doesn't exist, can't process options`, and the vids
+  before it keep the new state: the batch ng-103 shows 10–12 `learning`.
+- **K35, confirmed:** `state 5` and `state -2` are `Invalid vlan state` (ng-047, ng-046). With kernel STP the answer
+  is EBUSY `Can't modify vlan state when using kernel STP` (ng-059); with MST it is EBUSY `Can't modify vlan state
+  directly when MST is enabled` (ng-060).
+- **K36, confirmed:** per-vid options are applied in a fixed order, and a later failure leaves the earlier ones
+  applied: `set dev br0 vid 10 state 2 neigh_suppress on` fails `Can't set neigh_suppress for non-port vlans`, and
+  the batch ng-104's show has br0 vid 10 `learning`.
+- **K37, confirmed:** `mcast_router 3` on the bridge's own vlan, `4` and `010` (8) are bare EINVALs (ng-056–ng-058).
+  The note's "an unchanged value still notifies" is source only (br_vlan_options.c:244 sets `changed` regardless).
+- **K38, confirmed:** `mcast_max_groups` with per-VLAN snooping off is `Multicast snooping disabled on this VLAN`
+  (ng-055). With snooping off, the `-d` dump leaves out `mcast_n_groups` and `mcast_max_groups` (every `brv`
+  readback); with it on, they are there (ec-070). On the bridge's own vlan the answer is `Can't set mcast_max_groups
+  for non-port vlans` (ng-054).
+- **K39, source only:** the policy's `NLA_POLICY_MAX(NLA_U8, 1)` for `NEIGH_SUPPRESS` and `NEIGH_FORWARD_GRAT`
+  (br_vlan.c:2210-2211) cannot be reached from `bridge`, whose `parse_on_off` sends only 0 or 1.
+- **K40, confirmed:** G on a port is `Global vlan options can only be set on bridge device` (ng-080). A missing vid
+  is ENOENT `Vlan in range doesn't exist, can't process global options` (ng-081). In a range, the vids before the
+  hole are written: the batch ng-106 shows 10–12 `mcast_snooping 0`.
+- **K41, confirmed:** `msti 5` with `mst_enabled 0` is accepted and stored (ec-103). `msti 4095` is accepted
+  (ec-105), and `msti 4096` is ERANGE `integer out of range` (ng-084).
+- **K42, confirmed:** G's multicast options are accepted with `mcast_vlan_snooping 0` (ec-102). `mcast_snooping 0
+  mcast_igmp_version 4` is a bare EINVAL, after the snooping was written (batch ng-105). IGMP 1 and 4 and MLD 3 are
+  bare EINVALs (ng-085–ng-087). `mcast_snooping 2` stores 1 (ec-111).
+- **K43, corrected:** predicted "clamped silently". The query and startup query intervals are clamped
+  (`br_multicast_set_query_intvl`, br_multicast.c:4920-4942): 0 reads back as 100 (ec-107, ec-109), and 2^64−1 as
+  8640000 (ec-108). Each clamp logs a `br_info` line, so it is not silent, but the ack says nothing to the caller.
+  This is documented behaviour, recorded so that a readback differing from the request is not taken for a decoder
+  fault.
+- **K44, new (27C):** the other four intervals (last member, membership, querier, query response) are stored
+  unchecked through `clock_t_to_jiffies`, which saturates. `jiffies_to_clock_t` then overflows `x * TICK_NSEC` on an
+  HZ=1000 kernel, so `mcast_membership_interval -1` reads back as 1844674407370 (ec-110). Written up in
+  [kernel-bridge-vlan-interval-readback-overflow.md](kernel-bridge-vlan-interval-readback-overflow.md).
 
 ### Bug-class candidates (increment 27)
 
@@ -362,3 +472,5 @@ For the user's review; [bug-classes.md](bug-classes.md) is untouched.
 - **An "unset" sentinel that valid input can produce** (B92).
 - **Parse state scoped wider than its keyword**, leaking between repeats of that keyword (B96, B97).
 - **A kernel delete path that drops the extack its add path sets** (K29).
+- **Unsigned parsers that take a sign** (B105): `strtoul` and `strtoull` negate, so a range check on the result is
+  the only guard.

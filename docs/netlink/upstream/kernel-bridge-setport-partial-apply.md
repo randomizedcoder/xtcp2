@@ -56,3 +56,21 @@ Row `brlinkwrite/ng-004` (`bridge link set dev d1 hwmode vepa master`) is the up
   then commit the flags and values together. The range checks are pure, so they can move ahead of the commit.
 - Or set an extack naming the failing attribute (`NL_SET_ERR_MSG_ATTR`), so the caller at least learns which one
   it was, and document that a failed setlink may be partly applied.
+
+## Also in increment 27 (vlan writes)
+
+The same shape, refused after part of the request landed, shows up in four more bridge paths. Each was seen live in
+a `-force` batch whose second line reads the state back (gobridge 27C, `docs/netlink/gobridge-status.md` V121;
+K31, K34, K36, K40 and K42 in [iproute2-bridge-write.md](iproute2-bridge-write.md)).
+
+| path | request | refusal | what landed | row |
+|---|---|---|---|---|
+| `rtnl_bridge_setlink`, master then self (rtnetlink.c:5736-5756) | `vlan add dev d1 vid 50 master self` | EOPNOTSUPP (the dummy has no `ndo_bridge_setlink`) | vid 50 on d1 | `brvlanwrite/ng-102` |
+| `br_vlan_process_options`, a range (br_vlan_options.c:327-370) | `vlan set dev d1 vid 10-20 state 2`, vid 13 missing | ENOENT `Vlan in range doesn't exist, can't process options` | 10–12 `learning` | `brvlanwrite/ng-103` |
+| `br_vlan_process_one_opts`, fixed order (br_vlan_options.c:213-298) | `vlan set dev br0 vid 10 state 2 neigh_suppress on` | EINVAL `Can't set neigh_suppress for non-port vlans` | br0 vid 10 `learning` | `brvlanwrite/ng-104` |
+| `br_vlan_rtm_process_global_options`, a range (br_vlan_options.c:731-772) | `vlan global set dev br0 vid 10-20 mcast_snooping 0`, vid 13 missing | ENOENT `Vlan in range doesn't exist, can't process global options` | 10–12 `mcast_snooping 0` | `brvlanwrite/ng-106` |
+| `br_vlan_process_global_one_opts`, fixed order (br_vlan_options.c:546-658) | `vlan global set dev br0 vid 10 mcast_snooping 0 mcast_igmp_version 4` | EINVAL (bare) | vid 10 `mcast_snooping 0` | `brvlanwrite/ng-105` |
+
+The per-vid and global option walks do send a notification for the vids they changed before the failure
+(`br_vlan_notify` and `br_vlan_global_opts_notify` after the loop, br_vlan_options.c:366-368 and 771-772), so a monitor sees the partial change, but the
+requester gets only the error. Unchanged at torvalds `master` `8e5ca834ee39` (2026-12-05).
