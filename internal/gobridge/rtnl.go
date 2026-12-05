@@ -2,6 +2,7 @@ package gobridge
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -90,6 +91,12 @@ func (r *runner) talk(req []byte, err error) (Reply, error) {
 // rtnl_dump_error prints.
 func (r *runner) dump(req []byte, berr error, filter func(Msg) int) (int, error) {
 	rep, err := r.talk(req, berr)
+	if errors.Is(err, errBadFD) {
+		// rth closed by an earlier monitor line (B63): the send's perror,
+		// and exit(1), as ll_init_map and the shows' dumps do.
+		r.errf("Cannot send dump request: %s\n", strerror(unix.EBADF))
+		return 0, exitCode(1)
+	}
 	if err != nil {
 		return 0, err
 	}
@@ -216,7 +223,16 @@ func (r *runner) linkGet(name string, index uint32) (uint32, error) {
 	} else {
 		req, berr = xtcpnl.BuildGetLinkByIndexRequest(unix.AF_UNSPEC, cint.Int(index), llMaskCst, r.nextSeq())
 	}
-	rep, err := r.talk(req, berr)
+	if berr != nil {
+		return 0, fmt.Errorf("gobridge: building a request: %w", berr)
+	}
+	// ll_link_get opens a socket of its own, so it still answers once
+	// do_monitor has closed rth (B66) or made it the monitor's.
+	src := r.src
+	if r.mainSrc != nil {
+		src = r.mainSrc
+	}
+	rep, err := src.Talk(req)
 	if err != nil {
 		return 0, err
 	}

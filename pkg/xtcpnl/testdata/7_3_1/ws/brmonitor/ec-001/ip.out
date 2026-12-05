@@ -1,0 +1,13 @@
+6: d3: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 master br0 
+6: d3: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 master br0 
+6: d3: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 master br0 state forwarding priority 32 cost 100 
+6: d3: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 master br0 state forwarding priority 32 cost 100 
+6: d3: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 master br0 state forwarding priority 32 cost 100 
+3: br0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 
+6: d3: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 master br0 state forwarding priority 32 cost 9 
+6: d3: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 master br0 
+6: d3: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 master br0 state disabled priority 32 cost 9 
+Deleted 6: d3: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 master br0 
+6: d3: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 
+3: br0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 
+7: mk0: <BROADCAST,NOARP> mtu 1500 

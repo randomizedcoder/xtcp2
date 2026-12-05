@@ -1,0 +1,6 @@
+[NEIGH]02:00:00:00:01:01 dev d1 vlan 20 master br0 permanent
+[VLAN]d1                20
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 
+[LINK]4: d1: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 master br0 state forwarding priority 32 cost 100 
+[NEIGH]02:00:00:00:0a:01 dev d1 vlan 10 master br0 static
+[LINK]7: mk0: <BROADCAST,NOARP> mtu 1500 

@@ -1,0 +1,7 @@
+02:00:00:00:01:01 dev d1 vlan 20 master br0 permanent
+d1                20
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 
+02:00:00:00:0a:01 dev d1 vlan 10 master br0 static
+02:00:00:00:01:02 dev d2 vlan 3999 master br0 permanent
+d2                3999
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 

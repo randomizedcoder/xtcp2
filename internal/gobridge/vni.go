@@ -19,6 +19,7 @@ func (r *runner) doVni(args []string) error {
 	if err := r.initMap(); err != nil {
 		return err
 	}
+	r.timestamp = 0 // every show resets -t, so a later monitor line prints no stamps (B64)
 	if len(args) == 0 {
 		return r.vniShow(nil)
 	}
@@ -111,6 +112,7 @@ func (r *runner) printVnifilterRtm(m Msg) (int, error) {
 	if r.vniIndex != 0 && r.vniIndex != index {
 		return 0, nil
 	}
+	r.printHeaders("[TUNNEL]")
 	o := r.o
 	if m.Type == unix.RTM_DELTUNNEL {
 		o.boolean(printAny, "deleted", "Deleted ", true)

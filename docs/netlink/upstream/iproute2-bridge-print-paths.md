@@ -11,6 +11,8 @@
   - B28-B34, B36 and B37 come from 6X ([gobridge.md](../gobridge.md#6x--the-rest-of-the-read-only-surface-v101v104-doc033)): batch mode, `-netns` and router ports, captured in `pkg/xtcpnl/testdata/7_3_1/ws/bridgex/` (rows named `bridgex/...`). B35 is latent, with a unit row in `internal/gobridge/batch_test.go`.
   - B38-B57 come from increment 7 (fdb and mdb, [below](#increment-7-fdb-and-mdb-b38-b57-k4-k9)). B38, B39, B40, B41, B43, B45, B47, B49, B50, B55, B56 and B57 are captured in `pkg/xtcpnl/testdata/7_3_1/ws/bridgefdb/` and `ws/bridgemdb/` (rows named `fdb ...`/`mdb ...` below). B42, B44, B46, B48, B51, B52, B53 and B54 are latent, with unit rows in `internal/gobridge/fdbmdb_test.go`.
   - K1-K9 are in the kernel, not iproute2.
+  - `bridge monitor` (increment 25) has its own doc, [iproute2-bridge-monitor.md](iproute2-bridge-monitor.md), with B58-B76
+    and K10-K17. Its cases of B20, B28, B29 and B30 are "Extended in increment 25" lines below.
   - B14 and the lead M11 are dropped (see the end).
 
 ## Contents
@@ -69,6 +71,7 @@
 - [Dropped: B14, M11](#dropped-b14-m11)
 - [Still present in the latest code](#still-present-in-the-latest-code)
 - [How xtcp2 handles them](#how-xtcp2-handles-them)
+- Increment 25, `bridge monitor` (B58-B76, K10-K17): in [iproute2-bridge-monitor.md](iproute2-bridge-monitor.md)
 
 ## Summary
 
@@ -177,6 +180,9 @@ None of the show loops has a final `else`: `brlink_show`, `vlan_show` (`vlan.c:1
 
 - `vni.c:376`: `fprintf(stderr, "Dump ternminated\n")`. This is reachable: `bridge vni show dev d1`, where `d1` is not a VXLAN device, is refused by the kernel (EINVAL, extack "The device is not a vxlan device"), and bridge prints the typo (ng-021).
 - `mst.c:141`: `perror("Cannon send dump request")`, on a send failure only.
+- **At HEAD (checked in increment 25, 25B):** `1392041d` (2026-11-26, "bridge: vni: fix typo in error message")
+  fixes vni.c's "Dump ternminated". `mst.c:141`'s "Cannon send dump request" is still there at the mirror's `main`,
+  `d7e038f99479`. gobridge keeps 7.2.0's text, which the corpus pins (ng-021).
 
 ## B4. `mst show` exits 255 on a failed dump; the other objects exit 1
 
@@ -277,6 +283,8 @@ The fix is `return 0` for a message without `AF_SPEC`, and testing the filter fi
 
 The kernel always sends these today, so all three are latent. `gobridge` exits 139 with stdout lost, as bridge would (unit rows B18, B19, B20).
 
+- **Extended in increment 25:** B20 is reachable without the kernel through `bridge monitor file F`, which hands every record to `print_vlan_rtm` (`monitor.c:63`, B65). A 36-byte file of one `RTM_NEWVLAN` record whose `BRIDGE_VLANDB_ENTRY` holds an 8-byte attribute but no `ENTRY_INFO` gets bridge to the NULL read: exit 139, stdout lost (checked with nixpkgs' `bridge` 7.2.0: rc 139 and 0 bytes of output to a file, nothing on a terminal). `FuzzGobridgeMonitorFile` found it (seed `internal/gobridge/testdata/fuzz/FuzzGobridgeMonitorFile/8ef34ef20cf93c8e`), and the fuzz oracle accepts 139 for it. Because `monitor file` reads any file, the latent NULL read becomes a crash a user can trigger with a crafted capture. See [iproute2-bridge-monitor.md](iproute2-bridge-monitor.md#b65-b66-b75-file-mode).
+
 ## B21. `vlan global` dispatches with `strcmp`
 
 `do_vlan` matches its sub-commands by prefix (`matches`), so `bridge vlan sh` works. `vlan_global` (`vlan.c:1325-1338`) uses `strcmp`, so `bridge vlan global sh` prints the vlan usage and exits 255 (ng-009). `do_vni` uses `strcmp` throughout (`bridge vni sh`, ng-008), so prefixes work for some objects and not others.
@@ -329,6 +337,11 @@ so an error happens to clear it; nothing else does.
 **Fix sketch:** reset the filters at the top of each `*_show`, and test duplicates with a
 local flag, as `filter_dev` already is.
 
+- **Extended in increment 25:** the statics reach `bridge monitor`, whose printers are the shows'. After
+  `fdb show dev d1`, a `monitor file m.bin` line prints d1's fdb events without `dev d1` and drops the delete on d2
+  (B69, brmonitor/ec-027). `monitor ... all` adds a static of its own, `prefix_banner`, which a later `monitor` line
+  inherits (B62, ec-028). See [iproute2-bridge-monitor.md](iproute2-bridge-monitor.md#b62b64-b69-b74-state-that-outlives-its-command).
+
 ## B30. A failed dump ends a `-force` batch
 
 `-force` is meant to keep a batch going past a failed command: `do_batch` breaks on a
@@ -339,6 +352,12 @@ non-zero return only without it. But every show except `mst` handles a failed du
 never runs and no "Command failed" is printed (ng-007). `mst show` returns -1 (B4), so a
 `-force` batch does go past it (ng-005). Usage, `duparg` and `incomplete_command` exit
 too (ng-008: `link help`).
+
+- **Extended in increment 25:** `bridge monitor` makes every later dump line fail this way. `do_monitor` closes the
+  batch's socket (`rtnl_close(&rth)`), so the next show's dump request fails with
+  `Cannot send dump request: Bad file descriptor` and `exit(1)` (B63, brmonitor/ng-012). A missing file in
+  `monitor file` exits -1, which ends a `-force` batch too (ng-014). See
+  [iproute2-bridge-monitor.md](iproute2-bridge-monitor.md#b62b64-b69-b74-state-that-outlives-its-command).
 
 ## B31. A missing continuation line ends the batch with exit 0
 
@@ -633,6 +652,10 @@ M11 (increment 7) was that `print_router_entries` keeps `brifname`, a pointer in
 - For B28-B36 and the files they live in (`bridge/bridge.c`, `bridge/mdb.c`, `lib/utils.c` `getcmdline`/`makeargs`/`do_batch`, `lib/namespace.c` `netns_switch`): `git log v7.2.0..87cb3f41` holds `fde561a2` and `e11870d5`, which free leaked buffers in `getcmdline` (B31's path; its exit status is unchanged), and `552d9842` (`resolve_address`), which is unrelated. On the GitHub mirror, `lib/namespace.c`'s newest commit, `d6a1612b` (a pid fallback in `netns_get_fd`, not `netns_switch`), is in `v7.2.0`, as are `bridge/bridge.c`'s and `bridge/mdb.c`'s newest. B28-B36 are present in the newest code, and so is B37 (`bridge/bridge.c` unchanged since `v7.2.0`).
 - For B38-B57 (increment 7): `git log v7.2.0..87cb3f41 -- bridge/` is still empty. On the GitHub mirror, the newest commit touching `bridge/fdb.c` or `bridge/mdb.c` is `b468824a`, which is in `v7.2.0`. B38-B56 are present in the newest code. In the helpers: `lib/json_writer.c` changed after `v7.2.0` (`c4c9a7fa`, pretty arrays and separators), but `jsonw_destroy`'s `assert(self->depth == 0)` is still there (line 122), so B51 stands. The `lib/libnetlink.c` commits after `v7.2.0` change neither the extack nor the error printing. **B57 is fixed at HEAD** by `5faf18f6`, which rewrote `ll_addr_a2n`; it is recorded for 7.2.0, the version the corpus pins.
 - Upstream's `bridge/` history, read from the GitHub mirrors (`iproute2/iproute2`, `shemminger/iproute2`) because git.kernel.org refused the fetch: the newest commit is `66d16c41` "bridge: whitespace cleanup" (2026-06-28), which is already in `v7.2.0`. Every finding above is present in the newest code.
+- Rechecked in increment 25 (2026-12-04) against the mirror's `main`, `d7e038f99479`, 98 commits past `v7.2.0`: in `bridge/`,
+  the only change is `1392041d` (2026-11-26), which fixes vni.c's "Dump ternminated", so B3 is half fixed at HEAD.
+  `bridge/` is otherwise identical to `v7.2.0`. See [iproute2-bridge-monitor.md](iproute2-bridge-monitor.md#head-check)
+  for the `lib/` commits.
 
 ## How xtcp2 handles them
 

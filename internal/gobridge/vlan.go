@@ -70,6 +70,7 @@ func (r *runner) doVlan(args []string) error {
 	if err := r.initMap(); err != nil {
 		return err
 	}
+	r.timestamp = 0 // every show resets -t, so a later monitor line prints no stamps (B64)
 	if len(args) == 0 {
 		return r.vlanShow(nil, subjectVlan)
 	}
@@ -189,7 +190,7 @@ func (r *runner) vlanShow(args []string, subject vlanSubject) error {
 		}
 		req, berr := xtcpnl.BuildDumpBrVlanRequest(flags, r.nextSeq())
 		r.vlanHeader(false)
-		if err := r.dumpOrExit(req, berr, func(m Msg) (int, error) { return r.printVlanRtm(m, false) }); err != nil {
+		if err := r.dumpOrExit(req, berr, func(m Msg) (int, error) { return r.printVlanRtm(m, false, false) }); err != nil {
 			return err
 		}
 		if r.vlanCurIdx != -1 {
@@ -236,7 +237,7 @@ func (r *runner) vlanGlobalShow(args []string) error {
 	r.o.newJSONObj()
 	req, berr := xtcpnl.BuildDumpBrVlanRequest(xtcpnl.BridgeVlandbDumpfGlobal, r.nextSeq())
 	r.vlanHeader(false)
-	if err := r.dumpOrExit(req, berr, func(m Msg) (int, error) { return r.printVlanRtm(m, true) }); err != nil {
+	if err := r.dumpOrExit(req, berr, func(m Msg) (int, error) { return r.printVlanRtm(m, false, true) }); err != nil {
 		return err
 	}
 	if r.vlanCurIdx != -1 {
@@ -438,8 +439,10 @@ func (r *runner) printVlanTunnelInfo(spec []byte, index uint32) error {
 	return err
 }
 
-// printVlanRtm is print_vlan_rtm, the RTM_GETVLAN dump's callback.
-func (r *runner) printVlanRtm(m Msg, globalOnly bool) (int, error) {
+// printVlanRtm is print_vlan_rtm, the RTM_GETVLAN dump's callback and
+// bridge monitor's (monitor true). A monitor forgets the open port before
+// each event without closing it (B70).
+func (r *runner) printVlanRtm(m Msg, monitor, globalOnly bool) (int, error) {
 	if m.Type != unix.RTM_NEWVLAN && m.Type != unix.RTM_DELVLAN && m.Type != unix.RTM_GETVLAN {
 		r.errf("Unknown vlan rtm message: %08x %08x %08x\n", len(m.Body)+nlHeaderLen, m.Type, m.Flags)
 		return 0, nil
@@ -455,8 +458,12 @@ func (r *runner) printVlanRtm(m Msg, globalOnly bool) (int, error) {
 	if r.vlanIndex != 0 && r.vlanIndex != index {
 		return 0, nil
 	}
+	r.printHeaders("[VLAN]")
 	if m.Type == unix.RTM_DELVLAN {
 		r.o.boolean(printAny, "deleted", "Deleted ", true)
+	}
+	if monitor {
+		r.vlanCurIdx = -1
 	}
 	if r.vlanCurIdx != -1 && r.vlanCurIdx != int64(index) {
 		r.closeVlanPort()

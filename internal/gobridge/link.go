@@ -15,6 +15,7 @@ func (r *runner) doLink(args []string) error {
 	if err := r.initMap(); err != nil {
 		return err
 	}
+	r.timestamp = 0 // every show resets -t, so a later monitor line prints no stamps (B64)
 	if len(args) > 0 {
 		switch {
 		case matches(args[0], "set"), matches(args[0], "change"):
@@ -156,6 +157,7 @@ func (r *runner) printLinkinfo(m Msg) (int, error) {
 	if !ok || !validIfName(name) {
 		return -1, nil
 	}
+	r.printHeaders("[LINK]")
 	o := r.o
 	o.openObject("")
 	if m.Type == unix.RTM_DELLINK {

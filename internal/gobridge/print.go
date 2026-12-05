@@ -100,10 +100,17 @@ func (o *out) deleteJSONObj() {
 	}
 }
 
-func (o *out) isJSON() bool             { return o.jw != nil }
-func (o *out) jsonCtx(t outType) bool   { return o.jw != nil && t&(printJSON|printAny) != 0 }
-func (o *out) fpCtx(t outType) bool     { return o.jw == nil && t&(printFP|printAny) != 0 }
-func (o *out) printf(s string)          { o.raw(s) }
+func (o *out) isJSON() bool           { return o.jw != nil }
+func (o *out) jsonCtx(t outType) bool { return o.jw != nil && t&(printJSON|printAny) != 0 }
+func (o *out) fpCtx(t outType) bool   { return o.jw == nil && t&(printFP|printAny) != 0 }
+func (o *out) printf(s string)        { o.raw(s) }
+
+// flush is fflush(stdout), which rtnl_listen runs after each message.
+func (o *out) flush() {
+	if err := o.w.Flush(); err != nil && o.err == nil {
+		o.err = err
+	}
+}
 func (o *out) colored(c colorAttr) bool { return o.color && c != colorNone }
 
 // colorText is color_fprintf: the text wrapped in the attribute's color

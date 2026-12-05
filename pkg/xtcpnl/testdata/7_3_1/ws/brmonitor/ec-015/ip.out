@@ -1,0 +1,4 @@
+Timestamp: Fri Dec  4 08:11:28 2026 332742 usec
+02:00:00:00:0a:01 dev d1 vlan 10 master br0 static
+Timestamp: Fri Dec  4 08:11:29 2026 848682 usec
+02:00:00:00:0f:ff dev d1 vlan 10 master br0 static
