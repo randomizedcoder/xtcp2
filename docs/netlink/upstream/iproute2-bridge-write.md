@@ -131,12 +131,17 @@ either way. Each value below is read from the row's `ip.pcap`.
     UINT8_MAX` (mst.c:218): its `state -1` and `state 256` are refused by bridge (ng-043, ng-042), where `link set`
     silently drops `-1`.
   - **Status:** confirmed (26X added `128`).
+  - **Extended in increment 27:** `vlan set`'s `state` is the same strtol, stored as a u8 rather than tested for a
+    sign: `256` stores `disabled` and `-2` sends 254, where `link set` drops both (B102; `ws/brvlanwrite` ec-078,
+    ng-046).
 - **B83, `mcast_max_groups`** (link.c:359 `__s32 max_groups = -1`, 432-435 `get_s32`, 569 `if (max_groups >= 0)`):
   - **Trigger:** `… mcast_max_groups -1`; `… mcast_max_groups 4294967295`.
   - **Seen:** `-1` sends an empty PROTINFO, rc 0 (ec-076). `4294967295` is `Error: argument "4294967295" is wrong:
     invalid mcast_max_groups`, rc 255, with no SETLINK (ng-029). The attribute is a u32, so its upper half cannot be
     set. `0` and `9` are sent and acked (ec-045, ec-046).
   - **Status:** confirmed.
+  - **Extended in increment 27:** `vlan set`'s `mcast_max_groups` is `get_u32`, so `4294967295` is sent and stored
+    there (ec-073) and `-1` is invarg (ng-068): one keyword, two parsers (B103).
 - **B87, `msti`** (mst.c:178 `__u16 msti`, 207 `msti = strtol(m, &endptr, 10)`):
   - **Trigger:** `bridge mst set dev d1 msti -1 state 3`; `… msti 70000 state 3`.
   - **Seen:** 0xffff (65535) and 0x1170 (4464) are sent as `IFLA_BRIDGE_MST_ENTRY_MSTI`. The kernel's policy
@@ -168,6 +173,8 @@ by name.
     `MST_ENTRY` sets it by hand (mst.c:234) and its `IFLA_BRIDGE_MST` does not: three conventions in one tool, all
     seen in the corpus.
   - **Status:** confirmed.
+  - **Extended in increment 27:** `vlan set` and `vlan global set` open their nest before the loop too, so a
+    request with nothing but the vid is sent and acked (B101; `ws/brvlanwrite` ec-079, ec-113).
 
 ## B84, B85, B90. Argument errors
 
@@ -177,11 +184,17 @@ by name.
   - **Seen:** `Error: argument of "hairpin" must be one of "off", "on", not "maybe"`, rc 234 (ng-026). In the batch,
     `Command failed b.txt:1`, then the second line's SETLINK (`IFLA_BRPORT_MODE` 1) is sent and acked, rc 1 (ng-047).
   - **Status:** confirmed.
+  - **Extended in increment 27:** `vlan set`'s `neigh_suppress` and `neigh_forward_grat` return the same 234, beside
+    `get_u8` arms that `invarg` (255): in a `-force` batch the first carries on and the second ends it (B103;
+    `ws/brvlanwrite` ng-069, ng-099, ng-100).
 - **B85, unknown words** (link.c:523-525 `else usage();`):
   - **Trigger:** `bridge link set dev d1 bogus on`; `… help`; in a `-force` batch, the first then a good line.
   - **Seen:** the full usage text, rc 255, no SETLINK (ng-025, ng-031). The batch ends at line 1 with no SETLINK at
     all (ng-048). `bridge mst set dev d1 bogus msti 5 state 3` ignores `bogus` and sets (ec-088).
   - **Status:** confirmed.
+  - **Extended in increment 27:** the vlan writes side with `mst set`: an unknown word is ignored, and a prefix of
+    `help` (in global set, `help` itself) swallows the next word instead of printing usage (B100, B101;
+    `ws/brvlanwrite` ec-031, ec-080, ec-030, ng-025).
 - **B90, `dev` last** (link.c:528-531):
   - **Trigger:** `bridge link set cost 5`; `bridge link set cost 5 hairpin maybe`.
   - **Seen:** "Device is a required argument.", rc 255 (ng-032); in the second the hairpin error wins, rc 234 (ng-033).
@@ -314,6 +327,28 @@ bound; three rows (`ec-122`–`ec-124`), captured twice on one boot, confirm it.
   `bridge vlan global show dev br0`.
 - **Notation:** **A** is `vlan add`, **D** `vlan del`, **S** `vlan set`, **G** `vlan global set`. Exit codes as at the
   top of this doc.
+
+### HEAD check (increment 27)
+
+Checked 2026-12-05 (27B, DOC040), read-only: iproute2 in the local clone with `git show`, linux on the GitHub mirror.
+
+- **iproute2:** the mirror's `main`, `d7e038f99479` (2026-12-02).
+  - `bridge/vlan.c`, `bridge/link.c`, `bridge/bridge.c` and `include/uapi/linux/if_bridge.h` are byte-identical to
+    v7.2.0.
+  - In `lib/utils.c`, `get_u8`, `get_u16`, `get_u32`, `get_u64`, `matches`, `parse_on_off` and `invarg` are
+    byte-identical; the file's changes are 25B's (`resolve_address`, `getcmdline`).
+  - In `lib/libnetlink.c`, `addattr_l` gained `cf4eec51` (zero its alignment padding). The bound test and its
+    message are unchanged, so B106 stands. `rtnl_talk_error` and `nl_dump_ext_ack` are byte-identical. The sequence
+    counter and socket commits (`9a5e7be5`, `255cac0a`, `9bfcf248`) change no request byte the leads depend on.
+
+  **Every B lead of increment 27 (B91–B106) is still present at HEAD.**
+- **Linux:** torvalds `master`, `8e5ca834ee39` (2026-12-05). Since v7.4-rc4 there are no commits to
+  `net/bridge/br_netlink.c`, `br_netlink_tunnel.c`, `br_vlan.c`, `br_vlan_options.c`, `br_multicast.c`,
+  `net/core/rtnetlink.c`, `kernel/time/time.c`, `br_mst.c`, `br_vlan_tunnel.c` or `include/linux/netdevice.h`
+  (`ndo_bridge_dellink`, K29). `br_private.h`'s one commit, `da4a53461d46` (26B's `BR_SGRP_F_NEW`), leaves
+  `br_vlan_valid_id` alone.
+
+  **Every K note's code (K29–K44) is unchanged at HEAD.**
 
 ### Summary (increment 27)
 

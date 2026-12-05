@@ -196,6 +196,11 @@ On a failed dump, `brlink_show`, `vlan_show`, `vlan_global_show` and `vni_show` 
 - `vid 70000` is accepted and matches nothing: header only (ec-025). `vid -1` likewise.
 - `vid 0 vid 5` escapes the duplicate check, because the first value left `filter_vlan` at 0 (ec-026).
 
+**Extended in increment 27:** the vlan writes parse `vid` the same way, into a `short`, so the write path narrows
+where the show only mismatches: `bridge vlan add dev d1 vid 70000` prints `Invalid VLAN ID "4464"`, `vid 65536`
+sends vid 0, `vid abc` sends 0, and `vid 65535` is the "missing" sentinel (B91-B95; `ws/brvlanwrite` ng-017,
+ng-004, ng-006, ng-018; [iproute2-bridge-write.md](iproute2-bridge-write.md), increment 27).
+
 Other commands parse VLAN IDs with `get_u16` and reject these values.
 
 ## B6. Headers are printed before the dump

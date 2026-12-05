@@ -744,3 +744,59 @@ submitted to netdev. The ledger rows in [gobridge-status.md](gobridge-status.md)
   It writes AF_SPEC only for a flag or a mode, and without NLA_F_NESTED. `hwmode` assigns the flags (B81).
 - **mst set:** unknown words are ignored; the MSTI check reads the state (B86); the MSTI is a `__u16` (B87).
   `mst s` is a set, because do_mst matches set before show (B88).
+
+## Increment 27 — writes: `bridge vlan add`, `del`, `set` and `global set` (V120–V124, DOC040)
+
+The next layer up from increment 26, again built only with `gobridge_write`:
+
+- `bridge vlan add` and `del` (vlan_modify) send RTM_SETLINK or RTM_DELLINK with `IFLA_AF_SPEC`.
+- `bridge vlan set` (vlan_option_set) and `bridge vlan global set` (vlan_global_option_set) send RTM_NEWVLAN, which
+  27X admitted to the write gate.
+
+Each is byte for byte with bridge 7.2.0; the default `gobridge` refuses them by name. Leads are in
+[upstream/iproute2-bridge-write.md](upstream/iproute2-bridge-write.md), increment 27 (B91–B106, K29–K44). Three
+kernel defects have their own docs, none submitted to netdev:
+
+- [kernel-bridge-dellink-drops-extack.md](upstream/kernel-bridge-dellink-drops-extack.md) (K29);
+- [kernel-bridge-vlan-del-missing-acked.md](upstream/kernel-bridge-vlan-del-missing-acked.md) (K30);
+- [kernel-bridge-vlan-interval-readback-overflow.md](upstream/kernel-bridge-vlan-interval-readback-overflow.md)
+  (K44).
+
+The vlan paths' partial applies (K31, K34, K36, K40, K42) are added to
+[kernel-bridge-setport-partial-apply.md](upstream/kernel-bridge-setport-partial-apply.md).
+
+| task | what | ledger |
+|---|---|---|
+| 27X | RTM_NEWVLAN admitted (`br_vlan_msg` in `FamilyHdrLen`); vlan.go's three refusals dispatched to `vlanModify`, `vlanSet`, `vlanGlobalSet`; the doc's predicted leads | V120 |
+| 27C | `ws/brvlanwrite`, 227 rows over nine fixtures: 121 accepted writes with readbacks, 106 refusals, 12 batches; two batches on one boot | V121 |
+| 27P | `BuildBrVlanModifyRequest` and `BuildBrVlanOptsRequest` (tagged); `TestWsBrVlanWrite` rebuilds every captured write and checks every accepted one against the kernel's readback | V122 |
+| 27W | `vlan_write.go`; the corpus replay (230 rows with B106's three), 100 unit rows, a fuzz, 8 mutants | V123 |
+| 27B | the doc's HEAD check and extension lines; K29, K30, K44 on their own (written in 27C) | DOC040 |
+| 27L | gobridge next to `bridge` 7.2.0 on the workbench, every `brvlanwrite` row | V124 |
+
+**How the clone is put together:**
+
+- **The dry run is increment 26's.** `deliverWrite` and `GOBRIDGE_WRITE_OUT` are unchanged. Every gobridge write
+  shares that one copy, so no shared package is needed yet (send_write.go's comment, corrected in 27X).
+- **Words:**
+  - add and del take strcmp keywords. A prefix of `help` swallows the next word (B100), and anything else is
+    ignored.
+  - set does the same, with the device looked up as the loop reads `dev` (B89's fifth text).
+  - global set reads its 13 options from a table of attribute and width, with an exact `help`.
+- **Values are narrowed as the C narrows them,** through `pkg/cint`:
+  - `vid` is `atoi` into a short, `-1` meaning "not given" (B91–B95).
+  - add keeps the range state across a repeated `vid` (B96), and global set keeps `vid_end` for the whole command
+    (B97).
+  - `state` is strtol into a u8 (B102), and every number goes through get_u8/u16/u32/u64 with base 0 and a sign
+    (B104, B105).
+- **Errors:**
+  - parse_on_off's failure is `retCode(-EINVAL)` (rc 234; `-force` carries on), where `invarg` is `exitCode(255)`
+    and ends the batch (B103).
+  - add's checks run after the loop, in C's order; set's and global set's vid checks run in the loop.
+- **The request:**
+  - `BuildBrVlanModifyRequest` writes AF_SPEC without NLA_F_NESTED and `IFLA_BRIDGE_FLAGS` only when non-zero. It
+    then writes VLAN_INFO, or TUNNEL_INFO in its place: flags dropped, one vid dropping the end id (B98).
+  - `BuildBrVlanOptsRequest` writes the ENTRY or GLOBAL_OPTIONS nest with NLA_F_NESTED and the options as an
+    ordered list, so repeats survive.
+  - `vlanOpts.add` keeps addattr_l's running length and bounds (1048; 1024 for global set's options). It drops an
+    option past the bound with C's message and sends the rest (B106).
