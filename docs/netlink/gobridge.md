@@ -671,7 +671,7 @@ Run gobridge next to `bridge` in a named netns in the guest, over the `fdbF`, `f
 fixtures: every 7C read command plus batch. The target is all identical, with exceptions named. A divergence is
 fixed with a unit row added.
 
-## Increment 25 — `bridge monitor` (V110–V114, DOC035)
+## Increment 25 — `bridge monitor` (V110–V114, DOC038)
 
 `bridge monitor`, live and `file F`, with `-t`, `-j`, `-d`, `-s` and the batch forms, byte for byte. This finishes
 gobridge's read side; only the writes are still refused. Planned 2026-12-03, after tc's increment 24, going
@@ -684,7 +684,7 @@ K10-K17), not submitted to netdev. The ledger rows in [gobridge-status.md](gobri
 | 25C | `ws/brmonitor`, 44 rows: 18 live over five fixtures, 12 file and batch rows over the live rows' own notifications, 14 negatives | V111 |
 | 25P | `xtcpnl.BrEventKind`; `TestWsBrMonitor` decodes all 307 bridge events | V112 |
 | 25R | `monitor.go` and `source_monitor.go`; corpus replay, 31 unit rows, a file fuzz, 8 mutants | V113 |
-| 25B | the doc's HEAD check, summary and checklist; extension lines in [upstream/iproute2-bridge-print-paths.md](upstream/iproute2-bridge-print-paths.md) | DOC035 |
+| 25B | the doc's HEAD check, summary and checklist; extension lines in [upstream/iproute2-bridge-print-paths.md](upstream/iproute2-bridge-print-paths.md) | DOC038 |
 | 25L | gobridge next to `bridge` 7.2.0 on the workbench, every `brmonitor` row | V114 |
 
 **How the clone is put together:**

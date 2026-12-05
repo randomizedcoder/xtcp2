@@ -36,7 +36,7 @@
 
 - States are `not started`, `in progress`, `blocked`, `done` or `deferred`. There are no percentages.
 - A task is `done` only when its gates have passed and the evidence is in the [ledger](#verification-ledger).
-- Evidence IDs (`V###` for code and VM runs, `DOC###` for docs) are immutable and append-only. The next free ID is V403; the next free DOC is DOC038.
+- Evidence IDs (`V###` for code and VM runs, `DOC###` for docs) are immutable and append-only. The next free ID is V405; the next free DOC is DOC039 (DOC038 is the gobridge monitor arc's 25B, renumbered from its landed DOC035 — a collision with the events plan's DOC035 — by the events export arc's index-row fix).
 - Task IDs (`EXM`, `EXP`, `EXD`, `EXC`, `EXU` with `-Tmm` suffixes) are never renumbered.
 
 ## Phase states

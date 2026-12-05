@@ -9,7 +9,7 @@
     `bridge/link.c`, `bridge/fdb.c`, `bridge/mdb.c`, `bridge/vlan.c`, `bridge/vni.c`, `lib/libnetlink.c`,
     `lib/ll_map.c` and `lib/utils.c`, read with `git show v7.2.0:<path>`. That is the version the corpus is captured
     with.
-  - **"At HEAD"** is the [HEAD check](#head-check) (25B, DOC035): every B lead is still present, and every K
+  - **"At HEAD"** is the [HEAD check](#head-check) (25B, DOC038): every B lead is still present, and every K
     note's kernel code is unchanged.
 - **How they were found:** in increment 25 ([gobridge.md](../gobridge.md), [gobridge-status.md](../gobridge-status.md)).
   - The plan's bug-class sweep listed leads B58–B75 and kernel notes K10–K16. The numbers continue
@@ -43,7 +43,7 @@
 
 ## HEAD check
 
-Checked 2026-12-04 (25B, DOC035).
+Checked 2026-12-04 (25B, DOC038).
 
 - **iproute2:** the GitHub mirror's `main`, `d7e038f99479` (2026-12-02), is 98 commits past v7.2.0.
   - `bridge/monitor.c`, `bridge/link.c`, `bridge/fdb.c`, `bridge/mdb.c`, `bridge/vlan.c`, `lib/ll_map.c` and
