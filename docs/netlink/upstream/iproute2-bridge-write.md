@@ -1,12 +1,12 @@
 # iproute2 `bridge` writes: `link set` and `mst set` narrow their numbers, send an empty container, and disagree on errors
 
-**Status (2026-12-05, increment 26, through 26C):**
+**Status (2026-12-05, increment 26, through 26P):**
 
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
 - **Settled against the corpus.** 26C (V116) captured 141 `ws/brlinkwrite` rows and settled every lead and kernel
-  note: B77–B90 confirmed, K18–K22 confirmed, K23 and K24 corrected, and K25 and K26 new. 26B (DOC036) adds the HEAD
-  check. Later write increments (27 vlan, 28 vni, 29 fdb, 30 mdb) add their sections here.
+  note: B77–B90 confirmed, K18–K22 confirmed, K23 and K24 corrected, and K25 and K26 new. 26P (V117) checked every
+  accepted write against the kernel's own readback dump and found K27 and K28. 26B (DOC036) adds the HEAD check. Later write increments (27 vlan, 28 vni, 29 fdb, 30 mdb) add their sections here.
 - **Source:**
   - Line numbers are iproute2 **v7.2.0** (`880505966c17`, 2026-08-17): `bridge/link.c` (`brlink_modify`, 332-639;
     `parse_stp_state`, 82-95; `do_link`, 688-708), `bridge/mst.c` (`mst_set`, 164-242; `do_mst`, 244-263) and
@@ -39,7 +39,7 @@
 - [B84, B85, B90. Argument errors](#b84-b85-b90-argument-errors)
 - [B86, B88. `mst set`'s checks and dispatch](#b86-b88-mst-sets-checks-and-dispatch)
 - [B89. Device texts](#b89-device-texts)
-- [K18–K26. Kernel notes](#k18k26-kernel-notes)
+- [K18–K28. Kernel notes](#k18k28-kernel-notes)
 - [Bug-class candidates](#bug-class-candidates)
 
 ## Summary
@@ -182,7 +182,7 @@ and `TestGobridgeMstWrite`'s boundary rows.
   sends a SETLINK (ng-035, ng-036, ng-037).
 - **Status:** confirmed.
 
-## K18–K26. Kernel notes
+## K18–K28. Kernel notes
 
 linux v7.4-rc4 (`b6a9fa34ce41`), each against its rows.
 
@@ -218,6 +218,21 @@ linux v7.4-rc4 (`b6a9fa34ce41`), each against its rows.
   `disabled` on every port (`br_mst_vlan_sync_state`, br_mst.c:136-154, says so in a comment). The `brmst` fixture's
   d1 is `disabled` in MSTI 5 before any `mst set` (ec-090's readback), so mapping a VLAN to a fresh MSTI stops its
   traffic until a state is set.
+
+- **K27, new (26P): `learning_sync` is accepted and ignored by a software bridge.** `br_setport` has no
+  `br_set_port_flag` for `IFLA_BRPORT_LEARNING_SYNC`, and `br_port_fill_attrs` never reports it. In v7.4-rc4 the
+  attribute is read only by `ndo_dflt_bridge_getlink` (rtnetlink.c:5507, a driver's `self` dump) and set by the
+  prestera and mlxsw switchdev drivers. `bridge link set dev d1 learning_sync on` therefore sends
+  `IFLA_BRPORT_LEARNING_SYNC` 1 to the bridge, which acks with no extack and stores nothing, and `bridge -d link show`
+  cannot show it either way (ec-011, ec-012: `TestWsBrLinkWrite` finds the attribute absent from the readback). The
+  deprecated nested parse (`nla_parse_nested_deprecated`) is what lets an attribute the setter never looks at through
+  without complaint. A candidate `kernel-<slug>.md` for 26B, with K25.
+- **K28, new (26P): `state blocking` does not stick on a bridge without STP.** `br_set_port_state` sets blocking, then
+  calls `br_port_state_selection` (br_stp.c), which treats a designated port as one to forward:
+  `br_make_forwarding` moves a blocking port to forwarding at once when `stp_enabled` is `BR_NO_STP`. The write is
+  acked and the readback says forwarding (ec-055, ec-056). `listening` and `learning` stay as set, because
+  `br_make_forwarding` acts only on a blocking port. Documented by the code, not a defect: recorded so that a
+  readback of 3 after a write of 4 is not mistaken for a decoder fault.
 
 ## Bug-class candidates
 

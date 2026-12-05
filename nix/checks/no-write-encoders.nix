@@ -19,8 +19,9 @@
 #            built with, names no write file of internal/goip, pkg/xtcpnl or
 #            pkg/nlparity, bar treatmentFiles under `treatment` (which must
 #            all be named, or the list is stale). The same listing with
-#            goip_write or gotc_write must name more, and cmd/gobridge's
-#            with gobridge_write.
+#            goip_write, gotc_write or gobridge_write must name more (for
+#            gobridge_write, pkg/xtcpnl's xtcpnl_bridge_write.go), and so
+#            must cmd/gobridge's with gobridge_write.
 #   symbols  `go tool nm` on xtcp2-debug (unstripped, treatment) and
 #            go-link-monitor finds no write builder, no Encode*InfoData and
 #            no goip write arm, bar treatmentSyms under `treatment`. goip,
@@ -172,6 +173,9 @@ pkgs.runCommand "xtcp2-no-write-encoders"
       fi
       if [ "$(write_files ${d.pkg} "''${t:+$t,}gotc_write" | wc -l)" -le "$(printf '%s' "$all" | grep -c . || true)" ]; then
         echo "FAIL: ${d.name} with gotc_write names no further write file; the pattern is stale"; fail=1
+      fi
+      if [ "$(write_files ${d.pkg} "''${t:+$t,}gobridge_write" | wc -l)" -le "$(printf '%s' "$all" | grep -c . || true)" ]; then
+        echo "FAIL: ${d.name} with gobridge_write names no further write file; the pattern is stale"; fail=1
       fi
 
       ${lib.optionalString d.nm ''
