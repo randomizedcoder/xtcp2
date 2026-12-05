@@ -21,3 +21,17 @@ package xtcp
 //	   c_group 2103 -> inet_diag_cgroup_id 2003. See
 //	   build/containers/clickhouse/sql/migrations/v2.sql.
 const XtcpFlatRecordSchemaVersion = 2
+
+// XtcpNetlinkEventsSchemaVersion is the events' own record format epoch —
+// the same rules XtcpFlatRecordSchemaVersion follows, stamped into every
+// NetlinkEvent so consumers can route to per-version tables. Independent of
+// the record epoch: the two schemas evolve separately, and each carries its
+// own history.
+//
+// History:
+//
+//	1  2026-12-04: the five families' headers and scalar attributes, presence
+//	   pairs, and the nlmsghdr + netns provenance wrapper (the nested payloads
+//	   — the per-kind link nests, RTA_MULTIPATH, the stats blocks — are
+//	   presence bits; each is a later block, not an epoch bump).
+const XtcpNetlinkEventsSchemaVersion = 1
