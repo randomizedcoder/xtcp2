@@ -193,7 +193,12 @@ wait_for 600 "the flood reaches $RT_FLOOD host netns (empty, name-registered)" f
 # rt-fl entry's openAndSetNSWithRetries, then the fatal). 90 s covers the
 # pile-up with margin; a SURVIVING daemon falls through to the bounds
 # path (the regression guard for the fix).
-if wait_for 90 "the flood kills the daemon (the collector inits pile past the 2000-thread ceiling)" daemon_is exited; then
+# A QUIET poll, not wait_for: the fork's decision must not count as an
+# assertion — a SURVIVING build ends on the bounds path (finish BLOCKED),
+# and a timed-out wait_for's not_ok would fail it against its own verdict
+# (the review's always-red regression guard).
+if quiet 90 daemon_is exited; then
+  ok "the flood kills the daemon (the collector inits pile past the 2000-thread ceiling)"
   if vm_exec victim "sudo docker logs rt-xtcp2 2>&1 | grep -q 'fatal error: thread exhaustion'"; then
     ok "the crash is the Go thread-exhaustion fatal (runtime: program exceeds 2000-thread limit)"
   else

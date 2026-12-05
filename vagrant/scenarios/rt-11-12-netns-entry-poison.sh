@@ -111,8 +111,9 @@ cleanup() {
   vm_exec victim "sudo docker rm -f rt-11-12-rw" >/dev/null 2>&1 || true
   vm_exec_root victim "pkill -f 'TCP-LISTEN:9996'" >/dev/null 2>&1 || true
   vm_exec_root victim "ip netns del $RT1112_NS 2>/dev/null; rm -f /run/netns/$RT1112_NS" >/dev/null 2>&1 || true
-  vm_exec_root victim "pkill -f '19998'" >/dev/null 2>&1 || true
+  vm_exec_root victim "pkill -f '$RT1112_PORT'" >/dev/null 2>&1 || true
   vm_exec_root victim "cat /var/lib/xtcp2-catcher/rt-11-12-records.jsonl 2>/dev/null | tail -n 40" >"$RT_EVIDENCE/twin-catcher-tail.jsonl" 2>/dev/null || true
+  vm_exec_root victim "rm -f /var/lib/xtcp2/lm-baseline-rt1112.json /var/lib/xtcp2-catcher/rt-11-12-records.jsonl" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -166,8 +167,6 @@ B_SETNS="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="Setn
 B_OPEN="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="open"')"
 B_AFTER="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="SetnsAfterRetries"')"
 TL0="$(twin_lines)"
-N0="$(twin_records_named)"
-P0="$(twin_port_records)"
 
 # =============================================================================
 # the poison: the entry file becomes a symlink to /dev/null
@@ -183,6 +182,15 @@ P0="$(twin_port_records)"
 # and the reconcile launches a fresh netNamespaceInstance at it.
 vm_exec_root victim "ip netns del $RT1112_NS"
 sleep "$RT1112_SETTLE"   # the drop must register before the re-add
+
+# N0/P0 snapshot HERE — after the drop settled, the collector is cancelled
+# and the tenant's records are frozen. A snapshot before the del races the
+# collector's own 2 s poll: a record landing in the one-ssh-round-trip
+# window makes P1 > P0 and false-fires "the poison did not land" (the
+# review's flake finding).
+N0="$(twin_records_named)"
+P0="$(twin_port_records)"
+
 vm_exec_root victim "ln -s /dev/null /run/netns/$RT1112_NS"
 sleep "$RT1112_SETTLE"   # re-add + the 10-attempt setns retry cycle
 
@@ -192,13 +200,21 @@ N1="$(twin_records_named)"
 P1="$(twin_port_records)"
 if [ "$N1" -eq "$N0" ] && [ "$(twin_lines)" -gt "$TL0" ]; then
   ok "the tenant's records stop cleanly: $RT1112_NS frozen at $N1 records while the twin keeps flowing (the namespace is uncovered — the Setns counter is the page)"
+  echo "SHAPE rt-11-12 clean-vanish (a fixed #386 build)"
 elif [ "$P1" -eq "$P0" ] && [ "$N1" -gt "$N0" ]; then
   ok "misattribution leg (issue #386, setns-exhaustion shape): tenant-named records keep flowing ($N0 → $N1) but hold no new listener sockets — host dumps under the tenant name; the Setns counter is still the page"
+  echo "SHAPE rt-11-12 misattribution (#386 setns leg — flips to clean-vanish when #386 lands)"
 else
   not_ok "the poison did not land: tenant listener records kept arriving (P $P0 → $P1)"
 fi
 
-if wait_for 90 "the setns failure is counted (openAndSetNSWithRetries Setns errors grow)" setns_ge "$B_SETNS"; then
+# The failure is counted at re-entry (a QUIET poll — the fork's decision
+# must not count as an assertion; the branch asserts the observed shape): the
+# fresh netNamespaceInstance opens the symlink (succeeds — /dev/null is a
+# valid fd) and burns all 10 setns retries on EINVAL (~10 s of backoff)
+# before SetnsAfterRetries fires.
+if quiet 90 setns_ge "$B_SETNS"; then
+  ok "the setns failure is counted (openAndSetNSWithRetries Setns errors grow)"
   A_SETNS="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="Setns"')"
   A_AFTER="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="SetnsAfterRetries"')"
   A_OPEN="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="open"')"
@@ -210,7 +226,9 @@ if wait_for 90 "the setns failure is counted (openAndSetNSWithRetries Setns erro
   fi
 else
   # No counter moved: the namespace was dropped and NOTHING counts the
-  # loss — the row's S2 direction (records vanish silently).
+  # loss — the row's S2 direction. The observed shape IS the finding, so
+  # the branch asserts it green and finishes CONFIRMED.
+  ok "the setns failure is counted nowhere — the namespace was dropped with no counter (the row's S2 direction: records vanish silently)"
   echo "rt-11-12: tenant-named $N0 → $(twin_records_named), Setns $B_SETNS → $(tmval 'function="openAndSetNSWithRetries",type="error",variable="Setns"')"
   finish rt-11-12 CONFIRMED
 fi

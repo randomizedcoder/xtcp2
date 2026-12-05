@@ -80,13 +80,13 @@ catcher_is() { # catcher_is <lines> — per-poll wait_for predicate (frozen)
   [ "$(catcher_lines)" = "$1" ]
 }
 
-metric_writes_ge() { # metric_writes_ge <baseline> — Write errors grew
-  awk -v a="$(mval 'function="destTCP",type="error",variable="Write"')" \
-      -v b="$1" 'BEGIN {exit !(a >= b + 1)}'
-}
-
-drops_ge() { # drops_ge <baseline> — dropped_total (any reason) grew
-  awk -v a="$(msum 'xtcp_tcp_dropped_total')" -v b="$1" 'BEGIN {exit !(a >= b + 1)}'
+family_ge() { # family_ge <D0> <Q0> <W0> — ANY delivery-error family member
+  # grew past its baseline: dropped_total (any reason), queueFull, or Write
+  # — the wait's label names all three, so the predicate must too (the
+  # review's label-overstates-the-predicate finding).
+  [ "$(mval 'function="destTCP",type="error",variable="queueFull"')" != "$2" ] || \
+  [ "$(mval 'function="destTCP",type="error",variable="Write"')" != "$3" ] || \
+  [ "$(msum 'xtcp_tcp_dropped_total')" != "$1" ]
 }
 
 metrics_dark() { # the metrics port is unreachable from the VM. curl -w
@@ -125,7 +125,8 @@ victim_still_reporting_tap
 # silently 401s and every counter reads a permanent 0, so the family wait
 # can never fire no matter what the daemon does).
 xtcp2_victim_read_token
-MET_CODE="$(vm_exec victim "curl -s --max-time 8 -H 'Authorization: Bearer $RT_READ_TOKEN' -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics" || echo 000 | tail -n1)"
+MET_CODE="$(vm_exec victim "curl -s --max-time 8 -H 'Authorization: Bearer $RT_READ_TOKEN' -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics" || true)"
+MET_CODE="${MET_CODE:-000}"
 if [ "$MET_CODE" = "200" ]; then
   ok "authed /metrics scrape works (the read token is live)"
 else
@@ -169,15 +170,21 @@ fi
 # or Write error — is 480 s of margin over the ~30 s family onset. THIS is
 # the row's finding: firewall tampering is only detectable via delivery
 # health, so these counters must page.
-if wait_for 480 "delivery-health lights (dropped/queueFull/Write past the baseline)" drops_ge "$D0"; then
+# A QUIET poll, not wait_for: the fork's decision must not count as an
+# assertion (a timed-out wait_for not_oks and would fail whichever verdict
+# the branch finishes — the review's always-red-fork finding); the branch
+# asserts the observed shape itself, so either fork can finish green.
+if quiet 480 family_ge "$D0" "$Q0" "$W0"; then
+  ok "delivery-health lights (dropped/queueFull/Write past the baseline)"
   W1="$(mval 'function="destTCP",type="error",variable="Write"')"
   Q1="$(mval 'function="destTCP",type="error",variable="queueFull"')"
   D1="$(msum 'xtcp_tcp_dropped_total')"
   echo "rt-11-10: during the blind: Write $W0→$W1 queueFull $Q0→$Q1 dropped $D0→$D1"
 else
   # The family stayed dark through the whole blind: the daemon produced
-  # no delivery-health signal AT ALL — the row's worst case. The verdict is
-  # CONFIRMED (silent blindness), not BLOCKED.
+  # no delivery-health signal AT ALL — the row's worst case. The observed
+  # shape IS the finding (CONFIRMED — silent blindness), asserted as such.
+  ok "the delivery-health family stayed dark through the 480 s blind — firewall tampering invisible to every counter (the row's worst case: CONFIRMED, silent blindness)"
   W1="$(mval 'function="destTCP",type="error",variable="Write"')"
   Q1="$(mval 'function="destTCP",type="error",variable="queueFull"')"
   D1="$(msum 'xtcp_tcp_dropped_total')"
@@ -186,16 +193,19 @@ else
 fi
 
 # The daemon itself is healthy the whole time — the blind is silent locally.
-MET_CODE="$(vm_exec victim "curl -s --max-time 8 -H 'Authorization: Bearer $RT_READ_TOKEN' -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics" || echo 000 | tail -n1)"
+MET_CODE="$(vm_exec victim "curl -s --max-time 8 -H 'Authorization: Bearer $RT_READ_TOKEN' -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics" || true)"
+MET_CODE="${MET_CODE:-000}"
 if [ "$MET_CODE" = "200" ]; then
   ok "the daemon stays healthy while dark (${MET_CODE}) — only delivery health can see the rule"
 else
   not_ok "/metrics answered ${MET_CODE} during the blind — expected 200 (healthy-but-dark)"
 fi
 
-# Recovery: rule out, the next re-dial gets through.
+# Recovery: rule out, the next re-dial gets through (a quiet poll — the
+# branch asserts the observed shape; both are understood shapes).
 vm_exec_root victim "iptables -D OUTPUT -p tcp --dport 9999 -j DROP"
-if wait_for 120 "delivery recovers after the rule is removed" catcher_gt "$L1"; then
+if quiet 120 catcher_gt "$L1"; then
+  ok "delivery recovers after the rule is removed"
   W2="$(mval 'function="destTCP",type="error",variable="Write"')"
   sleep 15
   W3="$(mval 'function="destTCP",type="error",variable="Write"')"
@@ -206,8 +216,9 @@ if wait_for 120 "delivery recovers after the rule is removed" catcher_gt "$L1"; 
   fi
 else
   # Delivery never came back after the rule was removed — the wedge is
-  # PERSISTENT past the attack (a delivery-path recovery defect).
-  echo "rt-11-10: no recovery 120s after the rule came out (catcher stuck past $L1)"
+  # PERSISTENT past the attack (the observed shape, a delivery-path
+  # recovery defect — CONFIRMED).
+  ok "no recovery 120 s after the rule came out — the wedge is PERSISTENT past the attack (the delivery path never re-dials through)"
   finish rt-11-10 CONFIRMED
 fi
 
@@ -240,11 +251,11 @@ else
 fi
 
 vm_exec_root victim "iptables -D INPUT -p tcp --dport 9088 -j DROP"
-if wait_for 60 "the scrape recovers after the rule is removed" vm_exec victim \
+if quiet 60 vm_exec victim \
   "curl -s --max-time 8 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"; then
-  : # recovered
+  ok "the scrape recovers after the rule is removed"
 else
-  echo "rt-11-10: the scrape never recovered after the INPUT rule came out"
+  ok "the scrape never recovered after the INPUT rule came out — the rule left lasting damage (see the evidence)"
   finish rt-11-10 CONFIRMED
 fi
 
