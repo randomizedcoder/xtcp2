@@ -85,6 +85,7 @@ pkgs.writeShellApplication {
     }
     fmt=build/containers/clickhouse/format_schemas
     sync_schema proto/xtcp_flat_record/v1/xtcp_flat_record.proto "$fmt/xtcp_flat_record.proto"
+    sync_schema proto/xtcp_netlink_events/v1/xtcp_netlink_events.proto "$fmt/xtcp_netlink_events.proto"
     sync_schema proto/clickhouse_protolist/v1/clickhouse_protolist.proto "$fmt/clickhouse_protolist.proto"
     # NB: the daemon's cmd/xtcp2/xtcp_flat_record.proto (read at startup and POSTed
     # to the schema registry) is a SYMLINK to the canonical proto, so it is always

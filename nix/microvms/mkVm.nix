@@ -925,7 +925,14 @@ let
   #   * 25.3  → stalls at ~19-21k rows (max.poll.interval.ms rebalance loop)
   #   * 25.8  → ~3x better (~60k) but the consumer still silently detaches
   #   * 26.7  → trying the latest stable to see if the detach is fixed
-  clickPipeClickhouseImage = "clickhouse/clickhouse-server:26.7-alpine";
+  # PINNED, not floating: the 26.7-alpine tag repointed under us between
+  # lifecycle runs (26.7.0 -> 26.7.38.18) and the newer base's BusyBox rm
+  # rejects `rm --recursive` (only -r/-R), killing initdb at 010 before any
+  # table exists - the clickhouse-pipeline gate would have caught it on the
+  # next boot. 26.7.38.18 is the exact image the EXC-T01 container probe
+  # validated the events DDL against (V407): same column set, same
+  # ProtobufList mapping. Re-pin deliberately after validating a newer one.
+  clickPipeClickhouseImage = "clickhouse/clickhouse-server:26.7.38.18-alpine";
   clickPipeKafkaTopic = "xtcp";
   # Bind the SQL initdb scripts from the repo into a nix-store path that
   # the clickhouse container can mount read-only. Anchored to the build/

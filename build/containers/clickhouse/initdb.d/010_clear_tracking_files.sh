@@ -41,7 +41,7 @@ eval "${CMD}";
 # rm --recursive --force "${DIR}out/xtcp.xtcp_flat_records*";
 # rm --recursive --force "${DIR}out/xtcp.xtcp_flat_records_kafka*";
 
-CMD="rm --recursive --force ${DIR}out/*";
+CMD="rm -rf ${DIR}out/*";
 echo "${CMD}";
 eval "${CMD}";
 

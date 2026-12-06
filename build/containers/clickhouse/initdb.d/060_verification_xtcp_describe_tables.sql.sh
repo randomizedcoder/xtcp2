@@ -40,6 +40,21 @@ CMD="${CLICKHOUSE_CLIENT} --time --query ${d2} > ${DIR}out/xtcp.xtcp_flat_record
 echo "${CMD}";
 eval "${CMD}";
 
+# The events export's own pair (EXC, docs/netlink/events-export.md): same
+# describe-the-engine-table + describe-the-MergeTree verification.
+d3="'DESCRIBE TABLE xtcp.xtcp_netlink_events_kafka;'";
+d4="'DESCRIBE TABLE xtcp.xtcp_netlink_events;'";
+
+CMD="${CLICKHOUSE_CLIENT} --time --query ${d3} > ${DIR}out/xtcp.xtcp_netlink_events_kafka_${DATE}";
+
+echo "${CMD}";
+eval "${CMD}";
+
+CMD="${CLICKHOUSE_CLIENT} --time --query ${d4} > ${DIR}out/xtcp.xtcp_netlink_events_${DATE}";
+
+echo "${CMD}";
+eval "${CMD}";
+
 
 d=$(date +date_%Y_%m_%d_%H_%M_%S);
 du=$(date --utc +date_utc_%Y_%m_%d_%H_%M_%S);
