@@ -722,3 +722,33 @@ requirement is enforced, not just documented. The file on the mount is
 still readable by whatever uid owns the host path: the 0400 requirement
 and the read-only, daemon-owned parent dir are the deployment's to honor.
 (10/10, `20261205T221425-4a9a9345b-1938524`.)
+
+### The shared-volume topology (measured, red-team rt-11-13)
+
+A **shared volume is the world-writable parent** — no chmod can repair it
+(rt-11-13, 21/21, `20261206T180851-173217a25-1948319`). A neighbor
+container with the victim's socket dir or baseline dir mounted `rw`
+needs no exploit and **no capability** (a `--cap-drop=ALL` co-tenant
+unlinks a live socket too — uid 0 owns the mount, owner-write needs no
+CAP_DAC_OVERRIDE; the "privileged neighbor" overstates the requirement):
+
+- **The unlink/hijack lands silently.** The neighbor unlinks the LIVE
+  socket (0600 in docker's 0755 bind dir — the `0750` socketDirMode only
+  creates, it never tightens a pre-mounted dir) and binds its own at the
+  path. The daemon keeps running, keeps delivering, and its exposition
+  has **no listener-family counter at all** — there is no daemon-side
+  signal for a stolen socket path; the operator's probe through the path
+  is the only detector (the RUNBOOK's external-watchdog rule).
+- **The baseline poison is latent, then fires on any restart.** The
+  neighbor's single write to the shared baseline file does nothing to the
+  running daemon (`Store.LoadAndLock` runs at startup only) — the poison
+  waits for the next crash, upgrade, or node reboot, then loads as a
+  healthy baseline and pages a fake `up_links_delta ≈ −100k` alert
+  (#401's delivery leg). The one recovery for the stolen path — a
+  restart, whose stale-unlink re-takes it — is also the poison's
+  trigger.
+
+The requirement is the deployment invariant: **never mount the daemon's
+socket dir or `/var/lib/xtcp2` into another container** (the same rule
+as the docker socket in "Blast radius of a compromised daemon
+container").
