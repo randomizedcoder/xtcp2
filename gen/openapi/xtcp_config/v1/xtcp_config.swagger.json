@@ -1100,6 +1100,29 @@
         "linkMonitor": {
           "$ref": "#/definitions/v1LinkMonitorConfig",
           "description": "Physical link monitor; see LinkMonitorConfig."
+        },
+        "eventsEnable": {
+          "type": "boolean",
+          "description": "Export rtnetlink notifications (link, address, route, neigh, rule) as\nxtcp_netlink_events NetlinkEvent rows, one listener per monitored\nnamespace (docs/netlink/events-export.md). Default false; the record\npath is untouched either way."
+        },
+        "eventsDest": {
+          "type": "string",
+          "description": "The events destination, a destinations URL. v1 supports file: only:\nthe registry's factories are single-dest (every one reads the record's\ndest at build), so the exporter owns its file sink; the factory\ngeneralization is the ClickHouse tier's measured need."
+        },
+        "eventsFlushIntervalMs": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Time between interval flushes of the events envelope. 0 = the\ncompile-time default (EventsFlushIntervalCst in\npkg/xtcp/events_export_policy.go; 1s, EXM's measurement — the locality\nconsumer's own chosen latency)."
+        },
+        "eventsFlushThresholdRows": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Row-count cap: the envelope flushes when it holds this many rows.\n0 = the compile-time default (EventsFlushThresholdRowsCst, 64 — the\nboot flood peak is 56 events per 100ms, so the cap fires first under\nload and the interval carries the lone event)."
+        },
+        "eventsFlushThresholdBytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Size cap on the in-flight envelope's marshalled size, in bytes\n(proto.SizeVT of the rows). 0 = the compile-time default\n(EventsFlushThresholdBytesCst, 64 KiB — measured bodies run\n40-1548 bytes)."
         }
       },
       "description": "Field-number layout (renumbered into subject blocks 2026-09; the binary form\nis never persisted — it only crosses the gRPC hop between xtcp2 and\nxtcp2ctl/xtcp2client, which are built from this repo's gen/go together, and\nprotojson/prototext map by NAME — so renumbering is safe). Add new knobs in\nthe free space of the matching block; open a new block above 269 for a new\nsubject.\n  10-39    polling \u0026 netlink (dump cadence, netlinker plumbing, io_uring)\n  40-49    namespace reconcile\n  50-59    capture / debug\n  60-79    output, destination-agnostic (dest, marshal, csv, envelope)\n  80-99    kafka destination\n  100-129  s3parquet destination\n  130-149  identity \u0026 labels stamped on every record\n  150-159  network knobs for xtcp2's own listeners\n  160-169  gRPC\n  170-179  profiling\n  200-249  best-effort enrichment (container 200s, lldp 210s, nic 220s,\n           nsid 230s, asn 240-244, locality 245-249)\n  250-269  embedded subsystems (link monitor 250)",

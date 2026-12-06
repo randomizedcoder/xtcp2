@@ -1459,6 +1459,32 @@ const XtcpConfig$json = {
       '6': '.xtcp_config.v1.LinkMonitorConfig',
       '10': 'linkMonitor'
     },
+    {'1': 'events_enable', '3': 260, '4': 1, '5': 8, '10': 'eventsEnable'},
+    {'1': 'events_dest', '3': 261, '4': 1, '5': 9, '8': {}, '10': 'eventsDest'},
+    {
+      '1': 'events_flush_interval_ms',
+      '3': 262,
+      '4': 1,
+      '5': 13,
+      '8': {},
+      '10': 'eventsFlushIntervalMs'
+    },
+    {
+      '1': 'events_flush_threshold_rows',
+      '3': 263,
+      '4': 1,
+      '5': 13,
+      '8': {},
+      '10': 'eventsFlushThresholdRows'
+    },
+    {
+      '1': 'events_flush_threshold_bytes',
+      '3': 264,
+      '4': 1,
+      '5': 13,
+      '8': {},
+      '10': 'eventsFlushThresholdBytes'
+    },
   ],
   '7': {},
 };
@@ -1571,9 +1597,14 @@ final $typed_data.Uint8List xtcpConfigDescriptor = $convert.base64Decode(
     'kuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uUhdsb2NhbGl0eVJlZnJlc2hJbnRlcnZhbBI1ChZs'
     'b2NhbGl0eV9ldmVudHNfZW5hYmxlGPcBIAEoCFIUbG9jYWxpdHlFdmVudHNFbmFibGUSRQoMbG'
     'lua19tb25pdG9yGPoBIAEoCzIhLnh0Y3BfY29uZmlnLnYxLkxpbmtNb25pdG9yQ29uZmlnUgts'
-    'aW5rTW9uaXRvcjpzukhwGm4KD1h0Y3BDb25maWcucG9sbBIyUG9sbCB0aW1lb3V0IG11c3QgYm'
-    'UgbGVzcyB0aGFuIHBvbGwgcG9sbF9mcmVxdWVuY3kaJ3RoaXMucG9sbF9mcmVxdWVuY3kgPiB0'
-    'aGlzLnBvbGxfdGltZW91dA==');
+    'aW5rTW9uaXRvchIkCg1ldmVudHNfZW5hYmxlGIQCIAEoCFIMZXZlbnRzRW5hYmxlEi0KC2V2ZW'
+    '50c19kZXN0GIUCIAEoCUILukgIyAEAcgMYgARSCmV2ZW50c0Rlc3QSQAoYZXZlbnRzX2ZsdXNo'
+    'X2ludGVydmFsX21zGIYCIAEoDUIGukgDyAEAUhVldmVudHNGbHVzaEludGVydmFsTXMSRgobZX'
+    'ZlbnRzX2ZsdXNoX3RocmVzaG9sZF9yb3dzGIcCIAEoDUIGukgDyAEAUhhldmVudHNGbHVzaFRo'
+    'cmVzaG9sZFJvd3MSSAocZXZlbnRzX2ZsdXNoX3RocmVzaG9sZF9ieXRlcxiIAiABKA1CBrpIA8'
+    'gBAFIZZXZlbnRzRmx1c2hUaHJlc2hvbGRCeXRlczpzukhwGm4KD1h0Y3BDb25maWcucG9sbBIy'
+    'UG9sbCB0aW1lb3V0IG11c3QgYmUgbGVzcyB0aGFuIHBvbGwgcG9sbF9mcmVxdWVuY3kaJ3RoaX'
+    'MucG9sbF9mcmVxdWVuY3kgPiB0aGlzLnBvbGxfdGltZW91dA==');
 
 @$core.Deprecated('Use enabledDeserializersDescriptor instead')
 const EnabledDeserializers$json = {

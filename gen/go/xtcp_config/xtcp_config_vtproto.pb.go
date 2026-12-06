@@ -1213,6 +1213,48 @@ func (m *XtcpConfig) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if m.EventsFlushThresholdBytes != 0 {
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(m.EventsFlushThresholdBytes))
+		i--
+		dAtA[i] = 0x10
+		i--
+		dAtA[i] = 0xc0
+	}
+	if m.EventsFlushThresholdRows != 0 {
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(m.EventsFlushThresholdRows))
+		i--
+		dAtA[i] = 0x10
+		i--
+		dAtA[i] = 0xb8
+	}
+	if m.EventsFlushIntervalMs != 0 {
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(m.EventsFlushIntervalMs))
+		i--
+		dAtA[i] = 0x10
+		i--
+		dAtA[i] = 0xb0
+	}
+	if len(m.EventsDest) > 0 {
+		i -= len(m.EventsDest)
+		copy(dAtA[i:], m.EventsDest)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.EventsDest)))
+		i--
+		dAtA[i] = 0x10
+		i--
+		dAtA[i] = 0xaa
+	}
+	if m.EventsEnable {
+		i--
+		if m.EventsEnable {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x10
+		i--
+		dAtA[i] = 0xa0
+	}
 	if m.LinkMonitor != nil {
 		size, err := m.LinkMonitor.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
@@ -2942,6 +2984,22 @@ func (m *XtcpConfig) SizeVT() (n int) {
 	if m.LinkMonitor != nil {
 		l = m.LinkMonitor.SizeVT()
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	if m.EventsEnable {
+		n += 3
+	}
+	l = len(m.EventsDest)
+	if l > 0 {
+		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	if m.EventsFlushIntervalMs != 0 {
+		n += 2 + protohelpers.SizeOfVarint(uint64(m.EventsFlushIntervalMs))
+	}
+	if m.EventsFlushThresholdRows != 0 {
+		n += 2 + protohelpers.SizeOfVarint(uint64(m.EventsFlushThresholdRows))
+	}
+	if m.EventsFlushThresholdBytes != 0 {
+		n += 2 + protohelpers.SizeOfVarint(uint64(m.EventsFlushThresholdBytes))
 	}
 	n += len(m.unknownFields)
 	return n
@@ -8448,6 +8506,115 @@ func (m *XtcpConfig) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 260:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EventsEnable", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.EventsEnable = bool(v != 0)
+		case 261:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EventsDest", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.EventsDest = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 262:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EventsFlushIntervalMs", wireType)
+			}
+			m.EventsFlushIntervalMs = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.EventsFlushIntervalMs |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 263:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EventsFlushThresholdRows", wireType)
+			}
+			m.EventsFlushThresholdRows = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.EventsFlushThresholdRows |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 264:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EventsFlushThresholdBytes", wireType)
+			}
+			m.EventsFlushThresholdBytes = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.EventsFlushThresholdBytes |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protohelpers.Skip(dAtA[iNdEx:])

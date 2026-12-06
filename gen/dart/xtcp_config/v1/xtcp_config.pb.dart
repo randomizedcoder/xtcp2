@@ -1909,6 +1909,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
     $1.Duration? localityRefreshInterval,
     $core.bool? localityEventsEnable,
     LinkMonitorConfig? linkMonitor,
+    $core.bool? eventsEnable,
+    $core.String? eventsDest,
+    $core.int? eventsFlushIntervalMs,
+    $core.int? eventsFlushThresholdRows,
+    $core.int? eventsFlushThresholdBytes,
   }) {
     final result = XtcpConfig._();
     if (nlTimeoutMilliseconds != null)
@@ -2040,6 +2045,14 @@ class XtcpConfig extends $pb.GeneratedMessage {
     if (localityEventsEnable != null)
       result.localityEventsEnable = localityEventsEnable;
     if (linkMonitor != null) result.linkMonitor = linkMonitor;
+    if (eventsEnable != null) result.eventsEnable = eventsEnable;
+    if (eventsDest != null) result.eventsDest = eventsDest;
+    if (eventsFlushIntervalMs != null)
+      result.eventsFlushIntervalMs = eventsFlushIntervalMs;
+    if (eventsFlushThresholdRows != null)
+      result.eventsFlushThresholdRows = eventsFlushThresholdRows;
+    if (eventsFlushThresholdBytes != null)
+      result.eventsFlushThresholdBytes = eventsFlushThresholdBytes;
     return result;
   }
 
@@ -2218,6 +2231,14 @@ class XtcpConfig extends $pb.GeneratedMessage {
     ..aOB(247, _omitFieldNames ? '' : 'localityEventsEnable')
     ..aOM<LinkMonitorConfig>(250, _omitFieldNames ? '' : 'linkMonitor',
         subBuilder: LinkMonitorConfig.$_createMessage)
+    ..aOB(260, _omitFieldNames ? '' : 'eventsEnable')
+    ..aOS(261, _omitFieldNames ? '' : 'eventsDest')
+    ..aI(262, _omitFieldNames ? '' : 'eventsFlushIntervalMs',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aI(263, _omitFieldNames ? '' : 'eventsFlushThresholdRows',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aI(264, _omitFieldNames ? '' : 'eventsFlushThresholdBytes',
+        fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3516,6 +3537,73 @@ class XtcpConfig extends $pb.GeneratedMessage {
   void clearLinkMonitor() => $_clearField(250);
   @$pb.TagNumber(250)
   LinkMonitorConfig ensureLinkMonitor() => $_ensure(98);
+
+  /// Export rtnetlink notifications (link, address, route, neigh, rule) as
+  /// xtcp_netlink_events NetlinkEvent rows, one listener per monitored
+  /// namespace (docs/netlink/events-export.md). Default false; the record
+  /// path is untouched either way.
+  @$pb.TagNumber(260)
+  $core.bool get eventsEnable => $_getBF(99);
+  @$pb.TagNumber(260)
+  set eventsEnable($core.bool value) => $_setBool(99, value);
+  @$pb.TagNumber(260)
+  $core.bool hasEventsEnable() => $_has(99);
+  @$pb.TagNumber(260)
+  void clearEventsEnable() => $_clearField(260);
+
+  /// The events destination, a destinations URL. v1 supports file: only:
+  /// the registry's factories are single-dest (every one reads the record's
+  /// dest at build), so the exporter owns its file sink; the factory
+  /// generalization is the ClickHouse tier's measured need.
+  @$pb.TagNumber(261)
+  $core.String get eventsDest => $_getSZ(100);
+  @$pb.TagNumber(261)
+  set eventsDest($core.String value) => $_setString(100, value);
+  @$pb.TagNumber(261)
+  $core.bool hasEventsDest() => $_has(100);
+  @$pb.TagNumber(261)
+  void clearEventsDest() => $_clearField(261);
+
+  /// Time between interval flushes of the events envelope. 0 = the
+  /// compile-time default (EventsFlushIntervalCst in
+  /// pkg/xtcp/events_export_policy.go; 1s, EXM's measurement — the locality
+  /// consumer's own chosen latency).
+  @$pb.TagNumber(262)
+  $core.int get eventsFlushIntervalMs => $_getIZ(101);
+  @$pb.TagNumber(262)
+  set eventsFlushIntervalMs($core.int value) => $_setUnsignedInt32(101, value);
+  @$pb.TagNumber(262)
+  $core.bool hasEventsFlushIntervalMs() => $_has(101);
+  @$pb.TagNumber(262)
+  void clearEventsFlushIntervalMs() => $_clearField(262);
+
+  /// Row-count cap: the envelope flushes when it holds this many rows.
+  /// 0 = the compile-time default (EventsFlushThresholdRowsCst, 64 — the
+  /// boot flood peak is 56 events per 100ms, so the cap fires first under
+  /// load and the interval carries the lone event).
+  @$pb.TagNumber(263)
+  $core.int get eventsFlushThresholdRows => $_getIZ(102);
+  @$pb.TagNumber(263)
+  set eventsFlushThresholdRows($core.int value) =>
+      $_setUnsignedInt32(102, value);
+  @$pb.TagNumber(263)
+  $core.bool hasEventsFlushThresholdRows() => $_has(102);
+  @$pb.TagNumber(263)
+  void clearEventsFlushThresholdRows() => $_clearField(263);
+
+  /// Size cap on the in-flight envelope's marshalled size, in bytes
+  /// (proto.SizeVT of the rows). 0 = the compile-time default
+  /// (EventsFlushThresholdBytesCst, 64 KiB — measured bodies run
+  /// 40-1548 bytes).
+  @$pb.TagNumber(264)
+  $core.int get eventsFlushThresholdBytes => $_getIZ(103);
+  @$pb.TagNumber(264)
+  set eventsFlushThresholdBytes($core.int value) =>
+      $_setUnsignedInt32(103, value);
+  @$pb.TagNumber(264)
+  $core.bool hasEventsFlushThresholdBytes() => $_has(103);
+  @$pb.TagNumber(264)
+  void clearEventsFlushThresholdBytes() => $_clearField(264);
 }
 
 class EnabledDeserializers extends $pb.GeneratedMessage {

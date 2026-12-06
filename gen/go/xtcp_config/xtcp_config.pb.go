@@ -1950,9 +1950,34 @@ type XtcpConfig struct {
 	// after that long. Needs enrich_locality_enable. Default false.
 	LocalityEventsEnable bool `protobuf:"varint,247,opt,name=locality_events_enable,json=localityEventsEnable,proto3" json:"locality_events_enable,omitempty"`
 	// Physical link monitor; see LinkMonitorConfig.
-	LinkMonitor   *LinkMonitorConfig `protobuf:"bytes,250,opt,name=link_monitor,json=linkMonitor,proto3" json:"link_monitor,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	LinkMonitor *LinkMonitorConfig `protobuf:"bytes,250,opt,name=link_monitor,json=linkMonitor,proto3" json:"link_monitor,omitempty"`
+	// Export rtnetlink notifications (link, address, route, neigh, rule) as
+	// xtcp_netlink_events NetlinkEvent rows, one listener per monitored
+	// namespace (docs/netlink/events-export.md). Default false; the record
+	// path is untouched either way.
+	EventsEnable bool `protobuf:"varint,260,opt,name=events_enable,json=eventsEnable,proto3" json:"events_enable,omitempty"`
+	// The events destination, a destinations URL. v1 supports file: only:
+	// the registry's factories are single-dest (every one reads the record's
+	// dest at build), so the exporter owns its file sink; the factory
+	// generalization is the ClickHouse tier's measured need.
+	EventsDest string `protobuf:"bytes,261,opt,name=events_dest,json=eventsDest,proto3" json:"events_dest,omitempty"`
+	// Time between interval flushes of the events envelope. 0 = the
+	// compile-time default (EventsFlushIntervalCst in
+	// pkg/xtcp/events_export_policy.go; 1s, EXM's measurement — the locality
+	// consumer's own chosen latency).
+	EventsFlushIntervalMs uint32 `protobuf:"varint,262,opt,name=events_flush_interval_ms,json=eventsFlushIntervalMs,proto3" json:"events_flush_interval_ms,omitempty"`
+	// Row-count cap: the envelope flushes when it holds this many rows.
+	// 0 = the compile-time default (EventsFlushThresholdRowsCst, 64 — the
+	// boot flood peak is 56 events per 100ms, so the cap fires first under
+	// load and the interval carries the lone event).
+	EventsFlushThresholdRows uint32 `protobuf:"varint,263,opt,name=events_flush_threshold_rows,json=eventsFlushThresholdRows,proto3" json:"events_flush_threshold_rows,omitempty"`
+	// Size cap on the in-flight envelope's marshalled size, in bytes
+	// (proto.SizeVT of the rows). 0 = the compile-time default
+	// (EventsFlushThresholdBytesCst, 64 KiB — measured bodies run
+	// 40-1548 bytes).
+	EventsFlushThresholdBytes uint32 `protobuf:"varint,264,opt,name=events_flush_threshold_bytes,json=eventsFlushThresholdBytes,proto3" json:"events_flush_threshold_bytes,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *XtcpConfig) Reset() {
@@ -2678,6 +2703,41 @@ func (x *XtcpConfig) GetLinkMonitor() *LinkMonitorConfig {
 	return nil
 }
 
+func (x *XtcpConfig) GetEventsEnable() bool {
+	if x != nil {
+		return x.EventsEnable
+	}
+	return false
+}
+
+func (x *XtcpConfig) GetEventsDest() string {
+	if x != nil {
+		return x.EventsDest
+	}
+	return ""
+}
+
+func (x *XtcpConfig) GetEventsFlushIntervalMs() uint32 {
+	if x != nil {
+		return x.EventsFlushIntervalMs
+	}
+	return 0
+}
+
+func (x *XtcpConfig) GetEventsFlushThresholdRows() uint32 {
+	if x != nil {
+		return x.EventsFlushThresholdRows
+	}
+	return 0
+}
+
+func (x *XtcpConfig) GetEventsFlushThresholdBytes() uint32 {
+	if x != nil {
+		return x.EventsFlushThresholdBytes
+	}
+	return 0
+}
+
 type EnabledDeserializers struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Enabled       map[string]bool        `protobuf:"bytes,1,rep,name=enabled,proto3" json:"enabled,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
@@ -2831,7 +2891,7 @@ const file_xtcp_config_v1_xtcp_config_proto_rawDesc = "" +
 	"\x0e_error_classesB\x15\n" +
 	"\x13_metrics_categoriesB\x1a\n" +
 	"\x18_metrics_interface_pathsB\x13\n" +
-	"\x11_metrics_all_path\"\xfa.\n" +
+	"\x11_metrics_all_path\"\xa31\n" +
 	"\n" +
 	"XtcpConfig\x12F\n" +
 	"\x17nl_timeout_milliseconds\x18\n" +
@@ -2956,7 +3016,13 @@ const file_xtcp_config_v1_xtcp_config_proto_rawDesc = "" +
 	"\x16enrich_locality_enable\x18\xf5\x01 \x01(\bR\x14enrichLocalityEnable\x12V\n" +
 	"\x19locality_refresh_interval\x18\xf6\x01 \x01(\v2\x19.google.protobuf.DurationR\x17localityRefreshInterval\x125\n" +
 	"\x16locality_events_enable\x18\xf7\x01 \x01(\bR\x14localityEventsEnable\x12E\n" +
-	"\flink_monitor\x18\xfa\x01 \x01(\v2!.xtcp_config.v1.LinkMonitorConfigR\vlinkMonitor:s\xbaHp\x1an\n" +
+	"\flink_monitor\x18\xfa\x01 \x01(\v2!.xtcp_config.v1.LinkMonitorConfigR\vlinkMonitor\x12$\n" +
+	"\revents_enable\x18\x84\x02 \x01(\bR\feventsEnable\x12-\n" +
+	"\vevents_dest\x18\x85\x02 \x01(\tB\v\xbaH\b\xc8\x01\x00r\x03\x18\x80\x04R\n" +
+	"eventsDest\x12@\n" +
+	"\x18events_flush_interval_ms\x18\x86\x02 \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\x15eventsFlushIntervalMs\x12F\n" +
+	"\x1bevents_flush_threshold_rows\x18\x87\x02 \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\x18eventsFlushThresholdRows\x12H\n" +
+	"\x1cevents_flush_threshold_bytes\x18\x88\x02 \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\x19eventsFlushThresholdBytes:s\xbaHp\x1an\n" +
 	"\x0fXtcpConfig.poll\x122Poll timeout must be less than poll poll_frequency\x1a'this.poll_frequency > this.poll_timeout\"\x9f\x01\n" +
 	"\x14EnabledDeserializers\x12K\n" +
 	"\aenabled\x18\x01 \x03(\v21.xtcp_config.v1.EnabledDeserializers.EnabledEntryR\aenabled\x1a:\n" +

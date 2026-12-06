@@ -89,7 +89,7 @@ const (
 	// mainFlags field must be a registered flag and every registered flag must
 	// have a field. A flag added without a field, or a field that stops being
 	// registered, is the drift this file exists to notice.
-	mainFlagsFieldCountCst = 146 // + treatmentConfig (embedded agent) and treatmentAttribution (journal reader)
+	mainFlagsFieldCountCst = 151 // + treatmentConfig (embedded agent) and treatmentAttribution (journal reader); 146->151: the events export block (-eventsEnable/-eventsDest/-eventsFlush*), events-export.md Tier EXD-T02
 
 	printFlagsGoldenCst  = "testdata/printflags-golden.txt"
 	defineFlagsGoldenCst = "testdata/defineflags-golden.txt"
@@ -244,6 +244,12 @@ func populatedMainFlags() *mainFlags {
 		enrichLocality:          b(true),
 		localityRefreshInterval: ms(125),
 		localityEvents:          b(true),
+
+		eventsEnable:        b(true),
+		eventsDest:          s("file:/var/lib/xtcp2/events.bin"),
+		eventsFlushInterval: ms(161),
+		eventsFlushRows:     u(162),
+		eventsFlushBytes:    u(163),
 
 		linkMonitor:                   b(true),
 		linkMonitorBaselineFile:       s("linkMonitorBaselineFile-v"),

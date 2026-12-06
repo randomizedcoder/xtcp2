@@ -91,6 +91,11 @@ func (x *XTCP) Init(ctx context.Context) {
 	x.initHostname()
 	x.initContainerResolver()
 
+	// The -eventsEnable producer (docs/netlink/events-export.md, Tier EXD).
+	// After InputValidation, so a bad -eventsDest fails on the validated
+	// config; before the workers start, so every listener sees it.
+	x.initEventsExport()
+
 	wg.Wait()
 
 	// After InitPromethus, like the enrichers below: it sets a gauge.

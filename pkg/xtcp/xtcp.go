@@ -152,6 +152,15 @@ type XTCP struct {
 	asn      asnLookuper
 	locality localityEnricher
 
+	// eventsExport is the -eventsEnable producer (docs/netlink/events-export.md,
+	// Tier EXD): one rtnlmon listener per namespace feeding an envelope that
+	// flushes on EXM's caps. nil (the default — events_enable unset) means no
+	// listener is ever started; the struct is not an interface because it costs
+	// nothing to carry (pure Go, no third-party dependency beyond the already-
+	// core proto runtime) — the same reasoning as the container/nsid enrichers
+	// in enrich_core.go, unlike asn/locality above.
+	eventsExport *eventsExport
+
 	RTATypeDeserializer    map[int]func(buf []byte, xtcpRecord *xtcp_flat_record.XtcpFlatRecord) (err error)
 	RTATypeDeserializerStr map[int]string
 
@@ -491,6 +500,11 @@ func (x *XTCP) Run(ctx context.Context, wg *sync.WaitGroup, runPoller bool) {
 	}
 
 	x.closeDestination()
+
+	// The events export's terminal flush: the workers (each namespace's
+	// listener among them) are down, so nothing appends after this. After
+	// closeDestination, whose drains are the record path's own.
+	x.closeEventsExport()
 
 	// Release the persistent /proc scanner fd. Safe here: wg.Wait above means
 	// both scanner users — the background mapReconciler and the Poller's pre-poll

@@ -230,6 +230,21 @@ const (
 	// localityEventsCst keeps -enrichLocality on its timed re-dump until the
 	// rtnetlink listener has soaked.
 	localityEventsCst = false
+	// eventsEnableCst: the rtnetlink events export is off by default
+	// (docs/netlink/events-export.md) — an opt-in second stream beside the
+	// record path.
+	eventsEnableCst = false
+	// eventsDestCst is where -eventsEnable writes: empty, so an operator who
+	// enables the export without choosing a destination gets a startup error
+	// (an empty -eventsDest path is rejected), never a silent no-op.
+	eventsDestCst = ""
+	// eventsFlushIntervalCst / eventsFlushThresholdRowsCst /
+	// eventsFlushThresholdBytesCst: 0 means the EXM constants
+	// (pkg/xtcp/events_export_policy.go), measured from the committed event
+	// corpora — see the -eventsEnable flag's help text.
+	eventsFlushIntervalCst       = 0
+	eventsFlushThresholdRowsCst  = 0
+	eventsFlushThresholdBytesCst = 0
 	// ASN enrichment is off by default and the artifact path has no sensible
 	// default. asnRefreshIntervalCst re-stats the artifact hourly and reloads it
 	// only when its size/mtime changed, so a refreshed — or late-arriving —
@@ -372,6 +387,12 @@ type mainFlags struct {
 	enrichLocality          *bool
 	localityRefreshInterval *time.Duration
 	localityEvents          *bool
+
+	eventsEnable        *bool
+	eventsDest          *string
+	eventsFlushInterval *time.Duration
+	eventsFlushRows     *uint
+	eventsFlushBytes    *uint
 
 	linkMonitor                   *bool
 	linkMonitorBaselineFile       *string
@@ -686,6 +707,12 @@ func defineEnrichmentFlags(f *mainFlags) {
 	f.enrichLocality = flag.Bool("enrichLocality", enrichLocalityCst, "best-effort: per namespace, dump the local addresses + routing table via rtnetlink and classify each socket's destination as self/local-subnet/remote, stamping the enrich_socket_dest_locality + interface-name columns (bound idiag_if and route egress). Non-fatal on read failure. Falls back to ENRICH_LOCALITY env."+enricherBuildNote(xtcp.EnricherLocality))
 	f.localityRefreshInterval = flag.Duration("localityRefreshInterval", localityRefreshIntervalCst, "how often -enrichLocality re-dumps every namespace's addresses/routes on the reconcile path (new namespaces are always dumped on the next reconcile; failed or loopback-only namespaces retry on a 30s-5m backoff); 0 = discover each namespace once, never refresh. Auto-detected uplinks (no -uplinkInterfaces) are re-read on the same interval. Falls back to LOCALITY_REFRESH_INTERVAL env.")
 	f.localityEvents = flag.Bool("localityEvents", localityEventsCst, "with -enrichLocality, keep each namespace's locality snapshot current from rtnetlink link/address/route notifications (one listener per namespace) so a change shows within about a second; -localityRefreshInterval then becomes a backstop resync. Ignored without -enrichLocality. Falls back to LOCALITY_EVENTS env.")
+
+	f.eventsEnable = flag.Bool("eventsEnable", eventsEnableCst, "export rtnetlink notifications (link, address, route, neigh, rule) as xtcp_netlink_events rows, one listener per monitored namespace, flushed to -eventsDest on the events flush caps; the record path is untouched. Needs -eventsDest. Falls back to EVENTS_ENABLE env.")
+	f.eventsDest = flag.String("eventsDest", eventsDestCst, "the events destination for -eventsEnable: a file: path at v1 (the destinations' factories are single-dest, so the export owns its file sink; see docs/netlink/events-export.md). Falls back to EVENTS_DEST env.")
+	f.eventsFlushInterval = flag.Duration("eventsFlushInterval", eventsFlushIntervalCst, "time between interval flushes of the events envelope; 0 = the measured default (1s — the locality consumer's own chosen latency; see pkg/xtcp/events_export_policy.go). Falls back to EVENTS_FLUSH_INTERVAL env.")
+	f.eventsFlushRows = flag.Uint("eventsFlushThresholdRows", eventsFlushThresholdRowsCst, "row-count cap on the events envelope (the boot flood peak is 56 events per 100ms, so the cap fires first under load); 0 = the measured default (64). Falls back to EVENTS_FLUSH_THRESHOLD_ROWS env.")
+	f.eventsFlushBytes = flag.Uint("eventsFlushThresholdBytes", eventsFlushThresholdBytesCst, "size cap on the in-flight events envelope, in bytes (measured bodies run 40-1548); 0 = the measured default (64 KiB). Falls back to EVENTS_FLUSH_THRESHOLD_BYTES env.")
 }
 
 // printFlags echoes every flag xtcp2 will act on to stdout at startup.
@@ -834,6 +861,11 @@ func printEnrichmentFlags(f *mainFlags) {
 	fmt.Println("*enrichLocality:", *f.enrichLocality)
 	fmt.Println("*localityRefreshInterval:", *f.localityRefreshInterval)
 	fmt.Println("*localityEvents:", *f.localityEvents)
+	fmt.Println("*eventsEnable:", *f.eventsEnable)
+	fmt.Println("*eventsDest:", *f.eventsDest)
+	fmt.Println("*eventsFlushInterval:", *f.eventsFlushInterval)
+	fmt.Println("*eventsFlushThresholdRows:", *f.eventsFlushRows)
+	fmt.Println("*eventsFlushThresholdBytes:", *f.eventsFlushBytes)
 	// Which enrichers this artifact actually contains. Printed next to the
 	// flags because the two together are what determine whether the enrich_*
 	// columns will be populated; either one alone is misleading.
@@ -933,34 +965,39 @@ func buildConfig(f *mainFlags, des *xtcp_config.EnabledDeserializers) *xtcp_conf
 		Location:                     *f.location,
 		Hostname:                     *f.hostname,
 		// DaemonVersion: build provenance (-ldflags) stamped on every record.
-		DaemonVersion:           versionString(),
-		ResolveContainerId:      *f.resolveContainerId,
-		EnrichContainerEnable:   *f.enrichContainer,
-		DockerSocketPath:        *f.dockerSocket,
-		EnrichLldpEnable:        *f.enrichLldp,
-		LldpdSocketPath:         *f.lldpdSocket,
-		LldpdVersionHint:        *f.lldpdVersionHint,
-		EnrichNicEnable:         *f.enrichNic,
-		UplinkCount:             uint32(*f.uplinkCount),
-		UplinkInterfaces:        splitCSV(*f.uplinkInterfaces),
-		PopulateNsid:            *f.populateNsid,
-		EnrichAsnEnable:         *f.enrichAsn,
-		AsnDbPath:               *f.asnDbPath,
-		AsnRefreshInterval:      durationpb.New(*f.asnRefreshInterval),
-		IpmetaBootstrapPath:     *f.ipmetaBootstrapPath,
-		IpmetaCachePath:         *f.ipmetaCachePath,
-		EnrichLocalityEnable:    *f.enrichLocality,
-		LocalityRefreshInterval: durationpb.New(*f.localityRefreshInterval),
-		LocalityEventsEnable:    *f.localityEvents,
-		LinkMonitor:             buildLinkMonitorConfig(f),
-		Ipv4Ttl:                 uint32(*f.ipv4Ttl),
-		Ipv6HopLimit:            uint32(*f.ipv6HopLimit),
-		ListenerAuth:            buildListenerAuth(f),
-		AdminListenerAuth:       buildAdminListenerAuth(f),
-		GrpcPort:                uint32(*f.grpcPort),
-		GrpcListener:            grpcListener,
-		PrometheusListener:      prometheusListener,
-		EnabledDeserializers:    des,
+		DaemonVersion:             versionString(),
+		ResolveContainerId:        *f.resolveContainerId,
+		EnrichContainerEnable:     *f.enrichContainer,
+		DockerSocketPath:          *f.dockerSocket,
+		EnrichLldpEnable:          *f.enrichLldp,
+		LldpdSocketPath:           *f.lldpdSocket,
+		LldpdVersionHint:          *f.lldpdVersionHint,
+		EnrichNicEnable:           *f.enrichNic,
+		UplinkCount:               uint32(*f.uplinkCount),
+		UplinkInterfaces:          splitCSV(*f.uplinkInterfaces),
+		PopulateNsid:              *f.populateNsid,
+		EnrichAsnEnable:           *f.enrichAsn,
+		AsnDbPath:                 *f.asnDbPath,
+		AsnRefreshInterval:        durationpb.New(*f.asnRefreshInterval),
+		IpmetaBootstrapPath:       *f.ipmetaBootstrapPath,
+		IpmetaCachePath:           *f.ipmetaCachePath,
+		EnrichLocalityEnable:      *f.enrichLocality,
+		LocalityRefreshInterval:   durationpb.New(*f.localityRefreshInterval),
+		LocalityEventsEnable:      *f.localityEvents,
+		EventsEnable:              *f.eventsEnable,
+		EventsDest:                *f.eventsDest,
+		EventsFlushIntervalMs:     uint32(f.eventsFlushInterval.Milliseconds()),
+		EventsFlushThresholdRows:  uint32(*f.eventsFlushRows),
+		EventsFlushThresholdBytes: uint32(*f.eventsFlushBytes),
+		LinkMonitor:               buildLinkMonitorConfig(f),
+		Ipv4Ttl:                   uint32(*f.ipv4Ttl),
+		Ipv6HopLimit:              uint32(*f.ipv6HopLimit),
+		ListenerAuth:              buildListenerAuth(f),
+		AdminListenerAuth:         buildAdminListenerAuth(f),
+		GrpcPort:                  uint32(*f.grpcPort),
+		GrpcListener:              grpcListener,
+		PrometheusListener:        prometheusListener,
+		EnabledDeserializers:      des,
 
 		IoUring:              *f.ioUring,
 		IoUringRecvBatchSize: uint32(*f.ioUringRecvBatch),
@@ -2166,6 +2203,26 @@ func envOverrideEnrichment(c *xtcp_config.XtcpConfig, debugLevel uint) {
 	if v, ok := envBool("LOCALITY_EVENTS"); ok {
 		c.LocalityEventsEnable = v
 		logEnv("LOCALITY_EVENTS", fmt.Sprintf("c.LocalityEventsEnable:%t", v), debugLevel)
+	}
+	if v, ok := envBool("EVENTS_ENABLE"); ok {
+		c.EventsEnable = v
+		logEnv("EVENTS_ENABLE", fmt.Sprintf("c.EventsEnable:%t", v), debugLevel)
+	}
+	if v, ok := envString("EVENTS_DEST"); ok && strings.TrimSpace(v) != "" {
+		c.EventsDest = v
+		logEnv("EVENTS_DEST", fmt.Sprintf("c.EventsDest:%s", c.EventsDest), debugLevel)
+	}
+	if v, ok := envDuration("EVENTS_FLUSH_INTERVAL"); ok {
+		c.EventsFlushIntervalMs = uint32(v.Milliseconds())
+		logEnv("EVENTS_FLUSH_INTERVAL", fmt.Sprintf("c.EventsFlushIntervalMs:%d", c.EventsFlushIntervalMs), debugLevel)
+	}
+	if v, ok := envUint32("EVENTS_FLUSH_THRESHOLD_ROWS"); ok {
+		c.EventsFlushThresholdRows = v
+		logEnv("EVENTS_FLUSH_THRESHOLD_ROWS", fmt.Sprintf("c.EventsFlushThresholdRows:%d", c.EventsFlushThresholdRows), debugLevel)
+	}
+	if v, ok := envUint32("EVENTS_FLUSH_THRESHOLD_BYTES"); ok {
+		c.EventsFlushThresholdBytes = v
+		logEnv("EVENTS_FLUSH_THRESHOLD_BYTES", fmt.Sprintf("c.EventsFlushThresholdBytes:%d", c.EventsFlushThresholdBytes), debugLevel)
 	}
 	if v, ok := envUint32("UPLINK_COUNT"); ok {
 		c.UplinkCount = v

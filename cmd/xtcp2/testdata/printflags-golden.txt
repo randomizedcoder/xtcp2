@@ -82,6 +82,11 @@
 *enrichLocality: true
 *localityRefreshInterval: 125ms
 *localityEvents: true
+*eventsEnable: true
+*eventsDest: file:/var/lib/xtcp2/events.bin
+*eventsFlushInterval: 161ms
+*eventsFlushThresholdRows: 162
+*eventsFlushThresholdBytes: 163
 compiledInEnrichers: {{compiledInEnrichers}}
 *linkMonitor: true
 *linkMonitorBaselineFile: linkMonitorBaselineFile-v
