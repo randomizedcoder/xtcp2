@@ -639,11 +639,17 @@ number).
 - **Why it matters:** an out-of-bounds stack write reached from an argument. The stack protector catches this
   layout, but only at return, after the request has been sent and partly applied. On a build without the
   protector, the 2 bytes land on whatever follows `req`.
+- **Nondeterministic (28L):** the crash is not reliable. Run live twice over the 91-item row, the same `bridge`
+  7.2.0 binary aborted once (SIGABRT, rc 134, a core) and once returned 255 with no crash and no core — the 2-byte
+  write landed on padding that run. The request bytes and the `addattr_l`/extack output were identical both times;
+  only whether the canary tripped differed. The 28C corpus caught the rc-134 outcome.
 - **gobridge (28W):** gobridge lays out the exact bytes bridge sends (items 1–83 full, 84–90 empty) and prints the
   same `bound of 1024`/`bound of 1048` lines. It does not write out of bounds; instead, at the item whose nest
   header no longer fits, it reproduces bridge's observable end — the `*** stack smashing detected ***: terminated`
   line and exit 134 (as its `errSegv`/`errAbort` siblings reproduce other crashes) — after the request is sent and
-  acked. `TestGobridgeVniBound`'s 83/84/90/91-item rows and the `ng-023`–`ng-025` corpus rows pin it.
+  acked. gobridge does this deterministically, where `bridge` itself is nondeterministic (above): the request bytes
+  are the point, and those match every run. `TestGobridgeVniBound`'s 83/84/90/91-item rows and the `ng-023`–`ng-025`
+  corpus rows pin it.
 - **At HEAD:** present (`d7e038f9`: vni.c and libnetlink.c unchanged). The upstream check is in 28B.
 - **Fix sketch:** pass one bound (`sizeof(req)`) to the nest and its children, and fail the command when
   `addattr_nest` or a child fails. `addattr_nest` returning `NLMSG_TAIL` on failure invites this in every caller.
