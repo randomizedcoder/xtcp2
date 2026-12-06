@@ -180,12 +180,26 @@ func (x *XTCP) netNamespaceInstance(nsCtx context.Context, nsCancel context.Canc
 
 	x.pH.WithLabelValues("netNamespaceInstance", "store", "counter").Observe(time.Since(startTime).Seconds())
 
+	// When the events export and the locality fold are both on, the export
+	// needs a second in-namespace thread (listenNamespace below); the ns fd
+	// is about to close, so dup it now — setns works with any open ns fd,
+	// even after the discover path's pid is gone.
+	nsFD := -1
+	if x.eventsExportOn() && x.localityEventsOn() {
+		if d, derr := unix.Dup(fd); derr == nil {
+			nsFD = d
+		} else {
+			x.pC.WithLabelValues("netNamespaceInstance", "dupForEvents", "error").Inc()
+		}
+	}
+
 	x.closeFD(fd)
 
 	// Block until done (per-ns ctx, not parent — see comment above). With
 	// -localityEvents the wait runs the namespace's locality listener, on
-	// this thread, which is already in the namespace.
-	x.listenLocality(nsCtx, inode)
+	// this thread, which is already in the namespace; with -eventsEnable the
+	// events listener takes the thread when the fold is off.
+	x.listenNamespace(nsCtx, inode, name, nsFD)
 
 	x.pC.WithLabelValues("netNamespaceInstance", "ctx.Done", "count").Inc()
 }
@@ -277,6 +291,12 @@ func (x *XTCP) openDefaultNetLinkSocket(ctx context.Context) {
 	// listener; any unlocked thread is in it.
 	if x.localityEventsOn() {
 		go x.locality.Listen(nsCtx, x.selfNsInode)
+	}
+
+	// The events export's root listener, the same way: any unlocked thread
+	// is already in this namespace. The record label stays "default".
+	if x.eventsExportOn() {
+		go x.listenEventsExport(nsCtx, x.selfNsInode, "default")
 	}
 
 	if x.debugLevel > 10 {

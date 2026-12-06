@@ -4,13 +4,11 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
-	"slices"
 
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_flat_record"
 	msgpack "github.com/vmihailenco/msgpack/v5"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/encoding/prototext"
-	"google.golang.org/protobuf/encoding/protowire"
 )
 
 // Framing note: the text/line formats below terminate their output with a
@@ -29,19 +27,12 @@ func MarshalEnvelopeProtobufList(e *xtcp_flat_record.Envelope) ([]byte, error) {
 // dst and returns the extended slice. Lets a caller reuse a pooled buffer
 // (pass dst[:0]) on a hot path; pass nil for a fresh allocation.
 //
-// Uses vtprotobuf's reflection-free SizeVT/MarshalToSizedBufferVT: write the
-// varint length prefix, grow dst by exactly that many bytes, then marshal the
-// Envelope into the tail in place. The output is identical to the protobuf
-// runtime's length-delimited encoding (the ClickHouse ProtobufList contract).
+// The framing is the generic delimited pair (delimited.go): vtprotobuf's
+// reflection-free SizeVT/MarshalToSizedBufferVT write the varint length
+// prefix, then the Envelope bytes — identical to the protobuf runtime's
+// length-delimited encoding (the ClickHouse ProtobufList contract).
 func AppendEnvelopeProtobufList(dst []byte, e *xtcp_flat_record.Envelope) ([]byte, error) {
-	size := e.SizeVT()
-	dst = protowire.AppendVarint(dst, uint64(size))
-	n := len(dst)
-	dst = slices.Grow(dst, size)[:n+size]
-	if _, err := e.MarshalToSizedBufferVT(dst[n : n+size]); err != nil {
-		return dst[:n], fmt.Errorf("recordfmt: Envelope.MarshalToSizedBufferVT: %w", err)
-	}
-	return dst, nil
+	return AppendDelimited(dst, e)
 }
 
 // MarshalEnvelopeJSON encodes the whole Envelope as one compact JSON object,

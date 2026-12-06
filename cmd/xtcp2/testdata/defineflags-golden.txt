@@ -16,6 +16,11 @@ enrichLocality	false	best-effort: per namespace, dump the local addresses + rout
 enrichNic	false	best-effort: read NIC identity (driver/model/pci/speed/firmware) from sysfs+ethtool once at startup and stamp each uplink's nic_* columns. Non-fatal on read failure. Falls back to ENRICH_NIC env.
 envelopeFlushBytes	0	Safety-net cap on the in-flight protobufList Envelope's UNCOMPRESSED proto size in bytes (franz-go compresses post-flush, so wire size is typically 3-8x smaller). 0 = use daemon default (768 KiB). Whichever cap (bytes/rows) trips first wins.
 envelopeFlushRows	0	Primary cap on the in-flight protobufList Envelope's row count. 0 = use daemon default (10000). Cheap, predictable; pairs with -envelopeFlushBytes as a safety net.
+eventsDest		the events destination for -eventsEnable: a file: path at v1 (the destinations' factories are single-dest, so the export owns its file sink; see docs/netlink/events-export.md). Falls back to EVENTS_DEST env.
+eventsEnable	false	export rtnetlink notifications (link, address, route, neigh, rule) as xtcp_netlink_events rows, one listener per monitored namespace, flushed to -eventsDest on the events flush caps; the record path is untouched. Needs -eventsDest. Falls back to EVENTS_ENABLE env.
+eventsFlushInterval	0s	time between interval flushes of the events envelope; 0 = the measured default (1s — the locality consumer's own chosen latency; see pkg/xtcp/events_export_policy.go). Falls back to EVENTS_FLUSH_INTERVAL env.
+eventsFlushThresholdBytes	0	size cap on the in-flight events envelope, in bytes (measured bodies run 40-1548); 0 = the measured default (64 KiB). Falls back to EVENTS_FLUSH_THRESHOLD_BYTES env.
+eventsFlushThresholdRows	0	row-count cap on the events envelope (the boot flood peak is 56 events per 100ms, so the cap fires first under load); 0 = the measured default (64). Falls back to EVENTS_FLUSH_THRESHOLD_ROWS env.
 frequency	10s	Poll frequency
 goMaxProcs	4	goMaxProcs = https://golang.org/pkg/runtime/#GOMAXPROCS
 grpcListenAddress		gRPC TCP address or Unix socket path. Empty derives TCP from -grpcPort. Falls back to GRPC_LISTEN_ADDRESS env.

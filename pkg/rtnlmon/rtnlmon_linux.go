@@ -24,6 +24,8 @@ const (
 	GroupIPv4Route Group = unix.RTNLGRP_IPV4_ROUTE
 	GroupIPv6Route Group = unix.RTNLGRP_IPV6_ROUTE
 	GroupNeigh     Group = unix.RTNLGRP_NEIGH
+	GroupIPv4Rule  Group = unix.RTNLGRP_IPV4_RULE
+	GroupIPv6Rule  Group = unix.RTNLGRP_IPV6_RULE
 )
 
 // Reason says why a Snapshot was taken.
@@ -76,9 +78,29 @@ type Handler interface {
 	Event(ev any) error
 }
 
+// HandlerHdr is Handler plus the notification's own nlmsghdr. Run detects it
+// once and routes each event through EventHdr instead of Event, handing the
+// handler the header the kernel sent with the message — the type, flags,
+// sequence and pid (an RTM_NEW* notification's seq and pid echo the request
+// that caused it; see docs/netlink/goip-parity-events.md's notifications
+// chapter). Handlers that do not need the header implement Handler alone and
+// are dispatched unchanged. The export path (pkg/xtcp/events_export.go) is
+// the consumer that asked for this: its proto wrapper carries the header
+// fields, and they would vanish at this interface without it.
+type HandlerHdr interface {
+	Handler
+	// EventHdr is Event with the notification's own header. hdr.Type is
+	// what ParseRtnetlinkEvent decoded body with — identical values.
+	EventHdr(hdr xtcpnl.NlMsgHdr, ev any) error
+}
+
 // Options configure Run.
 type Options struct {
-	// Groups to join; at least one, each one of the six Group constants.
+	// Groups to join; at least one, each one of the eight Group constants.
+	// The rule groups deliver RTM_NEW*/DEL RULE notifications but contribute
+	// no dump to the startup snapshot: nothing folds rules today, and a
+	// consumer that wants them live joins the groups and ignores (or no-ops)
+	// the snapshot.
 	Groups []Group
 	// RcvBuf sizes the listening socket's receive buffer; zero keeps the
 	// kernel default. See nlconn.Options.
@@ -105,7 +127,7 @@ const (
 var (
 	// ErrNoGroups is Run's error when Options.Groups is empty.
 	ErrNoGroups = errors.New("rtnlmon: no groups to join")
-	// ErrUnknownGroup is Run's error for a group outside the six.
+	// ErrUnknownGroup is Run's error for a group outside the eight.
 	ErrUnknownGroup = errors.New("rtnlmon: unsupported group")
 )
 
@@ -187,12 +209,19 @@ func run(ctx context.Context, conn eventConn, dump dumpFunc, cfg runConfig, h Ha
 	if err := resync(ctx, dump, cfg.retries, h, ReasonStart); err != nil {
 		return err
 	}
+	var hh HandlerHdr
+	if v, ok := h.(HandlerHdr); ok {
+		hh = v
+	}
 	last := cfg.now()
 	deliver := func(data []byte) error {
 		return xtcpnl.WalkNotifications(data, func(hdr xtcpnl.NlMsgHdr, body []byte) error {
 			ev, err := xtcpnl.ParseRtnetlinkEvent(hdr.Type, body)
 			if err != nil {
 				return fmt.Errorf("rtnlmon: decode nlmsg_type %d: %w", hdr.Type, err)
+			}
+			if hh != nil {
+				return hh.EventHdr(hdr, ev)
 			}
 			return h.Event(ev)
 		})
@@ -268,7 +297,7 @@ func planDumps(groups []Group) ([]dumpReq, error) {
 	}
 	for _, g := range groups {
 		switch g {
-		case GroupLink, GroupIPv4Addr, GroupIPv6Addr, GroupIPv4Route, GroupIPv6Route, GroupNeigh:
+		case GroupLink, GroupIPv4Addr, GroupIPv6Addr, GroupIPv4Route, GroupIPv6Route, GroupNeigh, GroupIPv4Rule, GroupIPv6Rule:
 		default:
 			return nil, fmt.Errorf("%w: %d", ErrUnknownGroup, g)
 		}

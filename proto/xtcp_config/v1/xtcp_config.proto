@@ -1531,6 +1531,48 @@ message XtcpConfig {
 
 	// Physical link monitor; see LinkMonitorConfig.
 	LinkMonitorConfig link_monitor                     = 250;
+
+	// ---- rtnetlink events export (260-264) -------------------------------------
+
+	// Export rtnetlink notifications (link, address, route, neigh, rule) as
+	// xtcp_netlink_events NetlinkEvent rows, one listener per monitored
+	// namespace (docs/netlink/events-export.md). Default false; the record
+	// path is untouched either way.
+	bool events_enable                                = 260;
+
+	// The events destination, a destinations URL. v1 supports file: only:
+	// the registry's factories are single-dest (every one reads the record's
+	// dest at build), so the exporter owns its file sink; the factory
+	// generalization is the ClickHouse tier's measured need.
+	string events_dest                                = 261 [
+		(buf.validate.field).required = false,
+		(buf.validate.field).string = {
+			max_len: 512,
+	}];
+
+	// Time between interval flushes of the events envelope. 0 = the
+	// compile-time default (EventsFlushIntervalCst in
+	// pkg/xtcp/events_export_policy.go; 1s, EXM's measurement — the locality
+	// consumer's own chosen latency).
+	uint32 events_flush_interval_ms                   = 262 [
+		(buf.validate.field).required = false
+	];
+
+	// Row-count cap: the envelope flushes when it holds this many rows.
+	// 0 = the compile-time default (EventsFlushThresholdRowsCst, 64 — the
+	// boot flood peak is 56 events per 100ms, so the cap fires first under
+	// load and the interval carries the lone event).
+	uint32 events_flush_threshold_rows                = 263 [
+		(buf.validate.field).required = false
+	];
+
+	// Size cap on the in-flight envelope's marshalled size, in bytes
+	// (proto.SizeVT of the rows). 0 = the compile-time default
+	// (EventsFlushThresholdBytesCst, 64 KiB — measured bodies run
+	// 40-1548 bytes).
+	uint32 events_flush_threshold_bytes              = 264 [
+		(buf.validate.field).required = false
+	];
 };
 
 message EnabledDeserializers {

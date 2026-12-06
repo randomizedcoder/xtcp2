@@ -1144,6 +1144,11 @@ func TestPrintFlags(t *testing.T) {
 	f.enrichLocality = &b
 	f.localityRefreshInterval = &d
 	f.localityEvents = &b
+	f.eventsEnable = &b
+	f.eventsDest = &s
+	f.eventsFlushInterval = &d
+	f.eventsFlushRows = &n
+	f.eventsFlushBytes = &n
 	f.linkMonitor = &b
 	f.linkMonitorBaselineFile = &s
 	f.linkMonitorSettle = &d
@@ -1212,6 +1217,10 @@ func TestBuildConfig(t *testing.T) {
 	cols := "hostname,tcpInfoRtt"
 	dst := "udp:127.0.0.1:13000"
 	dwf := uint(4)
+	eventsDest := "file:/tmp/xtcp2-events.bin"
+	efi := 900 * time.Millisecond
+	efr := uint(64)
+	efb := uint(65536)
 	topic := "topic1"
 	xp := "x.proto"
 	ksu := "http://sr"
@@ -1341,6 +1350,8 @@ func TestBuildConfig(t *testing.T) {
 		enrichAsn: &iu, asnDbPath: &mar, asnRefreshInterval: &rf,
 		ipmetaBootstrapPath: &ipmetaBootstrap, ipmetaCachePath: &ipmetaCache,
 		enrichLocality: &iu, localityRefreshInterval: &rf, localityEvents: &iu,
+		eventsEnable: &iu, eventsDest: &eventsDest, eventsFlushInterval: &efi,
+		eventsFlushRows: &efr, eventsFlushBytes: &efb,
 		linkMonitor: &iu, linkMonitorBaselineFile: &lmBaseline, linkMonitorSettle: &rf,
 		linkMonitorLearnDeadline: &lmDeadline,
 		linkMonitorResync:        &subc, linkMonitorStatsInterval: &pf, linkMonitorStatsInclude: &lmInclude,
@@ -1402,6 +1413,11 @@ func TestBuildConfig(t *testing.T) {
 		{"ReconcileBeforePoll", c.ReconcileBeforePoll, false},
 		{"IpmetaBootstrapPath", c.IpmetaBootstrapPath, ipmetaBootstrap},
 		{"IpmetaCachePath", c.IpmetaCachePath, ipmetaCache},
+		{"EventsEnable", c.EventsEnable, true},
+		{"EventsDest", c.EventsDest, eventsDest},
+		{"EventsFlushIntervalMs", c.EventsFlushIntervalMs, uint32(900)},
+		{"EventsFlushThresholdRows", c.EventsFlushThresholdRows, uint32(64)},
+		{"EventsFlushThresholdBytes", c.EventsFlushThresholdBytes, uint32(65536)},
 		{"LinkMonitor.Enable", c.LinkMonitor.GetEnable(), true},
 		{"LinkMonitor.BaselineFile", c.LinkMonitor.GetBaselineFile(), lmBaseline},
 		{"LinkMonitor.Settle", c.LinkMonitor.GetSettle().AsDuration(), 3 * time.Minute},
