@@ -693,3 +693,32 @@ nix run .#test-microvm-lifecycle-x86_64-uds-security
 
 These tests cover listener/auth behavior, not a certification of a deployment's
 firewall, certificate lifecycle, host access policy, or physical network topology.
+### UDS path attacks (measured, red-team rt-6-1..3, task 5.9)
+
+- **A non-socket at the socket path is refused at startup** — a symlink (to
+  `/dev/null` **or to a live socket**), a regular file: the daemon Lstats the
+  path without following, exits with `exists and is not a socket`, and never
+  unlinks anything. (13/13, `20261205T181303-4a9a9345b-3515947`.)
+- **The stale-socket unlink removes a LIVE service's socket** when a listener
+  is pointed at another service's path in a shared directory; the victim's
+  process keeps running, orphaned on an unlinked inode, and the daemon
+  answers on the victim's path. `unlinkStale=false` refuses by name instead —
+  but every deploy decides the policy, and there is no liveness probe (#400).
+- **The parent directory is the structural defense.** xtcp2 creates its own
+  socket directories at `0750` and the sockets at `0600`, and **nothing a
+  non-root process can do reaches them** — measured with a same-container
+  process (`docker exec -u 1000`). A world-writable (or shared) parent
+  deletes both guarantees: a non-root user unlinks the socket, binds a fake
+  at the path, and the daemon never notices (its listener is orphaned, not
+  dead). The requirement: dir `0700`, owned by the daemon's user. (10/10,
+  `20261205T201441-4a9a9345b-1022919`.)
+
+### Secret files (measured, red-team rt-6-5, task 5.9)
+
+A group- or world-readable secret file (`raw_token_file` and friends) is
+**refused at startup** — "a secret file must not be accessible by group or
+others (chmod 0400; Kubernetes secret defaultMode: 0400)" — so the 0400
+requirement is enforced, not just documented. The file on the mount is
+still readable by whatever uid owns the host path: the 0400 requirement
+and the read-only, daemon-owned parent dir are the deployment's to honor.
+(10/10, `20261205T221425-4a9a9345b-1938524`.)

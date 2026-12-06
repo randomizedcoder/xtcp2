@@ -13,7 +13,11 @@
 #   packages.redteam-attacker-tools     tar of static xtcp2 client binaries;
 #                                        refuses to build if any binary stops
 #                                        being statically linked (a dynamic ELF
-#                                        would not run on the Ubuntu guests)
+#                                        would not run on the Ubuntu guests);
+#                                        includes the goip_write-tagged goip
+#                                        (rt-6-6 docker-cp's it into the
+#                                        shell-less daemon container — the
+#                                        rt-5-3 busybox pattern)
 #   apps.redteam-rt-<family>-<num>      one per vagrant/scenarios/rt-*.sh
 #   apps.redteam-{destroy,status,lint}  harness lifecycle helpers
 #   checks.redteam-lint                 hermetic shellcheck of vagrant/**.sh —
@@ -45,6 +49,8 @@
   grpcidle, # binaries.grpcidle (static; idle gRPC conns — rt-11-2)
   grpcstorm, # binaries.grpcstorm (static; FlatRecords stream storm/wedge — rt-4-3/4-4/11-3)
   arppoison, # binaries.arppoison (static; gratuitous-ARP L2 blackhole — rt-11-5)
+  goip, # binaries.goip (static, goip_write-tagged — rt-6-6 runs the write
+        # verbs in the daemon's container: request files only, never applies)
   oci-xtcp2, # containers.oci-xtcp2: streamLayeredImage script
   oci-xtcp2-tcp-stress, # containers.oci-xtcp2-tcp-stress, same form
 }:
@@ -77,6 +83,7 @@ let
       grpcidle
       grpcstorm
       arppoison
+      goip
       ;
     busybox = pkgs.pkgsStatic.busybox; # static musl build; argv[0] must be busybox
   };
@@ -265,6 +272,12 @@ in
               redteam-rt-11-10
               redteam-rt-11-11
               redteam-rt-11-12
+              redteam-rt-6-1
+              redteam-rt-6-2
+              redteam-rt-6-3
+              redteam-rt-6-4
+              redteam-rt-6-5
+              redteam-rt-6-6
             )
             failed=0
             for s in "''${scenarios[@]}"; do
