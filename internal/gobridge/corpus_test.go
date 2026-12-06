@@ -22,9 +22,10 @@ var corpusRows = map[string]int{"bridge": 113, "bridgex": 63, "bridgefdb": 94, "
 
 // writeCorpora are the write corpora, which only the gobridge_write build
 // replays (the default build refuses every write, TestGobridgeWriteCorpusRefused),
-// by directory and row count: 26C's link set and mst set (V116) and 27C's
-// vlan add, del, set and global set (V121, and 27W's three B106 rows, V123).
-var writeCorpora = map[string]int{"brlinkwrite": 141, "brvlanwrite": 230}
+// by directory and row count: 26C's link set and mst set (V116), 27C's
+// vlan add, del, set and global set (V121, and 27W's three B106 rows, V123),
+// and 28C's vni add and del (V127).
+var writeCorpora = map[string]int{"brlinkwrite": 141, "brvlanwrite": 230, "brvniwrite": 107}
 
 // writeCorpusBases is every kernel's directory of each write corpus.
 func writeCorpusBases(t *testing.T) map[string][]string {
@@ -66,6 +67,9 @@ func writeRefusal(first string) (string, bool) {
 		what = "vlan " + f[1]
 	case f[0] == "vlan" && matches(f[1], "set"):
 		what = "vlan set"
+	case f[0] == "vni" && (f[1] == "add" || f[1] == "del" || f[1] == "delete"):
+		// do_vni matches add, del and delete exactly (B21), no prefixes.
+		what = "vni " + f[1]
 	default:
 		return "", false
 	}

@@ -34,6 +34,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -432,8 +433,12 @@ func (r *runner) showArgs(args []string, vid *int32) (dev string, err error) {
 	return dev, nil
 }
 
-// atoi is C atoi: optional space and sign, digits, the rest ignored; it
-// wraps as the int conversion does (B5).
+// atoi is C atoi, (int)strtol(s, NULL, 10): optional space and sign, base-10
+// digits, the rest ignored. strtol clamps the magnitude to LONG_MAX/LONG_MIN
+// before the int cast truncates (B5, B107): "4294967295" is -1 and
+// "99999999999999999999" is also -1 (LONG_MAX's low 32 bits), where a bare
+// uint32 wrap would differ (K52). strtoMag gives the digits and its own
+// 64-bit overflow; this applies strtol's signed-long clamp, then Low32.
 func atoi(s string) int32 {
 	s = strings.TrimLeft(s, " \t\n\v\f\r")
 	neg := false
@@ -441,17 +446,30 @@ func atoi(s string) int32 {
 		neg = s[0] == '-'
 		s = s[1:]
 	}
-	var v uint32
+	var mag uint64
+	over := false
 	for _, c := range []byte(s) {
 		if c < '0' || c > '9' {
 			break
 		}
-		v = v*10 + uint32(c-'0')
+		d := uint64(c - '0')
+		if mag > (math.MaxUint64-d)/10 {
+			over = true
+		}
+		mag = mag*10 + d
 	}
-	if neg {
-		v = -v
+	var l int64
+	switch {
+	case over || (!neg && mag > math.MaxInt64):
+		l = math.MaxInt64
+	case neg && mag >= uint64(math.MaxInt64)+1:
+		l = math.MinInt64
+	case neg:
+		l = -int64(mag)
+	default:
+		l = int64(mag)
 	}
-	return cint.Int(v)
+	return cint.Int(cint.Low32(uint64(l)))
 }
 
 // resolveFilter is the shows' ll_name_to_index and nodev.
