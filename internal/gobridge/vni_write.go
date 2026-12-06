@@ -138,7 +138,8 @@ func (r *runner) vniModify(word string, args []string) error {
 // range, atoi into a __u32 (END only when non-zero), and the group in every
 // nest, under GROUP/GROUP6 or, for an AF_UNSPEC address, type 0 (B111). It
 // mirrors libnetlink's two bounds (B110): a child past 1024 prints the bound
-// line and is dropped, and a nest header past 1048 overflows the request —
+// line and is dropped, each child tried on its own, so a 4-byte type-0 group
+// can follow a refused START; a nest header past 1048 overflows the request —
 // overflow is true, and the entry is not laid out.
 func (r *runner) parseVniFilter(vniList string, group vniAddr, haveGroup bool) (m *xtcpnl.BrVniModify, overflow bool) {
 	groupType := uint16(unix.AF_UNSPEC) // 0 for a non-inet address (B111)
@@ -171,14 +172,15 @@ func (r *runner) parseVniFilter(vniList string, group vniAddr, haveGroup bool) (
 			continue
 		}
 		length += rtaSpace(0) // the nest header
-		e := xtcpnl.BrVniEntry{Empty: true}
+		// Each child is tried on its own against 1024 (vni.c:70-74), so a
+		// refused START still leaves END and the group their own try.
+		e := xtcpnl.BrVniEntry{Start: start}
 		if length+rtaSpace(4) > vniChildMaxCst { // START
 			r.errf(vniBoundMsg, vniChildMaxCst)
-			m.Entries = append(m.Entries, e)
-			continue
+			e.NoStart = true
+		} else {
+			length += rtaSpace(4)
 		}
-		e.Start, e.Empty = start, false
-		length += rtaSpace(4)
 		if end != 0 { // END only when non-zero (B108)
 			if length+rtaSpace(4) > vniChildMaxCst {
 				r.errf(vniBoundMsg, vniChildMaxCst)

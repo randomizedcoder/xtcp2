@@ -57,20 +57,23 @@ func TestBrVniWriteEncode(t *testing.T) {
 			{Start: 0xffffffff, End: 0xffffffff, HasEnd: true}}}, unix.RTM_DELTUNNEL,
 			want{length: 16 + 8 + 20, entries: 1, first: []vniAttr{
 				{VxlanVnifilterEntryStart, le32(0xffffffff)}, {VxlanVnifilterEntryEnd, le32(0xffffffff)}}}},
-		{"boundary: 83 full entries and an empty one (B110)", BrVniModify{Entries: append(full(83), BrVniEntry{Empty: true})},
+		{"boundary: 83 full entries and an empty one (B110)", BrVniModify{Entries: append(full(83), BrVniEntry{NoStart: true})},
 			unix.RTM_NEWTUNNEL, want{length: 24 + 83*12 + 4, entries: 84, first: []vniAttr{{VxlanVnifilterEntryStart, le32(100)}}}},
 		{"boundary: seven empty nests fill 1048 bytes exactly (B110)", BrVniModify{Entries: append(full(83),
-			BrVniEntry{Empty: true}, BrVniEntry{Empty: true}, BrVniEntry{Empty: true}, BrVniEntry{Empty: true},
-			BrVniEntry{Empty: true}, BrVniEntry{Empty: true}, BrVniEntry{Empty: true})},
+			BrVniEntry{NoStart: true}, BrVniEntry{NoStart: true}, BrVniEntry{NoStart: true}, BrVniEntry{NoStart: true},
+			BrVniEntry{NoStart: true}, BrVniEntry{NoStart: true}, BrVniEntry{NoStart: true})},
 			unix.RTM_NEWTUNNEL, want{length: 1048, entries: 90, first: []vniAttr{{VxlanVnifilterEntryStart, le32(100)}}}},
 		{"boundary: one more nest is past the buffer", BrVniModify{Entries: append(full(83),
-			BrVniEntry{Empty: true}, BrVniEntry{Empty: true}, BrVniEntry{Empty: true}, BrVniEntry{Empty: true},
-			BrVniEntry{Empty: true}, BrVniEntry{Empty: true}, BrVniEntry{Empty: true}, BrVniEntry{Empty: true})},
+			BrVniEntry{NoStart: true}, BrVniEntry{NoStart: true}, BrVniEntry{NoStart: true}, BrVniEntry{NoStart: true},
+			BrVniEntry{NoStart: true}, BrVniEntry{NoStart: true}, BrVniEntry{NoStart: true}, BrVniEntry{NoStart: true})},
 			unix.RTM_NEWTUNNEL, want{err: ErrAttrNoSpace}},
 		{"corner: type 0 with no payload (B111)", BrVniModify{Entries: []BrVniEntry{{Start: 10, HasGroup: true}}},
 			unix.RTM_NEWTUNNEL, want{length: 16 + 8 + 16, entries: 1, first: []vniAttr{{VxlanVnifilterEntryStart, le32(10)}, {0, []byte{}}}}},
-		{"corner: an empty entry alone", BrVniModify{Entries: []BrVniEntry{{Start: 10, Empty: true}}}, unix.RTM_NEWTUNNEL,
+		{"corner: a refused START is not laid out", BrVniModify{Entries: []BrVniEntry{{Start: 10, NoStart: true}}}, unix.RTM_NEWTUNNEL,
 			want{length: 28, entries: 1, first: []vniAttr{}}},
+		{"corner: a refused START keeps a type-0 group that fits (B110)", BrVniModify{Entries: []BrVniEntry{
+			{Start: 10, NoStart: true, HasGroup: true}}}, unix.RTM_NEWTUNNEL,
+			want{length: 24 + 8, entries: 1, first: []vniAttr{{0, []byte{}}}}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -185,13 +188,11 @@ func brVniModifyFromRequest(t testing.TB, req []byte) BrVniModify {
 	// WalkRTAttrsRaw keeps every child in wire order, which ParseAttrTable's
 	// last-wins map would lose; the builder lays them out in that order.
 	for _, raw := range vniNestsRaw(t, req[NlMsgHdrSizeCst+TunnelMsgSizeCst:]) {
-		var e BrVniEntry
-		children := 0
+		e := BrVniEntry{NoStart: true}
 		if werr := WalkRTAttrsRaw(raw, func(typ uint16, v []byte) {
-			children++
 			switch typ {
 			case VxlanVnifilterEntryStart:
-				e.Start = binary.LittleEndian.Uint32(v)
+				e.Start, e.NoStart = binary.LittleEndian.Uint32(v), false
 			case VxlanVnifilterEntryEnd:
 				e.End, e.HasEnd = binary.LittleEndian.Uint32(v), true
 			default: // GROUP, GROUP6, or the type-0 attribute (B111)
@@ -200,7 +201,6 @@ func brVniModifyFromRequest(t testing.TB, req []byte) BrVniModify {
 		}); werr != nil {
 			t.Fatalf("nest: %v", werr)
 		}
-		e.Empty = children == 0
 		m.Entries = append(m.Entries, e)
 	}
 	return m
@@ -224,7 +224,7 @@ func vniNestsRaw(t testing.TB, body []byte) [][]byte {
 func brVniSpan(m BrVniModify) []uint32 {
 	var out []uint32
 	for _, e := range m.Entries {
-		if e.Empty {
+		if e.NoStart {
 			continue
 		}
 		end := e.Start

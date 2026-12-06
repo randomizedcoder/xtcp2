@@ -461,10 +461,10 @@ func atoi(s string) int32 {
 	}
 	var l int64
 	switch {
-	case over || (!neg && mag > math.MaxInt64):
-		l = math.MaxInt64
-	case neg && mag >= uint64(math.MaxInt64)+1:
+	case neg && (over || mag > math.MaxInt64): // strtol's LONG_MIN: (int) 0
 		l = math.MinInt64
+	case over || mag > math.MaxInt64: // LONG_MAX: (int) -1
+		l = math.MaxInt64
 	case neg:
 		l = -int64(mag)
 	default:

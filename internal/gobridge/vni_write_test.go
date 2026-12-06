@@ -156,6 +156,8 @@ func TestGobridgeVniModify(t *testing.T) {
 		{"boundary: 20-10 is sent reversed", "vni add dev vx0 vni 20-10", ok, add("s20,e10")},
 		{"boundary: 10-20-30 is 10-20", "vni add dev vx0 vni 10-20-30", ok, add("s10,e20")},
 		{"boundary: -5 is 0-5", "vni add dev vx0 vni -5", ok, add("s0,e5")},
+		{"boundary: a negative overflow END is LONG_MIN, (int) 0, so not sent", "vni add dev vx0 vni 10--99999999999999999999", ok, add("s10")},
+		{"boundary: a positive overflow END clamps to 0xffffffff", "vni add dev vx0 vni 10-99999999999999999999", ok, add("s10,e4294967295")},
 		// Corner.
 		{"corner: remote any is a type-0 attribute (B111)", "vni add dev vx0 vni 10 remote any", ok, add("s10,g0:")},
 		{"corner: remote 0.0.0.0 sends GROUP 0.0.0.0", "vni add dev vx0 vni 10 remote 0.0.0.0", ok, add("s10,g3:00000000")},
@@ -206,24 +208,32 @@ func TestGobridgeVniBound(t *testing.T) {
 	tests := []struct {
 		description string
 		n           int
+		suffix      string // words after the vni list
 		replies     []Reply
 		wantRC      int
 		wantStderr  string
 		wantNests   int
-		wantFull    int // nests with a START
+		wantFull    int    // nests with a START
+		wantLast    string // the last nest's children, as vniWriteSent renders them
 	}{
-		{"boundary: 83 items all fit", 83, []Reply{vniCache(), ack()}, 0, "", 83, 83},
-		{"boundary: 84 items drop one child", 84, []Reply{vniCache(), rep(doneErrAck(unix.EINVAL, "vni start nor end found in vni entry"))},
-			255, bound1024 + noVni, 84, 83},
-		{"boundary: 90 items drop seven", 90, []Reply{vniCache(), rep(doneErrAck(unix.EINVAL, "vni start nor end found in vni entry"))},
-			255, strings.Repeat(bound1024, 7) + noVni, 90, 83},
-		{"corner: 91 items overflow req and abort (rc 134)", 91,
+		{"boundary: 83 items all fit", 83, "", []Reply{vniCache(), ack()}, 0, "", 83, 83, "s182"},
+		{"boundary: 84 items drop one child", 84, "", []Reply{vniCache(), rep(doneErrAck(unix.EINVAL, "vni start nor end found in vni entry"))},
+			255, bound1024 + noVni, 84, 83, ""},
+		{"boundary: 90 items drop seven", 90, "", []Reply{vniCache(), rep(doneErrAck(unix.EINVAL, "vni start nor end found in vni entry"))},
+			255, strings.Repeat(bound1024, 7) + noVni, 90, 83, ""},
+		{"corner: 91 items overflow req and abort (rc 134)", 91, "",
 			[]Reply{vniCache(), rep(doneErrAck(unix.EINVAL, "vni start nor end found in vni entry"))},
-			134, strings.Repeat(bound1024, 7) + bound1048 + bound1024 + noVni + "*** stack smashing detected ***: terminated\n", 90, 83},
+			134, strings.Repeat(bound1024, 7) + bound1048 + bound1024 + noVni + "*** stack smashing detected ***: terminated\n", 90, 83, ""},
+		{"boundary: 62 items with remote any all fit (16 bytes a nest)", 62, " remote any", []Reply{vniCache(), ack()},
+			0, "", 62, 62, "s161,g0:"},
+		{"corner: at 63 START is refused but the 4-byte type-0 group still fits (1024 bytes)", 63, " remote any",
+			[]Reply{vniCache(), ack()}, 0, bound1024, 63, 62, "g0:"},
+		{"corner: at 64 START and the group are each refused, each with its line (63's START too)", 64, " remote any",
+			[]Reply{vniCache(), ack()}, 0, strings.Repeat(bound1024, 3), 64, 62, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			got := runVniWrite(t, "vni add dev vx0 vni "+vniList(100, tc.n), tc.replies, "")
+			got := runVniWrite(t, "vni add dev vx0 vni "+vniList(100, tc.n)+tc.suffix, tc.replies, "")
 			if got.rc != tc.wantRC {
 				t.Errorf("rc %d, want %d", got.rc, tc.wantRC)
 			}
@@ -242,6 +252,10 @@ func TestGobridgeVniBound(t *testing.T) {
 			}
 			if nests != tc.wantNests || full != tc.wantFull {
 				t.Errorf("%d nests (%d full), want %d (%d full): %q", nests, full, tc.wantNests, tc.wantFull, got.sent.body)
+			}
+			all := strings.Split(got.sent.body, "|")
+			if last := all[len(all)-1]; last != tc.wantLast {
+				t.Errorf("last nest %q, want %q", last, tc.wantLast)
 			}
 		})
 	}

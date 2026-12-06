@@ -600,6 +600,11 @@ number).
 | B112 | utils.c:738-746 | C8, C16 | a bad address exits 1 (`Error: any valid address is expected rather than "foo".`), a third rc beside 255 and -1, and it ends a `-force` batch. `get_addr_ipv4`'s inet_aton forms are taken: `remote 10.2` is 10.2.0.0, and `remote 010.0.0.1` is 8.0.0.1 | ng-035–ng-040, ng-049, ec-048, ec-049 | confirmed | copied (28W) |
 | B113 | vni.c:98-147 | C9, C10 | a bad address exits before the required check (`vni add group foo`, rc 1). Unknown words are skipped (`grup 239.1.1.1`, `h`). A second `vni`, or `group`/`remote` twice, is duparg (`vni`, `destination`). A second `dev` is not: the last one wins. The group goes into every nest, and `help` anywhere prints usage | ng-037, ec-045, ec-050, ng-041, ng-042, ng-043, ec-051, ec-007, ng-044, ng-045 | confirmed | copied (28W) |
 
+**Extended (PR #408 review), B107:** a negative overflow is `strtol`'s `LONG_MIN`, which `(int)` truncates to 0.
+So `vni 10--99999999999999999999` sends START 10 and no END (bridge 7.2.0 on the host: a 36-byte request, rc 0).
+A positive overflow is `LONG_MAX`, which truncates to −1 (0xffffffff). gobridge's `atoi` clamped every overflow to
+`LONG_MAX`, so it sent END 4294967295 here. It now keeps the sign (V131).
+
 **Batches:** the required check's `return -1` lets `-force` carry on. The second line is sent and acked, then
 `Command failed b.txt:1` and rc 1 (ng-048). duparg's exit 255 ends the batch (ng-050), and so does get_addr's exit 1
 (ng-049).
@@ -650,6 +655,13 @@ number).
   acked. gobridge does this deterministically, where `bridge` itself is nondeterministic (above): the request bytes
   are the point, and those match every run. `TestGobridgeVniBound`'s 83/84/90/91-item rows and the `ng-023`–`ng-025`
   corpus rows pin it.
+- **Extended (PR #408 review):** each child is tried on its own against 1024, so a refused START does not end
+  the nest. A 4-byte type-0 attribute (`remote any`, B111) still fits where an 8-byte START does not. On the host
+  (`bridge` 7.2.0, `unshare -rn`, strace), 63 items with `remote any` print one `bound of 1024` line. The request is
+  1024 bytes, and its last nest (`08000180 04000000`) is the type-0 group alone. At 64 items, START and the group
+  each print a line, three lines in all, and the request is 1028 bytes with an empty last nest. gobridge had
+  skipped the group once START was refused, which sent 1020 bytes at 63 items. It now matches both byte for byte
+  (V131).
 - **At HEAD:** present (`d7e038f9`: vni.c and libnetlink.c unchanged). The upstream check is in 28B.
 - **Fix sketch:** pass one bound (`sizeof(req)`) to the nest and its children, and fail the command when
   `addattr_nest` or a child fails. `addattr_nest` returning `NLMSG_TAIL` on failure invites this in every caller.
