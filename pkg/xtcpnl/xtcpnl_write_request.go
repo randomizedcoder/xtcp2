@@ -4,8 +4,9 @@
 // the route and rule builders, for internal/goip/actuate; link, address, nsid,
 // genl and xfrm writes stay goip_write-only (FP-8b). gotc_write builds it for
 // gotc's qdisc and class writes (xtcpnl_tc_write.go). gobridge_write builds it
-// for gobridge's link set and mst set, and from increment 27 its vlan add,
-// del, set and global set (xtcpnl_bridge_write.go).
+// for gobridge's link set and mst set, from increment 27 its vlan add, del,
+// set and global set, and from increment 28 its vni add and del
+// (xtcpnl_bridge_write.go).
 
 package xtcpnl
 

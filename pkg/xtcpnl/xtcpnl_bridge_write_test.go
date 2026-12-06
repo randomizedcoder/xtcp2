@@ -389,6 +389,10 @@ func TestBridgeWriteAdmittedBuild(t *testing.T) {
 		{"positive: vlan add's RTM_SETLINK", unix.RTM_SETLINK, 16, want{32, unix.NLM_F_REQUEST | unix.NLM_F_ACK, nil}},
 		{"negative: RTM_DELVLAN is refused at the gate", unix.RTM_DELVLAN, 8, want{0, 0, ErrNotAnAdmittedWrite}},
 		{"corner: a 4-byte header for RTM_NEWVLAN is refused", unix.RTM_NEWVLAN, 4, want{0, 0, ErrBadFamilyHdr}},
+		{"boundary: a bare tunnel_msg is a 24-byte REQUEST|ACK", unix.RTM_NEWTUNNEL, 8, want{24, unix.NLM_F_REQUEST | unix.NLM_F_ACK, nil}},
+		{"positive: vni del's RTM_DELTUNNEL", unix.RTM_DELTUNNEL, 8, want{24, unix.NLM_F_REQUEST | unix.NLM_F_ACK, nil}},
+		{"negative: RTM_GETTUNNEL is refused at the gate", unix.RTM_GETTUNNEL, 8, want{0, 0, ErrNotAnAdmittedWrite}},
+		{"corner: a 4-byte header for RTM_DELTUNNEL is refused", unix.RTM_DELTUNNEL, 4, want{0, 0, ErrBadFamilyHdr}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

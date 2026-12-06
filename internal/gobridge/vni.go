@@ -25,7 +25,7 @@ func (r *runner) doVni(args []string) error {
 	}
 	switch w := args[0]; {
 	case w == "add", w == "delete", w == "del":
-		return r.refuse("vni " + w)(nil)
+		return r.vniModify(w, args[1:])
 	case showWords(w, true):
 		return r.vniShow(args[1:])
 	case w == helpWord:

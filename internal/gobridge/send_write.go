@@ -1,8 +1,9 @@
 //go:build gobridge_write
 
 // gobridge_write builds gobridge's writes: link set and mst set (increment
-// 26), and the vlan writes (increment 27). Without the tag gobridge refuses
-// every write (write_off.go), as it did before increment 26.
+// 26), the vlan writes (increment 27) and the vni writes (increment 28).
+// Without the tag gobridge refuses every write (write_off.go), as it did
+// before increment 26.
 
 package gobridge
 

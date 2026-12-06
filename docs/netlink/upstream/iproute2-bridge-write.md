@@ -17,6 +17,8 @@
   own, in [kernel-bridge-dellink-drops-extack.md](kernel-bridge-dellink-drops-extack.md),
   [kernel-bridge-vlan-del-missing-acked.md](kernel-bridge-vlan-del-missing-acked.md) and
   [kernel-bridge-vlan-interval-readback-overflow.md](kernel-bridge-vlan-interval-readback-overflow.md).
+- **Increment 28 (vni writes), in progress:** B107–B113 and K45–K51, predicted from source in
+  [their own section](#increment-28-vni-add-del).
 - **Source:**
   - Line numbers are iproute2 **v7.2.0** (`880505966c17`, 2026-08-17): `bridge/link.c` (`brlink_modify`, 332-639;
     `parse_stp_state`, 82-95; `do_link`, 688-708), `bridge/mst.c` (`mst_set`, 164-242; `do_mst`, 244-263) and
@@ -53,6 +55,7 @@
 - [K18–K28. Kernel notes](#k18k28-kernel-notes)
 - [Bug-class candidates](#bug-class-candidates)
 - [Increment 27: vlan add, del, set, global set](#increment-27-vlan-add-del-set-global-set)
+- [Increment 28: vni add, del](#increment-28-vni-add-del)
 
 ## HEAD check
 
@@ -555,3 +558,57 @@ For the user's review; [bug-classes.md](bug-classes.md) is untouched.
   the only guard.
 - **An attribute builder's failure printed and ignored** (B106): the request goes out without the attribute, rc 0;
   the C11 class with a C8 exit status.
+
+## Increment 28: vni add, del
+
+**Status (2026-12-06, 28X): predicted from source; nothing captured yet.** 28X (V126) read `vni_modify` and the
+kernel's vnifilter path and predicted B107–B113 and K45–K51. Every outcome below is a prediction until a
+`ws/brvniwrite` row (28C) pins it. Each lead will then be marked confirmed, corrected or dropped.
+
+- **Source:** iproute2 **v7.2.0** `bridge/vni.c`: `parse_vni_filter` (45-80), `vni_modify` (82-147), usage
+  (33-37) and `do_vni` (386-411). Also `lib/libnetlink.c`'s `addattr_l`/`addattr_nest`/`addattr_nest_end`
+  (1374-1421) and `lib/utils.c`'s `get_addr` (738-746). The local clone's `main`, `d7e038f9`, has `bridge/vni.c`
+  and `lib/libnetlink.c` unchanged from v7.2.0. Linux v7.4-rc4 (`b6a9fa34ce41`) `drivers/net/vxlan/vxlan_vnifilter.c`.
+- **Requests:** `add` sends RTM_NEWTUNNEL, and `del` or `delete` sends RTM_DELTUNNEL. The header is a `tunnel_msg`
+  (8 bytes: PF_BRIDGE, two reserved fields, ifindex). After it comes one `VXLAN_VNIFILTER_ENTRY|NLA_F_NESTED` per
+  comma item, each holding `ENTRY_START` (u32), `ENTRY_END` (u32, only when non-zero) and `ENTRY_GROUP` (4 bytes) or
+  `ENTRY_GROUP6` (16 bytes). The flags are REQUEST, and rtnl_talk adds ACK.
+- **Notation:** **A** is `vni add` and **D** is `vni del`. Exit codes are as at the top of this doc. `get_addr`'s
+  failure exits 1, and the required check's `return -1` gives 255 but lets `-force` carry on.
+
+### Summary (increment 28, predicted)
+
+| Lead | Where (v7.2.0) | Class | What (predicted) | Pinned by | Status | gobridge |
+|---|---|---|---|---|---|---|
+| B107 | vni.c:57-66 | C9 | `vni` is `atoi` into `__u32` with no client check. `vni abc` and `vni 0` send START 0, which the kernel refuses (`vni start nor end found in vni entry`). `vni 16777216` is sent and accepted (K45). `vni 4294967296` sends 0, `vni 10abc` sends 10, and `vni -5` sends START 0 END 5 | — | predicted | — |
+| B108 | vni.c:57-72 | C9, C11 | END is sent only when non-zero: `vni 10-0` and `vni 10-` send 10 alone. `vni 20-10` is sent reversed (K46), and `vni 10-20-30` sends 10–20 | — | predicted | — |
+| B109 | vni.c:45-77, 33-37; bridge.8 | C9, C10 | the comma list is undocumented: `vni 10,20-22,30` sends three nests, and `vni ,` sends none (`No vnis found to process`). The man page heads `del` as "delete a new vni filter entry" | — | predicted | — |
+| B110 | vni.c:68-75; libnetlink.c:1374-1421 | C8, C11 | the nest is bounded by `sizeof(req)` (1048) but its children by 1024. Items 84–89 print `addattr_l ERROR: message exceeded bound of 1024` and go out as empty nests (K47 partial apply). From item 90, `addattr_nest_end` writes a zero `rta_len` 2 bytes past `req` on the stack, before the device lookup | — | predicted | — |
+| B111 | vni.c:51-54, 108-121 | C9, C11 | `group` and `remote` send the same attribute. `remote 239.1.1.1` is accepted. `remote any` sends an attribute of type 0 (`Unknown attribute type`). `group any` gives `invalid group address` | — | predicted | — |
+| B112 | utils.c:738-746 | C8, C16 | `remote foo` exits 1 (`Error: any valid address is expected rather than "foo".`), a third rc and batch behaviour beside 255 and -1 | — | predicted | — |
+| B113 | vni.c:98-147 | C9, C10 | a bad address exits before the required check. Unknown words are skipped. A second `vni` or `group` then `remote` is duparg (`vni`, `destination`), and the group goes into every nest | — | predicted | — |
+
+**Extended, not new (predicted):**
+
+- **B89** gains a sixth device text, `Cannot find vxlan device "X"`. The type is never checked, so `dev d1` (a
+  dummy) is sent and the kernel refuses it (K50).
+- **B21 and B88:** `vni a` and `vni sh` are unknown commands (exact match), and `vni delete` is `del`.
+
+### K45–K51. Kernel notes (increment 28, predicted)
+
+`vxlan_vnifilter.c` unless stated.
+
+- **K45 (:942-1000; vxlan_core.c:3595):** a VNI ≥ 2^24 is accepted. The vnifilter path never checks `VXLAN_N_VID`,
+  which `IFLA_VXLAN_ID` does. A wide range runs `vxlan_vni_add` once per vni under RTNL. That part is source only,
+  and no row sends a wide range.
+- **K46 (:959-970, 912-922):** a reversed range is acked and changes nothing. `0-5` adds VNI 0, while START 0 alone
+  is refused.
+- **K47 (:1076-1081, 920-937):** a list or range stops at the first error and leaves the earlier vnis applied:
+  EEXIST `VNI in use` on add, ENOENT on delete. Contrast K30: the bridge acks a delete of a missing vid.
+- **K48 (:820-832, 571-640):** re-adding an existing vni with no group clears its group.
+- **K49 (:985-991):** the multicast check runs for delete too: `D vni 10 group 239.1.1.1` with no lower device
+  answers EINVAL `Local interface required for multicast remote group`.
+- **K50 (:1050-1074; lib/nlattr.c:625):** the refusals. A vxlan without `vnifilter` gets bare EOPNOTSUPP, and a
+  non-vxlan gets `vxlan: The device is not a vxlan device`. No entries gets `No vnis found to process`, and a type-0
+  attribute gets `Unknown attribute type`.
+- **K51 (:521-564, 581-618):** a unicast `remote` installs a default fdb entry for the vni, and delete removes it.

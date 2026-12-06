@@ -84,9 +84,9 @@ func TestGobridgeLiveTalkRefusesWrites(t *testing.T) {
 	}
 }
 
-// TestGobridgeWriteRefusedUntagged is the default build: link set, mst set
-// and the vlan writes are refused by name after ll_init_map's one dump, as
-// before increment 26.
+// TestGobridgeWriteRefusedUntagged is the default build: link set, mst set,
+// the vlan writes and the vni writes are refused by name after ll_init_map's
+// one dump, as before increment 26.
 func TestGobridgeWriteRefusedUntagged(t *testing.T) {
 	if writesBuilt {
 		t.Skip("gobridge_write lays out the writes")
@@ -120,6 +120,15 @@ func TestGobridgeWriteRefusedUntagged(t *testing.T) {
 		{"boundary: vlan se is set", "vlan se dev d1 vid 10", want{vlanSet, 255, 1, false}},
 		{"corner: mst s is set, matched before show (B88)", "mst s dev d1 msti 5 state 3", want{mstSet, 255, 1, false}},
 		{"corner: vlan global se is not set: vlan usage (B21)", "vlan global se dev br0 vid 10", want{"", 255, 1, false}},
+		{"positive: vni add is refused by name", "vni add dev vx0 vni 10", want{"gobridge: not implemented: bridge vni add\n", 255, 1, false}},
+		{"positive: vni del", "vni del dev vx0 vni 10", want{"gobridge: not implemented: bridge vni del\n", 255, 1, false}},
+		{"positive: vni delete, del's synonym, is echoed as typed", "vni delete dev vx0 vni 10", want{"gobridge: not implemented: bridge vni delete\n", 255, 1, false}},
+		// The fake's second reply is a link dump, which vni show reports
+		// line by line, as bridge does: the show path ran and sent its dump.
+		{"negative: vni show still works", "vni show", want{strings.Repeat("Unknown vni tunnel rtm msg: 00000028 00000010 00000002\n", 3) +
+			"Unknown vni tunnel rtm msg: 0000002c 00000010 00000002\n", 0, 2, true}},
+		{"boundary: vni a is no prefix of add (strcmp)", "vni a dev vx0 vni 10", want{"Command \"a\" is unknown, try \"bridge vni help\".\n", 255, 1, false}},
+		{"corner: vni help is vni usage", "vni help", want{"", 255, 1, false}},
 		{"corner: -force -batch, a refusal ends the batch", "-force -batch -", want{mstSet, 255, 1, false}},
 	}
 	for _, tc := range tests {
@@ -130,8 +139,8 @@ func TestGobridgeWriteRefusedUntagged(t *testing.T) {
 			cfg := config{src: src, stdin: strings.NewReader("mst set dev d1 msti 5 state 3\nlink show\n")}
 			rc := run(cfg, strings.Fields(tc.args), &out, &errb)
 			got := want{errb.String(), rc, len(src.reqs), out.Len() != 0}
-			if strings.HasPrefix(got.stderr, "Usage: bridge vlan") {
-				got.stderr = "" // the usage text is vlan's own test's
+			if strings.HasPrefix(got.stderr, "Usage: bridge vlan") || strings.HasPrefix(got.stderr, "Usage: bridge vni") {
+				got.stderr = "" // the usage text is vlan's and vni's own tests'
 			}
 			if got != tc.expected {
 				t.Errorf("bridge %s\n got  %#v stdout %q\n want %#v", tc.args, got, out.String(), tc.expected)
