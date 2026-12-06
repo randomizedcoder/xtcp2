@@ -1,0 +1,3 @@
+00:00:00:00:00:00 dst 10.0.0.40 vni 40 src_vni 40 via d9 self permanent
+00:00:00:00:00:00 dst 10.0.0.41 vni 40 src_vni 40 via d9 self permanent
+00:00:00:00:00:00 dst 239.1.1.30 vni 30 src_vni 30 via d9 self permanent

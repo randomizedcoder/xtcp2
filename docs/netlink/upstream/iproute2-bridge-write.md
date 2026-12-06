@@ -17,8 +17,9 @@
   own, in [kernel-bridge-dellink-drops-extack.md](kernel-bridge-dellink-drops-extack.md),
   [kernel-bridge-vlan-del-missing-acked.md](kernel-bridge-vlan-del-missing-acked.md) and
   [kernel-bridge-vlan-interval-readback-overflow.md](kernel-bridge-vlan-interval-readback-overflow.md).
-- **Increment 28 (vni writes), in progress:** B107–B113 and K45–K51, predicted from source in
-  [their own section](#increment-28-vni-add-del).
+- **Increment 28 (vni writes), in progress:** B107–B113 and K45–K53, settled against 107 `ws/brvniwrite` rows
+  (28C, V127) in [their own section](#increment-28-vni-add-del). B110 is a stack overflow in `vni_modify` (rc 134);
+  K52 (a kernel range loop over a wire u32) is source only; K53 is a 7.3.1 fdb duplicate fixed by `b0e75977c688`.
 - **Source:**
   - Line numbers are iproute2 **v7.2.0** (`880505966c17`, 2026-08-17): `bridge/link.c` (`brlink_modify`, 332-639;
     `parse_stp_state`, 82-95; `do_link`, 688-708), `bridge/mst.c` (`mst_set`, 164-242; `do_mst`, 244-263) and
@@ -561,54 +562,140 @@ For the user's review; [bug-classes.md](bug-classes.md) is untouched.
 
 ## Increment 28: vni add, del
 
-**Status (2026-12-06, 28X): predicted from source; nothing captured yet.** 28X (V126) read `vni_modify` and the
-kernel's vnifilter path and predicted B107–B113 and K45–K51. Every outcome below is a prediction until a
-`ws/brvniwrite` row (28C) pins it. Each lead will then be marked confirmed, corrected or dropped.
+**Status (2026-12-06, 28C): settled against the corpus.** 28X (V126) predicted B107–B113 and K45–K51 from source.
+28C (V127) captured 107 `ws/brvniwrite` rows twice on one boot (kernel 7.3.1, `bridge` 7.2.0). The two batches were
+identical in rc, stderr, stdout and readbacks on 107 of 107, and in every request and errno with seq and pid masked.
+**B107–B109 and B111–B113 are confirmed.** **B110 is corrected:** the overflow starts at item 91, not 90, and it
+crashes `bridge` (a stack-protector abort, rc 134). **K45–K51 are confirmed**, and two notes are new: K52 (source
+only) and K53 (seen on 7.3.1, fixed in v7.4-rc1).
+
+27C's rows were predicted as "refused by iproute2" for bridge's own refusals. All 27 were wrong in the same way.
+`do_vni` runs `ll_init_map` (vni.c:388) before it reads a word, so every vni command dumps links first and gets
+that dump acked. Bridge's own refusals are therefore "ack-then-fail", never "no request sent". That is not a bug, but
+it means gobridge's refusals also come after one dump. K50's bare EOPNOTSUPP is named ENOTSUP by Go (the same
+number).
 
 - **Source:** iproute2 **v7.2.0** `bridge/vni.c`: `parse_vni_filter` (45-80), `vni_modify` (82-147), usage
   (33-37) and `do_vni` (386-411). Also `lib/libnetlink.c`'s `addattr_l`/`addattr_nest`/`addattr_nest_end`
   (1374-1421) and `lib/utils.c`'s `get_addr` (738-746). The local clone's `main`, `d7e038f9`, has `bridge/vni.c`
-  and `lib/libnetlink.c` unchanged from v7.2.0. Linux v7.4-rc4 (`b6a9fa34ce41`) `drivers/net/vxlan/vxlan_vnifilter.c`.
+  and `lib/libnetlink.c` unchanged from v7.2.0. Kernel citations are Linux v7.4-rc4 (`b6a9fa34ce41`)
+  `drivers/net/vxlan/vxlan_vnifilter.c` unless stated. The guest ran 7.3.1. vxlan was reworked between the two
+  (`7e9e6844befc`, `b0e75977c688`, `599d0e97610f`), and K53 is the one row whose outcome that changes.
 - **Requests:** `add` sends RTM_NEWTUNNEL, and `del` or `delete` sends RTM_DELTUNNEL. The header is a `tunnel_msg`
   (8 bytes: PF_BRIDGE, two reserved fields, ifindex). After it comes one `VXLAN_VNIFILTER_ENTRY|NLA_F_NESTED` per
   comma item, each holding `ENTRY_START` (u32), `ENTRY_END` (u32, only when non-zero) and `ENTRY_GROUP` (4 bytes) or
   `ENTRY_GROUP6` (16 bytes). The flags are REQUEST, and rtnl_talk adds ACK.
 - **Notation:** **A** is `vni add` and **D** is `vni del`. Exit codes are as at the top of this doc. `get_addr`'s
-  failure exits 1, and the required check's `return -1` gives 255 but lets `-force` carry on.
+  failure exits 1. The required check's `return -1` gives 255 but lets `-force` carry on.
 
-### Summary (increment 28, predicted)
+### Summary (increment 28)
 
-| Lead | Where (v7.2.0) | Class | What (predicted) | Pinned by | Status | gobridge |
+| Lead | Where (v7.2.0) | Class | What | Pinned by | Status | gobridge |
 |---|---|---|---|---|---|---|
-| B107 | vni.c:57-66 | C9 | `vni` is `atoi` into `__u32` with no client check. `vni abc` and `vni 0` send START 0, which the kernel refuses (`vni start nor end found in vni entry`). `vni 16777216` is sent and accepted (K45). `vni 4294967296` sends 0, `vni 10abc` sends 10, and `vni -5` sends START 0 END 5 | — | predicted | — |
-| B108 | vni.c:57-72 | C9, C11 | END is sent only when non-zero: `vni 10-0` and `vni 10-` send 10 alone. `vni 20-10` is sent reversed (K46), and `vni 10-20-30` sends 10–20 | — | predicted | — |
-| B109 | vni.c:45-77, 33-37; bridge.8 | C9, C10 | the comma list is undocumented: `vni 10,20-22,30` sends three nests, and `vni ,` sends none (`No vnis found to process`). The man page heads `del` as "delete a new vni filter entry" | — | predicted | — |
-| B110 | vni.c:68-75; libnetlink.c:1374-1421 | C8, C11 | the nest is bounded by `sizeof(req)` (1048) but its children by 1024. Items 84–89 print `addattr_l ERROR: message exceeded bound of 1024` and go out as empty nests (K47 partial apply). From item 90, `addattr_nest_end` writes a zero `rta_len` 2 bytes past `req` on the stack, before the device lookup | — | predicted | — |
-| B111 | vni.c:51-54, 108-121 | C9, C11 | `group` and `remote` send the same attribute. `remote 239.1.1.1` is accepted. `remote any` sends an attribute of type 0 (`Unknown attribute type`). `group any` gives `invalid group address` | — | predicted | — |
-| B112 | utils.c:738-746 | C8, C16 | `remote foo` exits 1 (`Error: any valid address is expected rather than "foo".`), a third rc and batch behaviour beside 255 and -1 | — | predicted | — |
-| B113 | vni.c:98-147 | C9, C10 | a bad address exits before the required check. Unknown words are skipped. A second `vni` or `group` then `remote` is duparg (`vni`, `destination`), and the group goes into every nest | — | predicted | — |
+| B107 | vni.c:57-66; usage :33-37 | C9 | `vni` is `atoi` into `__u32` with no client check. `vni 0`, `vni abc` and `vni 4294967296` send START 0, which the kernel refuses (`vni start nor end found in vni entry`). `vni 16777216` and `vni 2147483648` are accepted (K45). `vni 10abc` and `vni +10` add 10, and `vni -5` adds 0–5. The usage says `VNI := 0-16777215`, yet a lone 0 is refused and 16777216 is accepted | ng-001, ng-002, ng-003, ec-030, ec-032, ec-033, ec-041, ec-039 | confirmed | 28W |
+| B108 | vni.c:57-72 | C9, C11 | END is sent only when non-zero, so `vni 10-0` and `vni 10-` add 10 alone, and `vni 0-0` is a lone START 0 (refused). `vni 20-10` is sent reversed and acked, and nothing is added (K46). `vni 10-20-30` adds 10–20 | ec-034, ec-035, ec-036, ng-004, ec-037, ec-038 | confirmed | 28W |
+| B109 | vni.c:45-77, 33-37; bridge.8 | C9, C10 | the comma list is undocumented. `vni 10,20-22,30` sends three nests. Empty items are skipped (`10,,20`, `,10,`), and `vni ,` sends none (`vxlan: No vnis found to process`) | ec-003, ec-042, ec-043, ec-019, ng-005 | confirmed | 28W |
+| B110 | vni.c:68-75; libnetlink.c:1374-1421 | C8, C11 | the nest is bounded by `sizeof(req)` (1048) but its children by 1024. Items 84–90 each print `addattr_l ERROR: message exceeded bound of 1024` and go out as empty nests. The kernel applies the first 83 and refuses the first empty one (K47). **Item 91's nest fails too, and `addattr_nest_end` writes a zero `rta_len` at `req`+1048, 2 bytes past `req`. `bridge` sends the request, then aborts with `*** stack smashing detected ***` (SIGABRT, rc 134)** | ec-044, ng-023, ng-024, ng-025, ng-053 | corrected (91, not 90; it crashes) | 28W |
+| B111 | vni.c:51-54, 108-121 | C9, C11 | `group` and `remote` send the same attribute. `remote 239.1.1.60` is accepted and reads back as the group. `remote any`/`all`/`default` send an attribute of type 0 (`Unknown attribute type`). `group any` and `group 0.0.0.0` give `invalid group address`, while `remote 0.0.0.0` and `remote ::` are sent and set no group | ec-014, ng-011, ng-006, ng-007, ng-008, ng-033, ng-034, ec-046, ec-047 | confirmed | 28W |
+| B112 | utils.c:738-746 | C8, C16 | a bad address exits 1 (`Error: any valid address is expected rather than "foo".`), a third rc beside 255 and -1, and it ends a `-force` batch. `get_addr_ipv4`'s inet_aton forms are taken: `remote 10.2` is 10.2.0.0, and `remote 010.0.0.1` is 8.0.0.1 | ng-035–ng-040, ng-049, ec-048, ec-049 | confirmed | 28W |
+| B113 | vni.c:98-147 | C9, C10 | a bad address exits before the required check (`vni add group foo`, rc 1). Unknown words are skipped (`grup 239.1.1.1`, `h`). A second `vni`, or `group`/`remote` twice, is duparg (`vni`, `destination`). A second `dev` is not: the last one wins. The group goes into every nest, and `help` anywhere prints usage | ng-037, ec-045, ec-050, ng-041, ng-042, ng-043, ec-051, ec-007, ng-044, ng-045 | confirmed | 28W |
 
-**Extended, not new (predicted):**
+**Batches:** the required check's `return -1` lets `-force` carry on. The second line is sent and acked, then
+`Command failed b.txt:1` and rc 1 (ng-048). duparg's exit 255 ends the batch (ng-050), and so does get_addr's exit 1
+(ng-049).
 
-- **B89** gains a sixth device text, `Cannot find vxlan device "X"`. The type is never checked, so `dev d1` (a
-  dummy) is sent and the kernel refuses it (K50).
-- **B21 and B88:** `vni a` and `vni sh` are unknown commands (exact match), and `vni delete` is `del`.
+**Extended, not new:**
 
-### K45–K51. Kernel notes (increment 28, predicted)
+- **B89** gains a sixth device text, `Cannot find vxlan device "nosuch"`, which comes after `ll_link_get`'s GETLINK
+  is answered ENODEV (ng-022). The type is never checked, so `dev d1` (a dummy) is sent and the kernel refuses it
+  (ng-021, K50).
+- **B21 and B88:** `vni a` and `vni delet` are unknown commands (exact match, ng-046, ng-047), and `vni delete`
+  is `del` (ec-018).
 
-`vxlan_vnifilter.c` unless stated.
+### B110. The vni list overflows `req` on the stack
 
-- **K45 (:942-1000; vxlan_core.c:3595):** a VNI ≥ 2^24 is accepted. The vnifilter path never checks `VXLAN_N_VID`,
-  which `IFLA_VXLAN_ID` does. A wide range runs `vxlan_vni_add` once per vni under RTNL. That part is source only,
-  and no row sends a wide range.
-- **K46 (:959-970, 912-922):** a reversed range is acked and changes nothing. `0-5` adds VNI 0, while START 0 alone
-  is refused.
-- **K47 (:1076-1081, 920-937):** a list or range stops at the first error and leaves the earlier vnis applied:
-  EEXIST `VNI in use` on add, ENOENT on delete. Contrast K30: the bridge acks a delete of a missing vid.
-- **K48 (:820-832, 571-640):** re-adding an existing vni with no group clears its group.
-- **K49 (:985-991):** the multicast check runs for delete too: `D vni 10 group 239.1.1.1` with no lower device
-  answers EINVAL `Local interface required for multicast remote group`.
-- **K50 (:1050-1074; lib/nlattr.c:625):** the refusals. A vxlan without `vnifilter` gets bare EOPNOTSUPP, and a
-  non-vxlan gets `vxlan: The device is not a vxlan device`. No entries gets `No vnis found to process`, and a type-0
-  attribute gets `Unknown attribute type`.
-- **K51 (:521-564, 581-618):** a unicast `remote` installs a default fdb entry for the vni, and delete removes it.
+- **Where:** `vni_modify` (vni.c:82-147) builds into `struct { nlmsghdr; tunnel_msg; char buf[1024]; } req`, which
+  is 1048 bytes. `parse_vni_filter` (45-80) calls `addattr_nest(n, sizeof(req), VXLAN_VNIFILTER_ENTRY|NLA_F_NESTED)`
+  for each comma item. Each child (`addattr32`, `addattr_l`) gets a bare `1024`, and `addattr_nest_end` follows.
+  None of the return values is checked.
+- **Arithmetic:** with START-only items, the request is 24 + 12k bytes. Items 1–83 fit: 1020 bytes. From item 84,
+  the nest header (4 bytes) still fits under 1048, but START does not fit under 1024. Each of items 84–90 is an empty
+  4-byte nest with one `bound of 1024` line, and item 90 ends at exactly 1048. At item 91, `addattr_nest` fails
+  (`bound of 1048`) without adding anything, and returns `NLMSG_TAIL(n)`, which is `req`+1048. `addattr_nest_end`
+  then writes that "nest's" `rta_len` (a zero `unsigned short`) there, 2 bytes past the end of `req`.
+- **Seen (28C):**
+  - `ec-044` (83 items): rc 0, and 100–182 read back.
+  - `ng-023` (84 items): one `bound of 1024` line. The 1024-byte request is sent, the kernel applies 83, and it
+    refuses the empty nest with `vni start nor end found in vni entry`, rc 255. The same happens in a `-force` batch
+    whose second line shows 100–182 (ng-053).
+  - `ng-024` (90 items): seven `bound of 1024` lines, a 1048-byte request, and the same refusal.
+  - `ng-025` (91 items): eight `bound of 1024` lines, one `bound of 1048`, the same 1048-byte request sent and
+    refused, then `*** stack smashing detected ***: terminated`, SIGABRT and rc 134. The guest's core has
+    `__stack_chk_fail` ← `vni_modify` ← `main`.
+- **Without a device:** the list is parsed before the device lookup. So locally, `bridge vni add dev nosuch vni
+  $(seq -s, 100 190)` (host `bridge` 7.2.0, glibc 2.44) prints the same nine lines and `Cannot find vxlan device
+  "nosuch"`, then aborts (rc 134, the same backtrace). With fewer than 91 items it exits 255 without a crash. The
+  minimal reproducer is 91 single-vni items.
+- **Why it matters:** an out-of-bounds stack write reached from an argument. The stack protector catches this
+  layout, but only at return, after the request has been sent and partly applied. On a build without the
+  protector, the 2 bytes land on whatever follows `req`.
+- **gobridge (28W):** gobridge copies the request bridge sends and the bound lines. It does not model the
+  out-of-bounds write. Whether the 91+ case is refused by name with B110 is settled in 28W.
+- **At HEAD:** present (`d7e038f9`: vni.c and libnetlink.c unchanged). The upstream check is in 28B.
+- **Fix sketch:** pass one bound (`sizeof(req)`) to the nest and its children, and fail the command when
+  `addattr_nest` or a child fails. `addattr_nest` returning `NLMSG_TAIL` on failure invites this in every caller.
+  Returning NULL, and having `addattr_nest_end` accept NULL, would make the failure safe.
+
+### K45–K53. Kernel notes (increment 28)
+
+- **K45, confirmed (:942-1000; vxlan_core.c:3595):** a VNI ≥ 2^24 is accepted. The vnifilter path never checks
+  `VXLAN_N_VID`, which `IFLA_VXLAN_ID` does (`VXLAN ID must be lower than 16777216`). `A vni 16777216` (ec-030),
+  `16777215-16777217` (ec-031) and `2147483648` (ec-032) are acked and read back. The entry policy (:494-499) is
+  a bare `NLA_U32`. `599d0e97610f`'s message speaks of a following patch that rejects "an out-of-range endpoint",
+  but it is not in v7.4-rc4. The wide range is source only (K52).
+- **K46, confirmed (:959-970, 912-922):** a reversed range is acked and changes nothing (ec-037). `0-5` adds VNI 0,
+  which reads back as `0-5` (ec-040, ec-039). START 0 alone is refused (ng-001, ng-004).
+- **K47, confirmed (:1076-1081, 920-937):** a list or range stops at the first error and leaves the earlier vnis
+  applied. A `10-20` with 15 in use on vx1 gets EEXIST `VNI in use` (ng-017), and 10–14 stay (ng-051). D `20-25`
+  gets ENOENT at 23 (ng-018), and 20–22 are gone (ng-052). B110's empty nest gets EINVAL after 83 adds (ng-053).
+  Contrast K30: the bridge acks a delete of a missing vid. This is more of
+  [kernel-bridge-setport-partial-apply.md](kernel-bridge-setport-partial-apply.md)'s shape (28B adds it there).
+- **K48, confirmed (:820-832, 571-640):** re-adding an existing vni with no group clears its group. Vni 30 had
+  239.1.1.30, and `A vni 30` reads back with none (ec-022). A new group replaces the old one (ec-023), and re-adding
+  a vni that had no group changes nothing (ec-024). `vxlan_process_vni_filter` always passes its zeroed `group`, so
+  "not given" and "cleared" are the same request.
+- **K49, confirmed (:985-991):** the multicast check runs for delete too. `D vni 10 group 239.1.1.1` on vx0 (no
+  lower device) gets EINVAL `Local interface required for multicast remote group` (ng-012). With a lower device,
+  D deletes the vni whatever group is given (ec-021).
+- **K50, confirmed (:1050-1074; lib/nlattr.c:625):** the refusals. A vxlan without `vnifilter` gets a bare
+  EOPNOTSUPP (`RTNETLINK answers: Operation not supported`, ng-019, ng-020). A dummy gets `vxlan: The device is
+  not a vxlan device` (ng-021). No entries gets `vxlan: No vnis found to process` (ng-005), and a type-0 attribute
+  gets `Unknown attribute type` (ng-006).
+- **K51, confirmed (:521-564, 581-618):** a unicast `remote` installs an all-zero MAC fdb entry (`dst 10.0.0.50
+  vni 50 src_vni 50 via d9 self permanent`, ec-015), and delete removes it (ec-026).
+- **K52, new, source only (:912-940; lib/rhashtable.c:1151-1156):** `vxlan_vni_add_del` loops `for (v =
+  start_vni; v <= end_vni; v++)` with `int v` against a `__u32` end. With an END of 0xffffffff, or a lone START of
+  0xffffffff on add (END defaults to START), `v <= end_vni` is always true. `v` wraps through 0, and each pass adds
+  one vni, allocating a node and per-CPU stats and sending a notification, all under RTNL. It stops only on an
+  error. On add, the first error is the rhashtable's `max_elems`, which is 2 × `VXLAN_N_VID` = 2^25 nodes (E2BIG),
+  or an allocation failure. `bridge vni add dev vx0 vni 4294967295` sends exactly that, and so does `vni
+  99999999999999999999` (glibc's `strtol` clamps to LONG_MAX, and the int truncation gives -1). A delete stops at
+  the first missing vni (ENOENT). **No row sends it:** `TestBrVniWriteSpace` refuses any add whose lone vni is
+  4294967295, or whose range ends above 16777217 or is wider than 64. With K45, this is the candidate for a doc of
+  its own in 28B (`kernel-vxlan-vnifilter-vni-unbounded.md`).
+- **K53, new (v7.3 vxlan_vnifilter.c `vxlan_vni_update_group`; fixed by `b0e75977c688`):** on 7.3.1, re-adding a
+  vni with a different `remote` appends the new default fdb destination but leaves the old one. Vni 40 had remote
+  10.0.0.40. After `A vni 40 remote 10.0.0.41`, `bridge fdb show dev vx1` lists both `dst 10.0.0.40 vni 40` and
+  `dst 10.0.0.41 vni 40` (ec-027), so BUM traffic for vni 40 is sent to both. In v7.3, `oldrip` is set only when
+  there is no new remote. `b0e75977c688` ("vxlan: update default fdb entries when the lower device changes",
+  v7.4-rc1) sets it whenever an existing vni is updated, and v7.4-rc4 has the fix. That commit carries no `Fixes:`
+  tag or stable Cc. This is a note only, since it is fixed upstream; gobridge sends the same request either way.
+
+### Bug-class candidates (increment 28)
+
+bug-classes.md is left untouched; these are for the user.
+
+- A nest bounded by the buffer while its children are bounded by a smaller constant. Once the nest itself fails,
+  `addattr_nest_end` writes past the buffer (B110).
+- An address family's `AF_UNSPEC` used as an attribute type (B111).
+- A kernel range loop over a wire u32 with an `int` counter and no domain check (K45, K52).

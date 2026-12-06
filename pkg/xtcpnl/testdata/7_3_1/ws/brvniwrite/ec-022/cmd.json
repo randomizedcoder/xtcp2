@@ -1,0 +1,68 @@
+{
+ "axes": {
+  "fix": "vnfpop",
+  "json": "0",
+  "words": "vni add dev vx1 vni 30"
+ },
+ "cmd": "bridge vni add dev vx1 vni 30",
+ "desc": "positive: opt=plain cmd=vnfpop:vni_add_dev_vx1_vni_30",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "brvniwrite/ec-022",
+ "modules": [
+  "vxlan"
+ ],
+ "pre": [
+  "ip link add d9 address 02:00:00:00:01:09 type dummy && ip link set d9 addrgenmode none && ip link set d9 up",
+  "ip link add vx1 address 02:00:00:00:01:11 type vxlan external vnifilter dstport 4790 dev d9 && ip link set vx1 addrgenmode none",
+  "ip addr add 10.0.0.1/24 dev d9 && ip addr add 2001:db8::1/64 dev d9 nodad",
+  "ip link set vx1 up",
+  "bridge vni add dev vx1 vni 10 && bridge vni add dev vx1 vni 20-22 && bridge vni add dev vx1 vni 30 group 239.1.1.30 && bridge vni add dev vx1 vni 40 remote 10.0.0.40"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "bridge vni show dev vx1",
+   "name": "vni"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add d9 address 02:00:00:00:01:09 type dummy && ip link set d9 addrgenmode none && ip link set d9 up",
+    "rc": 0
+   },
+   {
+    "cmd": "ip link add vx1 address 02:00:00:00:01:11 type vxlan external vnifilter dstport 4790 dev d9 && ip link set vx1 addrgenmode none",
+    "rc": 0
+   },
+   {
+    "cmd": "ip addr add 10.0.0.1/24 dev d9 && ip addr add 2001:db8::1/64 dev d9 nodad",
+    "rc": 0
+   },
+   {
+    "cmd": "ip link set vx1 up",
+    "rc": 0
+   },
+   {
+    "cmd": "bridge vni add dev vx1 vni 10 && bridge vni add dev vx1 vni 20-22 && bridge vni add dev vx1 vni 30 group 239.1.1.30 && bridge vni add dev vx1 vni 40 remote 10.0.0.40",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}
