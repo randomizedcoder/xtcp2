@@ -274,6 +274,31 @@ The self-test's rtnl flavor grows
   oneof payloads as their own columns (the format's nested-message mapping
   verified against the container before the DDL is written — a probe run, the
   `clickhouse_protolist_notes.md` method).
+
+**The probe ran (V407)** against the VM flavor's own pin
+  (clickhouse/clickhouse-server:26.7-alpine, 26.7.38.18) with a crafted
+  two-row envelope — the answers, now the DDL's rules:
+  - the `oneof` is **transparent**: ClickHouse lists its members as ordinary
+    fields (`link`, `addr`, `route`, `neigh`, `rule`); nothing oneof-specific
+    reaches the column set.
+  - a nested message maps to a **Tuple column** whose subcolumns are matched
+    to the message's fields **by name** — the kernel member spelling passes
+    straight through, the same name-mapping the flat record rides.
+  - a Tuple may carry a **subset** of the message's fields: proto-side
+    extras are skipped, so adding a field to a family message (a free slot,
+    no renumber) is NOT an epoch bump — the record's own evolution rule.
+  - the absent members of the oneof read as the **default Tuple** (zero /
+    empty subcolumns) — indistinguishable from an all-default payload, the
+    record's no-Nullable stance carried unchanged; disambiguate with the
+    message kind (nlmsg_type), never the value.
+  - proto `bytes` maps to String (the raw octets; IPv6 = 16 raw bytes);
+    enums map **by numeric value**, the CH Enum labels display-only.
+  - the epoch starts at a single `_v1`-less table: `xtcp_netlink_events`
+    with `schema_version` as the first column. The record needed the
+    `_v0/_v1/_v2` fan-out because pre-versioning daemons existed; the
+    events never had a schema_version-less producer, so the per-version
+    split is added when epoch 2 arrives, the record's own recipe (a `_vN`
+    table + MV, the Merge view re-declared).
 #### EXC-T02: the epoch and the topic
 
 `XtcpNetlinkEventsSchemaVersion = 1`
@@ -283,13 +308,49 @@ The self-test's rtnl flavor grows
   comment is the pattern), the ProtobufList row type
   `xtcp_netlink_events.proto:NetlinkEvent`, and the errors MV for the parse
   failures.
+
+**Measured specifics (V407):** the topic is `xtcp-events` (the record's
+  `-topic`/`topic` pattern grown an `-eventsTopic`/`events_topic` sibling,
+  config field 265, the flag default the topic's own constant — the
+  record's `topicCst` shape); the engine table's group
+  `xtcp_events`; the engine table carries `timestamp_ns` as raw Int64
+  nanoseconds (the record's own rule — ingesting a numeric directly into
+  DateTime64 would read as seconds) and the MV converts with
+  `fromUnixTimestamp64Nano`, the `* EXCEPT (timestamp_ns)` form the record's
+  current-epoch MV uses; the flush tuning (kafka_max_block_size 1024 /
+  poll 16 / 2 s) is the record's measured recipe, even less binding here —
+  the events envelope caps at 64 rows (EXM's own policy).
+
+**The producer side** — the measured factory generalization: the registry's
+  factories stay single-dest (the record's `-dest` is untouched); the events
+  exporter grows a sink interface of its own — `file:` always, `kafka:` via
+  the `dest_kafka` build tag (the same tag the record's kafka destination
+  rides), a minimal kgo producer with the events' own broker (from
+  `-eventsDest`) and topic, the exporter's own metrics labels, no schema
+  registry (the record path's registration is informational only —
+  ClickHouse never consults it). Asking for `kafka:` without the tag is a
+  startup error naming the tag — the enrichers'
+  `checkEnrichersCompiledIn` pattern, not a silent no-op.
 #### EXC-T03: the gate
 
 The `clickhouse-pipeline` flavor grows the events
   path end to end: the producer writing to the topic, the engine table and
   MV moving the rows, the table read back and compared with the flavor's
   driven events; the epoch asserted from the Go constant (the
-  `XTCP2_SELF_TEST_SCHEMA_VERSION` lesson: one source, no drift).
+  `XTCP2_SELF_TEST_SCHEMA_VERSION` lesson: one source, no drift — the
+  schema-version nix lib grows an `eventsCurrent` parse beside the record's
+  `current`).
+
+**Measured specifics (V407):** the driven events carry a unique
+  ifname/label (the EXD-T03 gate's own rule — the file's other events
+  cannot satisfy the greps); the read-back SELECTs reach into the Tuple
+  subcolumns (`link.ifla_ifname`, `addr.ifa_label` — the probe's own
+  access shape); the flavor boots the daemon with
+  `-eventsEnable -eventsDest kafka:localhost:19092 -eventsTopic
+  xtcp-events` beside the record's own `-dest`/`-topic`; the errors MV is
+  asserted empty (a parse failure is a red, not noise); the topic is
+  created at boot beside the record's (the rpk create line the record's
+  setup already has).
 
 ## Tier EXU: the close
 
