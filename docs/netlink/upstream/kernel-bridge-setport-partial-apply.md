@@ -74,3 +74,20 @@ K31, K34, K36, K40 and K42 in [iproute2-bridge-write.md](iproute2-bridge-write.m
 The per-vid and global option walks do send a notification for the vids they changed before the failure
 (`br_vlan_notify` and `br_vlan_global_opts_notify` after the loop, br_vlan_options.c:366-368 and 771-772), so a monitor sees the partial change, but the
 requester gets only the error. Unchanged at torvalds `master` `8e5ca834ee39` (2026-12-05).
+
+## Also in increment 28 (vni writes)
+
+The vxlan vni filter has the same shape, and unlike the bridge it refuses a delete of a missing VNI, so both add and
+delete can land part of a range (gobridge 28C, `docs/netlink/gobridge-status.md` V127; K47 in
+[iproute2-bridge-write.md](iproute2-bridge-write.md)). `vxlan_vni_add_del` (vxlan_vnifilter.c:912-940) loops the
+range and `goto out` on the first error, after `vxlan_process_vni_filter` has already notified each VNI it changed.
+
+| path | request | refusal | what landed | row |
+|---|---|---|---|---|
+| `vxlan_vni_add_del`, add (vxlan_vnifilter.c:912-940) | `vni add dev vx0 vni 10-20`, 15 in use on vx1 | EEXIST `VNI in use` at 15 | 10–14 on vx0 | `brvniwrite/ng-017`, `ng-051` |
+| `vxlan_vni_add_del`, delete | `vni del dev vx1 vni 20-25`, 23 absent | ENOENT at 23 | 20–22 deleted | `brvniwrite/ng-018`, `ng-052` |
+| `vxlan_process_vni_filter`, a dropped item (vxlan_vnifilter.c:1076-1081) | a 84-item list bridge truncates (B110) | EINVAL `vni start nor end found in vni entry` on the empty nest | the first 83 VNIs | `brvniwrite/ng-023`, `ng-053` |
+
+Contrast K30 in [kernel-bridge-vlan-del-missing-acked.md](kernel-bridge-vlan-del-missing-acked.md): the bridge acks a
+delete of a missing vid, where vxlan refuses it (ENOENT) and stops. Unchanged at torvalds `master` `55b53566aca7`
+(2026-12-06).

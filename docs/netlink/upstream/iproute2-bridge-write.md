@@ -655,14 +655,15 @@ number).
   `VXLAN_N_VID`, which `IFLA_VXLAN_ID` does (`VXLAN ID must be lower than 16777216`). `A vni 16777216` (ec-030),
   `16777215-16777217` (ec-031) and `2147483648` (ec-032) are acked and read back. The entry policy (:494-499) is
   a bare `NLA_U32`. `599d0e97610f`'s message speaks of a following patch that rejects "an out-of-range endpoint",
-  but it is not in v7.4-rc4. The wide range is source only (K52).
+  but it is not in v7.4-rc4 or on master. The wide range is source only (K52). K45 and K52 stand on their own in
+  [kernel-vxlan-vnifilter-vni-unbounded.md](kernel-vxlan-vnifilter-vni-unbounded.md).
 - **K46, confirmed (:959-970, 912-922):** a reversed range is acked and changes nothing (ec-037). `0-5` adds VNI 0,
   which reads back as `0-5` (ec-040, ec-039). START 0 alone is refused (ng-001, ng-004).
 - **K47, confirmed (:1076-1081, 920-937):** a list or range stops at the first error and leaves the earlier vnis
   applied. A `10-20` with 15 in use on vx1 gets EEXIST `VNI in use` (ng-017), and 10–14 stay (ng-051). D `20-25`
   gets ENOENT at 23 (ng-018), and 20–22 are gone (ng-052). B110's empty nest gets EINVAL after 83 adds (ng-053).
-  Contrast K30: the bridge acks a delete of a missing vid. This is more of
-  [kernel-bridge-setport-partial-apply.md](kernel-bridge-setport-partial-apply.md)'s shape (28B adds it there).
+  Contrast K30: the bridge acks a delete of a missing vid. This is another case of
+  [kernel-bridge-setport-partial-apply.md](kernel-bridge-setport-partial-apply.md)'s shape, recorded there.
 - **K48, confirmed (:820-832, 571-640):** re-adding an existing vni with no group clears its group. Vni 30 had
   239.1.1.30, and `A vni 30` reads back with none (ec-022). A new group replaces the old one (ec-023), and re-adding
   a vni that had no group changes nothing (ec-024). `vxlan_process_vni_filter` always passes its zeroed `group`, so
@@ -684,8 +685,8 @@ number).
   or an allocation failure. `bridge vni add dev vx0 vni 4294967295` sends exactly that, and so does `vni
   99999999999999999999` (glibc's `strtol` clamps to LONG_MAX, and the int truncation gives -1). A delete stops at
   the first missing vni (ENOENT). **No row sends it:** `TestBrVniWriteSpace` refuses any add whose lone vni is
-  4294967295, or whose range ends above 16777217 or is wider than 64. With K45, this is the candidate for a doc of
-  its own in 28B (`kernel-vxlan-vnifilter-vni-unbounded.md`).
+  4294967295, or whose range ends above 16777217 or is wider than 64. With K45, it stands on its own in
+  [kernel-vxlan-vnifilter-vni-unbounded.md](kernel-vxlan-vnifilter-vni-unbounded.md).
 - **K53, new (v7.3 vxlan_vnifilter.c `vxlan_vni_update_group`; fixed by `b0e75977c688`):** on 7.3.1, re-adding a
   vni with a different `remote` appends the new default fdb destination but leaves the old one. Vni 40 had remote
   10.0.0.40. After `A vni 40 remote 10.0.0.41`, `bridge fdb show dev vx1` lists both `dst 10.0.0.40 vni 40` and
