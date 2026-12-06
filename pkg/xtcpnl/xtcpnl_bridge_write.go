@@ -1,12 +1,14 @@
 //go:build gobridge_write
 
-// gobridge_write builds this for gobridge's link set and mst set. Like gotc's
-// tc write builder it is compiled only behind its tag, so the default build
-// of this package, and every daemon, cannot lay out a bridge port write.
+// gobridge_write builds this for gobridge's link set and mst set, and its
+// vlan add, del, set and global set. Like gotc's tc write builder it is
+// compiled only behind its tag, so the default build of this package, and
+// every daemon, cannot lay out a bridge write.
 
 package xtcpnl
 
 import (
+	"encoding/binary"
 	"errors"
 
 	"golang.org/x/sys/unix"
@@ -255,4 +257,191 @@ func BuildBrLinkWriteRequest(w *BrLinkWrite, seq uint32) ([]byte, error) {
 	}
 	hdr := EncodeIfInfomsg(unix.AF_BRIDGE, w.Ifindex, 0, 0)
 	return BuildWriteRequest(unix.RTM_SETLINK, unix.NLM_F_ACK, seq, hdr, ab.Bytes())
+}
+
+// The vlan writes (gobridge increment 27), at iproute2 v7.2.0
+// (bridge/vlan.c):
+//
+//	vlan add, del: vlan_modify (156-264), RTM_SETLINK or RTM_DELLINK, an
+//	          ifinfomsg for PF_BRIDGE, then IFLA_AF_SPEC (no NLA_F_NESTED)
+//	          holding IFLA_BRIDGE_FLAGS (u16, only when non-zero) and then
+//	          either IFLA_BRIDGE_VLAN_INFO (one struct bridge_vlan_info, or a
+//	          RANGE_BEGIN and a RANGE_END one) or IFLA_BRIDGE_VLAN_TUNNEL_INFO
+//	          nests (no NLA_F_NESTED; ID u32, VID u16, FLAGS u16, in that
+//	          order: add_tunnel_info, 98-111), never both (BrVlanModify)
+//	vlan set, global set: vlan_option_set (266-401) and
+//	          vlan_global_option_set (403-575), RTM_NEWVLAN, a br_vlan_msg,
+//	          then one BRIDGE_VLANDB_ENTRY or BRIDGE_VLANDB_GLOBAL_OPTIONS,
+//	          each with NLA_F_NESTED, holding the options in command-line
+//	          order, repeats included (BrVlanOpts)
+//
+// As for link set, the values arrive as the C narrowed them, and which
+// attributes survive vlan_global_option_set's 1024-byte bound is the
+// caller's business: what is here is the layout.
+
+// BrVlanWriteBufCst is vlan_modify's, vlan_option_set's and
+// vlan_global_option_set's char buf[1024] after the family header.
+const BrVlanWriteBufCst = 1024
+
+var (
+	// ErrBrVlanModifyKind is a BrVlanModify with both VLAN_INFO and
+	// TUNNEL_INFO, or neither: vlan_modify sends exactly one kind.
+	ErrBrVlanModifyKind = errors.New("xtcpnl: a vlan add or del carries VLAN_INFO or TUNNEL_INFO, not both or neither")
+
+	// ErrBrVlanModifyType is a vlan add or del built as anything but
+	// RTM_SETLINK or RTM_DELLINK.
+	ErrBrVlanModifyType = errors.New("xtcpnl: a vlan add or del is RTM_SETLINK or RTM_DELLINK")
+)
+
+// BrVlanVinfo is struct bridge_vlan_info as vlan_modify and vlan_option_set
+// send it (BrVlanEntry is the decoded entry).
+type BrVlanVinfo struct {
+	Flags uint16 // BRIDGE_VLAN_INFO_*
+	Vid   uint16
+}
+
+// Bytes is the struct: __u16 flags, __u16 vid, host order.
+func (v BrVlanVinfo) Bytes() []byte {
+	return binary.LittleEndian.AppendUint16(binary.LittleEndian.AppendUint16(make([]byte, 0, BridgeVlanInfoSizeCst), v.Flags), v.Vid)
+}
+
+// BrVlanTunnel is one IFLA_BRIDGE_VLAN_TUNNEL_INFO nest.
+type BrVlanTunnel struct {
+	ID    uint32 // IFLA_BRIDGE_VLAN_TUNNEL_ID
+	Vid   uint16 // IFLA_BRIDGE_VLAN_TUNNEL_VID
+	Flags uint16 // IFLA_BRIDGE_VLAN_TUNNEL_FLAGS, BRIDGE_VLAN_INFO_RANGE_*
+}
+
+// Append writes the nest as add_tunnel_info does: addattr_nest, no
+// NLA_F_NESTED, then ID, VID and FLAGS.
+func (t BrVlanTunnel) Append(ab *AttrBuilder) error {
+	m, err := ab.BeginNest(IflaBridgeVlanTunnelInfo)
+	if err != nil {
+		return err
+	}
+	if err := ab.PutU32(IflaBridgeVlanTunnelID, t.ID); err != nil {
+		return err
+	}
+	if err := ab.PutU16(IflaBridgeVlanTunnelVid, t.Vid); err != nil {
+		return err
+	}
+	if err := ab.PutU16(IflaBridgeVlanTunnelFlags, t.Flags); err != nil {
+		return err
+	}
+	return ab.EndNest(m)
+}
+
+// BrVlanModify is one `bridge vlan add` or `bridge vlan del` request.
+type BrVlanModify struct {
+	Ifindex int32
+	Flags   uint16 // IFLA_BRIDGE_FLAGS, BRIDGE_FLAGS_MASTER|_SELF; 0 is not sent
+	Vlans   []BrVlanVinfo
+	Tunnels []BrVlanTunnel
+}
+
+// BuildBrVlanModifyRequest lays out m as vlan_modify does: msgType
+// (RTM_SETLINK for add, RTM_DELLINK for del), NLM_F_REQUEST|NLM_F_ACK, an
+// ifinfomsg for PF_BRIDGE and m.Ifindex, then IFLA_AF_SPEC.
+func BuildBrVlanModifyRequest(m *BrVlanModify, msgType uint16, seq uint32) ([]byte, error) {
+	if msgType != unix.RTM_SETLINK && msgType != unix.RTM_DELLINK {
+		return nil, ErrBrVlanModifyType
+	}
+	if (len(m.Vlans) == 0) == (len(m.Tunnels) == 0) {
+		return nil, ErrBrVlanModifyKind
+	}
+	var raw [BrVlanWriteBufCst]byte
+	ab := NewAttrBuilder(raw[:])
+	spec, err := ab.BeginNest(IflaAfSpecCst)
+	if err != nil {
+		return nil, err
+	}
+	if m.Flags != 0 {
+		if err := ab.PutU16(IflaBridgeFlags, m.Flags); err != nil {
+			return nil, err
+		}
+	}
+	for _, v := range m.Vlans {
+		if err := ab.PutBytes(IflaBridgeVlanInfo, v.Bytes()); err != nil {
+			return nil, err
+		}
+	}
+	for _, t := range m.Tunnels {
+		if err := t.Append(&ab); err != nil {
+			return nil, err
+		}
+	}
+	if err := ab.EndNest(spec); err != nil {
+		return nil, err
+	}
+	hdr := EncodeIfInfomsg(unix.AF_BRIDGE, m.Ifindex, 0, 0)
+	return BuildWriteRequest(msgType, unix.NLM_F_ACK, seq, hdr, ab.Bytes())
+}
+
+// BrVlanOpt is one attribute of a vlan set or global set nest, its value
+// already laid out. The options are a list, not a struct, because the C
+// writes them in command-line order and writes a repeated word twice (B97).
+type BrVlanOpt struct {
+	Type uint16
+	Val  []byte
+}
+
+// BrVlanOptU8 is addattr8's value. BrVlanOptU16, BrVlanOptU32 and
+// BrVlanOptU64 are addattr16/32/64's; BrVlanOptInfo is ENTRY_INFO's struct.
+func BrVlanOptU8(t uint16, v uint8) BrVlanOpt { return BrVlanOpt{t, []byte{v}} }
+
+func BrVlanOptU16(t, v uint16) BrVlanOpt {
+	return BrVlanOpt{t, binary.LittleEndian.AppendUint16(nil, v)}
+}
+
+func BrVlanOptU32(t uint16, v uint32) BrVlanOpt {
+	return BrVlanOpt{t, binary.LittleEndian.AppendUint32(nil, v)}
+}
+
+func BrVlanOptU64(t uint16, v uint64) BrVlanOpt {
+	return BrVlanOpt{t, binary.LittleEndian.AppendUint64(nil, v)}
+}
+
+func BrVlanOptInfo(v BrVlanVinfo) BrVlanOpt { return BrVlanOpt{BridgeVlandbEntryInfo, v.Bytes()} }
+
+// BrVlanOpts is one `bridge vlan set` (Global false: a BRIDGE_VLANDB_ENTRY)
+// or `bridge vlan global set` (Global true: BRIDGE_VLANDB_GLOBAL_OPTIONS)
+// request.
+type BrVlanOpts struct {
+	Ifindex uint32 // br_vlan_msg.ifindex
+	Global  bool
+	Opts    []BrVlanOpt
+}
+
+// RTAttrLen is the bytes opt takes in the request, padding included: what
+// addattr_l tests against its bound.
+func (o BrVlanOpt) RTAttrLen() int {
+	n := RTAttrSizeCst + len(o.Val)
+	return n + FourByteAlignPadding(n)
+}
+
+// BuildBrVlanOptsRequest lays out o as vlan_option_set or
+// vlan_global_option_set does: RTM_NEWVLAN, NLM_F_REQUEST|NLM_F_ACK, a
+// br_vlan_msg for PF_BRIDGE and o.Ifindex, then the nest with NLA_F_NESTED
+// and every option in order.
+func BuildBrVlanOptsRequest(o *BrVlanOpts, seq uint32) ([]byte, error) {
+	var raw [BrVlanWriteBufCst]byte
+	ab := NewAttrBuilder(raw[:])
+	nest := uint16(BridgeVlandbEntry)
+	if o.Global {
+		nest = BridgeVlandbGlobalOptions
+	}
+	m, err := ab.BeginNest(nest | unix.NLA_F_NESTED)
+	if err != nil {
+		return nil, err
+	}
+	for _, opt := range o.Opts {
+		if err := ab.PutBytes(opt.Type, opt.Val); err != nil {
+			return nil, err
+		}
+	}
+	if err := ab.EndNest(m); err != nil {
+		return nil, err
+	}
+	hdr := binary.LittleEndian.AppendUint32([]byte{unix.AF_BRIDGE, 0, 0, 0}, o.Ifindex) // br_vlan_msg
+	return BuildWriteRequest(unix.RTM_NEWVLAN, unix.NLM_F_ACK, seq, hdr, ab.Bytes())
 }

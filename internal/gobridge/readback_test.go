@@ -91,52 +91,49 @@ func TestGobridgeReadbacks(t *testing.T) {
 	}
 }
 
-// brLinkWriteReadbacks is how many brlinkwrite rows read back (V116): every
-// accepted write, with `bridge -d link show` (link) or `bridge mst show
-// dev d1` (mst).
-const brLinkWriteReadbacks = 92
+// writeReadbacks is how many rows of each write corpus read back: every
+// accepted write, once (V116, V121, V123).
+var writeReadbacks = map[string]int{"brlinkwrite": 92, "brvlanwrite": 124}
 
-// TestGobridgeBrLinkWriteReadbacks replays each brlinkwrite readback through
+// TestGobridgeWriteReadbacks replays each write corpus readback through
 // gobridge's read side and holds its stdout to the capture's, byte for byte,
 // with every request asked for. They are reads, so both builds run them.
 //
-// go test ./internal/gobridge/ -run TestGobridgeBrLinkWriteReadbacks
-func TestGobridgeBrLinkWriteReadbacks(t *testing.T) {
-	bases, err := filepath.Glob(writeCorpusGlob)
-	if err != nil || len(bases) == 0 {
-		t.Fatalf("no brlinkwrite corpus (%v)", err)
-	}
-	n := 0
-	for _, base := range bases {
-		entries, err := os.ReadDir(base)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, e := range entries {
-			dir := filepath.Join(base, e.Name())
-			var rb readbackJSON
-			if err := json.Unmarshal([]byte(readFile(t, filepath.Join(dir, "cmd.json"))), &rb); err != nil {
+// go test ./internal/gobridge/ -run TestGobridgeWriteReadbacks
+func TestGobridgeWriteReadbacks(t *testing.T) {
+	for name, bases := range writeCorpusBases(t) {
+		n := 0
+		for _, base := range bases {
+			entries, err := os.ReadDir(base)
+			if err != nil {
 				t.Fatal(err)
 			}
-			for _, r := range rb.Readback {
-				n++
-				t.Run(e.Name()+"/"+r.Name, func(t *testing.T) {
-					src, err := NewReplaySource(filepath.Join(dir, "netlink_route_"+r.Name+".pcap"))
-					if err != nil {
-						t.Fatal(err)
-					}
-					var out, errb bytes.Buffer
-					rc := run(config{src: src}, strings.Fields(r.Cmd)[1:], &out, &errb)
-					want := readFile(t, filepath.Join(dir, r.Name+".out"))
-					if rc != 0 || out.String() != want || errb.Len() != 0 || src.Pending() != 0 {
-						t.Fatalf("%s: rc %d pending %d stderr %q\n got  %q\n want %q",
-							r.Cmd, rc, src.Pending(), errb.String(), out.String(), want)
-					}
-				})
+			for _, e := range entries {
+				dir := filepath.Join(base, e.Name())
+				var rb readbackJSON
+				if err := json.Unmarshal([]byte(readFile(t, filepath.Join(dir, "cmd.json"))), &rb); err != nil {
+					t.Fatal(err)
+				}
+				for _, r := range rb.Readback {
+					n++
+					t.Run(name+"/"+e.Name()+"/"+r.Name, func(t *testing.T) {
+						src, err := NewReplaySource(filepath.Join(dir, "netlink_route_"+r.Name+".pcap"))
+						if err != nil {
+							t.Fatal(err)
+						}
+						var out, errb bytes.Buffer
+						rc := run(config{src: src}, strings.Fields(r.Cmd)[1:], &out, &errb)
+						want := readFile(t, filepath.Join(dir, r.Name+".out"))
+						if rc != 0 || out.String() != want || errb.Len() != 0 || src.Pending() != 0 {
+							t.Fatalf("%s: rc %d pending %d stderr %q\n got  %q\n want %q",
+								r.Cmd, rc, src.Pending(), errb.String(), out.String(), want)
+						}
+					})
+				}
 			}
 		}
-	}
-	if n != brLinkWriteReadbacks {
-		t.Errorf("%d readbacks, want %d", n, brLinkWriteReadbacks)
+		if n != writeReadbacks[name] {
+			t.Errorf("%d %s readbacks, want %d", n, name, writeReadbacks[name])
+		}
 	}
 }

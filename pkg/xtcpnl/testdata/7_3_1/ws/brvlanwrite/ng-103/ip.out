@@ -1,0 +1,7 @@
+port              vlan-id  
+d1                1 PVID Egress Untagged
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 
+                  10-12
+                    state learning mcast_router 1 neigh_suppress off neigh_forward_grat off 
+                  14-20
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 

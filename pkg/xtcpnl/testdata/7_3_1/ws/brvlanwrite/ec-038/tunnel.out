@@ -1,0 +1,2 @@
+port              vlan-id    tunnel-id
+vx0               15         16

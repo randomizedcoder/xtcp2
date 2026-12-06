@@ -1,0 +1,1 @@
+Error: bridge: Can't set mcast_max_groups for non-port vlans.

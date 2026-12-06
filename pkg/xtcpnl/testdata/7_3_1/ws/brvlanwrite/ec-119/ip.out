@@ -1,0 +1,15 @@
+port              vlan-id  
+d1                1 PVID Egress Untagged
+                  10
+                  20
+                  30
+                  31
+                  32
+                  33
+                  34
+                  35
+                  36
+                  37
+                  38
+                  39
+                  40

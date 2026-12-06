@@ -127,6 +127,7 @@ func TestGobridgeLinkWrite(t *testing.T) {
 		{"positive: hwmode veb", "link set dev d1 hwmode veb", ok, writeWant{sent: sent{port: "", spec: "0=2 1=0", ifindex: 4, setlinks: 1}}},
 		{"positive: backup_port by name, backup_nhid hex", "link set dev d1 backup_port d2 backup_nhid 0x10", ok,
 			writeWant{sent: one("34=5 44=16")}},
+		{"positive: backup_nhid binary, glibc 2.38's 0b", "link set dev d1 backup_nhid 0b101", ok, writeWant{sent: one("44=5")}},
 		{"positive: nobackup_port sends 0", "link set dev d1 nobackup_port", ok, writeWant{sent: one("34=0")}},
 		{"positive: change is set", "link change dev d1 hairpin on", ok, writeWant{sent: one("4=1")}},
 		// Negative: bridge's refusals, and the kernel's.
@@ -290,6 +291,8 @@ func TestGobridgeCNumbers(t *testing.T) {
 		{"positive: decimal", "42", want{v: 42, end: 2, s32: 42, s32ok: true, u32: 42, u32ok: true, strtol: 42}},
 		{"positive: hex, base 0", "0x10", want{v: 16, end: 4, s32: 16, s32ok: true, u32: 16, u32ok: true, strtol: 0}},
 		{"positive: octal, base 0", "010", want{v: 8, end: 3, s32: 8, s32ok: true, u32: 8, u32ok: true, strtol: 10}},
+		{"positive: binary, base 0 (glibc 2.38)", "0b10", want{v: 2, end: 4, s32: 2, s32ok: true, u32: 2, u32ok: true, strtol: 0}},
+		{"positive: binary, upper-case B", "0B11", want{v: 3, end: 4, s32: 3, s32ok: true, u32: 3, u32ok: true, strtol: 0}},
 		{"negative: no digits", "abc", want{}},
 		{"negative: trailing junk", "5x", want{v: 5, end: 1, strtol: 5}},
 		{"negative: -1 is not a u32", "-1", want{v: -1, end: 2, s32: -1, s32ok: true, strtol: -1}},
@@ -299,6 +302,10 @@ func TestGobridgeCNumbers(t *testing.T) {
 		{"corner: leading space and +", " +7", want{v: 7, end: 3, s32: 7, s32ok: true, u32: 7, u32ok: true, strtol: 7}},
 		{"corner: -0 is a u32", "-0", want{v: 0, end: 2, s32: 0, s32ok: true, u32: 0, u32ok: true, strtol: 0}},
 		{"corner: 0x with no hex digit is 0, x left", "0x", want{v: 0, end: 1, strtol: 0}},
+		{"corner: 0b with no binary digit is 0, b left", "0b2", want{v: 0, end: 1, strtol: 0}},
+		{"corner: a bare 0b is 0, b left", "0b", want{v: 0, end: 1, strtol: 0}},
+		{"corner: a signed binary", "-0b1", want{v: -1, end: 4, s32: -1, s32ok: true, strtol: 0}},
+		{"corner: base 0 reads 0b1 as 1, base 10 as 0", "0b1", want{v: 1, end: 3, s32: 1, s32ok: true, u32: 1, u32ok: true, strtol: 0}},
 		{"corner: empty", "", want{}},
 	}
 	for _, tc := range tests {
@@ -327,7 +334,7 @@ var fuzzLinkWords = []string{
 	"hwmode", "vepa", "veb", "self", "master", "neigh_suppress", "neigh_vlan_suppress", "neigh_forward_grat",
 	"vlan_tunnel", "isolated", "locked", "mab", "backup_port", "nobackup_port", "backup_nhid", "msti",
 	"forwarding", "blocking", "disabled", "0", "1", "3", "4", "5", "63", "64", "200", "255", "256", "300",
-	"-1", "40000", "70000", "65535", "4294967295", "0x10", "010", "abc", " 7", "99999999999999999999",
+	"-1", "40000", "70000", "65535", "4294967295", "0x10", "010", "0b10", "0b2", "abc", " 7", "99999999999999999999",
 }
 
 // FuzzGobridgeLinkSet runs link set and mst set on up to 12 drawn words

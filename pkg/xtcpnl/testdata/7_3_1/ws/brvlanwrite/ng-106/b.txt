@@ -1,0 +1,2 @@
+vlan global set dev br0 vid 10-20 mcast_snooping 0
+vlan global show dev br0

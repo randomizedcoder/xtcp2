@@ -66,8 +66,8 @@ func TestGobridgeBatch(t *testing.T) {
 			want{stderr: "Cannot open file \"" + missing + "\" for reading: No such file or directory\n", rc: 1}},
 		{"negative: an empty file name is still opened, as freopen(\"\")", "-batch ", "", nil,
 			want{stderr: "Cannot open file \"\" for reading: No such file or directory\n", rc: 1}},
-		{"negative: a write is refused, ending the batch (gobridge)", "-force -batch -", "vlan add dev d1 vid 5\nlink show\n",
-			[]Reply{cache()}, want{stderr: "gobridge: not implemented: bridge vlan add\n", rc: 255, reqs: 1}},
+		{"negative: a write is refused, ending the batch (gobridge)", "-force -batch -", "vni add dev vx0 vni 5\nlink show\n",
+			[]Reply{cache()}, want{stderr: "gobridge: not implemented: bridge vni add\n", rc: 255, reqs: 1}},
 		// Boundary.
 		{"boundary: an empty batch", "-batch -", "", nil, want{}},
 		{"boundary: 511 words fit", "-batch -", words(509), []Reply{cache(), links()}, want{stdout: link4 + link5, reqs: 2}},

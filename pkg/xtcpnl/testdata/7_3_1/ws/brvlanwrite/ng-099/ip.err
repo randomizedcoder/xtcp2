@@ -1,0 +1,2 @@
+Error: argument of "neigh_suppress" must be one of "off", "on", not "yes"
+Command failed b.txt:1

@@ -220,6 +220,31 @@ const (
 	BridgeVlandbGoptsRtrPorts = 16 // BRIDGE_VLANDB_GOPTS_MCAST_ROUTER_PORTS
 )
 
+// The per-VLAN options `bridge vlan set` writes and the per-VLAN global
+// options `bridge vlan global set` writes (include/uapi/linux/if_bridge.h,
+// enum BRIDGE_VLANDB_ENTRY_* and BRIDGE_VLANDB_GOPTS_*). BRIDGE_VLANDB_GOPTS_PAD
+// (9) is the u64 padding type and is never sent.
+const (
+	BridgeVlandbEntryMcastRouter      = 6  // u8, MDB_RTR_TYPE_*
+	BridgeVlandbEntryMcastNGroups     = 7  // u32, read only (the policy rejects it)
+	BridgeVlandbEntryMcastMaxGroups   = 8  // u32
+	BridgeVlandbEntryNeighSuppress    = 9  // u8, 0 or 1
+	BridgeVlandbEntryNeighForwardGrat = 10 // u8, 0 or 1
+
+	BridgeVlandbGoptsMcastSnooping           = 3  // u8
+	BridgeVlandbGoptsMcastIgmpVersion        = 4  // u8
+	BridgeVlandbGoptsMcastMldVersion         = 5  // u8
+	BridgeVlandbGoptsMcastLastMemberCnt      = 6  // u32
+	BridgeVlandbGoptsMcastStartupQueryCnt    = 7  // u32
+	BridgeVlandbGoptsMcastLastMemberIntvl    = 8  // u64, clock_t
+	BridgeVlandbGoptsMcastMembershipIntvl    = 10 // u64, clock_t
+	BridgeVlandbGoptsMcastQuerierIntvl       = 11 // u64, clock_t
+	BridgeVlandbGoptsMcastQueryIntvl         = 12 // u64, clock_t
+	BridgeVlandbGoptsMcastQueryResponseIntvl = 13 // u64, clock_t
+	BridgeVlandbGoptsMcastStartupQueryIntvl  = 14 // u64, clock_t
+	BridgeVlandbGoptsMcastQuerier            = 15 // u8
+)
+
 // BrVlanTables is an RTM_NEWVLAN body with each nest kept as the table
 // bridge/vlan.c reads it through (print_vlan_opts, print_vlan_global_opts):
 // every BRIDGE_VLANDB_ENTRY and BRIDGE_VLANDB_GLOBAL_OPTIONS in wire order,
