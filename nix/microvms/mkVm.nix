@@ -598,6 +598,12 @@ let
     # LOCALITY_SELF through the -localityEvents listener.
     runLocalityEventsCheck = isInterfaceNaming;
     localityEventsIf = ifnEgrIf;
+    # interface-naming flavor only (EXD-T03): the daemon runs -eventsEnable
+    # beside -localityEvents, and the EVENTS_EXPORT check drives a link
+    # add/up/addr/del sequence in the daemon's own namespace and reads the
+    # export back from -eventsDest.
+    runEventsExportCheck = isInterfaceNaming;
+    eventsExportPath = eventsExportPath;
     inherit
       asnDbPath
       asnCachePath
@@ -2436,6 +2442,12 @@ let
   # the self-test run as root, so a 0600 file under /var/log is readable.
   fileOutputPath = "/var/log/xtcp2.jsonl";
 
+  # Where the events export writes when the flavor turns it on: the
+  # -eventsDest file: path (EXD's v1 sink, beside the record file dest —
+  # both root-owned 0600 under /var/log, readable by the self-test). The
+  # interface-naming flavor's EVENTS_EXPORT check reads it back.
+  eventsExportPath = "/var/log/xtcp2-events.bin";
+
   # socket-sink flavors: stream jsonl records over the raw socket destination
   # (tcp/udp/unix/unixgram) to the in-VM ncat receiver. For inet dests,
   # `localhost` (dual-stack) resolves to 127.0.0.1 AND ::1 and the sink listens
@@ -3289,6 +3301,9 @@ in
                     "-localityEvents"
                     "-localityRefreshInterval"
                     "10m"
+                    "-eventsEnable"
+                    "-eventsDest"
+                    "file:${eventsExportPath}"
                     "-enrichAsn"
                     "-asnDbPath"
                     asnDbPath

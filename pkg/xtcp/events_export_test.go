@@ -20,6 +20,7 @@ import (
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_config"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_netlink_events"
 	"github.com/randomizedcoder/xtcp2/pkg/recordfmt"
@@ -286,6 +287,43 @@ func TestEventsExportHandler(t *testing.T) {
 	// The plain Event is the documented unreachable branch.
 	if err := h.Event("anything"); err == nil {
 		t.Fatal("Event (not EventHdr) must fail loudly, not silently")
+	}
+}
+
+// TestEventsExportIntervalFromConstruction pins the load-bearing fix the
+// EXD-T03 gate caught (the interface-naming run that exported nothing on a
+// quiet boot): the interval chain is armed at CONSTRUCTION, not at the
+// first flush — flushLocked arms the next timer, so an exporter whose
+// namespaces produce no events would otherwise never arm one, and the 1s
+// bound would be dead from the start. The observable: the flush counter
+// ticks on the empty cadence, with no events at all.
+func TestEventsExportIntervalFromConstruction(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "events.bin")
+	x := &XTCP{
+		pC: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "test"}, []string{"function", "variable", "type"}),
+		config: &xtcp_config.XtcpConfig{
+			EventsEnable:          true,
+			EventsDest:            "file:" + f,
+			EventsFlushIntervalMs: 50,
+		},
+	}
+	ex, err := newEventsExport(x)
+	if err != nil {
+		t.Fatalf("newEventsExport: %v", err)
+	}
+	defer func() { _ = ex.f.Close() }()
+	// No events, no caps: with the timer never armed this exporter would
+	// stay silent forever. The construction arm must have the cadence
+	// running within a few intervals.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if testutil.ToFloat64(x.pC.WithLabelValues("eventsExport", "flush", "interval")) >= 2 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the interval never fired without a first flush: 0 intervals after 2s")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 

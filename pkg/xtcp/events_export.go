@@ -128,20 +128,32 @@ func newEventsExport(x *XTCP) (*eventsExport, error) {
 	if bytes <= 0 {
 		bytes = EventsFlushThresholdBytesCst
 	}
-	return &eventsExport{
+	ex := &eventsExport{
 		x:              x,
 		f:              f,
 		env:            &xtcp_netlink_events.Envelope{},
 		interval:       interval,
 		thresholdRows:  rows,
 		thresholdBytes: bytes,
-	}, nil
+	}
+	// The interval chain starts HERE, not at the first flush: the timer is
+	// armed inside flushLocked, so an exporter whose namespace never
+	// produces events (quiet, or the caps never reached) would never arm
+	// one - the 1s bound would be dead from the start. Arming at
+	// construction makes "a lone event waits at most the interval" true for
+	// the very first event, and the empty cadence is visible in the
+	// flush counter from the first second.
+	ex.arm()
+	return ex, nil
 }
 
 // initEventsExport constructs the exporter when events_enable is set; a bad
 // -eventsDest is a startup error, not a silent no-op — the operator asked
 // for the export.
 func (x *XTCP) initEventsExport() {
+	if x.debugLevel > 10 {
+		log.Printf("eventsExport: init: enable=%t dest=%q", x.config.GetEventsEnable(), x.config.GetEventsDest())
+	}
 	if !x.config.GetEventsEnable() {
 		return
 	}
@@ -222,6 +234,13 @@ func (ex *eventsExport) flush(reason string) {
 // — varint(size) || Envelope bytes), the record path's own envelope form.
 func (ex *eventsExport) flushLocked(reason string) {
 	defer ex.arm()
+	x := ex.x
+	// The flush counter fires on every trigger, an empty envelope included:
+	// the interval is EXM's "a lone event waits at most 1s" bound, and the
+	// count on the empty cadence is the proof the timer chain lives (the
+	// record path's own flushEnvelope counter tracks its triggers the same
+	// way). The rows counter is the data.
+	x.pC.WithLabelValues("eventsExport", "flush", reason).Inc()
 	if len(ex.env.Row) == 0 {
 		return
 	}
@@ -229,8 +248,6 @@ func (ex *eventsExport) flushLocked(reason string) {
 	if err == nil {
 		_, err = ex.f.Write(buf)
 	}
-	x := ex.x
-	x.pC.WithLabelValues("eventsExport", "flush", reason).Inc()
 	x.pC.WithLabelValues("eventsExport", "rows", "count").Add(float64(len(ex.env.Row)))
 	if err != nil {
 		x.pC.WithLabelValues("eventsExport", "flush", "error").Inc()

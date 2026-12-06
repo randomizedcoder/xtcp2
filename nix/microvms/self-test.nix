@@ -119,6 +119,14 @@
 #                                              address added after start makes
 #                                              its socket LOCALITY_SELF via the
 #                                              -localityEvents listener
+#   XTCP2_SELF_TEST_EVENTS_EXPORT_{PASS,FAIL}   (interface-naming only) the
+#                                              -eventsEnable producer: a link
+#                                              add/up/addr/del sequence driven
+#                                              in the daemon's own namespace
+#                                              is read back from the
+#                                              -eventsDest file, decoded, and
+#                                              compared with what the check
+#                                              drove (events-export.md EXD-T03)
 #   XTCP2_SELF_TEST_IPMETA_BOOTSTRAP_{PASS,FAIL}    bootstrap lookup artifact
 #                                              enriches records before live data
 #   XTCP2_SELF_TEST_IPMETA_RECOVERY_{PASS,FAIL}     delayed in-VM HTTP source
@@ -269,6 +277,13 @@
   # rtnetlink listener can explain, not the timed re-dump.
   runLocalityEventsCheck ? false,
   localityEventsIf ? "",
+  # When true (interface-naming flavor, whose daemon runs -eventsEnable
+  # -eventsDest file:…), the EVENTS_EXPORT check drives a distinctive link
+  # add/up/addr/del sequence in the daemon's own namespace and reads the
+  # export back: every step in order, the netns label the root listener
+  # stamps, and the interval flush counter.
+  runEventsExportCheck ? false,
+  eventsExportPath ? "",
   # When true (ipmeta-bootstrap flavor), validates the cold-start bootstrap
   # lookup, delayed in-VM HTTP source recovery, cache rotation, and rejection of
   # a later empty/bad update while xtcp2 keeps enriching from the last good
@@ -1125,6 +1140,65 @@ pkgs.writeShellApplication {
       wait "$le_cli" "$le_srv" 2>/dev/null || true
       ip addr del "$le_ip/24" dev ${localityEventsIf} 2>/dev/null || true
       if [ "$checkLe" -ne 0 ]; then overall_ok=0; fi
+    ''}
+
+    # ─── Check 5g: events export read-back (EXD-T03) ────────────────────
+    # The daemon runs -eventsEnable -eventsDest file:… beside -localityEvents
+    # (the both-on composition). This check drives a distinctive sequence in
+    # the daemon's own namespace — dummy link add, up, address add, link del —
+    # then reads the export back with events-probe: every step must appear,
+    # in order, with the root listener's netns label, and the interval flush
+    # counter must have moved. The sequence is deliberately unique (evtcheck0,
+    # 198.51.100.77/32) so the file's other events — earlier checks' address
+    # churn included — cannot satisfy the grep.
+    ${lib.optionalString runEventsExportCheck ''
+      echo "--- check: events export (${eventsExportPath}) ---"
+      checkEv=1
+      ev_metrics() { curl -sf "''${prom_auth[@]}" "http://127.0.0.1:${toString promPort}/metrics" 2>/dev/null || true; }
+      ev_iprc=0
+      { ip link add evtcheck0 type dummy || ev_iprc=$?
+        ip link set evtcheck0 up
+        ip addr add 198.51.100.77/32 dev evtcheck0
+        ip link del evtcheck0
+      } 2>/tmp/xtcp2-ev-ip.log || true
+      ev_ip1=$(head -1 /tmp/xtcp2-ev-ip.log 2>/dev/null || true)
+      evOk=0
+      for _ in $(seq 1 "$(scaled 30)"); do
+        events-probe -file "${eventsExportPath}" >/tmp/xtcp2-ev.log 2>&1 || true
+        evFirst() { grep -n -m1 -E "$1" /tmp/xtcp2-ev.log | cut -d: -f1; }
+        e_add=$(evFirst '^EVENTS_EVENT link add .* ifname=evtcheck0 up netns=')
+        e_addr=$(evFirst '^EVENTS_EVENT addr add .* addr=198\.51\.100\.77/32 netns=')
+        e_del=$(evFirst '^EVENTS_EVENT link del .* ifname=evtcheck0 ')
+        if [ -n "$e_add" ] && [ -n "$e_addr" ] && [ -n "$e_del" ] \
+           && [ "$e_add" -lt "$e_addr" ] && [ "$e_addr" -lt "$e_del" ]; then
+          evOk=1
+          break
+        fi
+        sleep 1
+      done
+      # The netns label: the root listener stamps "default" on every row it
+      # exports; the event lines the check drove all demand it by their
+      # greps. The OTHER rows (rows total vs default rows) are the per-
+      # namespace listener's - the both-on composition, the second
+      # in-namespace thread's events - so the check demands its own rows
+      # carry the default label, not that the whole file does.
+      ev_netns=$(grep -c 'netns=default$' /tmp/xtcp2-ev.log 2>/dev/null || true)
+      ev_other=$(grep -c '^EVENTS_EVENT .*netns=' /tmp/xtcp2-ev.log 2>/dev/null || true)
+      ev_flush=$(ev_metrics | grep -E '^xtcp_counts\{[^}]*function="eventsExport"[^}]*type="interval"[^}]*variable="flush"[^}]*\} ' | awk '{print $2}' | head -1)
+      ev_probe=$(tail -1 /tmp/xtcp2-ev.log 2>/dev/null || true)
+      ev_srv=$(systemctl is-active xtcp2.service 2>/dev/null || true)
+      ev_evtx=$(ev_metrics | grep -c 'eventsExport' || true)
+      if [ "$evOk" -eq 1 ] && [ "$ev_netns" -ge 3 ] \
+         && [ -n "$ev_flush" ] && [ "''${ev_flush%%.*}" -ge 1 ] 2>/dev/null; then
+        echo "XTCP2_SELF_TEST_EVENTS_EXPORT_PASS  (add=$e_add addr=$e_addr del=$e_del; rows=$ev_other netns=default; interval flushes=''${ev_flush%%.*})"
+        checkEv=0
+      else
+        # The diagnostics ride the sentinel line: the echo lines above do not
+        # reach the journal (the service's console path drops them), but the
+        # XTCP2_SELF_TEST_* line always does.
+        echo "XTCP2_SELF_TEST_EVENTS_EXPORT_FAIL  (seen=$evOk netns_rows=$ev_netns of $ev_other interval_flushes=''${ev_flush:-absent} add=$e_add addr=$e_addr del=$e_del; ip-add rc=$ev_iprc [ ''${ev_ip1} ]; probe: $ev_probe; srv=$ev_srv evtx=$ev_evtx)"
+      fi
+      if [ "$checkEv" -ne 0 ]; then overall_ok=0; fi
     ''}
 
     # ─── Check 5f: raw socket destination → in-VM ncat sink ───────────────
