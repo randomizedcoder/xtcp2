@@ -193,6 +193,7 @@ let
       grpcidle
       grpcstorm
       arppoison
+      goip
       ;
     inherit (containers) oci-xtcp2 oci-xtcp2-tcp-stress;
   };
