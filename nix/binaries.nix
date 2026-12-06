@@ -266,6 +266,11 @@ let
     # snapshots and events. Rides xtcp2AllPackage into every lifecycle microvm,
     # where the self-test runs it as the RTNL_EVENTS check.
     "rtnlmon-probe"
+    # events-probe: reads the events-export destination file (-eventsEnable
+    # producer output) back and prints one line per row. Rides xtcp2AllPackage
+    # into the interface-naming microvm, where the self-test runs it as the
+    # EVENTS_EXPORT check (events-export.md, EXD-T03).
+    "events-probe"
     # sockfill: holds N loopback TCP pairs (or a never-accepting listener)
     # open in its namespace. Rides xtcp2AllPackage into the socket-scale
     # microvm, which builds 100k-500k socket tables with it.
@@ -418,6 +423,7 @@ defaultBinaries
     tcp_client
     discovery-bench
     rtnlmon-probe
+    events-probe
     sockfill
     ipfeed-fixture
     slowloris
