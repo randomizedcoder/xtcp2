@@ -220,7 +220,7 @@ func (r *runner) badAddr(s string) error {
 // would exit 1.
 func (r *runner) getVniAddr(s string) (vniAddr, bool) {
 	switch s {
-	case "default", "all", "any":
+	case "default", wordAll, "any":
 		return vniAddr{family: unix.AF_UNSPEC}, true
 	}
 	if strings.IndexByte(s, ':') >= 0 {
