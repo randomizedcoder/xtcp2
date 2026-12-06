@@ -1,0 +1,2 @@
+vlan set dev d1 vid 10 neigh_suppress yes
+vlan set dev d1 vid 10 state 3

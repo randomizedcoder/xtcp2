@@ -1,0 +1,2 @@
+vlan set dev d1 vid 10-20 state 2
+vlan show dev d1

@@ -1,0 +1,2 @@
+vlan add dev d1 vid 50 master self
+vlan show dev d1

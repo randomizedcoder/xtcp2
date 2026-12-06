@@ -177,10 +177,10 @@ func TestGobridgeUnit(t *testing.T) {
 			expected:    want{stderr: "Cannot find device \"nosuch\"\n", rc: 255, reqs: 2},
 		},
 		{
-			description: "negative: a write is refused after ll_init_map",
-			args:        "vlan add dev d1 vid 5",
+			description: "negative: a write is refused after ll_init_map (vni add, in both builds until increment 28)",
+			args:        "vni add dev vx0 vni 5",
 			replies:     []Reply{cache()},
-			expected:    want{stderr: "gobridge: not implemented: bridge vlan add\n", rc: 255, reqs: 1},
+			expected:    want{stderr: "gobridge: not implemented: bridge vni add\n", rc: 255, reqs: 1},
 		},
 		{
 			description: "negative: an NLMSG_ERROR mid-dump keeps the first line, exit 1",

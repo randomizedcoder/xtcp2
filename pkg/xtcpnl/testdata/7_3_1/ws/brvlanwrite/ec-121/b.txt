@@ -1,0 +1,2 @@
+vlan global set dev br0 vid 10 mcast_querier 1
+vlan global show dev br0

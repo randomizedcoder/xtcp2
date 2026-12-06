@@ -196,6 +196,11 @@ On a failed dump, `brlink_show`, `vlan_show`, `vlan_global_show` and `vni_show` 
 - `vid 70000` is accepted and matches nothing: header only (ec-025). `vid -1` likewise.
 - `vid 0 vid 5` escapes the duplicate check, because the first value left `filter_vlan` at 0 (ec-026).
 
+**Extended in increment 27:** the vlan writes parse `vid` the same way, into a `short`, so the write path narrows
+where the show only mismatches: `bridge vlan add dev d1 vid 70000` prints `Invalid VLAN ID "4464"`, `vid 65536`
+sends vid 0, `vid abc` sends 0, and `vid 65535` is the "missing" sentinel (B91-B95; `ws/brvlanwrite` ng-017,
+ng-004, ng-006, ng-018; [iproute2-bridge-write.md](iproute2-bridge-write.md), increment 27).
+
 Other commands parse VLAN IDs with `get_u16` and reject these values.
 
 ## B6. Headers are printed before the dump
@@ -288,6 +293,10 @@ The kernel always sends these today, so all three are latent. `gobridge` exits 1
 ## B21. `vlan global` dispatches with `strcmp`
 
 `do_vlan` matches its sub-commands by prefix (`matches`), so `bridge vlan sh` works. `vlan_global` (`vlan.c:1325-1338`) uses `strcmp`, so `bridge vlan global sh` prints the vlan usage and exits 255 (ng-009). `do_vni` uses `strcmp` throughout (`bridge vni sh`, ng-008), so prefixes work for some objects and not others.
+
+**Extended in increment 27:** `vlan_global` takes `set` by `strcmp` too, so `bridge vlan global se dev br0 vid 10`
+prints the vlan usage, rc 255, where `bridge vlan se` is `vlan set` (`ws/brvlanwrite` ng-098, ec-081;
+[iproute2-bridge-write.md](iproute2-bridge-write.md), increment 27).
 
 ## B22. `-s vlan tunnelshow` prints VLAN statistics
 

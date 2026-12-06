@@ -1,0 +1,2 @@
+vlan set dev br0 vid 10 state 2 neigh_suppress on
+vlan show dev br0

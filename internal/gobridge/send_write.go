@@ -1,8 +1,8 @@
 //go:build gobridge_write
 
-// gobridge_write builds gobridge's link set and mst set. Without the tag
-// gobridge refuses every write (write_off.go), as it did before increment
-// 26.
+// gobridge_write builds gobridge's writes: link set and mst set (increment
+// 26), and the vlan writes (increment 27). Without the tag gobridge refuses
+// every write (write_off.go), as it did before increment 26.
 
 package gobridge
 
@@ -19,9 +19,10 @@ import (
 // GOBRIDGE_WRITE_OUT names, and without it gobridge refuses
 // (ErrWriteNotApplied).
 //
-// This is the second copy of gotc's deliverWrite and writeOut (qwrite.go);
-// a third (vlan or vni writes, increments 27-28) moves them to a shared
-// package first.
+// This is the second copy of gotc's deliverWrite and writeOut (qwrite.go).
+// Every gobridge write (link, mst, vlan, and later vni, fdb and mdb) shares
+// this one; a third copy would be another binary's, and that one moves them
+// to a shared package first.
 
 // ErrWriteNotApplied is a write with no replay and no GOBRIDGE_WRITE_OUT.
 var ErrWriteNotApplied = errors.New("gobridge never applies a write; set " + writeOutEnvCst +
@@ -31,7 +32,7 @@ var ErrWriteNotApplied = errors.New("gobridge never applies a write; set " + wri
 // after another.
 const writeOutEnvCst = "GOBRIDGE_WRITE_OUT"
 
-// writesBuilt is whether this build lays out link and mst writes.
+// writesBuilt is whether this build lays out link, mst and vlan writes.
 const writesBuilt = true
 
 // deliverWrite sends a built request, or reports the build's error: to a

@@ -31,7 +31,8 @@ import (
 // is the captured ws/tcqwrite corpus; the filter and chain pairs with its
 // filter writes (gotc 20W, ws/tcfwrite — tc_filter_modify's sends,
 // tc/tc_filter.c:752-803), and the action pair with its action writes
-// (gotc 22P, ws/tcactwrite).
+// (gotc 22P, ws/tcactwrite). RTM_NEWVLAN joined with gobridge's vlan set
+// and global set (gobridge 27X, ws/brvlanwrite); RTM_DELVLAN stays out.
 var admittedWriteTypes = map[uint16]bool{
 	uint16(unix.RTM_NEWROUTE):     true,
 	uint16(unix.RTM_DELROUTE):     true,
@@ -63,6 +64,7 @@ var admittedWriteTypes = map[uint16]bool{
 	uint16(unix.RTM_DELCHAIN):     true,
 	uint16(unix.RTM_NEWACTION):    true,
 	uint16(unix.RTM_DELACTION):    true,
+	uint16(unix.RTM_NEWVLAN):      true,
 }
 
 // TestBuildWriteRequestAdmitsOnlyListedWrites walks every named rtnetlink type

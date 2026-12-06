@@ -1,0 +1,41 @@
+port              vlan-id  
+br0               1 PVID Egress Untagged
+                  10
+                  20
+                  30
+                  31
+                  32
+                  33
+                  34
+                  35
+                  36
+                  37
+                  38
+                  39
+                  40
+                  50 Egress Untagged
+                  51 Egress Untagged
+                  52 Egress Untagged
+                  53 Egress Untagged
+                  54 Egress Untagged
+                  55 Egress Untagged
+                  56 Egress Untagged
+                  57 Egress Untagged
+                  58 Egress Untagged
+                  59 Egress Untagged
+                  60 Egress Untagged
+d1                1 PVID Egress Untagged
+                  10
+                  20
+                  30
+                  31
+                  32
+                  33
+                  34
+                  35
+                  36
+                  37
+                  38
+                  39
+                  40
+d2                1 PVID Egress Untagged

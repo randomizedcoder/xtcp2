@@ -1,0 +1,2 @@
+vlan set dev d1 vid 10 mcast_router 300
+vlan set dev d1 vid 10 state 3

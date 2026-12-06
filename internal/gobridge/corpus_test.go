@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -19,13 +20,57 @@ const corpusGlob = "../../pkg/xtcpnl/testdata/*/ws/bridge*"
 // corpusRows is how many rows each corpus holds (V097, V101, V108).
 var corpusRows = map[string]int{"bridge": 113, "bridgex": 63, "bridgefdb": 94, "bridgemdb": 74}
 
-// writeCorpusGlob is 26C's link set and mst set corpus, which only the
-// gobridge_write build replays; the default build refuses every row
-// (TestGobridgeWriteCorpusRefused).
-const writeCorpusGlob = "../../pkg/xtcpnl/testdata/*/ws/brlinkwrite"
+// writeCorpora are the write corpora, which only the gobridge_write build
+// replays (the default build refuses every write, TestGobridgeWriteCorpusRefused),
+// by directory and row count: 26C's link set and mst set (V116) and 27C's
+// vlan add, del, set and global set (V121, and 27W's three B106 rows, V123).
+var writeCorpora = map[string]int{"brlinkwrite": 141, "brvlanwrite": 230}
 
-// writeCorpusRows is brlinkwrite's row count (V116).
-const writeCorpusRows = 141
+// writeCorpusBases is every kernel's directory of each write corpus.
+func writeCorpusBases(t *testing.T) map[string][]string {
+	t.Helper()
+	out := map[string][]string{}
+	for name := range writeCorpora {
+		bases, err := filepath.Glob("../../pkg/xtcpnl/testdata/*/ws/" + name)
+		if err != nil || len(bases) == 0 {
+			t.Fatalf("no %s corpus (%v)", name, err)
+		}
+		out[name] = bases
+	}
+	return out
+}
+
+// writeRefusal is the default build's refusal of a write corpus row's first
+// command, and false when that command is no write (the row then replays as
+// any read does, `vlan global se`'s usage among them).
+func writeRefusal(first string) (string, bool) {
+	f := shellWords(first)
+	for len(f) > 0 && strings.HasPrefix(f[0], "-") || len(f) > 0 && f[0] == "bridge" {
+		f = f[1:]
+	}
+	if len(f) < 2 {
+		return "", false
+	}
+	var what string
+	switch {
+	case f[0] == "link":
+		what = "link set"
+	case f[0] == "mst":
+		what = "mst set"
+	case f[0] == "vlan" && f[1] == "global":
+		if len(f) < 3 || f[2] != "set" {
+			return "", false
+		}
+		what = "vlan global set"
+	case f[0] == "vlan" && (matches(f[1], "add") || matches(f[1], "delete")):
+		what = "vlan " + f[1]
+	case f[0] == "vlan" && matches(f[1], "set"):
+		what = "vlan set"
+	default:
+		return "", false
+	}
+	return "gobridge: not implemented: bridge " + what + "\n", true
+}
 
 type cmdJSON struct {
 	Cmd    string            `json:"cmd"`
@@ -117,12 +162,11 @@ func TestGobridgeCorpus(t *testing.T) {
 		t.Fatal("no bridge ws corpus under testdata/*/ws/bridge*")
 	}
 	if writesBuilt {
-		w, err := filepath.Glob(writeCorpusGlob)
-		if err != nil {
-			t.Fatal(err)
+		for name, w := range writeCorpusBases(t) {
+			bases = append(bases, w...)
+			corpusRows[name] = writeCorpora[name]
 		}
-		bases = append(bases, w...)
-		corpusRows["brlinkwrite"] = writeCorpusRows
+		slices.Sort(bases)
 	}
 	rows, jsonRows := 0, 0
 	perBase := map[string]int{}
@@ -201,53 +245,55 @@ func TestGobridgeCorpus(t *testing.T) {
 	}
 }
 
-// TestGobridgeWriteCorpusRefused is the default build over brlinkwrite:
-// each row's first command is a link set or mst set (a batch's first line
-// included), which gobridge refuses by name after ll_init_map's dump, with
-// nothing on stdout.
+// TestGobridgeWriteCorpusRefused is the default build over the write
+// corpora: each row's first command (a batch's first line included) is
+// refused by name after ll_init_map's dump, with nothing on stdout, or,
+// when it is no write, replays as bridge ran it.
 //
 // go test ./internal/gobridge/ -run TestGobridgeWriteCorpusRefused
 func TestGobridgeWriteCorpusRefused(t *testing.T) {
 	if writesBuilt {
-		t.Skip("gobridge_write replays brlinkwrite in TestGobridgeCorpus")
+		t.Skip("gobridge_write replays the write corpora in TestGobridgeCorpus")
 	}
-	bases, err := filepath.Glob(writeCorpusGlob)
-	if err != nil || len(bases) == 0 {
-		t.Fatalf("no brlinkwrite corpus (%v)", err)
-	}
-	rows := 0
-	for _, base := range bases {
-		base, err := filepath.Abs(base)
-		if err != nil {
-			t.Fatal(err)
+	for name, bases := range writeCorpusBases(t) {
+		rows := 0
+		for _, base := range bases {
+			base, err := filepath.Abs(base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			entries, err := os.ReadDir(base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, e := range entries {
+				dir := filepath.Join(base, e.Name())
+				c := readCmdJSON(t, dir)
+				rows++
+				t.Run(name+"/"+e.Name(), func(t *testing.T) {
+					args := shellWords(c.Cmd)[1:]
+					first := c.Cmd
+					if c.Axes["batch"] != "" {
+						first = strings.SplitN(readFile(t, filepath.Join(dir, "b.txt")), "\n", 2)[0]
+					}
+					t.Chdir(dir)
+					got := replay(t, dir, args...)
+					want, isWrite := writeRefusal(first)
+					if !isWrite {
+						wantOut, wantErr := readFile(t, filepath.Join(dir, "ip.out")), readFile(t, filepath.Join(dir, "ip.err"))
+						if got.stdout != wantOut || got.stderr != wantErr {
+							t.Errorf("bridge %s: stdout %q stderr %q; want %q, %q", c.Cmd, got.stdout, got.stderr, wantOut, wantErr)
+						}
+						return
+					}
+					if got.rc != 255 || got.stdout != "" || got.stderr != want {
+						t.Errorf("bridge %s: rc %d stdout %q stderr %q; want 255, \"\", %q", c.Cmd, got.rc, got.stdout, got.stderr, want)
+					}
+				})
+			}
 		}
-		entries, err := os.ReadDir(base)
-		if err != nil {
-			t.Fatal(err)
+		if rows != writeCorpora[name] {
+			t.Errorf("%d %s rows, want %d", rows, name, writeCorpora[name])
 		}
-		for _, e := range entries {
-			dir := filepath.Join(base, e.Name())
-			c := readCmdJSON(t, dir)
-			rows++
-			t.Run(e.Name(), func(t *testing.T) {
-				args := shellWords(c.Cmd)[1:]
-				first := c.Cmd
-				if c.Axes["batch"] != "" {
-					first = strings.SplitN(readFile(t, filepath.Join(dir, "b.txt")), "\n", 2)[0]
-				}
-				want := "gobridge: not implemented: bridge link set\n"
-				if strings.Contains(" "+first+" ", " mst ") {
-					want = "gobridge: not implemented: bridge mst set\n"
-				}
-				t.Chdir(dir)
-				got := replay(t, dir, args...)
-				if got.rc != 255 || got.stdout != "" || got.stderr != want {
-					t.Errorf("bridge %s: rc %d stdout %q stderr %q; want 255, \"\", %q", c.Cmd, got.rc, got.stdout, got.stderr, want)
-				}
-			})
-		}
-	}
-	if rows != writeCorpusRows {
-		t.Errorf("%d brlinkwrite rows, want %d", rows, writeCorpusRows)
 	}
 }

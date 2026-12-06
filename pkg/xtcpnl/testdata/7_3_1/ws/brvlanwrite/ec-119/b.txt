@@ -1,0 +1,2 @@
+vlan del dev d1 vid 50
+vlan show dev d1
