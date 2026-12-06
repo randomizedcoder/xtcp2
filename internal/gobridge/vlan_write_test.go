@@ -212,6 +212,8 @@ func TestGobridgeVlanModify(t *testing.T) {
 			vlanWant{sent: vsent{setlink, 5, "t=100/10/0", 1}}},
 		{"corner: a vid range with one id sends end id 0 (B98)", "vlan add dev d2 vid 10-12 tunnel_info i 100", ok,
 			vlanWant{sent: vsent{setlink, 5, "t=100/10/8 t=0/12/16", 1}}},
+		{"corner: a repeated tunnel_info keeps the end id", "vlan add dev d2 vid 10-12 tunnel_info id 100-102 tunnel_info id 100", ok,
+			vlanWant{sent: vsent{setlink, 5, "t=100/10/8 t=102/12/16", 1}}},
 		{"corner: help swallows dev (B100)", "vlan add help dev d1 vid 10", refused, bad(reqArgs)},
 		{"corner: h swallows untagged (B100)", "vlan add dev d1 vid 10 h untagged", ok, add("v=0/10")},
 		{"corner: help last is NEXT_ARG", "vlan add dev d1 vid 10 help", refused, bad(notDone)},
@@ -260,6 +262,9 @@ func TestGobridgeVlanSet(t *testing.T) {
 		{"boundary: state -2 is 254 (B102)", "vlan set dev d1 vid 10 state -2", ok, set("3=254")},
 		{"boundary: state -1 is refused (B102)", "vlan set dev d1 vid 10 state -1", refused, bad("Error: invalid STP state\n", 255)},
 		{"boundary: base 0, 010 is 8 (B104)", "vlan set dev d1 vid 10 mcast_router 010", ok, set("6=8")},
+		{"boundary: base 0, 0b10 is 2 (glibc 2.38)", "vlan set dev d1 vid 10 mcast_router 0b10", ok, set("6=2")},
+		{"boundary: 0b2 is not binary", "vlan set dev d1 vid 10 mcast_router 0b2", refused,
+			bad("Error: argument \"0b2\" is wrong: invalid mcast_router\n", 255)},
 		{"boundary: base 0, 0x10 is 16 (B104)", "vlan set dev d1 vid 10 mcast_max_groups 0x10", ok, set("8=16")},
 		{"boundary: a wrapped negative is 1 (B105)", "vlan set dev d1 vid 10 mcast_max_groups -18446744073709551615", ok, set("8=1")},
 		{"boundary: max_groups at u32 max", "vlan set dev d1 vid 10 mcast_max_groups 4294967295", ok, set("8=4294967295")},
@@ -326,9 +331,12 @@ func TestGobridgeVlanGlobalSet(t *testing.T) {
 			sent:   vsent{newvlan, 3, "G 1=10" + strings.Repeat(" 15=1", 123) + " 1=20", 1}}},
 		{"corner: vid_end outlives its keyword (B97)", "vlan global set dev br0 vid 5-10 vid 20", ok,
 			vlanWant{sent: vsent{newvlan, 3, "G 1=5 2=10 1=20 2=10", 1}}},
+		{"corner: a 65535 end clears vid_end (B97, B92)", "vlan global set dev br0 vid 10-20 vid 40000-65535", ok,
+			vlanWant{sent: vsent{newvlan, 3, "G 1=10 2=20 1=40000", 1}}},
 		{"corner: help is exact: h is ignored", "vlan global set dev br0 vid 10 h mcast_snooping 1", ok, g("3=1")},
 		{"corner: help swallows the next word", "vlan global set dev br0 vid 10 help mcast_snooping 1", ok, g("")},
 		{"corner: base 0 (B104)", "vlan global set dev br0 vid 10 msti 0x10", ok, g("18=16")},
+		{"corner: base 0, binary (glibc 2.38)", "vlan global set dev br0 vid 10 msti 0b101", ok, g("18=5")},
 	}...)
 	runVlanTable(t, rows)
 }

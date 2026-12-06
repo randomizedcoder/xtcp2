@@ -87,7 +87,7 @@ func (r *runner) vlanModify(word string, args []string) error {
 			vflags |= xtcpnl.BridgeVlanInfoUntagged
 		case wordTunnelInfo:
 			var err error
-			if i, tunStart, tunEnd, err = r.parseTunnelInfo(args, i); err != nil {
+			if i, tunStart, tunEnd, err = r.parseTunnelInfo(args, i, tunEnd); err != nil {
 				return err
 			}
 			tunnelSet = true
@@ -148,8 +148,11 @@ func (r *runner) vlanModify(word string, args []string) error {
 }
 
 // parseTunnelInfo is parse_tunnel_info, at args[i] == "tunnel_info": the
-// index of the last word read, and the start and end ids.
-func (r *runner) parseTunnelInfo(args []string, i int) (next int, start, end uint32, err error) {
+// index of the last word read, and the start and end ids. Like the C, which
+// writes *tun_id_end only for a range, a single id keeps prevEnd, the end a
+// repeated tunnel_info left.
+func (r *runner) parseTunnelInfo(args []string, i int, prevEnd uint32) (next int, start, end uint32, err error) {
+	end = prevEnd
 	i++ // NEXT_ARG
 	if i >= len(args) {
 		return i, 0, 0, r.incomplete()
@@ -212,9 +215,11 @@ func (r *runner) vlanDev(dev string) (uint32, error) {
 	return idx, nil
 }
 
-// vlanOptVid is set's and global set's vid arm: the vid, and the range end or
-// -1. Their checks, unlike vlan_modify's, are in the loop.
-func (r *runner) vlanOptVid(s string) (vid, vidEnd int16, err error) {
+// vlanOptVid is set's and global set's vid arm: the vid, the range end or
+// -1, and whether the word was a range, which assigns vid_end even when the
+// end is the -1 a narrowed 65535 makes. Their checks, unlike vlan_modify's,
+// are in the loop.
+func (r *runner) vlanOptVid(s string) (vid, vidEnd int16, isRange bool, err error) {
 	vidEnd = -1
 	lo, hi, isRange := strings.Cut(s, "-")
 	vid = cint.IntToShort(atoi(lo))
@@ -222,14 +227,14 @@ func (r *runner) vlanOptVid(s string) (vid, vidEnd int16, err error) {
 		vidEnd = cint.IntToShort(atoi(hi))
 		if vid >= vidEnd || vidEnd >= 4096 {
 			r.errf("Invalid VLAN range \"%d-%d\"\n", cint.ShortBits(vid), cint.ShortBits(vidEnd))
-			return 0, 0, retCode(-1)
+			return 0, 0, false, retCode(-1)
 		}
 	}
 	if vid >= 4096 {
 		r.errf("Invalid VLAN ID \"%d\"\n", cint.ShortBits(vid))
-		return 0, 0, retCode(-1)
+		return 0, 0, false, retCode(-1)
 	}
-	return vid, vidEnd, nil
+	return vid, vidEnd, isRange, nil
 }
 
 // vlanSet is vlan_option_set; args follow `set`.
@@ -265,7 +270,7 @@ func (r *runner) vlanSet(args []string) error {
 		case wordVid:
 			var end int16
 			var err error
-			if vid, end, err = r.vlanOptVid(v); err != nil {
+			if vid, end, _, err = r.vlanOptVid(v); err != nil {
 				return err
 			}
 			o.add(xtcpnl.BrVlanOptInfo(xtcpnl.BrVlanVinfo{Flags: xtcpnl.BridgeVlanInfoOnlyOpts, Vid: cint.ShortBits(vid)}), vlanReqMaxCst)
@@ -370,11 +375,12 @@ func (r *runner) vlanGlobalSet(args []string) error {
 			ifindex, haveDev = idx, true
 		case wordVid:
 			var end int16
+			var isRange bool
 			var err error
-			if vid, end, err = r.vlanOptVid(v); err != nil {
+			if vid, end, isRange, err = r.vlanOptVid(v); err != nil {
 				return err
 			}
-			if end != -1 {
+			if isRange {
 				vidEnd = end
 			}
 			o.add(xtcpnl.BrVlanOptU16(xtcpnl.BridgeVlandbGoptsID, cint.ShortBits(vid)), vlanReqMaxCst)

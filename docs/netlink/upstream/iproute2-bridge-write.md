@@ -393,6 +393,11 @@ Checked 2026-12-05 (27B, DOC040), read-only: iproute2 in the local clone with `g
   is missing (ng-018, ng-074, ng-095). `strchr` finds a leading `-`, so `vid -5` is the range 0–5 (ng-005, ng-051).
   `atoi` stops at the first non-digit (ec-022: vid 50; ec-023: 50–60; ng-006: vid 0). In A, the range flag and
   `vid_end` stay set when `vid` is given again (ec-029: 3–8; ng-023: `"60-58"`).
+- **Extended (PR #403 review):** the same leak holds for `tunnel_info`. `parse_tunnel_info` writes `tun_id_end` only
+  for a range (vlan.c:73-81), so `vid 10-12 tunnel_info id 100-102 tunnel_info id 100` keeps end id 102 and maps
+  10–12 to 100–102. No corpus row: seen on the host (bridge 7.2.0, glibc 2.44, an unprivileged netns), where
+  `tunnelshow` reads `10-12 100-102`. gobridge first reset the end to 0; fixed, pinned by `TestGobridgeVlanModify`'s
+  "a repeated tunnel_info keeps the end id".
 - **gobridge:** copied (27W, `vlan_write.go`), each pinned by a `TestGobridgeVlan*` row.
 - **At HEAD:** present (`d7e038f9`, vlan.c unchanged).
 - **Fix sketch:** parse with `get_u16`, refuse anything outside 1–4094 and anything after the digits, and keep the
@@ -406,6 +411,10 @@ Checked 2026-12-05 (27B, DOC040), read-only: iproute2 in the local clone with `g
 - **Seen:** `global set dev br0 vid 5-10 vid 20` sends ID 5, RANGE 10, ID 20, RANGE 10. The kernel keeps the last of
   each and refuses with `End vlan id is less than or equal to start vlan id` (ng-082). With no range, the last ID
   wins (ec-117: vid 20 changes, vid 10 does not). In S, `vid 10 vid 20 state 1` sets only vid 20 (ec-082).
+- **Extended (PR #403 review):** a range word always assigns `vid_end`, and an end of `65535` narrows to −1, B92's
+  sentinel, which clears it: `global set dev br0 vid 10-20 vid 40000-65535` sends ID 10, RANGE 20, ID 40000 and no
+  second RANGE. No corpus row: seen on the host with strace (the GLOBAL_OPTIONS nest is 28 bytes). gobridge first
+  kept the earlier end; fixed, pinned by `TestGobridgeVlanGlobalSet`'s "a 65535 end clears vid_end".
 - **gobridge / HEAD:** copied (27W); present.
 
 ### B98, B99. `tunnel_info`
@@ -438,7 +447,11 @@ Checked 2026-12-05 (27B, DOC040), read-only: iproute2 in the local clone with `g
 - **B103:** `neigh_suppress` and `neigh_forward_grat` return `parse_on_off`'s −EINVAL: rc 234, and under `-force` the
   next line runs (ng-069, ng-070, ng-099). Every `get_u*` failure is `invarg`: rc 255, and the batch ends (ng-065,
   ng-100, ng-101).
-- **B104:** every number is parsed with base 0 (ng-058, ec-106, ec-074, ec-075, ec-038).
+- **B104:** every number is parsed with base 0 (ng-058, ec-106, ec-074, ec-075, ec-038). With glibc 2.38 or later,
+  whose C23 `strtol`/`strtoul` iproute2's `_GNU_SOURCE` selects, base 0 also reads `0b`: `mcast_router 0b10` is 2,
+  while `0b2` and a bare `0b` are refused. The parse therefore depends on the libc bridge is built against. No corpus
+  row: seen on the host (bridge 7.2.0, glibc 2.44). gobridge's `strtoMag` first lacked `0b` (PR #403 review); fixed
+  for the vlan and link writes alike, pinned by `TestGobridgeCNumbers` and `TestGobridgeVlanSet`.
 - **B105, new:** `get_u64` (utils.c:319-339) is `strtoull` with no sign check, so `-1` is 2^64−1 (ec-110, which then
   shows K44). `get_u8`, `get_u16` and `get_u32` check the result against their maximum, which catches `-1`
   (ng-066, ng-068, ng-091), but `strtoul("-18446744073709551615")` is 1, which passes (ec-076: `mcast_max_groups`
