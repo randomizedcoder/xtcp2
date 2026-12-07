@@ -16,6 +16,22 @@ WIP scenarios are only discoverable when the flake source includes them —
 `nix run path:.#redteam-…` during development (same `path:.` rule as
 focused-quality; see [../nix/README.md](../nix/README.md)).
 
+## Offline tests (no VM, no /dev/kvm)
+
+The scenarios need KVM, libvirtd and the network. Their shared helpers don't:
+`vagrant/lib/metrics.sh` (every `/metrics` read) and `vagrant/lib/assert.sh`
+(the TAP and verdict contract) are tested against fixture expositions through a
+stubbed `vm_exec`, in a nix sandbox or any shell:
+
+```
+nix build .#checks.x86_64-linux.redteam-lib-test   # hermetic
+nix run .#redteam-lib-test                         # the same suite, verbose
+bash vagrant/lib/tests/run.sh                      # no nix needed
+```
+
+A reviewer without `/dev/kvm` can check a helper change this way. A scenario's
+own verdict branches still need the VMs.
+
 ## Topology
 
 Two Ubuntu 24.04 guests on the `xtcp2-redteam-mgmt` libvirt network (the

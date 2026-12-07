@@ -1309,10 +1309,11 @@ in
       inherit (tests) test-linkmonitor;
     }
     // (lib.filterAttrs (n: _v: lib.hasPrefix "test-go-flavor-" n) tests)
-    # Red-team harness lint — the only hermetic member of the red-team program
-    # (VM scenarios are apps; see nix/redteam.nix).
+    # Red-team harness lint and the offline lib tests — the hermetic members of
+    # the red-team program (VM scenarios are apps; see nix/redteam.nix).
     // {
       redteam-lint = redteam.checks.redteam-lint;
+      redteam-lib-test = redteam.checks.redteam-lib-test;
     };
 
   apps = {

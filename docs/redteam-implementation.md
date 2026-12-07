@@ -56,6 +56,47 @@ reproduce a finding from a clean checkout on `l` (the libvirt host).
    assumption (notably `docs/security.md` and TODO-SOON cross-refs).
 6. **Every CONFIRMED finding gets an issue** (xtcp2 repo, or the deployment
    repo when the fix is operational), linked from `findings.md` in the same PR.
+7. **Metric reads go through `vagrant/lib/metrics.sh`.** No scenario carries
+   its own `curl … | grep '<substring>'` reader. A read keeps three answers
+   apart: a value, "series missing" and "scrape failed".
+   - `metric_get` for a series whose absence must fail, and `metric_count` for
+     a labelled counter or gauge child, which appears on first use, so absent
+     from a good scrape is 0. Both leave the value empty when the scrape
+     failed. `metric_sum` sums a label fan-out (`reason="…"`).
+   - A decision on a metric value is a `num_cmp`/`num_abs_lt`, which fails
+     closed on an empty or non-numeric value. Never `${v:-0}`, and never
+     `[ -gt ]`, on a decision input.
+   - `metric_or_zero` only where 0 makes the check fail, with a comment saying
+     so.
+   - New helpers get rows in `vagrant/lib/tests/`, which run without a VM:
+     `nix build .#checks.x86_64-linux.redteam-lib-test`.
+
+## Harness defects found offline
+
+The scenarios' own metric readers had the defects below. They are now fixed by
+moving every read to `vagrant/lib/metrics.sh` and every decision to `num_cmp`.
+Each was found by the offline lib tests (`vagrant/lib/tests/`) or by
+re-reading a call site, and was reproduced against the old pipelines on the
+same fixtures; no VM was needed. "False pass" means a failed or missing read
+let a check pass.
+
+| id | defect | where | effect | status |
+|---|---|---|---|---|
+| H1 | the series name was a `grep` substring, and the first match won | every `mval`/`msum` | `tcp_dropped` and `s3_dropped_total` read only the first `reason` series, not their sum (rt-11-5, rt-4-7) | confirmed; fixed with `metric_sum_count` |
+| H2 | `[0-9.e+]+$` has no `-` | rt-11-4, rt-11-5, rt-4-7, rt-11-6, rt-11-8 | a negative delta lost its sign; a p99 of `1.2e-05` read as `05` (rt-11-4, display) | confirmed; no verdict was affected (the counters are non-negative) |
+| H3 | the regex took the last number, so a timestamp would win | every `mval` | none seen: the daemon sends no timestamps | latent; `prom_value` never reads one |
+| H4 | `[ -gt ]` and `$(( ))` on a metric value | many | Go's client prints values ≥ 1e6 as `1e+06`/`1.234567e+06` (checked: `strconv.AppendFloat(…, 'g', -1, 64)`), which `[ -gt ]` and `$(( ))` can't read; under `set -e` some sites aborted the scenario | confirmed; `num_cmp`, `num_add`, `num_sub` |
+| H5 | `… \| head -1 \|\| echo 0` | rt-11-4, rt-11-5, rt-4-7 | a failed curl gave `""`, not 0 | confirmed |
+| H6 | `curl -w '%{http_code}' \|\| echo 000` | rt-4-2 | `000000` on a timeout (message only; `= 200` failed either way) | confirmed |
+| H7 | `scrape_code` with no `000` default | rt-4-3, rt-11-5 | a dead ssh gave `""` (rt-4-3's callers defaulted it) | confirmed |
+| H8 | curl with no `-m` | rt-4-8, rt-11-7, rt-11-8, rt-4-6, and the `wait_for` probes in 54 scenarios | a wedged daemon hung the scenario | confirmed; all metric reads use `-m`, and the probes have `-m 6` |
+| H9 | `${v:-0}` on a decision input | rt-11-13 (PR #406's P2), rt-11-11, rt-11-12, rt-11-10, rt-11-4, rt-11-5, rt-4-7, rt-11-6, rt-11-7, rt-11-8, rt-6-4, rt-4-6, rt-5-7, rt-7-2 | **false pass:** before = after compared `0 = 0`; "no drops" and "gauge = 0" checks passed on a dead scrape; a failed baseline made any later reading "grow" | confirmed; fixed at each site |
+| H10 | the listener-absence check read the sample and the series count from two scrapes | rt-11-13 (after the P2 fix) | **false pass:** a failed second scrape counted 0 listener lines | confirmed; one scrape now answers both |
+| H11 | `[ "$(mval …)" != "$baseline" ]` in a wait predicate | rt-11-10 | **false positive:** a failed scrape read 0, which differs from a non-zero baseline, so the wait took the "signal fired" branch | confirmed; `num_cmp -ne` fails closed |
+
+Left as is:
+- One-shot `code="$(vm_exec … curl …)"` reads outside `wait_for` (rt-3-x, rt-7-3).
+- The well-anchored `grep -F` readers in rt-5-4, rt-5-6 and rt-7-1/7-3. Their checks already fail on a missing value.
 
 ## Harness architecture (built in Phase 0)
 
