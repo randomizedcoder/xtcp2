@@ -1,0 +1,2 @@
+fdb add 02:00:00:00:0d:30 dev vx0 dst 192.0.2.3
+fdb append 02:00:00:00:0d:30 dev vx0 dst 192.0.2.7

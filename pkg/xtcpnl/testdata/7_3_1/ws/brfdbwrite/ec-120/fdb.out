@@ -1,0 +1,9 @@
+33:33:00:00:00:01 dev br0 self permanent
+01:00:5e:00:00:6a dev br0 self permanent
+33:33:00:00:00:6a dev br0 self permanent
+01:00:5e:00:00:01 dev br0 self permanent
+02:00:00:00:0a:07 dev d1 self permanent
+33:33:00:00:00:01 dev d1 self permanent
+01:00:5e:00:00:01 dev d1 self permanent
+33:33:00:00:00:01 dev d2 self permanent
+01:00:5e:00:00:01 dev d2 self permanent

@@ -91,3 +91,19 @@ range and `goto out` on the first error, after `vxlan_process_vni_filter` has al
 Contrast K30 in [kernel-bridge-vlan-del-missing-acked.md](kernel-bridge-vlan-del-missing-acked.md): the bridge acks a
 delete of a missing vid, where vxlan refuses it (ENOENT) and stops. Unchanged at torvalds `master` `55b53566aca7`
 (2026-12-06).
+
+## Also in increment 29 (fdb writes)
+
+The fdb writes add three cases (gobridge 29C, `docs/netlink/gobridge-status.md` V133; K54, K55 and K61 in
+[iproute2-bridge-write.md](iproute2-bridge-write.md)). Each commits one step and then returns the next step's
+error, with no rollback:
+
+| path | request | refusal | what landed | row |
+|---|---|---|---|---|
+| `rtnl_fdb_add`, master then self (rtnetlink.c:4811-4893) | `fdb add M dev d1 master self static vlan 10` on a dummy port | the default handler's bare EINVAL (`static` is not PERMANENT, K65) | the bridge entry on vid 10 | `brfdbwrite/ng-095` |
+| the same, on a vxlan port | `fdb add M dev vx0 master self static nhid 99` | `Nexthop id does not exist` from the vxlan | the bridge entry and its vid 0/1/10 copies | `brfdbwrite/ng-097` |
+| `br_fdb_add`'s vid-0 copy loop (br_fdb.c:1432-1446) | `fdb add M dev d1 master static` with vid 10 already present | EEXIST at the vid 10 copy | vid 0 and the vid 1 copy | `brfdbwrite/ng-096` |
+| `rtnl_fdb_del` bulk, master then self (rtnetlink.c:4922-5027) | `fdb flush dev vx0 master self vlan 10` | `Unsupported attribute` from the vxlan's bulk policy | the bridge flushed vid 10 (0f:10 gone) | `brfdbwrite/ng-098` |
+
+Unchanged at torvalds `master` `292ac9b693fa` (2026-12-06), where the newest commits to `rtnetlink.c` and
+`br_fdb.c` are already in v7.4-rc4.

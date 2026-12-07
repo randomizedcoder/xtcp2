@@ -1,0 +1,2 @@
+fdb add 02:00:00:00:0c:70 dev vx0 master self static nhid 99
+fdb show br br0

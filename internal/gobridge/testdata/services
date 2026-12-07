@@ -1,0 +1,10 @@
+# A services fixture for getservbyname(NAME, "udp") (fdb_write.go). The
+# workbench guest's /etc/services has the same vxlan and domain lines, so
+# brfdbwrite's `port vxlan` and `port domain` rows replay with it.
+domain		53/tcp
+domain		53/udp
+ssh		22/tcp				# SSH Remote Login Protocol
+vxlan		4789/udp
+bigport		70000/udp	wrapped		# htons keeps the low 16 bits: 4464
+tcponly		9999/tcp
+broken		abc/udp

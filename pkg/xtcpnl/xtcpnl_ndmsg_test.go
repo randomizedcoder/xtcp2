@@ -955,6 +955,7 @@ func TestNdaFlagsExtValue(t *testing.T) {
 		ndaFdbExtAttrs  = unix.NDA_SRC_VNI + 3 // 14
 		ndaFlagsExt     = unix.NDA_SRC_VNI + 4 // 15
 		ndaNdmStateMask = unix.NDA_SRC_VNI + 5 // 16
+		ndaNdmFlagsMask = unix.NDA_SRC_VNI + 6 // 17
 	)
 
 	tests := []struct {
@@ -996,6 +997,21 @@ func TestNdaFlagsExtValue(t *testing.T) {
 			description: "corner: NDA_NH_ID sits between them",
 			got:         NdaFlagsExt - 2,
 			want:        ndaNhID,
+		},
+		{
+			description: "positive: NdaNdmStateMask is NDA_NDM_STATE_MASK, five past NDA_SRC_VNI",
+			got:         NdaNdmStateMask,
+			want:        ndaNdmStateMask,
+		},
+		{
+			description: "positive: NdaNdmFlagsMask is NDA_NDM_FLAGS_MASK, six past",
+			got:         NdaNdmFlagsMask,
+			want:        ndaNdmFlagsMask,
+		},
+		{
+			description: "boundary: the flags mask is the last NDA_* type, 17",
+			got:         NdaNdmFlagsMask,
+			want:        17,
 		},
 	}
 

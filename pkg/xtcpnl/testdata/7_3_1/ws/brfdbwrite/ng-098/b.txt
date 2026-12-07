@@ -1,0 +1,2 @@
+fdb flush dev vx0 master self vlan 10
+fdb show br br0

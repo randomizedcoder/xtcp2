@@ -3,6 +3,7 @@ package gobridge
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -66,8 +67,8 @@ func TestGobridgeBatch(t *testing.T) {
 			want{stderr: "Cannot open file \"" + missing + "\" for reading: No such file or directory\n", rc: 1}},
 		{"negative: an empty file name is still opened, as freopen(\"\")", "-batch ", "", nil,
 			want{stderr: "Cannot open file \"\" for reading: No such file or directory\n", rc: 1}},
-		{"negative: a write is refused, ending the batch (gobridge)", "-force -batch -", "fdb add 02:00:00:00:00:01 dev vx0\nlink show\n",
-			[]Reply{cache()}, want{stderr: "gobridge: not implemented: bridge fdb add\n", rc: 255, reqs: 1}},
+		{"negative: a write is refused, ending the batch (gobridge)", "-force -batch -", "mdb add dev br0 port d1 grp 239.1.1.1\nlink show\n",
+			[]Reply{cache()}, want{stderr: "gobridge: not implemented: bridge mdb add\n", rc: 255, reqs: 1}},
 		// Boundary.
 		{"boundary: an empty batch", "-batch -", "", nil, want{}},
 		{"boundary: 511 words fit", "-batch -", words(509), []Reply{cache(), links()}, want{stdout: link4 + link5, reqs: 2}},
@@ -352,6 +353,62 @@ func TestRouterPortStats(t *testing.T) {
 			got := want{stdout: out.String(), stderr: errb.String(), rc: rc}
 			if got.rc != 0 {
 				got.stdout = "" // bridge's stdout is lost to the refusal's point; only rc and stderr are pinned
+			}
+			if got != tc.expected {
+				t.Errorf("bridge %s\n got  %#v\n want %#v", tc.args, got, tc.expected)
+			}
+		})
+	}
+}
+
+// TestGobridgeFamilyOption pins what -family, -4 and -6 store:
+// preferred_family, which fdb_modify's and fdb_flush's get_addr read
+// (increment 29). TestGobridgeOptions pins what the reads print.
+//
+// go test ./internal/gobridge/ -run TestGobridgeFamilyOption
+func TestGobridgeFamilyOption(t *testing.T) {
+	type want struct {
+		family uint8
+		stderr string
+		rc     int // 0 when the options parse
+	}
+	tests := []struct {
+		description string
+		args        string
+		expected    want
+	}{
+		// Positive.
+		{"positive: -4 is AF_INET", "-4 fdb", want{family: unix.AF_INET}},
+		{"positive: -6 is AF_INET6", "-6 fdb", want{family: unix.AF_INET6}},
+		{"positive: -family inet6", "-family inet6 fdb", want{family: unix.AF_INET6}},
+		{"positive: -f inet, -f is -family", "-f inet fdb", want{family: unix.AF_INET}},
+		{"positive: --6 is -6", "--6 fdb", want{family: unix.AF_INET6}},
+		// Negative.
+		{"negative: a bad family stores nothing", "-family ipx fdb",
+			want{stderr: "Error: argument \"ipx\" is wrong: invalid protocol family\n", rc: 255}},
+		{"negative: -family INET is strcmp, refused", "-family INET fdb",
+			want{stderr: "Error: argument \"INET\" is wrong: invalid protocol family\n", rc: 255}},
+		// Boundary.
+		{"boundary: no option is AF_UNSPEC", "fdb", want{family: unix.AF_UNSPEC}},
+		{"boundary: -family inet then a bad one keeps inet", "-family inet -family ipx fdb",
+			want{family: unix.AF_INET, stderr: "Error: argument \"ipx\" is wrong: invalid protocol family\n", rc: 255}},
+		// Corner.
+		{"corner: the last one wins, -4 -6", "-4 -6 fdb", want{family: unix.AF_INET6}},
+		{"corner: the last one wins, -6 -family inet", "-6 -family inet fdb", want{family: unix.AF_INET}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			var out, errb bytes.Buffer
+			r := &runner{o: newOut(bufio.NewWriter(&out)), stderr: &errb}
+			var st options
+			_, err := r.options(strings.Fields(tc.args), &st)
+			got := want{family: r.preferredFamily, stderr: errb.String()}
+			var ec exitCode
+			if errors.As(err, &ec) {
+				got.rc = int(ec) & 0xff
+			} else if err != nil {
+				t.Fatalf("options = %v", err)
 			}
 			if got != tc.expected {
 				t.Errorf("bridge %s\n got  %#v\n want %#v", tc.args, got, tc.expected)

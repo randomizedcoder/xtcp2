@@ -298,6 +298,10 @@ The kernel always sends these today, so all three are latent. `gobridge` exits 1
 prints the vlan usage, rc 255, where `bridge vlan se` is `vlan set` (`ws/brvlanwrite` ng-098, ec-081;
 [iproute2-bridge-write.md](iproute2-bridge-write.md), increment 27).
 
+**Extended in increment 29:** `do_fdb` matches `add`, `append`, `replace` and `delete` by prefix but `flush` by
+`strcmp`, so `bridge fdb fl dev br0` is an unknown command while `bridge fdb d …` deletes (`ws/brfdbwrite` ng-090,
+ec-026; [iproute2-bridge-write.md](iproute2-bridge-write.md), increment 29).
+
 ## B22. `-s vlan tunnelshow` prints VLAN statistics
 
 `vlan_show` (`vlan.c:1140-1190`) tests `show_details && subject == VLAN_SHOW_VLAN` for the `-d` path, and otherwise only `show_stats`. Under `-s`, `tunnelshow` takes the statistics path and prints the per-VLAN counters with the "port vlan-id" header, not tunnels (ec-027, pw-027).
@@ -571,6 +575,14 @@ gobridge refuses each of these as an overread, named F9 or F10.
 - **Dead code:** the second `dev` branch (`fdb.c:658-660`) is dead: the first branch already matched `dev`.
 - **Leftover words:** any unknown word becomes the address (the final `else`). A second unknown word is `duparg2("to", ...)`: `Error: either "to" is duplicate, or "02:00:00:00:0a:02" is garbage.` (ng-017). That names a keyword the user didn't type.
 - **Prefixes:** `self` is tested with `strcmp`, while `master`, `vlan` and `dynamic` are tested with `matches()`. So `m`, `v` and `d` are keywords, and a mistyped word that happens to be a prefix of one of them is taken as that keyword instead of being refused. A MAC is never such a prefix.
+
+**Extended in increment 29:** `fdb_modify` and `fdb_flush` repeat each piece. Both have `"invalid VNI\n"` and
+`"invalid src VNI\n"` (the blank line), and their nhid texts differ from each other, `"id" value is invalid` against
+`"nid" value is invalid` (B120). `fdb_modify`'s `vlan` is the same `atoi` into a `short`, with the duplicate test
+before `NEXT_ARG()`, so `vlan 65535` sends no VLAN and lands on vid 0 and every VLAN (B114). `fdb_flush`'s is a
+`short` too, so a negative vid flushes every VLAN (B116). An unknown word is the address, so a typo reads as a
+duplicate `to` (B123) (`ws/brfdbwrite` ng-074, ng-075, ng-070, ng-087, ec-053, ec-123, ng-058;
+[iproute2-bridge-write.md](iproute2-bridge-write.md), increment 29).
 
 ## B48. "An error :-)" and "Not RTM_NEWNEIGH"
 
