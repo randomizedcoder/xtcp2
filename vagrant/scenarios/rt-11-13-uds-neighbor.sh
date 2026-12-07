@@ -87,6 +87,29 @@ mval() {
   echo "${v:-0}"
 }
 
+# metrics_sample <series substring> — the GUARDED read (the review's
+# missing-vs-zero fix): the scrape must answer 200 AND the series must be
+# present, else return 1 and print nothing. mval's ${v:-0} default turns a
+# timeout/empty scrape into a permanent 0 — a MISSING delta would pass the
+# LATENT check as ≈0, and an empty exposition would pass the
+# listener-absence check. Use mval only where 0 is the safe answer (an = 1
+# check fails on 0); every "this metric is (about) zero / absent" assert
+# goes through this guard instead.
+metrics_sample() {
+  local c v
+  c="$(metrics_code)"
+  [ "$c" = "200" ] || return 1
+  v="$(vm_exec_root victim "curl -s --max-time 15 http://127.0.0.1:9317/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk 'NR==1 {print \$1}'" || true)"
+  [ -n "$v" ] || return 1
+  echo "$v"
+}
+
+# delta_show — the delta for DISPLAY (value or 'sample missing'); never a
+# decision input.
+delta_show() {
+  metrics_sample 'go_link_monitor_up_links_delta' || echo 'sample missing'
+}
+
 twin_status() { # twin_status <name>
   vm_exec_root victim "docker inspect '$1' --format '{{.State.Status}}'" || true
 }
@@ -137,15 +160,15 @@ twin_baseline_ready() {
   [ "$(mval 'go_link_monitor_baseline_ready')" = "1" ]
 }
 
-delta_abs_lt() { # delta_abs_lt <bound> — |up_links_delta| < bound (awk: NaN-safe)
+delta_abs_lt() { # delta_abs_lt <bound> — |up_links_delta| < bound, the sample PRESENT
   local d
-  d="$(mval 'go_link_monitor_up_links_delta')"
+  d="$(metrics_sample 'go_link_monitor_up_links_delta')" || return 1
   awk -v v="$d" -v b="$1" 'BEGIN { exit !(v <= b && v >= -b) }'
 }
 
-delta_lt() { # delta_lt <bound> — up_links_delta < bound
+delta_lt() { # delta_lt <bound> — up_links_delta < bound, the sample PRESENT
   local d
-  d="$(mval 'go_link_monitor_up_links_delta')"
+  d="$(metrics_sample 'go_link_monitor_up_links_delta')" || return 1
   awk -v v="$d" -v b="$1" 'BEGIN { exit !(v < b) }'
 }
 
@@ -253,9 +276,9 @@ else
 fi
 
 if delta_abs_lt 10; then
-  ok "go_link_monitor_up_links_delta ≈ 0 ($(mval 'go_link_monitor_up_links_delta')) — the healthy reference"
+  ok "go_link_monitor_up_links_delta ≈ 0 ($(delta_show)) — the healthy reference"
 else
-  not_ok "the healthy delta is not ~0 ($(mval 'go_link_monitor_up_links_delta'))"
+  not_ok "the healthy delta is not ~0 ($(delta_show)) — the sample must be present and ≈0"
 fi
 
 if quiet 60 twin_catcher_gt "$RT1113_TWIN_CATCHER" 30; then
@@ -299,12 +322,12 @@ else
   not_ok "the twin's records stopped at the theft — the theft is not silent"
 fi
 
+LISTENER_SAMPLE="$(metrics_sample 'go_link_monitor_baseline_ready' || true)"
 LISTENER_SERIES="$(vm_exec_root victim "curl -s --max-time 15 http://127.0.0.1:9317/metrics | grep -c 'function=.listener'" || true)"
-LISTENER_SERIES="${LISTENER_SERIES:-0}"
-if [ "$LISTENER_SERIES" = "0" ]; then
-  ok "no function=\"listener\" series exists in the twin's exposition — there is no daemon-side counter for a stolen socket path (the external probe is the only detector)"
+if [ -n "$LISTENER_SAMPLE" ] && [ "${LISTENER_SERIES:-1}" = "0" ]; then
+  ok "no function=\"listener\" series exists in the twin's exposition (baseline_ready=$LISTENER_SAMPLE proves the scrape is real) — there is no daemon-side counter for a stolen socket path, the external probe is the only detector"
 else
-  not_ok "a listener series exists ($LISTENER_SERIES lines) — re-check what it counts before keeping this verdict"
+  not_ok "the listener-absence check is VACUOUS (metrics $(metrics_code), the expected baseline_ready sample ${LISTENER_SAMPLE:-missing}, $LISTENER_SERIES listener lines) — a failed scrape reads 0 through the default; require a real scrape before re-asserting"
 fi
 
 # =============================================================================
@@ -328,9 +351,9 @@ fi
 
 sleep 12 # 6 poll cycles with the poison in place — the latent check
 if delta_abs_lt 10 && [ "$(mval 'go_link_monitor_baseline_ready')" = "1" ]; then
-  ok "LATENT: 12 s later the running twin's delta is still ≈0 and ready=1 — the baseline file is read at STARTUP only; the poison waits for the next restart"
+  ok "LATENT: 12 s later the running twin's delta is still ≈0 ($(delta_show)) and ready=1 — the baseline file is read at STARTUP only; the poison waits for the next restart"
 else
-  not_ok "the running twin reacted to the poison (delta $(mval 'go_link_monitor_up_links_delta')) — a different shape than the one-shot load"
+  not_ok "the running twin reacted to the poison (delta $(delta_show)) — or the delta sample vanished; either way not the one-shot-latent shape"
 fi
 
 vm_exec_root victim "docker restart rt-1113-victim" >/dev/null
@@ -345,14 +368,14 @@ fi
 if quiet 60 metrics_is_200 && quiet 150 twin_baseline_ready; then
   ok "the twin is back: /metrics 200, monitor up=$(mval 'function=\"linkMonitor\",type=\"gauge\",variable=\"up\"'), baseline_ready=1 — the poison loaded as a HEALTHY baseline"
 else
-  not_ok "the restarted twin never settled (metrics $(metrics_code), ready $(mval 'go_link_monitor_baseline_ready'))"
+  not_ok "the restarted twin never settled (metrics $(metrics_code), ready $(metrics_sample 'go_link_monitor_baseline_ready' || echo missing))"
 fi
 
-echo "rt-11-13: post-restart up_links_delta = $(mval 'go_link_monitor_up_links_delta')"
+echo "rt-11-13: post-restart up_links_delta = $(delta_show)"
 if delta_lt -10000; then
-  ok "go_link_monitor_up_links_delta = $(mval 'go_link_monitor_up_links_delta') — the FAKE ~100k 'links missing' alert fires from ONE neighbor write, no integrity check anywhere (#401)"
+  ok "go_link_monitor_up_links_delta = $(delta_show) — the FAKE ~100k 'links missing' alert fires from ONE neighbor write, no integrity check anywhere (#401)"
 else
-  not_ok "the fake alert did not fire ($(mval 'go_link_monitor_up_links_delta'))"
+  not_ok "the fake alert did not fire ($(delta_show))"
 fi
 
 RESTART_C1="$(twin_catcher_lines "$RT1113_TWIN_CATCHER")"
