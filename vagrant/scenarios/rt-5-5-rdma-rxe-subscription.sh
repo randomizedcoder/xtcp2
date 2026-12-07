@@ -58,6 +58,7 @@ RT55_TWIN=rt-55-rxe
 RT55_TWIN_PORT=9307 # rt-5-4 used 9301-9306; free
 RT55_TRACE=/tmp/rt55-startup.trace
 RT55_TRACE2=/tmp/rt55-steady.trace
+RT55_SNAP=/tmp/rt55-fdsnap.txt
 
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/matrix.sh"
@@ -81,6 +82,7 @@ echo "rt-5-5: evidence in $RT_EVIDENCE (RDMA rxe on stock 6.8)"
 cleanup() {
   vm_exec_root victim "cat $RT55_TRACE" >"$RT_EVIDENCE/twin-startup.trace" 2>/dev/null || true
   vm_exec_root victim "cat $RT55_TRACE2" >"$RT_EVIDENCE/twin-steady.trace" 2>/dev/null || true
+  vm_exec_root victim "cat $RT55_SNAP 2>/dev/null | head -c 2000000" >"$RT_EVIDENCE/twin-fd-snapshot.txt" 2>/dev/null || true
   vm_exec victim "sudo docker logs $RT55_TWIN 2>&1 | tail -n 40" >"$RT_EVIDENCE/twin.log" 2>/dev/null || true
   vm_exec_root victim "sudo docker rm -f $RT55_TWIN" >/dev/null 2>&1 || true
   vm_exec_root victim "sudo rm -f /var/lib/xtcp2/lm-baseline-$RT55_TWIN.json*" >/dev/null 2>&1 || true
@@ -116,7 +118,7 @@ RT55_NETDEV="$(vm_exec victim "ip -o link show up | grep -vE 'lo:|docker0|veth' 
 [ -n "$(printf '%s' "$RT55_NETDEV" | tr -d '[:space:]')" ] || { xtcp2_die "rt-5-5: no second uplink found for the rxe netdev (the fixture needs a non-mgmt UP netdev)"; }
 RT55_NETDEV="$(printf '%s' "$RT55_NETDEV" | tr -d '[:space:]')"
 
-vm_exec_root victim "sudo rm -f $RT55_TRACE $RT55_TRACE2" # stale traces from a previous run would be collected as evidence (run 6's steady trace was the prior run's)
+vm_exec_root victim "sudo rm -f $RT55_TRACE $RT55_TRACE2 $RT55_SNAP" # stale artifacts from a previous run would be collected as evidence (run 6's steady trace was the prior run's)
 vm_exec_root victim "sudo rdma link del rxe0 2>/dev/null || true"
 vm_exec_root victim "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends linux-modules-extra-\$(uname -r) >/dev/null 2>&1 || (apt-get update -qq >/dev/null 2>&1 && apt-get install -y --no-install-recommends linux-modules-extra-\$(uname -r) >/dev/null 2>&1)"
 vm_exec_root victim "sudo modprobe rdma_rxe"
@@ -163,6 +165,13 @@ RT55_TWIN_PID="$(printf '%s' "$RT55_TWIN_PID" | tr -d '[:space:]')"
 # refusals — land in the evidence, and the retry detector (below) needs the
 # same events.
 vm_exec_root victim "sudo nohup timeout 75 strace -f -p $RT55_TWIN_PID -e trace=sendto,sendmsg,socket,close,setsockopt -o $RT55_TRACE >/dev/null 2>&1 &"
+# The fd→protocol SAMPLER, alongside the strace (same 75s window, 0.25s
+# cadence): every fd's readlink + the netlink table, appended raw. Run 7's
+# hole: the inventory client's fd carried the NLDEV dump and CLOSED before the
+# one-shot map readout (t≈35s) — the P2#1 map-discard family. A high-cadence
+# snapshot resolves the fd at an instant it was actually OPEN (the dump fd
+# only needs to outlive one 250ms sample); the join runs locally afterward.
+vm_exec_root victim "sudo nohup timeout 75 sh -c 'for f in /proc/$RT55_TWIN_PID/fd/*; do echo \"\$f \$(readlink \$f 2>/dev/null)\"; done >> $RT55_SNAP 2>/dev/null; cat /proc/$RT55_TWIN_PID/net/netlink >> $RT55_SNAP 2>/dev/null; echo SECTION >> $RT55_SNAP; sleep 0.25' >/dev/null 2>&1 &"
 wait_for 90 "twin baseline ready" vm_exec victim \
   "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics | grep -q '^go_link_monitor_baseline_ready 1'"
 sleep 3 # let the background trace flush
@@ -189,6 +198,14 @@ proto20_fds() { # proto20_fds <pid> <trace> — the NETLINK_RDMA fd numbers that
 }
 
 RT55_P20="$(proto20_fds "$RT55_TWIN_PID" "$RT55_TRACE")"
+snapshot_p20() { # snapshot_p20 — fd numbers that pointed at a proto-20 (NETLINK_RDMA) socket at ANY sampled instant. The union is taken ACROSS sections: fd 30's inode at sample N + the netlink table (also sample N) — so a closed socket stays resolvable after the fact. fd reuse inside the window could in principle pair an fd with a later non-20 socket's inode too; the live map and the trace's socket lines keep disagreeing sources in the union, and the check fails LOUD on a miss (never vacuous).
+  vm_exec_root victim "cat $RT55_SNAP 2>/dev/null" | awk '
+    NF == 2 && substr($2, 1, 8) == "socket:[" { sub(/^.*\//, "", $1); fd2ino[$1 " " substr($2, 9, length($2) - 9)] = 1; next }
+    NF >= 10 { proto[$10] = $2; next }
+    END { for (k in fd2ino) { split(k, p, " "); if (proto[p[2]] == "20") print p[1] } }
+  ' | sort -un | tr '\n' ' '
+  return 0
+}
 # fd_classes <fds> — an ERE alternation matching sendmsg lines on exactly
 # those fds. THE BUG THIS REPLACES: `sendmsg(25,` built with sed is an ERE
 # GROUP (matches the string "sendmsg25,"), never the trace's literal
@@ -200,21 +217,25 @@ fd_classes() { # fd_classes <space-separated-fds>
   for f in $1; do pat="${pat:+$pat|}sendmsg\\($f,"; done
   printf '%s' "$pat"
 }
-# The fd set for the dump check is the UNION of the trace's own socket lines
-# (socket(AF_NETLINK, ..., NETLINK_RDMA) = N names the protocol directly —
-# CLOSED fds included, the fix for the map-discard hole) and the /proc map
+# The fd set for the dump check is the UNION of three sources — the P2#1
+# map-discard hole needs EVERY one: (1) the trace's own socket lines
+# (socket(AF_NETLINK, ..., NETLINK_RDMA) = N names the protocol directly,
+# CLOSED fds included, the fix for the map-discard hole), the /proc map (2)
+# (persistent sockets), and the fd SNAPSHOT (3) (run 7: the dump fd closed
+# before the one-shot map readout — only the sampler catches it).
 # (for sockets created before the window).
 RT55_TRACE_SOCKS="$(vm_exec_root victim "grep -E 'socket\\(AF_NETLINK, SOCK_RAW[^)]*, NETLINK_RDMA\\)' '$RT55_TRACE' | grep -oE '[0-9]+\$' | sort -un" || true)"
 # NOTE the || true: under pipefail, a grep with zero matches inside the
 # pipeline fails the WHOLE pipeline, the assignment dies under set -e, and the
 # script exits silently (run 6 died exactly here — the rt-5-7 lesson, guard
 # every grep pipeline feeding a $()).
-RT55_P20_ALL="$(printf '%s\n' "$RT55_TRACE_SOCKS" "$RT55_P20" | tr ' ' '\n' | grep -E '^[0-9]+\$' | sort -un | tr '\n' ' ' || true)"
+RT55_SNAP_P20="$(snapshot_p20)"
+RT55_P20_ALL="$(printf '%s\n' "$RT55_TRACE_SOCKS" "$RT55_P20" "$RT55_SNAP_P20" | tr ' ' '\n' | grep -E '^[0-9]+\$' | sort -un | tr '\n' ' ' || true)"
 RT55_P20_CLASSES="$(fd_classes "$RT55_P20_ALL")"
 if [ -n "$(printf '%s' "$RT55_P20_ALL" | tr -d '[:space:]')" ] &&
   vm_exec_root victim "grep -E '$RT55_P20_CLASSES' '$RT55_TRACE' | grep -q 'nlmsg_type=0x1401'" &&
   vm_exec_root victim "grep -E '$RT55_P20_CLASSES' '$RT55_TRACE' | grep -q 'nlmsg_type=0x1405'"; then
-  ok "the twin's RDMA netlink client DUMPED the device (0x1401 = (RDMA_NL_NLDEV<<10)|CMD_GET) and its port (0x1405, DEV_INDEX=1) — the daemon SEES rxe0 through NLDEV (the fd set: the trace's own NETLINK_RDMA socket lines union the fd→protocol map, never the nlmsg_type alone)"
+  ok "the twin's RDMA netlink client DUMPED the device (0x1401 = (RDMA_NL_NLDEV<<10)|CMD_GET) and its port (0x1405, DEV_INDEX=1) — the daemon SEES rxe0 through NLDEV (the fd set: the trace's NETLINK_RDMA socket lines + the fd→protocol map + the fd snapshot, never the nlmsg_type alone)"
 else
   not_ok "no NLDEV dump on a NETLINK_RDMA fd in the startup window — the daemon never even looked"
 fi
