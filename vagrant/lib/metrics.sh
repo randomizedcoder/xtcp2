@@ -33,37 +33,59 @@ _rt_metrics_curl() {
   "$exec" "$vm" "curl -s -m $t ${hdr}$* http://127.0.0.1:$port/metrics" 2>/dev/null || true
 }
 
-# prom_value <name> [label-substring]: the first sample of the metric <name>
-# in a Prometheus text exposition on stdin. The name must match exactly (it
-# is followed by '{' or a blank), so `polls` never matches `polls_errors`.
-# A label substring, if given, must occur inside the {…} label set. Prints the
-# value field verbatim (sign, exponent, NaN, ±Inf) and never the optional
-# timestamp after it. rc 0 when found, 1 when not.
-prom_value() {
-  awk -v n="$1" -v l="${2:-}" '
+# _rt_prom <mode> <name> [label-substring…]: the awk behind prom_value and
+# prom_sum. A sample line belongs to <name> only when the name is followed by
+# '{' or a blank, so `polls` never matches `polls_errors_total`; every label
+# substring must occur inside its {…} label set. The value is the field after
+# the name and labels — never the optional timestamp after it.
+_rt_prom() {
+  local mode="$1" name="$2" labels=""
+  shift 2
+  if [ "$#" -gt 0 ]; then
+    labels="$(printf '%s\034' "$@")"
+  fi
+  awk -v mode="$mode" -v n="$name" -v ls="$labels" '
+    BEGIN { nl = split(ls, want, "\034") - 1 }
     /^[ \t]*#/ { next }
     index($0, n) == 1 {
       rest = substr($0, length(n) + 1)
       c = substr(rest, 1, 1)
+      set = ""
       if (c == "{") {
         e = index(rest, "}")
         if (e == 0) next
-        if (l != "" && index(substr(rest, 1, e), l) == 0) next
+        set = substr(rest, 1, e)
         rest = substr(rest, e + 1)
-      } else if (c == " " || c == "\t") {
-        if (l != "") next
-      } else {
+      } else if (c != " " && c != "\t") {
         next
       }
+      for (i = 1; i <= nl; i++) if (index(set, want[i]) == 0) next
       sub(/^[ \t]+/, "", rest)
       split(rest, f, /[ \t]+/)
       if (f[1] == "") next
-      print f[1]
       found = 1
-      exit
+      if (mode == "first") { print f[1]; exit }
+      sum += f[1]
     }
-    END { exit(found ? 0 : 1) }
+    END {
+      if (!found) exit 1
+      if (mode == "sum") print sum
+    }
   '
+}
+
+# prom_value <name> [label-substring…]: the first matching sample's value,
+# verbatim (sign, exponent, NaN, ±Inf), from an exposition on stdin. rc 0
+# when found, 1 when not.
+prom_value() {
+  _rt_prom first "$@"
+}
+
+# prom_sum <name> [label-substring…]: the sum over every matching sample (a
+# label fan-out such as reason="…"). rc 1 when no sample matched, so an
+# absent family is not a sum of 0.
+prom_sum() {
+  _rt_prom sum "$@"
 }
 
 # metrics_fetch: the exposition body on stdout, rc 0, only when the scrape
@@ -80,7 +102,7 @@ metrics_fetch() {
   printf '%s\n' "${out%$'\n'*}"
 }
 
-# metric_get <name> [label-substring]: the guarded read. Prints the value
+# metric_get <name> [label-substring…]: the guarded read. Prints the value
 # (rc 0), or prints nothing and returns 1 (the scrape worked, the series is
 # absent) or 2 (the scrape failed). Never prints a default.
 metric_get() {
@@ -89,12 +111,20 @@ metric_get() {
   prom_value "$@" <<<"$body"
 }
 
-# metric_or_zero <name> [label-substring]: metric_get, with 0 for "missing"
+# metric_or_zero <name> [label-substring…]: metric_get, with 0 for "missing"
 # and "scrape failed". ONLY for a site where 0 makes the check fail (an
 # "= 1" or "> 0" check); every caller says why in a comment. A check that
 # passes on 0 uses metric_get.
 metric_or_zero() {
   metric_get "$@" || echo 0
+}
+
+# metric_sum <name> [label-substring…]: prom_sum over a guarded scrape, with
+# metric_get's rc contract (1 no sample matched, 2 the scrape failed).
+metric_sum() {
+  local body
+  body="$(metrics_fetch)" || return 2
+  prom_sum "$@" <<<"$body"
 }
 
 # scrape_code: the HTTP code of one fresh scrape, always three digits; 000

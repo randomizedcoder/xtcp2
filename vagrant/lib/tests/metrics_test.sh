@@ -83,6 +83,23 @@ t_check "prom_value: the label does not match" "|1" "$(prom "$EDGE" polls_total 
 t_check "prom_value: an unterminated label set" "|1" "$(prom_str 'm{a="1" 4' m)"
 t_check "prom_value: a tab separator" "4|0" "$(prom_str $'m\t4' m)"
 
+# --- multiple labels and prom_sum -------------------------------------------
+# positive
+t_check "prom_value: two label substrings" "0.25|0" "$(prom "$EDGE" xtcp_histograms 'variable="complete"' 'quantile="0.99"')"
+t_check "prom_sum: every reason of a fan-out" "42|0" "$(res prom_sum xtcp_tcp_dropped_total <"$EDGE")"
+t_check "prom_sum: a label narrows the sum" "40|0" "$(res prom_sum xtcp_tcp_dropped_total 'reason="queue_depth"' <"$EDGE")"
+# negative
+t_check "prom_value: one label of two missing" "|1" "$(prom "$EDGE" xtcp_histograms 'variable="complete"' 'quantile="0.9"')"
+t_check "prom_sum: an absent family is not 0" "|1" "$(res prom_sum nosuch_total <"$EDGE")"
+t_check "prom_sum: HELP/TYPE only" "|1" "$(res prom_sum up_links <"$HELP_ONLY")"
+# boundary
+t_check "prom_sum: one sample" "3|0" "$(res prom_sum up_links <"$EDGE")"
+t_check "prom_sum: a negative sample" "-99997|0" "$(res prom_sum go_link_monitor_up_links_delta <"$EDGE")"
+# corner
+t_check "prom_sum: a longer name is not summed in (tcp_dropped_bytes)" "2|0" "$(res prom_sum xtcp_tcp_dropped_total 'reason="attempts"' <"$EDGE")"
+t_check "prom_value: the first reason only (why tcp_dropped needs prom_sum)" "2|0" "$(prom "$EDGE" xtcp_tcp_dropped_total)"
+t_check "prom_value: label order does not matter" "0.25|0" "$(prom "$EDGE" xtcp_histograms 'quantile="0.99"' 'variable="complete"')"
+
 # --- metrics_fetch / metric_get / metric_or_zero -----------------------------
 body="$(cat "$EDGE")"
 ok200="$body"$'\n'"200"
@@ -138,6 +155,13 @@ for s in "denied"$'\n'"401" $'\n'"000" "" $'\n'"200"; do
   stub "$s" 0
   t_check "metric_get: never prints a default ($(printf '%q' "$s"))" "" "$(metric_get up_links)"
 done
+
+stub "$ok200" 0
+t_check "metric_sum: a fan-out over a scrape" "42|0" "$(res metric_sum xtcp_tcp_dropped_total)"
+stub "$ok200" 0
+t_check "metric_sum: absent" "|1" "$(res metric_sum nosuch_total)"
+stub $'\n'"000" 28
+t_check "metric_sum: scrape failed" "|2" "$(res metric_sum xtcp_tcp_dropped_total)"
 
 # --- scrape_code -------------------------------------------------------------
 stub "200" 0

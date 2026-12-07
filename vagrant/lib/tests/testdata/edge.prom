@@ -12,3 +12,9 @@ rss_bytes 1.2e+06
 ratio_nan NaN
 ratio_inf +Inf
 stamped 5 1700000000000
+xtcp_tcp_dropped_total{reason="attempts"} 2
+xtcp_tcp_dropped_total{reason="queue_depth"} 40
+xtcp_tcp_dropped_bytes_total{reason="attempts"} 900
+xtcp_histograms{function="Poller",type="duration",variable="complete",quantile="0.5"} 0.01
+xtcp_histograms{function="Poller",type="duration",variable="complete",quantile="0.99"} 0.25
+xtcp_histograms{function="Poller",type="duration",variable="start",quantile="0.99"} 0.75
