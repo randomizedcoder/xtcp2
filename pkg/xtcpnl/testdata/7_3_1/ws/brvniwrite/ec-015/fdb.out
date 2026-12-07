@@ -1,0 +1,1 @@
+00:00:00:00:00:00 dst 10.0.0.50 vni 50 src_vni 50 via d9 self permanent

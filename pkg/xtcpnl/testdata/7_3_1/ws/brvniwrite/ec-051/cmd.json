@@ -1,0 +1,58 @@
+{
+ "axes": {
+  "fix": "vnftwo",
+  "json": "0",
+  "words": "vni add dev vx1 vni 70 dev vx0"
+ },
+ "cmd": "bridge vni add dev vx1 vni 70 dev vx0",
+ "desc": "corner: opt=plain cmd=vnftwo:vni_add_dev_vx1_vni_70_dev_vx0",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "brvniwrite/ec-051",
+ "modules": [
+  "vxlan"
+ ],
+ "pre": [
+  "ip link add vx0 address 02:00:00:00:01:10 type vxlan dstport 4789 external vnifilter && ip link set vx0 addrgenmode none && ip link set vx0 up",
+  "ip link add vx1 address 02:00:00:00:01:11 type vxlan dstport 4789 external vnifilter && ip link set vx1 addrgenmode none && ip link set vx1 up",
+  "bridge vni add dev vx1 vni 15"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "bridge vni show dev vx0",
+   "name": "vni"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add vx0 address 02:00:00:00:01:10 type vxlan dstport 4789 external vnifilter && ip link set vx0 addrgenmode none && ip link set vx0 up",
+    "rc": 0
+   },
+   {
+    "cmd": "ip link add vx1 address 02:00:00:00:01:11 type vxlan dstport 4789 external vnifilter && ip link set vx1 addrgenmode none && ip link set vx1 up",
+    "rc": 0
+   },
+   {
+    "cmd": "bridge vni add dev vx1 vni 15",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}

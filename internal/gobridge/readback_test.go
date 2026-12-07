@@ -92,8 +92,8 @@ func TestGobridgeReadbacks(t *testing.T) {
 }
 
 // writeReadbacks is how many rows of each write corpus read back: every
-// accepted write, once (V116, V121, V123).
-var writeReadbacks = map[string]int{"brlinkwrite": 92, "brvlanwrite": 124}
+// accepted write, once (V116, V121, V123, V127).
+var writeReadbacks = map[string]int{"brlinkwrite": 92, "brvlanwrite": 124, "brvniwrite": 54}
 
 // TestGobridgeWriteReadbacks replays each write corpus readback through
 // gobridge's read side and holds its stdout to the capture's, byte for byte,

@@ -1,9 +1,9 @@
 //go:build gobridge_write
 
-// gobridge_write builds this for gobridge's link set and mst set, and its
-// vlan add, del, set and global set. Like gotc's tc write builder it is
-// compiled only behind its tag, so the default build of this package, and
-// every daemon, cannot lay out a bridge write.
+// gobridge_write builds this for gobridge's link set and mst set, its
+// vlan add, del, set and global set, and its vni add and del. Like gotc's tc
+// write builder it is compiled only behind its tag, so the default build of
+// this package, and every daemon, cannot lay out a bridge write.
 
 package xtcpnl
 
@@ -444,4 +444,83 @@ func BuildBrVlanOptsRequest(o *BrVlanOpts, seq uint32) ([]byte, error) {
 	}
 	hdr := binary.LittleEndian.AppendUint32([]byte{unix.AF_BRIDGE, 0, 0, 0}, o.Ifindex) // br_vlan_msg
 	return BuildWriteRequest(unix.RTM_NEWVLAN, unix.NLM_F_ACK, seq, hdr, ab.Bytes())
+}
+
+// BrVniWriteBufCst is vni_modify's char buf[1024] after the tunnel_msg
+// (bridge/vni.c:87): the attributes' room, whatever the bounds B110 mixes.
+const BrVniWriteBufCst = 1024
+
+// BrVniEntry is one VXLAN_VNIFILTER_ENTRY nest of `bridge vni add` or `del`
+// (parse_vni_filter, bridge/vni.c:45-80), as the C wrote it: START unless
+// NoStart, END only when HasEnd (the C writes it only when non-zero, B108),
+// and the group when HasGroup, under GroupType as the C chose it. GroupType
+// is kept raw, so an AF_UNSPEC address's type 0 can be laid out (B111).
+// NoStart is a START the C's 1024 bound refused (B110). The C tries each
+// child on its own, so a 4-byte type-0 group can still fit after START is
+// refused. With no END and no group, NoStart is an empty nest: the 4-byte
+// header alone.
+type BrVniEntry struct {
+	Start, End uint32
+	HasEnd     bool
+	GroupType  uint16
+	Group      []byte
+	HasGroup   bool
+	NoStart    bool
+}
+
+// BrVniModify is one vni_modify request: the tunnel_msg's ifindex and the
+// entries in item order. No entries is a request the C sends (`vni ,`,
+// B109), which the kernel refuses.
+type BrVniModify struct {
+	Ifindex uint32
+	Entries []BrVniEntry
+}
+
+// ErrBrVniType is a vni write built for a type other than RTM_NEWTUNNEL or
+// RTM_DELTUNNEL.
+var ErrBrVniType = errors.New("xtcpnl: a vni write is RTM_NEWTUNNEL or RTM_DELTUNNEL")
+
+// BuildBrVniWriteRequest lays out m as vni_modify does: msgType
+// (RTM_NEWTUNNEL for add, RTM_DELTUNNEL for del and delete),
+// NLM_F_REQUEST|NLM_F_ACK, a tunnel_msg for PF_BRIDGE and m.Ifindex, then
+// one VXLAN_VNIFILTER_ENTRY|NLA_F_NESTED per entry holding ENTRY_START,
+// ENTRY_END and the group, in that order (vni.c:68-75).
+func BuildBrVniWriteRequest(m *BrVniModify, msgType uint16, seq uint32) ([]byte, error) {
+	if msgType != unix.RTM_NEWTUNNEL && msgType != unix.RTM_DELTUNNEL {
+		return nil, ErrBrVniType
+	}
+	var raw [BrVniWriteBufCst]byte
+	ab := NewAttrBuilder(raw[:])
+	for _, e := range m.Entries {
+		mark, err := ab.BeginNest(VxlanVnifilterEntry | unix.NLA_F_NESTED)
+		if err != nil {
+			return nil, err
+		}
+		if err := putBrVniChildren(&ab, e); err != nil {
+			return nil, err
+		}
+		if err := ab.EndNest(mark); err != nil {
+			return nil, err
+		}
+	}
+	hdr := binary.LittleEndian.AppendUint32([]byte{unix.AF_BRIDGE, 0, 0, 0}, m.Ifindex) // tunnel_msg
+	return BuildWriteRequest(msgType, unix.NLM_F_ACK, seq, hdr, ab.Bytes())
+}
+
+// putBrVniChildren writes one entry's START (unless NoStart), END and group.
+func putBrVniChildren(ab *AttrBuilder, e BrVniEntry) error {
+	if !e.NoStart {
+		if err := ab.PutU32(VxlanVnifilterEntryStart, e.Start); err != nil {
+			return err
+		}
+	}
+	if e.HasEnd {
+		if err := ab.PutU32(VxlanVnifilterEntryEnd, e.End); err != nil {
+			return err
+		}
+	}
+	if e.HasGroup {
+		return ab.PutBytes(e.GroupType, e.Group)
+	}
+	return nil
 }

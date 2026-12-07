@@ -193,7 +193,7 @@ func stateA2N(arg string) (uint32, bool) {
 		return unix.NUD_STALE, true
 	case matches(arg, "reachable"), matches(arg, "dynamic"):
 		return unix.NUD_REACHABLE, true
-	case arg == "all":
+	case arg == wordAll:
 		return ^uint32(0), true
 	}
 	v, rest, ok := strtoul(arg, 0)

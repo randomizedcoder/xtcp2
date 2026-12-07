@@ -800,3 +800,44 @@ The vlan paths' partial applies (K31, K34, K36, K40, K42) are added to
     ordered list, so repeats survive.
   - `vlanOpts.add` keeps addattr_l's running length and bounds (1048; 1024 for global set's options). It drops an
     option past the bound with C's message and sends the rest (B106).
+
+## Increment 28 — writes: `bridge vni add` and `del` (V126–V130, DOC041)
+
+The last two writes in `bridge/vni.c`, again built only with `gobridge_write`:
+
+- `bridge vni add` (vni_modify) sends RTM_NEWTUNNEL, and `bridge vni del`/`delete` send RTM_DELTUNNEL, which 28X
+  admitted to the write gate.
+
+Each is byte for byte with bridge 7.2.0; the default `gobridge` refuses them by name. Leads are in
+[upstream/iproute2-bridge-write.md](upstream/iproute2-bridge-write.md), increment 28 (B107–B113, K45–K53). Two kernel
+notes stand on their own, none submitted to netdev:
+
+- [kernel-vxlan-vnifilter-vni-unbounded.md](upstream/kernel-vxlan-vnifilter-vni-unbounded.md) (K45 and K52);
+- K47 (the vni range's partial apply) is added to
+  [kernel-bridge-setport-partial-apply.md](upstream/kernel-bridge-setport-partial-apply.md).
+
+K53 (a 7.3.1 fdb duplicate on re-add) is fixed upstream by `b0e75977c688` (v7.4-rc1), so it is a note only.
+
+| task | what | ledger |
+|---|---|---|
+| 28X | RTM_NEWTUNNEL and RTM_DELTUNNEL admitted (`tunnel_msg` in `FamilyHdrLen`); vni.go's three refusals dispatched to `vniModify`; the doc's predicted leads | V126 |
+| 28C | `ws/brvniwrite`, 107 rows over six fixtures: 54 accepted writes with readbacks, 53 refusals, 8 batches; two batches on one boot | V127 |
+| 28P | `BuildBrVniWriteRequest` (tagged); `TestWsBrVniWrite` rebuilds every captured write and checks every accepted one against the kernel's readback | V128 |
+| 28W | `vni_write.go`; the corpus replay (107 rows), 28 unit rows, the bound and batch tables, a fuzz, 7 mutants | V129 |
+| 28B | the doc's HEAD check and extension lines; K45/K52 on their own, K47 added to the partial-apply note | DOC041 |
+| 28L | gobridge next to `bridge` 7.2.0 on the workbench, every `brvniwrite` row | V130 |
+
+**How the clone is put together:**
+
+- **The dry run is increment 26's,** unchanged: `deliverWrite` and `GOBRIDGE_WRITE_OUT`.
+- **Words:** vni_modify takes exact strcmp keywords (dev, vni, group, remote, help). A second `vni`, or a second
+  `group`/`remote`, is `duparg`; `dev` repeats, the last winning; `help` anywhere is usage; anything else is skipped
+  (B113). The device is looked up after the request is built (B110's overflow precedes it).
+- **The address** (group and remote) is `get_addr(AF_UNSPEC)`, copied from goip since gobridge may not import it:
+  `default`/`all`/`any` are AF_UNSPEC and send a type-0 attribute (B111), a `:` is IPv6, else IPv4 by get_addr_ipv4's
+  inet_aton rules; a bad address exits 1 (B112); `group` must be multicast (B111).
+- **Values:** `vni` is `atoi` into a `__u32` with the long clamp (B107, and the atoi fix for K52), END only when
+  non-zero (B108), the comma list and ranges undocumented (B109), the group in every nest (B113).
+- **The request and B110:** `parseVniFilter` mirrors libnetlink's two bounds (nest 1048, child 1024), drops a child
+  past 1024 with C's message (empty nests at items 84–90), and at the item whose nest header passes 1048 reproduces
+  bridge's stack-protector abort (the stack-smashing line and exit 134) instead of corrupting memory.

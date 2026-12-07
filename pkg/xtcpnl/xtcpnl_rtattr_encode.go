@@ -394,7 +394,9 @@ func BuildRequest(msgType, flags uint16, seq uint32, familyHdr, attrs []byte) ([
 // (tc/m_action.c:869-914). RTM_NEWVLAN is bridge's `vlan set` and `vlan
 // global set` (vlan_option_set and vlan_global_option_set, bridge/vlan.c:266-575);
 // `vlan add` and `del` send RTM_SETLINK and RTM_DELLINK, already above.
-// RTM_DELVLAN stays out: no bridge command sends it.
+// RTM_DELVLAN stays out: no bridge command sends it. RTM_NEWTUNNEL and
+// RTM_DELTUNNEL are bridge's `vni add` and `vni del`/`delete` (vni_modify,
+// bridge/vni.c:392-396); RTM_GETTUNNEL is `vni show`, a read.
 func IsAdmittedWriteType(msgType uint16) bool {
 	switch msgType {
 	case uint16(unix.RTM_NEWROUTE), uint16(unix.RTM_DELROUTE),
@@ -412,7 +414,8 @@ func IsAdmittedWriteType(msgType uint16) bool {
 		uint16(unix.RTM_NEWTFILTER), uint16(unix.RTM_DELTFILTER),
 		uint16(unix.RTM_NEWCHAIN), uint16(unix.RTM_DELCHAIN),
 		uint16(unix.RTM_NEWACTION), uint16(unix.RTM_DELACTION),
-		uint16(unix.RTM_NEWVLAN):
+		uint16(unix.RTM_NEWVLAN),
+		uint16(unix.RTM_NEWTUNNEL), uint16(unix.RTM_DELTUNNEL):
 		return true
 	}
 	return false
@@ -517,6 +520,11 @@ func FamilyHdrLen(msgType uint16) int {
 		// (gobridge). RTM_GETVLAN and RTM_DELVLAN, the same header, stay
 		// unmodeled until a request needs them, so no parity result moves.
 		return BrVlanMsgSizeCst
+	case uint16(unix.RTM_NEWTUNNEL), uint16(unix.RTM_DELTUNNEL):
+		// struct tunnel_msg, 8: bridge's `vni add` and `vni del`
+		// (gobridge). RTM_GETTUNNEL, the same header, stays unmodeled
+		// until a request needs it, so no parity result moves.
+		return TunnelMsgSizeCst
 	case uint16(unix.NLMSG_DONE), uint16(unix.NLMSG_NOOP), uint16(unix.NLMSG_ERROR):
 		return 0
 	default:

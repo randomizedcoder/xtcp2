@@ -1,0 +1,2 @@
+vni add dev vx0
+vni add dev vx0 vni 10

@@ -65,6 +65,8 @@ var admittedWriteTypes = map[uint16]bool{
 	uint16(unix.RTM_NEWACTION):    true,
 	uint16(unix.RTM_DELACTION):    true,
 	uint16(unix.RTM_NEWVLAN):      true,
+	uint16(unix.RTM_NEWTUNNEL):    true,
+	uint16(unix.RTM_DELTUNNEL):    true,
 }
 
 // TestBuildWriteRequestAdmitsOnlyListedWrites walks every named rtnetlink type

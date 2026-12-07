@@ -4,7 +4,8 @@
 # mutation: goip's write verbs and pkg/xtcpnl's write builders compile only
 # with the goip_write tag, which cmd/goip and cmd/goip-parity alone carry, and
 # gotc's tc write builder only with gotc_write, which no daemon carries, and
-# gobridge's link and mst writes only with gobridge_write, which neither does.
+# gobridge's link, mst, vlan and vni writes only with gobridge_write, which
+# neither does.
 #
 # One exemption: a build with the `treatment` tag embeds the route treatment
 # actuator (internal/goip/actuate), which encodes routes and rules. It may

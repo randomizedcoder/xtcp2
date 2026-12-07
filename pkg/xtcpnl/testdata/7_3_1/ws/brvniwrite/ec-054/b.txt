@@ -1,0 +1,2 @@
+vni del dev vx1 vni 20-22
+vni show dev vx1

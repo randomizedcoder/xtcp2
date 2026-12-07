@@ -113,7 +113,7 @@ func (r *runner) monitorArgs(args []string) (monitorWords, error) {
 			w.vlan, w.groups = true, 0
 		case a == wordVni:
 			w.vni, w.groups = true, 0
-		case a == "all":
+		case a == wordAll:
 			w.groups, w.vlan, w.vni = ^uint32(rtmgrpTCCst), true, true
 			r.prefixBanner = true // static, never reset (B62)
 		case matches(a, helpWord):
