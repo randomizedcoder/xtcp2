@@ -86,6 +86,7 @@ let
       goip
       ;
     busybox = pkgs.pkgsStatic.busybox; # static musl build; argv[0] must be busybox
+    socat = pkgs.pkgsStatic.socat; # static musl build; rt-11-13 docker-cp's it into the neighbor container (the fake-socket bind)
   };
   attackerTools =
     pkgs.runCommand "xtcp2-redteam-attacker-tools.tar"
@@ -101,10 +102,23 @@ let
         # gRPC scenarios get a static build of their own when Phase 1 needs them
         # (see docs/redteam-harness.md "Open questions").
         for b in ${
-          lib.concatStringsSep " " (lib.mapAttrsToList (_: drv: "${drv}/bin/*") attackerToolsBinaries)
+          lib.concatStringsSep " " (
+            lib.mapAttrsToList (name: drv: "${drv}/bin/${name}") attackerToolsBinaries
+          )
         }; do
-          # -L follows symlinks: busybox's /bin is one real ELF plus one
-          # symlink per applet, and the applets must pass the check too.
+          # The check covers exactly what the tar copies: every binary below
+          # must be a static ELF or it would not run on the Ubuntu guests.
+          # (socat's bin/ also ships a shell script — checked per-name, not by
+          # the glob, so only the real binary gates the build.)
+          file -L "$b" | grep -q 'statically linked' || {
+            echo "redteam-attacker-tools: $b is not a static ELF — it would not run on the Ubuntu guests" >&2
+            exit 1
+          }
+        done
+        # -L follows symlinks: busybox's /bin is one real ELF plus one symlink
+        # per applet, and every applet must pass the check too (argv[0] is the
+        # applet name when docker exec runs /bin/busybox rm etc.).
+        for b in ${pkgs.pkgsStatic.busybox}/bin/*; do
           file -L "$b" | grep -q 'statically linked' || {
             echo "redteam-attacker-tools: $b is not a static ELF — it would not run on the Ubuntu guests" >&2
             exit 1
@@ -272,6 +286,7 @@ in
               redteam-rt-11-10
               redteam-rt-11-11
               redteam-rt-11-12
+              redteam-rt-11-13
               redteam-rt-6-1
               redteam-rt-6-2
               redteam-rt-6-3

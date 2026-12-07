@@ -223,6 +223,18 @@ awk '
     }
     delete fd[p]; delete hexv[p]
   }
+  /^ *[0-9]+ +<\.\.\. send(to|msg) resumed>\)/ {
+    # The hex of a resumed send follows its resume line: p must follow THAT pid,
+    # not the last send-LINE pid (the matrix catch: a resumed sendmsg and
+    # its 20-byte genl dump attached to the NEXT sendto pid, decoding the
+    # genl family id as fd 57 type 23 — a type UNASSIGNED in rtnetlink
+    # (NEWROUTE=24, GETROUTE=26), so the residual rule BAD-ed a misread).
+    # The resume completes a send already recorded at its start line: set
+    # p, do NOT emit. (And: NO apostrophes in this comment — the program is
+    # one single-quoted shell string.)
+    p = ($1 ~ /^[0-9]+$/) ? $1 : "0"
+    next
+  }
   /^ *[0-9]+ +(sendto|sendmsg)\(/ {
     if ($0 ~ /resumed/) { next }
     p = ($1 ~ /^[0-9]+$/) ? $1 : "0"
