@@ -1,0 +1,14 @@
+# HELP polls_errors_total Polls that failed.
+# TYPE polls_errors_total counter
+polls_errors_total 9
+# HELP polls_total Polls run.
+# TYPE polls_total counter
+polls_total{dev="a"} 7
+polls_total{dev="b"} 11
+polls 1
+up_links 3
+go_link_monitor_up_links_delta -99997
+rss_bytes 1.2e+06
+ratio_nan NaN
+ratio_inf +Inf
+stamped 5 1700000000000
