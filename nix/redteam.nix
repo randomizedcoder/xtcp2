@@ -280,6 +280,7 @@ in
               redteam-rt-5-2
               redteam-rt-5-3
               redteam-rt-5-4
+              redteam-rt-5-5
               redteam-rt-5-6
               redteam-rt-5-7
               redteam-rt-11-9
