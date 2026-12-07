@@ -443,15 +443,15 @@ func (r *runner) getServByName(name, proto string) (uint16, bool) {
 	}
 	// NixOS's /etc/services is a symlink into the store, which os.Root
 	// refuses to follow out of /etc, so the file is opened where it lives.
-	real, err := filepath.EvalSymlinks(path)
+	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return 0, false
 	}
-	root, err := os.OpenRoot(filepath.Dir(real))
+	root, err := os.OpenRoot(filepath.Dir(resolved))
 	if err != nil {
 		return 0, false
 	}
-	data, rerr := root.ReadFile(filepath.Base(real))
+	data, rerr := root.ReadFile(filepath.Base(resolved))
 	if cerr := root.Close(); rerr != nil || cerr != nil {
 		return 0, false
 	}
