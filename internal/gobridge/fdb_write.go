@@ -177,7 +177,7 @@ func (r *runner) fdbModifyWord(a *fdbArgs, args []string, i int) (int, error) {
 		a.flags |= unix.NTF_ROUTER
 	case matches(w, "local"), matches(w, wordPermanent):
 		a.state |= unix.NUD_PERMANENT
-	case matches(w, "temp"), matches(w, "static"):
+	case matches(w, "temp"), matches(w, wordStatic):
 		a.state |= unix.NUD_REACHABLE
 	case matches(w, "dynamic"):
 		a.state |= unix.NUD_REACHABLE
@@ -352,9 +352,9 @@ func (r *runner) fdbFlush(args []string) error {
 var fdbFlushStates = map[string]struct{ set, clear, mask uint16 }{
 	"permanent":   {set: unix.NUD_PERMANENT, mask: unix.NUD_PERMANENT},
 	"nopermanent": {clear: unix.NUD_PERMANENT, mask: unix.NUD_PERMANENT},
-	"static":      {set: unix.NUD_NOARP, mask: unix.NUD_NOARP | unix.NUD_PERMANENT},
+	wordStatic:    {set: unix.NUD_NOARP, mask: unix.NUD_NOARP | unix.NUD_PERMANENT},
 	"nostatic":    {clear: unix.NUD_NOARP, mask: unix.NUD_NOARP},
-	"dynamic":     {clear: ^uint16(^uint16(unix.NUD_NOARP) | unix.NUD_PERMANENT), mask: unix.NUD_NOARP | unix.NUD_PERMANENT},
+	"dynamic":     {clear: ^(^uint16(unix.NUD_NOARP) | unix.NUD_PERMANENT), mask: unix.NUD_NOARP | unix.NUD_PERMANENT},
 	"nodynamic":   {set: unix.NUD_NOARP, mask: unix.NUD_NOARP},
 }
 
@@ -401,9 +401,9 @@ func (r *runner) fdbFlushWord(a *fdbArgs, args []string, i int) (int, error) {
 		a.flags |= unix.NTF_MASTER
 	case wordSelf:
 		a.flags |= unix.NTF_SELF
-	case "brport":
+	case wordBrport:
 		if a.haveBrprt {
-			return i, r.duparg2("brport", w)
+			return i, r.duparg2(wordBrport, w)
 		}
 		i++
 		if i >= len(args) {

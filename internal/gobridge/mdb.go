@@ -37,7 +37,7 @@ var errAbort = errors.New("gobridge: bridge aborts here (jsonw_destroy assert)")
 // rtprotNames is rtnl_rtprot_n2a's table: the built-in names and those of
 // the rt_protos file iproute2 ships (ovn, openr).
 var rtprotNames = map[uint8]string{
-	0: "unspec", 1: "redirect", 2: "kernel", 3: "boot", 4: "static",
+	0: "unspec", 1: "redirect", 2: "kernel", 3: "boot", 4: wordStatic,
 	8: "gated", 9: "ra", 10: "mrt", 11: "zebra", 12: "bird", 13: "dnrouted",
 	14: "xorp", 15: "ntk", 16: "dhcp", 18: "keepalived", 42: "babel",
 	84: "ovn", 99: "openr", 186: "bgp", 187: "isis", 188: "ospf",

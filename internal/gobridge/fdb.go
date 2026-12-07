@@ -98,7 +98,7 @@ func (r *runner) fdbShow(args []string) error {
 		w := args[i]
 		next := func() bool { i++; return i < len(args) }
 		switch {
-		case w == "brport" || w == wordDev:
+		case w == wordBrport || w == wordDev:
 			if !next() {
 				return r.incomplete()
 			}
@@ -187,7 +187,7 @@ func stateA2N(arg string) (uint32, bool) {
 	switch {
 	case matches(arg, wordPermanent):
 		return unix.NUD_PERMANENT, true
-	case matches(arg, "static"), matches(arg, "temp"):
+	case matches(arg, wordStatic), matches(arg, "temp"):
 		return unix.NUD_NOARP, true
 	case matches(arg, "stale"):
 		return unix.NUD_STALE, true
@@ -275,7 +275,7 @@ func (r *runner) stateN2A(s uint16) string {
 	case s&unix.NUD_PERMANENT != 0:
 		return wordPermanent
 	case s&unix.NUD_NOARP != 0:
-		return "static"
+		return wordStatic
 	case s&unix.NUD_STALE != 0:
 		return "stale"
 	case s&unix.NUD_REACHABLE != 0:
@@ -601,7 +601,7 @@ func (r *runner) fdbGetParse(args []string) (fdbGetArgs, error) {
 		w := args[i]
 		next := func() bool { i++; return i < len(args) }
 		switch {
-		case w == "brport" || w == wordDev:
+		case w == wordBrport || w == wordDev:
 			if !next() {
 				return a, r.incomplete()
 			}

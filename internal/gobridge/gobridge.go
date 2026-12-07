@@ -187,6 +187,8 @@ const (
 	wordVni       = "vni"
 	wordSrcVni    = "src_vni"
 	wordPermanent = "permanent"
+	wordStatic    = "static"
+	wordBrport    = "brport"
 	wordAll       = "all"
 
 	// Port flags and words link set parses and the printers print.
