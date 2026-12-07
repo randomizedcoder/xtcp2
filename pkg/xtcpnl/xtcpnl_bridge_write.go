@@ -1,9 +1,10 @@
 //go:build gobridge_write
 
 // gobridge_write builds this for gobridge's link set and mst set, its
-// vlan add, del, set and global set, and its vni add and del. Like gotc's tc
-// write builder it is compiled only behind its tag, so the default build of
-// this package, and every daemon, cannot lay out a bridge write.
+// vlan add, del, set and global set, its vni add and del, and its fdb add,
+// append, replace, del and flush. Like gotc's tc write builder it is
+// compiled only behind its tag, so the default build of this package, and
+// every daemon, cannot lay out a bridge write.
 
 package xtcpnl
 
@@ -521,6 +522,247 @@ func putBrVniChildren(ab *AttrBuilder, e BrVniEntry) error {
 	}
 	if e.HasGroup {
 		return ab.PutBytes(e.GroupType, e.Group)
+	}
+	return nil
+}
+
+// BrFdbWriteBufCst is fdb_modify's and fdb_flush's char buf[256] after the
+// ndmsg (bridge/fdb.c:456, 752). Every attribute either path sends is
+// fixed-width, so the widest request (about 120 bytes) never reaches it.
+const BrFdbWriteBufCst = 256
+
+// BrFdbModify is one fdb_modify request (bridge/fdb.c:451-627): the ndmsg's
+// state, flags and ifindex, then the attributes as the C decided to send
+// them. The zero values follow the C's send tests: NhID, Port and Via go
+// out only when non-zero (fdb.c:599, 602, 613), so `nhid 0`, `port 0` and a
+// missing `via` all send nothing (B119, B120). VNI and SrcVNI have presence
+// bits because the C's "unset" is ~0, not 0, so VNI 0 is sent (B125). Port is
+// in host order; the wire carries it big-endian. HasDst with an empty Dst is
+// B121's 0-byte NDA_DST (`dst any` with no family). Vlan is the C's short,
+// sent only when it was not negative (B114), which HasVlan carries. The ext
+// nest (fdb_add_ext_attrs, fdb.c:423-449) goes out when HasNotify or
+// NoRefresh, after every other attribute.
+type BrFdbModify struct {
+	State     uint16
+	Flags     uint8
+	Ifindex   int32
+	LLAddr    [6]byte
+	Dst       []byte
+	HasDst    bool
+	Vlan      uint16
+	HasVlan   bool
+	NhID      uint32
+	Port      uint16
+	VNI       uint32
+	HasVNI    bool
+	SrcVNI    uint32
+	HasSrcVNI bool
+	Via       uint32
+	Notify    uint8
+	HasNotify bool
+	NoRefresh bool
+}
+
+// ErrBrFdbType is an fdb write built for a type and flag set fdb_modify
+// does not send: RTM_NEWNEIGH with CREATE|EXCL (add), CREATE|APPEND
+// (append) or CREATE|REPLACE (replace), or RTM_DELNEIGH with none (del).
+var ErrBrFdbType = errors.New("xtcpnl: an fdb write is RTM_NEWNEIGH with CREATE|EXCL, CREATE|APPEND or CREATE|REPLACE, or RTM_DELNEIGH with no flags")
+
+// brFdbNdmsg lays out the 12-byte ndmsg: family PF_BRIDGE, two pad bytes,
+// ifindex, state, flags, and type 0.
+func brFdbNdmsg(ifindex int32, state uint16, flags uint8) []byte {
+	h := make([]byte, 0, NdMsgSizeCst)
+	h = append(h, unix.AF_BRIDGE, 0, 0, 0)
+	h = binary.LittleEndian.AppendUint32(h, uint32(ifindex))
+	h = binary.LittleEndian.AppendUint16(h, state)
+	return append(h, flags, 0)
+}
+
+// brFdbModifyFlags reports whether msgType and nlFlags are a pair do_fdb
+// passes to fdb_modify (bridge/fdb.c:956-967).
+func brFdbModifyFlags(msgType, nlFlags uint16) bool {
+	const create = unix.NLM_F_CREATE
+	switch msgType {
+	case unix.RTM_NEWNEIGH:
+		switch nlFlags {
+		case create | unix.NLM_F_EXCL, create | unix.NLM_F_APPEND, create | unix.NLM_F_REPLACE:
+			return true
+		}
+	case unix.RTM_DELNEIGH:
+		return nlFlags == 0
+	}
+	return false
+}
+
+// BuildBrFdbWriteRequest lays out m as fdb_modify does: msgType and nlFlags
+// as do_fdb chose them, plus NLM_F_REQUEST and rtnl_talk's NLM_F_ACK, the
+// ndmsg, then LLADDR, DST, VLAN, NH_ID, PORT, VNI, SRC_VNI, IFINDEX and the
+// NDA_FDB_EXT_ATTRS|NLA_F_NESTED nest, in that order (fdb.c:593-623).
+func BuildBrFdbWriteRequest(m *BrFdbModify, msgType, nlFlags uint16, seq uint32) ([]byte, error) {
+	if !brFdbModifyFlags(msgType, nlFlags) {
+		return nil, ErrBrFdbType
+	}
+	var raw [BrFdbWriteBufCst]byte
+	ab := NewAttrBuilder(raw[:])
+	if err := putBrFdbModify(&ab, m); err != nil {
+		return nil, err
+	}
+	hdr := brFdbNdmsg(m.Ifindex, m.State, m.Flags)
+	return BuildWriteRequest(msgType, nlFlags|unix.NLM_F_ACK, seq, hdr, ab.Bytes())
+}
+
+// putBrFdbModify writes fdb_modify's attributes in the C's order.
+func putBrFdbModify(ab *AttrBuilder, m *BrFdbModify) error {
+	if err := ab.PutBytes(unix.NDA_LLADDR, m.LLAddr[:]); err != nil {
+		return err
+	}
+	if m.HasDst {
+		if err := ab.PutBytes(unix.NDA_DST, m.Dst); err != nil {
+			return err
+		}
+	}
+	if m.HasVlan {
+		if err := ab.PutU16(unix.NDA_VLAN, m.Vlan); err != nil {
+			return err
+		}
+	}
+	if m.NhID != 0 {
+		if err := ab.PutU32(NdaNhID, m.NhID); err != nil {
+			return err
+		}
+	}
+	if err := putBrFdbTail(ab, m.Port, m.VNI, m.HasVNI, m.SrcVNI, m.HasSrcVNI); err != nil {
+		return err
+	}
+	if m.Via != 0 {
+		if err := ab.PutU32(unix.NDA_IFINDEX, m.Via); err != nil {
+			return err
+		}
+	}
+	if !m.HasNotify && !m.NoRefresh {
+		return nil
+	}
+	mark, err := ab.BeginNest(NdaFdbExtAttrs | unix.NLA_F_NESTED)
+	if err != nil {
+		return err
+	}
+	if m.HasNotify {
+		if err := ab.PutU8(NfeaActivityNotify, m.Notify); err != nil {
+			return err
+		}
+	}
+	if m.NoRefresh {
+		if err := ab.PutBytes(NfeaDontRefresh, nil); err != nil {
+			return err
+		}
+	}
+	return ab.EndNest(mark)
+}
+
+// putBrFdbTail writes fdb_modify's PORT (big-endian, when non-zero), VNI and
+// SRC_VNI (when set), in that order (fdb.c:602-612).
+func putBrFdbTail(ab *AttrBuilder, port uint16, vni uint32, hasVNI bool, srcVNI uint32, hasSrcVNI bool) error {
+	if port != 0 {
+		if err := ab.PutBytes(unix.NDA_PORT, binary.BigEndian.AppendUint16(nil, port)); err != nil {
+			return err
+		}
+	}
+	if hasVNI {
+		if err := ab.PutU32(unix.NDA_VNI, vni); err != nil {
+			return err
+		}
+	}
+	if hasSrcVNI {
+		return ab.PutU32(unix.NDA_SRC_VNI, srcVNI)
+	}
+	return nil
+}
+
+// BrFdbFlush is one fdb_flush request (bridge/fdb.c:747-944). Brport and
+// Vlan are the C's shorts, sent only when not negative (B115, B116), which
+// HasBrport and HasVlan carry: a brport whose ifindex wrapped negative, or a
+// vlan of 32768 and up, sends nothing. SrcVNI and VNI have presence bits as
+// in BrFdbModify; NhID and Port go out when non-zero, the masks when
+// non-zero (fdb.c:937-942). FlagsMask is the C's unsigned short cut to the
+// u8 addattr8 writes.
+type BrFdbFlush struct {
+	State     uint16
+	Flags     uint8
+	Ifindex   int32
+	Brport    uint32
+	HasBrport bool
+	Vlan      uint16
+	HasVlan   bool
+	SrcVNI    uint32
+	HasSrcVNI bool
+	NhID      uint32
+	VNI       uint32
+	HasVNI    bool
+	Port      uint16
+	Dst       []byte
+	HasDst    bool
+	FlagsMask uint8
+	StateMask uint16
+}
+
+// BuildBrFdbFlushWriteRequest lays out f as fdb_flush does: RTM_DELNEIGH
+// with NLM_F_REQUEST|NLM_F_BULK and rtnl_talk's NLM_F_ACK, the ndmsg, then
+// IFINDEX (brport), VLAN, SRC_VNI, NH_ID, VNI, PORT, DST, NDM_FLAGS_MASK
+// (u8) and NDM_STATE_MASK (u16), in that order (fdb.c:917-942).
+func BuildBrFdbFlushWriteRequest(f *BrFdbFlush, seq uint32) ([]byte, error) {
+	var raw [BrFdbWriteBufCst]byte
+	ab := NewAttrBuilder(raw[:])
+	if err := putBrFdbFlush(&ab, f); err != nil {
+		return nil, err
+	}
+	hdr := brFdbNdmsg(f.Ifindex, f.State, f.Flags)
+	return BuildWriteRequest(unix.RTM_DELNEIGH, unix.NLM_F_BULK|unix.NLM_F_ACK, seq, hdr, ab.Bytes())
+}
+
+// putBrFdbFlush writes fdb_flush's attributes in the C's order.
+func putBrFdbFlush(ab *AttrBuilder, f *BrFdbFlush) error {
+	if f.HasBrport {
+		if err := ab.PutU32(unix.NDA_IFINDEX, f.Brport); err != nil {
+			return err
+		}
+	}
+	if f.HasVlan {
+		if err := ab.PutU16(unix.NDA_VLAN, f.Vlan); err != nil {
+			return err
+		}
+	}
+	if f.HasSrcVNI {
+		if err := ab.PutU32(unix.NDA_SRC_VNI, f.SrcVNI); err != nil {
+			return err
+		}
+	}
+	if f.NhID != 0 {
+		if err := ab.PutU32(NdaNhID, f.NhID); err != nil {
+			return err
+		}
+	}
+	if f.HasVNI {
+		if err := ab.PutU32(unix.NDA_VNI, f.VNI); err != nil {
+			return err
+		}
+	}
+	if f.Port != 0 {
+		if err := ab.PutBytes(unix.NDA_PORT, binary.BigEndian.AppendUint16(nil, f.Port)); err != nil {
+			return err
+		}
+	}
+	if f.HasDst {
+		if err := ab.PutBytes(unix.NDA_DST, f.Dst); err != nil {
+			return err
+		}
+	}
+	if f.FlagsMask != 0 {
+		if err := ab.PutU8(NdaNdmFlagsMask, f.FlagsMask); err != nil {
+			return err
+		}
+	}
+	if f.StateMask != 0 {
+		return ab.PutU16(NdaNdmStateMask, f.StateMask)
 	}
 	return nil
 }
