@@ -102,9 +102,10 @@ xtcp2_victim_read_token
 
 row_metric() { # row_metric <literal-prefix> — the row daemon's /metrics (Bearer)
   # line-anchored: the unanchored grep matches the # HELP line first and
-  # returns its last word instead (the rt-5-4 lesson).
+  # returns its last word instead (the rt-5-4 lesson); || true for the same
+  # pipefail reason as twin_metric.
   vm_exec victim "curl -s -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics" |
-    grep -E "^$1" | awk 'NR==1 {print $NF}'
+    grep -E "^$1" | awk 'NR==1 {print $NF}' || true
 }
 
 # --- the rxe fixture --------------------------------------------------------------
@@ -115,6 +116,7 @@ RT55_NETDEV="$(vm_exec victim "ip -o link show up | grep -vE 'lo:|docker0|veth' 
 [ -n "$(printf '%s' "$RT55_NETDEV" | tr -d '[:space:]')" ] || { xtcp2_die "rt-5-5: no second uplink found for the rxe netdev (the fixture needs a non-mgmt UP netdev)"; }
 RT55_NETDEV="$(printf '%s' "$RT55_NETDEV" | tr -d '[:space:]')"
 
+vm_exec_root victim "sudo rm -f $RT55_TRACE $RT55_TRACE2" # stale traces from a previous run would be collected as evidence (run 6's steady trace was the prior run's)
 vm_exec_root victim "sudo rdma link del rxe0 2>/dev/null || true"
 vm_exec_root victim "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends linux-modules-extra-\$(uname -r) >/dev/null 2>&1 || (apt-get update -qq >/dev/null 2>&1 && apt-get install -y --no-install-recommends linux-modules-extra-\$(uname -r) >/dev/null 2>&1)"
 vm_exec_root victim "sudo modprobe rdma_rxe"
@@ -203,7 +205,11 @@ fd_classes() { # fd_classes <space-separated-fds>
 # CLOSED fds included, the fix for the map-discard hole) and the /proc map
 # (for sockets created before the window).
 RT55_TRACE_SOCKS="$(vm_exec_root victim "grep -E 'socket\\(AF_NETLINK, SOCK_RAW[^)]*, NETLINK_RDMA\\)' '$RT55_TRACE' | grep -oE '[0-9]+\$' | sort -un" || true)"
-RT55_P20_ALL="$(printf '%s\n' "$RT55_TRACE_SOCKS" "$RT55_P20" | tr ' ' '\n' | grep -E '^[0-9]+\$' | sort -un | tr '\n' ' ')"
+# NOTE the || true: under pipefail, a grep with zero matches inside the
+# pipeline fails the WHOLE pipeline, the assignment dies under set -e, and the
+# script exits silently (run 6 died exactly here — the rt-5-7 lesson, guard
+# every grep pipeline feeding a $()).
+RT55_P20_ALL="$(printf '%s\n' "$RT55_TRACE_SOCKS" "$RT55_P20" | tr ' ' '\n' | grep -E '^[0-9]+\$' | sort -un | tr '\n' ' ' || true)"
 RT55_P20_CLASSES="$(fd_classes "$RT55_P20_ALL")"
 if [ -n "$(printf '%s' "$RT55_P20_ALL" | tr -d '[:space:]')" ] &&
   vm_exec_root victim "grep -E '$RT55_P20_CLASSES' '$RT55_TRACE' | grep -q 'nlmsg_type=0x1401'" &&
@@ -224,8 +230,10 @@ sleep 40
 
 twin_metric() { # twin_metric <literal-prefix> — the twin's loopback exposition
   # line-anchored (the # HELP line lesson — run 3's "healthy collection_healthy.")
+  # and || true-guarded: under pipefail a missing series kills the pipeline
+  # and the $() assignment dies under set -e (the run-6 lesson).
   vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics" |
-    grep -E "^$1" | awk 'NR==1 {print $NF}'
+    grep -E "^$1" | awk 'NR==1 {print $NF}' || true
 }
 
 # twin_ok <path> <anchored-series> — the GUARDED scrape (the PR-411 review):
@@ -325,7 +333,7 @@ RT55_NEW_SOCKS="$(vm_exec_root victim "grep -cE 'socket\\(AF_NETLINK, SOCK_RAW[^
 RT55_MEMBERSHIP="$(vm_exec_root victim "grep -cE 'setsockopt\\([0-9]+, SOL_NETLINK, NETLINK_ADD_MEMBERSHIP' '$RT55_TRACE2' || true")"
 RT55_P20B="$(proto20_fds "$RT55_TWIN_PID" "$RT55_TRACE2")"
 RT55_SOCKS_B="$(vm_exec_root victim "grep -E 'socket\\(AF_NETLINK, SOCK_RAW[^)]*, NETLINK_RDMA\\)' '$RT55_TRACE2' | grep -oE '[0-9]+\$' | sort -un" || true)"
-RT55_P20_ALL_B="$(printf '%s\n' "$RT55_SOCKS_B" "$RT55_P20B" | tr ' ' '\n' | grep -E '^[0-9]+\$' | sort -un | tr '\n' ' ')"
+RT55_P20_ALL_B="$(printf '%s\n' "$RT55_SOCKS_B" "$RT55_P20B" | tr ' ' '\n' | grep -E '^[0-9]+\$' | sort -un | tr '\n' ' ' || true)"
 RT55_STEADY_SENDS=0
 if [ -n "$(printf '%s' "$RT55_P20_ALL_B" | tr -d '[:space:]')" ]; then
   # grep -c prints its count (0 included) and exits 1 on zero matches — the
