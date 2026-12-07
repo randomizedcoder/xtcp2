@@ -209,29 +209,64 @@ func (r *runner) vniAbort() error {
 	return exitCode(134)
 }
 
-// badAddr is get_addr's failure: lib/utils.c:738-746 prints this and exits 1
-// (B112), a third rc beside duparg's and the required check's.
-func (r *runner) badAddr(s string) error {
-	r.errf("Error: any valid address is expected rather than \"%s\".\n", s)
+// badAddr is get_addr's failure for AF_UNSPEC: lib/utils.c:738-746 prints
+// this and exits 1 (B112), a third rc beside duparg's and the required
+// check's.
+func (r *runner) badAddr(s string) error { return r.badAddrFamily(s, unix.AF_UNSPEC) }
+
+// badAddrFamily is get_addr's failure for any family: family_name_verbose
+// (utils.c:731-736) names it, "any valid" for AF_UNSPEC (B121).
+func (r *runner) badAddrFamily(s string, family uint8) error {
+	name := "???"
+	switch family {
+	case unix.AF_UNSPEC:
+		name = "any valid"
+	case unix.AF_INET:
+		name = "inet"
+	case unix.AF_INET6:
+		name = "inet6"
+	}
+	r.errf("Error: %s address is expected rather than \"%s\".\n", name, s)
 	return exitCode(1)
 }
 
-// getVniAddr is get_addr(dst, s, AF_UNSPEC): default, all and any are
-// AF_UNSPEC with no bytes; an address with a ':' is IPv6 (inet_pton); anything
-// else is IPv4 by get_addr_ipv4's inet_aton rules. ok is false when get_addr
-// would exit 1.
-func (r *runner) getVniAddr(s string) (vniAddr, bool) {
+// getVniAddr is get_addr(dst, s, AF_UNSPEC), vni_modify's call.
+func (r *runner) getVniAddr(s string) (vniAddr, bool) { return getAddr(s, unix.AF_UNSPEC) }
+
+// getAddr is get_addr(dst, s, family) for bridge's three families
+// (__get_addr_1, utils.c): default is the family with af_byte_len zero
+// bytes (none for AF_UNSPEC, 4 for inet, 16 for inet6), all and any the
+// family with no bytes (B111, B121); an address with a ':' is IPv6
+// (inet_pton) and anything else IPv4 by get_addr_ipv4's inet_aton rules,
+// each refused when the family asks for the other. ok is false when
+// get_addr would exit 1.
+func getAddr(s string, family uint8) (vniAddr, bool) {
 	switch s {
-	case "default", wordAll, "any":
-		return vniAddr{family: unix.AF_UNSPEC}, true
+	case "default":
+		n := 0
+		switch family {
+		case unix.AF_INET:
+			n = 4
+		case unix.AF_INET6:
+			n = 16
+		}
+		return vniAddr{family: family, data: make([]byte, n)}, true
+	case wordAll, "any":
+		return vniAddr{family: family}, true
 	}
 	if strings.IndexByte(s, ':') >= 0 {
+		if family != unix.AF_UNSPEC && family != unix.AF_INET6 {
+			return vniAddr{}, false
+		}
 		a, ok := getVniAddrIPv6(s)
 		if !ok {
 			return vniAddr{}, false
 		}
 		b := a.As16()
 		return vniAddr{family: unix.AF_INET6, data: b[:]}, true
+	}
+	if family != unix.AF_UNSPEC && family != unix.AF_INET {
+		return vniAddr{}, false
 	}
 	b, ok := getVniAddrIPv4(s)
 	if !ok {

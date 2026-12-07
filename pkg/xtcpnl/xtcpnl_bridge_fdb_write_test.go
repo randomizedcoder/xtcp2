@@ -159,7 +159,8 @@ func TestBrFdbWriteEncode(t *testing.T) {
 				types: []uint16{unix.NDA_LLADDR, NdaFdbExtAttrs}, length: brFdbHdr + 12 + 4 + 8},
 		},
 	}
-	for _, tc := range tests {
+	for i := range tests {
+		tc := &tests[i]
 		t.Run(tc.description, func(t *testing.T) {
 			var req []byte
 			var err error

@@ -112,6 +112,8 @@ type runner struct {
 	rthClosed    bool             // do_monitor has closed rth (B63)
 
 	wroteOut bool // GOBRIDGE_WRITE_OUT truncated by this run's first write
+
+	services string // config.services: getservbyname's file, "" for /etc/services
 }
 
 func (r *runner) errf(format string, a ...any) {
@@ -131,11 +133,16 @@ type config struct {
 	src    Source // overrides replay when set
 	replay string
 	stdin  io.Reader // -batch -
+
+	// services is the file fdb's `port NAME` reads as getservbyname(NAME,
+	// "udp") does with nsswitch's files source: /etc/services unless a
+	// test points it at a fixture.
+	services string
 }
 
 func run(cfg config, args []string, stdout, stderr io.Writer) int {
 	w := bufio.NewWriter(stdout)
-	r := &runner{o: newOut(w), stderr: stderr, vlanCurIdx: -1, now: nowFunc()}
+	r := &runner{o: newOut(w), stderr: stderr, vlanCurIdx: -1, now: nowFunc(), services: cfg.services}
 	err := r.main(cfg, args)
 	if errors.Is(err, errSegv) {
 		return 139 // bridge died: its buffered stdout never reached the pipe

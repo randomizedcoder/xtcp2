@@ -24,8 +24,9 @@ var corpusRows = map[string]int{"bridge": 113, "bridgex": 63, "bridgefdb": 94, "
 // replays (the default build refuses every write, TestGobridgeWriteCorpusRefused),
 // by directory and row count: 26C's link set and mst set (V116), 27C's
 // vlan add, del, set and global set (V121, and 27W's three B106 rows, V123),
-// and 28C's vni add and del (V127).
-var writeCorpora = map[string]int{"brlinkwrite": 141, "brvlanwrite": 230, "brvniwrite": 107}
+// 28C's vni add and del (V127), and 29C's fdb add, append, replace, del and
+// flush (V133).
+var writeCorpora = map[string]int{"brlinkwrite": 141, "brvlanwrite": 230, "brvniwrite": 107, "brfdbwrite": 241}
 
 // writeCorpusBases is every kernel's directory of each write corpus.
 func writeCorpusBases(t *testing.T) map[string][]string {
@@ -70,11 +71,27 @@ func writeRefusal(first string) (string, bool) {
 	case f[0] == "vni" && (f[1] == "add" || f[1] == "del" || f[1] == "delete"):
 		// do_vni matches add, del and delete exactly (B21), no prefixes.
 		what = "vni " + f[1]
+	case f[0] == "fdb" && (matches(f[1], "add") || matches(f[1], "append") ||
+		matches(f[1], "replace") || matches(f[1], "delete")):
+		what = "fdb " + f[1] // do_fdb's prefixes, echoed as typed
+	case f[0] == "fdb" && f[1] == "flush":
+		what = "fdb flush"
 	default:
 		return "", false
 	}
 	return "gobridge: not implemented: bridge " + what + "\n", true
 }
+
+// testServices is testdata/services, absolute: batch rows replay from their
+// own directory. The workbench guest's /etc/services has its vxlan and domain
+// lines, which brfdbwrite's port rows name.
+var testServices = func() string {
+	p, err := filepath.Abs("testdata/services")
+	if err != nil {
+		panic(err)
+	}
+	return p
+}()
 
 type cmdJSON struct {
 	Cmd    string            `json:"cmd"`
@@ -124,7 +141,7 @@ func replayIn(t *testing.T, dir string, stdin io.Reader, args ...string) result 
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
-	rc := run(config{src: src, stdin: stdin}, args, &out, &errb)
+	rc := run(config{src: src, stdin: stdin, services: testServices}, args, &out, &errb)
 	return result{stdout: out.String(), stderr: errb.String(), rc: rc, pending: src.Pending()}
 }
 
@@ -193,49 +210,7 @@ func TestGobridgeCorpus(t *testing.T) {
 			rows++
 			perBase[filepath.Base(base)]++
 			t.Run(kernel+"/"+filepath.Base(base)+"/"+e.Name(), func(t *testing.T) {
-				if c.Result.Status != "OK" {
-					t.Fatalf("row status %s", c.Result.Status)
-				}
-				args := shellWords(c.Cmd)
-				if len(args) == 0 || args[0] != "bridge" {
-					t.Fatalf("cmd %q is not a bridge command", c.Cmd)
-				}
-				args = args[1:]
-				// A batch row reads b.txt, written beside its capture: from
-				// the row's directory, or with `< b.txt` on stdin.
-				var stdin io.Reader
-				if n := len(args); n >= 2 && args[n-2] == "<" {
-					f, err := os.Open(filepath.Join(dir, args[n-1]))
-					if err != nil {
-						t.Fatal(err)
-					}
-					defer func() {
-						if err := f.Close(); err != nil {
-							t.Error(err)
-						}
-					}()
-					stdin, args = f, args[:n-2]
-				}
-				t.Chdir(dir)
-				got := replayIn(t, dir, stdin, args...)
-				wantRC, err := strconv.Atoi(strings.TrimSpace(readFile(t, filepath.Join(dir, "ip.rc"))))
-				if err != nil {
-					t.Fatal(err)
-				}
-				want := result{
-					stdout: readFile(t, filepath.Join(dir, "ip.out")),
-					stderr: readFile(t, filepath.Join(dir, "ip.err")),
-					rc:     wantRC,
-				}
-				if got != want {
-					t.Fatalf("bridge %s\n got  %#v\n want %#v", strings.Join(args, " "), got, want)
-				}
-				if strings.Contains(" "+c.Cmd+" ", " -j ") && strings.HasPrefix(got.stdout, "[") {
-					// A batch prints one array per command that got as far
-					// as new_json_obj: a stream of documents (B36).
-					if err := jsonStream(got.stdout); err != nil {
-						t.Fatalf("-j stdout is not a JSON stream (%v): %q", err, got.stdout)
-					}
+				if replayCorpusRow(t, dir, c) {
 					jsonRows++
 				}
 			})
@@ -300,4 +275,57 @@ func TestGobridgeWriteCorpusRefused(t *testing.T) {
 			t.Errorf("%d %s rows, want %d", rows, name, writeCorpora[name])
 		}
 	}
+}
+
+// replayCorpusRow replays one ws row through gobridge with the arguments
+// bridge was run with and holds stdout, stderr and the exit code to the
+// capture's; it reports whether the row printed a -j stream.
+func replayCorpusRow(t *testing.T, dir string, c cmdJSON) (jsonRow bool) {
+	t.Helper()
+	if c.Result.Status != "OK" {
+		t.Fatalf("row status %s", c.Result.Status)
+	}
+	args := shellWords(c.Cmd)
+	if len(args) == 0 || args[0] != "bridge" {
+		t.Fatalf("cmd %q is not a bridge command", c.Cmd)
+	}
+	args = args[1:]
+	// A batch row reads b.txt, written beside its capture: from
+	// the row's directory, or with `< b.txt` on stdin.
+	var stdin io.Reader
+	if n := len(args); n >= 2 && args[n-2] == "<" {
+		f, err := os.Open(filepath.Join(dir, args[n-1]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if err := f.Close(); err != nil {
+				t.Error(err)
+			}
+		}()
+		stdin, args = f, args[:n-2]
+	}
+	t.Chdir(dir)
+	got := replayIn(t, dir, stdin, args...)
+	wantRC, err := strconv.Atoi(strings.TrimSpace(readFile(t, filepath.Join(dir, "ip.rc"))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := result{
+		stdout: readFile(t, filepath.Join(dir, "ip.out")),
+		stderr: readFile(t, filepath.Join(dir, "ip.err")),
+		rc:     wantRC,
+	}
+	if got != want {
+		t.Fatalf("bridge %s\n got  %#v\n want %#v", strings.Join(args, " "), got, want)
+	}
+	if strings.Contains(" "+c.Cmd+" ", " -j ") && strings.HasPrefix(got.stdout, "[") {
+		// A batch prints one array per command that got as far
+		// as new_json_obj: a stream of documents (B36).
+		if err := jsonStream(got.stdout); err != nil {
+			t.Fatalf("-j stdout is not a JSON stream (%v): %q", err, got.stdout)
+		}
+		jsonRow = true
+	}
+	return jsonRow
 }
