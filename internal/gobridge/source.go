@@ -49,10 +49,18 @@ var errLive = errors.New("gobridge: netlink")
 type LiveSource struct {
 	fd  int
 	buf []byte
+
+	// strict is NETLINK_GET_STRICT_CHK on, as bridge.c's
+	// rtnl_set_strict_dump asks right after rtnl_open (bridge.c:95, 189).
+	// Without it the kernel parses an fdb dump's ndmsg and NDA_MASTER the
+	// legacy way and drops the `br` filter, so a non-port's own entries are
+	// dumped too. rtnl_set_strict_dump ignores a kernel that refuses it, so a
+	// failure leaves strict false rather than failing the open.
+	strict bool
 }
 
 // NewLiveSource opens the socket, with extended acks on as rtnl_open sets
-// them.
+// them and strict dump checking as rtnl_set_strict_dump sets it.
 func NewLiveSource() (*LiveSource, error) {
 	fd, err := unix.Socket(unix.AF_NETLINK, unix.SOCK_RAW|unix.SOCK_CLOEXEC, unix.NETLINK_ROUTE)
 	if err != nil {
@@ -64,7 +72,8 @@ func NewLiveSource() (*LiveSource, error) {
 	if err := unix.Bind(fd, &unix.SockaddrNetlink{Family: unix.AF_NETLINK}); err != nil {
 		return nil, errors.Join(fmt.Errorf("%w: bind: %w", errLive, err), unix.Close(fd))
 	}
-	return &LiveSource{fd: fd, buf: make([]byte, 1<<20)}, nil
+	strictErr := unix.SetsockoptInt(fd, unix.SOL_NETLINK, unix.NETLINK_GET_STRICT_CHK, 1)
+	return &LiveSource{fd: fd, buf: make([]byte, 1<<20), strict: strictErr == nil}, nil
 }
 
 // Close closes the socket.

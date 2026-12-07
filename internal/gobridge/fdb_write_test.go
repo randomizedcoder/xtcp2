@@ -353,6 +353,11 @@ func TestGobridgeFdbFlush(t *testing.T) {
 // TestGobridgeGetServByName is getservbyname(name, "udp") over the fixture.
 func TestGobridgeGetServByName(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "services")
+	// NixOS's /etc/services is a symlink into the store (29L).
+	linked := filepath.Join(t.TempDir(), "services")
+	if err := os.Symlink(testServices, linked); err != nil {
+		t.Fatal(err)
+	}
 	type want struct {
 		port uint16
 		ok   bool
@@ -370,6 +375,7 @@ func TestGobridgeGetServByName(t *testing.T) {
 		{"corner: an alias matches", testServices, "wrapped", want{4464, true}},
 		{"corner: a malformed port is skipped", testServices, "broken", want{0, false}},
 		{"corner: a missing file finds nothing", missing, "vxlan", want{0, false}},
+		{"corner: a symlink to the file is followed", linked, "vxlan", want{4789, true}},
 		{"corner: a comment's words are no aliases", testServices, "Remote", want{0, false}},
 	}
 	for i := range tests {

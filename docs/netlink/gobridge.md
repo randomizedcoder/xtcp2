@@ -871,7 +871,7 @@ notes stand on their own, none submitted to netdev:
 | 29P | `BuildBrFdbWriteRequest` and `BuildBrFdbFlushWriteRequest` (tagged); `TestWsBrFdbWrite` rebuilds all 392 captured fdb writes (brfdbwrite and 7_3_0's fdbbr/fdbvx) | V134 |
 | 29W | `fdb_write.go`; the corpus replay (241 rows, and 7_3_0's 199), 108 unit rows, a fuzz, 8 mutants | V135 |
 | 29B | the doc's HEAD check and extension lines; K60, K62 and K63 on their own; K54/K55/K61 added to the partial-apply note | DOC042 |
-| 29L | gobridge next to `bridge` 7.2.0 on the workbench, every `brfdbwrite` row | V136 |
+| 29L | gobridge next to `bridge` 7.2.0 on the workbench, every `brfdbwrite` row; it found and fixed two live-only gobridge bugs (the services symlink, and the missing NETLINK_GET_STRICT_CHK that let the kernel drop `fdb show br`'s filter) | V136 |
 
 **How the clone is put together:**
 

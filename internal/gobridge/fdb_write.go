@@ -441,11 +441,17 @@ func (r *runner) getServByName(name, proto string) (uint16, bool) {
 	if path == "" {
 		path = servicesPath
 	}
-	root, err := os.OpenRoot(filepath.Dir(path))
+	// NixOS's /etc/services is a symlink into the store, which os.Root
+	// refuses to follow out of /etc, so the file is opened where it lives.
+	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return 0, false
 	}
-	data, rerr := root.ReadFile(filepath.Base(path))
+	root, err := os.OpenRoot(filepath.Dir(real))
+	if err != nil {
+		return 0, false
+	}
+	data, rerr := root.ReadFile(filepath.Base(real))
 	if cerr := root.Close(); rerr != nil || cerr != nil {
 		return 0, false
 	}

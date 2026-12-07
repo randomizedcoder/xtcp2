@@ -165,3 +165,41 @@ func TestGobridgeWriteRefusedUntagged(t *testing.T) {
 		})
 	}
 }
+
+// TestGobridgeLiveSourceSockopts holds the live socket to bridge's: extended
+// acks (rtnl_open) and strict dump checking (rtnl_set_strict_dump). Without
+// the second, 29L found the kernel ignoring `fdb show br br0`'s NDA_MASTER
+// and dumping a non-port's own entries.
+func TestGobridgeLiveSourceSockopts(t *testing.T) {
+	s, err := NewLiveSource()
+	if err != nil {
+		t.Skipf("no NETLINK_ROUTE socket here: %v", err)
+	}
+	defer func() {
+		if cerr := s.Close(); cerr != nil {
+			t.Error(cerr)
+		}
+	}()
+	tests := []struct {
+		description string
+		opt         int
+		expected    int
+	}{
+		{"positive: extended acks", unix.NETLINK_EXT_ACK, 1},
+		{"positive: strict dump checking", unix.NETLINK_GET_STRICT_CHK, 1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			v, err := unix.GetsockoptInt(s.fd, unix.SOL_NETLINK, tc.opt)
+			if err != nil {
+				t.Fatalf("getsockopt: %v", err)
+			}
+			if v != tc.expected {
+				t.Errorf("option %d = %d, want %d", tc.opt, v, tc.expected)
+			}
+		})
+	}
+	if !s.strict {
+		t.Error("strict false after a successful NETLINK_GET_STRICT_CHK")
+	}
+}
