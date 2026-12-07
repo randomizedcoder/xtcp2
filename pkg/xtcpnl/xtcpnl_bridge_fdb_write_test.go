@@ -341,8 +341,9 @@ func brFdbReadbackEntries(t testing.TB, path string) []NeighInfo {
 // device, in its VLAN when it sent one to a bridge, at its DST when it
 // sent one to a vxlan. The bridge ignores DST (B121), and vxlan ignores
 // VLAN (K64).
-func brFdbHasEntry(entries []NeighInfo, req NeighInfo, vxlan bool) bool {
-	for _, e := range entries {
+func brFdbHasEntry(entries []NeighInfo, req *NeighInfo, vxlan bool) bool {
+	for i := range entries {
+		e := &entries[i]
 		if !bytes.Equal(e.LLAddr, req.LLAddr) || e.Ifindex != req.Ifindex {
 			continue
 		}
@@ -404,7 +405,7 @@ func TestWsBrFdbWrite(t *testing.T) {
 				ni, _ := ParseNeigh(reqs[0][NlMsgHdrSizeCst:])
 				entries := brFdbReadbackEntries(t, filepath.Join(dir, "netlink_route_fdb.pcap"))
 				vxlan := strings.Contains(row.Cmd, " dev vx0") && !strings.Contains(row.Cmd, " master")
-				present := brFdbHasEntry(entries, ni, vxlan)
+				present := brFdbHasEntry(entries, &ni, vxlan)
 				isDel := binary.LittleEndian.Uint16(reqs[0][4:6]) == unix.RTM_DELNEIGH
 				if isDel == present {
 					t.Errorf("readback: entry present=%v after %q", present, row.Cmd)
