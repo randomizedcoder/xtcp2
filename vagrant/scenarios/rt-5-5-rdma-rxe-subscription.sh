@@ -155,8 +155,12 @@ RT55_TWIN_PID="$(printf '%s' "$RT55_TWIN_PID" | tr -d '[:space:]')"
 # Init can take tens of seconds on a just-provisioned VM (run 3 caught only
 # 2 sends in 22s — the inventory dumps landed after the window). The dumps
 # happen at the FIRST inventory, which always precedes baseline_ready — so
-# the bounded wait below guarantees the window covers them.
-vm_exec_root victim "sudo nohup timeout 75 strace -f -p $RT55_TWIN_PID -e trace=sendto,sendmsg -o $RT55_TRACE >/dev/null 2>&1 &"
+# the bounded wait below guarantees the window covers them. The filter also
+# catches the netlink LIFECYCLE (socket/close/setsockopt): the §29
+# subscription attempt's own syscalls — the membership joins and their
+# refusals — land in the evidence, and the retry detector (below) needs the
+# same events.
+vm_exec_root victim "sudo nohup timeout 75 strace -f -p $RT55_TWIN_PID -e trace=sendto,sendmsg,socket,close,setsockopt -o $RT55_TRACE >/dev/null 2>&1 &"
 wait_for 90 "twin baseline ready" vm_exec victim \
   "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics | grep -q '^go_link_monitor_baseline_ready 1'"
 sleep 3 # let the background trace flush
@@ -194,14 +198,24 @@ fd_classes() { # fd_classes <space-separated-fds>
   for f in $1; do pat="${pat:+$pat|}sendmsg\\($f,"; done
   printf '%s' "$pat"
 }
-RT55_P20_CLASSES="$(fd_classes "$RT55_P20")"
-if [ -n "$RT55_P20" ] &&
+# The fd set for the dump check is the UNION of the trace's own socket lines
+# (socket(AF_NETLINK, ..., NETLINK_RDMA) = N names the protocol directly —
+# CLOSED fds included, the fix for the map-discard hole) and the /proc map
+# (for sockets created before the window).
+RT55_TRACE_SOCKS="$(vm_exec_root victim "grep -E 'socket\\(AF_NETLINK, SOCK_RAW[^)]*, NETLINK_RDMA\\)' '$RT55_TRACE' | grep -oE '[0-9]+\$' | sort -un" || true)"
+RT55_P20_ALL="$(printf '%s\n' "$RT55_TRACE_SOCKS" "$RT55_P20" | tr ' ' '\n' | grep -E '^[0-9]+\$' | sort -un | tr '\n' ' ')"
+RT55_P20_CLASSES="$(fd_classes "$RT55_P20_ALL")"
+if [ -n "$(printf '%s' "$RT55_P20_ALL" | tr -d '[:space:]')" ] &&
   vm_exec_root victim "grep -E '$RT55_P20_CLASSES' '$RT55_TRACE' | grep -q 'nlmsg_type=0x1401'" &&
   vm_exec_root victim "grep -E '$RT55_P20_CLASSES' '$RT55_TRACE' | grep -q 'nlmsg_type=0x1405'"; then
-  ok "the twin's RDMA netlink client DUMPED the device (0x1401 = (RDMA_NL_NLDEV<<10)|CMD_GET) and its port (0x1405, DEV_INDEX=1) — the daemon SEES rxe0 through NLDEV (verified against the fd->protocol map, never the nlmsg_type alone)"
+  ok "the twin's RDMA netlink client DUMPED the device (0x1401 = (RDMA_NL_NLDEV<<10)|CMD_GET) and its port (0x1405, DEV_INDEX=1) — the daemon SEES rxe0 through NLDEV (the fd set: the trace's own NETLINK_RDMA socket lines union the fd→protocol map, never the nlmsg_type alone)"
 else
   not_ok "no NLDEV dump on a NETLINK_RDMA fd in the startup window — the daemon never even looked"
 fi
+# The §29 subscription attempt's syscall shape, into the evidence: the
+# NETLINK_RDMA socket creations and every netlink membership join (and its
+# refusal) the daemon made at startup.
+vm_exec_root victim "grep -E 'socket\\(AF_NETLINK, SOCK_RAW[^)]*, NETLINK_RDMA\\)|setsockopt\\([0-9]+, SOL_NETLINK' '$RT55_TRACE'" >"$RT_EVIDENCE/twin-netlink-lifecycle.txt" 2>/dev/null || true
 
 # --- settle, then the twin asserts -------------------------------------------------
 
@@ -212,6 +226,26 @@ twin_metric() { # twin_metric <literal-prefix> — the twin's loopback expositio
   # line-anchored (the # HELP line lesson — run 3's "healthy collection_healthy.")
   vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics" |
     grep -E "^$1" | awk 'NR==1 {print $NF}'
+}
+
+# twin_ok <path> <anchored-series> — the GUARDED scrape (the PR-411 review):
+# the scrape must answer 200 AND contain the expected series before any
+# absence assert reads it. A timed-out /metrics/rdma counts as zero data and
+# passes "no per-port data" vacuously — the rt-11-13 metrics_sample lesson,
+# now in this row too.
+twin_ok() { # twin_ok <path> <anchored-series-regex>
+  local code
+  code="$(vm_exec victim "curl -s --max-time 15 -o /dev/null -w '%{http_code}' http://127.0.0.1:$RT55_TWIN_PORT$1" || true)"
+  [ "${code:-000}" = "200" ] || return 1
+  vm_exec victim "curl -s --max-time 15 http://127.0.0.1:$RT55_TWIN_PORT$1 | grep -qE '$2'"
+}
+
+# row_ok — the row daemon's guarded scrape (Bearer).
+row_ok() { # row_ok <path> <anchored-series-regex>
+  local code
+  code="$(vm_exec victim "curl -s --max-time 15 -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088$1" || true)"
+  [ "${code:-000}" = "200" ] || return 1
+  vm_exec victim "curl -s --max-time 15 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088$1 | grep -qE '$2'"
 }
 
 # The §29 daemon-level outcome: EOPNOTSUPP handled, baseline from polled
@@ -241,15 +275,26 @@ fi
 # THE FINDING: the silent no-op. Every rdma_* collector stays "unknown" —
 # never attempted, no port target — and the detail path serves no per-port
 # data, with ZERO errors and NO problem gauge. (Expected sample: the rows
-# EXIST — the collector states are published — they just never run.)
-RT55_UNKNOWN="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics-all | grep -cE '^go_link_monitor_collector_support\{collector=\"rdma_(state|capabilities|counters|errors|events)\".*status=\"unknown\"\} 1' || true")"
-RT55_ATTEMPTED="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics-all | grep -cE '^go_link_monitor_collector_support\{collector=\"rdma_(state|capabilities|counters|errors|events)\".*status=\"(supported|unsupported|not_applicable)\"\} 1' || true")"
-RT55_RDMA_ERRORS="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics-all | grep -cE '^go_link_monitor_collector_errors_total\{collector=\"rdma_.*\} [1-9]' || true")"
-RT55_RDMA_BODY="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics/rdma | grep -v '^#' | grep -vc '^go_link_monitor_collection_healthy ' || true")"
-if [ "$RT55_UNKNOWN" -ge 4 ] && [ "$RT55_ATTEMPTED" -eq 0 ] && [ "$RT55_RDMA_ERRORS" -eq 0 ] && [ "$RT55_RDMA_BODY" -eq 0 ]; then
-  ok "THE FINDING: no rdma_* collector ever attempts ($RT55_UNKNOWN unknown rows, 0 attempted, 0 errors) and /metrics/rdma serves no per-port data — the §29 \"events reported unsupported once\" never surfaces: the latch is internal when no port commits, and NOTHING tells the operator RDMA monitoring is a no-op"
+# EXIST — the collector states are published — they just never run.) Every
+# arm reads through the guarded scrape: an empty or timed-out /metrics-all
+# counts as 0 unknown rows AND 0 attempted rows AND 0 errors — the absence
+# arms would pass VACUOUSLY (the PR-411 review).
+RT55_ALL_OK=0
+if twin_ok /metrics-all '^go_link_monitor_collection_healthy 1'; then RT55_ALL_OK=1; fi
+RT55_RDMA_OK=0
+if twin_ok /metrics/rdma '^go_link_monitor_collection_healthy '; then RT55_RDMA_OK=1; fi
+if [ "$RT55_ALL_OK" = 1 ] && [ "$RT55_RDMA_OK" = 1 ]; then
+  RT55_UNKNOWN="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics-all | grep -cE '^go_link_monitor_collector_support\{collector=\"rdma_(state|capabilities|counters|errors|events)\".*status=\"unknown\"\} 1' || true")"
+  RT55_ATTEMPTED="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics-all | grep -cE '^go_link_monitor_collector_support\{collector=\"rdma_(state|capabilities|counters|errors|events)\".*status=\"(supported|unsupported|not_applicable)\"\} 1' || true")"
+  RT55_RDMA_ERRORS="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics-all | grep -cE '^go_link_monitor_collector_errors_total\{collector=\"rdma_.*\} [1-9]' || true")"
+  RT55_RDMA_BODY="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics/rdma | grep -v '^#' | grep -vc '^go_link_monitor_collection_healthy ' || true")"
+  if [ "$RT55_UNKNOWN" -ge 4 ] && [ "$RT55_ATTEMPTED" -eq 0 ] && [ "$RT55_RDMA_ERRORS" -eq 0 ] && [ "$RT55_RDMA_BODY" -eq 0 ]; then
+    ok "THE FINDING: no rdma_* collector ever attempts ($RT55_UNKNOWN unknown rows, 0 attempted, 0 errors) and /metrics/rdma serves no per-port data — the §29 \"events reported unsupported once\" never surfaces: the latch is internal when no port commits, and NOTHING tells the operator RDMA monitoring is a no-op"
+  else
+    not_ok "the rdma collector rows are not the silent-unknown shape (unknown $RT55_UNKNOWN, attempted $RT55_ATTEMPTED, errors $RT55_RDMA_ERRORS, extra /metrics/rdma lines $RT55_RDMA_BODY) — re-verify the row's premise against this kernel"
+  fi
 else
-  not_ok "the rdma collector rows are not the silent-unknown shape (unknown $RT55_UNKNOWN, attempted $RT55_ATTEMPTED, errors $RT55_RDMA_ERRORS, extra /metrics/rdma lines $RT55_RDMA_BODY) — re-verify the row's premise against this kernel"
+  not_ok "the FINDING check is VACUOUS — a failed scrape counts as zero data (metrics-all ok=$RT55_ALL_OK, /metrics/rdma ok=$RT55_RDMA_OK); require 200 + the expected sample before asserting absence"
 fi
 
 # No fd leak: the fd count is stable across a window (the refused
@@ -266,23 +311,32 @@ else
   not_ok "the twin's fd count moved ($RT55_FDA → $RT55_FDB) — a leak"
 fi
 
-# No hot retry loop: ZERO NETLINK_RDMA traffic in the steady state — the
-# refused subscription is latched, the source is not reopened (the schedule
-# comment: each retry would invalidate every RDMA port).
-vm_exec_root victim "sudo timeout 15 strace -f -p $RT55_TWIN_PID -e trace=sendto,sendmsg -o $RT55_TRACE2" >/dev/null 2>&1 || true
+# No hot retry loop — the LIFECYCLE check (the PR-411 review's rework):
+# tracing sends alone misses the actual retry shape. A rejected subscription
+# retries socket() + setsockopt(NETLINK_ADD_MEMBERSHIP) + close() and never
+# SENDS a datagram — and its short-lived fds are CLOSED by fd-map time, so
+# the fd→protocol resolution discards them: a hot retry loop passed
+# VACUOUSLY. The window now watches the full lifecycle — NETLINK_RDMA socket
+# creations, netlink membership joins, and sends on any proto-20 fd (the fd
+# set: the trace's own socket lines union the /proc map — closed sockets
+# included).
+vm_exec_root victim "sudo timeout 15 strace -f -p $RT55_TWIN_PID -e trace=sendto,sendmsg,socket,close,setsockopt -o $RT55_TRACE2" >/dev/null 2>&1 || true
+RT55_NEW_SOCKS="$(vm_exec_root victim "grep -cE 'socket\\(AF_NETLINK, SOCK_RAW[^)]*, NETLINK_RDMA\\)' '$RT55_TRACE2' || true")"
+RT55_MEMBERSHIP="$(vm_exec_root victim "grep -cE 'setsockopt\\([0-9]+, SOL_NETLINK, NETLINK_ADD_MEMBERSHIP' '$RT55_TRACE2' || true")"
 RT55_P20B="$(proto20_fds "$RT55_TWIN_PID" "$RT55_TRACE2")"
+RT55_SOCKS_B="$(vm_exec_root victim "grep -E 'socket\\(AF_NETLINK, SOCK_RAW[^)]*, NETLINK_RDMA\\)' '$RT55_TRACE2' | grep -oE '[0-9]+\$' | sort -un" || true)"
+RT55_P20_ALL_B="$(printf '%s\n' "$RT55_SOCKS_B" "$RT55_P20B" | tr ' ' '\n' | grep -E '^[0-9]+\$' | sort -un | tr '\n' ' ')"
 RT55_STEADY_SENDS=0
-if [ -n "$(printf '%s' "$RT55_P20B" | tr -d '[:space:]')" ]; then
-  RT55_P20_CLASSES_B="$(fd_classes "$RT55_P20B")"
+if [ -n "$(printf '%s' "$RT55_P20_ALL_B" | tr -d '[:space:]')" ]; then
   # grep -c prints its count (0 included) and exits 1 on zero matches — the
   # || true keeps the count as the output (never `|| echo 0`: that appends a
   # second line, the double-print trap).
-  RT55_STEADY_SENDS="$(vm_exec_root victim "grep -cE '$RT55_P20_CLASSES_B' '$RT55_TRACE2' || true")"
+  RT55_STEADY_SENDS="$(vm_exec_root victim "grep -cE '$(fd_classes "$RT55_P20_ALL_B")' '$RT55_TRACE2' || true")"
 fi
-if [ "$RT55_STEADY_SENDS" -eq 0 ]; then
-  ok "zero NETLINK_RDMA sends in a 15s steady-state window — the EOPNOTSUPP latch holds (no hot retry loop)"
+if [ "$RT55_NEW_SOCKS" -eq 0 ] && [ "$RT55_MEMBERSHIP" -eq 0 ] && [ "$RT55_STEADY_SENDS" -eq 0 ]; then
+  ok "the steady state creates no NETLINK_RDMA sockets (0), joins no netlink groups (0), and sends nothing (0) over 15s — the EOPNOTSUPP latch holds; a rejected-subscription retry loop would show as socket+membership+close churn even with ZERO sends"
 else
-  not_ok "$RT55_STEADY_SENDS NETLINK_RDMA sends in the steady state — the refused subscription is being retried"
+  not_ok "RDMA lifecycle activity in the steady state (new NETLINK_RDMA sockets $RT55_NEW_SOCKS, membership joins $RT55_MEMBERSHIP, sends $RT55_STEADY_SENDS) — the refused subscription is being retried"
 fi
 
 # --- the row daemon: the mid-run add shape -----------------------------------------
@@ -302,11 +356,16 @@ if [ -n "$RT55_ROW_DELTA" ] && awk -v v="$RT55_ROW_DELTA" 'BEGIN { exit !(v <= 5
 else
   not_ok "the row daemon's up_links_delta is not ≈0 ($RT55_ROW_DELTA)"
 fi
-RT55_ROW_PICKUP="$(vm_exec victim "curl -s -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics-all | grep -cE '^go_link_monitor_collector_support\{collector=\"rdma_.*\".*status=\"(supported|unsupported)\"\} 1' || true")"
-if [ "$RT55_ROW_PICKUP" -eq 0 ]; then
-  ok "the row daemon never picks the rxe0 port up either (0 attempted rdma collector rows) — no link event fires, no resync, the silent no-op from the mid-run side"
+RT55_ROW_PICKUP=0
+if row_ok /metrics-all '^go_link_monitor_collection_healthy 1'; then
+  RT55_ROW_PICKUP="$(vm_exec victim "curl -s -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics-all | grep -cE '^go_link_monitor_collector_support\{collector=\"rdma_.*\".*status=\"(supported|unsupported)\"\} 1' || true")"
+  if [ "$RT55_ROW_PICKUP" -eq 0 ]; then
+    ok "the row daemon never picks the rxe0 port up either (0 attempted rdma collector rows) — no link event fires, no resync, the silent no-op from the mid-run side"
+  else
+    not_ok "the row daemon picked the rxe0 port up ($RT55_ROW_PICKUP rows) — the mid-run shape differs from the startup shape, re-verify"
+  fi
 else
-  not_ok "the row daemon picked the rxe0 port up ($RT55_ROW_PICKUP rows) — the mid-run shape differs from the startup shape, re-verify"
+  not_ok "the row-pickup check is VACUOUS — the row daemon's /metrics-all scrape failed; a failed scrape counts as zero attempted rows (require 200 + the expected sample before asserting absence)"
 fi
 
 # The victim's own invariant still holds (the fleet keeps reporting).
