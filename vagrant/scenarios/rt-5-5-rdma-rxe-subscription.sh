@@ -230,7 +230,12 @@ RT55_TRACE_SOCKS="$(vm_exec_root victim "grep -E 'socket\\(AF_NETLINK, SOCK_RAW[
 # script exits silently (run 6 died exactly here — the rt-5-7 lesson, guard
 # every grep pipeline feeding a $()).
 RT55_SNAP_P20="$(snapshot_p20)"
-RT55_P20_ALL="$(printf '%s\n' "$RT55_TRACE_SOCKS" "$RT55_P20" "$RT55_SNAP_P20" | tr ' ' '\n' | grep -E '^[0-9]+\$' | sort -un | tr '\n' ' ' || true)"
+# NOTE: grep -E '^[0-9]+\$' (backslash-dollar) matches NOTHING here — inside
+# $( ... ) the content is re-parsed by the subshell and the single quotes make
+# the \$ a LITERAL escaped dollar (runs 7 and 8 both lost the fd union this
+# way, after the map-discard fix had delivered the fd correctly). The single
+# quotes in the subshell are not the outer "..." — no shellcheck -n escape.
+RT55_P20_ALL="$(printf '%s\n' "$RT55_TRACE_SOCKS" "$RT55_P20" "$RT55_SNAP_P20" | tr ' ' '\n' | grep -E '^[0-9]+$' | sort -un | tr '\n' ' ' || true)"
 RT55_P20_CLASSES="$(fd_classes "$RT55_P20_ALL")"
 if [ -n "$(printf '%s' "$RT55_P20_ALL" | tr -d '[:space:]')" ] &&
   vm_exec_root victim "grep -E '$RT55_P20_CLASSES' '$RT55_TRACE' | grep -q 'nlmsg_type=0x1401'" &&
@@ -354,7 +359,7 @@ RT55_NEW_SOCKS="$(vm_exec_root victim "grep -cE 'socket\\(AF_NETLINK, SOCK_RAW[^
 RT55_MEMBERSHIP="$(vm_exec_root victim "grep -cE 'setsockopt\\([0-9]+, SOL_NETLINK, NETLINK_ADD_MEMBERSHIP' '$RT55_TRACE2' || true")"
 RT55_P20B="$(proto20_fds "$RT55_TWIN_PID" "$RT55_TRACE2")"
 RT55_SOCKS_B="$(vm_exec_root victim "grep -E 'socket\\(AF_NETLINK, SOCK_RAW[^)]*, NETLINK_RDMA\\)' '$RT55_TRACE2' | grep -oE '[0-9]+\$' | sort -un" || true)"
-RT55_P20_ALL_B="$(printf '%s\n' "$RT55_SOCKS_B" "$RT55_P20B" | tr ' ' '\n' | grep -E '^[0-9]+\$' | sort -un | tr '\n' ' ' || true)"
+RT55_P20_ALL_B="$(printf '%s\n' "$RT55_SOCKS_B" "$RT55_P20B" | tr ' ' '\n' | grep -E '^[0-9]+$' | sort -un | tr '\n' ' ' || true)"
 RT55_STEADY_SENDS=0
 if [ -n "$(printf '%s' "$RT55_P20_ALL_B" | tr -d '[:space:]')" ]; then
   # grep -c prints its count (0 included) and exits 1 on zero matches — the
