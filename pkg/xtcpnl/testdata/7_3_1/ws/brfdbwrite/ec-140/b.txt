@@ -1,0 +1,2 @@
+fdb add 02:00:00:00:0c:62 dev d1 master static vlan 10
+fdb del 02:00:00:00:0c:62 dev d1 master vlan 10

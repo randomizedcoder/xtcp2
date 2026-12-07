@@ -1,0 +1,59 @@
+{
+ "axes": {
+  "fix": "fbig",
+  "json": "0",
+  "words": "fdb add 02:00:00:00:10:2a dev pa master static"
+ },
+ "cmd": "bridge fdb add 02:00:00:00:10:2a dev pa master static",
+ "desc": "positive: opt=plain cmd=fbig:fdb_add_02:00:00:00:10:2a_dev_pa_master_static",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "brfdbwrite/ec-093",
+ "modules": [
+  "bridge",
+  "vxlan"
+ ],
+ "pre": [
+  "ip link add br0 address 02:00:00:00:01:00 type bridge vlan_filtering 1 && ip link set br0 addrgenmode none",
+  "ip link add pa index 32768 address 02:00:00:00:01:1a type dummy && ip link set pa addrgenmode none && ip link set pa master br0 && ip link set pa up && ip link add pb index 65536 address 02:00:00:00:01:1b type dummy && ip link set pb addrgenmode none && ip link set pb master br0 && ip link set pb up && ip link add pc index 65537 address 02:00:00:00:01:1c type dummy && ip link set pc addrgenmode none && ip link set pc master br0 && ip link set pc up && ip link add d1 address 02:00:00:00:01:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 master br0 && ip link set d1 up && ip link set br0 up",
+  "bridge fdb add 02:00:00:00:10:1a dev pa master static && bridge fdb add 02:00:00:00:10:1b dev pb master static && bridge fdb add 02:00:00:00:10:1c dev pc master static && bridge fdb add 02:00:00:00:10:01 dev d1 master static"
+ ],
+ "proto": "route",
+ "readback": [
+  {
+   "cmd": "bridge -d fdb show br br0",
+   "name": "fdb"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add br0 address 02:00:00:00:01:00 type bridge vlan_filtering 1 && ip link set br0 addrgenmode none",
+    "rc": 0
+   },
+   {
+    "cmd": "ip link add pa index 32768 address 02:00:00:00:01:1a type dummy && ip link set pa addrgenmode none && ip link set pa master br0 && ip link set pa up && ip link add pb index 65536 address 02:00:00:00:01:1b type dummy && ip link set pb addrgenmode none && ip link set pb master br0 && ip link set pb up && ip link add pc index 65537 address 02:00:00:00:01:1c type dummy && ip link set pc addrgenmode none && ip link set pc master br0 && ip link set pc up && ip link add d1 address 02:00:00:00:01:01 type dummy && ip link set d1 addrgenmode none && ip link set d1 master br0 && ip link set d1 up && ip link set br0 up",
+    "rc": 0
+   },
+   {
+    "cmd": "bridge fdb add 02:00:00:00:10:1a dev pa master static && bridge fdb add 02:00:00:00:10:1b dev pb master static && bridge fdb add 02:00:00:00:10:1c dev pc master static && bridge fdb add 02:00:00:00:10:01 dev d1 master static",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}

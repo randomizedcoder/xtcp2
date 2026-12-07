@@ -1,0 +1,2 @@
+fdb add 02:00:00:00:0c:70 dev d1 master self static vlan 10
+fdb show br br0
