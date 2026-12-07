@@ -42,13 +42,13 @@ func (r *runner) doFdb(args []string) error {
 	}
 	switch w := args[0]; {
 	case matches(w, "add"), matches(w, "append"), matches(w, "replace"), matches(w, "delete"):
-		return r.refuse("fdb " + w)(nil)
+		return r.fdbModify(w, args[1:])
 	case matches(w, "get"):
 		return r.fdbGet(args[1:])
 	case showWords(w, false):
 		return r.fdbShow(args[1:])
 	case w == "flush":
-		return r.refuse("fdb flush")(nil)
+		return r.fdbFlush(args[1:])
 	case matches(w, helpWord):
 		return r.fdbUsage()
 	}

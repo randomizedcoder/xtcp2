@@ -10,7 +10,9 @@ import (
 // (gobridge increments 27 and 28): RTM_NEWVLAN is vlan set and global set's,
 // with a br_vlan_msg header; vlan add and del send RTM_SETLINK and
 // RTM_DELLINK; vni add and del send RTM_NEWTUNNEL and RTM_DELTUNNEL with a
-// tunnel_msg header. The layout rows are TestBridgeWriteAdmittedBuild
+// tunnel_msg header; the fdb writes (increment 29) send RTM_NEWNEIGH and
+// RTM_DELNEIGH, which goip's neigh writes already admitted, with an ndmsg
+// header. The layout rows are TestBridgeWriteAdmittedBuild
 // (tagged, beside BuildWriteRequest).
 //
 // go test ./pkg/xtcpnl/ -run TestBridgeWriteAdmitted
@@ -35,6 +37,11 @@ func TestBridgeWriteAdmitted(t *testing.T) {
 		{"positive: RTM_DELTUNNEL, vni del and delete, admitted with tunnel_msg", unix.RTM_DELTUNNEL, want{true, TunnelMsgSizeCst}},
 		{"negative: RTM_GETTUNNEL, vni show, a GET is never a write", unix.RTM_GETTUNNEL, want{false, -1}},
 		{"boundary: tunnel_msg is 8 bytes", unix.RTM_DELTUNNEL, want{true, 8}},
+		{"positive: RTM_NEWNEIGH, fdb add, append and replace, admitted with ndmsg", unix.RTM_NEWNEIGH, want{true, NdMsgSizeCst}},
+		{"positive: RTM_DELNEIGH, fdb del and flush, admitted with ndmsg", unix.RTM_DELNEIGH, want{true, NdMsgSizeCst}},
+		{"negative: RTM_GETNEIGH, fdb show and get, a GET is never a write (its ndmsg still sized)", unix.RTM_GETNEIGH, want{false, NdMsgSizeCst}},
+		{"boundary: ndmsg is 12 bytes", unix.RTM_DELNEIGH, want{true, 12}},
+		{"corner: RTM_NEWNEIGHTBL beside them is not admitted (ndtmsg, 4 bytes)", unix.RTM_NEWNEIGHTBL, want{false, 4}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

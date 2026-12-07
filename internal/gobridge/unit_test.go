@@ -177,10 +177,10 @@ func TestGobridgeUnit(t *testing.T) {
 			expected:    want{stderr: "Cannot find device \"nosuch\"\n", rc: 255, reqs: 2},
 		},
 		{
-			description: "negative: a write is refused after ll_init_map (fdb add, in both builds until increment 29)",
-			args:        "fdb add 02:00:00:00:00:01 dev vx0",
+			description: "negative: a write is refused after ll_init_map (mdb add, in both builds until increment 30)",
+			args:        "mdb add dev br0 port d1 grp 239.1.1.1",
 			replies:     []Reply{cache()},
-			expected:    want{stderr: "gobridge: not implemented: bridge fdb add\n", rc: 255, reqs: 1},
+			expected:    want{stderr: "gobridge: not implemented: bridge mdb add\n", rc: 255, reqs: 1},
 		},
 		{
 			description: "negative: an NLMSG_ERROR mid-dump keeps the first line, exit 1",

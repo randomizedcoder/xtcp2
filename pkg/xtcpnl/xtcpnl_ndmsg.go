@@ -80,6 +80,15 @@ const (
 	NfeaDontRefresh    uint16 = 2
 )
 
+// NdaNdmStateMask and NdaNdmFlagsMask are NDA_NDM_STATE_MASK 16 (a u16) and
+// NDA_NDM_FLAGS_MASK 17 (a u8), by the same count: the masks bridge's fdb
+// flush sends in its NLM_F_BULK RTM_DELNEIGH (fdb.c fdb_flush, gobridge
+// increment 29). TestNdaFlagsExtValue pins them against NDA_SRC_VNI.
+const (
+	NdaNdmStateMask uint16 = 16
+	NdaNdmFlagsMask uint16 = 17
+)
+
 // NtfSticky is NTF_STICKY (1 << 6), an ndm_flags bit x/sys/unix lacks: a
 // bridge FDB entry that may not move to another port.
 const NtfSticky uint8 = 1 << 6

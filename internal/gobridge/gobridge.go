@@ -1,8 +1,9 @@
 // Package gobridge is a Go clone of iproute2's bridge(8), the version the
 // flake pins (7.2.0), for its link, vlan, vni, mst, fdb and mdb reads and,
-// built with gobridge_write, its link set, mst set and vlan add, del, set and
-// global set writes, on pkg/xtcpnl's AF_BRIDGE link, vnifilter, vlan,
-// neighbor and mdb decoders.
+// built with gobridge_write, its link set, mst set, vlan add, del, set and
+// global set, vni add and del, and fdb add, append, replace, del and flush
+// writes, on pkg/xtcpnl's AF_BRIDGE link, vnifilter, vlan, neighbor and mdb
+// decoders.
 //
 // Like gotipc and govdpa, it exists to make xtcpnl's coverage something a
 // diff can check: replaying bridge's nlmon (ws) pcap corpus
@@ -23,9 +24,12 @@
 // (B62-B64). With gobridge_write, link set and mst set lay out the
 // RTM_SETLINK bridge sends (link_write.go, mst_write.go), and vlan add, del,
 // set and global set the RTM_SETLINK, RTM_DELLINK or RTM_NEWVLAN
-// (vlan_write.go), and deliver it dry: to a replay, or to GOBRIDGE_WRITE_OUT
-// (send_write.go); without the tag they are refused, as every other write is
-// (vni add/del, fdb add/append/replace/del/flush, mdb add/replace/del/flush).
+// (vlan_write.go), vni add and del the RTM_NEWTUNNEL or RTM_DELTUNNEL
+// (vni_write.go), and fdb add, append, replace, del and flush the
+// RTM_NEWNEIGH or RTM_DELNEIGH (fdb_write.go), and deliver it dry: to a
+// replay, or to GOBRIDGE_WRITE_OUT (send_write.go); without the tag they are
+// refused by name, as every other write is (mdb add/replace/del/flush).
+// preferred_family (-family, -4, -6) is kept for fdb's get_addr.
 // gobridge never applies a write.
 package gobridge
 
@@ -41,6 +45,7 @@ import (
 	"time"
 
 	"github.com/randomizedcoder/xtcp2/pkg/cint"
+	"golang.org/x/sys/unix"
 )
 
 // exitCode is bridge leaving with exit(code), or main returning it; -1
@@ -58,8 +63,8 @@ type retCode int
 func (e retCode) Error() string { return "return " + strconv.Itoa(int(e)) }
 
 // errNotImplemented is a command gobridge does not clone: a write other than
-// link set, mst set and the vlan writes, or those in a build without
-// gobridge_write.
+// link set, mst set and the vlan, vni and fdb writes, or those in a build
+// without gobridge_write.
 var errNotImplemented = errors.New("gobridge: not implemented")
 
 // runner is bridge's globals: the output, the option counters, the
@@ -94,6 +99,10 @@ type runner struct {
 	mdbVlan    int32  // mdb.c filter_vlan
 	vlanCurIdx int64  // vlan.c vlan_rtm_cur_ifidx; -1 for none
 	llInited   bool   // ll_init_map's initialized: one link dump a process
+
+	// bridge.c preferred_family: AF_UNSPEC unless -family inet|inet6, -4
+	// or -6 set it. Only fdb_modify's and fdb_flush's get_addr read it.
+	preferredFamily uint8
 
 	// monitor.c and bridge.c's monitor state, as long-lived as the rest.
 	timestamp    int              // bridge.c timestamp: -t counts, every show zeroes it (B64)
@@ -280,7 +289,10 @@ func (r *runner) options(args []string, st *options) ([]string, error) {
 			if err := r.family(args[0]); err != nil {
 				return nil, err
 			}
-		case opt == "-4", opt == "-6":
+		case opt == "-4":
+			r.preferredFamily = unix.AF_INET
+		case opt == "-6":
+			r.preferredFamily = unix.AF_INET6
 		case matches(opt, "-netns"):
 			// NEXT_ARG counts argv[0], so with no name it goes on with
 			// argv[argc], NULL, which glibc prints "(null)" (B33), and
@@ -323,7 +335,11 @@ func (r *runner) options(args []string, st *options) ([]string, error) {
 // parsing reads.
 func (r *runner) family(v string) error {
 	switch v {
-	case "inet", "inet6":
+	case "inet":
+		r.preferredFamily = unix.AF_INET
+		return nil
+	case "inet6":
+		r.preferredFamily = unix.AF_INET6
 		return nil
 	case helpWord:
 		return r.usage()

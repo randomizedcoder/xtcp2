@@ -21,7 +21,7 @@ import (
 // (ErrWriteNotApplied).
 //
 // This is the second copy of gotc's deliverWrite and writeOut (qwrite.go).
-// Every gobridge write (link, mst, vlan, and later vni, fdb and mdb) shares
+// Every gobridge write (link, mst, vlan, vni, fdb, and later mdb) shares
 // this one; a third copy would be another binary's, and that one moves them
 // to a shared package first.
 
