@@ -51,6 +51,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -60,7 +62,7 @@ echo "rt-11-5: evidence in $RT_EVIDENCE"
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 xtcp2_victim_read_token
 
@@ -71,13 +73,12 @@ SINK="$XTCP2_SINK_IP"
 daemon_pid() { vm_exec victim "sudo docker inspect rt-xtcp2 --format '{{.State.Pid}}'"; }
 DPID="$(daemon_pid)"
 
-mval() { # mval <series substring> — one xtcp_counts series' value
-  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+]+\$' | head -1" || echo 0
-}
-
-scrape_code() {
-  vm_exec victim "curl -s -m 6 -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics" || true
-}
+# Metric reads go through lib/metrics.sh (scrape_code included). The counters
+# are labelled children that appear on their first increment: metric_count
+# reads an absent one as 0, a failed scrape stays EMPTY, and every decision
+# on a value is a num_cmp that fails closed on empty (the old mval's
+# `head -1 || echo 0` gave "" on a dead curl, and `[ "" -gt … ]` errored).
+metrics_target vm_exec 9088 RT_READ_TOKEN
 
 catcher_delta_6s() {
   local a b
@@ -87,11 +88,17 @@ catcher_delta_6s() {
   echo $((b - a))
 }
 
-polls_issued() { mval 'pollRequestCh'; }
-tcp_write_err() { mval 'function="destTCP",type="error",variable="Write"'; }
-tcp_dial_err() { mval 'function="destTCP",type="error",variable="Dial"'; }
-tcp_dropped() { mval 'xtcp_tcp_dropped_total{'; }
-tcp_reconnects() { mval 'function="destTCP",type="count",variable="Reconnect"'; }
+polls_issued() { metric_count xtcp_counts 'function="Poller"' 'variable="pollRequestCh"' || true; }
+tcp_write_err() { metric_count xtcp_counts 'function="destTCP"' 'type="error"' 'variable="Write"' || true; }
+tcp_dial_err() { metric_count xtcp_counts 'function="destTCP"' 'type="error"' 'variable="Dial"' || true; }
+tcp_reconnects() { metric_count xtcp_counts 'function="destTCP"' 'type="count"' 'variable="Reconnect"' || true; }
+# tcp_dropped: the SUM over every reason (attempts, buffered_bytes,
+# queue_depth, shutdown) — the old `xtcp_tcp_dropped_total{` grep read only
+# the first reason line. No reason yet on a good scrape is 0; a failed scrape
+# is empty.
+tcp_dropped() { # every reason summed; 0 when none yet, empty on a failed scrape
+  metric_sum_count xtcp_tcp_dropped_total || true
+}
 
 error_counters() {
   vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep -E 'error.*envelopeFlush|destTCP.*error' | grep -v '^#'" || true
@@ -150,7 +157,7 @@ DELTA="$(catcher_delta_6s)"
 W1_ERR="$(tcp_write_err)"
 D1_ERR="$(tcp_dial_err)"
 STALLED=0
-if [ "${W1_ERR:-0}" -lt 1 ] && [ "${D1_ERR:-0}" -lt 1 ]; then
+if ! num_cmp "$W1_ERR" -ge 1 && ! num_cmp "$D1_ERR" -ge 1; then
   not_ok "cycle 1: zero Write/Dial errors ($DELTA lines/6s) — the poison failed or the stall went silent; see evidence"
 elif [ "$DELTA" -le 10 ]; then
   STALLED=1
@@ -167,19 +174,19 @@ fi
 
 sleep 12 # more envelope budgets burn; polls sampled across the whole window
 P1="$(polls_issued)"
-if [ "$P1" -gt "$P0" ]; then
+if num_cmp "$P1" -gt "$P0"; then
   ok "cycle 1: THE FREEZE IS GONE — polls kept issuing through the stall (polls $P0->$P1 over 32s; the flush no longer runs on the poll goroutine — the #345 fix)"
 else
   not_ok "cycle 1: the poller froze during the stall ($P0->$P1) — the fix regressed; see evidence"
 fi
 
-if [ "${W1_ERR:-0}" -ge 1 ] || [ "${D1_ERR:-0}" -ge 1 ]; then
+if num_cmp "$W1_ERR" -ge 1 || num_cmp "$D1_ERR" -ge 1; then
   ok "cycle 1: the blind is VISIBLE while dark (Write/error=$W1_ERR, Dial/error=$D1_ERR — the deadline turns the silent window into counted errors)"
 else
   not_ok "cycle 1: no Write/Dial errors during the stall — the blind is still silent; see evidence"
 fi
 DROP1="$(tcp_dropped)"
-if [ "$STALLED" = 1 ] && [ "${DROP1:-0}" -ge 1 ]; then
+if [ "$STALLED" = 1 ] && num_cmp "$DROP1" -ge 1; then
   ok "cycle 1: the stall is COUNTED (xtcp_tcp_dropped_total=$DROP1 — bounded, visible loss, not silent latency)"
 elif [ "$STALLED" = 1 ] && [ "$(catcher_delta_6s)" -gt 10 ]; then
   ok "cycle 1: the stall healed late in the window (no drops — the re-dial won the race; loss bounded to the reconnect window, not a queue)"
@@ -230,7 +237,7 @@ W2B="$(tcp_write_err)"
 # de-poison — every verdict criterion held; the solo re-run errored 11->13
 # in-window).
 for _ in $(seq 1 10); do
-  [ "$(tcp_write_err)" -gt "${W2A:-0}" ] && break
+  num_cmp "$(tcp_write_err)" -gt "$W2A" && break
   sleep 6
 done
 W2B="$(tcp_write_err)"
@@ -242,11 +249,11 @@ echo "rt-11-5: cycle 2: catcher=$DARK2 lines/6s Write/error=$W2A->$W2B polls=$P2
 # healed-through mid-poison. Either way Write errors MUST rise — a flipped
 # entry makes the in-flight write error at the deadline within ~5s, so
 # "no new errors" means the stall went silent (the regression shape).
-if [ "${W2B:-0}" -gt "${W2A:-0}" ] && [ "$DARK2" -le 10 ]; then
+if num_cmp "$W2B" -gt "$W2A" && [ "$DARK2" -le 10 ]; then
   ok "cycle 2: the same poison stalls delivery again and errors again (Write/error $W2A->$W2B, catcher $DARK2 lines/6s)"
-elif [ "${W2B:-0}" -gt "${W2A:-0}" ]; then
+elif num_cmp "$W2B" -gt "$W2A"; then
   ok "cycle 2: the second stall errors and self-heals again (Write/error $W2A->$W2B, catcher $DARK2 lines/6s — the broadcast-ARP race, cycle-1 shape B)"
-elif [ "${P2B:-0}" -gt "${P2A:-0}" ]; then
+elif num_cmp "$P2B" -gt "$P2A"; then
   # The backoff shape: polls kept issuing and (asserted next) delivery
   # heals on de-poison with no restart — the #345 freeze cannot do either,
   # so a flat Write/error here is the bounded backoff window, not a silent
@@ -255,7 +262,7 @@ elif [ "${P2B:-0}" -gt "${P2A:-0}" ]; then
 else
   not_ok "cycle 2: no new Write errors during the second stall — see evidence"
 fi
-if [ "$P2B" -gt "$P2A" ]; then
+if num_cmp "$P2B" -gt "$P2A"; then
   ok "cycle 2: polls continue through the second stall too ($P2A->$P2B)"
 else
   not_ok "cycle 2: the poller froze on the second stall — see evidence"

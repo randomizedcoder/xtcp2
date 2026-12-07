@@ -66,6 +66,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -77,24 +79,28 @@ echo "rt-11-6: evidence in $RT_EVIDENCE"
 # assert; 12288 leaves ~88 baseline slots for the control paths anyway.
 CT_MAX_PIN=12288
 
-mval() { # mval <series substring> — one xtcp_counts series' value (POST-HEAL
-  # reads only: the proxy scrape is dark while the table is full, by design).
-  # Absent series and failed reads both fold to 0 — post-heal the scrape
-  # works, so a 0 there is a real 0.
-  local v
-  v="$(vm_exec victim "curl -s -m 8 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+]+\$' | head -1" || true)"
-  echo "${v:-0}"
+# Metric reads go through lib/metrics.sh (8 s, as before: POST-HEAL reads
+# only — the proxy scrape is dark while the table is full, by design). The
+# counters are labelled children that appear on their first increment:
+# metric_count reads an absent one as 0, a failed scrape stays EMPTY, and
+# every decision on a value is a num_cmp that fails closed on empty (the old
+# mval folded a failed read to 0, so a failed BASELINE made the polls delta
+# the whole counter and passed).
+metrics_target vm_exec 9088 RT_READ_TOKEN 8
+
+polls_issued() { metric_count xtcp_counts 'function="Poller"' 'variable="pollRequestCh"' || true; }
+dial_errors() { metric_count xtcp_counts 'function="destTCP"' 'type="error"' 'variable="Dial"' || true; }
+reconnects() { metric_count xtcp_counts 'function="destTCP"' 'type="count"' 'variable="Reconnect"' || true; }
+
+drops() { # xtcp_tcp_dropped_total summed across reasons; 0 when no reason
+  # has dropped yet on a good scrape, empty when the scrape failed
+  metric_sum_count xtcp_tcp_dropped_total || true
 }
 
-drops() { # xtcp_tcp_dropped_total summed across reasons, as an integer
-  vm_exec victim "curl -s -m 8 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | awk '/^xtcp_tcp_dropped_total/ {s+=\$NF} END {printf \"%d\", s+0}'"
-}
-
-scrape_code() { # fresh scrape through docker-proxy: 200/401 when the path
-  # lives, 000 when the conntrack table starves the proxy's backend leg
-  local c
-  c="$(vm_exec victim "curl -s -o /dev/null -w '%{http_code}' -m 6 http://127.0.0.1:9088/metrics" || true)"
-  echo "${c:-000}"
+proxy_code() { # fresh UNAUTHENTICATED scrape through docker-proxy: 200/401
+  # when the path lives, 000 when the conntrack table starves the proxy's
+  # backend leg (lib scrape_code, the token suppressed, -m 6)
+  RT_METRICS_TOKEN_VAR="" RT_METRICS_TIMEOUT=6 scrape_code
 }
 
 ct_count() { vm_exec_root victim "cat /proc/sys/net/netfilter/nf_conntrack_count"; }
@@ -122,14 +128,14 @@ ct_reset 262144 >/dev/null 2>&1 || true
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 xtcp2_victim_read_token
 
-B_POLLS="$(mval 'pollRequestCh')"
+B_POLLS="$(polls_issued)"
 B_STARTED="$(vm_exec victim "sudo docker inspect rt-xtcp2 --format '{{.State.StartedAt}}'")"
 echo "rt-11-6: baseline polls=$B_POLLS startedAt=$B_STARTED"
-ok "baseline: scrape=$(scrape_code) polls=$B_POLLS conntrack count=$(ct_count)/$(ct_max) (stock)"
+ok "baseline: scrape=$(proxy_code) polls=$B_POLLS conntrack count=$(ct_count)/$(ct_max) (stock)"
 
 # =============================================================================
 # harness prep (root, time compression + control-plane protection)
@@ -194,7 +200,7 @@ victim_still_reporting_tap
 # frees an entry for the next SYN — one 401 sample with the table pinned
 # full is slot churn, not a refuted premise): poll for the blind shape within
 # a bound — the table-full state lasts the 240 s spray, so a 000 is in-window.
-blind() { [ "$(scrape_code)" = "000" ]; }
+blind() { [ "$(proxy_code)" = "000" ]; }
 if wait_for 30 "the ops view goes dark while records flow (fresh scrape via docker-proxy = 000: the proxy's backend leg needs a conntrack entry the full table cannot give — the daemon itself is fine)" blind; then
   :
 else
@@ -218,7 +224,7 @@ sleep 25 # let the worker notice, drop the conn and redial against the full tabl
   b="$(catcher_lines)"
   MID_RATE=$((b - a))
 }
-MID_SCRAPE="$(scrape_code)"
+MID_SCRAPE="$(proxy_code)"
 echo "rt-11-6: mid-storm re-dial window: catcher=$MID_RATE lines/6s scrape=$MID_SCRAPE (shape B heals through, shape A goes dark until drain)"
 if vm_exec victim "sudo docker inspect rt-xtcp2 --format '{{.State.Running}}' | grep -q true"; then
   ok "the daemon survives the forced re-dial under a full table"
@@ -232,11 +238,11 @@ fi
 
 ct_reset 262144
 wait_for 90 "delivery heals without a restart" victim_still_reporting
-H_POLLS="$(mval 'pollRequestCh')"
-H_DIAL="$(mval 'destTCP.*type="error",variable="Dial"')"
+H_POLLS="$(polls_issued)"
+H_DIAL="$(dial_errors)"
 H_DROPS="$(drops)"
-H_RECONNECTS="$(mval 'destTCP.*type="count",variable="Reconnect"')"
-H_SCRAPE="$(scrape_code)"
+H_RECONNECTS="$(reconnects)"
+H_SCRAPE="$(proxy_code)"
 H_STARTED="$(vm_exec victim "sudo docker inspect rt-xtcp2 --format '{{.State.StartedAt}}'")"
 echo "rt-11-6: healed: polls=$B_POLLS->$H_POLLS dial_errors=$H_DIAL drops=$H_DROPS reconnects=$H_RECONNECTS scrape=$H_SCRAPE"
 
@@ -250,8 +256,10 @@ if [ "$H_SCRAPE" = "200" ] || [ "$H_SCRAPE" = "401" ]; then
 else
   not_ok "the scrape path never came back ($H_SCRAPE) — see evidence"
 fi
-POLLS_DELTA=$((H_POLLS - B_POLLS))
-if [ "${POLLS_DELTA:-0}" -ge 30 ]; then
+# num_sub, not $(( )): empty when either read failed (num_cmp then fails
+# closed), and it reads a counter >= 1e6 printed in exponent form.
+POLLS_DELTA="$(num_sub "$H_POLLS" "$B_POLLS" || true)"
+if num_cmp "$POLLS_DELTA" -ge 30; then
   ok "polls kept issuing through storm + dark window + heal (pollRequestCh +$POLLS_DELTA)"
 else
   not_ok "polls stalled ($POLLS_DELTA over the window) — the storm froze the poller; see evidence"
@@ -261,8 +269,7 @@ fi
 if [ "$MID_RATE" -gt 0 ]; then
   ok "shape B: the re-dial healed THROUGH the storm ($MID_RATE lines/6s — the spray's own TIME_WAIT expiry leaks slots the redial can win)"
 else
-  COUNTED=$((H_DIAL + H_DROPS))
-  if [ "${COUNTED:-0}" -gt 0 ]; then
+  if num_cmp "$H_DIAL" -gt 0 || num_cmp "$H_DROPS" -gt 0; then
     ok "shape A: the re-dial went dark until the drain, and the outage was COUNTED (Dial/error=$H_DIAL, dropped=$H_DROPS — bounded by the #352 queue)"
   else
     not_ok "silent stall: delivery dark mid-storm ($MID_RATE lines/6s) with zero Dial errors and zero drops — the pre-#339 world; see evidence"

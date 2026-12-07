@@ -73,7 +73,7 @@ trap cleanup EXIT
 xtcp2_deploy victim
 
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 xtcp2_victim_read_token
 
@@ -116,7 +116,7 @@ vm_exec victim "sudo docker run -d --name rt-56-rpriv \
   -dest tcp:127.0.0.1:9998 -marshal jsonl -frequency 2s -timeout 1s -hostname rt-56-rpriv" >/dev/null
 
 wait_for 60 "the rprivate twin answers" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9310/metrics | grep -q 200"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9310/metrics | grep -q 200"
 
 rpriv_gauge() { # rpriv_gauge <dir>
   vm_exec victim "curl -s http://127.0.0.1:9310/metrics" |

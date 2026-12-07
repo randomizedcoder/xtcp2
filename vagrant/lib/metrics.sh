@@ -11,24 +11,44 @@
 # vagrant/lib/tests/ can source it with a stubbed vm_exec and run it without
 # a VM (no /dev/kvm needed).
 #
-# Configuration (set once per scenario; a VAR=value prefix overrides one call):
+# Configuration: set once per scenario with metrics_target; a VAR=value
+# prefix on one call overrides it for that call:
 #   RT_METRICS_EXEC     vm_exec (default) or vm_exec_root
 #   RT_METRICS_VM       the VM name (default victim)
 #   RT_METRICS_PORT     the loopback metrics port (default 9088)
-#   RT_METRICS_TOKEN    a bearer token; empty means no Authorization header
+#   RT_METRICS_TOKEN_VAR  the NAME of the variable holding the bearer token
+#   RT_METRICS_TOKEN    a literal bearer token (wins over _VAR); with both
+#                       empty there is no Authorization header
 #   RT_METRICS_TIMEOUT  curl -m seconds (default 6)
 #
 # Under `set -e`, call a guarded read as a condition:
 #   if v="$(metric_get name)"; then … else not_ok "name sample missing"; fi
 # shellcheck shell=bash
 
+# metrics_target <exec> <port> [token-variable] [timeout]: point the reads at
+# one daemon. The token is passed by variable NAME and read at every call, so
+# a scenario that re-reads RT_READ_TOKEN after a redeploy needs no second
+# metrics_target:
+#   metrics_target vm_exec 9088 RT_READ_TOKEN
+#   metrics_target vm_exec_root 9317 "" 15
+metrics_target() {
+  RT_METRICS_EXEC="$1"
+  RT_METRICS_PORT="$2"
+  RT_METRICS_TOKEN_VAR="${3:-}"
+  RT_METRICS_TIMEOUT="${4:-6}"
+}
+
 # _rt_metrics_curl <curl output options…>: run curl against the configured
 # endpoint on the VM. Prints whatever the VM printed; never fails.
 _rt_metrics_curl() {
   local exec="${RT_METRICS_EXEC:-vm_exec}" vm="${RT_METRICS_VM:-victim}"
   local port="${RT_METRICS_PORT:-9088}" t="${RT_METRICS_TIMEOUT:-6}" hdr=""
-  if [ -n "${RT_METRICS_TOKEN:-}" ]; then
-    hdr="-H 'Authorization: Bearer ${RT_METRICS_TOKEN}' "
+  local token="${RT_METRICS_TOKEN:-}" tv="${RT_METRICS_TOKEN_VAR:-}"
+  if [ -z "$token" ] && [ -n "$tv" ]; then
+    token="${!tv:-}"
+  fi
+  if [ -n "$token" ]; then
+    hdr="-H 'Authorization: Bearer ${token}' "
   fi
   "$exec" "$vm" "curl -s -m $t ${hdr}$* http://127.0.0.1:$port/metrics" 2>/dev/null || true
 }
@@ -111,6 +131,26 @@ metric_get() {
   prom_value "$@" <<<"$body"
 }
 
+# metric_count <name> [label-substring…]: for a labelled counter or gauge
+# child that only appears once it is first set (CounterVec/GaugeVec): absent
+# from a GOOD scrape is a real 0. A failed scrape still prints nothing and
+# returns 2 — so `x="$(metric_count …)" || true` leaves x empty, and a num_cmp
+# on it fails closed.
+metric_count() {
+  local body
+  body="$(metrics_fetch)" || return 2
+  prom_value "$@" <<<"$body" || echo 0
+}
+
+# metric_sum_count <name> [label-substring…]: metric_sum for a fan-out whose
+# children appear on first use (reason="…"): no child yet on a GOOD scrape is
+# a real 0; a failed scrape prints nothing and returns 2.
+metric_sum_count() {
+  local body
+  body="$(metrics_fetch)" || return 2
+  prom_sum "$@" <<<"$body" || echo 0
+}
+
 # metric_or_zero <name> [label-substring…]: metric_get, with 0 for "missing"
 # and "scrape failed". ONLY for a site where 0 makes the check fail (an
 # "= 1" or "> 0" check); every caller says why in a comment. A check that
@@ -160,6 +200,33 @@ num_cmp() {
       exit(r ? 0 : 1)
     }
   '
+}
+
+# _rt_arith <a> <+|-> <b>: prints a op b as %.15g (integral results print
+# as integers); rc 2, printing nothing, when an operand is not a finite
+# number. The Go client prints large values in exponent form (1.234567e+06),
+# which bash $(( )) cannot read.
+_rt_arith() {
+  awk -v a="$1" -v op="$2" -v b="$3" '
+    function isnum(x) { return x ~ /^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$/ }
+    BEGIN {
+      if (!isnum(a) || !isnum(b)) exit 2
+      if (op == "+") printf "%.15g\n", a + b
+      else if (op == "-") printf "%.15g\n", a - b
+      else exit 2
+    }
+  '
+}
+
+# num_sub <a> <b>: a - b (a delta between two counter reads).
+num_sub() {
+  _rt_arith "$1" - "$2"
+}
+
+# num_add <a> <b>: a + b (a baseline plus a margin). An empty baseline is
+# rc 2, not a silent 0 that loosens the bound.
+num_add() {
+  _rt_arith "$1" + "$2"
 }
 
 # num_abs_lt <a> <b>: |a| < b, with num_cmp's rc contract.

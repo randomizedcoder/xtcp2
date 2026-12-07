@@ -128,6 +128,23 @@ t_check "metric_get: the vm and timeout overrides" \
   "vm_exec attacker curl -s -m 15 -w '\\n%{http_code}' http://127.0.0.1:9088/metrics" \
   "$(cat "$work/cmd")"
 
+stub "$ok200" 0
+( metrics_target vm_exec_root 9317 "" 15; metric_get up_links >/dev/null )
+t_check "metrics_target: sets exec, port, no token and timeout" \
+  "vm_exec_root victim curl -s -m 15 -w '\\n%{http_code}' http://127.0.0.1:9317/metrics" \
+  "$(cat "$work/cmd")"
+stub "$ok200" 0
+( export TOKEN_A=old; metrics_target vm_exec 9088 TOKEN_A; TOKEN_A=tok; metric_get up_links >/dev/null )
+t_check "metrics_target: the token variable is read at call time, default timeout" \
+  "vm_exec victim curl -s -m 6 -H 'Authorization: Bearer tok' -w '\\n%{http_code}' http://127.0.0.1:9088/metrics" \
+  "$(cat "$work/cmd")"
+
+stub "$ok200" 0
+( export TOKEN_B=""; metrics_target vm_exec 9088 TOKEN_B; metric_get up_links >/dev/null )
+t_check "metrics_target: an empty token variable sends no header" \
+  "vm_exec victim curl -s -m 6 -w '\\n%{http_code}' http://127.0.0.1:9088/metrics" \
+  "$(cat "$work/cmd")"
+
 # negative
 stub "$ok200" 0
 t_check "metric_get: 200 without the series (the rt-11-13 P2)" "|1" "$(res metric_get go_link_monitor_up_links_total)"
@@ -162,6 +179,15 @@ stub "$ok200" 0
 t_check "metric_sum: absent" "|1" "$(res metric_sum nosuch_total)"
 stub $'\n'"000" 28
 t_check "metric_sum: scrape failed" "|2" "$(res metric_sum xtcp_tcp_dropped_total)"
+
+stub "$ok200" 0
+t_check "metric_count: present" "11|0" "$(res metric_count polls_total 'dev="b"')"
+stub "$ok200" 0
+t_check "metric_count: absent from a good scrape is 0" "0|0" "$(res metric_count polls_total 'dev="never"')"
+stub $'\n'"000" 28
+t_check "metric_count: a failed scrape is not 0" "|2" "$(res metric_count polls_total)"
+stub "denied"$'\n'"401" 0
+t_check "metric_count: a 401 is not 0" "|2" "$(res metric_count polls_total)"
 
 # --- scrape_code -------------------------------------------------------------
 stub "200" 0
@@ -215,5 +241,30 @@ t_check "num_abs_lt: a plus sign" "0" "$(rc num_abs_lt +2 5)"
 t_check "num_abs_lt: empty fails closed" "2" "$(rc num_abs_lt "" 5)"
 t_check "num_abs_lt: -NaN fails closed" "2" "$(rc num_abs_lt -NaN 5)"
 t_check "num_abs_lt: --2 fails closed" "2" "$(rc num_abs_lt --2 5)"
+
+# --- num_sub -------------------------------------------------------------------
+# positive
+t_check "num_sub: integers" "5|0" "$(res num_sub 7 2)"
+t_check "num_sub: a negative result" "-5|0" "$(res num_sub 2 7)"
+# negative
+t_check "num_sub: empty fails closed" "|2" "$(res num_sub "" 2)"
+t_check "num_sub: NaN fails closed" "|2" "$(res num_sub NaN 2)"
+# boundary
+t_check "num_sub: exponent form prints an integer" "1233567|0" "$(res num_sub 1.234567e+06 1000)"
+t_check "num_sub: zero" "0|0" "$(res num_sub 3 3)"
+# corner
+t_check "num_sub: a fraction" "0.25|0" "$(res num_sub 0.5 0.25)"
+
+# --- num_add / metric_sum_count ----------------------------------------------
+t_check "num_add: integers" "9|0" "$(res num_add 7 2)"
+t_check "num_add: a negative operand" "5|0" "$(res num_add 7 -2)"
+t_check "num_add: an empty baseline fails closed" "|2" "$(res num_add "" 2500)"
+t_check "num_add: exponent form" "1002500|0" "$(res num_add 1e+06 2500)"
+stub "$ok200" 0
+t_check "metric_sum_count: a fan-out" "42|0" "$(res metric_sum_count xtcp_tcp_dropped_total)"
+stub "$ok200" 0
+t_check "metric_sum_count: no child yet on a good scrape is 0" "0|0" "$(res metric_sum_count xtcp_s3_dropped_total)"
+stub $'\n'"000" 28
+t_check "metric_sum_count: a failed scrape is not 0" "|2" "$(res metric_sum_count xtcp_tcp_dropped_total)"
 
 t_done

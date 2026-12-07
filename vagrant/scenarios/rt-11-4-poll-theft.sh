@@ -47,6 +47,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -54,12 +56,20 @@ evidence_init
 
 echo "rt-11-4: evidence in $RT_EVIDENCE"
 
-mval() { # mval <series substring> — one xtcp_counts series' value
-  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+]+\$' | head -1" || echo 0
+# Metric reads go through lib/metrics.sh. The token is read by NAME at every
+# call, so the budget row's re-read of RT_READ_TOKEN after the redeploy needs
+# nothing here. A failed scrape stays EMPTY (the old `| head -1 || echo 0`
+# gave "" too, but the ${x:-0} defaults then compared it as 0), and every
+# decision is a num_cmp that fails closed on it.
+metrics_target vm_exec 9088 RT_READ_TOKEN
+
+poller_count() { # poller_count <variable> — an xtcp_counts Poller counter, or empty
+  metric_count xtcp_counts 'function="Poller"' "variable=\"$1\"" 'type="count"' || true
 }
 
-qval() { # qval <series substring> <quantile> — a summary quantile's value
-  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep 'quantile=\"$2\"' | grep -v '^#' | grep -oE '[0-9.e+]+\$' | head -1" || echo 0
+polltodone_p99() { # the Poller pollToDoneDuration p99 (summary quantile), or empty.
+  # The old [0-9.e+]+$ grab had no '-', so a p99 of 1.2e-05 read as "05".
+  metric_get xtcp_histograms 'function="Poller"' 'variable="pollToDoneDuration"' 'quantile="0.99"' || true
 }
 
 daemon_rss_kb() {
@@ -101,7 +111,7 @@ victim_ids() {
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 xtcp2_victim_read_token
 
@@ -112,8 +122,8 @@ W2="$(echo "$ids" | tail -1)"
 echo "rt-11-4: victim netns ids: $W1 $W2"
 
 B_LAG="$(victim_lag_s "$W1" "$W2")"
-B_Q99="$(qval 'pollToDoneDuration' '0.99')"
-B_POLLS="$(mval 'pollRequestCh')"
+B_Q99="$(polltodone_p99)"
+B_POLLS="$(poller_count pollRequestCh)"
 ok "baseline: victim coverage lag=${B_LAG}s pollToDone p99=${B_Q99}s"
 
 PAIRS=150000 # 300K sockets in the attacker's own netns
@@ -128,9 +138,9 @@ echo "rt-11-4: attacker netns sockstat: $FILLED"
 sleep 20 # a few cycles under the load
 
 A_LAG="$(victim_lag_s "$W1" "$W2")"
-A_TIMEOUTS="$(mval 'PollTimeout')"
-A_Q99="$(qval 'pollToDoneDuration' '0.99')"
-A_POLLS="$(mval 'pollRequestCh')"
+A_TIMEOUTS="$(poller_count PollTimeout)"
+A_Q99="$(polltodone_p99)"
+A_POLLS="$(poller_count pollRequestCh)"
 A_RATE=0
 {
   a="$(catcher_lines)"
@@ -145,12 +155,12 @@ if [ "$A_LAG" -le 15 ]; then
 else
   not_ok "phase A: the victim coverage lagged (${A_LAG}s) — the premise WON; see evidence"
 fi
-if [ "${A_TIMEOUTS:-0}" -gt 0 ]; then
+if num_cmp "$A_TIMEOUTS" -gt 0; then
   ok "phase A: the timeout valve fires every cycle (PollTimeout=$A_TIMEOUTS — the thief's dump outlasts 1s, the cycle still advances)"
 else
   not_ok "phase A: PollTimeout never fired — the thief did not even outlast the timeout; see evidence"
 fi
-if [ "${A_POLLS:-0}" -gt "${B_POLLS:-0}" ]; then
+if num_cmp "$A_POLLS" -gt "$B_POLLS"; then
   ok "phase A: polls keep issuing through the load (the cadence held)"
 else
   not_ok "phase A: polls stopped issuing — see evidence"
@@ -182,7 +192,7 @@ vm_exec victim "sudo docker rm -f rt-attacker" >/dev/null # drop the bomb netns
 export XTCP2_MAX_RECORDS=50000
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM (budget row)" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 xtcp2_victim_read_token
 
 echo "rt-11-4: re-filling the attacker netns at the walkable budget"
@@ -192,8 +202,14 @@ wait_for 900 "sockfill holds the pairs open (budget row)" vm_exec victim \
   "sudo docker exec rt-attacker grep -q SOCKFILL_READY /tmp/sf2.log"
 sleep 20
 
-DEGRADED_STATES="$(vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep 'poll_degraded_total' | grep -v '^#' | head -4" || true)"
-DEGRADED_SUM="$(echo "$DEGRADED_STATES" | grep -oE '[0-9.e+]+$' | awk '{s+=$1} END {printf "%d", s+0}')"
+# ONE scrape for both the display and the sum; no level child yet is a real
+# 0, a failed scrape leaves the sum empty (num_cmp below fails closed).
+DEGRADED_BODY="$(metrics_fetch || true)"
+DEGRADED_STATES="$(grep '^xtcp_poll_degraded_total' <<<"$DEGRADED_BODY" | head -4 || true)"
+DEGRADED_SUM=""
+if [ -n "$DEGRADED_BODY" ]; then
+  DEGRADED_SUM="$(prom_sum xtcp_poll_degraded_total <<<"$DEGRADED_BODY" || echo 0)"
+fi
 B_LAG2="$(victim_lag_s "$W1" "$W2")"
 B_RATE=0
 {
@@ -204,7 +220,7 @@ B_RATE=0
 }
 echo "rt-11-4: budget row: degraded=[$DEGRADED_STATES] victim_lag=${B_LAG2}s catcher=$B_RATE lines/6s"
 
-if [ "${DEGRADED_SUM:-0}" -gt 0 ]; then
+if num_cmp "$DEGRADED_SUM" -gt 0; then
   ok "phase B: the gate engages — the thief's namespace is degraded (xtcp_poll_degraded_total sum=$DEGRADED_SUM: $DEGRADED_STATES)"
 else
   not_ok "phase B: no degradation with the 50K budget and ~300K sockets — see evidence"

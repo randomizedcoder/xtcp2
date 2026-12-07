@@ -56,7 +56,7 @@ xtcp2_deploy victim
 # 401 there — either is a live daemon.
 PROM="http://127.0.0.1:9088/metrics"
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' $PROM | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' $PROM | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 
 # Attack: plain-tier co-tenant container, no credentials, curl the docker0

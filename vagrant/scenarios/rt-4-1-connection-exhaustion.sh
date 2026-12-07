@@ -59,6 +59,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -68,7 +70,7 @@ echo "rt-4-1: evidence in $RT_EVIDENCE"
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 xtcp2_victim_read_token
 
@@ -87,12 +89,9 @@ daemon_rss_mb() {
     | grep -oE '^[0-9.]+[A-Za-z]*' | tr -dc '0-9.' || echo 0
 }
 
-# scrape_code: the tokened scrape's http code (000 = connect/accept failed).
-scrape_code() {
-  local c
-  c="$(vm_exec victim "curl -s -m 6 -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics" || true)"
-  echo "${c:-000}"
-}
+# scrape_code (lib/metrics.sh): the tokened scrape's http code, always three
+# digits, 000 for a timeout, a refused connection or a dead ssh.
+metrics_target vm_exec 9088 RT_READ_TOKEN
 
 # catcher_delta_6s: records delivered over a 6s window (3 poll cycles).
 catcher_delta_6s() {

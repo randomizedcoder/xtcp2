@@ -43,7 +43,7 @@ xtcp2_deploy victim
 
 # Baseline: the daemon answers locally (auth rows bind :9088 → 401 there).
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/healthz | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/healthz | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 
 # Attack: tokenless co-tenant reads both probe paths via the docker0 gateway.

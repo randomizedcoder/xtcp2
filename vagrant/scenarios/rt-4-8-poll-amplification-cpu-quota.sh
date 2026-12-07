@@ -46,6 +46,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -72,14 +74,20 @@ daemon_restarts() {
   vm_exec victim "sudo docker inspect rt-xtcp2 --format '{{.RestartCount}}'"
 }
 
-scrape_code() {
-  vm_exec victim "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics"
+# Metric reads go through lib/metrics.sh (the token is read by NAME at each
+# call, after xtcp2_victim_read_token below sets it).
+metrics_target vm_exec 9088 RT_READ_TOKEN
+
+# burst_scrape_code: the liveness probe through the burst — UNauthenticated
+# on purpose (200/401/403 all prove the listener answers). It used to run
+# curl with no -m, so a wedged daemon hung the scenario (H8); 15 s keeps it
+# patient under the burst, and a dead ssh now reads 000, not "".
+burst_scrape_code() {
+  RT_METRICS_TOKEN_VAR="" RT_METRICS_TIMEOUT=15 scrape_code
 }
 
-mval() { # mval <series substring> — one metrics series' value (absent = 0)
-  local v
-  v="$(vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | head -1" || true)"
-  echo "${v:-0}"
+poke_count() { # poke_count <variable> — a pollBurstRunner counter, or empty
+  metric_count xtcp_counts 'function="pollBurstRunner"' "variable=\"$1\"" 'type="count"' || true
 }
 
 # cleanup: restore the harness-default poll cadence on the fail paths (a
@@ -109,9 +117,9 @@ rate() {
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
-xtcp2_victim_read_token # the mval/poke reads below need the bearer token
+xtcp2_victim_read_token # the poke reads below need the bearer token
 
 QUOTA_SET="$(vm_exec victim "sudo docker inspect rt-xtcp2 --format '{{.HostConfig.NanoCpus}}'")"
 QUOTA_NANO=$((XTCP2_CPUS * 1000000000))
@@ -205,7 +213,7 @@ if [ "$(daemon_oomkilled)" = false ]; then
 else
   not_ok "the daemon was OOM-killed under the burst — see evidence"
 fi
-code="$(scrape_code)"
+code="$(burst_scrape_code)"
 if [ "$code" = 200 ] || [ "$code" = 401 ] || [ "$code" = 403 ]; then
   ok "metrics answers through the burst (scrape $code)"
 else
@@ -233,10 +241,12 @@ burst_done() {
   # the burst issued; poke alone can stall below 120 when a poke is subsumed
   # by an already-queued poll (pokeDropped is not a completion failure).
   local p pd
-  p="$(mval 'function=\"pollBurstRunner\",type=\"count\",variable=\"poke\"')"
-  pd="$(mval 'function=\"pollBurstRunner\",type=\"count\",variable=\"pokeDropped\"')"
-  case "$p$pd" in '' | *[!0-9]*) return 1 ;; esac
-  [ $((p + pd)) -ge 120 ]
+  # A failed scrape leaves p or pd empty and num_cmp fails closed; a
+  # counter past 1e6 prints as an exponent, which $(( )) could not add.
+  p="$(poke_count poke)"
+  pd="$(poke_count pokeDropped)"
+  num_cmp "$p" -ge 0 && num_cmp "$pd" -ge 0 || return 1
+  num_cmp "$(awk -v a="$p" -v b="$pd" 'BEGIN { print a + b }')" -ge 120
 }
 wait_for 240 "the burst ran to completion (pollBurstRunner poke+pokeDropped reached 120)" burst_done
 
