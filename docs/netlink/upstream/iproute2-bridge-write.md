@@ -226,6 +226,9 @@ by name.
   - **Status:** confirmed.
   - **Extended in increment 27:** `do_vlan` tests `show` before `set`, so `bridge vlan s` is show and `bridge vlan se`
     is set (`ws/brvlanwrite` ec-081), the opposite of `mst s`.
+  - **Extended in increment 29:** `do_fdb` tries `add`, `append`, `replace` and `delete` as prefixes in that order,
+    then `get` and the show words, then `flush` exactly. So `fdb a` is add (not append), `fdb ap` append, `fdb r`
+    replace and `fdb d` delete (`ws/brfdbwrite` ec-032–ec-034, ec-026), while `fdb fl` is unknown (ng-090).
 
 ## B89. Device texts
 
@@ -240,6 +243,10 @@ by name.
 - **Extended in increment 27:** a fifth text. `vlan set` and `vlan global set` look the device up inline and print
   `Cannot find network device "nosuch"` (`ws/brvlanwrite` ng-071, ng-096); `vlan add` and `del` print
   `Cannot find bridge device "nosuch"` after the loop (ng-031). Each is rc 255 after the kernel's ENODEV.
+- **Extended in increment 29:** `fdb flush` prints `Cannot find bridge device "X"` for any device, a vxlan or a
+  dummy included, and `Cannot find bridge port device "X"` for `brport`, which also fires for a real port whose
+  ifindex is 65536 (B115). `fdb add … via nosuch` prints `Cannot find device "nosuch"` and **exits** (B122)
+  (`ws/brfdbwrite` ng-050, ng-051, ng-083, ng-038).
 
 ## K18–K28. Kernel notes
 
@@ -443,6 +450,10 @@ Checked 2026-12-05 (27B, DOC040), read-only: iproute2 in the local clone with `g
   (ec-114, ec-115). A typo is ignored: S and G then send a request with nothing but the vid, and it is acked
   (ec-079, ec-080, ec-113, ec-116).
 - **gobridge / HEAD:** copied (27W); present.
+- **Extended in increment 29:** `fdb flush`'s `help` is exact and is `NEXT_ARG()` alone, so it swallows the next
+  word in a destructive command: `fdb flush dev br0 help permanent` drops the filter and flushes every master
+  entry (B117, `ws/brfdbwrite` ec-120). `fdb add`'s help is a prefix match in the address branch and prints the
+  usage (ng-059, ng-060).
 
 ### B102–B105. Option values
 
@@ -464,6 +475,9 @@ Checked 2026-12-05 (27B, DOC040), read-only: iproute2 in the local clone with `g
   `errno` first. Source only: no row triggers a stale `errno`.
 - **gobridge / HEAD:** copied (27W); present. Fix sketch: refuse a leading `-` in `get_u*`, and set `errno = 0`
   before `strtoull`.
+- **Extended in increment 29:** `fdb_modify` mixes the paths in one command too: `via nosuch` is `exit(nodev())`,
+  which ends a `-force` batch, while `dev nosuch` is `return nodev()`, which lets it carry on, and `dst foo` exits 1
+  (B121, B122; `ws/brfdbwrite` ng-091, ng-092, ng-093).
 
 ### B106. An option past the request's bound is dropped, and the request sent
 
@@ -725,7 +739,7 @@ bug-classes.md is left untouched; these are for the user.
 
 ## Increment 29: fdb add, append, replace, del, flush
 
-**Status (2026-12-06, 29C): captured.** B114–B127 and K54–K67 were predicted from source in 29X. 29C's
+**Status (2026-12-06, 29B): write-up complete; 29C captured, 29W copied.** B114–B127 and K54–K67 were predicted from source in 29X. 29C's
 `ws/brfdbwrite` (241 rows on kernel 7.3.1, `bridge` 7.2.0) pins each one. All the iproute2 leads are confirmed, and
 B120 is corrected. Among the kernel notes, K64 gains a family check, K63 needed reachable entries to be seen, and
 the capture found two notes the source survey missed: **K68** (the bridge accepts broadcast and multicast MACs)
@@ -755,24 +769,36 @@ and **K69** (a vxlan entry added with `src_vni` on a non-metadata device can't b
   codes are as at the top of this doc. `invarg`, `duparg2`, `usage` and `exit(nodev)` exit 255 and end a `-force`
   batch; `get_addr` exits 1 and ends it too; `return -1` gives 255 but lets `-force` carry on.
 
+### HEAD check (increment 29)
+
+- **iproute2:** the local clone's `main` is `d7e038f9`, which is also the GitHub mirror's HEAD (`iproute2/iproute2`,
+  2026-12-02). `bridge/fdb.c` has no commit after v7.2.0 (its newest, `b468824a`, is in v7.2.0), so B114–B127 are
+  all present. `lib/utils.c` gained `552d9842`, `e11870d5` and `fde561a2` (the hostname cache, realloc and
+  getcmdline leaks), none touching `get_addr`, `family_name`, `invarg`, `duparg2` or `get_u32`.
+  `lib/libnetlink.c`'s `addattr_l` zero-padding (`cf4eec51`) changes no byte fdb sends: `fdb_modify`'s and
+  `fdb_flush`'s `req` is zero-initialized, so LLADDR's and the notify byte's padding was already zero.
+- **Kernel:** torvalds `master` at `292ac9b693fa` (2026-12-06). The newest commit to each file is already in
+  v7.4-rc4 (`b6a9fa34ce41`): `net/bridge/br_fdb.c` `8f8a20dc7bf0`, `net/core/rtnetlink.c` `ebff14be20c3`,
+  `drivers/net/vxlan/vxlan_core.c` `7308ef8b4a67`. So K54–K69 are present at HEAD as cited.
+
 ### Summary (increment 29)
 
 | Lead | Where (v7.2.0) | Class | What | Pinned by | Status | gobridge |
 |---|---|---|---|---|---|---|
-| B114 | fdb.c:476, 539-543, 598-599 | C9, C11 | M `vlan` is `atoi` into a `short`, with no range check. `vlan 65535` is −1, so no VLAN is sent: the entry lands on vid 0, which the bridge copies into every VLAN (K55). `vlan 70000` sends 4464. `vlan -1` sends nothing. The duparg2 runs before NEXT_ARG and tests `vid >= 0`, so `vlan 10 vlan 20` is refused but `vlan 65535 vlan 20` is not | ec-053, ec-055, ec-056, ng-003, ng-004, ng-061 | confirmed: `vlan 65535` lands on vid 0 and its copies on vid 1 and 10 (ec-053); `65546` is vid 10 (ec-056); `70000` → `Error: invalid vlan id.` (ng-003) | refused by name (29X) |
-| B115 | fdb.c:762, 829-833, 893-900, 915-916 | C1, C11 | F `brport_ifidx` is a `short`. A brport whose ifindex is ≥ 32768 goes negative, so NDA_IFINDEX is **not sent** and the flush covers the whole bridge. Ifindex 65536 is 0, which reads as `Cannot find bridge port device`; 65537 is 1, which sends lo's ifindex | ec-094, ec-095, ng-047, ng-083 | confirmed: `brport pa` (ifindex 32768) flushed the static entries of pa, pb, pc **and d1**, where `brport d1` flushed d1's alone (ec-095 against ec-094); `pb` (65536) → `Cannot find bridge port device "pb"` (ng-083); `pc` (65537) → `Error: bridge: Flush device is not a bridge or bridge port.` (ng-047) | refused by name (29X) |
-| B116 | fdb.c:762, 834-838, 903-906, 917-918 | C1, C10, C11 | F `vlan` is a `short`. `vlan 65535`, `40000` and `-5` are negative, so no VLAN filter is sent and **every VLAN is flushed**. The `vid >= 4096` check prints the truncated value: `vlan 70000` → `Invalid VLAN ID "4464"` | ec-123–ec-126, ng-039, ng-040, ng-081, ng-082 | confirmed: `vlan 40000 static` flushed static entries on vid 0, 1 and 10 (ec-123); `65546` flushed vid 10 only (ec-126); `70000` → `Invalid VLAN ID "4464"` (ng-082); `vlan 0`/`4095` → `Error: integer out of range.` | refused by name (29X) |
-| B117 | fdb.c:873-874 | C9 | F `help` is `NEXT_ARG()` and nothing else: it swallows the next word silently. `flush dev br0 help permanent` drops the `permanent` filter. M's `help` prints usage | ec-120, ng-080 | confirmed: `help permanent` flushed every non-self entry, locals included (ec-120) | refused by name (29X) |
-| B118 | fdb.c:793-795 | C9 | F `dynamic` is `ndm_state &= ~NUD_NOARP \| NUD_PERMANENT`, which by precedence never clears PERMANENT. `permanent dynamic` sends state PERMANENT with mask NOARP\|PERMANENT, which matches nothing (K60). The masks are asymmetric too: `static` masks NOARP\|PERMANENT, `nostatic` NOARP only | ec-118, ec-119, ec-136 | confirmed: `permanent dynamic` and `dynamic permanent` both ack and flush nothing (ec-118, ec-119) | refused by name (29X) |
-| B119 | fdb.c:494-506, 855-866, 604-608 | C9, C10 | `port` is `strtoul` in base 0 (`0x12b5`, `011`). Any trailing text sends the word to `getservbyname(…, "udp")`, so the result depends on the host's `/etc/services`: `port vxlan` is 4789. `port 0` and `port ""` give 0, which is never sent. The error has a stray `\n` (a blank line) | ec-077–ec-083, ng-071–ng-073, ng-088 | confirmed: `port vxlan` → 4789 and `port domain` → 53 from the guest's `/etc/services` (ec-082, ec-083); `port 0` sends no PORT (ec-077) | refused by name (29X) |
-| B120 | fdb.c:490-493, 572-575, 845-848 | C9, C10 | the `nhid` exclusion tests only `dst`, `port` and `vni`: `nhid 5 via d5` and `nhid 5 port 0` pass the client, and the kernel refuses the first. `nhid 0` is never sent. The error texts differ: `"id" value is invalid` (M), `"nid" value is invalid` (F) | ec-067, ng-022, ng-028, ng-068–ng-070, ng-087 | confirmed: `nhid 10 via d5` passes the client and the kernel refuses it (ng-028); **corrected:** `nhid 0` alone is not sent, so the add has neither DST nor NH_ID and gets a bare EINVAL (ng-022, vxlan_core.c:1263) | refused by name (29X) |
-| B121 | fdb.c:484-489, 595-596; utils.c get_addr | C9, C11 | `dst any`/`all` send a 0-byte NDA_DST (preferred_family AF_UNSPEC). `-4 … dst default` sends 4 zero bytes. `-6 … dst 192.0.2.1` is `Error: inet6 address is expected rather than "192.0.2.1".`, rc 1. A bridge port takes `dst`, `vni`, `port`, `src_vni` and `via`, and ignores them | ec-048, ec-076, ng-024, ng-029, ng-030, ng-064, ng-066, ng-067 | confirmed: `dst any`/`all` → `Error: Unsupported address family.` (ng-029, ng-030); `-4 … dst default` is accepted (ec-076); the bridge ignores `dst` (ec-048) | refused by name (29X) |
-| B122 | fdb.c:519-523, 566-569, 587-591, 616-618, 885-901 | C8, C16 | three exit paths in one command: `via nosuch` is `exit(nodev)` (ends a `-force` batch), `dev nosuch` is `return nodev` (the batch carries on), and a bad MAC returns −1 after the required check. F's device texts are `Cannot find bridge device` (for any device type) and `Cannot find bridge port device` | ng-037, ng-038, ng-050, ng-051, ng-091, ng-092 | confirmed: `-force` carries on after `dev nosuch` (ng-091, rc 1) and stops at `via nosuch` (ng-092, rc 255) | refused by name (29X) |
-| B123 | fdb.c:556-565, 581-591 | C9 | the MAC is `sscanf("%hhx:…")` six times: trailing text, a sign (`-1` → ff), `0x` and leading space are accepted, and an over-wide byte is truncated (`100` → 00). The all-zero MAC is sent (K66). An unknown word becomes the address, so a typo reads as a duplicate: `slef 02:…` → `Error: either "to" is duplicate, or "02:…" is garbage.` | ec-042–ec-045, ec-051, ng-014, ng-056–ng-058 | confirmed; `-1:0:0:0:0:1` is the multicast ff:00:00:00:00:01, which the bridge accepts (ec-051, K68) | refused by name (29X) |
-| B124 | fdb.c:524-549; usage :38-43; bridge.8 | C9, C10 | the state and flag keywords are prefix matches that OR into the state, so order decides: `local dynamic` is PERMANENT\|REACHABLE, and nothing flags the conflict. `static` sends NOARP\|REACHABLE. `temp` and `permanent` are missing from usage. The prefixes collide: `s`/`st` are `static`, `sti` is `sticky` | ec-036–ec-041, ng-009, ng-060 | confirmed: `local dynamic` reads back `permanent` (ec-041) | refused by name (29X) |
-| B125 | fdb.c:507-518, 481-483 | C9, C10 | `vni`, `src_vni` and `dev` repeat with no duparg, the last one winning. `vni ""` sends VNI 0, `vni 08` is refused (octal) and `vni 0x10` is 16. Each error has the stray `\n` | ec-066, ec-086, ng-074–ng-076 | confirmed | refused by name (29X) |
-| B126 | fdb.c:423-449, 550-555 | C9 | `inactive` without `activity_notify` sends notify=2, a bare EINVAL (K57). `norefresh` alone sends a nest holding only DONT_REFRESH. The nest goes to a vxlan and on `del`, where it is ignored, as are `use`, `sticky`, `extern_learn` and the state on `del` | ec-007, ec-008, ec-030, ec-065, ng-010 | confirmed: `inactive` alone is a bare EINVAL (ng-010) | refused by name (29X) |
-| B127 | fdb.c:875-880, 799-804 | C9, C10 | F: an unknown word prints `bridge fdb: unknown command "X"?` then usage, and the `return -1` after it is unreachable. `added_by_user` maps to NTF_USE. The man page warns only about `vlan` and `vni` on the wrong device, yet `router` on a bridge and `sticky` on a vxlan are refused too. `dev` is required even when `brport` names the target | ng-041, ng-049, ng-077–ng-079 | confirmed: `router` on br0 and `sticky` on vx0 → `Error: Unsupported fdb flush ndm flag bits set.` | refused by name (29X) |
+| B114 | fdb.c:476, 539-543, 598-599 | C9, C11 | M `vlan` is `atoi` into a `short`, with no range check. `vlan 65535` is −1, so no VLAN is sent: the entry lands on vid 0, which the bridge copies into every VLAN (K55). `vlan 70000` sends 4464. `vlan -1` sends nothing. The duparg2 runs before NEXT_ARG and tests `vid >= 0`, so `vlan 10 vlan 20` is refused but `vlan 65535 vlan 20` is not | ec-053, ec-055, ec-056, ng-003, ng-004, ng-061 | confirmed: `vlan 65535` lands on vid 0 and its copies on vid 1 and 10 (ec-053); `65546` is vid 10 (ec-056); `70000` → `Error: invalid vlan id.` (ng-003) | copied (29W); refused by name untagged |
+| B115 | fdb.c:762, 829-833, 893-900, 915-916 | C1, C11 | F `brport_ifidx` is a `short`. A brport whose ifindex is ≥ 32768 goes negative, so NDA_IFINDEX is **not sent** and the flush covers the whole bridge. Ifindex 65536 is 0, which reads as `Cannot find bridge port device`; 65537 is 1, which sends lo's ifindex | ec-094, ec-095, ng-047, ng-083 | confirmed: `brport pa` (ifindex 32768) flushed the static entries of pa, pb, pc **and d1**, where `brport d1` flushed d1's alone (ec-095 against ec-094); `pb` (65536) → `Cannot find bridge port device "pb"` (ng-083); `pc` (65537) → `Error: bridge: Flush device is not a bridge or bridge port.` (ng-047) | copied (29W); refused by name untagged |
+| B116 | fdb.c:762, 834-838, 903-906, 917-918 | C1, C10, C11 | F `vlan` is a `short`. `vlan 65535`, `40000` and `-5` are negative, so no VLAN filter is sent and **every VLAN is flushed**. The `vid >= 4096` check prints the truncated value: `vlan 70000` → `Invalid VLAN ID "4464"` | ec-123–ec-126, ng-039, ng-040, ng-081, ng-082 | confirmed: `vlan 40000 static` flushed static entries on vid 0, 1 and 10 (ec-123); `65546` flushed vid 10 only (ec-126); `70000` → `Invalid VLAN ID "4464"` (ng-082); `vlan 0`/`4095` → `Error: integer out of range.` | copied (29W); refused by name untagged |
+| B117 | fdb.c:873-874 | C9 | F `help` is `NEXT_ARG()` and nothing else: it swallows the next word silently. `flush dev br0 help permanent` drops the `permanent` filter. M's `help` prints usage | ec-120, ng-080 | confirmed: `help permanent` flushed every non-self entry, locals included (ec-120) | copied (29W); refused by name untagged |
+| B118 | fdb.c:793-795 | C9 | F `dynamic` is `ndm_state &= ~NUD_NOARP \| NUD_PERMANENT`, which by precedence never clears PERMANENT. `permanent dynamic` sends state PERMANENT with mask NOARP\|PERMANENT, which matches nothing (K60). The masks are asymmetric too: `static` masks NOARP\|PERMANENT, `nostatic` NOARP only | ec-118, ec-119, ec-136 | confirmed: `permanent dynamic` and `dynamic permanent` both ack and flush nothing (ec-118, ec-119) | copied (29W); refused by name untagged |
+| B119 | fdb.c:494-506, 855-866, 604-608 | C9, C10 | `port` is `strtoul` in base 0 (`0x12b5`, `011`). Any trailing text sends the word to `getservbyname(…, "udp")`, so the result depends on the host's `/etc/services`: `port vxlan` is 4789. `port 0` and `port ""` give 0, which is never sent. The error has a stray `\n` (a blank line) | ec-077–ec-083, ng-071–ng-073, ng-088 | confirmed: `port vxlan` → 4789 and `port domain` → 53 from the guest's `/etc/services` (ec-082, ec-083); `port 0` sends no PORT (ec-077) | copied (29W); refused by name untagged |
+| B120 | fdb.c:490-493, 572-575, 845-848 | C9, C10 | the `nhid` exclusion tests only `dst`, `port` and `vni`: `nhid 5 via d5` and `nhid 5 port 0` pass the client, and the kernel refuses the first. `nhid 0` is never sent. The error texts differ: `"id" value is invalid` (M), `"nid" value is invalid` (F) | ec-067, ng-022, ng-028, ng-068–ng-070, ng-087 | confirmed: `nhid 10 via d5` passes the client and the kernel refuses it (ng-028); **corrected:** `nhid 0` alone is not sent, so the add has neither DST nor NH_ID and gets a bare EINVAL (ng-022, vxlan_core.c:1263) | copied (29W); refused by name untagged |
+| B121 | fdb.c:484-489, 595-596; utils.c get_addr | C9, C11 | `dst any`/`all` send a 0-byte NDA_DST (preferred_family AF_UNSPEC). `-4 … dst default` sends 4 zero bytes. `-6 … dst 192.0.2.1` is `Error: inet6 address is expected rather than "192.0.2.1".`, rc 1. A bridge port takes `dst`, `vni`, `port`, `src_vni` and `via`, and ignores them | ec-048, ec-076, ng-024, ng-029, ng-030, ng-064, ng-066, ng-067 | confirmed: `dst any`/`all` → `Error: Unsupported address family.` (ng-029, ng-030); `-4 … dst default` is accepted (ec-076); the bridge ignores `dst` (ec-048) | copied (29W); refused by name untagged |
+| B122 | fdb.c:519-523, 566-569, 587-591, 616-618, 885-901 | C8, C16 | three exit paths in one command: `via nosuch` is `exit(nodev)` (ends a `-force` batch), `dev nosuch` is `return nodev` (the batch carries on), and a bad MAC returns −1 after the required check. F's device texts are `Cannot find bridge device` (for any device type) and `Cannot find bridge port device` | ng-037, ng-038, ng-050, ng-051, ng-091, ng-092 | confirmed: `-force` carries on after `dev nosuch` (ng-091, rc 1) and stops at `via nosuch` (ng-092, rc 255) | copied (29W); refused by name untagged |
+| B123 | fdb.c:556-565, 581-591 | C9 | the MAC is `sscanf("%hhx:…")` six times: trailing text, a sign (`-1` → ff), `0x` and leading space are accepted, and an over-wide byte is truncated (`100` → 00). The all-zero MAC is sent (K66). An unknown word becomes the address, so a typo reads as a duplicate: `slef 02:…` → `Error: either "to" is duplicate, or "02:…" is garbage.` | ec-042–ec-045, ec-051, ng-014, ng-056–ng-058 | confirmed; `-1:0:0:0:0:1` is the multicast ff:00:00:00:00:01, which the bridge accepts (ec-051, K68) | copied (29W); refused by name untagged |
+| B124 | fdb.c:524-549; usage :38-43; bridge.8 | C9, C10 | the state and flag keywords are prefix matches that OR into the state, so order decides: `local dynamic` is PERMANENT\|REACHABLE, and nothing flags the conflict. `static` sends NOARP\|REACHABLE. `temp` and `permanent` are missing from usage. The prefixes collide: `s`/`st` are `static`, `sti` is `sticky` | ec-036–ec-041, ng-009, ng-060 | confirmed: `local dynamic` reads back `permanent` (ec-041) | copied (29W); refused by name untagged |
+| B125 | fdb.c:507-518, 481-483 | C9, C10 | `vni`, `src_vni` and `dev` repeat with no duparg, the last one winning. `vni ""` sends VNI 0, `vni 08` is refused (octal) and `vni 0x10` is 16. Each error has the stray `\n` | ec-066, ec-086, ng-074–ng-076 | confirmed | copied (29W); refused by name untagged |
+| B126 | fdb.c:423-449, 550-555 | C9 | `inactive` without `activity_notify` sends notify=2, a bare EINVAL (K57). `norefresh` alone sends a nest holding only DONT_REFRESH. The nest goes to a vxlan and on `del`, where it is ignored, as are `use`, `sticky`, `extern_learn` and the state on `del` | ec-007, ec-008, ec-030, ec-065, ng-010 | confirmed: `inactive` alone is a bare EINVAL (ng-010) | copied (29W); refused by name untagged |
+| B127 | fdb.c:875-880, 799-804 | C9, C10 | F: an unknown word prints `bridge fdb: unknown command "X"?` then usage, and the `return -1` after it is unreachable. `added_by_user` maps to NTF_USE. The man page warns only about `vlan` and `vni` on the wrong device, yet `router` on a bridge and `sticky` on a vxlan are refused too. `dev` is required even when `brport` names the target | ng-041, ng-049, ng-077–ng-079 | confirmed: `router` on br0 and `sticky` on vx0 → `Error: Unsupported fdb flush ndm flag bits set.` | copied (29W); refused by name untagged |
 
 **Extended, not new:**
 
@@ -810,24 +836,29 @@ and **K69** (a vxlan entry added with `src_vni` on a non-metadata device can't b
 - **K59 (br_fdb.c:1483-1525):** a vid-0 delete runs over vid 0 and every VLAN with `err &= …`, so it succeeds if
   any one delete did. Delete ignores the state, the flags and every other attribute. **Confirmed:** ec-025 removes
   0a:03 from every vid; ec-031 removes 0a:01, which exists only on vid 10; ec-028 deletes d1's own MAC on vid 1.
-- **K60 (br_fdb.c:695-757; vxlan_core.c:3080-3192):** the bulk flush matches `(f->flags & mask) != desc.flags`
-  with desc.flags unmasked, so a state bit outside the mask matches nothing (B118). Unmapped mask bits are dropped
-  silently, and 0 means "any" for vlan, src_vni, vni and port, so vid-0 entries cannot be flushed alone. Planned
-  stand-alone doc: `kernel-fdb-flush-unmasked-match.md`. **Confirmed:** B118's rows flush nothing; `norouter`
-  (mask ROUTER, which the bridge drops) flushes every master entry, br0's and the ports' own MACs included (ec-113).
+- **K60 (br_fdb.c:695-757, 798-869; vxlan_core.c:3080-3192), corrected in 29C:** a bulk flush with no flag filter
+  deletes every bridge entry, **br0's own MAC and each port's local entry included** (ec-096), where sysfs `flush`
+  and `IFLA_BR_FDB_FLUSH` pass `flags_mask = STATIC` and spare them. The match `(f->flags & mask) != desc.flags`
+  leaves `desc.flags` unmasked, but iproute2 can't reach that (each flush word masks its own bit), so it is source
+  only. A mask that maps to nothing (`norouter` on a bridge) is no filter (ec-113). 0 means "any" for vlan and the
+  port. The prediction blamed B118's no-op on the unmasked match. In fact the bridge sets STATIC on every PERMANENT
+  entry (br_fdb.c:1274-1277), so `permanent dynamic` (LOCAL under LOCAL|STATIC) can match no bridge entry
+  (ec-118, ec-119). Stand-alone doc:
+  [kernel-fdb-bulk-flush-deletes-local.md](kernel-fdb-bulk-flush-deletes-local.md).
 - **K61 (br_fdb.c:791-869; vxlan_core.c:3194-3272):** the two bulk policies refuse each other's attributes, so
   `flush dev vx0 master self vlan 10` flushes the bridge, then gets `Unsupported attribute` from the vxlan: a
   partial flush plus an error. Through a port, NDA_IFINDEX overrides `ndm_ifindex`. **Confirmed:** ng-098 loses
   0f:10 (vid 10) to the bridge, then gets `Error: Unsupported attribute.` from the vxlan.
 - **K62 (vxlan_core.c:1288-1348):** a vxlan delete whose DST matches no remote returns 0, with nothing deleted.
-  Planned stand-alone doc: `kernel-vxlan-fdb-delete-nomatch-success.md`. **Confirmed:** ec-072 (`dst 192.0.2.2`
+  Stand-alone doc: [kernel-vxlan-fdb-delete-nomatch-success.md](kernel-vxlan-fdb-delete-nomatch-success.md).
+  **Confirmed:** ec-072 (`dst 192.0.2.2`
   without the remote's port 4790) and ec-074 (`dst 192.0.2.99`) ack and delete nothing.
 - **K63 (vxlan_core.c:980-1077):** updating an existing vxlan entry: APPEND on a unicast MAC is ignored silently;
   REPLACE on a multicast or zero MAC fails **after** the state and flags were written; REPLACE on a nexthop entry
-  is a silent no-op; a plain add's nhid on a nexthop entry is ignored. Planned stand-alone doc:
-  `kernel-vxlan-fdb-update-existing.md`. **Corrected rows:** the first rows targeted the fixture's 0b:01, which
+  is a silent no-op; a plain add's nhid on a nexthop entry is ignored. Stand-alone doc:
+  [kernel-vxlan-fdb-update-existing.md](kernel-vxlan-fdb-update-existing.md). **Corrected rows:** the first rows targeted the fixture's 0b:01, which
   was added with `src_vni 300` and can't be reached (K69); K63 is pinned by batches that first add a reachable
-  entry (ec-142 append, ec-143 replace). REPLACE on the nexthop entry is a no-op that acks (ec-071); REPLACE on the
+  entry: ec-142's append is acked and the readback keeps only the first remote; ec-143's replace moves it. REPLACE on the nexthop entry is a no-op that acks (ec-071); REPLACE on the
   zero MAC → `Error: Cannot replace non-unicast fdb entries.` (ng-031).
 - **K64 (vxlan_core.c:1155-1286, 202):** vxlan stores the user's ndm_flags verbatim, so SELF, STICKY, OFFLOADED and
   ROUTER echo back in `fdb show`. A DST of 4–15 bytes reads as IPv4, and under 4 is refused (B121's `dst any`).
@@ -869,5 +900,6 @@ bug-classes.md is left untouched; these are for the user.
   scope widens silently (B115, B116, B114).
 - A `help` keyword that consumes an argument in a destructive command (B117).
 - A kernel delete or append that reports success while doing nothing (K62, K63).
-- A match filter whose wanted value is not masked (K60).
+- A match filter whose wanted value is not masked (K60, source only).
+- Two kernel paths with one user-facing name ("flush") and different scopes, the newer one wider (K60).
 - An object stored under one key and looked up under another, so it can be neither found nor replaced (K69).

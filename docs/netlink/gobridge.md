@@ -841,3 +841,52 @@ K53 (a 7.3.1 fdb duplicate on re-add) is fixed upstream by `b0e75977c688` (v7.4-
 - **The request and B110:** `parseVniFilter` mirrors libnetlink's two bounds (nest 1048, child 1024), drops a child
   past 1024 with C's message (empty nests at items 84–90), and at the item whose nest header passes 1048 reproduces
   bridge's stack-protector abort (the stack-smashing line and exit 134) instead of corrupting memory.
+
+## Increment 29 — writes: `bridge fdb add`, `append`, `replace`, `del` and `flush` (V132–V136, DOC042)
+
+The fdb writes in `bridge/fdb.c`, again built only with `gobridge_write`:
+
+- `bridge fdb add`, `append` and `replace` (fdb_modify) send RTM_NEWNEIGH with CREATE|EXCL, CREATE|APPEND or
+  CREATE|REPLACE; `del`/`delete` send RTM_DELNEIGH with no flags.
+- `bridge fdb flush` (fdb_flush) sends one RTM_DELNEIGH with NLM_F_BULK.
+
+The write gate already admitted both types (goip's neigh writes), so 29X changed no gate. Each request is byte for
+byte with bridge 7.2.0; the default `gobridge` refuses them by name. Leads are in
+[upstream/iproute2-bridge-write.md](upstream/iproute2-bridge-write.md), increment 29 (B114–B127, K54–K69). Four kernel
+notes stand on their own, none submitted to netdev:
+
+- [kernel-fdb-bulk-flush-deletes-local.md](upstream/kernel-fdb-bulk-flush-deletes-local.md) (K60: a filterless flush
+  takes the bridge's own MACs);
+- [kernel-vxlan-fdb-delete-nomatch-success.md](upstream/kernel-vxlan-fdb-delete-nomatch-success.md) (K62);
+- [kernel-vxlan-fdb-update-existing.md](upstream/kernel-vxlan-fdb-update-existing.md) (K63);
+- [kernel-vxlan-fdb-src-vni-unreachable.md](upstream/kernel-vxlan-fdb-src-vni-unreachable.md) (K69, found by the
+  capture);
+- K54, K55 and K61 (master+self, the vid-0 copies and the bulk flush) are added to
+  [kernel-bridge-setport-partial-apply.md](upstream/kernel-bridge-setport-partial-apply.md).
+
+| task | what | ledger |
+|---|---|---|
+| 29X | preferred_family stored; `NDA_NDM_*_MASK`; the fdb dispatch stubs; the doc's predicted leads | V132 |
+| 29C | `ws/brfdbwrite`, 241 rows over six fixtures: 143 accepted writes with readbacks, 98 refusals, 13 batches; two batches on one boot | V133 |
+| 29P | `BuildBrFdbWriteRequest` and `BuildBrFdbFlushWriteRequest` (tagged); `TestWsBrFdbWrite` rebuilds all 392 captured fdb writes (brfdbwrite and 7_3_0's fdbbr/fdbvx) | V134 |
+| 29W | `fdb_write.go`; the corpus replay (241 rows, and 7_3_0's 199), 108 unit rows, a fuzz, 8 mutants | V135 |
+| 29B | the doc's HEAD check and extension lines; K60, K62 and K63 on their own; K54/K55/K61 added to the partial-apply note | DOC042 |
+| 29L | gobridge next to `bridge` 7.2.0 on the workbench, every `brfdbwrite` row | V136 |
+
+**How the clone is put together:**
+
+- **The dry run is increment 26's,** unchanged: `deliverWrite` and `GOBRIDGE_WRITE_OUT`.
+- **fdb_modify's words:** exact keywords first (dev, dst, nhid, port, vni, src_vni, via, self), then the prefixes
+  in C's order (master, router, local/permanent, temp/static, dynamic, vlan, use, extern_learn, sticky), then the
+  exact ext words. Any other word is the address (`to` optional, a prefix of help the usage, a second one duparg2
+  `to`). The states OR together, so order decides (B124).
+- **fdb_flush's words** are all exact, each state and flag word's arithmetic copied literally (`dynamic`'s
+  precedence included, B118); `help` swallows the next word (B117).
+- **The shorts:** both `vlan`s and flush's `brport` ifindex are C `short`s, so a negative value sends nothing and
+  widens the scope (B114–B116).
+- **The address** is `get_addr(preferred_family)`: 28's AF_UNSPEC copy generalized, with `-4`/`-6`/`-family` now
+  stored by the option parser (29X). The vni writes keep AF_UNSPEC and replay unchanged.
+- **`port NAME`** is `getservbyname(NAME, "udp")` over the services file (`/etc/services`, read through `os.Root`),
+  which the corpus replay points at a fixture with the guest's vxlan and domain lines.
+- **Exit paths:** `via nosuch` exits and ends a `-force` batch, while `dev nosuch` returns; `dst foo` exits 1
+  (B121, B122).
