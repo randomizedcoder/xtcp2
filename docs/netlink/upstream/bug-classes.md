@@ -28,8 +28,9 @@ Prior findings are cited as *doc #n*. These are the docs:
 | rta | `iproute2-rta-addattr-uninit-padding.md` |
 | ethtool | `ethtool-missing-value-and-coalesce-names.md` |
 | netshaper | [iproute2-netshaper-print-and-write.md](iproute2-netshaper-print-and-write.md) |
+| xfrm | [iproute2-xfrm-print-paths.md](iproute2-xfrm-print-paths.md) |
 
-The last seven are in the working tree, not committed yet.
+The last eight are in the working tree, not committed yet.
 
 ## The classes
 
@@ -70,7 +71,10 @@ The last seven are in the working tree, not committed yet.
 
 What the checklist has surfaced outside an increment — recorded, not findings: each
 waits for the increment that runs the full list over its code. Written as the plan's
-step 1 asks: file:line, class, what happens, and how a row will show it.
+step 1 asks: file:line, class, what happens, and how a row will show it. The two
+xfrm leads once here — no JSON at all, the DELSA diagnostic naming the policy path —
+are findings X11 and X10 of [xfrm](iproute2-xfrm-print-paths.md) now, run and
+replayed through the crafted corpus that increment checked in.
 
 | lead | class | what happens | how a row will show it |
 |---|---|---|---|

@@ -19,7 +19,7 @@
   - [N6. A second `leaves` word drops the first set and leaks it](#n6-a-second-leaves-word-drops-the-first-set-and-leaks-it)
   - [N7. Repeated `handle` or `parent` words silently overwrite](#n7-repeated-handle-or-parent-words-silently-overwrite)
 - [The kernel side: checked, and clean](#the-kernel-side-checked-and-clean)
-- [The `ip xfrm` leads (X1, X2)](#the-ip-xfrm-leads-x1-x2)
+- [The `ip xfrm` leads (X1, X2) — found by the xfrm increment](#the-ip-xfrm-leads-x1-x2--found-by-the-xfrm-increment)
 - [Prioritized: what to fix first](#prioritized-what-to-fix-first)
 - [Negative results, so nobody rescans](#negative-results-so-nobody-rescans)
 - [What it means for goip](#what-it-means-for-goip)
@@ -36,7 +36,7 @@
 | N6 | `do_group` / `parse_leaves` | C9 | a second `leaves` word overwrites the first set without freeing it: the first leaves are silently dropped from the request and leaked | v7.2.0 |
 | N7 | `do_cmd` / `do_group` | C9 | repeated `handle` or `parent` words silently overwrite; there is no `duparg` anywhere in the tool | v7.2.0 |
 
-The two `ip xfrm` leads below are leads, not findings: they have had no checklist pass, only the two concrete faults a scan surfaced.
+The two `ip xfrm` leads were leads, not findings, when this doc was written: they had had no checklist pass, only the two concrete faults a scan surfaced. The xfrm increment has since run that pass — both are findings, in [iproute2-xfrm-print-paths.md](iproute2-xfrm-print-paths.md).
 
 ## The findings
 
@@ -196,9 +196,9 @@ Two kernel leads suggested themselves while reading the tool and were **refuted*
 - **No partial apply in the group doit.** The core is two-phase: `net_shaper_pre_insert` stores entries as "tentative" (`:403-405`: *"The mark will be set by net_shaper_commit() once the driver-side configuration succeeds"*), the device sees one batched call (`ops->group(binding, leaves_count, leaves, node, extack)`, `:1126`), `net_shaper_commit` publishes only after it succeeds (`:1136-1137`), and every failure path — per-leaf `pre_insert` included — reaches `rollback:` (`:1140-1142`), where `net_shaper_rollback` (`:447-460`) erases every non-valid entry. A partial apply would have to live inside a driver's `group()` callback, and the only in-tree implementer is netdevsim's stub `return 0` (`drivers/net/netdevsim/netdev.c:613-620`); iavf registers set/delete/capabilities and no `group` at all (`drivers/net/ethernet/intel/iavf/iavf_main.c:5180-5183`). This is unlike bridge's setlink (K25), where the flags commit before the refusing option.
 - **The leaves are not unbounded.** The doit counts them first (`net_shaper_list_len`, `:78-87`, used at `:1282`), allocates exactly that many (`:1289`), and `net_shaper_parse_leaves` hard-checks the count (`WARN_ON_ONCE(i >= leaves_count)`, `:986`) while rejecting duplicates with an extack message (`:994-1004`). The count is bounded by the request's own message size, as any netlink attribute list is.
 
-## The `ip xfrm` leads (X1, X2)
+## The `ip xfrm` leads (X1, X2) — found by the xfrm increment
 
-The largest print path with no write-up is `ip xfrm`; a scan surfaced two concrete faults, and the rest of that code has not had the checklist run over it. These are leads until then.
+The largest print path with no write-up was `ip xfrm`; a scan surfaced two concrete faults. The xfrm print-path sweep then ran the full checklist over that code and replayed every claim through `ip xfrm monitor file`: both leads are findings now — X11 (no JSON) and X10 (the DELSA diagnostic) of [iproute2-xfrm-print-paths.md](iproute2-xfrm-print-paths.md), which carries twenty more, and the crafted corpus that increment checked into the repo pins them.
 
 - **X1 (C5): the whole subsystem ignores `-j`.** There is no `new_json_obj` in `ip/xfrm_state.c`, `ip/xfrm_policy.c` or `ip/xfrm_monitor.c` (grep count 0 at `d7e038f9`); all printing is `fprintf`. `ip -j xfrm state show` prints plain text and exits 0, and so do policy and monitor. This is increment-scale work, not a patch: the print paths are text-only throughout, and running the checklist over them (as the tipc and bridge increments did) is the likely source of several more C3/C6/C10 findings.
 - **X2 (C10): a DELSA diagnostic names the policy message.** The `XFRM_MSG_DELSA` short-attribute check says:
