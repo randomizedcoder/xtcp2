@@ -267,4 +267,24 @@ t_check "metric_sum_count: no child yet on a good scrape is 0" "0|0" "$(res metr
 stub $'\n'"000" 28
 t_check "metric_sum_count: a failed scrape is not 0" "|2" "$(res metric_sum_count xtcp_tcp_dropped_total)"
 
+
+# --- a real exposition (testdata/victim-9088.prom, recorded from the victim
+# daemon on the redteam VM; no token in it) ------------------------------------
+REAL="$dir/testdata/victim-9088.prom"
+# positive
+t_check "real: an unlabelled gauge" "346|0" "$(prom "$REAL" xtcp_poll_sockets)"
+t_check "real: function+variable labels pick one xtcp_counts child" "1.92547e+07|0" "$(prom "$REAL" xtcp_counts 'function="Netlinker"' 'variable="n"')"
+t_check "real: a listener by class" "1|0" "$(prom "$REAL" xtcp2_listener_active 'class="metrics"')"
+# negative
+t_check "real: a prefix of a real name is absent (up_links vs up_links_delta)" "|1" "$(prom "$REAL" go_link_monitor_up_links)"
+t_check "real: an unknown function label" "|1" "$(prom "$REAL" xtcp_counts 'function="NoSuch"')"
+# boundary
+t_check "real: a Go-client exponent counter feeds num_sub" "700|0" "$(res num_sub "$(prom_value xtcp_counts 'function="Netlinker"' 'variable="n"' <"$REAL")" 19254000)"
+t_check "real: a ten-digit exponent value verbatim" "1.79669687825e+09|0" "$(prom "$REAL" process_start_time_seconds)"
+# corner
+t_check "real: xtcp_gauge is not xtcp_gauges" "5|0" "$(prom "$REAL" xtcp_gauge)"
+t_check "real: the interface_problem fan-out sums to go_link_monitor_problems" "4|0" "$(res prom_sum go_link_monitor_interface_problem <"$REAL")"
+stub "$(cat "$REAL")"$'\n'"200" 0
+t_check "real: metric_get over the stubbed transport" "346|0" "$(res metric_get xtcp_poll_sockets)"
+
 t_done

@@ -1,0 +1,258 @@
+# HELP go_gc_duration_seconds A summary of the wall-time pause (stop-the-world) duration in garbage collection cycles.
+# TYPE go_gc_duration_seconds summary
+go_gc_duration_seconds{quantile="0"} 4.2029e-05
+go_gc_duration_seconds{quantile="0.25"} 5.6658e-05
+go_gc_duration_seconds{quantile="0.5"} 6.0394e-05
+go_gc_duration_seconds{quantile="0.75"} 6.5633e-05
+go_gc_duration_seconds{quantile="1"} 0.002264518
+go_gc_duration_seconds_sum 3.967693014
+go_gc_duration_seconds_count 11989
+# HELP go_gc_gogc_percent Heap size target percentage configured by the user, otherwise 100. This value is set by the GOGC environment variable, and the runtime/debug.SetGCPercent function. Sourced from /gc/gogc:percent.
+# TYPE go_gc_gogc_percent gauge
+go_gc_gogc_percent 100
+# HELP go_gc_gomemlimit_bytes Go runtime memory limit configured by the user, otherwise math.MaxInt64. This value is set by the GOMEMLIMIT environment variable, and the runtime/debug.SetMemoryLimit function. Sourced from /gc/gomemlimit:bytes.
+# TYPE go_gc_gomemlimit_bytes gauge
+go_gc_gomemlimit_bytes 9.223372036854776e+18
+# HELP go_goroutines Number of goroutines that currently exist.
+# TYPE go_goroutines gauge
+go_goroutines 48
+# HELP go_info Information about the Go environment.
+# TYPE go_info gauge
+go_info{version="go1.27.3"} 1
+# HELP go_link_monitor_baseline_ready Link monitor baseline_ready.
+# TYPE go_link_monitor_baseline_ready gauge
+go_link_monitor_baseline_ready 1
+# HELP go_link_monitor_collection_healthy Link monitor collection_healthy.
+# TYPE go_link_monitor_collection_healthy gauge
+go_link_monitor_collection_healthy 1
+# HELP go_link_monitor_collection_mode Collection mode of this monitor, always 1.
+# TYPE go_link_monitor_collection_mode gauge
+go_link_monitor_collection_mode{mode="on-demand"} 1
+# HELP go_link_monitor_interface_problem Active problem reason for an included interface; absent when healthy.
+# TYPE go_link_monitor_interface_problem gauge
+go_link_monitor_interface_problem{interface="ens5",reason="check_unknown"} 1
+go_link_monitor_interface_problem{interface="ens5",reason="collector"} 1
+go_link_monitor_interface_problem{interface="ens6",reason="check_unknown"} 1
+go_link_monitor_interface_problem{interface="ens6",reason="collector"} 1
+# HELP go_link_monitor_on_demand_refreshes_total On-demand detail scrapes by refresh outcome: cached, collected or timeout.
+# TYPE go_link_monitor_on_demand_refreshes_total counter
+go_link_monitor_on_demand_refreshes_total{result="cached"} 0
+go_link_monitor_on_demand_refreshes_total{result="collected"} 0
+go_link_monitor_on_demand_refreshes_total{result="timeout"} 0
+# HELP go_link_monitor_problems Number of interface_problem and host_problem series in this scrape.
+# TYPE go_link_monitor_problems gauge
+go_link_monitor_problems 4
+# HELP go_link_monitor_up_links_delta Link monitor up_links_delta.
+# TYPE go_link_monitor_up_links_delta gauge
+go_link_monitor_up_links_delta 0
+# HELP go_memstats_alloc_bytes Number of bytes allocated in heap and currently in use. Equals to /memory/classes/heap/objects:bytes.
+# TYPE go_memstats_alloc_bytes gauge
+go_memstats_alloc_bytes 1.776348e+07
+# HELP go_memstats_alloc_bytes_total Total number of bytes allocated in heap until now, even if released already. Equals to /gc/heap/allocs:bytes.
+# TYPE go_memstats_alloc_bytes_total counter
+go_memstats_alloc_bytes_total 1.0405267092e+11
+# HELP go_memstats_buck_hash_sys_bytes Number of bytes used by the profiling bucket hash table. Equals to /memory/classes/profiling/buckets:bytes.
+# TYPE go_memstats_buck_hash_sys_bytes gauge
+go_memstats_buck_hash_sys_bytes 1.483095e+06
+# HELP go_memstats_frees_total Total number of heap objects frees. Equals to /gc/heap/frees:objects + /gc/heap/tiny/allocs:objects.
+# TYPE go_memstats_frees_total counter
+go_memstats_frees_total 6.32559531e+08
+# HELP go_memstats_gc_sys_bytes Number of bytes used for garbage collection system metadata. Equals to /memory/classes/metadata/other:bytes.
+# TYPE go_memstats_gc_sys_bytes gauge
+go_memstats_gc_sys_bytes 3.9452e+06
+# HELP go_memstats_heap_alloc_bytes Number of heap bytes allocated and currently in use, same as go_memstats_alloc_bytes. Equals to /memory/classes/heap/objects:bytes.
+# TYPE go_memstats_heap_alloc_bytes gauge
+go_memstats_heap_alloc_bytes 1.776348e+07
+# HELP go_memstats_heap_idle_bytes Number of heap bytes waiting to be used. Equals to /memory/classes/heap/released:bytes + /memory/classes/heap/free:bytes.
+# TYPE go_memstats_heap_idle_bytes gauge
+go_memstats_heap_idle_bytes 5.57056e+06
+# HELP go_memstats_heap_inuse_bytes Number of heap bytes that are in use. Equals to /memory/classes/heap/objects:bytes + /memory/classes/heap/unused:bytes
+# TYPE go_memstats_heap_inuse_bytes gauge
+go_memstats_heap_inuse_bytes 2.228224e+07
+# HELP go_memstats_heap_objects Number of currently allocated objects. Equals to /gc/heap/objects:objects.
+# TYPE go_memstats_heap_objects gauge
+go_memstats_heap_objects 77821
+# HELP go_memstats_heap_released_bytes Number of heap bytes released to OS. Equals to /memory/classes/heap/released:bytes.
+# TYPE go_memstats_heap_released_bytes gauge
+go_memstats_heap_released_bytes 4.333568e+06
+# HELP go_memstats_heap_sys_bytes Number of heap bytes obtained from system. Equals to /memory/classes/heap/objects:bytes + /memory/classes/heap/unused:bytes + /memory/classes/heap/released:bytes + /memory/classes/heap/free:bytes.
+# TYPE go_memstats_heap_sys_bytes gauge
+go_memstats_heap_sys_bytes 2.78528e+07
+# HELP go_memstats_last_gc_time_seconds Number of seconds since 1970 of last garbage collection.
+# TYPE go_memstats_last_gc_time_seconds gauge
+go_memstats_last_gc_time_seconds 1.7966972973991966e+09
+# HELP go_memstats_mallocs_total Total number of heap objects allocated, both live and gc-ed. Semantically a counter version for go_memstats_heap_objects gauge. Equals to /gc/heap/allocs:objects + /gc/heap/tiny/allocs:objects.
+# TYPE go_memstats_mallocs_total counter
+go_memstats_mallocs_total 6.32637352e+08
+# HELP go_memstats_mcache_inuse_bytes Number of bytes in use by mcache structures. Equals to /memory/classes/metadata/mcache/inuse:bytes.
+# TYPE go_memstats_mcache_inuse_bytes gauge
+go_memstats_mcache_inuse_bytes 9184
+# HELP go_memstats_mcache_sys_bytes Number of bytes used for mcache structures obtained from system. Equals to /memory/classes/metadata/mcache/inuse:bytes + /memory/classes/metadata/mcache/free:bytes.
+# TYPE go_memstats_mcache_sys_bytes gauge
+go_memstats_mcache_sys_bytes 16072
+# HELP go_memstats_mspan_inuse_bytes Number of bytes in use by mspan structures. Equals to /memory/classes/metadata/mspan/inuse:bytes.
+# TYPE go_memstats_mspan_inuse_bytes gauge
+go_memstats_mspan_inuse_bytes 394720
+# HELP go_memstats_mspan_sys_bytes Number of bytes used for mspan structures obtained from system. Equals to /memory/classes/metadata/mspan/inuse:bytes + /memory/classes/metadata/mspan/free:bytes.
+# TYPE go_memstats_mspan_sys_bytes gauge
+go_memstats_mspan_sys_bytes 456960
+# HELP go_memstats_next_gc_bytes Number of heap bytes when next garbage collection will take place. Equals to /gc/heap/goal:bytes.
+# TYPE go_memstats_next_gc_bytes gauge
+go_memstats_next_gc_bytes 1.9340714e+07
+# HELP go_memstats_other_sys_bytes Number of bytes used for other system allocations. Equals to /memory/classes/other:bytes.
+# TYPE go_memstats_other_sys_bytes gauge
+go_memstats_other_sys_bytes 806137
+# HELP go_memstats_stack_inuse_bytes Number of bytes obtained from system for stack allocator in non-CGO environments. Equals to /memory/classes/heap/stacks:bytes.
+# TYPE go_memstats_stack_inuse_bytes gauge
+go_memstats_stack_inuse_bytes 1.47456e+06
+# HELP go_memstats_stack_sys_bytes Number of bytes obtained from system for stack allocator. Equals to /memory/classes/heap/stacks:bytes + /memory/classes/os-stacks:bytes.
+# TYPE go_memstats_stack_sys_bytes gauge
+go_memstats_stack_sys_bytes 1.47456e+06
+# HELP go_memstats_sys_bytes Number of bytes obtained from system. Equals to /memory/classes/total:byte.
+# TYPE go_memstats_sys_bytes gauge
+go_memstats_sys_bytes 3.6034824e+07
+# HELP go_sched_gomaxprocs_threads The current runtime.GOMAXPROCS setting, or the number of operating system threads that can execute user-level Go code simultaneously. Sourced from /sched/gomaxprocs:threads.
+# TYPE go_sched_gomaxprocs_threads gauge
+go_sched_gomaxprocs_threads 4
+# HELP go_threads Number of OS threads created.
+# TYPE go_threads gauge
+go_threads 20
+# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.
+# TYPE process_cpu_seconds_total counter
+process_cpu_seconds_total 524.56
+# HELP process_max_fds Maximum number of open file descriptors.
+# TYPE process_max_fds gauge
+process_max_fds 524287
+# HELP process_network_receive_bytes_total Number of bytes received by the process over the network.
+# TYPE process_network_receive_bytes_total counter
+process_network_receive_bytes_total 1.09378586763e+11
+# HELP process_network_transmit_bytes_total Number of bytes sent by the process over the network.
+# TYPE process_network_transmit_bytes_total counter
+process_network_transmit_bytes_total 1.8249044815e+10
+# HELP process_open_fds Number of open file descriptors.
+# TYPE process_open_fds gauge
+process_open_fds 53
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 5.9502592e+07
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1.79669687825e+09
+# HELP process_virtual_memory_bytes Virtual memory size in bytes.
+# TYPE process_virtual_memory_bytes gauge
+process_virtual_memory_bytes 1.353900032e+09
+# HELP process_virtual_memory_max_bytes Maximum amount of virtual memory available in bytes.
+# TYPE process_virtual_memory_max_bytes gauge
+process_virtual_memory_max_bytes 1.8446744073709552e+19
+# HELP xtcp2_listener_active 1 for each endpoint class a listener serves: name, network (unix or tcp) and class.
+# TYPE xtcp2_listener_active gauge
+xtcp2_listener_active{class="grpc-admin",name="grpc",network="tcp"} 1
+xtcp2_listener_active{class="grpc-read",name="grpc",network="tcp"} 1
+xtcp2_listener_active{class="health",name="prometheus",network="tcp"} 1
+xtcp2_listener_active{class="metrics",name="prometheus",network="tcp"} 1
+xtcp2_listener_active{class="metrics-detail",name="prometheus",network="tcp"} 1
+# HELP xtcp2_s3_insecure 1 when the s3parquet endpoint is plaintext http (-s3AllowInsecure)
+# TYPE xtcp2_s3_insecure gauge
+xtcp2_s3_insecure 0
+# HELP xtcp_counts xtcp counts
+# TYPE xtcp_counts counter
+xtcp_counts{function="Deserialize",type="count",variable="continue"} 0
+xtcp_counts{function="Deserialize",type="count",variable="envelopeAppend"} 71908
+xtcp_counts{function="Deserialize",type="count",variable="start"} 3578
+xtcp_counts{function="Deserialize",type="error",variable="envelopePostFlushDrop"} 0
+xtcp_counts{function="Netlinker",type="count",variable="RecvfromCalls"} 4968
+xtcp_counts{function="Netlinker",type="count",variable="Timeout"} 1360
+xtcp_counts{function="Netlinker",type="count",variable="complete"} 3
+xtcp_counts{function="Netlinker",type="count",variable="n"} 1.92547e+07
+xtcp_counts{function="Netlinker",type="count",variable="nerr"} 22
+xtcp_counts{function="Netlinker",type="count",variable="p"} 71908
+xtcp_counts{function="Netlinker",type="count",variable="packets"} 3578
+xtcp_counts{function="Netlinker",type="count",variable="runtime.GC()"} 2
+xtcp_counts{function="Poller",type="count",variable="PollTimeout"} 208
+xtcp_counts{function="Poller",type="count",variable="done"} 2082
+xtcp_counts{function="Poller",type="count",variable="dumpInet6"} 1041
+xtcp_counts{function="Poller",type="count",variable="envelopeRows"} 71908
+xtcp_counts{function="Poller",type="count",variable="pollRequestCh"} 208
+xtcp_counts{function="Poller",type="count",variable="pollingLoops"} 2707
+xtcp_counts{function="Poller",type="count",variable="ticker"} 208
+xtcp_counts{function="Poller",type="poll_end",variable="envelopeFlush"} 209
+xtcp_counts{function="Run",type="counter",variable="start"} 1
+xtcp_counts{function="add",type="counter",variable="store"} 7
+xtcp_counts{function="createNetlinkers",type="counter",variable="start"} 8
+xtcp_counts{function="createWorksAndStore",type="counter",variable="start"} 8
+xtcp_counts{function="delete",type="counter",variable="delete"} 3
+xtcp_counts{function="destTCP",type="count",variable="WriteBytes"} 6.9468066e+07
+xtcp_counts{function="destTCP",type="count",variable="Writes"} 209
+xtcp_counts{function="discoverNamespaces",type="counter",variable="found"} 1049
+xtcp_counts{function="discoverNamespaces",type="counter",variable="foundBindMount"} 207
+xtcp_counts{function="discoverNamespaces",type="counter",variable="foundProc"} 842
+xtcp_counts{function="discoverNamespaces",type="counter",variable="skipped"} 35884
+xtcp_counts{function="discoverNamespaces",type="counter",variable="start"} 210
+xtcp_counts{function="mapCountReporter",type="count",variable="tick"} 6
+xtcp_counts{function="mapCountReporter",type="counter",variable="complete"} 0
+xtcp_counts{function="mapCountReporter",type="counter",variable="start"} 1
+xtcp_counts{function="mapReconciler",type="count",variable="complete"} 0
+xtcp_counts{function="mapReconciler",type="count",variable="start"} 1
+xtcp_counts{function="netNamespaceInstance",type="count",variable="closeFd"} 15
+xtcp_counts{function="netNamespaceInstance",type="count",variable="closeSocketFD"} 3
+xtcp_counts{function="netNamespaceInstance",type="count",variable="ctx.Done"} 3
+xtcp_counts{function="netNamespaceInstance",type="count",variable="restoreNs"} 3
+xtcp_counts{function="netNamespaceInstance",type="counter",variable="end"} 3
+xtcp_counts{function="netNamespaceInstance",type="counter",variable="start"} 7
+xtcp_counts{function="netNamespaceInstance",type="error",variable="closeFd"} 1
+xtcp_counts{function="openAndSetNSWithRetries",type="error",variable="open"} 1
+xtcp_counts{function="poller",type="count",variable="poll"} 1041
+xtcp_counts{function="reconcile",type="count",variable="start"} 210
+# HELP xtcp_gauge xtcp network namespace gauge
+# TYPE xtcp_gauge gauge
+xtcp_gauge 5
+# HELP xtcp_gauges xtcp gauges
+# TYPE xtcp_gauges gauge
+xtcp_gauges{function="InitPromethus",type="asn",variable="compiledInEnrichers"} 1
+xtcp_gauges{function="InitPromethus",type="locality",variable="compiledInEnrichers"} 1
+xtcp_gauges{function="checkNetnsPropagation",type="/run/docker/netns",variable="private"} 0
+xtcp_gauges{function="checkNetnsPropagation",type="/run/netns",variable="private"} 0
+xtcp_gauges{function="linkMonitor",type="gauge",variable="up"} 1
+# HELP xtcp_histograms xtcp historgrams
+# TYPE xtcp_histograms summary
+xtcp_histograms{function="Deserialize",type="count",variable="complete",quantile="0.1"} 2.374e-06
+xtcp_histograms{function="Deserialize",type="count",variable="complete",quantile="0.5"} 2.2212e-05
+xtcp_histograms{function="Deserialize",type="count",variable="complete",quantile="0.99"} 0.020568711
+xtcp_histograms_sum{function="Deserialize",type="count",variable="complete"} 0.9806409029999986
+xtcp_histograms_count{function="Deserialize",type="count",variable="complete"} 3578
+xtcp_histograms{function="Netlinker",type="count",variable="Recvfrom",quantile="0.1"} 4.008e-06
+xtcp_histograms{function="Netlinker",type="count",variable="Recvfrom",quantile="0.5"} 0.040537453
+xtcp_histograms{function="Netlinker",type="count",variable="Recvfrom",quantile="0.99"} 1.076462597
+xtcp_histograms_sum{function="Netlinker",type="count",variable="Recvfrom"} 2086.0136056479996
+xtcp_histograms_count{function="Netlinker",type="count",variable="Recvfrom"} 4960
+xtcp_histograms{function="Poller",type="count",variable="pollToDoneDuration",quantile="0.1"} 0.0043085
+xtcp_histograms{function="Poller",type="count",variable="pollToDoneDuration",quantile="0.5"} 0.02547221
+xtcp_histograms{function="Poller",type="count",variable="pollToDoneDuration",quantile="0.99"} 2.200071694
+xtcp_histograms_sum{function="Poller",type="count",variable="pollToDoneDuration"} 758.331693810998
+xtcp_histograms_count{function="Poller",type="count",variable="pollToDoneDuration"} 4788
+xtcp_histograms{function="discoverNamespaces",type="counter",variable="complete",quantile="0.1"} 0.000997304
+xtcp_histograms{function="discoverNamespaces",type="counter",variable="complete",quantile="0.5"} 0.001261382
+xtcp_histograms{function="discoverNamespaces",type="counter",variable="complete",quantile="0.99"} 0.009342966
+xtcp_histograms_sum{function="discoverNamespaces",type="counter",variable="complete"} 0.40658327500000013
+xtcp_histograms_count{function="discoverNamespaces",type="counter",variable="complete"} 210
+xtcp_histograms{function="netNamespaceInstance",type="counter",variable="complete",quantile="0.1"} NaN
+xtcp_histograms{function="netNamespaceInstance",type="counter",variable="complete",quantile="0.5"} NaN
+xtcp_histograms{function="netNamespaceInstance",type="counter",variable="complete",quantile="0.99"} NaN
+xtcp_histograms_sum{function="netNamespaceInstance",type="counter",variable="complete"} 5.072821966999999
+xtcp_histograms_count{function="netNamespaceInstance",type="counter",variable="complete"} 3
+xtcp_histograms{function="netNamespaceInstance",type="counter",variable="store",quantile="0.1"} NaN
+xtcp_histograms{function="netNamespaceInstance",type="counter",variable="store",quantile="0.5"} NaN
+xtcp_histograms{function="netNamespaceInstance",type="counter",variable="store",quantile="0.99"} NaN
+xtcp_histograms_sum{function="netNamespaceInstance",type="counter",variable="store"} 0.002141024
+xtcp_histograms_count{function="netNamespaceInstance",type="counter",variable="store"} 7
+xtcp_histograms{function="reconcile",type="counter",variable="complete",quantile="0.1"} 0.001004628
+xtcp_histograms{function="reconcile",type="counter",variable="complete",quantile="0.5"} 0.001269116
+xtcp_histograms{function="reconcile",type="counter",variable="complete",quantile="0.99"} 0.009349127
+xtcp_histograms_sum{function="reconcile",type="counter",variable="complete"} 0.40905065799999984
+xtcp_histograms_count{function="reconcile",type="counter",variable="complete"} 210
+# HELP xtcp_poll_sockets TCP sockets (inuse + TIME_WAIT, from each namespace's sockstat) counted before the last poll; unknown counts are taken as -maxRecordsPerNetns.
+# TYPE xtcp_poll_sockets gauge
+xtcp_poll_sockets 346
+# HELP xtcp_tcp_buffered_bytes Bytes the tcp destination holds: stage=queue (marshaled envelopes awaiting the worker).
+# TYPE xtcp_tcp_buffered_bytes gauge
+xtcp_tcp_buffered_bytes{stage="queue"} 0
