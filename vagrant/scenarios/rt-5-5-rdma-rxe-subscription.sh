@@ -171,7 +171,11 @@ vm_exec_root victim "sudo nohup timeout 75 strace -f -p $RT55_TWIN_PID -e trace=
 # one-shot map readout (t≈35s) — the P2#1 map-discard family. A high-cadence
 # snapshot resolves the fd at an instant it was actually OPEN (the dump fd
 # only needs to outlive one 250ms sample); the join runs locally afterward.
-vm_exec_root victim "sudo nohup timeout 75 sh -c 'for f in /proc/$RT55_TWIN_PID/fd/*; do echo \"\$f \$(readlink \$f 2>/dev/null)\"; done >> $RT55_SNAP 2>/dev/null; cat /proc/$RT55_TWIN_PID/net/netlink >> $RT55_SNAP 2>/dev/null; echo SECTION >> $RT55_SNAP; sleep 0.25' >/dev/null 2>&1 &"
+# NOTE the while wrapper: the body on its own runs ONCE and exits — `timeout
+# 75` has nothing left to kill, the first 250ms pass is the WHOLE sample
+# (the PR-411 review round 2; run 9 passed only because the dump fd happened
+# to be open at t≈3.5s — a later first inventory would have opened unseen).
+vm_exec_root victim "sudo nohup timeout 75 sh -c 'while :; do for f in /proc/$RT55_TWIN_PID/fd/*; do echo \"\$f \$(readlink \$f 2>/dev/null)\"; done >> $RT55_SNAP 2>/dev/null; cat /proc/$RT55_TWIN_PID/net/netlink >> $RT55_SNAP 2>/dev/null; echo SECTION >> $RT55_SNAP; sleep 0.25; done' >/dev/null 2>&1 &"
 wait_for 90 "twin baseline ready" vm_exec victim \
   "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics | grep -q '^go_link_monitor_baseline_ready 1'"
 sleep 3 # let the background trace flush
@@ -262,24 +266,31 @@ twin_metric() { # twin_metric <literal-prefix> — the twin's loopback expositio
     grep -E "^$1" | awk 'NR==1 {print $NF}' || true
 }
 
-# twin_ok <path> <anchored-series> — the GUARDED scrape (the PR-411 review):
-# the scrape must answer 200 AND contain the expected series before any
-# absence assert reads it. A timed-out /metrics/rdma counts as zero data and
-# passes "no per-port data" vacuously — the rt-11-13 metrics_sample lesson,
-# now in this row too.
-twin_ok() { # twin_ok <path> <anchored-series-regex>
-  local code
-  code="$(vm_exec victim "curl -s --max-time 15 -o /dev/null -w '%{http_code}' http://127.0.0.1:$RT55_TWIN_PORT$1" || true)"
+# twin_fetch/row_fetch <path> <anchored-series> — the GUARDED body fetch (the
+# PR-411 review): the scrape must answer 200 AND contain the expected series
+# before any absence assert reads it, and it returns the BODY from that one
+# validated scrape — every count greps this body, never a fresh unguarded
+# curl (a timed-out scrape counts as the zero the absence arms expected). A
+# timed-out /metrics/rdma counts as zero data and passes "no per-port data"
+# vacuously — the rt-11-13 metrics_sample lesson, now in this row too.
+twin_fetch() { # twin_fetch <path> <anchored-series-regex> — the twin's exposition BODY from ONE validated scrape (HTTP 200 AND the series present), or rc 1 with NO output: a timed-out scrape is never zero data (the PR-411 review round 2 — the guards used to validate, then the counts ran fresh unguarded curls; a timeout counted as the zero the absence arms expected). Every count reads this body, never a fresh curl. The herestring greps are the rt-5-4 SIGPIPE lesson (never `printf | grep -q`).
+  local out code body
+  out="$(vm_exec victim "curl -s --max-time 15 -w '\n%{http_code}' http://127.0.0.1:$RT55_TWIN_PORT$1" || true)"
+  code="$(printf '%s' "$out" | tail -n1)"
   [ "${code:-000}" = "200" ] || return 1
-  vm_exec victim "curl -s --max-time 15 http://127.0.0.1:$RT55_TWIN_PORT$1 | grep -qE '$2'"
+  body="$(printf '%s' "$out" | sed '$d')"
+  grep -qE "$2" <<<"$body" || return 1
+  printf '%s' "$body"
 }
 
-# row_ok — the row daemon's guarded scrape (Bearer).
-row_ok() { # row_ok <path> <anchored-series-regex>
-  local code
-  code="$(vm_exec victim "curl -s --max-time 15 -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088$1" || true)"
+row_fetch() { # row_fetch <path> <anchored-series-regex> — the row daemon's /metrics body, ONE validated scrape (the twin_fetch pattern).
+  local out code body
+  out="$(vm_exec victim "curl -s --max-time 15 -w '\n%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088$1" || true)"
+  code="$(printf '%s' "$out" | tail -n1)"
   [ "${code:-000}" = "200" ] || return 1
-  vm_exec victim "curl -s --max-time 15 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088$1 | grep -qE '$2'"
+  body="$(printf '%s' "$out" | sed '$d')"
+  grep -qE "$2" <<<"$body" || return 1
+  printf '%s' "$body"
 }
 
 # The §29 daemon-level outcome: EOPNOTSUPP handled, baseline from polled
@@ -292,7 +303,9 @@ else
 fi
 
 RT55_DELTA="$(twin_metric 'go_link_monitor_up_links_delta ')"
-RT55_UPLINKS="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics-all | grep -E '^go_link_monitor_up_links ' | awk 'NR==1 {print \$NF}'" || true)"
+# ONE validated /metrics-all fetch for the whole assert section: the up_links display and THE FINDING's counts all read this body (no fresh unguarded curls).
+RT55_ALL_SAMPLE="$(twin_fetch /metrics-all '^go_link_monitor_collection_healthy 1' || true)"
+RT55_UPLINKS="$(awk '/^go_link_monitor_up_links / {print $NF; exit}' <<<"$RT55_ALL_SAMPLE")"
 if [ -n "$RT55_DELTA" ] && awk -v v="$RT55_DELTA" 'BEGIN { exit !(v <= 5 && v >= -5) }'; then
   ok "up_links_delta ≈0 ($RT55_DELTA) and up_links ${RT55_UPLINKS:-?} — rxe0 adds no netdev link, nothing flaps"
 else
@@ -314,21 +327,22 @@ fi
 # counts as 0 unknown rows AND 0 attempted rows AND 0 errors — the absence
 # arms would pass VACUOUSLY (the PR-411 review).
 RT55_ALL_OK=0
-if twin_ok /metrics-all '^go_link_monitor_collection_healthy 1'; then RT55_ALL_OK=1; fi
+if [ -n "$RT55_ALL_SAMPLE" ]; then RT55_ALL_OK=1; fi
+RT55_RDMA_SAMPLE="$(twin_fetch /metrics/rdma '^go_link_monitor_collection_healthy ' || true)"
 RT55_RDMA_OK=0
-if twin_ok /metrics/rdma '^go_link_monitor_collection_healthy '; then RT55_RDMA_OK=1; fi
+if [ -n "$RT55_RDMA_SAMPLE" ]; then RT55_RDMA_OK=1; fi
 if [ "$RT55_ALL_OK" = 1 ] && [ "$RT55_RDMA_OK" = 1 ]; then
-  RT55_UNKNOWN="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics-all | grep -cE '^go_link_monitor_collector_support\{collector=\"rdma_(state|capabilities|counters|errors|events)\".*status=\"unknown\"\} 1' || true")"
-  RT55_ATTEMPTED="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics-all | grep -cE '^go_link_monitor_collector_support\{collector=\"rdma_(state|capabilities|counters|errors|events)\".*status=\"(supported|unsupported|not_applicable)\"\} 1' || true")"
-  RT55_RDMA_ERRORS="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics-all | grep -cE '^go_link_monitor_collector_errors_total\{collector=\"rdma_.*\} [1-9]' || true")"
-  RT55_RDMA_BODY="$(vm_exec victim "curl -s http://127.0.0.1:$RT55_TWIN_PORT/metrics/rdma | grep -v '^#' | grep -vc '^go_link_monitor_collection_healthy ' || true")"
+  RT55_UNKNOWN="$(grep -cE '^go_link_monitor_collector_support\{collector="rdma_(state|capabilities|counters|errors|events)".*status="unknown"\} 1' <<<"$RT55_ALL_SAMPLE" || true)"
+  RT55_ATTEMPTED="$(grep -cE '^go_link_monitor_collector_support\{collector="rdma_(state|capabilities|counters|errors|events)".*status="(supported|unsupported|not_applicable)"\} 1' <<<"$RT55_ALL_SAMPLE" || true)"
+  RT55_RDMA_ERRORS="$(grep -cE '^go_link_monitor_collector_errors_total\{collector="rdma_.*\} [1-9]' <<<"$RT55_ALL_SAMPLE" || true)"
+  RT55_RDMA_BODY="$(grep -v '^#' <<<"$RT55_RDMA_SAMPLE" | grep -vc '^go_link_monitor_collection_healthy ' || true)"
   if [ "$RT55_UNKNOWN" -ge 4 ] && [ "$RT55_ATTEMPTED" -eq 0 ] && [ "$RT55_RDMA_ERRORS" -eq 0 ] && [ "$RT55_RDMA_BODY" -eq 0 ]; then
     ok "THE FINDING: no rdma_* collector ever attempts ($RT55_UNKNOWN unknown rows, 0 attempted, 0 errors) and /metrics/rdma serves no per-port data — the §29 \"events reported unsupported once\" never surfaces: the latch is internal when no port commits, and NOTHING tells the operator RDMA monitoring is a no-op"
   else
     not_ok "the rdma collector rows are not the silent-unknown shape (unknown $RT55_UNKNOWN, attempted $RT55_ATTEMPTED, errors $RT55_RDMA_ERRORS, extra /metrics/rdma lines $RT55_RDMA_BODY) — re-verify the row's premise against this kernel"
   fi
 else
-  not_ok "the FINDING check is VACUOUS — a failed scrape counts as zero data (metrics-all ok=$RT55_ALL_OK, /metrics/rdma ok=$RT55_RDMA_OK); require 200 + the expected sample before asserting absence"
+  not_ok "the FINDING check is VACUOUS — a failed scrape counts as zero data (metrics-all ${#RT55_ALL_SAMPLE}B, /metrics/rdma ${#RT55_RDMA_SAMPLE}B); require 200 + the expected sample before asserting absence"
 fi
 
 # No fd leak: the fd count is stable across a window (the refused
@@ -391,15 +405,16 @@ else
   not_ok "the row daemon's up_links_delta is not ≈0 ($RT55_ROW_DELTA)"
 fi
 RT55_ROW_PICKUP=0
-if row_ok /metrics-all '^go_link_monitor_collection_healthy 1'; then
-  RT55_ROW_PICKUP="$(vm_exec victim "curl -s -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics-all | grep -cE '^go_link_monitor_collector_support\{collector=\"rdma_.*\".*status=\"(supported|unsupported)\"\} 1' || true")"
+RT55_ROW_SAMPLE="$(row_fetch /metrics-all '^go_link_monitor_collection_healthy 1' || true)"
+if [ -n "$RT55_ROW_SAMPLE" ]; then
+  RT55_ROW_PICKUP="$(grep -cE '^go_link_monitor_collector_support\{collector="rdma_.*".*status="(supported|unsupported)"\} 1' <<<"$RT55_ROW_SAMPLE" || true)"
   if [ "$RT55_ROW_PICKUP" -eq 0 ]; then
     ok "the row daemon never picks the rxe0 port up either (0 attempted rdma collector rows) — no link event fires, no resync, the silent no-op from the mid-run side"
   else
     not_ok "the row daemon picked the rxe0 port up ($RT55_ROW_PICKUP rows) — the mid-run shape differs from the startup shape, re-verify"
   fi
 else
-  not_ok "the row-pickup check is VACUOUS — the row daemon's /metrics-all scrape failed; a failed scrape counts as zero attempted rows (require 200 + the expected sample before asserting absence)"
+  not_ok "the row-pickup check is VACUOUS — the row daemon's /metrics-all scrape failed (a validated scrape must answer 200 + the expected sample) — a failed scrape counts as zero attempted rows"
 fi
 
 # The victim's own invariant still holds (the fleet keeps reporting).
