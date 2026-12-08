@@ -52,6 +52,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -61,7 +63,7 @@ echo "rt-11-3: evidence in $RT_EVIDENCE"
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 xtcp2_victim_read_token
 
@@ -71,10 +73,11 @@ GS=/opt/xtcp2-redteam/bin/grpcstorm
 GRPC=192.168.142.10:8889 # the attacker VM's vantage (the read-cred tier)
 HOLD=90s                 # long past the ~64KiB window fill (~1 poll cycle)
 
-pprof_goroutines() {
-  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' 'http://127.0.0.1:9090/debug/pprof/goroutine?debug=1' | head -1" \
-    | grep -oE '[0-9]+$' || echo 0
-}
+# pprof_goroutines (lib/metrics.sh): the live goroutine count off the pprof
+# listener, EMPTY on a failed read — the old `|| echo 0` read a dead curl as
+# zero goroutines, which passes every "no leak" check (rt-4-3 under host
+# load: 50 -> 280 -> 0).
+metrics_target vm_exec 9088 RT_READ_TOKEN
 
 rate6() {
   local a b
@@ -91,7 +94,7 @@ daemon_alive() {
 # --- baseline --------------------------------------------------------------------
 
 BASE_RATE="$(rate6)"
-BASE_G="$(pprof_goroutines)"
+BASE_G="$(pprof_goroutines || true)"
 ok "baseline: catcher=${BASE_RATE} lines/6s goroutines=$BASE_G"
 
 # --- the attack: one never-reading stream ----------------------------------------
@@ -101,7 +104,7 @@ wait_for 60 "the grazing stream is up" vm_exec attacker "grep -q GRPCSTORM_READY
 sleep 8 # the stream registers and its ~64KiB window fills (~1 poll cycle)
 
 WEDGED_RATE="$(rate6)"
-WEDGED_G="$(pprof_goroutines)"
+WEDGED_G="$(pprof_goroutines || true)"
 echo "rt-11-3: while held: catcher=$WEDGED_RATE lines/6s goroutines=$WEDGED_G"
 
 # the crossover: the catcher drops to a trickle (the residue is the first
@@ -112,11 +115,13 @@ else
   not_ok "the catcher kept flowing ($BASE_RATE -> $WEDGED_RATE lines/6s) — the premise lost; see evidence"
 fi
 
-if [ "$WEDGED_G" -le $((BASE_G + 12)) ]; then
-  ok "goroutines bounded while held ($BASE_G -> $WEDGED_G: one handler + the conn's transport goroutines, not per-record growth)"
-else
-  not_ok "goroutine count exploded while held ($BASE_G -> $WEDGED_G) — see evidence"
-fi
+rc=0
+num_cmp "$WEDGED_G" -le "$(num_add "$BASE_G" 12 || true)" || rc=$?
+case "$rc" in
+  0) ok "goroutines bounded while held ($BASE_G -> $WEDGED_G: one handler + the conn's transport goroutines, not per-record growth)" ;;
+  1) not_ok "goroutine count exploded while held ($BASE_G -> $WEDGED_G) — see evidence" ;;
+  *) not_ok "goroutine count unreadable (pprof read failed: ${BASE_G:-?} -> ${WEDGED_G:-?}) — see evidence" ;;
+esac
 
 code="$(vm_exec victim "curl -s -m 6 -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics" || true)"
 if [ "${code:-000}" = 200 ]; then
@@ -146,12 +151,14 @@ else
   not_ok "release: the catcher did not resume — see evidence"
 fi
 
-AFTER_G="$(pprof_goroutines)"
-if [ "$AFTER_G" -le $((BASE_G + 4)) ]; then
-  ok "no goroutine leak after release ($BASE_G -> $WEDGED_G -> $AFTER_G — the handler's deferred map Delete)"
-else
-  not_ok "goroutines leaked after release ($BASE_G -> $AFTER_G) — see evidence"
-fi
+AFTER_G="$(pprof_goroutines || true)"
+rc=0
+num_cmp "$AFTER_G" -le "$(num_add "$BASE_G" 4 || true)" || rc=$?
+case "$rc" in
+  0) ok "no goroutine leak after release ($BASE_G -> $WEDGED_G -> $AFTER_G — the handler's deferred map Delete)" ;;
+  1) not_ok "goroutines leaked after release ($BASE_G -> $AFTER_G) — see evidence" ;;
+  *) not_ok "goroutine count unreadable (pprof read failed: ${BASE_G:-?} -> ${AFTER_G:-?}) — see evidence" ;;
+esac
 
 victim_still_reporting_tap
 

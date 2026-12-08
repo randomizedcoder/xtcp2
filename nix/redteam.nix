@@ -20,8 +20,11 @@
 #                                        rt-5-3 busybox pattern)
 #   apps.redteam-rt-<family>-<num>      one per vagrant/scenarios/rt-*.sh
 #   apps.redteam-{destroy,status,lint}  harness lifecycle helpers
-#   checks.redteam-lint                 hermetic shellcheck of vagrant/**.sh —
-#                                        the only red-team member of
+#   checks.redteam-lint                 hermetic shellcheck of vagrant/**.sh
+#   checks.redteam-lib-test             the offline tests of vagrant/lib/
+#                                        (metrics.sh, assert.sh) with a stubbed
+#                                        vm_exec: runs anywhere, no /dev/kvm.
+#                                        These two are the red-team members of
 #                                        `nix flake check`; VM scenarios need
 #                                        KVM, libvirtd and the network, so they
 #                                        are apps, not checks
@@ -211,6 +214,23 @@ let
       echo "redteam-lint: OK"
     '';
   };
+
+  # The offline lib tests both `checks.redteam-lib-test` and
+  # `nix run .#redteam-lib-test` run. Plain bash + TAP against fixtures in
+  # vagrant/lib/tests/testdata; the transport is a stub, so no VM, libvirt,
+  # network or /dev/kvm is needed — a reviewer's sandbox can run it.
+  redteamLibTest = pkgs.writeShellApplication {
+    name = "redteam-lib-test";
+    runtimeInputs = [
+      pkgs.bash
+      pkgs.coreutils
+      pkgs.gawk
+      pkgs.gnugrep
+    ];
+    text = ''
+      bash "${src}/vagrant/lib/tests/run.sh"
+    '';
+  };
 in
 {
   packages = {
@@ -356,11 +376,19 @@ in
       type = "app";
       program = "${redteamLint}/bin/redteam-lint";
     };
+    redteam-lib-test = {
+      type = "app";
+      program = "${redteamLibTest}/bin/redteam-lib-test";
+    };
   };
 
   checks = {
     redteam-lint = pkgs.runCommand "redteam-lint-check" { } ''
       ${redteamLint}/bin/redteam-lint
+      touch $out
+    '';
+    redteam-lib-test = pkgs.runCommand "redteam-lib-test-check" { } ''
+      ${redteamLibTest}/bin/redteam-lib-test
       touch $out
     '';
   };

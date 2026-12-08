@@ -56,6 +56,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -65,19 +67,15 @@ echo "rt-11-11: evidence in $RT_EVIDENCE ($RT_FLOOD netns)"
 
 # --- helpers -----------------------------------------------------------------------
 
-# mval: one metrics series' value (absent = 0); every pipeline in a $()
-# assignment is || true-guarded (the rt-5-6/rt-5-7 silent-death lesson).
-mval() { # mval <series substring>
-  local v
-  v="$(vm_exec victim "curl -s --max-time 15 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk 'NR==1 {print \$1}'" || true)"
-  echo "${v:-0}"
-}
+# Metric reads go through lib/metrics.sh. The counters here are labelled
+# children that appear on their first increment, so metric_count reads an
+# absent one as 0 — but a failed scrape stays EMPTY, and every decision below
+# is a num_cmp that fails closed on an empty value (a failed before AND after
+# read used to compare 0 = 0 and pass).
+metrics_target vm_exec 9088 RT_READ_TOKEN 15
 
-qval() { # qval <series substring> <quantile> — a summary quantile's value.
-  # The rt-5-7 scan_p99 shape: anchor the family, read the parts
-  # label-agnostically, and take the LAST field ($NF) — a digit-grabbing
-  # grep -oE matches the quantile label's 0.99 before the value.
-  vm_exec victim "curl -s --max-time 15 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '^xtcp_histograms{' | grep '$1' | grep 'quantile=\"$2\"' | grep 'variable=\"complete\"' | awk 'NR==1 {print \$NF}'" || true
+scan_p99() { # the discoverNamespaces scan's p99 (summary quantile), or empty
+  metric_get xtcp_histograms 'function="discoverNamespaces"' 'variable="complete"' 'quantile="0.99"' || true
 }
 
 flood_count() {
@@ -101,8 +99,10 @@ free_mb() {
   vm_exec_root victim "free -m | awk '/^Mem:/ {print \$7}'" || echo 0
 }
 
+# catcher_lines: EMPTY on a failed read, never 0 — two failed reads as 0 = 0
+# would pass the "catcher frozen" checks below (the H13 false pass).
 catcher_lines() {
-  vm_exec_root victim "wc -l < /var/lib/xtcp2-catcher/records.jsonl" || echo 0
+  vm_exec_root victim "wc -l < /var/lib/xtcp2-catcher/records.jsonl" || true
 }
 
 daemon_state() { # docker State.Status, empty if inspect fails
@@ -149,7 +149,7 @@ trap cleanup EXIT
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 
 # The read token (matrix.sh leaves RT_READ_TOKEN empty until this runs —
@@ -167,13 +167,13 @@ fi
 W1=""; W2=""
 ids="$(victim_ids)"; W1="$(echo "$ids" | awk 'NR==1')"; W2="$(echo "$ids" | awk 'NR==2')"
 B_LAG="$(victim_lag_s "$W1" "$W2")"
-B_P99="$(qval 'function="discoverNamespaces"' '0.99')"
-B_CAPS="$(mval 'xtcp_reconcile_incomplete_total{reason="scan_cap"}')"
-B_TMO="$(mval 'xtcp_reconcile_incomplete_total{reason="timeout"}')"
-B_PT="$(mval 'PollTimeout')"
-B_DROP_MAX="$(mval 'xtcp_netns_dropped_total{reason="max_netns"}')"
-B_DROP_RATE="$(mval 'xtcp_netns_dropped_total{reason="add_rate"}')"
-B_DROP_QUOTA="$(mval 'xtcp_netns_dropped_total{reason="owner_quota"}')"
+B_P99="$(scan_p99)"
+B_CAPS="$(metric_count xtcp_reconcile_incomplete_total 'reason="scan_cap"' || true)"
+B_TMO="$(metric_count xtcp_reconcile_incomplete_total 'reason="timeout"' || true)"
+B_PT="$(metric_count xtcp_counts 'function="Poller"' 'variable="PollTimeout"' || true)"
+B_DROP_MAX="$(metric_count xtcp_netns_dropped_total 'reason="max_netns"' || true)"
+B_DROP_RATE="$(metric_count xtcp_netns_dropped_total 'reason="add_rate"' || true)"
+B_DROP_QUOTA="$(metric_count xtcp_netns_dropped_total 'reason="owner_quota"' || true)"
 echo "rt-11-11: baseline lag=${B_LAG}s p99=${B_P99}s scan_cap=$B_CAPS timeout=$B_TMO pollTO=$B_PT drops(max/rate/quota)=$B_DROP_MAX/$B_DROP_RATE/$B_DROP_QUOTA"
 
 # =============================================================================
@@ -214,8 +214,11 @@ if quiet 90 daemon_is exited; then
   # pre-death window still contains the daemon's final live writes).
   L1="$(catcher_lines)"
   sleep 12
-  if [ "$(catcher_lines)" = "$L1" ]; then
+  L2="$(catcher_lines)"
+  if num_cmp "$L2" -eq "$L1"; then
     ok "records stop: the catcher is frozen at $L1 lines — the full-fleet blind, no daemon-side counter can exist (the external arrival check is the only detector)"
+  elif [ -z "$L1" ] || [ -z "$L2" ]; then
+    not_ok "the catcher line count is unreadable (${L1:-?} → ${L2:-?}) — the freeze is unproven"
   else
     not_ok "the catcher kept growing after the daemon died — premise violated"
   fi
@@ -228,8 +231,8 @@ fi
 # =============================================================================
 
 # mid-fill: the add_rate bound engages while the reconcile is filling
-M_DROP_RATE="$(mval 'xtcp_netns_dropped_total{reason="add_rate"}')"
-if awk -v a="$M_DROP_RATE" -v b="$B_DROP_RATE" 'BEGIN {exit !(a > b)}'; then
+M_DROP_RATE="$(metric_count xtcp_netns_dropped_total 'reason="add_rate"' || true)"
+if num_cmp "$M_DROP_RATE" -gt "$B_DROP_RATE"; then
   ok "the add_rate bound engages mid-fill (dropped add_rate $B_DROP_RATE → $M_DROP_RATE — 256 adds per reconcile, the rest wait)"
 else
   not_ok "no add_rate drops mid-fill ($B_DROP_RATE → $M_DROP_RATE) — the admit-rate bound did not engage"
@@ -241,16 +244,18 @@ sleep "$RT_SETTLE"
 # the asserts: bounds hold, coverage never lags
 # =============================================================================
 
-A_DROP_MAX="$(mval 'xtcp_netns_dropped_total{reason="max_netns"}')"
-if awk -v a="$A_DROP_MAX" -v b="$B_DROP_MAX" 'BEGIN {exit !(a > b)}'; then
+A_DROP_MAX="$(metric_count xtcp_netns_dropped_total 'reason="max_netns"' || true)"
+if num_cmp "$A_DROP_MAX" -gt "$B_DROP_MAX"; then
   ok "the max_netns cap engages ($B_DROP_MAX → $A_DROP_MAX) — past 4096 the candidates wait for a freed slot"
 else
   not_ok "no max_netns drops at $RT_FLOOD namespaces ($B_DROP_MAX → $A_DROP_MAX) — the cap did not engage"
 fi
 
 for dir in /run/netns /run/docker/netns; do
-  g="$(mval "function=\"checkNetnsPropagation\",type=\"$dir\",variable=\"private\"")"
-  if [ "${g:-0}" = "0" ]; then
+  # Set only for the dirs the daemon watches: absent from a good scrape is 0;
+  # a failed scrape is empty and fails.
+  g="$(metric_count xtcp_gauges 'function="checkNetnsPropagation"' "type=\"$dir\"" 'variable="private"' || true)"
+  if num_cmp "$g" -eq 0; then
     ok "the propagation gauge stays correct under the flood ($dir private=0 — rslave, entries propagate in)"
   else
     not_ok "$dir private gauge=$g under the flood — the regression guard misfired"
@@ -264,23 +269,23 @@ else
   not_ok "victim coverage lagged to ${A_LAG}s under the flood — the bound/priority finding fires"
 fi
 
-A_P99="$(qval 'function="discoverNamespaces"' '0.99')"
-if awk -v a="${A_P99:-99}" -v b=1.0 'BEGIN {exit !(a < b)}'; then
+A_P99="$(scan_p99)"
+if num_cmp "$A_P99" -lt 1.0; then
   ok "the scan stays cheap under the flood (p99 ${A_P99}s < 1.0s)"
 else
   not_ok "scan p99 ${A_P99}s under the flood — the walk stretched past the bound"
 fi
 
-A_CAPS="$(mval 'xtcp_reconcile_incomplete_total{reason="scan_cap"}')"
-A_TMO="$(mval 'xtcp_reconcile_incomplete_total{reason="timeout"}')"
-if [ "$A_CAPS" = "$B_CAPS" ] && [ "$A_TMO" = "$B_TMO" ]; then
+A_CAPS="$(metric_count xtcp_reconcile_incomplete_total 'reason="scan_cap"' || true)"
+A_TMO="$(metric_count xtcp_reconcile_incomplete_total 'reason="timeout"' || true)"
+if num_cmp "$A_CAPS" -eq "$B_CAPS" && num_cmp "$A_TMO" -eq "$B_TMO"; then
   ok "no reconcile incompletes under the flood (scan_cap $B_CAPS→$A_CAPS, timeout $B_TMO→$A_TMO)"
 else
   not_ok "reconcile went incomplete under the flood (scan_cap $B_CAPS→$A_CAPS, timeout $B_TMO→$A_TMO)"
 fi
 
-A_PT="$(mval 'PollTimeout')"
-if [ "$A_PT" = "$B_PT" ]; then
+A_PT="$(metric_count xtcp_counts 'function="Poller"' 'variable="PollTimeout"' || true)"
+if num_cmp "$A_PT" -eq "$B_PT"; then
   ok "the 1s poll timeout valve never fires (PollTimeout $B_PT → $A_PT — the dumps stay under budget)"
 else
   not_ok "PollTimeout fired under the flood ($B_PT → $A_PT) — per-poll dumps outlasted the 1s budget"
@@ -310,10 +315,10 @@ else
   not_ok "coverage still lagged after the drain (${R_LAG}s)"
 fi
 
-A2_DROP_MAX="$(mval 'xtcp_netns_dropped_total{reason="max_netns"}')"
+A2_DROP_MAX="$(metric_count xtcp_netns_dropped_total 'reason="max_netns"' || true)"
 sleep 15
-A3_DROP_MAX="$(mval 'xtcp_netns_dropped_total{reason="max_netns"}')"
-if [ "$A3_DROP_MAX" = "$A2_DROP_MAX" ]; then
+A3_DROP_MAX="$(metric_count xtcp_netns_dropped_total 'reason="max_netns"' || true)"
+if num_cmp "$A3_DROP_MAX" -eq "$A2_DROP_MAX"; then
   ok "the dropped counter stops growing after the drain ($A2_DROP_MAX → $A3_DROP_MAX — the queue is empty)"
 else
   not_ok "max_netns drops keep growing after the drain ($A2_DROP_MAX → $A3_DROP_MAX)"

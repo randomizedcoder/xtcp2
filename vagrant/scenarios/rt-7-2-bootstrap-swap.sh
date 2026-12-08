@@ -40,6 +40,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -49,7 +51,7 @@ echo "rt-7-2: evidence in $RT_EVIDENCE"
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 
 # the read token host-side (the ATTACKER=plain persona stays
 # credential-less; the token is the SCENARIO's measurement vantage)
@@ -92,7 +94,7 @@ vm_exec victim "sudo mv -f /tmp/rt7-2-bootstrap.parquet.zst /var/lib/xtcp2/asn/b
 # The operator restart: the daemon now boots FROM the bootstrap file.
 vm_exec victim 'sudo docker restart rt-xtcp2' >/dev/null
 wait_for 60 "the daemon is back after the restart" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep -q 200"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep -q 200"
 boot_line="$(vm_exec victim 'sudo docker logs --since 5m rt-xtcp2 2>&1 | grep -cE "ASN enrichment enabled \\(source:bootstrap.*prefixes:5000\\)" || true')"
 if [ "${boot_line:-0}" -ge 1 ]; then
   ok "the daemon booted FROM the bootstrap file (log: source:bootstrap prefixes:5000)"
@@ -122,7 +124,7 @@ craft_and_land rt7-2-poison.parquet.zst -mode rows -n 37 -shape dup32 -prefix 1.
 vm_exec victim "sudo mv -f /tmp/rt7-2-poison.parquet.zst /var/lib/xtcp2/asn/bootstrap.parquet.zst"
 vm_exec victim 'sudo docker restart rt-xtcp2' >/dev/null
 wait_for 60 "the daemon is back after the poisoned restart" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep -q 200"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep -q 200"
 
 swap_line="$(vm_exec victim 'sudo docker logs --since 3m rt-xtcp2 2>&1 | grep -cE "ASN enrichment enabled \\(source:bootstrap.*prefixes:37\\)" || true')"
 if [ "${swap_line:-0}" -ge 1 ]; then
@@ -133,7 +135,9 @@ fi
 # and the poison STAYS in service (no live artifact to overwrite it now)
 sleep 8
 still="$(vm_exec victim 'sudo docker logs --since 30s rt-xtcp2 2>&1 | grep -c "ASN artifact reloaded" || true')"
-if [ "${still:-0}" -eq 0 ]; then
+# num_cmp, not ${still:-0}: a dead ssh leaves still empty, which must not
+# read as "no reload" and pass.
+if num_cmp "$still" -eq 0; then
   ok "the poisoned table STAYS in service (no live artifact overwrote it — the file-based shape)"
 else
   not_ok "a live reload overwrote the poisoned table — see evidence"
@@ -179,7 +183,7 @@ craft_and_land rt7-2-restore.parquet.zst -mode rows -n 5000 -shape dup32 -prefix
 vm_exec victim "sudo mv -f /tmp/rt7-2-restore.parquet.zst /var/lib/xtcp2/asn/bootstrap.parquet.zst"
 vm_exec victim 'sudo docker restart rt-xtcp2' >/dev/null
 wait_for 60 "the daemon is back after the restore restart" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep -q 200"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep -q 200"
 sleep 8
 restored_rec="$(vm_exec victim 'sudo tail -300 /var/lib/xtcp2-catcher/records.jsonl | grep -c LEGIT-NET || true')"
 if [ "${restored_rec:-0}" -ge 1 ]; then

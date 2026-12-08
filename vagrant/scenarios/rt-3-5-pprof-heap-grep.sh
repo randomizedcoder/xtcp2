@@ -49,7 +49,7 @@ echo "rt-3-5: evidence in $RT_EVIDENCE"
 
 xtcp2_deploy victim
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 
 xtcp2_victim_read_token
@@ -74,7 +74,7 @@ vm_exec victim 'sudo docker run -d --name rt3-5 --network host \
   -dest "tcp:127.0.0.1:9999" -marshal jsonl -frequency 2s -timeout 1s \
   -hostname rt-victim' >/dev/null
 wait_for 60 "the inspection daemon answers on 9089" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9089/debug/pprof/ | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9089/debug/pprof/ | grep -qE '^(200|401|403)\$'"
 
 cleanup() { vm_exec victim 'sudo docker rm -f rt3-5 >/dev/null 2>&1' || true; }
 trap 'cleanup || true' EXIT

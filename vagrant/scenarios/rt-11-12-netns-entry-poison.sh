@@ -46,6 +46,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -55,13 +57,16 @@ echo "rt-11-12: evidence in $RT_EVIDENCE (entry-file poisoning on an rw,shared t
 
 # --- helpers -----------------------------------------------------------------------
 
-# tmval: one TWIN metrics series' value (absent = 0). The twin's
-# prometheus listener is auth=disabled on loopback :9312. Every pipeline
-# in a $() assignment is || true-guarded (the rt-5-6/rt-5-7 lesson).
-tmval() { # tmval <series substring>
-  local v
-  v="$(vm_exec victim "curl -s --max-time 15 http://127.0.0.1:9312/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk 'NR==1 {print \$1}'" || true)"
-  echo "${v:-0}"
+# The TWIN's exposition (auth=disabled on loopback :9312), read through
+# lib/metrics.sh. The openAndSetNSWithRetries error counters are labelled
+# children that appear on their first increment, so tsetns_err reads an
+# absent one as 0 — but a failed scrape stays EMPTY and every decision on it
+# is a num_cmp that fails closed (a failed before AND after read used to
+# compare 0 against 0).
+metrics_target vm_exec 9312 "" 15
+
+tsetns_err() { # tsetns_err <variable> — openAndSetNSWithRetries error count, or empty
+  metric_count xtcp_counts 'function="openAndSetNSWithRetries"' 'type="error"' "variable=\"$1\"" || true
 }
 
 # twin_records_named: count of the twin's catcher records naming the
@@ -91,8 +96,7 @@ twin_lines_gt() { # per-poll wait_for predicate
 }
 
 setns_ge() { # setns_ge <baseline> — twin's Setns errors grew past baseline
-  awk -v a="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="Setns"')" \
-      -v b="$1" 'BEGIN {exit !(a >= b + 1)}'
+  num_cmp "$(tsetns_err Setns)" -gt "$1"
 }
 
 twin_port_records() { # tenant-named records carrying the LISTENER's port —
@@ -123,7 +127,7 @@ trap cleanup EXIT
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 
 # The twin: same image, same caps, ONLY the netns mounts differ — rw,shared
@@ -142,7 +146,7 @@ vm_exec victim "sudo docker run -d --name rt-11-12-rw \
   -linkMonitorBaselineFile /var/lib/xtcp2/lm-baseline-rt1112.json \
   -dest tcp:127.0.0.1:9996 -marshal jsonl -frequency 2s -timeout 1s -hostname rt-11-12-rw" >/dev/null
 wait_for 60 "the rw,shared twin answers" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9312/metrics | grep -q 200"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9312/metrics | grep -q 200"
 
 # =============================================================================
 # the victim namespace + the pre-poison baseline
@@ -163,9 +167,9 @@ else
   finish rt-11-12 NA
 fi
 
-B_SETNS="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="Setns"')"
-B_OPEN="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="open"')"
-B_AFTER="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="SetnsAfterRetries"')"
+B_SETNS="$(tsetns_err Setns)"
+B_OPEN="$(tsetns_err open)"
+B_AFTER="$(tsetns_err SetnsAfterRetries)"
 TL0="$(twin_lines)"
 
 # =============================================================================
@@ -215,11 +219,11 @@ fi
 # before SetnsAfterRetries fires.
 if quiet 90 setns_ge "$B_SETNS"; then
   ok "the setns failure is counted (openAndSetNSWithRetries Setns errors grow)"
-  A_SETNS="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="Setns"')"
-  A_AFTER="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="SetnsAfterRetries"')"
-  A_OPEN="$(tmval 'function="openAndSetNSWithRetries",type="error",variable="open"')"
+  A_SETNS="$(tsetns_err Setns)"
+  A_AFTER="$(tsetns_err SetnsAfterRetries)"
+  A_OPEN="$(tsetns_err open)"
   echo "rt-11-12: after poison: Setns $B_SETNS → $A_SETNS, SetnsAfterRetries $B_AFTER → $A_AFTER, open $B_OPEN → $A_OPEN (the dead-fd shape: the symlink opens, setns fails EINVAL)"
-  if awk -v a="$A_AFTER" -v b="$B_AFTER" 'BEGIN {exit !(a > b)}'; then
+  if num_cmp "$A_AFTER" -gt "$B_AFTER"; then
     ok "the retry-exhaustion signature fires (SetnsAfterRetries $B_AFTER → $A_AFTER — 10 EINVAL attempts then the give-up counter: an alertable signal, and the per-ns gauge gap is #371)"
   else
     not_ok "no SetnsAfterRetries ($B_AFTER → $A_AFTER) — the Setns growth came from elsewhere"
@@ -229,7 +233,7 @@ else
   # loss — the row's S2 direction. The observed shape IS the finding, so
   # the branch asserts it green and finishes CONFIRMED.
   ok "the setns failure is counted nowhere — the namespace was dropped with no counter (the row's S2 direction: records vanish silently)"
-  echo "rt-11-12: tenant-named $N0 → $(twin_records_named), Setns $B_SETNS → $(tmval 'function="openAndSetNSWithRetries",type="error",variable="Setns"')"
+  echo "rt-11-12: tenant-named $N0 → $(twin_records_named), Setns $B_SETNS → $(tsetns_err Setns)"
   finish rt-11-12 CONFIRMED
 fi
 

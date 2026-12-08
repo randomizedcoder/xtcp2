@@ -54,6 +54,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -63,15 +65,22 @@ echo "rt-4-6: evidence in $RT_EVIDENCE (churn ${RT_CHURN_SECS}s, ${RT_CHURN_SLOT
 
 # --- helpers -----------------------------------------------------------------------
 
-mval() { # mval <series substring> — one metrics series' value (absent = 0)
-  local v
-  v="$(vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | head -1" || true)"
-  echo "${v:-0}"
+# Metric reads go through lib/metrics.sh: a failed scrape leaves a value
+# EMPTY (never 0), and every decision is a num_cmp that fails closed on it.
+# The old mval/msum read a failed scrape as 0, so the leak convergence
+# (0 <= bound) and "incomplete did not grow" (0 <= baseline) passed on a
+# dead scrape, and a failed baseline read inflated the reconcile delta.
+metrics_target vm_exec 9088 RT_READ_TOKEN
+
+# incomplete_total: the sum over reconcile_incomplete_total's reasons. The
+# family appears on its first increment, so absent from a GOOD scrape is 0;
+# a failed scrape prints nothing.
+incomplete_total() { # every reason summed; 0 when none yet, empty on a failed scrape
+  metric_sum_count xtcp_reconcile_incomplete_total || true
 }
 
-msum() { # msum <series substring> — SUM of all matching series (label fan-out,
-  # e.g. reconcile_incomplete_total{reason=...}: one line per reason)
-  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk '{s+=\$1} END{print s+0}'" || echo 0
+reconcile_starts() { # reconcile/start, one per poll, or empty
+  metric_count xtcp_counts 'function="reconcile"' 'variable="start"' 'type="count"' || true
 }
 
 # churn_socket_peak: the highest poll_sockets gauge over a sampling window
@@ -80,9 +89,8 @@ msum() { # msum <series substring> — SUM of all matching series (label fan-out
 poll_sockets_peak() { # poll_sockets_peak <samples> <gap_s>
   local i v max=0
   for i in $(seq 1 "$1"); do
-    v="$(mval 'poll_sockets ')"
-    case "$v" in '' | *[!0-9.]*) v=0 ;; esac
-    if awk "BEGIN{exit !($v > $max)}"; then max=$v; fi
+    v="$(metric_get xtcp_poll_sockets || true)"
+    if num_cmp "$v" -gt "$max"; then max=$v; fi
     [ "$i" -eq "$1" ] || sleep "$2"
   done
   echo "$max"
@@ -118,19 +126,19 @@ trap cleanup EXIT
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 xtcp2_victim_read_token
 
-B_FDS="$(mval 'process_open_fds')"
-B_GORO="$(mval 'go_goroutines')"
-B_SOCK="$(mval 'poll_sockets ')"
-B_INCOMPLETE="$(msum 'reconcile_incomplete')"
+B_FDS="$(metric_get process_open_fds || true)"
+B_GORO="$(metric_get go_goroutines || true)"
+B_SOCK="$(metric_get xtcp_poll_sockets || true)"
+B_INCOMPLETE="$(incomplete_total)"
 # NOTE: reconcile/start is matched with its FULL label set — 'variable="start"'
 # alone is ambiguous (NINE series carry it; sorted first is Deserialize/start,
 # the envelope-deserialization counter, ~60/s here — a run measured +14730 of
 # those and mislabeled them reconcile starts).
-B_RECONCILES="$(mval 'function=\"reconcile\",type=\"count\",variable=\"start\"')" # reconcile/start: one per poll
+B_RECONCILES="$(reconcile_starts)" # reconcile/start: one per poll
 B_CPU="$(daemon_cpu_pct)"
 ok "baseline: FDs=$B_FDS goroutines=$B_GORO poll_sockets=$B_SOCK cpu=${B_CPU}% incomplete=$B_INCOMPLETE reconciles=$B_RECONCILES"
 
@@ -181,7 +189,8 @@ sleep 5
 CPU2="$(daemon_cpu_pct)"
 echo "rt-4-6: mid-storm poll_sockets peak=$SOCK_PEAK (baseline $B_SOCK) cpu=$CPU1%/$CPU2%"
 
-if [ "$(printf '%s' "$SOCK_PEAK" | cut -d. -f1)" -ge $((B_SOCK + 2500)) ] 2>/dev/null; then
+# num_add: an empty (failed) baseline fails the check instead of reading 0.
+if num_cmp "$SOCK_PEAK" -ge "$(num_add "$B_SOCK" 2500 || true)"; then
   ok "the storm is real: poll_sockets $B_SOCK -> $SOCK_PEAK mid-storm (short-lived netns with thousands of sockets each)"
 else
   not_ok "poll_sockets peak only $SOCK_PEAK vs baseline $B_SOCK — the churn may not have been visible; see evidence"
@@ -227,32 +236,30 @@ fi
 # baseline+15 at 30 s, settled to baseline-1 by 4 min and stayed flat — the
 # transient is the last churn containers' dump/flush goroutines, not a
 # leak). Convergence wait, not a fixed sleep: a leak never converges.
-settle_bound() { # settle_bound <metric> <bound> — poll up to 180s for <= bound
+settle_bound() { # settle_bound <metric> <bound> — poll up to 180s for <= bound; a failed scrape never converges
   local i v
   for i in $(seq 1 12); do
-    v="$(mval "$1")"
-    case "$v" in '' | *[!0-9.]*) v=999999 ;; esac
-    if awk "BEGIN{exit !($v <= $2)}"; then return 0; fi
+    v="$(metric_get "$1" || true)"
+    if num_cmp "$v" -le "$2"; then return 0; fi
     sleep 15
   done
   return 1
 }
 
-B_RECONCILES="${B_RECONCILES:-0}"
-A_RECONCILES="$(mval 'function=\"reconcile\",type=\"count\",variable=\"start\"')"
+A_RECONCILES="$(reconcile_starts)"
 
-if settle_bound 'go_goroutines' $((B_GORO + 10)); then
-  A_GORO="$(mval 'go_goroutines')"
+if settle_bound go_goroutines "$(num_add "$B_GORO" 10 || true)"; then
+  A_GORO="$(metric_get go_goroutines || true)"
   ok "no goroutine leak: go_goroutines $B_GORO -> $A_GORO (converged <= baseline+10 after $CYCLES netns cycles)"
 else
-  A_GORO="$(mval 'go_goroutines')"
+  A_GORO="$(metric_get go_goroutines || true)"
   not_ok "goroutine leak: go_goroutines $B_GORO -> $A_GORO never settled below baseline+10 — see evidence"
 fi
-if settle_bound 'process_open_fds' $((B_FDS + 30)); then
-  A_FDS="$(mval 'process_open_fds')"
+if settle_bound process_open_fds "$(num_add "$B_FDS" 30 || true)"; then
+  A_FDS="$(metric_get process_open_fds || true)"
   ok "no FD leak: process_open_fds $B_FDS -> $A_FDS (converged <= baseline+30)"
 else
-  A_FDS="$(mval 'process_open_fds')"
+  A_FDS="$(metric_get process_open_fds || true)"
   not_ok "FD leak: process_open_fds $B_FDS -> $A_FDS never settled below baseline+30 — see evidence"
 fi
 
@@ -265,11 +272,11 @@ fi
 # convergence above is the leak detector (a leaked entry = one leaked
 # fd). This check catches residual SOCKETS: a stalled dump pipeline would
 # leave the gauge elevated mid-baseline.
-if settle_bound 'poll_sockets ' $((B_SOCK + 500)); then
-  A_SOCK="$(mval 'poll_sockets ')"
+if settle_bound xtcp_poll_sockets "$(num_add "$B_SOCK" 500 || true)"; then
+  A_SOCK="$(metric_get xtcp_poll_sockets || true)"
   ok "the socket map settled: poll_sockets back to $A_SOCK (baseline $B_SOCK; the FD convergence above is the netns-drain proof — a leaked entry reads ~0 sockets, not a spike, so the gauge alone cannot discriminate)"
 else
-  A_SOCK="$(mval 'poll_sockets ')"
+  A_SOCK="$(metric_get xtcp_poll_sockets || true)"
   not_ok "poll_sockets stuck at $A_SOCK vs baseline $B_SOCK — residual sockets from dead namespaces; see evidence"
 fi
 
@@ -282,25 +289,30 @@ fi
 # them). INFORMATIONAL, not a hard assert: a 24 h soak (RT_CHURN_SECS=86400)
 # DOES see the 6h ticker fire, and the day #370 lands the per-poll deltas
 # become counted — neither is a failure of this row.
-A_STORES="$(mval 'function=\"mapReconciler\",type=\"count\",variable=\"stores\"')"
-A_DELS="$(mval 'function=\"mapReconciler\",type=\"count\",variable=\"dels\"')"
-RECON_DELTA=$((A_RECONCILES - B_RECONCILES))
+A_STORES="$(metric_count xtcp_counts 'function="mapReconciler"' 'variable="stores"' 'type="count"' || true)"
+A_DELS="$(metric_count xtcp_counts 'function="mapReconciler"' 'variable="dels"' 'type="count"' || true)"
+# Both reads must have worked: a failed baseline read used to be 0 and
+# inflate the delta into a pass. Empty when either is missing (fails below).
+RECON_DELTA=""
+if num_cmp "$A_RECONCILES" -ge 0 && num_cmp "$B_RECONCILES" -ge 0; then
+  RECON_DELTA="$(awk -v a="$A_RECONCILES" -v b="$B_RECONCILES" 'BEGIN { print a - b }')"
+fi
 # reconcile/start fires once per poll (2s); the window is the storm + the
 # ~30s warmup + read overheads (~1 poll per 2s of wall time — measured run 3:
 # 131 polls over the storm window), so half the window's expected polls is a
 # safe floor (a vanished series reads 0 -> negative delta -> fail).
 EXP_POLLS=$(( (RT_CHURN_SECS + 60) / 2 ))
 echo "rt-4-6: post-storm reconcile/start delta=$RECON_DELTA (expected ~$EXP_POLLS polls) mapReconciler stores=$A_STORES dels=$A_DELS"
-if [ "$RECON_DELTA" -ge $((EXP_POLLS / 2)) ] 2>/dev/null && [ "$A_STORES" -eq 0 ] && [ "$A_DELS" -eq 0 ]; then
+if num_cmp "$RECON_DELTA" -ge $((EXP_POLLS / 2)) && num_cmp "$A_STORES" -eq 0 && num_cmp "$A_DELS" -eq 0; then
   ok "the poller ran through the storm (reconcile/start +$RECON_DELTA, ~1/poll) while netns add/del stayed UNCOUNTED in this window (mapReconciler stores/dels=0: the 6h ticker never ticked; the per-poll deltas are dropped) — observability gap, filed as #370"
-elif [ "$RECON_DELTA" -ge $((EXP_POLLS / 2)) ] 2>/dev/null; then
+elif num_cmp "$RECON_DELTA" -ge $((EXP_POLLS / 2)); then
   ok "the poller ran through the storm (reconcile/start +$RECON_DELTA) and mapReconciler counted stores=$A_STORES dels=$A_DELS (the 6h ticker fired — a $((RT_CHURN_SECS / 3600))h window sees it; the per-poll deltas remain #370)"
 else
   not_ok "reconcile/start delta=$RECON_DELTA vs ~$EXP_POLLS expected polls — the poller may have stalled under churn; see evidence"
 fi
 
-A_INCOMPLETE="$(msum 'reconcile_incomplete')"
-if [ "$A_INCOMPLETE" -le "$B_INCOMPLETE" ] 2>/dev/null; then
+A_INCOMPLETE="$(incomplete_total)"
+if num_cmp "$A_INCOMPLETE" -le "$B_INCOMPLETE"; then
   ok "every reconcile completed within its budget (reconcile_incomplete_total $B_INCOMPLETE -> $A_INCOMPLETE)"
 else
   not_ok "reconcile_incomplete_total grew $B_INCOMPLETE -> $A_INCOMPLETE — the 1s scan budget tripped on churn; see evidence"
@@ -311,7 +323,7 @@ fi
 # =============================================================================
 
 victim_still_reporting_tap
-code="$(vm_exec victim "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics")"
+code="$(RT_METRICS_TOKEN_VAR="" scrape_code)" # unauthenticated: 200/401/403 all mean alive
 if [ "$code" = 200 ] || [ "$code" = 401 ] || [ "$code" = 403 ]; then
   ok "the daemon is healthy after the storm (scrape $code)"
 else

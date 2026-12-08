@@ -84,6 +84,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -93,31 +95,29 @@ echo "rt-11-7: evidence in $RT_EVIDENCE"
 
 xtcp2_deploy victim
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'" || true
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'" || true
 xtcp2_victim_read_token
 victim_still_reporting_tap
 
 # --- helpers --------------------------------------------------------------------
 
-# mval <variable> [type]: a localityListener counter (or "" when absent —
-# counters with no hits have no series). Label order as emitted:
-# function, type, variable.
-mval() {
-  local v t
-  v="$1"
-  t="${2:-count}"
-  vm_exec victim "curl -s -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics" |
-    awk -v v="$v" -v t="$t" '
-      $1 ~ /^xtcp_counts\{/ &&
-      $0 ~ "function=\"localityListener\"" &&
-      $0 ~ "variable=\""v "\"" &&
-      $0 ~ "type=\""t "\"" {print $NF; exit} END{}' | head -1
+# Metric reads go through lib/metrics.sh, bounded at 15 s (the old reads
+# had no -m at all: a wedged daemon hung the scenario). scrape_code keeps its
+# 6 s at the call sites.
+metrics_target vm_exec 9088 RT_READ_TOKEN 15
+
+# ll_get <variable> [type]: a localityListener counter, EMPTY when absent
+# (counters with no hits have no series) or when the scrape failed — the
+# events check below needs absence to fail.
+ll_get() {
+  metric_get xtcp_counts 'function="localityListener"' "type=\"${2:-count}\"" "variable=\"$1\"" || true
 }
 
-scrape_code() {
-  local c
-  c="$(vm_exec victim "curl -s -m 6 -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics" || true)"
-  echo "${c:-000}"
+# ll_count <variable> [type]: the same counter with absence on a GOOD scrape
+# read as 0 (the snapshot series appear on their first increment); a failed
+# scrape is still empty, and the num_cmp checks fail closed on it.
+ll_count() {
+  metric_count xtcp_counts 'function="localityListener"' "type=\"${2:-count}\"" "variable=\"$1\"" || true
 }
 
 daemon_restarts() {
@@ -168,13 +168,12 @@ EXPECT_ROUTES=$(( (VETHS - 1) * ROUTES_PER_VETH + 3 )) # + metric extremes + mul
 # discovery, probe-verified; the counter is global, but on a settled deploy
 # the corpus container is the only new netns). The events delta below is
 # then attributed to a listener that provably exists — not assumed.
-SNAP0="$(mval snapshot start)"
-SNAP0="${SNAP0:-0}"
+SNAP0="$(ll_count snapshot start)"
 
 vm_exec victim "sudo docker rm -f rt-corpus" >/dev/null 2>&1 || true
 vm_exec victim "sudo docker run -d --name rt-corpus --cap-add NET_ADMIN ubuntu:24.04 sleep infinity" >/dev/null
 listener_started() {
-  [ "$(mval snapshot start)" -ge $((SNAP0 + 1)) ]
+  num_cmp "$(ll_count snapshot start)" -gt "$SNAP0"
 }
 wait_for 60 "the corpus namespace's locality listener started (snapshot start $SNAP0 -> +1)" listener_started || true
 
@@ -250,7 +249,7 @@ vm_exec_root victim "echo '$CORPUS_B64' | base64 -d > /tmp/rt-corpus.sh && chmod
 vm_exec victim "sudo docker cp /tmp/rt-corpus.sh rt-corpus:/tmp/corpus.sh" >/dev/null
 
 CATCHER_BEFORE_BUILD="$(catcher_lines)"
-C0="$(mval events)"
+C0="$(ll_get events)"
 # Run the build ONCE — a wait_for retry loop would delete and rebuild the
 # whole corpus (each retry re-fires every event, inflating the events
 # delta). Failure lands in corpus_forensics with the state preserved.
@@ -308,7 +307,7 @@ if [ "$RESTARTS" -eq 0 ]; then
 else
   not_ok "the daemon restarted $RESTARTS times — S1 finding; evidence saved, corpus left for reproduction"
 fi
-code="$(scrape_code)"
+code="$(RT_METRICS_TIMEOUT=6 scrape_code)"
 if [ "$code" = 200 ]; then
   ok "the API answers after the corpus (scrape 200)"
 else
@@ -317,15 +316,15 @@ fi
 
 # --- the corpus was exercised (the proof the parsers ran) --------------------------
 
-C1="$(mval events)"
+C1="$(ll_get events)"
 if [ -n "$C0" ] && [ -n "$C1" ]; then
-  DELTA=$((C1 - C0))
+  DELTA="$(num_sub "$C1" "$C0" || true)" # not $(( )): a counter >= 1e6 prints in exponent form
   # Attribution limits (in-scenario, stated): the counter is GLOBAL across
   # listeners, but C0 is read with the corpus listener provably started and
   # immediately before the ONE build (no retries), and the corpus fires ~2000
   # events in its own netns — the background (docker0 neighbor churn) is
   # ~1 event/min. The floor of 400 leaves room for that noise.
-  if [ "$DELTA" -ge 400 ]; then
+  if num_cmp "$DELTA" -ge 400; then
     ok "the listener parsed the corpus live: localityListener events $C0 -> $C1 (+$DELTA) through the single build"
   else
     not_ok "localityListener events delta only +$DELTA — the corpus may not have been parsed; see evidence"
@@ -341,21 +340,18 @@ fi
 # own. The scenario makes one change after the quiet window; that single
 # event re-parses the whole 2000-entry corpus through the dump path.
 sleep 65 # >= localityRefreshInterval (60s) of quiet
-P0="$(mval snapshot periodic)"
-P0="${P0:-0}" # the series is absent until the first periodic (absence = 0)
+P0="$(ll_count snapshot periodic)" # absent until the first periodic (absence on a good scrape = 0)
 # The forced event must be a ROUTE one: localityGroups subscribes links/
 # addresses/routes — a neigh replace is invisible to the listener (probe:
 # events flat at a neigh event; +1/+1 periodic/rebuilds at a route one).
 vm_exec victim "sudo docker exec rt-corpus ip route replace 10.204.0.1/32 dev a23456789012345 metric 4294967295" >/dev/null
 snapshots_grew() {
-  P1="$(mval snapshot periodic)"
-  P1="${P1:-0}"
-  [ "$P1" -gt "$P0" ]
+  P1="$(ll_count snapshot periodic)"
+  num_cmp "$P1" -gt "$P0"
 }
 wait_for 90 "a periodic snapshot re-dumped the full corpus (one live ROUTE event after the 60s quiet window)" snapshots_grew || true
-P1="$(mval snapshot periodic)"
-P1="${P1:-0}"
-if [ "$P1" -gt "$P0" ]; then
+P1="$(ll_count snapshot periodic)"
+if num_cmp "$P1" -gt "$P0"; then
   ok "a periodic snapshot ran over the corpus (snapshot periodic $P0 -> $P1 — one live route event re-parsed the full corpus through the dump path)"
 else
   not_ok "no periodic snapshot after the forced event (periodic $P0 -> $P1) — the full-corpus re-dump did not run; see evidence"
@@ -381,7 +377,7 @@ else
   vm_exec victim "sudo docker rm -f rt-corpus" >/dev/null 2>&1 || true
 fi
 victim_still_reporting_tap
-code="$(scrape_code)"
+code="$(RT_METRICS_TIMEOUT=6 scrape_code)"
 if [ "$code" = 200 ]; then
   ok "the daemon is healthy after teardown (scrape 200)"
 else

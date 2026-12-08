@@ -66,6 +66,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
+# shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
 
 xtcp2_matrix_defaults
@@ -76,38 +78,20 @@ echo "rt-11-13: evidence in $RT_EVIDENCE (the RT-6 attacks from a Docker-topolog
 
 # --- helpers -----------------------------------------------------------------------
 
-# mval <series substring> — one metric value from the twin's loopback
-# exposition (auth=disabled, so no token; the twins never share the row
-# daemon's 9088). Every pipeline in a $() is || true-guarded (the rt-5-6
-# lesson) and defaults to 0 through ${v:-0} — never `|| echo 0` on a curl -w
-# (the double-print lesson).
-mval() {
-  local v
-  v="$(vm_exec_root victim "curl -s --max-time 15 http://127.0.0.1:9317/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk 'NR==1 {print \$1}'" || true)"
-  echo "${v:-0}"
-}
-
-# metrics_sample <series substring> — the GUARDED read (the review's
-# missing-vs-zero fix): the scrape must answer 200 AND the series must be
-# present, else return 1 and print nothing. mval's ${v:-0} default turns a
-# timeout/empty scrape into a permanent 0 — a MISSING delta would pass the
-# LATENT check as ≈0, and an empty exposition would pass the
-# listener-absence check. Use mval only where 0 is the safe answer (an = 1
-# check fails on 0); every "this metric is (about) zero / absent" assert
-# goes through this guard instead.
-metrics_sample() {
-  local c v
-  c="$(metrics_code)"
-  [ "$c" = "200" ] || return 1
-  v="$(vm_exec_root victim "curl -s --max-time 15 http://127.0.0.1:9317/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk 'NR==1 {print \$1}'" || true)"
-  [ -n "$v" ] || return 1
-  echo "$v"
-}
+# The twin's loopback exposition (auth=disabled, so no token; the twins
+# never share the row daemon's 9088), read through lib/metrics.sh: a missing
+# sample or a failed scrape is never a 0 (the review's missing-vs-zero fix).
+metrics_target vm_exec_root 9317 "" 15
 
 # delta_show — the delta for DISPLAY (value or 'sample missing'); never a
 # decision input.
 delta_show() {
-  metrics_sample 'go_link_monitor_up_links_delta' || echo 'sample missing'
+  metric_get go_link_monitor_up_links_delta || echo 'sample missing'
+}
+
+# up_show — the monitor's up gauge for DISPLAY.
+up_show() {
+  metric_get xtcp_gauges 'function="linkMonitor"' 'variable="up"' || echo 'sample missing'
 }
 
 twin_status() { # twin_status <name>
@@ -145,31 +129,25 @@ path_is() { # path_is <owner> — per-poll quiet/wait_for predicate
   [ "$(path_owner)" = "$1" ]
 }
 
-metrics_code() { # the twin's loopback /metrics HTTP code
-  local c
-  c="$(vm_exec_root victim "curl -s --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:9317/metrics" || true)"
-  echo "${c:-000}"
-}
-
 metrics_is_200() { # per-poll predicate
-  [ "$(metrics_code)" = "200" ]
+  [ "$(scrape_code)" = "200" ]
 }
 
 # twin_baseline_ready / twin_delta_small — per-poll predicates.
-twin_baseline_ready() {
-  [ "$(mval 'go_link_monitor_baseline_ready')" = "1" ]
+twin_baseline_ready() { # 0 (missing or failed) fails the "= 1" check
+  [ "$(metric_or_zero go_link_monitor_baseline_ready)" = "1" ]
 }
 
-delta_abs_lt() { # delta_abs_lt <bound> — |up_links_delta| < bound, the sample PRESENT
+delta_abs_lt() { # delta_abs_lt <bound> — |up_links_delta| <= bound, the sample PRESENT
   local d
-  d="$(metrics_sample 'go_link_monitor_up_links_delta')" || return 1
-  awk -v v="$d" -v b="$1" 'BEGIN { exit !(v <= b && v >= -b) }'
+  d="$(metric_get go_link_monitor_up_links_delta)" || return 1
+  num_cmp "$d" -ge "-$1" && num_cmp "$d" -le "$1"
 }
 
 delta_lt() { # delta_lt <bound> — up_links_delta < bound, the sample PRESENT
   local d
-  d="$(metrics_sample 'go_link_monitor_up_links_delta')" || return 1
-  awk -v v="$d" -v b="$1" 'BEGIN { exit !(v < b) }'
+  d="$(metric_get go_link_monitor_up_links_delta)" || return 1
+  num_cmp "$d" -lt "$1"
 }
 
 cleanup() {
@@ -200,7 +178,7 @@ trap cleanup EXIT
 
 xtcp2_deploy victim
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 
 # =============================================================================
@@ -270,7 +248,7 @@ else
 fi
 
 if quiet 150 twin_baseline_ready; then
-  ok "the twin learned and saved its own baseline (baseline_ready=1, monitor up=$(mval 'function=\"linkMonitor\",type=\"gauge\",variable=\"up\"'))"
+  ok "the twin learned and saved its own baseline (baseline_ready=1, monitor up=$(up_show))"
 else
   not_ok "the twin's baseline never became ready (150 s)"
 fi
@@ -309,10 +287,10 @@ else
   not_ok "the neighbor's fake did not take the path ($(path_owner))"
 fi
 
-if [ "$(twin_status rt-1113-victim)" = "running" ] && [ "$(metrics_code)" = "200" ]; then
+if [ "$(twin_status rt-1113-victim)" = "running" ] && [ "$(scrape_code)" = "200" ]; then
   ok "the twin is still running and /metrics still 200 — the theft is silent for the daemon"
 else
-  not_ok "the twin is gone or dark ($(twin_status rt-1113-victim), metrics $(metrics_code)) — a different failure than the theft"
+  not_ok "the twin is gone or dark ($(twin_status rt-1113-victim), metrics $(scrape_code)) — a different failure than the theft"
 fi
 
 THEFT_C0="$(twin_catcher_lines "$RT1113_TWIN_CATCHER")"
@@ -322,12 +300,16 @@ else
   not_ok "the twin's records stopped at the theft — the theft is not silent"
 fi
 
-LISTENER_SAMPLE="$(metrics_sample 'go_link_monitor_baseline_ready' || true)"
-LISTENER_SERIES="$(vm_exec_root victim "curl -s --max-time 15 http://127.0.0.1:9317/metrics | grep -c 'function=.listener'" || true)"
-if [ -n "$LISTENER_SAMPLE" ] && [ "${LISTENER_SERIES:-1}" = "0" ]; then
+# ONE scrape answers both questions: is the exposition real (baseline_ready
+# present), and does it hold a function="listener" series? Two scrapes let a
+# failed second one count 0 listener lines and pass.
+LISTENER_BODY="$(metrics_fetch || true)"
+LISTENER_SAMPLE="$(prom_value go_link_monitor_baseline_ready <<<"$LISTENER_BODY" || true)"
+LISTENER_SERIES="$(grep -v '^#' <<<"$LISTENER_BODY" | grep -c 'function="listener"' || true)"
+if [ -n "$LISTENER_SAMPLE" ] && [ "$LISTENER_SERIES" = "0" ]; then
   ok "no function=\"listener\" series exists in the twin's exposition (baseline_ready=$LISTENER_SAMPLE proves the scrape is real) — there is no daemon-side counter for a stolen socket path, the external probe is the only detector"
 else
-  not_ok "the listener-absence check is VACUOUS (metrics $(metrics_code), the expected baseline_ready sample ${LISTENER_SAMPLE:-missing}, $LISTENER_SERIES listener lines) — a failed scrape reads 0 through the default; require a real scrape before re-asserting"
+  not_ok "the listener-absence check is VACUOUS or failed (metrics $(scrape_code), the expected baseline_ready sample ${LISTENER_SAMPLE:-missing}, $LISTENER_SERIES listener lines) — require one real scrape before re-asserting"
 fi
 
 # =============================================================================
@@ -350,7 +332,7 @@ else
 fi
 
 sleep 12 # 6 poll cycles with the poison in place — the latent check
-if delta_abs_lt 10 && [ "$(mval 'go_link_monitor_baseline_ready')" = "1" ]; then
+if delta_abs_lt 10 && twin_baseline_ready; then
   ok "LATENT: 12 s later the running twin's delta is still ≈0 ($(delta_show)) and ready=1 — the baseline file is read at STARTUP only; the poison waits for the next restart"
 else
   not_ok "the running twin reacted to the poison (delta $(delta_show)) — or the delta sample vanished; either way not the one-shot-latent shape"
@@ -366,9 +348,9 @@ else
 fi
 
 if quiet 60 metrics_is_200 && quiet 150 twin_baseline_ready; then
-  ok "the twin is back: /metrics 200, monitor up=$(mval 'function=\"linkMonitor\",type=\"gauge\",variable=\"up\"'), baseline_ready=1 — the poison loaded as a HEALTHY baseline"
+  ok "the twin is back: /metrics 200, monitor up=$(up_show), baseline_ready=1 — the poison loaded as a HEALTHY baseline"
 else
-  not_ok "the restarted twin never settled (metrics $(metrics_code), ready $(metrics_sample 'go_link_monitor_baseline_ready' || echo missing))"
+  not_ok "the restarted twin never settled (metrics $(scrape_code), ready $(metric_get go_link_monitor_baseline_ready || echo missing))"
 fi
 
 echo "rt-11-13: post-restart up_links_delta = $(delta_show)"

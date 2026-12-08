@@ -44,6 +44,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -51,14 +53,28 @@ evidence_init
 
 echo "rt-4-7: evidence in $RT_EVIDENCE"
 
-mval() { # mval <series substring> — one xtcp_counts series' value
-  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+]+\$' | head -1" || echo 0
-}
+# Metric reads go through lib/metrics.sh. The token is read by NAME at every
+# call, so half 2's xtcp2_victim_read_token re-read needs nothing here. The
+# counters are labelled children that appear on their first increment:
+# metric_count reads an absent one as 0, a failed scrape stays EMPTY, and
+# every decision on a value is a num_cmp that fails closed on empty.
+metrics_target vm_exec 9088 RT_READ_TOKEN
 
-tcp_write_err() { mval 'function="destTCP",type="error",variable="Write"'; }
-tcp_dial_err() { mval 'function="destTCP",type="error",variable="Dial"'; }
-tcp_dropped() { mval 'xtcp_tcp_dropped_total{'; }
-tcp_reconnects() { mval 'function="destTCP",type="count",variable="Reconnect"'; }
+polls_issued() { metric_count xtcp_counts 'function="Poller"' 'variable="pollRequestCh"' || true; }
+tcp_write_err() { metric_count xtcp_counts 'function="destTCP"' 'type="error"' 'variable="Write"' || true; }
+tcp_dial_err() { metric_count xtcp_counts 'function="destTCP"' 'type="error"' 'variable="Dial"' || true; }
+tcp_reconnects() { metric_count xtcp_counts 'function="destTCP"' 'type="count"' 'variable="Reconnect"' || true; }
+s3_upload_err() { metric_count xtcp_counts 'function="destS3Parquet"' 'type="error"' 'variable="upload"' || true; }
+
+# dropped_sum <family>: the SUM over every reason of a dropped counter — the
+# old `xtcp_tcp_dropped_total{` / `s3_dropped_total` greps read only the
+# first reason line. No reason yet on a good scrape is 0; a failed scrape is
+# empty.
+dropped_sum() { # every reason summed; 0 when none yet, empty on a failed scrape
+  metric_sum_count "$1" || true
+}
+tcp_dropped() { dropped_sum xtcp_tcp_dropped_total; }
+s3_dropped() { dropped_sum xtcp_s3_dropped_total; }
 
 daemon_rss_kb() {
   vm_exec victim "sudo docker stats --no-stream --format '{{.MemUsage}}' rt-xtcp2" \
@@ -71,11 +87,11 @@ daemon_rss_kb() {
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 xtcp2_victim_read_token
 
-B_POLLS="$(mval 'pollRequestCh')"
+B_POLLS="$(polls_issued)"
 
 echo "rt-4-7: half 1 — killing the catcher"
 vm_exec_root victim "systemctl stop xtcp2-catcher"
@@ -91,7 +107,7 @@ DARK_DELTA=0
 H1_WERR="$(tcp_write_err)"
 H1_DERR="$(tcp_dial_err)"
 H1_DROP="$(tcp_dropped)"
-H1_POLLS="$(mval 'pollRequestCh')"
+H1_POLLS="$(polls_issued)"
 echo "rt-4-7: catcher down: delta=$DARK_DELTA Write/error=$H1_WERR Dial/error=$H1_DERR dropped=$H1_DROP polls=$B_POLLS->$H1_POLLS"
 
 if [ "$DARK_DELTA" -le 10 ]; then
@@ -99,12 +115,12 @@ if [ "$DARK_DELTA" -le 10 ]; then
 else
   not_ok "half 1: the catcher kept flowing with the sink down — see evidence"
 fi
-if [ "${H1_WERR:-0}" -ge 1 ] && [ "${H1_DERR:-0}" -ge 1 ] && [ "${H1_DROP:-0}" -ge 1 ]; then
+if num_cmp "$H1_WERR" -ge 1 && num_cmp "$H1_DERR" -ge 1 && num_cmp "$H1_DROP" -ge 1; then
   ok "half 1: the outage is VISIBLE and COUNTED (Write/error=$H1_WERR, Dial/error=$H1_DERR, xtcp_tcp_dropped_total=$H1_DROP — the worker's errors, not the poller's)"
 else
   not_ok "half 1: the outage counters did not light up (Write=$H1_WERR Dial=$H1_DERR drops=$H1_DROP) — see evidence"
 fi
-if [ "${H1_POLLS:-0}" -gt "${B_POLLS:-0}" ]; then
+if num_cmp "$H1_POLLS" -gt "$B_POLLS"; then
   ok "half 1: polling continues through the outage (polls $B_POLLS->$H1_POLLS — the fast error frees the poller; no rt-11-5-style freeze)"
 else
   not_ok "half 1: polls stopped with the sink down — see evidence"
@@ -137,7 +153,7 @@ export XTCP2_DEST=s3
 unset XTCP2_SINK_IP
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM (s3 row)" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 xtcp2_victim_read_token
 
 garage_objects() {
@@ -155,13 +171,13 @@ vm_exec victim "sudo docker stop rt-garage" >/dev/null
 sleep 45 # uploads retry with backoff, the queue evicts oldest-first
 
 RSS2_KB="$(daemon_rss_kb)"
-DROPPED="$(mval 's3_dropped_total')"
+DROPPED="$(s3_dropped)"
 echo "rt-4-7: garage down: s3_dropped_total=$DROPPED RSS=$((RSS1_KB / 1024))->$((RSS2_KB / 1024))MiB"
 
-upload_error_ge_1() { [ "$(mval 'destS3Parquet.*type="error",variable="upload"}')" -ge 1 ]; }
+upload_error_ge_1() { num_cmp "$(s3_upload_err)" -ge 1; }
 wait_for 150 "the upload retries exhaust and the error counter lights" upload_error_ge_1
-UPLOAD_ERR="$(mval 'destS3Parquet.*type="error",variable="upload"}')"
-DROPPED="$(mval 's3_dropped_total')"
+UPLOAD_ERR="$(s3_upload_err)"
+DROPPED="$(s3_dropped)"
 
 SLOPE_KB=$(( (RSS2_KB - RSS1_KB) / 45 ))
 if [ "$SLOPE_KB" -le 2048 ]; then
@@ -169,7 +185,7 @@ if [ "$SLOPE_KB" -le 2048 ]; then
 else
   not_ok "half 2: RSS climbing at ${SLOPE_KB}KiB/s with the sink down — see evidence"
 fi
-if [ "${UPLOAD_ERR:-0}" -gt 0 ] && [ "${DROPPED:-0}" -gt 0 ]; then
+if num_cmp "$UPLOAD_ERR" -gt 0 && num_cmp "$DROPPED" -gt 0; then
   ok "half 2: the outage is VISIBLE and COUNTED (destS3Parquet/upload/error=$UPLOAD_ERR, s3_dropped_total=$DROPPED — bounded loss, not silent)"
 else
   not_ok "half 2: upload errors=$UPLOAD_ERR evictions=$DROPPED with the sink down — see evidence"

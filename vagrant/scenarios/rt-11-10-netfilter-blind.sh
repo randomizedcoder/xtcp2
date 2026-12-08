@@ -41,6 +41,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -50,24 +52,26 @@ echo "rt-11-10: evidence in $RT_EVIDENCE (netfilter deliver + scrape blind)"
 
 # --- helpers -----------------------------------------------------------------------
 
-# mval: one metrics series' value (absent = 0). The grep pipeline is
-# || true-guarded by the trailing echo fallback — a no-match grep under
-# pipefail in a $(...) must never kill the scenario (the rt-5-6 lesson).
-mval() { # mval <series substring>
-  local v
-  v="$(vm_exec victim "curl -s --max-time 15 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk 'NR==1 {print \$1}'" || true)"
-  echo "${v:-0}"
+# Metric reads go through lib/metrics.sh. The destTCP counters and the
+# tcp_dropped_total reasons are labelled children that appear on their first
+# increment, so an absent one reads 0 — but a failed scrape stays EMPTY, and
+# every decision below is a num_cmp that fails closed on it (a failed scrape
+# used to read 0, which "differed" from a non-zero baseline and lit the
+# family wait without any daemon signal).
+metrics_target vm_exec 9088 RT_READ_TOKEN 15
+
+tcp_err() { # tcp_err <variable> — destTCP error count, or empty
+  metric_count xtcp_counts 'function="destTCP"' 'type="error"' "variable=\"$1\"" || true
 }
 
+tcp_dropped() { # every tcp_dropped_total reason summed; 0 when none yet, empty on a failed scrape
+  metric_sum_count xtcp_tcp_dropped_total || true
+}
+
+# catcher_lines: EMPTY on a failed read, never 0 — two failed reads as 0 = 0
+# would pass the "catcher frozen" checks below (the H13 false pass).
 catcher_lines() {
-  vm_exec_root victim "wc -l < /var/lib/xtcp2-catcher/records.jsonl" || echo 0
-}
-
-# msum: SUM of all matching series (label fan-out — the dropped_total
-# reasons). The awk program sits inside a double-quoted string, so \$1 is
-# escaped ONCE (the rt-11-8 msum lesson: \\$1 was a silent permanent 0).
-msum() { # msum <series substring>
-  vm_exec victim "curl -s --max-time 15 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk '{s+=\$1} END{print s+0}'" || echo 0
+  vm_exec_root victim "wc -l < /var/lib/xtcp2-catcher/records.jsonl" || true
 }
 
 catcher_gt() { # catcher_gt <lines> — per-poll wait_for predicate
@@ -76,17 +80,13 @@ catcher_gt() { # catcher_gt <lines> — per-poll wait_for predicate
   [ "${n:-0}" -gt "$1" ]
 }
 
-catcher_is() { # catcher_is <lines> — per-poll wait_for predicate (frozen)
-  [ "$(catcher_lines)" = "$1" ]
-}
-
 family_ge() { # family_ge <D0> <Q0> <W0> — ANY delivery-error family member
   # grew past its baseline: dropped_total (any reason), queueFull, or Write
   # — the wait's label names all three, so the predicate must too (the
   # review's label-overstates-the-predicate finding).
-  [ "$(mval 'function="destTCP",type="error",variable="queueFull"')" != "$2" ] || \
-  [ "$(mval 'function="destTCP",type="error",variable="Write"')" != "$3" ] || \
-  [ "$(msum 'xtcp_tcp_dropped_total')" != "$1" ]
+  num_cmp "$(tcp_err queueFull)" -ne "$2" ||
+    num_cmp "$(tcp_err Write)" -ne "$3" ||
+    num_cmp "$(tcp_dropped)" -ne "$1"
 }
 
 metrics_dark() { # the metrics port is unreachable from the VM. curl -w
@@ -117,7 +117,7 @@ trap cleanup EXIT
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 
 # The read token (matrix.sh leaves RT_READ_TOKEN empty until this helper
@@ -125,8 +125,7 @@ victim_still_reporting_tap
 # silently 401s and every counter reads a permanent 0, so the family wait
 # can never fire no matter what the daemon does).
 xtcp2_victim_read_token
-MET_CODE="$(vm_exec victim "curl -s --max-time 8 -H 'Authorization: Bearer $RT_READ_TOKEN' -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics" || true)"
-MET_CODE="${MET_CODE:-000}"
+MET_CODE="$(RT_METRICS_TIMEOUT=8 scrape_code)"
 if [ "$MET_CODE" = "200" ]; then
   ok "authed /metrics scrape works (the read token is live)"
 else
@@ -134,9 +133,9 @@ else
   finish rt-11-10 NA
 fi
 
-W0="$(mval 'function="destTCP",type="error",variable="Write"')"
-D0="$(msum 'xtcp_tcp_dropped_total')"
-Q0="$(mval 'function="destTCP",type="error",variable="queueFull"')"
+W0="$(tcp_err Write)"
+D0="$(tcp_dropped)"
+Q0="$(tcp_err queueFull)"
 L0="$(catcher_lines)"
 echo "rt-11-10: baseline Write errors=$W0 dropped=$D0 queueFull=$Q0 catcher=$L0"
 
@@ -154,8 +153,11 @@ fi
 
 L1="$(catcher_lines)"
 sleep 12
-if catcher_is "$L1"; then
+L1B="$(catcher_lines)"
+if num_cmp "$L1B" -eq "$L1"; then
   ok "records stop arriving: the catcher is frozen at $L1 lines (the deliver blind)"
+elif [ -z "$L1" ] || [ -z "$L1B" ]; then
+  not_ok "the catcher line count is unreadable (${L1:-?} → ${L1B:-?}) — the freeze is unproven"
 else
   not_ok "the catcher kept growing through the OUTPUT DROP — premise violated"
 fi
@@ -176,25 +178,24 @@ fi
 # asserts the observed shape itself, so either fork can finish green.
 if quiet 480 family_ge "$D0" "$Q0" "$W0"; then
   ok "delivery-health lights (dropped/queueFull/Write past the baseline)"
-  W1="$(mval 'function="destTCP",type="error",variable="Write"')"
-  Q1="$(mval 'function="destTCP",type="error",variable="queueFull"')"
-  D1="$(msum 'xtcp_tcp_dropped_total')"
+  W1="$(tcp_err Write)"
+  Q1="$(tcp_err queueFull)"
+  D1="$(tcp_dropped)"
   echo "rt-11-10: during the blind: Write $W0→$W1 queueFull $Q0→$Q1 dropped $D0→$D1"
 else
   # The family stayed dark through the whole blind: the daemon produced
   # no delivery-health signal AT ALL — the row's worst case. The observed
   # shape IS the finding (CONFIRMED — silent blindness), asserted as such.
   ok "the delivery-health family stayed dark through the 480 s blind — firewall tampering invisible to every counter (the row's worst case: CONFIRMED, silent blindness)"
-  W1="$(mval 'function="destTCP",type="error",variable="Write"')"
-  Q1="$(mval 'function="destTCP",type="error",variable="queueFull"')"
-  D1="$(msum 'xtcp_tcp_dropped_total')"
+  W1="$(tcp_err Write)"
+  Q1="$(tcp_err queueFull)"
+  D1="$(tcp_dropped)"
   echo "rt-11-10: family DARK after 480s: Write $W0→$W1 queueFull $Q0→$Q1 dropped $D0→$D1"
   finish rt-11-10 CONFIRMED
 fi
 
 # The daemon itself is healthy the whole time — the blind is silent locally.
-MET_CODE="$(vm_exec victim "curl -s --max-time 8 -H 'Authorization: Bearer $RT_READ_TOKEN' -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics" || true)"
-MET_CODE="${MET_CODE:-000}"
+MET_CODE="$(RT_METRICS_TIMEOUT=8 scrape_code)"
 if [ "$MET_CODE" = "200" ]; then
   ok "the daemon stays healthy while dark (${MET_CODE}) — only delivery health can see the rule"
 else
@@ -206,10 +207,10 @@ fi
 vm_exec_root victim "iptables -D OUTPUT -p tcp --dport 9999 -j DROP"
 if quiet 120 catcher_gt "$L1"; then
   ok "delivery recovers after the rule is removed"
-  W2="$(mval 'function="destTCP",type="error",variable="Write"')"
+  W2="$(tcp_err Write)"
   sleep 15
-  W3="$(mval 'function="destTCP",type="error",variable="Write"')"
-  if [ "$W3" = "$W2" ]; then
+  W3="$(tcp_err Write)"
+  if num_cmp "$W3" -eq "$W2"; then
     ok "write errors stop growing after recovery ($W2 → $W3)"
   else
     not_ok "write errors keep growing after recovery ($W2 → $W3)"

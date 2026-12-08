@@ -40,6 +40,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -49,8 +51,10 @@ echo "rt-11-9: evidence in $RT_EVIDENCE (docker.sock + hostPID kill)"
 
 # --- helpers -----------------------------------------------------------------------
 
+# catcher_lines: EMPTY on a failed read, never 0 — two failed reads as 0 = 0
+# would pass the "catcher frozen" checks below (the H13 false pass).
 catcher_lines() {
-  vm_exec_root victim "wc -l < /var/lib/xtcp2-catcher/records.jsonl" || echo 0
+  vm_exec_root victim "wc -l < /var/lib/xtcp2-catcher/records.jsonl" || true
 }
 
 daemon_status() { # docker State.Status, empty if inspect fails
@@ -84,7 +88,7 @@ trap cleanup EXIT
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 
 # =============================================================================
@@ -121,8 +125,10 @@ wait_for 60 "the daemon container reaches exited (docker stop via the socket, no
 LX="$(catcher_lines)"
 sleep 12
 L1="$(catcher_lines)"
-if [ "$L1" = "$LX" ]; then
+if num_cmp "$L1" -eq "$LX"; then
   ok "records stop: the catcher is frozen at $L1 lines (the full blind)"
+elif [ -z "$LX" ] || [ -z "$L1" ]; then
+  not_ok "the catcher line count is unreadable (${LX:-?} → ${L1:-?}) — the freeze is unproven"
 else
   not_ok "the catcher still grew ($LX → $L1) with the daemon dead — premise violated"
 fi
@@ -166,8 +172,10 @@ wait_for 60 "the daemon container dies of SIGKILL via hostPID" daemon_is exited
 LY="$(catcher_lines)"
 sleep 12
 L3="$(catcher_lines)"
-if [ "$L3" = "$LY" ]; then
+if num_cmp "$L3" -eq "$LY"; then
   ok "records stop again: the catcher is frozen at $L3 lines"
+elif [ -z "$LY" ] || [ -z "$L3" ]; then
+  not_ok "the catcher line count is unreadable (${LY:-?} → ${L3:-?}) — the freeze is unproven"
 else
   not_ok "the catcher still grew ($LY → $L3) after the SIGKILL"
 fi

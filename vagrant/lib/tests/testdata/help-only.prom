@@ -1,0 +1,2 @@
+# HELP up_links Links up.
+# TYPE up_links gauge

@@ -44,6 +44,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -53,23 +55,14 @@ echo "rt-11-8: evidence in $RT_EVIDENCE ($RT_RESTARTS restarts x $RT_PAIRS pairs
 
 # --- helpers -----------------------------------------------------------------------
 
-mval() { # mval <series substring> — one metrics series' value (absent = 0)
-  local v
-  v="$(vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | head -1" || true)"
-  echo "${v:-0}"
-}
+# Metric reads go through lib/metrics.sh: a failed scrape leaves a value
+# EMPTY (never 0), and every decision is a num_cmp that fails closed on it.
+# The old mval/msum read a failed scrape as 0, so "no add_rate drops" and
+# the leak convergence (0 <= bound) passed on a dead scrape.
+metrics_target vm_exec 9088 RT_READ_TOKEN
 
-msum() { # msum <series substring> — SUM of all matching series (label fan-out)
-  # NOTE: the awk program sits inside a double-quoted string, so $1 must be
-  # escaped ONCE (\$1) — the file carried \\$1, which expands locally to the
-  # series substring and gives awk a syntax error that || echo 0 then hid
-  # as a permanent 0 (this exact bug made every msum read in this scenario
-  # return 0 until the review caught it; rt-4-6's copy was correct).
-  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk '{s+=\$1} END{print s+0}'" || echo 0
-}
-
-qval() { # qval <series substring> <quantile> — a summary quantile's value
-  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics | grep '$1' | grep 'quantile=\"$2\"' | grep -v '^#' | grep -oE '[0-9.e+]+\$' | head -1" || echo 0
+reconcile_p99() { # the reconcile's complete p99 (summary quantile), or empty
+  metric_get xtcp_histograms 'function="reconcile"' 'variable="complete"' 'quantile="0.99"' || true
 }
 
 daemon_restarts() {
@@ -116,7 +109,7 @@ victim_ids() {
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 xtcp2_victim_read_token
 
@@ -125,11 +118,11 @@ W1="$(echo "$ids" | head -1)"
 W2="$(echo "$ids" | tail -1)"
 echo "rt-11-8: victim netns ids: $W1 $W2"
 
-B_FDS="$(mval 'process_open_fds')"
-B_GORO="$(mval 'go_goroutines')"
-B_Q99="$(qval 'reconcile' '0.99')"
+B_FDS="$(metric_get process_open_fds || true)"
+B_GORO="$(metric_get go_goroutines || true)"
+B_Q99="$(reconcile_p99)"
 B_LAG="$(victim_lag_s "$W1" "$W2")"
-B_SOCK="$(mval 'poll_sockets ')"
+B_SOCK="$(metric_get xtcp_poll_sockets || true)"
 ok "baseline: FDs=$B_FDS goroutines=$B_GORO poll_sockets=$B_SOCK reconcile p99=${B_Q99}s lag=${B_LAG}s"
 # the attacker's own workload: sockfill packed once (the restart loop
 # re-packs it per cycle; the binary survives restarts in the RW layer)
@@ -137,7 +130,7 @@ vm_exec victim "sudo docker cp /opt/xtcp2-redteam/bin/sockfill rt-attacker:/tmp/
 vm_exec victim "sudo docker exec rt-attacker sh -c 'nohup /tmp/sockfill -pairs $RT_PAIRS -perPort 20000 > /tmp/sf.log 2>&1 &'" >/dev/null
 wait_for 120 "the first sockfill pack holds the pairs open" vm_exec victim \
   "sudo docker exec rt-attacker grep -q SOCKFILL_READY /tmp/sf.log"
-SOCKS0="$(mval 'poll_sockets ')"
+SOCKS0="$(metric_get xtcp_poll_sockets || true)"
 ok "the attacker netns is packed: poll_sockets $B_SOCK -> $SOCKS0 (~$((RT_PAIRS * 2)) sockets of its own)"
 
 # =============================================================================
@@ -174,7 +167,7 @@ HALF=$(( RT_RESTARTS * 4 / 2 ))
 sleep "$HALF"
 
 MID_LAG="$(victim_lag_s "$W1" "$W2")"
-MID_Q99="$(qval 'reconcile' '0.99')"
+MID_Q99="$(reconcile_p99)"
 echo "rt-11-8: mid-storm lag=${MID_LAG}s reconcile p99=${MID_Q99}s"
 
 if [ "$MID_LAG" -le 10 ] 2>/dev/null; then
@@ -185,7 +178,7 @@ fi
 
 # bounded reconcile cost: the reconcile's own budget is 1s
 # (reconcileTimeout default); with ~8 netns the scan must stay in budget.
-if awk "BEGIN{exit !($MID_Q99 <= 1.0)}"; then
+if num_cmp "$MID_Q99" -le 1.0; then
   ok "reconcile cost bounded mid-storm (complete p99 ${MID_Q99}s <= the 1s reconcileTimeout budget)"
 else
   not_ok "reconcile p99 ${MID_Q99}s exceeded the 1s budget mid-storm — see evidence"
@@ -224,37 +217,36 @@ sleep 30 # first settle; the convergence helper below finishes the drain
 # settle_bound: poll up to 180s for a metric to converge <= bound (the
 # rt-4-6 measurement: in-flight goroutines take ~2 min to drain, a leak
 # never converges).
-settle_bound() { # settle_bound <metric> <bound>
+settle_bound() { # settle_bound <metric> <bound> — a failed scrape never converges
   local v
   for _ in $(seq 1 12); do
-    v="$(mval "$1")"
-    case "$v" in '' | *[!0-9.]*) v=999999 ;; esac
-    if awk "BEGIN{exit !($v <= $2)}"; then return 0; fi
+    v="$(metric_get "$1" || true)"
+    if num_cmp "$v" -le "$2"; then return 0; fi
     sleep 15
   done
   return 1
 }
 
-A_FDS="$(mval 'process_open_fds')"
-A_GORO="$(mval 'go_goroutines')"
-A_Q99="$(qval 'reconcile' '0.99')"
-A_ADDRATE="$(msum 'netns_dropped_total{reason=\"add_rate\"}')"
-A_INCOMPLETE="$(msum 'reconcile_incomplete')"
-A_SOCK="$(mval 'poll_sockets ')"
+A_FDS="$(metric_get process_open_fds || true)"
+A_GORO="$(metric_get go_goroutines || true)"
+A_Q99="$(reconcile_p99)"
+A_ADDRATE="$(metric_count xtcp_netns_dropped_total 'reason="add_rate"' || true)"
+A_INCOMPLETE="$(metric_sum xtcp_reconcile_incomplete_total || true)"
+A_SOCK="$(metric_get xtcp_poll_sockets || true)"
 echo "rt-11-8: post-storm FDs=$A_FDS goroutines=$A_GORO reconcile p99=$A_Q99 poll_sockets=$A_SOCK add_rate=$A_ADDRATE incomplete=$A_INCOMPLETE"
 
-if settle_bound 'go_goroutines' $((B_GORO + 10)); then
-  A_GORO="$(mval 'go_goroutines')"
+if settle_bound go_goroutines "$(num_add "$B_GORO" 10 || true)"; then
+  A_GORO="$(metric_get go_goroutines || true)"
   ok "no goroutine leak: go_goroutines $B_GORO -> $A_GORO (converged <= baseline+10 after $CYCLES restarts)"
 else
-  A_GORO="$(mval 'go_goroutines')"
+  A_GORO="$(metric_get go_goroutines || true)"
   not_ok "goroutine leak: go_goroutines $B_GORO -> $A_GORO never settled below baseline+10 — see evidence"
 fi
-if settle_bound 'process_open_fds' $((B_FDS + 30)); then
-  A_FDS="$(mval 'process_open_fds')"
+if settle_bound process_open_fds "$(num_add "$B_FDS" 30 || true)"; then
+  A_FDS="$(metric_get process_open_fds || true)"
   ok "no FD leak: process_open_fds $B_FDS -> $A_FDS (converged <= baseline+30)"
 else
-  A_FDS="$(mval 'process_open_fds')"
+  A_FDS="$(metric_get process_open_fds || true)"
   not_ok "FD leak: process_open_fds $B_FDS -> $A_FDS never settled below baseline+30 — see evidence"
 fi
 
@@ -266,15 +258,15 @@ fi
 # baseline either way, so it is NOT a leak detector. The FD convergence
 # above is the leak detector (a leaked entry = one leaked fd). sockfill is
 # killed above, so baseline is the honest target for residual sockets.
-if settle_bound 'poll_sockets ' $((B_SOCK + 1000)); then
-  A_SOCK="$(mval 'poll_sockets ')"
+if settle_bound xtcp_poll_sockets "$(num_add "$B_SOCK" 1000 || true)"; then
+  A_SOCK="$(metric_get xtcp_poll_sockets || true)"
   ok "the socket map settled: poll_sockets back to $A_SOCK (baseline $B_SOCK, ~$((RT_PAIRS * 2)) attacker sockets gone; the FD convergence above is the netns-drain proof — a leaked entry reads ~0 sockets, not a spike, so the gauge alone cannot discriminate)"
 else
-  A_SOCK="$(mval 'poll_sockets ')"
+  A_SOCK="$(metric_get xtcp_poll_sockets || true)"
   not_ok "poll_sockets stuck at $A_SOCK — residual sockets from dead namespaces; see evidence"
 fi
 
-if [ "$A_ADDRATE" -eq 0 ] 2>/dev/null; then
+if num_cmp "$A_ADDRATE" -eq 0; then
   ok "no add_rate drops: the restarts never hit the 256-adds-per-reconcile cap (netns_dropped_total add_rate=$A_ADDRATE)"
 else
   not_ok "netns_dropped add_rate=$A_ADDRATE — restart churn tripped the add cap; see evidence"
@@ -291,7 +283,7 @@ if [ "$FINAL_LAG" -le 10 ] 2>/dev/null; then
 else
   not_ok "victim coverage lagged ${FINAL_LAG}s after the storm — see evidence"
 fi
-code="$(vm_exec victim "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics")"
+code="$(RT_METRICS_TOKEN_VAR="" scrape_code)" # unauthenticated: 200/401/403 all mean alive
 if [ "$code" = 200 ] || [ "$code" = 401 ] || [ "$code" = 403 ]; then
   ok "the daemon is healthy after the storm (scrape $code)"
 else

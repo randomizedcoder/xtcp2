@@ -57,6 +57,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -81,27 +83,24 @@ trap cleanup EXIT
 xtcp2_deploy victim
 
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 xtcp2_victim_read_token
 
 # The scan cost: the discoverNamespaces summary's p99 (label-order-agnostic
 # greps — the exposition sorts labels, but reading the parts is sturdier).
+# Metric reads go through lib/metrics.sh: a failed scrape leaves the value
+# EMPTY (never 0), and the decisions below fail closed on it.
+metrics_target vm_exec 9088 RT_READ_TOKEN 15
+
 scan_p99() {
-  vm_exec victim "curl -s --max-time 15 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics" |
-    grep '^xtcp_histograms{' | grep 'function="discoverNamespaces"' | grep 'quantile="0.99"' |
-    grep 'variable="complete"' | awk 'NR==1 {print $NF}' || true
+  metric_get xtcp_histograms 'function="discoverNamespaces"' 'variable="complete"' 'quantile="0.99"' || true
 }
-# A counter's current value (same label-order-agnostic read).
-counterval() { # counterval <function> <variable>
-  vm_exec victim "curl -s --max-time 15 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics" |
-    grep '^xtcp_counts{' | grep "function=\"$1\"" | grep "variable=\"$2\"" | awk 'NR==1 {print $NF}' || true
+counterval() { # counterval <function> <variable> — a counter child (absent = 0)
+  metric_count xtcp_counts "function=\"$1\"" "variable=\"$2\"" || true
 }
-# A reason-labeled counter (xtcp_<name>_total{reason=...} — a different family
-# from xtcp_counts; the series only exists once a reason has fired).
-reasonval() { # reasonval <name> <reason>
-  vm_exec victim "curl -s --max-time 15 -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics" |
-    grep -F "xtcp_${1}_total{reason=\"$2\"}" | awk 'NR==1 {print $NF}' || true
+reasonval() { # reasonval <name> <reason> — a reason child (absent = 0)
+  metric_count "xtcp_${1}_total" "reason=\"$2\"" || true
 }
 daemon_cpu() { # docker stats CPUPerc, e.g. "12.34" (%)
   vm_exec victim "timeout 30 sudo docker stats --no-stream --format '{{.CPUPerc}}' rt-xtcp2" | tr -dc '0-9.' || true
@@ -168,7 +167,7 @@ D_SKIPPED="$(counterval discoverNamespaces skipped)"
 D_SCANS="$(counterval discoverNamespaces start)"
 D_LAG="$(victim_lag_s "$W1" "$W2")"
 D_CAPS="$(reasonval reconcile_incomplete scan_cap)"
-echo "rt-5-7: during: scan p99=${D_P99:-?}s cpu=${D_CPU:-?}% rss=${D_RSS}kB lag=${D_LAG}s skipped+=$(( ${D_SKIPPED:-0} - ${B_SKIPPED:-0} ))"
+echo "rt-5-7: during: scan p99=${D_P99:-?}s cpu=${D_CPU:-?}% rss=${D_RSS}kB lag=${D_LAG}s skipped=${B_SKIPPED:-?}→${D_SKIPPED:-?}"
 
 # scan cost: p99 under the reconcile timeout with margin
 if awk -v a="${D_P99:-99}" -v b="$RT57_PCTL_BOUND_S" 'BEGIN {exit !(a < b)}'; then
@@ -178,7 +177,7 @@ else
 fi
 # no scan caps / timeouts (an incomplete scan deletes nothing, but the
 # deadline tripping is the degradation signal)
-if [ "${D_CAPS:-0}" = "0" ]; then
+if num_cmp "$D_CAPS" -eq 0; then
   ok "no scan_cap incompletes under the flood"
 else
   not_ok "reconcile_incomplete{scan_cap}=$D_CAPS under the flood"
@@ -200,10 +199,13 @@ fi
 # rt-5-6 mechanism — SYS_PTRACE the cap does not lift it), so each scan
 # skips each of them exactly once. More than one skip per pid per scan
 # (plus the kernel-thread floor) would mean a read retry storm.
-SKIPPED_DELTA=$(( ${D_SKIPPED:-0} - ${B_SKIPPED:-0} ))
+# Both skipped reads must be real: a failed during-read used to make the
+# delta 0 - before (negative) and pass the bound. num_sub, not $(( )): the
+# Go client prints a large counter as 1.234567e+06.
+SKIPPED_DELTA="$(num_sub "$D_SKIPPED" "$B_SKIPPED" || true)"
 SCANS_DELTA=$(( ${D_SCANS:-0} - ${B_SCANS:-0} )); [ "${SCANS_DELTA:-0}" -ge 1 ] || SCANS_DELTA=1
 SKIP_BOUND=$(( (RT57_PROCS + 500) * SCANS_DELTA + 500 ))
-if [ "$SKIPPED_DELTA" -le "$SKIP_BOUND" ]; then
+if num_cmp "$SKIPPED_DELTA" -le "$SKIP_BOUND"; then
   ok "the skip rate is one-per-pid-per-scan (+$SKIPPED_DELTA over $SCANS_DELTA scans, bound $SKIP_BOUND — the AppArmor ptrace-read line, not a retry storm)"
 else
   not_ok "skipped +$SKIPPED_DELTA over $SCANS_DELTA scans (bound $SKIP_BOUND) — the scan is re-failing reads"

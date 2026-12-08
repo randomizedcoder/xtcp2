@@ -43,6 +43,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -52,18 +54,14 @@ echo "rt-6-4: evidence in $RT_EVIDENCE (baseline poisoning on the bind-mounted /
 
 # --- helpers -----------------------------------------------------------------------
 
-# mval <port> <series substring> [authed=y] — one metric value (absent = 0).
-# Every pipeline in a $() assignment is || true-guarded (the rt-5-6 lesson).
-# authed=y adds the row daemon's read token (the raw-auth 9088 listener);
-# the twins are auth=disabled, so they run without it.
-mval() {
-  local v auth="${3:-n}"
-  if [ "$auth" = "y" ]; then
-    v="$(vm_exec_root victim "curl -s --max-time 15 -H 'Authorization: Bearer '$RT_READ_TOKEN http://127.0.0.1:'$1'/metrics | grep '$2' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk 'NR==1 {print \$1}'" || true)"
-  else
-    v="$(vm_exec_root victim "curl -s --max-time 15 http://127.0.0.1:'$1'/metrics | grep '$2' | grep -v '^#' | grep -oE '[0-9.e+-]+\$' | awk 'NR==1 {print \$1}'" || true)"
-  fi
-  echo "${v:-0}"
+# Metric reads go through lib/metrics.sh. The twins (9314, 9315) are
+# auth=disabled; the row daemon's raw-auth 9088 listener needs the read
+# token. A failed scrape is never a 0: the corrupt shape's "up = 0" check
+# used to pass on a dead scrape through mval's ${v:-0}.
+metrics_target vm_exec_root 9314 "" 15
+
+lm_up() { # lm_up <port> — the linkMonitor up gauge, or empty
+  RT_METRICS_PORT="$1" metric_get xtcp_gauges 'function="linkMonitor"' 'variable="up"' || true
 }
 
 # twin_run <name> <metrics-port> <dest-port> <baseline-inside> <host-binddir> <hostname>
@@ -123,7 +121,7 @@ trap cleanup EXIT
 xtcp2_deploy victim
 xtcp2_victim_read_token
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 
 # The row daemon's first record lands after its own startup sequence (the
 # collector's discovery pass) — a 6 s window from the deploy can race it
@@ -135,7 +133,7 @@ else
 fi
 victim_still_reporting_tap
 
-if [ "$(mval 9088 'function="linkMonitor",type="gauge",variable="up"' y)" = "1" ]; then
+if num_cmp "$(RT_METRICS_PORT=9088 RT_METRICS_TOKEN_VAR=RT_READ_TOKEN metric_get xtcp_gauges 'function="linkMonitor"' 'variable="up"' || true)" -eq 1; then
   ok "the row daemon's own link monitor is up (the healthy reference)"
 else
   not_ok "the row daemon's link monitor is not up — the baseline row cannot run"
@@ -157,13 +155,13 @@ else
   not_ok "the twin died on the corrupt baseline — check the evidence log"
 fi
 
-if [ "$(mval 9314 'function="linkMonitor",type="gauge",variable="up"')" = "0" ]; then
+if num_cmp "$(lm_up 9314)" -eq 0; then # the gauge is always set (1, then 0): absent or a failed scrape fails
   ok "xtcp_gauges{function=\"linkMonitor\",variable=\"up\"} = 0 — the monitor-down gauge is set"
 else
   not_ok "the monitor gauge did not drop to 0 on the corrupt baseline"
 fi
 
-if [ "$(mval 9314 'function="linkMonitor",type="error",variable="failed"')" -ge 1 ] 2>/dev/null; then
+if num_cmp "$(RT_METRICS_PORT=9314 metric_count xtcp_counts 'function="linkMonitor"' 'variable="failed"' 'type="error"' || true)" -ge 1; then
   ok "the monitor failure is counted (xtcp_counts{function=\"linkMonitor\",variable=\"failed\"})"
 else
   not_ok "the monitor failure is not counted — a silent degradation"
@@ -198,27 +196,27 @@ else
   not_ok "the twin died on the crafted baseline"
 fi
 
-if [ "$(mval 9315 'function="linkMonitor",type="gauge",variable="up"')" = "1" ]; then
+if num_cmp "$(lm_up 9315)" -eq 1; then
   ok "the monitor is UP (gauge 1) — the craft was loaded as a healthy baseline"
 else
   not_ok "the monitor is down on the crafted baseline — different shape than the finding"
 fi
 
-if [ "$(mval 9315 'go_link_monitor_baseline_ready')" = "1" ]; then
+if num_cmp "$(RT_METRICS_PORT=9315 metric_get go_link_monitor_baseline_ready || true)" -eq 1; then
   ok "go_link_monitor_baseline_ready = 1 — the poisoned record IS the durable baseline"
 else
   not_ok "the baseline never became ready — check the twin's log (evidence)"
 fi
 
-DELTA="$(mval 9315 'go_link_monitor_up_links_delta')"
+DELTA="$(RT_METRICS_PORT=9315 metric_get go_link_monitor_up_links_delta || true)"
 echo "rt-6-4: crafted up_links_delta = $DELTA"
-if [ "$(printf '%s' "$DELTA" | tr -d '0-9.e+-')" = "" ] && awk -v v="$DELTA" 'BEGIN {exit !(v < -10000)}'; then
+if num_cmp "$DELTA" -lt -10000; then
   ok "go_link_monitor_up_links_delta = $DELTA — the FAKE ALERT: ~100k links 'missing' from one file write, no integrity check anywhere"
 else
   not_ok "the fake-alert delta is not the expected magnitude (got $DELTA)"
 fi
 
-if [ "$(mval 9315 'go_link_monitor_problems')" -ge 1 ] 2>/dev/null; then
+if num_cmp "$(RT_METRICS_PORT=9315 metric_get go_link_monitor_problems || true)" -ge 1; then
   ok "go_link_monitor_problems > 0 — the poison feeds the problem series an operator pages on"
 else
   ok "the delta is the alert surface (problems=0; the scalar still pages)"

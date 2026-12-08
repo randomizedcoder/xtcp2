@@ -40,6 +40,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/deploy.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/invariant.sh"
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/metrics.sh"
 
 xtcp2_matrix_defaults
 xtcp2_preflight
@@ -49,7 +51,7 @@ echo "rt-4-4: evidence in $RT_EVIDENCE"
 
 xtcp2_deploy victim attacker
 wait_for 120 "daemon answers on the victim VM" vm_exec victim \
-  "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
+  "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 victim_still_reporting_tap
 xtcp2_victim_read_token
 
@@ -62,10 +64,11 @@ STREAMS=2
 RATE=0.0333 # 1 record / 30 s per stream
 HOLD="${RT_SOAK:-240s}"
 
-pprof_goroutines() {
-  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' 'http://127.0.0.1:9090/debug/pprof/goroutine?debug=1' | head -1" \
-    | grep -oE '[0-9]+$' || echo 0
-}
+# pprof_goroutines (lib/metrics.sh): the live goroutine count off the pprof
+# listener, EMPTY on a failed read — the old `|| echo 0` read a dead curl as
+# zero goroutines, which passes every "no leak" check (rt-4-3 under host
+# load: 50 -> 280 -> 0).
+metrics_target vm_exec 9088 RT_READ_TOKEN
 
 daemon_rss_kb() {
   vm_exec victim "sudo docker stats --no-stream --format '{{.MemUsage}}' rt-xtcp2" \
@@ -88,7 +91,7 @@ rate6() {
 
 BASE_RATE="$(rate6)"
 BASE_RSS_KB="$(daemon_rss_kb)"
-BASE_G="$(pprof_goroutines)"
+BASE_G="$(pprof_goroutines || true)"
 ok "baseline: catcher=${BASE_RATE} lines/6s RSS=$((BASE_RSS_KB / 1024))MiB goroutines=$BASE_G"
 
 # --- the slow consumers -----------------------------------------------------------
@@ -150,12 +153,14 @@ else
 fi
 
 sleep 5
-AFTER_G="$(pprof_goroutines)"
-if [ "$AFTER_G" -le $((BASE_G + 4)) ]; then
-  ok "no goroutine leak after release ($BASE_G -> $AFTER_G)"
-else
-  not_ok "goroutines leaked after release ($BASE_G -> $AFTER_G) — see evidence"
-fi
+AFTER_G="$(pprof_goroutines || true)"
+rc=0
+num_cmp "$AFTER_G" -le "$(num_add "$BASE_G" 4 || true)" || rc=$?
+case "$rc" in
+  0) ok "no goroutine leak after release ($BASE_G -> $AFTER_G)" ;;
+  1) not_ok "goroutines leaked after release ($BASE_G -> $AFTER_G) — see evidence" ;;
+  *) not_ok "goroutine count unreadable (pprof read failed: ${BASE_G:-?} -> ${AFTER_G:-?}) — see evidence" ;;
+esac
 victim_still_reporting_tap
 
 # --- verdict -------------------------------------------------------------------------
