@@ -39,10 +39,17 @@ metrics_target() {
 }
 
 # _rt_metrics_curl <curl output options…>: run curl against the configured
-# endpoint on the VM. Prints whatever the VM printed; never fails.
+# /metrics endpoint on the VM. Prints whatever the VM printed; never fails.
 _rt_metrics_curl() {
+  _rt_daemon_curl "${RT_METRICS_PORT:-9088}" /metrics "$@"
+}
+
+# _rt_daemon_curl <port> <path> <curl output options…>: curl one loopback
+# endpoint on the VM with the configured exec, VM, token and timeout.
+_rt_daemon_curl() {
   local exec="${RT_METRICS_EXEC:-vm_exec}" vm="${RT_METRICS_VM:-victim}"
-  local port="${RT_METRICS_PORT:-9088}" t="${RT_METRICS_TIMEOUT:-6}" hdr=""
+  local port="$1" path="$2" t="${RT_METRICS_TIMEOUT:-6}" hdr=""
+  shift 2
   local token="${RT_METRICS_TOKEN:-}" tv="${RT_METRICS_TOKEN_VAR:-}"
   if [ -z "$token" ] && [ -n "$tv" ]; then
     token="${!tv:-}"
@@ -50,7 +57,7 @@ _rt_metrics_curl() {
   if [ -n "$token" ]; then
     hdr="-H 'Authorization: Bearer ${token}' "
   fi
-  "$exec" "$vm" "curl -s -m $t ${hdr}$* http://127.0.0.1:$port/metrics" 2>/dev/null || true
+  "$exec" "$vm" "curl -s -m $t ${hdr}${*:+$* }'http://127.0.0.1:$port$path'" 2>/dev/null || true
 }
 
 # _rt_prom <mode> <name> [label-substring…]: the awk behind prom_value and
@@ -165,6 +172,22 @@ metric_sum() {
   local body
   body="$(metrics_fetch)" || return 2
   prom_sum "$@" <<<"$body"
+}
+
+# goroutine_total: the "goroutine profile: total N" header of a pprof
+# goroutine dump on stdin. Prints N (rc 0), or nothing and rc 2 when the
+# first line is not that header (a 401 body, an empty read, HTML).
+goroutine_total() {
+  awk 'NR == 1 && /^goroutine profile: total [0-9]+$/ { print $4; ok = 1 }
+       { exit } END { exit(ok ? 0 : 2) }'
+}
+
+# pprof_goroutines [port]: the daemon's live goroutine count from its pprof
+# listener (default 9090), with the metrics_target exec, token and timeout.
+# A failed read prints nothing and returns 2 — never a 0 that passes a "no
+# goroutine leak" check (rt-4-3's 50 -> 280 -> 0 under host load).
+pprof_goroutines() {
+  _rt_daemon_curl "${1:-9090}" '/debug/pprof/goroutine?debug=1' | goroutine_total
 }
 
 # scrape_code: the HTTP code of one fresh scrape, always three digits; 000

@@ -115,34 +115,34 @@ t_check "metrics_fetch: the body without the code line" "$body|0" "$(res metrics
 stub "$ok200" 0
 RT_METRICS_EXEC=vm_exec_root RT_METRICS_PORT=9317 RT_METRICS_TOKEN=tok metric_get up_links >/dev/null
 t_check "metric_get: the command shape (exec, vm, -m, port, token, -w)" \
-  "vm_exec_root victim curl -s -m 6 -H 'Authorization: Bearer tok' -w '\\n%{http_code}' http://127.0.0.1:9317/metrics" \
+  "vm_exec_root victim curl -s -m 6 -H 'Authorization: Bearer tok' -w '\\n%{http_code}' 'http://127.0.0.1:9317/metrics'" \
   "$(cat "$work/cmd")"
 stub "$ok200" 0
 metric_get up_links >/dev/null
 t_check "metric_get: the default shape (vm_exec, 9088, no token)" \
-  "vm_exec victim curl -s -m 6 -w '\\n%{http_code}' http://127.0.0.1:9088/metrics" \
+  "vm_exec victim curl -s -m 6 -w '\\n%{http_code}' 'http://127.0.0.1:9088/metrics'" \
   "$(cat "$work/cmd")"
 stub "$ok200" 0
 RT_METRICS_VM=attacker RT_METRICS_TIMEOUT=15 metric_get up_links >/dev/null
 t_check "metric_get: the vm and timeout overrides" \
-  "vm_exec attacker curl -s -m 15 -w '\\n%{http_code}' http://127.0.0.1:9088/metrics" \
+  "vm_exec attacker curl -s -m 15 -w '\\n%{http_code}' 'http://127.0.0.1:9088/metrics'" \
   "$(cat "$work/cmd")"
 
 stub "$ok200" 0
 ( metrics_target vm_exec_root 9317 "" 15; metric_get up_links >/dev/null )
 t_check "metrics_target: sets exec, port, no token and timeout" \
-  "vm_exec_root victim curl -s -m 15 -w '\\n%{http_code}' http://127.0.0.1:9317/metrics" \
+  "vm_exec_root victim curl -s -m 15 -w '\\n%{http_code}' 'http://127.0.0.1:9317/metrics'" \
   "$(cat "$work/cmd")"
 stub "$ok200" 0
 ( export TOKEN_A=old; metrics_target vm_exec 9088 TOKEN_A; TOKEN_A=tok; metric_get up_links >/dev/null )
 t_check "metrics_target: the token variable is read at call time, default timeout" \
-  "vm_exec victim curl -s -m 6 -H 'Authorization: Bearer tok' -w '\\n%{http_code}' http://127.0.0.1:9088/metrics" \
+  "vm_exec victim curl -s -m 6 -H 'Authorization: Bearer tok' -w '\\n%{http_code}' 'http://127.0.0.1:9088/metrics'" \
   "$(cat "$work/cmd")"
 
 stub "$ok200" 0
 ( export TOKEN_B=""; metrics_target vm_exec 9088 TOKEN_B; metric_get up_links >/dev/null )
 t_check "metrics_target: an empty token variable sends no header" \
-  "vm_exec victim curl -s -m 6 -w '\\n%{http_code}' http://127.0.0.1:9088/metrics" \
+  "vm_exec victim curl -s -m 6 -w '\\n%{http_code}' 'http://127.0.0.1:9088/metrics'" \
   "$(cat "$work/cmd")"
 
 # negative
@@ -195,7 +195,7 @@ t_check "scrape_code: 200" "200|0" "$(res scrape_code)"
 stub "200" 0
 RT_METRICS_TOKEN=tok scrape_code >/dev/null
 t_check "scrape_code: the command shape" \
-  "vm_exec victim curl -s -m 6 -H 'Authorization: Bearer tok' -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics" \
+  "vm_exec victim curl -s -m 6 -H 'Authorization: Bearer tok' -o /dev/null -w '%{http_code}' 'http://127.0.0.1:9088/metrics'" \
   "$(cat "$work/cmd")"
 stub "401" 0
 t_check "scrape_code: 401" "401|0" "$(res scrape_code)"
@@ -286,5 +286,30 @@ t_check "real: xtcp_gauge is not xtcp_gauges" "5|0" "$(prom "$REAL" xtcp_gauge)"
 t_check "real: the interface_problem fan-out sums to go_link_monitor_problems" "4|0" "$(res prom_sum go_link_monitor_interface_problem <"$REAL")"
 stub "$(cat "$REAL")"$'\n'"200" 0
 t_check "real: metric_get over the stubbed transport" "346|0" "$(res metric_get xtcp_poll_sockets)"
+
+
+# --- goroutine_total / pprof_goroutines ---------------------------------------
+gdump=$'goroutine profile: total 280\n1 @ 0x43e3ce 0x40a1b2\n#\t0x43e3cd\truntime.gopark+0xcd'
+# positive
+t_check "goroutine_total: the pprof header" "280|0" "$(res goroutine_total <<<"$gdump")"
+stub "$gdump" 0
+t_check "pprof_goroutines: the count over the stubbed transport" "280|0" "$(RT_METRICS_TOKEN=tok res pprof_goroutines)"
+t_check "pprof_goroutines: the command shape (port 9090, quoted ?debug=1, token)" \
+  "vm_exec victim curl -s -m 6 -H 'Authorization: Bearer tok' 'http://127.0.0.1:9090/debug/pprof/goroutine?debug=1'" \
+  "$(cat "$work/cmd")"
+# negative
+t_check "goroutine_total: a 401 body" "|2" "$(res goroutine_total <<<"Unauthorized")"
+t_check "goroutine_total: empty input" "|2" "$(res goroutine_total <<<"")"
+stub "" 255
+t_check "pprof_goroutines: a dead ssh is not 0 goroutines (rt-4-3's 50 -> 280 -> 0)" "|2" "$(res pprof_goroutines)"
+# boundary
+t_check "goroutine_total: total 0 is a real 0" "0|0" "$(res goroutine_total <<<"goroutine profile: total 0")"
+stub "$gdump" 0
+pprof_goroutines 9091 >/dev/null
+t_check "pprof_goroutines: a port argument" "yes" \
+  "$(if grep -qF "127.0.0.1:9091/debug/pprof" "$work/cmd"; then echo yes; else echo no; fi)"
+# corner
+t_check "goroutine_total: the header on line 2 only" "|2" "$(res goroutine_total <<<$'x\ngoroutine profile: total 9')"
+t_check "goroutine_total: a non-numeric total" "|2" "$(res goroutine_total <<<"goroutine profile: total 28x")"
 
 t_done

@@ -99,8 +99,10 @@ free_mb() {
   vm_exec_root victim "free -m | awk '/^Mem:/ {print \$7}'" || echo 0
 }
 
+# catcher_lines: EMPTY on a failed read, never 0 — two failed reads as 0 = 0
+# would pass the "catcher frozen" checks below (the H13 false pass).
 catcher_lines() {
-  vm_exec_root victim "wc -l < /var/lib/xtcp2-catcher/records.jsonl" || echo 0
+  vm_exec_root victim "wc -l < /var/lib/xtcp2-catcher/records.jsonl" || true
 }
 
 daemon_state() { # docker State.Status, empty if inspect fails
@@ -212,8 +214,11 @@ if quiet 90 daemon_is exited; then
   # pre-death window still contains the daemon's final live writes).
   L1="$(catcher_lines)"
   sleep 12
-  if [ "$(catcher_lines)" = "$L1" ]; then
+  L2="$(catcher_lines)"
+  if num_cmp "$L2" -eq "$L1"; then
     ok "records stop: the catcher is frozen at $L1 lines — the full-fleet blind, no daemon-side counter can exist (the external arrival check is the only detector)"
+  elif [ -z "$L1" ] || [ -z "$L2" ]; then
+    not_ok "the catcher line count is unreadable (${L1:-?} → ${L2:-?}) — the freeze is unproven"
   else
     not_ok "the catcher kept growing after the daemon died — premise violated"
   fi

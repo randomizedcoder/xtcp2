@@ -68,18 +68,16 @@ tcp_dropped() { # every tcp_dropped_total reason summed; 0 when none yet, empty 
   metric_sum_count xtcp_tcp_dropped_total || true
 }
 
+# catcher_lines: EMPTY on a failed read, never 0 — two failed reads as 0 = 0
+# would pass the "catcher frozen" checks below (the H13 false pass).
 catcher_lines() {
-  vm_exec_root victim "wc -l < /var/lib/xtcp2-catcher/records.jsonl" || echo 0
+  vm_exec_root victim "wc -l < /var/lib/xtcp2-catcher/records.jsonl" || true
 }
 
 catcher_gt() { # catcher_gt <lines> — per-poll wait_for predicate
   local n
   n="$(catcher_lines)"
   [ "${n:-0}" -gt "$1" ]
-}
-
-catcher_is() { # catcher_is <lines> — per-poll wait_for predicate (frozen)
-  [ "$(catcher_lines)" = "$1" ]
 }
 
 family_ge() { # family_ge <D0> <Q0> <W0> — ANY delivery-error family member
@@ -155,8 +153,11 @@ fi
 
 L1="$(catcher_lines)"
 sleep 12
-if catcher_is "$L1"; then
+L1B="$(catcher_lines)"
+if num_cmp "$L1B" -eq "$L1"; then
   ok "records stop arriving: the catcher is frozen at $L1 lines (the deliver blind)"
+elif [ -z "$L1" ] || [ -z "$L1B" ]; then
+  not_ok "the catcher line count is unreadable (${L1:-?} → ${L1B:-?}) — the freeze is unproven"
 else
   not_ok "the catcher kept growing through the OUTPUT DROP — premise violated"
 fi

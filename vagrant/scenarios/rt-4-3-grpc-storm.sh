@@ -71,16 +71,16 @@ CONNS=10
 STREAMS=20 # the per-conn cap (MaxConcurrentStreams)
 HOLD=60s
 
-pprof_goroutines() {
-  vm_exec victim "curl -s -m 6 -H 'Authorization: Bearer $RT_READ_TOKEN' 'http://127.0.0.1:9090/debug/pprof/goroutine?debug=1' | head -1" \
-    | grep -oE '[0-9]+$' || echo 0
-}
+# pprof_goroutines (lib/metrics.sh): the live goroutine count off the pprof
+# listener, EMPTY on a failed read — the old `|| echo 0` read a dead curl as
+# zero goroutines, which passes every "no leak" check (rt-4-3 under host
+# load: 50 -> 280 -> 0).
 
 # scrape_code (lib/metrics.sh): the tokened scrape's http code, always three
 # digits, 000 for a timeout, a refused connection or a dead ssh.
 metrics_target vm_exec 9088 RT_READ_TOKEN
 
-BASE_G="$(pprof_goroutines)"
+BASE_G="$(pprof_goroutines || true)"
 
 # --- leg A: oversize with read creds — the method ACL answers first ----------------
 
@@ -114,17 +114,19 @@ vm_exec attacker "nohup $GS -target $GRPC -token '$RT_READ_TOKEN' -conns $CONNS 
 wait_for 60 "the storm streams are up" vm_exec attacker "grep -q GRPCSTORM_READY /tmp/gs-storm.log"
 sleep 8 # let the streams register server-side and the fan-out engage
 
-STORM_G="$(pprof_goroutines)"
+STORM_G="$(pprof_goroutines || true)"
 code="$(scrape_code)"
 echo "rt-4-3: leg C: goroutines=$BASE_G->$STORM_G scrape=${code:-000}"
 
 # goroutine cost is linear: ~1/stream (handlers) + ~5/conn (transport)
-goroutine_budget=$((BASE_G + CONNS * STREAMS + CONNS * 6 + 16))
-if [ "$STORM_G" -le "$goroutine_budget" ]; then
-  ok "the goroutine cost is bounded and linear: $BASE_G -> $STORM_G for $CONNS conns x $STREAMS streams (budget $goroutine_budget)"
-else
-  not_ok "goroutines $BASE_G -> $STORM_G exceeded the linear budget $goroutine_budget — see evidence"
-fi
+goroutine_budget="$(num_add "$BASE_G" $((CONNS * STREAMS + CONNS * 6 + 16)) || true)"
+rc=0
+num_cmp "$STORM_G" -le "$goroutine_budget" || rc=$?
+case "$rc" in
+  0) ok "the goroutine cost is bounded and linear: $BASE_G -> $STORM_G for $CONNS conns x $STREAMS streams (budget $goroutine_budget)" ;;
+  1) not_ok "goroutines $BASE_G -> $STORM_G exceeded the linear budget $goroutine_budget — see evidence" ;;
+  *) not_ok "goroutine count unreadable (pprof read failed: ${BASE_G:-?} -> ${STORM_G:-?}) — see evidence" ;;
+esac
 
 if [ "${code:-000}" = 200 ]; then
   ok "the scrape path stays 200 through the storm"
@@ -151,12 +153,14 @@ else
 fi
 
 sleep 5 # transport teardown
-AFTER_G="$(pprof_goroutines)"
-if [ "$AFTER_G" -le $((BASE_G + 4)) ]; then
-  ok "no goroutine leak after the storm ($BASE_G -> $STORM_G -> $AFTER_G)"
-else
-  not_ok "goroutines leaked after the storm ($BASE_G -> $AFTER_G) — see evidence"
-fi
+AFTER_G="$(pprof_goroutines || true)"
+rc=0
+num_cmp "$AFTER_G" -le "$(num_add "$BASE_G" 4 || true)" || rc=$?
+case "$rc" in
+  0) ok "no goroutine leak after the storm ($BASE_G -> $STORM_G -> $AFTER_G)" ;;
+  1) not_ok "goroutines leaked after the storm ($BASE_G -> $AFTER_G) — see evidence" ;;
+  *) not_ok "goroutine count unreadable (pprof read failed: ${BASE_G:-?} -> ${AFTER_G:-?}) — see evidence" ;;
+esac
 victim_still_reporting_tap
 
 # --- verdict -----------------------------------------------------------------------
