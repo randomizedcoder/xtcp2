@@ -603,8 +603,8 @@ let
     # add/up/addr/del sequence in the daemon's own namespace and reads the
     # export back from -eventsDest.
     runEventsExportCheck = isInterfaceNaming;
-    eventsExportPath = eventsExportPath;
     inherit
+      eventsExportPath
       asnDbPath
       asnCachePath
       asnDialTarget
