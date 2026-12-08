@@ -39,13 +39,17 @@ metrics_target() {
 }
 
 # _rt_metrics_curl <curl output options…>: run curl against the configured
-# /metrics endpoint on the VM. Prints whatever the VM printed; never fails.
+# /metrics endpoint on the VM. Prints whatever the VM printed and returns
+# the exit status (curl's, through ssh; 255 for a dead ssh).
 _rt_metrics_curl() {
   _rt_daemon_curl "${RT_METRICS_PORT:-9088}" /metrics "$@"
 }
 
 # _rt_daemon_curl <port> <path> <curl output options…>: curl one loopback
-# endpoint on the VM with the configured exec, VM, token and timeout.
+# endpoint on the VM with the configured exec, VM, token and timeout. The
+# exit status is NOT swallowed: curl prints -w's %{http_code} as 200 even
+# when the transfer dies after the headers (a -m timeout mid-body is rc 28),
+# so a caller parsing a body must check it (metrics_fetch does).
 _rt_daemon_curl() {
   local exec="${RT_METRICS_EXEC:-vm_exec}" vm="${RT_METRICS_VM:-victim}"
   local port="$1" path="$2" t="${RT_METRICS_TIMEOUT:-6}" hdr=""
@@ -57,7 +61,7 @@ _rt_daemon_curl() {
   if [ -n "$token" ]; then
     hdr="-H 'Authorization: Bearer ${token}' "
   fi
-  "$exec" "$vm" "curl -s -m $t ${hdr}${*:+$* }'http://127.0.0.1:$port$path'" 2>/dev/null || true
+  "$exec" "$vm" "curl -s -m $t ${hdr}${*:+$* }'http://127.0.0.1:$port$path'" 2>/dev/null
 }
 
 # _rt_prom <mode> <name> [label-substring…]: the awk behind prom_value and
@@ -116,11 +120,13 @@ prom_sum() {
 }
 
 # metrics_fetch: the exposition body on stdout, rc 0, only when the scrape
-# answered 200. Anything else (401, 000 timeout, a dead ssh, no output)
-# prints nothing and returns 2.
+# answered 200 AND the transfer completed. Anything else (401, 000 timeout,
+# a dead ssh, no output, or a 200 whose body was cut short — curl rc != 0)
+# prints nothing and returns 2: a truncated body would read its missing
+# tail as absent series, which metric_count reports as 0.
 metrics_fetch() {
   local out code
-  out="$(_rt_metrics_curl "-w '\\n%{http_code}'")"
+  out="$(_rt_metrics_curl "-w '\\n%{http_code}'")" || return 2
   case "$out" in
     *$'\n'*) code="${out##*$'\n'}" ;;
     *) code="$out" ;;
@@ -187,7 +193,9 @@ goroutine_total() {
 # A failed read prints nothing and returns 2 — never a 0 that passes a "no
 # goroutine leak" check (rt-4-3's 50 -> 280 -> 0 under host load).
 pprof_goroutines() {
-  _rt_daemon_curl "${1:-9090}" '/debug/pprof/goroutine?debug=1' | goroutine_total
+  # Only the first line is parsed: a dump cut short after the header (or the
+  # SIGPIPE when goroutine_total stops reading) still has a valid count.
+  { _rt_daemon_curl "${1:-9090}" '/debug/pprof/goroutine?debug=1' || true; } | goroutine_total
 }
 
 # scrape_code: the HTTP code of one fresh scrape, always three digits; 000
@@ -195,7 +203,8 @@ pprof_goroutines() {
 # timeout itself, so nothing here appends a second one.
 scrape_code() {
   local c
-  c="$(_rt_metrics_curl "-o /dev/null -w '%{http_code}'")"
+  # The code is the answer here, whatever curl's exit: a timeout prints 000.
+  c="$(_rt_metrics_curl "-o /dev/null -w '%{http_code}'" || true)"
   case "$c" in
     [0-9][0-9][0-9]) echo "$c" ;;
     *) echo 000 ;;

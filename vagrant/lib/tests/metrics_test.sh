@@ -156,6 +156,20 @@ stub "" 255
 t_check "metric_get: a dead ssh" "|2" "$(res metric_get up_links)"
 stub "up_links 3" 0
 t_check "metric_get: output with no code line" "|2" "$(res metric_get up_links)"
+# A 200 whose transfer died mid-body (curl -m fired after the headers):
+# curl still prints %{http_code}=200 but exits 28. The cut-off tail must
+# not read as absent series (PR #412 review).
+trunc="up_links 3"$'\n'"200"
+stub "$trunc" 28
+t_check "metrics_fetch: a 200 with curl rc 28 (truncated body) fails" "|2" "$(res metrics_fetch)"
+stub "$trunc" 28
+t_check "metric_get: a truncated 200 is a failed scrape, even for a series in the partial body" "|2" "$(res metric_get up_links)"
+stub "$trunc" 28
+t_check "metric_count: a series cut off a truncated 200 is not 0" "|2" "$(res metric_count xtcp_tcp_dropped_total)"
+stub "$trunc" 28
+t_check "metric_sum_count: a fan-out cut off a truncated 200 is not 0" "|2" "$(res metric_sum_count xtcp_tcp_dropped_total)"
+stub "$trunc" 18
+t_check "metric_or_zero: a truncated 200 (curl rc 18, partial file) is the named default" "0|0" "$(res metric_or_zero up_links)"
 # boundary
 stub $'\n'"200" 0
 t_check "metric_get: an empty 200" "|1" "$(res metric_get up_links)"
@@ -207,6 +221,9 @@ stub "000000" 28
 t_check "scrape_code: a doubled code is not a code" "000|0" "$(res scrape_code)"
 stub "Connection refused" 7
 t_check "scrape_code: text is not a code" "000|0" "$(res scrape_code)"
+
+stub "200" 28
+t_check "scrape_code: the code curl printed stands, whatever its exit" "200|0" "$(res scrape_code)"
 
 # --- num_cmp / num_abs_lt ----------------------------------------------------
 rc() {
@@ -310,6 +327,8 @@ t_check "pprof_goroutines: a port argument" "yes" \
   "$(if grep -qF "127.0.0.1:9091/debug/pprof" "$work/cmd"; then echo yes; else echo no; fi)"
 # corner
 t_check "goroutine_total: the header on line 2 only" "|2" "$(res goroutine_total <<<$'x\ngoroutine profile: total 9')"
+stub "$gdump" 28
+t_check "pprof_goroutines: a dump cut short after the header keeps its count" "280|0" "$(res pprof_goroutines)"
 t_check "goroutine_total: a non-numeric total" "|2" "$(res goroutine_total <<<"goroutine profile: total 28x")"
 
 t_done
