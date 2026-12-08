@@ -264,7 +264,14 @@ func TestJournalLockHolderHelper(t *testing.T) {
 			return err
 		}
 		fmt.Println("held")
-		select {}
+		// Block on a timer, not `select {}`: with no other goroutine or
+		// timer alive, the runtime's deadlock detector kills this process
+		// ("all goroutines are asleep") and releases the lock before the
+		// parent's busy check runs. -race hid it (the race runtime keeps a
+		// goroutine alive); a plain go test failed every time. The parent
+		// kills this process long before the hour is up.
+		time.Sleep(time.Hour)
+		return nil
 	})
 	t.Fatal(err)
 }
