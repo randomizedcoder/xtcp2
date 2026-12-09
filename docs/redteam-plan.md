@@ -437,8 +437,9 @@ Severity scale (impact on the Ubuntu host / fleet):
 | 3 | Admin abuse | rt-3-*, rt-7-1..3, rt-11 tier 4 rows | exfil and `dest: null` blind chains demonstrated end-to-end with detection gap notes |
 | 4 | DoS suite | rt-4-1..8, rt-11-4..8 | connection-exhaustion measured (rt-4-1) and issue filed to wire limits |
 | 5 | Host assurance | rt-5-*, rt-6-*, rt-9-4, rt-11-9..13 | netlink write audit clean on Ubuntu 24.04 LTS (6.8) — the current LTS kernel floor; cap matrix produced; blind-detection runbook written |
-| 6 | Parser/fuzz | rt-8-1..4 | hostile-netns harness reusable; fuzz campaigns green |
-| 7 | Triage & close-out | all | findings.md complete; fixes or issues for every CONFIRMED; regression gates registered; security.md updated with Ubuntu/Docker specifics |
+| 6 | Remediation-first pivot (2026-12-08): fix the CONFIRMED findings before spending wall clock on the long runs — S2 first (#386 netns misattribution, #337 a stalled FlatRecords stream wedges the decode fleet, #389 maxNetns above the Go thread budget, #340 unbounded SetEnvelopeFlush, #342 the rt-4-1 telemetry amplifier, #343 silent unknown -listenerAuthMode, #338 dead skew default), then S3 (#400 UDS stale-unlink of a live socket, #401 baseline poisoning, #370 churn counters, #371 per-ns lag labels, #341 bootstrap integrity + gauges), then S4 (rt-5-5: surface the RDMA unsupported latch) — each fix verified by its scenario re-run (the rt-11-5-fix convention: product change + re-run + a -fix row in findings.md) | rt-*-fix re-runs | every S2 finding MITIGATED (scenario re-runs green) or explicitly deferred with an interim mitigation; §29's expected column amended where the contract changed |
+| 7 | Parser/fuzz + the long-running tail — measured against the REMEDIATED daemon so the long runs characterize the post-fix fleet: rt-8-1..4, the deferred rows (rt-1-3, rt-1-4, rt-9-2, rt-9-4), the 24 h rt-4-6 soak | rt-8-*, rt-1-3/4, rt-9-2/4, rt-4-6 soak | hostile-netns harness reusable; fuzz campaigns green; the soak green on the remediated head |
+| 8 | Triage & close-out | all | findings.md complete; fixes or issues for every CONFIRMED; regression gates registered; security.md updated with Ubuntu/Docker specifics |
 
 Phase 0–1 is the first PR: `vagrant/` + `docs/redteam-plan.md` + one green
 scenario. Each later phase is its own PR.
