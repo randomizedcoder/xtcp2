@@ -21,4 +21,4 @@ To netdev; Cc Stephen Hemminger, David Ahern, as posting 3. **Sent 2026-12-08, i
 
 ## Sent
 
-**SENT 2026-12-08** (log in `sent.txt`): `[PATCH iproute2 0/3] ip xfrm: check reply lengths before reading past them`, cover + three, on `origin/main` `06b62d17`.
+**SENT 2026-12-08 19:37 PST** with the user's approval ("let's send it"): `[PATCH iproute2 0/3] ip xfrm: check reply lengths before reading past them`, cover Message-ID `20261209033739.2472028-1-…`, on `origin/main` `06b62d17`. To netdev; Cc Stephen Hemminger, David Ahern. All four accepted (250); log in `sent.txt`. In review.
