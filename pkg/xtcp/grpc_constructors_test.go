@@ -20,7 +20,7 @@ func TestNewXtcpFlatRecordService_freshRegistry(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	ch := make(chan struct{}, 1)
-	got := NewXtcpFlatRecordService(ctx, prometheus.NewRegistry(), &ch, 0)
+	got := NewXtcpFlatRecordService(ctx, prometheus.NewRegistry(), &ch, nil, 0)
 	if got == nil {
 		t.Fatal("NewXtcpFlatRecordService returned nil")
 	}
@@ -39,7 +39,7 @@ func TestNewXtcpFlatRecordService_nilFallsBackToDefault(t *testing.T) {
 			t.Skipf("recovered from re-registration on default registry: %v", r)
 		}
 	}()
-	got := NewXtcpFlatRecordService(ctx, nil, &ch, 0)
+	got := NewXtcpFlatRecordService(ctx, nil, &ch, nil, 0)
 	if got == nil {
 		t.Fatal("NewXtcpFlatRecordService returned nil")
 	}

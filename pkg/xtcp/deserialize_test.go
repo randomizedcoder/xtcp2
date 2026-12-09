@@ -40,7 +40,7 @@ var testFlatRecordService *xtcpFlatRecordService
 
 func getTestFlatRecordService(pollRequestCh *chan struct{}) *xtcpFlatRecordService {
 	testFlatRecordServiceOnce.Do(func() {
-		testFlatRecordService = NewXtcpFlatRecordService(context.Background(), prometheus.NewRegistry(), pollRequestCh, 0)
+		testFlatRecordService = NewXtcpFlatRecordService(context.Background(), prometheus.NewRegistry(), pollRequestCh, nil, 0)
 	})
 	return testFlatRecordService
 }

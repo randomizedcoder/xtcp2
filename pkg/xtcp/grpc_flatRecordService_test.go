@@ -10,6 +10,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
@@ -44,6 +45,9 @@ func newFlatRecordServiceFixture(t *testing.T) *xtcpFlatRecordService {
 	s.FlatRecordsResponsePool = xsync.NewPool(func() *xtcp_flat_record.FlatRecordsResponse {
 		return new(xtcp_flat_record.FlatRecordsResponse)
 	})
+	// The drain loops count through sendCounts; tests use the service's
+	// own vec (production passes x.pC — the xtcp_counts family).
+	s.sendCounts = s.pC
 	return s
 }
 
@@ -372,4 +376,152 @@ func TestFlatRecordService_mapCountDebugLog(t *testing.T) {
 	s.debugLevel = 2000
 	_ = s.frMapCount()
 	_ = s.pfrMapCount()
+}
+
+// ───────────────────────────────────────────────────────────────────────
+// #337 regression: the decoupled fan-out. flatRecordServiceSend enqueues
+// (non-blocking, drop-on-full) and the handler goroutine is the single
+// sender. Pre-fix, one stalled consumer's HTTP/2 flow-control window
+// blocked the per-stream mutex the decode hot path held across Send —
+// the whole decode fleet wedged (rt-11-3: catcher 1993 → 0 lines/6 s).
+// ───────────────────────────────────────────────────────────────────────
+
+// newXForFanOut builds an XTCP wired to the service fixture, for driving
+// flatRecordServiceSend directly.
+func newXForFanOut(t *testing.T, s *xtcpFlatRecordService) *XTCP {
+	t.Helper()
+	reg := prometheus.NewRegistry()
+	x := &XTCP{flatRecordService: s}
+	x.pC = promauto.With(reg).NewCounterVec(
+		prometheus.CounterOpts{Subsystem: "xtcp_send_337_test",
+			Name: promNameCounts, Help: "test"},
+		promLabels,
+	)
+	x.pH = promauto.With(reg).NewSummaryVec(
+		prometheus.SummaryOpts{Subsystem: "xtcp_send_337_test",
+			Name: promNameHistograms, Help: "test",
+			Objectives: map[float64]float64{0.5: quantileError},
+			MaxAge:     summaryVecMaxAge},
+		promLabels,
+	)
+	return x
+}
+
+// registerStalledStream puts a stream-shaped map entry whose channel is
+// already full (a consumer that stopped reading) into
+// FlatRecordsClients, so flatRecordServiceSend's enqueue hits the
+// drop-on-full path deterministically — no real stream, no window races.
+func registerStalledStream(t *testing.T, s *xtcpFlatRecordService) {
+	t.Helper()
+	ch := make(chan *xtcp_flat_record.FlatRecordsResponse, 1)
+	ch <- &xtcp_flat_record.FlatRecordsResponse{}
+	s.FlatRecordsClients.Store("stalled-stream", ch)
+	s.frStoreCount.Add(1)
+	t.Cleanup(func() {
+		s.FlatRecordsClients.Delete("stalled-stream")
+		s.frDeleteCount.Add(1)
+	})
+}
+
+func fanOutCount(x *XTCP, variable, typ string) float64 {
+	return testutil.ToFloat64(
+		x.pC.WithLabelValues("flatRecordServiceSend", variable, typ))
+}
+
+// Drop-on-full: a stalled consumer must not block the fan-out — the
+// record is dropped and counted, frSent never grows (nothing drained).
+func TestFlatRecordServiceSend_dropOnFull(t *testing.T) {
+	s := newFlatRecordServiceFixture(t)
+	registerStalledStream(t, s)
+	x := newXForFanOut(t, s)
+
+	start := time.Now()
+	x.flatRecordServiceSend(&xtcp_flat_record.XtcpFlatRecord{Hostname: "drop-me"})
+	elapsed := time.Since(start)
+
+	if elapsed > time.Second {
+		t.Fatalf("flatRecordServiceSend blocked %v on a stalled stream — the queue must be non-blocking (#337)", elapsed)
+	}
+	if got := fanOutCount(x, "frDropped", "count"); got != 1 {
+		t.Errorf("frDropped = %v, want 1 (the stalled stream's buffer was full)", got)
+	}
+	if got := fanOutCount(x, "frQueued", "count"); got != 0 {
+		t.Errorf("frQueued = %v, want 0", got)
+	}
+}
+
+// The fleet keeps flowing: 64 concurrent decode-path sends against a
+// stalled stream all complete promptly (pre-fix, the first blocking Send
+// held the per-stream mutex and every sender queued behind it).
+func TestFlatRecordServiceSend_stalledStreamDoesNotBlockConcurrentSends(t *testing.T) {
+	s := newFlatRecordServiceFixture(t)
+	registerStalledStream(t, s)
+	x := newXForFanOut(t, s)
+
+	const senders = 64
+	done := make(chan struct{}, senders)
+	start := time.Now()
+	for i := 0; i < senders; i++ {
+		go func() {
+			x.flatRecordServiceSend(&xtcp_flat_record.XtcpFlatRecord{Hostname: "conc"})
+			done <- struct{}{}
+		}()
+	}
+	for i := 0; i < senders; i++ {
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("only %d/%d sends completed — a stalled stream is backpressuring the decode fleet (#337)", i, senders)
+		}
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Errorf("%d concurrent sends took %v with a stalled consumer — must stay fast", senders, elapsed)
+	}
+	if got := fanOutCount(x, "frDropped", "count"); got != senders {
+		t.Errorf("frDropped = %v, want %d", got, senders)
+	}
+}
+
+// The queued entry owns its record: the record is pool-recycled (or
+// handed to the envelope) the moment flatRecordServiceSend returns, so a
+// mutation right after the call must NOT leak into what the client
+// receives — the enqueue clones.
+func TestFlatRecords_sendOwnsItsRecord(t *testing.T) {
+	srvSvc := newFlatRecordServiceFixture(t)
+	conn, cleanup := setupBufconnServer(t, srvSvc)
+	defer cleanup()
+
+	client := xtcp_flat_record.NewXTCPFlatRecordServiceClient(conn)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	stream, err := client.FlatRecords(ctx, &xtcp_flat_record.FlatRecordsRequest{})
+	if err != nil {
+		t.Fatalf("FlatRecords: %v", err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for srvSvc.frMapCount() != 1 {
+		if time.Now().After(deadline) {
+			t.Fatalf("frMapCount = %d, want 1 after open stream", srvSvc.frMapCount())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	x := newXForFanOut(t, srvSvc)
+	rec := &xtcp_flat_record.XtcpFlatRecord{Hostname: "before"}
+	x.flatRecordServiceSend(rec)
+	// Simulate the pool recycle / envelope handoff: the decode path
+	// mutates the record as soon as flatRecordServiceSend returns.
+	rec.Hostname = "recycled"
+	rec.InetDiagMsgInode = 0xDEADBEEF
+
+	resp := new(xtcp_flat_record.FlatRecordsResponse)
+	if rerr := stream.RecvMsg(resp); rerr != nil {
+		t.Fatalf("RecvMsg: %v", rerr)
+	}
+	if got := resp.GetXtcpFlatRecord().GetHostname(); got != "before" {
+		t.Errorf("client received hostname %q, want \"before\" — the queued entry must own its record (the clone is missing)", got)
+	}
+	if got := resp.GetXtcpFlatRecord().GetInetDiagMsgInode(); got == 0xDEADBEEF {
+		t.Errorf("client received the post-send mutation — the record leaked through")
+	}
 }

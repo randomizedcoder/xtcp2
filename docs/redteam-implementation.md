@@ -371,7 +371,7 @@ rt-11-5-fix / rt-4-7-fix convention).
 | # | Issue | Fix shape |
 |---|---|---|
 | 6.1 | #386 (S2, rt-11-12 + rt-5-6): failed entry-point open misattributes the daemon's own netns records to the tenant — netNamespaceInstance proceeds and stores a host-ns socket as the namespace's collector | abort the instance on a failed entry-point open (the Setns counters already exist as the detector) — **DONE 2026-12-09** (the abort in `ns_net_namespace.go` + `abortedNoNamespaceEntry` counter; unit legs in `ns_abort_no_entry_test.go`; VM-verified on both legs: rt-5-6-fix `20261209T014001-c7cb1e54d-694357` 16/16 — no tenant-named records, abort counted; rt-11-12-fix `20261209T020109-c7cb1e54d-851795` 12/12 — the clean-vanish SHAPE, abort counted; RUNBOOK rule 3bis + the known-gaps entry updated; issue closed) |
-| 6.2 | #337 (S2, rt-11-3): one stalled FlatRecords stream blocks the per-client Send forever and wedges the whole decode fleet | per-stream Send timeout first (the minimal un-wedge); decoupled fan-out (buffered channel, drop-on-full) as the follow-up |
+| 6.2 | #337 (S2, rt-11-3): one stalled FlatRecords stream blocks the per-client Send forever and wedges the whole decode fleet | per-stream Send timeout first (the minimal un-wedge); decoupled fan-out (buffered channel, drop-on-full) as the follow-up — **DONE 2026-12-09** (the decoupled fan-out landed directly: enqueue drop-on-full + the handler as the stream's single sender + a per-stream proto.Clone — the record is pool-recycled the moment the fan-out returns, so a queued entry must own its data; new counters frQueued/pfrQueued + frDropped/pfrDropped; unit tests incl. drop-on-full, the fleet-keeps-flowing concurrency leg, and the clone-ownership control; VM-verified on both legs: rt-11-3-fix `20261209T031740-9d3fc1a0d-1701189` 12/12 (catcher 1900→1897 while held, frDropped=3664) and rt-4-4-fix `20261209T033803-9d3fc1a0d-2184403` 12/12 (catcher 1924→1916 under four 1-msg/30s readers, frDropped=53556, lossy-but-live); RUNBOOK gap entry + metrics.md updated; issue closed) |
 | 6.3 | #389 (S2, rt-11-11): the -maxNetns 4096 default sits above the Go 2000-thread budget — a fleet at the cap is a guaranteed daemon death | bound the default to the budget / pool the walkers past a floor |
 | 6.4 | #340 (S2): SetEnvelopeFlush accepts the uint32 max (4 GiB / ~4 Gi rows) | upper bound + refuse |
 | 6.5 | #342 (rt-4-1): the attack's own sockets are reported — ~4K idle conns amplified record volume ~149× | cap or filter the attacker-visible record volume |
@@ -388,7 +388,8 @@ rt-11-5-fix / rt-4-7-fix convention).
 
 - [ ] Every S2 finding MITIGATED (its scenario re-runs green with EXPECT
       flipped) or explicitly deferred with a documented interim mitigation.
-      (6.1 #386 done 2026-12-09 — both legs' `-fix` rows in findings.md.)
+      (6.1 #386 done 2026-12-09 — both legs' `-fix` rows in findings.md;
+       6.2 #337 done 2026-12-09 — rt-11-3-fix + rt-4-4-fix rows.)
 - [ ] Each fix has a `-fix` row in findings.md with the re-run evidence.
 - [ ] TODO-SOON §29's expected column amended where a fix changed the contract.
 - [ ] The 56-row matrix green on the remediated head before Phase 7 starts.

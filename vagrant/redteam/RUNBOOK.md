@@ -107,9 +107,19 @@ designed/asserted one until its scenario lands.
 
 ## Known detection gaps (measured, filed)
 
-- **#337 (S2, open)**: one read-credential `FlatRecords` stream wedges
-  collection fleet-wide via the blocking `flatRecordServiceSend` — the daemon
-  looks healthy, scrape is 200, only the catcher-side check catches it.
+- **#337 (S2, FIXED 2026-12-09 — the decoupled fan-out)**: one read-credential
+  `FlatRecords` stream used to wedge collection fleet-wide via the blocking
+  `flatRecordServiceSend` — the daemon looked healthy, scrape was 200, only
+  the catcher-side check caught it. Since the fix, `flatRecordServiceSend`
+  enqueues non-blocking into a per-stream delivery channel (the handler
+  goroutine is the single sender; the record is cloned per stream at
+  enqueue) and a stalled consumer's records drop on full — **page on
+  `xtcp_counts{function="flatRecordServiceSend",variable="frDropped",type="count"}`
+  growing: THAT consumer is stalled** (measured: 3664 drops while one
+  never-reading stream held, catcher steady at 1897 lines/6 s; 53556 drops
+  under four 1-msg/30 s readers). Slow consumers get lossy-but-live
+  delivery — the catcher-side check is now a redundancy, not the only
+  detector.
 - **rt-5-6's stale-entry misattribution** (measured 2026-12-03, **FIXED
   2026-12-08 — the #386 abort: `netNamespaceInstance` returns on a negative
   fd instead of proceeding**): an `/run/netns` entry that reaches the
