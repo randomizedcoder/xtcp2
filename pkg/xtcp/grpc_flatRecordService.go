@@ -80,12 +80,12 @@ func NewXtcpFlatRecordService(ctx context.Context, reg prometheus.Registerer, po
 	})
 
 	s.pollRequestCh = pollRequestCh
-	if sendCounts == nil {
-		// Tests (and any non-XTCP embedding) may omit the XTCP-family vec;
-		// the drain-side flatRecordServiceSend series then land in this
-		// service's own family. Production always passes x.pC.
-		sendCounts = s.pC
-	}
+	// sendCounts may stay nil (tests and non-XTCP embeddings omit the
+	// XTCP-family vec): resolution is LAZY at the drain sites (sendVec),
+	// which falls back to this service's own pC — assigned FURTHER DOWN in
+	// this constructor. A constructor-time fallback (the pre-fix shape)
+	// read s.pC before it existed and stored nil: the first drain-side send
+	// then panicked on a nil vec (PR #416 review P2).
 	s.sendCounts = sendCounts
 
 	if reg == nil {
@@ -118,6 +118,27 @@ func NewXtcpFlatRecordService(ctx context.Context, reg prometheus.Registerer, po
 	)
 
 	return s
+}
+
+// sendVec resolves the drain-side counter vec: the optional sendCounts
+// argument (production: the XTCP family, x.pC) when given, else this
+// service's own pC once the constructor finished. Both nil (an embedding
+// that registered no counters) means the drain path skips counting rather
+// than panicking.
+func (s *xtcpFlatRecordService) sendVec() *prometheus.CounterVec {
+	if s.sendCounts != nil {
+		return s.sendCounts
+	}
+	return s.pC
+}
+
+// frDrainCount increments a drain-side counter when a vec resolved
+// (nil-tolerant: the constructor-time fallback used to leave the vec nil
+// — PR #416 review P2 — and the first send panicked on it).
+func (s *xtcpFlatRecordService) frDrainCount(variable, outcome string) {
+	if c := s.sendVec(); c != nil {
+		c.WithLabelValues("flatRecordServiceSend", variable, outcome).Inc()
+	}
 }
 
 // FlatRecords is the GRPC handler.  This accepts the client,
@@ -153,29 +174,53 @@ func (s *xtcpFlatRecordService) FlatRecords(
 		s.frDeleteCount.Add(1)
 	}()
 
-	for {
-		select {
-		case <-s.ctx.Done():
-			return nil
-		case <-ctx.Done():
-			return nil
-		case resp := <-ch:
-			if err := stream.Send(resp); err != nil {
-				// A failed Send means the stream is gone: stop draining —
-				// the deferred Delete removes it, the RPC ends, and the
-				// queued responses still in ch are dropped (a dead
-				// consumer's backlog is not worth an exit-time flush).
-				s.sendCounts.WithLabelValues("flatRecordServiceSend", "frSend", "error").Inc()
-				return nil
+	// The stream's single sender goroutine owns every SendMsg (gRPC
+	// forbids concurrent SendMsg; #337's decoupled fan-out). It must be a
+	// SEPARATE goroutine from the handler — PR #416 review P2: a stalled
+	// consumer's full HTTP/2 flow-control window can park a Send
+	// indefinitely, and a Send parked inside the handler's select case made
+	// BOTH cancellation arms unreachable: GracefulStop then waited forever on
+	// a handler that could not return. Now the sender may stay parked, but
+	// the handler returns anyway (shutdown completes), and the parked Send
+	// errors once the teardown closes the transport — one goroutine plus
+	// the queued backlog per stalled stream, bounded by frStreamBuffer. The
+	// stream ctx arm below exits a CLEANLY-disconnected sender that has
+	// nothing parked; a closed consumer's backlog is dropped, not flushed.
+	senderDone := make(chan struct{})
+	go func() {
+		defer close(senderDone)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case resp := <-ch:
+				if err := stream.Send(resp); err != nil {
+					// A failed Send means the stream is gone: stop draining —
+					// the handler's senderDone case returns too, the deferred
+					// Delete removes it, and the queued responses still in ch
+					// are dropped (a dead consumer's backlog is not worth an
+					// exit-time flush).
+					s.frDrainCount("frSend", "error")
+					return
+				}
+				s.frDrainCount("frSent", "count")
+				// Safe to recycle: Send returned, so gRPC has finished with the
+				// message (the record inside is a per-stream clone — the
+				// original was pool-recycled the moment
+				// flatRecordServiceSend returned).
+				resp.XtcpFlatRecord = nil
+				s.FlatRecordsResponsePool.Put(resp)
 			}
-			s.sendCounts.WithLabelValues("flatRecordServiceSend", "frSent", "count").Inc()
-			// Safe to recycle: Send returned, so gRPC has finished with the
-			// message (the record inside is a per-stream clone — the
-			// original was pool-recycled the moment flatRecordServiceSend
-			// returned).
-			resp.XtcpFlatRecord = nil
-			s.FlatRecordsResponsePool.Put(resp)
 		}
+	}()
+
+	select {
+	case <-s.ctx.Done():
+		return nil
+	case <-ctx.Done():
+		return nil
+	case <-senderDone:
+		return nil
 	}
 }
 
@@ -249,26 +294,41 @@ func (s *xtcpFlatRecordService) PollFlatRecords(
 		s.pfrDeleteCount.Add(1)
 	}()
 
-	// The drain loop — the handler goroutine is the stream's single sender.
-	for {
-		select {
-		case <-s.ctx.Done():
-			return s.ctx.Err()
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-recvDone:
-			return nil
-		case resp := <-ch:
-			if err := stream.Send(resp); err != nil {
-				// A failed Send means the stream is gone: stop draining —
-				// the deferred Delete removes it, the RPC ends, and the
-				// queued responses still in ch are dropped (a dead
-				// consumer's backlog is not worth an exit-time flush).
-				s.sendCounts.WithLabelValues("flatRecordServiceSend", "pfrSend", "error").Inc()
-				return nil
+	// The single sender goroutine, the same shape as the FlatRecords
+	// handler — a stalled Send must not pin the handler against
+	// cancellation (GracefulStop), but the backlog is still drained while
+	// the consumer reads (PR #416 review P2; #337's decoupled fan-out).
+	senderDone := make(chan struct{})
+	go func() {
+		defer close(senderDone)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case resp := <-ch:
+				if err := stream.Send(resp); err != nil {
+					// A failed Send means the stream is gone: stop draining —
+					// the handler's senderDone case returns too, the deferred
+					// Delete removes it, and the queued responses still in ch
+					// are dropped (a dead consumer's backlog is not worth an
+					// exit-time flush).
+					s.frDrainCount("pfrSend", "error")
+					return
+				}
+				s.frDrainCount("pfrSent", "count")
 			}
-			s.sendCounts.WithLabelValues("flatRecordServiceSend", "pfrSent", "count").Inc()
 		}
+	}()
+
+	select {
+	case <-s.ctx.Done():
+		return s.ctx.Err()
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-recvDone:
+		return nil
+	case <-senderDone:
+		return nil
 	}
 
 }
