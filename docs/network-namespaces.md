@@ -59,12 +59,14 @@ Rapid namespace churn (e.g. Kubernetes pods cycling) is the hard case: each `set
 | `-reconcileBeforePoll` | `true` | Refresh the namespace set before each poll cycle. |
 | `-reconcileFrequency` | `6h` | Background reconcile fallback; `0` disables the ticker. |
 | `-maxThreads` | `2000` | Cap on Go runtime OS threads (`debug.SetMaxThreads`); `0` = Go default (10000). |
-| `-maxNetns` | `4096` | Cap on namespaces tracked, xtcp2's own included; `0` = unlimited. `MAX_NETNS`. |
+| `-maxNetns` | `4096` | Cap on namespaces tracked, xtcp2's own included; `0` = unlimited. Admission is also floored by the thread budget — at most `(-maxThreads − 500)/2` namespaces (`/3` with `-ioUring`). `MAX_NETNS`. |
 | `-maxNetnsPerOwner` | `64` | Cap on namespaces tracked per owner (below); `0` = off. `MAX_NETNS_PER_OWNER`. |
 | `-maxNetnsAddsPerReconcile` | `256` | Cap on namespaces added by one reconcile; `0` = off. `MAX_NETNS_ADDS_PER_RECONCILE`. |
 | `-reconcileTimeout` | `1s` | Deadline for one reconcile's scan; `0` = none. `RECONCILE_TIMEOUT`. |
 
 Each tracked namespace costs a netlink socket, a receiver and its decoders, so `-maxNetns` bounds them. At the cap, a tracked namespace keeps its slot until it is deleted; nothing is evicted, because any ranking a tenant can influence (a pid wraps) would let it push monitored workloads out. New namespaces wait. When a slot frees, they get it in the order xtcp2 first saw them, so recreating a namespace does not jump the queue. xtcp2's own namespace is always tracked. Each waiting namespace counts in `xtcp_netns_dropped_total` once per reconcile and logs a line.
+
+**The thread-budget floor.** Each tracked namespace also pins ~2 OS threads for its lifetime (the collector's `LockOSThread`'d thread, which stays in the namespace, and the receiver's blocking `Recvfrom`), so admission never exceeds the runtime's thread ceiling: at most `(maxThreads − 500) / 2` namespaces (`/3` with `-ioUring`; 750 on the 2000-thread default, the thread count is `-maxThreads`, 0 = Go's 10,000). A fleet above that is a guaranteed `fatal error: thread exhaustion` (exit 2, no cleanup runs — the daemon dies before `-maxNetns` can hold the line, which is what the netns-flood red-team row measured at ~937 empty namespaces). The floor only lowers the bound: a `-maxNetns` under it is kept as-is, and the scan cap (4 × `-maxNetns`), the RLIMIT_NOFILE warning and the config service keep sizing from the configured value. The clamp is announced once in the logs; the overflow waits and counts exactly like a configured cap's overflow. To track more namespaces, raise `-maxThreads` (the floor derives from it).
 
 **Alert on any increase:** it means some namespaces are not monitored. The reason label says which cap: `max_netns`, `owner_quota` or `add_rate`.
 

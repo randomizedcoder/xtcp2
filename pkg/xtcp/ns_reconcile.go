@@ -205,7 +205,7 @@ func (x *XTCP) addNew(ctx context.Context, live map[uint64]nsIdentity, stop nsdi
 		}
 	}
 	lim := admitLimits{
-		maxNetns:    x.config.GetMaxNetns(),
+		maxNetns:    x.effectiveMaxNetns(), // #389: the thread-budget floor — a fleet above it fatals the runtime before the configured cap could engage
 		maxPerOwner: x.config.GetMaxNetnsPerOwner(),
 		maxAdds:     x.config.GetMaxNetnsAddsPerReconcile(),
 		self:        x.selfNsInode,
