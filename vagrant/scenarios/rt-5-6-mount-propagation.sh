@@ -26,6 +26,12 @@
 #   container name/image enrichment the docstring describes — not blindness.
 #   (A bridge-mode daemon without --pid host would be fully blind; the
 #   harness rows never take that shape.)
+#   (2026-12-03 measurement: the twin's real failure is WORSE than the name
+#   loss — the bare file entry that leaks under rprivate made the pre-#386
+#   daemon misattribute its OWN netns's records under the tenant's name.
+#   Since the 2026-12-08 #386 abort the instance fails loud instead: no
+#   records under the tenant name, and the abort is counted — asserted
+#   below.)
 #
 # EXPECT=BLOCKED (default row): the rslave fix holds and the regression
 # guard (the gauge) reports correctly. CONFIRMED would be the row daemon's
@@ -168,17 +174,20 @@ fi
 #       ptrace-read of unconfined host peers; SYS_PTRACE the cap does not
 #       lift it). No 19999 records anywhere in its catcher.
 #   (b) the bare FILE entry still enters its namespace set (readdir+fstat
-#       need no read perms), openAndSetNSWithRetries gives up on the EACCES,
-#       and netNamespaceInstance CONTINUES anyway: it opens the diag socket
-#       in its OWN (host) netns and stores it as that namespace's collector
-#       — so it emits the HOST's sockets under the tenant's name, silently
-#       (misattribution, not blindness), every poll.
+#       need no read perms) and openAndSetNSWithRetries gives up on the
+#       EACCES — pre-#386 the instance CONTINUED anyway, opening the diag
+#       socket in its OWN (host) netns and storing it as that namespace's
+#       collector: the HOST's sockets flowed under the tenant's name,
+#       silently, every poll (~8.5k records measured; issue #386). Since the
+#       #386 abort (2026-12-08) the instance returns on the negative fd:
+#       no collector, no records, and the abort is counted — fail-loud,
+#       not misattributed.
 vm_exec victim "curl -s http://127.0.0.1:9310/metrics" >"$RT_EVIDENCE/rpriv-metrics.txt" || true
 vm_exec victim "sudo docker logs rt-56-rpriv 2>&1" >"$RT_EVIDENCE/rpriv-logs.txt" || true
 vm_exec_root victim "tail -n 50000 /var/lib/xtcp2-catcher/records.jsonl" >"$RT_EVIDENCE/row-catcher-tail.jsonl" || true
 if grep -q '"netns":"rt-56-ns"' "$RT_EVIDENCE/row-catcher-tail.jsonl"; then
-  ok "row daemon: collects the new netns under its file name (rt-56-ns in the records)"
-  real_inode="$(grep -m1 '"netns":"rt-56-ns"' "$RT_EVIDENCE/row-catcher-tail.jsonl" | grep -o '"netnsInode":"[0-9]*"' | grep -o '[0-9]*' || true)"
+  real_inode="$(grep -m1 '"netns":"rt-56-ns"' "$RT_EVIDENCE/row-catcher-tail.jsonl" | grep -o '"netnsInode":"[0-9]*"' | grep -oE '[0-9]+' || true)"
+  ok "row daemon: collects the new netns under its file name (rt-56-ns in the records, nsfs inode ${real_inode:-?})"
 else
   not_ok "row daemon: no rt-56-ns records — the rslave row did not collect it (see evidence)"
 fi
@@ -188,17 +197,26 @@ if grep -q '"inetDiagMsgSocketSourcePort":19999' "$RT_EVIDENCE/rpriv-catcher-tai
 else
   ok "rprivate twin: never dumped the real namespace (no 19999 records — the coverage half of the documented loss)"
 fi
-if [ -n "${real_inode:-}" ] && grep '"netns":"rt-56-ns"' "$RT_EVIDENCE/rpriv-catcher-tail.jsonl" | grep -cv "\"netnsInode\":\"$real_inode\"" | grep -q '[1-9]'; then
-  ok "rprivate twin: emits MISATTRIBUTED records — its own netns's sockets under the tenant name (netnsInode != the real ns inode; see evidence)"
+# #386 fix assert: pre-fix the twin emitted the HOST's sockets under the
+# tenant name (netnsInode = the file's tmpfs inode, not the real ns inode);
+# post-fix it must emit NOTHING under the tenant name AND count the abort.
+if grep -q '"netns":"rt-56-ns"' "$RT_EVIDENCE/rpriv-catcher-tail.jsonl"; then
+  not_ok "rprivate twin: still emits rt-56-ns records — the #386 misattribution is back (see rpriv-catcher-tail.jsonl)"
 else
-  not_ok "rprivate twin: no misattributed rt-56-ns records — see rpriv-catcher-tail.jsonl"
+  ok "rprivate twin: NO rt-56-ns records (#386: the abort kills the collector before it can misattribute — pre-fix it emitted the host's sockets under the tenant name)"
+fi
+abort_cnt="$(grep -F 'xtcp_counts{function="netNamespaceInstance",type="count",variable="abortedNoNamespaceEntry"}' "$RT_EVIDENCE/rpriv-metrics.txt" | awk 'NR==1 {print $NF}' || true)"
+if [ "${abort_cnt:-0}" -gt 0 ] 2>/dev/null; then
+  ok "rprivate twin: the #386 abort counted (netNamespaceInstance abortedNoNamespaceEntry=${abort_cnt}) — fail-loud, not misattributed"
+else
+  not_ok "rprivate twin: no abortedNoNamespaceEntry counter (abort_cnt=${abort_cnt:-missing}) — the fix is not in this build?"
 fi
 # The misattribution's visible signal: the failed entry-point open is
 # counted — one EACCES on the mode-0000 file per reconcile admission (the
 # setns retry loop is never reached, so Setns/SetnsAfterRetries stay 0).
 open_err="$(grep -F 'xtcp_counts{function="openAndSetNSWithRetries",type="error",variable="open"}' "$RT_EVIDENCE/rpriv-metrics.txt" | awk 'NR==1 {print $NF}' || true)"
 if [ "${open_err:-0}" -gt 0 ] 2>/dev/null; then
-  ok "rprivate twin: the entry-point open failed countably (openAndSetNSWithRetries open error=${open_err}) — the misattribution is visible, just not on the records"
+  ok "rprivate twin: the entry-point open failed countably (openAndSetNSWithRetries open error=${open_err}) — the failed entry is visible, just not on the records (the #386 abort makes it so)"
 else
   not_ok "rprivate twin: no open error counter (open_err=${open_err:-missing})"
 fi
@@ -210,8 +228,9 @@ victim_still_reporting_tap
 # BLOCKED: the rslave deploy holds (row gauges 0, the new ns collected and
 # named) and the regression guard is exact (the twin's gauges 1 + WARN).
 # CONFIRMED: any guard mismatch — the deploy regressed or the gauge lies.
-# (The twin's two defects — the real ns uncollected + the misattributed host
-# records under the tenant name — are the rprivate failure MODE the guard
+# (The twin's two defects — the real ns uncollected + (pre-#386) the
+# misattributed host records under the tenant name, now the counted abort —
+# are the rprivate failure MODE the guard
 # exists to catch; both asserts must hold for BLOCKED, i.e. the deployed
 # row, not the misconfigured twin, is the measured shape.)
 if [ "$RT_FAILED" -eq 0 ]; then

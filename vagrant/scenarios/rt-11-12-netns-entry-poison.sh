@@ -18,6 +18,11 @@
 # silently. The per-namespace GAUGE does not exist yet — #371 is the open
 # gap; the error counter is the page.
 #
+# #386 (fixed 2026-12-08): pre-fix, the poisoned entry's fresh instance
+# PROCEEDED past the negative fd and dumped the host's sockets under the
+# tenant's name; since the abort it fails loud — the clean-vanish SHAPE
+# below plus the abortedNoNamespaceEntry counter are the fix's asserts.
+#
 # VANTAGE: the poison is driven host-side by the harness — the
 # privileged-neighbor position (a tenant with the rw,shared mistake grants
 # exactly this). The twin daemon carries the mistake; the row daemon (the
@@ -67,6 +72,10 @@ metrics_target vm_exec 9312 "" 15
 
 tsetns_err() { # tsetns_err <variable> — openAndSetNSWithRetries error count, or empty
   metric_count xtcp_counts 'function="openAndSetNSWithRetries"' 'type="error"' "variable=\"$1\"" || true
+}
+
+tinst_abort() { # netNamespaceInstance abortedNoNamespaceEntry count (#386), or empty
+  metric_count xtcp_counts 'function="netNamespaceInstance"' 'type="count"' 'variable="abortedNoNamespaceEntry"' || true
 }
 
 # twin_records_named: count of the twin's catcher records naming the
@@ -170,6 +179,7 @@ fi
 B_SETNS="$(tsetns_err Setns)"
 B_OPEN="$(tsetns_err open)"
 B_AFTER="$(tsetns_err SetnsAfterRetries)"
+B_ABORT="$(tinst_abort)"
 TL0="$(twin_lines)"
 
 # =============================================================================
@@ -227,6 +237,16 @@ if quiet 90 setns_ge "$B_SETNS"; then
     ok "the retry-exhaustion signature fires (SetnsAfterRetries $B_AFTER → $A_AFTER — 10 EINVAL attempts then the give-up counter: an alertable signal, and the per-ns gauge gap is #371)"
   else
     not_ok "no SetnsAfterRetries ($B_AFTER → $A_AFTER) — the Setns growth came from elsewhere"
+  fi
+  # #386 (fixed 2026-12-08): the fresh instance must ABORT on the negative
+  # fd — no collector, no records under the tenant name. Pre-fix, the same
+  # poison made the daemon dump the HOST's sockets under the tenant's name
+  # (15 → 6679 records in ~30 s, the listener-port count frozen).
+  A_ABORT="$(tinst_abort)"
+  if num_cmp "${A_ABORT:-0}" -gt "${B_ABORT:-0}"; then
+    ok "the #386 abort fires (netNamespaceInstance abortedNoNamespaceEntry ${B_ABORT:-0} → ${A_ABORT:-0}) — the failed entry gets no collector: fail-loud, not misattributed"
+  else
+    not_ok "no abortedNoNamespaceEntry growth (${B_ABORT:-0} → ${A_ABORT:-0}) — the instance did not abort on the failed entry (is the #386 fix in this build?)"
   fi
 else
   # No counter moved: the namespace was dropped and NOTHING counts the
