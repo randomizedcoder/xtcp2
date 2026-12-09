@@ -1,0 +1,196 @@
+# next-postings: the queue
+
+Twenty-two postings (1-20 plus 2b and 7b), one fix each, in [summary.md](../summary.md)'s Tier 1 order
+(rows 1-13). Rows 14-16 (tipc #3, bridge B18-B20, bridge B8/B9/B23/B27, all
+latent) and Tier 2/3 stay unplanned. All 14 are drafted as of 2026-11-23, each with a recorded
+stock-vs-patched reproduction.
+
+| # | Directory | Tier row | Fix | Effort | Gated on |
+|---|---|---|---|---|---|
+| 1 | [1-rt-names-id-bounds](1-rt-names-id-bounds/) | 1 | rt_names `id > size` → `>=` | XS | - |
+| 2 | [2-lwtunnel-next-csid](2-lwtunnel-next-csid/) | 2 | seg6local next-csid argv over-read | XS | - |
+| 2b | [2b-lwtunnel-flavors-any-order](2b-lwtunnel-flavors-any-order/) | - | flavors `lblen`/`nflen` in either order (reviewer's suggestion) | XS | 2 applied |
+| 3 | [3-xfrm-mark-payload](3-xfrm-mark-payload/) | 3 | xfrm deleteall mark payload | XS | - |
+| 4 | [4-lwtunnel-xfrm-encap-break](4-lwtunnel-xfrm-encap-break/) | 4 | `encap xfrm` missing `else break` | XS | - |
+| 5 | [5-lwtunnel-hmac-key-id](5-lwtunnel-hmac-key-id/) | 5 | hmac `get_u32` unchecked | XS | - (applies alone) |
+| 6 | [6-lwtunnel-segs-too-long](6-lwtunnel-segs-too-long/) | 6 | segs `strlcpy` truncation | XS | - (applies alone) |
+| 7 | [7-xfrm-deleteall-buffer-bounds](7-xfrm-deleteall-buffer-bounds/) | 7 | state deleteall request bounds | XS | superseded by Stephen's patch (2026-11-30); do not send |
+| 7b | [7b-xfrm-deleteall-policy-bounds](7b-xfrm-deleteall-policy-bounds/) | 7 | policy deleteall request bounds | XS | superseded by Stephen's patch (2026-11-30); do not send |
+| 8 | [8-xfrm-deleteall-zero-requests](8-xfrm-deleteall-zero-requests/) | 8 | zero delete requests | XS | - (regenerated on `d7e038f9` 2026-12-02; ready, unsent) |
+| 9 | [9-tipc-link-get-broadcast-json](9-tipc-link-get-broadcast-json/) | 9 | `tipc -j link get broadcast` SIGSEGV | XS | - |
+| 10 | [10-tipc-node-get-help-null](10-tipc-node-get-help-null/) | 10 | `tipc -h node get identity` SIGSEGV | XS | - |
+| 11 | [11-nexthop-group-stats-overflow](11-nexthop-group-stats-overflow/) | 11 | `parse_nh_group_stats_rta` heap overflow | XS | - |
+| 12 | [12-lwtunnel-print-rpl-srh](12-lwtunnel-print-rpl-srh/) | 12 | `print_rpl_srh` over-read | XS | - |
+| 13 | [13-ip-maddr-name-overflow](13-ip-maddr-name-overflow/) | 13 | `ip maddr` `sscanf` overflow | XS | - |
+| 14 | [14-tc-class-graph-use-after-free](14-tc-class-graph-use-after-free/) | 42 | `tc -g class show` use-after-free | XS | - |
+| 15 | [15-tc-class-graph-batch-double-free](15-tc-class-graph-batch-double-free/) | 43 | `tc -g -batch` double free | XS | - |
+| 16 | [16-lib-read-prop-double-fclose](16-lib-read-prop-double-fclose/) | 44 | `read_prop` double `fclose` | XS | - |
+| 17 | [17-ip6tunnel-encaplimit-check](17-ip6tunnel-encaplimit-check/) | 45 | invalid `encaplimit` accepted | XS | - |
+| 18 | [18-tc-ematch-last-word](18-tc-ematch-last-word/) | 50 | ematch as the last word is rejected | XS | - |
+| 19 | [19-tc-filter-show-pref-range](19-tc-filter-show-pref-range/) | 47 | `filter show pref 70000` shows pref 4464 | XS | - |
+| 20 | [20-tc-filter-handle-check](20-tc-filter-handle-check/) | 48 | basic/cgroup/matchall accept `handle foo` | XS | - |
+| 22 | [22-bridge-fdb-flush-ifindex](22-bridge-fdb-flush-ifindex/) | B115 | `fdb flush brport` hits the wrong ports above ifindex 32767 | XS | **sent 2026-12-08** to iproute2-next |
+| 23 | [23-xfrm-monitor-nokeys](23-xfrm-monitor-nokeys/) | X12 | `xfrm monitor nokeys` still prints SA keys | XS | - (drafted on `06b62d17` 2026-12-08; verified, unsent; held for a slot) |
+| s6 | [series-6-xfrm-reply-lengths](series-6-xfrm-reply-lengths/) | X1–X3 | the crafted-reply crash cluster: AEAD/auth-trunc `alloca`, ESN `bmp_len`, sec_ctx `ctx_len` | S | **sent 2026-12-08**, 3 patches + cover |
+
+"Gated on" means a code dependency, checked with `git apply --check` against
+`87cb3f41` on 2026-11-23: 7 and 7b need 3, and 8 needs 7 and 7b. The other rows wait only for
+the two-open-postings limit.
+
+All postings go To netdev, Cc Stephen Hemminger and David Ahern; 9 and 10
+also Cc Jon Maloy.
+
+**Sent 2026-11-23:** postings 1, 2, 3 and 4. The user chose to go past the
+two-open limit, since the fixes are small and likely to be reviewed as a
+batch. Next unsent: 5 and 6; 7, 7b and 8 wait for 3 to be applied. Cc extras beyond Stephen and David: 2 Paolo
+Lungaroni, 4 and 7b Eyal Birger, 11 Petr Machata, 9 and 10 Jon Maloy.
+
+**2026-11-24:** Frank Dressler reviewed posting 2 on the list: the fix works,
+but he prefers a `while (NEXT_ARG_OK())` loop, which also lets `lblen` and
+`nflen` come in either order. We replied that day (plain text, threaded):
+posting 2 stays as the minimal crash fix, the loop follows as a separate patch,
+or a v2 if people prefer one patch. The loop patch, 2b, was sent the same day as a new
+thread with a note that it applies on top of posting 2. `origin/main` is now `6bee11c2` (man page change only).
+
+**Drafted 2026-11-24 (unsent):** postings 14-20, from the three new write-ups
+(tc qdisc/class, tc filter, tunnel/tuntap). Each has a stock-vs-patched
+reproduction and has no checkpatch findings beyond the out-of-tree
+`Fixes:`-id diagnostic. 14, 15 and
+18-20 also Cc Jamal Hadi Salim (tc). 14, 15 and 17-20 carry a paste-able example.
+`origin/main` moved to `5d131225` (man page only); all queued patches still apply.
+
+**Feedback 2026-11-24 (Stephen):** on posting 1, drop `Assisted-by`; on posting 3,
+why the `(void *)` cast on `RTA_DATA()`. Decision: post nothing yet. Sent
+postings stay as they are; 3 needs a v2 without the casts (draft
+`3-xfrm-mark-payload/v2-0001-*.patch`, which makes posting 7 need regenerating).
+A tag-only v2 of 1 is drafted as a contingency.
+
+The user replied to Stephen on the posting 3 thread that evening: the cast dates
+from `0c7d651b38d6` (2017), we keep fixes minimal, and would he prefer a v2 or a
+follow-up removing the cast; LLM lines dropped going forward. **Waiting for his
+answer before sending anything on 3.**
+
+A second note followed at 19:07 PST ([text](3-xfrm-mark-payload/reply-2026-11-24-stephen-context.txt)): the Go port and nlmon captures as the source of the findings, "a few dozen more", an offer to share the pcaps, and a question: single patches a few at a time, or short series per area? **Two questions are now open with Stephen: v2 or follow-up for the cast, and singles or series.** Hold the queue until he answers.
+
+**2026-11-27:** posting 1 was applied upstream as `22f67c8b` (Stephen removed the
+`Assisted-by` line). Hangbin Liu replied on 2b ([text](2b-lwtunnel-flavors-any-order/review-2026-11-27-hangbin.txt)):
+no need for the tag, and a patch that depends on an unapplied one should be posted
+with it as a series. No new replies on 2, 3 or 4; Stephen's two questions are
+still open. `origin/main` is `35033e47`. When sending resumes: 2 + 2b as one
+series if a resend is needed; 3, 7, 7b and 8 as one xfrm series.
+
+**Drafted 2026-11-27 (unsent): the six tc write-ups.** New layout, one folder
+per finding under `tc-write/`, `tc-aqm/`, `tc-sched/`, `tc-monitor/`,
+`tc-flower/` and `tc-action/` (189 folders: 110 with a patch, 79 with a README
+giving the reason for none). [INDEX.md](INDEX.md) lists them all with size,
+repro kind and output change. Each patch was written as if sent alone, applies
+alone to `origin/main` `35033e47`, passes checkpatch and has no LLM line.
+`tc-sched/tools/` holds the crafted-record generator and an LD_PRELOAD shim
+used for the JSON checks. The suggested first sends and the series candidates
+are in [summary.md](../summary.md). One kernel patch is in
+[../kernel-postings/](../kernel-postings/1-cls-matchall-notify/).
+
+**Sent 2026-11-27 (22:40 PST):** posting 3 v2 as a two-patch series
+(`3-xfrm-mark-payload/v2-series/`): the fix, then the cast removal Stephen asked
+about. **Held, ready and reviewed by mail to Dave only:** the tc five-patch
+series (`series-1-tc-small-fixes/`) and the kernel pair
+(`../kernel-postings/1-cls-matchall-notify/`, fix plus tdc test).
+
+**Open ideas (undecided):** send the tipc fixes as one short series (9, 10 and
+the new `is_name()` under-read in `tipc/misc.c:58`, which has no draft yet)
+instead of singly. Postings 2, 4, 5, 7, 9 and 10 carry a paste-able example;
+the others need ASan, valgrind or a crafted message to show anything.
+
+**State (2026-11-23):** each folder holds one draft `format-patch` file
+(standalone subject, To/Cc, short message: symptom, cause, fix). Its README's
+Status section records the evidence and outstanding checks. Start with
+postings 1 and 2, then fill available slots in queue order; skip 9 and 10
+while their reproductions are pending. The bridge findings are triaged in
+summary.md (Tier 1 rows 15-16, Tier 2 rows 31-41) but have no postings here
+yet.
+
+Rules that bind the queue, from summary.md's "How to post":
+
+- One fix per posting. Start with 1 and 2; send another when a slot opens.
+  Code dependencies must be applied first (3 → 7 → 8).
+- At most two postings open with Stephen at a time.
+- Run the kernel's `scripts/checkpatch.pl --no-tree` on the patch before each
+  send; fix anything beyond the known noise (unknown Fixes id).
+- Rebase onto `origin/main` before each send (`87cb3f41` as of 2026-11-23) and
+  re-read the patch; Stephen lands scanner-driven fixes quickly.
+- No tests unless asked. Comments in code: none, or one short line.
+- `Fixes:` from `git blame` on the root-cause line; leave it out if the bug
+  predates git.
+- Verify every claim in the message; if in doubt, leave it out. Keep it to
+  symptom, one sentence of cause, then the fix; prefer the smallest guard.
+- Plain text and `git send-email`. No `Assisted-by:` or other LLM line in any
+  patch (Stephen, 2026-11-24: the kernel dropped the tag, `1e035297ffda`); the
+  trailer was removed from every unsent draft that day. A new version goes in a new thread
+  with `v2` in the subject.
+
+**2026-11-28:** Stephen replied on 3 v2 2/2 ([text](3-xfrm-mark-payload/review-2026-11-28-stephen.txt)):
+he widened the cast removal to the other places himself. Not pushed yet
+(`origin/main` still `35033e47`); no reply on 1/2. Lesson: grep the whole tree
+for the same pattern before sending. Sibling check of the held tc series
+(stock build, `unshare -rn`): 1-4 have no unfixed siblings (red and gred
+already reject `avpkt 0`, choke divides only in floating point, `get_rate()` and
+`get_size64()` already have the overflow check). 5/5 has three:
+`tc qdisc|class|filter show dev X help` print usage and then dump anyway
+(`tc_qdisc.c:400`, `tc_class.c:437`, `tc_filter.c:692`). Widen 5/5 before sending.
+
+**2026-11-28 (later): sibling check of every draft.** Roll-up:
+[SIBLINGS.md](SIBLINGS.md). Series 1 is now four tc patches; a new
+[series-2-lib-overflow](series-2-lib-overflow/) holds the two lib overflow
+patches; the kernel series is three patches (matchall, cgroup, tests). Review
+copies of all three were mailed to Dave only. 18 single drafts were widened
+(INDEX.md rows updated). The earlier note above that says series-1 patches 1-4
+were all clear was written before the search finished; the series README has
+the result. Nothing was sent upstream.
+
+**2026-11-28 (night): state of the three held series.** Each was reviewed four
+times; nothing was sent upstream.
+
+- [series-1-tc-small-fixes](series-1-tc-small-fixes/) (4): ready. Message
+  wording tightened (cover: "the code dates from the initial 2004 import";
+  netem 1/4).
+- [series-2-lib-overflow](series-2-lib-overflow/) (3): ready. 2/2 also rejects
+  NaN; 1/2 now checks the range before the conversion (the test after it fails
+  on AArch64). 2026-11-29: `get_size64()` added as 2/3; the series is now
+  three patches (rate, size, time).
+- [kernel 1-cls-matchall-notify](../kernel-postings/1-cls-matchall-notify/)
+  (3): ready. Cc gained the `Fixes:` authors. `tdc.py` in QEMU at the `net`
+  tip: stock fails only the new tests `e3c7` and `b9d4`; patched passes all of
+  `matchall.json` and `cgroup.json`. Not run: a successful hardware offload.
+
+`origin/main` is still `35033e47`. Before any send: fetch, re-check apply, dry
+run of the recipients.
+
+**SENT 2026-11-29 15:21 PST** to netdev (Cc Stephen Hemminger, David Ahern, Jamal Hadi Salim): `[PATCH iproute2 0/4] tc: four small fixes`, cover Message-ID `20261129232116.3399352-1-…`, on `origin/main` `35033e47`. Awaiting review.
+Still held: [series-2-lib-overflow](series-2-lib-overflow/) (3) and the kernel series (3).
+
+**SENT 2026-11-29 16:42 PST** to netdev and linux-kselftest (Cc the TC, networking and kselftest maintainers and the `Fixes:` authors): `[PATCH net 0/3] net/sched: fix the add notification of matchall and cgroup`, cover Message-ID `20261130004241.4025907-1-…`, applied and checkpatch-clean on the `net` tip `fad0d57b12f6`. Willem de Bruijn (NETWORKING maintainer per `get_maintainer.pl` at that tip) was added to Cc just before sending. Awaiting review.
+Still held: [series-2-lib-overflow](series-2-lib-overflow/) (3 patches), the only series left.
+
+**2026-11-30:** `origin/main` is `3f4b36e5`. Applied: the tc series, all four (`59ea0e03` netem, `8685b44b` avpkt, `c4d6334c` actions, `3f4b36e5` usage), and Stephen's widened cast removal (`65af2682`, replaces 3 v2 2/2). Posting 3 v2 1/2 (mark payload) is not on `main` yet but is in Stephen's tree: he posted "[PATCH iproute2] ip xfrm: fix buffer overrun in deleteall" on top of it, fixing the state and policy bounds in one patch. That **supersedes our drafts 7 and 7b** (do not send them). We rebuilt his patch exactly and tested it under ASan/UBSan (137-600 states, marked states, policies with mark and `if_id`: all deleted, no ASan report); the user replied on his thread. Draft 8 (zero the requests) is still needed and must be regenerated on top of his patch once it lands. Still held: lib series 2 (3 patches).
+
+**2026-12-02:** `origin/main` is `d7e038f9`. **Stephen rewrote `main`** (he added his Signed-off-by), so the 2026-11-30 hashes changed: tc series `59ea0e03`→`ed23de5b`, `8685b44b`→`afc6b131`, `c4d6334c`→`55c024f3`, `3f4b36e5`→`d7ea8edf` (same diffs). Newly applied 2026-12-01 (patchwork-bot mails): posting 2 `20955538`, posting 4 `0cb93905`, posting 2b `e7a9ce92` (all three identical to what we sent, by patch-id), posting 3 v2 1/2 `3e872bcd` (same change; the subject lost its last word, "deleteall"), and Stephen's deleteall overrun patch `21de35a1` (identical to what he mailed and we tested). His other additions: `65af2682` (cast removal) and `2785659e` "xfrm: report unknown object instead of usage". **Nothing of ours is left in review on iproute2.** Draft 8 was regenerated on `d7e038f9` and re-tested (valgrind: stock reports uninitialised bytes in `sendto()` for state and policy deleteall, patched reports none; ASan run of 137-600 states and 200 policies clean; checkpatch clean); it now applies alone. Lib series 2 (3 patches) still applies with `git am`; drafts 5, 6, 9-20 and the tc-* drafts still apply, except the five that landed as the tc series (AC06, W01, W21, W22, W58). Kernel series: no review replies yet (sent 2026-11-29). Nothing sent today.
+
+**2026-12-02 (later):** lib series 2 reworked into **four** patches after going back over the review feedback: 1/4 says why the `(double)` cast is there; 2/4 now also covers `get_rate()` (same convert-then-test code); 3/4 has a shorter message; 4/4 is new (`ip route` `rtt`/`rttvar` wrap when scaled). Tested stock vs patched under the float-cast sanitizer (12 reports to 0), clang-clean, checkpatch clean, applies to `d7e038f9`. Review copy mailed to Dave only. Held, unsent. See [series-2-lib-overflow](series-2-lib-overflow/).
+
+**2026-12-02 (evening):** an external review of lib series 2 was applied; it is now **five** patches: new 2/5 (`get_size()` no longer copies the size out when `get_size64()` fails), `get_time()` keeps truncating at `UINT_MAX + .5`, messages state the 2^64 / 2^63 rounding behind the `>=` tests, and the folder has asserting tests (`boundary-test.c`, `test-matrix.sh`) and a README that leads with the current state. Stock vs patched re-run, clang and checkpatch clean, applies to `d7e038f9`. Review copy (6 mails) sent to Dave only. Held, unsent. See [series-2-lib-overflow](series-2-lib-overflow/).
+
+2026-12-02 (night): second pasted review of lib series 2 applied, messages only (no code change): 2/5 and 4/5 reworded, cover letter subject lost the `lib:` prefix and says how it was tested. `floor()` in `get_time()` was rejected: `lib/utils.c` is linked without `-lm`. Open with the user: Cc older `Fixes:` authors (Eric Dumazet, Odin Ugedal; not Dave Taht, who died in 2025). Review copy mailed to the user. Still held.
+
+2026-12-02 (late night): third pasted review of lib series 2 applied (Jay Vosburgh on cover Cc, 4/5 says why not `floor()`, 2/5 cites the analyzer; Eric Dumazet and Odin Ugedal on Cc by the user; Dave Taht left off, deceased). No code change. New verification pass in `next-postings/series-2-lib-overflow/verify/`: static analysers stock vs patched (no new finding; Clang analyzer confirms 2/5), model comparison on 29094 inputs on x86-64 and arm64/qemu, MemorySanitizer, libFuzzer. A clang-query inventory of all 54 float-to-integer conversions found three new tc findings, undrafted: `tc/q_tbf.c:211` (`tbf ... latency 4000s`), `tc/q_red.c:174` and the same line in gred/choke/sfq (`probability 1` gives 2^32; `probability 2` accepted), `tc/q_hfsc.c:387` (`umax 4000mb dmax 1us`). Review copy mailed to the user. Still held.
+
+2026-12-02 22:40 PST: **SENT 2026-12-02 22:40 PST** to netdev (Cc Stephen Hemminger, David Ahern, Jamal Hadi Salim, Eric Dumazet, Odin Ugedal, Jay Vosburgh) with the user's approval: `[PATCH iproute2 0/5] reject rates, sizes and times that overflow or are NaN`, cover Message-ID `20261203064014.2272012-1-…`, on `origin/main` `d7e038f9`. All six accepted (250). Still held: draft 8.
+
+2026-12-02 (night): [float-to-int-followups/](float-to-int-followups/README.md): investigation of tracker rows 73-80 (tbf latency is new; red and hfsc were already W43, W40, W38, W39). Write-up and probe scripts only, no patches.
+
+2026-12-03: three new postings drafted from the float-to-int follow-ups, all verified, none sent: [series-3-tc-range-checks/](series-3-tc-range-checks/README.md) (8 patches: tbf, red, hfsc; takes over W38, W39, W40, W43), [21-tc-red-idle-damping-shifts/](21-tc-red-idle-damping-shifts/README.md) (1), [series-4-float-min-max/](series-4-float-min-max/README.md) (2).
+
+**2026-12-06:** the kernel matchall/cgroup series landed in net-next (`951a67a0612e`, `8dff40e7d68d`, `714c569c7d23`).
+
+**2026-12-06:** [series 5](series-5-tc-class-graph/README.md) (postings 14 and 15) sent to netdev.
+
+**2026-12-08:** the xfrm print-path sweep's crash cluster sent as [series 6](series-6-xfrm-reply-lengths/README.md) (X1–X3 of the [xfrm write-up](../iproute2-xfrm-print-paths.md)): `[PATCH iproute2 0/3] ip xfrm: check reply lengths before reading past them`, on `origin/main` `06b62d17` (the tree had moved past `d7e038f9`: a `sa_dir` rename and the `rth` shadowing fixes, none near the patched lines). Every check redone on the new base: the four crafted rows differ exactly as intended, the other 30 identical; ASan stock vs series (stack-overflow and two stack-buffer-overflows to clean); checkpatch 0/0; the `alloca`/`bmp_len`/`ctx_len` sibling greps clean. X12 (monitor `nokeys` ignores SA events) drafted as [posting 23](23-xfrm-monitor-nokeys/README.md), verified, held: series 5 and posting 22 are in review, and this makes three open — one past the two-open cap, at the user's "let's send it".
