@@ -116,6 +116,27 @@ func (x *XTCP) netNamespaceInstance(nsCtx context.Context, nsCancel context.Canc
 	}
 	fd := x.openAndSetNSWithRetries(&handle, false)
 
+	// #386: a negative fd means the entry never opened (EACCES on a bare
+	// staging file whose nsfs mount never propagated — the rprivate shape) or
+	// every setns retry burned out (a poisoned entry: the resolver's stat
+	// follows a symlink to /dev/null, which opens fine but cannot be entered).
+	// Either way this thread is STILL in the daemon's own netns — proceeding
+	// would open the diag socket HERE and store it under this namespace's
+	// name, misattributing the daemon's own (host) records to the tenant every
+	// poll (rt-5-6: ~8.5k host records under the tenant's name, netnsInode =
+	// the staging file's tmpfs inode; rt-11-12: tenant-named records 15 → 6679
+	// in ~30 s with the listener-port count frozen — the discriminator that
+	// separates misattributed host dumps from a tenant's real records). Abort
+	// instead: the slot nsAdd reserved stays socketFD=-1 (skipped by the
+	// poller, torn down by nsDelete when the entry leaves the live set), and
+	// this counter plus the open/Setns error counters are the operator's
+	// signal. Fail-loud, not fail-forever: a healed entry arrives under a new
+	// inode and gets a fresh instance.
+	if fd < 0 {
+		x.pC.WithLabelValues("netNamespaceInstance", "abortedNoNamespaceEntry", "count").Inc()
+		return
+	}
+
 	// If the namespace was deleted during the (possibly slow, retrying) setns
 	// above, nsDelete has already called cancel() — reachable because nsAdd
 	// stored it before this goroutine launched. Abort before opening a netlink

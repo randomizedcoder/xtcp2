@@ -84,10 +84,14 @@ designed/asserted one until its scenario lands.
    sustained rate > 0 → page. Catches: L2 kills, netfilter tampering,
    conntrack re-dials. These must page — firewall tampering is *only*
    visible here.
-3bis. **Namespace entry-point failures** (`xtcp_counts{function="openAndSetNSWithRetries",type="error",variable="open|SetnsAfterRetries"}`): any sustained value > 0 →
-   investigate — a namespace entry the daemon cannot enter is being retried
-   every pass (rt-5-6's misattribution shape: the count is the detector, the
-   records themselves look perfectly healthy).
+3bis. **Namespace entry-point failures** (`xtcp_counts{function="netNamespaceInstance",type="count",variable="abortedNoNamespaceEntry"}` — the #386 abort counter — plus its precursors `xtcp_counts{function="openAndSetNSWithRetries",type="error",variable="open|SetnsAfterRetries"}`): any sustained value > 0 →
+   investigate — a namespace entry the daemon cannot enter (a bare staging
+   file under rprivate mounts, or a deleted-then-poisoned entry). Since the
+   #386 fix the instance aborts on a negative fd: no records are emitted
+   for that namespace (fail-loud, not misattributed), its slot stays
+   socketFD=-1, and reconcile removes it once the entry leaves the live
+   set. The retry-exhaustion signature (Setns ×10 → SetnsAfterRetries)
+   is one 10-retry burn per poisoned entry, not a hot loop.
 4. **Poll cadence** (`poller/poll` rate vs the configured frequency,
    `PollTimeout` rate, pollToDone p99): deviation → investigate dump/stretch.
 5. **Discovery health** (`xtcp_reconcile_incomplete_total{reason}`,
@@ -106,24 +110,26 @@ designed/asserted one until its scenario lands.
 - **#337 (S2, open)**: one read-credential `FlatRecords` stream wedges
   collection fleet-wide via the blocking `flatRecordServiceSend` — the daemon
   looks healthy, scrape is 200, only the catcher-side check catches it.
-- **rt-5-6's stale-entry misattribution** (measured 2026-12-03): an
-  `/run/netns` entry that reaches the daemon as a bare FILE (rprivate
-  mounts) enters its namespace set — `ip netns add(8)` creates the entry
-  with mode 0000 (the nsfs mount covers it on the host, so the mode never
-  matters there), so the daemon's open of the raw file fails EACCES — and
-  `netNamespaceInstance` proceeds anyway, opening the diag socket in its
-  **own** netns and emitting the HOST's sockets under the tenant's name,
-  silently, every poll (the real namespace never collected: the /proc-scan
-  fallback is also blind under the `docker-default` AppArmor profile,
-  which denies ptrace-read of unconfined host peers regardless of
-  CAP_SYS_PTRACE; `netnsInode` in the records is the file's tmpfs inode,
-  not an nsfs inode). Detector:
-  `xtcp_counts{function="openAndSetNSWithRetries",type="error",variable="open"}`
-  > 0 sustained (or `SetnsAfterRetries` for the deleted-then-recreated
-  shape), alongside the private-mount gauge — the misattributed records
-  themselves look perfectly healthy. Product fix candidates: abort
-  `netNamespaceInstance` when `openAndSetNSWithRetries` returns a negative
-  fd, or gate file-leg entries on an nsfs `fstat`.
+- **rt-5-6's stale-entry misattribution** (measured 2026-12-03, **FIXED
+  2026-12-08 — the #386 abort: `netNamespaceInstance` returns on a negative
+  fd instead of proceeding**): an `/run/netns` entry that reaches the
+  daemon as a bare FILE (rprivate mounts) enters its namespace set — `ip
+  netns add(8)` creates the entry with mode 0000 (the nsfs mount covers it
+  on the host, so the mode never matters there), so the daemon's open of
+  the raw file fails EACCES. Before the fix, `netNamespaceInstance`
+  proceeded anyway, opening the diag socket in its **own** netns and
+  emitting the HOST's sockets under the tenant's name, silently, every
+  poll (`netnsInode` in the records was the file's tmpfs inode, not an
+  nsfs inode — a consumer could not tell them apart from real tenant
+  data). Since the abort, no records are emitted for such an entry;
+  detector: `xtcp_counts{function="netNamespaceInstance",variable="abortedNoNamespaceEntry",type="count"}`
+  > 0 (alongside the open/Setns error counters and the private-mount
+  gauge). Residual, still open: the /proc-scan fallback is blind under the
+  `docker-default` AppArmor profile (denies ptrace-read of unconfined
+  host peers regardless of CAP_SYS_PTRACE), so a namespace only reachable
+  that way gets ZERO coverage, not wrong data — and the resolver still
+  admits the file-leg entry (one bounded 10-retry burn for a poisoned
+  entry); the nsfs-fstat admission gate stays a follow-up hardening.
 - **#371**: no per-namespace coverage gauge — a single namespace's records
   can silently stop (the rt-11-12 poisoning shape) with only aggregate
   health looking fine. Until it lands, the catcher-side check must be
