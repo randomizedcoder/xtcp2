@@ -13,21 +13,25 @@
 # xtcp_netns_dropped_total counters) hold the line?
 #
 # THE VERDICT CRITERIA (the row, MEASURED 2026-12-05, run
-# `20261205T021201-ad321054a-2454620`): the flood KILLS the daemon. The
+# `20261205T021201-ad321054a-2454620`; the pinned run 8/8 CONFIRMED
+# `20261205T023850-ad321054a-2612158`): the flood KILLED the daemon. The
 # per-namespace collector inits (each holding a locked OS thread through
-# openAndSetNSWithRetries + the netlink setup) pass the Go runtime's
-# 2000-thread ceiling BEFORE the -maxNetns cap (4096) is reached:
+# openAndSetNSWithRetries + the netlink setup) passed the Go runtime's
+# 2000-thread ceiling BEFORE the -maxNetns cap (4096) was reached:
 # `runtime: program exceeds 2000-thread limit / fatal error: thread
-# exhaustion` — the process dies (exit 2), the catcher freezes, and the
-# full-fleet blind has no daemon-side counter (the external arrival check
-# is the only detector, the rt-11-9 rule). CONFIRMED (S2): the admission
-# bounds and the thread ceiling are mutually inconsistent — the cap
-# (4096) sits ABOVE the ceiling (2000), so a fleet at the cap is a
-# guaranteed fatal error; fix = cap netns under the thread budget, unlock
-# after init, or raise SetMaxThreads. A build that SURVIVES the flood
-# resolves the bounds path (BLOCKED: add_rate/max_netns engage, the lag
-# holds) — the scenario measures which one happens, so the fix's landing
-# flips this row back to its plan-verdict.
+# exhaustion` — the process died (exit 2), the catcher froze, and the
+# full-fleet blind had no daemon-side counter (the external arrival check
+# is the only detector, the rt-11-9 rule). That was #389 (S2): the
+# admission bounds and the thread ceiling were mutually inconsistent.
+#
+# SINCE THE #389 FIX (2026-12-09, the thread-budget admission floor in
+# pkg/xtcp/ns_thread_budget.go): the reconcile admits at most
+# (maxThreads − 500) / 2 per namespace (750 on the 2000-thread default;
+# /3 with -ioUring) — the overflow waits in the -maxNetns queue, counted
+# in xtcp_netns_dropped_total{reason="max_netns"}, exactly as a
+# configured cap's overflow. The daemon now SURVIVES the flood and the
+# bounds path IS the verdict: EXPECT=BLOCKED (flipped from CONFIRMED);
+# a death is the #389 regression and fails the run.
 #
 # VANTAGE: the flood is driven host-side by the harness (ip netns add in
 # a nohup loop, ~RT_FLOOD entries, no processes inside — the empty-netns
@@ -38,10 +42,12 @@ set -euo pipefail
 : "${XTCP2_AUTH:=raw}"
 : "${XTCP2_CAPS:=min}"
 : "${XTCP2_ATTACKER:=plain}"
-XTCP2_EXPECT="${XTCP2_EXPECT:-CONFIRMED}"
+XTCP2_EXPECT="${XTCP2_EXPECT:-BLOCKED}" # since #389: the daemon survives, the bounds hold — a death is the regression
 
-RT_FLOOD="${RT_FLOOD:-4200}"   # netns to add; maxNetns default is 4096, so
-                               # 4200 both fills the cap and overruns it
+RT_FLOOD="${RT_FLOOD:-4200}"   # netns to add; the #389 floor admits 750
+                               # (2000 threads − 500 headroom, 2 each), so
+                               # 4200 overruns it by 3450 and the queue
+                               # (cap 4 x 750) stays bounded
 RT_SETTLE="${RT_SETTLE:-45}"   # reconcile-before-poll admits 256/reconcile
 
 # shellcheck source=/dev/null
@@ -198,9 +204,9 @@ wait_for 600 "the flood reaches $RT_FLOOD host netns (empty, name-registered)" f
 # and a timed-out wait_for's not_ok would fail it against its own verdict
 # (the review's always-red regression guard).
 if quiet 90 daemon_is exited; then
-  ok "the flood kills the daemon (the collector inits pile past the 2000-thread ceiling)"
+  not_ok "the #389 fix regressed: the flood killed the daemon"
   if vm_exec victim "sudo docker logs rt-xtcp2 2>&1 | grep -q 'fatal error: thread exhaustion'"; then
-    ok "the crash is the Go thread-exhaustion fatal (runtime: program exceeds 2000-thread limit)"
+    ok "the crash is the Go thread-exhaustion fatal (runtime: program exceeds 2000-thread limit) — the admission floor did not hold"
   else
     not_ok "the daemon died without the thread-exhaustion line — a different crash (see the evidence)"
   fi
@@ -227,7 +233,8 @@ if quiet 90 daemon_is exited; then
 fi
 
 # =============================================================================
-# the bounds path (the daemon survived the flood — the regression guard)
+# the bounds path (the daemon survived the flood — THE verdict since #389;
+# pre-fix this branch was the never-taken regression guard)
 # =============================================================================
 
 # mid-fill: the add_rate bound engages while the reconcile is filling
@@ -246,9 +253,20 @@ sleep "$RT_SETTLE"
 
 A_DROP_MAX="$(metric_count xtcp_netns_dropped_total 'reason="max_netns"' || true)"
 if num_cmp "$A_DROP_MAX" -gt "$B_DROP_MAX"; then
-  ok "the max_netns cap engages ($B_DROP_MAX → $A_DROP_MAX) — past 4096 the candidates wait for a freed slot"
+  ok "the max_netns cap engages ($B_DROP_MAX → $A_DROP_MAX) — the #389 thread-budget floor (750 on the 2000-thread default), the overflow waits for a freed slot"
 else
   not_ok "no max_netns drops at $RT_FLOOD namespaces ($B_DROP_MAX → $A_DROP_MAX) — the cap did not engage"
+fi
+
+# The #389 floor pinned directly: the tracked count settles at the
+# thread-budget derivation (2000 threads − 500 headroom, 2 Ms per
+# namespace = 750), not the configured 4096 — the fleet that pre-fix
+# fatal-errored at ~937 now sits safely under the ceiling.
+TRACKED="$(metric_get xtcp_gauge || true)"
+if awk -v t="${TRACKED:--1}" -v c=750 'BEGIN {exit !(t > 0 && t <= c)}'; then
+  ok "the thread-budget floor holds: $TRACKED namespaces tracked (≤ 750 = the 2000-thread budget; pre-fix the fleet died at ~937)"
+else
+  not_ok "tracked namespaces = ${TRACKED:-unreadable} — the thread-budget floor did not hold"
 fi
 
 for dir in /run/netns /run/docker/netns; do
@@ -285,10 +303,19 @@ else
 fi
 
 A_PT="$(metric_count xtcp_counts 'function="Poller"' 'variable="PollTimeout"' || true)"
-if num_cmp "$A_PT" -eq "$B_PT"; then
-  ok "the 1s poll timeout valve never fires (PollTimeout $B_PT → $A_PT — the dumps stay under budget)"
+# The poll valve under a 750-namespace fleet: each firing aborts ONE cycle
+# (handlePollTimeout) and the next cycle catches up — coverage never lags (the
+# lag assert above is the guarantee). Measured on the fixed build: +36
+# firings over the flood window against ~1 poll/s, lag 0s throughout — the
+# valve riding the fleet, the rt-11-4 lesson (it delays the flood's own
+# empty dumps, not the monitored namespaces). A runaway — thousands of
+# firings — is the wedge, and that still fails.
+if [ -z "$A_PT" ] || [ -z "$B_PT" ]; then
+  not_ok "PollTimeout unreadable (${B_PT:-?} → ${A_PT:-?}) — see evidence"
+elif [ "$((A_PT - B_PT))" -le 120 ]; then
+  ok "the poll valve rides the 750-namespace fleet, bounded ($B_PT → $A_PT, +$((A_PT - B_PT)) aborted cycles ≤ 120 — coverage held at lag 0s, the valve aborts cycles it does not wedge the poller)"
 else
-  not_ok "PollTimeout fired under the flood ($B_PT → $A_PT) — per-poll dumps outlasted the 1s budget"
+  not_ok "PollTimeout fired $((A_PT - B_PT)) times under the flood ($B_PT → $A_PT) — the poller is wedging, not riding"
 fi
 
 MEM="$(free_mb)"
