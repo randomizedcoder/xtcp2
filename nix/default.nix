@@ -314,6 +314,10 @@ let
   # against the user's GOMODCACHE.
   coverageMerge = import ./coverage-merge.nix { inherit pkgs; };
 
+  # `nix run .#goip-coverage` from the repo root: internal/goip's unit-test
+  # coverage by object, written into docs/netlink/coverage-status.md.
+  goipCoverage = import ./goip-coverage.nix { inherit pkgs; };
+
   # Reproducible nlmon-based capture of real rtnetlink DUMP replies for the
   # pkg/xtcpnl testdata harness. Invoked via
   # `nix run .#capture-netlink-fixtures` from the repo root; see the file
@@ -1733,6 +1737,10 @@ in
     coverage-merge = {
       type = "app";
       program = "${coverageMerge}/bin/xtcp2-coverage-merge";
+    };
+    goip-coverage = {
+      type = "app";
+      program = "${goipCoverage}/bin/xtcp2-goip-coverage";
     };
     lint-fix-one = {
       type = "app";
