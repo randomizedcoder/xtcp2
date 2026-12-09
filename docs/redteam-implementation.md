@@ -20,8 +20,9 @@ reproduce a finding from a clean checkout on `l` (the libvirt host).
 - [Phase 3 — Admin abuse and artifacts](#phase-3--admin-abuse-and-artifacts)
 - [Phase 4 — Denial of service and monitoring-blindness](#phase-4--denial-of-service-and-monitoring-blindness)
 - [Phase 5 — Host assurance and blind-detection runbook](#phase-5--host-assurance-and-blind-detection-runbook)
-- [Phase 6 — Parser and protocol attacks](#phase-6--parser-and-protocol-attacks)
-- [Phase 7 — Close-out and graduation](#phase-7--close-out-and-graduation)
+- [Phase 6 — Remediation-first pivot](#phase-6--remediation-first-pivot)
+- [Phase 7 — Parser, protocol attacks, and the long-running tail](#phase-7--parser-protocol-attacks-and-the-long-running-tail)
+- [Phase 8 — Close-out and graduation](#phase-8--close-out-and-graduation)
 - [Cross-cutting workstreams](#cross-cutting-workstreams)
 - [Effort and dependency summary](#effort-and-dependency-summary)
 - [Risks and mitigations](#risks-and-mitigations)
@@ -355,18 +356,58 @@ cap matrix, and ship the runbook.
 - [ ] Missing-gauge issues from Phase 4 all closed or scheduled with owners.
 - [ ] §29 integration: `ubuntu-fleet/` rows that overlap (bonding/rxe) run against the same base without duplicating provision scripts.
 
-## Phase 6 — Parser and protocol attacks
+## Phase 6 — Remediation-first pivot
 
-**Goal:** hostile-input robustness beyond what fixtures cover.
+**Goal:** fix the CONFIRMED findings before spending wall clock on the long
+tail. The harness is stable, every finding is filed, and each fix verifies
+with a fast scenario re-run — hours of VM time buys a regression, not a
+discovery. Each fix lands as: product change + the scenario re-run (EXPECT
+flipped where the contract changed) + a `-fix` row in findings.md (the
+rt-11-5-fix / rt-4-7-fix convention).
+
+**Tasks** (severity order, quick wins ride along)
+
+| # | Issue | Fix shape |
+|---|---|---|
+| 6.1 | #386 (S2, rt-11-12 + rt-5-6): failed entry-point open misattributes the daemon's own netns records to the tenant — netNamespaceInstance proceeds and stores a host-ns socket as the namespace's collector | abort the instance on a failed entry-point open (the Setns counters already exist as the detector) |
+| 6.2 | #337 (S2, rt-11-3): one stalled FlatRecords stream blocks the per-client Send forever and wedges the whole decode fleet | per-stream Send timeout first (the minimal un-wedge); decoupled fan-out (buffered channel, drop-on-full) as the follow-up |
+| 6.3 | #389 (S2, rt-11-11): the -maxNetns 4096 default sits above the Go 2000-thread budget — a fleet at the cap is a guaranteed daemon death | bound the default to the budget / pool the walkers past a floor |
+| 6.4 | #340 (S2): SetEnvelopeFlush accepts the uint32 max (4 GiB / ~4 Gi rows) | upper bound + refuse |
+| 6.5 | #342 (rt-4-1): the attack's own sockets are reported — ~4K idle conns amplified record volume ~149× | cap or filter the attacker-visible record volume |
+| 6.6 | #343 (quick win): a misspelled -listenerAuthMode is silently treated as unset | fail on unknown mode |
+| 6.7 | #338 (quick win): dead DefaultSignedTokenSkewMinutes — the effective default skew is 0 | wire the default or delete the constant |
+| 6.8 | #400 (S3, rt-6-2/6-3/11-13): a -listener on a shared /run path unlinks a LIVE service's socket | liveness probe before unlink |
+| 6.9 | #401 (S3, rt-6-4): a crafted-but-valid baseline is accepted with no integrity check and drives a fake ~100k up_links_delta | integrity check before load |
+| 6.10 | #370 (S3, rt-4-6): netns churn is invisible — the per-poll reconcile's add/del deltas are dropped | per-poll add/del counters |
+| 6.11 | #371 (S3, rt-11-12): pollToDoneDuration and coverage lag are aggregate-only | per-namespace labels |
+| 6.12 | #341 (S3, rt-7-2): bootstrap artifact swap loads without integrity check; bootstrap-only loads publish no loadAsn gauges | integrity check + gauges |
+| 6.13 | rt-5-5's S4: RDMA monitoring is a silent no-op — the unsupported latch is internal when no port commits while rdma_events_backend_info claims the path | surface the latch (a gauge/counter when RDMA ports exist but never commit) + amend TODO-SOON §29's expected column |
+
+**Definition of done**
+
+- [ ] Every S2 finding MITIGATED (its scenario re-runs green with EXPECT
+      flipped) or explicitly deferred with a documented interim mitigation.
+- [ ] Each fix has a `-fix` row in findings.md with the re-run evidence.
+- [ ] TODO-SOON §29's expected column amended where a fix changed the contract.
+- [ ] The 56-row matrix green on the remediated head before Phase 7 starts.
+
+## Phase 7 — Parser, protocol attacks, and the long-running tail
+
+**Goal:** hostile-input robustness beyond what fixtures cover — plus the
+deferred rows and the soak, measured against the REMEDIATED daemon (Phase 6)
+so the long wall clock characterizes the post-fix fleet.
 
 **Tasks**
 
 | # | Task | Scenario |
 |---|---|---|
-| 6.1 | Hostile-netns builder: script constructing pathological netns (veth forest, max ifnames, IPv6 labels, 10k routes, nested vlans) as a reusable `lib/` helper | rt-8-1 |
-| 6.2 | `/ip` argv-path fuzzer harness: authenticated + loopback-listener targets; corpus dir + crash triage flow | rt-8-2 |
-| 6.3 | Long fuzz campaigns for existing targets (nlparity, xtcpnl) with VM-captured seeds; CI job runs 1 h nightly, not in flake check | rt-8-3 |
-| 6.4 | gRPC malformed-message storm | rt-8-4 |
+| 7.1 | Hostile-netns builder: script constructing pathological netns (veth forest, max ifnames, IPv6 labels, 10k routes, nested vlans) as a reusable `lib/` helper | rt-8-1 |
+| 7.2 | `/ip` argv-path fuzzer harness: authenticated + loopback-listener targets; corpus dir + crash triage flow | rt-8-2 |
+| 7.3 | Long fuzz campaigns for existing targets (nlparity, xtcpnl) with VM-captured seeds; CI job runs 1 h nightly, not in flake check | rt-8-3 |
+| 7.4 | gRPC malformed-message storm | rt-8-4 |
+| 7.5 | The Phase 1 leftovers: rt-1-3 (grpcurl static build), rt-1-4 (ip-listener recon) | rt-1-3, rt-1-4 |
+| 7.6 | The router/IPv6 rows: rt-9-2 (router VM, ≥3 hops), rt-9-4 (IPv6 link-local) | rt-9-2, rt-9-4 |
+| 7.7 | The 24 h rt-4-6 churn soak (opt-in `REDTEAM_SOAK=1`) on the remediated head | rt-4-6 |
 
 **Definition of done**
 
@@ -375,7 +416,7 @@ cap matrix, and ship the runbook.
 - [ ] Nightly fuzz job exists (GitHub Actions or a `nix run .#fuzz-long` doc'd cron), failures open issues automatically.
 - [ ] `/ip` fuzzer corpus initialized with at least the crashers found (or documented zero).
 
-## Phase 7 — Close-out and graduation
+## Phase 8 — Close-out and graduation
 
 **Goal:** turn the exercise into durable state.
 
@@ -389,6 +430,7 @@ cap matrix, and ship the runbook.
 | 7.4 | `docs/redteam-plan.md` status header updated (proposal → executed, date, headline findings) |
 | 7.5 | Findings report: `docs/redteam-findings-<date>.md` summarizing severity counts, knees, and recommendations for the runpod deployment |
 | 7.6 | TODO-SOON §29 cross-links updated (shared base, remaining rows) |
+| 7.7 | Issue disposition: close what Phase 6 fixed (#386, #337, #389, #340, #342, #343, #338, #400, #401, #370, #371, #341) with the `-fix` evidence links
 
 **Definition of done**
 
@@ -423,10 +465,11 @@ Rough engineering days, single driver, sequential:
 | 3 | 3–4 d | 2 | Garage/S3 setup (3.2, 3.7) |
 | 4 | 4–5 d | 1 | 24 h churn soak wall-clock |
 | 5 | 4–5 d | 4 | dual-kernel strace runs (5.1) |
-| 6 | 2–3 d | 5 | fuzz corpus curation |
-| 7 | 2 d | all | review turnaround |
+| 6 | 6–8 d | 1–5 (the filed findings) | review turnaround per fix PR |
+| 7 | 2–3 d + soak | 6 | fuzz corpus curation; the 24 h soak wall-clock runs on the remediated head |
+| 8 | 2 d | all | review turnaround |
 
-Total ≈ 23–29 focused days plus soak wall-clock. Phases 1 and 2 can run in
+Total ≈ 27–35 focused days plus soak wall-clock. Phases 1 and 2 can run in
 parallel with two drivers (different scenario files, same harness).
 
 ## Risks and mitigations
