@@ -1,0 +1,41 @@
+{
+ "cmd": "ip ioam namespace del 1 junk",
+ "desc": "corner: a word after del is ignored (IO1)",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "ioam/del-junk",
+ "pre": [
+  "ip ioam namespace add 1 data 0xdeadbeef wide 0x1122334455667788"
+ ],
+ "proto": "generic",
+ "readback": [
+  {
+   "cmd": "ip ioam namespace show",
+   "name": "namespaces",
+   "proto": "generic"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip ioam namespace add 1 data 0xdeadbeef wide 0x1122334455667788",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}

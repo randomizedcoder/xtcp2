@@ -1,0 +1,6 @@
+Usage: ip sr { COMMAND | help }
+          ip sr hmac show
+          ip sr hmac set KEYID ALGO
+          ip sr tunsrc show
+          ip sr tunsrc set ADDRESS
+where  ALGO := { sha1 | sha256 }

@@ -429,7 +429,9 @@ func wsPcapRouteRecords(t *testing.T, name string, recs []byte) []byte {
 // path.
 func wsObjCaptureOutcome(t *testing.T, sp wsObjSpace, dir, name, cmd, pcap, outName, errName string, rowRC int) string {
 	t.Helper()
-	if strings.Contains(cmd, "$(") {
+	// The shell built the words ($(...)) or fed stdin (< FILE, ip sr's
+	// secret): the replay has neither.
+	if strings.Contains(cmd, "$(") || strings.Contains(cmd, " < ") {
 		return "shell"
 	}
 	rc := ExitOK
