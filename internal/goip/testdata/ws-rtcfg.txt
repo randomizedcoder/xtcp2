@@ -2,7 +2,7 @@
 # ntable: 36 same, 5 differ, 0 not replayed
 # netconf: 21 same, 3 differ, 0 not replayed
 # token: 36 same, 6 differ, 0 not replayed
-# nsid: 12 same, 9 differ, 12 not replayed
+# nsid: 15 same, 6 differ, 12 not replayed
 addrlabel/err-add-nolabel/ip stderr | ip addrlabel add prefix 2001:db8:1::/48
 addrlabel/err-add-noprefix/ip stderr | ip addrlabel add label 5
 addrlabel/err-del-nolabel/ip stderr | ip addrlabel del prefix 2001:db8::/32
@@ -29,10 +29,10 @@ token/err-set-nodev/ip stderr | ip token set ::1
 token/err-set-none/ip stderr | ip token set
 token/err-set-word/ip stderr | ip token set foo dev v0
 token/err-verb/ip stderr | ip token frob
-nsid/err-list-nsid/ip rc 0/2, stdout adds words, stderr | ip netns list-id nsid 99
-nsid/err-list-nsid-neg/ip rc 1/255, stderr | ip netns list-id nsid -1
+nsid/err-list-nsid/ip stderr | ip netns list-id nsid 99
+nsid/err-list-nsid-neg/ip stderr | ip netns list-id nsid -1
 nsid/err-list-target/ip stderr | ip netns list-id target-nsid 99
-nsid/err-list-word/ip rc 1/255, stderr | ip netns list-id foo
+nsid/err-list-word/ip stderr | ip netns list-id foo
 nsid/err-set-assigned/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 8
 nsid/err-set-big/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 2147483648
 nsid/err-set-neg/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) -1
@@ -42,9 +42,6 @@ nsid/err-set-nopid/ip stderr | ip netns set 999999 3
 nsid/err-set-path/ip shell | ip netns set /proc/$(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a)/ns/net 7
 nsid/err-set-used/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-c) 7
 nsid/err-set-word/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) foo
-nsid/json-list-nsid/ip stdout lacks "[{\"nsid\":7}]" | ip -j netns list-id nsid 7
-nsid/list-nsid/ip stdout lacks "7" | ip netns list-id nsid 7
-nsid/list-target-nsid/ip stdout lacks "current-nsid" | ip netns list-id target-nsid 7 nsid 0
 nsid/set/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 7
 nsid/set-auto/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-b) auto
 nsid/set-junk/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 1 junk

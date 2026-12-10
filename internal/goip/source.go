@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/internal/nlmon"
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -310,6 +311,10 @@ func (s *NetlinkSource) Talk(request []byte, msgType uint16) ([]byte, error) {
 type ReplaySource struct {
 	cap    nlparity.Capture
 	portid uint32
+	// rseg is the capture's rtnetlink exchanges, segmented on first use,
+	// and rused the ones RouteTalk replayed.
+	rseg  *nlparity.Segmentation
+	rused map[int]bool
 	// gseg is the capture's genl exchanges, and gused the ones replayed.
 	gseg  nlparity.Segmentation
 	gused map[int]bool
@@ -412,6 +417,37 @@ func (s *ReplaySource) Dump(request []byte, msgType uint16) ([][]byte, error) {
 		return nil, fmt.Errorf("%w: type %d", ErrNoReplay, msgType)
 	}
 	return out, nil
+}
+
+// RouteTalk replays a recorded rtnetlink request's answer by the
+// request's bytes, nlmsg_seq and nlmsg_pid aside, as GenlTalk does: its
+// type and body, both zero for an ACK, or the errno a refusal carried. No
+// matching request is service.ErrNoExchange, so the caller falls back to
+// the type-filtered Dump.
+func (s *ReplaySource) RouteTalk(request []byte) (uint16, []byte, error) {
+	if s.rseg == nil {
+		seg := nlparity.SegmentCapture(s.cap)
+		s.rseg = &seg
+	}
+	t, err := replayExchange(*s.rseg, &s.rused, request, "rtnetlink")
+	if errors.Is(err, ErrNoReplay) {
+		return 0, nil, fmt.Errorf("%w: %w", service.ErrNoExchange, err)
+	}
+	if err != nil {
+		return 0, nil, err
+	}
+	if len(t.Replies) == 0 {
+		return 0, nil, fmt.Errorf("%w: the recorded exchange has no reply", ErrNoReplay)
+	}
+	m := t.Replies[0]
+	switch m.Hdr.Type {
+	case unix.NLMSG_DONE, unix.NLMSG_ERROR:
+		if err := xtcpnl.DoneErr(m.Body); err != nil {
+			return 0, nil, fmt.Errorf("goip: talk: %w", err)
+		}
+		return 0, nil, nil
+	}
+	return m.Hdr.Type, xtcpnl.CopyBytes(m.Body), nil
 }
 
 // doneErr is the live source's NLMSG_DONE rule over the capture: a recorded

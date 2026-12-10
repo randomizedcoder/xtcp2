@@ -73,6 +73,26 @@ func TestParseNsid(t *testing.T) {
 			expected:    "family=0 fd=6",
 		},
 		{
+			description: "positive: list-id target-nsid 7 nsid 0's answer, unassigned here, current nsid 0 (ws nsid/list-target-nsid)",
+			body:        mustHex(t, "0000000008000100ffffffff0800050000000000"),
+			expected:    "family=0 nsid=-1 current=0",
+		},
+		{
+			description: "positive: list-id nsid 7's answer has no NETNSA_CURRENT_NSID, so none is reported (ws nsid/list-nsid)",
+			body:        mustHex(t, "000000000800010007000000"),
+			expected:    "family=0 nsid=7",
+		},
+		{
+			description: "positive: ip's GETNSID get by nsid 99 with no target (ws nsid/err-list-nsid)",
+			body:        mustHex(t, "000000000800010063000000"),
+			expected:    "family=0 nsid=99",
+		},
+		{
+			description: "corner: a two-byte NETNSA_CURRENT_NSID is not decoded, the nsid still is",
+			body:        cat(hdr, rtattr(unix.NETNSA_NSID, le32(3)), rtattr(unix.NETNSA_CURRENT_NSID, le16(1))),
+			expected:    "family=0 nsid=3",
+		},
+		{
 			description: "boundary: ip's GETNSID dump request is the header alone (dumps/reads/netlink_route_getnsid_list)",
 			body:        mustHex(t, "00000000"),
 			expected:    "family=0",

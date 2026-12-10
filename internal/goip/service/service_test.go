@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -1352,3 +1353,66 @@ func TestLinkInfoDataByIndex(t *testing.T) {
 		})
 	}
 }
+
+// fakeExchangeSource answers RouteTalk with one recorded exchange, and Dump
+// with the fake's bodies.
+type fakeExchangeSource struct {
+	fakeSource
+	typ   uint16
+	body  []byte
+	err   error
+	talks int
+}
+
+func (f *fakeExchangeSource) RouteTalk([]byte) (uint16, []byte, error) {
+	f.talks++
+	return f.typ, f.body, f.err
+}
+
+// TestNsidGetExchange is nsidGet over a replay's request-matched exchange:
+// the matched answer wins over the capture's first RTM_NEWNSID (another
+// request's), a refusal is the talk's error, and no recorded request falls
+// back to the type-filtered dump.
+//
+// go test ./internal/goip/service/ -run TestNsidGetExchange
+func TestNsidGetExchange(t *testing.T) {
+	nsid := func(v int32) []byte {
+		return append([]byte{unix.AF_UNSPEC, 0, 0, 0}, testServiceAttr(uint16(unix.NETNSA_NSID), binary.LittleEndian.AppendUint32(nil, uint32(v)))...)
+	}
+	first := map[uint16][][]byte{unix.RTM_NEWNSID: {nsid(-1)}}
+	tests := []struct {
+		description string
+		src         *fakeExchangeSource
+		expected    string // nsid, or the error; then the dumps sent
+	}{
+		{"positive: the matched answer, not the first RTM_NEWNSID",
+			&fakeExchangeSource{fakeSource: fakeSource{bodies: first}, typ: unix.RTM_NEWNSID, body: nsid(7)}, "nsid 7, 0 dumps"},
+		{"negative: a refusal is the talk's error, no fallback",
+			&fakeExchangeSource{fakeSource: fakeSource{bodies: first}, err: unix.ENOENT}, "no such file or directory, 0 dumps"},
+		{"boundary: no recorded request falls back to the dump's first answer",
+			&fakeExchangeSource{fakeSource: fakeSource{bodies: first}, err: ErrNoExchange}, "nsid -1, 1 dumps"},
+		{"corner: an ACK where a NEWNSID was asked for is an error",
+			&fakeExchangeSource{fakeSource: fakeSource{bodies: first}}, "goip: talk: reply type 0, want RTM_NEWNSID, 0 dumps"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			seq := uint32(0)
+			ni, err := New(tc.src, func() uint32 { seq++; return seq }).NsidGet(7, -1, false)
+			got := ""
+			if err != nil {
+				got = err.Error()
+			} else {
+				got = "nsid " + itoa32(ni.NSID)
+			}
+			got += ", " + itoa32(int32(len(tc.src.types))) + " dumps"
+			if got != tc.expected {
+				t.Errorf("got %q, want %q", got, tc.expected)
+			}
+			if tc.src.talks != 1 {
+				t.Errorf("RouteTalk called %d times, want 1", tc.src.talks)
+			}
+		})
+	}
+}
+
+func itoa32(v int32) string { return strconv.FormatInt(int64(v), 10) }

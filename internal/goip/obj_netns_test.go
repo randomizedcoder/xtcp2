@@ -253,9 +253,9 @@ func TestNetnsListID(t *testing.T) {
 		{description: "negative: the get fails, the kernel's error", src: &nsidFake{}, args: "list-id nsid 9",
 			expected: result{log: mapInit + ",get:9", err: unix.EINVAL}},
 		{description: "negative: an unknown word is usage, after the map's requests", src: &nsidFake{},
-			args: "list-id bogus", expected: result{log: mapInit, err: ErrInvalidArgument}},
+			args: "list-id bogus", expected: result{log: mapInit, err: ErrNetnsUsage}},
 		{description: "negative: `nsi` is not nsid, strcmp", src: &nsidFake{}, args: "list-id nsi 1",
-			expected: result{log: mapInit, err: ErrInvalidArgument}},
+			expected: result{log: mapInit, err: ErrNetnsUsage}},
 		{description: "negative: nsid twice", src: &nsidFake{}, args: "list-id nsid 1 nsid 2",
 			expected: result{log: mapInit, err: ErrInvalidArgument}},
 		{description: "negative: nsid with no value", src: &nsidFake{}, args: "list-id nsid",
@@ -399,12 +399,12 @@ func TestNetnsVerbs(t *testing.T) {
 		{"negative: `l` is list, ahead of list-id", "l", ErrNotImplemented},
 		{"negative: `show`", "show", ErrNotImplemented},
 		{"negative: `a` is add", "a x", ErrNotImplemented},
-		{"negative: `h` is help", "h", ErrNotImplemented},
+		{"negative: `h` is help, usage()'s exit(-1)", "h", ErrNetnsUsage},
 		{"negative: `d` is delete", "d x", ErrNotImplemented},
 		{"negative: exec", "exec x ls", ErrNotImplemented},
-		{"negative: an unknown verb", "frob", ErrInvalidArgument},
-		{"negative: `list-idx` outruns list-id", "list-idx", ErrInvalidArgument},
-		{"negative: a name with a slash, whatever the verb", "frob a/b", ErrInvalidArgument},
+		{"negative: an unknown verb, exit(-1)", "frob", ErrNetnsUsage},
+		{"negative: `list-idx` outruns list-id", "list-idx", ErrNetnsUsage},
+		{"negative: a name with a slash, whatever the verb, exit(-1)", "frob a/b", ErrNetnsUsage},
 		{"boundary: `.` is no name", "set . 1", ErrInvalidArgument},
 		{"boundary: `..` is no name", "set .. 1", ErrInvalidArgument},
 		{"boundary: 256 bytes is too long", "set " + strings.Repeat("n", 256) + " 1", ErrInvalidArgument},
@@ -419,6 +419,43 @@ func TestNetnsVerbs(t *testing.T) {
 			skipIfNotCompiled(t, err)
 			if !errors.Is(err, tc.expected) {
 				t.Errorf("err = %v, want %v", err, tc.expected)
+			}
+		})
+	}
+}
+
+// TestNetnsListIDGetWs replays the W1 `list-id nsid N` rows. ip asks on
+// rtnsh after netns_map_init's by-fd ask, whose answer (nsid -1) is the
+// capture's first RTM_NEWNSID; the replay answers goip's get by its bytes.
+// An empty NETNS_RUN_DIR keeps goip from asking by fd. Each expected is
+// the row's ip.out and ip.rc.
+//
+// go test ./internal/goip/ -run TestNetnsListIDGetWs
+func TestNetnsListIDGetWs(t *testing.T) {
+	netnsDir(t)
+	tests := []struct {
+		description string
+		row         string
+		args        []string
+		expected    string // "rc N stdout"
+	}{
+		{"positive: nsid 7 is the get's answer, not the map's -1", "list-nsid",
+			[]string{"netns", "list-id", "nsid", "7"}, "rc 0 nsid 7 \n"},
+		{"positive: -j", "json-list-nsid", []string{"-j", "netns", "list-id", "nsid", "7"}, "rc 0 " + `[{"nsid":7}]` + "\n"},
+		{"corner: target-nsid's answer carries the current nsid", "list-target-nsid",
+			[]string{"netns", "list-id", "target-nsid", "7", "nsid", "0"}, "rc 0 nsid unassigned current-nsid 0 \n"},
+		{"negative: the kernel's ENOENT is rtnl_talk's -2, exit 2, nothing printed", "err-list-nsid",
+			[]string{"netns", "list-id", "nsid", "99"}, "rc 2 "},
+		{"boundary: a negative nsid is invarg, exit(-1), before any get", "err-list-nsid-neg",
+			[]string{"netns", "list-id", "nsid", "-1"}, "rc 255 "},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			t.Setenv("GOIP_REPLAY", filepath.Join(wsCorpusDir731, "nsid", tc.row, "ip.pcap"))
+			var stdout, stderr bytes.Buffer
+			rc := Run(tc.args, &stdout, &stderr)
+			if got := fmt.Sprintf("rc %d %s", rc, stdout.String()); got != tc.expected {
+				t.Errorf("got %q, want %q; stderr %q", got, tc.expected, stderr.String())
 			}
 		})
 	}

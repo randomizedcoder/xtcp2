@@ -30,9 +30,9 @@ func netnsSet(c *runCtx, args []string) error {
 		v, ok := getInteger(args[1], 0)
 		switch {
 		case !ok:
-			return invargErr("Invalid \"netnsid\" value", args[1])
+			return netnsUsage(invargErr("Invalid \"netnsid\" value", args[1]))
 		case v < 0:
-			return invargErr("\"netnsid\" value should be >= 0", args[1])
+			return netnsUsage(invargErr("\"netnsid\" value should be >= 0", args[1]))
 		}
 		nsid = int32(v)
 	}
