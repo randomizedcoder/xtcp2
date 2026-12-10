@@ -2,6 +2,7 @@ package goip
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 
@@ -32,7 +33,32 @@ const (
 	// mrouteNonMcastCst is print_mroute's refusal of a reply that is not
 	// RTN_MULTICAST, which ends the dump.
 	mrouteNonMcastCst = "Non multicast route received, kernel does support IP multicast?"
+	// mrouteUsageCst is usage's text (ip/ipmroute.c:31-39), without the
+	// final newline goip's error line adds.
+	mrouteUsageCst = "Usage: ip mroute show [ [ to ] PREFIX ] [ from PREFIX ] [ iif DEVICE ]\n" +
+		"                      [ table TABLE_ID ]\n" +
+		"TABLE_ID := [ local | main | default | all | NUMBER ]"
 )
+
+// ErrMrouteUsage is a refusal ipmroute.c ends with exit(-1), 255: usage,
+// an unknown command, invarg and, in NEXT_ARG, incomplete_command. A bad
+// `from` or `to` is not one: get_prefix exits 1 itself before mroute_list's
+// invarg can run (lib/utils.c:779-795), so those stay ErrInvalidArgument.
+var ErrMrouteUsage = errors.New("mroute")
+
+// mrouteUsage is usage(): its text, exit 255.
+func mrouteUsage() error {
+	return fmt.Errorf("%w: %s", ErrMrouteUsage, mrouteUsageCst)
+}
+
+// mrouteNextArg is NEXT_ARG, whose incomplete_command exits -1.
+func mrouteNextArg(args []string, i int) (int, error) {
+	i, err := nextArg(args, i)
+	if err != nil {
+		return i, fmt.Errorf("%w: %w", ErrMrouteUsage, err)
+	}
+	return i, nil
+}
 
 // mrouteFilter is mroute_list's struct rtfilter.
 type mrouteFilter struct {
@@ -52,9 +78,10 @@ func runMroute(c *runCtx, args []string) error {
 	case matchesAny(v, mrouteShowVerbs):
 		return mrouteShow(c, args[1:])
 	case matchesPrefix(v, mrouteHelpCst):
-		return fmt.Errorf("mroute help: %w", ErrNotImplemented)
+		return mrouteUsage()
 	default:
-		return fmt.Errorf("%w: Command %q is unknown, try \"ip mroute help\"", ErrInvalidArgument, v)
+		// ipmroute.c:322-323: the message, then exit(-1).
+		return fmt.Errorf("%w: Command %q is unknown, try \"ip mroute help\"", ErrMrouteUsage, v)
 	}
 }
 
@@ -86,29 +113,29 @@ func (f *mrouteFilter) parseArg(family uint8, args []string, i int) (int, error)
 	var err error
 	switch {
 	case matchesPrefix(a, mrouteTableKeyCst):
-		if i, err = nextArg(args, i); err != nil {
+		if i, err = mrouteNextArg(args, i); err != nil {
 			return i, err
 		}
 		return i, f.parseTable(args[i])
 	case a == mrouteIifKeyCst:
-		if i, err = nextArg(args, i); err != nil {
+		if i, err = mrouteNextArg(args, i); err != nil {
 			return i, err
 		}
 		f.iif = args[i]
 		return i, nil
 	case matchesPrefix(a, mrouteFromKeyCst):
-		if i, err = nextArg(args, i); err != nil {
+		if i, err = mrouteNextArg(args, i); err != nil {
 			return i, err
 		}
 		f.src, err = routeGetPrefix(args[i], family)
 		return i, err
 	case a == mrouteToKeyCst:
-		if i, err = nextArg(args, i); err != nil {
+		if i, err = mrouteNextArg(args, i); err != nil {
 			return i, err
 		}
 	}
 	if matchesPrefix(args[i], mrouteHelpCst) {
-		return i, fmt.Errorf("mroute help: %w", ErrNotImplemented)
+		return i, mrouteUsage()
 	}
 	f.dst, err = routeGetPrefix(args[i], family)
 	return i, err
@@ -126,9 +153,9 @@ func (f *mrouteFilter) parseTable(v string) error {
 		f.table = 0
 		return nil
 	case mrouteHelpCst:
-		return fmt.Errorf("mroute help: %w", ErrNotImplemented)
+		return mrouteUsage()
 	}
-	return invargErr("table id value is invalid", v)
+	return fmt.Errorf("%w: %w", ErrMrouteUsage, invargErr("table id value is invalid", v))
 }
 
 // keep is print_mroute's filter, after its RTN_MULTICAST check: table, iif,

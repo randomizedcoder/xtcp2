@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -192,8 +193,8 @@ func TestParseMrouteArgs(t *testing.T) {
 		{description: "boundary: table 4294967295", args: "table 4294967295",
 			expected: result{af: 128, table: 4294967295}},
 		{description: "negative: table 4294967296", args: "table 4294967296", expected: result{err: ErrInvalidArgument}},
-		{description: "negative: table bogus", args: "table bogus", expected: result{err: ErrInvalidArgument}},
-		{description: "corner: table help", args: "table help", expected: result{err: ErrNotImplemented}},
+		{description: "negative: table bogus, invarg exit 255", args: "table bogus", expected: result{err: ErrMrouteUsage}},
+		{description: "corner: table help is usage", args: "table help", expected: result{err: ErrMrouteUsage}},
 		{description: "positive: iif, last one wins", args: "iif v0 iif v1", expected: result{af: 128, table: 253, iif: "v1"}},
 		{description: "negative: `i` is no keyword but a bad destination", args: "i v0",
 			expected: result{err: ErrInvalidArgument}},
@@ -209,8 +210,8 @@ func TestParseMrouteArgs(t *testing.T) {
 		{description: "negative: from with no value", args: "from", expected: result{err: ErrInvalidArgument}},
 		{description: "negative: to with no value", args: "to", expected: result{err: ErrInvalidArgument}},
 		{description: "negative: iif with no value", args: "iif", expected: result{err: ErrInvalidArgument}},
-		{description: "corner: help", args: "help", expected: result{err: ErrNotImplemented}},
-		{description: "corner: to help", args: "to help", expected: result{err: ErrNotImplemented}},
+		{description: "corner: help is usage", args: "help", expected: result{err: ErrMrouteUsage}},
+		{description: "corner: to help is usage", args: "to help", expected: result{err: ErrMrouteUsage}},
 		{description: "corner: -0 has no multicast routing, nothing read", family: unix.AF_PACKET, args: "bogus",
 			expected: result{skipped: true}},
 	}
@@ -337,9 +338,9 @@ func TestMrouteShowConstructed(t *testing.T) {
 			expected: result{err: ErrInvalidArgument}},
 		{description: "corner: -0 sends nothing and prints nothing", family: unix.AF_PACKET, src: &mrouteFake{},
 			args: "show"},
-		{description: "negative: an unknown verb", src: &mrouteFake{}, args: "add",
-			expected: result{err: ErrInvalidArgument}},
-		{description: "corner: `h` is help", src: &mrouteFake{}, args: "h", expected: result{err: ErrNotImplemented}},
+		{description: "negative: an unknown verb, exit(-1)", src: &mrouteFake{}, args: "add",
+			expected: result{err: ErrMrouteUsage}},
+		{description: "corner: `h` is help", src: &mrouteFake{}, args: "h", expected: result{err: ErrMrouteUsage}},
 		{description: "positive: `s` is show", src: &mrouteFake{}, args: "s", expected: result{sent: 2}},
 	}
 	for _, tc := range tests {
@@ -349,6 +350,122 @@ func TestMrouteShowConstructed(t *testing.T) {
 			if tc.expected.err != nil || err != nil {
 				if !errors.Is(err, tc.expected.err) {
 					t.Fatalf("err = %v, want %v", err, tc.expected.err)
+				}
+				got.err = tc.expected.err
+			}
+			if got != tc.expected {
+				t.Errorf("got %+v\nwant %+v", got, tc.expected)
+			}
+		})
+	}
+}
+
+// mrouteAttr appends one rtattr of type typ and payload v, padded, to b.
+func mrouteAttr(b []byte, typ uint16, v []byte) []byte {
+	return append(b, fraOf(typ, v...)...)
+}
+
+// mrouteNexthop is one struct rtnexthop: rtnh_len, flags, hops, ifindex.
+func mrouteNexthop(rtnhLen uint16, hops uint8, ifindex uint32) []byte {
+	b := binary.LittleEndian.AppendUint16(nil, rtnhLen)
+	b = append(b, 0, hops)
+	return binary.LittleEndian.AppendUint32(b, ifindex)
+}
+
+// TestMrouteReplyWalk is print_mroute's reply walk on crafted replies, the
+// two unchecked lengths of the upstream notes and MR4's key
+// (docs/netlink/upstream/iproute2-mroute-mrule.md). ipmroute.c:145-167
+// walks RTA_MULTIPATH with RTNH_NEXT and no rtnh_len > 0 check, so a
+// rtnh_len of 0 loops forever in ip (MR2); ipmroute.c:179 reads
+// RTA_MFC_STATS as struct rta_mfc_stats with no length check, so a short
+// one over-reads (MR3). goip decodes the reply first (WalkRouteNextHops,
+// DeserializeRtaMfcStats), refuses either as a malformed reply and ends
+// the dump, "Dump terminated", in bounded time and without reading past
+// the attribute. -s -j names the age `expires`, as ipmroute.c:199 does.
+//
+// go test ./internal/goip/ -run TestMrouteReplyWalk
+func TestMrouteReplyWalk(t *testing.T) {
+	const head = "(192.0.2.9,239.1.1.9)            Iif: d0         "
+	base := func() []byte {
+		return mrouteBody(128, unix.RTN_MULTICAST, 0, 253, []byte{192, 0, 2, 9}, []byte{239, 1, 1, 9}, 3)
+	}
+	stats := func(n int) []byte {
+		b := make([]byte, n)
+		for i := 0; i+8 <= n; i += 8 {
+			binary.LittleEndian.PutUint64(b[i:], uint64(i/8+1))
+		}
+		return b
+	}
+	expires := binary.LittleEndian.AppendUint64(nil, 150)
+	type result struct {
+		stdout string
+		err    error
+	}
+	tests := []struct {
+		description string
+		route       []byte
+		stats       int
+		json        bool
+		expected    result
+	}{
+		{description: "positive: two oifs, a ttl above 1 printed",
+			route: mrouteAttr(base(), unix.RTA_MULTIPATH,
+				append(mrouteNexthop(8, 2, 3), mrouteNexthop(8, 1, 5)...)),
+			expected: result{stdout: head + "Oifs: d0(ttl 2) if5  State: resolved\n"}},
+		{description: "negative: rtnh_len 0 ends the dump, not loops (MR2)",
+			route:    mrouteAttr(base(), unix.RTA_MULTIPATH, mrouteNexthop(0, 1, 3)),
+			expected: result{err: ErrDumpTerminated}},
+		{description: "corner: rtnh_len 0 after a good hop ends the dump too (MR2)",
+			route: mrouteAttr(base(), unix.RTA_MULTIPATH,
+				append(mrouteNexthop(8, 1, 3), mrouteNexthop(0, 1, 5)...)),
+			expected: result{err: ErrDumpTerminated}},
+		{description: "corner: rtnh_len past the attribute is refused, where ip stops its walk",
+			route:    mrouteAttr(base(), unix.RTA_MULTIPATH, mrouteNexthop(16, 1, 3)),
+			expected: result{err: ErrDumpTerminated}},
+		{description: "negative: an 8-byte RTA_MFC_STATS is refused, not over-read (MR3)", stats: 1,
+			route:    mrouteAttr(base(), unix.RTA_MFC_STATS, stats(8)),
+			expected: result{err: ErrDumpTerminated}},
+		{description: "boundary: a 23-byte RTA_MFC_STATS, one short, is refused (MR3)", stats: 1,
+			route:    mrouteAttr(base(), unix.RTA_MFC_STATS, stats(23)),
+			expected: result{err: ErrDumpTerminated}},
+		{description: "boundary: a 24-byte RTA_MFC_STATS prints, wrong_if nonzero", stats: 1,
+			route:    mrouteAttr(base(), unix.RTA_MFC_STATS, stats(24)),
+			expected: result{stdout: head + " State: resolved\n  1 packets, 2 bytes, 3 arrived on wrong iif.\n"}},
+		{description: "corner: a longer RTA_MFC_STATS reads its first 24 bytes", stats: 1,
+			route:    mrouteAttr(base(), unix.RTA_MFC_STATS, stats(32)),
+			expected: result{stdout: head + " State: resolved\n  1 packets, 2 bytes, 3 arrived on wrong iif.\n"}},
+		{description: "corner: without -s a short RTA_MFC_STATS is still decoded, and refused",
+			route:    mrouteAttr(base(), unix.RTA_MFC_STATS, stats(8)),
+			expected: result{err: ErrDumpTerminated}},
+		{description: "positive: -s -j calls the age expires (MR4)", stats: 1, json: true,
+			route: mrouteAttr(mrouteAttr(base(), unix.RTA_MFC_STATS, stats(24)), unix.RTA_EXPIRES, expires),
+			expected: result{stdout: `[{"src":"192.0.2.9","dst":"239.1.1.9","iif":"d0","state":"resolved",` +
+				`"packets":1,"bytes":2,"wrong_if":3,"expires":1.5}]` + "\n"}},
+		{description: "corner: -s text prints the same value as Age (MR4)", stats: 1,
+			route:    mrouteAttr(base(), unix.RTA_EXPIRES, expires),
+			expected: result{stdout: head + " State: resolved, Age 1.50\n"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			type done struct {
+				stdout string
+				err    error
+			}
+			ch := make(chan done, 1)
+			go func() {
+				stdout, _, err := runMrouteCtx(&mrouteFake{routes: [][]byte{tc.route}}, 0, tc.stats, 0, tc.json, "show")
+				ch <- done{stdout, err}
+			}()
+			var d done
+			select {
+			case d = <-ch:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the reply walk did not end")
+			}
+			got := result{stdout: d.stdout}
+			if tc.expected.err != nil || d.err != nil {
+				if !errors.Is(d.err, tc.expected.err) {
+					t.Fatalf("err = %v, want %v", d.err, tc.expected.err)
 				}
 				got.err = tc.expected.err
 			}

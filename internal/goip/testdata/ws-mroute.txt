@@ -2,10 +2,10 @@
 # mrule: 19 same, 19 differ, 0 not replayed
 mroute/err-from/ip stderr | ip mroute show from foo
 mroute/err-iif/ip stderr | ip mroute show iif nosuch
-mroute/err-table/ip rc 1/255, stderr | ip mroute show table foo
+mroute/err-table/ip stderr | ip mroute show table foo
 mroute/err-to/ip stderr | ip mroute show to foo
-mroute/err-verb/ip rc 1/255, stderr | ip mroute frob
-mroute/help/ip rc 1/255, stderr | ip mroute help
+mroute/err-verb/ip stderr | ip mroute frob
+mroute/help/ip stderr | ip mroute help
 mrule/add/ip rc 1/0, stderr, writes 0/1 | ip mrule add table 10 pref 100
 mrule/add-6/ip rc 1/0, stderr, writes 0/1 | ip -6 mrule add table 10 pref 100
 mrule/add-fwmark/ip rc 1/0, stderr, writes 0/1 | ip mrule add fwmark 0x10 table 12 pref 300
