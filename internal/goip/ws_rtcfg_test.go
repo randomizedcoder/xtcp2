@@ -50,11 +50,49 @@ type wsRtcfgRun struct {
 	writes         [][]byte // seq and pid zeroed
 }
 
+// wsRtcfgMainPortid is the portid of ip's first netlink socket in a
+// capture, or 0 when every reply went to one socket. It is used for netns
+// rows alone. The kernel autobinds
+// a process's first socket to its tgid and later ones from -4096 down, so
+// it is the smallest reply portid. ip netns opens a second socket for its
+// nsid lookups (one per name under /run/netns), whose replies are not the
+// dump's.
+func wsRtcfgMainPortid(t *testing.T, pcap string) uint32 {
+	t.Helper()
+	capt, err := nlparity.ParseRouteCaptureFile(pcap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pids := map[uint32]bool{}
+	var low uint32
+	for _, m := range capt.Msgs() {
+		if m.IsRequest() {
+			continue
+		}
+		if len(pids) == 0 || m.Hdr.Pid < low {
+			low = m.Hdr.Pid
+		}
+		pids[m.Hdr.Pid] = true
+	}
+	if len(pids) < 2 {
+		return 0
+	}
+	return low
+}
+
 // wsRtcfgReplay runs cmd (ip's command line) through Run over pcap.
 func wsRtcfgReplay(t *testing.T, pcap, cmd string) wsRtcfgRun {
 	t.Helper()
 	out := filepath.Join(t.TempDir(), "write.bin")
 	t.Setenv("GOIP_REPLAY", pcap)
+	// Only netns's second socket answers what goip must not see: a dev
+	// lookup (ll_name_to_index) also opens a socket of its own, and goip
+	// needs its answer.
+	portid := uint32(0)
+	if _, object, _ := strings.Cut(cmd, " netns "); object != "" {
+		portid = wsRtcfgMainPortid(t, pcap)
+	}
+	t.Setenv("GOIP_REPLAY_PORTID", fmt.Sprint(portid))
 	t.Setenv(writeOutEnvCst, out)
 	var stdout, stderr bytes.Buffer
 	r := wsRtcfgRun{rc: Run(strings.Fields(cmd)[1:], &stdout, &stderr)}
