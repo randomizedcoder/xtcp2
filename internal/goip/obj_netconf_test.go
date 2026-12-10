@@ -246,6 +246,18 @@ func TestRunNetconfArgs(t *testing.T) {
 			wantStdoutPrefix: "inet goip0 ",
 		},
 		{
+			description:      "negative: an unknown dev fails though a later dev exists, as do_show resolves each (ip exits 1)",
+			args:             []string{"netconf", "show", "dev", "nosuch0", "dev", "goip0"},
+			wantCode:         ExitUsage,
+			wantStderrSubstr: `Device "nosuch0" does not exist`,
+		},
+		{
+			description:      "corner: an unknown dev fails before a trailing incomplete dev (ip exits 1, not -1)",
+			args:             []string{"netconf", "show", "dev", "nosuch0", "dev"},
+			wantCode:         ExitUsage,
+			wantStderrSubstr: `Device "nosuch0" does not exist`,
+		},
+		{
 			description:      "negative: `netconf help` is usage(), exit(-1)",
 			args:             []string{"netconf", "help"},
 			wantCode:         ExitMinusOne,
@@ -328,7 +340,11 @@ func TestNetconfDevRequestsMatchIpBytes(t *testing.T) {
 		t.Run(tc.description, func(t *testing.T) {
 			src := newStatsReplay(t, tc.pcap)
 			c := &runCtx{src: src, lltab: NewLLTab(), out: io.Discard, errOut: io.Discard, family: tc.family}
-			if err := netconfShow(c, tc.dev); err != nil {
+			var devs []string
+			if tc.dev != "" {
+				devs = []string{tc.dev}
+			}
+			if err := netconfShow(c, devs, nil); err != nil {
 				t.Fatalf("netconfShow(%q): %v", tc.dev, err)
 			}
 			capt, err := nlparity.ParseRouteCaptureFile(tc.pcap)
@@ -353,46 +369,69 @@ func TestNetconfDevRequestsMatchIpBytes(t *testing.T) {
 		})
 	}
 
-	// corner: a name the kernel does not know stops at the get by name, as
-	// ll_name_to_index's 0 does, with no link dump after it.
-	t.Run("corner: a missing device sends only the get by name", func(t *testing.T) {
-		src := newStatsReplay(t, netconfPcapBaseDev)
-		c := &runCtx{src: src, lltab: NewLLTab(), out: io.Discard, errOut: io.Discard}
-		err := netconfShow(c, "nosuch0")
-		if !errors.Is(err, ErrNoSuchDevice) {
-			t.Fatalf("netconfShow(nosuch0) = %v, want ErrNoSuchDevice", err)
-		}
-		if len(src.sent) != 1 || src.dumps != 0 {
-			t.Errorf("sent %d requests, %d dumps; want 1 get and no dump", len(src.sent), src.dumps)
-		}
-	})
+	// A name the kernel does not know stops at its get by name, as
+	// ll_name_to_index's 0 does in do_show's loop, with no link dump after
+	// it: a later dev and a trailing incomplete `dev` are never reached.
+	stops := []struct {
+		description string
+		devs        []string
+		incomplete  error
+		sends       int // gets by name
+		expected    error
+	}{
+		{"negative: a missing device sends only its get by name", []string{"nosuch0"}, nil, 1, ErrNoSuchDevice},
+		{"negative: a missing first device fails though the last exists (ip exits 1)",
+			[]string{"nosuch0", "goip0"}, nil, 1, ErrNoSuchDevice},
+		{"negative: a missing last device fails after the first resolves", []string{"goip0", "nosuch0"}, nil, 2, ErrNoSuchDevice},
+		{"corner: a missing device fails before a trailing incomplete dev", []string{"nosuch0"}, ErrNetconfUsage, 1, ErrNoSuchDevice},
+		{"corner: a trailing incomplete dev fails after the devices resolve, before the dump",
+			[]string{"goip0"}, ErrNetconfUsage, 1, ErrNetconfUsage},
+		{"boundary: a repeated device is resolved once, from the cache", []string{"goip0", "goip0", "nosuch0"}, nil, 2, ErrNoSuchDevice},
+	}
+	for _, tc := range stops {
+		t.Run(tc.description, func(t *testing.T) {
+			src := newStatsReplay(t, netconfPcapBaseDev)
+			c := &runCtx{src: src, lltab: NewLLTab(), out: io.Discard, errOut: io.Discard}
+			err := netconfShow(c, tc.devs, tc.incomplete)
+			if !errors.Is(err, tc.expected) {
+				t.Fatalf("netconfShow(%q) = %v, want %v", tc.devs, err, tc.expected)
+			}
+			if len(src.sent) != tc.sends || src.dumps != 0 {
+				t.Errorf("sent %d requests, %d dumps; want %d gets and no dump", len(src.sent), src.dumps, tc.sends)
+			}
+		})
+	}
 }
 
 // TestParseNetconfShowArgs is do_show's loop (ip/ipnetconf.c:172-184): `dev`
-// by strcmp, NEXT_ARG, the last dev kept, every other word skipped.
+// by strcmp, NEXT_ARG, every dev kept in order (netconfShow resolves each
+// and filters on the last), every other word skipped.
 //
 // go test ./internal/goip/ -run TestParseNetconfShowArgs
 func TestParseNetconfShowArgs(t *testing.T) {
 	tests := []struct {
 		description string
 		args        string
-		expected    string // the dev, or the refusal's exit code
+		expected    string // the devs, then the refusal's exit code if any
 	}{
-		{"positive: dev names the device", "dev d0", "d0"},
-		{"positive: no words, no device", "", ""},
-		{"corner: an unknown word is skipped", "foo", ""},
-		{"corner: words around the device are skipped", "foo dev d0 junk", "d0"},
-		{"boundary: a second dev replaces the first", "dev d0 dev d1", "d1"},
-		{"corner: dev is strcmp'd, so `de` is a skipped word", "de d0", ""},
-		{"negative: a trailing dev is incomplete, exit(-1)", "dev", "rc 255"},
-		{"negative: a trailing dev after a device is incomplete too", "dev d0 dev", "rc 255"},
+		{"positive: dev names the device", "dev d0", "[d0]"},
+		{"positive: no words, no device", "", "[]"},
+		{"corner: an unknown word is skipped", "foo", "[]"},
+		{"corner: words around the device are skipped", "foo dev d0 junk", "[d0]"},
+		{"boundary: a second dev is kept after the first, each to be resolved", "dev d0 dev d1", "[d0 d1]"},
+		{"corner: dev is strcmp'd, so `de` is a skipped word", "de d0", "[]"},
+		{"negative: a trailing dev is incomplete, exit(-1)", "dev", "[] rc 255"},
+		{"negative: a trailing dev after a device keeps the device, to be resolved first", "dev d0 dev", "[d0] rc 255"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			dev, err := parseNetconfShowArgs(strings.Fields(tc.args))
-			got := dev
+			devs, err := parseNetconfShowArgs(strings.Fields(tc.args))
+			got := fmt.Sprint(devs)
+			if devs == nil {
+				got = "[]"
+			}
 			if err != nil {
-				got = fmt.Sprintf("rc %d", exitCodeOf(err))
+				got += fmt.Sprintf(" rc %d", exitCodeOf(err))
 			}
 			if got != tc.expected {
 				t.Errorf("got %q, want %q (err %v)", got, tc.expected, err)

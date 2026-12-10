@@ -34,32 +34,30 @@ func runNetconf(c *runCtx, args []string) error {
 		}
 		args = args[1:]
 	}
-	dev, err := parseNetconfShowArgs(args)
-	if err != nil {
-		return err
-	}
-	return netconfShow(c, dev)
+	devs, incomplete := parseNetconfShowArgs(args)
+	return netconfShow(c, devs, incomplete)
 }
 
 // parseNetconfShowArgs is do_show's argument loop (ip/ipnetconf.c:172-184).
 // The sole keyword is `dev STRING`, strcmp'd, so it does not abbreviate;
 // every other word is skipped (RN3 in docs/netlink/upstream/
-// iproute2-rtnl-config-objects.md), and a second dev replaces the first.
-// The loop resolves each dev as it meets it; goip resolves the last, which
-// is the one that filters.
-func parseNetconfShowArgs(args []string) (string, error) {
-	var dev string
+// iproute2-rtnl-config-objects.md). It returns every dev's name in order,
+// and NEXT_ARG's error when the last dev has none. The loop resolves each
+// dev as it meets it, so an unknown one fails before a later dev or a
+// trailing incomplete `dev` is looked at: netconfShow resolves them in this
+// order before it returns incomplete, and the last one filters.
+func parseNetconfShowArgs(args []string) (devs []string, incomplete error) {
 	for i := 0; i < len(args); i++ {
 		if args[i] != devKeywordCst {
 			continue
 		}
 		var err error
 		if i, err = nextArg(args, i); err != nil {
-			return "", fmt.Errorf("%w: %w", ErrNetconfUsage, err)
+			return devs, fmt.Errorf("%w: %w", ErrNetconfUsage, err)
 		}
-		dev = args[i]
+		devs = append(devs, args[i])
 	}
-	return dev, nil
+	return devs, nil
 }
 
 // netconfShow sends the requests `ip netconf show` sends — for a dev,
@@ -68,20 +66,31 @@ func parseNetconfShowArgs(args []string) (string, error) {
 // transaction — and renders the replies. iproute2's :188 branch chooses the form: an explicit family AND a dev
 // is a point GET; a bare dev is a dump filtered to the ifindex client-side; a bare
 // show dumps every family (AF_UNSPEC) and drops none.
-func netconfShow(c *runCtx, dev string) error {
+func netconfShow(c *runCtx, devs []string, incomplete error) error {
 	svc := service.New(c.src, c.nextSeq)
 
+	// ll_name_to_index for each dev in turn, with 0 the "device does not
+	// exist" answer (ip/ipnetconf.c:175-181) whatever the get failed on.
+	// Resolved before ll_init_map, as iproute2 does, so each is a get by
+	// name and not a lookup in the dump; a name already resolved comes from
+	// ll_name_to_index's cache and sends nothing. The last dev filters.
+	var dev string
 	var devIdx int32
-	if dev != "" {
-		// ll_name_to_index, with 0 the "device does not exist" answer
-		// (ip/ipnetconf.c:175-181) whatever the get failed on. Resolved before
-		// ll_init_map, as iproute2 does, so it is a get by name and not a
-		// lookup in the dump.
-		resolved, lerr := svc.LinkByName(dev)
-		if lerr != nil {
-			return noSuchDevice(fmt.Errorf("%w: Device %q does not exist", ErrInvalidArgument, dev))
+	resolvedIdx := map[string]int32{}
+	for _, d := range devs {
+		idx, seen := resolvedIdx[d]
+		if !seen {
+			resolved, lerr := svc.LinkByName(d)
+			if lerr != nil {
+				return noSuchDevice(fmt.Errorf("%w: Device %q does not exist", ErrInvalidArgument, d))
+			}
+			idx = resolved.Index
+			resolvedIdx[d] = idx
 		}
-		devIdx = resolved.Index
+		dev, devIdx = d, idx
+	}
+	if incomplete != nil {
+		return incomplete
 	}
 
 	links, err := svc.NetconfLinks()

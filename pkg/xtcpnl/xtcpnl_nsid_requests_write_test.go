@@ -103,8 +103,8 @@ func TestNsidRequestsCorpus(t *testing.T) {
 		got         string
 		expected    string
 	}{
-		{"positive: every GETNSID ip sent, by fd or the dump, rebuilds", rebuild(unix.RTM_GETNSID), "274 of 274"},
-		{"positive: every NEWNSID ip sent rebuilds", rebuild(unix.RTM_NEWNSID), "12 of 12"},
+		{"positive: every GETNSID ip sent, by fd or the dump, rebuilds", rebuild(unix.RTM_GETNSID), "328 of 328"},
+		{"positive: every NEWNSID ip sent rebuilds", rebuild(unix.RTM_NEWNSID), "19 of 19"},
 		{"negative: no DELNSID request exists to rebuild", rebuild(unix.RTM_DELNSID), "0 of 0"},
 	}
 	for _, tc := range tests {
