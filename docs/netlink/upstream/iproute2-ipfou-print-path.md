@@ -147,3 +147,37 @@ index), silently (`ip/ipfou.c:284`).
   live in `ip/ipfou.c`'s own print and argument paths; the corpus exercises
   none of them (its ports are plain v4/v6 with no flag and no peer), so
   goip's show simply never reaches those branches.
+
+## Extended in increment WS (workbench breadth W4, 2026-12-09)
+
+The W4 `fouwrite` family captured `ip fou add` and `del` on the workbench (kernel 7.3.1, ip 7.2.0), the first
+captures of fou writes. Rows are under `pkg/xtcpnl/testdata/7_3_1/ws/fouwrite/`. The ids continue the
+planning sweep's FO4 and FO5.
+
+### FO4: `ipproto ip` gets past the zero check where /etc/protocols names it (environment-dependent)
+
+- **Site:** ipfou.c:76-81. `getprotobyname(*argv)` comes first, and only its failure leads to `get_u8(...) ||
+  ipproto == 0`. Where /etc/protocols has `ip 0 IP`, `ipproto ip` sets ipproto 0 and is sent; where it doesn't,
+  `get_u8("ip")` fails and ip refuses it.
+- **Outcome on the workbench:** `Error: argument "ip" is wrong: invalid ipproto`, rc 255. The guest's resolver
+  has no `ip` entry, so the lead does not reproduce there.
+- **Pinning row:** `fouwrite/ipproto-ip`.
+- **Status:** lead, environment-dependent. Not reproduced on the workbench; read from the code.
+
+### FO5: "parsing local/peer address failed" can never print (note)
+
+- **Site:** ipfou.c:162. `get_addr` exits on failure before the message's branch can run.
+- **Status:** note (dead message).
+
+### FO6: a parse error is printed, and the request is sent anyway
+
+- **Site:** `do_add` and `do_del` (ipfou.c:191-211) call `fou_parse_opt` and ignore its return value.
+  `fou_parse_opt` returns -1 after printing `fou: missing port`, `fou: must set ipproto or gue` or `fou: cannot
+  set ipproto and gue` (ipfou.c:120-140), and `do_add` sends whatever it built.
+- **Trigger:** `ip fou add ipproto 4` (no port); `ip fou add port 5565` (no ipproto); `ip fou add port 5570 gue
+  ipproto 4`.
+- **Outcome:** the message on stderr, then a FOU_CMD_ADD the kernel refuses: `RTNETLINK answers: Invalid
+  argument`, rc 2. The exit status is the kernel's, not ip's own refusal.
+- **Pinning rows:** `fouwrite/err-no-port`, `fouwrite/err-no-proto`, `fouwrite/gue-and-proto`.
+- **goip:** to match ip (send the request), recorded here.
+- **Status:** confirmed. The same bug class as ILA's IL3 (`iproute2-ila-seg6-ioam6.md`).

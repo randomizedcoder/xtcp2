@@ -1,0 +1,5 @@
+Tunnel 1, encap UDP
+  From 127.0.0.1 to 127.0.0.1
+  Peer tunnel 1
+  UDP source / dest ports: 5000/5000
+  UDP checksum: disabled

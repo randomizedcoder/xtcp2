@@ -1,0 +1,1 @@
+[{"tunnel_id":1,"encap":"UDP","local":"127.0.0.1","peer":"127.0.0.1","peer_tunnel":1,"local_port":5000,"peer_port":5000,"checksum":false}]

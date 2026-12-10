@@ -1,0 +1,1 @@
+port 5561 ipproto 4 local 10.1.1.1 peer 10.1.1.2 peer_port 6000

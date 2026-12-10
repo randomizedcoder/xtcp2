@@ -1,0 +1,25 @@
+# l2tp: 48 same, 5 differ, 0 not replayed
+# fouwrite: 37 same, 7 differ, 0 not replayed
+# ilaobj: 28 same, 10 differ, 0 not replayed
+l2tp/err-cookie-len/ip stderr | ip l2tp add session tunnel_id 1 session_id 3 peer_session_id 3 cookie 0102030405
+l2tp/err-encap/ip stderr | ip l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 encap frob local 127.0.0.1 remote 127.0.0.1
+l2tp/err-no-tunnel-id/ip stderr | ip l2tp add tunnel peer_tunnel_id 1 encap udp local 127.0.0.1 remote 127.0.0.1
+l2tp/err-verb/ip stderr | ip l2tp frob
+l2tp/help/ip stderr | ip l2tp help
+fouwrite/add-dev/ip rc 2/0, stderr, writes 0/1 | ip fou add port 5562 ipproto 4 local 10.1.1.1 dev d0
+fouwrite/add-dev/show stdout lacks "d0" | ip fou show
+fouwrite/err-dev/ip rc 2/1, stderr | ip fou add port 5567 ipproto 4 dev nosuch
+fouwrite/err-dev-nolocal/ip stderr, writes 0/1 | ip fou add port 5571 ipproto 4 dev d0
+fouwrite/err-ipproto-0/ip stderr | ip fou add port 5566 ipproto 0
+fouwrite/err-port-0/ip stderr | ip fou add port 0 ipproto 4
+fouwrite/ipproto-ip/ip stderr | ip fou add port 5569 ipproto ip
+ilaobj/add/ip rc 2/0, stderr, writes 0/1 | ip ila add loc_match 2001:db8:1:2 loc 2001:db8:3:4 dev d0
+ilaobj/add/list stdout lacks "d0" | ip ila list
+ilaobj/del/ip rc 2/0, stderr, writes 0/1 | ip ila del loc_match 2001:db8:1:2 loc 2001:db8:3:4 dev d0
+ilaobj/del-match-only/list stdout lacks "d0" | ip ila list
+ilaobj/err-dup/ip stderr, writes 0/1 | ip ila add loc_match 2001:db8:1:2 loc 2001:db8:3:4 dev d0
+ilaobj/err-dup/list stdout lacks "d0" | ip ila list
+ilaobj/err-word/ip stderr | ip ila add loc_match 2001:db8:1:c loc 2001:db8:3:c frob
+ilaobj/hook-type/ip stderr | ip ila add loc_match 2001:db8:1:d loc 2001:db8:3:d hook-type output
+ilaobj/list/ip stdout lacks "d0" | ip ila list
+ilaobj/list-json/ip stdout lacks "[{\"locator_match\":\"2001:db8:1:2\",\"locator\":\"2001:db8:3:4\",\"interface\":\"d0\",\"csum_mode\":\"no-action\",\"ident_type\":\"use-format\"}]" | ip -j ila list
