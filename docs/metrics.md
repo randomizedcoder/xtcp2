@@ -295,6 +295,7 @@ counted — a wedged or unreachable sink stalls delivery, never polling.
 |---|---|---|---|
 | `Get`, `Set`, `SetPollFrequency`, `SetEnvelopeFlush`, `SetS3Upload`, `TriggerPoll`, `TriggerPollBurst` | `start` | counter | calls |
 | `Get`, `Set`, `SetPollFrequency`, `SetEnvelopeFlush`, `SetS3Upload`, `TriggerPoll`, `TriggerPollBurst` | `Validate` | error | the request failed validation |
+| `SetEnvelopeFlush` | `maxExceeded` | error | a threshold above the #340 cap (64 MiB / 1,000,000 rows) reached the write past the proto rule — the Go belt refused it |
 | `Get`, `Set`, `SetPollFrequency`, `SetEnvelopeFlush`, `SetS3Upload` | `clone` | error | the config couldn't be copied |
 | `SetPollFrequency`, `SetS3Upload`, `TriggerPoll`, `TriggerPollBurst` | `ctxDone`, `serverCtxDone` | count | the call or the server was cancelled before it was delivered |
 | `SetPollFrequency`, `SetS3Upload`, `TriggerPoll` | `chFull` | count | the change was dropped because one was already queued |

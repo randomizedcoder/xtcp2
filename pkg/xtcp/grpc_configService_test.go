@@ -520,13 +520,40 @@ func TestConfigService_SetEnvelopeFlush(t *testing.T) {
 			outcome: "rejected; config untouched",
 		},
 		{
-			description: "very large values are accepted (no upper bound, matching startup config)",
+			description: "above the cap: 200 MiB bytes refused, config untouched (#340)",
+			category:    "negative",
+			preBytes:    111, preRows: 222,
+			reqBytes: 200 * 1024 * 1024, reqRows: 500,
+			wantCode:  codes.InvalidArgument,
+			wantBytes: 111, wantRows: 222,
+			outcome: "bytes above 64 MiB rejected; config untouched",
+		},
+		{
+			description: "above the cap: 2,000,000 rows refused, config untouched (#340)",
+			category:    "negative",
+			preBytes:    111, preRows: 222,
+			reqBytes: 4096, reqRows: 2_000_000,
+			wantCode:  codes.InvalidArgument,
+			wantBytes: 111, wantRows: 222,
+			outcome: "rows above 1,000,000 rejected; config untouched",
+		},
+		{
+			description: "the uint32 max (4 GiB / 4294967295 rows) refused — the rt-3-4 finding, now the fix guard",
 			category:    "corner",
 			preBytes:    0, preRows: 0,
-			reqBytes: 200 * 1024 * 1024, reqRows: 1_000_000,
+			reqBytes: 4294967295, reqRows: 4294967295,
+			wantCode:  codes.InvalidArgument,
+			wantBytes: 0, wantRows: 0,
+			outcome: "the uint32 max rejected; config untouched",
+		},
+		{
+			description: "at the cap: 64 MiB / 1,000,000 accepted (the worst legal shape)",
+			category:    "boundary",
+			preBytes:    0, preRows: 0,
+			reqBytes: 67108864, reqRows: 1_000_000,
 			wantCode:  codes.OK,
-			wantBytes: 200 * 1024 * 1024, wantRows: 1_000_000,
-			outcome: "large caps accepted",
+			wantBytes: 67108864, wantRows: 1_000_000,
+			outcome: "the ceiling itself is legal — only above it is refused",
 		},
 	}
 
@@ -603,6 +630,32 @@ func TestConfigService_SetEnvelopeFlush_raceSafe(t *testing.T) {
 	}()
 
 	wg.Wait()
+}
+
+// TestEnvelopeFlushAboveBelt pins the Go half of the #340 bound: at the
+// ceiling is legal (the worst legal shape — what rt-3-4 now runs its
+// growth window under), above it on either axis is not. The proto rule's
+// half is pinned by TestConfigService_SetEnvelopeFlush's negative rows.
+func TestEnvelopeFlushAboveBelt(t *testing.T) {
+	tests := []struct {
+		description string
+		bytes, rows uint32
+		wantAbove   bool
+	}{
+		{"the defaults (768 KiB / 10000)", EnvelopeFlushThresholdBytesCst, EnvelopeFlushThresholdRowsCst, false},
+		{"0 = the compile-time default", 0, 0, false},
+		{"at the ceiling: 64 MiB / 1,000,000 — the worst legal shape", EnvelopeFlushThresholdBytesMaxCst, EnvelopeFlushThresholdRowsMaxCst, false},
+		{"one byte above the ceiling", EnvelopeFlushThresholdBytesMaxCst + 1, EnvelopeFlushThresholdRowsMaxCst, true},
+		{"one row above the ceiling", 0, EnvelopeFlushThresholdRowsMaxCst + 1, true},
+		{"the rt-3-4 finding: the uint32 max (4 GiB / 4294967295 rows)", 4294967295, 4294967295, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			if got := envelopeFlushAboveBelt(tc.bytes, tc.rows); got != tc.wantAbove {
+				t.Errorf("envelopeFlushAboveBelt(%d, %d) = %v, want %v", tc.bytes, tc.rows, got, tc.wantAbove)
+			}
+		})
+	}
 }
 
 // ───────────────────────────────────────────────────────────────────────

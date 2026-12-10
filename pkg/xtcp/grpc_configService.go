@@ -522,6 +522,15 @@ func (c *xtcpConfigService) SetS3Upload(
 	return &xtcp_config.SetS3UploadResponse{Config: cfg}, nil
 }
 
+// envelopeFlushAboveBelt is the Go-side half of the #340 bound (the
+// proto lte rule is the constant; this is the belt). Its own test pins
+// the constants; the handler test pins the rule. They must agree — a
+// request at the ceiling is the worst legal shape, above it nothing a
+// deployment can mean.
+func envelopeFlushAboveBelt(bytes, rows uint32) bool {
+	return bytes > EnvelopeFlushThresholdBytesMaxCst || rows > EnvelopeFlushThresholdRowsMaxCst
+}
+
 // SetEnvelopeFlush changes the in-flight protobufList envelope flush
 // thresholds at runtime. A 0 field is left unchanged; the at-least-one CEL
 // rule rejects an all-zero request. Unlike SetS3Upload there is no channel
@@ -540,6 +549,20 @@ func (c *xtcpConfigService) SetEnvelopeFlush(
 			log.Println("SetEnvelopeFlush validation failed:", err)
 		}
 		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	// The Go belt beside the proto rule (#340): refuse values above the
+	// ceiling even if a future path reached this write without Validate —
+	// the same refusal, the same code, no second failure mode.
+	if envelopeFlushAboveBelt(in.GetEnvelopeFlushThresholdBytes(), in.GetEnvelopeFlushThresholdRows()) {
+		c.pC.WithLabelValues("SetEnvelopeFlush", "maxExceeded", "error").Inc()
+		if c.debugLevel > 10 {
+			log.Printf("SetEnvelopeFlush above the cap: bytes:%d rows:%d",
+				in.GetEnvelopeFlushThresholdBytes(), in.GetEnvelopeFlushThresholdRows())
+		}
+		return nil, status.Errorf(codes.InvalidArgument,
+			"envelope flush thresholds above the cap (max %d bytes, %d rows) — no deployment can mean 4 GiB",
+			EnvelopeFlushThresholdBytesMaxCst, EnvelopeFlushThresholdRowsMaxCst)
 	}
 
 	c.envelopeMu.Lock()

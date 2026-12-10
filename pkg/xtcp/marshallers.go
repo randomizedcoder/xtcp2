@@ -45,6 +45,22 @@ const (
 	EnvelopeFlushThresholdBytesCst = 768 * 1024
 	EnvelopeFlushThresholdRowsCst  = 10000
 
+	// The admin plane's ceiling on the envelope flush caps (#340): the
+	// proto rule is the single constant, these are the Go belt beside it.
+	// No deployment can mean a bigger safety net than 64 MiB — the byte
+	// cap exists for records with huge `bytes` fields, not batch sizing —
+	// and the rows default aligns with ClickHouse's
+	// kafka_max_rows_per_message, so an envelope above the consumer's
+	// setting forces a split it exists to avoid. The rt-3-4 measurement:
+	// the uint32 max (4 GiB / 4.29e9 rows) was accepted — nothing grew
+	// (the envelope flushes on the poll cycle; the caps are ceilings, not
+	// growth drivers), but an admin-configurable field should refuse
+	// values no deployment can mean. Both admin paths carry the bound:
+	// SetEnvelopeFlushRequest (the dedicated RPC) and XtcpConfig (the
+	// full-config Set).
+	EnvelopeFlushThresholdBytesMaxCst = 64 << 20 // 67108864 — matches the proto lte
+	EnvelopeFlushThresholdRowsMaxCst  = 1000000  // matches the proto lte
+
 	// envelopeRowFieldNumber is the field number of `repeated XtcpFlatRecord
 	// row = 10` in the Envelope message. Used to compute each row's wire
 	// contribution to proto.Size(Envelope).
