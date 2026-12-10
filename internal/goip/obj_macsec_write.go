@@ -252,7 +252,7 @@ func macsecRxSci(args []string) ([8]byte, []string, error) {
 			}
 			i, err = macsecSciValue(args, i, &sci)
 			s = true
-		case "port":
+		case fouPortCst:
 			i, err = macsecPortValue(args, i, &port)
 			p = true
 		case tcpmAddressCst:

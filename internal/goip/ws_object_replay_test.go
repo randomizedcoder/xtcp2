@@ -93,7 +93,7 @@ func wsObjReplay(t *testing.T, pcap, cmd string, portid uint32) wsObjRun {
 	if b, err := os.ReadFile(out); err == nil && len(b) > 0 {
 		msgs, err := nlparity.ParseWriteRequests(b)
 		if err != nil {
-			// A generic netlink write, labelled with the family ip's
+			// A generic netlink write, labeled with the family ip's
 			// capture resolved its id to.
 			gcap, gerr := nlparity.ParseCaptureFile(pcap, unix.NETLINK_GENERIC)
 			if gerr != nil {

@@ -48,15 +48,15 @@ const (
 // macsecCipherWords are the cipher's strcmp values, each name in either
 // case.
 var macsecCipherWords = map[string]uint64{
-	"default":         xtcpnl.MacsecCipherDefault,
-	"gcm-aes-128":     xtcpnl.MacsecCipherGCMAES128,
-	"GCM-AES-128":     xtcpnl.MacsecCipherGCMAES128,
-	"gcm-aes-256":     xtcpnl.MacsecCipherGCMAES256,
-	"GCM-AES-256":     xtcpnl.MacsecCipherGCMAES256,
-	"gcm-aes-xpn-128": xtcpnl.MacsecCipherGCMAESXPN128,
-	"GCM-AES-XPN-128": xtcpnl.MacsecCipherGCMAESXPN128,
-	"gcm-aes-xpn-256": xtcpnl.MacsecCipherGCMAESXPN256,
-	"GCM-AES-XPN-256": xtcpnl.MacsecCipherGCMAESXPN256,
+	addrDefaultGroupCst: xtcpnl.MacsecCipherDefault,
+	"gcm-aes-128":       xtcpnl.MacsecCipherGCMAES128,
+	"GCM-AES-128":       xtcpnl.MacsecCipherGCMAES128,
+	"gcm-aes-256":       xtcpnl.MacsecCipherGCMAES256,
+	"GCM-AES-256":       xtcpnl.MacsecCipherGCMAES256,
+	"gcm-aes-xpn-128":   xtcpnl.MacsecCipherGCMAESXPN128,
+	"GCM-AES-XPN-128":   xtcpnl.MacsecCipherGCMAESXPN128,
+	"gcm-aes-xpn-256":   xtcpnl.MacsecCipherGCMAESXPN256,
+	"GCM-AES-XPN-256":   xtcpnl.MacsecCipherGCMAESXPN256,
 }
 
 // macsecValidateNames is validate_str, in enum macsec_validation_type's
@@ -119,7 +119,7 @@ func (o *macsecLinkOpts) word(errOut io.Writer, rest []string, i int) (int, erro
 		return o.flag(rest, i, attr)
 	}
 	switch key {
-	case "cipher", "icvlen", "window":
+	case "cipher", "icvlen", routeWindowKeywordCst:
 		return o.held(rest, i)
 	case "replay":
 		i, err := macsecLinkNext(rest, i)
@@ -324,7 +324,7 @@ func macsecLinkSci(args []string) (*xtcpnl.MacsecLinkAttr, []string, error) {
 			}
 			i, err = macsecSciValue(args, i, &sci)
 			s = true
-		case "port":
+		case fouPortCst:
 			i, err = macsecPortValue(args, i, &port)
 			p = true
 		case tcpmAddressCst:
