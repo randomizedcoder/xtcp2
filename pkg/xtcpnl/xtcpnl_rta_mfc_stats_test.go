@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -125,13 +127,16 @@ func TestParseNewRouteMcast(t *testing.T) {
 }
 
 // TestParseNewRouteMcastCorpus decodes every RTNL_FAMILY_IPMR and
-// RTNL_FAMILY_IP6MR reply in the committed corpus. There is one, the
-// smcrouted (192.0.2.10,239.1.1.1) entry `ip mroute show` prints from
-// netlink_route_getroute_mroute.pcap.
+// RTNL_FAMILY_IP6MR reply in the committed corpus. Outside the workbench
+// breadth captures there is one, the smcrouted (192.0.2.10,239.1.1.1)
+// entry `ip mroute show` prints from netlink_route_getroute_mroute.pcap;
+// W2's mroute rows (7_3_1/ws/mroute) hold 43 more, every one decoded.
 //
 // go test ./pkg/xtcpnl/ -run TestParseNewRouteMcastCorpus
 func TestParseNewRouteMcastCorpus(t *testing.T) {
 	var got []string
+	ws := 0
+	wsDir := filepath.Join("7_3_1", "ws") + string(filepath.Separator)
 	for _, c := range corpusAll(t) {
 		m := c.m
 		if m.proto != unix.NETLINK_ROUTE || m.h.Type != unix.RTM_NEWROUTE || m.h.Flags&unix.NLM_F_REQUEST != 0 ||
@@ -141,6 +146,10 @@ func TestParseNewRouteMcastCorpus(t *testing.T) {
 		ri, err := ParseNewRoute(m.body)
 		if err != nil {
 			t.Fatalf("%s: %v", c.path, err)
+		}
+		if strings.Contains(c.path, wsDir) {
+			ws++
+			continue
 		}
 		s := fmt.Sprintf("fam %d table %d type %d src %v dst %v iif %d", ri.Family, ri.Table, ri.Type,
 			ri.Src, ri.Dst, ri.Iif)
@@ -157,7 +166,8 @@ func TestParseNewRouteMcastCorpus(t *testing.T) {
 		got         string
 		expected    string
 	}{
-		{"positive: exactly one multicast route in the corpus", fmt.Sprint(len(got)), "1"},
+		{"positive: exactly one multicast route outside the breadth captures", fmt.Sprint(len(got)), "1"},
+		{"boundary: W2's mroute rows, every reply decoded", fmt.Sprint(ws), "43"},
 		{"positive: the smcrouted entry, every field ip mroute prints",
 			fmt.Sprint(got),
 			"[fam 128 table 253 type 5 src [192 0 2 10] dst [239 1 1 1] iif 11 oif 13 hops 1 flags 0" +
