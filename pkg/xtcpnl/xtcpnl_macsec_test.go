@@ -430,19 +430,58 @@ func TestParseMacsecCorpus(t *testing.T) {
 		got         string
 		expected    string
 	}{
-		{description: "positive: ip's GET_TXSC requests decode, every one a dump of the genl header alone", got: tally(MacsecCmdGetTxsc, true), expected: "16 decoded, 0 errors, 0 ifindex, 0 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
-		{description: "positive: every SecY the kernel dumped decodes, with its counters", got: tally(MacsecCmdGetTxsc, false), expected: "17 decoded, 0 errors, 17 ifindex, 0 rxsc, 0 sa, 17 secy, 4 txsas, 6 rxscs, 17 stats"},
-		{description: "positive: ip's ADD_TXSA requests decode, each with its SA", got: tally(MacsecCmdAddTxsa, true), expected: "7 decoded, 0 errors, 7 ifindex, 0 rxsc, 7 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
-		{description: "positive: ip's UPD_TXSA and DEL_TXSA requests decode", got: tally(MacsecCmdUpdTxsa, true) + "|" + tally(MacsecCmdDelTxsa, true), expected: "1 decoded, 0 errors, 1 ifindex, 0 rxsc, 1 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|3 decoded, 0 errors, 3 ifindex, 0 rxsc, 3 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
-		{description: "positive: ip's ADD_RXSC, UPD_RXSC and DEL_RXSC requests decode, each with its channel", got: tally(MacsecCmdAddRxsc, true) + "|" + tally(MacsecCmdUpdRxsc, true) + "|" + tally(MacsecCmdDelRxsc, true), expected: "3 decoded, 0 errors, 3 ifindex, 3 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|1 decoded, 0 errors, 1 ifindex, 1 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|2 decoded, 0 errors, 2 ifindex, 2 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
-		{description: "positive: ip's ADD_RXSA, UPD_RXSA and DEL_RXSA requests decode, each with its channel and SA", got: tally(MacsecCmdAddRxsa, true) + "|" + tally(MacsecCmdUpdRxsa, true) + "|" + tally(MacsecCmdDelRxsa, true), expected: "2 decoded, 0 errors, 2 ifindex, 2 rxsc, 2 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|1 decoded, 0 errors, 1 ifindex, 1 rxsc, 1 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|2 decoded, 0 errors, 2 ifindex, 2 rxsc, 2 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
-		{description: "positive: ip's UPD_OFFLOAD requests decode", got: tally(MacsecCmdUpdOffload, true), expected: "2 decoded, 0 errors, 2 ifindex, 0 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
+		{description: "positive: ip's GET_TXSC requests decode, every one a dump of the genl header alone", got: tally(MacsecCmdGetTxsc, true), expected: "62 decoded, 0 errors, 0 ifindex, 0 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
+		{description: "positive: every SecY the kernel dumped decodes, with its counters", got: tally(MacsecCmdGetTxsc, false), expected: "63 decoded, 0 errors, 63 ifindex, 0 rxsc, 0 sa, 63 secy, 22 txsas, 17 rxscs, 63 stats"},
+		{description: "positive: ip's ADD_TXSA requests decode, each with its SA", got: tally(MacsecCmdAddTxsa, true), expected: "17 decoded, 0 errors, 17 ifindex, 0 rxsc, 17 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
+		{description: "positive: ip's UPD_TXSA and DEL_TXSA requests decode", got: tally(MacsecCmdUpdTxsa, true) + "|" + tally(MacsecCmdDelTxsa, true), expected: "2 decoded, 0 errors, 2 ifindex, 0 rxsc, 2 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|7 decoded, 0 errors, 7 ifindex, 0 rxsc, 7 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
+		{description: "positive: ip's ADD_RXSC, UPD_RXSC and DEL_RXSC requests decode, each with its channel", got: tally(MacsecCmdAddRxsc, true) + "|" + tally(MacsecCmdUpdRxsc, true) + "|" + tally(MacsecCmdDelRxsc, true), expected: "5 decoded, 0 errors, 5 ifindex, 5 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|2 decoded, 0 errors, 2 ifindex, 2 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|3 decoded, 0 errors, 3 ifindex, 3 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
+		{description: "positive: ip's ADD_RXSA, UPD_RXSA and DEL_RXSA requests decode, each with its channel and SA", got: tally(MacsecCmdAddRxsa, true) + "|" + tally(MacsecCmdUpdRxsa, true) + "|" + tally(MacsecCmdDelRxsa, true), expected: "4 decoded, 0 errors, 4 ifindex, 4 rxsc, 4 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|1 decoded, 0 errors, 1 ifindex, 1 rxsc, 1 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|3 decoded, 0 errors, 3 ifindex, 3 rxsc, 3 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
+		{description: "positive: ip's UPD_OFFLOAD requests decode", got: tally(MacsecCmdUpdOffload, true), expected: "3 decoded, 0 errors, 3 ifindex, 0 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
 		{description: "negative: the kernel answers no command but GET_TXSC", got: tally(MacsecCmdAddTxsa, false) + "|" + tally(MacsecCmdUpdOffload, false), expected: "0 decoded, 0 errors, 0 ifindex, 0 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|0 decoded, 0 errors, 0 ifindex, 0 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
 			if tt.got != tt.expected {
 				t.Errorf("got %q, expected %q", tt.got, tt.expected)
+			}
+		})
+	}
+}
+
+// TestParseMacsecRxscActiveWidth pins MACSEC_RXSC_ATTR_ACTIVE's width
+// (MS1, docs/netlink/upstream/iproute2-macsec.md): the kernel puts a u8
+// (drivers/net/macsec.c, nla_put_u8), ip/ipmacsec.c:1051 reads it with
+// rta_getattr_u32. The decoder reads the kernel's u8: a 1-byte attribute,
+// as the workbench's macsec/rxsc-active row holds, is its value, and a
+// 4-byte one is refused as not a u8 rather than read as a u32, where the
+// big-endian 00000001 would be 16777216 and its first byte 0.
+//
+// go test ./pkg/xtcpnl/ -run TestParseMacsecRxscActiveWidth
+func TestParseMacsecRxscActiveWidth(t *testing.T) {
+	hdr := []byte{MacsecCmdAddRxsc, 1, 0, 0}
+	ifindex := rtattr(MacsecAttrIfindex, le32(4))
+	sci := rtattr(MacsecRxscAttrSCI, []byte{2, 0, 0, 0, 0, 0x10, 0, 1})
+	rx := func(active []byte) []byte {
+		return cat(hdr, ifindex, rtattr(MacsecAttrRxscConfig, cat(sci, rtattr(MacsecRxscAttrActive, active))))
+	}
+	refused := "error: " + ErrGenericNetlink.Error() + ": attribute 2 needs an unflagged 1-byte scalar"
+	tests := []struct {
+		description string
+		body        []byte
+		expected    string
+	}{
+		{"positive: the kernel's 1-byte attribute, on", rx([]byte{1}),
+			"cmd=1 ver=1 ifindex=4 rxsc{sci=0200000000100001 active=1}"},
+		{"boundary: the 1-byte attribute, off", rx([]byte{0}),
+			"cmd=1 ver=1 ifindex=4 rxsc{sci=0200000000100001 active=0}"},
+		{"negative: a crafted 4-byte big-endian 1 is not read as a u32", rx([]byte{0, 0, 0, 1}), refused},
+		{"corner: a 4-byte little-endian 1, what rta_getattr_u32 would read as 1, is refused too",
+			rx([]byte{1, 0, 0, 0}), refused},
+	}
+	for _, tt := range tests {
+		t.Run(tt.description, func(t *testing.T) {
+			if got := macsecRender(ParseMacsec(tt.body)); got != tt.expected {
+				t.Errorf("got %q, expected %q", got, tt.expected)
 			}
 		})
 	}
