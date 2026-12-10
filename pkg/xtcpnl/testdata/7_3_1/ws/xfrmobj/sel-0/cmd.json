@@ -1,0 +1,39 @@
+{
+ "cmd": "ip xfrm policy add src 0.0.0.0/0 dst 0.0.0.0/0 dir out",
+ "desc": "boundary: a /0 selector",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "xfrmobj/sel-0",
+ "modules": [
+  "xfrm_user",
+  "esp4",
+  "esp6",
+  "ah4",
+  "ah6"
+ ],
+ "proto": "xfrm",
+ "readback": [
+  {
+   "cmd": "ip xfrm policy list",
+   "name": "policies",
+   "proto": "xfrm"
+  }
+ ],
+ "result": {
+  "rc": 0,
+  "status": "OK"
+ }
+}

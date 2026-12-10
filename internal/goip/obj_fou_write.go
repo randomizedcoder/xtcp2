@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
@@ -75,8 +76,16 @@ func fouParseOpt(c *runCtx, adding bool, args []string) ([]byte, error) {
 			return nil, err
 		}
 	}
+	return o.request(c.errOut)
+}
+
+// request is fou_parse_opt after the loop (ip/ipfou.c:127): a check that
+// fails prints its message and returns -1 with the request still bare,
+// which do_add and do_del ignore and send (ip/ipfou.c:195 and 207, FO6),
+// else the attributes.
+func (o *fouOpt) request(errOut io.Writer) ([]byte, error) {
 	if msg := o.check(); msg != "" {
-		_, err := fmt.Fprintf(c.errOut, "fou: %s\n", msg)
+		_, err := fmt.Fprintf(errOut, "fou: %s\n", msg)
 		return nil, err
 	}
 	return o.attrs()

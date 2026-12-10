@@ -187,9 +187,17 @@ func genlNameToIndex(c *runCtx, name string) (int32, error) {
 		return idx, nil
 	}
 	svc := service.New(c.src, c.nextSeq)
-	return newLinkNameResolverRemember(svc, func(l xtcpnl.LinkInfo) {
+	idx, err := newLinkNameResolverRemember(svc, func(l xtcpnl.LinkInfo) {
 		c.lltab.Fill([]xtcpnl.LinkInfo{l})
 	})(name)
+	if service.IsLinkNotFound(err) {
+		// A replay's dump fallback missing the name stands in for the
+		// kernel's ENODEV to ll_link_get, after which ll_name_to_index
+		// tries the "ifN" spelling (lib/ll_map.c), as the resolver does
+		// for an errno.
+		return cint.Int(llIdxA2N(name)), nil
+	}
+	return idx, err
 }
 
 // llNameToIndex is genlNameToIndex with a replay's miss read as the

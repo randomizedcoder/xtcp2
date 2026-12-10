@@ -1,0 +1,12 @@
+# tcpm: 20 same, 7 differ, 0 not replayed
+# mptcpwrite: 40 same, 3 differ, 0 not replayed
+tcpm/err-delete-noaddr/ip stderr | ip tcp_metrics delete
+tcpm/err-miss/ip stderr | ip tcp_metrics show 10.9.9.9
+tcpm/err-verb/ip stderr | ip tcp_metrics frob
+tcpm/err-word/ip stderr | ip tcp_metrics show foo
+tcpm/flush-6/ip writes 1/0 | ip -6 tcp_metrics flush
+tcpm/flush-prefix/ip writes 4/0 | ip tcp_metrics flush 127.0.0.0/8
+tcpm/help/ip rc 1/255, stderr | ip tcp_metrics help
+mptcpwrite/err-flags/ip stderr | ip mptcp endpoint add 10.0.0.1 id 3 signal fullmesh
+mptcpwrite/err-id-256/ip stderr | ip mptcp endpoint add 10.0.0.1 id 256
+mptcpwrite/err-verb/ip stderr | ip mptcp endpoint frob

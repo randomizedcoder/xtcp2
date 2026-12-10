@@ -1,0 +1,22 @@
+# macsec: 105 same, 13 differ, 0 not replayed
+# vrf: 12 same, 7 differ, 0 not replayed
+macsec/bare/ip stderr | ip macsec
+macsec/err-cipher/ip stderr | ip link add link d0 ms0 type macsec port 1 cipher frob
+macsec/err-end-station/ip stderr | ip link add link d0 ms0 type macsec port 1 end_station on send_sci on
+macsec/err-key-id-odd/ip stderr | ip macsec add ms0 tx sa 0 pn 1 on key 1 81818181818181818181818181818181
+macsec/err-key-odd/ip stderr | ip macsec add ms0 tx sa 0 pn 1 on key 01 818
+macsec/err-pn-0/ip stderr | ip macsec add ms0 tx sa 0 pn 0 on key 01 81818181818181818181818181818181
+macsec/err-sa-4/ip stderr | ip macsec add ms0 tx sa 4 pn 1 on key 01 81818181818181818181818181818181
+macsec/err-show-dev/ip stderr | ip macsec show nosuch
+macsec/err-verb/ip stderr | ip macsec frob
+macsec/help/ip stderr | ip macsec help
+macsec/window-max/ip stderr | ip link add link d0 ms0 type macsec port 1 replay on window 4294967295
+macsec/window-max/show rc 1/0, stderr | ip macsec show ms0
+macsec/window-max/link rc 2/0, stderr | ip -d link show ms0
+vrf/err-nosuch/ip stderr | ip vrf show nosuch
+vrf/err-notvrf/ip stderr | ip vrf show d0
+vrf/err-two-names/ip stderr | ip vrf show vrf0 vrf1
+vrf/err-verb/ip stderr | ip vrf frob
+vrf/help/ip stderr | ip vrf help
+vrf/identify/ip rc 1/0, stderr | ip vrf identify
+vrf/pids/ip rc 1/0, stderr | ip vrf pids vrf0

@@ -113,10 +113,11 @@ func runMacsec(c *runCtx, args []string) error {
 	case matchesPrefix(verb, macsecOffloadCst):
 		return writeOps.macsecOffload(c, id, rest)
 	}
-	return fmt.Errorf("%w: Command %q is unknown, try \"ip macsec help\"", ErrMacsecUsage, verb)
+	// ip/ipmacsec.c:1211, the line with its full stop.
+	return fmt.Errorf("%w: %s", ErrMacsecUsage, fmt.Sprintf("Command %q is unknown, try \"ip macsec help\".", verb))
 }
 
-// macsecDev is ll_name_to_index, whose 0 is "Device does not exist" and
+// macsecDev is ll_name_to_index, whose 0 is "Device does not exist." and
 // -1.
 func macsecDev(c *runCtx, name string) (int32, error) {
 	idx, err := genlNameToIndex(c, name)
@@ -124,7 +125,7 @@ func macsecDev(c *runCtx, name string) (int32, error) {
 		return 0, err
 	}
 	if idx == 0 {
-		return 0, fmt.Errorf("%w: Device %q does not exist", ErrMacsecRefused, name)
+		return 0, fmt.Errorf("%w: %s", ErrMacsecRefused, fmt.Sprintf("Device %q does not exist.", name))
 	}
 	return idx, nil
 }

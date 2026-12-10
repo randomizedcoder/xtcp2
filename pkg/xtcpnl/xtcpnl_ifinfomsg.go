@@ -388,6 +388,8 @@ type LinkInfo struct {
 	Netkit *NetkitInfo
 	// Ovpn is IFLA_INFO_DATA decoded when Kind is "ovpn".
 	Ovpn *OvpnInfo
+	// Macsec is IFLA_INFO_DATA decoded when Kind is "macsec".
+	Macsec *MacsecLinkInfo
 
 	Link int32 // IFLA_LINK — peer/lower interface index
 
@@ -1097,7 +1099,7 @@ func setLinkInfoNest(li *LinkInfo, val []byte) {
 }
 
 // setLinkInfoDataByKind decodes the IFLA_INFO_DATA of the kinds that share
-// one switch: the tunnels, hsr, netkit and ovpn. It is split from
+// one switch: the tunnels, hsr, netkit, ovpn and macsec. It is split from
 // setLinkInfoNest, which was one point short of the gocyclo ceiling.
 func setLinkInfoDataByKind(li *LinkInfo, infoData []byte) {
 	switch li.Kind {
@@ -1115,6 +1117,8 @@ func setLinkInfoDataByKind(li *LinkInfo, infoData []byte) {
 		li.Netkit = ParseNetkitInfoData(infoData)
 	case ovpnKindCst:
 		li.Ovpn = ParseOvpnInfoData(infoData)
+	case macsecKindCst:
+		li.Macsec = ParseMacsecLinkInfoData(infoData)
 	}
 }
 

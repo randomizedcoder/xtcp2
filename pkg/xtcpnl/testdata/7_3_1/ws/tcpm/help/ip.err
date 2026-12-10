@@ -1,0 +1,4 @@
+Usage:	ip tcp_metrics/tcpmetrics { COMMAND | help }
+	ip tcp_metrics { show | flush } SELECTOR
+	ip tcp_metrics delete [ address ] ADDRESS
+SELECTOR := [ [ address ] PREFIX ]

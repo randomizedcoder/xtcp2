@@ -1,0 +1,39 @@
+{
+ "cmd": "ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x105 replay-window 32 flag noecn enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef",
+ "desc": "positive: flag noecn and replay-window 32",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "xfrmobj/state-add-flags",
+ "modules": [
+  "xfrm_user",
+  "esp4",
+  "esp6",
+  "ah4",
+  "ah6"
+ ],
+ "proto": "xfrm",
+ "readback": [
+  {
+   "cmd": "ip xfrm state list",
+   "name": "states",
+   "proto": "xfrm"
+  }
+ ],
+ "result": {
+  "rc": 0,
+  "status": "OK"
+ }
+}

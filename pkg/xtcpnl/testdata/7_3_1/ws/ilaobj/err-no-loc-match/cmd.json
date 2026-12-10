@@ -1,0 +1,43 @@
+{
+ "cmd": "ip ila add loc 2001:db8:3:4",
+ "desc": "negative: no loc_match prints locator0match and still sends the add (IL2, IL3)",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 0
+ },
+ "id": "ilaobj/err-no-loc-match",
+ "modules": [
+  "ila"
+ ],
+ "pre": [
+  "ip link add d0 type dummy && ip link set d0 up"
+ ],
+ "proto": "generic+route",
+ "readback": [
+  {
+   "cmd": "ip ila list",
+   "name": "list",
+   "proto": "generic+route"
+  }
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "ip link add d0 type dummy && ip link set d0 up",
+    "rc": 0
+   }
+  ],
+  "rc": 0,
+  "status": "OK"
+ }
+}

@@ -230,17 +230,17 @@ func TestParseTCPMetricsCorpus(t *testing.T) {
 		{
 			description: "positive: every entry the kernel sent decodes with both addresses, an age and a cwnd",
 			got:         tally(TCPMetricsCmdGet, false),
-			expected:    "33 decoded, 0 errors, 33 addr, 33 saddr, 33 age, 33 cwnd",
+			expected:    "95 decoded, 0 errors, 95 addr, 95 saddr, 95 age, 95 cwnd",
 		},
 		{
 			description: "positive: ip's GET requests decode, its 13 dumps with no address",
 			got:         tally(TCPMetricsCmdGet, true),
-			expected:    "17 decoded, 0 errors, 4 addr, 1 saddr, 0 age, 0 cwnd",
+			expected:    "38 decoded, 0 errors, 8 addr, 1 saddr, 0 age, 0 cwnd",
 		},
 		{
 			description: "positive: ip's DEL requests decode, the flush-all with no address, the flushes' and src deletes with a source",
 			got:         tally(TCPMetricsCmdDel, true),
-			expected:    "8 decoded, 0 errors, 7 addr, 5 saddr, 0 age, 0 cwnd",
+			expected:    "17 decoded, 0 errors, 14 addr, 10 saddr, 0 age, 0 cwnd",
 		},
 		{
 			description: "negative: the kernel sends no DEL",

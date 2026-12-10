@@ -469,11 +469,14 @@ func TestStatsXstatsDevBondMatchesSidecar(t *testing.T) {
 	}
 
 	t.Run("negative: a dev the capture does not hold is refused, not rendered empty", func(t *testing.T) {
+		// The replay's miss stands in for the kernel's ENODEV, so it is
+		// ipstats' nodev(dev): Cannot find device, -1, exit 1
+		// (ip/ipstats.c:1310, lib/utils.c:844-848).
 		t.Setenv("GOIP_REPLAY", linkWriteDir+"lacp_converged/netlink_route_getstats_xstats_dev.pcap")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{"stats", "show", "dev", "nosuch", "group", "xstats"}, &stdout, &stderr)
-		if code != ExitFailure || !strings.Contains(stderr.String(), "cannot find device") || stdout.Len() != 0 {
-			t.Fatalf("code %d, stdout %q, stderr %q; want %d, no stdout, \"cannot find device\"", code, stdout.String(), stderr.String(), ExitFailure)
+		if code != ExitUsage || !strings.Contains(stderr.String(), `Cannot find device "nosuch"`) || stdout.Len() != 0 {
+			t.Fatalf("code %d, stdout %q, stderr %q; want %d, no stdout, `Cannot find device \"nosuch\"`", code, stdout.String(), stderr.String(), ExitUsage)
 		}
 	})
 

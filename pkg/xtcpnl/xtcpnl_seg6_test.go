@@ -210,32 +210,32 @@ func TestParseSeg6Corpus(t *testing.T) {
 		{
 			description: "positive: ip's SETHMAC requests decode, the two deletes with no secret",
 			got:         tally(Seg6CmdSetHmac, true),
-			expected:    "6 decoded, 0 errors, 0 dst, 6 key, 4 secret, 4 of slen",
+			expected:    "16 decoded, 0 errors, 0 dst, 16 key, 12 secret, 10 of slen",
 		},
 		{
 			description: "positive: ip's DUMPHMAC requests decode, each the genl header alone",
 			got:         tally(Seg6CmdDumpHmac, true),
-			expected:    "7 decoded, 0 errors, 0 dst, 0 key, 0 secret, 0 of slen",
+			expected:    "22 decoded, 0 errors, 0 dst, 0 key, 0 secret, 0 of slen",
 		},
 		{
 			description: "positive: every key the kernel dumped decodes with its id and a secret exactly SECRETLEN long",
 			got:         tally(Seg6CmdDumpHmac, false),
-			expected:    "7 decoded, 0 errors, 0 dst, 7 key, 7 secret, 7 of slen",
+			expected:    "18 decoded, 0 errors, 0 dst, 18 key, 18 secret, 18 of slen",
 		},
 		{
 			description: "positive: ip's SET_TUNSRC requests decode with an address",
 			got:         tally(Seg6CmdSetTunsrc, true),
-			expected:    "1 decoded, 0 errors, 1 dst, 0 key, 0 secret, 0 of slen",
+			expected:    "3 decoded, 0 errors, 3 dst, 0 key, 0 secret, 0 of slen",
 		},
 		{
 			description: "positive: ip's GET_TUNSRC requests decode with no address",
 			got:         tally(Seg6CmdGetTunsrc, true),
-			expected:    "2 decoded, 0 errors, 0 dst, 0 key, 0 secret, 0 of slen",
+			expected:    "6 decoded, 0 errors, 0 dst, 0 key, 0 secret, 0 of slen",
 		},
 		{
 			description: "positive: every tunnel source the kernel answered decodes with an address",
 			got:         tally(Seg6CmdGetTunsrc, false),
-			expected:    "2 decoded, 0 errors, 2 dst, 0 key, 0 secret, 0 of slen",
+			expected:    "6 decoded, 0 errors, 6 dst, 0 key, 0 secret, 0 of slen",
 		},
 		{
 			description: "negative: the kernel answers no SETHMAC",

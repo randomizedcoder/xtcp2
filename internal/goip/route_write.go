@@ -115,6 +115,10 @@ type routeKeyword struct {
 // hop.
 const routeOnlinkKeywordCst = "onlink"
 
+// routeWindowKeywordCst is the window metric's keyword, which macsec's link
+// options share.
+const routeWindowKeywordCst = "window"
+
 // routeParseKeywords is iproute_modify's if/else chain in its order
 // (ip/iproute.c:1195-1572). Every keyword is listed, the unimplemented ones
 // too, because the chain decides what an argument IS: one that matches no
@@ -140,7 +144,7 @@ var routeParseKeywords = []routeKeyword{
 	{keyword: "reordering", prefix: true, arm: routeArmMetric, rtax: unix.RTAX_REORDERING, name: "reordering"},
 	{keyword: "rtt", arm: routeArmTime, rtax: unix.RTAX_RTT, name: "rtt", scale: 8},
 	{keyword: "rto_min", arm: routeArmRtoMin, rtax: unix.RTAX_RTO_MIN, name: "rto_min"},
-	{keyword: "window", prefix: true, arm: routeArmMetric, rtax: unix.RTAX_WINDOW, name: "window"},
+	{keyword: routeWindowKeywordCst, prefix: true, arm: routeArmMetric, rtax: unix.RTAX_WINDOW, name: routeWindowKeywordCst},
 	{keyword: "cwnd", prefix: true, arm: routeArmMetric, rtax: unix.RTAX_CWND, name: "cwnd"},
 	{keyword: "initcwnd", prefix: true, arm: routeArmMetric, rtax: unix.RTAX_INITCWND, name: "initcwnd"},
 	{keyword: "initrwnd", prefix: true, arm: routeArmMetric, rtax: unix.RTAX_INITRWND, name: "initrwnd"},

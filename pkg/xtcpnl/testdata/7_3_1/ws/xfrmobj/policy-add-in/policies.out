@@ -1,0 +1,2 @@
+src 10.0.0.0/24 dst 10.0.1.0/24 
+	dir in action block priority 0 

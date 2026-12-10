@@ -205,3 +205,30 @@ fix (`%u`, as the endpoint's `port %u`/`id %u` already use) is hygiene.
   (`xtcpnl_ws_mptcp_test.go`, 4P) holds the `-j` limits rows to the *text*
   form, documenting finding 1, and the `limits show subflows 3` request
   to carry SUBFLOWS, documenting finding 2.
+
+## Extended in increment WS (workbench breadth W7, 2026-12-09)
+
+The W7 `mptcpwrite` family captured `ip mptcp endpoint add`, `delete`, `flush` and `change`, and `ip mptcp limits
+set`, on the workbench (kernel 7.3.1, ip 7.2.0), the first captures of mptcp writes. Rows are under
+`pkg/xtcpnl/testdata/7_3_1/ws/mptcpwrite/`.
+
+### MP8: `change ... nofullmesh` also clears backup, and `nobackup` also clears fullmesh
+
+- **Site:** ipmptcp.c:60-65. `nobackup` and `nofullmesh` are both `MPTCP_PM_ADDR_FLAG_NONE`, so `change` sends
+  flags 0 with no way to say which flag to clear. The kernel's set-flags path (net/mptcp/pm_kernel.c) applies
+  backup and fullmesh from the flags it gets, so 0 clears both.
+- **Trigger:** `ip mptcp endpoint add 10.0.0.1 id 1 subflow backup fullmesh`, then `ip mptcp endpoint change id 1
+  nofullmesh`.
+- **Outcome:** rc 0. `endpoint show` prints `10.0.0.1 id 1 subflow`: backup is gone as well.
+- **Pinning rows:** `mptcpwrite/change-nofullmesh`, `mptcpwrite/change-nobackup`.
+- **goip:** to match ip.
+- **Status:** confirmed.
+
+### MP9: `endpoint flush junk` and an empty `limits set` both succeed
+
+- **Site:** ipmptcp.c:352 (flush ignores its arguments) and :393 (`limits set` with no argument sends an empty
+  MPTCP_PM_CMD_SET_LIMITS).
+- **Trigger:** `ip mptcp endpoint flush junk`; `ip mptcp limits set`.
+- **Outcome:** rc 0 each. The flush flushes; the empty set changes nothing (`add_addr_accepted 0 subflows 2`).
+- **Pinning rows:** `mptcpwrite/flush-junk`, `mptcpwrite/limits-empty`.
+- **Status:** confirmed.

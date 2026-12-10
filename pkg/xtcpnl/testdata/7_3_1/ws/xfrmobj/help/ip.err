@@ -1,0 +1,39 @@
+Usage: ip xfrm state { add | update } ID [ ALGO-LIST ] [ mode MODE ]
+        [ mark MARK [ mask MASK ] ] [ reqid REQID ] [ dir DIR ] [ seq SEQ ]
+        [ replay-window SIZE ] [ replay-seq SEQ ] [ replay-oseq SEQ ]
+        [ replay-seq-hi SEQ ] [ replay-oseq-hi SEQ ]
+        [ flag FLAG-LIST ] [ sel SELECTOR ] [ LIMIT-LIST ] [ encap ENCAP ]
+        [ coa ADDR[/PLEN] ] [ ctx CTX ] [ extra-flag EXTRA-FLAG-LIST ]
+        [ offload [ crypto | packet ] dev DEV dir DIR ]
+        [ output-mark OUTPUT-MARK [ mask MASK ] ]
+        [ if_id IF_ID ] [ tfcpad LENGTH ] [ pcpu-num CPUNUM ]
+Usage: ip xfrm state allocspi ID [ mode MODE ] [ mark MARK [ mask MASK ] ]
+        [ reqid REQID ] [ dir DIR ] [ seq SEQ ] [ min SPI max SPI ] [ pcpu-num CPUNUM ]
+Usage: ip xfrm state { delete | get } ID [ mark MARK [ mask MASK ] ]
+Usage: ip xfrm state deleteall [ ID ] [ mode MODE ] [ reqid REQID ]
+        [ flag FLAG-LIST ]
+Usage: ip xfrm state list [ nokeys ] [ ID ] [ mode MODE ] [ reqid REQID ]
+        [ flag FLAG-LIST ]
+Usage: ip xfrm state flush [ proto XFRM-PROTO ]
+Usage: ip xfrm state count
+ID := [ src ADDR ] [ dst ADDR ] [ proto XFRM-PROTO ] [ spi SPI ]
+XFRM-PROTO := esp | ah | comp | route2 | hao
+ALGO-LIST := [ ALGO-LIST ] ALGO
+ALGO := { enc | auth } ALGO-NAME ALGO-KEYMAT |
+        auth-trunc ALGO-NAME ALGO-KEYMAT ALGO-TRUNC-LEN |
+        aead ALGO-NAME ALGO-KEYMAT ALGO-ICV-LEN |
+        comp ALGO-NAME
+MODE := transport | tunnel | beet | ro | in_trigger
+FLAG-LIST := [ FLAG-LIST ] FLAG
+FLAG := noecn | decap-dscp | nopmtudisc | wildrecv | icmp | af-unspec | align4 | esn
+EXTRA-FLAG-LIST := [ EXTRA-FLAG-LIST ] EXTRA-FLAG
+EXTRA-FLAG := dont-encap-dscp | oseq-may-wrap
+SELECTOR := [ src ADDR[/PLEN] ] [ dst ADDR[/PLEN] ] [ dev DEV ] [ UPSPEC ]
+UPSPEC := proto { { tcp | udp | sctp | dccp } [ sport PORT ] [ dport PORT ] |
+                  { icmp | ipv6-icmp | mobility-header } [ type NUMBER ] [ code NUMBER ] |
+                  gre [ key { DOTTED-QUAD | NUMBER } ] | PROTO }
+LIMIT-LIST := [ LIMIT-LIST ] limit LIMIT
+LIMIT := { time-soft | time-hard | time-use-soft | time-use-hard } SECONDS |
+         { byte-soft | byte-hard } SIZE | { packet-soft | packet-hard } COUNT
+ENCAP := { espinudp | espinudp-nonike | espintcp } SPORT DPORT OADDR
+DIR := in | out

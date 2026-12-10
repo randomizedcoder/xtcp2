@@ -1,0 +1,7 @@
+src 192.0.2.1 dst 192.0.2.2
+	proto esp spi 0x00000106 reqid 0 mode transport
+	replay-window 0 
+	enc cbc(aes) 0x0123456789abcdef0123456789abcdef
+	encap type espinudp sport 4500 dport 4500 addr 0.0.0.0
+	anti-replay context: seq 0x0, oseq 0x0, bitmap 0x00000000
+	sel src 0.0.0.0/0 dst 0.0.0.0/0 

@@ -1,0 +1,4 @@
+src 10.0.0.0/24 dst 10.0.1.0/24 
+	dir out priority 0 
+	tmpl src 192.0.2.1 dst 192.0.2.2
+		proto esp reqid 1 mode tunnel

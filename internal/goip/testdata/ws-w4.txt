@@ -1,0 +1,14 @@
+# l2tp: 48 same, 5 differ, 0 not replayed
+# fouwrite: 40 same, 4 differ, 0 not replayed
+# ilaobj: 36 same, 2 differ, 0 not replayed
+l2tp/err-cookie-len/ip stderr | ip l2tp add session tunnel_id 1 session_id 3 peer_session_id 3 cookie 0102030405
+l2tp/err-encap/ip stderr | ip l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 encap frob local 127.0.0.1 remote 127.0.0.1
+l2tp/err-no-tunnel-id/ip stderr | ip l2tp add tunnel peer_tunnel_id 1 encap udp local 127.0.0.1 remote 127.0.0.1
+l2tp/err-verb/ip stderr | ip l2tp frob
+l2tp/help/ip stderr | ip l2tp help
+fouwrite/err-dev/ip stderr | ip fou add port 5567 ipproto 4 dev nosuch
+fouwrite/err-ipproto-0/ip stderr | ip fou add port 5566 ipproto 0
+fouwrite/err-port-0/ip stderr | ip fou add port 0 ipproto 4
+fouwrite/ipproto-ip/ip stderr | ip fou add port 5569 ipproto ip
+ilaobj/err-word/ip stderr | ip ila add loc_match 2001:db8:1:c loc 2001:db8:3:c frob
+ilaobj/hook-type/ip stderr | ip ila add loc_match 2001:db8:1:d loc 2001:db8:3:d hook-type output

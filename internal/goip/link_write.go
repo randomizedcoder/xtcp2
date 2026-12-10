@@ -1062,18 +1062,8 @@ func kindData(env *kindEnv, kind string, rest []string) ([]byte, error) {
 		return vtiData(env, kind, rest)
 	case kindXfrmCst:
 		return xfrmData(env, rest)
-	case kindBridgeCst:
-		settings, err := parseBridgeArgs(errOut, rest)
-		if err != nil {
-			return nil, err
-		}
-		return xtcpnl.EncodeBridgeInfoData(settings)
-	case kindBridgeSlaveCst:
-		settings, err := parseBridgeSlaveArgs(rest, resolve)
-		if err != nil {
-			return nil, err
-		}
-		return xtcpnl.EncodeBridgeSlaveData(settings)
+	case kindBridgeCst, kindBridgeSlaveCst:
+		return bridgeKindData(errOut, kind, rest, resolve)
 	case kindVlanCst:
 		settings, err := parseVlanArgs(rest)
 		if err != nil {
@@ -1123,6 +1113,8 @@ func kindData(env *kindEnv, kind string, rest []string) ([]byte, error) {
 		return xtcpnl.EncodeBatadvInfoData(settings)
 	case kindOvpnCst:
 		return ovpnData(errOut, rest)
+	case kindMacsecCst:
+		return macsecLinkData(errOut, rest)
 	case kindDummyCst, kindIfbCst, kindNlmonCst, kindVcanCst, kindTeamCst, kindTeamSlaveCst, kindVrfSlaveCst:
 		// These kinds have no parse_opt (ip/iplink_dummy.c, ifb.c and
 		// so on), so iplink_modify takes its else arm.
@@ -1130,6 +1122,23 @@ func kindData(env *kindEnv, kind string, rest []string) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("link type %q options: %w", kind, ErrNotImplemented)
 	}
+}
+
+// bridgeKindData is bridge_parse_opt or bridge_slave_parse_opt
+// (ip/iplink_bridge.c, iplink_bridge_slave.c) for kind.
+func bridgeKindData(errOut io.Writer, kind string, rest []string, resolve linkResolver) ([]byte, error) {
+	if kind == kindBridgeSlaveCst {
+		settings, err := parseBridgeSlaveArgs(rest, resolve)
+		if err != nil {
+			return nil, err
+		}
+		return xtcpnl.EncodeBridgeSlaveData(settings)
+	}
+	settings, err := parseBridgeArgs(errOut, rest)
+	if err != nil {
+		return nil, err
+	}
+	return xtcpnl.EncodeBridgeInfoData(settings)
 }
 
 // overlayData is the UDP overlays' parse_opts (KG3). set is set_op.

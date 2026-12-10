@@ -1,0 +1,5 @@
+127.0.0.1 age 0.277sec cwnd 10 rtt 5us rttvar 5us source 127.0.0.3
+127.0.0.1 age 0.277sec cwnd 10 rtt 9us rttvar 9us source 127.0.0.2
+127.0.0.2 age 0.277sec cwnd 10 rtt 29us rttvar 29us source 127.0.0.1
+127.0.0.3 age 0.277sec cwnd 10 rtt 5us rttvar 5us source 127.0.0.1
+::2 age 0.277sec cwnd 10 rtt 17us rttvar 17us source ::2
