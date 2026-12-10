@@ -51,6 +51,10 @@ in
   # and linked, so a referenced note that was never written fails the build
   # instead of rotting as a dead link.
   test-goip-docs = import ./goip-docs.nix { inherit pkgs src; };
+  # The generated parity-at-a-glance tables in docs/netlink/coverage-status.md
+  # are fresh: matrix, allowlist and capture counts by object, from the files
+  # (tools/goipcov).
+  test-goipcov-table = import ./goipcov-table.nix { inherit pkgs lib src; };
   # The crafted monitor files, gated: every committed .nl is what the real
   # nlcapgen writes from its spec, and both tools' `monitor file` replays
   # match the committed goldens at the matching version — the check that

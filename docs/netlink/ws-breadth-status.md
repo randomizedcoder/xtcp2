@@ -19,7 +19,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 
 | wave | families (rows) | goip replay: same / differ / not replayed | upstream findings |
 |---|---|---|---|
-| W0 | goipcov: a "rows captured" column and the uncaptured rows per object | | |
+| W0 | goipcov: a "rows captured" column and the uncaptured rows per object ([coverage-status.md](coverage-status.md)) | | |
 | W1 | addrlabel, ntable, netconf, token, nsid (150) | 158 / 32 / 12 | [iproute2-rtnl-config-objects.md](upstream/iproute2-rtnl-config-objects.md): RA1-RA5, RT1, RN1, RN3, RK1-RK3, RK5 confirmed; RN2 dropped. [iproute2-netns-nsid.md](upstream/iproute2-netns-nsid.md): RS1, RS4-RS6 confirmed; RS2, RS3 leads. Kernel: [RT5](upstream/kernel-neigh-queue-len-unbounded.md) |
 | W2 | mroute (36), mrule (24) | 63 / 11 / 0 | [iproute2-mroute-mrule.md](upstream/iproute2-mroute-mrule.md): MR1, MR4-MR6, MU1, MU3 confirmed; MR2, MR3 confirmed in source. [kernel-ipmr-rule-selectors-ignored.md](upstream/kernel-ipmr-rule-selectors-ignored.md): MU2 |
 | W3 | macsec (58), vrf (19) | 117 / 20 / 0 | [iproute2-macsec.md](upstream/iproute2-macsec.md): MS2-MS6 confirmed, MS1 lead. [iproute2-vrf.md](upstream/iproute2-vrf.md): MV1, MV2, MV4 confirmed |
@@ -28,7 +28,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W6 | sr (23), ioam (25) | 58 / 8 / 11 | [iproute2-ila-seg6-ioam6.md](upstream/iproute2-ila-seg6-ioam6.md): SR1-SR3, IO1, IO2 confirmed |
 | W7 | tcpm (22), mptcpwrite (24) | 60 / 10 / 0 | [iproute2-tcp-metrics.md](upstream/iproute2-tcp-metrics.md): TM1, TM4 confirmed; TM2, TM3 leads. [iproute2-mptcp-show-paths.md](upstream/iproute2-mptcp-show-paths.md): MP8, MP9 confirmed |
 | W8 | tunnel, tuntap | | `TestGoipTunnel6Unit` added; the goipparity matrix rows and their live gate are pending |
-| W9 | regenerate the parity table | | pending: after the waves merge, `nix run .#goip-coverage` |
+| W9 | regenerate the parity table (`nix run .#goip-coverage`) | | matrix rows with a ws capture 238 → 366 of 1495 (the 15 objects with none now have 3-17 each); ws rows 3919 → 4442; goip statement coverage 92.9 % → 93.2 % |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
