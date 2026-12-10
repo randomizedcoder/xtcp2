@@ -62,8 +62,14 @@ The kernel defect is in `kernel-ipmr-rule-selectors-ignored.md` (MU2).
 - **MR2:** ipmroute.c:145-167 walks RTA_MULTIPATH with `RTNH_NEXT` and no check that `rtnh_len` is non-zero, so
   a reply with `rtnh_len` 0 would loop forever.
 - **MR3:** ipmroute.c:179 reads RTA_MFC_STATS as `struct rta_mfc_stats` with no length check.
-- **Status:** leads. A kernel never sends either, so there is no workbench row. Unit tests with crafted replies
-  in goip settle them (goip must not loop or over-read).
+- **Status:** leads, confirmed by reading v7.3.0-63: MR2's loop has `len < sizeof(*nh)` and `rtnh_len > len`
+  breaks but no zero check, so `len -= 0; nh = RTNH_NEXT(nh)` never advances. A kernel never sends either, so
+  there is no workbench row.
+- **goip:** decodes the reply before printing (WalkRouteNextHops refuses `rtnh_len` < 8, DeserializeRtaMfcStats
+  refuses fewer than 24 bytes) and ends the dump, "Dump terminated", rc 1. Pinned by
+  `internal/goip/obj_mroute_test.go` TestMrouteReplyWalk (rtnh_len 0 alone and after a good hop, a 8- and
+  23-byte RTA_MFC_STATS). One divergence on malformed input: a `rtnh_len` past the attribute ends ip's walk
+  with the line printed, and ends goip's dump.
 
 ## mrule (ip/iprule.c with RTNL_FAMILY_IPMR)
 
