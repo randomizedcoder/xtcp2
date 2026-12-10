@@ -202,6 +202,8 @@ func kindData(li *xtcpnl.LinkInfo, names NameTab, details int) *KindData {
 		return netkitData(li.Netkit)
 	case OvpnKindCst:
 		return ovpnData(li.Ovpn)
+	case MacsecKindCst:
+		return macsecLinkData(li.Macsec)
 	}
 	return nil
 }

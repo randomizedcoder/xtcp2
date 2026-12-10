@@ -1,8 +1,7 @@
-# macsec: 29 same, 89 differ, 0 not replayed
+# macsec: 47 same, 71 differ, 0 not replayed
 # vrf: 12 same, 7 differ, 0 not replayed
 macsec/address-noport/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec address 02:00:00:00:00:09
 macsec/address-noport/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/address-noport/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/bare/ip stderr | ip macsec
 macsec/del-junk/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
 macsec/err-cipher/ip rc 1/255, stderr | ip link add link d0 ms0 type macsec port 1 cipher frob
@@ -20,52 +19,37 @@ macsec/err-verb/ip stderr | ip macsec frob
 macsec/help/ip stderr | ip macsec help
 macsec/icvlen-8/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 icvlen 8
 macsec/icvlen-8/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/icvlen-8/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/key-id-short/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
 macsec/link-add/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1
 macsec/link-add/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/link-add-256/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 cipher gcm-aes-256
 macsec/link-add-256/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add-256/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/link-add-encodingsa/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 encodingsa 2
 macsec/link-add-encodingsa/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add-encodingsa/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/link-add-encrypt/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 encrypt on cipher gcm-aes-128 icvlen 16
 macsec/link-add-encrypt/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add-encrypt/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/link-add-flags/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 send_sci off end_station on scb off
 macsec/link-add-flags/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add-flags/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/link-add-offload/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 offload off
 macsec/link-add-offload/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add-offload/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/link-add-protect-off/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 protect off
 macsec/link-add-protect-off/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add-protect-off/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/link-add-replay/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 replay on window 32
 macsec/link-add-replay/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add-replay/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/link-add-sci/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec sci 0200000000100005
 macsec/link-add-sci/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add-sci/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/link-add-validate/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 validate check
 macsec/link-add-validate/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add-validate/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/link-add-xpn/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 cipher gcm-aes-xpn-128
 macsec/link-add-xpn/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add-xpn/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/link-add-xpn256/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 cipher gcm-aes-xpn-256
 macsec/link-add-xpn256/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/link-add-xpn256/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/offload-off/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
 macsec/pn-max/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
 macsec/port-max/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 65535
 macsec/port-max/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/port-max/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/replay-off-window/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 replay off window 32
 macsec/replay-off-window/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/replay-off-window/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/rx-sa-add/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
 macsec/rx-sa-del/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
 macsec/rx-sc-add/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
@@ -81,10 +65,8 @@ macsec/tx-sa-set/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
 macsec/tx-sa-xpn/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
 macsec/window-0/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 replay on window 0
 macsec/window-0/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/window-0/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/window-big/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 replay on window 2147483648
 macsec/window-big/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
-macsec/window-big/link rc 1/0, stdout lacks "4:", stderr | ip -d link show ms0
 macsec/window-max/ip stderr | ip link add link d0 ms0 type macsec port 1 replay on window 4294967295
 macsec/window-max/show rc 2/0, stderr | ip macsec show ms0
 macsec/window-max/link rc 2/0, stderr | ip -d link show ms0
