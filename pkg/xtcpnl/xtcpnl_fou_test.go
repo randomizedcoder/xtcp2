@@ -216,10 +216,10 @@ func TestParseFOUCorpus(t *testing.T) {
 		got         string
 		expected    string
 	}{
-		{description: "positive: ip's ADD requests decode, nine with a port", got: tally(FOUCmdAdd, true), expected: "11 decoded, 0 errors, 9 port, 3 local, 2 peer, 2 ifindex"},
-		{description: "positive: ip's DEL requests decode, one bound to both ends", got: tally(FOUCmdDel, true), expected: "5 decoded, 0 errors, 5 port, 1 local, 1 peer, 0 ifindex"},
-		{description: "positive: ip's GET requests decode, every one a dump of the genl header alone", got: tally(FOUCmdGet, true), expected: "21 decoded, 0 errors, 0 port, 0 local, 0 peer, 0 ifindex"},
-		{description: "positive: every port the kernel answered decodes with both addresses and an ifindex", got: tally(FOUCmdGet, false), expected: "22 decoded, 0 errors, 22 port, 22 local, 22 peer, 22 ifindex"},
+		{description: "positive: ip's ADD requests decode, all but FO6's bare ones with a port", got: tally(FOUCmdAdd, true), expected: "29 decoded, 0 errors, 24 port, 8 local, 3 peer, 4 ifindex"},
+		{description: "positive: ip's DEL requests decode, one bound to both ends", got: tally(FOUCmdDel, true), expected: "9 decoded, 0 errors, 9 port, 1 local, 1 peer, 0 ifindex"},
+		{description: "positive: ip's GET requests decode, every one a dump of the genl header alone", got: tally(FOUCmdGet, true), expected: "39 decoded, 0 errors, 0 port, 0 local, 0 peer, 0 ifindex"},
+		{description: "positive: every port the kernel answered decodes with both addresses and an ifindex", got: tally(FOUCmdGet, false), expected: "35 decoded, 0 errors, 35 port, 35 local, 35 peer, 35 ifindex"},
 		{description: "negative: the kernel answers no ADD or DEL", got: tally(FOUCmdAdd, false) + "|" + tally(FOUCmdDel, false), expected: "0 decoded, 0 errors, 0 port, 0 local, 0 peer, 0 ifindex|0 decoded, 0 errors, 0 port, 0 local, 0 peer, 0 ifindex"},
 	}
 	for _, tt := range tests {
