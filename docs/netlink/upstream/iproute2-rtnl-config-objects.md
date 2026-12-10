@@ -58,6 +58,20 @@ ids under `pkg/xtcpnl/testdata/7_3_1/ws/`. The kernel defect found on the way is
 - **goip:** matches ip.
 - **Status:** confirmed. New in W1; not one of the sweep's leads.
 
+### RA5: `dev` and `label` refusals end in a blank line
+
+- **Site:** ipaddrlabel.c:158 (`invarg("dev is invalid\n", *argv)`) and :163 (`invarg("label is invalid\n",
+  *argv)`). `invarg` (lib/utils.c:822-826) adds its own newline.
+- **Trigger:** `ip addrlabel add prefix 2001:db8:1::/48 dev nosuch label 1`; `... label foo`; `... label
+  0xffffffff`.
+- **Outcome:** `Error: argument "nosuch" is wrong: dev is invalid` followed by an empty line, rc 255. Cosmetic.
+  One instance of the tree-wide `invarg("...\n")` class (`next-postings/tc-write/W23-netem-loss-newline/`
+  counts 258 one-line sites), which is a separate cleanup.
+- **Pinning rows:** `addrlabel/err-dev-nosuch`, `addrlabel/err-label-word`, `addrlabel/err-label-max` (their
+  `ip.err` ends `\n\n`).
+- **goip:** matches the exit code (255). stderr differs anyway (goip's `goip: ` prefix).
+- **Status:** confirmed; not sent. Belongs with the tree-wide cleanup, not a patch of its own.
+
 ## ntable (ip/ipntable.c)
 
 ### RT1: `-s` prints last_flush and last_rand as local wall-clock times
@@ -68,7 +82,9 @@ ids under `pkg/xtcpnl/testdata/7_3_1/ws/`. The kernel defect found on the way is
   case is pinned by a unit test with a crafted NDTA_CONFIG.
 - **Pinning rows:** `ntable/show-stats` (the capture), `TestNtableJSONTimes` (goip, crafted).
 - **goip:** matches ip's format.
-- **Status:** confirmed (format); the `(error)` case is pending its unit test.
+- **Status:** confirmed (format). The `(error)` case is pinned by `TestNtableJSONTimes`
+  (internal/goip/obj_ntable_test.go). The ws replay sets GOIP_NOW to the capture's first record, so
+  `ntable/show-stats` and `ntable/show-json-stats` reproduce byte for byte.
 
 ### RT5: the kernel accepts any `queue` and wraps it
 
@@ -137,6 +153,16 @@ design, but the message names no reason. Pinned by `ntable/err-chg-thresh-netns`
 - **Pinning row:** `token/del-other-value`.
 - **goip:** matches ip.
 - **Status:** confirmed.
+
+### RK5: a `dev` refusal ends in a blank line
+
+- **Site:** iptoken.c:100 (`iptoken_list`) and :144 (`iptoken_set`), both `invarg("dev is invalid\n",
+  *argv)`. `invarg` adds its own newline. Same class as RA5.
+- **Trigger:** `ip token get dev nosuch`; `ip token set ::1 dev nosuch`.
+- **Outcome:** `Error: argument "nosuch" is wrong: dev is invalid` followed by an empty line, rc 255. Cosmetic.
+- **Pinning rows:** `token/err-get-dev`, `token/err-set-dev`.
+- **goip:** matches the exit code (255). stderr differs anyway (goip's `goip: ` prefix).
+- **Status:** confirmed; not sent. Belongs with the tree-wide `invarg("...\n")` cleanup.
 
 ### Note: tokens print in the IPv4-compatible form
 
