@@ -88,12 +88,12 @@ location		deployment grouping/facility this daemon runs in (data center, PoP, re
 marshal	protobufList	Marshaling of the exported data (protobufList, protoJson, protoText, msgpack, jsonl, csv, tsv)
 maxDumpBytes	268435456	cap on the bytes of one namespace's inet_diag dump per poll; packets past it are drained undecoded and counted in xtcp_dump_dropped_total{reason="bytes"}. 0 = unlimited. Falls back to MAX_DUMP_BYTES env.
 maxLoops	0	Maximum number of loops, or zero (0) for forever
-maxNetns	4096	cap on the network namespaces tracked, xtcp2's own included; at the cap new namespaces wait for a freed slot, first come first served, and are counted in xtcp_netns_dropped_total. 0 = unlimited. Falls back to MAX_NETNS env.
+maxNetns	4096	cap on the network namespaces tracked, xtcp2's own included; at the cap new namespaces wait for a freed slot, first come first served, and are counted in xtcp_netns_dropped_total. 0 = unlimited. Admission also never exceeds the thread budget ((-maxThreads - 500) / 2 per namespace, 3 with -eventsEnable + -localityEvents) — a fleet above it fatals the runtime (thread exhaustion). Falls back to MAX_NETNS env.
 maxNetnsAddsPerReconcile	256	cap on namespaces added per reconcile; the rest wait their turn (xtcp_netns_dropped_total{reason="add_rate"}). 0 = no limit. Falls back to MAX_NETNS_ADDS_PER_RECONCILE env.
 maxNetnsPerOwner	64	cap on the namespaces one owner (outermost container id) may have tracked; bind-mounted namespaces with no process are exempt (xtcp_netns_dropped_total{reason="owner_quota"}). 0 = no limit. Falls back to MAX_NETNS_PER_OWNER env.
 maxRecordsPerNetns	262144	cap on the records one namespace contributes per poll; the rest are dropped before decode and counted in xtcp_dump_dropped_total{reason="records"}. 0 = unlimited. Falls back to MAX_RECORDS_PER_NETNS env.
 maxRecordsPerPoll	1048576	budget on the records all namespaces contribute per poll, checked before the dump from each namespace's sockstat count; over it, namespaces above their fair share stop asking for TIME_WAIT/SYN_RECV, then are sampled by port range across polls (xtcp_poll_degraded_total). 0 = off. Falls back to MAX_RECORDS_PER_POLL env.
-maxThreads	2000	cap on Go runtime OS threads (debug.SetMaxThreads); 0 = use Go default 10000
+maxThreads	2000	cap on Go runtime OS threads (debug.SetMaxThreads); 0 = use Go default 10000. Namespace admission is capped at (maxThreads - 500) / 2 per namespace (3 with -eventsEnable + -localityEvents): each tracked namespace pins its collector thread and its socket netlinker
 modulus	1	modulus. Report every X inetd messages to output
 netlinkers	2	decoders per socket that parse netlink dump packets (one receiver reads each socket). increase this if you have many flows
 nlmsgSeq	666	nlmsgSeq sequence number (start), which should be uint32
