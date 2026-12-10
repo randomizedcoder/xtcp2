@@ -17,5 +17,4 @@ Upstream findings, recorded only:
 - [iproute2-netns-nsid.md](upstream/iproute2-netns-nsid.md): RS1, RS4-RS6 confirmed; RS2, RS3 leads.
 - [kernel-neigh-queue-len-unbounded.md](upstream/kernel-neigh-queue-len-unbounded.md): RT5.
 
-W2 onwards are on the stacked `ws/breadth-w2` ... `ws/breadth-w7` branches; their ledger is
-`docs/netlink/ws-breadth-status.md` there.
+The ledger for every wave is [ws-breadth-status.md](ws-breadth-status.md).
