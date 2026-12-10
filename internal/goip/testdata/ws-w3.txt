@@ -15,7 +15,7 @@ macsec/err-key-len/show rc 2/0, stdout lacks "4:", stderr | ip macsec show ms0
 macsec/err-key-odd/ip stderr | ip macsec add ms0 tx sa 0 pn 1 on key 01 818
 macsec/err-pn-0/ip stderr | ip macsec add ms0 tx sa 0 pn 0 on key 01 81818181818181818181818181818181
 macsec/err-sa-4/ip stderr | ip macsec add ms0 tx sa 4 pn 1 on key 01 81818181818181818181818181818181
-macsec/err-show-dev/ip rc 2/1, stderr | ip macsec show nosuch
+macsec/err-show-dev/ip stderr | ip macsec show nosuch
 macsec/err-verb/ip stderr | ip macsec frob
 macsec/help/ip stderr | ip macsec help
 macsec/icvlen-8/ip rc 1/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec port 1 icvlen 8
