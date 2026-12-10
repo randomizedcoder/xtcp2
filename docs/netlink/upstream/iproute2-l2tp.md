@@ -65,3 +65,20 @@ the first workbench captures of `ip l2tp`.
 See `kernel-l2tp-duplicate-session-in-tunnel.md`. The second `ip l2tp add session tunnel_id 1 session_id 2` in
 a UDP-encap tunnel exits 0 and creates a second device, while `show session` lists one. With `encap ip` it is
 EEXIST. Pinned by `l2tp/dup-session-udp` and `l2tp/err-dup-session-ip`.
+
+### L2-7: `add tunnel session ...` exits 0 when the tunnel create fails (lead)
+
+- **Site:** ipl2tp.c:755-778 (`do_add`). parse_args (ipl2tp.c:713-716) takes both `tunnel` and `session` in one
+  command, so the combined form L2-4 ruled out is in the grammar. do_add runs `ret = create_tunnel(&p);`, then,
+  with `p.session` set, `ret = create_session(&p);`, overwriting the tunnel's -2 (ipl2tp.c:122-123) without
+  looking at it.
+- **Trigger:** tunnel 1 exists, then `ip l2tp add tunnel session tunnel_id 1 peer_tunnel_id 1 session_id 2
+  peer_session_id 2 encap ip local 127.0.0.1 remote 127.0.0.1`.
+- **Outcome (from the code):** the TUNNEL_CREATE is refused (`RTNETLINK answers: File exists`), the
+  SESSION_CREATE still goes out and adds session 2 to the existing tunnel, and ip exits 0 after printing the
+  error. A refused tunnel with a session the kernel then refuses exits 2 for the session alone.
+- **Fix idea:** return after a failed create_tunnel, or keep the first failure in `ret`.
+- **Pinning row:** none yet; wants a W4-style row for the combined form (with and without the existing tunnel).
+- **goip:** sends both requests, as ip does (`TestL2tpWrite`, "corner: add a tunnel and its session in one
+  run").
+- **Status:** lead, from reading ipl2tp.c; not yet seen live.
