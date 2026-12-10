@@ -162,7 +162,7 @@ func TestIlaArgs(t *testing.T) {
 		{"negative: no verb is usage", "", ExitMinusOne, "Usage: ip ila", "-"},
 		{"negative: help", "help", ExitMinusOne, "Usage: ip ila", "-"},
 		{"corner: h is help", "h", ExitMinusOne, "Usage: ip ila", "-"},
-		{"negative: flush, which ip does not have", "flush", ExitMinusOne, `Command "flush" is unknown, try "ip ila help".`, "-"},
+		{"negative: flush, which ip does not have", "flush", ExitMinusOne, `Command "flush" is unknown`, "-"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

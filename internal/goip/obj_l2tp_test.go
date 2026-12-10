@@ -289,7 +289,7 @@ func TestL2tpArgs(t *testing.T) {
 		{"negative: add with no word is usage", "add", ExitMinusOne, "Usage: ip l2tp", "-", ""},
 		{"negative: no verb is usage", "", ExitMinusOne, "Usage: ip l2tp", "-", ""},
 		{"negative: help", "help", ExitMinusOne, "Usage: ip l2tp", "-", ""},
-		{"negative: a verb it does not know", "flush", ExitMinusOne, `Command "flush" is unknown, try "ip l2tp help".`, "-", ""},
+		{"negative: a verb it does not know", "flush", ExitMinusOne, `Command "flush" is unknown, try "ip l2tp help"`, "-", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

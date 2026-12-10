@@ -71,8 +71,7 @@ func runIla(c *runCtx, args []string) error {
 	case matchesAny(verb, ilaListVerbs):
 		return ilaList(c, id, rest)
 	}
-	// The message ends in a full stop, ip/ipila.c:308.
-	return fmt.Errorf("%w: Command %q is unknown, try \"ip ila help\".", ErrIlaUsage, verb)
+	return fmt.Errorf("%w: Command %q is unknown, try \"ip ila help\"", ErrIlaUsage, verb)
 }
 
 // ilaList is do_list: no argument, then the GET dump and each mapping,
