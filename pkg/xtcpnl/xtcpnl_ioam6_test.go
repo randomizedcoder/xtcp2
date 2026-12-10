@@ -322,16 +322,16 @@ func TestParseIOAM6Corpus(t *testing.T) {
 		got         string
 		expected    string
 	}{
-		{description: "positive: ip's ADD_NAMESPACE requests decode, each with a namespace", got: tally(IOAM6CmdAddNamespace, true), expected: "4 decoded, 0 errors, 4 ns, 0 sc, 0 scdata, 0 none"},
+		{description: "positive: ip's ADD_NAMESPACE requests decode, each with a namespace", got: tally(IOAM6CmdAddNamespace, true), expected: "13 decoded, 0 errors, 13 ns, 0 sc, 0 scdata, 0 none"},
 		{description: "positive: the kernel's one TRACE event decodes as an event, with its namespace", got: tally(IOAM6EventTrace, false), expected: "1 decoded, 0 errors, 1 ns, 0 sc, 0 scdata, 0 none"},
-		{description: "positive: ip's DEL_NAMESPACE requests decode", got: tally(IOAM6CmdDelNamespace, true), expected: "3 decoded, 0 errors, 3 ns, 0 sc, 0 scdata, 0 none"},
-		{description: "positive: ip's DUMP_NAMESPACES requests decode, each the genl header alone", got: tally(IOAM6CmdDumpNamespaces, true), expected: "8 decoded, 0 errors, 0 ns, 0 sc, 0 scdata, 0 none"},
-		{description: "positive: every namespace the kernel dumped decodes, one bound to a schema", got: tally(IOAM6CmdDumpNamespaces, false), expected: "6 decoded, 0 errors, 6 ns, 1 sc, 0 scdata, 0 none"},
-		{description: "positive: ip's ADD_SCHEMA requests decode, each with its data", got: tally(IOAM6CmdAddSchema, true), expected: "3 decoded, 0 errors, 0 ns, 3 sc, 3 scdata, 0 none"},
-		{description: "positive: ip's DEL_SCHEMA requests decode", got: tally(IOAM6CmdDelSchema, true), expected: "3 decoded, 0 errors, 0 ns, 3 sc, 0 scdata, 0 none"},
-		{description: "positive: ip's DUMP_SCHEMAS requests decode", got: tally(IOAM6CmdDumpSchemas, true), expected: "7 decoded, 0 errors, 0 ns, 0 sc, 0 scdata, 0 none"},
-		{description: "positive: every schema the kernel dumped decodes with its data, one bound to a namespace", got: tally(IOAM6CmdDumpSchemas, false), expected: "5 decoded, 0 errors, 1 ns, 5 sc, 5 scdata, 0 none"},
-		{description: "positive: ip's NS_SET_SCHEMA requests decode, one with the none flag", got: tally(IOAM6CmdNsSetSchema, true), expected: "3 decoded, 0 errors, 3 ns, 2 sc, 0 scdata, 1 none"},
+		{description: "positive: ip's DEL_NAMESPACE requests decode", got: tally(IOAM6CmdDelNamespace, true), expected: "6 decoded, 0 errors, 6 ns, 0 sc, 0 scdata, 0 none"},
+		{description: "positive: ip's DUMP_NAMESPACES requests decode, each the genl header alone", got: tally(IOAM6CmdDumpNamespaces, true), expected: "23 decoded, 0 errors, 0 ns, 0 sc, 0 scdata, 0 none"},
+		{description: "positive: every namespace the kernel dumped decodes, one bound to a schema", got: tally(IOAM6CmdDumpNamespaces, false), expected: "19 decoded, 0 errors, 19 ns, 2 sc, 0 scdata, 0 none"},
+		{description: "positive: ip's ADD_SCHEMA requests decode, each with its data", got: tally(IOAM6CmdAddSchema, true), expected: "5 decoded, 0 errors, 0 ns, 5 sc, 5 scdata, 0 none"},
+		{description: "positive: ip's DEL_SCHEMA requests decode", got: tally(IOAM6CmdDelSchema, true), expected: "4 decoded, 0 errors, 0 ns, 4 sc, 0 scdata, 0 none"},
+		{description: "positive: ip's DUMP_SCHEMAS requests decode", got: tally(IOAM6CmdDumpSchemas, true), expected: "12 decoded, 0 errors, 0 ns, 0 sc, 0 scdata, 0 none"},
+		{description: "positive: every schema the kernel dumped decodes with its data, one bound to a namespace", got: tally(IOAM6CmdDumpSchemas, false), expected: "9 decoded, 0 errors, 1 ns, 9 sc, 9 scdata, 0 none"},
+		{description: "positive: ip's NS_SET_SCHEMA requests decode, one with the none flag", got: tally(IOAM6CmdNsSetSchema, true), expected: "6 decoded, 0 errors, 6 ns, 4 sc, 0 scdata, 2 none"},
 		{description: "negative: the kernel answers no NS_SET_SCHEMA", got: tally(IOAM6CmdNsSetSchema, false), expected: "0 decoded, 0 errors, 0 ns, 0 sc, 0 scdata, 0 none"},
 	}
 	for _, tt := range tests {
