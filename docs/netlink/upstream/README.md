@@ -66,6 +66,8 @@ The bond series' artifacts, all against `e11870d5`:
 | [kernel-neigh-queue-len-unbounded.md](kernel-neigh-queue-len-unbounded.md) | RTM_SETNEIGHTBL takes any NDTPA_QUEUE_LEN and the byte limit wraps (RT5) | kernel 7.3.1 observed; 7.4-rc4 checked | no | `ntable/chg-queue-max` | not yet; recorded only |
 | [iproute2-mroute-mrule.md](iproute2-mroute-mrule.md) | IPv4 `mroute show` filters on table 253 while IPv6 shows all, JSON `expires` holds an age, `-f link` exits 0 silently, `mrule from/to` always refused as `???` — MR, MU | 7.2.0, ≤ HEAD | no | the W2 workbench rows (mroute, mrule) | not yet; recorded only |
 | [kernel-ipmr-rule-selectors-ignored.md](kernel-ipmr-rule-selectors-ignored.md) | ipmr/ip6mr rules accept tos, src and dst, store none of it, and compare every rule equal (MU2) | kernel 7.3.1 observed; 7.4-rc4 checked | no | `mrule/tos-ignored`, `mrule/dup-tos` | not yet; recorded only |
+| [iproute2-macsec.md](iproute2-macsec.md) | `address` without `port` sends port 0, `replay off window N` drops the window, `-d link show` prints the window with %d, short salts and key ids zero-padded, XPN SAs print PN and SSCI run together — MS | 7.2.0, ≤ HEAD | no | the W3 macsec rows | not yet; recorded only |
+| [iproute2-vrf.md](iproute2-vrf.md) | `-j vrf show NAME` prints text, two names exit through the usage, Invalid VRF exits 255 — MV | 7.2.0, ≤ HEAD | no | the W3 vrf rows | not yet; recorded only |
 
 ## When a note is owed
 
