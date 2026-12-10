@@ -37,6 +37,10 @@ type wsObjSpace struct {
 	// netnsPortid pins the replay to ip's first socket for commands
 	// whose object is netns (wsObjMainPortid).
 	netnsPortid bool
+	// genl compares generic netlink writes too: ip's are its requests
+	// that are neither dumps nor to the controller, goip's those in its
+	// write file.
+	genl bool
 }
 
 // wsObjRun is one capture replayed through goip.
@@ -86,6 +90,15 @@ func wsObjReplay(t *testing.T, pcap, cmd string, portid uint32) wsObjRun {
 	if b, err := os.ReadFile(out); err == nil && len(b) > 0 {
 		msgs, err := nlparity.ParseWriteRequests(b)
 		if err != nil {
+			// A generic netlink write, labelled with the family ip's
+			// capture resolved its id to.
+			gcap, gerr := nlparity.ParseCaptureFile(pcap, unix.NETLINK_GENERIC)
+			if gerr != nil {
+				t.Fatal(gerr)
+			}
+			msgs, err = nlparity.ParseWriteRequestsProto(b, unix.NETLINK_GENERIC, gcap.GenlFamilies)
+		}
+		if err != nil {
 			t.Fatalf("%s: %v", cmd, err)
 		}
 		for _, m := range msgs {
@@ -93,6 +106,34 @@ func wsObjReplay(t *testing.T, pcap, cmd string, portid uint32) wsObjRun {
 		}
 	}
 	return r
+}
+
+// wsObjIPGenlWrites is ip's generic netlink writes in a capture: requests
+// that are neither dumps nor to the controller, seq and pid zeroed, and
+// whether the kernel refused one.
+func wsObjIPGenlWrites(t *testing.T, pcap string) (writes [][]byte, refused bool) {
+	t.Helper()
+	capt, err := nlparity.ParseCaptureFile(pcap, unix.NETLINK_GENERIC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seqs := map[uint32]bool{}
+	for _, m := range capt.Requests() {
+		if m.Hdr.Type == unix.GENL_ID_CTRL || m.Hdr.Flags&unix.NLM_F_DUMP == unix.NLM_F_DUMP {
+			continue
+		}
+		writes = append(writes, canonMsg(m))
+		seqs[m.Hdr.Seq] = true
+	}
+	for _, m := range capt.Msgs() {
+		if m.Hdr.Type != unix.NLMSG_ERROR || !seqs[m.Hdr.Seq] || len(m.Body) < 4 {
+			continue
+		}
+		if int32(binary.LittleEndian.Uint32(m.Body[:4])) < 0 {
+			refused = true
+		}
+	}
+	return writes, refused
 }
 
 // wsObjIPWrites is ip's write requests in a capture, seq and pid zeroed,
@@ -269,5 +310,9 @@ func wsObjCaptureOutcome(t *testing.T, sp wsObjSpace, dir, name, cmd, pcapName, 
 	}
 	r := wsObjReplay(t, pcap, cmd, portid)
 	ipWrites, refused := wsObjIPWrites(t, pcap, sp.writeTypes)
+	if sp.genl {
+		g, gRefused := wsObjIPGenlWrites(t, pcap)
+		ipWrites, refused = append(ipWrites, g...), refused || gRefused
+	}
 	return wsObjOutcome(r, rc, mustReadFile(t, filepath.Join(dir, outName)), errText, ipWrites, refused)
 }
