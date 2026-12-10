@@ -56,6 +56,7 @@ type object struct {
 // The object names other tables spell too: the monitor's object words.
 const (
 	objRouteCst   = "route"
+	objNetconfCst = "netconf"
 	objLinkCst    = "link"
 	objNexthopCst = "nexthop"
 	objTunnelCst  = "tunnel"
@@ -105,7 +106,7 @@ var objects = []object{
 	{name: "mroute", run: runMroute, verbs: mrouteVerbs},
 	{name: "mrule", run: runMrule, verbs: ruleVerbs},
 	{name: "netns", run: runNetns, verbs: netnsVerbs, showVerb: netnsListIDVerbCst},
-	{name: "netconf", run: runNetconf, verbs: netconfVerbs},
+	{name: objNetconfCst, run: runNetconf, verbs: netconfVerbs},
 	{name: vrfKeywordCst, run: runVrf, verbs: vrfVerbs},
 	{name: "sr", run: runSr, verbs: srVerbs, noShow: true},
 	{name: objNexthopCst, run: runNexthop, verbs: nexthopVerbs, wideStats: true},
@@ -362,8 +363,8 @@ func familyMsg(family uint8, obj *object) string {
 	switch {
 	case family == unix.AF_BRIDGE:
 		return "family bridge is not implemented"
-	case family == unix.AF_MPLS && obj.canonical() != objRouteCst:
-		return "family mpls is only implemented for route"
+	case family == unix.AF_MPLS && obj.canonical() != objRouteCst && obj.canonical() != objNetconfCst:
+		return "family mpls is only implemented for route and netconf"
 	}
 	return ""
 }

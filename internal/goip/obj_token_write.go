@@ -73,7 +73,7 @@ func (w *tokenWrite) parseArg(c *runCtx, args []string, i int) (int, error) {
 	var err error
 	if args[i] == devKeywordCst {
 		if i, err = nextArg(args, i); err != nil {
-			return i, err
+			return i, tokenUsage(err)
 		}
 		if !w.haveDev {
 			if w.dev, err = tokenDev(c, args[i]); err != nil {
@@ -84,7 +84,7 @@ func (w *tokenWrite) parseArg(c *runCtx, args []string, i int) (int, error) {
 		return i, nil
 	}
 	if matchesPrefix(args[i], iftokHelpCst) {
-		return i, fmt.Errorf("token help: %w", ErrNotImplemented)
+		return i, tokenHelpErr()
 	}
 	if !w.haveToken {
 		p, err := routeGetPrefix(args[i], unix.AF_INET6)

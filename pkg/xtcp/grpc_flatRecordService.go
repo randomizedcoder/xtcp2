@@ -411,7 +411,12 @@ func (x *XTCP) flatRecordServiceSend(xtcpRecord *xtcp_flat_record.XtcpFlatRecord
 			// proto.Marshal trusts sizeCache for the on-wire byte count (the
 			// bug-55 shape: partially-overwriting a recycled struct).
 			resp.Reset()
-			resp.XtcpFlatRecord = proto.Clone(xtcpRecord).(*xtcp_flat_record.XtcpFlatRecord)
+			clone, ok := proto.Clone(xtcpRecord).(*xtcp_flat_record.XtcpFlatRecord)
+			if !ok {
+				x.flatRecordService.FlatRecordsResponsePool.Put(resp)
+				return true
+			}
+			resp.XtcpFlatRecord = clone
 			select {
 			case ch <- resp:
 				x.pC.WithLabelValues("flatRecordServiceSend", "frQueued", "count").Inc()
@@ -447,9 +452,11 @@ func (x *XTCP) flatRecordServiceSend(xtcpRecord *xtcp_flat_record.XtcpFlatRecord
 			if !ok {
 				return true
 			}
-			pollResp := &xtcp_flat_record.PollFlatRecordsResponse{
-				XtcpFlatRecord: proto.Clone(xtcpRecord).(*xtcp_flat_record.XtcpFlatRecord),
+			clone, ok := proto.Clone(xtcpRecord).(*xtcp_flat_record.XtcpFlatRecord)
+			if !ok {
+				return true
 			}
+			pollResp := &xtcp_flat_record.PollFlatRecordsResponse{XtcpFlatRecord: clone}
 			select {
 			case ch <- pollResp:
 				x.pC.WithLabelValues("flatRecordServiceSend", "pfrQueued", "count").Inc()

@@ -1,0 +1,49 @@
+# addrlabel: 50 same, 12 differ, 0 not replayed
+# ntable: 36 same, 5 differ, 0 not replayed
+# netconf: 21 same, 3 differ, 0 not replayed
+# token: 36 same, 6 differ, 0 not replayed
+# nsid: 15 same, 6 differ, 12 not replayed
+addrlabel/err-add-nolabel/ip stderr | ip addrlabel add prefix 2001:db8:1::/48
+addrlabel/err-add-noprefix/ip stderr | ip addrlabel add label 5
+addrlabel/err-del-nolabel/ip stderr | ip addrlabel del prefix 2001:db8::/32
+addrlabel/err-dev-nosuch/ip stderr | ip addrlabel add prefix 2001:db8:1::/48 dev nosuch label 1
+addrlabel/err-flush-arg/ip stderr | ip addrlabel flush foo
+addrlabel/err-label-max/ip stderr | ip addrlabel add prefix 2001:db8:1::/48 label 0xffffffff
+addrlabel/err-label-word/ip stderr | ip addrlabel add prefix 2001:db8:1::/48 label foo
+addrlabel/err-list-arg/ip stderr | ip addrlabel list foo
+addrlabel/err-list-v4/ip stderr | ip -4 addrlabel list
+addrlabel/err-prefix-word/ip stderr | ip addrlabel add prefix nosuch label 1
+addrlabel/err-verb/ip stderr | ip addrlabel frob
+addrlabel/help/ip stderr | ip addrlabel help
+ntable/err-chg-noname/ip stderr | ip ntable change thresh1 5
+ntable/err-chg-param/ip stderr | ip ntable change name arp_cache dev d0 frob 1
+ntable/err-chg-value/ip stderr | ip ntable change name arp_cache dev d0 queue x
+ntable/err-show-dev/ip stderr | ip ntable show dev nosuch
+ntable/err-show-word/ip stderr | ip ntable show foo
+netconf/err-dev/ip stderr | ip netconf show dev nosuch
+netconf/err-dev-all/ip stderr | ip -6 netconf show dev all
+netconf/err-dev-default/ip stderr | ip -6 netconf show dev default
+token/err-get-dev/ip stderr | ip token get dev nosuch
+token/err-set-dev/ip stderr | ip token set ::1 dev nosuch
+token/err-set-nodev/ip stderr | ip token set ::1
+token/err-set-none/ip stderr | ip token set
+token/err-set-word/ip stderr | ip token set foo dev v0
+token/err-verb/ip stderr | ip token frob
+nsid/err-list-nsid/ip stderr | ip netns list-id nsid 99
+nsid/err-list-nsid-neg/ip stderr | ip netns list-id nsid -1
+nsid/err-list-target/ip stderr | ip netns list-id target-nsid 99
+nsid/err-list-word/ip stderr | ip netns list-id foo
+nsid/err-set-assigned/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 8
+nsid/err-set-big/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 2147483648
+nsid/err-set-neg/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) -1
+nsid/err-set-none/ip stderr | ip netns set
+nsid/err-set-nonsid/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a)
+nsid/err-set-nopid/ip stderr | ip netns set 999999 3
+nsid/err-set-path/ip shell | ip netns set /proc/$(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a)/ns/net 7
+nsid/err-set-used/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-c) 7
+nsid/err-set-word/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) foo
+nsid/set/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 7
+nsid/set-auto/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-b) auto
+nsid/set-junk/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 1 junk
+nsid/set-max/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 2147483647
+nsid/set-zero/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 0

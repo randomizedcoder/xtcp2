@@ -1,0 +1,5 @@
+inet6 lo forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off 
+inet6 nlmon0 forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off 
+inet6 d0 forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off 
+inet6 all forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off 
+inet6 default forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off 

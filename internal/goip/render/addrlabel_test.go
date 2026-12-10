@@ -217,3 +217,65 @@ func TestAddrLabelViewJSON(t *testing.T) {
 		})
 	}
 }
+
+// TestAddrLabelViewOfDev pins the per-device entry print_addrlabel names by
+// ll_index_to_name (ip/ipaddrlabel.c:80-85): `dev NAME ` between the prefix
+// and the label in text, "ifname" between prefixlen and label in JSON. The
+// positive row is the ws addrlabel/add-dev capture's list.out line.
+//
+// go test ./internal/goip/render/ -run TestAddrLabelViewOfDev
+func TestAddrLabelViewOfDev(t *testing.T) {
+	perDev := xtcpnl.AddrLabelInfo{Family: unix.AF_INET6, Index: 3, Prefixlen: 48, Address: addr6(0x20, 0x01, 0x0d, 0xb8, 0, 2), Label: 9, HasLabel: true}
+	tests := []struct {
+		description string
+		in          xtcpnl.AddrLabelInfo
+		dev         string
+		wantErr     error
+		expected    string // Text, then a tab, then the JSON
+	}{
+		{
+			description: "positive: the captured per-device entry renders its dev token (capture)",
+			in:          perDev,
+			dev:         "d0",
+			expected:    "prefix 2001:db8:2::/48 dev d0 label 9 \n\t" + `{"address":"2001:db8:2::","prefixlen":48,"ifname":"d0","label":9}`,
+		},
+		{
+			description: "negative: a per-device entry with no name is refused, as AddrLabelViewOf refuses it",
+			in:          perDev,
+			wantErr:     ErrAddrLabelPerDev,
+		},
+		{
+			description: "boundary: an index-0 entry ignores a name and prints no dev token",
+			in:          xtcpnl.AddrLabelInfo{Family: unix.AF_INET6, Prefixlen: 0, Address: addr6(), Label: 1, HasLabel: true},
+			dev:         "d0",
+			expected:    "prefix ::/0 label 1 \n\t" + `{"address":"::","prefixlen":0,"label":1}`,
+		},
+		{
+			description: "corner: ll_index_to_name's \"ifN\" fallback name renders as given",
+			in:          xtcpnl.AddrLabelInfo{Family: unix.AF_INET6, Index: 77, Prefixlen: 64, Address: addr6(0xfe, 0x80)},
+			dev:         "if77",
+			expected:    "prefix fe80::/64 dev if77 \n\t" + `{"address":"fe80::","prefixlen":64,"ifname":"if77"}`,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			v, err := AddrLabelViewOfDev(tc.in, tc.dev)
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("err = %v, want %v", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			j, err := json.Marshal(v)
+			if err != nil {
+				t.Fatalf("json.Marshal: %v", err)
+			}
+			if got := v.Text() + "\t" + string(j); got != tc.expected {
+				t.Errorf("got %q, want %q", got, tc.expected)
+			}
+		})
+	}
+}

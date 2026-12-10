@@ -1,0 +1,3 @@
+mpls lo input off 
+mpls nlmon0 input off 
+mpls d0 input off 

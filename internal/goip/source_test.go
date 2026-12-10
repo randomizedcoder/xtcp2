@@ -158,6 +158,49 @@ func TestReplaySourceDumpEmptyVsMissing(t *testing.T) {
 	}
 }
 
+// TestRefusesDump is the NLMSG_ERROR half of ReplaySource.doneErr: an error
+// answer fails a dump only when its echoed header is a dump request of the
+// caller's type, so a refused write elsewhere in a capture fails nothing.
+// The positive row is the ws addrlabel/err-list-v4 answer, EOPNOTSUPP to
+// `ip -4 addrlabel list`'s RTM_GETADDRLABEL dump.
+//
+// go test ./internal/goip/ -run TestRefusesDump
+func TestRefusesDump(t *testing.T) {
+	errBody := func(errno int32, typ, flags uint16) []byte {
+		b := make([]byte, 4+xtcpnl.NlMsgHdrSizeCst)
+		binary.LittleEndian.PutUint32(b[0:4], uint32(errno))
+		binary.LittleEndian.PutUint32(b[4:8], uint32(xtcpnl.NlMsgHdrSizeCst))
+		binary.LittleEndian.PutUint16(b[8:10], typ)
+		binary.LittleEndian.PutUint16(b[10:12], flags)
+		return b
+	}
+	dumpFlags := uint16(unix.NLM_F_REQUEST | unix.NLM_F_DUMP)
+	tests := []struct {
+		description string
+		body        []byte
+		reqType     uint16
+		expected    bool
+	}{
+		{"positive: EOPNOTSUPP to an RTM_GETADDRLABEL dump (ws addrlabel/err-list-v4)",
+			errBody(-int32(unix.EOPNOTSUPP), unix.RTM_GETADDRLABEL, dumpFlags), unix.RTM_GETADDRLABEL, true},
+		{"negative: a refused write of another type is not this dump's",
+			errBody(-int32(unix.EEXIST), unix.RTM_NEWADDRLABEL, unix.NLM_F_REQUEST|unix.NLM_F_ACK), unix.RTM_GETADDRLABEL, false},
+		{"negative: a refused single-get of the same type, no NLM_F_DUMP, is not a dump",
+			errBody(-int32(unix.ENODEV), unix.RTM_GETLINK, unix.NLM_F_REQUEST), unix.RTM_GETLINK, false},
+		{"boundary: a body one byte short of the echoed header is not read",
+			errBody(-int32(unix.EOPNOTSUPP), unix.RTM_GETADDRLABEL, dumpFlags)[:4+xtcpnl.NlMsgHdrSizeCst-1], unix.RTM_GETADDRLABEL, false},
+		{"corner: NLM_F_ROOT alone is half of NLM_F_DUMP and is not a dump",
+			errBody(-int32(unix.EOPNOTSUPP), unix.RTM_GETADDRLABEL, unix.NLM_F_REQUEST|unix.NLM_F_ROOT), unix.RTM_GETADDRLABEL, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			if got := refusesDump(tc.body, tc.reqType); got != tc.expected {
+				t.Errorf("refusesDump = %v, want %v", got, tc.expected)
+			}
+		})
+	}
+}
+
 // TestOpenNetlinkSocketOptions reads back the netlink options OpenNetlink sets
 // to match rtnl_open, none of which an nlmon capture can show.
 //

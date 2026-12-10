@@ -178,6 +178,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 func exitCodeOf(err error) int {
 	switch {
 	case errors.Is(err, ErrFlushIncomplete), errors.Is(err, ErrDumpFile), errors.Is(err, ErrRuleDumpTerminated),
+		errors.Is(err, ErrAddrLabelUsage), errors.Is(err, ErrAddrLabelDumpTerminated), errors.Is(err, ErrNtableUsage),
+		errors.Is(err, ErrNetconfUsage), errors.Is(err, ErrTokenUsage), errors.Is(err, ErrNetnsUsage),
 		errors.Is(err, ErrAddrLabelFlushTerminated), errors.Is(err, ErrMruleFamily), errors.Is(err, ErrMonitorAbort),
 		errors.Is(err, ErrTCPMetricsUsage), errors.Is(err, ErrSrUsage), errors.Is(err, ErrIoamUsage),
 		errors.Is(err, ErrMptcpUsage), errors.Is(err, ErrMptcpSubscribe), errors.Is(err, ErrFouUsage),

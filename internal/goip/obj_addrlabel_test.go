@@ -230,8 +230,8 @@ func TestRunAddrLabelArgs(t *testing.T) {
 			// it as an unknown command too.
 			description:      "negative: `addrlabel sa` is not show and is refused",
 			args:             []string{"addrlabel", "sa"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: `Command "sa" is unknown, try "ip addrlabel help"`,
 		},
 		{
 			description:      "negative: `add` with no arguments is ip's missing-prefix refusal",
@@ -246,16 +246,16 @@ func TestRunAddrLabelArgs(t *testing.T) {
 			wantStderrSubstr: "never applies a write",
 		},
 		{
-			description:      "negative: `help` is not implemented",
+			description:      "negative: `help` is usage(), exit(-1)",
 			args:             []string{"addrlabel", "help"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: "Usage: ip addrlabel { add | del } prefix PREFIX [ dev DEV ] [ label LABEL ]",
 		},
 		{
 			description:      "negative: an unknown verb is refused",
 			args:             []string{"addrlabel", "frobnicate"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: `Command "frobnicate" is unknown`,
 		},
 		{
 			// `ip addrlabel label N dev DEV` is the add/del grammar; a `dev`
@@ -263,7 +263,7 @@ func TestRunAddrLabelArgs(t *testing.T) {
 			description:      "negative: a `dev` selector on show is refused",
 			args:             []string{"addrlabel", "show", "dev", "lo"},
 			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantStderrSubstr: `"ip addrlabel show" does not take any arguments`,
 		},
 		{
 			// The verb is consumed first, so this must fail on the trailing
@@ -271,13 +271,13 @@ func TestRunAddrLabelArgs(t *testing.T) {
 			description:      "corner: a selector after an abbreviated verb is still refused",
 			args:             []string{"addrlabel", "l", "dev", "lo"},
 			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantStderrSubstr: `"ip addrlabel show" does not take any arguments`,
 		},
 		{
 			description:      "negative: a word that is neither verb nor selector is refused",
 			args:             []string{"addrlabel", "wombat"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: `Command "wombat" is unknown`,
 		},
 	}
 

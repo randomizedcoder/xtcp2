@@ -42,6 +42,31 @@ const (
 	netnsNullArgCst = "(null)"
 )
 
+// ErrNetnsUsage is a refusal ipnetns.c ends with exit(-1), 255: usage()
+// (`help`, and list-id's unknown word), an unknown command, do_netns's
+// invalid_name, and lib/utils.c's invarg, duparg and NEXT_ARG's
+// incomplete_command in list-id's and set's arguments.
+var ErrNetnsUsage = errors.New("netns")
+
+// netnsUsageCst is usage()'s text as the W1 captures' ip 7.2.0 printed it
+// (ip/ipnetns.c:29-45; 7.3 adds a `cookie` line).
+const netnsUsageCst = "Usage:\tip netns list\n" +
+	"\tip netns add NAME\n" +
+	"\tip netns attach NAME PID\n" +
+	"\tip netns set NAME NETNSID\n" +
+	"\tip [-all] netns delete [NAME]\n" +
+	"\tip netns identify [PID]\n" +
+	"\tip netns pids NAME\n" +
+	"\tip [-all] netns exec [NAME] cmd ...\n" +
+	"\tip netns monitor\n" +
+	"\tip netns list-id [target-nsid POSITIVE-INT] [nsid POSITIVE-INT]\n" +
+	"NETNSID := auto | POSITIVE-INT"
+
+// netnsUsage marks err as one of ErrNetnsUsage's refusals.
+func netnsUsage(err error) error {
+	return fmt.Errorf("%w: %w", ErrNetnsUsage, err)
+}
+
 // netnsRunDir is NETNS_RUN_DIR, a variable so the tests can point it at a
 // directory of their own.
 var netnsRunDir = "/run/netns"
@@ -60,21 +85,23 @@ func runNetns(c *runCtx, args []string) error {
 		return fmt.Errorf("netns list: %w", ErrNotImplemented)
 	}
 	if len(args) > 1 && netnsInvalidName(args[1]) {
-		return fmt.Errorf("%w: Invalid netns name %q", ErrInvalidArgument, args[1])
+		return netnsUsage(fmt.Errorf("%w: Invalid netns name %q", ErrInvalidArgument, args[1]))
 	}
 	switch v := args[0]; {
 	case matchesAny(v, netnsListVerbs):
 		return fmt.Errorf("netns %s: %w", v, ErrNotImplemented)
 	case matchesPrefix(v, netnsListIDVerbCst):
 		return netnsListID(c, service.New(c.src, c.nextSeq), args[1:])
-	case matchesPrefix(v, netnsHelpVerbCst), matchesPrefix(v, netnsAddVerbCst):
+	case matchesPrefix(v, netnsHelpVerbCst):
+		return fmt.Errorf("%w: %s", ErrNetnsUsage, netnsUsageCst)
+	case matchesPrefix(v, netnsAddVerbCst):
 		return fmt.Errorf("netns %s: %w", v, ErrNotImplemented)
 	case matchesPrefix(v, netnsSetVerbCst):
 		return writeOps.netnsSet(c, args[1:])
 	case matchesAny(v, netnsOtherVerbs):
 		return fmt.Errorf("netns %s: %w", v, ErrNotImplemented)
 	default:
-		return fmt.Errorf("%w: Command %q is unknown, try \"ip netns help\"", ErrInvalidArgument, v)
+		return fmt.Errorf("%w: Command %q is unknown, try \"ip netns help\"", ErrNetnsUsage, v)
 	}
 }
 
@@ -162,7 +189,7 @@ func netnsGetName(svc *service.Service, nsid int32) (string, bool) {
 }
 
 // netnsListIDArgs is netns_list_id's loop: `target-nsid` and `nsid` by
-// strcmp, each once; any other word is usage.
+// strcmp, each once; any other word is usage(). Every refusal exits -1.
 type netnsListIDArgs struct {
 	target, nsid int32
 }
@@ -177,19 +204,19 @@ func (a *netnsListIDArgs) parse(args []string) error {
 		case netnsNsidKeyCst:
 			dst = &a.nsid
 		default:
-			return fmt.Errorf("%w: ip netns list-id [target-nsid POSITIVE-INT] [nsid POSITIVE-INT]", ErrInvalidArgument)
+			return fmt.Errorf("%w: %s", ErrNetnsUsage, netnsUsageCst)
 		}
 		key := args[i]
 		if *dst >= 0 {
-			return dupargErr(key, key)
+			return netnsUsage(dupargErr(key, key))
 		}
 		var err error
 		if i, err = nextArg(args, i); err != nil {
-			return err
+			return netnsUsage(err)
 		}
 		v, ok := getInteger(args[i], 0)
 		if !ok {
-			return invargErr(fmt.Sprintf("%q value is invalid", key), args[i])
+			return netnsUsage(invargErr(fmt.Sprintf("%q value is invalid", key), args[i]))
 		}
 		if v < 0 {
 			// invarg is handed argv[1], the word after the value.
@@ -197,7 +224,7 @@ func (a *netnsListIDArgs) parse(args []string) error {
 			if i+1 < len(args) {
 				next = args[i+1]
 			}
-			return invargErr(fmt.Sprintf("%q value should be >= 0", key), next)
+			return netnsUsage(invargErr(fmt.Sprintf("%q value should be >= 0", key), next))
 		}
 		*dst = int32(v)
 	}

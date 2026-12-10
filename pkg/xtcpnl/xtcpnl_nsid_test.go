@@ -73,6 +73,26 @@ func TestParseNsid(t *testing.T) {
 			expected:    "family=0 fd=6",
 		},
 		{
+			description: "positive: list-id target-nsid 7 nsid 0's answer, unassigned here, current nsid 0 (ws nsid/list-target-nsid)",
+			body:        mustHex(t, "0000000008000100ffffffff0800050000000000"),
+			expected:    "family=0 nsid=-1 current=0",
+		},
+		{
+			description: "positive: list-id nsid 7's answer has no NETNSA_CURRENT_NSID, so none is reported (ws nsid/list-nsid)",
+			body:        mustHex(t, "000000000800010007000000"),
+			expected:    "family=0 nsid=7",
+		},
+		{
+			description: "positive: ip's GETNSID get by nsid 99 with no target (ws nsid/err-list-nsid)",
+			body:        mustHex(t, "000000000800010063000000"),
+			expected:    "family=0 nsid=99",
+		},
+		{
+			description: "corner: a two-byte NETNSA_CURRENT_NSID is not decoded, the nsid still is",
+			body:        cat(hdr, rtattr(unix.NETNSA_NSID, le32(3)), rtattr(unix.NETNSA_CURRENT_NSID, le16(1))),
+			expected:    "family=0 nsid=3",
+		},
+		{
 			description: "boundary: ip's GETNSID dump request is the header alone (dumps/reads/netlink_route_getnsid_list)",
 			body:        mustHex(t, "00000000"),
 			expected:    "family=0",
@@ -165,7 +185,7 @@ func TestParseNsidCorpus(t *testing.T) {
 		{
 			description: "positive: every NEWNSID the kernel sent decodes with an nsid",
 			got:         tally(unix.RTM_NEWNSID, false),
-			expected:    "284 decoded, 0 errors, 284 with an nsid, 0 with an fd",
+			expected:    "340 decoded, 0 errors, 340 with an nsid, 0 with an fd",
 		},
 		{
 			description: "positive: every DELNSID event decodes with an nsid",
@@ -175,12 +195,15 @@ func TestParseNsidCorpus(t *testing.T) {
 		{
 			description: "positive: every NEWNSID request ip sent names an fd and an nsid",
 			got:         tally(unix.RTM_NEWNSID, true),
-			expected:    "12 decoded, 0 errors, 12 with an nsid, 12 with an fd",
+			expected:    "19 decoded, 0 errors, 19 with an nsid, 19 with an fd",
 		},
 		{
-			description: "corner: ip's GETNSID asks by fd, except its two header-only dumps",
+			// The four by-nsid asks are the W1 `list-id nsid N` gets
+			// (get_netnsid_from_netnsid); the other fifteen are list-id's
+			// dumps, header-only or carrying NETNSA_TARGET_NSID alone.
+			description: "corner: ip's GETNSID asks by fd, by nsid for list-id's get, else dumps",
 			got:         tally(unix.RTM_GETNSID, true),
-			expected:    "274 decoded, 0 errors, 0 with an nsid, 272 with an fd",
+			expected:    "328 decoded, 0 errors, 4 with an nsid, 309 with an fd",
 		},
 		{
 			description: "negative: the kernel never sends a GETNSID",

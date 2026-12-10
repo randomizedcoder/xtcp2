@@ -22,7 +22,6 @@ import (
 // GOIP_WRITE_OUT.
 
 const (
-	ntableNameKeyCst   = "name"
 	ntableModifyBufCst = 1024
 	// ntableNoChangeCst is ipntable_modify's refusal of a request that
 	// changes nothing.
@@ -116,11 +115,12 @@ func parseNTableWriteArgs(family uint8, index func(string) int32, args []string)
 			return nil, err
 		}
 	}
+	// missarg and the no-change refusal both exit(-1) (ip/ipntable.c:288-293).
 	if !w.named {
-		return nil, fmt.Errorf("%w: Error: argument \"NAME\" is required", ErrInvalidArgument)
+		return nil, ntableUsage(fmt.Errorf("%w: Error: argument \"NAME\" is required", ErrInvalidArgument))
 	}
 	if !w.changed {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidArgument, ntableNoChangeCst)
+		return nil, ntableUsage(fmt.Errorf("%w: %s", ErrInvalidArgument, ntableNoChangeCst))
 	}
 	return w, nil
 }
@@ -131,18 +131,18 @@ func (w *ntableWrite) parseArg(args []string, i int, index func(string) int32) (
 	key := args[i]
 	if key != ntableNameKeyCst && key != devKeywordCst {
 		if _, ok := ntableArgs[key]; !ok {
-			return i, invargErr("unknown", key)
+			return i, ntableUsage(invargErr("unknown", key))
 		}
 	}
 	i, err := nextArg(args, i)
 	if err != nil {
-		return i, err
+		return i, ntableUsage(err)
 	}
 	v := args[i]
 	switch key {
 	case ntableNameKeyCst:
 		if w.named {
-			return i, dupargErr("NAME", v)
+			return i, ntableUsage(dupargErr("NAME", v))
 		}
 		w.named = true
 		return i, w.top.PutString(xtcpnl.NdtaName, v)
@@ -154,7 +154,7 @@ func (w *ntableWrite) parseArg(args []string, i int, index func(string) int32) (
 		return i, w.parms.PutU32(xtcpnl.NdtpaIfindex, uint32(idx))
 	}
 	a := ntableArgs[key]
-	refused := invargErr(fmt.Sprintf("%q value is invalid", key), v)
+	refused := ntableUsage(invargErr(fmt.Sprintf("%q value is invalid", key), v))
 	w.changed = true
 	switch a.kind {
 	case ntableTopU32, ntableParmU32:

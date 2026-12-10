@@ -157,22 +157,30 @@ func TestRunAddrLabelVerbs(t *testing.T) {
 	tests := []struct {
 		description string
 		args        string
+		rc          int
 		expected    string // a stderr substring
 	}{
-		{"positive: `a` is add", "a prefix ::/0 label 1", "never applies a write"},
-		{"positive: `d` is delete", "d prefix ::/0 label 1", "never applies a write"},
-		{"positive: `del` is delete", "del prefix ::/0 label 1", "never applies a write"},
-		{"boundary: delete spelled out", "delete prefix ::/0 label 1", "never applies a write"},
-		{"negative: `adds` is no verb", "adds prefix ::/0 label 1", "not implemented"},
-		{"negative: flush's extra argument is ip's refusal", "flush dev d0", "does not allow extra arguments"},
-		{"corner: `f` is flush, not a show selector", "f x", "does not allow extra arguments"},
+		{"positive: `a` is add", "a prefix ::/0 label 1", ExitUsage, "never applies a write"},
+		{"positive: `d` is delete", "d prefix ::/0 label 1", ExitUsage, "never applies a write"},
+		{"positive: `del` is delete", "del prefix ::/0 label 1", ExitUsage, "never applies a write"},
+		{"boundary: delete spelled out", "delete prefix ::/0 label 1", ExitUsage, "never applies a write"},
+		{"negative: `adds` is no verb, exit(-1)", "adds prefix ::/0 label 1", ExitMinusOne, `Command "adds" is unknown`},
+		{"negative: flush's extra argument is ip's refusal", "flush dev d0", ExitUsage, "does not allow extra arguments"},
+		{"corner: `f` is flush, not a show selector", "f x", ExitUsage, "does not allow extra arguments"},
+		{"negative: a label word is invarg, exit(-1)", "add prefix ::/0 label foo", ExitMinusOne, `"foo" is wrong: label is invalid`},
+		{"boundary: label 0xffffffff is ip's unset label, invarg", "add prefix ::/0 label 0xffffffff", ExitMinusOne,
+			"label is invalid"},
+		{"boundary: label 0xfffffffe is the largest taken", "add prefix ::/0 label 0xfffffffe", ExitUsage, "never applies a write"},
+		{"corner: a trailing `label` is NEXT_ARG's incomplete command, exit(-1)", "add prefix ::/0 label", ExitMinusOne,
+			"Command line is not complete"},
+		{"corner: a trailing `prefix` is incomplete too", "add label 1 prefix", ExitMinusOne, "Command line is not complete"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			t.Setenv(writeOutEnvCst, "")
 			rc, _, stderr := runAddrLabelCtx(&runCtx{src: newRuleReplay(t, "addrlabel_add")}, strings.Fields(tc.args))
-			if rc != ExitUsage || !strings.Contains(stderr, tc.expected) {
-				t.Errorf("rc %d, stderr %q; want %d and %q", rc, stderr, ExitUsage, tc.expected)
+			if rc != tc.rc || !strings.Contains(stderr, tc.expected) {
+				t.Errorf("rc %d, stderr %q; want %d and %q", rc, stderr, tc.rc, tc.expected)
 			}
 		})
 	}

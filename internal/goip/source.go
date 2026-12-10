@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/internal/nlmon"
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -310,6 +311,10 @@ func (s *NetlinkSource) Talk(request []byte, msgType uint16) ([]byte, error) {
 type ReplaySource struct {
 	cap    nlparity.Capture
 	portid uint32
+	// rseg is the capture's rtnetlink exchanges, segmented on first use,
+	// and rused the ones RouteTalk replayed.
+	rseg  *nlparity.Segmentation
+	rused map[int]bool
 	// gseg is the capture's genl exchanges, and gused the ones replayed.
 	gseg  nlparity.Segmentation
 	gused map[int]bool
@@ -405,7 +410,7 @@ func (s *ReplaySource) Dump(request []byte, msgType uint16) ([][]byte, error) {
 		}
 		out = append(out, xtcpnl.CopyBytes(m.Body))
 	}
-	if err := s.doneErr(); err != nil {
+	if err := s.doneErr(request); err != nil {
 		return nil, err
 	}
 	if len(out) == 0 && !s.recordedRequest(request) {
@@ -414,14 +419,58 @@ func (s *ReplaySource) Dump(request []byte, msgType uint16) ([][]byte, error) {
 	return out, nil
 }
 
+// RouteTalk replays a recorded rtnetlink request's answer by the
+// request's bytes, nlmsg_seq and nlmsg_pid aside, as GenlTalk does: its
+// type and body, both zero for an ACK, or the errno a refusal carried. No
+// matching request is service.ErrNoExchange, so the caller falls back to
+// the type-filtered Dump.
+func (s *ReplaySource) RouteTalk(request []byte) (uint16, []byte, error) {
+	if s.rseg == nil {
+		seg := nlparity.SegmentCapture(s.cap)
+		s.rseg = &seg
+	}
+	t, err := replayExchange(*s.rseg, &s.rused, request, "rtnetlink")
+	if errors.Is(err, ErrNoReplay) {
+		return 0, nil, fmt.Errorf("%w: %w", service.ErrNoExchange, err)
+	}
+	if err != nil {
+		return 0, nil, err
+	}
+	if len(t.Replies) == 0 {
+		return 0, nil, fmt.Errorf("%w: the recorded exchange has no reply", ErrNoReplay)
+	}
+	m := t.Replies[0]
+	switch m.Hdr.Type {
+	case unix.NLMSG_DONE, unix.NLMSG_ERROR:
+		if err := xtcpnl.DoneErr(m.Body); err != nil {
+			return 0, nil, fmt.Errorf("goip: talk: %w", err)
+		}
+		return 0, nil, nil
+	}
+	return m.Hdr.Type, xtcpnl.CopyBytes(m.Body), nil
+}
+
 // doneErr is the live source's NLMSG_DONE rule over the capture: a recorded
-// DONE carrying an errno, for this portid, fails the dump with it.
-func (s *ReplaySource) doneErr() error {
+// DONE carrying an errno, for this portid, fails the dump with it. So does
+// an NLMSG_ERROR refusing a dump of the request's type: a kernel that will
+// not dump a family at all (RTM_GETADDRLABEL of AF_INET, EOPNOTSUPP) answers
+// the request with an error instead of a DONE, which rtnl_dump_filter
+// reports as the dump failing (lib/libnetlink.c rtnl_dump_error). The echoed
+// request header, the 16 bytes after the errno, names the dump refused, so
+// a refused write elsewhere in the capture does not fail it.
+func (s *ReplaySource) doneErr(request []byte) error {
+	reqType, hasType := uint16(0), len(request) >= xtcpnl.NlMsgHdrSizeCst
+	if hasType {
+		reqType = binary.LittleEndian.Uint16(request[4:6])
+	}
 	for _, m := range s.cap.Msgs() {
-		if m.IsRequest() || m.Hdr.Type != unix.NLMSG_DONE {
+		if m.IsRequest() || (m.Hdr.Type != unix.NLMSG_DONE && m.Hdr.Type != unix.NLMSG_ERROR) {
 			continue
 		}
 		if s.portid != 0 && m.Hdr.Pid != s.portid {
+			continue
+		}
+		if m.Hdr.Type == unix.NLMSG_ERROR && (!hasType || !refusesDump(m.Body, reqType)) {
 			continue
 		}
 		if err := xtcpnl.DoneErr(m.Body); err != nil {
@@ -429,6 +478,18 @@ func (s *ReplaySource) doneErr() error {
 		}
 	}
 	return nil
+}
+
+// refusesDump reports whether an NLMSG_ERROR body echoes a dump request of
+// reqType: the errno, then the request's nlmsghdr, NLM_F_DUMP in its flags.
+func refusesDump(body []byte, reqType uint16) bool {
+	const echo = 4 + xtcpnl.NlMsgHdrSizeCst
+	if len(body) < echo {
+		return false
+	}
+	h := body[4:echo]
+	return binary.LittleEndian.Uint16(h[4:6]) == reqType &&
+		binary.LittleEndian.Uint16(h[6:8])&unix.NLM_F_DUMP == unix.NLM_F_DUMP
 }
 
 // DumpMsgs is Dump with each reply whole, its recorded header included, by
@@ -444,7 +505,7 @@ func (s *ReplaySource) DumpMsgs(request []byte, msgType uint16) ([][]byte, error
 		}
 		out = append(out, wholeMsg(m.Hdr, m.Body))
 	}
-	if err := s.doneErr(); err != nil {
+	if err := s.doneErr(request); err != nil {
 		return nil, err
 	}
 	if len(out) == 0 && !s.recordedRequest(request) {

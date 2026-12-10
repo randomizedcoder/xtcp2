@@ -23,6 +23,17 @@ type TalkSource interface {
 	Talk(request []byte, msgType uint16) ([]byte, error)
 }
 
+// ExchangeSource is a replay's request-matched single get: the answer the
+// capture recorded to the first not yet replayed request of the same bytes
+// (seq and pid aside), its type and body, both zero for an ACK, or the errno
+// a refusal carried. ErrNoExchange means the capture holds no such request.
+type ExchangeSource interface {
+	RouteTalk(request []byte) (uint16, []byte, error)
+}
+
+// ErrNoExchange is ExchangeSource's miss: no recorded request matched.
+var ErrNoExchange = errors.New("goip: no recorded exchange for the request")
+
 // MsgDumpSource is the sibling AddressMsgs needs: each reply whole, its
 // nlmsghdr included.
 type MsgDumpSource interface {
@@ -583,6 +594,25 @@ func (s *Service) RouteMsgs(family, protocol uint8, table, oif uint32) ([][]byte
 // replyType, named replyName in its error. A kernel refusal is the talk's error. A dump-only replay source
 // cannot run a get, so it replays the recorded replies of replyType, of which
 // a single-get capture holds one, and answers with the first.
+// exchangeGet is singleGet answered by an ExchangeSource's matched request
+// when the source is one and recorded the request, else singleGet.
+func (s *Service) exchangeGet(r []byte, replyType uint16, replyName string) ([]byte, error) {
+	ex, ok := s.src.(ExchangeSource)
+	if !ok {
+		return s.singleGet(r, replyType, replyName)
+	}
+	typ, body, err := ex.RouteTalk(r)
+	switch {
+	case errors.Is(err, ErrNoExchange):
+		return s.singleGet(r, replyType, replyName)
+	case err != nil:
+		return nil, err
+	case typ != replyType:
+		return nil, fmt.Errorf("goip: talk: reply type %d, want %s", typ, replyName)
+	}
+	return body, nil
+}
+
 func (s *Service) singleGet(r []byte, replyType uint16, replyName string) ([]byte, error) {
 	if talk, ok := s.src.(TalkSource); ok {
 		return talk.Talk(r, replyType)
@@ -925,8 +955,12 @@ func (s *Service) NsidGet(nsid, target int32, hasTarget bool) (model.Nsid, error
 	return s.nsidGet(r)
 }
 
+// nsidGet is a single get's RTM_NEWNSID. A replay answers it by request
+// first: ip's nsid gets go out on rtnsh, after netns_map_init's by-fd asks
+// and ahead of netns_get_name's, so the capture's first RTM_NEWNSID is
+// often another request's (ip/ipnetns.c get_netnsid_from_netnsid).
 func (s *Service) nsidGet(r []byte) (model.Nsid, error) {
-	body, err := s.singleGet(r, uint16(unix.RTM_NEWNSID), "RTM_NEWNSID")
+	body, err := s.exchangeGet(r, uint16(unix.RTM_NEWNSID), "RTM_NEWNSID")
 	if err != nil {
 		return model.Nsid{}, err
 	}

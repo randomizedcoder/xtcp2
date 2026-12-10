@@ -171,8 +171,8 @@ func TestNTableChange(t *testing.T) {
 			args: "change name arp_cache queue 1", expected: result{dumps: 1, written: true}},
 		{description: "negative: no GOIP_WRITE_OUT, after the dump", noHook: true,
 			args: "change name arp_cache queue 1", expected: result{rc: ExitUsage, dumps: 1}},
-		{description: "negative: a bad argument is refused after the dump",
-			args: "change name arp_cache bogus", expected: result{rc: ExitUsage, dumps: 1}},
+		{description: "negative: a bad argument is refused after the dump, invarg's exit(-1)",
+			args: "change name arp_cache bogus", expected: result{rc: ExitMinusOne, dumps: 1}},
 		{description: "corner: an unknown device is refused out of the cache, no get",
 			args: "change name arp_cache dev nope queue 1", expected: result{rc: ExitUsage, dumps: 1}},
 	}
