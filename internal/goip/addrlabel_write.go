@@ -8,6 +8,7 @@ import (
 	"math"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
+	"github.com/randomizedcoder/xtcp2/pkg/cint"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
 )
@@ -116,7 +117,7 @@ func parseAddrLabelWriteArgs(family uint8, resolve linkResolver, args []string) 
 func (w *addrLabelWrite) prefixArg(args []string, i int, family uint8) (int, error) {
 	i, err := nextArg(args, i)
 	if err != nil {
-		return i, err
+		return i, addrLabelUsage(err)
 	}
 	p, err := routeGetPrefix(args[i], family)
 	if err != nil {
@@ -126,31 +127,40 @@ func (w *addrLabelWrite) prefixArg(args []string, i int, family uint8) (int, err
 	return i, nil
 }
 
+// dev is ll_name_to_index, whose 0 is invarg's exit(-1)
+// (ip/ipaddrlabel.c:155-158).
 func (w *addrLabelWrite) dev(args []string, i int, resolve linkResolver) (int, error) {
 	i, err := nextArg(args, i)
 	if err != nil {
-		return i, err
+		return i, addrLabelUsage(err)
 	}
 	idx, err := resolve(args[i])
+	// A replay's dump fallback missing the name stands in for the kernel's
+	// ENODEV to ll_link_get, after which ll_name_to_index tries the "ifN"
+	// spelling (lib/ll_map.c ll_idx_a2n).
+	if service.IsLinkNotFound(err) {
+		idx, err = cint.Int(llIdxA2N(args[i])), nil
+	}
 	if err != nil {
 		return i, err
 	}
 	if idx == 0 {
-		return i, invargErr("dev is invalid\n", args[i])
+		return i, addrLabelUsage(invargErr("dev is invalid\n", args[i]))
 	}
 	w.index = uint32(idx)
 	return i, nil
 }
 
-// labelArg is get_u32 base 0, which may not be 0xffffffff, ip's unset label.
+// labelArg is get_u32 base 0, which may not be 0xffffffff, ip's unset
+// label; either refusal is invarg's exit(-1) (ip/ipaddrlabel.c:159-163).
 func (w *addrLabelWrite) labelArg(args []string, i int) (int, error) {
 	i, err := nextArg(args, i)
 	if err != nil {
-		return i, err
+		return i, addrLabelUsage(err)
 	}
 	v, ok := getU32(args[i], 0)
 	if !ok || v == addrLabelNoLabelCst {
-		return i, invargErr("label is invalid\n", args[i])
+		return i, addrLabelUsage(invargErr("label is invalid\n", args[i]))
 	}
 	w.label, w.labelSet = v, true
 	return i, nil

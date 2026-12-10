@@ -405,7 +405,7 @@ func (s *ReplaySource) Dump(request []byte, msgType uint16) ([][]byte, error) {
 		}
 		out = append(out, xtcpnl.CopyBytes(m.Body))
 	}
-	if err := s.doneErr(); err != nil {
+	if err := s.doneErr(request); err != nil {
 		return nil, err
 	}
 	if len(out) == 0 && !s.recordedRequest(request) {
@@ -415,13 +415,26 @@ func (s *ReplaySource) Dump(request []byte, msgType uint16) ([][]byte, error) {
 }
 
 // doneErr is the live source's NLMSG_DONE rule over the capture: a recorded
-// DONE carrying an errno, for this portid, fails the dump with it.
-func (s *ReplaySource) doneErr() error {
+// DONE carrying an errno, for this portid, fails the dump with it. So does
+// an NLMSG_ERROR refusing a dump of the request's type: a kernel that will
+// not dump a family at all (RTM_GETADDRLABEL of AF_INET, EOPNOTSUPP) answers
+// the request with an error instead of a DONE, which rtnl_dump_filter
+// reports as the dump failing (lib/libnetlink.c rtnl_dump_error). The echoed
+// request header, the 16 bytes after the errno, names the dump refused, so
+// a refused write elsewhere in the capture does not fail it.
+func (s *ReplaySource) doneErr(request []byte) error {
+	reqType, hasType := uint16(0), len(request) >= xtcpnl.NlMsgHdrSizeCst
+	if hasType {
+		reqType = binary.LittleEndian.Uint16(request[4:6])
+	}
 	for _, m := range s.cap.Msgs() {
-		if m.IsRequest() || m.Hdr.Type != unix.NLMSG_DONE {
+		if m.IsRequest() || (m.Hdr.Type != unix.NLMSG_DONE && m.Hdr.Type != unix.NLMSG_ERROR) {
 			continue
 		}
 		if s.portid != 0 && m.Hdr.Pid != s.portid {
+			continue
+		}
+		if m.Hdr.Type == unix.NLMSG_ERROR && !(hasType && refusesDump(m.Body, reqType)) {
 			continue
 		}
 		if err := xtcpnl.DoneErr(m.Body); err != nil {
@@ -429,6 +442,18 @@ func (s *ReplaySource) doneErr() error {
 		}
 	}
 	return nil
+}
+
+// refusesDump reports whether an NLMSG_ERROR body echoes a dump request of
+// reqType: the errno, then the request's nlmsghdr, NLM_F_DUMP in its flags.
+func refusesDump(body []byte, reqType uint16) bool {
+	const echo = 4 + xtcpnl.NlMsgHdrSizeCst
+	if len(body) < echo {
+		return false
+	}
+	h := body[4:echo]
+	return binary.LittleEndian.Uint16(h[4:6]) == reqType &&
+		binary.LittleEndian.Uint16(h[6:8])&unix.NLM_F_DUMP == unix.NLM_F_DUMP
 }
 
 // DumpMsgs is Dump with each reply whole, its recorded header included, by
@@ -444,7 +469,7 @@ func (s *ReplaySource) DumpMsgs(request []byte, msgType uint16) ([][]byte, error
 		}
 		out = append(out, wholeMsg(m.Hdr, m.Body))
 	}
-	if err := s.doneErr(); err != nil {
+	if err := s.doneErr(request); err != nil {
 		return nil, err
 	}
 	if len(out) == 0 && !s.recordedRequest(request) {

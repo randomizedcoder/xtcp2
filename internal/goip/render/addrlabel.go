@@ -10,11 +10,11 @@ import (
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 )
 
-// ErrAddrLabelPerDev marks a per-device addrlabel entry (ifal_index != 0) goip
-// declines to render: print_addrlabel resolves the index through
-// ll_index_to_name, which is not reproducible from the dump bytes, and no capture
-// carries such an entry. The object handler maps this to ErrNotImplemented, as
-// obj_nexthop does for ErrNexthopGroup.
+// ErrAddrLabelPerDev marks a per-device addrlabel entry (ifal_index != 0)
+// AddrLabelViewOf declines to render: print_addrlabel resolves the index
+// through ll_index_to_name, which is not in the message's bytes. The listing
+// resolves it and builds with AddrLabelViewOfDev; the monitor, which has no
+// such lookup, still refuses.
 var ErrAddrLabelPerDev = errors.New("per-device addrlabel entry not implemented by goip")
 
 // AddrLabelView is one line of `ip addrlabel show`, transcribed from
@@ -24,15 +24,15 @@ var ErrAddrLabelPerDev = errors.New("per-device addrlabel entry not implemented 
 //
 // print_addrlabel resolves an index to a name only for a per-device entry
 // (ifal_index != 0), which the kernel's built-in label table never produces —
-// every default entry has index 0. goip declines the nonzero-index case in
-// AddrLabelViewOf rather than carry a NameTab no grounded reply would use; see
-// the refusal there.
+// every default entry has index 0. That one name is resolved by the caller,
+// whose ll_index_to_name may cost a link get, and handed to
+// AddrLabelViewOfDev; the view holds the string (Dev).
 //
 // # Field order is print order, twice over
 //
-// Text: `prefix ADDR/LEN label N ` with a trailing space before the newline,
+// Text: `prefix ADDR/LEN [dev NAME ]label N ` with a trailing space before the newline,
 // each token emitted by its own print_* call. JSON: keys `address`, `prefixlen`,
-// `label` in that order — the two paths diverge, because the text token is glued
+// `ifname`, `label` in that order — the two paths diverge, because the text token is glued
 // (`ADDR/LEN`) while JSON splits it into `address` + `prefixlen`, and MarshalJSON
 // writes the keys itself rather than leaning on struct tags.
 type AddrLabelView struct {
@@ -47,6 +47,10 @@ type AddrLabelView struct {
 	// (the ::1/128 entry) that omitempty would wrongly drop.
 	Label    uint32
 	HasLabel bool
+
+	// Dev is ll_index_to_name of a per-device entry's ifal_index, empty for
+	// the index-0 entries, which print no `dev` token.
+	Dev string
 }
 
 // AddrLabelViewOf derives the view from a decoded reply.
@@ -57,10 +61,20 @@ type AddrLabelView struct {
 // capture carries such an entry, so rendering one would be ungrounded. This
 // follows the nexthop unknown-group refusal (NexthopViewOf).
 func AddrLabelViewOf(ai xtcpnl.AddrLabelInfo) (AddrLabelView, error) {
-	if ai.Index != 0 {
+	return AddrLabelViewOfDev(ai, "")
+}
+
+// AddrLabelViewOfDev is AddrLabelViewOf with dev, the caller's
+// ll_index_to_name of ai.Index (ip/ipaddrlabel.c:80-85). A per-device entry
+// with no name is refused, as AddrLabelViewOf refuses it.
+func AddrLabelViewOfDev(ai xtcpnl.AddrLabelInfo, dev string) (AddrLabelView, error) {
+	if ai.Index != 0 && dev == "" {
 		return AddrLabelView{}, fmt.Errorf("addrlabel dev index %d: %w", ai.Index, ErrAddrLabelPerDev)
 	}
 	v := AddrLabelView{PrefixLen: ai.Prefixlen, Label: ai.Label, HasLabel: ai.HasLabel}
+	if ai.Index != 0 {
+		v.Dev = dev
+	}
 	if ai.Address != nil {
 		v.Address = addrString(ai.Address, ai.Family)
 		v.HasAddress = true
@@ -77,6 +91,11 @@ func (v AddrLabelView) Text() string {
 		b.WriteString(v.Address)
 		b.WriteByte('/')
 		b.WriteString(strconv.FormatUint(uint64(v.PrefixLen), 10))
+		b.WriteByte(' ')
+	}
+	if v.Dev != "" {
+		b.WriteString("dev ")
+		b.WriteString(v.Dev)
 		b.WriteByte(' ')
 	}
 	if v.HasLabel {
@@ -113,6 +132,13 @@ func (v AddrLabelView) MarshalJSON() ([]byte, error) {
 		}
 		write("address", string(addr))
 		write("prefixlen", strconv.FormatUint(uint64(v.PrefixLen), 10))
+	}
+	if v.Dev != "" {
+		dev, err := json.Marshal(v.Dev)
+		if err != nil {
+			return nil, err
+		}
+		write("ifname", string(dev))
 	}
 	if v.HasLabel {
 		write("label", strconv.FormatUint(uint64(v.Label), 10))
