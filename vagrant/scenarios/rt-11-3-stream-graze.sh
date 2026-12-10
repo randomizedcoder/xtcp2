@@ -24,13 +24,15 @@
 # recovery on close (2030 lines/6s — the catch-up flush) and NO goroutine
 # leak (69 → 75 → 69: one handler + the conn's transport goroutines).
 #
-# Asserts:
-#   - the wedge engages: the catcher drops to a trickle while held;
-#   - the API stays up while the records are dark (the tier-2 split:
-#     metrics 200, collection stalled — the inverse of rt-11-2's FD pin);
+# Asserts (since the #337 fix, 2026-12-09 — the decoupled fan-out):
+#   - the catcher KEEPS FLOWING while a never-reading stream is held
+#     (pre-fix: the catcher dropped to a trickle — the wedge);
+#   - the stalled stream's drops are counted (frDropped grows: the
+#     consumer's stall is visible, not silent);
+#   - the API stays up (the tier-2 split: metrics 200, collection intact);
 #   - goroutines stay bounded (+handler+transport, not per-record growth);
 #   - the daemon survives the whole hold;
-#   - release: the catcher resumes within a few poll cycles and goroutines
+#   - release: the catcher resumed (it never stopped) and goroutines
 #     return to baseline (no leak — the handler's deferred map Delete).
 set -euo pipefail
 
@@ -38,7 +40,7 @@ set -euo pipefail
 : "${XTCP2_AUTH:=raw}"
 : "${XTCP2_ATTACKER:=plain}"
 : "${XTCP2_PPROF:=1}" # the goroutine-count asserts need the debug listener
-XTCP2_EXPECT="${XTCP2_EXPECT:-CONFIRMED}"
+XTCP2_EXPECT="${XTCP2_EXPECT:-BLOCKED}" # the #337 fix flipped this: the wedge is gone, the row now guards the fix
 
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/matrix.sh"
@@ -91,6 +93,10 @@ daemon_alive() {
   vm_exec victim "sudo docker inspect rt-xtcp2 --format '{{.State.Running}}' | grep -q true"
 }
 
+fr_dropped() { # flatRecordServiceSend frDropped count (the #337 drop-on-full signal), or empty
+  metric_count xtcp_counts 'function="flatRecordServiceSend"' 'type="count"' 'variable="frDropped"' || true
+}
+
 # --- baseline --------------------------------------------------------------------
 
 BASE_RATE="$(rate6)"
@@ -101,18 +107,30 @@ ok "baseline: catcher=${BASE_RATE} lines/6s goroutines=$BASE_G"
 
 vm_exec attacker "nohup $GS -target $GRPC -token '$RT_READ_TOKEN' -conns 1 -streams 1 -read-rate 0 -duration $HOLD > /tmp/gs.log 2>&1 &" >/dev/null
 wait_for 60 "the grazing stream is up" vm_exec attacker "grep -q GRPCSTORM_READY /tmp/gs.log"
-sleep 8 # the stream registers and its ~64KiB window fills (~1 poll cycle)
+sleep 8 # the stream registers; its drain fills the ~64KiB window + the frStreamBuffer, then drops begin
 
 WEDGED_RATE="$(rate6)"
 WEDGED_G="$(pprof_goroutines || true)"
-echo "rt-11-3: while held: catcher=$WEDGED_RATE lines/6s goroutines=$WEDGED_G"
+A_DROP="$(fr_dropped)"
+echo "rt-11-3: while held: catcher=$WEDGED_RATE lines/6s goroutines=$WEDGED_G frDropped=${A_DROP:-none}"
 
-# the crossover: the catcher drops to a trickle (the residue is the first
-# window's records, measured ~7% in the probe; keep the assert loose at 15%)
-if [ "$WEDGED_RATE" -le $((BASE_RATE * 15 / 100)) ]; then
-  ok "CROSSOVER: the catcher is dark while the stream is held ($BASE_RATE -> $WEDGED_RATE lines/6s) — one never-reading stream wedges the decode fleet (flatRecordServiceSend blocks in Send on the record hot path)"
+# The #337 fix (decoupled fan-out, 2026-12-09): the catcher must KEEP
+# FLOWING while a never-reading stream is held — the stalled stream's
+# delivery drops on full (counted), the decode hot path never waits on
+# listener delivery. Pre-fix, ONE never-reading stream took the catcher
+# 1993 → 0 lines/6 s fleet-wide.
+if [ "$WEDGED_RATE" -ge $((BASE_RATE * 50 / 100)) ]; then
+  ok "the #337 fix holds: the catcher keeps flowing while the stream is held ($BASE_RATE -> $WEDGED_RATE lines/6s) — the stalled consumer's delivery drops on full instead of backpressuring the decode fleet"
 else
-  not_ok "the catcher kept flowing ($BASE_RATE -> $WEDGED_RATE lines/6s) — the premise lost; see evidence"
+  not_ok "the wedge is back: the catcher is dark while the stream is held ($BASE_RATE -> $WEDGED_RATE lines/6s) — the #337 fix regressed; see evidence"
+fi
+
+# The fix's own signal: the never-reading stream's buffer filled and the
+# drops were counted (the operator's alert that THIS consumer stalled).
+if num_cmp "${A_DROP:-0}" -gt 0; then
+  ok "the stalled stream's drops are counted (flatRecordServiceSend frDropped = ${A_DROP:-0}) — the consumer's stall is visible, not silent"
+else
+  not_ok "no frDropped count (${A_DROP:-none}) — the stalled stream never filled its buffer, or the counter is missing; see evidence"
 fi
 
 rc=0
@@ -125,7 +143,7 @@ esac
 
 code="$(vm_exec victim "curl -s -m 6 -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $RT_READ_TOKEN' http://127.0.0.1:9088/metrics" || true)"
 if [ "${code:-000}" = 200 ]; then
-  ok "the API stays up while the records are dark (scrape 200 — the tier-2 split: FD/starvation attacks blind the API, stream grazing blinds the collection)"
+  ok "the API stays up while the stream is held (scrape 200 — the tier-2 split: FD/starvation attacks blind the API, stream grazing used to blind the collection; since #337 it cannot)"
 else
   not_ok "the API also went dark (scrape ${code:-000}) — see evidence"
 fi
@@ -146,7 +164,7 @@ done
 vm_exec attacker "grep GRPCSTORM /tmp/gs.log" || true
 
 if victim_still_reporting; then
-  ok "release: the catcher resumed within ${CATCHER_WAIT_SECS}s of the close (the catch-up flush)"
+  ok "release: the catcher resumed within ${CATCHER_WAIT_SECS}s of the close (it never stopped — #337; the handler's deferred map Delete still tears the stream down)"
 else
   not_ok "release: the catcher did not resume — see evidence"
 fi
@@ -164,10 +182,10 @@ victim_still_reporting_tap
 
 # --- verdict ------------------------------------------------------------------------
 
-# The plan expected bounded degradation ("grazing adds goroutines and buffer
-# pressure"); the measured reality is stronger: ONE authenticated
-# never-reading stream stops record delivery fleet-wide for as long as it is
-# held. A read credential is enough. Product finding pinned in
-# docs/redteam-plan.md (flatRecordServiceSend needs a Send timeout or a
-# decoupled fan-out so one stalled stream cannot backpressure the pipeline).
-finish rt-11-3 CONFIRMED
+# The plan expected bounded degradation; the measured reality (pinned
+# 2026-11-25, issue #337) was ONE authenticated never-reading stream
+# stopping record delivery fleet-wide. Since the #337 decoupled fan-out
+# (2026-12-09 — enqueue drop-on-full, the handler is the single sender)
+# the wedge is gone: the catcher keeps flowing, the stalled consumer's
+# drops are counted, and this row guards the fix (expected BLOCKED).
+finish rt-11-3 BLOCKED

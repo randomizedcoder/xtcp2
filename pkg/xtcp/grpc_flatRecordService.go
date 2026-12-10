@@ -13,20 +13,44 @@ import (
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_flat_record"
 	"github.com/randomizedcoder/xtcp2/pkg/xsync"
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/proto"
 )
+
+// frStreamBuffer bounds one FlatRecords/PollFlatRecords stream's queued
+// responses. A full buffer means the consumer stopped reading (or reads
+// slower than the decode fleet produces — issue #337): flatRecordServiceSend
+// drops the record and counts it instead of blocking the decode hot path,
+// which pre-fix serialized every decoder behind the slowest stream's
+// HTTP/2 flow-control window (rt-11-3: one never-reading stream took the
+// catcher 1993 → 0 lines/6 s fleet-wide; rt-4-4: four 1-msg/30 s readers
+// collapsed it to exactly their paced reads).
+const frStreamBuffer = 1024
 
 type xtcpFlatRecordService struct {
 	xtcp_flat_record.UnimplementedXTCPFlatRecordServiceServer
 
 	ctx context.Context
 
+	// FlatRecordsClients maps each open FlatRecords stream to its delivery
+	// channel (buffered frStreamBuffer): flatRecordServiceSend enqueues
+	// non-blocking (drop-on-full), and the handler's drain loop is the
+	// stream's single sender (#337's decoupled fan-out — the pre-fix value
+	// was a per-stream send mutex the decode hot path locked across the
+	// blocking Send).
 	FlatRecordsClients sync.Map
 	frStoreCount       atomic.Uint64
 	frDeleteCount      atomic.Uint64
 
+	// PollFlatRecordsClients: the same shape for poll streams.
 	PollFlatRecordsClients sync.Map
 	pfrStoreCount          atomic.Uint64
 	pfrDeleteCount         atomic.Uint64
+
+	// sendCounts is the XTCP-family (xtcp_counts) CounterVec so the
+	// drain-side flatRecordServiceSend series stay in the documented family
+	// (docs/metrics.md); the fan-out's counters were always there, and the
+	// sends moved into the handlers with #337's decoupled fan-out.
+	sendCounts *prometheus.CounterVec
 
 	FlatRecordsResponsePool *xsync.Pool[*xtcp_flat_record.FlatRecordsResponse]
 
@@ -44,7 +68,7 @@ type xtcpFlatRecordService struct {
 // prometheus.DefaultRegisterer (the production default). Tests inject a
 // fresh prometheus.NewRegistry() so the constructor can be called more
 // than once per process.
-func NewXtcpFlatRecordService(ctx context.Context, reg prometheus.Registerer, pollRequestCh *chan struct{}, debugLevel uint32) *xtcpFlatRecordService {
+func NewXtcpFlatRecordService(ctx context.Context, reg prometheus.Registerer, pollRequestCh *chan struct{}, sendCounts *prometheus.CounterVec, debugLevel uint32) *xtcpFlatRecordService {
 
 	s := new(xtcpFlatRecordService)
 
@@ -56,6 +80,13 @@ func NewXtcpFlatRecordService(ctx context.Context, reg prometheus.Registerer, po
 	})
 
 	s.pollRequestCh = pollRequestCh
+	// sendCounts may stay nil (tests and non-XTCP embeddings omit the
+	// XTCP-family vec): resolution is LAZY at the drain sites (sendVec),
+	// which falls back to this service's own pC — assigned FURTHER DOWN in
+	// this constructor. A constructor-time fallback (the pre-fix shape)
+	// read s.pC before it existed and stored nil: the first drain-side send
+	// then panicked on a nil vec (PR #416 review P2).
+	s.sendCounts = sendCounts
 
 	if reg == nil {
 		reg = prometheus.DefaultRegisterer
@@ -89,6 +120,27 @@ func NewXtcpFlatRecordService(ctx context.Context, reg prometheus.Registerer, po
 	return s
 }
 
+// sendVec resolves the drain-side counter vec: the optional sendCounts
+// argument (production: the XTCP family, x.pC) when given, else this
+// service's own pC once the constructor finished. Both nil (an embedding
+// that registered no counters) means the drain path skips counting rather
+// than panicking.
+func (s *xtcpFlatRecordService) sendVec() *prometheus.CounterVec {
+	if s.sendCounts != nil {
+		return s.sendCounts
+	}
+	return s.pC
+}
+
+// frDrainCount increments a drain-side counter when a vec resolved
+// (nil-tolerant: the constructor-time fallback used to leave the vec nil
+// — PR #416 review P2 — and the first send panicked on it).
+func (s *xtcpFlatRecordService) frDrainCount(variable, outcome string) {
+	if c := s.sendVec(); c != nil {
+		c.WithLabelValues("flatRecordServiceSend", variable, outcome).Inc()
+	}
+}
+
 // FlatRecords is the GRPC handler.  This accepts the client,
 // stores the pointer to the client's "stream" in the map, which allows
 // other goroutines to send data on the stream.
@@ -107,28 +159,69 @@ func (s *xtcpFlatRecordService) FlatRecords(
 
 	ctx := stream.Context()
 
-	// Store a per-stream send mutex (not a bare bool): flatRecordServiceSend
-	// fans out from many parallel Netlinker goroutines, and gRPC forbids
-	// concurrent SendMsg on a single stream — the mutex serializes sends to
-	// THIS stream while different streams still send in parallel.
-	s.FlatRecordsClients.Store(&stream, new(sync.Mutex))
+	// The delivery channel: flatRecordServiceSend enqueues here (never
+	// blocking — a stalled consumer must not backpressure the decode fleet,
+	// issue #337) and THIS handler's drain loop is the stream's single
+	// sender (gRPC forbids concurrent SendMsg; the pre-#337 design
+	// serialized with a per-stream mutex ON the decode hot path — one
+	// never-reading stream wedged every decoder: rt-11-3, catcher 1993 →
+	// 0 lines/6 s).
+	ch := make(chan *xtcp_flat_record.FlatRecordsResponse, frStreamBuffer)
+	s.FlatRecordsClients.Store(&stream, ch)
 	s.frStoreCount.Add(1)
 	defer func() {
 		s.FlatRecordsClients.Delete(&stream)
 		s.frDeleteCount.Add(1)
 	}()
 
-	// xtcpFlatRecordsResponse := s.FlatRecordsResponsePool.Get().(*xtcp_flat_record.FlatRecordsResponse)
-	// defer s.FlatRecordsResponsePool.Put(xtcpFlatRecordsResponse)
+	// The stream's single sender goroutine owns every SendMsg (gRPC
+	// forbids concurrent SendMsg; #337's decoupled fan-out). It must be a
+	// SEPARATE goroutine from the handler — PR #416 review P2: a stalled
+	// consumer's full HTTP/2 flow-control window can park a Send
+	// indefinitely, and a Send parked inside the handler's select case made
+	// BOTH cancellation arms unreachable: GracefulStop then waited forever on
+	// a handler that could not return. Now the sender may stay parked, but
+	// the handler returns anyway (shutdown completes), and the parked Send
+	// errors once the teardown closes the transport — one goroutine plus
+	// the queued backlog per stalled stream, bounded by frStreamBuffer. The
+	// stream ctx arm below exits a CLEANLY-disconnected sender that has
+	// nothing parked; a closed consumer's backlog is dropped, not flushed.
+	senderDone := make(chan struct{})
+	go func() {
+		defer close(senderDone)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case resp := <-ch:
+				if err := stream.Send(resp); err != nil {
+					// A failed Send means the stream is gone: stop draining —
+					// the handler's senderDone case returns too, the deferred
+					// Delete removes it, and the queued responses still in ch
+					// are dropped (a dead consumer's backlog is not worth an
+					// exit-time flush).
+					s.frDrainCount("frSend", "error")
+					return
+				}
+				s.frDrainCount("frSent", "count")
+				// Safe to recycle: Send returned, so gRPC has finished with the
+				// message (the record inside is a per-stream clone — the
+				// original was pool-recycled the moment
+				// flatRecordServiceSend returned).
+				resp.XtcpFlatRecord = nil
+				s.FlatRecordsResponsePool.Put(resp)
+			}
+		}
+	}()
 
 	select {
 	case <-s.ctx.Done():
+		return nil
 	case <-ctx.Done():
-		//default:
-		// Block
+		return nil
+	case <-senderDone:
+		return nil
 	}
-
-	return nil
 }
 
 func (s *xtcpFlatRecordService) PollFlatRecords(
@@ -143,61 +236,99 @@ func (s *xtcpFlatRecordService) PollFlatRecords(
 
 	ctx := stream.Context()
 
-	// Per-stream send mutex — see the FlatRecords handler above for why a
-	// mutex and not a bool.
-	s.PollFlatRecordsClients.Store(&stream, new(sync.Mutex))
+	// The Recv goroutine: pokes the poller as requests arrive. It is
+	// separate because the handler goroutine now drains the delivery
+	// channel — gRPC allows one concurrent Recv and one Send per stream
+	// (#337's decoupled fan-out; the pre-fix handler Recv-looped here while
+	// the decode hot path held a per-stream mutex across the blocking Send).
+	recvDone := make(chan struct{})
+	go func() {
+		defer close(recvDone)
+		for {
+			_, err := stream.Recv()
+			s.pC.WithLabelValues("PollFlatRecords", "srv.Recv", "count").Inc()
+			if err == io.EOF {
+				s.pC.WithLabelValues("PollFlatRecords", "io.EOF", "count").Inc()
+				if s.debugLevel > 10 {
+					log.Println("PollFlatRecords io.EOF")
+				}
+				return
+			}
+			if err != nil {
+				s.pC.WithLabelValues("PollFlatRecords", "srv.Recv", "error").Inc()
+				if s.debugLevel > 10 {
+					log.Printf("PollFlatRecords receive error %v", err)
+				}
+				return
+			}
+			// Buffered channel of size 2 — third in-flight poke would block
+			// forever if the poller isn't draining (mid-shutdown, paused,
+			// already-polling state). Non-blocking send so the Recv loop
+			// stays responsive; observe both the stream ctx and the
+			// service-level ctx so coalesced pokes don't wedge teardown.
+			select {
+			case *s.pollRequestCh <- struct{}{}:
+			case <-ctx.Done():
+				s.pC.WithLabelValues("PollFlatRecords", "ctxDone", "count").Inc()
+				return
+			case <-s.ctx.Done():
+				s.pC.WithLabelValues("PollFlatRecords", "serverCtxDone", "count").Inc()
+				return
+			default:
+				s.pC.WithLabelValues("PollFlatRecords", "chFull", "count").Inc()
+			}
+			if s.debugLevel > 10 {
+				log.Printf("PollFlatRecords *s.pollRequestCh <- struct{}{}")
+			}
+		}
+	}()
+
+	// The delivery channel: flatRecordServiceSend enqueues non-blocking
+	// (drop-on-full) and the drain loop below is this stream's single
+	// sender — see the FlatRecords handler for the #337 rationale.
+	ch := make(chan *xtcp_flat_record.PollFlatRecordsResponse, frStreamBuffer)
+	s.PollFlatRecordsClients.Store(&stream, ch)
 	s.pfrStoreCount.Add(1)
 	defer func() {
 		s.PollFlatRecordsClients.Delete(&stream)
 		s.pfrDeleteCount.Add(1)
 	}()
 
-	for {
-		select {
-		case <-s.ctx.Done():
-			return ctx.Err()
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
-		}
-
-		// receive data from stream
-		_, err := stream.Recv()
-		s.pC.WithLabelValues("PollFlatRecords", "srv.Recv", "count").Inc()
-		if err == io.EOF {
-			s.pC.WithLabelValues("PollFlatRecords", "io.EOF", "count").Inc()
-			if s.debugLevel > 10 {
-				log.Println("PollFlatRecords io.EOF")
+	// The single sender goroutine, the same shape as the FlatRecords
+	// handler — a stalled Send must not pin the handler against
+	// cancellation (GracefulStop), but the backlog is still drained while
+	// the consumer reads (PR #416 review P2; #337's decoupled fan-out).
+	senderDone := make(chan struct{})
+	go func() {
+		defer close(senderDone)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case resp := <-ch:
+				if err := stream.Send(resp); err != nil {
+					// A failed Send means the stream is gone: stop draining —
+					// the handler's senderDone case returns too, the deferred
+					// Delete removes it, and the queued responses still in ch
+					// are dropped (a dead consumer's backlog is not worth an
+					// exit-time flush).
+					s.frDrainCount("pfrSend", "error")
+					return
+				}
+				s.frDrainCount("pfrSent", "count")
 			}
-			return nil
 		}
+	}()
 
-		if err != nil {
-			s.pC.WithLabelValues("PollFlatRecords", "srv.Recv", "error").Inc()
-			if s.debugLevel > 10 {
-				log.Printf("PollFlatRecords receive error %v", err)
-			}
-			continue
-		}
-		// Buffered channel of size 2 — third in-flight poke would block
-		// forever if the poller isn't draining (mid-shutdown, paused,
-		// already-polling state). Non-blocking send so the RPC handler
-		// stays responsive; observe both the stream ctx and the
-		// service-level ctx so coalesced pokes don't wedge teardown.
-		select {
-		case *s.pollRequestCh <- struct{}{}:
-		case <-ctx.Done():
-			s.pC.WithLabelValues("PollFlatRecords", "ctxDone", "count").Inc()
-			return ctx.Err()
-		case <-s.ctx.Done():
-			s.pC.WithLabelValues("PollFlatRecords", "serverCtxDone", "count").Inc()
-			return s.ctx.Err()
-		default:
-			s.pC.WithLabelValues("PollFlatRecords", "chFull", "count").Inc()
-		}
-		if s.debugLevel > 10 {
-			log.Printf("PollFlatRecords *s.pollRequestCh <- struct{}{}")
-		}
+	select {
+	case <-s.ctx.Done():
+		return s.ctx.Err()
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-recvDone:
+		return nil
+	case <-senderDone:
+		return nil
 	}
 
 }
@@ -260,85 +391,79 @@ func (x *XTCP) flatRecordServiceSend(xtcpRecord *xtcp_flat_record.XtcpFlatRecord
 	}()
 	x.pC.WithLabelValues("flatRecordServiceSend", "start", "count").Inc()
 
-	xtcpFlatRecordsResponse := x.flatRecordService.FlatRecordsResponsePool.Get()
-	// Reset the pooled response so its internal proto state (state,
-	// sizeCache, unknownFields) is cleared from the previous send. The
-	// per-record XtcpFlatRecord pointer assignment that follows is the
-	// only meaningful user-visible field, but proto.Marshal trusts
-	// sizeCache for the on-wire byte count; reusing a recycled response
-	// without Reset can mis-encode the next message if its protobuf
-	// size differs from the previous one. Same shape as bug 55 (the
-	// kgo.Record fix) — partially-overwriting a recycled struct is the
-	// pattern.
-	xtcpFlatRecordsResponse.Reset()
-
-	xtcpFlatRecordsResponse.XtcpFlatRecord = xtcpRecord
-
+	// #337's decoupled fan-out: enqueue, never block. A queued entry must
+	// own its record — the shared xtcpRecord is pool-recycled (or handed to
+	// the envelope) the moment this function returns, and the drain-side
+	// Send may still be queued behind the consumer's reads — so each stream
+	// gets a proto.Clone in its own pooled response wrapper. The decoupling
+	// is also the paced-reader fix (rt-4-4): delivery no longer couples to
+	// the consumer's read rate — it drops on full instead.
 	if frClientCount > 0 {
 		x.flatRecordService.FlatRecordsClients.Range(func(k, v interface{}) bool {
 
-			stream, ok := k.(*xtcp_flat_record.XTCPFlatRecordService_FlatRecordsServer)
+			ch, ok := v.(chan *xtcp_flat_record.FlatRecordsResponse)
 			if !ok {
 				return true
 			}
-			// Serialize concurrent sends to this stream (see the Store site).
-			mu, ok := v.(*sync.Mutex)
-			if !ok {
-				return true
+			resp := x.flatRecordService.FlatRecordsResponsePool.Get()
+			// Reset the pooled response so its internal proto state (state,
+			// sizeCache, unknownFields) is cleared from the previous send —
+			// proto.Marshal trusts sizeCache for the on-wire byte count (the
+			// bug-55 shape: partially-overwriting a recycled struct).
+			resp.Reset()
+			resp.XtcpFlatRecord = proto.Clone(xtcpRecord).(*xtcp_flat_record.XtcpFlatRecord)
+			select {
+			case ch <- resp:
+				x.pC.WithLabelValues("flatRecordServiceSend", "frQueued", "count").Inc()
+				if x.debugLevel > 1000 {
+					log.Printf("flatRecordServiceSend frQueued")
+				}
+			default:
+				// The consumer stalled: its buffer is full. Drop this record
+				// (counted) — the decode hot path must never wait on
+				// listener delivery (#337: one never-reading stream used to
+				// wedge the whole decode fleet behind its HTTP/2 flow-control
+				// window).
+				x.pC.WithLabelValues("flatRecordServiceSend", "frDropped", "count").Inc()
+				if x.debugLevel > 1000 {
+					log.Printf("flatRecordServiceSend frDropped (buffer full)")
+				}
+				resp.XtcpFlatRecord = nil
+				x.flatRecordService.FlatRecordsResponsePool.Put(resp)
 			}
-			mu.Lock()
-			err := (*stream).Send(xtcpFlatRecordsResponse) // <<------------------------- Send
-			mu.Unlock()
-			if err != nil {
-				x.pC.WithLabelValues("flatRecordServiceSend", "frSend", "error").Inc()
-			}
-			x.pC.WithLabelValues("flatRecordServiceSend", "frSent", "count").Inc()
-			if x.debugLevel > 1000 {
-				log.Printf("flatRecordServiceSend frSend")
-			}
-
 			return true
 		})
 	}
 
 	if pfrClientCount > 0 {
-		// PollFlatRecords stores its streams as the bidi server type whose
-		// SECOND type param is PollFlatRecordsResponse (not FlatRecordsResponse
-		// — that's what the regular FlatRecords stream takes). Asserting on
-		// the wrong type produced nil + a nil-deref panic on send; nothing
-		// caught it earlier because no test or production run had ever held
-		// a pfr stream open AND fired flatRecordServiceSend at the same time.
-		// PollFlatRecordsResponse.XtcpFlatRecord mirrors FlatRecordsResponse,
-		// so we reuse the xtcpRecord pointer and wrap it.
-		pollResp := &xtcp_flat_record.PollFlatRecordsResponse{
-			XtcpFlatRecord: xtcpRecord,
-		}
+		// PollFlatRecords streams take PollFlatRecordsResponse (not
+		// FlatRecordsResponse) — PollFlatRecordsResponse.XtcpFlatRecord
+		// mirrors FlatRecordsResponse, so we wrap the record the same way.
+		// The response wrapper is a fresh allocation (as before #337): the
+		// pfr side has no pool.
 		x.flatRecordService.PollFlatRecordsClients.Range(func(k, v interface{}) bool {
 
-			stream, ok := k.(*grpc.BidiStreamingServer[xtcp_flat_record.PollFlatRecordsRequest, xtcp_flat_record.PollFlatRecordsResponse])
+			ch, ok := v.(chan *xtcp_flat_record.PollFlatRecordsResponse)
 			if !ok {
 				return true
 			}
-			// Serialize concurrent sends to this stream (see the Store site).
-			mu, ok := v.(*sync.Mutex)
-			if !ok {
-				return true
+			pollResp := &xtcp_flat_record.PollFlatRecordsResponse{
+				XtcpFlatRecord: proto.Clone(xtcpRecord).(*xtcp_flat_record.XtcpFlatRecord),
 			}
-			mu.Lock()
-			err := (*stream).Send(pollResp) // <<------------------------- Send
-			mu.Unlock()
-			if err != nil {
-				x.pC.WithLabelValues("flatRecordServiceSend", "pfrSend", "error").Inc()
+			select {
+			case ch <- pollResp:
+				x.pC.WithLabelValues("flatRecordServiceSend", "pfrQueued", "count").Inc()
+				if x.debugLevel > 1000 {
+					log.Printf("flatRecordServiceSend pfrQueued")
+				}
+			default:
+				x.pC.WithLabelValues("flatRecordServiceSend", "pfrDropped", "count").Inc()
+				if x.debugLevel > 1000 {
+					log.Printf("flatRecordServiceSend pfrDropped (buffer full)")
+				}
 			}
-			x.pC.WithLabelValues("flatRecordServiceSend", "pfrSent", "count").Inc()
-			if x.debugLevel > 1000 {
-				log.Printf("flatRecordServiceSend pfrSend")
-			}
-
 			return true
 		})
 	}
-
-	x.flatRecordService.FlatRecordsResponsePool.Put(xtcpFlatRecordsResponse)
 
 }

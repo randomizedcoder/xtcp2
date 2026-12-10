@@ -8,14 +8,13 @@
 # memory bounded under stalled consumers, no OOM, record the envelope
 # buffer high-water mark".
 #
-# The audited shape makes the backpressure the finding: flatRecordServiceSend
-# does a BLOCKING per-client Send on the record hot path (per record, per
-# client stream; pkg/xtcp/deserialize.go:274). A 1/30 s reader holds each
-# Send up to 30 s, so the decode fleet advances at the SLOWEST reader's
-# pace — record delivery to the sink (the envelope flush only completes a
-# cycle) degrades to the trickle, exactly like the rt-11-3 wedge only
-# paced. Memory stays bounded (envelope row/byte caps + the record pool)
-# — that is the OOM axis this row pins BLOCKED.
+# The audited shape made the backpressure the finding (#337, pre-fix):
+# flatRecordServiceSend did a BLOCKING per-client Send on the record hot
+# path, so a 1/30 s reader coupled the decode fleet to the SLOWEST
+# reader's pace. Since the #337 decoupled fan-out (2026-12-09): delivery
+# to a slow consumer drops on full (counted) and the fleet keeps its
+# pace — lossy-but-live. Memory stays bounded (envelope row/byte caps +
+# the record pool) — the OOM axis this row pins BLOCKED.
 #
 # Matrix default: 4 paced streams for 4 minutes. RT_SOAK=1h stretches the
 # hold to the plan's 1 h soak (env-gated; not in the matrix).
@@ -87,6 +86,10 @@ rate6() {
   echo $((b - a))
 }
 
+fr_dropped() { # flatRecordServiceSend frDropped count (the #337 drop-on-full signal), or empty
+  metric_count xtcp_counts 'function="flatRecordServiceSend"' 'type="count"' 'variable="frDropped"' || true
+}
+
 # --- baseline --------------------------------------------------------------------
 
 BASE_RATE="$(rate6)"
@@ -121,13 +124,22 @@ else
   not_ok "the daemon died under the slow consumers — see evidence"
 fi
 
-# The backpressure finding: the catcher collapses to the readers' pace.
+# The #337 fix assert (decoupled fan-out, 2026-12-09): the catcher must
+# stay at the FLEET's pace, not collapse to the slowest reader's (pre-fix:
+# 1494 -> 0 lines/6s with exactly 32 records in 240s — the 4 x 8 paced
+# reads; the pipeline was coupled to the slowest reader).
 HELD_RATE="$(rate6)"
-echo "rt-4-4: catcher $BASE_RATE -> $HELD_RATE lines/6s while held"
-if [ "$HELD_RATE" -le $((BASE_RATE * 25 / 100)) ]; then
-  ok "FINDING: sink delivery backpressured to the slowest reader ($BASE_RATE -> $HELD_RATE lines/6s) — the blocking per-client Send on the record hot path couples the whole pipeline to one consumer's pace (the rt-11-3 wedge, paced)"
+A_DROP="$(fr_dropped)"
+echo "rt-4-4: catcher $BASE_RATE -> $HELD_RATE lines/6s while held, frDropped=${A_DROP:-none}"
+if [ "$HELD_RATE" -ge $((BASE_RATE * 50 / 100)) ]; then
+  ok "the #337 fix holds: sink delivery stays at the fleet's pace ($BASE_RATE -> $HELD_RATE lines/6s) — the slow readers' delivery drops on full instead of coupling the pipeline to their pace"
 else
-  not_ok "the catcher kept flowing ($BASE_RATE -> $HELD_RATE lines/6s) — no backpressure coupling; see evidence"
+  not_ok "the catcher collapsed to the readers' pace ($BASE_RATE -> $HELD_RATE lines/6s) — the #337 fix regressed; see evidence"
+fi
+if num_cmp "${A_DROP:-0}" -gt 0; then
+  ok "the slow readers' drops are counted (flatRecordServiceSend frDropped = ${A_DROP:-0}) — lossy-but-live delivery, visible not silent"
+else
+  not_ok "no frDropped count (${A_DROP:-none}) — see evidence"
 fi
 
 # --- release: recovery + no leak ----------------------------------------------------
@@ -166,7 +178,8 @@ victim_still_reporting_tap
 # --- verdict -------------------------------------------------------------------------
 
 # The plan's OOM expectation holds (memory bounded, daemon alive). The
-# degradation is the pinned product finding: one slow reader couples the
-# whole pipeline — same root cause as rt-11-3 (flatRecordServiceSend's
-# blocking fan-out), expected=BLOCKED pins the memory axis only.
+# degradation was the pinned product finding (#337 — same root cause as
+# rt-11-3); since the decoupled fan-out (2026-12-09) delivery is
+# lossy-but-live for slow consumers: their drops are counted, the fleet
+# keeps its pace. expected=BLOCKED pins the memory axis + the fix guard.
 finish rt-4-4 BLOCKED

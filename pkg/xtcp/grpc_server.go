@@ -93,7 +93,7 @@ func (x *XTCP) startGRPCServers(ctx context.Context) {
 	}
 	// Built here, synchronously in Run before the poller starts, so the
 	// poll path's flatRecordServiceSend sees it set or (no gRPC) nil.
-	x.flatRecordService = NewXtcpFlatRecordService(ctx, x.registry, &x.pollRequestCh, x.debugLevel)
+	x.flatRecordService = NewXtcpFlatRecordService(ctx, x.registry, &x.pollRequestCh, x.pC, x.debugLevel)
 	x.configService = NewXtcpConfigService(ctx, x.registry, x.config, &x.changePollFrequencyCh, &x.pollRequestCh, &x.pollBurstCh, &x.setS3FlushCh, &x.envelopeMu, x.reconfigureFunc, x.debugLevel)
 	linkMonitorService, err := x.newLinkMonitorService()
 	if err != nil {

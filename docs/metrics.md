@@ -281,9 +281,11 @@ counted — a wedged or unreachable sink stalls delivery, never polling.
 | `PollFlatRecords` | `srv.Recv`, `io.EOF` | count | poll requests received, and the client closing |
 | `PollFlatRecords` | `srv.Recv` | error | reading a request failed |
 | `PollFlatRecords` | `chFull`, `ctxDone`, `serverCtxDone` | count | a poll request dropped because one was queued, or the stream ended |
-| `flatRecordServiceSend` | `start`, `complete` | count | sends to connected clients; absent with no clients |
-| `flatRecordServiceSend` | `frSent`, `pfrSent` | count | records sent on a stream or poll stream |
-| `flatRecordServiceSend` | `frSend`, `pfrSend` | error | a send failed |
+| `flatRecordServiceSend` | `start`, `complete` | count | fan-out passes with at least one connected client; absent with no clients |
+| `flatRecordServiceSend` | `frQueued`, `pfrQueued` | count | records enqueued to a stream's / poll stream's delivery channel (#337's decoupled fan-out: the decode hot path enqueues, the handler goroutine sends) |
+| `flatRecordServiceSend` | `frSent`, `pfrSent` | count | records handed to gRPC on a stream or poll stream (counted at the drain, after a successful Send) |
+| `flatRecordServiceSend` | `frSend`, `pfrSend` | error | a send failed — the stream's delivery ends and the handler removes it from the fan-out |
+| `flatRecordServiceSend` | `frDropped`, `pfrDropped` | count | records dropped for a stalled consumer: its delivery buffer was full (#337's drop-on-full — a read-stalled consumer is visible here, not silent) |
 
 ### gRPC config service
 
