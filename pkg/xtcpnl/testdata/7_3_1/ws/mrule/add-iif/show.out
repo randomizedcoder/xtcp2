@@ -1,0 +1,2 @@
+200:	from all iif d0 lookup 11
+32767:	from all lookup default

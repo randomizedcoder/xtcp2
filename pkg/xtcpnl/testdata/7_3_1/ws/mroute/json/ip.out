@@ -1,0 +1,1 @@
+[{"src":"10.0.0.1","dst":"239.1.1.1","iif":"d0","multipath":[{"oif":"d1"},{"oif":"d2"}],"state":"resolved"},{"src":"10.0.0.2","dst":"239.1.1.2","iif":"d1","multipath":[{"oif":"d2"}],"state":"resolved"}]
