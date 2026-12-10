@@ -314,7 +314,7 @@ func TestRunVrfArgs(t *testing.T) {
 		{
 			description:      "negative: `vrf show red` is a lookup the dump cannot answer, Invalid VRF",
 			args:             []string{"vrf", "show", "red"},
-			wantCode:         ExitUsage,
+			wantCode:         ExitMinusOne,
 			wantStderrSubstr: "Invalid VRF",
 		},
 		{
@@ -340,6 +340,12 @@ func TestRunVrfArgs(t *testing.T) {
 			args:             []string{"vrf", "exec"},
 			wantCode:         ExitUsage,
 			wantStderrSubstr: "not implemented",
+		},
+		{
+			description:      "negative: `vrf frob` is do_ipvrf's unknown command, exit 255",
+			args:             []string{"vrf", "frob"},
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: "Command \"frob\" is unknown, try \"ip vrf help\".",
 		},
 		{
 			description:      "corner: two names after show are the usage block, exit 255",
@@ -434,7 +440,7 @@ func (v *vrfNameSource) Talk(request []byte, _ uint16) ([]byte, error) {
 
 // TestVrfShowName runs ipvrf_show's NAME branch (VS2,
 // docs/netlink/vrf-show-name.md) at the object level over a Talk source: the
-// `NAME table` line, the Invalid VRF line and rc 1, the usage block and rc
+// `NAME table` line, the Invalid VRF line and rc 255 (do_cmd negates its 1), the usage block and rc
 // 255, and the family forms' byte pass-through (VF1) — each against what the
 // branch's one request and zero dumps leave on the wire.
 //
@@ -496,24 +502,24 @@ func TestVrfShowName(t *testing.T) {
 		},
 		{
 			description: "negative: vrf show nosuch",
-			expected:    "stdout empty, Invalid VRF on stderr, rc 1",
+			expected:    "stdout empty, Invalid VRF on stderr, rc 255",
 			args:        []string{"show", "nosuch"},
 			links:       map[string]vrfNameLink{"goipvrf": {kind: "vrf", table: 100}},
 			wantStderr:  "Invalid VRF\n",
 			wantErrSub:  "vrf invalid",
-			wantExit:    ExitUsage,
+			wantExit:    ExitMinusOne,
 			wantTalks:   1,
 		},
 		{
 			// The kernel answers the get; the device is not a vrf, so the reply
 			// carries no table and the branch is the Invalid VRF one.
 			description: "negative: vrf show of an existing non-VRF device",
-			expected:    "Invalid VRF\n, rc 1",
+			expected:    "Invalid VRF\n, rc 255",
 			args:        []string{"show", "goip0"},
 			links:       map[string]vrfNameLink{"goip0": {kind: "dummy"}},
 			wantStderr:  "Invalid VRF\n",
 			wantErrSub:  "vrf invalid",
-			wantExit:    ExitUsage,
+			wantExit:    ExitMinusOne,
 			wantTalks:   1,
 		},
 		{
@@ -542,15 +548,15 @@ func TestVrfShowName(t *testing.T) {
 		{
 			// ipvrf_get_table never validates the name; the kernel answers
 			// ENODEV for one dev_valid_name rejects, so the builder's refusal
-			// takes the ENODEV arm — Invalid VRF, rc 1 — not a build error
+			// takes the ENODEV arm — Invalid VRF, rc 255 — not a build error
 			// (decision 6), and nothing is sent.
 			description: "boundary: a 16-character name",
-			expected:    "Invalid VRF\n, rc 1 — not a build error (decision 6)",
+			expected:    "Invalid VRF\n, rc 255 — not a build error (decision 6)",
 			args:        []string{"show", "aaaaaaaaaaaaaaaa"},
 			links:       map[string]vrfNameLink{"goipvrf": {kind: "vrf", table: 100}},
 			wantStderr:  "Invalid VRF\n",
 			wantErrSub:  "vrf invalid",
-			wantExit:    ExitUsage,
+			wantExit:    ExitMinusOne,
 		},
 		{
 			description: "corner: vrf show a b",
@@ -558,6 +564,16 @@ func TestVrfShowName(t *testing.T) {
 			args:        []string{"show", "a", "b"},
 			links:       map[string]vrfNameLink{"goipvrf": {kind: "vrf", table: 100}},
 			wantErrSub:  "Usage:\tip vrf show [NAME]",
+			wantExit:    ExitMinusOne,
+		},
+		{
+			// do_ipvrf's fall-through (ip/ipvrf.c:650-653), the
+			// workbench's vrf/err-verb row.
+			description: "negative: vrf frob, a command do_ipvrf does not know",
+			expected:    "Command \"frob\" is unknown, try \"ip vrf help\"., rc 255",
+			args:        []string{"frob"},
+			links:       map[string]vrfNameLink{"goipvrf": {kind: "vrf", table: 100}},
+			wantErrSub:  "Command \"frob\" is unknown, try \"ip vrf help\".",
 			wantExit:    ExitMinusOne,
 		},
 		{
@@ -606,16 +622,16 @@ func TestVrfShowName(t *testing.T) {
 		},
 		{
 			// Decision 6 (VS2) composes with the family flag: a name the
-			// builder refuses takes the ENODEV arm — Invalid VRF, rc 1 — and
+			// builder refuses takes the ENODEV arm — Invalid VRF, rc 255 — and
 			// nothing is sent, the family byte included.
 			description: "boundary: -4 vrf show of a 16-character name",
-			expected:    "Invalid VRF\n, rc 1 — the ErrBadIfName arm, family flag set, and nothing sent",
+			expected:    "Invalid VRF\n, rc 255 — the ErrBadIfName arm, family flag set, and nothing sent",
 			args:        []string{"show", "aaaaaaaaaaaaaaaa"},
 			links:       map[string]vrfNameLink{"goipvrf": {kind: "vrf", table: 100}},
 			family:      unix.AF_INET,
 			wantStderr:  "Invalid VRF\n",
 			wantErrSub:  "vrf invalid",
-			wantExit:    ExitUsage,
+			wantExit:    ExitMinusOne,
 		},
 	}
 	for _, tc := range tests {

@@ -17,7 +17,9 @@ var (
 	// (ipvrf_show's argc>1, :587-589).
 	ErrVrfUsage = errors.New("vrf usage")
 	// ErrVrfInvalid is ipvrf_show's NAME branch with a zero table
-	// (ip/ipvrf.c:592-595): "Invalid VRF" on stderr, exit 1.
+	// (ip/ipvrf.c:592-597): "Invalid VRF" on stderr and return 1, which
+	// do_cmd negates (ip/ip.c), so ip exits -1, 255, as the workbench's
+	// vrf/err-nosuch and vrf/err-notvrf rows record.
 	ErrVrfInvalid = errors.New("vrf invalid")
 )
 
@@ -39,7 +41,9 @@ func runVrf(c *runCtx, args []string) error {
 		v, ok := resolveVerb(vrfVerbs, args[0])
 		switch {
 		case !ok:
-			return fmt.Errorf("vrf %q: %w", args[0], ErrNotImplemented)
+			// do_ipvrf's fall-through (ip/ipvrf.c:650-653): the line and
+			// exit(-1).
+			return fmt.Errorf("%w: %s", ErrVrfUsage, fmt.Sprintf("Command %q is unknown, try \"ip vrf help\".", args[0]))
 		case v.kind == verbShow:
 			args = args[1:]
 		case v.name == helpVerb.name:
@@ -108,8 +112,8 @@ func vrfShowName(c *runCtx, name string) error {
 		}
 	}
 	if table == 0 {
-		// ipvrf_show's Invalid VRF (ip/ipvrf.c:592-595): the line goes to stderr
-		// and the rc is 1.
+		// ipvrf_show's Invalid VRF (ip/ipvrf.c:592-597): the line goes to stderr
+		// and the 1 returned is ip's exit 255.
 		if _, werr := fmt.Fprintln(c.errOut, "Invalid VRF"); werr != nil {
 			return werr
 		}
