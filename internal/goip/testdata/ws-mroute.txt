@@ -1,27 +1,13 @@
 # mroute: 30 same, 6 differ, 0 not replayed
-# mrule: 19 same, 19 differ, 0 not replayed
+# mrule: 33 same, 5 differ, 0 not replayed
 mroute/err-from/ip stderr | ip mroute show from foo
 mroute/err-iif/ip stderr | ip mroute show iif nosuch
 mroute/err-table/ip stderr | ip mroute show table foo
 mroute/err-to/ip stderr | ip mroute show to foo
 mroute/err-verb/ip stderr | ip mroute frob
 mroute/help/ip stderr | ip mroute help
-mrule/add/ip rc 1/0, stderr, writes 0/1 | ip mrule add table 10 pref 100
-mrule/add-6/ip rc 1/0, stderr, writes 0/1 | ip -6 mrule add table 10 pref 100
-mrule/add-fwmark/ip rc 1/0, stderr, writes 0/1 | ip mrule add fwmark 0x10 table 12 pref 300
-mrule/add-iif/ip rc 1/0, stderr, writes 0/1 | ip mrule add iif d0 table 11 pref 200
-mrule/del/ip rc 1/0, stderr, writes 0/1 | ip mrule del pref 100
-mrule/dup-tos/ip rc 1/2, stderr, writes 0/1 | ip mrule add tos 0x08 table 13 pref 400
-mrule/err-del-missing/ip rc 1/2, stderr, writes 0/1 | ip mrule del pref 4242
 mrule/err-from/ip stderr | ip mrule add from 10.0.0.0/8 table 10
-mrule/err-table/ip rc 1/255, stderr | ip mrule add table foo
+mrule/err-table/ip stderr | ip mrule add table foo
 mrule/err-to/ip stderr | ip mrule add to 239.0.0.0/8 table 10
-mrule/err-word/ip rc 1/255, stderr | ip mrule add frob 1 table 10
-mrule/flush/ip rc 1/0, stderr, writes 0/2 | ip mrule flush
-mrule/flush-default/ip rc 1/0, stderr, writes 0/1 | ip mrule flush
-mrule/help/ip rc 1/255, stderr | ip mrule help
-mrule/list-table/ip rc 1/0, stdout lacks "100:", stderr | ip mrule list table 10
-mrule/pref-0/ip rc 1/0, stderr, writes 0/1 | ip mrule add table 10 pref 0
-mrule/pref-max/ip rc 1/0, stderr, writes 0/1 | ip mrule add table 10 pref 4294967295
-mrule/table-big/ip rc 1/0, stderr, writes 0/1 | ip mrule add table 4294967295 pref 50
-mrule/tos-ignored/ip rc 1/0, stderr, writes 0/1 | ip mrule add tos 0x10 table 13 pref 400
+mrule/err-word/ip stderr | ip mrule add frob 1 table 10
+mrule/help/ip stderr | ip mrule help

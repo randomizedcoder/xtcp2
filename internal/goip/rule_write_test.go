@@ -140,7 +140,7 @@ func TestParseRuleWriteArgs(t *testing.T) {
 		{"positive: fwmark with no mask sends no FRA_FWMASK", 0, unix.RTM_NEWRULE, "add fwmark 7",
 			result{addFrh, cat(fraOf(unix.FRA_FWMARK, u32(7)...)), nil}},
 		{"negative: a fwmask past 32 bits", 0, unix.RTM_NEWRULE, "add fwmark 7/0x100000000",
-			result{err: ErrInvalidArgument}},
+			result{err: ErrRuleUsage}},
 		{"positive: type unreachable is the action, and sets the table", 0, unix.RTM_NEWRULE, "add type unreachable",
 			result{frh(unix.AF_INET, 0, 0, 0, 0, unix.FR_ACT_UNREACHABLE, 0), "", nil}},
 		{"positive: nop sets the table", 0, unix.RTM_NEWRULE, "add nop",
@@ -157,20 +157,20 @@ func TestParseRuleWriteArgs(t *testing.T) {
 			result{addFrh, cat(fraOf(unix.FRA_UID_RANGE, append(u32(0), u32(0xffffffff)...)...)), nil}},
 		{"negative: add with no arguments", 0, unix.RTM_NEWRULE, "", result{err: ErrInvalidArgument}},
 		{"negative: del with no arguments", 0, unix.RTM_DELRULE, "", result{err: ErrInvalidArgument}},
-		{"negative: a preference past 32 bits", 0, unix.RTM_NEWRULE, "add pref 4294967296", result{err: ErrInvalidArgument}},
-		{"negative: a tos past 255", 0, unix.RTM_NEWRULE, "add tos 0x100", result{err: ErrInvalidArgument}},
+		{"negative: a preference past 32 bits", 0, unix.RTM_NEWRULE, "add pref 4294967296", result{err: ErrRuleUsage}},
+		{"negative: a tos past 255", 0, unix.RTM_NEWRULE, "add tos 0x100", result{err: ErrRuleUsage}},
 		{"negative: a protocol past 255, which rtnl_rtprot_a2n refuses", 0, unix.RTM_NEWRULE, "add protocol 256",
-			result{err: ErrInvalidArgument}},
+			result{err: ErrRuleUsage}},
 		{"negative: a negative suppress_prefixlength", 0, unix.RTM_NEWRULE, "add suppress_prefixlength -1",
-			result{err: ErrInvalidArgument}},
-		{"negative: a uidrange with one number", 0, unix.RTM_NEWRULE, "add uidrange 1000", result{err: ErrInvalidArgument}},
-		{"negative: a port past 16 bits", 0, unix.RTM_NEWRULE, "add sport 65536", result{err: ErrInvalidArgument}},
-		{"negative: an unknown rule type", 0, unix.RTM_NEWRULE, "add bogus", result{err: ErrInvalidArgument}},
-		{"negative: a keyword with no value", 0, unix.RTM_NEWRULE, "add pref", result{err: ErrInvalidArgument}},
-		{"negative: l3mdev with a table", 0, unix.RTM_NEWRULE, "add l3mdev table 100", result{err: ErrInvalidArgument}},
+			result{err: ErrRuleUsage}},
+		{"negative: a uidrange with one number", 0, unix.RTM_NEWRULE, "add uidrange 1000", result{err: ErrRuleUsage}},
+		{"negative: a port past 16 bits", 0, unix.RTM_NEWRULE, "add sport 65536", result{err: ErrRuleUsage}},
+		{"negative: an unknown rule type", 0, unix.RTM_NEWRULE, "add bogus", result{err: ErrRuleUsage}},
+		{"negative: a keyword with no value", 0, unix.RTM_NEWRULE, "add pref", result{err: ErrRuleUsage}},
+		{"negative: l3mdev with a table", 0, unix.RTM_NEWRULE, "add l3mdev table 100", result{err: ErrRuleInval}},
 		{"negative: nat is not built", 0, unix.RTM_NEWRULE, "add nat 192.0.2.1", result{err: ErrNotImplemented}},
 		{"negative: an ipproto name /etc/protocols lacks, iana-etc's 89 being ospfigp", 0, unix.RTM_NEWRULE,
-			"add ipproto ospf", result{err: ErrInvalidArgument}},
+			"add ipproto ospf", result{err: ErrRuleUsage}},
 		{"positive: an ipproto alias, TCP", 0, unix.RTM_NEWRULE, "add ipproto TCP",
 			result{frh(unix.AF_INET, 0, 0, 0, unix.RT_TABLE_MAIN, unix.FR_ACT_TO_TBL, 0), cat(fraOf(unix.FRA_IP_PROTO, 6)), nil}},
 		{"corner: 3pc, a name get_u8 cannot read, is getprotobyname's 34", 0, unix.RTM_NEWRULE, "add ipproto 3pc",
@@ -181,14 +181,27 @@ func TestParseRuleWriteArgs(t *testing.T) {
 			result{frh(unix.AF_INET, 8, 0, 0, unix.RT_TABLE_MAIN, unix.FR_ACT_TO_TBL, 0),
 				cat(fraOf(unix.FRA_DST, 10, 0, 0, 0)), nil}},
 		{"corner: a range takes no mask, the slash is in its end", 0, unix.RTM_NEWRULE, "add sport 1-2/3",
+			result{err: ErrRuleUsage}},
+		{"positive: mrule's family 128 is the header's", xtcpnl.RtnlFamilyIpmrCst, unix.RTM_NEWRULE,
+			"add table 10 pref 100",
+			result{frh(128, 0, 0, 0, 10, unix.FR_ACT_TO_TBL, 0), cat(fraOf(unix.FRA_PRIORITY, u32(100)...)), nil}},
+		{"negative: mrule from a prefix is get_prefix's ??? refusal, exit 1 not 255 (MU1)",
+			xtcpnl.RtnlFamilyIpmrCst, unix.RTM_NEWRULE, "add from 10.0.0.0/8 table 10",
 			result{err: ErrInvalidArgument}},
+		{"corner: mrule from all is family 128's zero-length FRA_SRC, as get_addr_1 gives `all` any family",
+			xtcpnl.RtnlFamilyIpmrCst, unix.RTM_NEWRULE, "add from all table 10",
+			result{frh(128, 0, 0, 0, 10, unix.FR_ACT_TO_TBL, 0), cat(fraOf(unix.FRA_SRC)), nil}},
+		{"boundary: -6 mrule's family 129 with a table past 255", xtcpnl.RtnlFamilyIp6mrCst, unix.RTM_NEWRULE,
+			"add table 4294967295",
+			result{frh(129, 0, 0, 0, 0, unix.FR_ACT_TO_TBL, 0), cat(fraOf(unix.FRA_TABLE, u32(0xffffffff)...)), nil}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			w, err := parseRuleWriteArgs(tc.family, tc.msgType, strings.Fields(tc.args)[min(1, len(strings.Fields(tc.args))):])
 			var got result
 			if err != nil {
-				for _, e := range []error{ErrInvalidArgument, ErrNotImplemented} {
+				// Most specific last: ErrRuleUsage wraps ErrInvalidArgument.
+				for _, e := range []error{ErrInvalidArgument, ErrNotImplemented, ErrRuleUsage, ErrRuleInval} {
 					if errors.Is(err, e) {
 						got.err = e
 					}
@@ -500,8 +513,10 @@ func TestRunRuleVerbs(t *testing.T) {
 		{"positive: `d` is delete", "d", ErrInvalidArgument},
 		{"positive: `del` is delete", "del", ErrInvalidArgument},
 		{"positive: `sa` is save, which refuses an argument", "sa x", ErrInvalidArgument},
-		{"negative: `delet3` is no verb", "delet3", ErrNotImplemented},
-		{"negative: help is not implemented", "help", ErrNotImplemented},
+		{"negative: `delet3` is no verb, exit 255", "delet3", ErrRuleUsage},
+		{"negative: help is usage, exit 255", "help", ErrRuleUsage},
+		{"corner: `h` is help, the last verb", "h", ErrRuleUsage},
+		{"negative: add help is usage, from the type arm", "add help", ErrRuleUsage},
 		{"corner: `s` is show, which refuses a selector", "s x", ErrNotImplemented},
 	}
 	for _, tc := range tests {

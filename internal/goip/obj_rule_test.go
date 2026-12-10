@@ -570,10 +570,19 @@ func TestRunRuleArgs(t *testing.T) {
 			wantStderrSubstr: "never applies a write",
 		},
 		{
-			description:      "negative: an unknown rule verb is refused",
+			// do_iprule prints the message and exits -1
+			// (ip/iprule.c:1256-1258).
+			description:      "negative: an unknown rule verb is refused, exit 255",
 			args:             []string{"rule", "frobnicate"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: `Command "frobnicate" is unknown, try "ip rule help"`,
+		},
+		{
+			// matches(): `h` is help, which is usage(): exit(-1).
+			description:      "corner: `rule h` is help, the usage and exit 255",
+			args:             []string{"rule", "h"},
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: "Usage: ip rule { add | del } SELECTOR ACTION",
 		},
 		{
 			// The selector group. Each is parsed by iproute2 and applied
@@ -605,12 +614,27 @@ func TestRunRuleArgs(t *testing.T) {
 			wantStderrSubstr: "not implemented",
 		},
 		{
-			// The verb is consumed first, so this must fail on `table` rather
+			// The verb is consumed first, so this must fail on `pref` rather
 			// than on `l`.
 			description:      "corner: a selector after an abbreviated verb is still refused",
-			args:             []string{"rule", "l", "table", "main"},
+			args:             []string{"rule", "l", "pref", "100"},
 			wantCode:         ExitUsage,
 			wantStderrSubstr: "not implemented",
+		},
+		{
+			// `table` is the one selector goip filters on; filter_nlmsg
+			// keeps the rules whose frh_get_table is main.
+			description:      "positive: `rule l table main` keeps table main's rules only",
+			args:             []string{"rule", "l", "table", "main"},
+			wantCode:         ExitOK,
+			wantStdoutPrefix: "700:\tfrom all lookup main suppress_prefixlength 0\n1000:\tnot from",
+		},
+		{
+			// invarg (ip/iprule.c:847): exit(-1).
+			description:      "negative: `rule show table bogus` is invarg, exit 255",
+			args:             []string{"rule", "show", "table", "bogus"},
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: "table id value is invalid",
 		},
 		{
 			// Neither verb nor selector, and it takes the selector path,

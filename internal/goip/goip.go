@@ -176,7 +176,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 // tunnel and tuntap exit 255 for what iptunnel.c, ip6tunnel.c and
 // iptuntap.c end with exit(-1), and 1 for a show that returns -1. mroute
 // exits 255 for what ipmroute.c ends with exit(-1), and 1 for a prefix
-// get_prefix refuses or an iif no device has.
+// get_prefix refuses or an iif no device has. rule and mrule exit 255 for
+// what iprule.c ends with exit(-1), 1 for a prefix get_prefix refuses, and
+// 22 for an l3mdev rule given a table, iprule_modify's -EINVAL.
 func exitCodeOf(err error) int {
 	switch {
 	case errors.Is(err, ErrFlushIncomplete), errors.Is(err, ErrDumpFile), errors.Is(err, ErrRuleDumpTerminated),
@@ -188,9 +190,9 @@ func exitCodeOf(err error) int {
 		errors.Is(err, ErrFouDumpTerminated), errors.Is(err, ErrIlaUsage), errors.Is(err, ErrIlaDumpTerminated),
 		errors.Is(err, ErrL2tpUsage), errors.Is(err, ErrMacsecUsage), errors.Is(err, ErrXfrmUsage),
 		errors.Is(err, ErrVrfUsage), errors.Is(err, ErrMaddrUsage), errors.Is(err, ErrStatsUsage),
-		errors.Is(err, ErrTunnelUsage), errors.Is(err, ErrMrouteUsage):
+		errors.Is(err, ErrTunnelUsage), errors.Is(err, ErrMrouteUsage), errors.Is(err, ErrRuleUsage):
 		return ExitMinusOne
-	case errors.Is(err, ErrStatsInval):
+	case errors.Is(err, ErrStatsInval), errors.Is(err, ErrRuleInval):
 		return ExitEINVAL
 	case errors.Is(err, ErrStatsShow):
 		return ExitFailure
