@@ -226,9 +226,9 @@ func TestParseXfrmInfoCorpus(t *testing.T) {
 		got         string
 		expected    string
 	}{
-		{description: "positive: ip's GETSADINFO and GETSPDINFO requests decode, with no attributes", got: tally([]uint16{XfrmMsgGetSADInfo, XfrmMsgGetSPDInfo}, true), expected: "7 decoded, 0 errors, 0 sad count, 0 spd info, 0 with both thresholds"},
-		{description: "positive: the kernel's NEWSADINFO answers decode, each with a count", got: tally([]uint16{XfrmMsgNewSADInfo}, false), expected: "3 decoded, 0 errors, 3 sad count, 0 spd info, 0 with both thresholds"},
-		{description: "positive: the kernel's NEWSPDINFO answers decode, each with the counts and both thresholds", got: tally([]uint16{XfrmMsgNewSPDInfo}, false), expected: "4 decoded, 0 errors, 0 sad count, 4 spd info, 4 with both thresholds"},
+		{description: "positive: ip's GETSADINFO and GETSPDINFO requests decode, with no attributes", got: tally([]uint16{XfrmMsgGetSADInfo, XfrmMsgGetSPDInfo}, true), expected: "12 decoded, 0 errors, 0 sad count, 0 spd info, 0 with both thresholds"},
+		{description: "positive: the kernel's NEWSADINFO answers decode, each with a count", got: tally([]uint16{XfrmMsgNewSADInfo}, false), expected: "6 decoded, 0 errors, 6 sad count, 0 spd info, 0 with both thresholds"},
+		{description: "positive: the kernel's NEWSPDINFO answers decode, each with the counts and both thresholds", got: tally([]uint16{XfrmMsgNewSPDInfo}, false), expected: "6 decoded, 0 errors, 0 sad count, 6 spd info, 6 with both thresholds"},
 		{description: "positive: ip's NEWSPDINFO set decodes with both thresholds", got: tally([]uint16{XfrmMsgNewSPDInfo}, true), expected: "1 decoded, 0 errors, 0 sad count, 0 spd info, 1 with both thresholds"},
 		{description: "negative: ip sends no NEWSADINFO, and the kernel no GETSADINFO or GETSPDINFO", got: tally([]uint16{XfrmMsgNewSADInfo}, true) + "|" + tally([]uint16{XfrmMsgGetSADInfo, XfrmMsgGetSPDInfo}, false), expected: "0 decoded, 0 errors, 0 sad count, 0 spd info, 0 with both thresholds|0 decoded, 0 errors, 0 sad count, 0 spd info, 0 with both thresholds"},
 	}

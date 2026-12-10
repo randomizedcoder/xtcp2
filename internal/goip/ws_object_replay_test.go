@@ -123,6 +123,11 @@ func wsObjReplay(t *testing.T, pcap, cmd string, portid uint32) wsObjRun {
 	if now, ok := wsObjPcapTime(t, pcap); ok {
 		t.Setenv("GOIP_NOW", now)
 	}
+	// ip formatted wall-clock times in the guest's zone, UTC; goip
+	// formats in time.Local, the host's.
+	prevLocal := time.Local
+	time.Local = time.UTC
+	t.Cleanup(func() { time.Local = prevLocal })
 	r := wsObjRun{rc: Run(wsObjArgv(cmd)[1:], &stdout, &stderr)}
 	r.stdout, r.stderr = stdout.String(), stderr.String()
 	if b, err := os.ReadFile(out); err == nil && len(b) > 0 {
