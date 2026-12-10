@@ -10,40 +10,71 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// TestFouOptAttrs pins the attributes fou_parse_opt adds, as bytes, in its
-// order: the port, the type, the family, the protocol, the addresses, the
-// peer port and the device.
+// TestFouOptAttrs pins what fou_parse_opt adds after its loop, as bytes,
+// in its order: the port, the type, the family, the protocol, the
+// addresses, the peer port and the device; or, when a check fails (FO6,
+// docs/netlink/upstream/iproute2-ipfou-print-path.md), its message on
+// stderr and no attribute, the bare request ip still sends, as
+// ws/fouwrite/err-no-port and err-no-proto captured.
 //
-// go test ./internal/goip/ -run TestFouOptAttrs
+// go test -tags goip_write ./internal/goip/ -run TestFouOptAttrs
 func TestFouOptAttrs(t *testing.T) {
 	local, peer, bad := "192.0.2.1", "2001:db8::2", "bogus"
 	tests := []struct {
 		description string
 		opt         fouOpt
 		expected    string
+		stderr      string
 		errText     string
 	}{
-		{description: "boundary: port 0 and no more, which a parse never leaves, is still the three",
-			opt: fouOpt{family: unix.AF_INET}, expected: "060001000000000005000400010000000500020002000000"},
+		{description: "boundary: port 0 set, which a parse refuses, is still the three",
+			opt:      fouOpt{portSet: true, gue: true, family: unix.AF_INET},
+			expected: "060001000000000005000400020000000500020002000000"},
 		{description: "positive: every attribute over IPv4, in the parse's order",
-			opt: fouOpt{port: 5555, ipproto: 4, ipprotoSet: true, family: unix.AF_INET, local: &local, peer: &local,
-				peerPort: 5556, index: 3},
+			opt: fouOpt{adding: true, port: 5555, portSet: true, ipproto: 4, ipprotoSet: true, family: unix.AF_INET,
+				local: &local, peer: &local, peerPort: 5556, index: 3},
 			expected: "0600010015b30000050004000100000005000200020000000500030004000000" +
 				"08000600c0000201" + "08000800c0000201" + "06000a0015b40000" + "08000b0003000000"},
 		{description: "positive: gue over IPv6, the V6 attributes",
-			opt: fouOpt{port: 5555, gue: true, family: unix.AF_INET6, peer: &peer, peerPort: 1},
+			opt: fouOpt{adding: true, port: 5555, portSet: true, gue: true, family: unix.AF_INET6, peer: &peer,
+				peerPort: 1},
 			expected: "0600010015b30000050004000200000005000200" + "0a000000" +
 				"1400090020010db8000000000000000000000002" + "06000a0000010000"},
+		{description: "positive: del needs no ipproto or gue, its type direct",
+			opt:      fouOpt{port: 5555, portSet: true, family: unix.AF_INET},
+			expected: "0600010015b3000005000400010000000500020002000000"},
 		{description: "corner: ip -0's family is sent, its addresses the V6 attributes, which goip cannot parse",
-			opt: fouOpt{port: 1, family: unix.AF_PACKET}, expected: "06000100000100000500040001000000050002001100" + "0000"},
-		{description: "negative: an address get_addr refuses", opt: fouOpt{port: 1, family: unix.AF_INET, local: &bad},
+			opt:      fouOpt{port: 1, portSet: true, gue: true, family: unix.AF_PACKET},
+			expected: "06000100000100000500040002000000050002001100" + "0000"},
+		{description: "negative: FO6, add with no port prints its message, the request bare",
+			opt:      fouOpt{adding: true, ipproto: 4, ipprotoSet: true, family: unix.AF_INET},
+			expected: "", stderr: "fou: missing port\n"},
+		{description: "negative: FO6, add with neither ipproto nor gue, the request bare",
+			opt:      fouOpt{adding: true, port: 5565, portSet: true, family: unix.AF_INET},
+			expected: "", stderr: "fou: must set ipproto or gue\n"},
+		{description: "negative: FO6, del with no port, the request bare",
+			opt:      fouOpt{family: unix.AF_INET},
+			expected: "", stderr: "fou: missing port\n"},
+		{description: "corner: FO6, ipproto and gue both, the request bare",
+			opt:      fouOpt{adding: true, port: 1, portSet: true, ipproto: 4, ipprotoSet: true, gue: true},
+			expected: "", stderr: "fou: cannot set ipproto and gue\n"},
+		{description: "corner: FO6, a peer port with no peer, the request bare",
+			opt:      fouOpt{adding: true, port: 1, portSet: true, gue: true, peerPort: 2},
+			expected: "", stderr: "fou: both peer and peer port must be set\n"},
+		{description: "boundary: FO6, a missing port is told ahead of the protocol",
+			opt:      fouOpt{adding: true},
+			expected: "", stderr: "fou: missing port\n"},
+		{description: "negative: an address get_addr refuses",
+			opt:     fouOpt{port: 1, portSet: true, gue: true, family: unix.AF_INET, local: &bad},
 			errText: "inet address is expected"},
-		{description: "negative: ip -0's address", opt: fouOpt{port: 1, family: unix.AF_PACKET, local: &local},
+		{description: "negative: ip -0's address",
+			opt:     fouOpt{port: 1, portSet: true, gue: true, family: unix.AF_PACKET, local: &local},
 			errText: "not implemented"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			b, err := tc.opt.attrs()
+			var errOut strings.Builder
+			b, err := tc.opt.request(&errOut)
 			if tc.errText != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.errText) {
 					t.Fatalf("err %v, want %q", err, tc.errText)
@@ -56,6 +87,44 @@ func TestFouOptAttrs(t *testing.T) {
 			if got := hexOf(b); got != tc.expected {
 				t.Errorf("attrs\n got %s\nwant %s", got, tc.expected)
 			}
+			if errOut.String() != tc.stderr {
+				t.Errorf("stderr %q, want %q", errOut.String(), tc.stderr)
+			}
+		})
+	}
+}
+
+// TestFouWrite replays W4 fou write rows: each request equals ip's in the
+// row's capture, byte for byte, FO6's bare ones included, and a refusal
+// exits as ip did with nothing sent. The commands are FOU_CMD_*: 1 ADD,
+// 2 DEL.
+//
+// go test -tags goip_write ./internal/goip/ -run TestFouWrite
+func TestFouWrite(t *testing.T) {
+	tests := []struct {
+		description string
+		row         string
+		expected    wsWriteOutcome
+	}{
+		{description: "positive: add ipproto 4", row: "add-ipip", expected: wsWriteOutcome{cmds: "1"}},
+		{description: "positive: local and peer with peer_port", row: "add-peer", expected: wsWriteOutcome{cmds: "1"}},
+		{description: "positive: del a port, no ipproto", row: "del-gue", expected: wsWriteOutcome{cmds: "2"}},
+		{description: "negative: FO6, no port prints its message and still sends the bare request",
+			row: "err-no-port", expected: wsWriteOutcome{stderr: "fou: missing port\n", cmds: "1"}},
+		{description: "negative: FO6, neither ipproto nor gue, the bare request",
+			row: "err-no-proto", expected: wsWriteOutcome{stderr: "fou: must set ipproto or gue\n", cmds: "1"}},
+		{description: "negative: port 0 is invarg as usage, exit 255, nothing sent", row: "err-port-0",
+			expected: wsWriteOutcome{exit: ExitMinusOne, err: `argument "0" is wrong: invalid port`, cmds: "-"}},
+		{description: "boundary: port 65535", row: "port-max", expected: wsWriteOutcome{cmds: "1"}},
+		{description: "boundary: port 1", row: "port-1", expected: wsWriteOutcome{cmds: "1"}},
+		{description: "corner: gue and ipproto both, FO6's bare request", row: "gue-and-proto",
+			expected: wsWriteOutcome{stderr: "fou: cannot set ipproto and gue\n", cmds: "1"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			args := wsRowCmd(t, "fouwrite", tc.row, "fou")
+			r := fouRunArgs(t, wsGenlReplay(t, "fouwrite", tc.row, ""), false, unix.AF_UNSPEC, args)
+			wsWriteCheck(t, r, wsIPPcap("fouwrite", tc.row, ""), tc.expected)
 		})
 	}
 }

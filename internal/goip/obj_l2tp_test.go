@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
@@ -288,7 +289,7 @@ func TestL2tpArgs(t *testing.T) {
 		{"negative: add with no word is usage", "add", ExitMinusOne, "Usage: ip l2tp", "-", ""},
 		{"negative: no verb is usage", "", ExitMinusOne, "Usage: ip l2tp", "-", ""},
 		{"negative: help", "help", ExitMinusOne, "Usage: ip l2tp", "-", ""},
-		{"negative: a verb it does not know", "flush", ExitMinusOne, `Command "flush" is unknown`, "-", ""},
+		{"negative: a verb it does not know", "flush", ExitMinusOne, `Command "flush" is unknown, try "ip l2tp help".`, "-", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -329,10 +330,47 @@ func l2tpBody(cmd uint8, put func(b *xtcpnl.AttrBuilder)) []byte {
 	return append([]byte{cmd, xtcpnl.L2TPGenlVersion, 0, 0}, b.Bytes()...)
 }
 
+// wsGenlLinks is a W4 workbench capture (tools/nlcapgen matrix_w4.go)
+// behind a genl replay that also answers ll_link_get for lo and d0, the
+// workbench's indexes 1 and 4 (ilaobj/add's ILA_ATTR_IFINDEX): the W4 rows
+// capture the genl socket alone.
+type wsGenlLinks struct {
+	*ReplaySource
+}
+
+// wsD0IdxCst is d0's index on the W4 workbench.
+const wsD0IdxCst = 4
+
+func (s *wsGenlLinks) Talk(req []byte, _ uint16) ([]byte, error) {
+	switch sel := selectorOf(req); {
+	case sel.name == "lo" || sel.index == 1:
+		return newLinkBody(1, "lo"), nil
+	case sel.name == "d0" || sel.index == wsD0IdxCst:
+		return newLinkBody(wsD0IdxCst, "d0"), nil
+	}
+	return nil, fmt.Errorf("xtcpnl: rtnetlink error: %w", syscall.ENODEV)
+}
+
+// wsGenlReplay opens a W4 row's capture, ip.pcap when pcap is empty.
+func wsGenlReplay(t *testing.T, space, row, pcap string) *wsGenlLinks {
+	t.Helper()
+	if pcap == "" {
+		pcap = "ip.pcap"
+	}
+	src, err := OpenReplay(filepath.Join(wsCorpusDir731, space, row, pcap))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &wsGenlLinks{ReplaySource: src}
+}
+
 // TestL2tpShow runs show over a fake family for what the captures do not
 // hold: a refused dump, an answer the parse refuses, and get_response's
 // one struct, which keeps what an answer does not carry from the answer
-// before it, or from the arguments.
+// before it, or from the arguments. The rows with a W4 row replay its
+// capture instead: L2-2's cookie carried into the next session and L2-1's
+// filters ignored (docs/netlink/upstream/iproute2-l2tp.md), their stdout
+// ip's ip.out.
 //
 // go test ./internal/goip/ -run TestL2tpShow
 func TestL2tpShow(t *testing.T) {
@@ -373,20 +411,58 @@ func TestL2tpShow(t *testing.T) {
 	timeout := sess(12, func(b *xtcpnl.AttrBuilder) {
 		mustNil(b.PutBytes(xtcpnl.L2TPAttrRecvTimeout, []byte{0xff, 0xff, 0xff, 0xff, 1, 0, 0, 0}))
 	})
+	cookieSess := sess(20, func(b *xtcpnl.AttrBuilder) {
+		mustNil(b.PutBytes(xtcpnl.L2TPAttrCookie, []byte{1, 2, 3, 4, 5, 6, 7, 8}))
+		mustNil(b.PutBytes(xtcpnl.L2TPAttrPeerCookie, []byte{0x11, 0x12, 0x13, 0x14}))
+	})
+	ownCookie := sess(22, func(b *xtcpnl.AttrBuilder) {
+		mustNil(b.PutBytes(xtcpnl.L2TPAttrCookie, []byte{0xaa, 0xbb, 0xcc, 0xdd}))
+	})
 	const (
-		v4Text   = "Tunnel 1, encap IP\n  From 192.0.2.1 to 192.0.2.2\n  Peer tunnel 0\n"
-		fullText = "Session 10 in tunnel 0\n  Peer session 0, tunnel 0\n  interface name: e0\n" +
+		// carryText is ws/l2tp/cookie-carry's ip.out: session 2 has no
+		// cookie, and prints session 1's (L2-2).
+		carryText = "Session 1 in tunnel 1\n  Peer session 1, tunnel 1\n  interface name: l2tpeth0\n" +
+			"  offset 0, peer offset 0\n  cookie 0102030405060708  peer cookie 11121314\n" +
+			"Session 2 in tunnel 1\n  Peer session 2, tunnel 1\n  interface name: l2tpeth1\n" +
+			"  offset 0, peer offset 0\n  cookie 0102030405060708  peer cookie 11121314\n"
+		carryJSON = `[{"session_id":1,"tunnel_id":1,"peer_session_id":1,"peer_tunnel_id":1,"interface":"l2tpeth0",` +
+			`"cookie":"0102030405060708","peer_cookie":"11121314"},{"session_id":2,"tunnel_id":1,` +
+			`"peer_session_id":2,"peer_tunnel_id":1,"interface":"l2tpeth1","cookie":"0102030405060708",` +
+			`"peer_cookie":"11121314"}]` + "\n"
+		cookieText = "  offset 0, peer offset 0\n  cookie 0102030405060708  peer cookie 11121314\n"
+		v4Text     = "Tunnel 1, encap IP\n  From 192.0.2.1 to 192.0.2.2\n  Peer tunnel 0\n"
+		fullText   = "Session 10 in tunnel 0\n  Peer session 0, tunnel 0\n  interface name: e0\n" +
 			"  offset 0, peer offset 0\n  cookie 01020304\n  sequence numbering: recv\n"
 	)
 	tests := []struct {
 		description string
 		args        string
+		row         string // a ws/l2tp row whose capture is replayed
 		dump        [][]byte
 		dumpErr     error
 		json        bool
 		stdout      string
 		exit        int
 	}{
+		{description: "positive: L2-2, ip's two sessions, the second printing the first's cookies",
+			row: "cookie-carry", args: "show session", stdout: carryText},
+		{description: "positive: L2-2 under -j, the cookies carried into the second object",
+			row: "cookie-carry-json", args: "show session", json: true, stdout: carryJSON},
+		{description: "corner: L2-1, show session's ids filter nothing, ip's two sessions",
+			row: "show-filter", args: "show session session_id 2 tunnel_id 1", stdout: carryText},
+		{description: "corner: L2-2, the cookies carried through two sessions with none, the reorder " +
+			"timeout on the cookie line, as print_session has no newline after a cookie",
+			args: "show session", dump: [][]byte{cookieSess, thin, timeout},
+			stdout: "Session 20 in tunnel 0\n  Peer session 0, tunnel 0\n" + cookieText +
+				"Session 11 in tunnel 0\n  Peer session 0, tunnel 0\n" + cookieText +
+				"Session 12 in tunnel 0\n  Peer session 0, tunnel 0\n" + strings.TrimSuffix(cookieText, "\n") +
+				"  reorder timeout: 4294967295\n"},
+		{description: "boundary: L2-2, a later session's own 4-byte cookie replaces the carried one, " +
+			"the peer cookie still carried",
+			args: "show session", dump: [][]byte{cookieSess, ownCookie},
+			stdout: "Session 20 in tunnel 0\n  Peer session 0, tunnel 0\n" + cookieText +
+				"Session 22 in tunnel 0\n  Peer session 0, tunnel 0\n  offset 0, peer offset 0\n" +
+				"  cookie aabbccdd  peer cookie 11121314\n"},
 		{description: "negative: a refused dump prints nothing, exit 1", args: "show tunnel", dumpErr: unix.EPERM,
 			exit: ExitUsage},
 		{description: "negative: under -j it closes the empty array", args: "show tunnel", dumpErr: unix.EPERM,
@@ -429,7 +505,12 @@ func TestL2tpShow(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			src := &genlFake{name: xtcpnl.L2TPGenlName, dump: tc.dump, dumpErr: tc.dumpErr}
+			var src Source = &genlFake{name: xtcpnl.L2TPGenlName, dump: tc.dump, dumpErr: tc.dumpErr}
+			var replay *wsGenlLinks
+			if tc.row != "" {
+				replay = wsGenlReplay(t, "l2tp", tc.row, "")
+				src = replay
+			}
 			r := l2tpRunArgs(t, src, tc.json, tc.args)
 			if code := ioamExit(r.err); code != tc.exit {
 				t.Errorf("exit %d (%v), want %d", code, r.err, tc.exit)
@@ -439,6 +520,9 @@ func TestL2tpShow(t *testing.T) {
 			}
 			if len(r.writes) != 0 {
 				t.Errorf("%d writes, want none", len(r.writes))
+			}
+			if replay != nil {
+				ioamCheckExchanges(t, replay.ReplaySource, r.writes)
 			}
 		})
 	}
