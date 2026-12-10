@@ -275,7 +275,7 @@ func TestFouArgs(t *testing.T) {
 		{"negative: no verb is usage", "", ExitMinusOne, "Usage: ip fou add", "-"},
 		{"negative: help", "help", ExitMinusOne, "Usage: ip fou add", "-"},
 		{"corner: h is help", "h", ExitMinusOne, "Usage: ip fou add", "-"},
-		{"negative: an unknown verb", "list", ExitMinusOne, `Command "list" is unknown`, "-"},
+		{"negative: an unknown verb", "list", ExitMinusOne, `Command "list" is unknown, try "ip fou help".`, "-"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

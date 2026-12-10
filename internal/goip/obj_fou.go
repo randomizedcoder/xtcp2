@@ -74,7 +74,8 @@ func runFou(c *runCtx, args []string) error {
 	case matchesPrefix(verb, fouShowCst):
 		return fouShow(c, id, rest)
 	}
-	return fmt.Errorf("%w: Command %q is unknown, try \"ip fou help\"", ErrFouUsage, verb)
+	// The message ends in a full stop, ip/ipfou.c:347.
+	return fmt.Errorf("%w: Command %q is unknown, try \"ip fou help\".", ErrFouUsage, verb)
 }
 
 // fouShow is do_show: no argument, then the GET dump and each mapping,

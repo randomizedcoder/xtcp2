@@ -117,7 +117,8 @@ func runL2tp(c *runCtx, args []string) error {
 	case matchesAny(verb, l2tpListVerbs):
 		return l2tpShow(c, id, rest)
 	}
-	return fmt.Errorf("%w: Command %q is unknown, try \"ip l2tp help\"", ErrL2tpUsage, verb)
+	// The message ends in a full stop, ip/ipl2tp.c:841.
+	return fmt.Errorf("%w: Command %q is unknown, try \"ip l2tp help\".", ErrL2tpUsage, verb)
 }
 
 // l2tpOpt is parse_args' struct l2tp_parm: what show prints, and what the
