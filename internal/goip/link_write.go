@@ -1123,6 +1123,8 @@ func kindData(env *kindEnv, kind string, rest []string) ([]byte, error) {
 		return xtcpnl.EncodeBatadvInfoData(settings)
 	case kindOvpnCst:
 		return ovpnData(errOut, rest)
+	case kindMacsecCst:
+		return macsecLinkData(errOut, rest)
 	case kindDummyCst, kindIfbCst, kindNlmonCst, kindVcanCst, kindTeamCst, kindTeamSlaveCst, kindVrfSlaveCst:
 		// These kinds have no parse_opt (ip/iplink_dummy.c, ifb.c and
 		// so on), so iplink_modify takes its else arm.
