@@ -165,7 +165,7 @@ func TestParseNsidCorpus(t *testing.T) {
 		{
 			description: "positive: every NEWNSID the kernel sent decodes with an nsid",
 			got:         tally(unix.RTM_NEWNSID, false),
-			expected:    "284 decoded, 0 errors, 284 with an nsid, 0 with an fd",
+			expected:    "340 decoded, 0 errors, 340 with an nsid, 0 with an fd",
 		},
 		{
 			description: "positive: every DELNSID event decodes with an nsid",
@@ -175,12 +175,15 @@ func TestParseNsidCorpus(t *testing.T) {
 		{
 			description: "positive: every NEWNSID request ip sent names an fd and an nsid",
 			got:         tally(unix.RTM_NEWNSID, true),
-			expected:    "12 decoded, 0 errors, 12 with an nsid, 12 with an fd",
+			expected:    "19 decoded, 0 errors, 19 with an nsid, 19 with an fd",
 		},
 		{
-			description: "corner: ip's GETNSID asks by fd, except its two header-only dumps",
+			// The four by-nsid asks are the W1 `list-id nsid N` gets
+			// (get_netnsid_from_netnsid); the other fifteen are list-id's
+			// dumps, header-only or carrying NETNSA_TARGET_NSID alone.
+			description: "corner: ip's GETNSID asks by fd, by nsid for list-id's get, else dumps",
 			got:         tally(unix.RTM_GETNSID, true),
-			expected:    "274 decoded, 0 errors, 0 with an nsid, 272 with an fd",
+			expected:    "328 decoded, 0 errors, 4 with an nsid, 309 with an fd",
 		},
 		{
 			description: "negative: the kernel never sends a GETNSID",
