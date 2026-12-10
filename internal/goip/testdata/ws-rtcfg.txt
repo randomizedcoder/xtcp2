@@ -1,0 +1,91 @@
+# addrlabel: 48 same, 14 differ, 0 not replayed
+# ntable: 16 same, 25 differ, 0 not replayed
+# netconf: 16 same, 8 differ, 0 not replayed
+# token: 36 same, 6 differ, 0 not replayed
+# nsid: 0 same, 21 differ, 12 not replayed
+addrlabel/add-dev/list rc 1/0, stdout lacks "prefix", stderr | ip addrlabel list
+addrlabel/err-add-nolabel/ip stderr | ip addrlabel add prefix 2001:db8:1::/48
+addrlabel/err-add-noprefix/ip stderr | ip addrlabel add label 5
+addrlabel/err-del-nodev/list rc 1/0, stdout lacks "prefix", stderr | ip addrlabel list
+addrlabel/err-del-nolabel/ip stderr | ip addrlabel del prefix 2001:db8::/32
+addrlabel/err-dev-nosuch/ip rc 2/255, stderr | ip addrlabel add prefix 2001:db8:1::/48 dev nosuch label 1
+addrlabel/err-flush-arg/ip stderr | ip addrlabel flush foo
+addrlabel/err-label-max/ip rc 1/255, stderr | ip addrlabel add prefix 2001:db8:1::/48 label 0xffffffff
+addrlabel/err-label-word/ip rc 1/255, stderr | ip addrlabel add prefix 2001:db8:1::/48 label foo
+addrlabel/err-list-arg/ip stderr | ip addrlabel list foo
+addrlabel/err-list-v4/ip rc 0/255, stderr | ip -4 addrlabel list
+addrlabel/err-prefix-word/ip stderr | ip addrlabel add prefix nosuch label 1
+addrlabel/err-verb/ip rc 1/255, stderr | ip addrlabel frob
+addrlabel/help/ip rc 1/255, stderr | ip addrlabel help
+ntable/chg-locktime-zero/dev rc 1/0, stdout lacks "[{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":39166,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":0}]", stderr | ip -j ntable show name arp_cache dev d0
+ntable/chg-many/dev rc 1/0, stdout lacks "[{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":20058,\"base_reachable\":20000,\"retrans\":2000,\"gc_stale\":30000,\"delay_probe\":3000,\"queue\":101,\"app_probes\":2,\"ucast_probes\":4,\"mcast_probes\":5,\"mcast_reprobes\":0,\"anycast_delay\":500,\"proxy_delay\":400,\"proxy_queue\":32,\"locktime\":500}]", stderr | ip -j ntable show name arp_cache dev d0
+ntable/chg-ndisc/dev rc 1/0, stdout lacks "[{\"family\":\"inet6\",\"name\":\"ndisc_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":44149,\"base_reachable\":30000,\"retrans\":1500,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":9,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":0}]", stderr | ip -j ntable show name ndisc_cache dev d0
+ntable/chg-ndisc-6/dev rc 1/0, stdout lacks "[{\"family\":\"inet6\",\"name\":\"ndisc_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":18055,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":2,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":0}]", stderr | ip -j ntable show name ndisc_cache dev d0
+ntable/chg-probes-max/dev rc 1/0, stdout lacks "[{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":43288,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":4294967295,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000}]", stderr | ip -j ntable show name arp_cache dev d0
+ntable/chg-proxy-queue-zero/dev rc 1/0, stdout lacks "[{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":20935,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":0,\"locktime\":1000}]", stderr | ip -j ntable show name arp_cache dev d0
+ntable/chg-queue/dev rc 1/0, stdout lacks "[{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":42154,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":7,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000}]", stderr | ip -j ntable show name arp_cache dev d0
+ntable/chg-queue-max/dev rc 1/0, stdout lacks "[{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":41181,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":1183684765,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000}]", stderr | ip -j ntable show name arp_cache dev d0
+ntable/chg-queue-zero/dev rc 1/0, stdout lacks "[{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":42034,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":0,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000}]", stderr | ip -j ntable show name arp_cache dev d0
+ntable/err-chg-gc-netns/table rc 1/0, stdout lacks "[{\"family\":\"inet\",\"name\":\"arp_cache\",\"thresh1\":128,\"thresh2\":512,\"thresh3\":1024,\"gc_interval\":30000,\"refcnt\":1,\"reachable\":28647,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000},{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":19943,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000},{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"nlmon0\",\"refcnt\":1,\"reachable\":33048,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000},{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"lo\",\"refcnt\":1,\"reachable\":33175,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000}]", stderr | ip -j ntable show name arp_cache
+ntable/err-chg-noname/ip rc 1/255, stderr | ip ntable change thresh1 5
+ntable/err-chg-param/ip rc 1/255, stderr | ip ntable change name arp_cache dev d0 frob 1
+ntable/err-chg-thresh-netns/table rc 1/0, stdout lacks "[{\"family\":\"inet\",\"name\":\"arp_cache\",\"thresh1\":128,\"thresh2\":512,\"thresh3\":1024,\"gc_interval\":30000,\"refcnt\":1,\"reachable\":28647,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000},{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":24753,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000},{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"nlmon0\",\"refcnt\":1,\"reachable\":37046,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000},{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"lo\",\"refcnt\":1,\"reachable\":42699,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000}]", stderr | ip -j ntable show name arp_cache
+ntable/err-chg-value/ip rc 1/255, stderr | ip ntable change name arp_cache dev d0 queue x
+ntable/err-show-dev/ip rc 1/255, stderr | ip ntable show dev nosuch
+ntable/err-show-word/ip rc 1/255, stderr | ip ntable show foo
+ntable/show-arp/ip rc 1/0, stdout lacks "inet", stderr | ip ntable show name arp_cache
+ntable/show-dev/ip rc 1/0, stdout lacks "inet", stderr | ip ntable show dev d0
+ntable/show-json-dev/ip rc 1/0, stdout lacks "[{\"family\":\"inet\",\"name\":\"arp_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":15241,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":1000},{\"family\":\"inet6\",\"name\":\"ndisc_cache\",\"dev\":\"d0\",\"refcnt\":1,\"reachable\":44782,\"base_reachable\":30000,\"retrans\":1000,\"gc_stale\":60000,\"delay_probe\":5000,\"queue\":101,\"app_probes\":0,\"ucast_probes\":3,\"mcast_probes\":3,\"mcast_reprobes\":0,\"anycast_delay\":1000,\"proxy_delay\":800,\"proxy_queue\":64,\"locktime\":0}]", stderr | ip -j ntable show dev d0
+ntable/show-json-stats/ip rc 1/0, stdout lacks "[{\"family\":\"inet\",\"name\":\"arp_cache\",\"thresh1\":128,\"thresh2\":512,\"thresh3\":1024,\"gc_interval\":30000,\"key_length\":4,\"entry_size\":432,\"entries\":3,\"last_flush\":\"2026-12-10", stderr | ip -j -s ntable show name arp_cache
+ntable/show-lo/ip rc 1/0, stdout lacks "inet", stderr | ip ntable show name arp_cache dev lo
+ntable/show-name-dev/ip rc 1/0, stdout lacks "inet", stderr | ip ntable show name arp_cache dev d0
+ntable/show-name-nosuch/ip rc 1/0, stderr | ip ntable show name nosuch
+ntable/show-ndisc/ip rc 1/0, stdout lacks "inet6", stderr | ip ntable show name ndisc_cache
+ntable/show-stats/ip rc 1/0, stdout lacks "inet", stderr | ip -s ntable show name arp_cache
+netconf/err-dev/ip stderr | ip netconf show dev nosuch
+netconf/err-dev-all/ip stderr | ip -6 netconf show dev all
+netconf/err-dev-default/ip stderr | ip -6 netconf show dev default
+netconf/json-dev-lo/ip stdout lacks "inet" | ip -j -4 netconf show dev lo
+netconf/junk-after-dev/ip rc 1/0, stdout lacks "inet", stderr | ip netconf show dev d0 junk
+netconf/junk-word/ip rc 1/0, stdout lacks "inet", stderr | ip netconf show foo
+netconf/mpls-input/ip rc 1/0, stdout lacks "mpls", stderr | ip -M netconf show dev d0
+netconf/show-mpls/ip rc 1/0, stdout lacks "mpls", stderr | ip -M netconf show
+token/err-get-dev/ip rc 1/255, stderr | ip token get dev nosuch
+token/err-set-dev/ip rc 1/255, stderr | ip token set ::1 dev nosuch
+token/err-set-nodev/ip stderr | ip token set ::1
+token/err-set-none/ip stderr | ip token set
+token/err-set-word/ip stderr | ip token set foo dev v0
+token/err-verb/ip rc 1/255, stderr | ip token frob
+nsid/err-list-nsid/ip rc 0/2, stdout adds words, stderr | ip netns list-id nsid 99
+nsid/err-list-nsid-neg/ip rc 1/255, stderr | ip netns list-id nsid -1
+nsid/err-list-target/ip stderr | ip netns list-id target-nsid 99
+nsid/err-list-word/ip rc 1/255, stderr | ip netns list-id foo
+nsid/err-set-assigned/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 8
+nsid/err-set-assigned/list stdout lacks "0" | ip netns list-id
+nsid/err-set-big/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 2147483648
+nsid/err-set-neg/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) -1
+nsid/err-set-none/ip stderr | ip netns set
+nsid/err-set-nonsid/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a)
+nsid/err-set-nopid/ip stderr | ip netns set 999999 3
+nsid/err-set-path/ip shell | ip netns set /proc/$(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a)/ns/net 7
+nsid/err-set-used/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-c) 7
+nsid/err-set-used/list stdout lacks "0" | ip netns list-id
+nsid/err-set-word/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) foo
+nsid/json-list/ip stdout lacks "[{\"nsid\":0},{\"nsid\":7}]" | ip -j netns list-id
+nsid/json-list-nsid/ip stdout lacks "[{\"nsid\":7}]" | ip -j netns list-id nsid 7
+nsid/json-list-target/ip stdout lacks "[{\"nsid\":4,\"current-nsid\":7}]" | ip -j netns list-id target-nsid 7
+nsid/list/ip stdout lacks "0" | ip netns list-id
+nsid/list-empty/ip stdout adds words | ip netns list-id
+nsid/list-nsid/ip stdout lacks "7" | ip netns list-id nsid 7
+nsid/list-target/ip stdout lacks "4" | ip netns list-id target-nsid 7
+nsid/list-target-nsid/ip stdout lacks "current-nsid" | ip netns list-id target-nsid 7 nsid 0
+nsid/set/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 7
+nsid/set/list stdout lacks "7" | ip netns list-id
+nsid/set-auto/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-b) auto
+nsid/set-auto/list stdout lacks "0" | ip netns list-id
+nsid/set-junk/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 1 junk
+nsid/set-junk/list stdout lacks "1" | ip netns list-id
+nsid/set-max/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 2147483647
+nsid/set-max/list stdout lacks "2147483647" | ip netns list-id
+nsid/set-zero/ip shell | ip netns set $(cat /tmp/nlcap-nsid-$(readlink /proc/self/ns/net | tr -dc 0-9)-a) 0
+nsid/set-zero/list stdout lacks "0" | ip netns list-id

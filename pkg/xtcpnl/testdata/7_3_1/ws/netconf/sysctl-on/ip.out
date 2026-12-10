@@ -1,0 +1,3 @@
+inet d0 forwarding on rp_filter strict mc_forwarding off proxy_neigh on ignore_routes_with_linkdown on 
+inet6 d0 forwarding on mc_forwarding off proxy_neigh on ignore_routes_with_linkdown off 
+mpls d0 input off 

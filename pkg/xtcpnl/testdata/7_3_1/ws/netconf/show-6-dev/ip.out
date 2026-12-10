@@ -1,0 +1,1 @@
+inet6 d0 forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off 

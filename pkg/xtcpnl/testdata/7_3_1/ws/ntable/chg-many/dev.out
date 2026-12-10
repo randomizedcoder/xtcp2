@@ -1,0 +1,1 @@
+[{"family":"inet","name":"arp_cache","dev":"d0","refcnt":1,"reachable":20058,"base_reachable":20000,"retrans":2000,"gc_stale":30000,"delay_probe":3000,"queue":101,"app_probes":2,"ucast_probes":4,"mcast_probes":5,"mcast_reprobes":0,"anycast_delay":500,"proxy_delay":400,"proxy_queue":32,"locktime":500}]

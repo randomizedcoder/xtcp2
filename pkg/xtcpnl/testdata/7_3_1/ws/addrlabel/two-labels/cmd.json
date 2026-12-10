@@ -1,0 +1,35 @@
+{
+ "cmd": "ip addrlabel add prefix 2001:db8:4::/48 label 1 label 2",
+ "desc": "corner: the last label wins (RA4)",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "match": {
+   "count": 1,
+   "pattern": "2001:db8:4::/48 label 2 ",
+   "readback": "list"
+  },
+  "rc": 0,
+  "refused_by": "none"
+ },
+ "id": "addrlabel/two-labels",
+ "readback": [
+  {
+   "cmd": "ip addrlabel list",
+   "name": "list"
+  }
+ ],
+ "result": {
+  "rc": 0,
+  "status": "OK"
+ }
+}
