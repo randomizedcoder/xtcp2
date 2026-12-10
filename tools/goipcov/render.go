@@ -28,6 +28,10 @@ type report struct {
 	Matrix  map[string]*matrixCounts
 	Corpus  map[corpusKey]*corpusCounts
 	Kinds   map[string]int // allowlist entries by kind
+	// Captured is, by object, the matrix rows a workbench capture covers
+	// (captured.go's signature); Uncaptured names the rest.
+	Captured   map[string]int
+	Uncaptured map[string][]string
 }
 
 // renderStatic renders the static block's body (between the markers).
@@ -38,10 +42,11 @@ func renderStatic(r report) string {
 		"`pkg/xtcpnl/testdata`. Do not edit it by hand: regenerate it with " +
 		"`go run -tags goip_write ./tools/goipcov -write`. The `test-goipcov-table` " +
 		"check fails when it is stale._\n\n")
-	b.WriteString("| object | matrix rows | gated | writes | allowlisted | pcaps 7.3.x | pcaps older | ws rows |\n")
-	b.WriteString("|---|---:|---:|---:|---:|---:|---:|---:|\n")
+	b.WriteString("| object | matrix rows | rows captured | gated | writes | allowlisted | pcaps 7.3.x | pcaps older | ws rows |\n")
+	b.WriteString("|---|---:|---:|---:|---:|---:|---:|---:|---:|\n")
 	var tot matrixCounts
 	var totC corpusCounts
+	var totCaptured int
 	var noRow []string
 	for _, obj := range ipObjects(r) {
 		m := r.Matrix[obj]
@@ -52,16 +57,17 @@ func renderStatic(r report) string {
 		if c == nil {
 			c = &corpusCounts{}
 		}
-		fmt.Fprintf(&b, "| %s | %d | %d | %d | %d | %d | %d | %d |\n",
-			mdName(obj), m.Rows, m.Gated, m.Writes, m.Allowlisted, c.PcapsPin, c.PcapsOlder, c.WsRows)
+		fmt.Fprintf(&b, "| %s | %d | %d | %d | %d | %d | %d | %d | %d |\n",
+			mdName(obj), m.Rows, r.Captured[obj], m.Gated, m.Writes, m.Allowlisted, c.PcapsPin, c.PcapsOlder, c.WsRows)
+		totCaptured += r.Captured[obj]
 		addMatrix(&tot, m)
 		addCorpus(&totC, c)
 		if m.Rows == 0 && isGoipObject(r, obj) {
 			noRow = append(noRow, "`"+obj+"`")
 		}
 	}
-	fmt.Fprintf(&b, "| **total** | **%d** | **%d** | **%d** | **%d** | **%d** | **%d** | **%d** |\n",
-		tot.Rows, tot.Gated, tot.Writes, tot.Allowlisted, totC.PcapsPin, totC.PcapsOlder, totC.WsRows)
+	fmt.Fprintf(&b, "| **total** | **%d** | **%d** | **%d** | **%d** | **%d** | **%d** | **%d** | **%d** |\n",
+		tot.Rows, totCaptured, tot.Gated, tot.Writes, tot.Allowlisted, totC.PcapsPin, totC.PcapsOlder, totC.WsRows)
 
 	b.WriteString(kindsLine(r.Kinds))
 	b.WriteString("\n**Other tools' captures.** These are in the corpus but are not goip's: " +
@@ -91,11 +97,41 @@ func renderStatic(r report) string {
 	}
 	fmt.Fprintf(&b, "**Tracked captures:** %d .pcap files (7.3.x %d, older %d) and %d workbench rows.\n\n",
 		all.PcapsPin+all.PcapsOlder, all.PcapsPin, all.PcapsOlder, all.WsRows)
+	b.WriteString("A matrix row is **captured** when a workbench row's `cmd` runs the same " +
+		"command: the same global options (without their values), the same object as goip " +
+		"resolves it, and the same words after it, where every word with a digit in it " +
+		"(an id, an address, a device such as `d0`) is a value and matches any other, " +
+		"and `show`, `list`, `lst` and their abbreviations are one verb.\n\n")
+	b.WriteString(renderUncaptured(r))
 	b.WriteString("How a capture is attributed, in order: the `cmd` in a `cmd.json` beside it; " +
 		"then its `link-write/<group>/<row>` path; then its `dumps/ip_<object>…` directory; " +
 		"then its `netlink_<family>_<request>` file name. A capture that none of these name " +
 		"is unattributed. An object is resolved as goip resolves it, so `a`, `addr` and " +
 		"`address` all count as `address`.\n")
+	return b.String()
+}
+
+// renderUncaptured lists, by object, the matrix rows no workbench row
+// captures, each object's list collapsed.
+func renderUncaptured(r report) string {
+	var b strings.Builder
+	b.WriteString("**Matrix rows with no workbench capture**, by object:\n\n")
+	n := 0
+	for _, obj := range ipObjects(r) {
+		rows := r.Uncaptured[obj]
+		if len(rows) == 0 {
+			continue
+		}
+		n++
+		fmt.Fprintf(&b, "<details><summary><code>%s</code>: %d</summary>\n\n", obj, len(rows))
+		for _, name := range rows {
+			fmt.Fprintf(&b, "- `%s`\n", name)
+		}
+		b.WriteString("\n</details>\n\n")
+	}
+	if n == 0 {
+		b.WriteString("none.\n\n")
+	}
 	return b.String()
 }
 

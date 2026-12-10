@@ -93,7 +93,7 @@ func TestCountCorpus(t *testing.T) {
 			for f := range tt.files {
 				files = append(files, f)
 			}
-			got, err := countCorpus(files, fakeFS(tt.files))
+			got, _, err := countCorpus(files, fakeFS(tt.files))
 			if err != nil {
 				t.Fatalf("countCorpus: %v", err)
 			}
@@ -120,7 +120,7 @@ func TestCountCorpusBadCmdJSON(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
 			files := map[string]string{"7_3_0/ws/x/a/cmd.json": tt.content}
-			_, err := countCorpus([]string{"7_3_0/ws/x/a/cmd.json"}, fakeFS(files))
+			_, _, err := countCorpus([]string{"7_3_0/ws/x/a/cmd.json"}, fakeFS(files))
 			if !errors.Is(err, errBadCmdJSON) || !strings.Contains(err.Error(), "7_3_0/ws/x/a/cmd.json") {
 				t.Errorf("err = %v, expected errBadCmdJSON naming the file", err)
 			}

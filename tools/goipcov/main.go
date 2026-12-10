@@ -144,7 +144,8 @@ func buildReport(ctx context.Context, repo *os.Root, root string) (r report, err
 	if err != nil {
 		return report{}, err
 	}
-	m, err := countMatrix(goipparity.Commands(), al)
+	cmds := goipparity.Commands()
+	m, err := countMatrix(cmds, al)
 	if err != nil {
 		return report{}, err
 	}
@@ -162,15 +163,19 @@ func buildReport(ctx context.Context, repo *os.Root, root string) (r report, err
 			err = fmt.Errorf("closing %s: %w", corpusPathCst, cerr)
 		}
 	}()
-	c, err := countCorpus(files, readCorpusFile(corpusRoot))
+	c, sigs, err := countCorpus(files, readCorpusFile(corpusRoot))
 	if err != nil {
 		return report{}, err
 	}
+	captured, uncaptured := captureRows(cmds, sigs)
 	kinds := map[string]int{}
 	for _, e := range al.Entries {
 		kinds[string(e.Kind)]++
 	}
-	return report{Objects: goip.ObjectNames(), Matrix: m, Corpus: c, Kinds: kinds}, nil
+	return report{
+		Objects: goip.ObjectNames(), Matrix: m, Corpus: c, Kinds: kinds,
+		Captured: captured, Uncaptured: uncaptured,
+	}, nil
 }
 
 // errNoStamp is a -cover run with no -stamp outside a git checkout.

@@ -104,10 +104,12 @@ func isPcap(f string) bool {
 	return strings.HasSuffix(f, ".pcap") || strings.HasSuffix(f, ".pcapng")
 }
 
-// countCorpus counts files (relative to the corpus root) by key. readCmd
+// countCorpus counts files (relative to the corpus root) by key, and
+// returns the signature of every workbench row that runs ip. readCmd
 // returns a cmd.json's bytes.
-func countCorpus(files []string, readCmd func(rel string) ([]byte, error)) (map[corpusKey]*corpusCounts, error) {
+func countCorpus(files []string, readCmd func(rel string) ([]byte, error)) (map[corpusKey]*corpusCounts, map[string]bool, error) {
 	out := map[corpusKey]*corpusCounts{}
+	sigs := map[string]bool{}
 	get := func(k corpusKey) *corpusCounts {
 		c := out[k]
 		if c == nil {
@@ -125,11 +127,17 @@ func countCorpus(files []string, readCmd func(rel string) ([]byte, error)) (map[
 		}
 		data, err := readCmd(f)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		k, err := cmdJSONKey(data)
+		cmd, err := cmdJSONCmd(data)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", f, err)
+			return nil, nil, fmt.Errorf("%s: %w", f, err)
+		}
+		k := cmdKey(cmd)
+		if fields := strings.Fields(cmd); k.Tool == toolIPCst && path.Base(fields[0]) == toolIPCst {
+			if s, ok := signature(fields[1:]); ok {
+				sigs[s] = true
+			}
 		}
 		dirKeys[path.Dir(f)] = k
 		get(k).WsRows++
@@ -149,21 +157,21 @@ func countCorpus(files []string, readCmd func(rel string) ([]byte, error)) (map[
 			c.PcapsOlder++
 		}
 	}
-	return out, nil
+	return out, sigs, nil
 }
 
-// cmdJSONKey is the key a workbench row's cmd.json names.
-func cmdJSONKey(data []byte) (corpusKey, error) {
+// cmdJSONCmd is the command line a workbench row's cmd.json runs.
+func cmdJSONCmd(data []byte) (string, error) {
 	var row struct {
 		Cmd string `json:"cmd"`
 	}
 	if err := json.Unmarshal(data, &row); err != nil {
-		return corpusKey{}, fmt.Errorf("%w: %w", errBadCmdJSON, err)
+		return "", fmt.Errorf("%w: %w", errBadCmdJSON, err)
 	}
 	if strings.TrimSpace(row.Cmd) == "" {
-		return corpusKey{}, fmt.Errorf("%w: no cmd", errBadCmdJSON)
+		return "", fmt.Errorf("%w: no cmd", errBadCmdJSON)
 	}
-	return cmdKey(row.Cmd), nil
+	return row.Cmd, nil
 }
 
 // monitorHelpers are the workbench's monitor wrappers, each the monitor of
