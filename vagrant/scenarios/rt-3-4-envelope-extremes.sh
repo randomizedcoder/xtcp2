@@ -62,8 +62,12 @@ vm_exec attacker "$CTL set-envelope-flush $CTL_ARGS '$admin_token' -threshold-by
   >"$RT_EVIDENCE/set-envelope.log" 2>&1 || true
 if grep -q "ok:" "$RT_EVIDENCE/set-envelope.log"; then
   not_ok "SetEnvelopeFlush to the uint32 max ACCEPTED — the #340 bound regressed"
+elif grep -q "code = InvalidArgument" "$RT_EVIDENCE/set-envelope.log" \
+  && grep -q "envelope_flush_threshold_bytes: must be less than or equal to 67108864" "$RT_EVIDENCE/set-envelope.log" \
+  && grep -q "envelope_flush_threshold_rows: must be less than or equal to 1000000" "$RT_EVIDENCE/set-envelope.log"; then
+  ok "SetEnvelopeFlush to the uint32 max refused with the expected InvalidArgument threshold error (lte 67108864 / lte 1000000 — the #340 bound, not just any failure)"
 else
-  ok "SetEnvelopeFlush to the uint32 max refused (InvalidArgument — 64 MiB / 1,000,000 rows are the caps, #340)"
+  not_ok "SetEnvelopeFlush failed for the WRONG reason — see evidence (want the InvalidArgument lte-threshold error; a DeadlineExceeded or a dead connection is NOT the fix)"
 fi
 # the new extreme: the cap itself (the worst legal shape — the growth
 # window below runs under it, so the RSS pin keeps its teeth)
