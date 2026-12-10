@@ -2,8 +2,16 @@ package goip
 
 import (
 	"bytes"
+	"encoding/json"
+	"fmt"
 	"os"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/randomizedcoder/xtcp2/internal/goip/render"
+	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
+	"golang.org/x/sys/unix"
 )
 
 // The RTM_GETNEIGHTBL dumps. Each pcap holds the ll_init_map link dump ahead of
@@ -250,42 +258,48 @@ func TestRunNTableArgs(t *testing.T) {
 			wantStdoutPrefix: firstLine,
 		},
 		{
-			description:      "negative: `change` with no arguments is ip's missing-NAME refusal",
+			description:      "negative: `change` with no arguments is ip's missing-NAME refusal, exit(-1)",
 			args:             []string{"ntable", "change"},
-			wantCode:         ExitUsage,
+			wantCode:         ExitMinusOne,
 			wantStderrSubstr: `argument "NAME" is required`,
 		},
 		{
 			description:      "negative: `chg`, change's other spelling, is the same refusal",
 			args:             []string{"ntable", "chg"},
-			wantCode:         ExitUsage,
+			wantCode:         ExitMinusOne,
 			wantStderrSubstr: `argument "NAME" is required`,
 		},
 		{
-			description:      "negative: `help` is refused",
+			description:      "negative: `help` is usage(), exit(-1)",
 			args:             []string{"ntable", "help"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: "Usage: ip ntable show [ dev DEV ] [ name NAME ]",
 		},
 		{
-			// `ip ntable show dev DEV` is a client-side print filter; goip refuses
-			// it rather than answer a filtered query with the whole table.
-			description:      "negative: a `dev` selector is refused",
-			args:             []string{"ntable", "show", "dev", "lo"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
-		},
-		{
-			description:      "negative: a `name` selector is refused",
+			// print_ntable drops the other names client-side; arp_cache is
+			// the dump's first table, so the output still starts with it.
+			description:      "positive: a `name` selector filters the dump",
 			args:             []string{"ntable", "show", "name", "arp_cache"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitOK,
+			wantStdoutPrefix: firstLine,
 		},
 		{
-			description:      "negative: an unknown verb is refused",
+			description:      "negative: an unknown selector is invarg, exit(-1)",
+			args:             []string{"ntable", "show", "foo"},
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: `argument "foo" is wrong: unknown`,
+		},
+		{
+			description:      "corner: a trailing `dev` is NEXT_ARG's incomplete command, exit(-1)",
+			args:             []string{"ntable", "show", "dev"},
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: "Command line is not complete",
+		},
+		{
+			description:      "negative: an unknown verb is refused, exit(-1)",
 			args:             []string{"ntable", "frobnicate"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: `Command "frobnicate" is unknown, try "ip ntable help"`,
 		},
 	}
 
@@ -304,6 +318,101 @@ func TestRunNTableArgs(t *testing.T) {
 			}
 			if tt.wantStderrSubstr != "" && !bytes.Contains(stderr.Bytes(), []byte(tt.wantStderrSubstr)) {
 				t.Errorf("stderr = %q, want it to contain %q", stderr.String(), tt.wantStderrSubstr)
+			}
+		})
+	}
+}
+
+// TestNtableShowFilter is ipntable_show's loop and print_ntable's filter
+// (ip/ipntable.c:558-578, 650-667) over hand-built tables: a table's own
+// set (no NDTPA_IFINDEX), a device's set, and a message with no NDTA_PARMS.
+//
+// go test ./internal/goip/ -run TestNtableShowFilter
+func TestNtableShowFilter(t *testing.T) {
+	own := xtcpnl.NeighTblInfo{Name: "arp_cache", HasName: true, HasParms: true}
+	d0 := xtcpnl.NeighTblInfo{Name: "arp_cache", HasName: true, HasParms: true,
+		Parms: xtcpnl.NeighTblParms{Ifindex: 3, HasIfindex: true}}
+	bare := xtcpnl.NeighTblInfo{Name: "ndisc_cache", HasName: true}
+	index := func(name string) (int32, error) {
+		if name == "d0" {
+			return 3, nil
+		}
+		return 0, nil
+	}
+	keeps := func(f ntableFilter) string {
+		var b strings.Builder
+		for _, ti := range []xtcpnl.NeighTblInfo{own, d0, bare} {
+			if f.keeps(&ti) {
+				b.WriteByte('y')
+			} else {
+				b.WriteByte('n')
+			}
+		}
+		return b.String()
+	}
+	tests := []struct {
+		description string
+		args        string
+		expected    string // own, d0, bare kept; or the refusal's exit
+	}{
+		{"positive: no selector keeps every table", "", "yyy"},
+		{"positive: dev d0 keeps d0's set and the message without parms", "dev d0", "nyy"},
+		{"positive: name arp_cache keeps both arp_cache sets", "name arp_cache", "yyn"},
+		{"boundary: dev none keeps the tables' own sets only", "dev none", "yny"},
+		{"corner: name and dev together intersect", "name arp_cache dev d0", "nyn"},
+		{"corner: a repeated name overwrites, the last one filters", "name arp_cache name ndisc_cache", "nny"},
+		{"negative: a dev the cache and the get do not know is invarg", "dev nosuch", "rc 255"},
+		{"negative: an unknown word is invarg", "foo", "rc 255"},
+		{"boundary: a trailing name is incomplete", "name", "rc 255"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			f, err := parseNTableShowArgs(strings.Fields(tc.args), index)
+			got := ""
+			if err != nil {
+				got = fmt.Sprintf("rc %d", exitCodeOf(err))
+			} else {
+				got = keeps(f)
+			}
+			if got != tc.expected {
+				t.Errorf("got %q, want %q (err %v)", got, tc.expected, err)
+			}
+		})
+	}
+}
+
+// TestNtableJSONTimes pins print_ndtconfig's two dates under -j -s
+// (ip/ipntable.c:310-354): ntable_strtime_delta prints "(error)" for a zero
+// age and otherwise now minus the age's whole seconds. now is the ws
+// ntable/show-json-stats capture's instant.
+//
+// go test ./internal/goip/ -run TestNtableJSONTimes
+func TestNtableJSONTimes(t *testing.T) {
+	now := time.Date(2026, 12, 10, 6, 25, 20, 0, time.UTC)
+	tests := []struct {
+		description string
+		flush, rand uint32 // ndtc_last_flush, ndtc_last_rand, msec ago
+		expected    string
+	}{
+		{"positive: a fixed age of 17 s and one of 40 days", 17000, 40 * 86400 * 1000,
+			`"last_flush":"2026-12-10 06:25:03","last_rand":"2026-10-31 06:25:20"`},
+		{"negative: a zero age is ntable_strtime_delta's (error)", 0, 1000,
+			`"last_flush":"(error)","last_rand":"2026-12-10 06:25:19"`},
+		{"boundary: 999 ms truncates to 0 s, now itself, not (error)", 999, 0,
+			`"last_flush":"2026-12-10 06:25:20","last_rand":"(error)"`},
+		{"corner: the largest age, 4294967295 ms, goes back 49 days 17 h", 0xffffffff, 1,
+			`"last_flush":"2026-10-21 13:22:33","last_rand":"2026-12-10 06:25:20"`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			ti := xtcpnl.NeighTblInfo{Family: unix.AF_INET, Name: "arp_cache", HasName: true, HasConfig: true,
+				Config: xtcpnl.NdtConfig{LastFlush: tc.flush, LastRand: tc.rand}}
+			b, err := json.Marshal(render.NeighTblViewOf(ti, &LLTab{}, true, now))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(b), tc.expected) {
+				t.Errorf("got %s, want it to contain %s", b, tc.expected)
 			}
 		})
 	}

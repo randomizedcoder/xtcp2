@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
+	"github.com/randomizedcoder/xtcp2/pkg/cint"
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
@@ -189,6 +190,18 @@ func genlNameToIndex(c *runCtx, name string) (int32, error) {
 	return newLinkNameResolverRemember(svc, func(l xtcpnl.LinkInfo) {
 		c.lltab.Fill([]xtcpnl.LinkInfo{l})
 	})(name)
+}
+
+// llNameToIndex is genlNameToIndex with a replay's miss read as the
+// kernel's answer: the dump fallback not holding the name stands in for
+// ll_link_get's ENODEV, after which ll_name_to_index tries the "ifN"
+// spelling (lib/ll_map.c ll_idx_a2n) and otherwise answers 0.
+func llNameToIndex(c *runCtx, name string) (int32, error) {
+	idx, err := genlNameToIndex(c, name)
+	if service.IsLinkNotFound(err) {
+		return cint.Int(llIdxA2N(name)), nil
+	}
+	return idx, err
 }
 
 // genlIndexToName is ll_index_to_name: the cache, then ll_link_get by

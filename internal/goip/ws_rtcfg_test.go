@@ -13,8 +13,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
+	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
 )
 
@@ -80,6 +82,26 @@ func wsRtcfgMainPortid(t *testing.T, pcap string) uint32 {
 	return low
 }
 
+// wsRtcfgCaptureNow is the capture's first record's second, in UTC, the
+// capture VM's zone: the instant ip's gettimeofday read for ntable -s's
+// last_flush and last_rand (ntable_strtime_delta), which the replay's
+// GOIP_NOW stands in for.
+func wsRtcfgCaptureNow(t *testing.T, pcap string) string {
+	t.Helper()
+	b, err := os.ReadFile(pcap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, recs, err := xtcpnl.ParsePcap(b)
+	if err != nil {
+		t.Fatalf("%s: %v", pcap, err)
+	}
+	if len(recs) == 0 {
+		return ""
+	}
+	return time.Unix(int64(recs[0].Header.TsSec), 0).UTC().Format(time.RFC3339)
+}
+
 // wsRtcfgReplay runs cmd (ip's command line) through Run over pcap.
 func wsRtcfgReplay(t *testing.T, pcap, cmd string) wsRtcfgRun {
 	t.Helper()
@@ -93,6 +115,7 @@ func wsRtcfgReplay(t *testing.T, pcap, cmd string) wsRtcfgRun {
 		portid = wsRtcfgMainPortid(t, pcap)
 	}
 	t.Setenv("GOIP_REPLAY_PORTID", fmt.Sprint(portid))
+	t.Setenv("GOIP_NOW", wsRtcfgCaptureNow(t, pcap))
 	t.Setenv(writeOutEnvCst, out)
 	var stdout, stderr bytes.Buffer
 	r := wsRtcfgRun{rc: Run(strings.Fields(cmd)[1:], &stdout, &stderr)}
