@@ -26,6 +26,9 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W4 | l2tp (33), fouwrite (26), ilaobj (22) | 124 / 11 / 0 | [iproute2-l2tp.md](upstream/iproute2-l2tp.md): L2-1-L2-3 confirmed, L2-7 lead. [iproute2-ila-seg6-ioam6.md](upstream/iproute2-ila-seg6-ioam6.md): IL1-IL3. [iproute2-ipfou-print-path.md](upstream/iproute2-ipfou-print-path.md): FO6 confirmed, FO4 lead. Kernel: [IL4](upstream/kernel-ila-add-requires-nothing.md), [L2-6](upstream/kernel-l2tp-duplicate-session-in-tunnel.md) |
 | W5 | xfrmobj (61) | 87 / 7 / 0 | [iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md): X23, X24, X26, X27, X29 confirmed; X25 lead; X28 dropped |
 | W6 | sr (23), ioam (25) | 58 / 8 / 11 | [iproute2-ila-seg6-ioam6.md](upstream/iproute2-ila-seg6-ioam6.md): SR1-SR3, IO1, IO2 confirmed |
+| W7 | tcpm (22), mptcpwrite (24) | 60 / 10 / 0 | [iproute2-tcp-metrics.md](upstream/iproute2-tcp-metrics.md): TM1, TM4 confirmed; TM2, TM3 leads. [iproute2-mptcp-show-paths.md](upstream/iproute2-mptcp-show-paths.md): MP8, MP9 confirmed |
+| W8 | tunnel, tuntap | | `TestGoipTunnel6Unit` added; the goipparity matrix rows and their live gate are pending |
+| W9 | regenerate the parity table | | pending: after the waves merge, `nix run .#goip-coverage` |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
