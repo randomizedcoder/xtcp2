@@ -23,36 +23,43 @@ func withNetnsThreadBudget(t *testing.T, maxThreads int) {
 	t.Cleanup(func() { netnsThreadBudget.Store(prev) })
 }
 
-func newThreadBudgetXTCP(t *testing.T, maxNetns uint32, ioUring bool) *XTCP {
+func newThreadBudgetXTCP(t *testing.T, maxNetns uint32, eventsAndLocality bool) *XTCP {
 	t.Helper()
 	x := newRunFixture(t)
-	x.config = &xtcp_config.XtcpConfig{Netlinkers: 0, MaxNetns: maxNetns, IoUring: ioUring}
+	x.config = &xtcp_config.XtcpConfig{
+		Netlinkers: 0, MaxNetns: maxNetns,
+		EventsEnable: eventsAndLocality, LocalityEventsEnable: eventsAndLocality,
+	}
 	return x
 }
 
 // TestNetnsThreadCap_derivation: the namespace count the thread budget can
-// hold — (threads − 500 headroom) / per-namespace (2, or 3 with -ioUring),
-// never below 1, and the Go default (10,000) when no ceiling was recorded.
+// hold — (threads − 500 headroom) / per-namespace (2, or 3 with
+// -eventsEnable + -localityEvents — the second in-namespace events
+// listener), never below 1, and the Go default (10,000) when no ceiling was
+// recorded. -ioUring does NOT change the count: the ring goroutine replaces
+// the syscall receiver (init_netlinkers.go's key dispatch).
 func TestNetnsThreadCap_derivation(t *testing.T) {
 	tests := []struct {
-		description string
-		maxThreads  int // 0 = unset → Go default
-		ioUring     bool
-		expected    int
+		description       string
+		maxThreads        int  // 0 = unset → Go default
+		eventsAndLocality bool // -eventsEnable + -localityEvents: the third in-ns thread
+		expected          int
 	}{
-		{"the defaults: 2000 threads, syscall receiver → 750 namespaces", 2000, false, 750},
-		{"the defaults with -ioUring → 500 namespaces", 2000, true, 500},
-		{"unset budget → the Go default 10,000 → 4750 namespaces", 0, false, 4750},
-		{"unset budget with -ioUring → 3166 namespaces", 0, true, 3166},
-		{"a tight budget: 600 threads → 50 namespaces", 600, false, 50},
+		{"the defaults: 2000 threads, 2 Ms per namespace → 750", 2000, false, 750},
+		{"the both-on composition: 3 Ms per namespace → 500 (PR #417 review P2 — 750 was itself a fatal at the floor)", 2000, true, 500},
+		{"unset budget → the Go default 10,000 → 4750", 0, false, 4750},
+		{"unset budget, both-on → 3166", 0, true, 3166},
+		{"a tight budget: 600 threads → 50", 600, false, 50},
+		{"a tight budget, both-on: 600 threads → 33", 600, true, 33},
 		{"below the headroom: 300 threads → still 1 (the floor never 0)", 300, false, 1},
 		{"absurd: 2 threads → 1", 2, false, 1},
-		{"a raised ceiling: 8192 threads → 3846 namespaces", 8192, false, 3846},
+		{"a raised ceiling: 8192 threads → 3846", 8192, false, 3846},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			withNetnsThreadBudget(t, tc.maxThreads)
-			x := newThreadBudgetXTCP(t, 4096, tc.ioUring)
+			x := newThreadBudgetXTCP(t, 4096, tc.eventsAndLocality)
 			if cap, _, _ := x.netnsThreadCap(); cap != tc.expected {
 				t.Fatalf("netnsThreadCap() = %d, want %d", cap, tc.expected)
 			}

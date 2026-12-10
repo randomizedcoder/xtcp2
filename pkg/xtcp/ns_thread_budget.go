@@ -13,9 +13,12 @@ import (
 //
 //   - netNamespaceInstance's LockOSThread'd M, which stays in the namespace
 //     for listenNamespace (the thread cannot serve anyone else), and
-//   - the socket receiver's Recvfrom: a raw syscall.Socket fd is not in the
-//     netpoller, so the blocked syscall pins an M for its duration (with
-//     -ioUring the ring goroutine's LockOSThread adds a third).
+//   - the socket netlinker's M: the syscall receiver's Recvfrom (a raw
+//     syscall.Socket fd is not in the netpoller, so the blocked syscall
+//     pins an M for its duration; with -ioUring the ring goroutine's
+//     LockOSThread takes that same slot — the variants replace each
+//     other). A third in-namespace thread per namespace exists in the
+//     both-on composition (-localityEvents + -eventsEnable), below.
 //
 // The decode pools are channel-blocked and share Ms — they cost none.
 //
@@ -49,12 +52,23 @@ const goDefaultMaxThreads = 10000
 // baseline with margin.
 const netnsThreadHeadroomCst = 500
 
-// The OS threads one admitted namespace pins for its lifetime (see the
-// file comment): the locked instance M + the Recvfrom-blocked receiver,
-// plus the io_uring ring goroutine's M with -ioUring.
+// The OS threads one admitted namespace pins for its lifetime:
+//   - netnsThreadsPerNs: the locked instance M + the netlinker's M. The
+//     netlinker M is the syscall receiver's blocking Recvfrom OR the
+//     io_uring ring goroutine's LockOSThread — the two variants REPLACE
+//     each other (init_netlinkers.go's key dispatch), so -ioUring does
+//     not change the count.
+//   - netnsThreadsPerNsEvents: the both-on composition adds a THIRD
+//     in-namespace thread per namespace — with -localityEvents AND
+//     -eventsEnable the locality fold holds the instance's thread and the
+//     export gets its own in-namespace listener (listenEventsExportThread,
+//     events_export.go — netNamespaceInstance dups the ns fd for it).
+//     PR #417 review P2: at 3 Ms each, a 750-namespace floor against the
+//     2000-thread ceiling was itself a fatal — the floor must derive from
+//     the fleet's real shape, not the default's.
 const (
-	netnsThreadsPerNs        = 2
-	netnsThreadsPerNsIoUring = 3
+	netnsThreadsPerNs       = 2
+	netnsThreadsPerNsEvents = 3
 )
 
 // netnsThreadBudget holds the daemon's effective debug.SetMaxThreads value
@@ -86,8 +100,15 @@ func (x *XTCP) netnsThreadCap() (cap, threads, per int) {
 		threads = goDefaultMaxThreads
 	}
 	per = netnsThreadsPerNs
-	if x.config.GetIoUring() {
-		per = netnsThreadsPerNsIoUring
+	// The config-level view (conservative): the events export's second
+	// in-namespace listener exists when -eventsEnable and -localityEvents
+	// are both on. eventsExportOn/localityEventsOn read struct fields the
+	// init path fills in later, and this budget runs from the first
+	// reconcile — the config is available, the fields may not be. The
+	// converse (locality-events configured but the locality enricher never
+	// installed) over-counts by one, the safe direction.
+	if x.config.GetEventsEnable() && x.config.GetLocalityEventsEnable() {
+		per = netnsThreadsPerNsEvents
 	}
 	cap = (threads - netnsThreadHeadroomCst) / per
 	if cap < 1 {
