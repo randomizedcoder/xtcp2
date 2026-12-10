@@ -61,6 +61,9 @@ The bond series' artifacts, all against `e11870d5`:
 | [second-opinion-review-2026-10-10.txt](second-opinion-review-2026-10-10.txt) | The review before sending |
 | [test-results-2026-10-10.txt](test-results-2026-10-10.txt) | x86_64 and qemu-s390x results |
 | [alternative-two-postings](alternative-two-postings) | The fix-alone-then-tests layout, kept as the fallback |
+| [iproute2-rtnl-config-objects.md](iproute2-rtnl-config-objects.md) | addrlabel, ntable, netconf and token: del ignores the label it requires, IPv4 prefixes reach the kernel, unknown and repeated words accepted, `-j` with a dev prints text, a second token dev dropped — RA, RT, RN, RK | 7.2.0, ≤ HEAD | no | the W1 workbench rows (addrlabel, ntable, netconf, token) | not yet; recorded only |
+| [iproute2-netns-nsid.md](iproute2-netns-nsid.md) | `netns list-id nsid -1` names `(null)`, `set` with a missing pid fails silently, JSON drops an unassigned current-nsid — RS | 7.2.0, ≤ HEAD | no | the W1 nsid rows | not yet; recorded only |
+| [kernel-neigh-queue-len-unbounded.md](kernel-neigh-queue-len-unbounded.md) | RTM_SETNEIGHTBL takes any NDTPA_QUEUE_LEN and the byte limit wraps (RT5) | kernel 7.3.1 observed; 7.4-rc4 checked | no | `ntable/chg-queue-max` | not yet; recorded only |
 
 ## When a note is owed
 

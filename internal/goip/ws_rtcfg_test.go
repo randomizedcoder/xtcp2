@@ -222,7 +222,8 @@ func TestWsRtcfgOutcome(t *testing.T) {
 func TestWsRtcfgGoip(t *testing.T) {
 	useLLMap720(t)
 	useQlen720(t)
-	var head, report []string
+	head := make([]string, 0, len(wsRtcfgSpaces))
+	var report []string
 	for _, sp := range wsRtcfgSpaces {
 		dirSp := filepath.Join(wsCorpusDir731, sp)
 		ents, err := os.ReadDir(dirSp)
@@ -243,7 +244,8 @@ func TestWsRtcfgGoip(t *testing.T) {
 				t.Fatal(err)
 			}
 			type capture struct{ name, cmd, pcap, out, err string }
-			caps := []capture{{"ip", row.Cmd, "ip.pcap", "ip.out", "ip.err"}}
+			caps := make([]capture, 0, 1+len(row.Readback))
+			caps = append(caps, capture{"ip", row.Cmd, "ip.pcap", "ip.out", "ip.err"})
 			for _, rb := range row.Readback {
 				caps = append(caps, capture{rb.Name, rb.Cmd, "netlink_route_" + rb.Name + ".pcap", rb.Name + ".out", rb.Name + ".err"})
 			}
@@ -277,7 +279,9 @@ func TestWsRtcfgGoip(t *testing.T) {
 		}
 		head = append(head, fmt.Sprintf("# %s: %d same, %d differ, %d not replayed", sp, same, differ, skipped))
 	}
-	got := strings.Join(append(head, report...), "\n") + "\n"
+	lines := make([]string, 0, len(head)+len(report))
+	lines = append(append(lines, head...), report...)
+	got := strings.Join(lines, "\n") + "\n"
 	if *updateWsRtcfg {
 		if err := os.WriteFile(wsRtcfgGolden, []byte(got), 0o600); err != nil {
 			t.Fatal(err)

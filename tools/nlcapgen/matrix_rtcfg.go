@@ -7,7 +7,7 @@ package main
 // few, and each row says what it pins, so a generated space would add rows
 // without adding cases. Every row runs in its own fresh namespace, so each
 // starts from the kernel's defaults (addrlabel's ten-entry table, the
-// neighbour tables' default parameters).
+// neighbor tables' default parameters).
 //
 // The leads each row settles are in docs/netlink/upstream/
 // iproute2-rtnl-config-objects.md (RA, RT, RN, RK), iproute2-netns-nsid.md
@@ -265,7 +265,7 @@ func tokenFamily() []row {
 		r("set-down", "positive: set on a device that is down", "ip token set ::2 dev v1",
 			[]string{"ip link set v1 down"}, rtcfgOK, list),
 		// negative
-		r("err-set-dummy", "negative: a dummy does no neighbour discovery", "ip token set ::1 dev d0",
+		r("err-set-dummy", "negative: a dummy does no neighbor discovery", "ip token set ::1 dev d0",
 			[]string{rtcfgDummy}, rtcfgKern(2, "EINVAL")),
 		r("err-set-lo", "negative: lo is refused", "ip token set ::1 dev lo", nil, rtcfgKern(2, "EINVAL")),
 		r("err-set-nodev", "negative: set with no dev", "ip token set ::1", nil, rtcfgAckFail(1)),

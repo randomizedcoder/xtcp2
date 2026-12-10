@@ -470,7 +470,7 @@ func (s *ReplaySource) doneErr(request []byte) error {
 		if s.portid != 0 && m.Hdr.Pid != s.portid {
 			continue
 		}
-		if m.Hdr.Type == unix.NLMSG_ERROR && !(hasType && refusesDump(m.Body, reqType)) {
+		if m.Hdr.Type == unix.NLMSG_ERROR && (!hasType || !refusesDump(m.Body, reqType)) {
 			continue
 		}
 		if err := xtcpnl.DoneErr(m.Body); err != nil {

@@ -90,7 +90,7 @@ func parseNTableShowArgs(args []string, index func(string) (int32, error)) (ntab
 			f.name = args[i]
 			continue
 		}
-		if args[i] == "none" {
+		if args[i] == noneKeywordCst {
 			f.index = ntableNoneDevCst
 			continue
 		}

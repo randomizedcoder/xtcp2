@@ -109,8 +109,9 @@ func rtcfgCaptures(t *testing.T, dir string, row wsRow, verbs []string) []rtcfgC
 		}
 		return false
 	}
-	out := []rtcfgCapture{{filepath.Join(dir, "ip.pcap"), filepath.Join(dir, "ip.out"), row.Cmd,
-		isList(row.Cmd) && row.Result.RC != nil && *row.Result.RC == 0}}
+	out := make([]rtcfgCapture, 0, 1+len(raw.Readback))
+	out = append(out, rtcfgCapture{filepath.Join(dir, "ip.pcap"), filepath.Join(dir, "ip.out"), row.Cmd,
+		isList(row.Cmd) && row.Result.RC != nil && *row.Result.RC == 0})
 	for _, rb := range raw.Readback {
 		proto := rb.Proto
 		if proto == "" {
