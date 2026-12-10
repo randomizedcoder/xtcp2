@@ -310,6 +310,24 @@ func (s *Service) LinkShowDev(name string, extMask uint32) (model.Link, error) {
 	if err != nil {
 		return model.Link{}, fmt.Errorf("goip: build link get request: %w", err)
 	}
+	if _, ok := s.src.(TalkSource); !ok {
+		// The dump fallback's last match: a capture of `ip link show NAME`
+		// holds two replies for the one link, ll_link_get's first (under
+		// 7.2's name-only mask, the name and index alone, lib/ll_map.c)
+		// and then iplink_get's, this get's, the one ip renders
+		// (ip/iplink.c:1193-1211).
+		links, err := s.Links(req.ExtMaskShow)
+		if err != nil {
+			return model.Link{}, err
+		}
+		match := matchName(name)
+		for i := len(links) - 1; i >= 0; i-- {
+			if match(links[i]) {
+				return links[i], nil
+			}
+		}
+		return model.Link{}, &linkNotFoundError{selector: fmt.Sprintf("%q", name)}
+	}
 	return s.linkFromGet(r, matchName(name), fmt.Sprintf("%q", name))
 }
 
