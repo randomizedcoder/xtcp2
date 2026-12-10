@@ -19,7 +19,7 @@ func TestW4Families(t *testing.T) {
 		for _, r := range rows {
 			classes[strings.SplitN(r.Desc, ":", 2)[0]]++
 			byID[r.ID] = r
-			if r.Proto != "generic" || len(r.Modules) == 0 {
+			if (r.Proto != "generic" && r.Proto != "generic+route") || len(r.Modules) == 0 {
 				t.Errorf("%s: proto %q modules %v", r.ID, r.Proto, r.Modules)
 			}
 		}

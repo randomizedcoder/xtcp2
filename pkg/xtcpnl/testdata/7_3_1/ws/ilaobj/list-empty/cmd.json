@@ -23,7 +23,7 @@
  "pre": [
   "ip link add d0 type dummy && ip link set d0 up"
  ],
- "proto": "generic",
+ "proto": "generic+route",
  "result": {
   "pre": [
    {

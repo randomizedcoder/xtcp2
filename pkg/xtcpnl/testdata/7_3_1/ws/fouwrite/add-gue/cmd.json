@@ -21,12 +21,12 @@
   "fou",
   "fou6"
  ],
- "proto": "generic",
+ "proto": "generic+route",
  "readback": [
   {
    "cmd": "ip fou show",
    "name": "show",
-   "proto": "generic"
+   "proto": "generic+route"
   }
  ],
  "result": {

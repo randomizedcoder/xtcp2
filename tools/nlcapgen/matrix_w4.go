@@ -26,6 +26,18 @@ func genlRow(fam string, modules []string, id, desc, cmd string, pre []string, e
 	return r
 }
 
+// genlRouteRow is a genlRow that also captures NETLINK_ROUTE, row and
+// readbacks: ip resolves a device (ila's and fou's dev, ila list's device
+// column) with an rtnetlink lookup, which goip's replay must find.
+func genlRouteRow(fam string, modules []string, id, desc, cmd string, pre []string, exp expect, rb ...readback) row {
+	r := genlRow(fam, modules, id, desc, cmd, pre, exp, rb...)
+	r.Proto = "generic+route"
+	for i := range r.Readback {
+		r.Readback[i].Proto = "generic+route"
+	}
+	return r
+}
+
 func l2tpFamily() []row {
 	ok := expect{RC: intp(0), RefusedBy: refNone}
 	mods := []string{"l2tp_core", "l2tp_netlink", "l2tp_eth", "l2tp_ip", "l2tp_ip6"}
@@ -102,7 +114,7 @@ func fouwriteFamily() []row {
 	mods := []string{"fou", "fou6"}
 	show := readback{Name: "show", Cmd: "ip fou show", Proto: "generic"}
 	r := func(id, desc, cmd string, pre []string, exp expect, rb ...readback) row {
-		return genlRow("fouwrite", mods, id, desc, cmd, pre, exp, rb...)
+		return genlRouteRow("fouwrite", mods, id, desc, cmd, pre, exp, rb...)
 	}
 	addr := []string{"ip link add d0 type dummy && ip link set d0 up && ip addr add 10.1.1.1/24 dev d0 && ip addr add 2001:db8::1/64 dev d0 nodad"}
 	return []row{
@@ -155,7 +167,7 @@ func ilaobjFamily() []row {
 	dev := []string{"ip link add d0 type dummy && ip link set d0 up"}
 	add := "ip ila add loc_match 2001:db8:1:2 loc 2001:db8:3:4 dev d0"
 	r := func(id, desc, cmd string, pre []string, exp expect, rb ...readback) row {
-		return genlRow("ilaobj", mods, id, desc, cmd, append(append([]string(nil), dev...), pre...), exp, rb...)
+		return genlRouteRow("ilaobj", mods, id, desc, cmd, append(append([]string(nil), dev...), pre...), exp, rb...)
 	}
 	return []row{
 		// positive

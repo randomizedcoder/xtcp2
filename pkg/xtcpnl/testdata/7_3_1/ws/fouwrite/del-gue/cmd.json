@@ -24,12 +24,12 @@
  "pre": [
   "ip fou add port 5557 gue"
  ],
- "proto": "generic",
+ "proto": "generic+route",
  "readback": [
   {
    "cmd": "ip fou show",
    "name": "show",
-   "proto": "generic"
+   "proto": "generic+route"
   }
  ],
  "result": {

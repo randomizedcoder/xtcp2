@@ -111,8 +111,8 @@ func wsObjReplay(t *testing.T, pcap, cmd string, portid uint32) wsObjRun {
 	return r
 }
 
-// wsObjIPGenlWrites is ip's generic netlink writes in a capture: requests
-// that are neither dumps nor to the controller, seq and pid zeroed, and
+// wsObjIPGenlWrites is ip's generic netlink writes in a capture: acked
+// requests that are neither dumps nor to the controller, seq and pid zeroed, and
 // whether the kernel refused one.
 func wsObjIPGenlWrites(t *testing.T, pcap string) (writes [][]byte, refused bool) {
 	t.Helper()
@@ -122,7 +122,9 @@ func wsObjIPGenlWrites(t *testing.T, pcap string) (writes [][]byte, refused bool
 	}
 	seqs := map[uint32]bool{}
 	for _, m := range capt.Requests() {
-		if m.Hdr.Type == unix.GENL_ID_CTRL || m.Hdr.Flags&unix.NLM_F_DUMP == unix.NLM_F_DUMP {
+		// A write asks for an ack (rtnl_talk with no answer); a get
+		// (`ip sr tunsrc show`) does not, and a dump is a dump.
+		if m.Hdr.Type == unix.GENL_ID_CTRL || m.Hdr.Flags&unix.NLM_F_DUMP == unix.NLM_F_DUMP || m.Hdr.Flags&unix.NLM_F_ACK == 0 {
 			continue
 		}
 		writes = append(writes, canonMsg(m))

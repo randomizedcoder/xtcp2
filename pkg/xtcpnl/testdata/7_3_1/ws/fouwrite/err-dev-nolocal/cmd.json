@@ -25,7 +25,7 @@
  "pre": [
   "ip link add d0 type dummy && ip link set d0 up && ip addr add 10.1.1.1/24 dev d0 && ip addr add 2001:db8::1/64 dev d0 nodad"
  ],
- "proto": "generic",
+ "proto": "generic+route",
  "result": {
   "pre": [
    {

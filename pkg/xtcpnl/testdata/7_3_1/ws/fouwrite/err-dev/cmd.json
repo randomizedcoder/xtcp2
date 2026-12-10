@@ -20,7 +20,7 @@
   "fou",
   "fou6"
  ],
- "proto": "generic",
+ "proto": "generic+route",
  "result": {
   "rc": 1,
   "status": "OK"
