@@ -1,4 +1,4 @@
-# sr: 16 same, 9 differ, 11 not replayed
+# sr: 20 same, 5 differ, 11 not replayed
 # ioam: 38 same, 3 differ, 0 not replayed
 sr/err-alg/ip shell | ip sr hmac set 5 md5 < /tmp/nlcap-sr-err-alg.txt
 sr/err-delete-missing/ip shell | ip sr hmac set 9 sha1 < /tmp/nlcap-sr-err-delete-missing.txt
@@ -16,10 +16,6 @@ sr/secret-300/ip shell | ip sr hmac set 4 sha1 < /tmp/nlcap-sr-secret-300.txt
 sr/secret-63/ip shell | ip sr hmac set 3 sha1 < /tmp/nlcap-sr-secret-63.txt
 sr/secret-64/ip shell | ip sr hmac set 3 sha256 < /tmp/nlcap-sr-secret-64.txt
 sr/secret-64/show stderr | ip sr hmac show
-sr/tunsrc-junk/tunsrc writes 0/1 | ip sr tunsrc show
-sr/tunsrc-set/tunsrc writes 0/1 | ip sr tunsrc show
-sr/tunsrc-show/ip writes 0/1 | ip sr tunsrc show
-sr/tunsrc-show-json/ip writes 0/1 | ip -j sr tunsrc show
 ioam/err-ns-id/ip stderr | ip ioam namespace add 65536
 ioam/err-verb/ip stderr | ip ioam frob
 ioam/help/ip stderr | ip ioam help
