@@ -23,12 +23,12 @@ ntable/err-show-word/ip stderr | ip ntable show foo
 netconf/err-dev/ip stderr | ip netconf show dev nosuch
 netconf/err-dev-all/ip stderr | ip -6 netconf show dev all
 netconf/err-dev-default/ip stderr | ip -6 netconf show dev default
-token/err-get-dev/ip rc 1/255, stderr | ip token get dev nosuch
-token/err-set-dev/ip rc 1/255, stderr | ip token set ::1 dev nosuch
+token/err-get-dev/ip stderr | ip token get dev nosuch
+token/err-set-dev/ip stderr | ip token set ::1 dev nosuch
 token/err-set-nodev/ip stderr | ip token set ::1
 token/err-set-none/ip stderr | ip token set
 token/err-set-word/ip stderr | ip token set foo dev v0
-token/err-verb/ip rc 1/255, stderr | ip token frob
+token/err-verb/ip stderr | ip token frob
 nsid/err-list-nsid/ip rc 0/2, stdout adds words, stderr | ip netns list-id nsid 99
 nsid/err-list-nsid-neg/ip rc 1/255, stderr | ip netns list-id nsid -1
 nsid/err-list-target/ip stderr | ip netns list-id target-nsid 99

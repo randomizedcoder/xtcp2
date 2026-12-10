@@ -2,6 +2,7 @@ package goip
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
@@ -30,6 +31,24 @@ const (
 	iftokDevInvalidCst = "dev is invalid"
 )
 
+// ErrTokenUsage is a refusal iptoken.c ends with exit(-1), 255: usage()
+// (`help`, also as a word in set's loop), an unknown command, and
+// lib/utils.c's invarg and NEXT_ARG's incomplete_command on `dev`.
+var ErrTokenUsage = errors.New("token")
+
+// iftokUsageCst is usage()'s text (ip/iptoken.c:36).
+const iftokUsageCst = "Usage: ip token [ list | set | del | get ] [ TOKEN ] [ dev DEV ]"
+
+// tokenUsage marks err as one of ErrTokenUsage's refusals.
+func tokenUsage(err error) error {
+	return fmt.Errorf("%w: %w", ErrTokenUsage, err)
+}
+
+// tokenHelpErr is usage().
+func tokenHelpErr() error {
+	return fmt.Errorf("%w: %s", ErrTokenUsage, iftokUsageCst)
+}
+
 // tokenListVerbs are do_iptoken's listing verbs, matched with matches() in
 // its order, ahead of set, so `s` is show.
 var tokenListVerbs = []string{listVerbCst, lstVerbCst, showVerbCst}
@@ -53,9 +72,9 @@ func runToken(c *runCtx, args []string) error {
 	case matchesPrefix(v, iftokGetVerbCst):
 		return tokenList(c, svc, args[1:])
 	case matchesPrefix(v, iftokHelpCst):
-		return fmt.Errorf("token help: %w", ErrNotImplemented)
+		return tokenHelpErr()
 	default:
-		return fmt.Errorf("%w: Command %q is unknown, try \"ip token help\"", ErrInvalidArgument, v)
+		return fmt.Errorf("%w: Command %q is unknown, try \"ip token help\"", ErrTokenUsage, v)
 	}
 }
 
@@ -74,11 +93,11 @@ func tokenInitMap(c *runCtx, svc *service.Service) error {
 }
 
 // tokenDev is ll_name_to_index on a `dev` value, from the cache alone; a
-// miss is invarg's "dev is invalid".
+// miss is invarg's "dev is invalid", exit(-1) (ip/iptoken.c:98-99, :144-145).
 func tokenDev(c *runCtx, name string) (int32, error) {
 	idx := c.lltab.NameToIndex(name)
 	if idx == 0 {
-		return 0, invargErr(iftokDevInvalidCst, name)
+		return 0, tokenUsage(invargErr(iftokDevInvalidCst, name))
 	}
 	return idx, nil
 }
@@ -95,7 +114,7 @@ func tokenList(c *runCtx, svc *service.Service, args []string) error {
 		}
 		var err error
 		if i, err = nextArg(args, i); err != nil {
-			return err
+			return tokenUsage(err)
 		}
 		if ifindex, err = tokenDev(c, args[i]); err != nil {
 			return err

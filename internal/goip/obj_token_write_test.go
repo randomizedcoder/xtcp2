@@ -4,8 +4,10 @@ package goip
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -55,8 +57,8 @@ func TestTokenSet(t *testing.T) {
 		{description: "negative: a v4 token", args: "set 1.2.3.4 dev d0", expected: result{err: ErrInvalidArgument}},
 		{description: "negative: a length past 128", args: "set ::1/129 dev d0", expected: result{err: ErrInvalidArgument}},
 		{description: "negative: `h` after the token is still help", args: "set ::1 dev d0 h",
-			expected: result{err: ErrNotImplemented}},
-		{description: "negative: help on delete too", args: "del help", expected: result{err: ErrNotImplemented}},
+			expected: result{err: ErrTokenUsage}},
+		{description: "negative: help on delete too", args: "del help", expected: result{err: ErrTokenUsage}},
 		{description: "negative: no GOIP_WRITE_OUT", noHook: true, args: "set ::1 dev d0",
 			expected: result{err: ErrWriteNotApplied}},
 	}
@@ -131,6 +133,55 @@ func TestTokenSetMatchesIp(t *testing.T) {
 			}
 			if writes[0].Hdr.Flags != tc.expected {
 				t.Errorf("flags %#x, want %#x", writes[0].Hdr.Flags, tc.expected)
+			}
+		})
+	}
+}
+
+// TestTokenArgs is do_iptoken's and iptoken_set's argument handling as an
+// exit code (ip/iptoken.c:120-160, 191-216): words after the token are
+// skipped, a second dev is dropped unresolved and the first one sent, and
+// usage, an unknown verb, invarg and NEXT_ARG's incomplete command all
+// exit(-1), 255. The ifindex is the written ifinfomsg's, or "-".
+//
+// go test -tags goip_write ./internal/goip/ -run TestTokenArgs
+func TestTokenArgs(t *testing.T) {
+	tests := []struct {
+		description string
+		args        string
+		expected    string // "rc N ifindex M"
+	}{
+		{"positive: set on d0", "set ::1 dev d0", "rc 0 ifindex 3"},
+		{"corner: a trailing word is skipped, as ip skips it, rc 0", "set ::1 dev d0 junk", "rc 0 ifindex 3"},
+		{"corner: a second dev is dropped unresolved, the first sent", "set ::1 dev d0 dev nope", "rc 0 ifindex 3"},
+		{"boundary: the token is required, return -1, exit 1", "set dev d0", "rc 1 ifindex -"},
+		{"boundary: dev is required, exit 1", "set ::1", "rc 1 ifindex -"},
+		{"negative: an unknown verb, exit(-1)", "frob", "rc 255 ifindex -"},
+		{"negative: help, exit(-1)", "help", "rc 255 ifindex -"},
+		{"negative: help inside set's loop, exit(-1)", "set ::1 help", "rc 255 ifindex -"},
+		{"negative: set's dev of no device is invarg, exit(-1)", "set ::1 dev nope", "rc 255 ifindex -"},
+		{"negative: get's dev of no device is invarg, exit(-1)", "get dev nope", "rc 255 ifindex -"},
+		{"corner: a trailing dev is incomplete, exit(-1)", "set ::1 dev", "rc 255 ifindex -"},
+		{"corner: get's trailing dev is incomplete too", "get dev", "rc 255 ifindex -"},
+		{"negative: a word that is no prefix is get_prefix's exit(1)", "set foo dev d0", "rc 1 ifindex -"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "write.bin")
+			t.Setenv(writeOutEnvCst, out)
+			_, _, err := runTokenCtx(&tokenFake{}, false, tc.args)
+			rc, ifindex := ExitOK, "-"
+			if err != nil {
+				rc = exitCodeOf(err)
+			} else {
+				writes := restoreWrites(t, out)
+				if len(writes) != 1 || len(writes[0].Body) < 8 {
+					t.Fatalf("wrote %+v, want one RTM_SETLINK", writes)
+				}
+				ifindex = fmt.Sprint(binary.LittleEndian.Uint32(writes[0].Body[4:8]))
+			}
+			if got := fmt.Sprintf("rc %d ifindex %s", rc, ifindex); got != tc.expected {
+				t.Errorf("got %q, want %q (err %v)", got, tc.expected, err)
 			}
 		})
 	}

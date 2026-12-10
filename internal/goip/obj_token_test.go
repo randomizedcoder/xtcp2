@@ -182,9 +182,9 @@ func TestTokenList(t *testing.T) {
 		{description: "negative: the AF_INET6 dump fails", src: &tokenFake{failTokens: true}, args: "show",
 			expected: result{sent: "0,10", err: ErrDumpTerminated}},
 		{description: "negative: help, after the link dump", src: &tokenFake{}, args: "help",
-			expected: result{sent: "0", err: ErrNotImplemented}},
+			expected: result{sent: "0", err: ErrTokenUsage}},
 		{description: "negative: an unknown verb, after the link dump", src: &tokenFake{}, args: "foo",
-			expected: result{sent: "0", err: ErrInvalidArgument}},
+			expected: result{sent: "0", err: ErrTokenUsage}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
