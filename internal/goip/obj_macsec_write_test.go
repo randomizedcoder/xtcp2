@@ -95,7 +95,7 @@ func TestMacsecWrite(t *testing.T) {
 			if ipErr := strings.TrimSpace(wsReadOptional(filepath.Join(dir, "ip.err"))); !strings.Contains(r.stderr, ipErr) {
 				t.Errorf("stderr %q lacks ip's %q", r.stderr, ipErr)
 			}
-			want, _ := wsObjIPWrites(t, pcap, map[uint16]bool{unix.RTM_NEWLINK: true})
+			want, _ := wsObjIPWrites(t, pcap, map[uint16]bool{unix.RTM_NEWLINK: true}, 0)
 			g, _ := wsObjIPGenlWrites(t, pcap)
 			want = append(want, g...)
 			if !slices.EqualFunc(r.writes, want, bytes.Equal) {

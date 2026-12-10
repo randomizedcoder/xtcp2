@@ -61,7 +61,7 @@ func TestRunMruleWrites(t *testing.T) {
 			cmd := wsMruleCmd(t, dir)
 			pcap := filepath.Join(dir, "ip.pcap")
 			r := wsObjReplay(t, pcap, cmd, 0)
-			ipWrites, _ := wsObjIPWrites(t, pcap, map[uint16]bool{unix.RTM_NEWRULE: true, unix.RTM_DELRULE: true})
+			ipWrites, _ := wsObjIPWrites(t, pcap, map[uint16]bool{unix.RTM_NEWRULE: true, unix.RTM_DELRULE: true}, 0)
 			ipRC, err := strconv.Atoi(strings.TrimSpace(mustReadFile(t, filepath.Join(dir, "ip.rc"))))
 			if err != nil {
 				t.Fatal(err)

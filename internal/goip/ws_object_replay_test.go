@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
 	"golang.org/x/sys/unix"
@@ -44,6 +45,9 @@ type wsObjSpace struct {
 	// routeFromReadbacks answers the route side of a capture that holds
 	// none from the row's route readbacks (wsObjRouteFill).
 	routeFromReadbacks bool
+	// proto is the protocol the space's writes and captures use; 0 is
+	// NETLINK_ROUTE.
+	proto uint16
 }
 
 // wsObjRun is one capture replayed through goip.
@@ -80,6 +84,34 @@ func wsObjMainPortid(t *testing.T, pcap string) uint32 {
 	return low
 }
 
+// wsObjArgv splits a row's command as the guest's shell did: on spaces,
+// with double quotes removed (the rows quote only words without spaces,
+// such as "cbc(aes)").
+func wsObjArgv(cmd string) []string {
+	f := strings.Fields(cmd)
+	for i := range f {
+		f[i] = strings.ReplaceAll(f[i], `"`, "")
+	}
+	return f
+}
+
+// wsObjPcapTime is the first record's time in a capture, RFC3339 in UTC,
+// for GOIP_NOW: ip printed wall-clock times (an SA's add time, ntable's
+// last_flush) against the guest's clock, which is UTC.
+func wsObjPcapTime(t *testing.T, pcap string) (string, bool) {
+	t.Helper()
+	b, err := os.ReadFile(pcap)
+	if err != nil || len(b) < 24+16 {
+		return "", false
+	}
+	var order binary.ByteOrder = binary.LittleEndian
+	if binary.BigEndian.Uint32(b) == 0xa1b2c3d4 {
+		order = binary.BigEndian
+	}
+	sec := int64(order.Uint32(b[24:]))
+	return time.Unix(sec, 0).UTC().Format(time.RFC3339), true
+}
+
 // wsObjReplay runs cmd (ip's command line) through Run over pcap.
 func wsObjReplay(t *testing.T, pcap, cmd string, portid uint32) wsObjRun {
 	t.Helper()
@@ -88,10 +120,16 @@ func wsObjReplay(t *testing.T, pcap, cmd string, portid uint32) wsObjRun {
 	t.Setenv("GOIP_REPLAY_PORTID", fmt.Sprint(portid))
 	t.Setenv(writeOutEnvCst, out)
 	var stdout, stderr bytes.Buffer
-	r := wsObjRun{rc: Run(strings.Fields(cmd)[1:], &stdout, &stderr)}
+	if now, ok := wsObjPcapTime(t, pcap); ok {
+		t.Setenv("GOIP_NOW", now)
+	}
+	r := wsObjRun{rc: Run(wsObjArgv(cmd)[1:], &stdout, &stderr)}
 	r.stdout, r.stderr = stdout.String(), stderr.String()
 	if b, err := os.ReadFile(out); err == nil && len(b) > 0 {
 		msgs, err := nlparity.ParseWriteRequests(b)
+		if err != nil {
+			msgs, err = nlparity.ParseWriteRequestsProto(b, unix.NETLINK_XFRM, nil)
+		}
 		if err != nil {
 			// A generic netlink write, labeled with the family ip's
 			// capture resolved its id to.
@@ -143,9 +181,12 @@ func wsObjIPGenlWrites(t *testing.T, pcap string) (writes [][]byte, refused bool
 
 // wsObjIPWrites is ip's write requests in a capture, seq and pid zeroed,
 // and whether the kernel refused one of them.
-func wsObjIPWrites(t *testing.T, pcap string, types map[uint16]bool) (writes [][]byte, refused bool) {
+func wsObjIPWrites(t *testing.T, pcap string, types map[uint16]bool, proto uint16) (writes [][]byte, refused bool) {
 	t.Helper()
-	capt, err := nlparity.ParseRouteCaptureFile(pcap)
+	if proto == 0 {
+		proto = unix.NETLINK_ROUTE
+	}
+	capt, err := nlparity.ParseCaptureFile(pcap, proto)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,10 +440,30 @@ func wsObjCaptureOutcome(t *testing.T, sp wsObjSpace, dir, name, cmd, pcap, outN
 		portid = wsObjMainPortid(t, pcap)
 	}
 	r := wsObjReplay(t, pcap, cmd, portid)
-	ipWrites, refused := wsObjIPWrites(t, pcap, sp.writeTypes)
+	ipWrites, refused := wsObjIPWrites(t, pcap, sp.writeTypes, sp.proto)
 	if sp.genl {
 		g, gRefused := wsObjIPGenlWrites(t, pcap)
 		ipWrites, refused = append(ipWrites, g...), refused || gRefused
 	}
 	return wsObjOutcome(r, rc, mustReadFile(t, filepath.Join(dir, outName)), errText, ipWrites, refused)
+}
+
+func TestWsObjArgv(t *testing.T) {
+	tests := []struct {
+		description string
+		cmd         string
+		expected    string
+	}{
+		{"positive: plain words", "ip xfrm state list", "[ip xfrm state list]"},
+		{"positive: a quoted algorithm loses its quotes", `ip x enc "cbc(aes)" 0x01`, "[ip x enc cbc(aes) 0x01]"},
+		{"boundary: nothing", "", "[]"},
+		{"corner: runs of spaces are one separator", "ip  link   show", "[ip link show]"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			if got := fmt.Sprint(wsObjArgv(tc.cmd)); got != tc.expected {
+				t.Errorf("got %q, want %q", got, tc.expected)
+			}
+		})
+	}
 }
