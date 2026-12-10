@@ -1,6 +1,6 @@
 # addrlabel: 50 same, 12 differ, 0 not replayed
 # ntable: 36 same, 5 differ, 0 not replayed
-# netconf: 16 same, 8 differ, 0 not replayed
+# netconf: 21 same, 3 differ, 0 not replayed
 # token: 36 same, 6 differ, 0 not replayed
 # nsid: 12 same, 9 differ, 12 not replayed
 addrlabel/err-add-nolabel/ip stderr | ip addrlabel add prefix 2001:db8:1::/48
@@ -23,11 +23,6 @@ ntable/err-show-word/ip stderr | ip ntable show foo
 netconf/err-dev/ip stderr | ip netconf show dev nosuch
 netconf/err-dev-all/ip stderr | ip -6 netconf show dev all
 netconf/err-dev-default/ip stderr | ip -6 netconf show dev default
-netconf/json-dev-lo/ip stdout lacks "inet" | ip -j -4 netconf show dev lo
-netconf/junk-after-dev/ip rc 1/0, stdout lacks "inet", stderr | ip netconf show dev d0 junk
-netconf/junk-word/ip rc 1/0, stdout lacks "inet", stderr | ip netconf show foo
-netconf/mpls-input/ip rc 1/0, stdout lacks "mpls", stderr | ip -M netconf show dev d0
-netconf/show-mpls/ip rc 1/0, stdout lacks "mpls", stderr | ip -M netconf show
 token/err-get-dev/ip rc 1/255, stderr | ip token get dev nosuch
 token/err-set-dev/ip rc 1/255, stderr | ip token set ::1 dev nosuch
 token/err-set-nodev/ip stderr | ip token set ::1

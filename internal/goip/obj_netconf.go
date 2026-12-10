@@ -2,6 +2,7 @@ package goip
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/model"
@@ -11,12 +12,27 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// runNetconf is do_ipnetconf restricted to the listing path (ip/ipnetconf.c:233).
-// A bare `ip netconf` is do_show(0, NULL) (:243), so an empty verb is the listing.
+// ErrNetconfUsage is a refusal ipnetconf.c ends with exit(-1), 255:
+// usage() (`help`), an unknown command, and NEXT_ARG's incomplete_command.
+var ErrNetconfUsage = errors.New("netconf")
+
+// netconfUsageCst is usage()'s text (ip/ipnetconf.c:35).
+const netconfUsageCst = "Usage: ip netconf show [ dev STRING ]"
+
+// runNetconf is do_ipnetconf (ip/ipnetconf.c:233-249): show, lst and list
+// by matches(), then help, and any other word "Command ... is unknown",
+// exit(-1). A bare `ip netconf` is do_show(0, NULL) (:243).
 func runNetconf(c *runCtx, args []string) error {
-	args, err := showArgs("netconf", netconfVerbs, args)
-	if err != nil {
-		return err
+	if len(args) > 0 {
+		v, ok := resolveVerb(netconfVerbs, args[0])
+		switch {
+		case ok && v.kind == verbShow:
+		case ok && v.name == helpVerbCst:
+			return fmt.Errorf("%w: %s", ErrNetconfUsage, netconfUsageCst)
+		default:
+			return fmt.Errorf("%w: Command %q is unknown, try \"ip netconf help\"", ErrNetconfUsage, args[0])
+		}
+		args = args[1:]
 	}
 	dev, err := parseNetconfShowArgs(args)
 	if err != nil {
@@ -25,20 +41,22 @@ func runNetconf(c *runCtx, args []string) error {
 	return netconfShow(c, dev)
 }
 
-// parseNetconfShowArgs is do_show's argument loop (ip/ipnetconf.c:173-182). The
-// sole keyword is `dev STRING`; iproute2 silently skips unknown tokens, but goip
-// refuses them so an unexpected argument never passes for an unfiltered dump (the
-// ntable stance). `dev` is strcmp'd there, not matched, so it does not abbreviate.
+// parseNetconfShowArgs is do_show's argument loop (ip/ipnetconf.c:172-184).
+// The sole keyword is `dev STRING`, strcmp'd, so it does not abbreviate;
+// every other word is skipped (RN3 in docs/netlink/upstream/
+// iproute2-rtnl-config-objects.md), and a second dev replaces the first.
+// The loop resolves each dev as it meets it; goip resolves the last, which
+// is the one that filters.
 func parseNetconfShowArgs(args []string) (string, error) {
 	var dev string
 	for i := 0; i < len(args); i++ {
 		if args[i] != devKeywordCst {
-			return "", fmt.Errorf("netconf show %q: %w", args[i], ErrNotImplemented)
+			continue
 		}
-		if i+1 >= len(args) {
-			return "", fmt.Errorf("netconf show dev: missing device name: %w", ErrNotImplemented)
+		var err error
+		if i, err = nextArg(args, i); err != nil {
+			return "", fmt.Errorf("%w: %w", ErrNetconfUsage, err)
 		}
-		i++
 		dev = args[i]
 	}
 	return dev, nil
@@ -61,7 +79,7 @@ func netconfShow(c *runCtx, dev string) error {
 		// lookup in the dump.
 		resolved, lerr := svc.LinkByName(dev)
 		if lerr != nil {
-			return noSuchDevice(fmt.Errorf("netconf show: cannot find device %q: %w", dev, ErrNotImplemented))
+			return noSuchDevice(fmt.Errorf("%w: Device %q does not exist", ErrInvalidArgument, dev))
 		}
 		devIdx = resolved.Index
 	}
@@ -84,7 +102,10 @@ func netconfShow(c *runCtx, dev string) error {
 		if gerr != nil {
 			return gerr
 		}
-		return netconfRender(c, []model.Netconf{nc})
+		// The point get prints with no new_json_obj (:195-199), so print_*
+		// have no JSON writer and -j prints text: RN1 in
+		// docs/netlink/upstream/iproute2-rtnl-config-objects.md.
+		return netconfRenderText(c, []model.Netconf{nc})
 	}
 
 	records, err := svc.Netconfs(c.family)
@@ -120,6 +141,20 @@ func netconfRender(c *runCtx, records []model.Netconf) error {
 	if c.json {
 		return json.NewEncoder(c.out).Encode(views)
 	}
+	return netconfWriteText(c, views)
+}
+
+// netconfRenderText renders the records as text whatever -j says.
+func netconfRenderText(c *runCtx, records []model.Netconf) error {
+	views := make([]render.NetconfView, 0, len(records))
+	for i := range records {
+		views = append(views, render.NetconfViewOf(xtcpnl.NetconfInfo(records[i]), c.lltab))
+	}
+	return netconfWriteText(c, views)
+}
+
+// netconfWriteText prints each view's text line.
+func netconfWriteText(c *runCtx, views []render.NetconfView) error {
 	for i := range views {
 		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
 			return err

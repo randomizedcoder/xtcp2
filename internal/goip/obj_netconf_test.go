@@ -3,8 +3,10 @@ package goip
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
@@ -232,28 +234,40 @@ func TestRunNetconfArgs(t *testing.T) {
 			wantStdoutPrefix: "inet goip0 ",
 		},
 		{
-			description:      "negative: `netconf help` is refused, goip being read-only",
+			description:      "corner: an unknown word is skipped, as do_show's loop skips it (RN3)",
+			args:             []string{"netconf", "show", "foo"},
+			wantCode:         ExitOK,
+			wantStdoutPrefix: "inet ",
+		},
+		{
+			description:      "corner: a word after the device is skipped and the filter holds",
+			args:             []string{"netconf", "show", "dev", "goip0", "junk"},
+			wantCode:         ExitOK,
+			wantStdoutPrefix: "inet goip0 ",
+		},
+		{
+			description:      "negative: `netconf help` is usage(), exit(-1)",
 			args:             []string{"netconf", "help"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: "Usage: ip netconf show [ dev STRING ]",
 		},
 		{
 			description:      "negative: an unknown verb is refused",
 			args:             []string{"netconf", "frobnicate"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: `Command "frobnicate" is unknown, try "ip netconf help"`,
 		},
 		{
-			description:      "negative: `netconf show dev` with no name is refused",
+			description:      "negative: `netconf show dev` with no name is NEXT_ARG's incomplete command, exit(-1)",
 			args:             []string{"netconf", "show", "dev"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: "Command line is not complete",
 		},
 		{
-			description:      "negative: the write verb `change` is refused",
+			description:      "negative: `change` is no netconf verb, exit(-1)",
 			args:             []string{"netconf", "change"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: `Command "change" is unknown`,
 		},
 	}
 
@@ -352,4 +366,83 @@ func TestNetconfDevRequestsMatchIpBytes(t *testing.T) {
 			t.Errorf("sent %d requests, %d dumps; want 1 get and no dump", len(src.sent), src.dumps)
 		}
 	})
+}
+
+// TestParseNetconfShowArgs is do_show's loop (ip/ipnetconf.c:172-184): `dev`
+// by strcmp, NEXT_ARG, the last dev kept, every other word skipped.
+//
+// go test ./internal/goip/ -run TestParseNetconfShowArgs
+func TestParseNetconfShowArgs(t *testing.T) {
+	tests := []struct {
+		description string
+		args        string
+		expected    string // the dev, or the refusal's exit code
+	}{
+		{"positive: dev names the device", "dev d0", "d0"},
+		{"positive: no words, no device", "", ""},
+		{"corner: an unknown word is skipped", "foo", ""},
+		{"corner: words around the device are skipped", "foo dev d0 junk", "d0"},
+		{"boundary: a second dev replaces the first", "dev d0 dev d1", "d1"},
+		{"corner: dev is strcmp'd, so `de` is a skipped word", "de d0", ""},
+		{"negative: a trailing dev is incomplete, exit(-1)", "dev", "rc 255"},
+		{"negative: a trailing dev after a device is incomplete too", "dev d0 dev", "rc 255"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			dev, err := parseNetconfShowArgs(strings.Fields(tc.args))
+			got := dev
+			if err != nil {
+				got = fmt.Sprintf("rc %d", exitCodeOf(err))
+			}
+			if got != tc.expected {
+				t.Errorf("got %q, want %q (err %v)", got, tc.expected, err)
+			}
+		})
+	}
+}
+
+// TestNetconfWsForms replays W1 rows whose output form ip picks by family
+// and dev: the point get under -j prints text (RN1, no new_json_obj on that
+// path), the dump under -j prints JSON, and -M reaches AF_MPLS both ways.
+// Each expected is the row's ip.out.
+//
+// go test ./internal/goip/ -run TestNetconfWsForms
+func TestNetconfWsForms(t *testing.T) {
+	const dir = wsCorpusDir731 + "/netconf/"
+	tests := []struct {
+		description string
+		row         string
+		args        []string
+		expected    string
+	}{
+		{"positive: -M show dumps AF_MPLS, the input setting per device", "show-mpls",
+			[]string{"-M", "netconf", "show"}, "mpls lo input off \nmpls nlmon0 input off \nmpls d0 input off \n"},
+		{"boundary: -M with a dev is the point get in AF_MPLS", "mpls-input",
+			[]string{"-M", "netconf", "show", "dev", "d0"}, "mpls d0 input on \n"},
+		{"corner: -j on the point get prints text, as ip does (RN1)", "json-dev-lo",
+			[]string{"-j", "-4", "netconf", "show", "dev", "lo"},
+			"inet lo forwarding off rp_filter loose mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off \n"},
+		{"negative: -j with a dev and no family is the dump, which prints JSON", "json-dev-d0",
+			[]string{"-j", "netconf", "show", "dev", "d0"}, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			t.Setenv("GOIP_REPLAY", dir+tc.row+"/ip.pcap")
+			want := tc.expected
+			if want == "" {
+				b, err := os.ReadFile(dir + tc.row + "/ip.out")
+				if err != nil {
+					t.Fatal(err)
+				}
+				want = string(b)
+				if !strings.HasPrefix(want, "[{") {
+					t.Fatalf("%s/ip.out is not JSON: %q", tc.row, want)
+				}
+			}
+			var stdout, stderr bytes.Buffer
+			if code := Run(tc.args, &stdout, &stderr); code != ExitOK || stdout.String() != want {
+				t.Errorf("rc %d, stdout %q, stderr %q; want 0 and %q", code, stdout.String(), stderr.String(), want)
+			}
+		})
+	}
 }
