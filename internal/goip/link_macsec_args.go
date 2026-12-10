@@ -314,7 +314,7 @@ func macsecLinkSci(args []string) (*xtcpnl.MacsecLinkAttr, []string, error) {
 	var port uint16
 	var s, p, a bool
 	i := 0
-	for ; i < len(args) && !(s || p); i++ {
+	for ; i < len(args) && !s && !p; i++ {
 		var err error
 		switch args[i] {
 		case "sci":
