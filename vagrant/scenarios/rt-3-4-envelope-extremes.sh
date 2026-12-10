@@ -59,7 +59,7 @@ echo "rt-3-4: baseline RSS: ${rss0}MiB"
 
 # --- the extremes: the #340 fix — the uint32 max REFUSED, then the cap ---
 vm_exec attacker "$CTL set-envelope-flush $CTL_ARGS '$admin_token' -threshold-bytes 4294967295 -threshold-rows 4294967295" \
-  >"$RT_EVIDENCE/set-envelope.log" 2>&1
+  >"$RT_EVIDENCE/set-envelope.log" 2>&1 || true
 if grep -q "ok:" "$RT_EVIDENCE/set-envelope.log"; then
   not_ok "SetEnvelopeFlush to the uint32 max ACCEPTED — the #340 bound regressed"
 else
