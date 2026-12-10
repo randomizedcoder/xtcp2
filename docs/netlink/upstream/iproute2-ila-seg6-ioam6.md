@@ -53,3 +53,61 @@ See `kernel-ila-add-requires-nothing.md`. IL3's empty ILA_CMD_ADD is acked, and 
 `0:0:0:0  0:0:0:0  *`. That holds for a missing `loc`, a missing `loc_match` (the given `loc` is lost too,
 because the parse returns before any attribute is added), a bad csum-mode, a bad ident-type and a bad locator
 word.
+
+## sr (ip/ipseg6.c)
+
+The W6 `sr` family reads each secret from a per-row file on stdin; `getpass` with no tty prints its prompt
+`Enter secret for HMAC key ID (blank to delete): ` and reads the line.
+
+### SR1: SECRETLEN is a u8, so a 256-byte secret deletes the key and longer ones wrap
+
+- **Site:** ipseg6.c:153 `addattr8(..., SEG6_ATTR_SECRETLEN, strlen(opts.pass))`. The kernel treats SECRETLEN 0
+  as a delete (net/ipv6/seg6.c, `seg6_genl_sethmac`).
+- **Trigger:** with key 3 set, `ip sr hmac set 3 sha1` reading a 256-character secret; a 300-character secret
+  for key 4.
+- **Outcome:** the 256-character secret sends SECRETLEN 0, and the kernel deletes key 3 (rc 0, key 3 gone from
+  the show). The 300-character secret sends SECRETLEN 44 and the first 44 bytes are stored.
+- **Pinning rows:** `sr/secret-256`, `sr/secret-300`.
+- **goip:** to match ip's u8 truncation (parity), recorded here.
+- **Status:** confirmed.
+
+### SR2: a valid 64-byte secret is shown truncated, with a warning
+
+- **Site:** ipseg6.c:61-67. The show path prints at most 63 bytes and warns `HMAC secret length 64 > 63,
+  truncated`, although the kernel stores and returns up to 64 (SEG6_HMAC_SECRET_LEN).
+- **Trigger:** set key 3 with a 64-byte secret, then show.
+- **Outcome:** 63 characters printed, plus the warning on stderr.
+- **Pinning row:** `sr/secret-64`.
+- **Status:** confirmed.
+
+### SR3: trailing words are ignored
+
+- **Trigger:** `ip sr hmac show junk`; `ip sr tunsrc set ::1 junk`.
+- **Outcome:** rc 0 each; `junk` is ignored.
+- **Pinning rows:** `sr/show-junk`, `sr/tunsrc-junk`.
+- **Status:** confirmed.
+
+## ioam (ip/ipioam6.c)
+
+### IO1: trailing words are ignored
+
+- **Trigger:** `ip ioam namespace del 1 junk`.
+- **Outcome:** rc 0, and namespace 1 is deleted.
+- **Pinning row:** `ioam/del-junk`.
+- **Status:** confirmed.
+
+### IO2: `data` is parsed in base 0, `wide` in base 16
+
+- **Site:** ipioam6.c:290-305. `data` goes through `get_u32(..., 0)`, and `wide` through `get_u64(..., 16)`.
+- **Trigger:** `ip ioam namespace add 5 wide 10`; `ip ioam namespace add 6 data 10`.
+- **Outcome:** `wide 0x0000000000000010` (sixteen) and `data 0x0000000a` (ten): the same word means two
+  different numbers.
+- **Pinning rows:** `ioam/wide-hex`, `ioam/data-dec`.
+- **goip:** to match ip.
+- **Status:** confirmed.
+
+### Note: ioam kernel refusals exit 1
+
+A duplicate namespace, a del of a missing one and a set of a missing schema all print the kernel's error and exit
+1, where most objects' kernel refusals exit 2. Pinned by `ioam/err-ns-dup`, `ioam/err-ns-del` and
+`ioam/err-set-noschema`.

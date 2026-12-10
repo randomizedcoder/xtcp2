@@ -23,6 +23,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W1 | addrlabel, ntable, netconf, token, nsid (150) | 158 / 32 / 12 | [iproute2-rtnl-config-objects.md](upstream/iproute2-rtnl-config-objects.md): RA1-RA5, RT1, RN1, RN3, RK1-RK3, RK5 confirmed; RN2 dropped. [iproute2-netns-nsid.md](upstream/iproute2-netns-nsid.md): RS1, RS4-RS6 confirmed; RS2, RS3 leads. Kernel: [RT5](upstream/kernel-neigh-queue-len-unbounded.md) |
 | W2 | mroute (36), mrule (24) | 63 / 11 / 0 | [iproute2-mroute-mrule.md](upstream/iproute2-mroute-mrule.md): MR1, MR4-MR6, MU1, MU3 confirmed; MR2, MR3 confirmed in source. [kernel-ipmr-rule-selectors-ignored.md](upstream/kernel-ipmr-rule-selectors-ignored.md): MU2 |
 | W3 | macsec (58), vrf (19) | 117 / 20 / 0 | [iproute2-macsec.md](upstream/iproute2-macsec.md): MS2-MS6 confirmed, MS1 lead. [iproute2-vrf.md](upstream/iproute2-vrf.md): MV1, MV2, MV4 confirmed |
+| W4 | l2tp (33), fouwrite (26), ilaobj (22) | 124 / 11 / 0 | [iproute2-l2tp.md](upstream/iproute2-l2tp.md): L2-1-L2-3 confirmed, L2-7 lead. [iproute2-ila-seg6-ioam6.md](upstream/iproute2-ila-seg6-ioam6.md): IL1-IL3. [iproute2-ipfou-print-path.md](upstream/iproute2-ipfou-print-path.md): FO6 confirmed, FO4 lead. Kernel: [IL4](upstream/kernel-ila-add-requires-nothing.md), [L2-6](upstream/kernel-l2tp-duplicate-session-in-tunnel.md) |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
