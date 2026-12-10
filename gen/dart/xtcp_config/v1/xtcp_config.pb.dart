@@ -825,7 +825,10 @@ class SetEnvelopeFlushRequest extends $pb.GeneratedMessage {
 
   /// New uncompressed byte cap for the in-flight protobufList envelope.
   /// Optional; omit (0) to leave unchanged. Takes effect on the next
-  /// appended record. 0 = default (768 KiB).
+  /// appended record. 0 = default (768 KiB). Bounded: 64 MiB — the cap
+  /// is a safety net against huge records, not a batch size, and no
+  /// deployment can mean a bigger one (#340; the Go belt beside this rule
+  /// is EnvelopeFlushThresholdBytesMaxCst).
   @$pb.TagNumber(10)
   $core.int get envelopeFlushThresholdBytes => $_getIZ(0);
   @$pb.TagNumber(10)
@@ -837,8 +840,11 @@ class SetEnvelopeFlushRequest extends $pb.GeneratedMessage {
   void clearEnvelopeFlushThresholdBytes() => $_clearField(10);
 
   /// New row-count cap for the in-flight protobufList envelope. Optional;
-  /// omit (0) to leave unchanged. Takes effect on the next appended record.
-  /// 0 = default (10000).
+  /// omit (0) to leave unchanged. Takes effect on the next appended
+  /// record. 0 = default (10000). Bounded: 1,000,000 rows — the default
+  /// aligns with ClickHouse's kafka_max_rows_per_message (an envelope
+  /// above the consumer's setting forces a split), and no deployment can
+  /// mean 4 billion (#340; the Go belt is EnvelopeFlushThresholdRowsMaxCst).
   @$pb.TagNumber(20)
   $core.int get envelopeFlushThresholdRows => $_getIZ(1);
   @$pb.TagNumber(20)
@@ -2725,7 +2731,9 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// EnvelopeFlushThresholdBytesCst in pkg/xtcp/marshallers.go).
   /// Useful primarily as a safety net against records with huge
   /// `bytes` fields. For everyday batch sizing, prefer the row-count
-  /// cap (envelope_flush_threshold_rows) below.
+  /// cap (envelope_flush_threshold_rows) below. Bounded at 64 MiB
+  /// (#340 — no deployment can mean a bigger safety net; the same rule
+  /// bounds SetEnvelopeFlushRequest so both admin paths agree).
   @$pb.TagNumber(64)
   $core.int get envelopeFlushThresholdBytes => $_getIZ(35);
   @$pb.TagNumber(64)
@@ -2745,7 +2753,9 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// 0 = use the daemon's compile-time default
   /// (EnvelopeFlushThresholdRowsCst, currently 10000 — chosen to align
   /// with the ClickHouse kafka_max_rows_per_message setting so a
-  /// produced envelope never forces the consumer to split it).
+  /// produced envelope never forces the consumer to split it). Bounded
+  /// at 1,000,000 rows (#340; the same rule bounds
+  /// SetEnvelopeFlushRequest so both admin paths agree).
   @$pb.TagNumber(65)
   $core.int get envelopeFlushThresholdRows => $_getIZ(36);
   @$pb.TagNumber(65)

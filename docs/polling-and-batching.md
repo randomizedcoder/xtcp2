@@ -36,7 +36,7 @@ Two independent caps bound an in-flight Envelope; the first to trip triggers a f
 
 Pairing a row cap with a byte cap keeps batches bounded both in count and in memory even when record sizes vary.
 
-Both caps are also tunable at runtime without a restart via `ConfigService.SetEnvelopeFlush` (or `xtcp2ctl set-envelope-flush -threshold-bytes … -threshold-rows …`); the change applies to the next appended record. Raising the byte cap increases peak in-flight memory, so keep it well under the container's memory limit. See [gRPC API](./grpc-api.md).
+Both caps are also tunable at runtime without a restart via `ConfigService.SetEnvelopeFlush` (or `xtcp2ctl set-envelope-flush -threshold-bytes … -threshold-rows …`); the change applies to the next appended record. The admin plane bounds both at 64 MiB / 1,000,000 rows (#340) — above either the RPC is refused. Raising the byte cap increases peak in-flight memory, so keep it well under the container's memory limit. See [gRPC API](./grpc-api.md).
 
 ## Per-namespace caps
 

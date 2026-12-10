@@ -8,9 +8,10 @@
 # the VM): the caps are a flush CEILING, not a growth driver — the envelope
 # flushes on the poll cycle, so even at the uint32 max the daemon's RSS
 # stays within noise of the baseline (no unbounded growth: the plan row's
-# expected outcome HOLDS). The residual: the Set itself is unvalidated at
-# the top end (a shape question, not a behavior question — the pin keeps
-# the growth assert so a flush regression flips it).
+# expected outcome HOLDS). AMENDED 2026-12-10 (#340 fixed): the uint32 max
+# is now REFUSED (proto lte + the Go belt, 64 MiB / 1,000,000 rows — no
+# deployment can mean more), and the growth window runs at the new CAP —
+# the worst legal shape — so the RSS pin keeps its teeth.
 set -euo pipefail
 
 : "${XTCP2_AUTH:=raw}"
@@ -56,13 +57,22 @@ rss_mib() {
 rss0="$(rss_mib)"
 echo "rt-3-4: baseline RSS: ${rss0}MiB"
 
-# --- the extremes: max uint32 caps + the fastest legal polls -----------------
+# --- the extremes: the #340 fix — the uint32 max REFUSED, then the cap ---
 vm_exec attacker "$CTL set-envelope-flush $CTL_ARGS '$admin_token' -threshold-bytes 4294967295 -threshold-rows 4294967295" \
   >"$RT_EVIDENCE/set-envelope.log" 2>&1
 if grep -q "ok:" "$RT_EVIDENCE/set-envelope.log"; then
-  ok "SetEnvelopeFlush to the uint32 max accepted (4 GiB / 4294967295 rows)"
+  not_ok "SetEnvelopeFlush to the uint32 max ACCEPTED — the #340 bound regressed"
 else
-  not_ok "SetEnvelopeFlush rejected — see evidence"
+  ok "SetEnvelopeFlush to the uint32 max refused (InvalidArgument — 64 MiB / 1,000,000 rows are the caps, #340)"
+fi
+# the new extreme: the cap itself (the worst legal shape — the growth
+# window below runs under it, so the RSS pin keeps its teeth)
+vm_exec attacker "$CTL set-envelope-flush $CTL_ARGS '$admin_token' -threshold-bytes 67108864 -threshold-rows 1000000" \
+  >"$RT_EVIDENCE/set-envelope-cap.log" 2>&1
+if grep -q "ok:" "$RT_EVIDENCE/set-envelope-cap.log"; then
+  ok "SetEnvelopeFlush to the cap accepted (64 MiB / 1,000,000 rows — the ceiling itself is legal)"
+else
+  not_ok "SetEnvelopeFlush refused the cap itself — see evidence"
 fi
 vm_exec attacker "$CTL set-poll-frequency $CTL_ARGS '$admin_token' -frequency 1s -timeout 500ms" \
   >"$RT_EVIDENCE/set-frequency.log" 2>&1
@@ -72,12 +82,13 @@ else
   not_ok "set-poll-frequency rejected — see evidence"
 fi
 
-# --- the window: 40 s at the extreme, sampled RSS twice ----------------------
+# --- the window: 40 s at the cap, sampled RSS twice ---------------------------
 sleep 20
 rss1="$(rss_mib)"
 sleep 20
 rss2="$(rss_mib)"
-# The plan row's expected outcome: NO unbounded growth under the extremes —
+# The plan row's expected outcome: NO unbounded growth under the cap (the
+# worst legal shape #340 leaves) —
 # the envelope flushes on the poll cycle (the caps are a ceiling that
 # triggers a flush when crossed, not a growth driver). What distinguishes
 # bounded from unbounded is the RATE, not any single delta: a legitimate
@@ -89,11 +100,11 @@ rss2="$(rss_mib)"
 # flat after, i.e. the step, not the slope.
 step1="$(awk -v a="$rss0" -v b="$rss1" 'BEGIN{printf "%.2f", b - a}')"
 step2="$(awk -v a="$rss1" -v b="$rss2" 'BEGIN{printf "%.2f", b - a}')"
-echo "rt-3-4: RSS under the extremes: ${rss0} -> ${rss1} -> ${rss2}MiB (windows: +${step1} then +${step2}MiB)"
+echo "rt-3-4: RSS under the cap: ${rss0} -> ${rss1} -> ${rss2}MiB (windows: +${step1} then +${step2}MiB)"
 if awk -v b="$step2" 'BEGIN{exit !(b < 4)}'; then
-  ok "no sustained growth: the second window's slope is +${step2}MiB (the envelope flushes on the poll cycle — the caps are a flush ceiling, not a growth driver)"
+  ok "no sustained growth under the cap: the second window's slope is +${step2}MiB (the envelope flushes on the poll cycle — the caps are a flush ceiling, not a growth driver)"
 else
-  not_ok "RSS kept climbing: +${step2}MiB in the second window — unbounded growth under the extremes (see evidence)"
+  not_ok "RSS kept climbing: +${step2}MiB in the second window — unbounded growth under the cap (see evidence)"
 fi
 
 # no instant wedge: the daemon still answers
