@@ -41,6 +41,9 @@ type wsObjSpace struct {
 	// that are neither dumps nor to the controller, goip's those in its
 	// write file.
 	genl bool
+	// routeFromReadbacks answers the route side of a capture that holds
+	// none from the row's route readbacks (wsObjRouteFill).
+	routeFromReadbacks bool
 }
 
 // wsObjRun is one capture replayed through goip.
@@ -248,15 +251,25 @@ func wsObjCheck(t *testing.T, sp wsObjSpace, update bool) {
 			type capture struct{ name, cmd, pcap, out, err string }
 			caps := make([]capture, 0, 1+len(row.Readback))
 			caps = append(caps, capture{"ip", row.Cmd, "ip.pcap", "ip.out", "ip.err"})
+			routePcaps := make([]string, 0, 1+len(row.Readback))
+			routePcaps = append(routePcaps, filepath.Join(dir, "ip.pcap"))
 			for _, rb := range row.Readback {
 				proto := rb.Proto
 				if proto == "" {
 					proto = "route"
 				}
-				caps = append(caps, capture{rb.Name, rb.Cmd, "netlink_" + proto + "_" + rb.Name + ".pcap", rb.Name + ".out", rb.Name + ".err"})
+				pcap := "netlink_" + proto + "_" + rb.Name + ".pcap"
+				if proto == "route" {
+					routePcaps = append(routePcaps, filepath.Join(dir, pcap))
+				}
+				caps = append(caps, capture{rb.Name, rb.Cmd, pcap, rb.Name + ".out", rb.Name + ".err"})
 			}
 			for _, c := range caps {
-				outcome := wsObjCaptureOutcome(t, sp, dir, c.name, c.cmd, c.pcap, c.out, c.err, row.Result.RC)
+				pcapPath := filepath.Join(dir, c.pcap)
+				if sp.routeFromReadbacks {
+					pcapPath = wsObjRouteFill(t, pcapPath, routePcaps)
+				}
+				outcome := wsObjCaptureOutcome(t, sp, dir, c.name, c.cmd, pcapPath, c.out, c.err, row.Result.RC)
 				switch outcome {
 				case "same", "refused-write":
 					same++
@@ -289,8 +302,84 @@ func wsObjCheck(t *testing.T, sp wsObjSpace, update bool) {
 	}
 }
 
-// wsObjCaptureOutcome replays one capture of the row in dir.
-func wsObjCaptureOutcome(t *testing.T, sp wsObjSpace, dir, name, cmd, pcapName, outName, errName string, rowRC int) string {
+// wsObjRouteFill is pcap, or, when it holds no route socket message, a
+// copy of it with the route socket records of the row's other captures
+// appended: the command's own and its route readbacks.
+//
+// The workbench records a generic readback's genl socket alone, so `ip
+// macsec show ms0`'s capture lacks ll_name_to_index's RTM_GETLINK, which
+// ip sends on its route socket (lib/ll_map.c) before the dump. The row's
+// command (`ip macsec add ms0 ...` resolves ms0 the same way) or its `ip
+// -d link show ms0` readback, taken in the same namespace, holds that
+// get's answer for the same device, so goip's lookup is answered from
+// them; nothing they hold is printed but the name and index.
+func wsObjRouteFill(t *testing.T, pcap string, routePcaps []string) string {
+	t.Helper()
+	capt, err := nlparity.ParseRouteCaptureFile(pcap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(capt.Msgs()) != 0 {
+		return pcap
+	}
+	merged := []byte(mustReadFile(t, pcap))
+	if len(merged) < wsPcapHdrLenCst {
+		t.Fatalf("%s: short pcap", pcap)
+	}
+	for _, p := range routePcaps {
+		if p == pcap {
+			continue
+		}
+		b := []byte(mustReadFile(t, p))
+		if len(b) < wsPcapHdrLenCst || !bytes.Equal(b[:wsPcapHdrLenCst], merged[:wsPcapHdrLenCst]) {
+			t.Fatalf("%s: pcap header differs from %s's", p, pcap)
+		}
+		merged = append(merged, wsPcapRouteRecords(t, p, b[wsPcapHdrLenCst:])...)
+	}
+	out := filepath.Join(t.TempDir(), filepath.Base(pcap))
+	if err := os.WriteFile(out, merged, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// The little-endian DLT_NETLINK pcap's lengths: struct pcap_file_header,
+// a record's header, and the cooked header before each netlink message,
+// whose last two bytes are the protocol, big-endian.
+const (
+	wsPcapHdrLenCst    = 24
+	wsPcapRecHdrLenCst = 16
+	wsPcapCookedLenCst = 16
+)
+
+// wsPcapRouteRecords is recs' NETLINK_ROUTE replies, headers and all: a
+// record whose message lacks NLM_F_REQUEST. A request, a write among them,
+// is the other capture's and would count as this one's.
+func wsPcapRouteRecords(t *testing.T, name string, recs []byte) []byte {
+	t.Helper()
+	var out []byte
+	for len(recs) > 0 {
+		if len(recs) < wsPcapRecHdrLenCst {
+			t.Fatalf("%s: short record header", name)
+		}
+		n := wsPcapRecHdrLenCst + int(binary.LittleEndian.Uint32(recs[8:12]))
+		if n > len(recs) || n < wsPcapRecHdrLenCst+wsPcapCookedLenCst {
+			t.Fatalf("%s: record of %d bytes", name, n)
+		}
+		proto := binary.BigEndian.Uint16(recs[wsPcapRecHdrLenCst+wsPcapCookedLenCst-2:])
+		msg := recs[wsPcapRecHdrLenCst+wsPcapCookedLenCst : n]
+		if proto == unix.NETLINK_ROUTE && len(msg) >= unix.NLMSG_HDRLEN &&
+			binary.LittleEndian.Uint16(msg[6:8])&unix.NLM_F_REQUEST == 0 {
+			out = append(out, recs[:n]...)
+		}
+		recs = recs[n:]
+	}
+	return out
+}
+
+// wsObjCaptureOutcome replays one capture of the row in dir; pcap is its
+// path.
+func wsObjCaptureOutcome(t *testing.T, sp wsObjSpace, dir, name, cmd, pcap, outName, errName string, rowRC int) string {
 	t.Helper()
 	if strings.Contains(cmd, "$(") {
 		return "shell"
@@ -299,7 +388,6 @@ func wsObjCaptureOutcome(t *testing.T, sp wsObjSpace, dir, name, cmd, pcapName, 
 	if name == "ip" {
 		rc = rowRC
 	}
-	pcap := filepath.Join(dir, pcapName)
 	errText := ""
 	if b, err := os.ReadFile(filepath.Join(dir, errName)); err == nil {
 		errText = string(b)

@@ -24,5 +24,7 @@ func TestWsW3Goip(t *testing.T) {
 		spaces:     []string{"macsec", "vrf"},
 		writeTypes: map[uint16]bool{unix.RTM_NEWLINK: true},
 		genl:       true,
+		// A generic readback's capture holds no route socket message.
+		routeFromReadbacks: true,
 	}, *updateWsW3)
 }
