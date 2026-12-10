@@ -183,7 +183,8 @@ func wsObjCheck(t *testing.T, sp wsObjSpace, update bool) {
 	t.Helper()
 	useLLMap720(t)
 	useQlen720(t)
-	var head, report []string
+	head := make([]string, 0, len(sp.spaces))
+	var report []string
 	for _, space := range sp.spaces {
 		dirSp := filepath.Join(wsCorpusDir731, space)
 		ents, err := os.ReadDir(dirSp)
@@ -204,7 +205,8 @@ func wsObjCheck(t *testing.T, sp wsObjSpace, update bool) {
 				t.Fatal(err)
 			}
 			type capture struct{ name, cmd, pcap, out, err string }
-			caps := []capture{{"ip", row.Cmd, "ip.pcap", "ip.out", "ip.err"}}
+			caps := make([]capture, 0, 1+len(row.Readback))
+			caps = append(caps, capture{"ip", row.Cmd, "ip.pcap", "ip.out", "ip.err"})
 			for _, rb := range row.Readback {
 				proto := rb.Proto
 				if proto == "" {
@@ -228,7 +230,9 @@ func wsObjCheck(t *testing.T, sp wsObjSpace, update bool) {
 		}
 		head = append(head, fmt.Sprintf("# %s: %d same, %d differ, %d not replayed", space, same, differ, skipped))
 	}
-	got := strings.Join(append(head, report...), "\n") + "\n"
+	lines := make([]string, 0, len(head)+len(report))
+	lines = append(append(lines, head...), report...)
+	got := strings.Join(lines, "\n") + "\n"
 	if update {
 		if err := os.WriteFile(sp.golden, []byte(got), 0o600); err != nil {
 			t.Fatal(err)
