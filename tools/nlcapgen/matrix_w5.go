@@ -10,8 +10,8 @@ package main
 // comparison masks that line. The keys are fixed test values.
 //
 // The leads each row settles are XS1-XS6, numbered X23 onwards in
-// docs/netlink/upstream/iproute2-xfrm-print-paths.md ("Extended in
-// increment WS").
+// docs/netlink/upstream/iproute2-xfrm-objects.md, which continues the
+// numbering of the crafted-reply sweep's X1-X22.
 
 const (
 	xfKey  = "0x0123456789abcdef0123456789abcdef"
