@@ -1,0 +1,2 @@
+300:	from all fwmark 0x10 lookup 12
+32767:	from all lookup default

@@ -98,7 +98,8 @@ func parseRuleWriteArgs(family uint8, msgType uint16, args []string) (*ruleWrite
 		}
 	}
 	if w.l3mdev && w.tid != 0 {
-		return nil, fmt.Errorf("%w: table can not be specified for l3mdev rules", ErrInvalidArgument)
+		// fprintf and return -EINVAL, which do_cmd negates: exit 22.
+		return nil, fmt.Errorf("%w: table can not be specified for l3mdev rules", ErrRuleInval)
 	}
 	if w.family == unix.AF_UNSPEC {
 		w.family = unix.AF_INET
@@ -178,7 +179,7 @@ func (w *ruleWrite) parseSelectorArg(args []string, i int) (int, error) {
 // FRA_DST.
 func (w *ruleWrite) prefix(args []string, i int) (int, error) {
 	from := args[i] == ruleFromKeywordCst
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
@@ -197,26 +198,26 @@ func (w *ruleWrite) prefix(args []string, i int) (int, error) {
 
 // u32Attr is get_u32 base 0 into a u32 attribute.
 func (w *ruleWrite) u32Attr(args []string, i int, typ uint16, msg string) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	v, ok := getU32(args[i], 0)
 	if !ok {
-		return i, invargErr(msg, args[i])
+		return i, ruleInvarg(msg, args[i])
 	}
 	return i, w.attrs.PutU32(typ, v)
 }
 
 // tosArg is rtnl_dsfield_a2n into the header's tos.
 func (w *ruleWrite) tosArg(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	v, ok := rtnlDsfieldA2N(args[i])
 	if !ok {
-		return i, invargErr("TOS value is invalid\n", args[i])
+		return i, ruleInvarg("TOS value is invalid\n", args[i])
 	}
 	w.tos = v
 	return i, nil
@@ -224,21 +225,21 @@ func (w *ruleWrite) tosArg(args []string, i int) (int, error) {
 
 // fwmark is FRA_FWMARK and, after a slash, FRA_FWMASK, each get_u32 base 0.
 func (w *ruleWrite) fwmark(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	mark, mask, slash := strings.Cut(args[i], "/")
 	v, ok := getU32(mark, 0)
 	if !ok {
-		return i, invargErr("fwmark value is invalid\n", mark)
+		return i, ruleInvarg("fwmark value is invalid\n", mark)
 	}
 	if err = w.attrs.PutU32(unix.FRA_FWMARK, v); err != nil || !slash {
 		return i, err
 	}
 	m, ok := getU32(mask, 0)
 	if !ok {
-		return i, invargErr("fwmask value is invalid\n", mask)
+		return i, ruleInvarg("fwmask value is invalid\n", mask)
 	}
 	return i, w.attrs.PutU32(unix.FRA_FWMASK, m)
 }
@@ -246,38 +247,38 @@ func (w *ruleWrite) fwmark(args []string, i int) (int, error) {
 // protocol is rtnl_rtprot_a2n, FRA_PROTOCOL its low byte.
 // realms is get_rt_realms_or_raw, route realms' parse, into FRA_FLOW u32.
 func (w *ruleWrite) realms(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	r, ok := getRtRealmsOrRaw(args[i])
 	if !ok {
-		return i, invargErr("invalid realms\n", args[i])
+		return i, ruleInvarg("invalid realms\n", args[i])
 	}
 	return i, w.attrs.PutU32(unix.FRA_FLOW, r)
 }
 
 func (w *ruleWrite) protocol(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	p, ok := rtnlNameA2N(routeProtoNames, args[i], math.MaxUint8)
 	if !ok {
-		return i, invargErr(`"protocol" value is invalid`+"\n", args[i])
+		return i, ruleInvarg(`"protocol" value is invalid`+"\n", args[i])
 	}
 	return i, w.attrs.PutBytes(unix.FRA_PROTOCOL, binary.LittleEndian.AppendUint32(nil, p)[:1])
 }
 
 // tunID is get_be64 base 0, FRA_TUN_ID in network order.
 func (w *ruleWrite) tunID(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	v, ok := cGetUnsigned(args[i], 0, math.MaxUint64)
 	if !ok {
-		return i, invargErr(`"tun_id" value is invalid`+"\n", args[i])
+		return i, ruleInvarg(`"tun_id" value is invalid`+"\n", args[i])
 	}
 	return i, w.attrs.PutBytes(unix.FRA_TUN_ID, binary.BigEndian.AppendUint64(nil, v))
 }
@@ -285,13 +286,13 @@ func (w *ruleWrite) tunID(args []string, i int) (int, error) {
 // tableArg is rtnl_rttable_a2n: a table under 256 in the header, any other
 // in FRA_TABLE with the header's RT_TABLE_UNSPEC.
 func (w *ruleWrite) tableArg(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	tid, ok := rtnlNameA2N(routeTableNames, args[i], math.MaxUint32)
 	if !ok {
-		return i, invargErr("invalid table ID\n", args[i])
+		return i, ruleInvarg("invalid table ID\n", args[i])
 	}
 	w.tid, w.tableOK = tid, true
 	if tid < 256 {
@@ -304,13 +305,13 @@ func (w *ruleWrite) tableArg(args []string, i int) (int, error) {
 
 // suppressPrefixlen is get_s32 base 0, refused when negative.
 func (w *ruleWrite) suppressPrefixlen(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	pl, ok := getS32(args[i], 0)
 	if !ok || pl < 0 {
-		return i, invargErr("suppress_prefixlength value is invalid\n", args[i])
+		return i, ruleInvarg("suppress_prefixlength value is invalid\n", args[i])
 	}
 	return i, w.attrs.PutU32(unix.FRA_SUPPRESS_PREFIXLEN, uint32(pl))
 }
@@ -318,38 +319,38 @@ func (w *ruleWrite) suppressPrefixlen(args []string, i int) (int, error) {
 // suppressIfgroup is rtnl_group_a2n: `default`, the one name the shipped
 // group file and the built-in table hold, or a number base 0.
 func (w *ruleWrite) suppressIfgroup(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	g, ok := rtnlNameA2N(map[string]uint32{addrDefaultGroupCst: 0}, args[i], math.MaxUint32)
 	if !ok {
-		return i, invargErr(`Invalid "suppress_ifgroup" value`+"\n", args[i])
+		return i, ruleInvarg(`Invalid "suppress_ifgroup" value`+"\n", args[i])
 	}
 	return i, w.attrs.PutU32(unix.FRA_SUPPRESS_IFGROUP, g)
 }
 
 // ifname is check_ifname, then the name with its NUL.
 func (w *ruleWrite) ifname(args []string, i int, typ uint16, msg string) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	if !checkIfname(args[i]) {
-		return i, invargErr(msg, args[i])
+		return i, ruleInvarg(msg, args[i])
 	}
 	return i, w.attrs.PutBytes(typ, append([]byte(args[i]), 0))
 }
 
 // uidrange is sscanf "%u-%u" into struct fib_rule_uid_range.
 func (w *ruleWrite) uidrange(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	start, end, ok := scanUintPair(args[i])
 	if !ok {
-		return i, invargErr("invalid UID range\n", args[i])
+		return i, ruleInvarg("invalid UID range\n", args[i])
 	}
 	b := binary.LittleEndian.AppendUint32(nil, start)
 	return i, w.attrs.PutBytes(unix.FRA_UID_RANGE, binary.LittleEndian.AppendUint32(b, end))
@@ -357,14 +358,14 @@ func (w *ruleWrite) uidrange(args []string, i int) (int, error) {
 
 // ipproto is inet_proto_a2n: get_u8 base 10, then getprotobyname.
 func (w *ruleWrite) ipproto(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	p, ok := getU8(args[i], 10)
 	if !ok {
 		if p, ok = protoByName(args[i]); !ok {
-			return i, invargErr("Invalid \"ipproto\" value\n", args[i])
+			return i, ruleInvarg("Invalid \"ipproto\" value\n", args[i])
 		}
 	}
 	return i, w.attrs.PutU8(unix.FRA_IP_PROTO, p)
@@ -374,7 +375,7 @@ func (w *ruleWrite) ipproto(args []string, i int) (int, error) {
 // /MASK, each get_u16 base 0, into struct fib_rule_port_range and, when the
 // mask is not PORT_MAX_MASK, a u16 mask attribute.
 func (w *ruleWrite) portRange(args []string, i int, typ, maskTyp uint16) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
@@ -395,10 +396,10 @@ func parsePortRange(arg string) (start, end, mask uint16, err error) {
 	if lo, hi, ok := strings.Cut(arg, "-"); ok {
 		var good bool
 		if start, good = getU16(lo, 0); !good {
-			return 0, 0, 0, invargErr("invalid port range start", lo)
+			return 0, 0, 0, ruleInvarg("invalid port range start", lo)
 		}
 		if end, good = getU16(hi, 0); !good {
-			return 0, 0, 0, invargErr("invalid port range end", hi)
+			return 0, 0, 0, ruleInvarg("invalid port range end", hi)
 		}
 		return start, end, mask, nil
 	}
@@ -406,12 +407,12 @@ func parsePortRange(arg string) (start, end, mask uint16, err error) {
 	if slash {
 		var good bool
 		if mask, good = getU16(m, 0); !good {
-			return 0, 0, 0, invargErr("invalid mask", m)
+			return 0, 0, 0, ruleInvarg("invalid mask", m)
 		}
 	}
 	start, good := getU16(port, 0)
 	if !good {
-		return 0, 0, 0, invargErr("invalid port", port)
+		return 0, 0, 0, ruleInvarg("invalid port", port)
 	}
 	return start, start, mask, nil
 }
@@ -419,19 +420,19 @@ func parsePortRange(arg string) (start, end, mask uint16, err error) {
 // dscp is iprule_dscp_parse: rtnl_dscp_a2n, then a get_u32 mask after a
 // slash, FRA_DSCP and, unless it is DSCP_MAX_MASK, FRA_DSCP_MASK, each u8.
 func (w *ruleWrite) dscp(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	val, m, slash := strings.Cut(args[i], "/")
 	d, ok := rtnlDscpA2N(val)
 	if !ok {
-		return i, invargErr("invalid dscp", val)
+		return i, ruleInvarg("invalid dscp", val)
 	}
 	mask := uint32(ruleDscpMaxMaskCst)
 	if slash {
 		if mask, ok = getU32(m, 0); !ok {
-			return i, invargErr("invalid dscp mask", m)
+			return i, ruleInvarg("invalid dscp mask", m)
 		}
 	}
 	// addattr8 of each u32: its low byte.
@@ -445,19 +446,19 @@ func (w *ruleWrite) dscp(args []string, i int) (int, error) {
 // flowlabel is iprule_flowlabel_parse: get_u32 base 0 and an optional mask,
 // LABEL_MAX_MASK without one, both sent in network order.
 func (w *ruleWrite) flowlabel(args []string, i int) (int, error) {
-	i, err := nextArg(args, i)
+	i, err := ruleNextArg(args, i)
 	if err != nil {
 		return i, err
 	}
 	val, m, slash := strings.Cut(args[i], "/")
 	label, ok := getU32(val, 0)
 	if !ok {
-		return i, invargErr("invalid flowlabel", val)
+		return i, ruleInvarg("invalid flowlabel", val)
 	}
 	mask := uint32(ruleLabelMaxMaskCst)
 	if slash {
 		if mask, ok = getU32(m, 0); !ok {
-			return i, invargErr("invalid flowlabel mask", m)
+			return i, ruleInvarg("invalid flowlabel mask", m)
 		}
 	}
 	if err = w.attrs.PutBytes(xtcpnl.FraFlowlabel, binary.BigEndian.AppendUint32(nil, label)); err != nil {
@@ -472,14 +473,14 @@ func (w *ruleWrite) flowlabel(args []string, i int) (int, error) {
 func (w *ruleWrite) ruleType(args []string, i int) (int, error) {
 	var err error
 	if args[i] == linkXstatsTypeCst {
-		if i, err = nextArg(args, i); err != nil {
+		if i, err = ruleNextArg(args, i); err != nil {
 			return i, err
 		}
 	}
 	a := args[i]
 	switch {
 	case matchesPrefix(a, routeHelpKeywordCst):
-		return i, fmt.Errorf("%w: ip rule help is not implemented by goip", ErrNotImplemented)
+		return i, ruleUsage()
 	case matchesPrefix(a, "goto"):
 		w.action = unix.FR_ACT_GOTO
 		if i, err = w.u32Attr(args, i, unix.FRA_GOTO, "invalid target\n"); err != nil {
@@ -490,7 +491,7 @@ func (w *ruleWrite) ruleType(args []string, i int) (int, error) {
 	default:
 		t, ok := rtnlRtntypeA2N(a)
 		if !ok {
-			return i, invargErr("Failed to parse rule type", a)
+			return i, ruleInvarg("Failed to parse rule type", a)
 		}
 		w.action = t
 	}

@@ -64,6 +64,8 @@ The bond series' artifacts, all against `e11870d5`:
 | [iproute2-rtnl-config-objects.md](iproute2-rtnl-config-objects.md) | addrlabel, ntable, netconf and token: del ignores the label it requires, IPv4 prefixes reach the kernel, unknown and repeated words accepted, `-j` with a dev prints text, a second token dev dropped — RA, RT, RN, RK | 7.2.0, ≤ HEAD | no | the W1 workbench rows (addrlabel, ntable, netconf, token) | not yet; recorded only |
 | [iproute2-netns-nsid.md](iproute2-netns-nsid.md) | `netns list-id nsid -1` names `(null)`, `set` with a missing pid fails silently, JSON drops an unassigned current-nsid — RS | 7.2.0, ≤ HEAD | no | the W1 nsid rows | not yet; recorded only |
 | [kernel-neigh-queue-len-unbounded.md](kernel-neigh-queue-len-unbounded.md) | RTM_SETNEIGHTBL takes any NDTPA_QUEUE_LEN and the byte limit wraps (RT5) | kernel 7.3.1 observed; 7.4-rc4 checked | no | `ntable/chg-queue-max` | not yet; recorded only |
+| [iproute2-mroute-mrule.md](iproute2-mroute-mrule.md) | IPv4 `mroute show` filters on table 253 while IPv6 shows all, JSON `expires` holds an age, `-f link` exits 0 silently, `mrule from/to` always refused as `???` — MR, MU | 7.2.0, ≤ HEAD | no | the W2 workbench rows (mroute, mrule) | not yet; recorded only |
+| [kernel-ipmr-rule-selectors-ignored.md](kernel-ipmr-rule-selectors-ignored.md) | ipmr/ip6mr rules accept tos, src and dst, store none of it, and compare every rule equal (MU2) | kernel 7.3.1 observed; 7.4-rc4 checked | no | `mrule/tos-ignored`, `mrule/dup-tos` | not yet; recorded only |
 
 ## When a note is owed
 

@@ -1,0 +1,42 @@
+{
+ "cmd": "ip mroute show iif nosuch",
+ "desc": "negative: an iif that isn't there",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 1
+ },
+ "id": "mroute/err-iif",
+ "pre": [
+  "for i in $(seq 0 2); do ip link add d$i type dummy && ip link set d$i addrgenmode none && ip link set d$i multicast on up || exit 1; done",
+  "printf '%s\\n' 'import socket,struct,sys,time' 'v6=sys.argv[1]==\"6\"; t=int(sys.argv[2]); devs=[d for d in sys.argv[3].split(\",\") if d]' 'if v6: s=socket.socket(socket.AF_INET6,socket.SOCK_RAW,socket.IPPROTO_ICMPV6); L=socket.IPPROTO_IPV6' 'else: s=socket.socket(socket.AF_INET,socket.SOCK_RAW,socket.IPPROTO_IGMP); L=socket.IPPROTO_IP' 'if t: s.setsockopt(L,209,struct.pack(\"I\",t))' 's.setsockopt(L,200,struct.pack(\"i\",1))' 'for i,d in enumerate(devs):' '    x=socket.if_nametoindex(d)' '    s.setsockopt(L,202,struct.pack(\"HBBH2xI\",i,0,1,x,0) if v6 else struct.pack(\"HBBIiI\",i,8,1,0,x,0))' 'def sa6(a): return struct.pack(\"HHI16sI\",socket.AF_INET6,0,0,socket.inet_pton(socket.AF_INET6,a),0)' 'for m in sys.argv[4:-1]:' '    a,g,p,o=m.split(\"/\"); bits=bytearray(32)' '    for k in [int(n) for n in o.split(\"+\") if n]: bits[k//8 if v6 else k]|=(1<<(k%8)) if v6 else 1' '    if v6: s.setsockopt(L,204,struct.pack(\"28s28sH2x32s\",sa6(a),sa6(g),int(p),bytes(bits)))' '    else: s.setsockopt(L,204,struct.pack(\"4s4sH32s2xIIIi\",socket.inet_aton(a),socket.inet_aton(g),int(p),bytes(bits),0,0,0,0))' 'open(sys.argv[-1],\"w\").close()' 'time.sleep(60)' > /run/nlcap-mrt.$(readlink /proc/self/ns/net | tr -dc 0-9).py",
+  "rm -f /run/nlcap-mrt.$(readlink /proc/self/ns/net | tr -dc 0-9).ready; setsid python3 /run/nlcap-mrt.$(readlink /proc/self/ns/net | tr -dc 0-9).py 4 0 d0,d1,d2 10.0.0.1/239.1.1.1/0/1+2 10.0.0.2/239.1.1.2/1/2 /run/nlcap-mrt.$(readlink /proc/self/ns/net | tr -dc 0-9).ready </dev/null >/dev/null 2>&1 & for i in $(seq 50); do [ -e /run/nlcap-mrt.$(readlink /proc/self/ns/net | tr -dc 0-9).ready ] && exit 0; sleep 0.1; done; exit 1"
+ ],
+ "result": {
+  "pre": [
+   {
+    "cmd": "for i in $(seq 0 2); do ip link add d$i type dummy && ip link set d$i addrgenmode none && ip link set d$i multicast on up || exit 1; done",
+    "rc": 0
+   },
+   {
+    "cmd": "printf '%s\\n' 'import socket,struct,sys,time' 'v6=sys.argv[1]==\"6\"; t=int(sys.argv[2]); devs=[d for d in sys.argv[3].split(\",\") if d]' 'if v6: s=socket.socket(socket.AF_INET6,socket.SOCK_RAW,socket.IPPROTO_ICMPV6); L=socket.IPPROTO_IPV6' 'else: s=socket.socket(socket.AF_INET,socket.SOCK_RAW,socket.IPPROTO_IGMP); L=socket.IPPROTO_IP' 'if t: s.setsockopt(L,209,struct.pack(\"I\",t))' 's.setsockopt(L,200,struct.pack(\"i\",1))' 'for i,d in enumerate(devs):' '    x=socket.if_nametoindex(d)' '    s.setsockopt(L,202,struct.pack(\"HBBH2xI\",i,0,1,x,0) if v6 else struct.pack(\"HBBIiI\",i,8,1,0,x,0))' 'def sa6(a): return struct.pack(\"HHI16sI\",socket.AF_INET6,0,0,socket.inet_pton(socket.AF_INET6,a),0)' 'for m in sys.argv[4:-1]:' '    a,g,p,o=m.split(\"/\"); bits=bytearray(32)' '    for k in [int(n) for n in o.split(\"+\") if n]: bits[k//8 if v6 else k]|=(1<<(k%8)) if v6 else 1' '    if v6: s.setsockopt(L,204,struct.pack(\"28s28sH2x32s\",sa6(a),sa6(g),int(p),bytes(bits)))' '    else: s.setsockopt(L,204,struct.pack(\"4s4sH32s2xIIIi\",socket.inet_aton(a),socket.inet_aton(g),int(p),bytes(bits),0,0,0,0))' 'open(sys.argv[-1],\"w\").close()' 'time.sleep(60)' > /run/nlcap-mrt.$(readlink /proc/self/ns/net | tr -dc 0-9).py",
+    "rc": 0
+   },
+   {
+    "cmd": "rm -f /run/nlcap-mrt.$(readlink /proc/self/ns/net | tr -dc 0-9).ready; setsid python3 /run/nlcap-mrt.$(readlink /proc/self/ns/net | tr -dc 0-9).py 4 0 d0,d1,d2 10.0.0.1/239.1.1.1/0/1+2 10.0.0.2/239.1.1.2/1/2 /run/nlcap-mrt.$(readlink /proc/self/ns/net | tr -dc 0-9).ready </dev/null >/dev/null 2>&1 & for i in $(seq 50); do [ -e /run/nlcap-mrt.$(readlink /proc/self/ns/net | tr -dc 0-9).ready ] && exit 0; sleep 0.1; done; exit 1",
+    "rc": 0
+   }
+  ],
+  "rc": 1,
+  "status": "OK"
+ }
+}

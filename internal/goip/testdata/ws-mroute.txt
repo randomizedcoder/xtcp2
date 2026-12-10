@@ -1,0 +1,13 @@
+# mroute: 30 same, 6 differ, 0 not replayed
+# mrule: 33 same, 5 differ, 0 not replayed
+mroute/err-from/ip stderr | ip mroute show from foo
+mroute/err-iif/ip stderr | ip mroute show iif nosuch
+mroute/err-table/ip stderr | ip mroute show table foo
+mroute/err-to/ip stderr | ip mroute show to foo
+mroute/err-verb/ip stderr | ip mroute frob
+mroute/help/ip stderr | ip mroute help
+mrule/err-from/ip stderr | ip mrule add from 10.0.0.0/8 table 10
+mrule/err-table/ip stderr | ip mrule add table foo
+mrule/err-to/ip stderr | ip mrule add to 239.0.0.0/8 table 10
+mrule/err-word/ip stderr | ip mrule add frob 1 table 10
+mrule/help/ip stderr | ip mrule help

@@ -1,0 +1,30 @@
+{
+ "cmd": "ip mrule add from 10.0.0.0/8 table 10",
+ "desc": "negative: from is refused as ??? (MU1)",
+ "env": {
+  "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
+  "kconfig": [
+   "CONFIG_IPV6_IOAM6_LWTUNNEL=y",
+   "CONFIG_IPV6_RPL_LWTUNNEL=y",
+   "CONFIG_IPV6_SEG6_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL=y",
+   "CONFIG_LWTUNNEL_BPF=y"
+  ],
+  "kernel": "7.3.1"
+ },
+ "expect": {
+  "rc": 1,
+  "refused_by": "iproute2"
+ },
+ "id": "mrule/err-from",
+ "readback": [
+  {
+   "cmd": "ip mrule show",
+   "name": "show"
+  }
+ ],
+ "result": {
+  "rc": 1,
+  "status": "OK"
+ }
+}

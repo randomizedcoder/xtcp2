@@ -34,21 +34,17 @@ func mruleFamily(family uint8) (uint8, error) {
 }
 
 // runMrule is do_multirule, the family first, as ip checks it before any
-// verb. Only do_iprule's listing is implemented; its writes, save, restore
-// and flush with the multicast families are not.
+// verb, then do_iprule with it: listing, add, delete, flush, save, restore
+// and help are `ip rule`'s, the multicast family in the header. So mrule
+// inherits `ip rule`'s text, `ip rule` usage and `try "ip rule help"`
+// included (MU3), and get_prefix's refusal of every `from` and `to`, as
+// `???` prefixes (MU1): routeGetPrefix knows no family 128 or 129, as
+// get_prefix does not.
 func runMrule(c *runCtx, args []string) error {
 	family, err := mruleFamily(c.family)
 	if err != nil {
 		return err
 	}
-	if len(args) > 0 {
-		if !matchesAny(args[0], ruleShowVerbs) {
-			return fmt.Errorf("mrule %q: %w", args[0], ErrNotImplemented)
-		}
-		if err := parseRuleShowArgs(args[1:]); err != nil {
-			return err
-		}
-	}
 	c.family = family
-	return ruleShow(c)
+	return runRule(c, args)
 }

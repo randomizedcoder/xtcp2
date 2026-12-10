@@ -1,0 +1,273 @@
+//go:build goip_write
+
+package goip
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
+	"golang.org/x/sys/unix"
+)
+
+// The workbench breadth replay (docs/netlink/coverage-status.md,
+// "Workbench breadth"): each row of a ws space, its command and each
+// readback, run through goip the way the parity harness runs it, by Run
+// under GOIP_REPLAY (the row's own capture) and GOIP_WRITE_OUT. Every
+// capture gets one outcome: "same" when goip exits as ip did and prints
+// ip's stdout and stderr and writes ip's requests (seq and pid aside);
+// "refused-write" when the kernel refused ip's write and goip wrote the same
+// bytes (goip never sends a write, so it can't see the refusal); "shell"
+// when the shell built the command's words; otherwise what differs. A
+// space's outcomes are a golden file; a new divergence and a fixed one both
+// fail until it is regenerated with the space test's update flag.
+
+// wsObjSpace is one golden's spaces and the requests they write.
+type wsObjSpace struct {
+	golden     string
+	spaces     []string
+	writeTypes map[uint16]bool
+	// netnsPortid pins the replay to ip's first socket for commands
+	// whose object is netns (wsObjMainPortid).
+	netnsPortid bool
+}
+
+// wsObjRun is one capture replayed through goip.
+type wsObjRun struct {
+	rc             int
+	stdout, stderr string
+	writes         [][]byte // seq and pid zeroed
+}
+
+// wsObjMainPortid is the portid of ip's first netlink socket in a capture,
+// or 0 when every reply went to one socket. The kernel autobinds a
+// process's first socket to its tgid and later ones from -4096 down, so it
+// is the smallest reply portid.
+func wsObjMainPortid(t *testing.T, pcap string) uint32 {
+	t.Helper()
+	capt, err := nlparity.ParseRouteCaptureFile(pcap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pids := map[uint32]bool{}
+	var low uint32
+	for _, m := range capt.Msgs() {
+		if m.IsRequest() {
+			continue
+		}
+		if len(pids) == 0 || m.Hdr.Pid < low {
+			low = m.Hdr.Pid
+		}
+		pids[m.Hdr.Pid] = true
+	}
+	if len(pids) < 2 {
+		return 0
+	}
+	return low
+}
+
+// wsObjReplay runs cmd (ip's command line) through Run over pcap.
+func wsObjReplay(t *testing.T, pcap, cmd string, portid uint32) wsObjRun {
+	t.Helper()
+	out := filepath.Join(t.TempDir(), "write.bin")
+	t.Setenv("GOIP_REPLAY", pcap)
+	t.Setenv("GOIP_REPLAY_PORTID", fmt.Sprint(portid))
+	t.Setenv(writeOutEnvCst, out)
+	var stdout, stderr bytes.Buffer
+	r := wsObjRun{rc: Run(strings.Fields(cmd)[1:], &stdout, &stderr)}
+	r.stdout, r.stderr = stdout.String(), stderr.String()
+	if b, err := os.ReadFile(out); err == nil && len(b) > 0 {
+		msgs, err := nlparity.ParseWriteRequests(b)
+		if err != nil {
+			t.Fatalf("%s: %v", cmd, err)
+		}
+		for _, m := range msgs {
+			r.writes = append(r.writes, canonMsg(m))
+		}
+	}
+	return r
+}
+
+// wsObjIPWrites is ip's write requests in a capture, seq and pid zeroed,
+// and whether the kernel refused one of them.
+func wsObjIPWrites(t *testing.T, pcap string, types map[uint16]bool) (writes [][]byte, refused bool) {
+	t.Helper()
+	capt, err := nlparity.ParseRouteCaptureFile(pcap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seqs := map[uint32]bool{}
+	for _, m := range capt.Requests() {
+		if types[m.Hdr.Type] {
+			writes = append(writes, canonMsg(m))
+			seqs[m.Hdr.Seq] = true
+		}
+	}
+	for _, m := range capt.Msgs() {
+		if m.Hdr.Type != unix.NLMSG_ERROR || !seqs[m.Hdr.Seq] || len(m.Body) < 4 {
+			continue
+		}
+		if int32(binary.LittleEndian.Uint32(m.Body[:4])) < 0 {
+			refused = true
+		}
+	}
+	return writes, refused
+}
+
+// wsObjOutcome names how goip's run differs from ip's, "same" if not.
+func wsObjOutcome(r wsObjRun, rc int, stdout, stderr string, ipWrites [][]byte, refused bool) string {
+	if refused && r.rc == ExitOK && r.stdout == stdout && slices.EqualFunc(r.writes, ipWrites, bytes.Equal) {
+		return "refused-write"
+	}
+	var diffs []string
+	if r.rc != rc {
+		diffs = append(diffs, fmt.Sprintf("rc %d/%d", r.rc, rc))
+	}
+	if r.stdout != stdout {
+		diffs = append(diffs, "stdout "+wsReadbackFirstGap(wsReadback{stdout: r.stdout, want: stdout, sameReqs: true}))
+	}
+	if r.stderr != stderr {
+		diffs = append(diffs, "stderr")
+	}
+	if !slices.EqualFunc(r.writes, ipWrites, bytes.Equal) {
+		diffs = append(diffs, fmt.Sprintf("writes %d/%d", len(r.writes), len(ipWrites)))
+	}
+	if len(diffs) == 0 {
+		return "same"
+	}
+	return strings.Join(diffs, ", ")
+}
+
+func TestWsObjOutcome(t *testing.T) {
+	w := []byte{1, 2}
+	tests := []struct {
+		description string
+		r           wsObjRun
+		rc          int
+		stdout      string
+		stderr      string
+		ipWrites    [][]byte
+		refused     bool
+		expected    string
+	}{
+		{"positive: the same run", wsObjRun{stdout: "a\n", writes: [][]byte{w}}, 0, "a\n", "", [][]byte{w}, false, "same"},
+		{"negative: a different exit", wsObjRun{rc: 1}, 2, "", "", nil, false, "rc 1/2"},
+		{"negative: a word ip prints and goip lacks", wsObjRun{stdout: "x y\n"}, 0, "x y z\n", "", nil, false, `stdout lacks "z"`},
+		{"negative: a write goip lacks", wsObjRun{}, 0, "", "", [][]byte{w}, false, "writes 0/1"},
+		{"negative: a refused write goip wrote differently", wsObjRun{writes: [][]byte{{9}}}, 2, "", "", [][]byte{w}, true,
+			"rc 0/2, writes 1/1"},
+		{"boundary: nothing printed and nothing written", wsObjRun{}, 0, "", "", nil, false, "same"},
+		{"corner: stderr alone", wsObjRun{rc: 1, stderr: "goip: x\n"}, 1, "", "x\n", nil, false, "stderr"},
+		{"corner: a write the kernel refused, goip wrote ip's bytes", wsObjRun{writes: [][]byte{w}}, 2, "", "RTNETLINK answers\n",
+			[][]byte{w}, true, "refused-write"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			if got := wsObjOutcome(tc.r, tc.rc, tc.stdout, tc.stderr, tc.ipWrites, tc.refused); got != tc.expected {
+				t.Errorf("got %q, want %q", got, tc.expected)
+			}
+		})
+	}
+}
+
+// wsObjCheck replays every row of sp's spaces and holds the outcomes to
+// sp's golden, or rewrites it when update is set.
+func wsObjCheck(t *testing.T, sp wsObjSpace, update bool) {
+	t.Helper()
+	useLLMap720(t)
+	useQlen720(t)
+	head := make([]string, 0, len(sp.spaces))
+	var report []string
+	for _, space := range sp.spaces {
+		dirSp := filepath.Join(wsCorpusDir731, space)
+		ents, err := os.ReadDir(dirSp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		same, differ, skipped := 0, 0, 0
+		for _, e := range ents {
+			dir := filepath.Join(dirSp, e.Name())
+			var row struct {
+				Cmd      string `json:"cmd"`
+				Readback []struct{ Name, Cmd, Proto string }
+				Result   struct {
+					RC int `json:"rc"`
+				} `json:"result"`
+			}
+			if err := json.Unmarshal([]byte(mustReadFile(t, filepath.Join(dir, "cmd.json"))), &row); err != nil {
+				t.Fatal(err)
+			}
+			type capture struct{ name, cmd, pcap, out, err string }
+			caps := make([]capture, 0, 1+len(row.Readback))
+			caps = append(caps, capture{"ip", row.Cmd, "ip.pcap", "ip.out", "ip.err"})
+			for _, rb := range row.Readback {
+				proto := rb.Proto
+				if proto == "" {
+					proto = "route"
+				}
+				caps = append(caps, capture{rb.Name, rb.Cmd, "netlink_" + proto + "_" + rb.Name + ".pcap", rb.Name + ".out", rb.Name + ".err"})
+			}
+			for _, c := range caps {
+				outcome := wsObjCaptureOutcome(t, sp, dir, c.name, c.cmd, c.pcap, c.out, c.err, row.Result.RC)
+				switch outcome {
+				case "same", "refused-write":
+					same++
+					continue
+				case "shell":
+					skipped++
+				default:
+					differ++
+				}
+				report = append(report, fmt.Sprintf("%s/%s/%s %s | %s", space, e.Name(), c.name, outcome, c.cmd))
+			}
+		}
+		head = append(head, fmt.Sprintf("# %s: %d same, %d differ, %d not replayed", space, same, differ, skipped))
+	}
+	lines := make([]string, 0, len(head)+len(report))
+	lines = append(append(lines, head...), report...)
+	got := strings.Join(lines, "\n") + "\n"
+	if update {
+		if err := os.WriteFile(sp.golden, []byte(got), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(sp.golden)
+	if err != nil {
+		t.Fatalf("%v (run with the update flag to write it)", err)
+	}
+	for _, l := range wsO5GoldenDiff(string(want), got) {
+		t.Error(l)
+	}
+}
+
+// wsObjCaptureOutcome replays one capture of the row in dir.
+func wsObjCaptureOutcome(t *testing.T, sp wsObjSpace, dir, name, cmd, pcapName, outName, errName string, rowRC int) string {
+	t.Helper()
+	if strings.Contains(cmd, "$(") {
+		return "shell"
+	}
+	rc := ExitOK
+	if name == "ip" {
+		rc = rowRC
+	}
+	pcap := filepath.Join(dir, pcapName)
+	errText := ""
+	if b, err := os.ReadFile(filepath.Join(dir, errName)); err == nil {
+		errText = string(b)
+	}
+	portid := uint32(0)
+	if _, rest, ok := strings.Cut(cmd, " netns "); sp.netnsPortid && ok && rest != "" {
+		portid = wsObjMainPortid(t, pcap)
+	}
+	r := wsObjReplay(t, pcap, cmd, portid)
+	ipWrites, refused := wsObjIPWrites(t, pcap, sp.writeTypes)
+	return wsObjOutcome(r, rc, mustReadFile(t, filepath.Join(dir, outName)), errText, ipWrites, refused)
+}
