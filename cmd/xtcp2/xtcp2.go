@@ -603,7 +603,7 @@ func defineS3Flags(f *mainFlags) {
 func defineCapFlags(f *mainFlags) {
 	f.maxDumpBytes = flag.Uint64("maxDumpBytes", maxDumpBytesCst, "cap on the bytes of one namespace's inet_diag dump per poll; packets past it are drained undecoded and counted in xtcp_dump_dropped_total{reason=\"bytes\"}. 0 = unlimited. Falls back to MAX_DUMP_BYTES env.")
 	f.maxRecordsPerNetns = flag.Uint64("maxRecordsPerNetns", maxRecordsPerNetnsCst, "cap on the records one namespace contributes per poll; the rest are dropped before decode and counted in xtcp_dump_dropped_total{reason=\"records\"}. 0 = unlimited. Falls back to MAX_RECORDS_PER_NETNS env.")
-	f.maxNetns = flag.Uint("maxNetns", maxNetnsCst, "cap on the network namespaces tracked, xtcp2's own included; at the cap new namespaces wait for a freed slot, first come first served, and are counted in xtcp_netns_dropped_total. 0 = unlimited. Falls back to MAX_NETNS env.")
+	f.maxNetns = flag.Uint("maxNetns", maxNetnsCst, "cap on the network namespaces tracked, xtcp2's own included; at the cap new namespaces wait for a freed slot, first come first served, and are counted in xtcp_netns_dropped_total. 0 = unlimited. Admission also never exceeds the thread budget ((-maxThreads - 500) / 2 per namespace, 3 with -eventsEnable + -localityEvents) — a fleet above it fatals the runtime (thread exhaustion). Falls back to MAX_NETNS env.")
 	f.maxRecordsPerPoll = flag.Uint64("maxRecordsPerPoll", maxRecordsPerPollCst, "budget on the records all namespaces contribute per poll, checked before the dump from each namespace's sockstat count; over it, namespaces above their fair share stop asking for TIME_WAIT/SYN_RECV, then are sampled by port range across polls (xtcp_poll_degraded_total). 0 = off. Falls back to MAX_RECORDS_PER_POLL env.")
 	f.ioUringSockstatBatchSize = flag.Uint("ioUringSockstatBatchSize", ioUringSockstatBatchSizeCst, "io_uring: sockstat reads per submit (1-1024). Ignored unless -ioUring. Falls back to IO_URING_SOCKSTAT_BATCH_SIZE env.")
 	f.ioUringSockstatWorkers = flag.Uint("ioUringSockstatWorkers", ioUringSockstatWorkersCst, "io_uring: cap on kernel io-wq workers for sockstat reads (1-64). Ignored unless -ioUring. Falls back to IO_URING_SOCKSTAT_WORKERS env.")
@@ -669,7 +669,7 @@ func defineRuntimeFlags(f *mainFlags) {
 	// Caps the Go runtime's OS thread pool. >0 sets via debug.SetMaxThreads.
 	// 0 (default) leaves Go's built-in 10000 in place. See the call site
 	// for why this exists (soak-detected thread accumulation).
-	f.maxThreads = flag.Int("maxThreads", 2000, "cap on Go runtime OS threads (debug.SetMaxThreads); 0 = use Go default 10000")
+	f.maxThreads = flag.Int("maxThreads", 2000, "cap on Go runtime OS threads (debug.SetMaxThreads); 0 = use Go default 10000. Namespace admission is capped at (maxThreads - 500) / 2 per namespace (3 with -eventsEnable + -localityEvents): each tracked namespace pins its collector thread and its socket netlinker")
 	// ./xtcp2 --profile.mode cpu
 	// timeout 1h ./xtcp2 --profile.mode cpu
 	f.profileMode = flag.String("profile.mode", "", "enable profiling mode, one of [cpu, mem, mutex, block]")
@@ -1311,6 +1311,15 @@ func runMain(ctx context.Context) int {
 	if *f.maxThreads > 0 {
 		debugSetMaxThreads(*f.maxThreads, debugLevel)
 	}
+
+	// #389: record the effective thread ceiling for the namespace
+	// admission budget — the reconcile admits at most (threads − 500)/2
+	// namespaces (3 each with -eventsEnable + -localityEvents) so a
+	// namespace fleet cannot pass the thread ceiling before -maxNetns
+	// engages (measured: the fatal fired at ~937 empty flood namespaces on
+	// the 2000 default, with -maxNetns still at 4096). 0 keeps the Go
+	// default (10,000).
+	xtcp.SetNetnsThreadBudget(int(*f.maxThreads))
 
 	defer startProfile(*f.profileMode, debugLevel)()
 	defer startPyroscope(c.PyroscopeUrl, c.PyroscopeAppName,
