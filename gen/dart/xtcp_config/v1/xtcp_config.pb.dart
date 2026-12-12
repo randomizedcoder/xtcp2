@@ -1836,6 +1836,7 @@ class XtcpConfig extends $pb.GeneratedMessage {
     $fixnum.Int64? maxRecordsPerPoll,
     $core.int? ioUringSockstatBatchSize,
     $core.int? ioUringSockstatWorkers,
+    $core.bool? reportOwnListenerSockets,
     $1.Duration? reconcileFrequency,
     $core.bool? reconcileBeforePoll,
     $core.int? maxNetns,
@@ -1951,6 +1952,8 @@ class XtcpConfig extends $pb.GeneratedMessage {
       result.ioUringSockstatBatchSize = ioUringSockstatBatchSize;
     if (ioUringSockstatWorkers != null)
       result.ioUringSockstatWorkers = ioUringSockstatWorkers;
+    if (reportOwnListenerSockets != null)
+      result.reportOwnListenerSockets = reportOwnListenerSockets;
     if (reconcileFrequency != null)
       result.reconcileFrequency = reconcileFrequency;
     if (reconcileBeforePoll != null)
@@ -2123,6 +2126,7 @@ class XtcpConfig extends $pb.GeneratedMessage {
         fieldType: $pb.PbFieldType.OU3)
     ..aI(29, _omitFieldNames ? '' : 'ioUringSockstatWorkers',
         fieldType: $pb.PbFieldType.OU3)
+    ..aOB(30, _omitFieldNames ? '' : 'reportOwnListenerSockets')
     ..aOM<$1.Duration>(40, _omitFieldNames ? '' : 'reconcileFrequency',
         subBuilder: $1.Duration.$_createMessage)
     ..aOB(41, _omitFieldNames ? '' : 'reconcileBeforePoll')
@@ -2520,6 +2524,28 @@ class XtcpConfig extends $pb.GeneratedMessage {
   @$pb.TagNumber(29)
   void clearIoUringSockstatWorkers() => $_clearField(29);
 
+  /// Report sockets on xtcp2's own TCP listener ports (self-observation).
+  /// Default false: a record whose local OR remote port is one of the ports
+  /// this daemon's own TCP listeners bound is dropped at decode — before
+  /// attribute deserialization and enrichment — and counted in
+  /// xtcp_counts{function="Deserialize", variable="ownListenerDrop"}.
+  /// The listener's own conns are the cheapest record amplifier on the API
+  /// path: an unprivileged co-tenant's ~4K idle connections to a published
+  /// listener multiplied record volume ~149x (issue #342), because every
+  /// attack socket is itself telemetry — both sides of each conn, in every
+  /// tracked namespace. The price: a co-tenant connection to an unrelated
+  /// service on the same port number is dropped too. Unix listeners produce
+  /// no inet_diag records and never apply. The port set is what this daemon
+  /// bound at startup; change the toggle with a restart (gRPC Set is one).
+  @$pb.TagNumber(30)
+  $core.bool get reportOwnListenerSockets => $_getBF(20);
+  @$pb.TagNumber(30)
+  set reportOwnListenerSockets($core.bool value) => $_setBool(20, value);
+  @$pb.TagNumber(30)
+  $core.bool hasReportOwnListenerSockets() => $_has(20);
+  @$pb.TagNumber(30)
+  void clearReportOwnListenerSockets() => $_clearField(30);
+
   /// Period of the background namespace-reconcile ticker (Method B /proc scan
   /// that converges the tracked namespace set). With reconcile_before_poll the
   /// Poller reconciles every cycle and is the real discovery mechanism, so this
@@ -2529,15 +2555,15 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// matters when the poller is idle or disabled. 0 disables the background
   /// ticker entirely (the startup reconcile still runs once).
   @$pb.TagNumber(40)
-  $1.Duration get reconcileFrequency => $_getN(20);
+  $1.Duration get reconcileFrequency => $_getN(21);
   @$pb.TagNumber(40)
   set reconcileFrequency($1.Duration value) => $_setField(40, value);
   @$pb.TagNumber(40)
-  $core.bool hasReconcileFrequency() => $_has(20);
+  $core.bool hasReconcileFrequency() => $_has(21);
   @$pb.TagNumber(40)
   void clearReconcileFrequency() => $_clearField(40);
   @$pb.TagNumber(40)
-  $1.Duration ensureReconcileFrequency() => $_ensure(20);
+  $1.Duration ensureReconcileFrequency() => $_ensure(21);
 
   /// Run a namespace reconcile immediately before each poll cycle, so a
   /// namespace that appeared since the last cycle is entered and gets a socket
@@ -2545,11 +2571,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// discovery cadence to poll cadence; the /proc scan is zero-allocation and
   /// mutex-serialized with the background reconciler. Default true.
   @$pb.TagNumber(41)
-  $core.bool get reconcileBeforePoll => $_getBF(21);
+  $core.bool get reconcileBeforePoll => $_getBF(22);
   @$pb.TagNumber(41)
-  set reconcileBeforePoll($core.bool value) => $_setBool(21, value);
+  set reconcileBeforePoll($core.bool value) => $_setBool(22, value);
   @$pb.TagNumber(41)
-  $core.bool hasReconcileBeforePoll() => $_has(21);
+  $core.bool hasReconcileBeforePoll() => $_has(22);
   @$pb.TagNumber(41)
   void clearReconcileBeforePoll() => $_clearField(41);
 
@@ -2560,11 +2586,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// order xtcp2 first saw them. Startup-only.
   /// 0 = unlimited. Daemon default 4096.
   @$pb.TagNumber(42)
-  $core.int get maxNetns => $_getIZ(22);
+  $core.int get maxNetns => $_getIZ(23);
   @$pb.TagNumber(42)
-  set maxNetns($core.int value) => $_setUnsignedInt32(22, value);
+  set maxNetns($core.int value) => $_setUnsignedInt32(23, value);
   @$pb.TagNumber(42)
-  $core.bool hasMaxNetns() => $_has(22);
+  $core.bool hasMaxNetns() => $_has(23);
   @$pb.TagNumber(42)
   void clearMaxNetns() => $_clearField(42);
 
@@ -2576,15 +2602,15 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// 4 x max_netns distinct namespaces (reason="scan_cap").
   /// Startup-only. 0 = no limit. Daemon default 1s.
   @$pb.TagNumber(43)
-  $1.Duration get reconcileTimeout => $_getN(23);
+  $1.Duration get reconcileTimeout => $_getN(24);
   @$pb.TagNumber(43)
   set reconcileTimeout($1.Duration value) => $_setField(43, value);
   @$pb.TagNumber(43)
-  $core.bool hasReconcileTimeout() => $_has(23);
+  $core.bool hasReconcileTimeout() => $_has(24);
   @$pb.TagNumber(43)
   void clearReconcileTimeout() => $_clearField(43);
   @$pb.TagNumber(43)
-  $1.Duration ensureReconcileTimeout() => $_ensure(23);
+  $1.Duration ensureReconcileTimeout() => $_ensure(24);
 
   /// Cap on the namespaces one owner (the outermost container id in the
   /// namespace's cgroup) may have tracked. Bind-mounted namespaces with no
@@ -2592,11 +2618,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// are counted in xtcp_netns_dropped_total{reason="owner_quota"}.
   /// Startup-only. 0 = no limit. Daemon default 64.
   @$pb.TagNumber(44)
-  $core.int get maxNetnsPerOwner => $_getIZ(24);
+  $core.int get maxNetnsPerOwner => $_getIZ(25);
   @$pb.TagNumber(44)
-  set maxNetnsPerOwner($core.int value) => $_setUnsignedInt32(24, value);
+  set maxNetnsPerOwner($core.int value) => $_setUnsignedInt32(25, value);
   @$pb.TagNumber(44)
-  $core.bool hasMaxNetnsPerOwner() => $_has(24);
+  $core.bool hasMaxNetnsPerOwner() => $_has(25);
   @$pb.TagNumber(44)
   void clearMaxNetnsPerOwner() => $_clearField(44);
 
@@ -2605,12 +2631,12 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// rest wait their turn (reason="add_rate"). Startup-only.
   /// 0 = no limit. Daemon default 256.
   @$pb.TagNumber(45)
-  $core.int get maxNetnsAddsPerReconcile => $_getIZ(25);
+  $core.int get maxNetnsAddsPerReconcile => $_getIZ(26);
   @$pb.TagNumber(45)
   set maxNetnsAddsPerReconcile($core.int value) =>
-      $_setUnsignedInt32(25, value);
+      $_setUnsignedInt32(26, value);
   @$pb.TagNumber(45)
-  $core.bool hasMaxNetnsAddsPerReconcile() => $_has(25);
+  $core.bool hasMaxNetnsAddsPerReconcile() => $_has(26);
   @$pb.TagNumber(45)
   void clearMaxNetnsAddsPerReconcile() => $_clearField(45);
 

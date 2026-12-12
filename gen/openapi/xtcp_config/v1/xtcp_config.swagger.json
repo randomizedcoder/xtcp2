@@ -759,6 +759,10 @@
           "type": "string",
           "description": "Period of the background namespace-reconcile ticker (Method B /proc scan\nthat converges the tracked namespace set). With reconcile_before_poll the\nPoller reconciles every cycle and is the real discovery mechanism, so this\nbackground pass is an occasional safety-net expected to find nothing\n(mapReconciler dels/stores stay 0) — the default is deliberately long (6h)\nso operators can confirm from the counters that it is redundant. It still\nmatters when the poller is idle or disabled. 0 disables the background\nticker entirely (the startup reconcile still runs once)."
         },
+        "reportOwnListenerSockets": {
+          "type": "boolean",
+          "description": "Report sockets on xtcp2's own TCP listener ports (self-observation).\nDefault false: a record whose local OR remote port is one of the ports\nthis daemon's own TCP listeners bound is dropped at decode — before\nattribute deserialization and enrichment — and counted in\nxtcp_counts{function=\"Deserialize\", variable=\"ownListenerDrop\"}.\nThe listener's own conns are the cheapest record amplifier on the API\npath: an unprivileged co-tenant's ~4K idle connections to a published\nlistener multiplied record volume ~149x (issue #342), because every\nattack socket is itself telemetry — both sides of each conn, in every\ntracked namespace. The price: a co-tenant connection to an unrelated\nservice on the same port number is dropped too. Unix listeners produce\nno inet_diag records and never apply. The port set is what this daemon\nbound at startup; change the toggle with a restart (gRPC Set is one)."
+        },
         "reconcileBeforePoll": {
           "type": "boolean",
           "description": "Run a namespace reconcile immediately before each poll cycle, so a\nnamespace that appeared since the last cycle is entered and gets a socket\nwithin ~1 poll interval instead of waiting for the background ticker. Ties\ndiscovery cadence to poll cadence; the /proc scan is zero-allocation and\nmutex-serialized with the background reconciler. Default true."

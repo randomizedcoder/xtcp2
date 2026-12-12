@@ -19,6 +19,7 @@ type decodeMetrics struct {
 	cont                  prometheus.Counter
 	envelopeAppend        prometheus.Counter
 	envelopePostFlushDrop prometheus.Counter
+	ownListenerDrop       prometheus.Counter
 	record                recordMetrics
 }
 
@@ -58,6 +59,7 @@ func newDecodeMetrics(pC *prometheus.CounterVec, pH *prometheus.SummaryVec, debu
 		cont:                  pC.WithLabelValues("Deserialize", "continue", "count"),
 		envelopeAppend:        pC.WithLabelValues("Deserialize", "envelopeAppend", "count"),
 		envelopePostFlushDrop: pC.WithLabelValues("Deserialize", "envelopePostFlushDrop", "error"),
+		ownListenerDrop:       pC.WithLabelValues("Deserialize", "ownListenerDrop", "count"),
 		record:                recordMetricsOff{},
 	}
 	if debug {

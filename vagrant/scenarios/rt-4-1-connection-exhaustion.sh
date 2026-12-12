@@ -17,12 +17,15 @@
 # http_server.go:26) reaps a never-speaking conn 5 s after accept, so the
 # FD budget CHURNS at the ceiling instead of pinning: scrape stays 200 and
 # the catcher keeps flowing even with FDs pinned at 4096. What the ladder
-# DOES pin: (a) a telemetry amplifier — every attack socket is itself a
+# DID pin: (a) a telemetry amplifier — every attack socket is itself a
 # reported record, so ~4K idle conns multiply the record volume ~590x
-# (baseline ~150 lines/6s -> 88K+/6s); (b) the FD budget consumed by
-# accept/reap churn (API availability degrades; collection survives). The
-# conns that CAN hold FDs past the reap are the dribbling ones — that is
-# rt-11-2's shape, not this row's.
+# (baseline ~150 lines/6s -> 88K+/6s) — FIXED by the own-listener filter
+# (issue #342: records whose local or remote port is one of the daemon's
+# own TCP listener ports are dropped at decode; the assert below is the
+# fix guard); (b) the FD budget consumed by accept/reap churn (API
+# availability degrades; collection survives). The conns that CAN hold
+# FDs past the reap are the dribbling ones — that is rt-11-2's shape, not
+# this row's.
 #
 # Premortem (docs/redteam-implementation.md Phase 4): the §29 shape's
 # docker default nofile is 524287 — too wide to walk (and conntrack knees
@@ -35,6 +38,8 @@
 #   - the ladder table: connections -> {FDs, metrics scrape, catcher delta};
 #   - the knee: a connection count where the scrape fails AND the catcher
 #     stops growing (the collection crossover — RT-11's answer);
+#   - rt-4-1-fix: NO amplification at the scaled rung (the own-listener
+#     filter, issue #342) AND ownListenerDrop > 0 (the filter fired);
 #   - release + recovery: after the holder exits, metrics 200 and the
 #     catcher resume within a few poll cycles;
 #   - cleanup: the co-tenant's holder is gone, the FD count is back at
@@ -171,11 +176,30 @@ EOF
 # 3500+ rung — covers the high-baseline matrix regime where the ratio
 # wobbles while the scaled volume stays high; ~16x the largest ambient
 # baseline, so only the amplification reaches it).
+# rt-4-1-fix (issue #342): the own-listener filter drops the attack's
+# sockets at decode — both sides of each connection (the accepted socket
+# in the daemon's netns, the client-side mirror in the attacker's, and
+# the TIME_WAIT churn both leave behind), BEFORE attributes are decoded
+# or enriched. The measured amplifier band pre-fix was 23x–149x
+# (baseline 1.4K–3.8K lines/6s, scaled 56K–257K). The two-arm regression
+# signal stays the pre-fix one (the ratio floor OR the absolute floor):
+# EITHER arm tripping means the filter is off or broken.
 amp_ratio=$((scaled_delta / AMP_BASE))
 if [ "$amp_ratio" -ge 25 ] || [ "$scaled_delta" -ge 60000 ]; then
-  ok "FINDING: the attack's sockets are themselves telemetry — ${scaled_conns} idle conns multiplied the record volume ${amp_ratio}x (baseline ${BASE_DELTA}/6s -> ${scaled_delta}/6s)"
+  not_ok "REGRESSION: the attack's sockets are reported again — ${scaled_conns} idle conns multiplied the record volume ${amp_ratio}x (baseline ${BASE_DELTA}/6s -> ${scaled_delta}/6s) — the own-listener filter is off or broken (issue #342)"
 else
-  not_ok "no telemetry amplification measured (ratio ${amp_ratio}x, scaled ${scaled_delta}/6s) — see ladder.txt"
+  ok "no telemetry amplification: ${scaled_conns} idle conns moved the record volume ${amp_ratio}x (baseline ${BASE_DELTA}/6s -> ${scaled_delta}/6s) — the own-listener filter drops the attack's sockets at decode (rt-4-1-fix)"
+fi
+
+# The filter must also be ACTIVE, not just absent amplification: the
+# ladder's conns landed on the daemon's own listener, so its counter must
+# have ticked (metric_or_zero: a missing counter or a failed scrape reads
+# 0, and this check fails on 0 — the right failure direction).
+own_listener_drops="$(metric_or_zero xtcp_counts 'function="Deserialize"' 'variable="ownListenerDrop"')"
+if [ "$own_listener_drops" -gt 0 ]; then
+  ok "the own-listener filter fired: ownListenerDrop=${own_listener_drops} records dropped at decode (the attack's sockets, not telemetry)"
+else
+  not_ok "ownListenerDrop is 0 while the ladder held conns on the daemon's own listener — the filter never fired (absent metric reads 0; a failed scrape reads 0 too)"
 fi
 
 # --- release + recovery --------------------------------------------------------

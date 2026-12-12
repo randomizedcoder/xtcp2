@@ -2011,6 +2011,18 @@ func (m *XtcpConfig) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0xc2
 	}
+	if m.ReportOwnListenerSockets {
+		i--
+		if m.ReportOwnListenerSockets {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0xf0
+	}
 	if m.IoUringSockstatWorkers != 0 {
 		i = protohelpers.EncodeVarint(dAtA, i, uint64(m.IoUringSockstatWorkers))
 		i--
@@ -2708,6 +2720,9 @@ func (m *XtcpConfig) SizeVT() (n int) {
 	}
 	if m.IoUringSockstatWorkers != 0 {
 		n += 2 + protohelpers.SizeOfVarint(uint64(m.IoUringSockstatWorkers))
+	}
+	if m.ReportOwnListenerSockets {
+		n += 3
 	}
 	if m.ReconcileFrequency != nil {
 		l = (*durationpb.Duration)(m.ReconcileFrequency).SizeVT()
@@ -6380,6 +6395,26 @@ func (m *XtcpConfig) UnmarshalVT(dAtA []byte) error {
 					break
 				}
 			}
+		case 30:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ReportOwnListenerSockets", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.ReportOwnListenerSockets = bool(v != 0)
 		case 40:
 			if wireType != 2 {
 				return fmt.Errorf("proto: wrong wireType = %d for field ReconcileFrequency", wireType)
