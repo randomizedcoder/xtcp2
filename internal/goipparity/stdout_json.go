@@ -193,6 +193,11 @@ const (
 	jsonNextHopsKeyCst = "nexthops"
 	jsonRxKeyCst       = "rx"
 	jsonTxKeyCst       = "tx"
+	// The keys jsonTnlElement tells a tunnel or tuntap object by.
+	jsonIfnameKeyCst  = "ifname"
+	jsonIfindexKeyCst = "ifindex"
+	jsonModeKeyCst    = "mode"
+	jsonFlagsKeyCst   = "flags"
 	// nextHopTokenCst is the element FacetNextHops carries. It is the text
 	// form's word, SINGULAR, where the JSON key is plural: reNextHop matches
 	// `nexthop` and adds the match itself, so a JSON side that added its own
@@ -348,8 +353,55 @@ func jsonFacets(entries []any, sets map[StdoutFacet]multiset) {
 		// harmless because both sides of any one row are the same format, and
 		// it is pinned by a test row so the difference is a decision.
 		sets[FacetLines].add("line")
+		if el, ok := jsonTnlElement(e); ok {
+			sets[FacetTnlLines].add(el)
+		}
 		jsonWalk(e, sets)
 	}
+}
+
+// jsonTnlElement is FacetTnlLines' JSON element for one top-level entry: an
+// object with an ifname and a mode (`ip -j tunnel show`) or flags (`ip -j
+// tuntap show`), and no ifindex, which every `ip -j link` object has,
+// re-encoded with its keys sorted (encoding/json sorts a map's). ok is
+// false for any other entry.
+func jsonTnlElement(e any) (string, bool) {
+	obj, ok := e.(jsonObject)
+	if !ok {
+		return "", false
+	}
+	_, name := obj.lookup(jsonIfnameKeyCst)
+	_, index := obj.lookup(jsonIfindexKeyCst)
+	_, mode := obj.lookup(jsonModeKeyCst)
+	_, flags := obj.lookup(jsonFlagsKeyCst)
+	if !name || index || (!mode && !flags) {
+		return "", false
+	}
+	b, err := json.Marshal(jsonPlain(obj))
+	if err != nil {
+		return "", false
+	}
+	return string(b), true
+}
+
+// jsonPlain is a decoded value with each jsonObject as a map, which
+// json.Marshal writes with its keys sorted.
+func jsonPlain(v any) any {
+	switch t := v.(type) {
+	case jsonObject:
+		m := make(map[string]any, len(t))
+		for _, mem := range t {
+			m[mem.Key] = jsonPlain(mem.Val)
+		}
+		return m
+	case []any:
+		out := make([]any, len(t))
+		for i, e := range t {
+			out[i] = jsonPlain(e)
+		}
+		return out
+	}
+	return v
 }
 
 // jsonWalk records one value's facets and descends into it.

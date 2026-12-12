@@ -296,6 +296,23 @@ func TestStdoutLociAreEnumerable(t *testing.T) {
 			},
 		},
 		{
+			// W8's facet (ws-breadth-status.md): listed, and emitted by a
+			// tunnel stanza on one side only.
+			description: "positive: stdout:tnllines is listed and CompareStdout emits it",
+			check: func(t *testing.T) {
+				if !derivable["stdout:tnllines"] {
+					t.Errorf("stdout:tnllines is not derivable; StdoutLoci() is %v", StdoutLoci())
+				}
+				found := false
+				for _, d := range CompareStdout("probe", "gre1: gre/ip remote any local any ttl 1\n", "") {
+					found = found || d.Locus() == "stdout:tnllines"
+				}
+				if !found {
+					t.Error("CompareStdout did not emit stdout:tnllines for a lost tunnel stanza")
+				}
+			},
+		},
+		{
 			description: "negative: a locus that merely looks derived is rejected",
 			check: func(t *testing.T) {
 				for _, bad := range []string{

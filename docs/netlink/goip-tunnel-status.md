@@ -1,6 +1,6 @@
 # goip tunnel, tunl6 and tuntap: implementation status
 
-**Last updated:** 2026-11-23
+**Last updated:** 2026-12-11
 
 **Summary:**
 - The design is in [goip-tunnel.md](goip-tunnel.md); this document tracks progress against it. This increment
@@ -23,6 +23,10 @@
 - **8L (the live diff): done.** On the workbench VM (kernel 7.3.1, iproute2 7.2.0), goip and `ip` ran the same 195
   read commands over the 8C fixtures, live, and agreed on stdout and exit status in all 195, `-d` holder pids
   included (V005).
+- **8M (the matrix rows): done.** 108 goipparity rows (82 `ip tunnel`, 26 `ip tuntap`), one per show whose
+  workbench `ip.pcap` holds netlink, run live by the parity driver against ip and gated on two clean section runs.
+  A new stdout facet, `tnllines`, compares each tunnel and tuntap stanza whole, so a wrong ttl, a dropped flag or a
+  lost holder fails the row (V008).
 
 ## Contents
 
@@ -48,6 +52,7 @@
 | [x] | 8R | goip `obj_tunnel.go`, `obj_tuntap.go`; corpus replay | done | V004 |
 | [x] | 8B | `upstream/iproute2-tunnel-tuntap.md` | done | DOC001 |
 | [x] | 8L | live diff | done | V005 |
+| [x] | 8M | goipparity matrix rows, `tnllines`, `tunhold` | done | V008 |
 
 ## Verification ledger
 
@@ -62,6 +67,7 @@
 | V005 | 8L | **Live diff** on the shared workbench VM (kernel 7.3.1, `ip` 7.2.0; no reboot, nothing else running there). A script generated from `nix/microvms/workbench/{tunnel,tuntap}.rows.jsonl` builds each 8C fixture (`bare`, `tnl4`, `prl16`, `tnl6`, `ext`, `tun`, `proc`, `xns`) in its own named netns, `gt8l-<space>-<fixture>`. It runs the rows' own pre steps through `ip netns exec`, so `/sys/class/net` is the namespace's, and the `proc` and `xns` holders are real `TUNSETIFF` processes. Then it runs every read command of that fixture under `ip` and under goip (a `CGO_ENABLED=0` build of d858b7ace) and compares stdout byte for byte, and the exit status. The commands are all 195 non-batch, non-`-p`, non-write rows. Both tools read the same kernel, sysfs and `/proc` moments apart, so the `-d` pids compare exactly. **Result:** 195 of 195 identical, no fixture step failed. **Cleanup:** the namespaces were deleted and the holders killed. The tunnel and tun modules were unloaded again, as 8C had left them: a first run hit a quoting bug in the generated script, so its loads weren't counted as the script's own and were unloaded by hand. The scratch files were removed. `nix build .#goip` (the `goip_write` package) builds at d858b7ace. |
 | V006 | pre-push | **Correction to V001.** The nix `test-go-race` check failed in `cmd/tnlsnap` `TestRunIP`: it ran `snapshotIP` against the host's `/sys/class/net`, which the nix sandbox does not have (`open /sys/class/net: no such file or directory`). `snapshotIP` now asks a package-level `liveSys`, the host's by default. `TestRunIP` points it at an empty fake sysfs and `/proc`, the seam pattern of goip's `netnsRunDir`. The full `go test ./...` passed before the fix. Gates: `go test -race ./cmd/tnlsnap/`, golangci-lint (comprehensive) 0 issues, and nix `test-go-race` at the commit. |
 | V007 | pre-push | **Correction to V001.** Re-running the full `go test ./...` after V006 failed `cmd/tnlsnap` `TestRunIP` with `tnlsys: trace: regs: no such process`. Under load it failed 77 of 800 runs. The tracer treated ESRCH from `PTRACE_GETREGS` as fatal. ptrace(2) says a tracee can vanish at any stop, as a thread of the multithreaded Go helper does when its sibling's `exit_group` kills it between the wait and the request. The tracer now drops such a thread (`threadGone`) and keeps waiting; the thread's exit, if any, comes later from Wait4. `TestThreadGone` pins the rule: 6 rows. Gates: the same stress run passes 800 of 800, plus the full `go test ./...`, golangci-lint (comprehensive) and nix `test-go-race` at the commit. |
+| V008 | 8M | **Driver:** `xtcp2-nlcap tunhold <ns> <subdir> DEV FLAGS [xns]` starts a `TUNSETIFF` holder (`xtcp2-nl-tunhold`, python; `--add` creates the tap first, for the other-namespace form under `unshare -n`), and `tunhold-stop` kills them; the next ns-add or ns-del stops them too. `goip-parity.exp`'s `setup_step` gains both arms. **Rows** (`internal/goipparity/commands.go`, helpers in `commands_tunnelobj_test.go`): `tunobjSelect` keeps the `ws/tunnel` and `ws/tuntap` rows with rc 0, netlink in `ip.pcap`, no `-batch`, `-p` or `$`, and a setup `tunobjSetup` can translate; it dedupes by canonical command (`tunl` → `tunnel`, `tap` → `tuntap`), most records first, then fixture rank. 82 tunnel and 26 tuntap picks; every alias row loses to its canonical twin and every xns row to its proc twin. Left to `TestWsTunnelReplay`: 38 ioctl-only, 33 refused, 12 batch and 2 `-p` rows. `tunobjSetup` puts `link add sit0 type sit` before the first `tunnel add … mode sit\|isatap`: the parity guest's `fb_tunnels_only_for_init_net=2` leaves no fallback device for `SIOCADDTUNNEL` (the first Floor-1 run lost all 36 tnl4 and prl16 rows to it). Floors are the least datagram count of each row's three captures in a Floor-1 run (2-6); on the 32 v4 lists goip sends one datagram fewer than ip, which the comparator passes. **Facet** `tnllines` (`stdout.go`, `stdout_json.go`): a tunnel or tuntap header line and its indented lines as one stanza (text), or an object with `ifname` and `mode` or `flags` and no `ifindex` (JSON), compared as a multiset, Presence class. **Tests:** `TestTunobjSetup` 20 rows, `TestTunobjCanon` 11, `TestTunobjSelect` 14, `TestIpTunnelObjectMatrixRows` (the rows equal the pick, none left out, setups, floors, holders only on the six tuntap `-d` rows with `tunhold-stop` first, sections, gated, unique names), `TestStdoutTnlLines` 12, `TestStdoutJSONTnlLines` 8 plus a text/JSON count corner, `TestCompareStdoutTnl` 8 plus control-subtraction and allowlist corners; `TestStdoutLociAreEnumerable`, `TestSections` and `TestCommandSection` extended. **Live:** a Floor-1 run, then two gate runs `--section tunnel,tuntap` at the measured floors: 108 `GOIP_PARITY_PASS`, `OVERALL_PASS` and `UNGATED_CLEAN` each time (`CONTROL_NOISY` 64-72, the `nlmon0` stats in the v4 lists' link dumps, subtracted). The `-d` rows print `Attached to processes:xtcp2-nl-tunhol(PID)…` the same on ip and goip. Gated: `gated_commands` 1494 → 1602 and the earned list. **Mutants** (VM section runs, each under `systemd-run --user --scope -p MemoryMax=6G`): A (gre ttl + 1) with C (no `/proc` walk) failed 31 rows, all on `stdout:tnllines`: the 25 v4 tunnel lists and the 6 tuntap `-d` rows; B (`multi_queue` dropped) failed all 26 tuntap rows, each on `stdout:tnllines`, and no tunnel row. `coverage-status.md` regenerated: no goip object lacks a matrix row. |
 
 ## Decision log
 
@@ -108,3 +114,14 @@
 - **2026-11-23: the uninitialized `encaplimit` byte (8R, T20).** `get_u8` failing leaves `uval` unset, and `ip`
   passes it on. The corpus row `encaplimit 300` matches every tunnel, which is what 0 does, so goip uses 0. Lead T20
   in 8B records the read of an uninitialized variable.
+- **2026-12-11: what the matrix rows leave to the replay (8M).**
+  - Pure-ioctl shows (`tunnel show gre1` and the like) send no netlink, and a parity row needs a floor above 0.
+    `TestWsTunnelReplay` and 8L hold them.
+  - Alias rows (`tunl`, `tap`) and the xns holder row would run the same canonical command as a row already kept, and
+    the parity table keys on the command, so one row per command stays.
+- **2026-12-11: the `tnllines` facet, not new keywords (8M).** A tunnel line has no `N: name` header and its words
+  (`ttl`, `remote`, `key`) are not keywords, so the stdout comparison counted lines alone. New keywords would apply to
+  every section; a facet whose headers cannot match an `ip link` stanza touches only these rows.
+- **2026-12-11: sit0 in the setup (8M).** The parity driver sets `fb_tunnels_only_for_init_net=2`, so a fresh
+  namespace has no sit0, and `ip tunnel add … mode sit|isatap` sends `SIOCADDTUNNEL` to it. Any sit device takes
+  the request (`ipip6_tunnel_add`, net/ipv6/sit.c), so the setup makes one first; ip and goip then both list it.
