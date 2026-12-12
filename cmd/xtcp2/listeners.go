@@ -11,6 +11,7 @@ import (
 	"net/http/pprof" // registered explicitly on a debug listener's mux in httpHandler
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -200,6 +201,33 @@ func legacyEndpoint(ep *xtcp_config.ListenerEndpoint, address string) *xtcp_conf
 		out.Address = address
 	}
 	return out
+}
+
+// listenerTCPPorts extracts the TCP ports xtcp2's own listeners bind, for
+// the decode-path self-observation filter (issue #342: a record whose
+// local or remote port is one of these is dropped unless
+// -reportOwnListenerSockets opts in). Unix listeners produce no inet_diag
+// records and never apply. Port 0 (an ephemeral bind request) registers
+// nothing: the filter is skipped rather than matching arbitrary records.
+// The addresses were validated by listeners.Resolve, so a port that fails
+// to parse here cannot happen; it is skipped defensively anyway.
+func listenerTCPPorts(specs []listeners.Spec) []uint16 {
+	var ports []uint16
+	for _, s := range specs {
+		if s.Endpoint.Network != listener.NetworkTCP {
+			continue
+		}
+		_, port, err := net.SplitHostPort(s.Endpoint.Address)
+		if err != nil {
+			continue
+		}
+		p, err := strconv.ParseUint(port, 10, 16)
+		if err != nil || p == 0 {
+			continue
+		}
+		ports = append(ports, uint16(p))
+	}
+	return ports
 }
 
 // listenerActive is 1 per class each listener serves.

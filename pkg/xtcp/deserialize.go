@@ -238,6 +238,27 @@ func (x *XTCP) processInetDiagRecord(
 		d.pC.WithLabelValues("Deserialize", "inetDiagNlhLenOverflow", "error").Inc()
 		attrLen = bufEnd - offset
 	}
+
+	// #342: the attack's own sockets are telemetry — an unprivileged
+	// co-tenant connecting to a published listener multiplied record volume
+	// ~149x with ~4K idle conns, because every attack socket is itself a
+	// record (both sides of each conn: the accepted socket in this
+	// daemon's namespace, the client-side mirror in the attacker's tracked
+	// namespace, and the TIME_WAIT churn both leave behind). Drop records
+	// whose local OR remote port is one of this daemon's own TCP listener
+	// ports, before attributes and enrichment — the record returns to its
+	// pool undecoded, and the offset still advances past the whole body so
+	// the dump's remaining records are unaffected. Opt back in with
+	// report_own_listener_sockets (SetSelfListenerPorts registered nothing
+	// when the daemon has no TCP listeners, so the filter is a no-op
+	// there). Counted in ownListenerDrop.
+	if x.dropOwnListenerRecord(xtcpRecord) {
+		recycleRecord(xtcpRecord)
+		x.xtcpRecordPool.Put(xtcpRecord)
+		d.m.ownListenerDrop.Inc()
+		return offset + attrLen
+	}
+
 	x.DeserializeAttributes(DeserializeAttributesArgs{
 		NLPacket:   d.NLPacket,
 		xtcpRecord: xtcpRecord,

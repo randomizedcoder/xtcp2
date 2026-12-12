@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_config"
+	"github.com/randomizedcoder/xtcp2/pkg/listener"
 	"github.com/randomizedcoder/xtcp2/pkg/listeners"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcp"
 )
@@ -182,5 +183,26 @@ func TestRunMain_listeners(t *testing.T) {
 				t.Errorf("%s: started %v, want %v", tc.description, names, tc.started)
 			}
 		})
+	}
+}
+
+// TestListenerTCPPorts covers the #342 filter's port extraction: every
+// TCP listener's port registers, in order; Unix listeners, port 0 (an
+// ephemeral bind request) and anything unparseable (unreachable after
+// listeners.Resolve validation) contribute nothing.
+func TestListenerTCPPorts(t *testing.T) {
+	specs := []listeners.Spec{
+		{Name: "prometheus", Endpoint: listener.Endpoint{Network: "tcp", Address: ":9088"}},
+		{Name: "grpc", Endpoint: listener.Endpoint{Network: "tcp", Address: "127.0.0.1:8889"}},
+		{Name: "unix-default", Endpoint: listener.Endpoint{Network: "unix", Address: "/run/xtcp2.sock"}},
+		{Name: "ephemeral", Endpoint: listener.Endpoint{Network: "tcp", Address: ":0"}},
+	}
+	got := listenerTCPPorts(specs)
+	want := []uint16{9088, 8889}
+	if !slices.Equal(got, want) {
+		t.Fatalf("listenerTCPPorts = %v, want %v", got, want)
+	}
+	if all := listenerTCPPorts(nil); len(all) != 0 {
+		t.Fatalf("listenerTCPPorts(nil) = %v, want empty", all)
 	}
 }

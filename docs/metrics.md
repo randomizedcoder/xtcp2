@@ -123,6 +123,7 @@ All are in `xtcp_counts`.
 | `Deserialize` | `complete` | count | histograms | per packet | how long a packet took |
 | `Deserialize` | `envelopeAppend` | count | counts | per record | records added to the envelope |
 | `Deserialize` | `envelopePostFlushDrop` | error | counts | per dropped record | records dropped because the envelope had already been flushed |
+| `Deserialize` | `ownListenerDrop` | count | counts | per dropped record | records dropped by the own-listener filter: either port is one of xtcp2's own TCP listener ports, `-reportOwnListenerSockets` is off (issue #342 — the attack's sockets are not telemetry) |
 | `Deserialize` | `continue` | count | counts | per skipped message | messages skipped by `-modulus` sampling |
 | `Deserialize` | `skipUnknownType` | count | counts | per message | a message type xtcp2 doesn't decode |
 | `Deserialize` | `n` | count | counts | per message | **debug**: every message, including `NLMSG_DONE` |

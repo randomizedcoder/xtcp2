@@ -342,8 +342,9 @@ type mainFlags struct {
 	tcpQueueDepth       *uint
 	tcpMaxBufferedBytes *uint64
 
-	reconcileFrequency  *time.Duration
-	reconcileBeforePoll *bool
+	reconcileFrequency       *time.Duration
+	reconcileBeforePoll      *bool
+	reportOwnListenerSockets *bool
 
 	maxDumpBytes       *uint64
 	maxRecordsPerNetns *uint64
@@ -539,6 +540,7 @@ func defineFlags() *mainFlags {
 	defineS3Flags(f)
 	f.reconcileFrequency = flag.Duration("reconcileFrequency", reconcileFrequencyCst, "Period of the background namespace-reconcile ticker (Method B /proc scan). With -reconcileBeforePoll carrying discovery this is a rare safety-net expected to find nothing (watch mapReconciler dels/stores in Prometheus); default is long (6h). 0 disables it (startup reconcile still runs once).")
 	f.reconcileBeforePoll = flag.Bool("reconcileBeforePoll", reconcileBeforePollCst, "Reconcile namespaces immediately before each poll cycle, so a newly-appeared namespace is entered within ~1 poll interval. Ties discovery cadence to poll cadence.")
+	f.reportOwnListenerSockets = flag.Bool("reportOwnListenerSockets", false, "Report sockets on xtcp2's own TCP listener ports (self-observation): records whose local or remote port is one of those are normally dropped at decode (issue #342 — an attacker's ~4K idle connections to a published listener multiplied record volume ~149x, every attack socket being itself telemetry) and counted in xtcp_counts{function=\"Deserialize\",variable=\"ownListenerDrop\"}. A co-tenant connection to an unrelated service on the same port number is dropped too. Default false; changing it restarts the daemon (gRPC Set does).")
 	f.dest = flag.String("dest", defaultDest(), "scheme:addr — kafka:host:9092, nats:..., nsq:..., valkey:..., udp:host:13000, tcp:host:9000, unix:/path, unixgram:/path, file:/path, http(s)://host/ingest, s3parquet:..., stdout, stderr, null (pair stdout/file/tcp with -marshal jsonl|csv|tsv)")
 	f.destWriteFiles = flag.Uint("destWriteFiles", DestWriteFilesCst, "Write out the marshaled data to destWriteFiles number of files ( for debugging only )")
 	f.topic = flag.String("topic", topicCst, "Kafka or NSQ topic")
@@ -799,6 +801,7 @@ func printS3Flags(f *mainFlags) {
 	fmt.Println("*s3SpillMaxBytes:", *f.s3SpillMaxBytes)
 	fmt.Println("*reconcileFrequency:", *f.reconcileFrequency)
 	fmt.Println("*reconcileBeforePoll:", *f.reconcileBeforePoll)
+	fmt.Println("*reportOwnListenerSockets:", *f.reportOwnListenerSockets)
 }
 
 // printCapFlags prints the three tenant caps; pairs with defineCapFlags.
@@ -940,6 +943,7 @@ func buildConfig(f *mainFlags, des *xtcp_config.EnabledDeserializers) *xtcp_conf
 		TcpMaxBufferedBytes:          *f.tcpMaxBufferedBytes,
 		ReconcileFrequency:           durationpb.New(*f.reconcileFrequency),
 		ReconcileBeforePoll:          *f.reconcileBeforePoll,
+		ReportOwnListenerSockets:     *f.reportOwnListenerSockets,
 		MaxDumpBytes:                 *f.maxDumpBytes,
 		MaxRecordsPerNetns:           *f.maxRecordsPerNetns,
 		MaxNetns:                     uint32(*f.maxNetns),
@@ -1289,6 +1293,12 @@ func runMain(ctx context.Context) int {
 		fmt.Fprintln(os.Stderr, "xtcp2:", err)
 		return exitCodeFor(err)
 	}
+
+	// #342: register the daemon's own TCP listener ports for the
+	// self-observation record filter — registered unconditionally, so a
+	// later opt-in (report_own_listener_sockets) needs no re-registration.
+	// Must run before the first poll could decode anything.
+	xtcp.SetSelfListenerPorts(listenerTCPPorts(specs)...)
 
 	environmentOverrideGoMaxProcs(f.goMaxProcs, debugLevel)
 	if runtime.NumCPU() > int(*f.goMaxProcs) {
@@ -1997,6 +2007,18 @@ func envOverridePacket(c *xtcp_config.XtcpConfig, debugLevel uint) {
 	}
 }
 
+// envOverrideOwnListenerSockets carries REPORT_OWN_LISTENER_SOCKETS into
+// the config, split out of envOverrideMarshalAndDest (which sits at the
+// funlen ceiling). The flag's default false IS the #342 filter, so this
+// env var exists to opt back in — the same job -reportOwnListenerSockets
+// does.
+func envOverrideOwnListenerSockets(c *xtcp_config.XtcpConfig, debugLevel uint) {
+	if v, ok := envBool("REPORT_OWN_LISTENER_SOCKETS"); ok {
+		c.ReportOwnListenerSockets = v
+		logEnv("REPORT_OWN_LISTENER_SOCKETS", fmt.Sprintf("c.ReportOwnListenerSockets:%v", v), debugLevel)
+	}
+}
+
 func envOverrideMarshalAndDest(c *xtcp_config.XtcpConfig, debugLevel uint) {
 	if v, ok := envString("MARSHAL"); ok {
 		c.MarshalTo = v
@@ -2084,6 +2106,7 @@ func envOverrideMarshalAndDest(c *xtcp_config.XtcpConfig, debugLevel uint) {
 		c.ReconcileBeforePoll = v
 		logEnv("RECONCILE_BEFORE_POLL", fmt.Sprintf("c.ReconcileBeforePoll:%v", v), debugLevel)
 	}
+	envOverrideOwnListenerSockets(c, debugLevel)
 	if v, ok := envString("DEST"); ok {
 		c.Dest = v
 		logEnv("DEST", fmt.Sprintf("c.Dest:%s", v), debugLevel)
