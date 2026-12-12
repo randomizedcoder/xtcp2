@@ -693,3 +693,7 @@ Still held and ready: lib series 2 (3 patches) only.
 2026-12-06 (later): postings 14 and 15 rebuilt as [series 5](next-postings/series-5-tc-class-graph/README.md) (2 patches), re-tested on `d7e038f9`. Not sent.
 
 2026-12-06 21:15 PST: **SENT 2026-12-06 21:15 PST** to netdev (Cc Stephen Hemminger, David Ahern, Jamal Hadi Salim, Willem de Bruijn) with the user's approval: `[PATCH iproute2 0/2] tc: fix two memory errors in class show -g`, cover Message-ID `20261207051503.1679950-1-…`, on `origin/main` `d7e038f9`. All three accepted (250). Still held: draft 8, series 3, series 4, posting 21. The ethtool v2 ping is drafted, not sent.
+
+
+**Sent and landed:** every posting's thread, lore link, landed commits and review outcome is on the
+[email log](email-log.md), checked against lore 2026-12-10.
