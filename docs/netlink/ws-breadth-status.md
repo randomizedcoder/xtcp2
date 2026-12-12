@@ -27,7 +27,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W5 | xfrmobj (61) | 87 / 7 / 0 | [iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md): X23, X24, X26, X27, X29 confirmed; X25 lead; X28 dropped |
 | W6 | sr (23), ioam (25) | 58 / 8 / 11 | [iproute2-ila-seg6-ioam6.md](upstream/iproute2-ila-seg6-ioam6.md): SR1-SR3, IO1, IO2 confirmed |
 | W7 | tcpm (22), mptcpwrite (24) | 60 / 10 / 0 | [iproute2-tcp-metrics.md](upstream/iproute2-tcp-metrics.md): TM1, TM4 confirmed; TM2, TM3 leads. [iproute2-mptcp-show-paths.md](upstream/iproute2-mptcp-show-paths.md): MP8, MP9 confirmed |
-| W8 | tunnel, tuntap | | `TestGoipTunnel6Unit` added; the goipparity matrix rows and their live gate are pending |
+| W8 | tunnel (82), tuntap (26) matrix rows | 108 / 0 / 0 live, gated | no new finding; the rows, the `tnllines` facet and the `tunhold` step are in [goip-tunnel-status.md](goip-tunnel-status.md) V008 |
 | W9 | regenerate the parity table (`nix run .#goip-coverage`) | | matrix rows with a ws capture 238 → 366 of 1495 (the 15 objects with none now have 3-17 each); ws rows 3919 → 4442; goip statement coverage 92.9 % → 93.2 % |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
