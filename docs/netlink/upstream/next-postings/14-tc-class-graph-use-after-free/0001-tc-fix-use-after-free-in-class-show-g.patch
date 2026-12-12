@@ -1,0 +1,46 @@
+From e1bf09f5d6f89821fbc9c4a33afcbcd269a0ed1f Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 24 Nov 2026 16:53:59 -0800
+Subject: [PATCH iproute2] tc: fix use-after-free in class show -g
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+"tc -g class show" reads freed memory once a class has children:
+
+  ip link add d1 type dummy
+  tc qdisc add dev d1 root handle 1: htb
+  tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit
+  tc class add dev d1 parent 1:1 classid 1:2 htb rate 1mbit
+  tc class add dev d1 parent 1:2 classid 1:3 htb rate 1mbit
+  tc -g class show dev d1
+
+ASan reports a heap-use-after-free in graph_indent(). With glibc the
+freed pointer shows as a stray "|" on the last line.
+
+graph_cls_show() frees the children, but the parent's right_node still
+points at the last one, and graph_indent() follows it when drawing the
+closing line. Clear right_node once the children are done.
+
+Fixes: d954b34a1f8d ("tc class: Show classes as ASCII graph")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_class.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/tc/tc_class.c b/tc/tc_class.c
+index 82f0f85e..e393788b 100644
+--- a/tc/tc_class.c
++++ b/tc/tc_class.c
+@@ -281,6 +281,7 @@ static void graph_cls_show(FILE *fp, char *buf, struct hlist_head *root_list,
+ 		buf[0] = '\0';
+ 
+ 		graph_cls_show(fp, buf, &children, level + 1);
++		cls->right_node = NULL;
+ 		if (!cls->hlist.next) {
+ 			graph_indent(buf, cls, 0, 0);
+ 			strcat(buf, "\n");
+-- 
+2.56.0
+

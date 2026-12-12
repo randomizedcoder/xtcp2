@@ -1,0 +1,116 @@
+== red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.02
+   rc=0 
+   show: probability 0.02 
+== red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.5
+   rc=0 
+   show: probability 0.5 
+== red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.999
+   rc=0 
+   show: probability 0.999 
+== red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1
+   rc=0 q_red.c:174:22: runtime error: 4.29497e+09 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.624995 
+== red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1.25
+   rc=0 q_red.c:174:22: runtime error: 5.36871e+09 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.25 
+== red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1.5
+   rc=0 q_red.c:174:22: runtime error: 6.44245e+09 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.5 
+== red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 2
+   rc=0 q_red.c:174:22: runtime error: 8.58993e+09 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.249995 
+== red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1e30
+   rc=0 q_red.c:174:22: runtime error: 4.29497e+39 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.999995 
+== red limit 100k min 10k max 30k avpkt 1000 burst 20 probability inf
+   rc=0 q_red.c:174:22: runtime error: inf is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.999995 
+== red limit 100k min 30k max 30k avpkt 1000 burst 40 probability -0.25
+   rc=0 q_red.c:174:22: runtime error: -1.07374e+09 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.75 
+== red limit 100k min 30k max 30k avpkt 1000 burst 40 probability nan
+   rc=0 q_red.c:174:22: runtime error: nan is outside the range of representable values of type 'unsigned int'|
+   show: probability 1 
+== sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability 0.02
+   rc=0 
+   show: probability 0.02 
+== sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability 1
+   rc=0 q_sfq.c:191:27: runtime error: 4.29497e+09 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.610347 
+== sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability 1.5
+   rc=0 q_sfq.c:191:27: runtime error: 6.44245e+09 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.5 
+== sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability 5
+   rc=0 q_sfq.c:191:27: runtime error: 2.14748e+10 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.882808 
+== sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability nan
+   rc=1 SFQ: failed to calculate probability.
+== sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability -0.5
+   rc=1 SFQ: failed to calculate probability.
+== choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability 0.02
+   rc=0 
+   show: probability 0.02 
+== choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability 1
+   rc=0 q_choke.c:159:22: runtime error: 4.29497e+09 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.000762893 
+== choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability 1.5
+   rc=0 q_choke.c:159:22: runtime error: 6.44245e+09 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.5 
+== choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability 7
+   rc=0 q_choke.c:159:22: runtime error: 3.00648e+10 is outside the range of representable values of type 'unsigned int'|
+   show: probability 0.00610347 
+== choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability nan
+   rc=1 CHOKE: failed to calculate probability.
+== choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability -0.5
+   rc=1 CHOKE: failed to calculate probability.
+### gred
+== gred probability 0.02 rc=0 
+probability 0.02 
+== gred probability 1 rc=0 q_gred.c:267:22: runtime error: 4.29497e+09 is outside the range of representable values of type 'unsigned int'
+probability 0.624995 
+== gred probability 1.5 rc=0 q_gred.c:267:22: runtime error: 6.44245e+09 is outside the range of representable values of type 'unsigned int'
+probability 0.5 
+== gred probability 3 rc=0 q_gred.c:267:22: runtime error: 1.28849e+10 is outside the range of representable values of type 'unsigned int'
+probability 0.499995 
+== gred probability nan rc=1 GRED: failed to calculate probability.
+probability 0.499995 
+### htb
+Illegal "cburst"
+Usage: ... qdisc add ... htb [default N] [r2q N]
+                      [direct_qlen P] [offload]
+ default  minor id of class to which unclassified packets are sent {0}
+ r2q      DRR quantums are computed as rate in Bps/r2q {10}
+ debug    string of 16 numbers each 0-3 {0}
+
+ direct_qlen  Limit of the direct queue {in packets}
+ offload  enable hardware offload
+... class add ... htb rate R1 [burst B1] [mpu B] [overhead O]
+                      [prio P] [slot S] [pslot PS]
+                      [ceil R2] [cburst B2] [mtu MTU] [quantum Q]
+ rate     rate allocated to this class (class can still borrow)
+ burst    max bytes burst which can be accumulated during idle period {computed}
+ mpu      minimum packet size used in rate computations
+ overhead per-packet size overhead used in rate computations
+ linklay  adapting to a linklayer e.g. atm
+ ceil     definite upper class rate (no borrows) {rate}
+ cburst   burst but for ceil {computed}
+ mtu      max packet size we create rate map for {1600}
+ prio     priority of leaf; lower are served first {0}
+ quantum  how much bytes to serve from leaf at once {use r2q}
+
+TC HTB version 3.3
+Warning: sch_htb: quantum of class 10001 is big. Consider r2q change.
+class htb 1:1 root prio 0 rate 100Gbit ceil 100Gbit burst 3Gb cburst 3Gb
+### tbf burst at rate >= 2^32 B/s
+qdisc tbf 83f2: root refcnt 2 rate 100Gbit burst 1024Mb limit 10Kb 
+qdisc tbf 83f3: root refcnt 2 rate 100Gbit burst 3Gb limit 10Kb 
+qdisc tbf 83f4: root refcnt 2 rate 100Gbit burst 15625000800b limit 10Kb 
+qdisc tbf 83f5: root refcnt 2 rate 30Gbit burst 5Gb limit 10Kb 
+### can
+vcan rc=0
+== sample-point 0.875 rc=2 RTNETLINK answers: Operation not supported|
+== sample-point 5e6 rc=2 iplink_can.c:163:33: runtime error: 5e+09 is outside the range of representable values of type 'unsigned int'|Error: sample point must be between 0 and 100%.|
+== sample-point -1 rc=2 iplink_can.c:163:33: runtime error: -1000 is outside the range of representable values of type 'unsigned int'|Error: sample point must be between 0 and 100%.|
+== sample-point nan rc=2 iplink_can.c:163:33: runtime error: nan is outside the range of representable values of type 'unsigned int'|RTNETLINK answers: Operation not supported|
+== sample-point 1e30 rc=2 iplink_can.c:163:33: runtime error: 1e+33 is outside the range of representable values of type 'unsigned int'|RTNETLINK answers: Operation not supported|
+RTNETLINK answers: File exists

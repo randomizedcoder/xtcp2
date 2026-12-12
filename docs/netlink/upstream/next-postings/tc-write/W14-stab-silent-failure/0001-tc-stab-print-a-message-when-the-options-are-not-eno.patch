@@ -1,0 +1,41 @@
+From 50843119d98022796e489de33b3a7c8a65ba3d5c Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:43 -0800
+Subject: [PATCH iproute2] tc: stab: print a message when the options are not
+ enough
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo root stab mtu 1500 pfifo
+
+exits with status 255 and prints nothing. parse_size_table() returns an
+error when none of overhead, mpu and linklayer is given, and neither it
+nor tc_qdisc_modify() says so. Print a message.
+
+Fixes: 839c8456fbe0 ("add generic size table for qdiscs")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_stab.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/tc/tc_stab.c b/tc/tc_stab.c
+index a7733726..d65e6a67 100644
+--- a/tc/tc_stab.c
++++ b/tc/tc_stab.c
+@@ -89,8 +89,10 @@ int parse_size_table(int *argcp, char ***argvp, struct tc_sizespec *sp)
+ 		argc--; argv++;
+ 	}
+ 
+-	if (!check_size_table_opts(&s))
++	if (!check_size_table_opts(&s)) {
++		fprintf(stderr, "stab: overhead, mpu or linklayer is required\n");
+ 		return -1;
++	}
+ 
+ 	*sp = s;
+ 	*argvp = argv;
+-- 
+2.56.0
+

@@ -1,0 +1,50 @@
+From 733eb71476402896c919ffc0eaffb153c483912c Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:34 -0800
+Subject: [PATCH iproute2] tc: cake: do not read a tin statistic that a later
+ tin lacks
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+The text form of the per-tin table tests each attribute in tin 0 only
+and then reads it in every tin. If a later tin does not carry an
+attribute that tin 0 has, tc dereferences a NULL pointer. The JSON
+form tests every tin.
+
+The kernel sends the same attributes for all tins today; a crafted
+message read with "tc -s monitor file" crashes tc. Stop the row at the
+first tin without the attribute.
+
+Fixes: 714444c0cb26 ("Add support for CAKE qdisc")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_cake.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/q_cake.c b/tc/q_cake.c
+index 250cc8b6..2238fa52 100644
+--- a/tc/q_cake.c
++++ b/tc/q_cake.c
+@@ -771,7 +771,7 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ #define PRINT_TSTAT(name, attr, fmts, val)	do {		\
+ 			if (GET_TSTAT(0, attr)) {		\
+ 				fprintf(f, name);		\
+-				for (i = 0; i < num_tins; i++)	\
++				for (i = 0; i < num_tins && GET_TSTAT(i, attr); i++) \
+ 					fprintf(f, " %12" fmts,	val);	\
+ 				fprintf(f, "%s", _SL_);			\
+ 			}						\
+@@ -789,7 +789,7 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 
+ 		if (GET_TSTAT(0, THRESHOLD_RATE64)) {
+ 			fprintf(f, "  thresh  ");
+-			for (i = 0; i < num_tins; i++)
++			for (i = 0; i < num_tins && GET_TSTAT(i, THRESHOLD_RATE64); i++)
+ 				tc_print_rate(PRINT_FP, NULL, " %12s",
+ 					      rta_getattr_u64(GET_TSTAT(i, THRESHOLD_RATE64)));
+ 			fprintf(f, "%s", _SL_);
+-- 
+2.56.0
+

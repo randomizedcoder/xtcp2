@@ -1,0 +1,25 @@
+
+On Tue, 24 Nov 2026 07:56:52 +0000, Frank Dressler wrote:
+> Good find, and your change fixes the segfault.
+>
+> But I think the way you fix it is a bit uncommon in the code base that
+> seems to instead prefer a pattern like
+>
+>    while (NEXT_ARG_OK()) {
+[...]
+> With that style, you would also fix another bug which is that it
+> currently expects lblen and nflen in that specific order which
+> contradicts the man page that allows them in any order.
+
+Thanks for the review, Frank.
+
+You're right about the ordering: "flavors next-csid nflen 16 lblen 32"
+fails with '"lblen" is garbage', and the man page allows either order.
+
+I'd like to keep this patch as the minimal crash fix, and send the loop
+conversion as a separate patch on top, since it changes what the parser
+accepts. I'll post that as a follow-up. If people would prefer a single
+patch, I'm happy to send a v2 instead.
+
+Thanks,
+Dave

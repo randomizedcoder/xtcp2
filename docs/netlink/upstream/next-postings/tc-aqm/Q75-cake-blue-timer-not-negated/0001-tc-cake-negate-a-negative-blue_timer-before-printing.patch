@@ -1,0 +1,43 @@
+From 51d271563c20c486d5a6b7b1400827ca542276fc Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:35:28 -0800
+Subject: [PATCH iproute2] tc: cake: negate a negative blue_timer before
+ printing it
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+For a negative TCA_CAKE_STATS_BLUE_TIMER_US, cake_print_xstats() prints
+"-" and then passes the negative value itself to sprint_time(), which
+takes a __u32. -5000 us is shown as
+
+  blue_timer -4.29e+03s
+
+instead of "blue_timer -5ms". drop_next, a few lines above, negates the
+value first. Do the same here, as unsigned so that INT_MIN is defined.
+
+This was shown with a crafted message read with "tc -s monitor file".
+
+Fixes: 714444c0cb26 ("Add support for CAKE qdisc")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_cake.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/q_cake.c b/tc/q_cake.c
+index 250cc8b6..d4d7772c 100644
+--- a/tc/q_cake.c
++++ b/tc/q_cake.c
+@@ -710,7 +710,7 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 
+ 			if (blue_timer < 0) {
+ 				print_string(PRINT_FP, NULL, " blue_timer -%s",
+-					sprint_time(blue_timer, b1));
++					sprint_time(-(__u32)blue_timer, b1));
+ 			} else {
+ 				print_uint(PRINT_JSON, "blue_timer", NULL,
+ 					blue_timer);
+-- 
+2.56.0
+

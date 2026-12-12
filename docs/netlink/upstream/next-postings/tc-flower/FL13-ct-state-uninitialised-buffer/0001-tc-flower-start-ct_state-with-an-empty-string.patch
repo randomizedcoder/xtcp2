@@ -1,0 +1,43 @@
+From 1bccb75265c0648035a6fd960570841cff56a53d Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:29:19 -0800
+Subject: [PATCH iproute2] tc: flower: start ct_state with an empty string
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+flower_print_ct_state() fills its buffer only for the mask bits that
+are in tc's table and then prints it. When the mask has none of them
+the buffer is never written, and whatever the stack held is printed:
+
+    ct_state ipv4
+
+(the "ipv4" is left over from the eth_type line). The kernel does not
+send such a mask today, as its policy admits only the bits tc knows; a
+new ct flag would. Seen with a hand-built message fed to
+"tc monitor file".
+
+Start with an empty string.
+
+Fixes: 2fffb1c03056 ("tc: flower: Add matching on conntrack info")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 6fc2c6a1..3cc2caf8 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -2598,6 +2598,7 @@ static void flower_print_ct_state(struct rtattr *flags_attr,
+ 	else
+ 		state_mask = UINT16_MAX;
+ 
++	out[0] = '\0';
+ 	for (i = 0; i < ARRAY_SIZE(flower_ct_states); i++) {
+ 		if (!(state_mask & flower_ct_states[i].flag))
+ 			continue;
+-- 
+2.56.0
+

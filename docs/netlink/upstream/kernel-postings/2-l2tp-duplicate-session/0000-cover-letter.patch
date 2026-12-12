@@ -1,0 +1,35 @@
+From 29f4d4086a7859d04421db2607ba638645d52081 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 10 Dec 2026 08:42:46 -0800
+Subject: [PATCH net 0/2] l2tp: refuse a duplicate session ID in the same UDP tunnel
+To: netdev@vger.kernel.org
+Cc: David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Simon Horman <horms@kernel.org>,
+    James Chapman <jchapman@katalix.com>,
+    Guillaume Nault <gnault@redhat.com>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+
+Since v6.11 a UDP encap L2TPv3 tunnel accepts a second session with an
+ID it already has. Both adds succeed and create a device, but only one
+session is listed. Patch 1 returns -EEXIST again.
+
+Patch 2 is a selftest. It is separate so that it can be left out:
+patch 1 does not depend on it.
+
+Dave Seddon (2):
+  l2tp: refuse a duplicate session ID in the same UDP tunnel
+  selftests: net: add an l2tp session ID test
+
+ net/l2tp/l2tp_core.c                          |  15 ++-
+ tools/testing/selftests/net/Makefile          |   1 +
+ .../testing/selftests/net/l2tp_session_id.sh  | 116 ++++++++++++++++++
+ 3 files changed, 130 insertions(+), 2 deletions(-)
+ create mode 100755 tools/testing/selftests/net/l2tp_session_id.sh
+
+-- 
+2.56.0
+

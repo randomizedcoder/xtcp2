@@ -1,0 +1,35 @@
+From 19ebd4d42689c0e692e1def33dc20b88b9f04bec Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:47 -0800
+Subject: [PATCH iproute2] tc: netem: report a distribution file with no data
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+When the file named by "distribution" is empty or has only comment
+lines, tc exits with status 1 and prints nothing: get_distribution()
+returns 0 and netem_parse_opt() treats that as a failure without a
+message. Print one.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_netem.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/tc/q_netem.c b/tc/q_netem.c
+index 0e47765b..db5ed3b3 100644
+--- a/tc/q_netem.c
++++ b/tc/q_netem.c
+@@ -160,6 +160,8 @@ static int get_distribution(const char *type, __s16 *data, int maxdata)
+ 			data[n++] = x;
+ 		}
+ 	}
++	if (n == 0)
++		fprintf(stderr, "%s: no data\n", name);
+  error:
+ 	free(line);
+ 	fclose(f);
+-- 
+2.56.0
+

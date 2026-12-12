@@ -1,0 +1,4 @@
+From: Stephen Hemminger, 2026-11-28 18:16 UTC
+Re: [PATCH iproute2 v2 2/2] ip xfrm: drop the cast of RTA_DATA() in deleteall
+
+There were a couple of other places in iproute2 so widened it to address those.

@@ -1,0 +1,183 @@
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/series-2-lib-overflow/v2-0000-cover-letter.patch
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/series-2-lib-overflow/v2-0001-lib-get_rate64-reject-overflow-and-NaN.patch
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/series-2-lib-overflow/v2-0002-lib-get_size-do-not-copy-the-size-out-when-get_si.patch
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/series-2-lib-overflow/v2-0003-lib-test-for-overflow-before-converting-a-rate-or.patch
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/series-2-lib-overflow/v2-0004-lib-reject-a-time-that-does-not-fit-the-result-ty.patch
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/series-2-lib-overflow/v2-0005-ip-route-reject-an-rtt-or-rttvar-that-overflows-w.patch
+(mbox) Adding cc: Dave Seddon <…> from line 'From: Dave Seddon <…>'
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<…>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <…>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next v2 0/5] reject rates, sizes and times that overflow or are NaN
+Date: Tue,  8 Dec 2026 17:00:04 -0800
+Message-ID: <…>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: 250 
+(mbox) Adding cc: Dave Seddon <…> from line 'From: Dave Seddon <…>'
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(body) Adding cc: Dave Seddon <…> from line 'Signed-off-by: Dave Seddon <…>'
+OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<…>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <…>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next v2 1/5] lib: get_rate64: reject overflow and NaN
+Date: Tue,  8 Dec 2026 17:00:05 -0800
+Message-ID: <…>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <…>
+References: <…>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: 250 
+(mbox) Adding cc: Dave Seddon <…> from line 'From: Dave Seddon <…>'
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(body) Adding cc: Dave Seddon <…> from line 'Signed-off-by: Dave Seddon <…>'
+OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<…>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <…>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next v2 2/5] lib: get_size: do not copy the size out when get_size64() fails
+Date: Tue,  8 Dec 2026 17:00:06 -0800
+Message-ID: <…>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <…>
+References: <…>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: 250 
+(mbox) Adding cc: Dave Seddon <…> from line 'From: Dave Seddon <…>'
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(body) Adding cc: Dave Seddon <…> from line 'Signed-off-by: Dave Seddon <…>'
+OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<…>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <…>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next v2 3/5] lib: test for overflow before converting a rate or size
+Date: Tue,  8 Dec 2026 17:00:07 -0800
+Message-ID: <…>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <…>
+References: <…>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: 250 
+(mbox) Adding cc: Dave Seddon <…> from line 'From: Dave Seddon <…>'
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(body) Adding cc: Dave Seddon <…> from line 'Signed-off-by: Dave Seddon <…>'
+OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<…>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <…>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next v2 4/5] lib: reject a time that does not fit the result type
+Date: Tue,  8 Dec 2026 17:00:08 -0800
+Message-ID: <…>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <…>
+References: <…>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: 250 
+(mbox) Adding cc: Dave Seddon <…> from line 'From: Dave Seddon <…>'
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(body) Adding cc: Dave Seddon <…> from line 'Signed-off-by: Dave Seddon <…>'
+OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<…>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <…>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next v2 5/5] ip route: reject an rtt or rttvar that overflows when scaled
+Date: Tue,  8 Dec 2026 17:00:09 -0800
+Message-ID: <…>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <…>
+References: <…>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: 250 

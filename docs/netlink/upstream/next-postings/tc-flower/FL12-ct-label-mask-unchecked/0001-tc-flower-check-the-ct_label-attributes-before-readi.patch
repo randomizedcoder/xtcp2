@@ -1,0 +1,51 @@
+From 4bf25b75de932e0f417ec2924ed4102244ad9612 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:30:39 -0800
+Subject: [PATCH iproute2] tc: flower: check the ct_label attributes before
+ reading them
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+flower_print_ct_label() reads the mask attribute without testing that
+it is there, reads as many mask bytes as the label has, and can write
+past its 128 byte buffer when the label is longer than 31 bytes. A
+message with a label and no mask crashes tc; a mask shorter than the
+label prints the bytes that follow it.
+
+The kernel does not send this today: it puts a 16 byte label together
+with a 16 byte mask. Seen with hand-built messages fed to
+"tc monitor file".
+
+Print nothing unless the mask is present and at least as long as the
+label, and both fit in the buffer.
+
+Fixes: 2fffb1c03056 ("tc: flower: Add matching on conntrack info")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 6fc2c6a1..07b66055 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -2623,10 +2623,13 @@ static void flower_print_ct_label(struct rtattr *attr,
+ 	char out[128];
+ 	char *p;
+ 
+-	if (!attr)
++	if (!attr || !mask_attr)
+ 		return;
+ 
+ 	data_len = RTA_PAYLOAD(attr);
++	if (data_len * 4 + 2 > sizeof(out) || RTA_PAYLOAD(mask_attr) < data_len)
++		return;
++
+ 	hexstring_n2a(RTA_DATA(attr), data_len, out, sizeof(out));
+ 	p = out + data_len*2;
+ 
+-- 
+2.56.0
+

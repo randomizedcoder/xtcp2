@@ -1,0 +1,46 @@
+From 8bbd8077ade21cd799058f994e137bcb2e71aa62 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:35:59 -0800
+Subject: [PATCH iproute2] tc: hfsc: always print work and rtwork in JSON
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Victor Nogueira <victor@mojatatu.com>
+
+"tc -j -s class show" on an hfsc class has "work" and "rtwork" in the
+"stats" object only once they are nonzero:
+
+  "period":0,"level":0
+  "period":1,"work":98,"rtwork":98,"level":0
+
+so the set of keys depends on whether the class has sent traffic.
+hfsc_print_xstats() skips both when they are 0. Keep that for the
+text output, and print them always in JSON.
+
+Fixes: 3ebe6ec196b6 ("tc: Add JSON output support to HFSC")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_hfsc.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/q_hfsc.c b/tc/q_hfsc.c
+index f68e8351..2a02cb33 100644
+--- a/tc/q_hfsc.c
++++ b/tc/q_hfsc.c
+@@ -126,10 +126,10 @@ hfsc_print_xstats(const struct qdisc_util *qu, FILE *f, struct rtattr *xstats)
+ 	st = RTA_DATA(xstats);
+ 
+ 	print_uint(PRINT_ANY, "period", " period %u ", st->period);
+-	if (st->work != 0)
++	if (st->work != 0 || is_json_context())
+ 		print_lluint(PRINT_ANY, "work", "work %llu bytes ",
+ 			     (unsigned long long)st->work);
+-	if (st->rtwork != 0)
++	if (st->rtwork != 0 || is_json_context())
+ 		print_lluint(PRINT_ANY, "rtwork", "rtwork %llu bytes ",
+ 			     (unsigned long long)st->rtwork);
+ 	print_uint(PRINT_ANY, "level", " level %u ", st->level);
+-- 
+2.56.0
+

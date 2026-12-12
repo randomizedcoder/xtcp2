@@ -1,0 +1,51 @@
+From 37bff8d70e2cbc6ac2a1ed83a04fd8c687e381ed Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 23 Nov 2026 08:54:17 -0800
+Subject: [PATCH iproute2] seg6: reject an invalid hmac key id
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+The seg6 and seg6local parsers ignore the result of get_u32() for
+"hmac", so an invalid key id is accepted and the route is installed
+without HMAC:
+
+  ip -6 route add 2001:db8:5::/64 dev lo encap seg6 mode encap \
+    segs 2001:db8::1 hmac x
+
+Reject the value instead.
+
+Fixes: e8493916a8ed ("iproute: add support for SR-IPv6 lwtunnel encapsulation")
+Fixes: 8db158b9caac ("iproute: add support for SRv6 local segment processing")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/iproute_lwtunnel.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index 9a1e747c..34b29b67 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -1013,7 +1013,8 @@ static int parse_encap_seg6(struct rtattr *rta, size_t len, int *argcp,
+ 			NEXT_ARG();
+ 			if (hmac_ok++)
+ 				duparg2("hmac", *argv);
+-			get_u32(&hmac, *argv, 0);
++			if (get_u32(&hmac, *argv, 0))
++				invarg("\"hmac\" value is invalid\n", *argv);
+ 		} else if (strcmp(*argv, "lookup") == 0) {
+ 			NEXT_ARG();
+ 			if (lookup_ok++)
+@@ -1566,7 +1567,8 @@ static int parse_encap_seg6local(struct rtattr *rta, size_t len, int *argcp,
+ 				NEXT_ARG();
+ 				if (hmac_ok++)
+ 					duparg2("hmac", *argv);
+-				get_u32(&hmac, *argv, 0);
++				if (get_u32(&hmac, *argv, 0))
++					invarg("\"hmac\" value is invalid\n", *argv);
+ 			} else {
+ 				continue;
+ 			}
+-- 
+2.56.0
+

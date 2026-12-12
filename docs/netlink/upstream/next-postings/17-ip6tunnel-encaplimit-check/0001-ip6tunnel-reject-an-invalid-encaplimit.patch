@@ -1,0 +1,54 @@
+From 20ded47596ddd9351619a453f46acbe13fad418d Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 24 Nov 2026 16:53:59 -0800
+Subject: [PATCH iproute2] ip6tunnel: reject an invalid encaplimit
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+An encaplimit that is not a number from 0 to 255 is accepted, and the
+tunnel is created with an uninitialized byte as its limit:
+
+  ip link add t1 type ip6tnl remote 2001:db8::1 local 2001:db8::2 \
+    encaplimit 300
+
+get_u8() returns -1 on error, so the "< -1" test never fires. The same
+test is in "ip -6 tunnel". Check for any non-zero return in both.
+
+Fixes: 288384f22ffa ("TUNNEL: IPv6-over-IPv6 tunnel support.")
+Fixes: 9d0efc10487b ("ip: add support of 'ip link type ip6tnl'")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/ip6tunnel.c   | 2 +-
+ ip/link_ip6tnl.c | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/ip/ip6tunnel.c b/ip/ip6tunnel.c
+index 347bd46a..68517b40 100644
+--- a/ip/ip6tunnel.c
++++ b/ip/ip6tunnel.c
+@@ -181,7 +181,7 @@ static int parse_args(int argc, char **argv, int cmd, struct ip6_tnl_parm2 *p)
+ 			} else {
+ 				__u8 uval;
+ 
+-				if (get_u8(&uval, *argv, 0) < -1)
++				if (get_u8(&uval, *argv, 0))
+ 					invarg("invalid ELIM", *argv);
+ 				p->encap_limit = uval;
+ 				p->flags &= ~IP6_TNL_F_IGN_ENCAP_LIMIT;
+diff --git a/ip/link_ip6tnl.c b/ip/link_ip6tnl.c
+index c2a05cee..1809c8c1 100644
+--- a/ip/link_ip6tnl.c
++++ b/ip/link_ip6tnl.c
+@@ -195,7 +195,7 @@ static int ip6tunnel_parse_opt(struct link_util *lu, int argc, char **argv,
+ 			} else {
+ 				__u8 uval;
+ 
+-				if (get_u8(&uval, *argv, 0) < -1)
++				if (get_u8(&uval, *argv, 0))
+ 					invarg("invalid ELIM", *argv);
+ 				encap_limit = uval;
+ 				flags &= ~IP6_TNL_F_IGN_ENCAP_LIMIT;
+-- 
+2.56.0
+

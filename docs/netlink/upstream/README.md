@@ -4,7 +4,8 @@ One directory per finding, one line per finding in the index below, and a
 check that keeps both honest
 ([`test-goip-docs`](../../../nix/checks/goip-docs.nix): every artifact listed
 here, every note linked from a reader, every link under `docs/netlink/`
-resolved). The bar is set by the flagship,
+resolved). What left the repo and what happened to it on the list is the
+[email log](email-log.md). The bar is set by the flagship,
 [iproute2-bond-partner-state-width.md](iproute2-bond-partner-state-width.md):
 found by a capture, reproduced, fixed, tested, reviewed — and ready to send.
 

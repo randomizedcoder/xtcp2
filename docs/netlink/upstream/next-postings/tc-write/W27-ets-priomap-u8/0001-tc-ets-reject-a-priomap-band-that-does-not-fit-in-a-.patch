@@ -1,0 +1,39 @@
+From 2912e0334bfa9cc2d6fa4d5fadcaba6d42862b55 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:24:17 -0800
+Subject: [PATCH iproute2] tc: ets: reject a priomap band that does not fit in
+ a u8
+
+Parse each ets priomap band with get_u8(). Today the band is parsed as
+an unsigned int and stored in a __u8 before the bounds check, so
+
+  # tc qdisc add dev lo root ets bands 4 priomap 256
+
+passes the check as band 0 and installs "priomap 0 3 3 ...".
+
+Fixes: d2773f126154 ("tc: Add support for ETS Qdisc")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_ets.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/q_ets.c b/tc/q_ets.c
+index dea5f044..c8cd5038 100644
+--- a/tc/q_ets.c
++++ b/tc/q_ets.c
+@@ -120,10 +120,10 @@ parse_quantum:
+ 				return -1;
+ 			quanta[nquanta++] = quantum;
+ 		} else if (priomap_mode) {
+-			unsigned int band;
++			__u8 band;
+ 
+ parse_priomap:
+-			if (get_unsigned(&band, *argv, 10)) {
++			if (get_u8(&band, *argv, 10)) {
+ 				fprintf(stderr, "Illegal \"priomap\" element\n");
+ 				return -1;
+ 			}
+-- 
+2.56.0
+

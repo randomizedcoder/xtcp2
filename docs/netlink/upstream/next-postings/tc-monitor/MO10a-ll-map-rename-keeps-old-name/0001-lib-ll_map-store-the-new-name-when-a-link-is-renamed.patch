@@ -1,0 +1,79 @@
+From 7bad66ee24547f8402c42680ff239b954becd8c6 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:35:05 -0800
+Subject: [PATCH iproute2] lib: ll_map: store the new name when a link is
+ renamed
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  ip link add d0 type dummy
+  ip monitor link route &
+  ip link set d0 name d1
+  ip link set d1 up
+  ip route add 192.0.2.0/24 dev d1
+
+The monitor prints the route with the old name:
+
+  192.0.2.0/24 dev d0 scope link
+
+For a link that is already cached, ll_entry_update() moves the entry to
+the hash chain of the new name but leaves the old string in im->name, so
+ll_index_to_name() keeps returning it.
+
+name[] is allocated to fit the name the entry was created with, so
+replace the entry when the name differs.
+
+Fixes: 0025e5d63d5d ("ll_map: add name and index hash")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/ll_map.c | 25 +++++++++----------------
+ 1 file changed, 9 insertions(+), 16 deletions(-)
+
+diff --git a/lib/ll_map.c b/lib/ll_map.c
+index 21dd1249..e4a7cc6d 100644
+--- a/lib/ll_map.c
++++ b/lib/ll_map.c
+@@ -113,19 +113,6 @@ static void ll_entry_destroy(struct ll_cache *im, bool im_is_parent)
+ 	free(im);
+ }
+ 
+-static void ll_entry_update(struct ll_cache *im, struct ifinfomsg *ifi,
+-			    const char *ifname)
+-{
+-	unsigned int h;
+-
+-	im->flags = ifi->ifi_flags;
+-	if (!strcmp(im->name, ifname))
+-		return;
+-	hlist_del(&im->name_hash);
+-	h = namehash(ifname) & (IDXMAP_SIZE - 1);
+-	hlist_add_head(&im->name_hash, &name_head[h]);
+-}
+-
+ static void ll_altname_entries_create(struct ll_cache *parent_im,
+ 				      struct ifinfomsg *ifi, struct rtattr **tb)
+ {
+@@ -210,9 +197,15 @@ static void ll_entries_destroy(struct ll_cache *parent_im)
+ static void ll_entries_update(struct ll_cache *parent_im,
+ 			      struct ifinfomsg *ifi, struct rtattr **tb)
+ {
+-	if (tb[IFLA_IFNAME])
+-		ll_entry_update(parent_im, ifi,
+-				rta_getattr_str(tb[IFLA_IFNAME]));
++	if (tb[IFLA_IFNAME]) {
++		if (strcmp(parent_im->name, rta_getattr_str(tb[IFLA_IFNAME]))) {
++			/* name[] is sized for the old name */
++			ll_entries_destroy(parent_im);
++			ll_entries_create(ifi, tb);
++			return;
++		}
++		parent_im->flags = ifi->ifi_flags;
++	}
+ 	ll_altname_entries_update(parent_im, ifi, tb);
+ }
+ 
+-- 
+2.56.0
+

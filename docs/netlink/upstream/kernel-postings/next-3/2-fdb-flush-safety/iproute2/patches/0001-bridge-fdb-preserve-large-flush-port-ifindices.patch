@@ -1,0 +1,34 @@
+From a5d3bab59cca49def81be707b960d3f2b8d09552 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 7 Dec 2026 23:32:32 -0800
+Subject: [PATCH iproute2 1/3] bridge: fdb: preserve large flush port ifindices
+
+ll_name_to_index() returns an int, but fdb_flush() stores a bridge port
+index in a short. An index from 32768 through 65535 becomes negative,
+so NDA_IFINDEX is omitted and the flush covers every port on the bridge.
+
+Keep the index as an int through addattr32().
+
+Fixes: c1904631bb84 ("bridge: fdb: rename some variables to contain 'brport'")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ bridge/fdb.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/bridge/fdb.c b/bridge/fdb.c
+index 05f093b5..7c633a2f 100644
+--- a/bridge/fdb.c
++++ b/bridge/fdb.c
+@@ -758,7 +758,8 @@ static int fdb_flush(int argc, char **argv)
+ 	};
+ 	unsigned short ndm_state_mask = 0;
+ 	unsigned short ndm_flags_mask = 0;
+-	short vid = -1, brport_ifidx = -1;
++	short vid = -1;
++	int brport_ifidx = -1;
+ 	char *d = NULL, *brport = NULL;
+ 	unsigned short ndm_flags = 0;
+ 	unsigned short ndm_state = 0;
+-- 
+2.56.0
+

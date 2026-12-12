@@ -1,0 +1,31 @@
+DRAFT, NOT SENT. Reply to Stephen's
+"[PATCH iproute2] ip xfrm: fix buffer overrun in deleteall" (2026-11-30).
+Plain text, reply-all on that thread.
+----------------------------------------------------------------------
+
+Thanks Stephen, this covers both sides.
+
+Tested with an ASan/UBSan build of main plus "ip xfrm: copy only the
+mark payload in deleteall" (the base your patch applies to), in a
+network namespace:
+
+  for i in $(seq 138); do
+    ip xfrm state add src 10.0.0.1 dst 10.0.0.2 proto esp spi $i \
+      enc 'cbc(aes)' 0x00112233445566778899aabbccddeeff
+  done
+  ip -s -s xfrm state deleteall
+
+Before, this fails with "State buffer overflow" and deletes nothing.
+With the patch it takes two rounds (136 + 2) and all states are gone.
+Also clean, with every entry deleted and no sanitizer report from
+deleteall:
+
+  states:   137, 139, 600 unmarked; 300 with "mark 7 mask 0xff"
+  policies: 200 plain; 47 and 200 with "mark 5 mask 0xff if_id 9"
+
+One small thing on the tag: the state-side check is older than the
+mark support (it came with the 2004 ipxfrm import, c7699875bee0), and
+the overrun above needs no mark. So the Fixes: line fits the policy
+side and the addattr_l() maxlen better than the state side. Your call.
+
+Tested-by: Dave Seddon <dave.seddon.ca@gmail.com>

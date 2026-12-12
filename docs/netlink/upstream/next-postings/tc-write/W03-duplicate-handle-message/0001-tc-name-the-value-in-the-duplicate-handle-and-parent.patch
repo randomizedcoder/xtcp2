@@ -1,0 +1,60 @@
+From 1ebe0389a59afddb734055f174848541d9f78870 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:43:49 -0800
+Subject: [PATCH iproute2] tc: name the value in the duplicate handle and
+ parent errors
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo root handle 1: handle 2: pfifo
+
+prints
+
+  Error: duplicate "handle": "handle" is the second value.
+
+and "tc class show dev lo parent 1: parent 2:" says the same about
+"parent". Both checks run before NEXT_ARG(), so *argv is still the
+keyword. Do them after, as the other arms do, so that the message
+names "2:".
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_class.c | 2 +-
+ tc/tc_qdisc.c | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/tc_class.c b/tc/tc_class.c
+index 82f0f85e..729c229a 100644
+--- a/tc/tc_class.c
++++ b/tc/tc_class.c
+@@ -427,9 +427,9 @@ static int tc_class_list(int argc, char **argv)
+ 		} else if (strcmp(*argv, "parent") == 0) {
+ 			__u32 handle;
+ 
++			NEXT_ARG();
+ 			if (req.t.tcm_parent)
+ 				duparg("parent", *argv);
+-			NEXT_ARG();
+ 			if (get_tc_classid(&handle, *argv))
+ 				invarg("invalid parent ID", *argv);
+ 			req.t.tcm_parent = handle;
+diff --git a/tc/tc_qdisc.c b/tc/tc_qdisc.c
+index 7c3e7cb3..c071f56f 100644
+--- a/tc/tc_qdisc.c
++++ b/tc/tc_qdisc.c
+@@ -72,9 +72,9 @@ static int tc_qdisc_modify(int cmd, unsigned int flags, int argc, char **argv)
+ 		} else if (strcmp(*argv, "handle") == 0) {
+ 			__u32 handle;
+ 
++			NEXT_ARG();
+ 			if (req.t.tcm_handle)
+ 				duparg("handle", *argv);
+-			NEXT_ARG();
+ 			if (get_qdisc_handle(&handle, *argv))
+ 				invarg("invalid qdisc ID", *argv);
+ 			req.t.tcm_handle = handle;
+-- 
+2.56.0
+

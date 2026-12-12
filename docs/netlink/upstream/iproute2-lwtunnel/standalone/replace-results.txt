@@ -1,0 +1,24 @@
+r1 | positive: route replace, 59 segs | expect: encap updated, rc 0
+    stock  rc=0 => 2001:db8:4::/64  encap seg6 mode encap segs 59 dev lo metric 1024 pref medium
+    solo   rc=0 => 2001:db8:4::/64  encap seg6 mode encap segs 59 dev lo metric 1024 pref medium
+r2 | boundary: route add, 60 segs | expect: rc 1, no route
+    stock  rc=0 addraw_l ERROR: message exceeded bound of 1024 => 2001:db8:4::/64 dev lo metric 1024 pref medium
+    solo   rc=1 addraw_l ERROR: message exceeded bound of 1024 => (none)
+r3 | negative: route replace of an encap route, 60 segs | expect: rc 1, old encap kept
+    stock  rc=0 addraw_l ERROR: message exceeded bound of 1024 => 2001:db8:4::/64 dev lo metric 1024 pref medium
+    solo   rc=1 addraw_l ERROR: message exceeded bound of 1024 => 2001:db8:4::/64  encap seg6 mode encap segs 1 dev lo metric 1024 pref medium
+r4 | negative: route change of an encap route, 60 segs | expect: rc 1, old encap kept
+    stock  rc=0 addraw_l ERROR: message exceeded bound of 1024 => 2001:db8:4::/64 dev lo metric 1024 pref medium
+    solo   rc=1 addraw_l ERROR: message exceeded bound of 1024 => 2001:db8:4::/64  encap seg6 mode encap segs 1 dev lo metric 1024 pref medium
+r5 | boundary: route replace, 63 short segs | expect: rc 1, old encap kept
+    stock  rc=255 rta_addattr_l: Error! max allowed bound 1024 exceeded => 2001:db8:4::/64  encap seg6 mode encap segs 1 dev lo metric 1024 pref medium
+    solo   rc=1 rta_addattr_l: Error! max allowed bound 1024 exceeded => 2001:db8:4::/64  encap seg6 mode encap segs 1 dev lo metric 1024 pref medium
+n1 | positive: nexthop replace, 60 segs | expect: encap updated, rc 0
+    stock  rc=0 => id 1  encap seg6 mode encap segs 60 dev lo scope host
+    solo   rc=0 => id 1  encap seg6 mode encap segs 60 dev lo scope host
+n2 | negative: nexthop replace of an encap nexthop, 61 segs | expect: rc 1, old encap kept
+    stock  rc=0 addraw_l ERROR: message exceeded bound of 1024 => id 1 dev lo scope host
+    solo   rc=1 addraw_l ERROR: message exceeded bound of 1024 => id 1  encap seg6 mode encap segs 1 dev lo scope host
+x1 | comparison: encap xfrm if_id 1 table 100 metric 7 (issue 2) | expect: stock: wrong table
+    stock  rc=0 => 198.51.100.0/24  encap xfrm if_id 1 dev lo scope link
+    solo   rc=0 => 198.51.100.0/24  encap xfrm if_id 1 dev lo scope link

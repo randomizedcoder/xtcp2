@@ -1,0 +1,74 @@
+From 2da01bb93fc8754d78f1195411b070222fb80b0b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:40:10 -0800
+Subject: [PATCH iproute2] tc: dualpi2: indent the statistics and drop the
+ blank line
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Chia-Yu Chang <chia-yu.chang@nokia-bell-labs.com>
+
+  tc qdisc add dev lo root dualpi2
+  tc -s qdisc show dev lo
+
+prints the dualpi2 statistics starting in the first column and adds an
+empty line after them:
+
+   backlog 0b 0p requeues 0
+  prob 0.000000 delay_c 0us delay_l 0us
+  ...
+  memory_used 0 (max 0) of memory limit 1311000000
+  <empty line>
+
+dualpi2_print_xstats() ends with print_nl() and print_qdisc() adds its
+own. Other qdiscs indent their statistics by two spaces and leave the
+last newline to the caller. Do the same here.
+
+Fixes: 0ad8fef32236 ("tc: add dualpi2 scheduler module")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_dualpi2.c | 11 +++++------
+ 1 file changed, 5 insertions(+), 6 deletions(-)
+
+diff --git a/tc/q_dualpi2.c b/tc/q_dualpi2.c
+index dab74203..a038bf3d 100644
+--- a/tc/q_dualpi2.c
++++ b/tc/q_dualpi2.c
+@@ -501,28 +501,27 @@ static int dualpi2_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 		return -1;
+ 
+ 	st = RTA_DATA(xstats);
+-	print_float(PRINT_ANY, "prob", "prob %f ", (double)st->prob / (double)MAX_PROB);
++	print_float(PRINT_ANY, "prob", "  prob %f ", (double)st->prob / (double)MAX_PROB);
+ 	print_uint(PRINT_ANY, "delay-c", "delay_c %uus ", st->delay_c);
+ 	print_uint(PRINT_ANY, "delay-l", "delay_l %uus", st->delay_l);
+ 	print_nl();
+ 
+-	print_uint(PRINT_ANY, "pkts-in-c", "pkts_in_c %u ", st->packets_in_c);
++	print_uint(PRINT_ANY, "pkts-in-c", "  pkts_in_c %u ", st->packets_in_c);
+ 	print_uint(PRINT_ANY, "pkts-in-l", "pkts_in_l %u ", st->packets_in_l);
+ 	print_uint(PRINT_ANY, "maxq", "maxq %u", st->maxq);
+ 	print_nl();
+ 
+-	print_uint(PRINT_ANY, "ecn-mark", "ecn_mark %u ", st->ecn_mark);
++	print_uint(PRINT_ANY, "ecn-mark", "  ecn_mark %u ", st->ecn_mark);
+ 	print_uint(PRINT_ANY, "step-mark", "step_mark %u", st->step_marks);
+ 	print_nl();
+ 
+-	print_int(PRINT_ANY, "credit", "credit %d ", st->credit);
++	print_int(PRINT_ANY, "credit", "  credit %d ", st->credit);
+ 	print_string(PRINT_FP, NULL, "(%s)", get_credit_queue(st->credit));
+ 	print_nl();
+ 
+-	print_uint(PRINT_ANY, "memory-used", "memory_used %u ", st->memory_used);
++	print_uint(PRINT_ANY, "memory-used", "  memory_used %u ", st->memory_used);
+ 	print_uint(PRINT_ANY, "max-memory-used", "(max %u) ", st->max_memory_used);
+ 	print_uint(PRINT_ANY, "memory-limit", "of memory limit %u", st->memory_limit);
+-	print_nl();
+ 
+ 	return 0;
+ }
+-- 
+2.56.0
+

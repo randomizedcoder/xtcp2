@@ -1,0 +1,54 @@
+From 8e73a296e7de66e297cf98bb5b1a46e56129d0aa Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:49:51 -0800
+Subject: [PATCH iproute2] tc: hfsc: drop the extra spaces before "default" and
+ "level"
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Victor Nogueira <victor@mojatatu.com>
+
+  ip link add d0 type dummy
+  tc qdisc add dev d0 root handle 1: hfsc default 10
+  tc class add dev d0 parent 1: classid 1:10 hfsc sc rate 1mbit
+  tc qdisc show dev d0
+  tc -s class show dev d0
+
+prints "qdisc hfsc 1: root refcnt 2  default 0x10" and
+" period 0  level 0", each with two spaces before the last field.
+Both formats gained a leading space when the printers were converted
+to print_0xhex() and print_uint(); the field before each already ends
+in one. Remove them.
+
+Fixes: 3ebe6ec196b6 ("tc: Add JSON output support to HFSC")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_hfsc.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/q_hfsc.c b/tc/q_hfsc.c
+index f68e8351..72d94f7f 100644
+--- a/tc/q_hfsc.c
++++ b/tc/q_hfsc.c
+@@ -108,7 +108,7 @@ hfsc_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr *opt)
+ 	qopt = RTA_DATA(opt);
+ 
+ 	if (qopt->defcls != 0)
+-		print_0xhex(PRINT_ANY, "default", " default %#llx ",
++		print_0xhex(PRINT_ANY, "default", "default %#llx ",
+ 			    qopt->defcls);
+ 
+ 	return 0;
+@@ -132,7 +132,7 @@ hfsc_print_xstats(const struct qdisc_util *qu, FILE *f, struct rtattr *xstats)
+ 	if (st->rtwork != 0)
+ 		print_lluint(PRINT_ANY, "rtwork", "rtwork %llu bytes ",
+ 			     (unsigned long long)st->rtwork);
+-	print_uint(PRINT_ANY, "level", " level %u ", st->level);
++	print_uint(PRINT_ANY, "level", "level %u ", st->level);
+ 	print_string(PRINT_FP, NULL, "%s", _SL_);
+ 
+ 	return 0;
+-- 
+2.56.0
+

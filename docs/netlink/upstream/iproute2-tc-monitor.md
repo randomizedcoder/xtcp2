@@ -215,7 +215,7 @@ printer takes its text branch. `-j monitor` prints the same text as `monitor`, l
   (act_api.c:2026), and a flush sets NLM_F_ROOT (act_api.c:1859). An implicit chain 0 is announced CREATE|EXCL by the
   kernel (cls_api.c:671), so it prints `added chain`. A replay can't tell events from requests by NLM_F_REQUEST alone;
   `nlmon.Notifications` also checks the pid. Pinned by `TestWsTcMonitor` and `TestReplay`.
-- **K23** (new, a kernel bug): `mall_change` ends with `*arg = head;` (cls_matchall.c:233). But `head` is the old
+- **K23** (a kernel bug, fixed in net-next `951a67a0612e`, 2026-12-06): `mall_change` ends with `*arg = head;` (cls_matchall.c:233). But `head` is the old
   root, which the function has already required to be NULL (`if (head) return -EEXIST;`, cls_matchall.c:178). It
   should be `new`. So `tfilter_notify` gets fh NULL, and every matchall add is announced with handle 0 and no
   TCA_OPTIONS. tc prints `added filter dev d0 ingress protocol all pref 2 matchall chain 0`, with no handle and no

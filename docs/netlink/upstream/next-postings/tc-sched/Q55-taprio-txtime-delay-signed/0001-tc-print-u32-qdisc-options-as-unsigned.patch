@@ -1,0 +1,91 @@
+From a3b233f8258dae6947c77d213c7aaadbd3ca85b7 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:54:17 -0800
+Subject: [PATCH iproute2] tc: print u32 qdisc options as unsigned
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  ip link add d1 numtxqueues 8 type dummy
+  tc qdisc add dev d1 root taprio num_tc 2 map 0 1 queues 4@0 4@4 \
+      base-time 1000 sched-entry S 01 300000 clockid CLOCK_TAI \
+      flags 0x1 txtime-delay 4000000000
+  tc qdisc show dev d1 | grep txtime
+
+prints "txtime delay -294967296", while -j has 4000000000. In the same
+way a netem "limit 3000000000" is shown as "limit -1294967296", and
+an htb class "quantum 3000000000" as "quantum -1294967296" in both
+"tc -d class show" and its JSON.
+
+All three are u32 in the kernel and unsigned on the command line, but
+are printed with "%d": taprio also fetches the attribute with
+rta_getattr_s32(), and htb uses print_int(). Print them as unsigned,
+together with the htb prio and r2q, which are u32 as well.
+
+Fixes: a5e6ee3b3422 ("taprio: add support for setting txtime_delay.")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_htb.c    | 8 ++++----
+ tc/q_netem.c  | 2 +-
+ tc/q_taprio.c | 4 ++--
+ 3 files changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/tc/q_htb.c b/tc/q_htb.c
+index a3ad4215..faa3a590 100644
+--- a/tc/q_htb.c
++++ b/tc/q_htb.c
+@@ -289,10 +289,10 @@ static int htb_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr *op
+ 		if (RTA_PAYLOAD(tb[TCA_HTB_PARMS])  < sizeof(*hopt)) return -1;
+ 
+ 		if (!hopt->level) {
+-			print_int(PRINT_ANY, "prio", "prio %d ", (int)hopt->prio);
++			print_uint(PRINT_ANY, "prio", "prio %u ", hopt->prio);
+ 			if (show_details)
+-				print_int(PRINT_ANY, "quantum", "quantum %d ",
+-					  (int)hopt->quantum);
++				print_uint(PRINT_ANY, "quantum", "quantum %u ",
++					   hopt->quantum);
+ 		}
+ 
+ 		rate64 = hopt->rate.rate;
+@@ -337,7 +337,7 @@ static int htb_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr *op
+ 		gopt = RTA_DATA(tb[TCA_HTB_INIT]);
+ 		if (RTA_PAYLOAD(tb[TCA_HTB_INIT])  < sizeof(*gopt)) return -1;
+ 
+-		print_int(PRINT_ANY, "r2q", "r2q %d", gopt->rate2quantum);
++		print_uint(PRINT_ANY, "r2q", "r2q %u", gopt->rate2quantum);
+ 		print_0xhex(PRINT_ANY, "default", " default %#llx", gopt->defcls);
+ 		print_uint(PRINT_ANY, "direct_packets_stat",
+ 			   " direct_packets_stat %u", gopt->direct_pkts);
+diff --git a/tc/q_netem.c b/tc/q_netem.c
+index 0e47765b..43a58b1f 100644
+--- a/tc/q_netem.c
++++ b/tc/q_netem.c
+@@ -758,7 +758,7 @@ static int netem_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr *
+ 		}
+ 	}
+ 
+-	print_uint(PRINT_ANY, "limit", "limit %d", qopt.limit);
++	print_uint(PRINT_ANY, "limit", "limit %u", qopt.limit);
+ 
+ 
+ 	if (latency64 != 0) {
+diff --git a/tc/q_taprio.c b/tc/q_taprio.c
+index 689c7a8f..758454b0 100644
+--- a/tc/q_taprio.c
++++ b/tc/q_taprio.c
+@@ -607,8 +607,8 @@ static int taprio_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr
+ 	if (tb[TCA_TAPRIO_ATTR_TXTIME_DELAY]) {
+ 		__u32 txtime_delay;
+ 
+-		txtime_delay = rta_getattr_s32(tb[TCA_TAPRIO_ATTR_TXTIME_DELAY]);
+-		print_uint(PRINT_ANY, "txtime_delay", " txtime delay %d", txtime_delay);
++		txtime_delay = rta_getattr_u32(tb[TCA_TAPRIO_ATTR_TXTIME_DELAY]);
++		print_uint(PRINT_ANY, "txtime_delay", " txtime delay %u", txtime_delay);
+ 	}
+ 
+ 	print_schedule(f, tb);
+-- 
+2.56.0
+

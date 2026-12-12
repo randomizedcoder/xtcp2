@@ -6,16 +6,13 @@ Reproduced, fixed and tested in a scratch clone of upstream iproute2
 x86_64 and on big-endian s390x (`qemu-s390x`, replaying a generated message).
 On s390x a partner state of 0x3f prints
 `ad_partner_oper_port_state 0 ad_partner_oper_port_state_str <>`.
-**Sent and applied.** All three patches are in upstream iproute2 and first
-released in **v7.3.0**: `0067cbc8` (the one-line fix, applied by Stephen
-Hemminger 2026-10-19), `075f1b6f` (the `test_on_not` fix) and `4f49441d`
-(the testsuite test), the same series as below. The cover letter and every
-patch carry the LLM-use disclosure the kernel's
-`Documentation/process/coding-assistants.rst` asks for, and the patches carry
-`Assisted-by: LLM`.
-Latest results: [test-results-2026-10-10.txt](test-results-2026-10-10.txt),
-run against the pre-send series.
-The plan was one series. The cover letter says patch 1 stands alone and
+**Landed upstream** (iproute2 `main`, applied by Stephen Hemminger, 2026-10-19)
+and first released in **v7.3.0**: `0067cbc8166e` (the fix), `075f1b6f6a79`
+(test_on_not) and `4f49441d2be0` (the LACP test). As sent, each patch carries
+`Assisted-by: Claude:claude-opus-5-5` and the submitter's `Signed-off-by`.
+The drafts below are kept for reference; they used `Assisted-by: LLM`.
+Latest results: [test-results-2026-10-10.txt](test-results-2026-10-10.txt).
+The plan is one series. The cover letter says patch 1 stands alone and
 asks maintainers to take just that if they do not want the test. A
 two-posting alternative (fix alone, then tests) is kept in
 [`alternative-two-postings/`](alternative-two-postings/). The series went through a second-opinion review on

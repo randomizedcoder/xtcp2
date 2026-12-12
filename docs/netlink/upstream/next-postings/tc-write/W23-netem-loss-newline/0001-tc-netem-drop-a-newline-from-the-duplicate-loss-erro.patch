@@ -1,0 +1,41 @@
+From adcfa7e7fb6c8cfeda18913daea126ec484e51f3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:46 -0800
+Subject: [PATCH iproute2] tc: netem: drop a newline from the duplicate loss
+ error
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo root netem loss 1% loss 2%
+
+prints
+
+  Illegal "duplicate loss argument
+  "
+
+explain1() adds the closing quote and the newline itself.
+
+Fixes: 3c7950af598b ("netem: add support for 4 state and GE loss model")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_netem.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/q_netem.c b/tc/q_netem.c
+index 0e47765b..3aa2ea16 100644
+--- a/tc/q_netem.c
++++ b/tc/q_netem.c
+@@ -234,7 +234,7 @@ static int netem_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+ 		} else if (matches(*argv, "loss") == 0 ||
+ 			   matches(*argv, "drop") == 0) {
+ 			if (opt.loss > 0 || loss_type != NETEM_LOSS_UNSPEC) {
+-				explain1("duplicate loss argument\n");
++				explain1("duplicate loss argument");
+ 				return -1;
+ 			}
+ 
+-- 
+2.56.0
+

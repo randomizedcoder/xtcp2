@@ -1,0 +1,57 @@
+From 2fcc3301a096922d7a8ce3f9d2e8e5b9da2fefb0 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:31:25 -0800
+Subject: [PATCH iproute2] tc: ct: check the nat range minimum before comparing
+ it
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+ct_print_nat() compares each range maximum with its minimum by
+memcmp(), after testing only that the maximum is there. A message with
+TCA_CT_NAT_IPV4_MAX, IPV6_MAX or PORT_MAX and no matching minimum is a
+NULL dereference.
+
+The kernel does not send this today: it puts a maximum only together
+with its minimum. Seen with hand-built records replayed through
+"tc monitor file".
+
+Test the minimum as well.
+
+Fixes: c8a494314c40 ("tc: Introduce tc ct action")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_ct.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/tc/m_ct.c b/tc/m_ct.c
+index e549cb9c..9e0bf7d2 100644
+--- a/tc/m_ct.c
++++ b/tc/m_ct.c
+@@ -413,19 +413,19 @@ static void ct_print_nat(int ct_action, struct rtattr **tb)
+ 					  tb[TCA_CT_NAT_IPV4_MIN]);
+ 		done += ct_sprint_ip_addr(out + done, " addr ",
+ 					  tb[TCA_CT_NAT_IPV6_MIN]);
+-		if (tb[TCA_CT_NAT_IPV4_MAX] &&
++		if (tb[TCA_CT_NAT_IPV4_MIN] && tb[TCA_CT_NAT_IPV4_MAX] &&
+ 		    memcmp(RTA_DATA(tb[TCA_CT_NAT_IPV4_MIN]),
+ 			   RTA_DATA(tb[TCA_CT_NAT_IPV4_MAX]), 4))
+ 			done += ct_sprint_ip_addr(out + done, "-",
+ 						  tb[TCA_CT_NAT_IPV4_MAX]);
+-		else if (tb[TCA_CT_NAT_IPV6_MAX] &&
++		else if (tb[TCA_CT_NAT_IPV6_MIN] && tb[TCA_CT_NAT_IPV6_MAX] &&
+ 			    memcmp(RTA_DATA(tb[TCA_CT_NAT_IPV6_MIN]),
+ 				   RTA_DATA(tb[TCA_CT_NAT_IPV6_MAX]), 16))
+ 			done += ct_sprint_ip_addr(out + done, "-",
+ 						  tb[TCA_CT_NAT_IPV6_MAX]);
+ 		done += ct_sprint_port(out + done, " port ",
+ 				       tb[TCA_CT_NAT_PORT_MIN]);
+-		if (tb[TCA_CT_NAT_PORT_MAX] &&
++		if (tb[TCA_CT_NAT_PORT_MIN] && tb[TCA_CT_NAT_PORT_MAX] &&
+ 		    memcmp(RTA_DATA(tb[TCA_CT_NAT_PORT_MIN]),
+ 			   RTA_DATA(tb[TCA_CT_NAT_PORT_MAX]), 2))
+ 			done += ct_sprint_port(out + done, "-",
+-- 
+2.56.0
+

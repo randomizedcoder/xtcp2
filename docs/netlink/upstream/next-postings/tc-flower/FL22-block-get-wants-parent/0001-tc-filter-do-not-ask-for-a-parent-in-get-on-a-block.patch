@@ -1,0 +1,45 @@
+From b2912ed372d38d168f74fe9df3bbbfe1c18c867c Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:49:29 -0800
+Subject: [PATCH iproute2] tc: filter: do not ask for a parent in get on a
+ block
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo ingress_block 20 clsact
+  tc filter add block 20 pref 1 protocol ip handle 1 flower ip_proto tcp
+  tc filter get block 20 pref 1 protocol ip handle 1 flower
+
+fails with "Must specify filter parent", although the usage text for a
+block get has no parent and add, del and show on a block do not need
+one. tcm_block_index is an alias of tcm_parent, so whatever parent is
+given to satisfy the check is overwritten by the block index anyway.
+"tc chain get block 20 chain 5" goes through the same check and fails
+with the same message.
+
+Skip the check when a block is given.
+
+Fixes: 0c7cef9669a8 ("tc: introduce support for block-handle for filter operations")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_filter.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/tc_filter.c b/tc/tc_filter.c
+index 7b504029..20010c9b 100644
+--- a/tc/tc_filter.c
++++ b/tc/tc_filter.c
+@@ -524,7 +524,7 @@ static int tc_filter_get(int cmd, unsigned int flags, int argc, char **argv)
+ 	if (chain_index_set)
+ 		addattr32(&req.n, sizeof(req), TCA_CHAIN, chain_index);
+ 
+-	if (req.t.tcm_parent == TC_H_UNSPEC) {
++	if (req.t.tcm_parent == TC_H_UNSPEC && !block_index) {
+ 		fprintf(stderr, "Must specify filter parent\n");
+ 		return -1;
+ 	}
+-- 
+2.56.0
+

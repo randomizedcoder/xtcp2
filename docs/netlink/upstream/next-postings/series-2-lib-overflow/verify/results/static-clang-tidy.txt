@@ -1,0 +1,5 @@
+clang-tidy: stock 86 findings, patched 84 (line numbers removed before comparing)
+only on stock (fixed by the series):
+  1x utils_math.c: warning: Assigned value is uninitialized [clang-analyzer-core.uninitialized.Assign]
+  1x utils_math.c: warning: narrowing conversion from '__u64' (aka 'unsigned long long') to 'double' [bugprone-narrowing-conversions]
+only on patched (new with the series):

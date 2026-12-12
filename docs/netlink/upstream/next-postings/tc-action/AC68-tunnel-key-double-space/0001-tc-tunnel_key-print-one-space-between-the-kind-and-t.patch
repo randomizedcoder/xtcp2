@@ -1,0 +1,44 @@
+From 02cc4aabdedc483376e8a7711ef3a7b517e5ecf5 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:38:08 -0800
+Subject: [PATCH iproute2] tc: tunnel_key: print one space between the kind and
+ the mode
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo clsact
+  tc filter add dev lo ingress matchall action tunnel_key unset
+  tc actions ls action tunnel_key
+
+prints
+
+  	action order 0: tunnel_key  unset pipe
+
+with two spaces: the kind is printed "%s " and the mode " %s". Every
+later field brings its own leading space, so drop the one after the
+kind. The same goes for "tunnel_key  set".
+
+Fixes: a99ebeeef2c9 ("tc: skip actions that don't have options attribute when printing")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_tunnel_key.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/m_tunnel_key.c b/tc/m_tunnel_key.c
+index b65d88e0..47551e47 100644
+--- a/tc/m_tunnel_key.c
++++ b/tc/m_tunnel_key.c
+@@ -693,7 +693,7 @@ static int print_tunnel_key(const struct action_util *au, FILE *f, struct rtattr
+ 	struct rtattr *tb[TCA_TUNNEL_KEY_MAX + 1];
+ 	struct tc_tunnel_key *parm;
+ 
+-	print_string(PRINT_ANY, "kind", "%s ", "tunnel_key");
++	print_string(PRINT_ANY, "kind", "%s", "tunnel_key");
+ 	if (!arg)
+ 		return 0;
+ 
+-- 
+2.56.0
+

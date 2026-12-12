@@ -1,0 +1,108 @@
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/22-bridge-fdb-flush-ifindex/v3-0000-cover-letter.patch
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/22-bridge-fdb-flush-ifindex/v3-0001-ll_map-parse-ifN-interface-indices-strictly.patch
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/22-bridge-fdb-flush-ifindex/v3-0002-bridge-fdb-do-not-truncate-the-brport-ifindex-on-.patch
+(mbox) Adding cc: Dave Seddon <dave.seddon.ca@gmail.com> from line 'From: Dave Seddon <dave.seddon.ca@gmail.com>'
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Ido Schimmel <idosch@nvidia.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<idosch@nvidia.com>
+RCPT TO:<razor@blackwall.org>
+RCPT TO:<bridge@lists.linux.dev>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <dave.seddon.ca@gmail.com>,
+	David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Ido Schimmel <idosch@nvidia.com>,
+	Nikolay Aleksandrov <razor@blackwall.org>,
+	bridge@lists.linux.dev
+Subject: [PATCH iproute2-next v3 0/2] bridge: fdb: do not truncate the brport ifindex on flush
+Date: Wed,  9 Dec 2026 16:42:28 -0800
+Message-ID: <20261210004230.600248-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: 250 
+(mbox) Adding cc: Dave Seddon <dave.seddon.ca@gmail.com> from line 'From: Dave Seddon <dave.seddon.ca@gmail.com>'
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Ido Schimmel <idosch@nvidia.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(body) Adding cc: Dave Seddon <dave.seddon.ca@gmail.com> from line 'Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>'
+OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<idosch@nvidia.com>
+RCPT TO:<razor@blackwall.org>
+RCPT TO:<bridge@lists.linux.dev>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <dave.seddon.ca@gmail.com>,
+	David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Ido Schimmel <idosch@nvidia.com>,
+	Nikolay Aleksandrov <razor@blackwall.org>,
+	bridge@lists.linux.dev
+Subject: [PATCH iproute2-next v3 1/2] ll_map: parse "ifN" interface indices strictly
+Date: Wed,  9 Dec 2026 16:42:29 -0800
+Message-ID: <20261210004230.600248-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261210004230.600248-1-dave.seddon.ca@gmail.com>
+References: <20261210004230.600248-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: 250 
+(mbox) Adding cc: Dave Seddon <dave.seddon.ca@gmail.com> from line 'From: Dave Seddon <dave.seddon.ca@gmail.com>'
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Ido Schimmel <idosch@nvidia.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(body) Adding cc: Dave Seddon <dave.seddon.ca@gmail.com> from line 'Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>'
+OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<idosch@nvidia.com>
+RCPT TO:<razor@blackwall.org>
+RCPT TO:<bridge@lists.linux.dev>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <dave.seddon.ca@gmail.com>,
+	David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Ido Schimmel <idosch@nvidia.com>,
+	Nikolay Aleksandrov <razor@blackwall.org>,
+	bridge@lists.linux.dev
+Subject: [PATCH iproute2-next v3 2/2] bridge: fdb: do not truncate the brport ifindex on flush
+Date: Wed,  9 Dec 2026 16:42:30 -0800
+Message-ID: <20261210004230.600248-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261210004230.600248-1-dave.seddon.ca@gmail.com>
+References: <20261210004230.600248-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: 250 

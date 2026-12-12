@@ -1,0 +1,60 @@
+From 8d62ec87bf64cc6cf15d9f0b378a457cf3875f44 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2 1/9] seg6local: do not read past argv after the
+ next-csid flavor
+
+seg6local_parse_flavors() steps to the word after the flavor list, and
+after lblen's value, with NEXT_ARG_FWD() and compares it with strcmp()
+without checking that there is one. When next-csid, or next-csid lblen N,
+ends the command, *argv is argv[argc], which is NULL, and ip segfaults:
+
+  ip -6 route add 2001:db8:2::/64 dev lo encap seg6local action End \
+	flavors next-csid
+  Segmentation fault (core dumped)
+
+Look at the next word only when there is one. argv ends on the last word
+used, as it did after PREV_ARG(), so the caller is unchanged.
+---
+ ip/iproute_lwtunnel.c | 10 ++++------
+ 1 file changed, 4 insertions(+), 6 deletions(-)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index 9a1e747c..13c8e9d3 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -1433,27 +1433,25 @@ static int seg6local_parse_flavors(struct rtattr *rta, size_t len,
+ 		return ret;
+ 
+ 	if (flavors & (1 << SEG6_LOCAL_FLV_OP_NEXT_CSID)) {
+-		NEXT_ARG_FWD();
+-		if (strcmp(*argv, "lblen") == 0){
++		if (NEXT_ARG_OK() && strcmp(argv[1], "lblen") == 0) {
++			NEXT_ARG();
+ 			NEXT_ARG();
+ 			if (lbl_ok++)
+ 				duparg2("lblen", *argv);
+ 			if (get_u8(&lbl, *argv, 0))
+ 				invarg("\"locator-block length\" value is invalid\n", *argv);
+ 			ret = rta_addattr8(rta, len, SEG6_LOCAL_FLV_LCBLOCK_BITS, lbl);
+-			NEXT_ARG_FWD();
+ 		}
+ 
+-		if (strcmp(*argv, "nflen") == 0){
++		if (NEXT_ARG_OK() && strcmp(argv[1], "nflen") == 0) {
++			NEXT_ARG();
+ 			NEXT_ARG();
+ 			if (nfl_ok++)
+ 				duparg2("nflen", *argv);
+ 			if (get_u8(&nfl, *argv, 0))
+ 				invarg("\"locator-node function length\" value is invalid\n", *argv);
+ 			ret = rta_addattr8(rta, len, SEG6_LOCAL_FLV_LCNODE_FN_BITS, nfl);
+-			NEXT_ARG_FWD();
+ 		}
+-		PREV_ARG();
+ 	}
+ 
+ 	rta_nest_end(rta, nest);
+-- 
+2.56.0
+

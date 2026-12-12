@@ -1,0 +1,52 @@
+From 4abd25e6e59223263a35db2edd6b39d66d2d0046 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:32:52 -0800
+Subject: [PATCH iproute2] lib: libnetlink: fix the rtnl_from_file name in an
+ error message
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  printf '\020\0\0\0\003\0\0\0' > short.bin
+  tc monitor file short.bin
+
+prints
+
+  rtnl-from_file: truncated message
+
+with a hyphen, while the fread() error two lines above is reported as
+"rtnl_from_file: fread". Use the function's name in both places that
+report a truncated message, through __func__.
+
+Fixes: eca51239480d ("libnetlink.c, ss.c: properly handle fread() errors")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/libnetlink.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/lib/libnetlink.c b/lib/libnetlink.c
+index f771c3f0..807b75c8 100644
+--- a/lib/libnetlink.c
++++ b/lib/libnetlink.c
+@@ -1331,7 +1331,7 @@ int rtnl_from_file(FILE *rtnl, rtnl_listen_filter_t handler,
+ 			if (ferror(rtnl))
+ 				perror("rtnl_from_file: fread");
+ 			if (feof(rtnl))
+-				fprintf(stderr, "rtnl-from_file: truncated message\n");
++				fprintf(stderr, "%s: truncated message\n", __func__);
+ 			return -1;
+ 		}
+ 
+@@ -1350,7 +1350,7 @@ int rtnl_from_file(FILE *rtnl, rtnl_listen_filter_t handler,
+ 			if (ferror(rtnl))
+ 				perror("rtnl_from_file: fread");
+ 			if (feof(rtnl))
+-				fprintf(stderr, "rtnl-from_file: truncated message\n");
++				fprintf(stderr, "%s: truncated message\n", __func__);
+ 			return -1;
+ 		}
+ 
+-- 
+2.56.0
+

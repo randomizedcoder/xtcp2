@@ -1,0 +1,70 @@
+From 1a75313e552c41bd4e55d48a6143aec325bffb5a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 23 Nov 2026 19:29:31 -0800
+Subject: [PATCH iproute2] ip xfrm: keep state deleteall requests inside the
+ buffer
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+"ip xfrm state deleteall" with 138 SAs fails with "State buffer
+overflow" and deletes nothing:
+
+  for i in $(seq 138); do
+    ip xfrm state add src 10.0.0.1 dst 10.0.0.2 proto esp spi $i \
+      enc 'cbc(aes)' 0x00112233445566778899aabbccddeeff
+  done
+  ip xfrm state deleteall
+
+xfrm_state_keep() only checks that the offset is not already past the
+8 KiB buffer, so the request before that one is written past its end.
+Check the whole request before writing it, and leave one that does not
+fit for the next round, as the policy path does.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/xfrm_state.c | 14 ++++++++------
+ 1 file changed, 8 insertions(+), 6 deletions(-)
+
+diff --git a/ip/xfrm_state.c b/ip/xfrm_state.c
+index 7e365b19..6c2b0b2b 100644
+--- a/ip/xfrm_state.c
++++ b/ip/xfrm_state.c
+@@ -1159,6 +1159,7 @@ static int xfrm_state_keep(struct nlmsghdr *n, void *arg)
+ 	struct nlmsghdr *new_n;
+ 	struct xfrm_usersa_id *xsid;
+ 	struct rtattr *tb[XFRMA_MAX+1];
++	int need;
+ 
+ 	if (n->nlmsg_type != XFRM_MSG_NEWSA) {
+ 		fprintf(stderr, "Not a state: %08x %08x %08x\n",
+@@ -1179,10 +1180,13 @@ static int xfrm_state_keep(struct nlmsghdr *n, void *arg)
+ 	    xsinfo->id.proto == IPPROTO_IPV6)
+ 		return 0;
+ 
+-	if (xb->offset > xb->size) {
+-		fprintf(stderr, "State buffer overflow\n");
+-		return -1;
+-	}
++	parse_rtattr(tb, XFRMA_MAX, XFRMS_RTA(xsinfo), len);
++
++	need = NLMSG_LENGTH(sizeof(*xsid)) + RTA_SPACE(sizeof(xsid->daddr));
++	if (tb[XFRMA_MARK])
++		need += RTA_ALIGN(tb[XFRMA_MARK]->rta_len);
++	if (xb->offset + need > xb->size)
++		return 0;
+ 
+ 	new_n = (struct nlmsghdr *)(xb->buf + xb->offset);
+ 	new_n->nlmsg_len = NLMSG_LENGTH(sizeof(*xsid));
+@@ -1199,8 +1203,6 @@ static int xfrm_state_keep(struct nlmsghdr *n, void *arg)
+ 	addattr_l(new_n, xb->size, XFRMA_SRCADDR, &xsinfo->saddr,
+ 		  sizeof(xsid->daddr));
+ 
+-	parse_rtattr(tb, XFRMA_MAX, XFRMS_RTA(xsinfo), len);
+-
+ 	if (tb[XFRMA_MARK]) {
+ 		int r = addattr_l(new_n, xb->size, XFRMA_MARK,
+ 				(void *)RTA_DATA(tb[XFRMA_MARK]), RTA_PAYLOAD(tb[XFRMA_MARK]));
+-- 
+2.56.0
+

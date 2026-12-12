@@ -1,0 +1,23 @@
+Sent by the user from Gmail, 2026-11-24 18:15 PST (2026-11-25 02:15 UTC).
+To: Stephen Hemminger. Cc: netdev, David Ahern. Threaded on posting 3.
+In reply to Stephen's "Why the cast to void * here?".
+
+Thanks Stephen
+
+The cast came in via 0c7d651b38d6 ("xfrm_{state, policy}: Allow to
+deleteall polices/states
+with marks") from 2017
+
+I didn't touch the cast, and only fixed the one incorrect argument.
+
+I've been trying to keep these patches as small as possible, but I'm
+happy to tidy the surrounding code as well where that's preferred.
+
+Would you prefer a new v2 version, or a follow up removing the cast?
+
+I'll also drop the LLM lines going forward.
+
+... I have quite a few more issues to submit
+
+Thanks,
+Dave

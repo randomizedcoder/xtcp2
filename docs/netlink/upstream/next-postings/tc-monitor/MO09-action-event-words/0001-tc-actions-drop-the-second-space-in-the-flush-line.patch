@@ -1,0 +1,47 @@
+From eb350b7d32eea88a01cd4c78178735db177df8f9 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:38:48 -0800
+Subject: [PATCH iproute2] tc: actions: drop the second space in the flush line
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+tc monitor prints an action flush as
+
+  Flushed table  gact (1 entries)
+
+with two spaces: print_action() ends "Flushed table " with a space and
+tc_print_action_flush() starts its format with another. Drop the
+second one.
+
+Seen by replaying a flush event from a file, as the test namespace may
+not create actions:
+
+  printf '\060\0\0\0\061\0\0\001\0\0\0\0\0\0\0\0' > flush.rec
+  printf '\0\0\0\0\034\0\001\0\030\0\0\0\011\0\001\0' >> flush.rec
+  printf 'gact\0\0\0\0\010\0\006\0\001\0\0\0' >> flush.rec
+  tc monitor file flush.rec
+
+Fixes: 288abf513f5d ("actions: correctly report the number of actions flushed")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_action.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/m_action.c b/tc/m_action.c
+index bbc8e6a6..45232b62 100644
+--- a/tc/m_action.c
++++ b/tc/m_action.c
+@@ -483,7 +483,7 @@ tc_print_action_flush(FILE *f, const struct rtattr *arg)
+ 		return err;
+ 
+ 	delete_count = RTA_DATA(tb[TCA_FCNT]);
+-	fprintf(f, " %s (%d entries)\n", a->id, *delete_count);
++	fprintf(f, "%s (%d entries)\n", a->id, *delete_count);
+ 	tab_flush = 0;
+ 	return 0;
+ }
+-- 
+2.56.0
+

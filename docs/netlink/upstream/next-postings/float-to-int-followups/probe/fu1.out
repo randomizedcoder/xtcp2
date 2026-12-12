@@ -1,0 +1,154 @@
+### tbf latency (q_tbf.c:211)
+== tc qdisc add dev lo root tbf rate 1mbit burst 10k latency 50ms
+   rc=0 
+   msg: 
+   show: qdisc tbf 83cd: root refcnt 2 rate 1Mbit burst 10Kb lat 50ms 
+== tc qdisc add dev lo root tbf rate 4gbit burst 10k latency 8s
+   rc=0 
+   msg: 
+   show: qdisc tbf 83ce: root refcnt 2 rate 4Gbit burst 10Kb lat 8s 
+== tc qdisc add dev lo root tbf rate 4gbit burst 10k latency 9s
+   rc=0 q_tbf.c:211:3: runtime error: 4.50001e+09 is outside the range of representable values of type 'unsigned int'|
+   show: qdisc tbf 83cf: root refcnt 2 rate 4Gbit burst 10Kb lat 410ms 
+== tc qdisc add dev lo root tbf rate 4gbit burst 10k latency 4000s
+   rc=0 q_tbf.c:211:3: runtime error: 2e+12 is outside the range of representable values of type 'unsigned int'|
+   show: qdisc tbf 83d0: root refcnt 2 rate 4Gbit burst 10Kb lat 5.68s 
+== tc qdisc add dev lo root tbf rate 100gbit burst 10k latency 1s
+   rc=0 q_tbf.c:211:3: runtime error: 1.25e+10 is outside the range of representable values of type 'unsigned int'|
+   show: qdisc tbf 83d1: root refcnt 2 rate 100Gbit burst 9600b lat 313ms 
+== tc qdisc add dev lo root tbf rate 10gbit burst 10k latency 4s
+   rc=0 q_tbf.c:211:3: runtime error: 5.00001e+09 is outside the range of representable values of type 'unsigned int'|
+   show: qdisc tbf 83d2: root refcnt 2 rate 10Gbit burst 10160b lat 564ms 
+### red family probability
+== tc qdisc add dev lo root red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.02
+   rc=0 
+   msg: RED: set bandwidth to 10Mbit
+   show: qdisc red 83d3: root refcnt 2 limit 100Kb min 10Kb max 30Kb 
+== tc qdisc add dev lo root red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.999
+   rc=0 
+   msg: RED: set bandwidth to 10Mbit
+   show: qdisc red 83d4: root refcnt 2 limit 100Kb min 10Kb max 30Kb 
+== tc qdisc add dev lo root red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1
+   rc=0 q_red.c:174:22: runtime error: 4.29497e+09 is outside the range of representable values of type 'unsigned int'|
+   msg: RED: set bandwidth to 10Mbit
+   show: qdisc red 83d5: root refcnt 2 limit 100Kb min 10Kb max 30Kb 
+== tc qdisc add dev lo root red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1.0001
+   rc=0 q_red.c:174:22: runtime error: 4.2954e+09 is outside the range of representable values of type 'unsigned int'|
+   msg: RED: set bandwidth to 10Mbit
+   show: qdisc red 83d6: root refcnt 2 limit 100Kb min 10Kb max 30Kb 
+== tc qdisc add dev lo root red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 2
+   rc=0 q_red.c:174:22: runtime error: 8.58993e+09 is outside the range of representable values of type 'unsigned int'|
+   msg: RED: set bandwidth to 10Mbit
+   show: qdisc red 83d7: root refcnt 2 limit 100Kb min 10Kb max 30Kb 
+== tc qdisc add dev lo root red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1e30
+   rc=0 q_red.c:174:22: runtime error: 4.29497e+39 is outside the range of representable values of type 'unsigned int'|
+   msg: RED: set bandwidth to 10Mbit
+   show: qdisc red 83d8: root refcnt 2 limit 100Kb min 10Kb max 30Kb 
+== tc qdisc add dev lo root red limit 100k min 10k max 30k avpkt 1000 burst 20 probability -0.5
+   rc=1 
+   msg: RED: set bandwidth to 10Mbit
+   msg: RED: failed to calculate probability.
+== tc qdisc add dev lo root red limit 100k min 10k max 30k avpkt 1000 burst 20 probability nan
+   rc=1 
+   msg: RED: set bandwidth to 10Mbit
+   msg: RED: failed to calculate probability.
+== tc qdisc add dev lo root red limit 100k min 10k max 30k avpkt 1000 burst 20 probability inf
+   rc=0 q_red.c:174:22: runtime error: inf is outside the range of representable values of type 'unsigned int'|
+   msg: RED: set bandwidth to 10Mbit
+   show: qdisc red 83d9: root refcnt 2 limit 100Kb min 10Kb max 30Kb 
+== tc qdisc add dev lo root red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0
+   rc=1 
+   msg: RED: set bandwidth to 10Mbit
+   msg: RED: failed to calculate probability.
+== tc qdisc add dev lo root red limit 100k min 30k max 30k avpkt 1000 burst 40 probability -0.5
+   rc=0 q_red.c:174:22: runtime error: -2.14748e+09 is outside the range of representable values of type 'unsigned int'|
+   msg: RED: set bandwidth to 10Mbit
+   show: qdisc red 83da: root refcnt 2 limit 100Kb min 30Kb max 30Kb 
+== tc qdisc add dev lo root red limit 100k min 30k max 30k avpkt 1000 burst 40 probability nan
+   rc=0 q_red.c:174:22: runtime error: nan is outside the range of representable values of type 'unsigned int'|
+   msg: RED: set bandwidth to 10Mbit
+   show: qdisc red 83db: root refcnt 2 limit 100Kb min 30Kb max 30Kb 
+== tc qdisc add dev lo root sfq redflowlimit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.02
+   rc=1 
+   msg: Illegal "redflowlimit"
+== tc qdisc add dev lo root sfq redflowlimit 100k min 10k max 30k avpkt 1000 burst 20 probability 1
+   rc=1 
+   msg: Illegal "redflowlimit"
+== tc qdisc add dev lo root sfq redflowlimit 100k min 10k max 30k avpkt 1000 burst 20 probability 5
+   rc=1 
+   msg: Illegal "redflowlimit"
+== tc qdisc add dev lo root sfq redflowlimit 100k min 10k max 30k avpkt 1000 burst 20 probability nan
+   rc=1 
+   msg: Illegal "redflowlimit"
+== tc qdisc add dev lo root choke limit 1000 min 100 max 300 avpkt 1000 burst 200 probability 0.02
+   rc=1 
+   msg: Required parameter (bandwidth, limit) is missing
+== tc qdisc add dev lo root choke limit 1000 min 100 max 300 avpkt 1000 burst 200 probability 1
+   rc=1 
+   msg: Required parameter (bandwidth, limit) is missing
+== tc qdisc add dev lo root choke limit 1000 min 100 max 300 avpkt 1000 burst 200 probability 7
+   rc=1 
+   msg: Required parameter (bandwidth, limit) is missing
+== tc qdisc add dev lo root choke limit 1000 min 100 max 300 avpkt 1000 burst 200 probability nan
+   rc=1 
+   msg: Required parameter (bandwidth, limit) is missing
+### gred
+== gred probability 0.02 rc=0 
+== gred probability 1 rc=0 q_gred.c:267:22: runtime error: 4.29497e+09 is outside the range of representable values of type 'unsigned int'
+== gred probability 3 rc=0 q_gred.c:267:22: runtime error: 1.28849e+10 is outside the range of representable values of type 'unsigned int'
+== gred probability nan rc=1 
+GRED: failed to calculate probability.
+### hfsc
+== hfsc sc umax 1500b dmax 10ms rate 1mbit
+   rc=0 
+   msg: 
+   show: class hfsc 1: root 
+   show: class hfsc 1:5 parent 1: sc m1 1200Kbit d 10ms m2 1Mbit 
+== hfsc sc umax 4000mb dmax 1us rate 1bit
+   rc=0 q_hfsc.c:387:12: runtime error: 4.1943e+15 is outside the range of representable values of type 'unsigned int'|
+   show: class hfsc 1: root 
+   show: class hfsc 1:5 parent 1: sc m1 17179Mbit d 1us m2 0bit 
+== hfsc sc umax 5000b dmax 1us rate 1mbit
+   rc=0 q_hfsc.c:387:12: runtime error: 5e+09 is outside the range of representable values of type 'unsigned int'|
+   show: class hfsc 1: root 
+   show: class hfsc 1:5 parent 1: sc m1 5640Mbit d 1us m2 1Mbit 
+== hfsc sc umax 10kb dmax 100ms rate 1mbit
+   rc=0 
+   msg: 
+   show: class hfsc 1: root 
+   show: class hfsc 1:5 parent 1: sc m1 0bit d 86.8ms m2 1Mbit 
+== hfsc sc umax 4kb dmax 100ms rate 1mbit
+   rc=0 
+   msg: 
+   show: class hfsc 1: root 
+   show: class hfsc 1:5 parent 1: sc m1 0bit d 67.2ms m2 1Mbit 
+== hfsc sc umax 1500b dmax 1ms rate 100mbit
+   rc=0 
+   msg: 
+   show: class hfsc 1: root 
+   show: class hfsc 1:5 parent 1: sc m1 0bit d 880us m2 100Mbit 
+== hfsc sc rate 0bit
+   rc=136 q_hfsc.c:396:69: runtime error: division by zero|
+== hfsc sc umax 1500b dmax 10ms rate 0bit
+   rc=0 
+   msg: 
+   show: class hfsc 1: root 
+   show: class hfsc 1:5 parent 1: sc m1 1200Kbit d 10ms m2 0bit 
+== hfsc sc dmax 10ms rate 0bit
+   rc=136 q_hfsc.c:396:69: runtime error: division by zero|
+== hfsc sc m1 0 d 5000s m2 1mbit
+   rc=1 
+   msg: HFSC: Illegal "d"
+   msg: HFSC: Illegal "sc"
+### htb / tbf print (burst over 4 GiB)
+[]
+== tc qdisc add dev lo root tbf rate 100gbit burst 5gb limit 10k
+   rc=0 
+   msg: 
+   show: qdisc tbf 83dd: root refcnt 2 rate 100Gbit burst 15625000800b limit 10Kb 
+== tc qdisc add dev lo root tbf rate 100gbit burst 5gb peakrate 200gbit mtu 5gb limit 10k
+   rc=1 
+   msg: tbf: illegal value for "mtu": "5gb"
+== tc qdisc add dev lo root tbf rate 1bit burst 10k limit 4gb
+   rc=1 
+   msg: tbf: illegal value for "limit": "4gb"

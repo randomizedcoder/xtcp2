@@ -1,0 +1,90 @@
+From 2ef884c5a8112348e92af1a241171f90587c6007 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 8 Dec 2026 19:44:04 -0800
+Subject: [PATCH iproute2-next] lib: refuse a minus sign in the unsigned number
+ parsers
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+get_unsigned(), get_u64(), get_u32(), get_u16() and get_u8() parse with
+strtoul() or strtoull(), which take a minus sign and negate the value.
+The range check then sees a large number, so
+
+  # ip link add br0 type bridge mcast_membership_interval -1
+
+is accepted and sends 2^64-1. The 32-bit and smaller helpers refuse
+"-1" on a 64-bit build but take "-18446744073709551611" as 5, and on a
+32-bit build get_u32() takes "-1" as 4294967295.
+
+Refuse a number with a minus sign in these five helpers.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+This changes every caller: a negative number given to an unsigned
+option is now refused, "-0" included. A script that passes "-1" to a
+64-bit option to mean the maximum will break. I found no such use in
+the man pages or the testsuite.
+
+Tested with a table of 43 inputs against the five functions, built as
+64-bit and 32-bit x86. Stock fails 8 and 10 rows, patched none. "+5",
+hex, octal and the limits are unchanged.
+
+get_time_rtt() and the direct strtoul() callers (bridge fdb, rt_names,
+tc handles) are not changed here.
+
+ lib/utils.c | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/lib/utils.c b/lib/utils.c
+index f4bd53ff..318d7693 100644
+--- a/lib/utils.c
++++ b/lib/utils.c
+@@ -199,7 +199,7 @@ int get_unsigned(unsigned int *val, const char *arg, int base)
+ 	unsigned long res;
+ 	char *ptr;
+ 
+-	if (!arg || !*arg)
++	if (!arg || !*arg || strchr(arg, '-'))
+ 		return -1;
+ 
+ 	res = strtoul(arg, &ptr, base);
+@@ -321,7 +321,7 @@ int get_u64(__u64 *val, const char *arg, int base)
+ 	unsigned long long res;
+ 	char *ptr;
+ 
+-	if (!arg || !*arg)
++	if (!arg || !*arg || strchr(arg, '-'))
+ 		return -1;
+ 
+ 	res = strtoull(arg, &ptr, base);
+@@ -343,7 +343,7 @@ int get_u32(__u32 *val, const char *arg, int base)
+ 	unsigned long res;
+ 	char *ptr;
+ 
+-	if (!arg || !*arg)
++	if (!arg || !*arg || strchr(arg, '-'))
+ 		return -1;
+ 	res = strtoul(arg, &ptr, base);
+ 
+@@ -368,7 +368,7 @@ int get_u16(__u16 *val, const char *arg, int base)
+ 	unsigned long res;
+ 	char *ptr;
+ 
+-	if (!arg || !*arg)
++	if (!arg || !*arg || strchr(arg, '-'))
+ 		return -1;
+ 	res = strtoul(arg, &ptr, base);
+ 
+@@ -392,7 +392,7 @@ int get_u8(__u8 *val, const char *arg, int base)
+ 	unsigned long res;
+ 	char *ptr;
+ 
+-	if (!arg || !*arg)
++	if (!arg || !*arg || strchr(arg, '-'))
+ 		return -1;
+ 
+ 	res = strtoul(arg, &ptr, base);
+-- 
+2.56.0
+

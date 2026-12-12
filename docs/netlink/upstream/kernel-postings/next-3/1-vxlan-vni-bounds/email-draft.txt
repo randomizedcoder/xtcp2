@@ -1,0 +1,19 @@
+DO NOT SEND - superseded by net-next commit 4d00df6019f8
+
+Subject: [PATCH net 0/N] vxlan: bound VNI filter endpoints
+To: netdev@vger.kernel.org
+Cc: [scripts/get_maintainer.pl output]
+
+The VXLAN VNI-filter path accepts endpoints outside the 24-bit VNI
+domain.  An end value of 0xffffffff also interacts with the signed
+range counter so additions can continue under RTNL until an allocation
+or hash-table limit fails.
+
+Reject out-of-domain and reversed endpoints before changing state, and
+make the range iteration safe.  Add a regression test covering the
+safe boundary cases; the stock test does not send the endpoint that can
+stall the kernel.
+
+Ali Firas's upstream patch implements the endpoint policy and u32 loop
+counter described here. This draft is retained only to record why no local
+series was produced.

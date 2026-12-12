@@ -1,0 +1,50 @@
+From 90cf606ee7059ea6fc7d9809cbaa20ca2e488152 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:40:49 -0800
+Subject: [PATCH iproute2] tc: dualpi2: warn once about an unexpected ECN mask
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Chia-Yu Chang <chia-yu.chang@nokia-bell-labs.com>
+
+dualpi2_print_opt() calls both get_ecn_type() and get_ecn_type_json()
+whatever the output mode. For a TCA_DUALPI2_ECN_MASK with neither ECT
+bit set, each of them prints
+
+  Warning: Unexpected ecn type 0!
+
+so the warning appears twice. Call only the one the output mode uses.
+
+The kernel does not send such a mask today; this was shown with a
+crafted message read with "tc monitor file".
+
+Fixes: 0ad8fef32236 ("tc: add dualpi2 scheduler module")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_dualpi2.c | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/tc/q_dualpi2.c b/tc/q_dualpi2.c
+index dab74203..a7152fa6 100644
+--- a/tc/q_dualpi2.c
++++ b/tc/q_dualpi2.c
+@@ -474,9 +474,12 @@ static int dualpi2_print_opt(const struct qdisc_util *qu, FILE *f,
+ 	if (tb[TCA_DUALPI2_ECN_MASK] &&
+ 	    RTA_PAYLOAD(tb[TCA_DUALPI2_ECN_MASK]) >= sizeof(__u8)) {
+ 		ecn_type = rta_getattr_u8(tb[TCA_DUALPI2_ECN_MASK]);
+-		print_string(PRINT_FP, NULL, "%s ", get_ecn_type(ecn_type));
+-		print_string(PRINT_JSON, "ecn-mask", NULL,
+-			     get_ecn_type_json(ecn_type));
++		if (is_json_context())
++			print_string(PRINT_JSON, "ecn-mask", NULL,
++				     get_ecn_type_json(ecn_type));
++		else
++			print_string(PRINT_FP, NULL, "%s ",
++				     get_ecn_type(ecn_type));
+ 	}
+ 	if (tb[TCA_DUALPI2_SPLIT_GSO] &&
+ 	    RTA_PAYLOAD(tb[TCA_DUALPI2_SPLIT_GSO]) >= sizeof(__u8)) {
+-- 
+2.56.0
+

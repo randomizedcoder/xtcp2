@@ -1,0 +1,44 @@
+From cd05432e376896532e3368ac83d03a33b65429c7 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:27:42 -0800
+Subject: [PATCH iproute2] tc: gred: check the virtual queue number in the
+ stats
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+gred_parse_vqs() uses TCA_GRED_VQ_DP as an index into an array of
+MAX_DPs (16) entries without checking it. A value of 16 or more writes
+the queue's statistics and flags past the end of the array, which is on
+the stack of gred_print_opt().
+
+The kernel does not send such a value today. A crafted message read
+with "tc monitor file" does, and tc crashes. Report the entry and skip
+it, as is done for an entry with no DP.
+
+Fixes: fdaff63c6a4e ("tc: gred: use extended stats if available")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_gred.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/tc/q_gred.c b/tc/q_gred.c
+index 95573218..2bb97b85 100644
+--- a/tc/q_gred.c
++++ b/tc/q_gred.c
+@@ -328,6 +328,11 @@ gred_parse_vqs(struct tc_gred_info *info, struct rtattr *vqs)
+ 		}
+ 
+ 		dp = rta_getattr_u32(tb[TCA_GRED_VQ_DP]);
++		if (dp >= MAX_DPs) {
++			fprintf(stderr,
++				"ERROR: Virtual Queue DP %u out of range\n", dp);
++			continue;
++		}
+ 
+ 		if (tb[TCA_GRED_VQ_STAT_BYTES])
+ 			info[dp].bytes =
+-- 
+2.56.0
+

@@ -4562,6 +4562,376 @@ then drop the renamed goip0 messages and load d0 from its own namespace.
     show` makes one `AF_UNSPEC` dump, which holds the same messages. Its
     pcap also has the link dump `ip` makes first.
 
+#### Still missing for BIRD: B5–B7, captures for complete parser coverage (2026-11-01)
+
+**Where BIRD's tests stand.** BIRD's netlink tests (`sysdep/linux/netlink_test.c`,
+branch `netlink-tests` at `de8c746b` in randomizedcoder/bird) have 18
+table-driven suites. gcov puts `sysdep/linux/netlink.c` at **47.6% of 1334
+lines**. The receive-side parsers are at 76–98%:
+
+| BIRD function | Lines | Reached only by an edited message, or not at all |
+|---|---|---|
+| `nl_parse_route` | 95.6% | IPv6 default route (no `RTA_DST`), `AF_MPLS` without or with a multi-label `RTA_DST`, sadr routes, unknown `RTA_ENCAP_TYPE` |
+| `nl_parse_multipath` | 89.4% | `RTA_FLOW` in a next hop, unknown encap in a next hop, bad next-hop attribute |
+| `nl_parse_addr4` / `nl_parse_addr6` | 98% / 82% | IPv6 peer, `IFA_F_SECONDARY` (= `IFA_F_TEMPORARY`) on IPv6, an address BIRD's `ipa_classify` calls invalid |
+| `nl_parse_link` | 80.5% | all of VXLAN (`IFLA_VXLAN_ID`, `_LEARNING`, `_LOCAL`, `_LOCAL6`), a point-to-point link with `IFF_MULTICAST` |
+| `nl_parse_fdb` | 76.8% | all of the VXLAN path: `NTF_SELF` entries with `NDA_DST`, `NDA_VNI`, `NDA_SRC_VNI` |
+| `nl_parse_vlan` | 97.3% | `IFLA_BRIDGE_VLAN_TUNNEL_INFO` from a real dump |
+| `nl_parse_attrs` | 85.7% | MPLS stacks of odd length or deeper than BIRD's 8 labels |
+| `nl_error`, `nl_get_ext_msg` | 0% | kernel refusals, capped and uncapped, with and without extack |
+| `nl_send_route`/`_fdb`/`_vlan`, `nl_add_*` | 0% | **every message BIRD writes** |
+| `nl_get_reply`, `nl_get_scan`, `nl_exchange` | 0% | multi-datagram dumps, `NLMSG_DONE`, out-of-sequence replies |
+
+Most of the "positive" rows in the `*_changed` suites are real messages from
+`dumps/` or `brmpls/` with one byte or attribute edited: proto `redirect`,
+proto `bird`, `throw`, `prohibit`, TOS, `RTM_F_CLONED`, `RTNH_F_DEAD`,
+onlink, realm, `congctl`, `mtu lock`, IPv6 link-local and `::/96` gateways,
+three next hops, weight 256, IPv4 /31 and /30, IPv6 /127, tentative IPv6 and
+others. They test BIRD's branch, but not that the kernel sends what the edit
+assumes. **The aim of B5–B7: every message the kernel can send gets a
+captured row. Edited bytes stay only for what the kernel never sends**
+(listed at the end).
+
+##### Variation axes: apply to every row below
+
+Rows that differ only along one of these axes are the point, not
+duplication. Each one is a separate BIRD test row.
+
+| Axis | Values | Why BIRD cares |
+|---|---|---|
+| Address family | IPv4 **and** IPv6 for every route and address row; `AF_MPLS` where it exists | `nl_parse_route` has separate attribute tables (`rtm_attr_want4`/`6`/`_mpls`), and IPv6 routes skip `RTA_FLOW`, TOS and realms. A row only in IPv4 says nothing about IPv6. |
+| How it arrives | a dump reply (`NLM_F_MULTI`), **and** a notification of the add, **and** of the delete, **and** of a replace | BIRD's scan (`s->scan`) and its async path differ: `RTM_DELROUTE` in a scan is dropped, and proto `bird` is "ours" in a scan but an echo in a notification |
+| Kernel refusal | the same command made to fail, kept beside the success row (rc ≠ 0) | `nl_error` needs the refusal of the same request that succeeds elsewhere |
+| Boundaries | prefix length 0, 1, max−1, max; metric 0, 1, 2³²−1; table 0, 252, 253, 254, 255, 256, 2³²−1; MTU 68, 1280, 65535; weight 1 and 256; label 16 and 2²⁰−1; MPLS stack depth 1, 8, 9 | each is a separate branch or truncation in BIRD (`/31`, `/127`, `/128` peer, 8-label stack) |
+| Namespace readbacks | `$NS_RB` (`ip -d link show`, `ip addr show`) on **every** row, plus `ip route show table all` and `ip -6 route show table all` | B4's finding: BIRD drops everything on an interface or gateway it hasn't loaded |
+| Fixed identities | fixed MACs on every device (not just v0p), documentation addresses only (RFC 5737, 3849, 2544), indexes recorded in the row | a rerun must replay byte-for-byte; random MACs forced same-run readbacks in B4 |
+
+Unless a row says otherwise, the namespace is lo 1, nlmon0 2, then:
+- `d0`: dummy, 02:00:00:00:00:10, 192.0.2.1/24, 2001:db8::1/64 nodad, up.
+- `d1`: dummy, 02:00:00:00:00:11, 198.51.100.1/24, 2001:db8:1::1/64 nodad, up.
+
+d1 gives multipath rows a second device, and a device to take down.
+
+##### B5: a `bird` row group
+
+This is a new `nix/microvms/scripts/bird-write-corpus.exp`, writing into
+`link-write/bird/<slug>/`. It uses brmpls's row shape `{slug floor pre
+command readbacks rc}` and runs after brmpls with the same modules (it
+needs `mpls_router`, `mpls_iptunnel`, `bridge`, `vxlan`, `sit`, `ipip`).
+
+**B5a: routes** (`nl_parse_route`, `nl_parse_multipath`, `nl_parse_metrics`).
+Do each row in both families unless it says IPv4-only. Then record the
+refusal of the IPv6 form as its own row: the kernel's answer is what BIRD
+needs, whichever way it goes.
+
+| Slug (×4/×6) | Command (IPv4 form) | BIRD branch it grounds |
+|---|---|---|
+| `route_proto_{boot,static,redirect,ra,bird,zebra,255}` | `ip route add 198.18.40.0/24 via 192.0.2.10 proto <p>` | `rtm_protocol` switch: `KRT_SRC_ALIEN`/`REDIRECT`/`KERNEL`/`BIRD`, and 255 (unknown) |
+| `route_proto_unspec` | `… proto 0` (record accept or refusal) | `RTPROT_UNSPEC` → skipped |
+| `route_type_{blackhole,unreachable,prohibit,throw}` | `ip route add <type> 198.18.41.0/24` | `RTN_*` switch; `throw` is the unsupported one |
+| `route_tos` (IPv4) / `route6_tos` (refusal) | `ip route add 198.18.42.0/24 tos 0x10 via 192.0.2.10` | `rtm_tos != 0` |
+| `route_cloned` | a PMTU exception, read with `ip route show cache` / `ip -6 route show cache` (recipe below) | `RTM_F_CLONED` |
+| `route_linkdown`, `route_dead` | a route via a veth `v1` whose peer `v1p` is then set down, with `net.ipv{4,6}.conf.v1.ignore_routes_with_linkdown` = 0 and = 1 | `RTNH_F_DEAD` on a single path; `RTNH_F_LINKDOWN` passing through |
+| `route_onlink` | `ip route add 198.18.43.0/24 via 203.0.113.9 dev d0 onlink`, and `ip -6 route add 2001:db8:43::/64 via 2001:db8:ffff::9 dev d0 onlink` | `RTNH_F_ONLINK` with an off-link gateway |
+| `route_gw_offlink` (refusal) | the same without `onlink` | the kernel's refusal of what BIRD's "gateway not on the link" row edits in |
+| `route_gw_self` | `ip route add 198.18.44.0/24 via 192.0.2.1` (record) | "gateway is our own address" |
+| `route6_gw_linklocal` | `ip -6 route add 2001:db8:45::/64 via fe80::2 dev d0` | IPv6 link-local next hop |
+| `route6_gw_v4mapped` | sit1 (`ip link add sit1 type sit local 192.0.2.1 remote any`) and `ip -6 route add 2001:db8:46::/64 via ::192.0.2.10 dev sit1` | the `::/96` 6to4 skip |
+| `route_default` | `ip route add default via 192.0.2.10`, `ip -6 route add default via 2001:db8::2`, and the same in table 100 | no `RTA_DST`, `rtm_dst_len = 0`: two lines BIRD has never run on IPv6 |
+| `route_host` | `/32` and `/128` | the max prefix length |
+| `route_table_{100,252,253,255,256,4294967295}` | `ip route add 198.18.47.0/24 dev d0 table <t>` | `rtm_table` versus `RTA_TABLE` (> 255 needs `RTA_TABLE`; 252 is `RT_TABLE_COMPAT`) |
+| `route_metric_{0,1,max}` | `metric 0`, `1`, `4294967295` (IPv6 defaults to 1024) | `RTA_PRIORITY` |
+| `route_prefsrc` | `ip route add 198.18.48.0/24 via 192.0.2.10 src 192.0.2.1` | `RTA_PREFSRC` |
+| `route_realm` (IPv4) / `route6_realm` (refusal) | `realm 5`, and `realms 1/2` | `RTA_FLOW` |
+| `route_metrics_each` | one route per `RTAX_*` that `ip` can set: `mtu`, `mtu lock`, `advmss`, `window`, `rtt`, `rttvar`, `reordering`, `hoplimit`, `initcwnd`, `initrwnd`, `features ecn`, `quickack`, `congctl reno`, `congctl lock cubic`, `fastopen_no_cookie`, `ssthresh`, `cwnd`, `rto_min` | `nl_parse_metrics`, including the lock bits (`RTAX_LOCK`) and the string `RTAX_CC_ALGO` |
+| `route_iif` | `ip route get 198.18.0.5 from 192.0.2.99 iif d0` with forwarding on, both families | `RTA_IIF` → skipped; the reply is also `RTM_F_CLONED` |
+| `route_nhid` | `ip nexthop add id 1 via 192.0.2.10 dev d0`, then `ip route add 198.18.49.0/24 nhid 1` | `RTA_NH_ID` beside the expanded `RTA_GATEWAY`/`RTA_OIF` |
+| `route_nhid_group` | ids 1 and 2 on d0 and d1, `ip nexthop add id 10 group 1,1/2,3`, then `ip route add 198.18.50.0/24 nhid 10` | a group expanded into `RTA_MULTIPATH` |
+| `route6_sadr_*` | `ip -6 route add 2001:db8:4::/64 from 2001:db8:5::/64 dev d0`, also `from ::/0`, `from …/128`, with `via`, and multipath | `RTA_SRC` on a sadr channel versus a plain one |
+
+The cloned-route recipe:
+1. Set up three namespaces A–B–C. B forwards, and B's link to C has mtu 1280.
+2. From A, run `ping -M do -s 1400 <C>`, and `ping -6 -M do -s 1400` likewise.
+3. B answers frag-needed or packet-too-big.
+4. A's `ip route show cache` / `ip -6 route show cache` now lists an exception.
+
+Capture A's dump.
+
+Multipath, in both families, on d0 and d1:
+
+| Slug | Command | Grounds |
+|---|---|---|
+| `mpath_{2,3,8}` | 2, 3 and 8 `nexthop via …` | the next-hop walk and its sorting |
+| `mpath_weight_{1,256}` | `weight 1` and `weight 256` | `rtnh_hops` at 0 and 255 |
+| `mpath_dev_only` | `nexthop dev d0 nexthop dev d1` | a next hop with no gateway |
+| `mpath_mixed_af` | `ip route add 198.18.51.0/24 nexthop via inet6 2001:db8::2 dev d0 nexthop via 198.51.100.10 dev d1` | `RTA_VIA` inside `RTA_MULTIPATH` |
+| `mpath_onlink` | one `onlink` next hop off its subnet | `RTNH_F_ONLINK` per next hop |
+| `mpath_vrf` | next hops on a VRF member, table 100 | the VRF-member corner, captured |
+| `mpath_realm` (IPv4) | `nexthop via 192.0.2.10 realm 5 nexthop via 198.51.100.10 realm 6` | `RTA_FLOW` in a next hop (uncovered) |
+| `mpath_dead_{one,all}` | then `ip link set d1 down`, and both down, each with `ignore_routes_with_linkdown` 0 and 1 (veths, so carrier can drop) | dead next hops skipped; all dead |
+| `mpath6_append` | `ip -6 route add …` then `ip -6 route append …` | IPv6 multipath built from appends, as its notifications show it |
+| `mpath_encap_seg6` | one `encap seg6 mode encap segs 2001:db8::5` next hop and one plain next hop | unknown encap inside a next hop (uncovered) |
+
+Encapsulation:
+
+| Slug | Command | Grounds |
+|---|---|---|
+| `route6_encap_seg6` | `ip -6 route add 2001:db8:30::/64 encap seg6 mode encap segs 2001:db8::5 dev d0` (and an IPv4 route with seg6 encap) | `LWTUNNEL_ENCAP_SEG6`: BIRD's unknown-encap skip (uncovered) |
+| `route_encap_ip` | an `external` vxlan or gre, then `ip route add 198.18.52.0/24 encap ip id 100 dst 192.0.2.10 dev vxe0` | `LWTUNNEL_ENCAP_IP`, a second unknown type |
+| `route_encap_mpls_depth_{1,8,9}` | `encap mpls 100`, an 8-label stack, a 9-label stack | `MPLS_MAX_LABEL_STACK` = 8: the "too long, ignoring" branch |
+| `mpls_route_label_{16,max}` | `ip -f mpls route add 16 …` and `1048575 …` with `platform_labels 1048576` | the first unreserved label and the highest |
+| `mpls_route_as_depth_{1,8,9}` | `ip -f mpls route add 110 as 1/2/…/8 via inet 192.0.2.10 dev d0`, then 9 labels | `RTA_NEWDST` length |
+| `mpls_route_implicit_null` | `ip -f mpls route add 111 as 3 via inet 192.0.2.10 dev d0` | pop via label 3 (record what the kernel stores) |
+| `mpls_route_mpath_mixed` | an `AF_MPLS` multipath with one `via inet` and one `via inet6` | `RTA_VIA` per next hop in `AF_MPLS` |
+
+**B5b: addresses** (`nl_parse_addr4`, `nl_parse_addr6`). Each row has `ip
+addr show` and the per-family dumps BIRD makes (`ip -4 addr show`, `ip -6
+addr show`). Add an `ip monitor address` row for the add and delete of each
+group below.
+
+| Slug | Addresses on d0 | Grounds |
+|---|---|---|
+| `addr4_prefix_{0,1,8,24,30,31,32}` | 192.0.2.5/0, …/1, …/8, /24, /30, /31, /32 (record any refusal) | the broadcast and opposite computation at each length; `/31` has no broadcast |
+| `addr4_brd_{none,plus,minus,explicit}` | no `brd`, `brd +`, `brd -`, `brd 192.0.2.127` | `IFA_BROADCAST` absent or present |
+| `addr4_peer_{32,30}` | `192.0.2.1 peer 192.0.2.2`, `192.0.2.1 peer 192.0.2.4/30` | `IA_PEER` with and without a prefix |
+| `addr4_scope_{host,link}` | 127.0.0.2/8 on d0, 169.254.1.1/16 | `ipa_classify` scopes |
+| `addr4_odd_{mcast,bcast}` | 224.0.0.5/32, 255.255.255.255/32 (record) | addresses BIRD may call invalid |
+| `addr4_flags` | `noprefixroute`, `secondary` via a second address in the subnet, `label d0:1`, `valid_lft 30 preferred_lft 0` (deprecated) | `IFA_FLAGS` bits |
+| `addr6_prefix_{0,1,64,127,128}` | 2001:db8::5/0 … /128 | `/127` opposite; `/128` host |
+| `addr6_peer_{128,64}` | `2001:db8::1 peer 2001:db8::2`, `peer 2001:db8::2/64` | IPv6 `IA_PEER` (uncovered) |
+| `addr6_tentative` | no `nodad`, read back before DAD ends | `IFA_F_TENTATIVE` → ignored; then the notification when it turns valid |
+| `addr6_dadfailed` | the same address on both ends of a veth, without `nodad` | `IFA_F_DADFAILED` (with tentative) |
+| `addr6_deprecated` | `preferred_lft 0` | `IFA_F_DEPRECATED` |
+| `addr6_temporary` | `sysctl net.ipv6.conf.d0.use_tempaddr=2`, then `ip -6 addr add 2001:db8:2::1/64 mngtmpaddr dev d0` | `IFA_F_TEMPORARY` = `IFA_F_SECONDARY` → `IA_SECONDARY` (uncovered) |
+| `addr6_scope_{link,ula,loopback,v4mapped}` | fe80::5/64, fd00::1/8, ::1/128 on d0, ::ffff:192.0.2.1/128 (record) | `ipa_classify` for each; v4-mapped is the likely invalid one (uncovered) |
+| `addr6_flags` | `nodad`, `optimistic`, `homeaddress`, `noprefixroute`, `managetempaddr` | `IFA_FLAGS` beyond the 8-bit `ifa_flags` |
+| `addr_lo` | 127.0.0.1/8 and ::1/128 on lo only | the boundary that B4 found replaces "no addresses" |
+
+**B5c: links** (`nl_parse_link`). Each row has `$NS_RB`, and an `ip monitor
+link` row for each event group.
+
+| Slug | Link | Grounds |
+|---|---|---|
+| `link_flags_nomulticast` | `ip link set d0 multicast off` | `IFF_BROADCAST` without `IFF_MULTICAST` |
+| `link_flags_ptp_multicast` | `ip link add t0 type ipip local 192.0.2.1 remote 192.0.2.2`, `ip link set t0 multicast on up` | point-to-point with `IFF_MULTICAST` (uncovered) |
+| `link_flags_nbma` | ipip with no remote | neither ptp nor broadcast |
+| `link_up_nocarrier` | veth `v1` up, peer `v1p` down | `IFF_UP` without `IFF_LOWER_UP` |
+| `link_addr_len_{0,4,16}` | `vcan0` (none), `ipip`/`gre` (4), `ip6tnl` (16) | `IFLA_ADDRESS` lengths other than 6 |
+| `link_mtu_{68,1280,65535}` | `ip link set d0 mtu <m>`, and the refusal of `mtu 67` | MTU boundaries, captured |
+| `link_name_{1,15,odd}` | `a`, a 15-character name, `d.0`, `d-0`, `d_0` | `IFLA_IFNAME`; 15 exists in `ws/selftest` but not with `$NS_RB` |
+| `link_event_{updown,carrier,mtu,rename,enslave,release,delete}` | under `ip monitor link`: `ip link set d0 down/up`, `v1p down/up`, `mtu 1400`, `ip link set d0 down; ip link set d0 name d9`, `ip link set v0 master br0` / `nomaster`, `ip link del d1` | each `RTM_NEWLINK` or `RTM_DELLINK` change that BIRD's `if_update` acts on |
+| `link_vxlan_*` | the B5d VXLAN devices, via `$NS_RB` | `IFLA_VXLAN_ID`, `_LEARNING`, `_LOCAL`, `_LOCAL6` (uncovered; `kinds/vxlan/*` has these, but without a namespace dump BIRD can load) |
+
+**B5d: VXLAN FDB and VLAN tunnels** (`nl_parse_fdb`'s `NTF_SELF` path,
+`nl_parse_vlan`'s `IFLA_BRIDGE_VLAN_TUNNEL_INFO`). This is the only
+surface BIRD's tests can't reach at all today. Its namespace:
+
+```
+ip link add br0 type bridge vlan_filtering 1 vlan_default_pvid 0
+ip link set br0 address 02:00:00:00:00:30 up
+ip link add vx0 type vxlan external vnifilter local 192.0.2.1 dstport 4789 nolearning
+ip link set vx0 address 02:00:00:00:00:31 master br0 up
+bridge link set dev vx0 vlan_tunnel on neigh_suppress on
+bridge vlan add dev vx0 vid 10
+bridge vlan add dev vx0 vid 10 tunnel_info id 100
+bridge vni add dev vx0 vni 100
+# a second, IPv6-underlay device
+ip link add vx6 type vxlan external vnifilter local 2001:db8::1 dstport 4789 nolearning
+# a classic single-VNI device in a non-filtering bridge, for the "no VLAN" path
+ip link add br1 type bridge vlan_filtering 0
+ip link add vx1 type vxlan id 200 local 192.0.2.1 dstport 4789 nolearning
+ip link set vx1 master br1 up
+```
+
+| Slug | Command | Grounds |
+|---|---|---|
+| `vxfdb_self_dst4` | `bridge fdb add 02:00:00:00:00:41 dev vx0 dst 192.0.2.10 vni 100 src_vni 100 self static` | `NDA_DST` (IPv4), `NDA_VNI`, `NDA_SRC_VNI` → VLAN 10 |
+| `vxfdb_self_dst6` | the same on vx6, `dst 2001:db8::10` | `NDA_DST` as IPv6 |
+| `vxfdb_unknown_vni` | `… src_vni 999 self` (no tunnel mapping for 999) | "unknown vni" → dropped |
+| `vxfdb_no_dst` | `… vni 100 self` with no `dst` (record) | `NDA_DST` absent |
+| `vxfdb_bum` | `bridge fdb append 00:00:00:00:00:00 dev vx0 dst 192.0.2.10 vni 100 self` | the all-zero flood entry: unicast by BIRD's test, so it must decide what to do |
+| `vxfdb_master_and_self` | the same MAC with `master static vlan 10` and with `self` | both the bridge's and the device's entry for one MAC |
+| `vxfdb_state_{static,dynamic,permanent,extern_learn}` | `static`, `dynamic`, `permanent`, `extern_learn` | `NUD_NOARP`/`NUD_REACHABLE`/`NUD_PERMANENT`/`NTF_EXT_LEARNED` → `KBR_SRC_*` on the VXLAN path |
+| `vxfdb_classic` | `bridge fdb add 02:00:00:00:00:42 dev vx1 dst 192.0.2.10 self` on vx1 (vni 200, no `src_vni`) | `NDA_VNI` without `NDA_SRC_VNI`, no VLAN, non-filtering bridge |
+| `vxfdb_event` | `bridge monitor fdb` (or `ip monitor all`) while the entries above are added and deleted | notification forms of the same |
+| `vxvlan_tunnel_show` | readbacks `bridge vlan show` (BIRD's `RTEXT_FILTER_BRVLAN` `AF_BRIDGE` dump), `bridge -d vlan tunnelshow`, `bridge vni show` | whether the `AF_BRIDGE` dump carries `IFLA_BRIDGE_VLAN_TUNNEL_INFO` for vx0. **Please note which dump has it.** BIRD reads it only from the `RTM_NEWLINK` `AF_BRIDGE` form. |
+| `vxvlan_tunnel_event` | under `bridge monitor vlan` and `ip monitor link`: `bridge vlan add dev vx0 vid 20 tunnel_info id 200`, then `del` | tunnel-info notifications |
+
+Readbacks for every B5d row: `bridge fdb show`, `bridge vlan show`, `$NS_RB`.
+
+**B5e: errors and acks** (`nl_error`, `nl_get_ext_msg`). The tree has
+uncapped refusals with extack (`addr/add_existing`: flags `0x0200`
+`NLM_F_ACK_TLVS`, the request echoed, then `NLMSGERR_ATTR_MSG`). BIRD sets
+`NETLINK_CAP_ACK` and `NETLINK_EXT_ACK`, so its own refusals come capped
+(`NLM_F_CAPPED` `0x0100`), which `ip` never produces. Needed:
+
+| Slug | How | Grounds |
+|---|---|---|
+| `err_capped_extack` | a refused route add from a socket with `NETLINK_CAP_ACK` on: goip with a `--cap-ack` switch, or B6's BIRD | the `NLM_F_CAPPED` branch (request header only) |
+| `err_noextack` | the same with `NETLINK_EXT_ACK` off | errno only: `strerror`, not the extack text |
+| `err_extack_offs_only` | a refusal whose extack has `NLMSGERR_ATTR_OFFS`/`MISS_TYPE` but no `MSG`, e.g. a route add missing a required nested attribute, so the policy names the attribute | `nl_get_ext_msg` returning NULL |
+| `err_dump_strict` | a route dump request with a nonzero `rtm_dst_len` under `NETLINK_GET_STRICT_CHK` (BIRD sets it) | a refusal of a **dump**, through `nl_get_scan` |
+| `err_errno_{eexist,esrch,enodev,enetunreach,einval,eopnotsupp,erange}` | route add twice; route del missing (exists); `via … dev` with a deleted index; an off-link gateway without onlink; `ip route add 198.18.0.0/33`-style bytes via goip; an MPLS route with `mpls_router` unloaded; label ≥ `platform_labels` (exists) | `netlink_error_to_os` for each errno BIRD logs; ESRCH is the one `ignore_esrch` hides |
+| `ack_ok` | a successful write with `NLM_F_ACK` | `error == 0` → return 0 (in the existing write rows; please name one in the README) |
+
+**B5f: dumps and event streams** (`nl_get_reply`, `nl_get_scan`, `nl_async_msg`).
+
+| Slug | How | Grounds |
+|---|---|---|
+| `dump_large_route` | `ip -batch` 5000 IPv4 and 5000 IPv6 routes on d0, then `ip route show table all` | a dump across many datagrams, `NLM_F_MULTI` to `NLMSG_DONE` (with its 4-byte errno) |
+| `dump_large_addr` | 1000 addresses on d0 | the same for the address dump |
+| `dump_filtered` | a strict-check dump with a table filter (`ip route show table 100` under strict) | `NLM_F_DUMP_FILTERED` on the parts |
+| `dump_intr` | routes added from a second shell while the large dump runs (best effort: note whether `NLM_F_DUMP_INTR` appeared) | the interrupted-dump flag |
+| `event_all` | one `ip monitor all` capture while a fixed script runs: link add, up, both families' addresses, a unicast route, a multipath route, an MPLS route, a route replace, route delete, address delete, `ip link set d5 down` (**note: IPv4 routes flushed by a link down get no `RTM_DELROUTE`**, so record what arrives), link delete | `nl_async_msg` dispatch of every type, interleaved, in kernel order: `RTM_NEWROUTE`, `RTM_NEWADDR` and `RTM_DELADDR` are unreached today |
+
+##### B6: BIRD itself in the guest
+
+This is the only way to ground the half BIRD writes. Run BIRD in a row's
+namespace under nlmon, and record its requests and the kernel's replies.
+Start with nixpkgs `bird2`. Once its branch is pushed, use the
+randomizedcoder/bird build, for `protocol bridge`.
+
+Config: `protocol device`, `protocol direct`, and kernel protocols:
+- `kernel4` and `kernel6`, with `learn`, `merge paths`, `scan time 5` and `export all`;
+- `kernel` on table 100;
+- an `ipv6 sadr` kernel protocol.
+
+Static protocols, in both families, export routes covering each B5a
+shape:
+- `via`, `blackhole`, `unreachable`, `prohibit`;
+- multipath with weights, `onlink`, and an MPLS channel with `mpls` labels;
+- `krt_metric`, `krt_prefsrc`, `krt_realm`, `krt_mtu`, `krt_lock_mtu`,
+  `krt_congctl`, `krt_window`, set in the export filter.
+
+| Slug | Scenario | Grounds |
+|---|---|---|
+| `bird_start` | `bird -c … -f`, wait for `birdc show route` to settle | BIRD's startup dumps (`AF_UNSPEC` link with `RTEXT_FILTER_SKIP_STATS`, per-family addr, route v4/v6/mpls, `AF_BRIDGE` with `RTEXT_FILTER_BRVLAN`), strict-check flags, then every `RTM_NEWROUTE` it sends (`NLM_F_CREATE`, `RTPROT_BIRD`) and the kernel's acks |
+| `bird_reconfigure` | edit the config: remove one route, change one route's next hop, add a multipath next hop; `birdc configure` | `RTM_DELROUTE` and `NLM_F_REPLACE` requests |
+| `bird_refused` | a static route whose gateway is unreachable, or an MPLS route with the module unloaded | a **capped** refusal with extack, as BIRD receives it |
+| `bird_alien` | `ip route add 198.18.60.0/24 via 192.0.2.10 proto static` while BIRD runs (`learn`) | a notification BIRD learns, then its echo of its own routes |
+| `bird_shutdown` | `birdc down` | the deletes BIRD sends on exit |
+
+Readbacks: `birdc show route all` and `birdc show interfaces` as text, plus
+`ip route show table all`, `ip -6 route show table all`, `ip -f mpls route
+show` and `$NS_RB`. BIRD's encoder tests then decode each captured request,
+re-encode the route with `nl_send_route`, and compare attribute by
+attribute.
+
+##### B7 (optional): a big-endian guest
+
+Netlink is in host byte order, so BIRD's capture tests skip on big-endian
+hosts. Today big-endian is covered only by the bytes BIRD builds itself
+(`t_parse_link_bridge`, checked on s390x under qemu). The same B4/B5 rows,
+captured in an s390x microVM, would let the whole capture suite run under
+`qemu-s390x`. This is worth doing only if the microVM flavors already
+cross-build. It is not a blocker.
+
+##### What stays edited, because the kernel never sends it
+
+These stay hand-edited in BIRD's tests:
+- an address message without `IFA_FLAGS` (the kernel always adds it);
+- `AF_MPLS` without, or with a multi-label, `RTA_DST`;
+- truncated attributes and remnants; `rtnh_len` 0 or past the payload;
+- MPLS stacks of odd byte length;
+- an unknown interface index;
+- out-of-sequence replies, and replies from a non-kernel `nl_pid`;
+- `MSG_TRUNC`;
+- `ENOBUFS` on the async socket (a socket error, not a message);
+- `IFLA_WIRELESS` without a name;
+- IPv4 prefix length 33 and IPv6 prefix length 129.
+
+Each such row should name the captured message it starts from.
+
+##### B5–B6 completeness test (`TestBirdCorpusComplete`)
+
+| description | input | expected |
+|---|---|---|
+| positive: every `bird` row has its readbacks | each `link-write/bird/<slug>/` | `netlink_route_getlink.pcap`, `netlink_route_getaddr.pcap`, and for route rows `netlink_route_getroute*.pcap` |
+| positive: both families | each route and address slug without an IPv4-only note | a `…4` and a `…6` row, or the IPv6 refusal row |
+| positive: each refusal has its success | each slug with rc ≠ 0 | a sibling slug with rc 0 that made the same request successfully |
+| positive: B5d's dump reaches BIRD's VLAN path | `vxvlan_tunnel_show` | an `RTM_NEWLINK` `AF_BRIDGE` for vx0 with `IFLA_MASTER` = br0; record whether `IFLA_BRIDGE_VLAN_TUNNEL_INFO` is present |
+| positive: VXLAN entries carry what BIRD reads | `vxfdb_self_dst4` | `NTF_SELF`, `NDA_DST` 4 bytes, `NDA_VNI` 100, `NDA_SRC_VNI` 100 |
+| boundary: multi-datagram dump | `dump_large_route` | more than one packet before `NLMSG_DONE` |
+| corner: BIRD's own refusal is capped | `bird_refused` | `NLMSG_ERROR` with `NLM_F_CAPPED` and `NLM_F_ACK_TLVS` |
+| negative: no random MAC | every `bird` row | each device's `IFLA_ADDRESS` equals the one its `pre` set |
+| negative: no name-lookup reply stands in for a link readback | each `getlink` pcap | every `RTM_NEWLINK` has `IFLA_MTU` (B4's `fullLinkProblem`) |
+
+Once B5–B6 land, BIRD's `*_changed` rows that edit in something the kernel
+sends get swapped for the captured messages, and the README in BIRD's
+`sysdep/linux/test/` cites each `bird/<slug>`.
+
+#### Delivered in part: B5 from rows already in the tree (2026-11-01)
+
+BIRD's branch `netlink-tests` (commit `37638a80`, randomizedcoder/bird PR #2) now has 24
+suites. It copies these rows unchanged: 112 pcaps, byte-identical to the
+tree.
+
+| Rows | Commit | BIRD suite | B5 slugs it stands in for |
+|---|---|---|---|
+| `ws/route4/*`, `ws/route6/*` (61 dumps) | `bb0a1c34` | `t_parse_route_matrix` | most of B5a: protos, types, tables 100/255/256/2³²−1, metrics, mtu lock, nhid, pref, expires |
+| `ws/*/ip.pcap` (18 refusals and acks) | `bb0a1c34` | `t_parse_error` | B5e `err_errno_*` (uncapped), `ack_ok` |
+| `link-write/kinds/{vxlan,gre,ipip,sit,vti}/*` | `b06f338c` | `t_parse_link_kinds` | B5c `link_vxlan_*`, `link_flags_nbma` |
+| `link-write/addr-show/*` (19 rows) | `b06f338c` | `t_parse_addr_show` | B5b `addr4_peer_32`, `addr4_brd_*`, `addr4_scope_host`, `addr4_odd_mcast`, `addr4_flags`, `addr6_peer_128`, `addr6_temporary`, `addr6_tentative`, `addr6_dadfailed`, `addr6_flags` |
+| `link-write/rtnl/monitor_all` | `b06f338c` | `t_parse_monitor` | part of B5f `event_all`: `RTM_NEWADDR` through `nl_async_msg` |
+
+gcov: `sysdep/linux/netlink.c` went from 47.6% to **51.6% of 1334 lines**.
+`nl_error` is fully covered (21/21), and IPv6 peer, IPv6 temporary and the
+NEWADDR notification are covered now. Findings the captures showed:
+- 224.0.0.251/32 autojoin is taken as a host address.
+- 10.0.0.1 is scope site.
+- An IPv6 temporary address is `IA_SECONDARY`.
+- **The link dump at the start of `monitor_all` is names only.** That is
+  `ip monitor`'s own name map, `IFLA_IFNAME` only, the same as B4's
+  lookups, so BIRD rejects c0 and r0 as malformed. Their address and route
+  notifications are then dropped. It's a good negative row, but a monitor
+  row also needs `$NS_RB` before it starts if it's to test the positive
+  path.
+
+**Still needed, most useful first.** Each one closes lines no capture
+reaches now:
+
+1. **`$NS_RB` on the `ws` rows.** The route matrix borrows
+   `brmpls/route_encap_show`'s d0 and edits its addresses to 192.0.2.10/24
+   and 2001:db8:1::10/64. A readback ends the edit.
+2. **B5d VXLAN FDB** (`vxfdb_self_dst4`, `_dst6`, `_unknown_vni`,
+   `_classic`, `vxvlan_tunnel_show`). This is still the one surface no
+   capture reaches: `nl_parse_fdb` lines 2390–2411.
+3. **Unknown encaps** (`route6_encap_seg6`, `route_encap_ip`,
+   `mpath_encap_seg6`). These are BIRD's unknown-encap skip, single and per
+   next hop.
+4. **`mpath_realm`**: `RTA_FLOW` inside a next hop.
+5. **`event_all` with `$NS_RB` first**, plus an IPv6 address on a link
+   that existed before the monitor started. That covers the IPv6
+   "unknown interface" path, and the positive c0/r0 path.
+6. **B6** (`bird_refused` is the only source of capped errors, because
+   `ip` never sets `NETLINK_CAP_ACK`), then **B7**.
+
+#### B5 from the newer `ws` matrices (2026-11-01)
+
+BIRD commit `d74b1a43` (PR #2) copies 13 more pcaps from `ea40b427`
+(addr4/addr6), `c8154e4b` (fibt/fibnh) and `75fedde8` (routeget4/6), plus
+`route4/rn1-026`. They were picked by a greedy cover of the features BIRD
+parses that its tests didn't have yet. The rest of the ~3000 rows bring
+nothing new for BIRD: they repeat a shape it already has, or they are
+messages BIRD has no parser for (rules, nexthop objects, IP neighbours).
+
+| Rows | BIRD suite | What they pin |
+|---|---|---|
+| `addr4/bd-003`, `addr6/bd-002` | `t_parse_addr_show` | a `/0` address is kept |
+| `addr4/ec-002` | `t_parse_addr_show` | a peer address; kernel `ifa_scope` (255, link) ignored, scope derived from the address |
+| `route4/rn1-026` | `t_parse_route_matrix` | table, metric 2³²−1, proto 255, onlink, src, mtu |
+| `fibt/ipv4_route_test-054`, `fibt/ipv6_route_test-033`, `fibnh/ipv4_withv6_fcnal-005` | `t_parse_error` | `ENOENT`, `EHOSTUNREACH` |
+| `routeget4/pw-003`, `routeget6/bd-001` | `t_parse_route_get` (new) | `RTM_F_CLONED` answers ignored |
+| `fibt/fib_carrier_test-017`, `fib_down_test-011/-012`, `ipv4_route_test-083` | `t_parse_route_get` | fibmatch entry without carrier, dead next hops, TOS route ignored |
+
+gcov stays at 51.65% of 1336 lines. These rows pin behaviour but reach no
+new lines. The route get and fibt captures have only `ip.pcap`, whose link
+messages are names only, so the test adds an `IFLA_MTU` to them. A
+readback (`$NS_RB`) on the fibt rows would replace that, and would give
+`fib_down_test-011/-012` addresses: without them, BIRD finds their
+gateways on no connected network and rejects the routes as having a
+"strange next-hop".
+
 ## What has landed
 
 The first three entries are from `feat/netlink-events-and-coverage-roadmap`

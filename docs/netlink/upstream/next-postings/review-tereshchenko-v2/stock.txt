@@ -1,0 +1,18 @@
+rc=0 |  | encaplimit 253   <= ip6tnl encaplimit 300
+rc=0 |  | encaplimit 254   <= ip6tnl encaplimit x
+rc=0 |  | encaplimit 255   <= ip6tnl encaplimit 255
+rc=0 |  | encaplimit none   <= ip6tnl encaplimit none
+rc=0 |  | burst 10Kb lat 8s    <= tbf rate 4gbit burst 10k latency 8s
+rc=0 |  | burst 10Kb lat 410ms    <= tbf rate 4gbit burst 10k latency 9s
+rc=0 |  | burst 9600b lat 313ms    <= tbf rate 100gbit burst 10k latency 1s
+rc=0 |  | burst 15625000800b    <= tbf rate 100gbit burst 5gb limit 10k
+rc=0 |  | burst 10Kb lat 4.01e+03s    <= tbf rate 1kbit burst 10k limit 1mb
+rc=136 |  |    <= hfsc rt rate 0
+rc=136 |  |    <= hfsc rt umax 0 dmax 10ms rate 0
+rc=136 |  |    <= hfsc sc rate 1bit
+rc=1 | HFSC: umax given but dmax is zero. |    <= hfsc sc umax 1500b dmax 0 rate 0
+rc=0 |  | m1 1200Kbit d 10ms m2 0bit    <= hfsc sc umax 1500b dmax 10ms rate 0bit
+rc=0 |  | m1 0bit d 86.8ms m2 1Mbit    <= hfsc sc umax 10kb dmax 100ms rate 1mbit
+rc=0 |  | m1 0bit d 99.9ms m2 100Mbit    <= hfsc rt umax 5000 dmax 100ms rate 100mbit
+rc=0 |  | m1 261632bit d 1us m2 1Mbit    <= hfsc sc umax 4295b dmax 1us rate 1mbit
+rc=0 |  | m1 9726Mbit d 1us m2 1Mbit    <= hfsc rt umax 100000 dmax 1us rate 1mbit

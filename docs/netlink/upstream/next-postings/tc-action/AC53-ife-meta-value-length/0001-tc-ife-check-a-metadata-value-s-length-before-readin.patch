@@ -1,0 +1,76 @@
+From 627677af88fad5ac2f315b286cea29457f4045b9 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:35:01 -0800
+Subject: [PATCH iproute2] tc: ife: check a metadata value's length before
+ reading it
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+print_ife() reads a metadata value as u32 (mark, prio) or u16
+(tcindex) whenever its length is not zero. A value shorter than that
+is read together with the attribute's padding and printed as if it
+were set.
+
+The kernel does not send this today: it puts a value of the full size
+or none. Seen with a hand-built record replayed through
+"tc monitor file": a one byte mark of 7 printed "use mark 3434850823".
+
+Read the value only when it is long enough, and print "allow" only
+for an empty one.
+
+Fixes: d3e511223fc5 ("tc: introduce IFE action")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_ife.c | 12 ++++++------
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/tc/m_ife.c b/tc/m_ife.c
+index 90bc7a5b..b7879d56 100644
+--- a/tc/m_ife.c
++++ b/tc/m_ife.c
+@@ -256,34 +256,34 @@ static int print_ife(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 		if (metalist[IFE_META_SKBMARK]) {
+ 			len = RTA_PAYLOAD(metalist[IFE_META_SKBMARK]);
+-			if (len) {
++			if (len >= sizeof(mmark)) {
+ 				mmark = rta_getattr_u32(metalist[IFE_META_SKBMARK]);
+ 				print_uint(PRINT_ANY, "mark", "use mark %u ",
+ 					   mmark);
+-			} else
++			} else if (!len)
+ 				print_string(PRINT_ANY, "mark", "%s mark ",
+ 					     "allow");
+ 		}
+ 
+ 		if (metalist[IFE_META_TCINDEX]) {
+ 			len = RTA_PAYLOAD(metalist[IFE_META_TCINDEX]);
+-			if (len) {
++			if (len >= sizeof(mtcindex)) {
+ 				mtcindex =
+ 					rta_getattr_u16(metalist[IFE_META_TCINDEX]);
+ 				print_uint(PRINT_ANY, "tcindex",
+ 					   "use tcindex %u ", mtcindex);
+-			} else
++			} else if (!len)
+ 				print_string(PRINT_ANY, "tcindex",
+ 					     "%s tcindex ", "allow");
+ 		}
+ 
+ 		if (metalist[IFE_META_PRIO]) {
+ 			len = RTA_PAYLOAD(metalist[IFE_META_PRIO]);
+-			if (len) {
++			if (len >= sizeof(mprio)) {
+ 				mprio = rta_getattr_u32(metalist[IFE_META_PRIO]);
+ 				print_uint(PRINT_ANY, "prio", "use prio %u ",
+ 					   mprio);
+-			} else
++			} else if (!len)
+ 				print_string(PRINT_ANY, "prio", "%s prio ",
+ 					     "allow");
+ 		}
+-- 
+2.56.0
+

@@ -1,0 +1,43 @@
+From 4acdee5f15f8928a3d43e8240487aaef460960ea Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:25:22 -0800
+Subject: [PATCH] tc: gred: reject ecn or harddrop before setup
+
+Fail with 'Illegal "setup"' when ecn or harddrop comes before setup,
+as any other virtual queue option there already does.
+
+gred_parse_opt() hands the words after setup to init_gred() and
+returns. The per-VQ flags gathered before setup are not counted in ok,
+so they are dropped with no message:
+
+  # tc qdisc add dev d0 root gred ecn setup vqs 4 default 1
+  # tc qdisc show dev d0
+  qdisc gred 8187: root refcnt 9 vqs 4 default 1 limit 1514000b
+
+'setup vqs 4 default 1 ecn' sets the flag as intended, and
+'limit 1k setup ...' is already refused. Treat ecn and harddrop the
+same way, so the user is told the word is in the wrong place rather
+than having it ignored.
+
+Fixes: f7a8749affbe ("tc: gred: allow controlling and dumping per-DP RED flags")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_gred.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/q_gred.c b/tc/q_gred.c
+index 95573218..771a1898 100644
+--- a/tc/q_gred.c
++++ b/tc/q_gred.c
+@@ -140,7 +140,7 @@ static int gred_parse_opt(const struct qdisc_util *qu, int argc, char **argv, st
+ 			}
+ 			ok++;
+ 		} else if (strcmp(*argv, "setup") == 0) {
+-			if (ok) {
++			if (ok || flags) {
+ 				fprintf(stderr, "Illegal \"setup\"\n");
+ 				return -1;
+ 			}
+-- 
+2.56.0
+

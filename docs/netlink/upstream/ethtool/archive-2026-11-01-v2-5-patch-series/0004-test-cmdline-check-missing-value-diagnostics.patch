@@ -1,0 +1,188 @@
+From 8c13ab2723dceaab68e9a9db126ae34c3f44d182 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 1 Nov 2026 15:32:03 -0800
+Subject: [PATCH ethtool 4/5] test-cmdline: check missing-value diagnostics
+To: Michal Kubecek <mkubecek@suse.cz>,
+    netdev@vger.kernel.org
+Cc: Andrew Lunn <andrew@lunn.ch>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Taehee Yoo <ap420073@gmail.com>,
+    Maxim Georgiev <glipus@gmail.com>
+
+test_cmdline() only compares exit codes, so it cannot tell the parser's
+"no value for parameter" error from a value parser that was handed a
+NULL: both exit with 1.
+
+Add test_cmdline_err(), which captures stderr, and a table of netlink
+parser cases that must name the missing value. The table covers every
+-G parameter and one parameter each of -C, -L and -A, and fails any case
+whose message contains "(null)".
+
+Assisted-by: Claude:claude-opus-5-5
+---
+ internal.h     |  1 +
+ test-cmdline.c | 54 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ test-common.c  | 32 +++++++++++++++++++++++++++---
+ 3 files changed, 84 insertions(+), 3 deletions(-)
+
+diff --git a/internal.h b/internal.h
+index 50d43cc..1c4f72e 100644
+--- a/internal.h
++++ b/internal.h
+@@ -232,6 +232,7 @@ struct cmd_context {
+ 
+ #ifdef TEST_ETHTOOL
+ int test_cmdline(const char *args);
++int test_cmdline_err(const char *args, char *err, size_t len);
+ 
+ struct cmd_expect {
+ 	const void *cmd;	/* expected command; NULL at end of list */
+diff --git a/test-cmdline.c b/test-cmdline.c
+index b9f1a0f..35d664a 100644
+--- a/test-cmdline.c
++++ b/test-cmdline.c
+@@ -9,6 +9,7 @@
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <string.h>
+ #define TEST_NO_WRAPPERS
+ #include "internal.h"
+ 
+@@ -327,6 +328,39 @@ static struct test_case {
+ 	{ 1, "-0" },
+ };
+ 
++#ifdef ETHTOOL_ENABLE_NETLINK
++/* Error messages from the netlink parser. A parameter that takes a value
++ * but is the last word on the line must be reported as missing its value,
++ * not handed to the value parser as a null pointer.
++ */
++static struct test_err_case {
++	int rc;
++	const char *args;
++	const char *err;	/* stderr must contain this */
++} test_err_cases[] = {
++	{ 1, "-G devname rx", "no value for parameter 'rx'" },
++	{ 1, "-G devname rx-mini", "no value for parameter 'rx-mini'" },
++	{ 1, "-G devname rx-jumbo", "no value for parameter 'rx-jumbo'" },
++	{ 1, "-G devname tx", "no value for parameter 'tx'" },
++	{ 1, "-G devname tx-push-buf-len", "no value for parameter 'tx-push-buf-len'" },
++	{ 1, "-G devname rx-buf-len", "no value for parameter 'rx-buf-len'" },
++	{ 1, "-G devname tcp-data-split", "no value for parameter 'tcp-data-split'" },
++	{ 1, "-G devname cqe-size", "no value for parameter 'cqe-size'" },
++	{ 1, "-G devname tx-push", "no value for parameter 'tx-push'" },
++	{ 1, "-G devname rx-push", "no value for parameter 'rx-push'" },
++	{ 1, "-G devname hds-thresh", "no value for parameter 'hds-thresh'" },
++	{ 1, "-G devname rx 1 hds-thresh", "no value for parameter 'hds-thresh'" },
++	{ 1, "-G devname hds-thresh foo", "invalid value 'foo' for parameter 'hds-thresh'" },
++	{ 0, "-G devname hds-thresh 0", "" },
++	{ 0, "-G devname hds-thresh 4294967295", "" },
++	{ 1, "-G devname hds-thresh 4294967296",
++	  "invalid value '4294967296' for parameter 'hds-thresh'" },
++	{ 1, "-C devname rx-usecs", "no value for parameter 'rx-usecs'" },
++	{ 1, "-L devname combined", "no value for parameter 'combined'" },
++	{ 1, "-A devname rx", "no value for parameter 'rx'" },
++};
++#endif
++
+ int send_ioctl(struct cmd_context *ctx __maybe_unused, void *cmd __maybe_unused)
+ {
+ 	/* If we get this far then parsing succeeded */
+@@ -348,6 +382,9 @@ ssize_t nlsock_sendmsg(struct nl_socket *nlsk __maybe_unused,
+ int main(void)
+ {
+ 	struct test_case *tc;
++#ifdef ETHTOOL_ENABLE_NETLINK
++	struct test_err_case *ec;
++#endif
+ 	int test_rc;
+ 	int rc = 0;
+ 
+@@ -362,5 +399,22 @@ int main(void)
+ 		}
+ 	}
+ 
++#ifdef ETHTOOL_ENABLE_NETLINK
++	for (ec = test_err_cases; ec < test_err_cases + ARRAY_SIZE(test_err_cases);
++	     ec++) {
++		char err[512];
++
++		if (getenv("ETHTOOL_TEST_VERBOSE"))
++			printf("I: Test error message: ethtool %s\n", ec->args);
++		test_rc = test_cmdline_err(ec->args, err, sizeof(err));
++		if (test_rc != ec->rc || !strstr(err, ec->err) ||
++		    strstr(err, "(null)")) {
++			fprintf(stderr, "E: ethtool %s returns %d, stderr: %s\n",
++				ec->args, test_rc, err);
++			rc = 1;
++		}
++	}
++#endif
++
+ 	return rc;
+ }
+diff --git a/test-common.c b/test-common.c
+index 1dab0ce..2cd47e2 100644
+--- a/test-common.c
++++ b/test-common.c
+@@ -291,7 +291,7 @@ int test_ioctl(const struct cmd_expect *expect, void *cmd)
+ 	}
+ }
+ 
+-int test_cmdline(const char *args)
++static int __test_cmdline(const char *args, int err_fd)
+ {
+ 	int volatile orig_stdout_fd = -1;
+ 	int volatile orig_stderr_fd = -1;
+@@ -334,7 +334,7 @@ int test_cmdline(const char *args)
+ 
+ 	fflush(NULL);
+ 	dup2(dev_null, STDIN_FILENO);
+-	if (getenv("TEST_TEST_VERBOSE")) {
++	if (getenv("TEST_TEST_VERBOSE") && err_fd < 0) {
+ 		orig_stderr = stderr;
+ 	} else {
+ 		orig_stdout_fd = dup(STDOUT_FILENO);
+@@ -356,7 +356,7 @@ int test_cmdline(const char *args)
+ 			rc = -1;
+ 			goto out;
+ 		}
+-		dup2(dev_null, STDERR_FILENO);
++		dup2(err_fd >= 0 ? err_fd : dev_null, STDERR_FILENO);
+ 	}
+ 
+ 	rc = setjmp(test_return);
+@@ -383,3 +383,29 @@ out:
+ 	test_close_all();
+ 	return rc;
+ }
++
++int test_cmdline(const char *args)
++{
++	return __test_cmdline(args, -1);
++}
++
++/* Like test_cmdline(), but copy what ethtool writes to stderr into @err,
++ * truncated to @len - 1 bytes and NUL-terminated.
++ */
++int test_cmdline_err(const char *args, char *err, size_t len)
++{
++	FILE *f = tmpfile();
++	size_t n;
++	int rc;
++
++	if (!f) {
++		perror("tmpfile");
++		return -1;
++	}
++	rc = __test_cmdline(args, fileno(f));
++	rewind(f);
++	n = fread(err, 1, len - 1, f);
++	err[n] = 0;
++	fclose(f);
++	return rc;
++}
+-- 
+2.56.0
+

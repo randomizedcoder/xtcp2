@@ -1,0 +1,36 @@
+From 856a8392b6c595c81416411fe2afb95639461ad5 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 10 Dec 2026 08:42:46 -0800
+Subject: [PATCH iproute2-next 0/3] ip ila, ip fou: stop after a parse error
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+"ip ila" and "ip fou" print a parse error and then send the request
+anyway, with no attributes. For ila the kernel accepts it, so a mistake
+in "ip ila add" installs an all-zero mapping and exits 0. For fou the
+kernel refuses it, so the only change is one error message instead of
+two, and exit status 1 instead of 2.
+
+Patch 3 adds testsuite tests for both. It is separate so that it can be
+left out: patches 1 and 2 do not depend on it.
+
+Tested on x86-64 as root in QEMU, kernel 7.4-rc5. Of the 23 rows in the
+two tests, 15 fail before and none after.
+
+Dave Seddon (3):
+  ip ila: do not send the request after a parse error
+  ip fou: do not send the request after a parse error
+  testsuite: add ip ila and ip fou parse error tests
+
+ ip/ipfou.c                           |  6 ++--
+ ip/ipila.c                           |  6 ++--
+ testsuite/tests/ip/fou/parse_error.t | 51 ++++++++++++++++++++++++++
+ testsuite/tests/ip/ila/parse_error.t | 57 ++++++++++++++++++++++++++++
+ 4 files changed, 116 insertions(+), 4 deletions(-)
+ create mode 100755 testsuite/tests/ip/fou/parse_error.t
+ create mode 100755 testsuite/tests/ip/ila/parse_error.t
+
+-- 
+2.56.0
+

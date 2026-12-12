@@ -1,0 +1,61 @@
+From a264bf82ae470aa33f33613b4679589bbf874582 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:30:27 -0800
+Subject: [PATCH iproute2] tc: tunnel_key: check the geneve option attributes
+ before use
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+tunnel_key_print_geneve_options() reads CLASS, TYPE and DATA without
+testing that parse_rtattr() found them, and steps to the next option by
+DATA's unpadded length. An option missing one of the three is a NULL
+dereference, and a DATA whose length is not a multiple of 4 leaves the
+walk off the attribute boundary, with a remainder that can go negative
+and never end the loop on its own.
+
+The kernel does not send this today: it puts all three and its policy
+wants DATA in multiples of 4. Seen with hand-built records replayed
+through "tc monitor file".
+
+Stop at an option that lacks an attribute, step by the padded length
+and loop only while something remains.
+
+Fixes: 6217917a3826 ("tc: m_tunnel_key: Add tunnel option support to act_tunnel_key")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_tunnel_key.c | 10 +++++++---
+ 1 file changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/tc/m_tunnel_key.c b/tc/m_tunnel_key.c
+index b65d88e0..5e46781b 100644
+--- a/tc/m_tunnel_key.c
++++ b/tc/m_tunnel_key.c
+@@ -568,16 +568,20 @@ static void tunnel_key_print_geneve_options(struct rtattr *attr)
+ 	print_nl();
+ 	print_string(PRINT_FP, name, "\t%s ", name);
+ 
+-	while (rem) {
++	while (rem > 0) {
+ 		parse_rtattr(tb, TCA_TUNNEL_KEY_ENC_OPT_GENEVE_MAX, i, rem);
++		if (!tb[TCA_TUNNEL_KEY_ENC_OPT_GENEVE_CLASS] ||
++		    !tb[TCA_TUNNEL_KEY_ENC_OPT_GENEVE_TYPE] ||
++		    !tb[TCA_TUNNEL_KEY_ENC_OPT_GENEVE_DATA])
++			break;
+ 		clss = rta_getattr_be16(tb[TCA_TUNNEL_KEY_ENC_OPT_GENEVE_CLASS]);
+ 		type = rta_getattr_u8(tb[TCA_TUNNEL_KEY_ENC_OPT_GENEVE_TYPE]);
+ 		data_len = RTA_PAYLOAD(tb[TCA_TUNNEL_KEY_ENC_OPT_GENEVE_DATA]);
+ 		hexstring_n2a(RTA_DATA(tb[TCA_TUNNEL_KEY_ENC_OPT_GENEVE_DATA]),
+ 			      data_len, data, sizeof(data));
+ 		hex2mem(data, data_r, data_len);
+-		offset += data_len + 20;
+-		rem -= data_len + 20;
++		offset += RTA_ALIGN(data_len) + 20;
++		rem -= RTA_ALIGN(data_len) + 20;
+ 		i = RTA_DATA(attr) + offset;
+ 
+ 		open_json_object(NULL);
+-- 
+2.56.0
+

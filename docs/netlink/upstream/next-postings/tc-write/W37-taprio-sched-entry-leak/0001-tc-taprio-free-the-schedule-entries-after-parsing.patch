@@ -1,0 +1,100 @@
+From 9aa8b7d739bebf39882630696ca387b33fa4eb78 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:27:57 -0800
+Subject: [PATCH] tc: taprio: free the schedule entries after parsing
+
+Free the sched-entry list on every return from taprio_parse_opt().
+Each "sched-entry" is calloc'd and linked into a list on the stack, and
+nothing frees it, on success or on error. Under "tc -batch" this leaks
+one entry per sched-entry per command; LeakSanitizer reports it for a
+single command:
+
+  tc qdisc add dev eth0 root taprio sched-entry S 3 1000000 flags zz
+
+Move the parser body into __taprio_parse_opt(), which takes the list,
+and free the list in the wrapper. The message sent is unchanged.
+
+Fixes: 0dd16449356f ("tc: Add support for configuring the taprio scheduler")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_taprio.c | 30 +++++++++++++++++++++++-------
+ 1 file changed, 23 insertions(+), 7 deletions(-)
+
+diff --git a/tc/q_taprio.c b/tc/q_taprio.c
+index 689c7a8f..49c8de7f 100644
+--- a/tc/q_taprio.c
++++ b/tc/q_taprio.c
+@@ -142,15 +142,14 @@ static void add_tc_entries(struct nlmsghdr *n, __u32 max_sdu[TC_QOPT_MAX_QUEUE],
+ 	}
+ }
+ 
+-static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+-			    char **argv, struct nlmsghdr *n, const char *dev)
++static int __taprio_parse_opt(int argc, char **argv, struct nlmsghdr *n,
++			      struct list_head *sched_entries)
+ {
+ 	__u32 max_sdu[TC_QOPT_MAX_QUEUE] = { };
+ 	__u32 fp[TC_QOPT_MAX_QUEUE] = { };
+ 	__s32 clockid = CLOCKID_INVALID;
+ 	struct tc_mqprio_qopt opt = { };
+ 	__s64 cycle_time_extension = 0;
+-	struct list_head sched_entries;
+ 	bool have_tc_entries = false;
+ 	int num_max_sdu_entries = 0;
+ 	struct rtattr *tail, *l;
+@@ -161,8 +160,6 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 	__s64 base_time = 0;
+ 	int err, idx;
+ 
+-	INIT_LIST_HEAD(&sched_entries);
+-
+ 	while (argc > 0) {
+ 		idx = 0;
+ 		if (strcmp(*argv, "num_tc") == 0) {
+@@ -264,7 +261,7 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 				return -1;
+ 			}
+ 
+-			list_add_tail(&e->list, &sched_entries);
++			list_add_tail(&e->list, sched_entries);
+ 
+ 		} else if (strcmp(*argv, "base-time") == 0) {
+ 			NEXT_ARG();
+@@ -368,7 +365,7 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 
+ 	l = addattr_nest(n, 1024, TCA_TAPRIO_ATTR_SCHED_ENTRY_LIST | NLA_F_NESTED);
+ 
+-	err = add_sched_list(&sched_entries, n);
++	err = add_sched_list(sched_entries, n);
+ 	if (err < 0) {
+ 		fprintf(stderr, "Could not add schedule to netlink message\n");
+ 		return -1;
+@@ -381,6 +378,25 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 	return 0;
+ }
+ 
++static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
++			    char **argv, struct nlmsghdr *n, const char *dev)
++{
++	struct sched_entry *e, *tmp;
++	struct list_head sched_entries;
++	int err;
++
++	INIT_LIST_HEAD(&sched_entries);
++
++	err = __taprio_parse_opt(argc, argv, n, &sched_entries);
++
++	list_for_each_entry_safe(e, tmp, &sched_entries, list) {
++		list_del(&e->list);
++		free(e);
++	}
++
++	return err;
++}
++
+ static void print_sched_list(FILE *f, struct rtattr *list)
+ {
+ 	struct rtattr *item, *nla;
+-- 
+2.56.0
+

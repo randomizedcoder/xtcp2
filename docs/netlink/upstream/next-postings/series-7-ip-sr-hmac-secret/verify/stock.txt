@@ -1,0 +1,13 @@
+ok   positive: 1 character                                expected [rc 0: 1] got [rc 0: 1]
+ok   positive: 20 characters, sha256                      expected [rc 0: 20] got [rc 0: 20]
+ok   boundary: 63 characters                              expected [rc 0: 63] got [rc 0: 63]
+FAIL boundary: 64 characters, the kernel's maximum        expected [rc 0: 64] got [rc 0: 63]
+ok   boundary: 65, key unchanged                          expected [rc 1: 16] got [rc 1: 16]
+ok   negative: 255, key unchanged                         expected [rc 1: 16] got [rc 1: 16]
+FAIL boundary: 256 (length wraps to 0), key unchanged     expected [rc 1: 16] got [rc 0: no key]
+FAIL boundary: 257 (length wraps to 1), key unchanged     expected [rc 1: 16] got [rc 0: 1]
+FAIL negative: 300 (length wraps to 44), key unchanged    expected [rc 1: 16] got [rc 0: 44]
+FAIL boundary: 320 (length wraps to 64), key unchanged    expected [rc 1: 16] got [rc 0: 63]
+FAIL negative: 512 (length wraps to 0), key unchanged     expected [rc 1: 16] got [rc 0: no key]
+ok   corner: blank deletes the key (documented)           expected [rc 0: no key] got [rc 0: no key]
+6 failed

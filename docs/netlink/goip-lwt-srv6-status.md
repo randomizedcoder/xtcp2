@@ -1,6 +1,6 @@
 # goip ↔ `ip` `seg6`, `seg6local` and the other encap types: implementation status
 
-**Last updated:** 2026-11-04
+**Last updated:** 2026-11-07
 
 **Summary:**
 - The design and the task plan are in [goip-lwt-srv6.md](goip-lwt-srv6.md). This document tracks progress against them.
@@ -15,6 +15,7 @@
 - LX4-T01 is done: 43 goip-parity write rows (`gw_seg6route6_*`, `gw_seg6route4_*`, `gw_seg6local_*`, `gw_ila_*`, `gw_xfrm_*`, `gw_lwtxreq_*`, `gw_lwtxhop_*`, `gw_lwtxnh_*`), one per rc 0 and rc 2 form, picked by `TestGwLwtxMatrixRows` from the `lwtx` rows. The rows stay ungated until LX4-T02 (V022–V024).
 - LX4-T02 is done, and LX4 and the plan are closed. On dfe50cf3, two `--section route,nexthop` runs passed 167 of 167, all 43 lwtx rows among them (V025). The full run with the rows gated passed 1373 of 1373 (V026). The 43 rows are in `gated_commands` and `TestAllowlistCommitted`'s earned list, and the GW matrix tables' gated check and `TestUngatedSurfaceIsNotVacuous` no longer skip them: `gwIsLwtx` is gone (V027–V028).
 - After the plan closed, the `ip` bugs it found were written up in `docs/netlink/upstream/iproute2-lwtunnel-encap-parsing.md` (not committed) and reproduced on the host. That added one goip row (`lblen N` last) and corrected the `hdrlen` decision (V029). Building and testing the write-up's patches found a ninth bug, a route sent without its encap past the request bound, which goip already refuses. It also corrected the plan's note on the `segs` cut, which is reachable inside the bound (V030). PR #287's review found a Unicode fold in `llProtoA2N`, `cStrtoul` reading an unknown base as decimal, and raw ifindex conversions, all fixed in goip (V031), and three gaps in the soft restart's secrets handoff, fixed in `cmd/xtcp2` (V032).
+- Upstream, as of 2026-11-07: none of the write-up's fixes are on iproute2 `main` (`e4cd9f1d`), so goip's copies of `ip`'s behaviour stand. Five are on the review [PR #2](https://github.com/randomizedcoder/iproute2/pull/2), four are local follow-ups, and none has been sent to netdev. The separate padding patch was sent 2026-11-03 and has had no reply.
 
 **Next action:** none; the plan is closed. `bpf` and `End.BPF` stay refused by design ([out of scope](goip-lwt-srv6.md#out-of-scope)).
 

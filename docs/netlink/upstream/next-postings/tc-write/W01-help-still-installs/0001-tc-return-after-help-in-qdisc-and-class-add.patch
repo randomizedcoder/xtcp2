@@ -1,0 +1,49 @@
+From 9440f2a56d7a42e5ea97267d755e4cc3bf623923 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:41 -0800
+Subject: [PATCH iproute2] tc: return after help in qdisc and class add
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo root handle 1: help pfifo
+
+prints the usage and then adds the pfifo, with exit status 0. The "help"
+arm of the argument loop in tc_qdisc_modify() and tc_class_modify()
+calls usage() and goes on parsing. Return after the usage, as
+tc_filter_modify() does.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_class.c | 1 +
+ tc/tc_qdisc.c | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/tc/tc_class.c b/tc/tc_class.c
+index 82f0f85e..12e03d87 100644
+--- a/tc/tc_class.c
++++ b/tc/tc_class.c
+@@ -104,6 +104,7 @@ static int tc_class_modify(int cmd, unsigned int flags, int argc, char **argv)
+ 				return -1;
+ 		} else if (matches(*argv, "help") == 0) {
+ 			usage();
++			return 0;
+ 		} else {
+ 			strncpy(k, *argv, sizeof(k)-1);
+ 
+diff --git a/tc/tc_qdisc.c b/tc/tc_qdisc.c
+index 7c3e7cb3..cd63f7c7 100644
+--- a/tc/tc_qdisc.c
++++ b/tc/tc_qdisc.c
+@@ -132,6 +132,7 @@ static int tc_qdisc_modify(int cmd, unsigned int flags, int argc, char **argv)
+ 				invarg("invalid egress block index value", *argv);
+ 		} else if (matches(*argv, "help") == 0) {
+ 			usage();
++			return 0;
+ 		} else {
+ 			strncpy(k, *argv, sizeof(k)-1);
+ 
+-- 
+2.56.0
+

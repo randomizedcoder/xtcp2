@@ -1,0 +1,32 @@
+From 20805f14c8e54c0e376b77a49b1eb35c65b1d350 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2 7/9] seg6: require mode and segs
+
+Only segs and tunsrc check that mode came first, and nothing checks
+after the loop, so "encap seg6 dev lo" or "encap seg6 hmac 1 dev lo"
+sends mode -1 (0xffffffff) and one zero segment, which the kernel refuses
+with a bare EINVAL. Say which argument is missing instead.
+---
+ ip/iproute_lwtunnel.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index 207de86d..2169640e 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -1034,6 +1034,11 @@ static int parse_encap_seg6(struct rtattr *rta, size_t len, int *argcp,
+ 		argc--; argv++;
+ 	}
+ 
++	if (encap == -1)
++		missarg("mode");
++	if (!segs_ok)
++		missarg("segs");
++
+ 	srh = parse_srh(segbuf, hmac, encap);
+ 	if (srh == NULL)
+ 		goto out;
+-- 
+2.56.0
+

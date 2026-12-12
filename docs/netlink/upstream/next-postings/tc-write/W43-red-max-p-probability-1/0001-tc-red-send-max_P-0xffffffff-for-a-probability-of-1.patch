@@ -1,0 +1,117 @@
+From 2abe85142ed815580e0eeb2e0f6262d4acee3bea Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:24:17 -0800
+Subject: [PATCH iproute2] tc: red: send max_P 0xffffffff for a probability of
+ 1
+
+Add tc_red_max_P(), which saturates at UINT32_MAX, and use it in red,
+gred, choke and sfq. Today "probability 1" computes 2^32 and converts it to
+a __u32, which is undefined; on x86-64 it is sent as 0, which the
+kernel takes as "derive max_P from Plog", so
+
+  # tc qdisc add dev lo root red limit 400000 min 30000 max 90000 \
+	avpkt 1000 bandwidth 10mbit probability 1
+
+installs "probability 0.915513". A probability above 1 is also
+saturated instead of wrapping.
+
+Fixes: e7e4abea3e9f ("red: Add adaptative algo Logged in as shemminger")
+Fixes: 1b6f0bb5be5d ("gred: support TCA_GRED_MAX_P attribute")
+Fixes: 650252d8c364 ("choke: support TCA_CHOKE_MAX_P")
+Fixes: 6987ecf0832d ("sfq: add optional RED on top of SFQ")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_choke.c | 2 +-
+ tc/q_gred.c  | 2 +-
+ tc/q_red.c   | 2 +-
+ tc/q_sfq.c   | 2 +-
+ tc/tc_red.c  | 8 ++++++++
+ tc/tc_red.h  | 1 +
+ 6 files changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/tc/q_choke.c b/tc/q_choke.c
+index a16f5f68..f00b16a2 100644
+--- a/tc/q_choke.c
++++ b/tc/q_choke.c
+@@ -156,7 +156,7 @@ static int choke_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+ 	tail = addattr_nest(n, 1024, TCA_OPTIONS);
+ 	addattr_l(n, 1024, TCA_CHOKE_PARMS, &opt, sizeof(opt));
+ 	addattr_l(n, 1024, TCA_CHOKE_STAB, sbuf, 256);
+-	max_P = probability * pow(2, 32);
++	max_P = tc_red_max_P(probability);
+ 	addattr_l(n, 1024, TCA_CHOKE_MAX_P, &max_P, sizeof(max_P));
+ 	addattr_nest_end(n, tail);
+ 	return 0;
+diff --git a/tc/q_gred.c b/tc/q_gred.c
+index 95573218..07885639 100644
+--- a/tc/q_gred.c
++++ b/tc/q_gred.c
+@@ -264,7 +264,7 @@ static int gred_parse_opt(const struct qdisc_util *qu, int argc, char **argv, st
+ 	tail = addattr_nest(n, 1024, TCA_OPTIONS);
+ 	addattr_l(n, 1024, TCA_GRED_PARMS, &opt, sizeof(opt));
+ 	addattr_l(n, 1024, TCA_GRED_STAB, sbuf, 256);
+-	max_P = probability * pow(2, 32);
++	max_P = tc_red_max_P(probability);
+ 	addattr32(n, 1024, TCA_GRED_MAX_P, max_P);
+ 
+ 	vqs = addattr_nest(n, 1024, TCA_GRED_VQ_LIST);
+diff --git a/tc/q_red.c b/tc/q_red.c
+index 1aa6d2b1..ead7af7b 100644
+--- a/tc/q_red.c
++++ b/tc/q_red.c
+@@ -171,7 +171,7 @@ static int red_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+ 	tail = addattr_nest(n, 1024, TCA_OPTIONS);
+ 	addattr_l(n, 1024, TCA_RED_PARMS, &opt, sizeof(opt));
+ 	addattr_l(n, 1024, TCA_RED_STAB, sbuf, 256);
+-	max_P = probability * pow(2, 32);
++	max_P = tc_red_max_P(probability);
+ 	addattr_l(n, 1024, TCA_RED_MAX_P, &max_P, sizeof(max_P));
+ 	addattr_l(n, 1024, TCA_RED_FLAGS, &flags_bf, sizeof(flags_bf));
+ 	if (qevents_dump(qevents, n))
+diff --git a/tc/q_sfq.c b/tc/q_sfq.c
+index 37ebd977..0c6696a3 100644
+--- a/tc/q_sfq.c
++++ b/tc/q_sfq.c
+@@ -188,7 +188,7 @@ static int sfq_parse_opt(const struct qdisc_util *qu, int argc, char **argv, str
+ 			return -1;
+ 		}
+ 		opt.Plog = wlog;
+-		opt.max_P = probability * pow(2, 32);
++		opt.max_P = tc_red_max_P(probability);
+ 	}
+ 
+ 	if (ok || red)
+diff --git a/tc/tc_red.c b/tc/tc_red.c
+index 700a9212..14548568 100644
+--- a/tc/tc_red.c
++++ b/tc/tc_red.c
+@@ -44,6 +44,14 @@ int tc_red_eval_P(unsigned int qmin, unsigned int qmax, double prob)
+ 	return i;
+ }
+ 
++/* max_P is probability * 2^32; a probability of 1 does not fit */
++__u32 tc_red_max_P(double prob)
++{
++	if (prob >= 1.0)
++		return UINT32_MAX;
++	return prob * pow(2, 32);
++}
++
+ /*
+    burst + 1 - qmin/avpkt < (1-(1-W)^burst)/W
+  */
+diff --git a/tc/tc_red.h b/tc/tc_red.h
+index 3882c831..2ea36c6c 100644
+--- a/tc/tc_red.h
++++ b/tc/tc_red.h
+@@ -6,6 +6,7 @@ int tc_red_eval_P(unsigned qmin, unsigned qmax, double prob);
+ int tc_red_eval_ewma(unsigned qmin, unsigned burst, unsigned avpkt);
+ int tc_red_eval_idle_damping(int wlog, unsigned avpkt, unsigned bandwidth,
+ 			     __u8 *sbuf);
++__u32 tc_red_max_P(double prob);
+ void tc_red_print_flags(__u32 flags);
+ 
+ #endif
+-- 
+2.56.0
+

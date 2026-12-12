@@ -1,0 +1,58 @@
+From 21b08ab669825efdf3f4ed3ddddcc0df396a548e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 10 Dec 2026 06:55:20 -0800
+Subject: [PATCH iproute2-next 1/3] ip ila: do not send the request after a
+ parse error
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+do_add() and do_del() ignore the result of ila_parse_opt(). After a
+parse error the request is still sent, with no attributes. The kernel
+accepts an add with no attributes, so a mistake in the command installs
+an all-zero mapping and ip exits 0:
+
+  # ip ila add loc_match 2001:db8:1:9
+  ila: missing locator
+  # ip ila list
+  0:0:0:0     0:0:0:0     *     no-actionuse-format
+
+Return when the parser fails.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Before, "ip ila add" with no loc, no loc_match, a bad csum-mode,
+ident-type or locator, an unknown dev, or no words at all exits 0 and
+adds the 0:0:0:0 mapping. Now each exits 1 and nothing is added. A
+valid add and del work as before.
+
+ ip/ipila.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/ip/ipila.c b/ip/ipila.c
+index 2590de9a..86cf223b 100644
+--- a/ip/ipila.c
++++ b/ip/ipila.c
+@@ -265,7 +265,8 @@ static int do_add(int argc, char **argv)
+ {
+ 	ILA_REQUEST(req, 1024, ILA_CMD_ADD, NLM_F_REQUEST);
+ 
+-	ila_parse_opt(argc, argv, &req.n, true);
++	if (ila_parse_opt(argc, argv, &req.n, true))
++		return -1;
+ 
+ 	if (rtnl_talk(&genl_rth, &req.n, NULL) < 0)
+ 		return -2;
+@@ -277,7 +278,8 @@ static int do_del(int argc, char **argv)
+ {
+ 	ILA_REQUEST(req, 1024, ILA_CMD_DEL, NLM_F_REQUEST);
+ 
+-	ila_parse_opt(argc, argv, &req.n, false);
++	if (ila_parse_opt(argc, argv, &req.n, false))
++		return -1;
+ 
+ 	if (rtnl_talk(&genl_rth, &req.n, NULL) < 0)
+ 		return -2;
+-- 
+2.56.0
+

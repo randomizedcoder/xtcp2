@@ -1,0 +1,51 @@
+From da1b550bb4e8f88edb9db0c404959edb6216b6e7 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:31 -0800
+Subject: [PATCH iproute2] tc: flower: print gtp_opts in JSON
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo clsact
+  tc filter add dev lo ingress protocol ip flower \
+     enc_dst_port 2152 gtp_opts 1:8/ff:ff action drop
+  tc -j filter show dev lo ingress
+
+shows "keys":{"eth_type":"ipv4","enc_dst_port":2152}: the gtp match is
+missing, so the filter looks wider than it is. The text output has it.
+flower_print_gtp_opts() only builds the text string, where the geneve,
+vxlan, erspan and pfcp printers also write a JSON array.
+
+Do the same for gtp:
+
+  "gtp_opt_key":[{"pdu_type":1,"qfi":8}],
+  "gtp_opt_mask":[{"pdu_type":255,"qfi":255}]
+
+Fixes: 28add1373825 ("f_flower: Implement gtp options support")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 6fc2c6a1..67eebcbe 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -2776,6 +2776,13 @@ static void flower_print_gtp_opts(const char *name, struct rtattr *attr,
+ 	pdu_type = rta_getattr_u8(tb[TCA_FLOWER_KEY_ENC_OPT_GTP_PDU_TYPE]);
+ 	qfi = rta_getattr_u8(tb[TCA_FLOWER_KEY_ENC_OPT_GTP_QFI]);
+ 
++	open_json_array(PRINT_JSON, name);
++	open_json_object(NULL);
++	print_uint(PRINT_JSON, "pdu_type", NULL, pdu_type);
++	print_uint(PRINT_JSON, "qfi", NULL, qfi);
++	close_json_object();
++	close_json_array(PRINT_JSON, name);
++
+ 	snprintf(strbuf, len, "%02x:%02x", pdu_type, qfi);
+ }
+ 
+-- 
+2.56.0
+

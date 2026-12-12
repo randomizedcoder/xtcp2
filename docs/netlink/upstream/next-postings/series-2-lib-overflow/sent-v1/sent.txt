@@ -1,0 +1,73 @@
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<odin@uged.al>
+RCPT TO:<jay.vosburgh@canonical.com>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+Subject: [PATCH iproute2 0/5] reject rates, sizes and times that overflow or are NaN
+Date: Wed,  2 Dec 2026 22:40:09 -0800
+Message-ID: <20261203064014.2272012-1-…>
+Result: 250 
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+RCPT TO:<edumazet@kernel.org>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+Subject: [PATCH iproute2 1/5] lib: get_rate64: reject overflow and NaN
+Date: Wed,  2 Dec 2026 22:40:10 -0800
+Message-ID: <20261203064014.2272012-2-…>
+Result: 250 
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+RCPT TO:<jay.vosburgh@canonical.com>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+Subject: [PATCH iproute2 2/5] lib: get_size: do not copy the size out when get_size64() fails
+Date: Wed,  2 Dec 2026 22:40:11 -0800
+Message-ID: <20261203064014.2272012-3-…>
+Result: 250 
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<odin@uged.al>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+Subject: [PATCH iproute2 3/5] lib: test for overflow before converting a rate or size
+Date: Wed,  2 Dec 2026 22:40:12 -0800
+Message-ID: <20261203064014.2272012-4-…>
+Result: 250 
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+Subject: [PATCH iproute2 4/5] lib: reject a time that does not fit the result type
+Date: Wed,  2 Dec 2026 22:40:13 -0800
+Message-ID: <20261203064014.2272012-5-…>
+Result: 250 
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<…>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<jhs@mojatatu.com>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <…>,
+Subject: [PATCH iproute2 5/5] ip route: reject an rtt or rttvar that overflows when scaled
+Date: Wed,  2 Dec 2026 22:40:14 -0800
+Message-ID: <20261203064014.2272012-6-…>
+Result: 250 

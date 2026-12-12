@@ -1,0 +1,62 @@
+red bandwidth 1kbit: rc=0 reports=2 Scell_log 27
+red bandwidth 100bit: rc=0 reports=2 Scell_log 31
+red bandwidth 10mbit: rc=0 reports=0 Scell_log 14
+
+red bandwidth 1kbit: rc=0 reports=0 Scell_log 27
+red bandwidth 100bit: rc=0 reports=0 Scell_log 31
+red bandwidth 10mbit: rc=0 reports=0 Scell_log 14
+
+dualpi2 alpha nan: rc=2 reports=1 Error: integer out of range. 
+dualpi2 beta nan: rc=2 reports=1 Error: integer out of range. 
+dualpi2 alpha 0.16 beta 3.2: rc=0 reports=0  alpha 0.152344 beta 3.195312
+dualpi2 alpha -1: rc=1 reports=0 Illegal "alpha" 
+dualpi2 alpha 1e30: rc=1 reports=0 Illegal "alpha" 
+can sample-point 0.875: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can sample-point 0: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can sample-point 1: rc=2 reports=0 Error: sample point must be between 0 and 100%.
+can sample-point nan: rc=2 reports=1 RTNETLINK answers: Operation not supported
+can sample-point 1e30: rc=2 reports=1 RTNETLINK answers: Operation not supported
+can sample-point -1: rc=2 reports=1 Error: sample point must be between 0 and 100%.
+can sample-point 2: rc=2 reports=0 Error: sample point must be between 0 and 100%.
+can dsample-point 0.875: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can dsample-point 0: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can dsample-point 1: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can dsample-point nan: rc=2 reports=1 RTNETLINK answers: Operation not supported
+can dsample-point 1e30: rc=2 reports=1 RTNETLINK answers: Operation not supported
+can dsample-point -1: rc=2 reports=1 RTNETLINK answers: Operation not supported
+can dsample-point 2: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can xsample-point 0.875: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can xsample-point 0: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can xsample-point 1: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can xsample-point nan: rc=2 reports=1 RTNETLINK answers: Operation not supported
+can xsample-point 1e30: rc=2 reports=1 RTNETLINK answers: Operation not supported
+can xsample-point -1: rc=2 reports=1 RTNETLINK answers: Operation not supported
+can xsample-point 2: rc=2 reports=0 RTNETLINK answers: Operation not supported
+
+dualpi2 alpha nan: rc=1 reports=0 Illegal "alpha" 
+dualpi2 beta nan: rc=1 reports=0 Illegal "beta" 
+dualpi2 alpha 0.16 beta 3.2: rc=0 reports=0  alpha 0.152344 beta 3.195312
+dualpi2 alpha -1: rc=1 reports=0 Illegal "alpha" 
+dualpi2 alpha 1e30: rc=1 reports=0 Illegal "alpha" 
+can sample-point 0.875: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can sample-point 0: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can sample-point 1: rc=2 reports=0 Error: sample point must be between 0 and 100%.
+can sample-point nan: rc=255 reports=0 Error: argument "nan" is wrong: invalid "sample-point" value
+can sample-point 1e30: rc=255 reports=0 Error: argument "1e30" is wrong: invalid "sample-point" value
+can sample-point -1: rc=255 reports=0 Error: argument "-1" is wrong: invalid "sample-point" value
+can sample-point 2: rc=255 reports=0 Error: argument "2" is wrong: invalid "sample-point" value
+can dsample-point 0.875: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can dsample-point 0: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can dsample-point 1: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can dsample-point nan: rc=255 reports=0 Error: argument "nan" is wrong: invalid "dsample-point" value
+can dsample-point 1e30: rc=255 reports=0 Error: argument "1e30" is wrong: invalid "dsample-point" value
+can dsample-point -1: rc=255 reports=0 Error: argument "-1" is wrong: invalid "dsample-point" value
+can dsample-point 2: rc=255 reports=0 Error: argument "2" is wrong: invalid "dsample-point" value
+can xsample-point 0.875: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can xsample-point 0: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can xsample-point 1: rc=2 reports=0 RTNETLINK answers: Operation not supported
+can xsample-point nan: rc=255 reports=0 Error: argument "nan" is wrong: invalid "xsample-point" value
+can xsample-point 1e30: rc=255 reports=0 Error: argument "1e30" is wrong: invalid "xsample-point" value
+can xsample-point -1: rc=255 reports=0 Error: argument "-1" is wrong: invalid "xsample-point" value
+can xsample-point 2: rc=255 reports=0 Error: argument "2" is wrong: invalid "xsample-point" value
+

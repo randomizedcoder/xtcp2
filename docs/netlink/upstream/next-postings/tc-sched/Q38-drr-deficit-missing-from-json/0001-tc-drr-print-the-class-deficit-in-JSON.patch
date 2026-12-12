@@ -1,0 +1,39 @@
+From aaa21a896749ca24a058ea19ee240b47efe67538 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:35:09 -0800
+Subject: [PATCH iproute2] tc: drr: print the class deficit in JSON
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  ip link add d0 type dummy
+  tc qdisc add dev d0 root handle 1: drr
+  tc class add dev d0 parent 1: classid 1:1 drr quantum 1514
+  tc -j -s class show dev d0
+
+has no deficit in the "stats" object, while "tc -s class show" prints
+"deficit 0b". drr_print_xstats() prints it with PRINT_FP only. Use
+PRINT_ANY with a "deficit" key.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_drr.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/q_drr.c b/tc/q_drr.c
+index add684d5..a950fe10 100644
+--- a/tc/q_drr.c
++++ b/tc/q_drr.c
+@@ -100,7 +100,7 @@ static int drr_print_xstats(const struct qdisc_util *qu, FILE *f, struct rtattr
+ 		return -1;
+ 	x = RTA_DATA(xstats);
+ 
+-	print_size(PRINT_FP, NULL, " deficit %s ", x->deficit);
++	print_size(PRINT_ANY, "deficit", " deficit %s ", x->deficit);
+ 	return 0;
+ }
+ 
+-- 
+2.56.0
+

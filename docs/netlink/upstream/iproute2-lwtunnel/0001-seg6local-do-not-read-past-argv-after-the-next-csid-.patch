@@ -1,0 +1,60 @@
+From 0cb09c8809b322ebfce6b76d9e3433f3ebfe7df9 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2 1/5] seg6local: do not read past argv after the
+ next-csid flavor
+
+When "flavors next-csid" or "flavors next-csid lblen N" ends the
+command, seg6local_parse_flavors() advances to argv's terminating NULL
+and passes it to strcmp(), causing ip to crash. For example:
+
+  ip -6 route add 2001:db8:2::/64 dev lo encap seg6local action End \
+    flavors next-csid
+
+Check that another argument exists before inspecting it. Leave argv on
+the last consumed argument, as the caller expects.
+
+Fixes: 04a6b456bf74 ("seg6: add support for flavors in SRv6 End* behaviors")
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+
+---
+ ip/iproute_lwtunnel.c | 10 ++++------
+ 1 file changed, 4 insertions(+), 6 deletions(-)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index 9a1e747c..13c8e9d3 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -1433,27 +1433,25 @@ static int seg6local_parse_flavors(struct rtattr *rta, size_t len,
+ 		return ret;
+ 
+ 	if (flavors & (1 << SEG6_LOCAL_FLV_OP_NEXT_CSID)) {
+-		NEXT_ARG_FWD();
+-		if (strcmp(*argv, "lblen") == 0){
++		if (NEXT_ARG_OK() && strcmp(argv[1], "lblen") == 0) {
++			NEXT_ARG();
+ 			NEXT_ARG();
+ 			if (lbl_ok++)
+ 				duparg2("lblen", *argv);
+ 			if (get_u8(&lbl, *argv, 0))
+ 				invarg("\"locator-block length\" value is invalid\n", *argv);
+ 			ret = rta_addattr8(rta, len, SEG6_LOCAL_FLV_LCBLOCK_BITS, lbl);
+-			NEXT_ARG_FWD();
+ 		}
+ 
+-		if (strcmp(*argv, "nflen") == 0){
++		if (NEXT_ARG_OK() && strcmp(argv[1], "nflen") == 0) {
++			NEXT_ARG();
+ 			NEXT_ARG();
+ 			if (nfl_ok++)
+ 				duparg2("nflen", *argv);
+ 			if (get_u8(&nfl, *argv, 0))
+ 				invarg("\"locator-node function length\" value is invalid\n", *argv);
+ 			ret = rta_addattr8(rta, len, SEG6_LOCAL_FLV_LCNODE_FN_BITS, nfl);
+-			NEXT_ARG_FWD();
+ 		}
+-		PREV_ARG();
+ 	}
+ 
+ 	rta_nest_end(rta, nest);
