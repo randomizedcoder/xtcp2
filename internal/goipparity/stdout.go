@@ -169,6 +169,23 @@ const (
 	// likewise blind to a reordering. That belongs to a render unit test,
 	// where it has one (TestLinkViewTextStatsBeforeAltnames), and not here.
 	FacetStatsHeaders StdoutFacet = "statsheaders"
+	// FacetTnlLines is the set of `ip tunnel` and `ip tuntap` stanzas, each
+	// whole: the header line (`gre1: gre/ip remote … ttl 32 key 5`,
+	// `tun1: tun multi_queue vnet_hdr persist`) and the indented lines under
+	// it (the gre flag sentences, `Attached to processes:…`), joined by
+	// ` | ` with each line's whitespace collapsed. In JSON, an element is a
+	// top-level object with an ifname and a mode (tunnel) or flags (tuntap)
+	// and no ifindex, re-encoded with its keys sorted.
+	//
+	// Neither object prints an `N: name` header or a `dev` on every line,
+	// and its words (ttl, key, one_queue, multi_queue) are not keywords, so
+	// without this facet a goip printing the wrong ttl or dropping a flag
+	// compared on the line count alone (ws-breadth-status.md, W8). A facet
+	// rather than new keywords, which are global: `ttl` and `key` would
+	// become loci of every section. The header patterns cannot match an
+	// `ip link` stanza, which opens with `N: `, so no other section's
+	// output yields an element.
+	FacetTnlLines StdoutFacet = "tnllines"
 )
 
 // Facets returns the set facets in report order.
@@ -176,7 +193,7 @@ func Facets() []StdoutFacet {
 	return []StdoutFacet{
 		FacetLines, FacetIfNames, FacetDevNames, FacetIfIndexes,
 		FacetCIDRs, FacetMACs, FacetNextHops, FacetFlags,
-		FacetStatsHeaders, FacetDumpRecords,
+		FacetStatsHeaders, FacetDumpRecords, FacetTnlLines,
 	}
 }
 
@@ -378,6 +395,46 @@ var (
 	reDev = regexp.MustCompile(`\bdev\s+(\S+)`)
 )
 
+// reTnlHeader matches an `ip tunnel` stanza header: the name, then the
+// mode as print_tunnel spells it (ip/iptunnel.c, tnl_print_mode), any/ip
+// to gre/ipv6. reTuntapHeader matches an `ip tuntap` one (ip/iptuntap.c,
+// print_tuntap): the name, then tun or tap. The name must hold a non-digit,
+// so `4: tun: <POINTOPOINT>` (an `ip link` stanza of a device named tun)
+// is not one. reTnlCont is a stanza's continuation: an indented line.
+var (
+	reTnlHeader    = regexp.MustCompile(`^([^\s:]+): (any|ip|ipv6|gre)/(ip|ipv6) `)
+	reTuntapHeader = regexp.MustCompile(`^([^\s:]*[^\s:0-9][^\s:]*): (tun|tap)( |$)`)
+	reTnlCont      = regexp.MustCompile(`^\s`)
+)
+
+// tnlStanzaSepCst joins a tunnel stanza's lines into one element.
+const tnlStanzaSepCst = " | "
+
+// tnlStanzas is FacetTnlLines' text elements: each header line and the
+// indented lines after it, joined, each line's whitespace collapsed.
+func tnlStanzas(lines []string) []string {
+	var out, cur []string
+	flush := func() {
+		if cur != nil {
+			out = append(out, strings.Join(cur, tnlStanzaSepCst))
+			cur = nil
+		}
+	}
+	for _, line := range lines {
+		switch {
+		case reTnlHeader.MatchString(line) || reTuntapHeader.MatchString(line):
+			flush()
+			cur = []string{strings.Join(strings.Fields(line), " ")}
+		case cur != nil && reTnlCont.MatchString(line):
+			cur = append(cur, strings.Join(strings.Fields(line), " "))
+		default:
+			flush()
+		}
+	}
+	flush()
+	return out
+}
+
 // flagTokens are the bare flag words, spelled as render.RtFlagTokens /
 // print_rt_flags and render.NeighFlagTokens / print_neigh spell them.
 //
@@ -567,7 +624,11 @@ func newFacetSets() map[StdoutFacet]multiset {
 
 // textFacets extracts every facet of one side's TEXT output in a single pass.
 func textFacets(s string, sets map[StdoutFacet]multiset) {
-	for _, line := range splitLines(s) {
+	lines := splitLines(s)
+	for _, st := range tnlStanzas(lines) {
+		sets[FacetTnlLines].add(st)
+	}
+	for _, line := range lines {
 		// The line count is a multiset over the *line numbers*, not over the
 		// lines: comparing the lines themselves would be byte-for-byte
 		// parity by the back door, which is out of scope. A count is all
