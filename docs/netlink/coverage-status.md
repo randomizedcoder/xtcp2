@@ -12010,3 +12010,33 @@ nix run .#microvm-x86_64-netlink-dump-capture   # dumps
 - [Testing & quality](../testing-and-quality.md) — the fixture corpus and the
   audit tools.
 - [`TODO-SOON.md`](../../TODO-SOON.md) — §12–§19 carry the individual items.
+
+- The upstream findings record under `upstream/`, by note: the
+  [November batch](upstream/README.md#the-november-batch-indexed-2026-12-10) —
+  [ethtool](upstream/ethtool-missing-value-and-coalesce-names.md),
+  [bond partner width](upstream/iproute2-bond-partner-state-width.md),
+  [ILA/seg6/ioam6](upstream/iproute2-ila-seg6-ioam6.md),
+  [fou](upstream/iproute2-ipfou-print-path.md),
+  [l2tp](upstream/iproute2-l2tp.md),
+  [lwtunnel encap parsing](upstream/iproute2-lwtunnel-encap-parsing.md),
+  [macsec](upstream/iproute2-macsec.md),
+  [mptcp](upstream/iproute2-mptcp-show-paths.md),
+  [mroute/mrule](upstream/iproute2-mroute-mrule.md),
+  [netns/nsid](upstream/iproute2-netns-nsid.md),
+  [nexthop RPL readback](upstream/iproute2-nexthop-rpl-readback-overreads.md),
+  [rtnl config objects](upstream/iproute2-rtnl-config-objects.md),
+  [tc monitor](upstream/iproute2-tc-monitor.md),
+  [tcp_metrics](upstream/iproute2-tcp-metrics.md),
+  [vrf](upstream/iproute2-vrf.md),
+  [xfrm objects](upstream/iproute2-xfrm-objects.md),
+  [kernel: fdb bulk flush](upstream/kernel-fdb-bulk-flush-deletes-local.md),
+  [kernel: ILA add](upstream/kernel-ila-add-requires-nothing.md),
+  [kernel: ipmr rule selectors](upstream/kernel-ipmr-rule-selectors-ignored.md),
+  [kernel: L2TP session id](upstream/kernel-l2tp-duplicate-session-in-tunnel.md),
+  [kernel: neigh queue len](upstream/kernel-neigh-queue-len-unbounded.md),
+  [kernel: vxlan vni filter](upstream/kernel-vxlan-vnifilter-vni-unbounded.md),
+  [the print/JSON pair](upstream/iproute2-print-json-bugs.md) ([P1-P14](upstream/iproute2-print-json-p1-p14.md)),
+  [netshaper](upstream/iproute2-netshaper-print-and-write.md),
+  [xfrm print paths](upstream/iproute2-xfrm-print-paths.md),
+  [the email log](upstream/email-log.md) and
+  [the consolidated summary](upstream/summary.md).
