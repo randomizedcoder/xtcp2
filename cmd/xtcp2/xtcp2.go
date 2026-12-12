@@ -1319,7 +1319,7 @@ func runMain(ctx context.Context) int {
 	// engages (measured: the fatal fired at ~937 empty flood namespaces on
 	// the 2000 default, with -maxNetns still at 4096). 0 keeps the Go
 	// default (10,000).
-	xtcp.SetNetnsThreadBudget(int(*f.maxThreads))
+	xtcp.SetNetnsThreadBudget(*f.maxThreads)
 
 	defer startProfile(*f.profileMode, debugLevel)()
 	defer startPyroscope(c.PyroscopeUrl, c.PyroscopeAppName,
