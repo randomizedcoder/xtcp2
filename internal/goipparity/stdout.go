@@ -413,20 +413,23 @@ const tnlStanzaSepCst = " | "
 // tnlStanzas is FacetTnlLines' text elements: each header line and the
 // indented lines after it, joined, each line's whitespace collapsed.
 func tnlStanzas(lines []string) []string {
-	var out, cur []string
+	var out []string
+	// cur is the open stanza so far; open is false between stanzas.
+	cur, open := "", false
 	flush := func() {
-		if cur != nil {
-			out = append(out, strings.Join(cur, tnlStanzaSepCst))
-			cur = nil
+		if open {
+			out = append(out, cur)
+			cur, open = "", false
 		}
 	}
 	for _, line := range lines {
+		collapsed := strings.Join(strings.Fields(line), " ")
 		switch {
 		case reTnlHeader.MatchString(line) || reTuntapHeader.MatchString(line):
 			flush()
-			cur = []string{strings.Join(strings.Fields(line), " ")}
-		case cur != nil && reTnlCont.MatchString(line):
-			cur = append(cur, strings.Join(strings.Fields(line), " "))
+			cur, open = collapsed, true
+		case open && reTnlCont.MatchString(line):
+			cur += tnlStanzaSepCst + collapsed
 		default:
 			flush()
 		}
