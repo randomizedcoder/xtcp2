@@ -1380,6 +1380,45 @@ let
 
     main()
   '';
+
+  # xtcp2-nl-tunhold [--add] DEV FLAGS READY - attach to the tun/tap device
+  # DEV with TUNSETIFF and the flags FLAGS (the device's own, so the attach
+  # changes none of them), write its pid to READY, and hold the fd until
+  # killed. --add first makes DEV (`ip tuntap add DEV mode tap`), for a
+  # holder in a namespace of its own. It is the
+  # workbench corpus's tunHolderScript (tools/nlcapgen/matrix_tuntap.go) as
+  # a program: `ip tuntap show` walks /proc for the fds a tun device has
+  # open and prints their owners (`Attached to processes:`), so a row about
+  # that walk needs a process that holds one. W8 (ws-breadth-status.md).
+  tunhold = pkgs.writers.writePython3Bin "xtcp2-nl-tunhold" { } ''
+    import fcntl
+    import os
+    import struct
+    import subprocess
+    import sys
+    import time
+
+    TUNSETIFF = 0x400454CA
+
+    args = sys.argv[1:]
+    add = args[:1] == ["--add"]
+    if add:
+        args = args[1:]
+    if len(args) != 3:
+        print("usage: xtcp2-nl-tunhold [--add] DEV FLAGS READY",
+              file=sys.stderr)
+        sys.exit(2)
+    if add:
+        subprocess.run(["ip", "tuntap", "add", args[0], "mode", "tap"],
+                       check=True)
+    fd = os.open("/dev/net/tun", os.O_RDWR)
+    ifr = struct.pack("16sH", args[0].encode(), int(args[1], 0))
+    fcntl.ioctl(fd, TUNSETIFF, ifr)
+    with open(args[2], "w") as f:
+        f.write("%d\n" % os.getpid())
+    while True:
+        time.sleep(3600)
+  '';
 in
 pkgs.writeShellApplication {
   name = "xtcp2-nlcap";
@@ -1399,6 +1438,7 @@ pkgs.writeShellApplication {
       tcp
       ioam
       mptcp
+      tunhold
       ;
   };
   runtimeInputs = with pkgs; [
@@ -1413,6 +1453,7 @@ pkgs.writeShellApplication {
     tcp
     ioam
     mptcp
+    tunhold
     coreutils
     gawk
     gnugrep
@@ -1601,6 +1642,7 @@ pkgs.writeShellApplication {
       modprobe bridge 2>/dev/null || true
 
       stop_held_mroute "$ns"
+      stop_held_tun "$ns"
       ip netns del "$ns" 2>/dev/null || true
       ip netns add "$ns" || die "cannot create netns $ns"
       ip -n "$ns" link set lo up || die "cannot bring up lo in $ns"
@@ -1616,6 +1658,16 @@ pkgs.writeShellApplication {
     stop_held_mroute() {
       if [ -e "$MHOLD/$1.hold" ]; then
         cmd_mroute_stop "$1" >/dev/null
+      fi
+    }
+
+    # stop_held_tun <ns> - end the holders tunhold left for <ns>: a
+    # goip-parity read row's `tunhold` Setup steps start them, and
+    # `ip tuntap show` walks all of /proc, not the row's namespace (T22), so
+    # a holder outliving its row would be listed by the next one.
+    stop_held_tun() {
+      if [ -e "$THOLD/$1.pids" ]; then
+        cmd_tunhold_stop "$1" >/dev/null
       fi
     }
 
@@ -1654,6 +1706,7 @@ pkgs.writeShellApplication {
     cmd_ns_del() {
       local ns=$1
       stop_held_mroute "$ns"
+      stop_held_tun "$ns"
       ip -n "$ns" link del "$IFACE" 2>/dev/null || true
       ip netns del "$ns" 2>/dev/null || true
       echo "NLCAP_NS_DELETED $ns"
@@ -2788,6 +2841,63 @@ pkgs.writeShellApplication {
       return 1
     }
 
+    # tunhold <ns> <subdir> <dev> <flags> [xns]
+    #
+    # One process holding the tun/tap device <dev> open (xtcp2-nl-tunhold),
+    # in <ns>, until tunhold-stop or the namespace's next ns-add or ns-del.
+    # With xns the holder is in a namespace of its own, on a tap <dev> made
+    # there, which `ip tuntap show` matches by name (T22): the corpus's
+    # tunXnsFix. Waits for the holder's ready file, so no capture races the
+    # attach; that wait is outside every capture window. W8.
+    THOLD=/tmp/nlcap-tunhold
+    cmd_tunhold() {
+      [ $# -eq 4 ] || [ $# -eq 5 ] || die "usage: tunhold <ns> <subdir> <dev> <flags> [xns]"
+      local ns=$1 subdir=$2 dev=$3 flags=$4 xns=''${5-} ready deadline
+      if [ -n "$xns" ] && [ "$xns" != xns ]; then
+        die "tunhold: the fifth word is xns, not $xns"
+      fi
+      mkdir -p "$THOLD" "$OUT/$subdir"
+      ready=$(mktemp "$THOLD/$ns.ready.XXXXXX")
+      rm -f -- "$ready"
+      if [ -n "$xns" ]; then
+        setsid unshare -n xtcp2-nl-tunhold --add "$dev" "$flags" "$ready" \
+          >/dev/null 2>&1 </dev/null &
+      else
+        setsid ip netns exec "$ns" xtcp2-nl-tunhold "$dev" "$flags" "$ready" \
+          >/dev/null 2>&1 </dev/null &
+      fi
+      echo "$!" >>"$THOLD/$ns.pids"
+      deadline=$(( $(date +%s) + 10 ))
+      while [ "$(date +%s)" -lt "$deadline" ]; do
+        if [ -s "$ready" ]; then
+          rm -f -- "$ready"
+          printf 'ok    [%s] tunhold %s %s %s\n' "$ns" "$dev" "$flags" "$xns" >>"$OUT/$subdir/topology"
+          echo "NLCAP_TUNHOLD_OK $ns $dev"
+          return 0
+        fi
+        sleep 0.1
+      done
+      printf 'FAIL  [%s] tunhold %s %s %s\n' "$ns" "$dev" "$flags" "$xns" >>"$OUT/$subdir/topology"
+      echo "NLCAP_TUNHOLD_FAIL $ns $dev"
+      return 1
+    }
+
+    # tunhold-stop [ns] - end tunhold's holders: <ns>'s, or with no <ns>
+    # every namespace's, which a `-d` row's first step asks for (the
+    # corpus's tunHolderKill), since the /proc walk sees them all.
+    cmd_tunhold_stop() {
+      [ $# -le 1 ] || die "usage: tunhold-stop [ns]"
+      local f pid
+      for f in "$THOLD"/''${1:-*}.pids; do
+        [ -e "$f" ] || continue
+        while read -r pid; do
+          kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+        done <"$f"
+        rm -f -- "$f"
+      done
+      echo "NLCAP_TUNHOLD_STOPPED ''${1:-all}"
+    }
+
     # mroute-stop <ns> - stop mroute-start's daemon; its routes go with it.
     cmd_mroute_stop() {
       [ $# -eq 1 ] || die "usage: mroute-stop <ns>"
@@ -2885,7 +2995,7 @@ pkgs.writeShellApplication {
     }
 
     if [ $# -lt 1 ]; then
-      die "usage: xtcp2-nlcap <ns-add|ns-init|ns-del|topo|cap|capio|write|mon|side|wait-lacp|wait-sysfs|wait-linkwatch|wait-addr-flag|sysctl|tcp|hmac|modules|kinds|note|wait-churn|strace|strace-monitor|wait-rdma-port|rdma-hold|rdma-hold-wait|rdma-hold-stop|rdma-user-cqn|mroute-start|mroute-stop|dir|inventory|pack|tcpdump-drops|filter> [--proto route|generic|xfrm|sock_diag] ..."
+      die "usage: xtcp2-nlcap <ns-add|ns-init|ns-del|topo|cap|capio|write|mon|side|wait-lacp|wait-sysfs|wait-linkwatch|wait-addr-flag|sysctl|tcp|hmac|modules|kinds|note|wait-churn|strace|strace-monitor|wait-rdma-port|rdma-hold|rdma-hold-wait|rdma-hold-stop|rdma-user-cqn|mroute-start|mroute-stop|tunhold|tunhold-stop|dir|inventory|pack|tcpdump-drops|filter> [--proto route|generic|xfrm|sock_diag] ..."
     fi
 
     sub=$1
@@ -2932,6 +3042,8 @@ pkgs.writeShellApplication {
       rdma-user-cqn) cmd_rdma_user_cqn "$@" ;;
       mroute-start) cmd_mroute_start "$@" ;;
       mroute-stop) cmd_mroute_stop "$@" ;;
+      tunhold)   cmd_tunhold "$@" ;;
+      tunhold-stop) cmd_tunhold_stop "$@" ;;
       dir)       cmd_dir "$@" ;;
       inventory) cmd_inventory "$@" ;;
       pack)      cmd_pack "$@" ;;
