@@ -7,11 +7,11 @@ stock-vs-patched reproduction.
 
 | # | Directory | Tier row | Fix | Effort | Gated on |
 |---|---|---|---|---|---|
-| 1 | [1-rt-names-id-bounds](1-rt-names-id-bounds/) | 1 | rt_names `id > size` → `>=` | XS | - |
-| 2 | [2-lwtunnel-next-csid](2-lwtunnel-next-csid/) | 2 | seg6local next-csid argv over-read | XS | - |
+| 1 | [1-rt-names-id-bounds](1-rt-names-id-bounds/) | 1 | rt_names `id > size` → `>=` | XS | **landed 2026-11-27** `22f67c8b` |
+| 2 | [2-lwtunnel-next-csid](2-lwtunnel-next-csid/) | 2 | seg6local next-csid argv over-read | XS | **landed 2026-12-01** `20955538` |
 | 2b | [2b-lwtunnel-flavors-any-order](2b-lwtunnel-flavors-any-order/) | - | flavors `lblen`/`nflen` in either order (reviewer's suggestion) | XS | 2 applied |
-| 3 | [3-xfrm-mark-payload](3-xfrm-mark-payload/) | 3 | xfrm deleteall mark payload | XS | - |
-| 4 | [4-lwtunnel-xfrm-encap-break](4-lwtunnel-xfrm-encap-break/) | 4 | `encap xfrm` missing `else break` | XS | - |
+| 3 | [3-xfrm-mark-payload](3-xfrm-mark-payload/) | 3 | xfrm deleteall mark payload | XS | **landed 2026-12-01** `3e872bcd` + Stephen's `65af2682` |
+| 4 | [4-lwtunnel-xfrm-encap-break](4-lwtunnel-xfrm-encap-break/) | 4 | `encap xfrm` missing `else break` | XS | **landed 2026-12-01** `0cb93905` |
 | 5 | [5-lwtunnel-hmac-key-id](5-lwtunnel-hmac-key-id/) | 5 | hmac `get_u32` unchecked | XS | - (applies alone) |
 | 6 | [6-lwtunnel-segs-too-long](6-lwtunnel-segs-too-long/) | 6 | segs `strlcpy` truncation | XS | - (applies alone) |
 | 7 | [7-xfrm-deleteall-buffer-bounds](7-xfrm-deleteall-buffer-bounds/) | 7 | state deleteall request bounds | XS | superseded by Stephen's patch (2026-11-30); do not send |
@@ -22,8 +22,8 @@ stock-vs-patched reproduction.
 | 11 | [11-nexthop-group-stats-overflow](11-nexthop-group-stats-overflow/) | 11 | `parse_nh_group_stats_rta` heap overflow | XS | - |
 | 12 | [12-lwtunnel-print-rpl-srh](12-lwtunnel-print-rpl-srh/) | 12 | `print_rpl_srh` over-read | XS | - |
 | 13 | [13-ip-maddr-name-overflow](13-ip-maddr-name-overflow/) | 13 | `ip maddr` `sscanf` overflow | XS | - |
-| 14 | [14-tc-class-graph-use-after-free](14-tc-class-graph-use-after-free/) | 42 | `tc -g class show` use-after-free | XS | - |
-| 15 | [15-tc-class-graph-batch-double-free](15-tc-class-graph-batch-double-free/) | 43 | `tc -g -batch` double free | XS | - |
+| 14 | [14-tc-class-graph-use-after-free](14-tc-class-graph-use-after-free/) | 42 | `tc -g class show` use-after-free | XS | **landed 2026-12-08** in series 5 (`7a8b650408e8`) |
+| 15 | [15-tc-class-graph-batch-double-free](15-tc-class-graph-batch-double-free/) | 43 | `tc -g -batch` double free | XS | **landed 2026-12-08** in series 5 (`a6af1156c9ae`) |
 | 16 | [16-lib-read-prop-double-fclose](16-lib-read-prop-double-fclose/) | 44 | `read_prop` double `fclose` | XS | - |
 | 17 | [17-ip6tunnel-encaplimit-check](17-ip6tunnel-encaplimit-check/) | 45 | invalid `encaplimit` accepted | XS | - |
 | 18 | [18-tc-ematch-last-word](18-tc-ematch-last-word/) | 50 | ematch as the last word is rejected | XS | - |
@@ -193,4 +193,8 @@ Still held: [series-2-lib-overflow](series-2-lib-overflow/) (3 patches), the onl
 
 **2026-12-06:** [series 5](series-5-tc-class-graph/README.md) (postings 14 and 15) sent to netdev.
 
-**2026-12-08:** the xfrm print-path sweep's crash cluster sent as [series 6](series-6-xfrm-reply-lengths/README.md) (X1–X3 of the [xfrm write-up](../iproute2-xfrm-print-paths.md)): `[PATCH iproute2 0/3] ip xfrm: check reply lengths before reading past them`, on `origin/main` `06b62d17` (the tree had moved past `d7e038f9`: a `sa_dir` rename and the `rth` shadowing fixes, none near the patched lines). Every check redone on the new base: the four crafted rows differ exactly as intended, the other 30 identical; ASan stock vs series (stack-overflow and two stack-buffer-overflows to clean); checkpatch 0/0; the `alloca`/`bmp_len`/`ctx_len` sibling greps clean. X12 (monitor `nokeys` ignores SA events) drafted as [posting 23](23-xfrm-monitor-nokeys/README.md), verified, held: series 5 and posting 22 are in review, and this makes three open — one past the two-open cap, at the user's "let's send it".
+**2026-12-08:** the xfrm print-path sweep's crash cluster sent as [series 6](series-6-xfrm-reply-lengths/README.md) (X1–X3 of the [xfrm write-up](../iproute2-xfrm-print-paths.md)): `[PATCH iproute2 0/3] ip xfrm: check reply lengths before reading past them`, on `origin/main` `06b62d17` (the tree had moved past `d7e038f9`: a `sa_dir` rename and the `rth` shadowing fixes, none near the patched lines). Every check redone on the new base: the four crafted rows differ exactly as intended, the other 30 identical; ASan stock vs series (stack-overflow and two stack-buffer-overflows to clean); checkpatch 0/0; the `alloca`/`bmp_len`/`ctx_len` sibling greps clean. X12 (monitor `nokeys` ignores SA events) drafted as [posting 23](23-xfrm-monitor-nokeys/README.md), verified, held: posting 22 (v1 at the time) and this one made two open — at the cap; the "three open" first written here was a stale-readme miscount, series 5 had been applied that morning (see 2026-12-10 below).
+
+**2026-12-10 (lore check):** [series 5 applied](series-5-tc-class-graph/README.md) 2026-12-08 — pw-bot `179675220714.…git-patchwork-notify@kernel.org` names both commits: `7a8b650408e8` (use-after-free), `a6af1156c9ae` (double free), on iproute2 main. [Series 6](series-6-xfrm-reply-lengths/README.md) and [posting 22 v3](22-bridge-fdb-flush-ifindex/README.md) are archived on lore with no replies yet (~40 h and ~23 h); iproute2-next has not moved from `06b62d17`, so both bases stay current and 23's draft needs no rebase.
+
+**2026-12-10 (the month on lore, NNTP walk `org.kernel.vger.netdev` 2026-11-09..12-10):** 48 mails from this address, 17 threads, every one accounted for. Landed (10): the two libnetlink zero-padding patches (`c5b76cbbfefd` 11-09, `104413f986e9` 11-17), postings 1–4 (rows above; the seg6local lblen follow-up also landed as `e7a9ce92`), posting 3 v2 (`3e872bcd`, 2/2 widened by Stephen as `65af2682`), [series 1](series-1-tc-small-fixes/README.md) (silent, no pw-bot mail — the thread still shows no reply), the [kernel series](../kernel-postings/1-cls-matchall-notify/README.md) (Willem, net-next, 2026-12-06) and [series 5](series-5-tc-class-graph/README.md). In review, no replies yet (3): [series 2 v2](series-2-lib-overflow/README.md) (12-09), [series 6](series-6-xfrm-reply-lengths/README.md) (12-09) and [posting 22 v3](22-bridge-fdb-flush-ifindex/README.md) (12-09). Reviewed, revised: series 2 v1 (Stephen ×3, 12-08: "analyzer correctness… belongs in iproute2-next", `Fixes:` "not warranted" ×2), 22 v1 (Nikolay: xmas tree) and v2 (Stephen: fix `ll_idx_a2n`). Reviews this month: Stephen, Nikolay Aleksandrov, Hangbin Liu, Frank Dressler (seg6local reporter), Willem de Bruijn (applied), plus the sinfo bot on the kernel series (answered from lore: discovered porting tc to Go with nlmon captures). Rows 1–4 above updated to landed — the table was the last stale record of the month.

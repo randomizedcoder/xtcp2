@@ -2,7 +2,7 @@
 
 The X1–X3 findings of [iproute2-xfrm-print-paths.md](../../iproute2-xfrm-print-paths.md) — the crafted-reply sweep's crash cluster — as one series: the AEAD and auth-trunc key copy, the ESN bitmap, the security context. Base `origin/main` `06b62d17` (2026-12-08); the four xfrm files there are unchanged from the `d7e038f9` pin apart from a `sa_dir` rename and the `rth` shadowing fixes, none near the patched lines.
 
-To netdev; Cc Stephen Hemminger, David Ahern, as posting 3. **Sent 2026-12-08, in review.** Three postings are now open (series 5, posting 22, this one) — one more than the recorded two-open cap; the user said to send it.
+To netdev; Cc Stephen Hemminger, David Ahern, as posting 3. **Sent 2026-12-08, in review.** Written as "three open" from the then-stale readmes — series 5 had been applied that morning (pw-bot 17:50 UTC), so the send left posting 22 and this one open: at the two-open cap, not past it.
 
 ## Verification (2026-12-08, `06b62d17`, host build)
 

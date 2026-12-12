@@ -1,6 +1,6 @@
 # Posting 23: `ip xfrm monitor nokeys` still prints keys
 
-X12 of [iproute2-xfrm-print-paths.md](../../iproute2-xfrm-print-paths.md): the monitor's `nokeys` word is threaded only to the report printer, so SA events print their keys anyway. **Drafted and verified, held: series 5, posting 22 and series 6 are in review.**
+X12 of [iproute2-xfrm-print-paths.md](../../iproute2-xfrm-print-paths.md): the monitor's `nokeys` word is threaded only to the report printer, so SA events print their keys anyway. **Drafted and verified, held: posting 22 (v3) and series 6 are in review** (series 5 was applied 2026-12-08).
 
 Patch: `0001-ip-xfrm-hide-keys-in-monitor-SA-events-under-nokeys.patch` — +6/-2 across `ip/xfrm.h`, `ip/xfrm_state.c` and `ip/xfrm_monitor.c`: un-static the list's nokeys printer and use it for the monitor's SA cases. `Fixes: a6af9f2e6195` (2019).
 
