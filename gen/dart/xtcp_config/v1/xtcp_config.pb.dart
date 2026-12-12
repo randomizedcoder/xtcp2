@@ -1836,6 +1836,7 @@ class XtcpConfig extends $pb.GeneratedMessage {
     $fixnum.Int64? maxRecordsPerPoll,
     $core.int? ioUringSockstatBatchSize,
     $core.int? ioUringSockstatWorkers,
+    $core.bool? reportOwnListenerSockets,
     $1.Duration? reconcileFrequency,
     $core.bool? reconcileBeforePoll,
     $core.int? maxNetns,
@@ -1950,6 +1951,8 @@ class XtcpConfig extends $pb.GeneratedMessage {
       result.ioUringSockstatBatchSize = ioUringSockstatBatchSize;
     if (ioUringSockstatWorkers != null)
       result.ioUringSockstatWorkers = ioUringSockstatWorkers;
+    if (reportOwnListenerSockets != null)
+      result.reportOwnListenerSockets = reportOwnListenerSockets;
     if (reconcileFrequency != null)
       result.reconcileFrequency = reconcileFrequency;
     if (reconcileBeforePoll != null)
@@ -2121,6 +2124,7 @@ class XtcpConfig extends $pb.GeneratedMessage {
         fieldType: $pb.PbFieldType.OU3)
     ..aI(29, _omitFieldNames ? '' : 'ioUringSockstatWorkers',
         fieldType: $pb.PbFieldType.OU3)
+    ..aOB(30, _omitFieldNames ? '' : 'reportOwnListenerSockets')
     ..aOM<$1.Duration>(40, _omitFieldNames ? '' : 'reconcileFrequency',
         subBuilder: $1.Duration.$_createMessage)
     ..aOB(41, _omitFieldNames ? '' : 'reconcileBeforePoll')
@@ -2517,6 +2521,28 @@ class XtcpConfig extends $pb.GeneratedMessage {
   @$pb.TagNumber(29)
   void clearIoUringSockstatWorkers() => $_clearField(29);
 
+  /// Report sockets on xtcp2's own TCP listener ports (self-observation).
+  /// Default false: a record whose local OR remote port is one of the ports
+  /// this daemon's own TCP listeners bound is dropped at decode — before
+  /// attribute deserialization and enrichment — and counted in
+  /// xtcp_counts{function="Deserialize", variable="ownListenerDrop"}.
+  /// The listener's own conns are the cheapest record amplifier on the API
+  /// path: an unprivileged co-tenant's ~4K idle connections to a published
+  /// listener multiplied record volume ~149x (issue #342), because every
+  /// attack socket is itself telemetry — both sides of each conn, in every
+  /// tracked namespace. The price: a co-tenant connection to an unrelated
+  /// service on the same port number is dropped too. Unix listeners produce
+  /// no inet_diag records and never apply. The port set is what this daemon
+  /// bound at startup; change the toggle with a restart (gRPC Set is one).
+  @$pb.TagNumber(30)
+  $core.bool get reportOwnListenerSockets => $_getBF(20);
+  @$pb.TagNumber(30)
+  set reportOwnListenerSockets($core.bool value) => $_setBool(20, value);
+  @$pb.TagNumber(30)
+  $core.bool hasReportOwnListenerSockets() => $_has(20);
+  @$pb.TagNumber(30)
+  void clearReportOwnListenerSockets() => $_clearField(30);
+
   /// Period of the background namespace-reconcile ticker (Method B /proc scan
   /// that converges the tracked namespace set). With reconcile_before_poll the
   /// Poller reconciles every cycle and is the real discovery mechanism, so this
@@ -2526,15 +2552,15 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// matters when the poller is idle or disabled. 0 disables the background
   /// ticker entirely (the startup reconcile still runs once).
   @$pb.TagNumber(40)
-  $1.Duration get reconcileFrequency => $_getN(20);
+  $1.Duration get reconcileFrequency => $_getN(21);
   @$pb.TagNumber(40)
   set reconcileFrequency($1.Duration value) => $_setField(40, value);
   @$pb.TagNumber(40)
-  $core.bool hasReconcileFrequency() => $_has(20);
+  $core.bool hasReconcileFrequency() => $_has(21);
   @$pb.TagNumber(40)
   void clearReconcileFrequency() => $_clearField(40);
   @$pb.TagNumber(40)
-  $1.Duration ensureReconcileFrequency() => $_ensure(20);
+  $1.Duration ensureReconcileFrequency() => $_ensure(21);
 
   /// Run a namespace reconcile immediately before each poll cycle, so a
   /// namespace that appeared since the last cycle is entered and gets a socket
@@ -2542,11 +2568,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// discovery cadence to poll cadence; the /proc scan is zero-allocation and
   /// mutex-serialized with the background reconciler. Default true.
   @$pb.TagNumber(41)
-  $core.bool get reconcileBeforePoll => $_getBF(21);
+  $core.bool get reconcileBeforePoll => $_getBF(22);
   @$pb.TagNumber(41)
-  set reconcileBeforePoll($core.bool value) => $_setBool(21, value);
+  set reconcileBeforePoll($core.bool value) => $_setBool(22, value);
   @$pb.TagNumber(41)
-  $core.bool hasReconcileBeforePoll() => $_has(21);
+  $core.bool hasReconcileBeforePoll() => $_has(22);
   @$pb.TagNumber(41)
   void clearReconcileBeforePoll() => $_clearField(41);
 
@@ -2557,11 +2583,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// order xtcp2 first saw them. Startup-only.
   /// 0 = unlimited. Daemon default 4096.
   @$pb.TagNumber(42)
-  $core.int get maxNetns => $_getIZ(22);
+  $core.int get maxNetns => $_getIZ(23);
   @$pb.TagNumber(42)
-  set maxNetns($core.int value) => $_setUnsignedInt32(22, value);
+  set maxNetns($core.int value) => $_setUnsignedInt32(23, value);
   @$pb.TagNumber(42)
-  $core.bool hasMaxNetns() => $_has(22);
+  $core.bool hasMaxNetns() => $_has(23);
   @$pb.TagNumber(42)
   void clearMaxNetns() => $_clearField(42);
 
@@ -2573,15 +2599,15 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// 4 x max_netns distinct namespaces (reason="scan_cap").
   /// Startup-only. 0 = no limit. Daemon default 1s.
   @$pb.TagNumber(43)
-  $1.Duration get reconcileTimeout => $_getN(23);
+  $1.Duration get reconcileTimeout => $_getN(24);
   @$pb.TagNumber(43)
   set reconcileTimeout($1.Duration value) => $_setField(43, value);
   @$pb.TagNumber(43)
-  $core.bool hasReconcileTimeout() => $_has(23);
+  $core.bool hasReconcileTimeout() => $_has(24);
   @$pb.TagNumber(43)
   void clearReconcileTimeout() => $_clearField(43);
   @$pb.TagNumber(43)
-  $1.Duration ensureReconcileTimeout() => $_ensure(23);
+  $1.Duration ensureReconcileTimeout() => $_ensure(24);
 
   /// Cap on the namespaces one owner (the outermost container id in the
   /// namespace's cgroup) may have tracked. Bind-mounted namespaces with no
@@ -2589,11 +2615,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// are counted in xtcp_netns_dropped_total{reason="owner_quota"}.
   /// Startup-only. 0 = no limit. Daemon default 64.
   @$pb.TagNumber(44)
-  $core.int get maxNetnsPerOwner => $_getIZ(24);
+  $core.int get maxNetnsPerOwner => $_getIZ(25);
   @$pb.TagNumber(44)
-  set maxNetnsPerOwner($core.int value) => $_setUnsignedInt32(24, value);
+  set maxNetnsPerOwner($core.int value) => $_setUnsignedInt32(25, value);
   @$pb.TagNumber(44)
-  $core.bool hasMaxNetnsPerOwner() => $_has(24);
+  $core.bool hasMaxNetnsPerOwner() => $_has(25);
   @$pb.TagNumber(44)
   void clearMaxNetnsPerOwner() => $_clearField(44);
 
@@ -2602,12 +2628,12 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// rest wait their turn (reason="add_rate"). Startup-only.
   /// 0 = no limit. Daemon default 256.
   @$pb.TagNumber(45)
-  $core.int get maxNetnsAddsPerReconcile => $_getIZ(25);
+  $core.int get maxNetnsAddsPerReconcile => $_getIZ(26);
   @$pb.TagNumber(45)
   set maxNetnsAddsPerReconcile($core.int value) =>
-      $_setUnsignedInt32(25, value);
+      $_setUnsignedInt32(26, value);
   @$pb.TagNumber(45)
-  $core.bool hasMaxNetnsAddsPerReconcile() => $_has(25);
+  $core.bool hasMaxNetnsAddsPerReconcile() => $_has(26);
   @$pb.TagNumber(45)
   void clearMaxNetnsAddsPerReconcile() => $_clearField(45);
 
@@ -2615,21 +2641,21 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// xtcp will capture this many Netlink response packets when it starts
   /// This is PER netlinker
   @$pb.TagNumber(50)
-  $core.int get writeFiles => $_getIZ(26);
+  $core.int get writeFiles => $_getIZ(27);
   @$pb.TagNumber(50)
-  set writeFiles($core.int value) => $_setUnsignedInt32(26, value);
+  set writeFiles($core.int value) => $_setUnsignedInt32(27, value);
   @$pb.TagNumber(50)
-  $core.bool hasWriteFiles() => $_has(26);
+  $core.bool hasWriteFiles() => $_has(27);
   @$pb.TagNumber(50)
   void clearWriteFiles() => $_clearField(50);
 
   /// Write files path
   @$pb.TagNumber(51)
-  $core.String get capturePath => $_getSZ(27);
+  $core.String get capturePath => $_getSZ(28);
   @$pb.TagNumber(51)
-  set capturePath($core.String value) => $_setString(27, value);
+  set capturePath($core.String value) => $_setString(28, value);
   @$pb.TagNumber(51)
-  $core.bool hasCapturePath() => $_has(27);
+  $core.bool hasCapturePath() => $_has(28);
   @$pb.TagNumber(51)
   void clearCapturePath() => $_clearField(51);
 
@@ -2637,21 +2663,21 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// xtcp will capture this many examples of the marshalled data
   /// This is PER poller
   @$pb.TagNumber(52)
-  $core.int get destWriteFiles => $_getIZ(28);
+  $core.int get destWriteFiles => $_getIZ(29);
   @$pb.TagNumber(52)
-  set destWriteFiles($core.int value) => $_setUnsignedInt32(28, value);
+  set destWriteFiles($core.int value) => $_setUnsignedInt32(29, value);
   @$pb.TagNumber(52)
-  $core.bool hasDestWriteFiles() => $_has(28);
+  $core.bool hasDestWriteFiles() => $_has(29);
   @$pb.TagNumber(52)
   void clearDestWriteFiles() => $_clearField(52);
 
   /// DebugLevel
   @$pb.TagNumber(53)
-  $core.int get debugLevel => $_getIZ(29);
+  $core.int get debugLevel => $_getIZ(30);
   @$pb.TagNumber(53)
-  set debugLevel($core.int value) => $_setUnsignedInt32(29, value);
+  set debugLevel($core.int value) => $_setUnsignedInt32(30, value);
   @$pb.TagNumber(53)
-  $core.bool hasDebugLevel() => $_has(29);
+  $core.bool hasDebugLevel() => $_has(30);
   @$pb.TagNumber(53)
   void clearDebugLevel() => $_clearField(53);
 
@@ -2661,11 +2687,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// decode itself. The per-packet and per-dump series are always on.
   /// Takes effect when the netlinkers start (a restart after a Set).
   @$pb.TagNumber(54)
-  $core.bool get debugPrometheus => $_getBF(30);
+  $core.bool get debugPrometheus => $_getBF(31);
   @$pb.TagNumber(54)
-  set debugPrometheus($core.bool value) => $_setBool(30, value);
+  set debugPrometheus($core.bool value) => $_setBool(31, value);
   @$pb.TagNumber(54)
-  $core.bool hasDebugPrometheus() => $_has(30);
+  $core.bool hasDebugPrometheus() => $_has(31);
   @$pb.TagNumber(54)
   void clearDebugPrometheus() => $_clearField(54);
 
@@ -2678,21 +2704,21 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// and S3 endpoints the INSERT query + FORMAT + format_schema + auth query
   /// params routinely run ~150+ chars, which the old 128 cap rejected.
   @$pb.TagNumber(60)
-  $core.String get dest => $_getSZ(31);
+  $core.String get dest => $_getSZ(32);
   @$pb.TagNumber(60)
-  set dest($core.String value) => $_setString(31, value);
+  set dest($core.String value) => $_setString(32, value);
   @$pb.TagNumber(60)
-  $core.bool hasDest() => $_has(31);
+  $core.bool hasDest() => $_has(32);
   @$pb.TagNumber(60)
   void clearDest() => $_clearField(60);
 
   /// Marshalling of the exported data (protobufList,json,prototext)
   @$pb.TagNumber(61)
-  $core.String get marshalTo => $_getSZ(32);
+  $core.String get marshalTo => $_getSZ(33);
   @$pb.TagNumber(61)
-  set marshalTo($core.String value) => $_setString(32, value);
+  set marshalTo($core.String value) => $_setString(33, value);
   @$pb.TagNumber(61)
-  $core.bool hasMarshalTo() => $_has(32);
+  $core.bool hasMarshalTo() => $_has(33);
   @$pb.TagNumber(61)
   void clearMarshalTo() => $_clearField(61);
 
@@ -2701,22 +2727,22 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// "hostname,inetDiagMsgSocketSourcePort,inetDiagMsgState,tcpInfoRtt").
   /// Empty = all fields. Ignored by non-tabular marshallers.
   @$pb.TagNumber(62)
-  $core.String get csvColumns => $_getSZ(33);
+  $core.String get csvColumns => $_getSZ(34);
   @$pb.TagNumber(62)
-  set csvColumns($core.String value) => $_setString(33, value);
+  set csvColumns($core.String value) => $_setString(34, value);
   @$pb.TagNumber(62)
-  $core.bool hasCsvColumns() => $_has(33);
+  $core.bool hasCsvColumns() => $_has(34);
   @$pb.TagNumber(62)
   void clearCsvColumns() => $_clearField(62);
 
   /// XtcpProtoFile — path of the xtcp_flat_record.proto the daemon reads at
   /// startup and POSTs to the Kafka schema registry (kafka_schema_url).
   @$pb.TagNumber(63)
-  $core.String get xtcpProtoFile => $_getSZ(34);
+  $core.String get xtcpProtoFile => $_getSZ(35);
   @$pb.TagNumber(63)
-  set xtcpProtoFile($core.String value) => $_setString(34, value);
+  set xtcpProtoFile($core.String value) => $_setString(35, value);
   @$pb.TagNumber(63)
-  $core.bool hasXtcpProtoFile() => $_has(34);
+  $core.bool hasXtcpProtoFile() => $_has(35);
   @$pb.TagNumber(63)
   void clearXtcpProtoFile() => $_clearField(63);
 
@@ -2735,12 +2761,12 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// (#340 — no deployment can mean a bigger safety net; the same rule
   /// bounds SetEnvelopeFlushRequest so both admin paths agree).
   @$pb.TagNumber(64)
-  $core.int get envelopeFlushThresholdBytes => $_getIZ(35);
+  $core.int get envelopeFlushThresholdBytes => $_getIZ(36);
   @$pb.TagNumber(64)
   set envelopeFlushThresholdBytes($core.int value) =>
-      $_setUnsignedInt32(35, value);
+      $_setUnsignedInt32(36, value);
   @$pb.TagNumber(64)
-  $core.bool hasEnvelopeFlushThresholdBytes() => $_has(35);
+  $core.bool hasEnvelopeFlushThresholdBytes() => $_has(36);
   @$pb.TagNumber(64)
   void clearEnvelopeFlushThresholdBytes() => $_clearField(64);
 
@@ -2757,32 +2783,32 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// at 1,000,000 rows (#340; the same rule bounds
   /// SetEnvelopeFlushRequest so both admin paths agree).
   @$pb.TagNumber(65)
-  $core.int get envelopeFlushThresholdRows => $_getIZ(36);
+  $core.int get envelopeFlushThresholdRows => $_getIZ(37);
   @$pb.TagNumber(65)
   set envelopeFlushThresholdRows($core.int value) =>
-      $_setUnsignedInt32(36, value);
+      $_setUnsignedInt32(37, value);
   @$pb.TagNumber(65)
-  $core.bool hasEnvelopeFlushThresholdRows() => $_has(36);
+  $core.bool hasEnvelopeFlushThresholdRows() => $_has(37);
   @$pb.TagNumber(65)
   void clearEnvelopeFlushThresholdRows() => $_clearField(65);
 
   /// Kafka or NSQ topic
   @$pb.TagNumber(80)
-  $core.String get topic => $_getSZ(37);
+  $core.String get topic => $_getSZ(38);
   @$pb.TagNumber(80)
-  set topic($core.String value) => $_setString(37, value);
+  set topic($core.String value) => $_setString(38, value);
   @$pb.TagNumber(80)
-  $core.bool hasTopic() => $_has(37);
+  $core.bool hasTopic() => $_has(38);
   @$pb.TagNumber(80)
   void clearTopic() => $_clearField(80);
 
   /// Kafka schema registry url
   @$pb.TagNumber(81)
-  $core.String get kafkaSchemaUrl => $_getSZ(38);
+  $core.String get kafkaSchemaUrl => $_getSZ(39);
   @$pb.TagNumber(81)
-  set kafkaSchemaUrl($core.String value) => $_setString(38, value);
+  set kafkaSchemaUrl($core.String value) => $_setString(39, value);
   @$pb.TagNumber(81)
-  $core.bool hasKafkaSchemaUrl() => $_has(38);
+  $core.bool hasKafkaSchemaUrl() => $_has(39);
   @$pb.TagNumber(81)
   void clearKafkaSchemaUrl() => $_clearField(81);
 
@@ -2790,15 +2816,15 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// Recommend a small timeout, like 1-2 seconds
   /// kgo seems to have a bug, because the timeout is always expired
   @$pb.TagNumber(82)
-  $1.Duration get kafkaProduceTimeout => $_getN(39);
+  $1.Duration get kafkaProduceTimeout => $_getN(40);
   @$pb.TagNumber(82)
   set kafkaProduceTimeout($1.Duration value) => $_setField(82, value);
   @$pb.TagNumber(82)
-  $core.bool hasKafkaProduceTimeout() => $_has(39);
+  $core.bool hasKafkaProduceTimeout() => $_has(40);
   @$pb.TagNumber(82)
   void clearKafkaProduceTimeout() => $_clearField(82);
   @$pb.TagNumber(82)
-  $1.Duration ensureKafkaProduceTimeout() => $_ensure(39);
+  $1.Duration ensureKafkaProduceTimeout() => $_ensure(40);
 
   /// Kafka producer-batch compression codec. franz-go picks one codec
   /// from the supplied preference list that the broker advertises.
@@ -2819,11 +2845,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// Pick "lz4" if xtcp2 is CPU-bound on the producer side; pick
   /// "zstd" (the default) if Kafka throughput / disk usage matters more.
   @$pb.TagNumber(83)
-  $core.String get kafkaCompression => $_getSZ(40);
+  $core.String get kafkaCompression => $_getSZ(41);
   @$pb.TagNumber(83)
-  set kafkaCompression($core.String value) => $_setString(40, value);
+  set kafkaCompression($core.String value) => $_setString(41, value);
   @$pb.TagNumber(83)
-  $core.bool hasKafkaCompression() => $_has(40);
+  $core.bool hasKafkaCompression() => $_has(41);
   @$pb.TagNumber(83)
   void clearKafkaCompression() => $_clearField(83);
 
@@ -2831,33 +2857,33 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// "https://s3.amazonaws.com" (AWS). May be empty if -dest carries
   /// it via the s3parquet:<endpoint> form.
   @$pb.TagNumber(100)
-  $core.String get s3Endpoint => $_getSZ(41);
+  $core.String get s3Endpoint => $_getSZ(42);
   @$pb.TagNumber(100)
-  set s3Endpoint($core.String value) => $_setString(41, value);
+  set s3Endpoint($core.String value) => $_setString(42, value);
   @$pb.TagNumber(100)
-  $core.bool hasS3Endpoint() => $_has(41);
+  $core.bool hasS3Endpoint() => $_has(42);
   @$pb.TagNumber(100)
   void clearS3Endpoint() => $_clearField(100);
 
   /// S3 region. Required by some S3 implementations even when talking
   /// to a single-region MinIO. Default "us-east-1" when blank.
   @$pb.TagNumber(101)
-  $core.String get s3Region => $_getSZ(42);
+  $core.String get s3Region => $_getSZ(43);
   @$pb.TagNumber(101)
-  set s3Region($core.String value) => $_setString(42, value);
+  set s3Region($core.String value) => $_setString(43, value);
   @$pb.TagNumber(101)
-  $core.bool hasS3Region() => $_has(42);
+  $core.bool hasS3Region() => $_has(43);
   @$pb.TagNumber(101)
   void clearS3Region() => $_clearField(101);
 
   /// Required when -dest s3parquet. Bucket must already exist on the
   /// endpoint; the daemon does not auto-create.
   @$pb.TagNumber(102)
-  $core.String get s3Bucket => $_getSZ(43);
+  $core.String get s3Bucket => $_getSZ(44);
   @$pb.TagNumber(102)
-  set s3Bucket($core.String value) => $_setString(43, value);
+  set s3Bucket($core.String value) => $_setString(44, value);
   @$pb.TagNumber(102)
-  $core.bool hasS3Bucket() => $_has(43);
+  $core.bool hasS3Bucket() => $_has(44);
   @$pb.TagNumber(102)
   void clearS3Bucket() => $_clearField(102);
 
@@ -2865,33 +2891,33 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// partition segments (host=…/date=…/hour=…/<file>.parquet). Empty
   /// = files land at the bucket root level.
   @$pb.TagNumber(103)
-  $core.String get s3Prefix => $_getSZ(44);
+  $core.String get s3Prefix => $_getSZ(45);
   @$pb.TagNumber(103)
-  set s3Prefix($core.String value) => $_setString(44, value);
+  set s3Prefix($core.String value) => $_setString(45, value);
   @$pb.TagNumber(103)
-  $core.bool hasS3Prefix() => $_has(44);
+  $core.bool hasS3Prefix() => $_has(45);
   @$pb.TagNumber(103)
   void clearS3Prefix() => $_clearField(103);
 
   /// Required when -dest s3parquet. Picked up from AWS_ACCESS_KEY_ID
   /// env if blank.
   @$pb.TagNumber(104)
-  $core.String get s3AccessKey => $_getSZ(45);
+  $core.String get s3AccessKey => $_getSZ(46);
   @$pb.TagNumber(104)
-  set s3AccessKey($core.String value) => $_setString(45, value);
+  set s3AccessKey($core.String value) => $_setString(46, value);
   @$pb.TagNumber(104)
-  $core.bool hasS3AccessKey() => $_has(45);
+  $core.bool hasS3AccessKey() => $_has(46);
   @$pb.TagNumber(104)
   void clearS3AccessKey() => $_clearField(104);
 
   /// Required when -dest s3parquet. Picked up from AWS_SECRET_ACCESS_KEY
   /// env if blank. Never logged.
   @$pb.TagNumber(105)
-  $core.String get s3SecretKey => $_getSZ(46);
+  $core.String get s3SecretKey => $_getSZ(47);
   @$pb.TagNumber(105)
-  set s3SecretKey($core.String value) => $_setString(46, value);
+  set s3SecretKey($core.String value) => $_setString(47, value);
   @$pb.TagNumber(105)
-  $core.bool hasS3SecretKey() => $_has(46);
+  $core.bool hasS3SecretKey() => $_has(47);
   @$pb.TagNumber(105)
   void clearS3SecretKey() => $_clearField(105);
 
@@ -2902,11 +2928,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// daemon can start without list permission. Default false keeps the
   /// fail-fast probe for normal deployments.
   @$pb.TagNumber(106)
-  $core.bool get s3SkipBucketProbe => $_getBF(47);
+  $core.bool get s3SkipBucketProbe => $_getBF(48);
   @$pb.TagNumber(106)
-  set s3SkipBucketProbe($core.bool value) => $_setBool(47, value);
+  set s3SkipBucketProbe($core.bool value) => $_setBool(48, value);
   @$pb.TagNumber(106)
-  $core.bool hasS3SkipBucketProbe() => $_has(47);
+  $core.bool hasS3SkipBucketProbe() => $_has(48);
   @$pb.TagNumber(106)
   void clearS3SkipBucketProbe() => $_clearField(106);
 
@@ -2915,11 +2941,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// refuses http:// unless this is set; a bare host:port and https:// both
   /// use TLS. For local test fixtures only. Sets the xtcp2_s3_insecure gauge.
   @$pb.TagNumber(107)
-  $core.bool get s3AllowInsecure => $_getBF(48);
+  $core.bool get s3AllowInsecure => $_getBF(49);
   @$pb.TagNumber(107)
-  set s3AllowInsecure($core.bool value) => $_setBool(48, value);
+  set s3AllowInsecure($core.bool value) => $_setBool(49, value);
   @$pb.TagNumber(107)
-  $core.bool hasS3AllowInsecure() => $_has(48);
+  $core.bool hasS3AllowInsecure() => $_has(49);
   @$pb.TagNumber(107)
   void clearS3AllowInsecure() => $_clearField(107);
 
@@ -2927,11 +2953,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// to the system roots. For a private CA in front of an S3-compatible
   /// store. Empty = system roots only.
   @$pb.TagNumber(108)
-  $core.String get s3CaFile => $_getSZ(49);
+  $core.String get s3CaFile => $_getSZ(50);
   @$pb.TagNumber(108)
-  set s3CaFile($core.String value) => $_setString(49, value);
+  set s3CaFile($core.String value) => $_setString(50, value);
   @$pb.TagNumber(108)
-  $core.bool hasS3CaFile() => $_has(49);
+  $core.bool hasS3CaFile() => $_has(50);
   @$pb.TagNumber(108)
   void clearS3CaFile() => $_clearField(108);
 
@@ -2942,12 +2968,12 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// smaller per-file query latency) or up for fewer larger files
   /// (better compression ratio, more memory).
   @$pb.TagNumber(110)
-  $core.int get s3ParquetFlushThresholdBytes => $_getIZ(50);
+  $core.int get s3ParquetFlushThresholdBytes => $_getIZ(51);
   @$pb.TagNumber(110)
   set s3ParquetFlushThresholdBytes($core.int value) =>
-      $_setUnsignedInt32(50, value);
+      $_setUnsignedInt32(51, value);
   @$pb.TagNumber(110)
-  $core.bool hasS3ParquetFlushThresholdBytes() => $_has(50);
+  $core.bool hasS3ParquetFlushThresholdBytes() => $_has(51);
   @$pb.TagNumber(110)
   void clearS3ParquetFlushThresholdBytes() => $_clearField(110);
 
@@ -2955,25 +2981,25 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// after this long even if it hasn't reached the byte cap, bounding upload
   /// latency for low-volume hosts. 0 = derive as max(poll_frequency, 30m).
   @$pb.TagNumber(111)
-  $1.Duration get s3FlushInterval => $_getN(51);
+  $1.Duration get s3FlushInterval => $_getN(52);
   @$pb.TagNumber(111)
   set s3FlushInterval($1.Duration value) => $_setField(111, value);
   @$pb.TagNumber(111)
-  $core.bool hasS3FlushInterval() => $_has(51);
+  $core.bool hasS3FlushInterval() => $_has(52);
   @$pb.TagNumber(111)
   void clearS3FlushInterval() => $_clearField(111);
   @$pb.TagNumber(111)
-  $1.Duration ensureS3FlushInterval() => $_ensure(51);
+  $1.Duration ensureS3FlushInterval() => $_ensure(52);
 
   /// Maximum jitter as a percent of s3_flush_interval, applied to the first
   /// timed flush and each interval so the fleet doesn't ceiling-flush in
   /// lockstep. 0 disables. Default 20.
   @$pb.TagNumber(112)
-  $core.int get s3FlushJitterPct => $_getIZ(52);
+  $core.int get s3FlushJitterPct => $_getIZ(53);
   @$pb.TagNumber(112)
-  set s3FlushJitterPct($core.int value) => $_setUnsignedInt32(52, value);
+  set s3FlushJitterPct($core.int value) => $_setUnsignedInt32(53, value);
   @$pb.TagNumber(112)
-  $core.bool hasS3FlushJitterPct() => $_has(52);
+  $core.bool hasS3FlushJitterPct() => $_has(53);
   @$pb.TagNumber(112)
   void clearS3FlushJitterPct() => $_clearField(112);
 
@@ -2982,23 +3008,23 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// size-cap upload path even under uniform load. Downward-only, so an
   /// object never exceeds the in-memory byte bound. 0 disables. Default 20.
   @$pb.TagNumber(113)
-  $core.int get s3FlushThresholdJitterPct => $_getIZ(53);
+  $core.int get s3FlushThresholdJitterPct => $_getIZ(54);
   @$pb.TagNumber(113)
   set s3FlushThresholdJitterPct($core.int value) =>
-      $_setUnsignedInt32(53, value);
+      $_setUnsignedInt32(54, value);
   @$pb.TagNumber(113)
-  $core.bool hasS3FlushThresholdJitterPct() => $_has(53);
+  $core.bool hasS3FlushThresholdJitterPct() => $_has(54);
   @$pb.TagNumber(113)
   void clearS3FlushThresholdJitterPct() => $_clearField(113);
 
   /// Maximum S3 upload attempts (original + retries) before dropping the
   /// object. Retries use full-jitter exponential backoff. Default 10.
   @$pb.TagNumber(114)
-  $core.int get s3UploadMaxAttempts => $_getIZ(54);
+  $core.int get s3UploadMaxAttempts => $_getIZ(55);
   @$pb.TagNumber(114)
-  set s3UploadMaxAttempts($core.int value) => $_setUnsignedInt32(54, value);
+  set s3UploadMaxAttempts($core.int value) => $_setUnsignedInt32(55, value);
   @$pb.TagNumber(114)
-  $core.bool hasS3UploadMaxAttempts() => $_has(54);
+  $core.bool hasS3UploadMaxAttempts() => $_has(55);
   @$pb.TagNumber(114)
   void clearS3UploadMaxAttempts() => $_clearField(114);
 
@@ -3006,25 +3032,25 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// [0, window], window grows exponentially up to this cap). 0 = derive as
   /// clamp(poll_frequency/10, 1s, 1h).
   @$pb.TagNumber(115)
-  $1.Duration get s3UploadBackoffCap => $_getN(55);
+  $1.Duration get s3UploadBackoffCap => $_getN(56);
   @$pb.TagNumber(115)
   set s3UploadBackoffCap($1.Duration value) => $_setField(115, value);
   @$pb.TagNumber(115)
-  $core.bool hasS3UploadBackoffCap() => $_has(55);
+  $core.bool hasS3UploadBackoffCap() => $_has(56);
   @$pb.TagNumber(115)
   void clearS3UploadBackoffCap() => $_clearField(115);
   @$pb.TagNumber(115)
-  $1.Duration ensureS3UploadBackoffCap() => $_ensure(55);
+  $1.Duration ensureS3UploadBackoffCap() => $_ensure(56);
 
   /// Envelopes queued between the poller and the S3 worker. Past this depth
   /// the oldest is dropped (xtcp_s3_dropped_total{reason="queue_depth"}), so
   /// an S3 outage never blocks polling. 0 = 16.
   @$pb.TagNumber(116)
-  $core.int get s3QueueDepth => $_getIZ(56);
+  $core.int get s3QueueDepth => $_getIZ(57);
   @$pb.TagNumber(116)
-  set s3QueueDepth($core.int value) => $_setUnsignedInt32(56, value);
+  set s3QueueDepth($core.int value) => $_setUnsignedInt32(57, value);
   @$pb.TagNumber(116)
-  $core.bool hasS3QueueDepth() => $_has(56);
+  $core.bool hasS3QueueDepth() => $_has(57);
   @$pb.TagNumber(116)
   void clearS3QueueDepth() => $_clearField(116);
 
@@ -3032,11 +3058,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// envelope is dropped (reason="buffered_bytes"); the newest is always
   /// kept. 0 = no byte bound (the depth bound alone). Flag default 64 MiB.
   @$pb.TagNumber(117)
-  $fixnum.Int64 get s3MaxBufferedBytes => $_getI64(57);
+  $fixnum.Int64 get s3MaxBufferedBytes => $_getI64(58);
   @$pb.TagNumber(117)
-  set s3MaxBufferedBytes($fixnum.Int64 value) => $_setInt64(57, value);
+  set s3MaxBufferedBytes($fixnum.Int64 value) => $_setInt64(58, value);
   @$pb.TagNumber(117)
-  $core.bool hasS3MaxBufferedBytes() => $_has(57);
+  $core.bool hasS3MaxBufferedBytes() => $_has(58);
   @$pb.TagNumber(117)
   void clearS3MaxBufferedBytes() => $_clearField(117);
 
@@ -3047,22 +3073,22 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// failure, so it keeps draining the queue during an outage. One daemon
   /// per directory.
   @$pb.TagNumber(118)
-  $core.String get s3SpillDir => $_getSZ(58);
+  $core.String get s3SpillDir => $_getSZ(59);
   @$pb.TagNumber(118)
-  set s3SpillDir($core.String value) => $_setString(58, value);
+  set s3SpillDir($core.String value) => $_setString(59, value);
   @$pb.TagNumber(118)
-  $core.bool hasS3SpillDir() => $_has(58);
+  $core.bool hasS3SpillDir() => $_has(59);
   @$pb.TagNumber(118)
   void clearS3SpillDir() => $_clearField(118);
 
   /// Bytes the spill directory may hold. Past this the oldest spilled
   /// object is deleted (xtcp_s3_spill_total{result="evicted"}). 0 = 1 GiB.
   @$pb.TagNumber(119)
-  $fixnum.Int64 get s3SpillMaxBytes => $_getI64(59);
+  $fixnum.Int64 get s3SpillMaxBytes => $_getI64(60);
   @$pb.TagNumber(119)
-  set s3SpillMaxBytes($fixnum.Int64 value) => $_setInt64(59, value);
+  set s3SpillMaxBytes($fixnum.Int64 value) => $_setInt64(60, value);
   @$pb.TagNumber(119)
-  $core.bool hasS3SpillMaxBytes() => $_has(59);
+  $core.bool hasS3SpillMaxBytes() => $_has(60);
   @$pb.TagNumber(119)
   void clearS3SpillMaxBytes() => $_clearField(119);
 
@@ -3070,25 +3096,25 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// route to the timeout instead of the TCP retransmit window (~15.4 min at
   /// the prod-default tcp_retries2=15). 0 = 30s.
   @$pb.TagNumber(120)
-  $1.Duration get tcpWriteTimeout => $_getN(60);
+  $1.Duration get tcpWriteTimeout => $_getN(61);
   @$pb.TagNumber(120)
   set tcpWriteTimeout($1.Duration value) => $_setField(120, value);
   @$pb.TagNumber(120)
-  $core.bool hasTcpWriteTimeout() => $_has(60);
+  $core.bool hasTcpWriteTimeout() => $_has(61);
   @$pb.TagNumber(120)
   void clearTcpWriteTimeout() => $_clearField(120);
   @$pb.TagNumber(120)
-  $1.Duration ensureTcpWriteTimeout() => $_ensure(60);
+  $1.Duration ensureTcpWriteTimeout() => $_ensure(61);
 
   /// Envelopes queued between the poller and the tcp worker. Past this depth
   /// the oldest is dropped (xtcp_tcp_dropped_total{reason="queue_depth"}), so
   /// a wedged sink never blocks polling. 0 = 16.
   @$pb.TagNumber(121)
-  $core.int get tcpQueueDepth => $_getIZ(61);
+  $core.int get tcpQueueDepth => $_getIZ(62);
   @$pb.TagNumber(121)
-  set tcpQueueDepth($core.int value) => $_setUnsignedInt32(61, value);
+  set tcpQueueDepth($core.int value) => $_setUnsignedInt32(62, value);
   @$pb.TagNumber(121)
-  $core.bool hasTcpQueueDepth() => $_has(61);
+  $core.bool hasTcpQueueDepth() => $_has(62);
   @$pb.TagNumber(121)
   void clearTcpQueueDepth() => $_clearField(121);
 
@@ -3096,11 +3122,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// envelope is dropped (reason="buffered_bytes"); the newest is always
   /// kept. 0 = no byte bound (the depth bound alone).
   @$pb.TagNumber(122)
-  $fixnum.Int64 get tcpMaxBufferedBytes => $_getI64(62);
+  $fixnum.Int64 get tcpMaxBufferedBytes => $_getI64(63);
   @$pb.TagNumber(122)
-  set tcpMaxBufferedBytes($fixnum.Int64 value) => $_setInt64(62, value);
+  set tcpMaxBufferedBytes($fixnum.Int64 value) => $_setInt64(63, value);
   @$pb.TagNumber(122)
-  $core.bool hasTcpMaxBufferedBytes() => $_has(62);
+  $core.bool hasTcpMaxBufferedBytes() => $_has(63);
   @$pb.TagNumber(122)
   void clearTcpMaxBufferedBytes() => $_clearField(122);
 
@@ -3110,11 +3136,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// flag or XTCP_HOSTNAME env (NOT HOSTNAME, which Docker sets to the
   /// container id).
   @$pb.TagNumber(130)
-  $core.String get hostname => $_getSZ(63);
+  $core.String get hostname => $_getSZ(64);
   @$pb.TagNumber(130)
-  set hostname($core.String value) => $_setString(63, value);
+  set hostname($core.String value) => $_setString(64, value);
   @$pb.TagNumber(130)
-  $core.bool hasHostname() => $_has(63);
+  $core.bool hasHostname() => $_has(64);
   @$pb.TagNumber(130)
   void clearHostname() => $_clearField(130);
 
@@ -3122,31 +3148,31 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// region, site, …). Generic; stamped on every record's `location` field.
   /// Set via -location flag or LOCATION env.
   @$pb.TagNumber(131)
-  $core.String get location => $_getSZ(64);
+  $core.String get location => $_getSZ(65);
   @$pb.TagNumber(131)
-  set location($core.String value) => $_setString(64, value);
+  set location($core.String value) => $_setString(65, value);
   @$pb.TagNumber(131)
-  $core.bool hasLocation() => $_has(64);
+  $core.bool hasLocation() => $_has(65);
   @$pb.TagNumber(131)
   void clearLocation() => $_clearField(131);
 
   /// Label applied to the protobuf
   @$pb.TagNumber(132)
-  $core.String get label => $_getSZ(65);
+  $core.String get label => $_getSZ(66);
   @$pb.TagNumber(132)
-  set label($core.String value) => $_setString(65, value);
+  set label($core.String value) => $_setString(66, value);
   @$pb.TagNumber(132)
-  $core.bool hasLabel() => $_has(65);
+  $core.bool hasLabel() => $_has(66);
   @$pb.TagNumber(132)
   void clearLabel() => $_clearField(132);
 
   /// Tag applied to the protobuf
   @$pb.TagNumber(133)
-  $core.String get tag => $_getSZ(66);
+  $core.String get tag => $_getSZ(67);
   @$pb.TagNumber(133)
-  set tag($core.String value) => $_setString(66, value);
+  set tag($core.String value) => $_setString(67, value);
   @$pb.TagNumber(133)
-  $core.bool hasTag() => $_has(66);
+  $core.bool hasTag() => $_has(67);
   @$pb.TagNumber(133)
   void clearTag() => $_clearField(133);
 
@@ -3155,11 +3181,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// vars, not a user flag; informational only (debugging which binary produced a
   /// row). See XtcpFlatRecord.daemon_version.
   @$pb.TagNumber(134)
-  $core.String get daemonVersion => $_getSZ(67);
+  $core.String get daemonVersion => $_getSZ(68);
   @$pb.TagNumber(134)
-  set daemonVersion($core.String value) => $_setString(67, value);
+  set daemonVersion($core.String value) => $_setString(68, value);
   @$pb.TagNumber(134)
-  $core.bool hasDaemonVersion() => $_has(67);
+  $core.bool hasDaemonVersion() => $_has(68);
   @$pb.TagNumber(134)
   void clearDaemonVersion() => $_clearField(134);
 
@@ -3169,22 +3195,22 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// analogue of the host nftables TTL clamp. Set via -ipv4Ttl / IPV4_TTL.
   /// (cf. prometheus/exporter-toolkit#396.)
   @$pb.TagNumber(150)
-  $core.int get ipv4Ttl => $_getIZ(68);
+  $core.int get ipv4Ttl => $_getIZ(69);
   @$pb.TagNumber(150)
-  set ipv4Ttl($core.int value) => $_setUnsignedInt32(68, value);
+  set ipv4Ttl($core.int value) => $_setUnsignedInt32(69, value);
   @$pb.TagNumber(150)
-  $core.bool hasIpv4Ttl() => $_has(68);
+  $core.bool hasIpv4Ttl() => $_has(69);
   @$pb.TagNumber(150)
   void clearIpv4Ttl() => $_clearField(150);
 
   /// Outgoing IPv6 unicast hop limit for xtcp2's own TCP listeners. 0 = kernel
   /// default. Same intent as ipv4_ttl. Set via -ipv6HopLimit / IPV6_HOP_LIMIT.
   @$pb.TagNumber(151)
-  $core.int get ipv6HopLimit => $_getIZ(69);
+  $core.int get ipv6HopLimit => $_getIZ(70);
   @$pb.TagNumber(151)
-  set ipv6HopLimit($core.int value) => $_setUnsignedInt32(69, value);
+  set ipv6HopLimit($core.int value) => $_setUnsignedInt32(70, value);
   @$pb.TagNumber(151)
-  $core.bool hasIpv6HopLimit() => $_has(69);
+  $core.bool hasIpv6HopLimit() => $_has(70);
   @$pb.TagNumber(151)
   void clearIpv6HopLimit() => $_clearField(151);
 
@@ -3194,28 +3220,28 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// the read credential: it reaches only methods marked ACCESS_READ.
   /// Secrets are redacted from every ConfigService response.
   @$pb.TagNumber(152)
-  ListenerAuth get listenerAuth => $_getN(70);
+  ListenerAuth get listenerAuth => $_getN(71);
   @$pb.TagNumber(152)
   set listenerAuth(ListenerAuth value) => $_setField(152, value);
   @$pb.TagNumber(152)
-  $core.bool hasListenerAuth() => $_has(70);
+  $core.bool hasListenerAuth() => $_has(71);
   @$pb.TagNumber(152)
   void clearListenerAuth() => $_clearField(152);
   @$pb.TagNumber(152)
-  ListenerAuth ensureListenerAuth() => $_ensure(70);
+  ListenerAuth ensureListenerAuth() => $_ensure(71);
 
   /// Prometheus / pprof / health listener endpoint. When unset, the daemon
   /// keeps the legacy TCP behavior from -promListen / PROM_LISTEN.
   @$pb.TagNumber(153)
-  ListenerEndpoint get prometheusListener => $_getN(71);
+  ListenerEndpoint get prometheusListener => $_getN(72);
   @$pb.TagNumber(153)
   set prometheusListener(ListenerEndpoint value) => $_setField(153, value);
   @$pb.TagNumber(153)
-  $core.bool hasPrometheusListener() => $_has(71);
+  $core.bool hasPrometheusListener() => $_has(72);
   @$pb.TagNumber(153)
   void clearPrometheusListener() => $_clearField(153);
   @$pb.TagNumber(153)
-  ListenerEndpoint ensurePrometheusListener() => $_ensure(71);
+  ListenerEndpoint ensurePrometheusListener() => $_ensure(72);
 
   /// Admin credential. When set, ACCESS_ADMIN methods (ConfigService.Set, the
   /// runtime triggers, link-monitor rebaseline, /debug/pprof) require it, and
@@ -3223,47 +3249,47 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// listener_auth behaviour. Secrets are redacted from ConfigService
   /// responses.
   @$pb.TagNumber(154)
-  ListenerAuth get adminListenerAuth => $_getN(72);
+  ListenerAuth get adminListenerAuth => $_getN(73);
   @$pb.TagNumber(154)
   set adminListenerAuth(ListenerAuth value) => $_setField(154, value);
   @$pb.TagNumber(154)
-  $core.bool hasAdminListenerAuth() => $_has(72);
+  $core.bool hasAdminListenerAuth() => $_has(73);
   @$pb.TagNumber(154)
   void clearAdminListenerAuth() => $_clearField(154);
   @$pb.TagNumber(154)
-  ListenerAuth ensureAdminListenerAuth() => $_ensure(72);
+  ListenerAuth ensureAdminListenerAuth() => $_ensure(73);
 
   /// GRPC listening port
   /// Legacy: the gRPC port when -grpcPort (or GRPC_PORT) expands into a
   /// listener. 0 when the listener model configures gRPC.
   @$pb.TagNumber(160)
-  $core.int get grpcPort => $_getIZ(73);
+  $core.int get grpcPort => $_getIZ(74);
   @$pb.TagNumber(160)
-  set grpcPort($core.int value) => $_setUnsignedInt32(73, value);
+  set grpcPort($core.int value) => $_setUnsignedInt32(74, value);
   @$pb.TagNumber(160)
-  $core.bool hasGrpcPort() => $_has(73);
+  $core.bool hasGrpcPort() => $_has(74);
   @$pb.TagNumber(160)
   void clearGrpcPort() => $_clearField(160);
 
   /// gRPC listener endpoint. When unset, the daemon keeps the legacy TCP
   /// behavior derived from grpc_port.
   @$pb.TagNumber(161)
-  ListenerEndpoint get grpcListener => $_getN(74);
+  ListenerEndpoint get grpcListener => $_getN(75);
   @$pb.TagNumber(161)
   set grpcListener(ListenerEndpoint value) => $_setField(161, value);
   @$pb.TagNumber(161)
-  $core.bool hasGrpcListener() => $_has(74);
+  $core.bool hasGrpcListener() => $_has(75);
   @$pb.TagNumber(161)
   void clearGrpcListener() => $_clearField(161);
   @$pb.TagNumber(161)
-  ListenerEndpoint ensureGrpcListener() => $_ensure(74);
+  ListenerEndpoint ensureGrpcListener() => $_ensure(75);
 
   /// Every listener the daemon opens (-listener, LISTENERS). Empty means the
   /// default: one UDS, /run/xtcp2/metrics.sock mode 0600, raw bearer auth,
   /// serving health, metrics and metrics-detail. The legacy -promListen*,
   /// -grpc* and -linkMonitorIPListen flags expand into entries here.
   @$pb.TagNumber(162)
-  $pb.PbList<Listener> get listeners => $_getList(75);
+  $pb.PbList<Listener> get listeners => $_getList(76);
 
   /// Pyroscope continuous-profiling server URL (e.g.
   /// http://127.0.0.1:4040). When set, the daemon streams CPU,
@@ -3273,11 +3299,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// Grafana Cloud Pyroscope) and point xtcp2 at it for live profile
   /// data without restarts.
   @$pb.TagNumber(170)
-  $core.String get pyroscopeUrl => $_getSZ(76);
+  $core.String get pyroscopeUrl => $_getSZ(77);
   @$pb.TagNumber(170)
-  set pyroscopeUrl($core.String value) => $_setString(76, value);
+  set pyroscopeUrl($core.String value) => $_setString(77, value);
   @$pb.TagNumber(170)
-  $core.bool hasPyroscopeUrl() => $_has(76);
+  $core.bool hasPyroscopeUrl() => $_has(77);
   @$pb.TagNumber(170)
   void clearPyroscopeUrl() => $_clearField(170);
 
@@ -3286,34 +3312,34 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// Set per fleet/role for multi-host environments
   /// (e.g. "xtcp2.prod.iad", "xtcp2.staging.fra").
   @$pb.TagNumber(171)
-  $core.String get pyroscopeAppName => $_getSZ(77);
+  $core.String get pyroscopeAppName => $_getSZ(78);
   @$pb.TagNumber(171)
-  set pyroscopeAppName($core.String value) => $_setString(77, value);
+  set pyroscopeAppName($core.String value) => $_setString(78, value);
   @$pb.TagNumber(171)
-  $core.bool hasPyroscopeAppName() => $_has(77);
+  $core.bool hasPyroscopeAppName() => $_has(78);
   @$pb.TagNumber(171)
   void clearPyroscopeAppName() => $_clearField(171);
 
   /// CPU profile sampling rate in Hz. Default 100. The Pyroscope
   /// agent uses this to call runtime.SetCPUProfileRate at startup.
   @$pb.TagNumber(172)
-  $core.int get pyroscopeSampleHz => $_getIZ(78);
+  $core.int get pyroscopeSampleHz => $_getIZ(79);
   @$pb.TagNumber(172)
-  set pyroscopeSampleHz($core.int value) => $_setUnsignedInt32(78, value);
+  set pyroscopeSampleHz($core.int value) => $_setUnsignedInt32(79, value);
   @$pb.TagNumber(172)
-  $core.bool hasPyroscopeSampleHz() => $_has(78);
+  $core.bool hasPyroscopeSampleHz() => $_has(79);
   @$pb.TagNumber(172)
   void clearPyroscopeSampleHz() => $_clearField(172);
 
   /// Profile upload interval (seconds between batched profile
   /// pushes). Default 15 s.
   @$pb.TagNumber(173)
-  $core.int get pyroscopeUploadIntervalSec => $_getIZ(79);
+  $core.int get pyroscopeUploadIntervalSec => $_getIZ(80);
   @$pb.TagNumber(173)
   set pyroscopeUploadIntervalSec($core.int value) =>
-      $_setUnsignedInt32(79, value);
+      $_setUnsignedInt32(80, value);
   @$pb.TagNumber(173)
-  $core.bool hasPyroscopeUploadIntervalSec() => $_has(79);
+  $core.bool hasPyroscopeUploadIntervalSec() => $_has(80);
   @$pb.TagNumber(173)
   void clearPyroscopeUploadIntervalSec() => $_clearField(173);
 
@@ -3324,11 +3350,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// CONTAINER_ID_RESOLVE env. Needs /sys/fs/cgroup readable (mount it and run
   /// --cgroupns=host in a container).
   @$pb.TagNumber(200)
-  $core.bool get resolveContainerId => $_getBF(80);
+  $core.bool get resolveContainerId => $_getBF(81);
   @$pb.TagNumber(200)
-  set resolveContainerId($core.bool value) => $_setBool(80, value);
+  set resolveContainerId($core.bool value) => $_setBool(81, value);
   @$pb.TagNumber(200)
-  $core.bool hasResolveContainerId() => $_has(80);
+  $core.bool hasResolveContainerId() => $_has(81);
   @$pb.TagNumber(200)
   void clearResolveContainerId() => $_clearField(200);
 
@@ -3336,21 +3362,21 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// by joining the socket's owning netns inode against the Docker Engine API
   /// index over docker_socket_path. Default false.
   @$pb.TagNumber(201)
-  $core.bool get enrichContainerEnable => $_getBF(81);
+  $core.bool get enrichContainerEnable => $_getBF(82);
   @$pb.TagNumber(201)
-  set enrichContainerEnable($core.bool value) => $_setBool(81, value);
+  set enrichContainerEnable($core.bool value) => $_setBool(82, value);
   @$pb.TagNumber(201)
-  $core.bool hasEnrichContainerEnable() => $_has(81);
+  $core.bool hasEnrichContainerEnable() => $_has(82);
   @$pb.TagNumber(201)
   void clearEnrichContainerEnable() => $_clearField(201);
 
   /// Docker Engine API unix socket. Default "/run/docker.sock".
   @$pb.TagNumber(202)
-  $core.String get dockerSocketPath => $_getSZ(82);
+  $core.String get dockerSocketPath => $_getSZ(83);
   @$pb.TagNumber(202)
-  set dockerSocketPath($core.String value) => $_setString(82, value);
+  set dockerSocketPath($core.String value) => $_setString(83, value);
   @$pb.TagNumber(202)
-  $core.bool hasDockerSocketPath() => $_has(82);
+  $core.bool hasDockerSocketPath() => $_has(83);
   @$pb.TagNumber(202)
   void clearDockerSocketPath() => $_clearField(202);
 
@@ -3358,32 +3384,32 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// Enrich per-uplink LLDP neighbor labels by reading the lldpd control socket
   /// (lldpd_socket_path) once at startup. Default false.
   @$pb.TagNumber(210)
-  $core.bool get enrichLldpEnable => $_getBF(83);
+  $core.bool get enrichLldpEnable => $_getBF(84);
   @$pb.TagNumber(210)
-  set enrichLldpEnable($core.bool value) => $_setBool(83, value);
+  set enrichLldpEnable($core.bool value) => $_setBool(84, value);
   @$pb.TagNumber(210)
-  $core.bool hasEnrichLldpEnable() => $_has(83);
+  $core.bool hasEnrichLldpEnable() => $_has(84);
   @$pb.TagNumber(210)
   void clearEnrichLldpEnable() => $_clearField(210);
 
   /// lldpd control socket. Default "/run/lldpd.socket".
   @$pb.TagNumber(211)
-  $core.String get lldpdSocketPath => $_getSZ(84);
+  $core.String get lldpdSocketPath => $_getSZ(85);
   @$pb.TagNumber(211)
-  set lldpdSocketPath($core.String value) => $_setString(84, value);
+  set lldpdSocketPath($core.String value) => $_setString(85, value);
   @$pb.TagNumber(211)
-  $core.bool hasLldpdSocketPath() => $_has(84);
+  $core.bool hasLldpdSocketPath() => $_has(85);
   @$pb.TagNumber(211)
   void clearLldpdSocketPath() => $_clearField(211);
 
   /// Optional lldpd version hint ("1.0.13"/"1.0.18") selecting the struct-layout
   /// descriptor for the wire parser. Empty = auto-detect. Default "".
   @$pb.TagNumber(212)
-  $core.String get lldpdVersionHint => $_getSZ(85);
+  $core.String get lldpdVersionHint => $_getSZ(86);
   @$pb.TagNumber(212)
-  set lldpdVersionHint($core.String value) => $_setString(85, value);
+  set lldpdVersionHint($core.String value) => $_setString(86, value);
   @$pb.TagNumber(212)
-  $core.bool hasLldpdVersionHint() => $_has(85);
+  $core.bool hasLldpdVersionHint() => $_has(86);
   @$pb.TagNumber(212)
   void clearLldpdVersionHint() => $_clearField(212);
 
@@ -3391,38 +3417,38 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// Enrich per-uplink NIC labels (driver/model/pci/speed/firmware) from sysfs +
   /// the ethtool ioctl once at startup. Default false.
   @$pb.TagNumber(220)
-  $core.bool get enrichNicEnable => $_getBF(86);
+  $core.bool get enrichNicEnable => $_getBF(87);
   @$pb.TagNumber(220)
-  set enrichNicEnable($core.bool value) => $_setBool(86, value);
+  set enrichNicEnable($core.bool value) => $_setBool(87, value);
   @$pb.TagNumber(220)
-  $core.bool hasEnrichNicEnable() => $_has(86);
+  $core.bool hasEnrichNicEnable() => $_has(87);
   @$pb.TagNumber(220)
   void clearEnrichNicEnable() => $_clearField(220);
 
   /// Number of host uplink slots to populate (dual-homed hosts = 2). Default 2.
   @$pb.TagNumber(221)
-  $core.int get uplinkCount => $_getIZ(87);
+  $core.int get uplinkCount => $_getIZ(88);
   @$pb.TagNumber(221)
-  set uplinkCount($core.int value) => $_setUnsignedInt32(87, value);
+  set uplinkCount($core.int value) => $_setUnsignedInt32(88, value);
   @$pb.TagNumber(221)
-  $core.bool hasUplinkCount() => $_has(87);
+  $core.bool hasUplinkCount() => $_has(88);
   @$pb.TagNumber(221)
   void clearUplinkCount() => $_clearField(221);
 
   /// Explicit uplink interface names, slot order. Empty = auto-detect from the
   /// default IPv4/IPv6 routes.
   @$pb.TagNumber(222)
-  $pb.PbList<$core.String> get uplinkInterfaces => $_getList(88);
+  $pb.PbList<$core.String> get uplinkInterfaces => $_getList(89);
 
   /// -- nsid (230-239)
   /// Populate nsid (record field 32) best-effort via RTM_GETNSID. Usually 0 for
   /// Docker/containerd namespaces. Default false.
   @$pb.TagNumber(230)
-  $core.bool get populateNsid => $_getBF(89);
+  $core.bool get populateNsid => $_getBF(90);
   @$pb.TagNumber(230)
-  set populateNsid($core.bool value) => $_setBool(89, value);
+  set populateNsid($core.bool value) => $_setBool(90, value);
   @$pb.TagNumber(230)
-  $core.bool hasPopulateNsid() => $_has(89);
+  $core.bool hasPopulateNsid() => $_has(90);
   @$pb.TagNumber(230)
   void clearPopulateNsid() => $_clearField(230);
 
@@ -3433,47 +3459,47 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// enabled but asn_db_path is missing/unreadable, xtcp2 logs, bumps a counter,
   /// and leaves both columns empty. Default false.
   @$pb.TagNumber(240)
-  $core.bool get enrichAsnEnable => $_getBF(90);
+  $core.bool get enrichAsnEnable => $_getBF(91);
   @$pb.TagNumber(240)
-  set enrichAsnEnable($core.bool value) => $_setBool(90, value);
+  set enrichAsnEnable($core.bool value) => $_setBool(91, value);
   @$pb.TagNumber(240)
-  $core.bool hasEnrichAsnEnable() => $_has(90);
+  $core.bool hasEnrichAsnEnable() => $_has(91);
   @$pb.TagNumber(240)
   void clearEnrichAsnEnable() => $_clearField(240);
 
   /// Path to the ipfeed-collector Parquet artifact (prefix -> {asn,
   /// network_owner}). Default "".
   @$pb.TagNumber(241)
-  $core.String get asnDbPath => $_getSZ(91);
+  $core.String get asnDbPath => $_getSZ(92);
   @$pb.TagNumber(241)
-  set asnDbPath($core.String value) => $_setString(91, value);
+  set asnDbPath($core.String value) => $_setString(92, value);
   @$pb.TagNumber(241)
-  $core.bool hasAsnDbPath() => $_has(91);
+  $core.bool hasAsnDbPath() => $_has(92);
   @$pb.TagNumber(241)
   void clearAsnDbPath() => $_clearField(241);
 
   /// How often to reload asn_db_path in the background so a refreshed artifact
   /// is picked up without a restart. 0 = load once at startup, never reload.
   @$pb.TagNumber(242)
-  $1.Duration get asnRefreshInterval => $_getN(92);
+  $1.Duration get asnRefreshInterval => $_getN(93);
   @$pb.TagNumber(242)
   set asnRefreshInterval($1.Duration value) => $_setField(242, value);
   @$pb.TagNumber(242)
-  $core.bool hasAsnRefreshInterval() => $_has(92);
+  $core.bool hasAsnRefreshInterval() => $_has(93);
   @$pb.TagNumber(242)
   void clearAsnRefreshInterval() => $_clearField(242);
   @$pb.TagNumber(242)
-  $1.Duration ensureAsnRefreshInterval() => $_ensure(92);
+  $1.Duration ensureAsnRefreshInterval() => $_ensure(93);
 
   /// Optional zstd-compressed lookup artifact baked into the image and used at
   /// startup when no fresher writable cache is available. Default is supplied
   /// by the daemon CLI as /share/xtcp2/ipmeta/bootstrap.lookup.parquet.zst.
   @$pb.TagNumber(243)
-  $core.String get ipmetaBootstrapPath => $_getSZ(93);
+  $core.String get ipmetaBootstrapPath => $_getSZ(94);
   @$pb.TagNumber(243)
-  set ipmetaBootstrapPath($core.String value) => $_setString(93, value);
+  set ipmetaBootstrapPath($core.String value) => $_setString(94, value);
   @$pb.TagNumber(243)
-  $core.bool hasIpmetaBootstrapPath() => $_has(93);
+  $core.bool hasIpmetaBootstrapPath() => $_has(94);
   @$pb.TagNumber(243)
   void clearIpmetaBootstrapPath() => $_clearField(243);
 
@@ -3482,11 +3508,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// The companion previous.lookup.parquet.zst in the same directory is kept
   /// as a recovery fallback.
   @$pb.TagNumber(244)
-  $core.String get ipmetaCachePath => $_getSZ(94);
+  $core.String get ipmetaCachePath => $_getSZ(95);
   @$pb.TagNumber(244)
-  set ipmetaCachePath($core.String value) => $_setString(94, value);
+  set ipmetaCachePath($core.String value) => $_setString(95, value);
   @$pb.TagNumber(244)
-  $core.bool hasIpmetaCachePath() => $_has(94);
+  $core.bool hasIpmetaCachePath() => $_has(95);
   @$pb.TagNumber(244)
   void clearIpmetaCachePath() => $_clearField(244);
 
@@ -3499,11 +3525,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// Non-fatal: a per-namespace discovery failure just leaves that namespace's
   /// sockets unclassified (and is retried with backoff). Default false.
   @$pb.TagNumber(245)
-  $core.bool get enrichLocalityEnable => $_getBF(95);
+  $core.bool get enrichLocalityEnable => $_getBF(96);
   @$pb.TagNumber(245)
-  set enrichLocalityEnable($core.bool value) => $_setBool(95, value);
+  set enrichLocalityEnable($core.bool value) => $_setBool(96, value);
   @$pb.TagNumber(245)
-  $core.bool hasEnrichLocalityEnable() => $_has(95);
+  $core.bool hasEnrichLocalityEnable() => $_has(96);
   @$pb.TagNumber(245)
   void clearEnrichLocalityEnable() => $_clearField(245);
 
@@ -3512,15 +3538,15 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// namespaces are always snapshotted on the next reconcile regardless. 0 =
   /// discover once per namespace, never refresh. Daemon default 60s.
   @$pb.TagNumber(246)
-  $1.Duration get localityRefreshInterval => $_getN(96);
+  $1.Duration get localityRefreshInterval => $_getN(97);
   @$pb.TagNumber(246)
   set localityRefreshInterval($1.Duration value) => $_setField(246, value);
   @$pb.TagNumber(246)
-  $core.bool hasLocalityRefreshInterval() => $_has(96);
+  $core.bool hasLocalityRefreshInterval() => $_has(97);
   @$pb.TagNumber(246)
   void clearLocalityRefreshInterval() => $_clearField(246);
   @$pb.TagNumber(246)
-  $1.Duration ensureLocalityRefreshInterval() => $_ensure(96);
+  $1.Duration ensureLocalityRefreshInterval() => $_ensure(97);
 
   /// Keep each namespace's locality snapshot current from rtnetlink
   /// notifications (link, address and route changes) instead of waiting for
@@ -3528,36 +3554,36 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// locality_refresh_interval then becomes the backstop, a resync taken
   /// after that long. Needs enrich_locality_enable. Default false.
   @$pb.TagNumber(247)
-  $core.bool get localityEventsEnable => $_getBF(97);
+  $core.bool get localityEventsEnable => $_getBF(98);
   @$pb.TagNumber(247)
-  set localityEventsEnable($core.bool value) => $_setBool(97, value);
+  set localityEventsEnable($core.bool value) => $_setBool(98, value);
   @$pb.TagNumber(247)
-  $core.bool hasLocalityEventsEnable() => $_has(97);
+  $core.bool hasLocalityEventsEnable() => $_has(98);
   @$pb.TagNumber(247)
   void clearLocalityEventsEnable() => $_clearField(247);
 
   /// Physical link monitor; see LinkMonitorConfig.
   @$pb.TagNumber(250)
-  LinkMonitorConfig get linkMonitor => $_getN(98);
+  LinkMonitorConfig get linkMonitor => $_getN(99);
   @$pb.TagNumber(250)
   set linkMonitor(LinkMonitorConfig value) => $_setField(250, value);
   @$pb.TagNumber(250)
-  $core.bool hasLinkMonitor() => $_has(98);
+  $core.bool hasLinkMonitor() => $_has(99);
   @$pb.TagNumber(250)
   void clearLinkMonitor() => $_clearField(250);
   @$pb.TagNumber(250)
-  LinkMonitorConfig ensureLinkMonitor() => $_ensure(98);
+  LinkMonitorConfig ensureLinkMonitor() => $_ensure(99);
 
   /// Export rtnetlink notifications (link, address, route, neigh, rule) as
   /// xtcp_netlink_events NetlinkEvent rows, one listener per monitored
   /// namespace (docs/netlink/events-export.md). Default false; the record
   /// path is untouched either way.
   @$pb.TagNumber(260)
-  $core.bool get eventsEnable => $_getBF(99);
+  $core.bool get eventsEnable => $_getBF(100);
   @$pb.TagNumber(260)
-  set eventsEnable($core.bool value) => $_setBool(99, value);
+  set eventsEnable($core.bool value) => $_setBool(100, value);
   @$pb.TagNumber(260)
-  $core.bool hasEventsEnable() => $_has(99);
+  $core.bool hasEventsEnable() => $_has(100);
   @$pb.TagNumber(260)
   void clearEventsEnable() => $_clearField(260);
 
@@ -3566,11 +3592,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// dest at build), so the exporter owns its file sink; the factory
   /// generalization is the ClickHouse tier's measured need.
   @$pb.TagNumber(261)
-  $core.String get eventsDest => $_getSZ(100);
+  $core.String get eventsDest => $_getSZ(101);
   @$pb.TagNumber(261)
-  set eventsDest($core.String value) => $_setString(100, value);
+  set eventsDest($core.String value) => $_setString(101, value);
   @$pb.TagNumber(261)
-  $core.bool hasEventsDest() => $_has(100);
+  $core.bool hasEventsDest() => $_has(101);
   @$pb.TagNumber(261)
   void clearEventsDest() => $_clearField(261);
 
@@ -3579,11 +3605,11 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// pkg/xtcp/events_export_policy.go; 1s, EXM's measurement — the locality
   /// consumer's own chosen latency).
   @$pb.TagNumber(262)
-  $core.int get eventsFlushIntervalMs => $_getIZ(101);
+  $core.int get eventsFlushIntervalMs => $_getIZ(102);
   @$pb.TagNumber(262)
-  set eventsFlushIntervalMs($core.int value) => $_setUnsignedInt32(101, value);
+  set eventsFlushIntervalMs($core.int value) => $_setUnsignedInt32(102, value);
   @$pb.TagNumber(262)
-  $core.bool hasEventsFlushIntervalMs() => $_has(101);
+  $core.bool hasEventsFlushIntervalMs() => $_has(102);
   @$pb.TagNumber(262)
   void clearEventsFlushIntervalMs() => $_clearField(262);
 
@@ -3592,12 +3618,12 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// boot flood peak is 56 events per 100ms, so the cap fires first under
   /// load and the interval carries the lone event).
   @$pb.TagNumber(263)
-  $core.int get eventsFlushThresholdRows => $_getIZ(102);
+  $core.int get eventsFlushThresholdRows => $_getIZ(103);
   @$pb.TagNumber(263)
   set eventsFlushThresholdRows($core.int value) =>
-      $_setUnsignedInt32(102, value);
+      $_setUnsignedInt32(103, value);
   @$pb.TagNumber(263)
-  $core.bool hasEventsFlushThresholdRows() => $_has(102);
+  $core.bool hasEventsFlushThresholdRows() => $_has(103);
   @$pb.TagNumber(263)
   void clearEventsFlushThresholdRows() => $_clearField(263);
 
@@ -3606,12 +3632,12 @@ class XtcpConfig extends $pb.GeneratedMessage {
   /// (EventsFlushThresholdBytesCst, 64 KiB — measured bodies run
   /// 40-1548 bytes).
   @$pb.TagNumber(264)
-  $core.int get eventsFlushThresholdBytes => $_getIZ(103);
+  $core.int get eventsFlushThresholdBytes => $_getIZ(104);
   @$pb.TagNumber(264)
   set eventsFlushThresholdBytes($core.int value) =>
-      $_setUnsignedInt32(103, value);
+      $_setUnsignedInt32(104, value);
   @$pb.TagNumber(264)
-  $core.bool hasEventsFlushThresholdBytes() => $_has(103);
+  $core.bool hasEventsFlushThresholdBytes() => $_has(104);
   @$pb.TagNumber(264)
   void clearEventsFlushThresholdBytes() => $_clearField(264);
 }

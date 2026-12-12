@@ -47,6 +47,12 @@ One namespace's dump is bounded per poll, so a workload with a huge socket table
 
 Each dump cut short adds 1 to `xtcp_dump_dropped_total{reason="bytes"|"records"}` and logs one line naming the namespace's inode. The packets and records dropped are counted in `xtcp_counts{function="Netlinker",variable="dumpBytesCap"}` and `{function="Netlinker",variable="recordsCap"}`. `0` turns a cap off. The caps are startup-only: `ConfigService.Set` keeps the running values. The defaults are deliberately generous and will be revisited against a measured fleet baseline. The namespace count has its own cap, `-maxNetns` ([network namespaces](network-namespaces.md#configuration)).
 
+## Own-listener filter
+
+Sockets on xtcp2's own TCP listener ports are not reported: a record whose local OR remote port is one of those ports is dropped before its attributes are decoded or enriched, in every tracked namespace, and counted in `xtcp_counts{function="Deserialize",variable="ownListenerDrop"}`. Without it, a connection to a published listener is the cheapest record amplifier on the API path — the red team measured ~4K idle connections multiplying record volume ~149x, every attack socket being itself telemetry (both sides of each connection: the accepted socket in the daemon's namespace, the client-side mirror in the attacker's, and the TIME_WAIT churn both leave behind; issue #342).
+
+`-reportOwnListenerSockets` opts a deployment back into self-observation; `REPORT_OWN_LISTENER_SOCKETS` does the same from the environment. Both directions are checked on purpose — dropping only the local match would leave half the amplifier standing — and the price is that a co-tenant connection to an unrelated service on the same port number is dropped too. Unix listeners produce no inet_diag records and never apply; a daemon with no TCP listener filters nothing.
+
 ## Socket-count gate
 
 The per-namespace caps bound each dump; `-maxRecordsPerPoll` (default 1,048,576) bounds the whole poll. Before each poll xtcp2 reads every namespace's `/proc/net/sockstat` (TCP `inuse` + `tw`) through an fd opened in that namespace when it was first entered, so the check needs no `setns`. Each read costs a few microseconds: the kernel sums per-CPU counters, so it grows with the CPU count.
@@ -81,6 +87,7 @@ Each tracked namespace holds two more fds, its sockstat and its `ip_local_port_r
 | `-maxDumpBytes` | 256 MiB | Bytes of one namespace's dump per poll; `0` = unlimited. `MAX_DUMP_BYTES`. |
 | `-maxRecordsPerNetns` | 262144 | Records of one namespace per poll; `0` = unlimited. `MAX_RECORDS_PER_NETNS`. |
 | `-maxRecordsPerPoll` | 1048576 | Sockets one poll may ask for, across namespaces; over it, heavy namespaces are degraded. `0` = off. `MAX_RECORDS_PER_POLL`. |
+| `-reportOwnListenerSockets` | false | Report sockets on xtcp2's own TCP listener ports; default off drops them (the own-listener filter, issue #342). `REPORT_OWN_LISTENER_SOCKETS`. |
 | `-ioUringSockstatBatchSize` | 64 | Sockstat reads per io_uring submit (1–1024); with `-ioUring` only. `IO_URING_SOCKSTAT_BATCH_SIZE`. |
 | `-ioUringSockstatWorkers` | 4 | Cap on io-wq threads for those reads. `IO_URING_SOCKSTAT_WORKERS`. |
 

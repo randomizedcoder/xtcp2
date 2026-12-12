@@ -1590,6 +1590,20 @@ type XtcpConfig struct {
 	// matters when the poller is idle or disabled. 0 disables the background
 	// ticker entirely (the startup reconcile still runs once).
 	ReconcileFrequency *durationpb.Duration `protobuf:"bytes,40,opt,name=reconcile_frequency,json=reconcileFrequency,proto3" json:"reconcile_frequency,omitempty"`
+	// Report sockets on xtcp2's own TCP listener ports (self-observation).
+	// Default false: a record whose local OR remote port is one of the ports
+	// this daemon's own TCP listeners bound is dropped at decode — before
+	// attribute deserialization and enrichment — and counted in
+	// xtcp_counts{function="Deserialize", variable="ownListenerDrop"}.
+	// The listener's own conns are the cheapest record amplifier on the API
+	// path: an unprivileged co-tenant's ~4K idle connections to a published
+	// listener multiplied record volume ~149x (issue #342), because every
+	// attack socket is itself telemetry — both sides of each conn, in every
+	// tracked namespace. The price: a co-tenant connection to an unrelated
+	// service on the same port number is dropped too. Unix listeners produce
+	// no inet_diag records and never apply. The port set is what this daemon
+	// bound at startup; change the toggle with a restart (gRPC Set is one).
+	ReportOwnListenerSockets bool `protobuf:"varint,30,opt,name=report_own_listener_sockets,json=reportOwnListenerSockets,proto3" json:"report_own_listener_sockets,omitempty"`
 	// Run a namespace reconcile immediately before each poll cycle, so a
 	// namespace that appeared since the last cycle is entered and gets a socket
 	// within ~1 poll interval instead of waiting for the background ticker. Ties
@@ -2165,6 +2179,13 @@ func (x *XtcpConfig) GetReconcileFrequency() *durationpb.Duration {
 		return x.ReconcileFrequency
 	}
 	return nil
+}
+
+func (x *XtcpConfig) GetReportOwnListenerSockets() bool {
+	if x != nil {
+		return x.ReportOwnListenerSockets
+	}
+	return false
 }
 
 func (x *XtcpConfig) GetReconcileBeforePoll() bool {
@@ -2902,7 +2923,7 @@ const file_xtcp_config_v1_xtcp_config_proto_rawDesc = "" +
 	"\x0e_error_classesB\x15\n" +
 	"\x13_metrics_categoriesB\x1a\n" +
 	"\x18_metrics_interface_pathsB\x13\n" +
-	"\x11_metrics_all_path\"\xb01\n" +
+	"\x11_metrics_all_path\"\xf71\n" +
 	"\n" +
 	"XtcpConfig\x12F\n" +
 	"\x17nl_timeout_milliseconds\x18\n" +
@@ -2936,7 +2957,8 @@ const file_xtcp_config_v1_xtcp_config_proto_rawDesc = "" +
 	"\x1cio_uring_sockstat_batch_size\x18\x1c \x01(\rB\v\xbaH\b\xc8\x01\x00*\x03\x18\x80\bR\x18ioUringSockstatBatchSize\x12E\n" +
 	"\x19io_uring_sockstat_workers\x18\x1d \x01(\rB\n" +
 	"\xbaH\a\xc8\x01\x00*\x02\x18@R\x16ioUringSockstatWorkers\x12W\n" +
-	"\x13reconcile_frequency\x18( \x01(\v2\x19.google.protobuf.DurationB\v\xbaH\b\xc8\x01\x00\xaa\x01\x022\x00R\x12reconcileFrequency\x122\n" +
+	"\x13reconcile_frequency\x18( \x01(\v2\x19.google.protobuf.DurationB\v\xbaH\b\xc8\x01\x00\xaa\x01\x022\x00R\x12reconcileFrequency\x12E\n" +
+	"\x1breport_own_listener_sockets\x18\x1e \x01(\bB\x06\xbaH\x03\xc8\x01\x00R\x18reportOwnListenerSockets\x122\n" +
 	"\x15reconcile_before_poll\x18) \x01(\bR\x13reconcileBeforePoll\x12#\n" +
 	"\tmax_netns\x18* \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\bmaxNetns\x12S\n" +
 	"\x11reconcile_timeout\x18+ \x01(\v2\x19.google.protobuf.DurationB\v\xbaH\b\xc8\x01\x00\xaa\x01\x022\x00R\x10reconcileTimeout\x125\n" +

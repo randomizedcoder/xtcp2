@@ -1068,6 +1068,7 @@ func TestPrintFlags(t *testing.T) {
 	f.tcpMaxBufferedBytes = &n64
 	f.reconcileFrequency = &d
 	f.reconcileBeforePoll = &b
+	f.reportOwnListenerSockets = &b
 	f.maxDumpBytes = &n64
 	f.maxRecordsPerNetns = &n64
 	f.maxNetns = &n
@@ -1266,6 +1267,7 @@ func TestBuildConfig(t *testing.T) {
 	ssmb := uint64(2 << 30)
 	rf := 3 * time.Minute
 	rbp := false
+	rols := false
 	uplinkCount := uint(2)
 	uplinkInterfaces := "eth0,eth1"
 	ipmetaBootstrap := "/share/xtcp2/ipmeta/bootstrap.lookup.parquet.zst"
@@ -1316,6 +1318,7 @@ func TestBuildConfig(t *testing.T) {
 		tcpMaxBufferedBytes:       &nl,
 		reconcileFrequency:        &rf,
 		reconcileBeforePoll:       &rbp,
+		reportOwnListenerSockets:  &rols,
 		maxDumpBytes:              &nl,
 		maxRecordsPerNetns:        &nl,
 		maxNetns:                  &wf,
