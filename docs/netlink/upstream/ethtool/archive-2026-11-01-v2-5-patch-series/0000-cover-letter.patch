@@ -1,0 +1,71 @@
+From ddb65399fc65adebe0c3f7c9fd8df2ccf74c8fb2 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 1 Nov 2026 15:38:10 -0800
+Subject: [PATCH ethtool 0/5] netlink: missing-value parsing and coalescing field names
+To: Michal Kubecek <mkubecek@suse.cz>,
+    netdev@vger.kernel.org
+Cc: Andrew Lunn <andrew@lunn.ch>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Taehee Yoo <ap420073@gmail.com>,
+    Maxim Georgiev <glipus@gmail.com>
+
+This series fixes missing-value handling and inconsistent coalescing
+field names in ethtool's netlink path.
+
+Compatibility: patch 3 changes four text labels and four JSON keys
+(rx/tx-frame-low/high become rx/tx-frames-low/high). Consumers of the
+singular names need updating. The kernel's netdevsim
+ethtool-coalesce.sh selftest is one: with patch 3 it fails 20 of 22
+checks. A separate net-next patch makes it accept both spellings.
+
+- Patches 1-2 require values for hds-thresh (-G) and for first, last,
+  step and pair (--cable-test-tdr). Given as the last word, these
+  passed the NULL that ends argv to the invalid-value message's "%s":
+
+    # ethtool -G eth0 hds-thresh
+    ethtool (-G): invalid value '(null)' for parameter 'hds-thresh'
+
+  They now report "no value for parameter 'hds-thresh'". The exit code
+  was already 1 and no configuration request is sent.
+- Patch 3 prints the names -C accepts, as the ioctl output has since
+  2019 (66501a7e93de).
+- Patches 4-5 test missing-value diagnostics and coalescing output
+  names. Patch 5 uses generated netlink replies, not a live device.
+
+Validation:
+- make check passes at each commit in the series, with no new
+  compiler warnings.
+- The new tests alone on bae2dbd fail 12 cases; the full series passes.
+- The updated kernel selftest passes all 22 checks on netdevsim with
+  both the base ethtool and the full series.
+- The TDR fix was checked by hand only: test-cmdline lacks the monitor
+  multicast group, so --cable-test-tdr exits before reaching its parser.
+
+Patches 1-3 can be applied without the test patches.
+
+Claude Opus 5.5 found the issues, drafted the patches and messages,
+and ran the checks while helping me build a netlink capture corpus.
+I reviewed the changes and take responsibility for them.
+
+Dave Seddon (5):
+  netlink: rings: require a value for hds-thresh
+  netlink: cable_test: require a value for the TDR parameters
+  netlink: coalesce: match output names to -C options
+  test-cmdline: check missing-value diagnostics
+  test-coalesce: check text and JSON field names
+
+ .gitignore           |   1 +
+ Makefile.am          |   6 ++
+ internal.h           |   1 +
+ netlink/cable_test.c |   4 ++
+ netlink/coalesce.c   |   8 +--
+ netlink/rings.c      |   2 +-
+ test-cmdline.c       |  54 ++++++++++++++++++
+ test-coalesce.c      | 130 +++++++++++++++++++++++++++++++++++++++++++
+ test-common.c        |  32 ++++++++++-
+ 9 files changed, 230 insertions(+), 8 deletions(-)
+ create mode 100644 test-coalesce.c
+
+-- 
+2.56.0
+

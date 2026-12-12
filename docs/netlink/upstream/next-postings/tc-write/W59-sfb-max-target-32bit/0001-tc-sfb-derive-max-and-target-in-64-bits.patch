@@ -1,0 +1,53 @@
+From d20c5fc947ebab3d98bd058f9bf8261023e52ecf Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:24:27 -0800
+Subject: [PATCH] tc: sfb: derive max and target in 64 bits
+
+Compute the default max from target, and the default target from max,
+in 64 bits, and reject a target whose derived max does not fit in 32
+bits. Both are computed in 32 bits today and wrap silently:
+
+  # tc qdisc add dev lo root sfb target 1000000000
+  # tc -d qdisc show dev lo
+  qdisc sfb ...: ... max 176258176p target 1000000000p ...
+
+With the patch max is 1250000000p. `sfb max 1100000000` likewise gets
+target 880000000p rather than 21006541p. A target above 3435973836
+(where max would exceed UINT32_MAX; stock sends max 0) is now refused.
+Explicit max and target are sent as before.
+
+Fixes: d7f3299d591e ("tc : SFB flow scheduler")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_sfb.c | 13 ++++++++-----
+ 1 file changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/tc/q_sfb.c b/tc/q_sfb.c
+index 6a26b71a..211ef567 100644
+--- a/tc/q_sfb.c
++++ b/tc/q_sfb.c
+@@ -117,13 +117,16 @@ static int sfb_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+ 	}
+ 
+ 	if (opt.max == 0) {
+-		if (opt.bin_size >= 1)
+-			opt.max = (opt.bin_size * 5 + 1) / 4;
+-		else
+-			opt.max = 25;
++		__u64 max = opt.bin_size ? (opt.bin_size * 5ULL + 1) / 4 : 25;
++
++		if (max > UINT32_MAX) {
++			fprintf(stderr, "\"target\" is too large to derive \"max\"\n");
++			return -1;
++		}
++		opt.max = max;
+ 	}
+ 	if (opt.bin_size == 0)
+-		opt.bin_size = (opt.max * 4 + 3) / 5;
++		opt.bin_size = (opt.max * 4ULL + 3) / 5;
+ 
+ 	tail = addattr_nest(n, 1024, TCA_OPTIONS);
+ 	addattr_l(n, 1024, TCA_SFB_PARMS, &opt, sizeof(opt));
+-- 
+2.56.0
+

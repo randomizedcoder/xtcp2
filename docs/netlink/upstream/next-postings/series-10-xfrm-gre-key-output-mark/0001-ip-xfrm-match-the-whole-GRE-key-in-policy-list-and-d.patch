@@ -1,0 +1,50 @@
+From 5ec1deed0604c0f87829038973f4184c3e62981d Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 19:54:00 -0800
+Subject: [PATCH iproute2-next 1/3] ip xfrm: match the whole GRE key in policy
+ list and deleteall
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+A GRE key is kept in the selector's two port fields, the high 16 bits
+in sport and the low 16 in dport. The "key" filter of "ip xfrm policy
+list" and "deleteall" compares dport only, so it also matches every
+policy whose key has the same low 16 bits:
+
+  # ip xfrm policy add src 192.0.2.0/24 dst 198.51.100.0/24 \
+      proto gre key 0x10005 dir out
+  # ip xfrm policy add src 192.0.2.0/24 dst 198.51.100.0/24 \
+      proto gre key 0x20005 dir out
+  # ip xfrm policy deleteall proto gre key 0x10005
+  # ip xfrm policy list
+
+Both policies are deleted. Compare sport as well.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Before, with policies for the keys 0x10005 and 0x20005, a list or
+deleteall with key 0x10005, 0x30005 or 5 acts on both. Now only the
+whole key matches. A key whose low half no other policy shares, and
+"proto gre" with no key, work as before.
+
+"ip xfrm state" does not use this filter.
+
+ ip/ipxfrm.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/ip/ipxfrm.c b/ip/ipxfrm.c
+index 29b493ef..71af0330 100644
+--- a/ip/ipxfrm.c
++++ b/ip/ipxfrm.c
+@@ -1409,6 +1409,7 @@ static int xfrm_selector_upspec_parse(struct xfrm_selector *sel,
+ 			sel->sport_mask = ~((__u16)0);
+ 			sel->dport_mask = ~((__u16)0);
+ 
++			filter.upspec_sport_mask = XFRM_FILTER_MASK_FULL;
+ 			filter.upspec_dport_mask = XFRM_FILTER_MASK_FULL;
+ 
+ 		} else {
+-- 
+2.56.0
+

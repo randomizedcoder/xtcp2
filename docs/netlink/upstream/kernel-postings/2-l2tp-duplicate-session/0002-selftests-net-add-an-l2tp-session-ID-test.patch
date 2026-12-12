@@ -1,0 +1,169 @@
+From 29f4d4086a7859d04421db2607ba638645d52081 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 10 Dec 2026 08:42:46 -0800
+Subject: [PATCH net 2/2] selftests: net: add an l2tp session ID test
+To: netdev@vger.kernel.org
+Cc: David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Simon Horman <horms@kernel.org>,
+    James Chapman <jchapman@katalix.com>,
+    Guillaume Nault <gnault@redhat.com>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+
+Add and delete L2TPv3 sessions in three tunnels with UDP encapsulation
+and one with IP encapsulation, and check which session IDs are accepted.
+An ID may be used once in each UDP tunnel. It may not be used twice in
+one tunnel, and an ID used in an IP tunnel may not be used anywhere
+else.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+This patch is only the test. Patch 1 does not depend on it.
+
+18 cases: 9 fail without patch 1, none with it.
+
+ tools/testing/selftests/net/Makefile          |   1 +
+ .../testing/selftests/net/l2tp_session_id.sh  | 116 ++++++++++++++++++
+ 2 files changed, 117 insertions(+)
+ create mode 100755 tools/testing/selftests/net/l2tp_session_id.sh
+
+diff --git a/tools/testing/selftests/net/Makefile b/tools/testing/selftests/net/Makefile
+index 875ce0443814..9e3cdcdc4950 100644
+--- a/tools/testing/selftests/net/Makefile
++++ b/tools/testing/selftests/net/Makefile
+@@ -62,6 +62,7 @@ TEST_PROGS := \
+ 	ipvtap_test.sh \
+ 	l2_tos_ttl_inherit.sh \
+ 	l2tp.sh \
++	l2tp_session_id.sh \
+ 	link_netns.py \
+ 	lwt_dst_cache_ref_loop.sh \
+ 	macvlan_mcast_shared_mac.sh \
+diff --git a/tools/testing/selftests/net/l2tp_session_id.sh b/tools/testing/selftests/net/l2tp_session_id.sh
+new file mode 100755
+index 000000000000..a00bb44e619a
+--- /dev/null
++++ b/tools/testing/selftests/net/l2tp_session_id.sh
+@@ -0,0 +1,116 @@
++#!/bin/bash
++# SPDX-License-Identifier: GPL-2.0
++#
++# L2TPv3 session IDs. Tunnels with UDP encapsulation may each have a
++# session with the same ID. One tunnel may not use an ID twice, and an ID
++# used in a tunnel with IP encapsulation may not be used anywhere else.
++#
++# Every test starts in a new namespace with four tunnels on lo: 1, 2 and
++# 3 use UDP encapsulation, 9 uses IP encapsulation.
++
++source lib.sh
++
++trap cleanup_all_ns EXIT
++
++setup()
++{
++	local tid
++
++	setup_ns NS || exit "$ksft_skip"
++
++	for tid in 1 2 3; do
++		ip -n "$NS" l2tp add tunnel tunnel_id "$tid" \
++			peer_tunnel_id "$tid" encap udp \
++			local 127.0.0.1 remote 127.0.0.1 \
++			udp_sport "500$tid" udp_dport "600$tid" || return 1
++	done
++	ip -n "$NS" l2tp add tunnel tunnel_id 9 peer_tunnel_id 9 encap ip \
++		local 127.0.0.1 remote 127.0.0.2
++}
++
++# session_test DESCRIPTION EXPECTED STEP...
++#
++# A step is "add:TUNNEL:SESSION" or "del:TUNNEL:SESSION". EXPECTED is the
++# exit status of each step, then the number of sessions and of l2tpeth
++# devices left at the end.
++session_test()
++{
++	local desc=$1; shift
++	local expected=$1; shift
++	local got=""
++	local step op tid sid
++
++	RET=0
++
++	if ! setup; then
++		log_test_skip "$desc"
++		return
++	fi
++
++	for step in "$@"; do
++		IFS=: read -r op tid sid <<< "$step"
++		if [ "$op" = add ]; then
++			ip -n "$NS" l2tp add session tunnel_id "$tid" \
++				session_id "$sid" peer_session_id "$sid" \
++				&> /dev/null
++		else
++			ip -n "$NS" l2tp del session tunnel_id "$tid" \
++				session_id "$sid" &> /dev/null
++		fi
++		got+="$?,"
++	done
++	got+=" $(ip -n "$NS" l2tp show session | grep -c '^Session') sessions"
++	got+=" $(ip -n "$NS" -o link | grep -c l2tpeth) devices"
++
++	[ "$got" = "$expected" ]
++	check_err $? "expected [$expected] got [$got]"
++	log_test "$desc"
++}
++
++if ! ip l2tp help 2>&1 | grep -q "add session"; then
++	echo "SKIP: iproute2 ip without l2tp support"
++	exit "$ksft_skip"
++fi
++
++#            DESCRIPTION
++#            EXPECTED                          STEPS
++session_test "positive: one session" \
++	     "0, 1 sessions 1 devices"         add:1:2
++session_test "positive: two IDs in one tunnel" \
++	     "0,0, 2 sessions 2 devices"       add:1:2 add:1:3
++session_test "positive: one ID in two UDP tunnels" \
++	     "0,0, 2 sessions 2 devices"       add:1:2 add:2:2
++session_test "positive: one ID in three UDP tunnels" \
++	     "0,0,0, 3 sessions 3 devices"     add:1:2 add:2:2 add:3:2
++session_test "negative: one ID twice in a UDP tunnel" \
++	     "0,2, 1 sessions 1 devices"       add:1:2 add:1:2
++session_test "negative: twice in the first of two UDP tunnels" \
++	     "0,0,2, 2 sessions 2 devices"     add:1:2 add:2:2 add:1:2
++session_test "negative: twice in the second of two UDP tunnels" \
++	     "0,0,2, 2 sessions 2 devices"     add:1:2 add:2:2 add:2:2
++session_test "negative: twice in the third of three UDP tunnels" \
++	     "0,0,0,2, 3 sessions 3 devices"   add:1:2 add:2:2 add:3:2 add:3:2
++session_test "negative: twice in the first tunnel, after a delete" \
++	     "0,0,0,0,2, 2 sessions 2 devices" add:1:2 add:2:2 del:1:2 add:1:2 \
++					       add:1:2
++session_test "negative: one ID twice in an IP tunnel" \
++	     "0,2, 1 sessions 1 devices"       add:9:2 add:9:2
++session_test "negative: ID of an IP tunnel in a UDP tunnel" \
++	     "0,2, 1 sessions 1 devices"       add:9:2 add:1:2
++session_test "negative: ID of a UDP tunnel in an IP tunnel" \
++	     "0,2, 1 sessions 1 devices"       add:1:2 add:9:2
++session_test "boundary: session ID 1 twice" \
++	     "0,2, 1 sessions 1 devices"       add:1:1 add:1:1
++session_test "boundary: session ID 4294967295 twice" \
++	     "0,2, 1 sessions 1 devices"       add:1:4294967295 add:1:4294967295
++session_test "corner: refused add, then one delete removes the session" \
++	     "0,2,0, 0 sessions 0 devices"     add:1:2 add:1:2 del:1:2
++session_test "corner: refused add, then a second delete fails" \
++	     "0,2,0,2, 0 sessions 0 devices"   add:1:2 add:1:2 del:1:2 del:1:2
++session_test "corner: delete, then add the ID again" \
++	     "0,0,0, 1 sessions 1 devices"     add:1:2 del:1:2 add:1:2
++session_test "corner: all sessions with one ID deleted, then added" \
++	     "0,0,0,0,0,0, 2 sessions 2 devices" \
++	     add:1:2 add:2:2 del:1:2 del:2:2 add:2:2 add:1:2
++
++exit "$EXIT_STATUS"
+-- 
+2.56.0
+

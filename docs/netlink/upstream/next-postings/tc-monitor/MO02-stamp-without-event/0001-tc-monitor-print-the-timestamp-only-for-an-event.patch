@@ -1,0 +1,71 @@
+From 6f48d0f26c56ff2752e5c86b09974b0ec356f2f4 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:32:19 -0800
+Subject: [PATCH iproute2] tc: monitor: print the timestamp only for an event
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  printf '\020\0\0\0\003\0\0\0\0\0\0\0\0\0\0\0' > done.bin
+  tc -t monitor file done.bin
+
+prints
+
+  Timestamp: Fri Nov 27 17:32:10 2026 26230 usec
+
+and nothing else: the file holds one NLMSG_DONE, which is not an event.
+The same happens for every timestamp and link record of a file written
+by "rtmon file FILE all". accept_tcmsg() prints the stamp before it
+looks at the message type.
+
+Print it only in the branches that print an event.
+
+Fixes: 32a6fbe56316 ("tc : add timestamps to tc monitor")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_monitor.c | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/tc/tc_monitor.c b/tc/tc_monitor.c
+index 5b9bccbe..58356d7b 100644
+--- a/tc/tc_monitor.c
++++ b/tc/tc_monitor.c
+@@ -34,26 +34,31 @@ static int accept_tcmsg(struct rtnl_ctrl_data *ctrl,
+ {
+ 	FILE *fp = (FILE *)arg;
+ 
+-	if (timestamp)
+-		print_timestamp(fp);
+-
+ 	if (n->nlmsg_type == RTM_NEWTFILTER ||
+ 	    n->nlmsg_type == RTM_DELTFILTER ||
+ 	    n->nlmsg_type == RTM_NEWCHAIN ||
+ 	    n->nlmsg_type == RTM_DELCHAIN) {
++		if (timestamp)
++			print_timestamp(fp);
+ 		print_filter(n, arg);
+ 		return 0;
+ 	}
+ 	if (n->nlmsg_type == RTM_NEWTCLASS || n->nlmsg_type == RTM_DELTCLASS) {
++		if (timestamp)
++			print_timestamp(fp);
+ 		print_class(n, arg);
+ 		return 0;
+ 	}
+ 	if (n->nlmsg_type == RTM_NEWQDISC || n->nlmsg_type == RTM_DELQDISC) {
++		if (timestamp)
++			print_timestamp(fp);
+ 		print_qdisc(n, arg);
+ 		return 0;
+ 	}
+ 	if (n->nlmsg_type == RTM_GETACTION || n->nlmsg_type == RTM_NEWACTION ||
+ 	    n->nlmsg_type == RTM_DELACTION) {
++		if (timestamp)
++			print_timestamp(fp);
+ 		print_action(n, arg);
+ 		return 0;
+ 	}
+-- 
+2.56.0
+

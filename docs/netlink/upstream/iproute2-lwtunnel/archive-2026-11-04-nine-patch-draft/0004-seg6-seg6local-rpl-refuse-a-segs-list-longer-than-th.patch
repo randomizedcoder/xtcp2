@@ -1,0 +1,52 @@
+From 76107aca0af25d1ed29d0b85a281436d9f586bdf Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2 4/9] seg6, seg6local, rpl: refuse a segs list longer
+ than the buffer
+
+segs is copied into a 1024-byte buffer with strlcpy() and the length
+isn't checked, so a longer list is cut at 1023 bytes. When the cut leaves
+an address, the route is added with a different last segment and ip
+exits 0: a list ending in 2001:db8::1234:5678:9abc at byte 1024 installs
+2001:db8::1234:5678:9ab.
+---
+ ip/iproute_lwtunnel.c | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index c3bf36cf..944bda23 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -1008,7 +1008,8 @@ static int parse_encap_seg6(struct rtattr *rta, size_t len, int *argcp,
+ 				invarg("\"segs\" provided before \"mode\"\n",
+ 				       *argv);
+ 
+-			strlcpy(segbuf, *argv, sizeof(segbuf));
++			if (strlcpy(segbuf, *argv, sizeof(segbuf)) >= sizeof(segbuf))
++				invarg("\"segs\" value is too long\n", *argv);
+ 		} else if (strcmp(*argv, "hmac") == 0) {
+ 			NEXT_ARG();
+ 			if (hmac_ok++)
+@@ -1118,7 +1119,8 @@ static int parse_encap_rpl(struct rtattr *rta, size_t len, int *argcp,
+ 			if (segs_ok++)
+ 				duparg2("segs", *argv);
+ 
+-			strlcpy(segbuf, *argv, sizeof(segbuf));
++			if (strlcpy(segbuf, *argv, sizeof(segbuf)) >= sizeof(segbuf))
++				invarg("\"segs\" value is too long\n", *argv);
+ 		} else {
+ 			break;
+ 		}
+@@ -1557,7 +1559,8 @@ static int parse_encap_seg6local(struct rtattr *rta, size_t len, int *argcp,
+ 			NEXT_ARG();
+ 			if (segs_ok++)
+ 				duparg2("segs", *argv);
+-			strlcpy(segbuf, *argv, sizeof(segbuf));
++			if (strlcpy(segbuf, *argv, sizeof(segbuf)) >= sizeof(segbuf))
++				invarg("\"segs\" value is too long\n", *argv);
+ 			if (!NEXT_ARG_OK())
+ 				break;
+ 			NEXT_ARG();
+-- 
+2.56.0
+

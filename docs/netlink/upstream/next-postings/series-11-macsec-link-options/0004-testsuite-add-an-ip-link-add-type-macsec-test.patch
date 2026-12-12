@@ -1,0 +1,138 @@
+From 954481b3a19221ae4b4f2b93ca262ebc3729f519 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 19:59:51 -0800
+Subject: [PATCH iproute2-next 4/4] testsuite: add an ip link add type macsec
+ test
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Add a macsec device with a given SCI, port, address and replay window,
+and check the exit status and what "ip -d link show" prints, as text
+and as JSON.
+
+The test is skipped if a macsec device cannot be added.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+This patch is only the test. Patches 1 to 3 do not depend on it.
+
+25 rows: 5 fail without the patches, 3 with patch 1, 1 with patches 1
+and 2, none with all three. Run with dash, busybox sh and bash.
+
+ testsuite/tests/ip/link/add_type_macsec.t | 103 ++++++++++++++++++++++
+ 1 file changed, 103 insertions(+)
+ create mode 100755 testsuite/tests/ip/link/add_type_macsec.t
+
+diff --git a/testsuite/tests/ip/link/add_type_macsec.t b/testsuite/tests/ip/link/add_type_macsec.t
+new file mode 100755
+index 00000000..5c905da3
+--- /dev/null
++++ b/testsuite/tests/ip/link/add_type_macsec.t
+@@ -0,0 +1,103 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing the SCI and replay window of ip link add type macsec]"
++
++$IP link add dm0 address 02:00:00:00:00:10 type dummy
++$IP link add link dm0 ms0 type macsec > /dev/null 2>&1 || ts_skip
++$IP link del ms0
++
++# The SCI and the replay window of ms0, the window as text and as JSON.
++shown()
++{
++	$IP -d link show ms0 > /dev/null 2>&1 || { echo "no device"; return; }
++	sci=$($IP -d link show ms0 | sed -n 's/.*macsec sci \([0-9a-f]*\) .*/\1/p')
++	win=$($IP -d link show ms0 | sed -n 's/.* window \([-0-9]*\) .*/\1/p')
++	jwin=$($IP -j -d link show ms0 | sed -n 's/.*"window":\([-0-9]*\).*/\1/p')
++	echo "sci $sci window ${win:-none}/${jwin:-none}"
++}
++
++# Each row adds a macsec device on a dummy device with the address
++# 02:00:00:00:00:10, with ARGUMENTS. EXPECTED is the exit status, then
++# the SCI and the replay window (text/JSON) that are shown afterwards.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	$IP link add link dm0 ms0 type macsec "$@" > /dev/null 2>&1
++	got="rc $?: $(shown)"
++	$IP link del ms0 > /dev/null 2>&1
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++A9=02:00:00:00:00:09
++ON="port 1 replay on window"
++
++#   DESCRIPTION
++#       EXPECTED                                       ARGUMENTS
++row "positive: no sci, port or address" \
++	"rc 0: sci 0200000000100001 window none/none"
++row "positive: port" \
++	"rc 0: sci 0200000000100005 window none/none"  port 5
++row "positive: address and port" \
++	"rc 0: sci 0200000000090005 window none/none"  address $A9 port 5
++row "positive: sci" \
++	"rc 0: sci 0200000000090007 window none/none"  sci 0200000000090007
++row "negative: address, no port" \
++	"rc 255: no device"                            address $A9
++row "negative: address, no port, another option" \
++	"rc 255: no device"                            address $A9 encrypt on
++row "negative: address is not an lladdr" \
++	"rc 255: no device"                            address x port 5
++row "negative: port 0" \
++	"rc 255: no device"                            port 0
++row "negative: address and port 0" \
++	"rc 255: no device"                            address $A9 port 0
++row "boundary: port 65535" \
++	"rc 0: sci 020000000010ffff window none/none"  port 65535
++row "boundary: port 65536" \
++	"rc 255: no device"                            port 65536
++row "corner: port before address" \
++	"rc 1: no device"                              port 5 address $A9
++
++row "positive: replay on with a window" \
++	"rc 0: sci 0200000000100001 window 32/32"      $ON 32
++row "positive: replay off" \
++	"rc 0: sci 0200000000100001 window none/none"  port 1 replay off
++row "negative: replay on, no window" \
++	"rc 1: no device"                              port 1 replay on
++row "negative: window, no replay" \
++	"rc 1: no device"                              port 1 window 32
++row "negative: window is not a number" \
++	"rc 255: no device"                            $ON x
++row "boundary: window 0" \
++	"rc 0: sci 0200000000100001 window 0/0"        $ON 0
++row "boundary: window 2147483647" \
++	"rc 0: sci 0200000000100001 window 2147483647/2147483647" \
++	                                               $ON 2147483647
++row "boundary: window 2147483648" \
++	"rc 0: sci 0200000000100001 window 2147483648/2147483648" \
++	                                               $ON 2147483648
++row "boundary: window 4294967294" \
++	"rc 0: sci 0200000000100001 window 4294967294/4294967294" \
++	                                               $ON 4294967294
++row "boundary: window 4294967295" \
++	"rc 0: sci 0200000000100001 window 4294967295/4294967295" \
++	                                               $ON 4294967295
++row "boundary: window 4294967296" \
++	"rc 255: no device"                            $ON 4294967296
++row "corner: window before replay" \
++	"rc 0: sci 0200000000100001 window 32/32"      port 1 window 32 replay on
++row "corner: replay off with a window" \
++	"rc 0: sci 0200000000100001 window none/none"  port 1 replay off window 32
++
++$IP link del dm0
+-- 
+2.56.0
+

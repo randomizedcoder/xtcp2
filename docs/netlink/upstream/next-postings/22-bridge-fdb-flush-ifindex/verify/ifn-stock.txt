@@ -1,0 +1,17 @@
+[if5]                      rc 0   d5-up
+[if05]                     rc 0   d5-up
+[if5x]                     rc 0   d5-up
+[if 5]                     rc 0   d5-up
+[if+5]                     rc 0   d5-up
+[if5.9]                    rc 0   d5-up
+[if4294967301]             rc 0   d5-up
+[if-4294967291]            rc 0   d5-up
+[if18446744073709551621]   rc 2   d5-down
+[if99999999999999999999]   rc 2   d5-down
+[if2147483648]             rc 2   d5-down
+[if4294967295]             rc 2   d5-down
+[if-1]                     rc 2   d5-down
+[if0]                      rc 1   d5-down
+[if]                       rc 1   d5-down
+[ifx]                      rc 1   d5-down
+[if6]                      rc 2   d5-down

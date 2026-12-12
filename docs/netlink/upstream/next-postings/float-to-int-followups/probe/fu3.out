@@ -1,0 +1,30 @@
+red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.999                            rc=0 probability 0.999 
+red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1                                rc=0 probability 0.624995 
+red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1.25                             rc=0 probability 0.25 
+red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1.5                              rc=0 probability 0.5 
+red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 2                                rc=0 probability 0.249995 
+red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1e30                             rc=0 probability 0.999995 
+red limit 100k min 10k max 30k avpkt 1000 burst 20 probability inf                              rc=0 probability 0.999995 
+red limit 100k min 30k max 30k avpkt 1000 burst 40 probability -0.25                            rc=0 probability 0.75 
+red limit 100k min 30k max 30k avpkt 1000 burst 40 probability nan                              rc=0 probability 1 
+sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability 1                   rc=0 probability 0.610347 
+sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability 1.5                 rc=0 probability 0.5 
+sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability 5                   rc=0 probability 0.882808 
+choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability 1            rc=0 probability 0.000762893 
+choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability 1.5          rc=0 probability 0.5 
+choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability 7            rc=0 probability 0.00610347 
+tbf rate 100gbit burst 10k latency 1s                                                           rc=0 lat 313ms 
+tbf rate 10gbit burst 10k latency 4s                                                            rc=0 lat 564ms 
+tbf rate 4gbit burst 10k latency 9s                                                             rc=0 lat 410ms 
+tbf rate 4gbit burst 10k latency 4000s                                                          rc=0 lat 5.68s 
+qdisc tbf 8409:[84090000] root refcnt 2 rate 100Gbit burst 9600b [0000000c] lat 313ms limit 3910075648b 
+hfsc sc umax 4kb dmax 100ms rate 1mbit                       rc=0 sc 1:5 parent 1: sc m1 0bit d 67.2ms m2 1Mbit 
+hfsc sc umax 10kb dmax 100ms rate 1mbit                      rc=0 sc 1:5 parent 1: sc m1 0bit d 86.8ms m2 1Mbit 
+hfsc sc umax 64kb dmax 1s rate 1mbit                         rc=0 sc 1:5 parent 1: sc m1 0bit d 991ms m2 1Mbit 
+hfsc sc umax 5000b dmax 1us rate 1mbit                       rc=0 sc 1:5 parent 1: sc m1 5640Mbit d 1us m2 1Mbit 
+hfsc sc rate 0bit                                            rc=136 
+hfsc rt rate 0bit                                            rc=136 
+hfsc ls rate 0bit                                            rc=136 
+hfsc ul rate 0bit                                            rc=136 
+hfsc sc m1 0 d 0 m2 0                                        rc=1 HFSC: Service Curve has two zero slopes
+HFSC: Illegal "sc"

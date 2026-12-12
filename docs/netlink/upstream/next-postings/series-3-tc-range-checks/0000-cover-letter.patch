@@ -1,0 +1,38 @@
+From da915f3c8e0bea425f4156aa2f1d40f1c853fb5a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 20:04:19 -0800
+Subject: [PATCH iproute2-next 0/2] tc: tbf burst above 4 GiB, red probability 1
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Two small corrections to the tc qdisc parsers.
+
+Patch 1: tbf at a rate above 34.4 Gbit installs a burst of 4 GiB or
+more too large, for example 5 GB for "rate 40gbit burst 4gb".
+
+Patch 2: "probability 1" in red, gred, choke and sfq installs a smaller
+probability, because 2^32 does not fit in max_P.
+
+Tested on x86-64. Of 28 test commands, 12 give a different result with
+the patches, and the other 16 are unchanged. A build with
+-fsanitize=undefined,float-cast-overflow reports the conversion in 7 of
+them before and in none after.
+
+Dave Seddon (2):
+  tc: tbf: compute the burst time from the 64-bit rate
+  tc: red: send max_P 0xffffffff for a probability of 1
+
+ tc/q_choke.c | 2 +-
+ tc/q_gred.c  | 2 +-
+ tc/q_red.c   | 2 +-
+ tc/q_sfq.c   | 2 +-
+ tc/q_tbf.c   | 2 +-
+ tc/tc_red.c  | 8 ++++++++
+ tc/tc_red.h  | 1 +
+ 7 files changed, 14 insertions(+), 5 deletions(-)
+
+-- 
+2.56.0
+

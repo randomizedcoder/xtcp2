@@ -1,0 +1,51 @@
+From d09db525258cb06e4ac9049d43bdd2039016c42e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 19:58:48 -0800
+Subject: [PATCH iproute2-next 2/4] ip: macsec: show the replay window as
+ unsigned
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+"ip -d link show" prints the replay window of a macsec device with %d,
+so a window of 2^31 or more is shown as a negative number, also in
+JSON:
+
+  # ip link add d0 type dummy
+  # ip link add link d0 ms0 type macsec port 1 replay on window 2147483648
+  # ip -d link show ms0
+  # ip -j -d link show ms0
+
+Both show -2147483648. "ip macsec show" prints the same window
+correctly. The attribute is a u32: print it as one.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Before, a window of 2147483648 is shown as -2147483648 and 4294967294
+as -2. Windows up to 2147483647 are shown as before.
+
+ ip/ipmacsec.c | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/ip/ipmacsec.c b/ip/ipmacsec.c
+index b26c1d67..8bc18078 100644
+--- a/ip/ipmacsec.c
++++ b/ip/ipmacsec.c
+@@ -1312,10 +1312,10 @@ static void macsec_print_opt(struct link_util *lu, FILE *f, struct rtattr *tb[])
+ 	print_flag(tb, replay, IFLA_MACSEC_REPLAY_PROTECT);
+ 
+ 	if (tb[IFLA_MACSEC_WINDOW])
+-		print_int(PRINT_ANY,
+-			  "window",
+-			  "window %d ",
+-			  rta_getattr_u32(tb[IFLA_MACSEC_WINDOW]));
++		print_uint(PRINT_ANY,
++			   "window",
++			   "window %u ",
++			   rta_getattr_u32(tb[IFLA_MACSEC_WINDOW]));
+ }
+ 
+ static bool check_txsc_flags(bool es, bool scb, bool sci)
+-- 
+2.56.0
+

@@ -1,0 +1,95 @@
+From 379a3bd30279ff2634b6a0666ce8ec5f7b16a3c0 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 10 Dec 2026 06:55:20 -0800
+Subject: [PATCH net 1/2] l2tp: refuse a duplicate session ID in the same UDP
+ tunnel
+To: netdev@vger.kernel.org
+Cc: David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Simon Horman <horms@kernel.org>,
+    James Chapman <jchapman@katalix.com>,
+    Guillaume Nault <gnault@redhat.com>
+
+An L2TPv3 session ID only has to be unique per tunnel when the tunnels
+use UDP encapsulation, so l2tp_session_register() lets a new session
+share its ID with a session of another tunnel and links the two on a
+collision list. l2tp_session_collision_add() does not check that the
+other session is in a different tunnel, so a second session with the
+same ID in the same tunnel is accepted too:
+
+  ip l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 encap udp \
+      local 127.0.0.1 remote 127.0.0.1 udp_sport 5000 udp_dport 6000
+  ip l2tp add session tunnel_id 1 session_id 2 peer_session_id 2
+  ip l2tp add session tunnel_id 1 session_id 2 peer_session_id 2
+
+Both adds succeed and there are two l2tpeth devices, but
+"ip l2tp show session" lists one session, and it takes two deletes to
+remove both.
+
+Before commit d18d3f0a24fc ("l2tp: replace hlist with simple list for
+per-tunnel session list") the tunnel's own sessions were searched
+first, and the second add failed with EEXIST.
+
+Return -EEXIST when a session with this ID is already in the tunnel.
+
+Fixes: d18d3f0a24fc ("l2tp: replace hlist with simple list for per-tunnel session list")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Tested on net at 08d0d57c8b4e in QEMU (KASAN, lockdep). With the test
+in patch 2, 9 of 18 cases fail before and none after. The same ID in
+two or three UDP tunnels still works, and the IP encap cases are
+unchanged. tools/testing/selftests/net/l2tp.sh passes before and after.
+
+ net/l2tp/l2tp_core.c | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/net/l2tp/l2tp_core.c b/net/l2tp/l2tp_core.c
+index 0cd3e38bf662..b5443a1e6937 100644
+--- a/net/l2tp/l2tp_core.c
++++ b/net/l2tp/l2tp_core.c
+@@ -478,10 +478,12 @@ static void l2tp_session_coll_list_add(struct l2tp_session_coll_list *clist,
+ }
+ 
+ static int l2tp_session_collision_add(struct l2tp_net *pn,
++				      struct l2tp_tunnel *tunnel,
+ 				      struct l2tp_session *session1,
+ 				      struct l2tp_session *session2)
+ {
+ 	struct l2tp_session_coll_list *clist;
++	struct l2tp_session *session;
+ 
+ 	lockdep_assert_held(&pn->l2tp_session_idr_lock);
+ 
+@@ -492,8 +494,17 @@ static int l2tp_session_collision_add(struct l2tp_net *pn,
+ 	if (session2->tunnel->encap == L2TP_ENCAPTYPE_IP)
+ 		return -EEXIST;
+ 
++	/* A session ID may be reused in another tunnel, not in this one */
++	if (session2->tunnel == tunnel)
++		return -EEXIST;
++
+ 	clist = session2->coll_list;
+-	if (!clist) {
++	if (clist) {
++		list_for_each_entry(session, &clist->list, clist) {
++			if (session->tunnel == tunnel)
++				return -EEXIST;
++		}
++	} else {
+ 		/* First collision. Allocate list to manage the collided sessions
+ 		 * and add the existing session to the list.
+ 		 */
+@@ -588,7 +599,7 @@ int l2tp_session_register(struct l2tp_session *session,
+ 		if (err == -ENOSPC && tunnel->encap == L2TP_ENCAPTYPE_UDP) {
+ 			other_session = idr_find(&pn->l2tp_v3_session_idr,
+ 						 session_key);
+-			err = l2tp_session_collision_add(pn, session,
++			err = l2tp_session_collision_add(pn, tunnel, session,
+ 							 other_session);
+ 		}
+ 	} else {
+-- 
+2.56.0
+

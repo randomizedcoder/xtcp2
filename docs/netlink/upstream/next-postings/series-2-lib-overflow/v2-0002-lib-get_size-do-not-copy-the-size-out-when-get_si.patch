@@ -1,0 +1,41 @@
+From ab5bc29e3f5ca374da4909b015e81dd7f4a764a1 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 2 Dec 2026 15:49:28 -0800
+Subject: [PATCH iproute2-next v2 2/5] lib: get_size: do not copy the size out
+ when get_size64() fails
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Store the size only on success, as get_size_and_cell() does. All callers
+check the return value, so there is no change in behaviour; it silences
+a clang analyzer warning.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/utils_math.c | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/lib/utils_math.c b/lib/utils_math.c
+index d082a391..d9bf3aa0 100644
+--- a/lib/utils_math.c
++++ b/lib/utils_math.c
+@@ -151,13 +151,12 @@ int get_size(unsigned int *size, const char *str)
+ 	int rv;
+ 
+ 	rv = get_size64(&sz64, str);
+-	*size = sz64;
+-
+ 	if (rv)
+ 		return rv;
+ 
+ 	if (sz64 > UINT_MAX)
+ 		return -1;
+ 
++	*size = sz64;
+ 	return 0;
+ }
+-- 
+2.56.0
+

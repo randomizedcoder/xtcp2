@@ -1,0 +1,70 @@
+From c35c7432e8e9b221c1ca23f75042eceafd055ed0 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:47:24 -0800
+Subject: [PATCH iproute2] tc: do not negate a signed drop_next
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+The codel, fq_codel and cake statistics print a negative drop_next as
+"-" followed by sprint_time(-drop_next). For INT_MIN the negation
+overflows, which is undefined behaviour; a build with
+-fsanitize=undefined reports "negation of -2147483648 cannot be
+represented in type 'int'" for each of the three.
+
+Only crafted messages read with "tc -s monitor file" were used to show
+this. Negate the value as unsigned; the output is unchanged.
+
+Fixes: 185d88f99b16 ("tc_codel: Controlled Delay AQM")
+Fixes: c3524efc14e3 ("fq_codel: Fair Queue Codel AQM")
+Fixes: 60204c81e47d ("q_cake: Fix incorrect printing of signed values in class statistics")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_cake.c     | 2 +-
+ tc/q_codel.c    | 2 +-
+ tc/q_fq_codel.c | 2 +-
+ 3 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/tc/q_cake.c b/tc/q_cake.c
+index 250cc8b6..bec5d88a 100644
+--- a/tc/q_cake.c
++++ b/tc/q_cake.c
+@@ -692,7 +692,7 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 
+ 			if (drop_next < 0) {
+ 				print_string(PRINT_FP, NULL, " drop_next -%s",
+-					sprint_time(-drop_next, b1));
++					sprint_time(-(__u32)drop_next, b1));
+ 			} else {
+ 				print_uint(PRINT_JSON, "drop_next", NULL,
+ 					drop_next);
+diff --git a/tc/q_codel.c b/tc/q_codel.c
+index 15029b4c..3033b12b 100644
+--- a/tc/q_codel.c
++++ b/tc/q_codel.c
+@@ -174,7 +174,7 @@ static int codel_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 	print_int(PRINT_JSON, "drop_next", NULL, st->drop_next);
+ 	if (st->drop_next < 0)
+ 		print_string(PRINT_FP, NULL, " drop_next -%s",
+-			     sprint_time(-st->drop_next, b1));
++			     sprint_time(-(__u32)st->drop_next, b1));
+ 	else
+ 		print_string(PRINT_FP, NULL, " drop_next %s",
+ 			     sprint_time(st->drop_next, b1));
+diff --git a/tc/q_fq_codel.c b/tc/q_fq_codel.c
+index a619d2b3..8c9c9504 100644
+--- a/tc/q_fq_codel.c
++++ b/tc/q_fq_codel.c
+@@ -306,7 +306,7 @@ static int fq_codel_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 				  st->class_stats.drop_next);
+ 			if (st->class_stats.drop_next < 0)
+ 				print_string(PRINT_FP, NULL, " drop_next -%s",
+-					sprint_time(-st->class_stats.drop_next, b1));
++					sprint_time(-(__u32)st->class_stats.drop_next, b1));
+ 			else {
+ 				print_string(PRINT_FP, NULL, " drop_next %s",
+ 					sprint_time(st->class_stats.drop_next, b1));
+-- 
+2.56.0
+

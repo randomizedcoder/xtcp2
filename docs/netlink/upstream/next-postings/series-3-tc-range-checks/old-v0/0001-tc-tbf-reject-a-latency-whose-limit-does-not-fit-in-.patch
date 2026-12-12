@@ -1,0 +1,42 @@
+From 3e52eabd90ab75ad4d4a4843060989d52d6b09c8 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 3 Dec 2026 00:08:23 -0800
+Subject: [PATCH iproute2 1/8] tc: tbf: reject a latency whose limit does not
+ fit in 32 bits
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Return an error when the limit computed from "latency" is above
+UINT_MAX. The limit is rate * latency + burst, computed as a double and
+stored in the 32-bit tc_tbf_qopt.limit with no range check, so
+
+  # tc qdisc add dev lo root tbf rate 100gbit burst 10k latency 1s
+  # tc qdisc show dev lo
+
+asks for 12.5 GB, installs 3910075648 bytes and shows "lat 313ms".
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_tbf.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/tc/q_tbf.c b/tc/q_tbf.c
+index cbe11025..11110cdd 100644
+--- a/tc/q_tbf.c
++++ b/tc/q_tbf.c
+@@ -208,6 +208,10 @@ static int tbf_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+ 			if (lim2 < lim)
+ 				lim = lim2;
+ 		}
++		if (lim > UINT_MAX) {
++			fprintf(stderr, "tbf: latency out of range\n");
++			return -1;
++		}
+ 		opt.limit = lim;
+ 	}
+ 
+-- 
+2.56.0
+

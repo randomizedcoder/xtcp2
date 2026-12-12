@@ -1,0 +1,70 @@
+From d3fa584036d95856acc0ee132518a8647fa41f3e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:32:16 -0800
+Subject: [PATCH iproute2] tc: flower: do not trust the shape of the enc_opts
+ mask
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+flower_print_enc_opts() expects the mask nest to be there, to hold the
+same kind as the key and the same number of options, and to be no
+larger than the key. When it is not:
+
+ - no mask attribute: parse_rtattr_nested() reads a NULL pointer;
+ - a mask of another kind: the mask string is never written and
+   strsep() walks uninitialised heap;
+ - a mask with fewer options: the missing ones print as "(null)";
+ - a mask larger than the key: the mask string overflows its buffer,
+   which is sized from the key.
+
+The kernel does not send any of these today: it dumps a mask nest of
+the same kind and size as the key. Seen with hand-built messages fed to
+"tc monitor file".
+
+Print nothing when the mask is missing or larger than the key, start
+both strings empty, and print an absent mask token as an empty string.
+
+Fixes: 56155d4df86d ("tc: f_flower: add geneve option match support to flower")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 6fc2c6a1..660b5fd4 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -2817,7 +2817,8 @@ flower_print_enc_parts(const char *name, const char *namefrm,
+ 	key_token = strsep(&key, ",");
+ 	mask_token = strsep(&mask, ",");
+ 	while (key_token) {
+-		len += sprintf(&out[len], "%s/%s,", key_token, mask_token);
++		len += sprintf(&out[len], "%s/%s,", key_token,
++			       mask_token ? mask_token : "");
+ 		mask_token = strsep(&mask, ",");
+ 		key_token = strsep(&key, ",");
+ 	}
+@@ -2836,7 +2837,8 @@ static void flower_print_enc_opts(const char *name, struct rtattr *attr,
+ 	char *key, *msk;
+ 	int len;
+ 
+-	if (!attr)
++	if (!attr || !mask_attr ||
++	    RTA_PAYLOAD(mask_attr) > RTA_PAYLOAD(attr))
+ 		return;
+ 
+ 	len = RTA_PAYLOAD(attr) * 2 + 1;
+@@ -2849,6 +2851,8 @@ static void flower_print_enc_opts(const char *name, struct rtattr *attr,
+ 	if (!msk)
+ 		goto err_key_free;
+ 
++	key[0] = '\0';
++	msk[0] = '\0';
+ 	parse_rtattr_nested(key_tb, TCA_FLOWER_KEY_ENC_OPTS_MAX, attr);
+ 	parse_rtattr_nested(msk_tb, TCA_FLOWER_KEY_ENC_OPTS_MAX, mask_attr);
+ 
+-- 
+2.56.0
+

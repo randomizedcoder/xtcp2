@@ -278,6 +278,49 @@ are failures/unverified runs, not passing skips.
 Use [VM-CHECKS-STATUS.md](VM-CHECKS-STATUS.md) for recorded execution evidence;
 building a runner or listing a target is not evidence that its guest passed.
 
+### Experimental inet_diag kernel patches
+
+[kernel/inet-diag-all-netns](../kernel/inet-diag-all-netns/README.md) contains
+the ordered patch workspace, module feasibility assessment and paired control/
+patched-guest test plan. The opt-in
+[kernel patch module](modules/inet-diag-all-netns.nix) is exported as
+`nixosModules.inet-diag-all-netns` and can be passed through `mkVm.nix`'s
+`extraModules`. It requires a nonempty series and a matching explicit kernel
+version. The pinned kernel/guest definitions live in
+[kernel/inet-diag-all-netns.nix](kernel/inet-diag-all-netns.nix). Build the cached
+kernel with `nix build path:.#inet-diag-all-netns-kernel`, then run both
+`nix run path:.#test-inet-diag-all-netns-control-vm -- --accel=auto` and
+`nix run path:.#test-inet-diag-all-netns-vm -- --accel=auto`. The corresponding
+`checks.x86_64-linux.vm-inet-diag-all-netns{,-control}` require KVM. The apps
+also support TCG and retain evidence; see the workspace for coverage limits.
+Additional `test-inet-diag-all-netns-SUFFIX-vm` apps cover `stress`, `kasan`, `kcsan`,
+`modular`, `no-sysctl` and `xtcp2`, with corresponding KVM checks named
+`vm-inet-diag-all-netns-SUFFIX`. The stress guest reuses the default kernel;
+the other kernel configurations are separate cached builds. The xtcp2 guest
+runs existing namespace/dump regressions plus live namespace lifecycles with
+the experimental policy off and on. These targets stay outside the ordinary
+VM aggregate. Patch artifacts/results and kernel guest scripts are excluded
+from Go build sources so validation edits do not rebuild the daemon.
+Paired `benchmark` / `benchmark-control` apps require KVM. Their `-smoke`
+variants support TCG for harness validation. Workload definitions, raw sample
+fields and measurement limits are in
+[BENCHMARKING.md](../kernel/inet-diag-all-netns/BENCHMARKING.md).
+The separately pinned net-next candidate exports the same targets with
+`inet-diag-all-netns-next` in their names, for example
+`test-inet-diag-all-netns-next-vm`. Its source pin and series live in
+`kernel/inet-diag-all-netns/net-next/`; the original targets retain their
+tested source and cached kernels. Check the workspace status before treating
+any candidate configuration as validated.
+The bounded six-patch revision uses `inet-diag-all-netns-bounded` targets,
+including an enforcing SELinux guest and an i686 decoder check.
+See the [commands and case matrix](../kernel/inet-diag-all-netns/net-next-bounded/README.md).
+Separate `kcsan-frame` and `kcsan-frame-control` suffixes retain strict KCSAN
+while replacing guessed stack traces with frame-pointer unwinding.
+`kcsan-boot-control` and `kcsan-flags-control` provide focused unpatched
+diagnostics for the retained boot report. Their purpose and execution status
+are in
+[KCSAN-DIAGNOSIS.md](../kernel/inet-diag-all-netns/KCSAN-DIAGNOSIS.md).
+
 ### Daemon lifecycle flavors
 
 Use `nix run path:.#test-microvm-lifecycle-x86_64-SUFFIX` to build and run one
@@ -769,9 +812,10 @@ as many guests at once as `max-jobs` allows; add `-j1` for one at a time.
 | [modules/broker-server.nix](modules/broker-server.nix), [modules/garage-bucket-bootstrap.nix](modules/garage-bucket-bootstrap.nix), [modules/pyroscope-server.nix](modules/pyroscope-server.nix) | Guest broker, S3 bootstrap, and profiling services |
 | [protos/default.nix](protos/default.nix), [quality-report/default.nix](quality-report/default.nix), [ipmeta-bootstrap/default.nix](ipmeta-bootstrap/default.nix) | Code generation, quality reporting, and bootstrap artifacts |
 
-The `modules/` files are imported by the Nix implementation; this flake does
-not export a `nixosModules` output. Consult the file's options/arguments when
-reusing one.
+Most `modules/` files are imported directly by the Nix implementation. The
+experimental kernel patch module is also exported as
+`nixosModules.inet-diag-all-netns`. Consult each file's options/arguments when
+reusing it.
 
 When adding a target, update its workflow table and the relevant suite membership
 description here. Use the three `nix eval ... --apply builtins.attrNames`

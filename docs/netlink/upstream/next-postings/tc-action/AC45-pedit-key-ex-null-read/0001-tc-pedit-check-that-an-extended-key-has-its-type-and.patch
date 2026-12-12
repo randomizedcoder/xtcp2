@@ -1,0 +1,44 @@
+From b6c5ca00db6dfd877b12d69c60bb486949d0fcfd Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:29:29 -0800
+Subject: [PATCH iproute2] tc: pedit: check that an extended key has its type
+ and command
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+pedit_keys_ex_getattr() reads TCA_PEDIT_KEY_EX_HTYPE and
+TCA_PEDIT_KEY_EX_CMD with rta_getattr_u16() without testing that
+either is there, so a TCA_PEDIT_KEY_EX nest missing one of them is a
+NULL dereference.
+
+The kernel does not send this today: it always puts both. Seen with a
+hand-built record replayed through "tc monitor file".
+
+Return an error, which print_pedit() already reports as
+"Netlink error".
+
+Fixes: 7c71a40cbd31 ("tc/pedit: Extend pedit to specify offset relative to mac/transport headers")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_pedit.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/tc/m_pedit.c b/tc/m_pedit.c
+index 040d6168..748441c8 100644
+--- a/tc/m_pedit.c
++++ b/tc/m_pedit.c
+@@ -578,6 +578,9 @@ static int pedit_keys_ex_getattr(struct rtattr *attr,
+ 
+ 		parse_rtattr_nested(tb, TCA_PEDIT_KEY_EX_MAX, i);
+ 
++		if (!tb[TCA_PEDIT_KEY_EX_HTYPE] || !tb[TCA_PEDIT_KEY_EX_CMD])
++			return -1;
++
+ 		k->htype = rta_getattr_u16(tb[TCA_PEDIT_KEY_EX_HTYPE]);
+ 		k->cmd = rta_getattr_u16(tb[TCA_PEDIT_KEY_EX_CMD]);
+ 
+-- 
+2.56.0
+

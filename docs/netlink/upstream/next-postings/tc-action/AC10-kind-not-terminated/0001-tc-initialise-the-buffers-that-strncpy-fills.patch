@@ -1,0 +1,103 @@
+From 7558170398e9ae4c216c5f640fb5a8628fd2996b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:50:11 -0800
+Subject: [PATCH iproute2] tc: initialise the buffers that strncpy() fills
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+tc_action_gd() and tc_act_list_or_flush() copy the action kind with
+strncpy(k, *argv, sizeof(k) - 1) into a 16-byte array that is not
+initialised. A kind of 15 bytes or more is copied without a NUL, and
+k[15] is whatever was on the stack. get_action_kind(), the error
+message and strlen() then read k as a string.
+
+parse_munge() does the same with the pedit header name,
+ct_parse_nat_addr_range() and ct_parse_nat_port_range() with the nat
+range (63 bytes or more), and parse_tree() with the ematch name.
+
+parse_action() already clears its copy of the array; initialise
+these six as well.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_action.c | 4 ++--
+ tc/m_ct.c     | 4 ++--
+ tc/m_ematch.c | 2 +-
+ tc/m_pedit.c  | 2 +-
+ 4 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/tc/m_action.c b/tc/m_action.c
+index bbc8e6a6..65ed5fa7 100644
+--- a/tc/m_action.c
++++ b/tc/m_action.c
+@@ -598,7 +598,7 @@ int print_action(struct nlmsghdr *n, void *arg)
+ static int tc_action_gd(int cmd, unsigned int flags,
+ 			int *argc_p, char ***argv_p)
+ {
+-	char k[FILTER_NAMESZ];
++	char k[FILTER_NAMESZ] = {};
+ 	struct action_util *a = NULL;
+ 	int argc = *argc_p;
+ 	char **argv = *argv_p;
+@@ -769,7 +769,7 @@ static int tc_act_list_or_flush(int *argc_p, char ***argv_p, int event)
+ 	char **argv = *argv_p;
+ 	__u32 msec_since = 0;
+ 	int argc = *argc_p;
+-	char k[FILTER_NAMESZ];
++	char k[FILTER_NAMESZ] = {};
+ 	struct {
+ 		struct nlmsghdr         n;
+ 		struct tcamsg           t;
+diff --git a/tc/m_ct.c b/tc/m_ct.c
+index e549cb9c..c66784c9 100644
+--- a/tc/m_ct.c
++++ b/tc/m_ct.c
+@@ -34,7 +34,7 @@ static int ct_parse_nat_addr_range(const char *str, struct nlmsghdr *n)
+ {
+ 	inet_prefix addr = { .family = AF_UNSPEC, };
+ 	char *addr1, *addr2 = 0;
+-	SPRINT_BUF(buffer);
++	SPRINT_BUF(buffer) = {};
+ 	int attr;
+ 	int ret;
+ 
+@@ -69,7 +69,7 @@ static int ct_parse_nat_addr_range(const char *str, struct nlmsghdr *n)
+ static int ct_parse_nat_port_range(const char *str, struct nlmsghdr *n)
+ {
+ 	char *port1, *port2 = 0;
+-	SPRINT_BUF(buffer);
++	SPRINT_BUF(buffer) = {};
+ 	__be16 port;
+ 	int ret;
+ 
+diff --git a/tc/m_ematch.c b/tc/m_ematch.c
+index fefc7860..65afd7c4 100644
+--- a/tc/m_ematch.c
++++ b/tc/m_ematch.c
+@@ -218,7 +218,7 @@ static int parse_tree(struct nlmsghdr *n, struct ematch *tree)
+ 			addraw_l(n, MAX_MSG, &r, sizeof(r));
+ 		} else {
+ 			int num = 0, err;
+-			char buf[64];
++			char buf[64] = {};
+ 			struct ematch_util *e;
+ 
+ 			if (t->args == NULL)
+diff --git a/tc/m_pedit.c b/tc/m_pedit.c
+index 040d6168..9d6dda9f 100644
+--- a/tc/m_pedit.c
++++ b/tc/m_pedit.c
+@@ -532,7 +532,7 @@ static int parse_munge(int *argc_p, char ***argv_p, struct m_pedit_sel *sel)
+ 		res = parse_offset(&argc, &argv, sel, &tkey);
+ 		goto done;
+ 	} else {
+-		char k[FILTER_NAMESZ];
++		char k[FILTER_NAMESZ] = {};
+ 		struct m_pedit_util *p = NULL;
+ 
+ 		strncpy(k, *argv, sizeof(k) - 1);
+-- 
+2.56.0
+

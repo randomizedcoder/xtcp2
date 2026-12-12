@@ -1,0 +1,44 @@
+From 471577866d6d5b9f687210f41e793f26d0480e3f Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 24 Nov 2026 16:53:59 -0800
+Subject: [PATCH iproute2] tc: fix double free on a second class show -g in a
+ batch
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+A second "class show" in one "tc -g -batch" run aborts:
+
+  ip link add d1 type dummy
+  tc qdisc add dev d1 root handle 1: htb
+  tc class add dev d1 parent 1: classid 1:1 htb rate 1mbit
+  printf 'class show dev d1\nclass show dev d1\n' > b.txt
+  tc -g -batch b.txt
+  free(): double free detected in tcache 2
+
+graph_cls_show() frees each node but leaves it on its list, so the next
+command walks and frees the same nodes again. Unlink the node before
+freeing it.
+
+Fixes: d954b34a1f8d ("tc class: Show classes as ASCII graph")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_class.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/tc/tc_class.c b/tc/tc_class.c
+index 82f0f85e..c2a9bcb7 100644
+--- a/tc/tc_class.c
++++ b/tc/tc_class.c
+@@ -288,6 +288,7 @@ static void graph_cls_show(FILE *fp, char *buf, struct hlist_head *root_list,
+ 
+ 		fprintf(fp, "%s", buf);
+ 		buf[0] = '\0';
++		hlist_del(n);
+ 		free(cls);
+ 	}
+ }
+-- 
+2.56.0
+

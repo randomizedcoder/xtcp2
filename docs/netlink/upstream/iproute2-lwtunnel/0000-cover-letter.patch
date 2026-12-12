@@ -1,0 +1,30 @@
+From be69593e425cbef2cd9ba85c9e6cbcac79634db2 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 18:39:01 -0800
+Subject: [PATCH iproute2 0/5] lwtunnel: fix argument parsing and
+ encapsulation error handling
+
+These patches fix five problems in route and nexthop encapsulation
+handling:
+
+- Avoid a crash when next-csid options end the command.
+- Preserve subsequent route options after encap xfrm.
+- Reject invalid HMAC key IDs.
+- Reject segment lists that would be truncated.
+- Abort when parsing or appending encapsulation fails.
+
+Each patch addresses one bug. AI assistance is recorded in the patch
+trailers.
+
+Dave Seddon (5):
+  seg6local: do not read past argv after the next-csid flavor
+  xfrm: stop at the first word that is not an xfrm option
+  seg6, seg6local: refuse an invalid hmac key id
+  seg6, seg6local, rpl: refuse a segs list longer than the buffer
+  ip route, ip nexthop: fail when the encap does not fit
+
+ ip/ipnexthop.c        | 13 +++++++------
+ ip/iproute.c          | 12 +++++++-----
+ ip/iproute_lwtunnel.c | 27 ++++++++++++++++-----------
+ 3 files changed, 30 insertions(+), 22 deletions(-)
+

@@ -1,0 +1,10 @@
+##### l2tp message commands
+rc=0
+RTNETLINK answers: File exists
+rc=2
+l2tpeth0         DOWN           e2:44:08:46:09:d2 <BROADCAST,MULTICAST> 
+1
+rc=0
+0
+RTNETLINK answers: No such device
+rc=2

@@ -1,0 +1,60 @@
+From 5470e69756795717187c61ba6bf2234fe28f6dab Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:37:42 -0800
+Subject: [PATCH iproute2] tc: police: print the rates and sizes in JSON
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  # tc qdisc add dev lo clsact
+  # tc filter add dev lo ingress matchall \
+        action police rate 1mbit burst 10k index 9
+  # tc -j actions ls action police
+  [{"total acts":1},{"actions":[{"order":0,"kind":"police","index":9,
+  "control_action":{"type":"reclassify"},"overhead":0,"ref":1,...
+
+The JSON has no rate, burst or mtu, and no peakrate or avrate either:
+print_police() prints the five with PRINT_FP. Print them with
+PRINT_ANY, under the keys tbf uses. Text output is unchanged.
+
+Fixes: 0d5cf51e0d6c ("police: Add support for json output")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_police.c | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/tc/m_police.c b/tc/m_police.c
+index f5c538c9..8161efa9 100644
+--- a/tc/m_police.c
++++ b/tc/m_police.c
+@@ -299,10 +299,10 @@ static int print_police(const struct action_util *a, FILE *funused, struct rtatt
+ 
+ 	print_hex(PRINT_FP, NULL, " police 0x%x ", p->index);
+ 	print_uint(PRINT_JSON, "index", NULL, p->index);
+-	tc_print_rate(PRINT_FP, NULL, "rate %s ", rate64);
++	tc_print_rate(PRINT_ANY, "rate", "rate %s ", rate64);
+ 	buffer64 = tc_calc_xmitsize(rate64, p->burst);
+-	print_size(PRINT_FP, NULL, "burst %s ", buffer64);
+-	print_size(PRINT_FP, NULL, "mtu %s ", p->mtu);
++	print_size(PRINT_ANY, "burst", "burst %s ", buffer64);
++	print_size(PRINT_ANY, "mtu", "mtu %s ", p->mtu);
+ 	if (show_raw)
+ 		print_hex(PRINT_FP, NULL, "[%08x] ", p->burst);
+ 
+@@ -312,10 +312,10 @@ static int print_police(const struct action_util *a, FILE *funused, struct rtatt
+ 		prate64 = rta_getattr_u64(tb[TCA_POLICE_PEAKRATE64]);
+ 
+ 	if (prate64)
+-		tc_print_rate(PRINT_FP, NULL, "peakrate %s ", prate64);
++		tc_print_rate(PRINT_ANY, "peakrate", "peakrate %s ", prate64);
+ 
+ 	if (tb[TCA_POLICE_AVRATE])
+-		tc_print_rate(PRINT_FP, NULL, "avrate %s ",
++		tc_print_rate(PRINT_ANY, "avrate", "avrate %s ",
+ 			      rta_getattr_u32(tb[TCA_POLICE_AVRATE]));
+ 
+ 	if ((tb[TCA_POLICE_PKTRATE64] &&
+-- 
+2.56.0
+

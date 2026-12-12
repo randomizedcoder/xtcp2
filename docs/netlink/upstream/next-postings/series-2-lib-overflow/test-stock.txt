@@ -1,0 +1,60 @@
+DIFF [1 rate64 nan] expected=rej rc=0 UBSAN: nan is outside the range of representable values of type 'long long unsigned int'|
+qdisc tbf root refcnt 2 rate 0bit burst 0b lat 0us 
+ok [1 rate64 1e30bit] expected=rej rc=1 UBSAN: 1.25e+29 is outside the range of representable values of type 'long long unsigned int'|tbf: the "rate" parameter is mandatory.|Usage: ... tbf l
+ok [1 rate64 2^64 bytes/s] expected=rej rc=1 UBSAN: 1.84467e+19 is outside the range of representable values of type 'long long unsigned int'|tbf: the "rate" parameter is mandatory.|Usage: ... tb
+ok [1 rate64 100gbit] expected=acc rc=0 
+qdisc tbf root refcnt 2 rate 100Gbit burst 9600b lat 0us 
+ok [2 get_size burst 1e30 (message command)] expected=rej rc=1 UBSAN: 1e+30 is outside the range of representable values of type 'long long unsigned int'|tbf: illegal value for "burst": "1e30"|
+ok [2 get_size burst nan] expected=rej rc=1 UBSAN: nan is outside the range of representable values of type 'long long unsigned int'|tbf: illegal value for "burst": "nan"|
+ok [2 get_size burst 10k] expected=acc rc=0 
+qdisc tbf root refcnt 2 rate 1Mbit burst 10Kb lat 0us 
+ok [3 get_rate 1e30] expected=rej rc=1 UBSAN: 1.25e+29 is outside the range of representable values of type 'unsigned int'|Illegal "bandwidth"|
+ok [3 get_rate nan] expected=rej rc=1 UBSAN: nan is outside the range of representable values of type 'unsigned int'|Illegal "bandwidth"|
+ok [3 get_rate UINT_MAX bytes/s] expected=acc rc=0 
+qdisc red root refcnt 2 limit 100Kb min 10Kb max 30Kb 
+ok [3 get_rate UINT_MAX+.5 bytes/s] expected=acc rc=0 
+qdisc red root refcnt 2 limit 100Kb min 10Kb max 30Kb 
+ok [3 get_rate 2^32 bytes/s] expected=rej rc=1 UBSAN: 4.29497e+09 is outside the range of representable values of type 'unsigned int'|Illegal "bandwidth"|
+ok [3 get_rate 10mbit] expected=acc rc=0 
+qdisc red root refcnt 2 limit 100Kb min 10Kb max 30Kb 
+ok [3 size64 mtu 1e30] expected=rej rc=1 UBSAN: 1e+30 is outside the range of representable values of type 'long long unsigned int'|tbf: illegal value for "mtu": "1e30"|
+ok [3 size limit 4gb (32-bit consumer)] expected=rej rc=1 tbf: illegal value for "limit": "4gb"|
+ok [3 size bfifo 5000000000 (32-bit consumer)] expected=rej rc=1 bfifo: Illegal value for "limit": "5000000000"|
+ok [3 size bfifo 100k] expected=acc rc=0 
+qdisc bfifo root refcnt 2 limit 100Kb
+DIFF [4 time target 5000s] expected=rej rc=0 UBSAN: 5e+09 is outside the range of representable values of type 'unsigned int'|
+qdisc fq_codel root refcnt 2 limit 10240p flows 1024 quantum 65550 target 705s interval 100ms memory_limit 32Mb ecn drop_batch 64 
+DIFF [4 time target nan] expected=rej rc=0 UBSAN: nan is outside the range of representable values of type 'unsigned int'|
+qdisc fq_codel root refcnt 2 limit 10240p flows 1024 quantum 65550 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+ok [4 time target 5ms] expected=acc rc=0 
+qdisc fq_codel root refcnt 2 limit 10240p flows 1024 quantum 65550 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+ok [4 time target 4294967295.5us (truncates)] expected=acc rc=0 
+qdisc fq_codel root refcnt 2 limit 10240p flows 1024 quantum 65550 target 4.29e+03s interval 100ms memory_limit 32Mb ecn drop_batch 64 
+DIFF [4 time target 4294967296us] expected=rej rc=0 UBSAN: 4.29497e+09 is outside the range of representable values of type 'unsigned int'|
+qdisc fq_codel root refcnt 2 limit 10240p flows 1024 quantum 65550 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+ok [4 time64 netem jitter 1e10s] expected=rej rc=2 UBSAN: 1e+19 is outside the range of representable values of type 'long long int'|Error: negative jitter.|
+ok [4 time64 netem 100ms 10ms] expected=acc rc=0 
+qdisc netem root refcnt 2 limit 1000 delay 100ms  10ms
+DIFF [4 rtt rto_min 5000000s] expected=rej rc=0 UBSAN: 5e+09 is outside the range of representable values of type 'unsigned int'|
+198.51.100.0/24 dev lo scope link rto_min lock 705033s 
+ok [4 rtt rto_min 300ms] expected=acc rc=0 
+198.51.100.0/24 dev lo scope link rto_min lock 300ms 
+DIFF [5 rtt 1000000s] expected=rej rc=0 
+198.51.100.0/24 dev lo scope link rtt 463129s 
+ok [5 rtt 536870911ms (largest)] expected=acc rc=0 
+198.51.100.0/24 dev lo scope link rtt 536871s 
+DIFF [5 rtt 536870912ms] expected=rej rc=0 
+198.51.100.0/24 dev lo scope link 
+ok [5 rtt raw 4294967295] expected=acc rc=0 
+198.51.100.0/24 dev lo scope link rtt 536871s 
+DIFF [5 rttvar 2000000s] expected=rej rc=0 
+198.51.100.0/24 dev lo scope link rttvar 926258s 
+ok [5 rttvar 1073741823ms (largest)] expected=acc rc=0 
+198.51.100.0/24 dev lo scope link rttvar 1.07374e+06s 
+DIFF [5 rttvar 1073741824ms] expected=rej rc=0 
+198.51.100.0/24 dev lo scope link 
+ok [5 rttvar raw 4294967295] expected=acc rc=0 
+198.51.100.0/24 dev lo scope link rttvar 1.07374e+06s 
+ok [5 rtt 300ms rttvar 50ms] expected=acc rc=0 
+198.51.100.0/24 dev lo scope link rtt 300ms rttvar 50ms 
+9 rows differ from expected

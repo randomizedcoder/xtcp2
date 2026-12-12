@@ -1,0 +1,78 @@
+From f47e7dbeeb4213155651be7ac17fe08b76cb19a1 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:25:11 -0800
+Subject: [PATCH] tc: taprio: reject a bad base-time, cycle-time or
+ cycle-time-extension
+
+Print an error and fail when base-time, cycle-time or
+cycle-time-extension is not a number, as every other taprio option
+does.
+
+These three use PREV_ARG() and break on a parse failure, which leaves
+the argument loop. The rest of the command line is never parsed and
+the request is sent anyway, with no message from tc:
+
+  # tc qdisc add dev d0 root taprio num_tc 2 map 0 1 queues 4@0 4@4 \
+        base-time zz sched-entry S 01 300000 clockid CLOCK_TAI
+  Error: There should be at least one entry in the schedule.
+
+The kernel's error points at the schedule, which was given, rather
+than at the base-time. With this change tc prints
+
+  taprio: illegal value for "base-time": "zz"
+
+and exits 1. Commands with valid values are unchanged.
+
+Fixes: 0dd16449356f ("tc: Add support for configuring the taprio scheduler")
+Fixes: 92f4b6032e79 ("taprio: Add support for cycle_time and cycle_time_extension")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_taprio.c | 18 ++++++++++++------
+ 1 file changed, 12 insertions(+), 6 deletions(-)
+
+diff --git a/tc/q_taprio.c b/tc/q_taprio.c
+index 689c7a8f..a49a4fda 100644
+--- a/tc/q_taprio.c
++++ b/tc/q_taprio.c
+@@ -269,8 +269,10 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 		} else if (strcmp(*argv, "base-time") == 0) {
+ 			NEXT_ARG();
+ 			if (get_s64(&base_time, *argv, 10)) {
+-				PREV_ARG();
+-				break;
++				fprintf(stderr,
++					"taprio: illegal value for \"base-time\": \"%s\"\n",
++					*argv);
++				return -1;
+ 			}
+ 		} else if (strcmp(*argv, "cycle-time") == 0) {
+ 			NEXT_ARG();
+@@ -280,8 +282,10 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 			}
+ 
+ 			if (get_s64(&cycle_time, *argv, 10)) {
+-				PREV_ARG();
+-				break;
++				fprintf(stderr,
++					"taprio: illegal value for \"cycle-time\": \"%s\"\n",
++					*argv);
++				return -1;
+ 			}
+ 
+ 		} else if (strcmp(*argv, "cycle-time-extension") == 0) {
+@@ -292,8 +296,10 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 			}
+ 
+ 			if (get_s64(&cycle_time_extension, *argv, 10)) {
+-				PREV_ARG();
+-				break;
++				fprintf(stderr,
++					"taprio: illegal value for \"cycle-time-extension\": \"%s\"\n",
++					*argv);
++				return -1;
+ 			}
+ 		} else if (strcmp(*argv, "clockid") == 0) {
+ 			NEXT_ARG();
+-- 
+2.56.0
+

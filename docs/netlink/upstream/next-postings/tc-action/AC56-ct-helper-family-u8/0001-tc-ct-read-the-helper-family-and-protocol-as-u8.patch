@@ -1,0 +1,58 @@
+From 4fc75c6e1edd4a6bf19b732090997c173f5c868d Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:31:38 -0800
+Subject: [PATCH iproute2] tc: ct: read the helper family and protocol as u8
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Xin Long <lucien.xin@gmail.com>
+
+ct_print_helper() reads TCA_CT_HELPER_FAMILY and TCA_CT_HELPER_PROTO
+through an int pointer, but the kernel puts both as u8. That takes the
+three padding bytes into the value, and on a big-endian host puts the
+real byte at the wrong end, so the family never compares equal to
+AF_INET and the protocol is not the one that was set.
+
+On little-endian this only shows if the padding is not zero; checked
+with a hand-built record replayed through "tc monitor file", which
+printed "helper ipv6-ipproto-262-ftp" for family 2, protocol 6. The
+big-endian case is from reading the code.
+
+Use rta_getattr_u8() for both.
+
+Fixes: 4cdce041c3f0 ("tc: m_ct: add support for helper")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_ct.c | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/tc/m_ct.c b/tc/m_ct.c
+index e549cb9c..9861595a 100644
+--- a/tc/m_ct.c
++++ b/tc/m_ct.c
+@@ -475,16 +475,16 @@ static void ct_print_labels(struct rtattr *attr,
+ static void ct_print_helper(struct rtattr *family, struct rtattr *proto, struct rtattr *name)
+ {
+ 	char helper[32], buf[32], *n;
+-	int *f, *p;
++	__u8 f, p;
+ 
+ 	if (!family || !proto || !name)
+ 		return;
+ 
+-	f = RTA_DATA(family);
+-	p = RTA_DATA(proto);
++	f = rta_getattr_u8(family);
++	p = rta_getattr_u8(proto);
+ 	n = RTA_DATA(name);
+-	snprintf(helper, sizeof(helper), "%s-%s-%s", (*f == AF_INET) ? "ipv4" : "ipv6",
+-		 inet_proto_n2a(*p, buf, sizeof(buf)), n);
++	snprintf(helper, sizeof(helper), "%s-%s-%s", (f == AF_INET) ? "ipv4" : "ipv6",
++		 inet_proto_n2a(p, buf, sizeof(buf)), n);
+ 	print_string(PRINT_ANY, "helper", " helper %s", helper);
+ }
+ 
+-- 
+2.56.0
+

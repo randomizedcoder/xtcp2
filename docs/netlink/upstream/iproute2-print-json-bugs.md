@@ -23,7 +23,7 @@ is the template for sending it. Line numbers below are `git show v7.2.0:…`.
 ## Summary
 
 `print_proto_down` prints a link's protocol-down state and the reasons for
-it. Three faults, all in one function (`ip/ipaddress.c:903-941` at
+it. Three faults, all in one function (`ip/ipaddress.c:903-940` at
 `v7.2.0`):
 
 1. it reads the **u32** `IFLA_PROTO_DOWN_REASON_VALUE` with
@@ -37,7 +37,7 @@ it. Three faults, all in one function (`ip/ipaddress.c:903-941` at
 
 ## Where the bugs are
 
-`ip/ipaddress.c:903-941` at `v7.2.0`, unchanged at `v7.3.0` and HEAD:
+`ip/ipaddress.c:903-940` at `v7.2.0`, unchanged at `v7.3.0` and HEAD:
 
 ```c
 static void print_proto_down(FILE *f, struct rtattr *tb[])
@@ -57,39 +57,39 @@ static void print_proto_down(FILE *f, struct rtattr *tb[])
 
 		parse_rtattr_nested(preason, IFLA_PROTO_DOWN_REASON_MAX,
 				   tb[IFLA_PROTO_DOWN_REASON]);
-		if (!tb[IFLA_PROTO_DOWN_REASON_VALUE])   /* line 919: the wrong table */
+		if (!tb[IFLA_PROTO_DOWN_REASON_VALUE])   /* line 920: the wrong table */
 			return;
 
-		reason = rta_getattr_u8(preason[IFLA_PROTO_DOWN_REASON_VALUE]);  /* line 922: the wrong width */
+		reason = rta_getattr_u8(preason[IFLA_PROTO_DOWN_REASON_VALUE]);  /* line 923: the wrong width */
 		if (!reason)
 			return;
 
 		open_json_array(PRINT_ANY,
-				is_json_context() ? "proto_down_reason" : "protodown_reason <");  /* line 926: no space */
+				is_json_context() ? "proto_down_reason" : "protodown_reason <");  /* line 928: no space */
 ```
 
 The kernel's contract is in `include/uapi/linux/if_link.h`:
 `IFLA_PROTO_DOWN_REASON_VALUE` is a **`__u32, reason bit value`**, slot 2 of
-the `IFLA_PROTO_DOWN_REASON` nest (`UNSPEC`=0, `MASK`=1, `VALUE`=2,
-`ETHTOOL`=3). In the link's own table slot 2 is `IFLA_BROADCAST`.
+the `IFLA_PROTO_DOWN_REASON` nest (`UNSPEC`=0, `MASK`=1, `VALUE`=2).
+In the link's own table slot 2 is `IFLA_BROADCAST`.
 
 ## Why each is wrong
 
-1. **The u8 read** (line 922). The value is a bitmask of reasons, `__u32`.
+1. **The u8 read** (line 923). The value is a bitmask of reasons, `__u32`.
    `rta_getattr_u8` returns one byte. A single reason bit at 8 or above —
    `ip link set protodown_reason 31 on` is one — reads as 0 on little-endian
    and returns at `if (!reason)` before printing anything. A reason below 8
    prints; a mix loses its high bits. On big-endian the first byte is the
    high byte, so the same attribute prints *different wrong reasons* (value
-   `0x80000000` reads as `0x80`, bits 7 and 0).
-2. **The gate** (line 919). `preason` is parsed on the line above and then
+   `0x80000000` reads as `0x80`, bit 7).
+2. **The gate** (line 920). `preason` is parsed on the line above and then
    ignored by the guard, which consults `tb[2]` — `IFLA_BROADCAST`. So the
    reasons print only on links that carry `IFLA_BROADCAST`; point-to-point
    links (tun, ipip, …) never print them. Worse: the intended gate is the
    only thing standing between the code and `rta_getattr_u8(NULL)`, which is
    `*(__u8 *)(NULL + 4)` — a message whose reason nest lacks `VALUE` (with
    `IFLA_BROADCAST` present) crashes `ip`.
-3. **The space** (line 926). The non-JSON array open is `protodown_reason <`
+3. **The space** (line 928). The non-JSON array open is `protodown_reason <`
    with no leading space; every other token in the line has one. With
    ` protodown on ` in front, its trailing space hides the fault; without
    it, the reason abuts the previous field.
@@ -142,9 +142,10 @@ index](../goip-parity-events.md#ep2-t02-the-blobs).
 ## Fixed upstream?
 
 No. `v7.3.0` carries all three lines verbatim, and so does upstream HEAD
-(`git show HEAD:ip/ipaddress.c`). The faults predate the split of this
-printer (the `tb`/`preason` confusion reads like the nest parse was added
-after the guard was written).
+(`git show HEAD:ip/ipaddress.c`). All three were born in 6fd53b2a, the
+commit that also split this printer out of print_linkinfo; the
+`tb`/`preason` confusion reads like the guard was written for the link's
+table and the nest parse bolted on after.
 
 ## What it means for goip
 

@@ -1,0 +1,81 @@
+##### ip/ila/parse_error.t ip=/s/i-ila/ip/ip sh=dash: PASS (12 rows logged, 0 failed)
+[Testing ip ila add and del with a parse error]
+positive: add: rc 0: 2 mappings
+positive: add with csum-mode: rc 0: 2 mappings
+positive: del: rc 0: 0 mappings
+negative: add, no loc: rc 1: 1 mappings
+negative: add, no loc_match: rc 1: 1 mappings
+negative: add, bad csum-mode: rc 1: 1 mappings
+negative: add, bad ident-type: rc 1: 1 mappings
+negative: add, bad locator: rc 1: 1 mappings
+negative: add, no such device: rc 1: 1 mappings
+negative: del, bad csum-mode: rc 1: 1 mappings
+corner: add, no arguments: rc 1: 1 mappings
+##### ip/fou/parse_error.t ip=/s/i-ila/ip/ip sh=dash: PASS (13 rows logged, 0 failed)
+[Testing ip fou add and del with a parse error]
+positive: add: rc 0: 2 ports
+positive: add gue: rc 0: 2 ports
+positive: del: rc 0: 0 ports
+boundary: add port 65535: rc 0: 2 ports
+boundary: add port 65536: rc 255: 1 ports
+negative: add, no port: rc 1: 1 ports
+negative: add, no ipproto or gue: rc 1: 1 ports
+negative: add, ipproto and gue: rc 1: 1 ports
+negative: add, peer without peer_port: rc 1: 1 ports
+negative: del, no port: rc 1: 1 ports
+corner: add, no arguments: rc 1: 1 ports
+corner: del, no arguments: rc 1: 1 ports
+##### ip/ila/parse_error.t ip=/s/i-ila/ip/ip sh=busybox sh: PASS (12 rows logged, 0 failed)
+[Testing ip ila add and del with a parse error]
+positive: add: rc 0: 2 mappings
+positive: add with csum-mode: rc 0: 2 mappings
+positive: del: rc 0: 0 mappings
+negative: add, no loc: rc 1: 1 mappings
+negative: add, no loc_match: rc 1: 1 mappings
+negative: add, bad csum-mode: rc 1: 1 mappings
+negative: add, bad ident-type: rc 1: 1 mappings
+negative: add, bad locator: rc 1: 1 mappings
+negative: add, no such device: rc 1: 1 mappings
+negative: del, bad csum-mode: rc 1: 1 mappings
+corner: add, no arguments: rc 1: 1 mappings
+##### ip/fou/parse_error.t ip=/s/i-ila/ip/ip sh=busybox sh: PASS (13 rows logged, 0 failed)
+[Testing ip fou add and del with a parse error]
+positive: add: rc 0: 2 ports
+positive: add gue: rc 0: 2 ports
+positive: del: rc 0: 0 ports
+boundary: add port 65535: rc 0: 2 ports
+boundary: add port 65536: rc 255: 1 ports
+negative: add, no port: rc 1: 1 ports
+negative: add, no ipproto or gue: rc 1: 1 ports
+negative: add, ipproto and gue: rc 1: 1 ports
+negative: add, peer without peer_port: rc 1: 1 ports
+negative: del, no port: rc 1: 1 ports
+corner: add, no arguments: rc 1: 1 ports
+corner: del, no arguments: rc 1: 1 ports
+##### ip/ila/parse_error.t ip=/s/i-ila/ip/ip sh=bash --posix: PASS (12 rows logged, 0 failed)
+[Testing ip ila add and del with a parse error]
+positive: add: rc 0: 2 mappings
+positive: add with csum-mode: rc 0: 2 mappings
+positive: del: rc 0: 0 mappings
+negative: add, no loc: rc 1: 1 mappings
+negative: add, no loc_match: rc 1: 1 mappings
+negative: add, bad csum-mode: rc 1: 1 mappings
+negative: add, bad ident-type: rc 1: 1 mappings
+negative: add, bad locator: rc 1: 1 mappings
+negative: add, no such device: rc 1: 1 mappings
+negative: del, bad csum-mode: rc 1: 1 mappings
+corner: add, no arguments: rc 1: 1 mappings
+##### ip/fou/parse_error.t ip=/s/i-ila/ip/ip sh=bash --posix: PASS (13 rows logged, 0 failed)
+[Testing ip fou add and del with a parse error]
+positive: add: rc 0: 2 ports
+positive: add gue: rc 0: 2 ports
+positive: del: rc 0: 0 ports
+boundary: add port 65535: rc 0: 2 ports
+boundary: add port 65536: rc 255: 1 ports
+negative: add, no port: rc 1: 1 ports
+negative: add, no ipproto or gue: rc 1: 1 ports
+negative: add, ipproto and gue: rc 1: 1 ports
+negative: add, peer without peer_port: rc 1: 1 ports
+negative: del, no port: rc 1: 1 ports
+corner: add, no arguments: rc 1: 1 ports
+corner: del, no arguments: rc 1: 1 ports

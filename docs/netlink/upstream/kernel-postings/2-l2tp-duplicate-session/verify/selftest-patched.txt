@@ -1,0 +1,52 @@
+=== uname: 7.4.0-rc5-gba019e1f7b6b
+##### l2tp_session_id.sh
+TEST: positive: one session                                         [ OK ]
+TEST: positive: two IDs in one tunnel                               [ OK ]
+TEST: positive: one ID in two UDP tunnels                           [ OK ]
+TEST: positive: one ID in three UDP tunnels                         [ OK ]
+TEST: negative: one ID twice in a UDP tunnel                        [ OK ]
+TEST: negative: twice in the first of two UDP tunnels               [ OK ]
+TEST: negative: twice in the second of two UDP tunnels              [ OK ]
+TEST: negative: twice in the third of three UDP tunnels             [ OK ]
+TEST: negative: twice in the first tunnel, after a delete           [ OK ]
+TEST: negative: one ID twice in an IP tunnel                        [ OK ]
+TEST: negative: ID of an IP tunnel in a UDP tunnel                  [ OK ]
+TEST: negative: ID of a UDP tunnel in an IP tunnel                  [ OK ]
+TEST: boundary: session ID 1 twice                                  [ OK ]
+TEST: boundary: session ID 4294967295 twice                         [ OK ]
+TEST: corner: refused add, then one delete removes the session      [ OK ]
+TEST: corner: refused add, then a second delete fails               [ OK ]
+TEST: corner: delete, then add the ID again                         [ OK ]
+TEST: corner: all sessions with one ID deleted, then added          [ OK ]
+exit=0
+##### l2tp.sh
+    TEST: IPv4 basic L2TP tunnel                                        [ OK ]
+    TEST: IPv4 route through L2TP tunnel                                [ OK ]
+    TEST: IPv6 basic L2TP tunnel                                        [ OK ]
+    TEST: IPv6 route through L2TP tunnel                                [ OK ]
+    TEST: IPv4 basic L2TP tunnel - with IPsec                           [ OK ]
+    TEST: IPv4 route through L2TP tunnel - with IPsec                   [ OK ]
+    TEST: IPv6 basic L2TP tunnel - with IPsec                           [ OK ]
+    TEST: IPv6 route through L2TP tunnel - with IPsec                   [ OK ]
+    TEST: IPv4 basic L2TP tunnel                                        [ OK ]
+    TEST: IPv4 route through L2TP tunnel                                [ OK ]
+    TEST: IPv6 basic L2TP tunnel - with IPsec                           [ OK ]
+    TEST: IPv6 route through L2TP tunnel - with IPsec                   [ OK ]
+    TEST: IPv4 basic L2TP tunnel - after IPsec teardown                 [ OK ]
+    TEST: IPv4 route through L2TP tunnel - after IPsec teardown         [ OK ]
+    TEST: IPv6 basic L2TP tunnel - after IPsec teardown                 [ OK ]
+    TEST: IPv6 route through L2TP tunnel - after IPsec teardown         [ OK ]
+
+Tests passed:  16
+Tests failed:   0
+exit=0
+0
+##### dmesg
+[    0.136364] rcu: 	RCU lockdep checking is enabled.
+[    0.192663] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.192668] ... MAX_LOCKDEP_KEYS:        8192
+[    0.192672] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.192674] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.386795] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    1.426843] l2tp_debugfs: L2TP debugfs support
+dmesg lines: 424

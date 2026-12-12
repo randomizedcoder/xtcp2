@@ -1,0 +1,65 @@
+From 12b4c299b0ef94d8d832ee6d2dcceddad7984a4f Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 3 Dec 2026 00:15:32 -0800
+Subject: [PATCH iproute2] tc: red: do the idle damping table shifts in
+ unsigned arithmetic
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Shift 1U instead of 1 by Wlog and clog in tc_red_eval_idle_damping(),
+and compute the table entry as a double before it is stored. Both
+values can reach 31, and "i << clog" overflows int from clog 24, so
+the entry stored in the __u8 table is wrong or negative. A build with
+-fsanitize=undefined,float-cast-overflow reports the shifts and the
+conversion for
+
+  # tc qdisc add dev lo root red limit 100k min 10k max 30k \
+	avpkt 1000 burst 20 bandwidth 1kbit
+
+which installs the qdisc with Scell_log 27.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_red.c | 12 +++++++-----
+ 1 file changed, 7 insertions(+), 5 deletions(-)
+
+diff --git a/tc/tc_red.c b/tc/tc_red.c
+index 700a9212..d7fbd463 100644
+--- a/tc/tc_red.c
++++ b/tc/tc_red.c
+@@ -73,13 +73,13 @@ int tc_red_eval_ewma(unsigned int qmin, unsigned int burst, unsigned int avpkt)
+ int tc_red_eval_idle_damping(int Wlog, unsigned int avpkt, unsigned int bps, __u8 *sbuf)
+ {
+ 	double xmit_time = tc_calc_xmittime(bps, avpkt);
+-	double lW = -log(1.0 - 1.0/(1<<Wlog))/xmit_time;
++	double lW = -log(1.0 - 1.0/(1U<<Wlog))/xmit_time;
+ 	double maxtime = 31/lW;
+ 	int clog;
+ 	int i;
+ 
+ 	for (clog = 0; clog < 32; clog++) {
+-		if (maxtime/(1<<clog) < 512)
++		if (maxtime/(1U<<clog) < 512)
+ 			break;
+ 	}
+ 	if (clog >= 32)
+@@ -87,9 +87,11 @@ int tc_red_eval_idle_damping(int Wlog, unsigned int avpkt, unsigned int bps, __u
+ 
+ 	sbuf[0] = 0;
+ 	for (i = 1; i < 255; i++) {
+-		sbuf[i] = (i<<clog)*lW;
+-		if (sbuf[i] > 31)
+-			sbuf[i] = 31;
++		double t = (double)i*(1U<<clog)*lW;
++
++		if (t > 31)
++			t = 31;
++		sbuf[i] = t;
+ 	}
+ 	sbuf[255] = 31;
+ 	return clog;
+-- 
+2.56.0
+

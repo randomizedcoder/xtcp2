@@ -1,0 +1,49 @@
+From 0fcd99a952470f932f77191560332e50819be122 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:40:02 -0800
+Subject: [PATCH iproute2] tc: ctinfo: print a zero mask with its 0x prefix
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  # tc qdisc add dev lo clsact
+  # tc filter add dev lo ingress matchall action ctinfo dscp 0xfc000000
+  # tc actions ls action ctinfo
+  ...
+           index 1 ref 1 bind 1 dscp 0xfc000000 0000000000
+
+The masks are printed with "%#010llx", and the "#" flag adds no prefix
+to zero, so a zero statemask is ten zeros beside "0xfc000000". Write
+the prefix in the format instead. Other values print as before.
+
+Fixes: d7f2bccd0f39 ("tc: add support for action act_ctinfo")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_ctinfo.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/tc/m_ctinfo.c b/tc/m_ctinfo.c
+index 41449c11..a526f202 100644
+--- a/tc/m_ctinfo.c
++++ b/tc/m_ctinfo.c
+@@ -244,13 +244,13 @@ static int print_ctinfo(const struct action_util *au, FILE *f, struct rtattr *ar
+ 	print_int(PRINT_ANY, "bind", " bind %d", ci->bindcnt);
+ 
+ 	if (tb[TCA_CTINFO_PARMS_DSCP_MASK]) {
+-		print_0xhex(PRINT_ANY, "dscpmask", " dscp %#010llx", dscpmask);
+-		print_0xhex(PRINT_ANY, "dscpstatemask", " %#010llx",
++		print_0xhex(PRINT_ANY, "dscpmask", " dscp 0x%08llx", dscpmask);
++		print_0xhex(PRINT_ANY, "dscpstatemask", " 0x%08llx",
+ 			    dscpstatemask);
+ 	}
+ 
+ 	if (tb[TCA_CTINFO_PARMS_CPMARK_MASK])
+-		print_0xhex(PRINT_ANY, "cpmark", " cpmark %#010llx",
++		print_0xhex(PRINT_ANY, "cpmark", " cpmark 0x%08llx",
+ 			    cpmarkmask);
+ 
+ 	if (show_stats)
+-- 
+2.56.0
+

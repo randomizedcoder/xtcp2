@@ -1,0 +1,26 @@
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Subject: Re: [PATCH iproute2-next v2 0/9] refuse out-of-range parsed values
+X-Intended-To: Andrii Tereshchenko <opensource@andrii.net>
+X-Intended-Cc: netdev@vger.kernel.org, David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>
+In-Reply-To: <3c88d843-f74b-4982-88c6-2bcf648348e6@mid.andrii.net>
+References: <3c88d843-f74b-4982-88c6-2bcf648348e6@mid.andrii.net>
+
+Hi Andrii,
+
+Thanks for this series. I was about to post very similar patches for
+three of these, which is how I noticed it, so I ran my test cases
+against yours instead:
+
+- 4/9 (encaplimit): the same change I had. "encaplimit 300" and
+  "encaplimit x" are refused; 255 and "none" work as before.
+- 5/9 (tbf limit): "rate 4gbit burst 10k latency 9s" is refused;
+  "latency 8s", the largest that fits, still works.
+- 8/9 (hfsc): "rt rate 0", "rt umax 0 dmax 10ms rate 0" and
+  "sc rate 1bit" no longer die with SIGFPE, and
+  "rt umax 5000 dmax 100ms rate 100mbit" gives d 99.6ms.
+
+All three look correct to me, tested on x86-64 on top of iproute2-next
+06b62d17. I will drop my copies. I have not tested the other six.
+
+Thanks,
+Dave

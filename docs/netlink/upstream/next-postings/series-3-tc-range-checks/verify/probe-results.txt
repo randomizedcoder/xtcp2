@@ -1,0 +1,141 @@
+ 1 positive: tbf, commit message command, burst 4 GiB at 40 Gbit
+   cmd      qdisc: tbf rate 40gbit burst 4gb limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 812b: root refcnt 2 rate 40Gbit burst 5000000320b/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 812c: root refcnt 2 rate 40Gbit burst 4Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 2 positive: tbf, burst 5 GiB at 100 Gbit
+   cmd      qdisc: tbf rate 100gbit burst 5gb limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 812f: root refcnt 2 rate 100Gbit burst 15625000800b/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8130: root refcnt 2 rate 100Gbit burst 5Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 3 positive: tbf, ordinary rate and burst
+   cmd      qdisc: tbf rate 1mbit burst 10k limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 8133: root refcnt 2 rate 1Mbit burst 10Kb/1 mpu 0b lat 0us linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8134: root refcnt 2 rate 1Mbit burst 10Kb/1 mpu 0b lat 0us linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 4 positive: tbf, burst 5 GiB below 2^32 B/s was already right
+   cmd      qdisc: tbf rate 30gbit burst 5gb limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 8137: root refcnt 2 rate 30Gbit burst 5Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8138: root refcnt 2 rate 30Gbit burst 5Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 5 positive: tbf, burst under 4 GiB at 100 Gbit is unchanged
+   cmd      qdisc: tbf rate 100gbit burst 1gb limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 813b: root refcnt 2 rate 100Gbit burst 1024Mb/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 813c: root refcnt 2 rate 100Gbit burst 1024Mb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 6 negative: tbf, burst too long for the rate is still refused
+   cmd      qdisc: tbf rate 8bit burst 10k limit 100k
+   stock    ok   rc=1 | tbf: burst out of range
+   patched  ok   rc=1 | tbf: burst out of range
+   sanitizer reports: stock 0, patched 0
+ 7 boundary: tbf, burst 4 GiB - 1 at 100 Gbit (TCA_TBF_BURST still sent)
+   cmd      qdisc: tbf rate 100gbit burst 4294967295 limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 813f: root refcnt 2 rate 100Gbit burst 4Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8140: root refcnt 2 rate 100Gbit burst 4Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 8 boundary: tbf, burst 4 GiB at 100 Gbit
+   cmd      qdisc: tbf rate 100gbit burst 4gb limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 8143: root refcnt 2 rate 100Gbit burst 12500000800b/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8144: root refcnt 2 rate 100Gbit burst 4Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 9 boundary: tbf, burst 4 GiB at 2^32 - 1 B/s
+   cmd      qdisc: tbf rate 34359738360bit burst 4gb limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 8147: root refcnt 2 rate 34359Mbit burst 4Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8148: root refcnt 2 rate 34359Mbit burst 4Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+10 boundary: tbf, burst 4 GiB at 2^32 B/s
+   cmd      qdisc: tbf rate 34359738368bit burst 4gb limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 814b: root refcnt 2 rate 34359Mbit burst 4Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 814c: root refcnt 2 rate 34359Mbit burst 4Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+11 boundary: tbf, burst 4 GiB at 2^33 B/s
+   cmd      qdisc: tbf rate 68719476736bit burst 4gb limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 814f: root refcnt 2 rate 68719Mbit burst 8Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8150: root refcnt 2 rate 68719Mbit burst 4Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+12 corner: tbf, burst 5 GiB at 100 Gbit with a peakrate
+   cmd      qdisc: tbf rate 100gbit burst 5gb peakrate 200gbit mtu 9000 limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 8153: root refcnt 2 rate 100Gbit burst 15625000800b/1 mpu 0b peakrate 200Gbit mtu 8000b/1 mpu 0b lat 0us linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8154: root refcnt 2 rate 100Gbit burst 5Gb/1 mpu 0b peakrate 200Gbit mtu 8000b/1 mpu 0b lat 0us linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+13 positive: red, ordinary probability
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.02
+   stock    ok   rc=0 |  | qdisc red 8157: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.02 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 8158: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.02 Scell_log 14 
+   sanitizer reports: stock 0, patched 0
+14 positive: red, commit message command, probability 1
+   cmd      qdisc: red limit 400000 min 30000 max 90000 avpkt 1000 bandwidth 10mbit probability 1
+   stock    ok   rc=0 |  | qdisc red 815b: root refcnt 2 limit 400000b min 30000b max 90000b ewma 5 probability 0.915513 Scell_log 15 
+   patched  ok   rc=0 |  | qdisc red 815c: root refcnt 2 limit 400000b min 30000b max 90000b ewma 5 probability 1 Scell_log 15 
+   sanitizer reports: stock 1, patched 0
+15 positive: red, probability 1
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1
+   stock    ok   rc=0 |  | qdisc red 815f: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.624995 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 8160: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   sanitizer reports: stock 1, patched 0
+16 positive: sfq, probability 1
+   cmd      qdisc: sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability 1
+   stock    ok   rc=0 |  | qdisc sfq 8163: root refcnt 2 limit 127p quantum 64Kb depth 127 flows 128 divisor 1024 ewma 4 min 10000b max 30000b probability 0.610347 
+   patched  ok   rc=0 |  | qdisc sfq 8164: root refcnt 2 limit 127p quantum 64Kb depth 127 flows 128 divisor 1024 ewma 4 min 10000b max 30000b probability 1 
+   sanitizer reports: stock 1, patched 0
+17 positive: sfq, ordinary probability
+   cmd      qdisc: sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability 0.02
+   stock    ok   rc=0 |  | qdisc sfq 8167: root refcnt 2 limit 127p quantum 64Kb depth 127 flows 128 divisor 1024 ewma 4 min 10000b max 30000b probability 0.02 
+   patched  ok   rc=0 |  | qdisc sfq 8168: root refcnt 2 limit 127p quantum 64Kb depth 127 flows 128 divisor 1024 ewma 4 min 10000b max 30000b probability 0.02 
+   sanitizer reports: stock 0, patched 0
+18 positive: choke, probability 1
+   cmd      qdisc: choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability 1
+   stock    ok   rc=0 |  | qdisc choke 816b: root refcnt 2 limit 1000p min 100p max 300p ewma 7 probability 0.000762893 Scell_log 17 
+   patched  ok   rc=0 |  | qdisc choke 816c: root refcnt 2 limit 1000p min 100p max 300p ewma 7 probability 1 Scell_log 17 
+   sanitizer reports: stock 1, patched 0
+19 positive: choke, ordinary probability
+   cmd      qdisc: choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability 0.02
+   stock    ok   rc=0 |  | qdisc choke 816f: root refcnt 2 limit 1000p min 100p max 300p ewma 7 probability 0.02 Scell_log 17 
+   patched  ok   rc=0 |  | qdisc choke 8170: root refcnt 2 limit 1000p min 100p max 300p ewma 7 probability 0.02 Scell_log 17 
+   sanitizer reports: stock 0, patched 0
+20 positive: gred, probability 1
+   cmd      gred: gred limit 100k min 10k max 30k avpkt 1000 burst 20 vq 1 probability 1
+   stock    ok   rc=0 |  | vq 1 prio 8 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.624995 Scell_log 14 
+   patched  ok   rc=0 |  | vq 1 prio 8 limit 100Kb min 10Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   sanitizer reports: stock 1, patched 0
+21 positive: gred, ordinary probability
+   cmd      gred: gred limit 100k min 10k max 30k avpkt 1000 burst 20 vq 1 probability 0.02
+   stock    ok   rc=0 |  | vq 1 prio 8 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.02 Scell_log 14 
+   patched  ok   rc=0 |  | vq 1 prio 8 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.02 Scell_log 14 
+   sanitizer reports: stock 0, patched 0
+22 negative: red, probability is not a number
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability x
+   stock    ok   rc=1 | Illegal "probability"
+   patched  ok   rc=1 | Illegal "probability"
+   sanitizer reports: stock 0, patched 0
+23 negative: red, negative probability is still refused
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability -0.25
+   stock    ok   rc=1 | RED: failed to calculate probability.
+   patched  ok   rc=1 | RED: failed to calculate probability.
+   sanitizer reports: stock 0, patched 0
+24 boundary: red, just below 1
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.999
+   stock    ok   rc=0 |  | qdisc red 817b: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.999 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 817c: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.999 Scell_log 14 
+   sanitizer reports: stock 0, patched 0
+25 boundary: red, 1 - 2^-32
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.99999999976
+   stock    ok   rc=0 |  | qdisc red 817f: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 8180: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   sanitizer reports: stock 0, patched 0
+26 boundary: red, probability 0
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0
+   stock    ok   rc=1 | RED: failed to calculate probability.
+   patched  ok   rc=1 | RED: failed to calculate probability.
+   sanitizer reports: stock 0, patched 0
+27 corner: red, probability above 1 saturates
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1.5
+   stock    ok   rc=0 |  | qdisc red 8183: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.5 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 8184: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   sanitizer reports: stock 1, patched 0
+28 corner: red, probability 2
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 2
+   stock    ok   rc=0 |  | qdisc red 8187: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.249995 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 8188: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   sanitizer reports: stock 1, patched 0
+rows 28, failed 0

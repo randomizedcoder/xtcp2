@@ -1,0 +1,44 @@
+From 82476d722c8744ea01f9f15716eb3528e2a53681 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:27:57 -0800
+Subject: [PATCH] tc: hfsc: do not divide by a zero rate
+
+Skip the umax / rate term when rate is 0. A convex curve given in the
+umax/dmax/rate form divides by rate, so a rate that parses to 0 bytes
+per second kills tc with SIGFPE:
+
+  tc class add dev lo parent 1: classid 1:1 hfsc rt rate 0
+  tc class add dev lo parent 1: classid 1:1 hfsc rt umax 0 dmax 10ms rate 0
+
+(also "rate 1bit", which rounds to 0). In the convex branch umax is
+always 0 when rate is 0, so d is dmax. The curve then has two zero
+slopes and is refused with the same message as "rt m1 0 d 10ms m2 0".
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_hfsc.c | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/tc/q_hfsc.c b/tc/q_hfsc.c
+index f68e8351..1bb6bb57 100644
+--- a/tc/q_hfsc.c
++++ b/tc/q_hfsc.c
+@@ -390,10 +390,13 @@ hfsc_get_sc2(int *argcp, char ***argvp, struct tc_service_curve *sc, const char
+ 	} else {
+ 		/*
+ 		 * convex curve, slope of first segment is 0, intersection
+-		 * is at dmax - umax / rate
++		 * is at dmax - umax / rate (umax is 0 here when rate is 0)
+ 		 */
+ 		sc->m1 = 0;
+-		sc->d  = tc_core_time2ktime(ceil(dmax - umax * TIME_UNITS_PER_SEC / rate));
++		if (rate)
++			sc->d = tc_core_time2ktime(ceil(dmax - umax * TIME_UNITS_PER_SEC / rate));
++		else
++			sc->d = tc_core_time2ktime(dmax);
+ 		sc->m2 = rate;
+ 	}
+ 
+-- 
+2.56.0
+

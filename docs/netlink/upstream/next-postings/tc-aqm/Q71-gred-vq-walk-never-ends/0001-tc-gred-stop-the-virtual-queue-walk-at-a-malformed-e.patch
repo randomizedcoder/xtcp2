@@ -1,0 +1,48 @@
+From 6a3ba4e4f90043b5667dfc3e3ade94011fde1495 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:29:14 -0800
+Subject: [PATCH iproute2] tc: gred: stop the virtual queue walk at a malformed
+ entry
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+gred_parse_vqs() steps through TCA_GRED_VQ_LIST by each entry's rta_len
+without checking it. An entry with an rta_len of 0 never advances, so
+tc loops forever printing
+
+  !!!Deficit 16, rta_len=0
+  ERROR: Failed to parse Virtual Queue entry
+
+and an rta_len of 1 to 3 leaves the walk misaligned.
+
+The kernel does not send such an entry today; a crafted message read
+with "tc monitor file" does. Check each entry with RTA_OK() and stop
+at the first bad one.
+
+Fixes: fdaff63c6a4e ("tc: gred: use extended stats if available")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_gred.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/tc/q_gred.c b/tc/q_gred.c
+index 95573218..a873dd9e 100644
+--- a/tc/q_gred.c
++++ b/tc/q_gred.c
+@@ -306,6 +306,11 @@ gred_parse_vqs(struct tc_gred_info *info, struct rtattr *vqs)
+ 		unsigned int dp;
+ 
+ 		entry = RTA_DATA(vqs) + offset;
++		if (!RTA_OK(entry, rem - offset)) {
++			fprintf(stderr,
++				"ERROR: Malformed Virtual Queue list\n");
++			break;
++		}
+ 
+ 		parse_rtattr(tb_entry, TCA_GRED_VQ_ENTRY_MAX, entry,
+ 			     rem - offset);
+-- 
+2.56.0
+

@@ -1,0 +1,191 @@
+From ddb65399fc65adebe0c3f7c9fd8df2ccf74c8fb2 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 1 Nov 2026 15:32:03 -0800
+Subject: [PATCH ethtool 5/5] test-coalesce: check text and JSON field names
+To: Michal Kubecek <mkubecek@suse.cz>,
+    netdev@vger.kernel.org
+Cc: Andrew Lunn <andrew@lunn.ch>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Taehee Yoo <ap420073@gmail.com>,
+    Maxim Georgiev <glipus@gmail.com>
+
+Add a test that builds COALESCE_GET replies, runs coalesce_reply_cb() on
+each and checks the text line and JSON key printed for the attribute,
+so that the printed field names match the options -C accepts.
+
+Assisted-by: Claude:claude-opus-5-5
+---
+ .gitignore      |   1 +
+ Makefile.am     |   6 +++
+ test-coalesce.c | 130 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 137 insertions(+)
+ create mode 100644 test-coalesce.c
+
+diff --git a/.gitignore b/.gitignore
+index 2679fae..4abaa3b 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -13,6 +13,7 @@ ethtool.spec
+ ethtool.8
+ ethtool
+ test-cmdline
++test-coalesce
+ test-driver
+ test-features
+ stamp-h1
+diff --git a/Makefile.am b/Makefile.am
+index db22be4..5b6793e 100644
+--- a/Makefile.am
++++ b/Makefile.am
+@@ -75,6 +75,12 @@ TESTS = test-cmdline
+ check_PROGRAMS = test-cmdline
+ test_cmdline_SOURCES = test-cmdline.c test-common.c $(ethtool_SOURCES) 
+ test_cmdline_CFLAGS = -D_POSIX_C_SOURCE=200809L -DTEST_ETHTOOL
++if ETHTOOL_ENABLE_NETLINK
++TESTS += test-coalesce
++check_PROGRAMS += test-coalesce
++test_coalesce_SOURCES = test-coalesce.c test-common.c $(ethtool_SOURCES)
++test_coalesce_CFLAGS = -D_POSIX_C_SOURCE=200809L -DTEST_ETHTOOL
++endif
+ if !ETHTOOL_ENABLE_NETLINK
+ TESTS += test-features
+ check_PROGRAMS += test-features
+diff --git a/test-coalesce.c b/test-coalesce.c
+new file mode 100644
+index 0000000..dd338cf
+--- /dev/null
++++ b/test-coalesce.c
+@@ -0,0 +1,130 @@
++/****************************************************************************
++ * Test cases for ethtool -c (netlink) output
++ *
++ * This program is free software; you can redistribute it and/or modify it
++ * under the terms of the GNU General Public License version 2 as published
++ * by the Free Software Foundation, incorporated herein by reference.
++ */
++
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
++#include <libmnl/libmnl.h>
++#include <linux/genetlink.h>
++#define TEST_NO_WRAPPERS
++#include "internal.h"
++#include "json_print.h"
++#include "netlink/netlink.h"
++
++/* Each case feeds coalesce_reply_cb() one attribute and checks the line
++ * (text) or key (JSON) it prints. The names must be the options -C
++ * accepts.
++ */
++static struct test_case {
++	bool json;
++	uint16_t type;
++	uint32_t val;
++	const char *out;	/* output must contain this */
++	const char *not;	/* and must not contain this, if set */
++} test_cases[] = {
++	{ false, ETHTOOL_A_COALESCE_RX_MAX_FRAMES, 1, "rx-frames:\t1\n", NULL },
++	{ false, ETHTOOL_A_COALESCE_RX_USECS_LOW, 2, "rx-usecs-low:\t2\n", NULL },
++	{ false, ETHTOOL_A_COALESCE_RX_MAX_FRAMES_LOW, 3,
++	  "rx-frames-low:\t3\n", "rx-frame-low" },
++	{ false, ETHTOOL_A_COALESCE_TX_MAX_FRAMES_LOW, 4,
++	  "tx-frames-low:\t4\n", "tx-frame-low" },
++	{ false, ETHTOOL_A_COALESCE_RX_MAX_FRAMES_HIGH, 5,
++	  "rx-frames-high:\t5\n", "rx-frame-high" },
++	{ false, ETHTOOL_A_COALESCE_TX_MAX_FRAMES_HIGH, 6,
++	  "tx-frames-high:\t6\n", "tx-frame-high" },
++	{ false, ETHTOOL_A_COALESCE_TX_MAX_FRAMES_HIGH, 4294967295,
++	  "tx-frames-high:\t4294967295\n", NULL },
++	{ true, ETHTOOL_A_COALESCE_RX_MAX_FRAMES, 1, "\"rx-frames\": 1", NULL },
++	{ true, ETHTOOL_A_COALESCE_RX_MAX_FRAMES_LOW, 3,
++	  "\"rx-frames-low\": 3", "rx-frame-low" },
++	{ true, ETHTOOL_A_COALESCE_TX_MAX_FRAMES_LOW, 4,
++	  "\"tx-frames-low\": 4", "tx-frame-low" },
++	{ true, ETHTOOL_A_COALESCE_RX_MAX_FRAMES_HIGH, 5,
++	  "\"rx-frames-high\": 5", "rx-frame-high" },
++	{ true, ETHTOOL_A_COALESCE_TX_MAX_FRAMES_HIGH, 6,
++	  "\"tx-frames-high\": 6", "tx-frame-high" },
++	{ true, ETHTOOL_A_COALESCE_TX_MAX_FRAMES_HIGH, 0,
++	  "\"tx-frames-high\": 0", NULL },
++};
++
++int send_ioctl(struct cmd_context *ctx __maybe_unused, void *cmd __maybe_unused)
++{
++	return -1;
++}
++
++struct nl_socket;
++struct nl_msg_buff;
++
++ssize_t nlsock_sendmsg(struct nl_socket *nlsk __maybe_unused,
++		       struct nl_msg_buff *altbuff __maybe_unused)
++{
++	return -1;
++}
++
++/* Build a COALESCE_GET reply for dev0 holding one u32 attribute, run
++ * coalesce_reply_cb() on it and leave what it printed in @out.
++ */
++static int show(const struct test_case *tc, char *out, size_t len)
++{
++	char buf[MNL_SOCKET_BUFFER_SIZE];
++	struct nl_context nlctx = {};
++	struct nlmsghdr *nlhdr;
++	struct nlattr *nest;
++	int stdout_fd, ret;
++	FILE *f;
++	size_t n;
++
++	nlhdr = mnl_nlmsg_put_header(buf);
++	mnl_nlmsg_put_extra_header(nlhdr, GENL_HDRLEN);
++	nest = mnl_attr_nest_start(nlhdr, ETHTOOL_A_COALESCE_HEADER);
++	mnl_attr_put_strz(nlhdr, ETHTOOL_A_HEADER_DEV_NAME, "dev0");
++	mnl_attr_nest_end(nlhdr, nest);
++	mnl_attr_put_u32(nlhdr, tc->type, tc->val);
++
++	f = tmpfile();
++	if (!f)
++		return -1;
++	fflush(stdout);
++	stdout_fd = dup(STDOUT_FILENO);
++	dup2(fileno(f), STDOUT_FILENO);
++
++	new_json_obj(tc->json);
++	ret = coalesce_reply_cb(nlhdr, &nlctx);
++	delete_json_obj();
++
++	fflush(stdout);
++	dup2(stdout_fd, STDOUT_FILENO);
++	close(stdout_fd);
++	rewind(f);
++	n = fread(out, 1, len - 1, f);
++	out[n] = 0;
++	fclose(f);
++	return ret;
++}
++
++int main(void)
++{
++	struct test_case *tc;
++	char out[4096];
++	int rc = 0;
++
++	for (tc = test_cases; tc < test_cases + ARRAY_SIZE(test_cases); tc++) {
++		int ret = show(tc, out, sizeof(out));
++
++		if (ret != MNL_CB_OK || !strstr(out, tc->out) ||
++		    (tc->not && strstr(out, tc->not))) {
++			fprintf(stderr, "E: %s attr %u: want \"%s\", got:\n%s\n",
++				tc->json ? "json" : "text", tc->type, tc->out,
++				out);
++			rc = 1;
++		}
++	}
++
++	return rc;
++}
+-- 
+2.56.0
+

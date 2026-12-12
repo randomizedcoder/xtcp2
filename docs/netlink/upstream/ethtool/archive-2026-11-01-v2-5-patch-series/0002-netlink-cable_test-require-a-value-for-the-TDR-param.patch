@@ -1,0 +1,67 @@
+From 5653ae302b8b9b91932129158d01236ba4824508 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 1 Nov 2026 15:32:03 -0800
+Subject: [PATCH ethtool 2/5] netlink: cable_test: require a value for the TDR
+ parameters
+To: Michal Kubecek <mkubecek@suse.cz>,
+    netdev@vger.kernel.org
+Cc: Andrew Lunn <andrew@lunn.ch>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Taehee Yoo <ap420073@gmail.com>,
+    Maxim Georgiev <glipus@gmail.com>
+
+first, last, step and pair of --cable-test-tdr take a value but their
+parser entries leave min_argc at 0, so when one of them is the last word
+its handler reads the NULL that ends argv and the error prints it
+through "%s", which is undefined behavior; glibc prints:
+
+  # ethtool --cable-test-tdr eth0 first 1 last
+  ethtool (--cable-test-tdr): invalid value '(null)' for parameter 'last'
+
+Set min_argc to 1 so that the parser reports the missing value itself:
+
+  # ethtool --cable-test-tdr eth0 first 1 last
+  ethtool (--cable-test-tdr): no value for parameter 'last'
+
+Fixes: 9561db9b76f4 ("Add cable test TDR support")
+Assisted-by: Claude:claude-opus-5-5
+---
+ netlink/cable_test.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/netlink/cable_test.c b/netlink/cable_test.c
+index fdb046e..648bf74 100644
+--- a/netlink/cable_test.c
++++ b/netlink/cable_test.c
+@@ -544,24 +544,28 @@ static const struct param_parser tdr_params[] = {
+ 		.type		= ETHTOOL_A_CABLE_TEST_TDR_CFG_FIRST,
+ 		.group		= ETHTOOL_A_CABLE_TEST_TDR_CFG,
+ 		.handler	= nl_parse_direct_m2cm,
++		.min_argc	= 1,
+ 	},
+ 	{
+ 		.arg		= "last",
+ 		.type		= ETHTOOL_A_CABLE_TEST_TDR_CFG_LAST,
+ 		.group		= ETHTOOL_A_CABLE_TEST_TDR_CFG,
+ 		.handler	= nl_parse_direct_m2cm,
++		.min_argc	= 1,
+ 	},
+ 	{
+ 		.arg		= "step",
+ 		.type		= ETHTOOL_A_CABLE_TEST_TDR_CFG_STEP,
+ 		.group		= ETHTOOL_A_CABLE_TEST_TDR_CFG,
+ 		.handler	= nl_parse_direct_m2cm,
++		.min_argc	= 1,
+ 	},
+ 	{
+ 		.arg		= "pair",
+ 		.type		= ETHTOOL_A_CABLE_TEST_TDR_CFG_PAIR,
+ 		.group		= ETHTOOL_A_CABLE_TEST_TDR_CFG,
+ 		.handler	= nl_parse_direct_u8,
++		.min_argc	= 1,
+ 	},
+ 	{}
+ };
+-- 
+2.56.0
+

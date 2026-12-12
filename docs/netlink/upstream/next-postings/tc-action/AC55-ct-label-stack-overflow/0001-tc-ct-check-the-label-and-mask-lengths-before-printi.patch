@@ -1,0 +1,50 @@
+From d7307cf91aad906f2206e653189dd1d1375616e2 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:27:41 -0800
+Subject: [PATCH iproute2] tc: ct: check the label and mask lengths before
+ printing
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+ct_print_labels() formats the label and its mask into a 256 byte
+buffer, using the label's length for both and never testing that the
+mask attribute is there. A message with a 64 byte label and mask writes
+past the buffer (reported by ASan as a stack-buffer-overflow at the
+final NUL), and a label with no mask is a NULL dereference.
+
+The kernel does not send this today: its policy limits both attributes
+to 16 bytes and the dump puts them together. Seen with a hand-built
+record replayed through "tc monitor file".
+
+Skip the label unless it is at most 16 bytes and the mask covers it.
+
+Fixes: c8a494314c40 ("tc: Introduce tc ct action")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_ct.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/tc/m_ct.c b/tc/m_ct.c
+index e549cb9c..b9c7dfc0 100644
+--- a/tc/m_ct.c
++++ b/tc/m_ct.c
+@@ -446,10 +446,13 @@ static void ct_print_labels(struct rtattr *attr,
+ 	char out[256], *p;
+ 	int data_len, i;
+ 
+-	if (!attr)
++	if (!attr || !mask_attr)
+ 		return;
+ 
+ 	data_len = RTA_PAYLOAD(attr);
++	if (data_len > 16 || RTA_PAYLOAD(mask_attr) < data_len)
++		return;
++
+ 	hexstring_n2a(RTA_DATA(attr), data_len, out, sizeof(out));
+ 	p = out + data_len*2;
+ 
+-- 
+2.56.0
+

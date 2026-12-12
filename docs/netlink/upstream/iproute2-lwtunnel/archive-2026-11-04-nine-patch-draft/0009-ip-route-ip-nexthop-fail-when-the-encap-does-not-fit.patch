@@ -1,0 +1,77 @@
+From 24ca179b02b3b31c3b80886e4d3773b93aed0c8a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2 9/9] ip route, ip nexthop: fail when the encap does
+ not fit
+
+iproute_modify() and ipnh_modify() ignore lwt_parse_encap()'s and
+addraw_l()'s returns. When the encap fits its 1024-byte buffer but not
+what is left of the request, addraw_l() prints an error and the request
+goes out without it:
+
+  ip -6 route add 2001:db8:4::/64 encap seg6 mode encap segs <60> dev lo
+  addraw_l ERROR: message exceeded bound of 1024
+  (exit 0; the route is added, with no encap)
+
+ip nexthop add does the same from 61 segments. When the encap doesn't
+fit its own buffer, lwt_parse_encap() returns without moving argv, and
+the route parser reads the encap type as a keyword ("seg6" is garbage).
+
+Fail in both cases, as the multipath path already does.
+---
+ ip/ipnexthop.c | 13 +++++++------
+ ip/iproute.c   | 12 +++++++-----
+ 2 files changed, 14 insertions(+), 11 deletions(-)
+
+diff --git a/ip/ipnexthop.c b/ip/ipnexthop.c
+index ad8ad0c0..d45194ca 100644
+--- a/ip/ipnexthop.c
++++ b/ip/ipnexthop.c
+@@ -1105,13 +1105,14 @@ static int ipnh_modify(int cmd, unsigned int flags, int argc, char **argv)
+ 			rta->rta_type = NHA_ENCAP;
+ 			rta->rta_len = RTA_LENGTH(0);
+ 
+-			lwt_parse_encap(rta, sizeof(buf), &argc, &argv,
+-					NHA_ENCAP, NHA_ENCAP_TYPE);
++			if (lwt_parse_encap(rta, sizeof(buf), &argc, &argv,
++					    NHA_ENCAP, NHA_ENCAP_TYPE))
++				return -1;
+ 
+-			if (rta->rta_len > RTA_LENGTH(0)) {
+-				addraw_l(&req.n, 1024, RTA_DATA(rta),
+-					 RTA_PAYLOAD(rta));
+-			}
++			if (rta->rta_len > RTA_LENGTH(0) &&
++			    addraw_l(&req.n, 1024, RTA_DATA(rta),
++				     RTA_PAYLOAD(rta)))
++				return -1;
+ 		} else if (!strcmp(*argv, "blackhole")) {
+ 			addattr_l(&req.n, sizeof(req), NHA_BLACKHOLE, NULL, 0);
+ 			if (req.nhm.nh_family == AF_UNSPEC)
+diff --git a/ip/iproute.c b/ip/iproute.c
+index 1ce71f78..926148da 100644
+--- a/ip/iproute.c
++++ b/ip/iproute.c
+@@ -1522,12 +1522,14 @@ static int iproute_modify(int cmd, unsigned int flags, int argc, char **argv)
+ 			rta->rta_type = RTA_ENCAP;
+ 			rta->rta_len = RTA_LENGTH(0);
+ 
+-			lwt_parse_encap(rta, sizeof(buf), &argc, &argv,
+-					RTA_ENCAP, RTA_ENCAP_TYPE);
++			if (lwt_parse_encap(rta, sizeof(buf), &argc, &argv,
++					    RTA_ENCAP, RTA_ENCAP_TYPE))
++				return -1;
+ 
+-			if (rta->rta_len > RTA_LENGTH(0))
+-				addraw_l(&req.n, 1024
+-					 , RTA_DATA(rta), RTA_PAYLOAD(rta));
++			if (rta->rta_len > RTA_LENGTH(0) &&
++			    addraw_l(&req.n, 1024,
++				     RTA_DATA(rta), RTA_PAYLOAD(rta)))
++				return -1;
+ 		} else if (strcmp(*argv, "ttl-propagate") == 0) {
+ 			__u8 ttl_prop;
+ 
+-- 
+2.56.0
+

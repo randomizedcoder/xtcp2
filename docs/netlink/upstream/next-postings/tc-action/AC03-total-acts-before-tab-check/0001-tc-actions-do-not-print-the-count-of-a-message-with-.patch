@@ -1,0 +1,52 @@
+From 46af2523ba85b1fe0f187a439f5ba96acce3d0f7 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:36:33 -0800
+Subject: [PATCH iproute2] tc: actions: do not print the count of a message
+ with no table
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+print_action() prints "total acts N" and only then checks that the
+message has a TCA_ACT_TAB, so a message without one prints a count
+followed by "print_action: NULL kind". The kernel always sends the
+table, so this needs a crafted message read with "tc monitor file".
+Do the check first.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_action.c | 11 ++++++-----
+ 1 file changed, 6 insertions(+), 5 deletions(-)
+
+diff --git a/tc/m_action.c b/tc/m_action.c
+index bbc8e6a6..d39bd8c5 100644
+--- a/tc/m_action.c
++++ b/tc/m_action.c
+@@ -552,17 +552,18 @@ int print_action(struct nlmsghdr *n, void *arg)
+ 	if (tb[TCA_ROOT_COUNT])
+ 		tot_acts = RTA_DATA(tb[TCA_ROOT_COUNT]);
+ 
+-	open_json_object(NULL);
+-	print_uint(PRINT_ANY, "total acts", "total acts %u",
+-		   tot_acts ? *tot_acts : 0);
+-	print_nl();
+-	close_json_object();
+ 	if (tb[TCA_ACT_TAB] == NULL) {
+ 		if (n->nlmsg_type != RTM_GETACTION)
+ 			fprintf(stderr, "print_action: NULL kind\n");
+ 		return -1;
+ 	}
+ 
++	open_json_object(NULL);
++	print_uint(PRINT_ANY, "total acts", "total acts %u",
++		   tot_acts ? *tot_acts : 0);
++	print_nl();
++	close_json_object();
++
+ 	if (n->nlmsg_type == RTM_DELACTION) {
+ 		if (n->nlmsg_flags & NLM_F_ROOT) {
+ 			fprintf(fp, "Flushed table ");
+-- 
+2.56.0
+

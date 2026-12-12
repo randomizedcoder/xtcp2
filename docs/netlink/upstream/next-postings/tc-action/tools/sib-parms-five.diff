@@ -1,0 +1,70 @@
+diff --git a/tc/m_bpf.c b/tc/m_bpf.c
+index 83b21b57..9e6200b9 100644
+--- a/tc/m_bpf.c
++++ b/tc/m_bpf.c
+@@ -163,7 +163,8 @@ static int bpf_print_opt(const struct action_util *au, FILE *f, struct rtattr *a
+ 
+ 	parse_rtattr_nested(tb, TCA_ACT_BPF_MAX, arg);
+ 
+-	if (!tb[TCA_ACT_BPF_PARMS]) {
++	if (!tb[TCA_ACT_BPF_PARMS] ||
++	    RTA_PAYLOAD(tb[TCA_ACT_BPF_PARMS]) < sizeof(*parm)) {
+ 		fprintf(stderr, "Missing bpf parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_ct.c b/tc/m_ct.c
+index e549cb9c..f68dec4a 100644
+--- a/tc/m_ct.c
++++ b/tc/m_ct.c
+@@ -500,7 +500,8 @@ static int print_ct(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 		return 0;
+ 
+ 	parse_rtattr_nested(tb, TCA_CT_MAX, arg);
+-	if (tb[TCA_CT_PARMS] == NULL) {
++	if (tb[TCA_CT_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_CT_PARMS]) < sizeof(*p)) {
+ 		print_string(PRINT_FP, NULL, "%s", "[NULL ct parameters]");
+ 		return -1;
+ 	}
+diff --git a/tc/m_gate.c b/tc/m_gate.c
+index d71dd609..8c31611b 100644
+--- a/tc/m_gate.c
++++ b/tc/m_gate.c
+@@ -457,7 +457,8 @@ static int print_gate(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	parse_rtattr_nested(tb, TCA_GATE_MAX, arg);
+ 
+-	if (!tb[TCA_GATE_PARMS]) {
++	if (!tb[TCA_GATE_PARMS] ||
++	    RTA_PAYLOAD(tb[TCA_GATE_PARMS]) < sizeof(*parm)) {
+ 		fprintf(stderr, "Missing gate parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_ife.c b/tc/m_ife.c
+index 90bc7a5b..ff38e4ff 100644
+--- a/tc/m_ife.c
++++ b/tc/m_ife.c
+@@ -228,7 +228,8 @@ static int print_ife(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	parse_rtattr_nested(tb, TCA_IFE_MAX, arg);
+ 
+-	if (tb[TCA_IFE_PARMS] == NULL) {
++	if (tb[TCA_IFE_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_IFE_PARMS]) < sizeof(*p)) {
+ 		fprintf(stderr, "Missing ife parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_tunnel_key.c b/tc/m_tunnel_key.c
+index b65d88e0..48981b54 100644
+--- a/tc/m_tunnel_key.c
++++ b/tc/m_tunnel_key.c
+@@ -699,7 +699,8 @@ static int print_tunnel_key(const struct action_util *au, FILE *f, struct rtattr
+ 
+ 	parse_rtattr_nested(tb, TCA_TUNNEL_KEY_MAX, arg);
+ 
+-	if (!tb[TCA_TUNNEL_KEY_PARMS]) {
++	if (!tb[TCA_TUNNEL_KEY_PARMS] ||
++	    RTA_PAYLOAD(tb[TCA_TUNNEL_KEY_PARMS]) < sizeof(*parm)) {
+ 		fprintf(stderr, "Missing tunnel_key parameters\n");
+ 		return -1;
+ 	}

@@ -1,0 +1,39 @@
+From 954481b3a19221ae4b4f2b93ca262ebc3729f519 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 20:00:41 -0800
+Subject: [PATCH iproute2-next 0/4] ip: macsec: address, port and replay window
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Three small corrections to the options of "ip link add ... type macsec".
+
+Patch 1: "address LLADDR" with no "port" exits 0, ignores the address
+and creates the device with port 0 in its SCI. Refuse it.
+
+Patch 2: "ip -d link show" prints a replay window of 2^31 or more as a
+negative number, also in JSON.
+
+Patch 3: a replay window of 4294967295 is refused, although the usage
+allows it.
+
+Patch 4 is a testsuite test for the three. It is separate so that it
+can be left out: patches 1 to 3 do not depend on it.
+
+Tested on x86-64. Of the 25 rows in the test, 5 fail before and none
+after.
+
+Dave Seddon (4):
+  ip: macsec: refuse an address with no port
+  ip: macsec: show the replay window as unsigned
+  ip: macsec: accept a replay window of 4294967295
+  testsuite: add an ip link add type macsec test
+
+ ip/ipmacsec.c                             |  21 +++--
+ testsuite/tests/ip/link/add_type_macsec.t | 103 ++++++++++++++++++++++
+ 2 files changed, 117 insertions(+), 7 deletions(-)
+ create mode 100755 testsuite/tests/ip/link/add_type_macsec.t
+
+-- 
+2.56.0
+

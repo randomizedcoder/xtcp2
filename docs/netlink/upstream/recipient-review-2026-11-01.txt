@@ -1,0 +1,81 @@
+ethtool recipient review (2026-11-01)
+
+Recommendation: keep the userspace series' existing To/Cc list.
+
+To: Michal Kubecek <mkubecek@suse.cz>,
+    netdev@vger.kernel.org
+Cc: Andrew Lunn <andrew@lunn.ch>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Taehee Yoo <ap420073@gmail.com>,
+    Maxim Georgiev <glipus@gmail.com>
+
+- Michal: userspace ethtool maintainer and recipient of recent patches.
+- Andrew: author of TDR support (9561db9b76f4).
+- Taehee: author of hds-thresh support (66e5dcf295c0).
+- Maxim: author of coalescing JSON support (8cee2091ae2a).
+- Jakub: reviewed that JSON support, reviewed the later coalescing JSON
+  key fix, maintains netdevsim, and recently fixed this exact selftest.
+
+Optional: Michael Edwards <mkedwards@meta.com> on the coalescing patch
+and cover letter. He authored the related 2025 JSON key correction
+(c62310eb2999). Relevant precedent, not a required additional recipient.
+
+Recent email examples (sample, not an exhaustive subscriber list)
+
+- 2026-10-19, ethtool 7.2 release: Michal -> netdev.
+  https://lists.openwall.net/netdev/2026/10/19/608
+- 2026-09-29, SFF-8472 rate identifiers: Aleksander Jan Bajkowski ->
+  netdev and Michal; Cc himself.
+  https://lists.openwall.net/netdev/2026/09/29/489
+- 2026-09-02, fbnic register-dump fixes: Mohsin Bashir -> Michal;
+  Cc netdev, Jakub and himself. Accepted by Michal on September 14,
+  as confirmed by the acceptance email supplied in this conversation.
+  https://lists.openwall.net/netdev/2026/09/02/504
+- 2026-08-31, RSS text/JSON mask fix: Prabhakar Pujeri -> netdev;
+  Cc Michal and himself.
+  https://lists.openwall.net/netdev/2026/08/31/211
+- 2026-08-08, ethtool-coalesce.sh SIGPIPE fix: Jakub -> David Miller;
+  Cc netdev, Eric Dumazet, Paolo Abeni, Andrew Lunn (two aliases),
+  Simon Horman, Shuah Khan and linux-kselftest, plus himself.
+  https://lists.openwall.net/netdev/2026/08/08/135
+
+Additional threads supplied by the user
+
+- September 14 fbnic acceptance: Michal, netdev, Jakub and the submitter.
+- July 21 10000baseCR discussion: Jakub, Michal, Andrew and Maxime
+  Chevallier, plus Intel/Ericsson participants in that media discussion.
+- March 23 RX CQE coalescing acceptance: Michal, netdev, Haiyang Zhang,
+  Paul Ross and linux-hyperv.
+- March 23 pause-storm acceptance: Michal, netdev, Jakub, Mohsin Bashir
+  and Alexander Duyck.
+
+These headers support a maintainer/list plus affected-code authors
+approach. Do not copy every participant from unrelated device or PHY
+threads, and do not add patchwork-bot as a submission recipient.
+
+Kernel selftest patch
+
+Keep the existing separate kernel recipient set: netdev, Jakub, Andrew,
+David Miller, Eric Dumazet, Paolo Abeni, Shuah and linux-kselftest.
+Keep Michal copied to coordinate the userspace output change.
+
+Simon Horman <horms@kernel.org> is a reasonable additional Cc: the
+August patch to this same file included him. The local
+scripts/get_maintainer.pl --nogit --nogit-fallback output also includes
+linux-kernel@vger.kernel.org; add it if using that complete output.
+Use the local maintainer addresses in the draft rather than copying
+both Andrew aliases or replacing Eric's address from a historical mail.
+
+Evidence and limits
+
+- Read public netdev archive messages, including direct retrieval where
+  the web reader could not fetch the headers. Some archive addresses are
+  abbreviated; full proposed addresses were checked against local git
+  history, MAINTAINERS and the full headers supplied by the user.
+- Checked the selftest patch with get_maintainer.pl in local net-next
+  46fec1c3029b, and its history (latest change: 4d2cbd620a7f).
+- Official userspace ethtool contact guidance names Michal and netdev:
+  https://kernel.org/pub/software/network/ethtool/
+- Older coalescing JSON review confirms Maxim and Jakub's involvement:
+  https://lists.openwall.net/netdev/2022/12/10/43
+- No draft headers were changed and no emails were sent.

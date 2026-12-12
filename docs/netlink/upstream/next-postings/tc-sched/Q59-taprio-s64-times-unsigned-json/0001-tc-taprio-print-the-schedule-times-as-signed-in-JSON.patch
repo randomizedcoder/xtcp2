@@ -1,0 +1,66 @@
+From 268a13cb11212a91d2ac011fdf69e9ceaa18a36f Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:31 -0800
+Subject: [PATCH iproute2] tc: taprio: print the schedule times as signed in
+ JSON
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  ip link add d1 numtxqueues 8 type dummy
+  tc qdisc add dev d1 root taprio num_tc 2 map 0 1 queues 4@0 4@4 \
+      base-time -5 sched-entry S 01 300000 clockid CLOCK_TAI
+  tc -j qdisc show dev d1 | grep -o '"base_time":[^,]*'
+
+prints "base_time":18446744073709551611, while the text output has
+"base-time -5". base-time, cycle-time and cycle-time-extension are
+s64, but go through print_lluint(), whose JSON side is unsigned. Use
+print_s64().
+
+Fixes: 0dd16449356f ("tc: Add support for configuring the taprio scheduler")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_taprio.c | 14 +++++++-------
+ 1 file changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/tc/q_taprio.c b/tc/q_taprio.c
+index 689c7a8f..b8d80c0d 100644
+--- a/tc/q_taprio.c
++++ b/tc/q_taprio.c
+@@ -446,25 +446,25 @@ static int print_schedule(FILE *f, struct rtattr **tb)
+ 	if (nla) {
+ 		int64_t base_time = rta_getattr_s64(nla);
+ 
+-		print_lluint(PRINT_ANY, "base_time", "\tbase-time %lld",
+-			     base_time);
++		print_s64(PRINT_ANY, "base_time", "\tbase-time %" PRId64,
++			  base_time);
+ 	}
+ 
+ 	nla = tb[TCA_TAPRIO_ATTR_SCHED_CYCLE_TIME];
+ 	if (nla) {
+ 		int64_t cycle_time = rta_getattr_s64(nla);
+ 
+-		print_lluint(PRINT_ANY, "cycle_time", " cycle-time %lld",
+-			     cycle_time);
++		print_s64(PRINT_ANY, "cycle_time", " cycle-time %" PRId64,
++			  cycle_time);
+ 	}
+ 
+ 	nla = tb[TCA_TAPRIO_ATTR_SCHED_CYCLE_TIME_EXTENSION];
+ 	if (nla) {
+ 		int64_t cycle_time_extension = rta_getattr_s64(nla);
+ 
+-		print_lluint(PRINT_ANY, "cycle_time_extension",
+-			     " cycle-time-extension %lld",
+-			     cycle_time_extension);
++		print_s64(PRINT_ANY, "cycle_time_extension",
++			  " cycle-time-extension %" PRId64,
++			  cycle_time_extension);
+ 	}
+ 
+ 	nla = tb[TCA_TAPRIO_ATTR_SCHED_ENTRY_LIST];
+-- 
+2.56.0
+

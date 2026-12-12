@@ -1,0 +1,58 @@
+From 9e72697712a11147fddb5ca44a2458c6dab4b563 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:29:12 -0800
+Subject: [PATCH iproute2] tc: pedit: check the parameters' length before
+ printing the keys
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+print_pedit() casts TCA_PEDIT_PARMS (or PARMS_EX) to struct tc_pedit_sel
+without looking at the attribute's length, then prints sel->nkeys keys.
+A message whose attribute is shorter than the struct, or holds fewer
+keys than nkeys says, makes tc print whatever follows the attribute as
+keys.
+
+The kernel does not send this today: it always dumps nkeys keys. Seen
+with a hand-built record replayed through "tc monitor file", where a
+PARMS with nkeys 5 and one key printed four keys from a previous
+message.
+
+Check that the payload holds the struct and its nkeys keys.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_pedit.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/tc/m_pedit.c b/tc/m_pedit.c
+index 040d6168..da37897b 100644
+--- a/tc/m_pedit.c
++++ b/tc/m_pedit.c
+@@ -749,6 +749,7 @@ static int print_pedit(const struct action_util *au, FILE *f, struct rtattr *arg
+ {
+ 	struct tc_pedit_sel *sel;
+ 	struct rtattr *tb[TCA_PEDIT_MAX + 1];
++	struct rtattr *parms;
+ 	struct m_pedit_key_ex *keys_ex = NULL;
+ 	int err;
+ 
+@@ -763,6 +764,14 @@ static int print_pedit(const struct action_util *au, FILE *f, struct rtattr *arg
+ 		return -1;
+ 	}
+ 
++	parms = tb[TCA_PEDIT_PARMS] ? : tb[TCA_PEDIT_PARMS_EX];
++	sel = RTA_DATA(parms);
++	if (RTA_PAYLOAD(parms) < sizeof(*sel) ||
++	    RTA_PAYLOAD(parms) < sizeof(*sel) + sel->nkeys * sizeof(sel->keys[0])) {
++		fprintf(stderr, "Truncated pedit parameters\n");
++		return -1;
++	}
++
+ 	if (tb[TCA_PEDIT_PARMS]) {
+ 		sel = RTA_DATA(tb[TCA_PEDIT_PARMS]);
+ 	} else {
+-- 
+2.56.0
+

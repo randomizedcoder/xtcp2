@@ -1,0 +1,40 @@
+From c06ba0e226144118e13d644ac039a7368558ca07 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:12 -0800
+Subject: [PATCH iproute2] tc: actions: check TCA_FCNT before printing a flush
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+tc_print_action_flush() reads the flushed count from tb[TCA_FCNT]
+without testing that the attribute is there. The kernel always sends
+it today, so this needs a crafted message: a RTM_DELACTION record with
+NLM_F_ROOT and no TCA_FCNT, read with "tc monitor file", dereferences
+NULL. Print an error and return when the attribute is missing or
+short.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_action.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/tc/m_action.c b/tc/m_action.c
+index bbc8e6a6..41002889 100644
+--- a/tc/m_action.c
++++ b/tc/m_action.c
+@@ -482,6 +482,11 @@ tc_print_action_flush(FILE *f, const struct rtattr *arg)
+ 	if (a == NULL)
+ 		return err;
+ 
++	if (!tb[TCA_FCNT] ||
++	    RTA_PAYLOAD(tb[TCA_FCNT]) < sizeof(*delete_count)) {
++		fprintf(stderr, "Missing flush count\n");
++		return -1;
++	}
+ 	delete_count = RTA_DATA(tb[TCA_FCNT]);
+ 	fprintf(f, " %s (%d entries)\n", a->id, *delete_count);
+ 	tab_flush = 0;
+-- 
+2.56.0
+

@@ -1,0 +1,14 @@
+== clang-tidy: stock 2, patched 2
+only on stock (fixed):
+only on patched (new):
+== cppcheck: stock 2, patched 0
+only on stock (fixed):
+      2 tc/tc_red.c: error: Shifting signed 32-bit value by 31 bits is undefined behaviour [shiftTooManyBitsSigned]
+only on patched (new):
+== gcc-analyzer: stock 0, patched 0
+only on stock (fixed):
+only on patched (new):
+== clang: stock 17, patched 17
+only on stock (fixed):
+only on patched (new):
+new findings with the patch: 0

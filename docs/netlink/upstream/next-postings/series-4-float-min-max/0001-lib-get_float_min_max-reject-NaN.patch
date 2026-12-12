@@ -1,0 +1,40 @@
+From 534d56b866523385656f6de3ad7a42cac8949856 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 3 Dec 2026 00:15:32 -0800
+Subject: [PATCH iproute2 1/2] lib: get_float_min_max: reject NaN
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Chia-Yu Chang <chia-yu.chang@nokia-bell-labs.com>
+
+Test that the value is inside the range, so that NaN, which compares
+false with everything, fails. Today it passes and the caller converts
+it to an integer:
+
+  # tc qdisc add dev lo root dualpi2 alpha nan
+  Error: integer out of range.
+
+where any other bad value gives 'Illegal "alpha"'.
+
+Fixes: 3dfc7dad0a6a ("Add get_float_min_max() in lib/utils.c")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/utils.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/lib/utils.c b/lib/utils.c
+index f4bd53ff..9fe7fdce 100644
+--- a/lib/utils.c
++++ b/lib/utils.c
+@@ -244,7 +244,7 @@ int get_float_min_max(float *val, const char *arg, float min, float max)
+ 	res = strtof(arg, &ptr);
+ 	if (!ptr || ptr == arg || *ptr)
+ 		return -1;
+-	if (res < min || res > max)
++	if (!(res >= min && res <= max))
+ 		return -1;
+ 	*val = res;
+ 	return 0;
+-- 
+2.56.0
+

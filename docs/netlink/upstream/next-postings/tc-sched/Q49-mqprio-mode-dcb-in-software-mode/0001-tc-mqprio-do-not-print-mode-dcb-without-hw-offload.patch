@@ -1,0 +1,50 @@
+From 8eb61a16efac036d4977e36c03bba14638c3d2d7 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:34:47 -0800
+Subject: [PATCH iproute2] tc: mqprio: do not print mode:dcb without hw offload
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  ip link add d1 numtxqueues 8 type dummy
+  tc qdisc add dev d1 root mqprio num_tc 2 map 0 1 queues 4@0 4@4 hw 0
+  tc qdisc show dev d1 | head -5
+
+prints "mode:dcb" and "shaper:dcb" for a qdisc in software mode, where
+neither applies. The defaults are printed whenever any attribute
+follows struct tc_mqprio_qopt, which used to mean hardware mode. The
+kernel now always sends the TCA_MQPRIO_TC_ENTRY attributes, so the
+test is always true. Print the defaults only when qopt->hw is set.
+
+Fixes: e1ac5b06f26d ("tc/mqprio: Offload mode and shaper options in mqprio")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_mqprio.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/q_mqprio.c b/tc/q_mqprio.c
+index 493c6eb5..5518e026 100644
+--- a/tc/q_mqprio.c
++++ b/tc/q_mqprio.c
+@@ -359,7 +359,7 @@ static int mqprio_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr
+ 
+ 			if (*mode == TC_MQPRIO_MODE_CHANNEL)
+ 				print_string(PRINT_ANY, "mode", "\n             mode:%s", "channel");
+-		} else {
++		} else if (qopt->hw) {
+ 			print_string(PRINT_ANY, "mode", "\n             mode:%s", "dcb");
+ 		}
+ 
+@@ -368,7 +368,7 @@ static int mqprio_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr
+ 
+ 			if (*shaper == TC_MQPRIO_SHAPER_BW_RATE)
+ 				print_string(PRINT_ANY, "shaper", "\n             shaper:%s", "bw_rlimit");
+-		} else {
++		} else if (qopt->hw) {
+ 			print_string(PRINT_ANY, "shaper", "\n             shaper:%s", "dcb");
+ 		}
+ 
+-- 
+2.56.0
+

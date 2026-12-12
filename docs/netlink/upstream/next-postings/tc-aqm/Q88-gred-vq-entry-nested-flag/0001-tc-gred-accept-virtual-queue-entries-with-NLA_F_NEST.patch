@@ -1,0 +1,43 @@
+From b4909f31a27809b7501d3baf608706ad997f4be2 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:32:04 -0800
+Subject: [PATCH iproute2] tc: gred: accept virtual queue entries with
+ NLA_F_NESTED set
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+gred_parse_vqs() looks for TCA_GRED_VQ_ENTRY with parse_rtattr(), which
+compares the whole rta_type. An entry sent with NLA_F_NESTED set is not
+found: tc prints "ERROR: Failed to parse Virtual Queue entry" and shows
+the queue with zero statistics and no flags.
+
+The kernel uses nla_nest_start_noflag() for these entries today, so
+this is not seen with current kernels. Mask the flag with
+parse_rtattr_flags(), as parse_rtattr_nested() does for the list.
+
+Fixes: fdaff63c6a4e ("tc: gred: use extended stats if available")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_gred.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/q_gred.c b/tc/q_gred.c
+index 95573218..79aa65b3 100644
+--- a/tc/q_gred.c
++++ b/tc/q_gred.c
+@@ -307,8 +307,8 @@ gred_parse_vqs(struct tc_gred_info *info, struct rtattr *vqs)
+ 
+ 		entry = RTA_DATA(vqs) + offset;
+ 
+-		parse_rtattr(tb_entry, TCA_GRED_VQ_ENTRY_MAX, entry,
+-			     rem - offset);
++		parse_rtattr_flags(tb_entry, TCA_GRED_VQ_ENTRY_MAX, entry,
++				   rem - offset, NLA_F_NESTED);
+ 		len = RTA_LENGTH(RTA_PAYLOAD(entry));
+ 		offset += len;
+ 
+-- 
+2.56.0
+

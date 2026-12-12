@@ -1,0 +1,4 @@
+Warning: sch_htb: quantum of class 10001 is big. Consider r2q change.
+Warning: sch_htb: quantum of class 10002 is big. Consider r2q change.
+class htb 1:1 root prio 0 rate 100Gbit ceil 100Gbit burst 5Gb cburst 2400b
+class htb 1:2 root prio 0 rate 1Gbit ceil 1Gbit burst 5Gb cburst 1600b

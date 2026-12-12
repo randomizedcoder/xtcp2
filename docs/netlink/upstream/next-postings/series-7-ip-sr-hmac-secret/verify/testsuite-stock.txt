@@ -1,0 +1,18 @@
+##### ip/sr/hmac_secret.t ip=/s/i-stock/ip/ip sh=dash: FAILED (11 rows logged, 6 failed)
+[Testing ip sr hmac secret length]
+positive: 1 character: rc 0: 1
+positive: 20 characters, sha256: rc 0: 20
+boundary: 63 characters: rc 0: 63
+HMAC secret length 64 > 63, truncated
+HMAC secret length 64 > 63, truncated
+boundary: 65 characters, key unchanged: rc 1: 16
+negative: 255 characters, key unchanged: rc 1: 16
+HMAC secret length 64 > 63, truncated
+HMAC secret length 64 > 63, truncated
+corner: an empty secret deletes the key: rc 0: no key
+tests/ip/sr/hmac_secret.t: boundary: 64 characters, the maximum: expected [rc 0: 64] got [rc 0: 63]
+tests/ip/sr/hmac_secret.t: boundary: 256 characters, key unchanged: expected [rc 1: 16] got [rc 0: no key]
+tests/ip/sr/hmac_secret.t: boundary: 257 characters, key unchanged: expected [rc 1: 16] got [rc 0: 1]
+tests/ip/sr/hmac_secret.t: negative: 300 characters, key unchanged: expected [rc 1: 16] got [rc 0: 44]
+tests/ip/sr/hmac_secret.t: boundary: 320 characters, key unchanged: expected [rc 1: 16] got [rc 0: 63]
+tests/ip/sr/hmac_secret.t: negative: 512 characters, key unchanged: expected [rc 1: 16] got [rc 0: no key]

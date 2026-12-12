@@ -1,0 +1,25 @@
+From 77e78d76f7f463d951304af01837da0506135514 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 6 Dec 2026 21:08:51 -0800
+Subject: [PATCH iproute2 0/2] tc: fix two memory errors in class show -g
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Willem de Bruijn <willemb@google.com>
+
+Two one-line fixes for graph_cls_show(): a use-after-free, and a double
+free in batch mode.
+
+Dave Seddon (2):
+  tc: fix use-after-free in class show -g
+  tc: fix double free in class show -g in batch mode
+
+ tc/tc_class.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+
+base-commit: d7e038f994799205b805df3629ab40ac0c97f9ee
+-- 
+2.56.0
+

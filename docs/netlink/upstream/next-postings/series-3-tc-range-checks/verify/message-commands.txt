@@ -1,0 +1,6 @@
+== n-stock
+qdisc tbf 818b: root refcnt 2 rate 40Gbit burst 5000000320b limit 10Kb 
+qdisc red 818c: root refcnt 2 limit 400000b min 30000b max 90000b ewma 5 probability 0.915513 Scell_log 15
+== d-p
+qdisc tbf 818d: root refcnt 2 rate 40Gbit burst 4Gb limit 10Kb 
+qdisc red 818e: root refcnt 2 limit 400000b min 30000b max 90000b ewma 5 probability 1 Scell_log 15

@@ -1,0 +1,28 @@
+/home/das/Downloads/xtcp2/docs/netlink/upstream/iproute2-rta-addattr/v2/reply-to-stephen.eml
+(mbox) Adding cc: Dave Seddon <dave.seddon.ca@gmail.com> from line 'From: Dave Seddon <dave.seddon.ca@gmail.com>'
+(mbox) Adding to: Stephen Hemminger <stephen@networkplumber.org> from line 'To: Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: netdev@vger.kernel.org from line 'Cc: netdev@vger.kernel.org, David Ahern <dsahern@kernel.org>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: netdev@vger.kernel.org, David Ahern <dsahern@kernel.org>'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: Stephen Hemminger <stephen@networkplumber.org>
+Cc: Dave Seddon <dave.seddon.ca@gmail.com>,
+	netdev@vger.kernel.org,
+	David Ahern <dsahern@kernel.org>
+Subject: Re: [PATCH iproute2] libnetlink: zero padding in rta_addattr_l()
+Date: Mon,  9 Nov 2026 08:49:22 -0800
+Message-ID: <20261109164922.2644232-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261108175712.37b4c6f7@phoenix.local>
+References: <20261104052901.2735000-1-dave.seddon.ca@gmail.com> <20261108175712.37b4c6f7@phoenix.local>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=US-ASCII
+Content-Transfer-Encoding: 8bit
+
+Result: OK

@@ -1,0 +1,42 @@
+From 772d0d1d29590ce82131f9903856ba289505743e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:38:55 -0800
+Subject: [PATCH iproute2] tc: cake: add a space after an unknown diffserv or
+ flow mode
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+cake_print_mode() prints a mode it does not know as "(?diffserv?)" or
+"(?flowmode?)" with no trailing space, so the next word is glued to it:
+
+  bandwidth unlimited (?diffserv?)(?flowmode?)nonat nowash
+
+Known modes are printed with "%s ". Add the space here too.
+
+The kernel does not send an unknown mode today; this was shown with a
+crafted message read with "tc monitor file".
+
+Fixes: 714444c0cb26 ("Add support for CAKE qdisc")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_cake.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/q_cake.c b/tc/q_cake.c
+index 250cc8b6..78ea0228 100644
+--- a/tc/q_cake.c
++++ b/tc/q_cake.c
+@@ -411,7 +411,7 @@ static void cake_print_mode(unsigned int value, unsigned int max,
+ 		print_string(PRINT_ANY, key, "%s ", table[value]);
+ 	} else {
+ 		print_string(PRINT_JSON, key, NULL, "unknown");
+-		print_string(PRINT_FP, NULL, "(?%s?)", key);
++		print_string(PRINT_FP, NULL, "(?%s?) ", key);
+ 	}
+ }
+ 
+-- 
+2.56.0
+

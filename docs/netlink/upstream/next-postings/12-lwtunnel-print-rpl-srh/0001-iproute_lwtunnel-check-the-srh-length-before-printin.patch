@@ -1,0 +1,110 @@
+From 7f3e574d1a0cef67319397ccad9f3c9b4c1be41e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 23 Nov 2026 08:54:17 -0800
+Subject: [PATCH iproute2] iproute_lwtunnel: check the srh length before
+ printing
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+The rpl, seg6 and seg6local encap printers do not check that the SRH
+attribute contains the addresses they print, or for seg6 the HMAC TLV,
+so a malformed message replayed with "ip monitor file" causes reads
+past the attribute. Check the length first.
+
+Fixes: e8493916a8ed ("iproute: add support for SR-IPv6 lwtunnel encapsulation")
+Fixes: 8db158b9caac ("iproute: add support for SRv6 local segment processing")
+Fixes: 9f91f1b7b81d ("lwtunnel: add support for rpl segment routing")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/iproute_lwtunnel.c | 22 +++++++++++++++++++---
+ 1 file changed, 19 insertions(+), 3 deletions(-)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index 9a1e747c..e5a0044b 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -101,10 +101,14 @@ static uint16_t read_encap_type(const char *name)
+ 	return LWTUNNEL_ENCAP_NONE;
+ }
+ 
+-static void print_srh(FILE *fp, struct ipv6_sr_hdr *srh)
++static void print_srh(FILE *fp, struct ipv6_sr_hdr *srh, unsigned int len)
+ {
+ 	int i;
+ 
++	if (len < sizeof(*srh) ||
++	    len < sizeof(*srh) + (srh->first_segment + 1) * sizeof(srh->segments[0]))
++		return;
++
+ 	if (is_json_context())
+ 		open_json_array(PRINT_JSON, "segs");
+ 	else
+@@ -124,6 +128,8 @@ static void print_srh(FILE *fp, struct ipv6_sr_hdr *srh)
+ 		unsigned int offset = ((srh->hdrlen + 1) << 3) - 40;
+ 		struct sr6_tlv_hmac *tlv;
+ 
++		if (offset > len || len - offset < sizeof(*tlv))
++			return;
+ 		tlv = (struct sr6_tlv_hmac *)((char *)srh + offset);
+ 		print_0xhex(PRINT_ANY, "hmac",
+ 			    "hmac %llX ", ntohl(tlv->hmackeyid));
+@@ -256,6 +262,7 @@ static void print_encap_seg6(FILE *fp, struct rtattr *encap)
+ {
+ 	struct rtattr *tb[SEG6_IPTUNNEL_MAX+1];
+ 	struct seg6_iptunnel_encap *tuninfo;
++	unsigned int len;
+ 	SPRINT_BUF(b1);
+ 
+ 	parse_rtattr_nested(tb, SEG6_IPTUNNEL_MAX, encap);
+@@ -263,6 +270,9 @@ static void print_encap_seg6(FILE *fp, struct rtattr *encap)
+ 	if (!tb[SEG6_IPTUNNEL_SRH])
+ 		return;
+ 
++	len = RTA_PAYLOAD(tb[SEG6_IPTUNNEL_SRH]);
++	if (len < sizeof(*tuninfo))
++		return;
+ 	tuninfo = RTA_DATA(tb[SEG6_IPTUNNEL_SRH]);
+ 	print_string(PRINT_ANY, "mode",
+ 		     "mode %s ", format_seg6mode_type(tuninfo->mode));
+@@ -274,7 +284,7 @@ static void print_encap_seg6(FILE *fp, struct rtattr *encap)
+ 						   tb[SEG6_IPTUNNEL_SRC]));
+ 	}
+ 
+-	print_srh(fp, tuninfo->srh);
++	print_srh(fp, tuninfo->srh, len - sizeof(*tuninfo));
+ 
+ 	if (tb[SEG6_IPTUNNEL_TABLE]) {
+ 		print_string(PRINT_ANY, "lookup", "lookup %s ",
+@@ -308,6 +318,7 @@ static void print_encap_rpl(FILE *fp, struct rtattr *encap)
+ {
+ 	struct rtattr *tb[RPL_IPTUNNEL_MAX + 1];
+ 	struct ipv6_rpl_sr_hdr *srh;
++	unsigned int len;
+ 
+ 	parse_rtattr_nested(tb, RPL_IPTUNNEL_MAX, encap);
+ 
+@@ -315,6 +326,10 @@ static void print_encap_rpl(FILE *fp, struct rtattr *encap)
+ 		return;
+ 
+ 	srh = RTA_DATA(tb[RPL_IPTUNNEL_SRH]);
++	len = RTA_PAYLOAD(tb[RPL_IPTUNNEL_SRH]);
++	if (len < sizeof(*srh) ||
++	    len < sizeof(*srh) + srh->segments_left * sizeof(srh->rpl_segaddr[0]))
++		return;
+ 
+ 	print_rpl_srh(fp, srh);
+ }
+@@ -537,7 +552,8 @@ static void print_encap_seg6local(FILE *fp, struct rtattr *encap)
+ 
+ 	if (tb[SEG6_LOCAL_SRH]) {
+ 		open_json_object("srh");
+-		print_srh(fp, RTA_DATA(tb[SEG6_LOCAL_SRH]));
++		print_srh(fp, RTA_DATA(tb[SEG6_LOCAL_SRH]),
++			  RTA_PAYLOAD(tb[SEG6_LOCAL_SRH]));
+ 		close_json_object();
+ 	}
+ 
+-- 
+2.56.0
+

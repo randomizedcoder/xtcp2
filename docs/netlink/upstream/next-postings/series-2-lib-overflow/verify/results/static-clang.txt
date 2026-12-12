@@ -1,0 +1,5 @@
+clang: stock 388 findings, patched 386 (line numbers removed before comparing)
+only on stock (fixed by the series):
+  1x lib/utils_math.c: warning: Assigned value is uninitialized [core.uninitialized.Assign]
+  1x lib/utils_math.c: warning: implicit conversion from '__u64' (aka 'unsigned long long') to 'double' may lose precision [-Wimplicit-int-float-conversion]
+only on patched (new with the series):

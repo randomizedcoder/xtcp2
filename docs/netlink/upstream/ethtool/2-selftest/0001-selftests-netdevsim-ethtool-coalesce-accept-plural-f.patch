@@ -1,0 +1,66 @@
+From e5be18e65f239575c684e1cf217a7cc88acca0b1 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 1 Nov 2026 14:04:33 -0800
+Subject: [PATCH net-next] selftests: netdevsim: ethtool-coalesce: accept
+ plural frame names
+To: netdev@vger.kernel.org
+Cc: Jakub Kicinski <kuba@kernel.org>,
+    Andrew Lunn <andrew@lunn.ch>,
+    Michal Kubecek <mkubecek@suse.cz>,
+    David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+
+On the netlink path ethtool -c prints rx-frames-low, tx-frames-low,
+rx-frames-high and tx-frames-high as rx-frame-low etc., unlike -C, the
+man page and the ioctl path, which all use the plural names. The test
+works around this with a map from the -C name to the printed one.
+
+An ethtool fix makes -c print the plural names. With it the test cannot
+read those four fields back and fails 20 of 22 checks.
+
+Match either spelling so the test passes with any ethtool version.
+
+Tested on netdevsim with ethtool 7.2 (bae2dbd), which prints the
+singular names, and with the fix applied: all 22 checks pass in both
+cases.
+
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+The ethtool patch "netlink: coalesce: print the names -C accepts" is
+being posted to netdev separately.
+
+Claude found the issue while porting ethtool's code from C to Go, and
+drafted the patch; I reviewed it and take responsibility for it.
+
+ .../drivers/net/netdevsim/ethtool-coalesce.sh          | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/tools/testing/selftests/drivers/net/netdevsim/ethtool-coalesce.sh b/tools/testing/selftests/drivers/net/netdevsim/ethtool-coalesce.sh
+index b9fcafad4258..f1a461ebf981 100755
+--- a/tools/testing/selftests/drivers/net/netdevsim/ethtool-coalesce.sh
++++ b/tools/testing/selftests/drivers/net/netdevsim/ethtool-coalesce.sh
+@@ -26,11 +26,13 @@ NSIM_NETDEV=$(make_netdev)
+ 
+ set -o pipefail
+ 
++# Older ethtool prints rx-frames-low and the other three as
++# rx-frame-low etc.; newer versions use the names -C takes. Match both.
+ declare -A SETTINGS_MAP=(
+-    ["rx-frames-low"]="rx-frame-low"
+-    ["tx-frames-low"]="tx-frame-low"
+-    ["rx-frames-high"]="rx-frame-high"
+-    ["tx-frames-high"]="tx-frame-high"
++    ["rx-frames-low"]="rx-frames?-low"
++    ["tx-frames-low"]="tx-frames?-low"
++    ["rx-frames-high"]="rx-frames?-high"
++    ["tx-frames-high"]="tx-frames?-high"
+     ["rx-usecs"]="rx-usecs"
+     ["rx-frames"]="rx-frames"
+     ["rx-usecs-irq"]="rx-usecs-irq"
+-- 
+2.56.0
+

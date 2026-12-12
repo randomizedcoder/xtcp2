@@ -1,0 +1,205 @@
+From 4fd741989da51c61f70fe2c03d74f0e6a9aaffa4 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 19:55:26 -0800
+Subject: [PATCH iproute2-next 3/3] testsuite: add ip xfrm GRE key filter and
+ output-mark tests
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+policy_gre_key.t adds policies whose GRE keys share a low or a high
+half, and checks which of them "policy list" prints and "policy
+deleteall" removes for a given key.
+
+output_mark.t adds a state with an output mark and mask, and checks
+what "state list" shows.
+
+Both are skipped if the state or policy cannot be added.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+This patch is only the tests. Patches 1 and 2 do not depend on it.
+
+policy_gre_key.t: 15 rows, 9 fail without patch 1. output_mark.t: 14
+rows, 2 fail without patch 2. None fail with both. Run with dash,
+busybox sh and bash.
+
+ testsuite/tests/ip/xfrm/output_mark.t    | 69 ++++++++++++++++++
+ testsuite/tests/ip/xfrm/policy_gre_key.t | 89 ++++++++++++++++++++++++
+ 2 files changed, 158 insertions(+)
+ create mode 100755 testsuite/tests/ip/xfrm/output_mark.t
+ create mode 100755 testsuite/tests/ip/xfrm/policy_gre_key.t
+
+diff --git a/testsuite/tests/ip/xfrm/output_mark.t b/testsuite/tests/ip/xfrm/output_mark.t
+new file mode 100755
+index 00000000..bfdaab3b
+--- /dev/null
++++ b/testsuite/tests/ip/xfrm/output_mark.t
+@@ -0,0 +1,69 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing ip xfrm state output-mark]"
++
++SA="src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x131"
++ENC="enc cbc(aes) 0x000102030405060708090a0b0c0d0e0f"
++
++$IP xfrm state add $SA $ENC > /dev/null 2>&1 || ts_skip
++$IP xfrm state flush
++
++# The output mark of the state, as "ip xfrm state list" prints it.
++shown()
++{
++	$IP xfrm state list | sed -n 's/^\toutput-mark //p' | grep . ||
++		echo none
++}
++
++# Each row adds a state with ARGUMENTS. EXPECTED is the exit status and
++# the output mark that is shown afterwards.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	$IP xfrm state add $SA "$@" $ENC > /dev/null 2>&1
++	got="rc $?: $(shown)"
++	$IP xfrm state flush
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED                         ARGUMENTS
++row "positive: no output-mark" \
++	"rc 0: none"
++row "positive: mark" \
++	"rc 0: 0x5/0xffffffff"           output-mark 5
++row "positive: mark and mask" \
++	"rc 0: 0x5/0xff"                 output-mark 5 mask 0xff
++row "negative: mark is not a number" \
++	"rc 255: none"                   output-mark x
++row "negative: mask is not a number" \
++	"rc 255: none"                   output-mark 5 mask x
++row "boundary: mark 0 with a mask" \
++	"rc 0: 0x0/0xff"                 output-mark 0 mask 0xff
++row "boundary: mark 0 with mask 0xffffffff" \
++	"rc 0: 0x0/0xffffffff"           output-mark 0 mask 0xffffffff
++row "boundary: mark 0xffffffff" \
++	"rc 0: 0xffffffff/0xffffffff"    output-mark 0xffffffff
++row "boundary: mark and mask 0xffffffff" \
++	"rc 0: 0xffffffff/0xffffffff"    output-mark 0xffffffff mask 0xffffffff
++row "boundary: mark 4294967296" \
++	"rc 255: none"                   output-mark 4294967296
++row "boundary: mask 4294967296" \
++	"rc 255: none"                   output-mark 5 mask 4294967296
++row "corner: mark 0, no mask" \
++	"rc 0: none"                     output-mark 0
++row "corner: mark 0 with mask 0" \
++	"rc 0: none"                     output-mark 0 mask 0
++row "corner: mark with mask 0" \
++	"rc 0: 0x5/0xffffffff"           output-mark 5 mask 0
+diff --git a/testsuite/tests/ip/xfrm/policy_gre_key.t b/testsuite/tests/ip/xfrm/policy_gre_key.t
+new file mode 100755
+index 00000000..38722964
+--- /dev/null
++++ b/testsuite/tests/ip/xfrm/policy_gre_key.t
+@@ -0,0 +1,89 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing the GRE key filter of ip xfrm policy list and deleteall]"
++
++POL="src 192.0.2.0/24 dst 198.51.100.0/24 proto gre"
++KEYS="0xffff 0x10005 0x10006 0x20005 0xffffffff"
++
++$IP xfrm policy add $POL key 1 dir out > /dev/null 2>&1 || ts_skip
++
++# Start again with one policy for each of KEYS.
++reset()
++{
++	$IP xfrm policy flush
++	for k in $KEYS; do
++		$IP xfrm policy add $POL key "$k" dir out
++	done
++}
++
++# The keys that "ip xfrm policy list" prints, in order.
++keys()
++{
++	k=$("$@" | sed -n 's/.* proto gre key \([0-9]*\).*/\1/p' | sort -n |
++		tr '\n' ' ')
++	echo "${k:-none}" | sed 's/ $//'
++}
++
++# Each row runs "ip xfrm policy" with ARGUMENTS on policies with the
++# keys 65535, 65541, 65542, 131077 and 4294967295. EXPECTED is the keys
++# that "list" prints, or the keys that are left after "deleteall".
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	reset
++	if [ "$1" = list ]; then
++		got=$(keys $IP xfrm policy "$@")
++	else
++		$IP xfrm policy "$@" > /dev/null 2>&1
++		got=$(keys $IP xfrm policy list)
++	fi
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++ALL="65535 65541 65542 131077 4294967295"
++
++#   DESCRIPTION
++#       EXPECTED                         ARGUMENTS
++row "positive: list a key, low half not shared" \
++	"65542"                          list proto gre key 0x10006
++row "positive: list a key, low half shared" \
++	"65541"                          list proto gre key 0x10005
++row "positive: deleteall a key, low half not shared" \
++	"65535 65541 131077 4294967295"  deleteall proto gre key 0x10006
++row "positive: deleteall a key, low half shared" \
++	"65535 65542 131077 4294967295"  deleteall proto gre key 0x10005
++row "negative: list a key that is not there, low half shared" \
++	"none"                           list proto gre key 0x30005
++row "negative: deleteall a key that is not there, low half shared" \
++	"$ALL"                           deleteall proto gre key 0x30005
++row "negative: list a key that is not there, low half not shared" \
++	"none"                           list proto gre key 0x10007
++row "boundary: list key 5, high half 0" \
++	"none"                           list proto gre key 5
++row "boundary: list key 0xffff" \
++	"65535"                          list proto gre key 0xffff
++row "boundary: list key 0xffffffff" \
++	"4294967295"                     list proto gre key 0xffffffff
++row "boundary: deleteall key 0xffff" \
++	"65541 65542 131077 4294967295"  deleteall proto gre key 0xffff
++row "boundary: list key 0" \
++	"none"                           list proto gre key 0
++row "corner: list a key in dotted form" \
++	"131077"                         list proto gre key 0.2.0.5
++row "corner: list proto gre, no key" \
++	"$ALL"                           list proto gre
++row "corner: deleteall proto gre, no key" \
++	"none"                           deleteall proto gre
++
++$IP xfrm policy flush
+-- 
+2.56.0
+

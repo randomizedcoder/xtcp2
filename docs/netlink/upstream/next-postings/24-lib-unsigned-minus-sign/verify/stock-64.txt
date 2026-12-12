@@ -1,0 +1,9 @@
+FAIL negative: u64 -1                         get_u64("-1", 0): got 18446744073709551615, expected refused
+FAIL negative: u64 -5                         get_u64("-5", 0): got 18446744073709551611, expected refused
+FAIL negative: u32 -0                         get_u32("-0", 0): got 0, expected refused
+FAIL negative: u8 -2^64+1                     get_u8("-18446744073709551615", 0): got 1, expected refused
+FAIL negative: u16 -2^64+1                    get_u16("-18446744073709551615", 0): got 1, expected refused
+FAIL negative: u32 -2^64+5                    get_u32("-18446744073709551611", 0): got 5, expected refused
+FAIL negative: unsigned -2^64+5               get_unsigned("-18446744073709551611", 0): got 5, expected refused
+FAIL negative: u64 -2^64+5                    get_u64("-18446744073709551611", 0): got 5, expected refused
+43 rows, 8 failed (64-bit long)

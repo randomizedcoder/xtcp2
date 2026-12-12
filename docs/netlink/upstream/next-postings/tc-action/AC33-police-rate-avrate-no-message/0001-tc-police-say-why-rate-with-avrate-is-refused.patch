@@ -1,0 +1,42 @@
+From e65af751ccdf3c438cc755df7ddc554d9a1ae78a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:35:48 -0800
+Subject: [PATCH iproute2] tc: police: say why rate with avrate is refused
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  # tc actions add action police rate 1mbit burst 10k avrate 1mbit
+  bad action parsing
+  parse_action: bad value (7:police)!
+  Illegal "action"
+
+act_parse_police() returns -1 for rate together with avrate without a
+message, unlike the other checks beside it. Print one.
+
+Fixes: 45c68379112a ("tc action policer: Avoid nonsensical input")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_police.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/tc/m_police.c b/tc/m_police.c
+index f5c538c9..cd62c4cf 100644
+--- a/tc/m_police.c
++++ b/tc/m_police.c
+@@ -164,8 +164,10 @@ action_ctrl_ok:
+ 	if (!ok)
+ 		return -1;
+ 
+-	if (rate64 && avrate)
++	if (rate64 && avrate) {
++		fprintf(stderr, "'rate' and 'avrate' are not allowed in same action.\n");
+ 		return -1;
++	}
+ 
+ 	/* Must at least do late binding, use TB or ewma policing */
+ 	if (!rate64 && !avrate && !p.index && !mtu && !pps64) {
+-- 
+2.56.0
+

@@ -1,0 +1,96 @@
+From 452ae251e9ff7829b6f845e5f067ef4d573ce280 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:29:49 -0800
+Subject: [PATCH iproute2] lib: libnetlink: size the rtnl_listen buffer to the
+ message
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+With "tc monitor" running, adding a filter whose event is larger than
+16384 bytes ends the monitor:
+
+  bc=2040; for i in $(seq 2040); do bc="$bc,6 0 0 65535"; done
+  tc filter add dev d0 ingress bpf bytecode "$bc"
+
+  Truncated message
+
+and tc monitor exits with status 2. rtnl_listen() receives into a
+16384-byte buffer on the stack, while the kernel sizes a filter event to
+fit the filter (tfilter_notify_prep() in net/sched/cls_api.c), so the
+event can be larger than that.
+
+Use rtnl_recvmsg(), which the dump and talk paths already use: it peeks
+the length of the datagram and allocates a buffer that fits. It also
+handles EINTR, EOF and datagrams not sent by the kernel, so those tests
+go away here.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/libnetlink.c | 30 +++++++++---------------------
+ 1 file changed, 9 insertions(+), 21 deletions(-)
+
+diff --git a/lib/libnetlink.c b/lib/libnetlink.c
+index f771c3f0..d02ffbd3 100644
+--- a/lib/libnetlink.c
++++ b/lib/libnetlink.c
+@@ -1239,10 +1239,9 @@ int rtnl_listen(struct rtnl_handle *rtnl,
+ 		.msg_iov = &iov,
+ 		.msg_iovlen = 1,
+ 	};
+-	char   buf[16384];
++	char   *buf;
+ 	char   cmsgbuf[BUFSIZ];
+ 
+-	iov.iov_base = buf;
+ 	while (1) {
+ 		struct rtnl_ctrl_data ctrl;
+ 		struct cmsghdr *cmsg;
+@@ -1252,25 +1251,11 @@ int rtnl_listen(struct rtnl_handle *rtnl,
+ 			msg.msg_controllen = sizeof(cmsgbuf);
+ 		}
+ 
+-		iov.iov_len = sizeof(buf);
+-		msg.msg_namelen = sizeof(nladdr);
+-		status = recvmsg(rtnl->fd, &msg, 0);
+-
+-		if (status < 0) {
+-			if (errno == EINTR || errno == EAGAIN)
+-				continue;
+-			fprintf(stderr, "netlink receive error %s (%d)\n",
+-				strerror(errno), errno);
+-			if (errno == ENOBUFS)
+-				continue;
+-			return -1;
+-		}
+-		if (status == 0) {
+-			fprintf(stderr, "EOF on netlink\n");
+-			return -1;
+-		}
+-		if (!rtnl_from_kernel(&msg))
++		status = rtnl_recvmsg(rtnl->fd, &msg, &buf);
++		if (status == -ENOBUFS)
+ 			continue;
++		if (status < 0)
++			return -1;
+ 
+ 		if (rtnl->flags & RTNL_HANDLE_F_LISTEN_ALL_NSID) {
+ 			memset(&ctrl, 0, sizeof(ctrl));
+@@ -1292,9 +1277,12 @@ int rtnl_listen(struct rtnl_handle *rtnl,
+ 
+ 			err = handler(&ctrl, h, jarg);
+ 			fflush(stdout);
+-			if (err < 0)
++			if (err < 0) {
++				free(buf);
+ 				return err;
++			}
+ 		}
++		free(buf);
+ 
+ 		/* negative if the last message had no padding */
+ 		if (status > 0) {
+-- 
+2.56.0
+

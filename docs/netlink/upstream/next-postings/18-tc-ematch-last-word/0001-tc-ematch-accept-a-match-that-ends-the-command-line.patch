@@ -1,0 +1,67 @@
+From cecdc46298c90adad22614de0b39b342c3c3a8dc Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 24 Nov 2026 17:45:37 -0800
+Subject: [PATCH iproute2-next] tc: ematch: accept a match that ends the
+ command line
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+An ematch expression that is the last thing on the command line is
+rejected:
+
+  # tc qdisc add dev lo root handle 1: htb
+  # tc filter add dev lo parent 1: basic match 'cmp(u8 at 0 eq 1)'
+  What is "cmp(u8 at 0 eq 1)"?
+
+parse_ematch() always steps argv back by one to undo the parser's
+look-ahead. At the end of the command there is no look-ahead word, so
+the last word of the expression is handed back to the caller. Step back
+only when the parser stopped on a token.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Tested with basic and cgroup filters. A match that ends the
+command is now accepted, alone, split over several words, or joined
+with "and". A match followed by classid, an action or an unknown word
+behaves as before, and so do the parse errors.
+
+ematch_char is the parser's yychar. Built with bison; byacc gives it
+the same name.
+
+ tc/m_ematch.c | 6 ++++--
+ tc/m_ematch.h | 1 +
+ 2 files changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/tc/m_ematch.c b/tc/m_ematch.c
+index fefc7860..c3ec24ec 100644
+--- a/tc/m_ematch.c
++++ b/tc/m_ematch.c
+@@ -361,8 +361,10 @@ int parse_ematch(int *argc_p, char ***argv_p, int tca_id, struct nlmsghdr *n)
+ 	free_ematch_err();
+ 
+ 	/* undo look ahead by parser */
+-	ematch_argc++;
+-	ematch_argv--;
++	if (ematch_char > 0) {
++		ematch_argc++;
++		ematch_argv--;
++	}
+ 
+ 	if (ematch_root) {
+ 		struct rtattr *tail, *tail_list;
+diff --git a/tc/m_ematch.h b/tc/m_ematch.h
+index c4443ee2..df8a25f7 100644
+--- a/tc/m_ematch.h
++++ b/tc/m_ematch.h
+@@ -106,5 +106,6 @@ int em_parse_error(int err, struct bstr *args, struct bstr *carg,
+ 		   struct ematch_util *, char *fmt, ...);
+ int print_ematch(FILE *, const struct rtattr *);
+ int parse_ematch(int *, char ***, int, struct nlmsghdr *);
++extern int ematch_char;
+ 
+ #endif
+-- 
+2.56.0
+

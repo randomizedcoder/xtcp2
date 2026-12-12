@@ -1,0 +1,21 @@
+From: Hangbin Liu (linux.dev)
+Date: 2026-11-27 07:13 UTC
+To: Dave Seddon; Cc: netdev, Stephen Hemminger, David Ahern, Paolo Lungaroni, Frank Dressler
+Subject: Re: [PATCH iproute2] seg6local: accept lblen and nflen in either order
+
+Hi Dave,
+> Assisted-by: Claude:claude-fable-5-2
+
+There is no need to add Assisted-by tag now.
+
+> ---
+> This applies on top of "seg6local: fix crash when next-csid ends the
+> command", as discussed in that thread.
+
+Stephen may handle the order.
+
+Generally, if a patch depends on another patch that hasn't been applied yet,
+we should post them together as a new series.
+
+Thanks
+Hangbin

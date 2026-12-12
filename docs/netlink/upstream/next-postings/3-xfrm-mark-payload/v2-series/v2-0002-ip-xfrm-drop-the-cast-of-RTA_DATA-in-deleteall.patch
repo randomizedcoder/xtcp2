@@ -1,0 +1,47 @@
+From dd07eef61f8b62e100a6aa3779fc654fd26f6d30 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 19:47:25 -0800
+Subject: [PATCH iproute2 v2 2/2] ip xfrm: drop the cast of RTA_DATA() in
+ deleteall
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+Remove the (void *) cast on RTA_DATA() in the two deleteall callers.
+RTA_DATA() already yields a void pointer. No functional change.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/xfrm_policy.c | 2 +-
+ ip/xfrm_state.c  | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/ip/xfrm_policy.c b/ip/xfrm_policy.c
+index 1a41f2a9..a673cbb2 100644
+--- a/ip/xfrm_policy.c
++++ b/ip/xfrm_policy.c
+@@ -783,7 +783,7 @@ static int xfrm_policy_keep(struct nlmsghdr *n, void *arg)
+ 
+ 	if (tb[XFRMA_MARK]) {
+ 		int r = addattr_l(new_n, xb->size, XFRMA_MARK,
+-				(void *)RTA_DATA(tb[XFRMA_MARK]), RTA_PAYLOAD(tb[XFRMA_MARK]));
++				RTA_DATA(tb[XFRMA_MARK]), RTA_PAYLOAD(tb[XFRMA_MARK]));
+ 		if (r < 0) {
+ 			fprintf(stderr, "%s: XFRMA_MARK failed\n", __func__);
+ 			exit(1);
+diff --git a/ip/xfrm_state.c b/ip/xfrm_state.c
+index 7e365b19..a2e0ed08 100644
+--- a/ip/xfrm_state.c
++++ b/ip/xfrm_state.c
+@@ -1203,7 +1203,7 @@ static int xfrm_state_keep(struct nlmsghdr *n, void *arg)
+ 
+ 	if (tb[XFRMA_MARK]) {
+ 		int r = addattr_l(new_n, xb->size, XFRMA_MARK,
+-				(void *)RTA_DATA(tb[XFRMA_MARK]), RTA_PAYLOAD(tb[XFRMA_MARK]));
++				RTA_DATA(tb[XFRMA_MARK]), RTA_PAYLOAD(tb[XFRMA_MARK]));
+ 		if (r < 0) {
+ 			fprintf(stderr, "%s: XFRMA_MARK failed\n", __func__);
+ 			exit(1);
+-- 
+2.56.0
+

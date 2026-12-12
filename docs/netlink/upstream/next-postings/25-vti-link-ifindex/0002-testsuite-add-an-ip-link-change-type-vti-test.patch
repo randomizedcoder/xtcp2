@@ -1,0 +1,114 @@
+From 5b4536b4b81e55b07cfbd735dac85a008bd48616 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 19:52:27 -0800
+Subject: [PATCH iproute2-next 2/2] testsuite: add an ip link change type vti
+ test
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Bind a vti or vti6 tunnel to a dummy device with a given ifindex,
+change the tunnel, and check which device it is bound to afterwards.
+
+The test is skipped if a vti tunnel cannot be added.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+This patch is only the test. Patch 1 does not depend on it.
+
+22 rows, 11 each for vti and vti6: 8 fail without patch 1, none with
+it. Run with dash, busybox sh and bash.
+
+ testsuite/tests/ip/link/change_type_vti.t | 80 +++++++++++++++++++++++
+ 1 file changed, 80 insertions(+)
+ create mode 100755 testsuite/tests/ip/link/change_type_vti.t
+
+diff --git a/testsuite/tests/ip/link/change_type_vti.t b/testsuite/tests/ip/link/change_type_vti.t
+new file mode 100755
+index 00000000..4b7103c8
+--- /dev/null
++++ b/testsuite/tests/ip/link/change_type_vti.t
+@@ -0,0 +1,80 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing that ip link change type vti keeps the tunnel's device]"
++
++V4="local 192.0.2.1 remote 192.0.2.2"
++V6="local 2001:db8::1 remote 2001:db8::2"
++
++$IP link add vt0 type vti $V4 key 1 > /dev/null 2>&1 || ts_skip
++$IP link del vt0
++
++# The device the tunnel is bound to, as "ip -d link show" prints it.
++bound()
++{
++	$IP -d link show vt0 | sed -n 's/.* dev \([^ ]*\) .*/\1/p' | grep . ||
++		echo none
++}
++
++# Each row makes a dummy device with ifindex INDEX (0: no device), binds
++# a tunnel of TYPE to it and runs "ip link change vt0 type TYPE" with
++# ARGUMENTS. EXPECTED is the device the tunnel is bound to afterwards.
++row()
++{
++	desc=$1
++	expected=$2
++	type=$3
++	index=$4
++	shift 4
++
++	addrs=$V4
++	[ "$type" = vti6 ] && addrs=$V6
++
++	dev=
++	if [ "$index" != 0 ]; then
++		$IP link add dm0 index "$index" type dummy
++		dev="dev dm0"
++	fi
++	$IP link add dm1 type dummy
++	$IP link add vt0 type "$type" $addrs key 1 $dev
++	$IP link change vt0 type "$type" "$@" > /dev/null 2>&1
++	got="rc $?: $(bound)"
++	$IP link del vt0
++	$IP link del dm1
++	[ "$index" != 0 ] && $IP link del dm0
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++for t in vti vti6; do
++	#   DESCRIPTION
++	#       EXPECTED       TYPE INDEX ARGUMENTS
++	row "positive: $t, change ikey, device index 100" \
++		"rc 0: dm0"    $t   100   ikey 2
++	row "positive: $t, change to another device" \
++		"rc 0: dm1"    $t   300   dev dm1
++	row "positive: $t, change ikey and device" \
++		"rc 0: dm1"    $t   300   ikey 2 dev dm1
++	row "negative: $t, change to a device that is not there" \
++		"rc 255: dm0"  $t   300   dev nodev0
++	row "boundary: $t, device index 255" \
++		"rc 0: dm0"    $t   255   ikey 2
++	row "boundary: $t, device index 256" \
++		"rc 0: dm0"    $t   256   ikey 2
++	row "boundary: $t, device index 257" \
++		"rc 0: dm0"    $t   257   ikey 2
++	row "boundary: $t, device index 65536" \
++		"rc 0: dm0"    $t   65536 ikey 2
++	row "boundary: $t, device index 2147483647" \
++		"rc 0: dm0"    $t   2147483647 ikey 2
++	row "corner: $t, device index 300, nothing to change" \
++		"rc 0: dm0"    $t   300
++	row "corner: $t, no device, change ikey" \
++		"rc 0: none"   $t   0     ikey 2
++done
+-- 
+2.56.0
+

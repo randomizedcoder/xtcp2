@@ -1,0 +1,8 @@
+== n-stock
+rc=0
+5: v0@lo: <POINTOPOINT,NOARP,M-DOWN> mtu 65515 qdisc noop state DOWN mode DEFAULT group default qlen 1000
+    vti remote 192.0.2.2 local 192.0.2.1 dev lo ikey 0.0.0.6 okey 0.0.0.5
+== a-p
+rc=0
+5: v0@d0: <POINTOPOINT,NOARP,M-DOWN> mtu 1480 qdisc noop state DOWN mode DEFAULT group default qlen 1000
+    vti remote 192.0.2.2 local 192.0.2.1 dev d0 ikey 0.0.0.6 okey 0.0.0.5

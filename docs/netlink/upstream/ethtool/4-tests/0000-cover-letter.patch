@@ -1,0 +1,41 @@
+From 9250b5a6e7fd4a03951fcce649d7325dcc94d935 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 1 Nov 2026 16:24:35 -0800
+Subject: [PATCH ethtool 0/2] test: check error messages and netlink reply output
+To: Michal Kubecek <mkubecek@suse.cz>,
+    netdev@vger.kernel.org
+
+Two tests for recent fixes. test-cmdline compares only exit codes, so it
+could not tell "no value for parameter" from the "(null)" message that
+"netlink: require a value for hds-thresh and the TDR parameters" fixed.
+Nothing exercises the netlink reply printers, so the singular names that
+"netlink: coalesce: print the names -C accepts" fixed went unnoticed for
+six years. This series applies on top of those two patches.
+
+- Patch 1 adds test_cmdline_err(), which captures stderr, and a table
+  of missing-value cases.
+- Patch 2 adds test-coalesce, which builds COALESCE_GET replies, runs
+  coalesce_reply_cb() on them and checks the text and JSON names.
+
+Both tests fail on bae2dbd without the fixes (2 and 10 cases) and pass
+with them. make check passes at each commit, with no new warnings.
+
+Claude found the issues while porting the code from C to Go, and
+drafted the tests; I reviewed them and take responsibility for them.
+
+Dave Seddon (2):
+  test-cmdline: check missing-value diagnostics
+  test-coalesce: check text and JSON field names
+
+ .gitignore      |   1 +
+ Makefile.am     |   6 +++
+ internal.h      |   1 +
+ test-cmdline.c  |  54 ++++++++++++++++++++
+ test-coalesce.c | 130 ++++++++++++++++++++++++++++++++++++++++++++++++
+ test-common.c   |  32 ++++++++++--
+ 6 files changed, 221 insertions(+), 3 deletions(-)
+ create mode 100644 test-coalesce.c
+
+-- 
+2.56.0
+

@@ -1,0 +1,69 @@
+From 126b254b3400a11b9c1db6ca4cffcba823859be5 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:24:33 -0800
+Subject: [PATCH] tc: cake: range-check overhead and mpu before narrowing to
+ int
+
+Range-check the long that strtol() returns before storing it in the
+int overhead or mpu, and reject an argument with no digits. On LP64 the
+value is truncated before the -64..256 (0..256) check, and an empty
+string is parsed as 0:
+
+  # tc qdisc add dev lo root cake overhead 4294967296
+  (installs overhead 0)
+  # tc qdisc add dev lo root cake overhead 4294967552
+  (installs overhead 256)
+  # tc qdisc add dev lo root cake overhead ''
+  (installs overhead 0)
+
+The same holds for mpu. With the patch all are Illegal "overhead" (or
+"mpu"). The valid ranges are unchanged.
+
+Fixes: 714444c0cb26 ("Add support for CAKE qdisc")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_cake.c | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/tc/q_cake.c b/tc/q_cake.c
+index 250cc8b6..30aac68d 100644
+--- a/tc/q_cake.c
++++ b/tc/q_cake.c
+@@ -296,26 +296,30 @@ static int cake_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+ 			mpu = 64;
+ 		} else if (strcmp(*argv, "overhead") == 0) {
+ 			char *p = NULL;
++			long val;
+ 
+ 			NEXT_ARG();
+-			overhead = strtol(*argv, &p, 10);
+-			if (!p || *p || overhead < -64 || overhead > 256) {
++			val = strtol(*argv, &p, 10);
++			if (!p || p == *argv || *p || val < -64 || val > 256) {
+ 				fprintf(stderr,
+ 					"Illegal \"overhead\", valid range is -64 to 256\\n");
+ 				return -1;
+ 			}
++			overhead = val;
+ 			overhead_set = true;
+ 
+ 		} else if (strcmp(*argv, "mpu") == 0) {
+ 			char *p = NULL;
++			long val;
+ 
+ 			NEXT_ARG();
+-			mpu = strtol(*argv, &p, 10);
+-			if (!p || *p || mpu < 0 || mpu > 256) {
++			val = strtol(*argv, &p, 10);
++			if (!p || p == *argv || *p || val < 0 || val > 256) {
+ 				fprintf(stderr,
+ 					"Illegal \"mpu\", valid range is 0 to 256\\n");
+ 				return -1;
+ 			}
++			mpu = val;
+ 		} else if (strcmp(*argv, "ingress") == 0) {
+ 			ingress = 1;
+ 		} else if (strcmp(*argv, "egress") == 0) {
+-- 
+2.56.0
+

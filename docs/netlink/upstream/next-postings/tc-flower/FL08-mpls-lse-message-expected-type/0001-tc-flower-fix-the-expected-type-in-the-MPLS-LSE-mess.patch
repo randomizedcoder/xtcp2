@@ -1,0 +1,46 @@
+From 004514a7c26e842a7cb2764723e9a8edfc88b62b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:34:45 -0800
+Subject: [PATCH iproute2] tc: flower: fix the expected type in the MPLS LSE
+ message
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+When an MPLS LSE attribute does not have the nested flag,
+flower_print_mpls_opt_lse() reports
+
+  rta_type 0x1, expecting 0x0 (0x1 & 0x8000)
+
+The expected type is the LSE type with NLA_F_NESTED set, 0x8001; the
+message ands the two instead, which is always 0.
+
+The kernel always sets the flag, so this message is not seen today. It
+was produced with a hand-built message fed to "tc monitor file".
+
+Fixes: eb09a15c12fb ("tc: flower: support multiple MPLS LSE match")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 6fc2c6a1..80646f88 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -2961,9 +2961,9 @@ static void flower_print_mpls_opt_lse(struct rtattr *lse)
+ 	struct rtattr *attr;
+ 
+ 	if (lse->rta_type != (TCA_FLOWER_KEY_MPLS_OPTS_LSE | NLA_F_NESTED)) {
+-		fprintf(stderr, "rta_type 0x%x, expecting 0x%x (0x%x & 0x%x)\n",
++		fprintf(stderr, "rta_type 0x%x, expecting 0x%x (0x%x | 0x%x)\n",
+ 		       lse->rta_type,
+-		       TCA_FLOWER_KEY_MPLS_OPTS_LSE & NLA_F_NESTED,
++		       TCA_FLOWER_KEY_MPLS_OPTS_LSE | NLA_F_NESTED,
+ 		       TCA_FLOWER_KEY_MPLS_OPTS_LSE, NLA_F_NESTED);
+ 		return;
+ 	}
+-- 
+2.56.0
+
