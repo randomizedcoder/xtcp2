@@ -1,0 +1,29 @@
+this derivation will be built:
+  /nix/store/bsdjc7yx66vhw2n5nrwm6dnkqmj3w499-ipr2-compare.drv
+building '/nix/store/bsdjc7yx66vhw2n5nrwm6dnkqmj3w499-ipr2-compare.drv'...
+== clang-tidy: stock 25, patched 22
+only on stock (fixed):
+      1 q_choke.c: warning: narrowing conversion from 'double' to '__u32' (aka 'unsigned int') [bugprone-narrowing-conversions]
+      1 q_gred.c: warning: narrowing conversion from 'double' to '__u32' (aka 'unsigned int') [bugprone-narrowing-conversions]
+      1 q_hfsc.c: warning: result of integer division used in a floating point context; possible loss of precision [bugprone-integer-division]
+      1 q_red.c: warning: narrowing conversion from 'double' to '__u32' (aka 'unsigned int') [bugprone-narrowing-conversions]
+      1 q_sfq.c: warning: narrowing conversion from 'double' to '__u32' (aka 'unsigned int') [bugprone-narrowing-conversions]
+only on patched (new):
+      1 q_tbf.c: warning: narrowing conversion from 'double' to '__s64' (aka 'long long') [bugprone-narrowing-conversions]
+      1 tc_red.c: warning: narrowing conversion from 'double' to '__u32' (aka 'unsigned int') [bugprone-narrowing-conversions]
+== cppcheck: stock 8, patched 8
+only on stock (fixed):
+only on patched (new):
+== gcc-analyzer: stock 0, patched 0
+only on stock (fixed):
+only on patched (new):
+== clang: stock 183, patched 181
+only on stock (fixed):
+      1 tc/q_choke.c: warning: implicit conversion turns floating-point number into integer: 'double' to '__u32' (aka 'unsigned int') [-Wfloat-conversion]
+      1 tc/q_gred.c: warning: implicit conversion turns floating-point number into integer: 'double' to '__u32' (aka 'unsigned int') [-Wfloat-conversion]
+      1 tc/q_red.c: warning: implicit conversion turns floating-point number into integer: 'double' to '__u32' (aka 'unsigned int') [-Wfloat-conversion]
+      1 tc/q_sfq.c: warning: implicit conversion turns floating-point number into integer: 'double' to '__u32' (aka 'unsigned int') [-Wfloat-conversion]
+only on patched (new):
+      1 tc/q_tbf.c: warning: implicit conversion turns floating-point number into integer: 'double' to '__s64' (aka 'long long') [-Wfloat-conversion]
+      1 tc/tc_red.c: warning: implicit conversion turns floating-point number into integer: 'double' to '__u32' (aka 'unsigned int') [-Wfloat-conversion]
+new findings with the patch: 4

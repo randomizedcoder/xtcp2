@@ -1,0 +1,6 @@
+clang-tidy: stock 24 patched 21 new 1
+tc_red.c: warning: narrowing conversion from 'double' to '__u32' (aka 'unsigned int') [bugprone-narrowing-conversions]
+cppcheck: stock 8 patched 8 new 0
+gcc-analyzer: stock 0 patched 0 new 0
+clang: stock 159 patched 156 new 1
+tc/tc_red.c: warning: implicit conversion turns floating-point number into integer: 'double' to '__u32' (aka 'unsigned int') [-Wfloat-conversion]

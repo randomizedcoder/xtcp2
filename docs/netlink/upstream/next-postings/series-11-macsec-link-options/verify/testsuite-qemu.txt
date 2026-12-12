@@ -1,0 +1,169 @@
+# root in QEMU, kernel built from linux 08d0d57c8b4e (7.4-rc) with NET_IPVTI, IPV6_VTI, MACSEC, XFRM_USER, INET_ESP, CRYPTO_NULL;
+# each file run as testsuite/Makefile does: unshare -n SHELL tests/FILE, with IP= the build named
+=== uname: 7.4.0-rc5-g08d0d57c8b4e
+##### ip/link/add_type_macsec.t ip=n-stock sh=dash: FAILED (5 failed)
+[Testing the SCI and replay window of ip link add type macsec]
+positive: no sci, port or address: rc 0: sci 0200000000100001 window none/none
+positive: port: rc 0: sci 0200000000100005 window none/none
+positive: address and port: rc 0: sci 0200000000090005 window none/none
+positive: sci: rc 0: sci 0200000000090007 window none/none
+negative: address is not an lladdr: rc 255: no device
+negative: port 0: rc 255: no device
+negative: address and port 0: rc 255: no device
+boundary: port 65535: rc 0: sci 020000000010ffff window none/none
+boundary: port 65536: rc 255: no device
+corner: port before address: rc 1: no device
+positive: replay on with a window: rc 0: sci 0200000000100001 window 32/32
+positive: replay off: rc 0: sci 0200000000100001 window none/none
+negative: replay on, no window: rc 1: no device
+negative: window, no replay: rc 1: no device
+negative: window is not a number: rc 255: no device
+boundary: window 0: rc 0: sci 0200000000100001 window 0/0
+boundary: window 2147483647: rc 0: sci 0200000000100001 window 2147483647/2147483647
+boundary: window 4294967296: rc 255: no device
+corner: window before replay: rc 0: sci 0200000000100001 window 32/32
+corner: replay off with a window: rc 0: sci 0200000000100001 window none/none
+tests/ip/link/add_type_macsec.t: negative: address, no port: expected [rc 255: no device] got [rc 0: sci 0200000000100000 window none/none]
+tests/ip/link/add_type_macsec.t: negative: address, no port, another option: expected [rc 255: no device] got [rc 0: sci 0200000000100000 window none/none]
+tests/ip/link/add_type_macsec.t: boundary: window 2147483648: expected [rc 0: sci 0200000000100001 window 2147483648/2147483648] got [rc 0: sci 0200000000100001 window -2147483648/-2147483648]
+tests/ip/link/add_type_macsec.t: boundary: window 4294967294: expected [rc 0: sci 0200000000100001 window 4294967294/4294967294] got [rc 0: sci 0200000000100001 window -2/-2]
+tests/ip/link/add_type_macsec.t: boundary: window 4294967295: expected [rc 0: sci 0200000000100001 window 4294967295/4294967295] got [rc 1: no device]
+##### ip/link/add_type_macsec.t ip=c-p1 sh=dash: FAILED (3 failed)
+[Testing the SCI and replay window of ip link add type macsec]
+positive: no sci, port or address: rc 0: sci 0200000000100001 window none/none
+positive: port: rc 0: sci 0200000000100005 window none/none
+positive: address and port: rc 0: sci 0200000000090005 window none/none
+positive: sci: rc 0: sci 0200000000090007 window none/none
+negative: address, no port: rc 255: no device
+negative: address, no port, another option: rc 255: no device
+negative: address is not an lladdr: rc 255: no device
+negative: port 0: rc 255: no device
+negative: address and port 0: rc 255: no device
+boundary: port 65535: rc 0: sci 020000000010ffff window none/none
+boundary: port 65536: rc 255: no device
+corner: port before address: rc 1: no device
+positive: replay on with a window: rc 0: sci 0200000000100001 window 32/32
+positive: replay off: rc 0: sci 0200000000100001 window none/none
+negative: replay on, no window: rc 1: no device
+negative: window, no replay: rc 1: no device
+negative: window is not a number: rc 255: no device
+boundary: window 0: rc 0: sci 0200000000100001 window 0/0
+boundary: window 2147483647: rc 0: sci 0200000000100001 window 2147483647/2147483647
+boundary: window 4294967296: rc 255: no device
+corner: window before replay: rc 0: sci 0200000000100001 window 32/32
+corner: replay off with a window: rc 0: sci 0200000000100001 window none/none
+tests/ip/link/add_type_macsec.t: boundary: window 2147483648: expected [rc 0: sci 0200000000100001 window 2147483648/2147483648] got [rc 0: sci 0200000000100001 window -2147483648/-2147483648]
+tests/ip/link/add_type_macsec.t: boundary: window 4294967294: expected [rc 0: sci 0200000000100001 window 4294967294/4294967294] got [rc 0: sci 0200000000100001 window -2/-2]
+tests/ip/link/add_type_macsec.t: boundary: window 4294967295: expected [rc 0: sci 0200000000100001 window 4294967295/4294967295] got [rc 1: no device]
+##### ip/link/add_type_macsec.t ip=c-p2 sh=dash: FAILED (1 failed)
+[Testing the SCI and replay window of ip link add type macsec]
+positive: no sci, port or address: rc 0: sci 0200000000100001 window none/none
+positive: port: rc 0: sci 0200000000100005 window none/none
+positive: address and port: rc 0: sci 0200000000090005 window none/none
+positive: sci: rc 0: sci 0200000000090007 window none/none
+negative: address, no port: rc 255: no device
+negative: address, no port, another option: rc 255: no device
+negative: address is not an lladdr: rc 255: no device
+negative: port 0: rc 255: no device
+negative: address and port 0: rc 255: no device
+boundary: port 65535: rc 0: sci 020000000010ffff window none/none
+boundary: port 65536: rc 255: no device
+corner: port before address: rc 1: no device
+positive: replay on with a window: rc 0: sci 0200000000100001 window 32/32
+positive: replay off: rc 0: sci 0200000000100001 window none/none
+negative: replay on, no window: rc 1: no device
+negative: window, no replay: rc 1: no device
+negative: window is not a number: rc 255: no device
+boundary: window 0: rc 0: sci 0200000000100001 window 0/0
+boundary: window 2147483647: rc 0: sci 0200000000100001 window 2147483647/2147483647
+boundary: window 2147483648: rc 0: sci 0200000000100001 window 2147483648/2147483648
+boundary: window 4294967294: rc 0: sci 0200000000100001 window 4294967294/4294967294
+boundary: window 4294967296: rc 255: no device
+corner: window before replay: rc 0: sci 0200000000100001 window 32/32
+corner: replay off with a window: rc 0: sci 0200000000100001 window none/none
+tests/ip/link/add_type_macsec.t: boundary: window 4294967295: expected [rc 0: sci 0200000000100001 window 4294967295/4294967295] got [rc 1: no device]
+##### ip/link/add_type_macsec.t ip=c-p3 sh=dash: PASS (0 failed)
+[Testing the SCI and replay window of ip link add type macsec]
+positive: no sci, port or address: rc 0: sci 0200000000100001 window none/none
+positive: port: rc 0: sci 0200000000100005 window none/none
+positive: address and port: rc 0: sci 0200000000090005 window none/none
+positive: sci: rc 0: sci 0200000000090007 window none/none
+negative: address, no port: rc 255: no device
+negative: address, no port, another option: rc 255: no device
+negative: address is not an lladdr: rc 255: no device
+negative: port 0: rc 255: no device
+negative: address and port 0: rc 255: no device
+boundary: port 65535: rc 0: sci 020000000010ffff window none/none
+boundary: port 65536: rc 255: no device
+corner: port before address: rc 1: no device
+positive: replay on with a window: rc 0: sci 0200000000100001 window 32/32
+positive: replay off: rc 0: sci 0200000000100001 window none/none
+negative: replay on, no window: rc 1: no device
+negative: window, no replay: rc 1: no device
+negative: window is not a number: rc 255: no device
+boundary: window 0: rc 0: sci 0200000000100001 window 0/0
+boundary: window 2147483647: rc 0: sci 0200000000100001 window 2147483647/2147483647
+boundary: window 2147483648: rc 0: sci 0200000000100001 window 2147483648/2147483648
+boundary: window 4294967294: rc 0: sci 0200000000100001 window 4294967294/4294967294
+boundary: window 4294967295: rc 0: sci 0200000000100001 window 4294967295/4294967295
+boundary: window 4294967296: rc 255: no device
+corner: window before replay: rc 0: sci 0200000000100001 window 32/32
+corner: replay off with a window: rc 0: sci 0200000000100001 window none/none
+##### ip/link/add_type_macsec.t ip=c-p3 sh=busybox sh: PASS (0 failed)
+[Testing the SCI and replay window of ip link add type macsec]
+positive: no sci, port or address: rc 0: sci 0200000000100001 window none/none
+positive: port: rc 0: sci 0200000000100005 window none/none
+positive: address and port: rc 0: sci 0200000000090005 window none/none
+positive: sci: rc 0: sci 0200000000090007 window none/none
+negative: address, no port: rc 255: no device
+negative: address, no port, another option: rc 255: no device
+negative: address is not an lladdr: rc 255: no device
+negative: port 0: rc 255: no device
+negative: address and port 0: rc 255: no device
+boundary: port 65535: rc 0: sci 020000000010ffff window none/none
+boundary: port 65536: rc 255: no device
+corner: port before address: rc 1: no device
+positive: replay on with a window: rc 0: sci 0200000000100001 window 32/32
+positive: replay off: rc 0: sci 0200000000100001 window none/none
+negative: replay on, no window: rc 1: no device
+negative: window, no replay: rc 1: no device
+negative: window is not a number: rc 255: no device
+boundary: window 0: rc 0: sci 0200000000100001 window 0/0
+boundary: window 2147483647: rc 0: sci 0200000000100001 window 2147483647/2147483647
+boundary: window 2147483648: rc 0: sci 0200000000100001 window 2147483648/2147483648
+boundary: window 4294967294: rc 0: sci 0200000000100001 window 4294967294/4294967294
+boundary: window 4294967295: rc 0: sci 0200000000100001 window 4294967295/4294967295
+boundary: window 4294967296: rc 255: no device
+corner: window before replay: rc 0: sci 0200000000100001 window 32/32
+corner: replay off with a window: rc 0: sci 0200000000100001 window none/none
+##### ip/link/add_type_macsec.t ip=c-p3 sh=bash --posix: PASS (0 failed)
+[Testing the SCI and replay window of ip link add type macsec]
+positive: no sci, port or address: rc 0: sci 0200000000100001 window none/none
+positive: port: rc 0: sci 0200000000100005 window none/none
+positive: address and port: rc 0: sci 0200000000090005 window none/none
+positive: sci: rc 0: sci 0200000000090007 window none/none
+negative: address, no port: rc 255: no device
+negative: address, no port, another option: rc 255: no device
+negative: address is not an lladdr: rc 255: no device
+negative: port 0: rc 255: no device
+negative: address and port 0: rc 255: no device
+boundary: port 65535: rc 0: sci 020000000010ffff window none/none
+boundary: port 65536: rc 255: no device
+corner: port before address: rc 1: no device
+positive: replay on with a window: rc 0: sci 0200000000100001 window 32/32
+positive: replay off: rc 0: sci 0200000000100001 window none/none
+negative: replay on, no window: rc 1: no device
+negative: window, no replay: rc 1: no device
+negative: window is not a number: rc 255: no device
+boundary: window 0: rc 0: sci 0200000000100001 window 0/0
+boundary: window 2147483647: rc 0: sci 0200000000100001 window 2147483647/2147483647
+boundary: window 2147483648: rc 0: sci 0200000000100001 window 2147483648/2147483648
+boundary: window 4294967294: rc 0: sci 0200000000100001 window 4294967294/4294967294
+boundary: window 4294967295: rc 0: sci 0200000000100001 window 4294967295/4294967295
+boundary: window 4294967296: rc 255: no device
+corner: window before replay: rc 0: sci 0200000000100001 window 32/32
+corner: replay off with a window: rc 0: sci 0200000000100001 window none/none
+##### dmesg
+[    3.503089] l2tp_debugfs: L2TP debugfs support
+dmesg lines: 427
+=== end
