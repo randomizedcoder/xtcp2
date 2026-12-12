@@ -773,11 +773,17 @@ type SetEnvelopeFlushRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// New uncompressed byte cap for the in-flight protobufList envelope.
 	// Optional; omit (0) to leave unchanged. Takes effect on the next
-	// appended record. 0 = default (768 KiB).
+	// appended record. 0 = default (768 KiB). Bounded: 64 MiB — the cap
+	// is a safety net against huge records, not a batch size, and no
+	// deployment can mean a bigger one (#340; the Go belt beside this rule
+	// is EnvelopeFlushThresholdBytesMaxCst).
 	EnvelopeFlushThresholdBytes uint32 `protobuf:"varint,10,opt,name=envelope_flush_threshold_bytes,json=envelopeFlushThresholdBytes,proto3" json:"envelope_flush_threshold_bytes,omitempty"`
 	// New row-count cap for the in-flight protobufList envelope. Optional;
-	// omit (0) to leave unchanged. Takes effect on the next appended record.
-	// 0 = default (10000).
+	// omit (0) to leave unchanged. Takes effect on the next appended
+	// record. 0 = default (10000). Bounded: 1,000,000 rows — the default
+	// aligns with ClickHouse's kafka_max_rows_per_message (an envelope
+	// above the consumer's setting forces a split), and no deployment can
+	// mean 4 billion (#340; the Go belt is EnvelopeFlushThresholdRowsMaxCst).
 	EnvelopeFlushThresholdRows uint32 `protobuf:"varint,20,opt,name=envelope_flush_threshold_rows,json=envelopeFlushThresholdRows,proto3" json:"envelope_flush_threshold_rows,omitempty"`
 	unknownFields              protoimpl.UnknownFields
 	sizeCache                  protoimpl.SizeCache
@@ -1664,7 +1670,9 @@ type XtcpConfig struct {
 	// EnvelopeFlushThresholdBytesCst in pkg/xtcp/marshallers.go).
 	// Useful primarily as a safety net against records with huge
 	// `bytes` fields. For everyday batch sizing, prefer the row-count
-	// cap (envelope_flush_threshold_rows) below.
+	// cap (envelope_flush_threshold_rows) below. Bounded at 64 MiB
+	// (#340 — no deployment can mean a bigger safety net; the same rule
+	// bounds SetEnvelopeFlushRequest so both admin paths agree).
 	EnvelopeFlushThresholdBytes uint32 `protobuf:"varint,64,opt,name=envelope_flush_threshold_bytes,json=envelopeFlushThresholdBytes,proto3" json:"envelope_flush_threshold_bytes,omitempty"`
 	// Soft cap on the in-flight envelope's row count. When the envelope
 	// reaches this many rows, deserialize.go triggers an early mid-poll
@@ -1675,7 +1683,9 @@ type XtcpConfig struct {
 	// 0 = use the daemon's compile-time default
 	// (EnvelopeFlushThresholdRowsCst, currently 10000 — chosen to align
 	// with the ClickHouse kafka_max_rows_per_message setting so a
-	// produced envelope never forces the consumer to split it).
+	// produced envelope never forces the consumer to split it). Bounded
+	// at 1,000,000 rows (#340; the same rule bounds
+	// SetEnvelopeFlushRequest so both admin paths agree).
 	EnvelopeFlushThresholdRows uint32 `protobuf:"varint,65,opt,name=envelope_flush_threshold_rows,json=envelopeFlushThresholdRows,proto3" json:"envelope_flush_threshold_rows,omitempty"`
 	// Kafka or NSQ topic
 	Topic string `protobuf:"bytes,80,opt,name=topic,proto3" json:"topic,omitempty"`
@@ -2820,11 +2830,12 @@ const file_xtcp_config_v1_xtcp_config_proto_rawDesc = "" +
 	" s3_parquet_flush_threshold_bytes\x18\x14 \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\x1cs3ParquetFlushThresholdBytes:\xa8\x01\xbaH\xa4\x01\x1a\xa1\x01\n" +
 	"\x16SetS3Upload.atLeastOne\x12=set s3_flush_interval and/or s3_parquet_flush_threshold_bytes\x1aHhas(this.s3_flush_interval) || this.s3_parquet_flush_threshold_bytes > 0\"I\n" +
 	"\x13SetS3UploadResponse\x122\n" +
-	"\x06config\x18\x01 \x01(\v2\x1a.xtcp_config.v1.XtcpConfigR\x06config\"\xf4\x02\n" +
-	"\x17SetEnvelopeFlushRequest\x12K\n" +
+	"\x06config\x18\x01 \x01(\v2\x1a.xtcp_config.v1.XtcpConfigR\x06config\"\x81\x03\n" +
+	"\x17SetEnvelopeFlushRequest\x12R\n" +
 	"\x1eenvelope_flush_threshold_bytes\x18\n" +
-	" \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\x1benvelopeFlushThresholdBytes\x12I\n" +
-	"\x1denvelope_flush_threshold_rows\x18\x14 \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\x1aenvelopeFlushThresholdRows:\xc0\x01\xbaH\xbc\x01\x1a\xb9\x01\n" +
+	" \x01(\rB\r\xbaH\n" +
+	"\xc8\x01\x00*\x05\x18\x80\x80\x80 R\x1benvelopeFlushThresholdBytes\x12O\n" +
+	"\x1denvelope_flush_threshold_rows\x18\x14 \x01(\rB\f\xbaH\t\xc8\x01\x00*\x04\x18\xc0\x84=R\x1aenvelopeFlushThresholdRows:\xc0\x01\xbaH\xbc\x01\x1a\xb9\x01\n" +
 	"\x1bSetEnvelopeFlush.atLeastOne\x12Gset envelope_flush_threshold_bytes and/or envelope_flush_threshold_rows\x1aQthis.envelope_flush_threshold_bytes > 0 || this.envelope_flush_threshold_rows > 0\"N\n" +
 	"\x18SetEnvelopeFlushResponse\x122\n" +
 	"\x06config\x18\x01 \x01(\v2\x1a.xtcp_config.v1.XtcpConfigR\x06config\"\x8a\x03\n" +
@@ -2891,7 +2902,7 @@ const file_xtcp_config_v1_xtcp_config_proto_rawDesc = "" +
 	"\x0e_error_classesB\x15\n" +
 	"\x13_metrics_categoriesB\x1a\n" +
 	"\x18_metrics_interface_pathsB\x13\n" +
-	"\x11_metrics_all_path\"\xa31\n" +
+	"\x11_metrics_all_path\"\xb01\n" +
 	"\n" +
 	"XtcpConfig\x12F\n" +
 	"\x17nl_timeout_milliseconds\x18\n" +
@@ -2947,9 +2958,10 @@ const file_xtcp_config_v1_xtcp_config_proto_rawDesc = "" +
 	"marshal_to\x18= \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x10\x03\x18(R\tmarshalTo\x12'\n" +
 	"\vcsv_columns\x18> \x01(\tB\x06\xbaH\x03\xc8\x01\x00R\n" +
 	"csvColumns\x124\n" +
-	"\x0fxtcp_proto_file\x18? \x01(\tB\f\xbaH\t\xc8\x01\x00r\x04\x10\x01\x18PR\rxtcpProtoFile\x12K\n" +
-	"\x1eenvelope_flush_threshold_bytes\x18@ \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\x1benvelopeFlushThresholdBytes\x12I\n" +
-	"\x1denvelope_flush_threshold_rows\x18A \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\x1aenvelopeFlushThresholdRows\x12\"\n" +
+	"\x0fxtcp_proto_file\x18? \x01(\tB\f\xbaH\t\xc8\x01\x00r\x04\x10\x01\x18PR\rxtcpProtoFile\x12R\n" +
+	"\x1eenvelope_flush_threshold_bytes\x18@ \x01(\rB\r\xbaH\n" +
+	"\xc8\x01\x00*\x05\x18\x80\x80\x80 R\x1benvelopeFlushThresholdBytes\x12O\n" +
+	"\x1denvelope_flush_threshold_rows\x18A \x01(\rB\f\xbaH\t\xc8\x01\x00*\x04\x18\xc0\x84=R\x1aenvelopeFlushThresholdRows\x12\"\n" +
 	"\x05topic\x18P \x01(\tB\f\xbaH\t\xc8\x01\x00r\x04\x10\x01\x18(R\x05topic\x126\n" +
 	"\x10kafka_schema_url\x18Q \x01(\tB\f\xbaH\t\xc8\x01\x00r\x04\x10\x01\x18<R\x0ekafkaSchemaUrl\x12_\n" +
 	"\x15kafka_produce_timeout\x18R \x01(\v2\x19.google.protobuf.DurationB\x10\xbaH\r\xc8\x01\x00\xaa\x01\a\"\x03\b\xd8\x042\x00R\x13kafkaProduceTimeout\x123\n" +
