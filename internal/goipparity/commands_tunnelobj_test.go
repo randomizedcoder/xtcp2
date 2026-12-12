@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
 )
 
 // The W8 rows (ws-breadth-status.md, W8): one matrix row per `ip tunnel`
@@ -98,14 +100,29 @@ func tunobjLoad(t *testing.T, family string) []tunobjRow {
 	return rows
 }
 
+// tunobjSitBaseCst is the step making a sit device under the fallback's
+// name. `ip tunnel add` sends SIOCADDTUNNEL to the mode's fallback device
+// (tnl_defname, ip/iptunnel.c:247), sit0 for sit and isatap, and the
+// parity guest's fb_tunnels_only_for_init_net=2 leaves a namespace none.
+// Any sit device takes the request (ipip6_tunnel_add, net/ipv6/sit.c:1399,
+// locates the new tunnel in that device's namespace), so Setup makes one
+// first and the corpus's ioctl-made tunnels stay ioctl-made.
+const tunobjSitBaseCst = "link add sit0 type sit"
+
+// tunobjTunnelAddRE is an ioctl tunnel add, and its mode.
+var tunobjTunnelAddRE = regexp.MustCompile(`^tunnel add \S+ mode (\S+)( |$)`)
+
 // tunobjSetup is a row's modules and pre as Setup: a `modules` step first,
 // then gwSetup's ip steps, with the holder steps as tunhold, tunhold-stop
-// and the router loop expanded. The step writing the holder script goes:
-// xtcp2-nlcap tunhold brings its own. ok is false for any other step.
+// and the router loop expanded, and tunobjSitBaseCst before the first
+// sit or isatap `tunnel add`. The step writing the holder script goes:
+// xtcp2-nlcap tunhold brings its own. ok is false for any other step,
+// and for a `tunnel add` of another mode.
 func tunobjSetup(r *tunobjRow) (setup []string, ok bool) {
 	if len(r.Modules) > 0 {
 		setup = append(setup, tunobjModulesCst+" "+strings.Join(r.Modules, " "))
 	}
+	base := false
 	for _, p := range r.Pre {
 		var s string
 		if json.Unmarshal(p, &s) != nil {
@@ -114,6 +131,19 @@ func tunobjSetup(r *tunobjRow) (setup []string, ok bool) {
 		steps, ok := tunobjStep(s)
 		if !ok {
 			return nil, false
+		}
+		for _, st := range steps {
+			m := tunobjTunnelAddRE.FindStringSubmatch(st)
+			if m == nil {
+				continue
+			}
+			if m[1] != "sit" && m[1] != "isatap" {
+				return nil, false
+			}
+			if !base {
+				setup = append(setup, tunobjSitBaseCst)
+				base = true
+			}
 		}
 		setup = append(setup, steps...)
 	}
@@ -313,6 +343,16 @@ func TestTunobjSetup(t *testing.T) {
 			result{[]string{tunMods, "tunhold tap0 0x3002", "tunhold tun1 0x5101", "tunhold tun1 0x5101"}, true}},
 		{"corner: a step with ; is refused (the driver's step separator)", nil, `["ip link add d0 type dummy; true"]`,
 			result{nil, false}},
+		{"positive: a sit tunnel add gets sit0 first", nil,
+			`["ip tunnel add sit2 mode sit remote 198.51.100.8 local 192.0.2.1 ttl 16"]`,
+			result{[]string{"link add sit0 type sit", "tunnel add sit2 mode sit remote 198.51.100.8 local 192.0.2.1 ttl 16"},
+				true}},
+		{"negative: a tunnel add of a mode with no base step", nil, `["ip tunnel add g1 mode gre remote 198.51.100.2"]`,
+			result{nil, false}},
+		{"corner: sit0 once, before the first of two adds", nil,
+			`["ip link add d0 type dummy","ip tunnel add sit2 mode sit","ip tunnel add isa1 mode isatap local 192.0.2.1"]`,
+			result{[]string{"link add d0 type dummy", "link add sit0 type sit", "tunnel add sit2 mode sit",
+				"tunnel add isa1 mode isatap local 192.0.2.1"}, true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
@@ -429,4 +469,159 @@ func TestTunobjSelect(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestIpTunnelObjectMatrixRows pins the W8 rows (ws-breadth-status.md, W8)
+// to the corpus: one row per tunobjSelect pick, on its corpus row's setup,
+// and none of the rows the pick leaves out.
+//
+// go test -tags goip_write ./internal/goipparity/ -run TestIpTunnelObjectMatrixRows
+func TestIpTunnelObjectMatrixRows(t *testing.T) {
+	type family struct {
+		name                            string
+		picks                           int
+		ioctlOnly, refused, batch, pipe int
+	}
+	families := []family{
+		{tunobjTunnelCst, 82, 38, 27, 8, 2},
+		{tunobjTuntapCst, 26, 0, 6, 4, 0},
+	}
+	all := Commands()
+	bySlug := map[string]Command{}
+	for _, c := range all {
+		bySlug[c.Slug] = c
+	}
+	var mine []Command
+	for _, c := range all {
+		if strings.HasPrefix(c.Slug, gwSlug(tunobjTunnelCst)+"_") || strings.HasPrefix(c.Slug, gwSlug(tunobjTuntapCst)+"_") {
+			mine = append(mine, c)
+		}
+	}
+	corpus := map[string]*tunobjRow{}
+	for _, fam := range families {
+		rows := tunobjLoad(t, fam.name)
+		pick := tunobjSelect(rows)
+		for i := range rows {
+			corpus[gwSlug(rows[i].ID)] = &rows[i]
+		}
+		t.Run("positive: the "+fam.name+" rows equal the pick", func(t *testing.T) {
+			if len(pick) != fam.picks {
+				t.Errorf("%d picks; expected %d", len(pick), fam.picks)
+			}
+			for name, id := range pick {
+				c, ok := bySlug[gwSlug(id)]
+				if !ok {
+					t.Errorf("%s (%s): no row", id, name)
+					continue
+				}
+				if c.Name != name {
+					t.Errorf("%s: Name %q; expected %q", c.Slug, c.Name, name)
+				}
+			}
+			n := 0
+			for _, c := range mine {
+				if strings.HasPrefix(c.Slug, gwSlug(fam.name)+"_") {
+					n++
+				}
+			}
+			if n != fam.picks {
+				t.Errorf("%d %s rows; expected %d", n, fam.name, fam.picks)
+			}
+		})
+		t.Run("negative: no "+fam.name+" row the pick leaves out", func(t *testing.T) {
+			var ioctlOnly, refused, batch, pipe int
+			for i := range rows {
+				r := &rows[i]
+				words := strings.Fields(r.Cmd)
+				switch {
+				case r.Result.RC != 0:
+					refused++
+				case slices.Contains(words, "-batch"):
+					batch++
+				case slices.Contains(words, "-p"):
+					pipe++
+				case r.floor == 0:
+					ioctlOnly++
+				default:
+					continue
+				}
+				if _, ok := bySlug[gwSlug(r.ID)]; ok {
+					t.Errorf("%s (%s): a row, but the pick leaves it out", r.ID, r.Cmd)
+				}
+			}
+			if got := [4]int{ioctlOnly, refused, batch, pipe}; got != [4]int{fam.ioctlOnly, fam.refused, fam.batch, fam.pipe} {
+				t.Errorf("ioctl-only, refused, batch, -p = %v; expected %v", got,
+					[4]int{fam.ioctlOnly, fam.refused, fam.batch, fam.pipe})
+			}
+		})
+	}
+	t.Run("positive: each row's setup is its corpus row's", func(t *testing.T) {
+		for _, c := range mine {
+			r, ok := corpus[c.Slug]
+			if !ok {
+				t.Errorf("%s: no corpus row", c.Slug)
+				continue
+			}
+			want, ok := tunobjSetup(r)
+			if !ok || !slices.Equal(c.Setup, want) {
+				t.Errorf("%s: Setup %q; expected %q", c.Slug, c.Setup, want)
+			}
+			if !c.Implemented || c.Write || c.Proto != "" {
+				t.Errorf("%s: Implemented %v, Write %v, Proto %q; expected a route read goip runs", c.Slug,
+					c.Implemented, c.Write, c.Proto)
+			}
+		}
+	})
+	t.Run("boundary: 1 <= Floor <= the corpus ip.pcap's records", func(t *testing.T) {
+		for _, c := range mine {
+			if r := corpus[c.Slug]; r != nil && (c.Floor < 1 || c.Floor > r.floor) {
+				t.Errorf("%s: Floor %d; expected 1..%d", c.Slug, c.Floor, r.floor)
+			}
+		}
+	})
+	t.Run("corner: the holder rows", func(t *testing.T) {
+		var holders []string
+		for _, c := range mine {
+			held := slices.ContainsFunc(c.Setup, func(s string) bool { return strings.HasPrefix(s, tunobjHoldCst+" ") })
+			if held {
+				holders = append(holders, c.Name)
+			}
+			if held != (c.Section() == tunobjTuntapCst && slices.Contains(c.Args, "-d")) {
+				t.Errorf("%s: holders %v; expected them exactly on the tuntap -d rows", c.Slug, held)
+			}
+			if held && (len(c.Setup) < 2 || c.Setup[1] != tunobjStopCst) {
+				t.Errorf("%s: Setup %q; expected %s right after modules", c.Slug, c.Setup, tunobjStopCst)
+			}
+		}
+		if len(holders) != 6 {
+			t.Errorf("holder rows %q; expected 6, the proc fixture's", holders)
+		}
+	})
+	t.Run("corner: no alias section", func(t *testing.T) {
+		for _, c := range mine {
+			if s := c.Section(); s != tunobjTunnelCst && s != tunobjTuntapCst {
+				t.Errorf("%s: section %q", c.Slug, s)
+			}
+		}
+	})
+	t.Run("positive: every row gated", func(t *testing.T) {
+		al, err := nlparity.EmbeddedAllowlist()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range mine {
+			if !al.IsGated(c.Name) {
+				t.Errorf("%s (%s): not in gated_commands", c.Slug, c.Name)
+			}
+		}
+	})
+	t.Run("corner: no Name another row has", func(t *testing.T) {
+		seen := map[string]string{}
+		for _, c := range all {
+			if prev, dup := seen[c.Name]; dup {
+				t.Errorf("%q: %s and %s", c.Name, prev, c.Slug)
+			}
+			seen[c.Name] = c.Slug
+		}
+	})
 }
