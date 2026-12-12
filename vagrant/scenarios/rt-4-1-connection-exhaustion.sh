@@ -195,7 +195,12 @@ fi
 # ladder's conns landed on the daemon's own listener, so its counter must
 # have ticked (metric_or_zero: a missing counter or a failed scrape reads
 # 0, and this check fails on 0 — the right failure direction).
-own_listener_drops="$(metric_or_zero xtcp_counts 'function="Deserialize"' 'variable="ownListenerDrop"')"
+# metric_or_zero prints the exposition's raw sample — a Prometheus float in
+# scientific notation at this volume (1.8e+06 observed), which bash cannot
+# integer-compare: normalize through awk first (the vacuous-0 rule stays —
+# metric_or_zero's 0-on-absent contract is what makes a missing counter or a
+# failed scrape fail closed).
+own_listener_drops="$(metric_or_zero xtcp_counts 'function="Deserialize"' 'variable="ownListenerDrop"' | awk '{printf "%d", $1}')"
 if [ "$own_listener_drops" -gt 0 ]; then
   ok "the own-listener filter fired: ownListenerDrop=${own_listener_drops} records dropped at decode (the attack's sockets, not telemetry)"
 else
