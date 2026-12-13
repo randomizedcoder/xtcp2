@@ -1,0 +1,63 @@
+From bed99f521f3111a59e3d3d6316599ac80374ecba Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 16:19:38 -0800
+Subject: [PATCH iproute2-next 1/4] ip l2tp: do not show the previous session's
+ cookie
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+"ip l2tp show session" keeps the cookies of one session when it reads
+the next, so a session with no cookie is shown with the cookie of the
+session before it. The same goes for -j:
+
+  # ip l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 encap udp \
+      local 127.0.0.1 remote 127.0.0.1 udp_sport 5000 udp_dport 6000
+  # ip l2tp add session tunnel_id 1 session_id 1 peer_session_id 1 \
+      cookie 0102030405060708
+  # ip l2tp add session tunnel_id 1 session_id 2 peer_session_id 2
+  # ip l2tp show session
+  Session 1 in tunnel 1
+  [...]
+    cookie 0102030405060708
+  Session 2 in tunnel 1
+  [...]
+    cookie 0102030405060708
+
+The reorder timeout and the interface name are kept in the same way.
+Clear them before each reply is read.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Tested on x86-64 as root in QEMU, kernel 7.4-rc5. With the test in
+patch 4, 7 of the 12 show rows fail before and none after.
+
+"ip l2tp" cannot change the reorder timeout or add a session with no
+interface, so those two were checked with a small netlink sender: a
+session after one with a timeout of 500 showed 500, and a PPP session
+after an Ethernet one showed "interface name: l2tpeth0". Both are right
+now.
+
+ ip/ipl2tp.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/ip/ipl2tp.c b/ip/ipl2tp.c
+index 97f7ff08..48b2088a 100644
+--- a/ip/ipl2tp.c
++++ b/ip/ipl2tp.c
+@@ -343,6 +343,12 @@ static int get_response(struct nlmsghdr *n, void *arg)
+ 
+ 	parse_rtattr(attrs, L2TP_ATTR_MAX, (void *)ghdr + GENL_HDRLEN, len);
+ 
++	/* optional in a reply: do not keep the previous message's */
++	p->cookie_len = 0;
++	p->peer_cookie_len = 0;
++	p->reorder_timeout = 0;
++	p->ifname = NULL;
++
+ 	if (attrs[L2TP_ATTR_PW_TYPE])
+ 		p->pw_type = rta_getattr_u16(attrs[L2TP_ATTR_PW_TYPE]);
+ 	if (attrs[L2TP_ATTR_ENCAP_TYPE])
+-- 
+2.56.0
+

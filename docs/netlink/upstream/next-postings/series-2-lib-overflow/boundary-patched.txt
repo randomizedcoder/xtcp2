@@ -1,0 +1,41 @@
+ok   rate: ordinary                         8000bit                    rc= 0 value=1000
+ok   rate: UINT_MAX bytes/s                 34359738360bit             rc= 0 value=4294967295
+ok   rate: UINT_MAX + .5 truncates          34359738364bit             rc= 0 value=4294967295
+ok   rate: 2^32 bytes/s                     34359738368bit             rc=-1
+ok   rate: huge                             1e30                       rc=-1
+ok   rate: nan                              nan                        rc=-1
+ok   rate: negative                         -1                         rc=-1
+ok   rate64: ordinary                       100gbit                    rc= 0 value=12500000000
+ok   rate64: largest double below 2^64      147573952589676396544bit   rc= 0 value=18446744073709549568
+ok   rate64: 2^64 bytes/s                   147573952589676412928bit   rc=-1
+ok   rate64: inf                            infbit                     rc=-1
+ok   rate64: nan                            nan                        rc=-1
+ok   size64: ordinary                       10k                        rc= 0 value=10240
+ok   size64: largest double below 2^64      18446744073709549568       rc= 0 value=18446744073709549568
+ok   size64: 2^64                           18446744073709551616       rc=-1
+ok   size64: nan                            nan                        rc=-1
+ok   size64: inf                            inf                        rc=-1
+ok   size: UINT_MAX                         4294967295                 rc= 0 value=4294967295
+ok   size: 2^32, output untouched           4294967296                 rc=-1 value=1515870810
+ok   size: 1e30, output untouched           1e30                       rc=-1 value=1515870810
+ok   size: nan, output untouched            nan                        rc=-1 value=1515870810
+ok   size: empty, output untouched                                     rc=-1 value=1515870810
+ok   time: ordinary                         5ms                        rc= 0 value=5000
+ok   time: UINT_MAX us                      4294967295us               rc= 0 value=4294967295
+ok   time: UINT_MAX + .5 truncates          4294967295.5us             rc= 0 value=4294967295
+ok   time: 2^32 us                          4294967296us               rc=-1
+ok   time: 5000s                            5000s                      rc=-1
+ok   time: nan                              nan                        rc=-1
+ok   time64: ordinary                       1s                         rc= 0 value=1000000000
+ok   time64: largest double below 2^63      9223372036854774784ns      rc= 0 value=9223372036854774784
+ok   time64: 2^63 ns                        9223372036854775808ns      rc=-1
+ok   time64: nan                            nan                        rc=-1
+ok   rtt: ordinary                          300ms                      rc= 0 value=300
+ok   rtt: fraction rounds up                1.5ms                      rc= 0 value=2
+ok   rtt: UINT_MAX raw                      4294967295                 rc= 0 value=4294967295
+ok   rtt: UINT_MAX + .5                     4294967295.5ms             rc=-1
+ok   rtt: 5000000s                          5000000s                   rc=-1
+ok   rtt: nan (no dot, strtoul)             nan                        rc=-1
+ok   rtt: nan. (dot is left over)           nan.                       rc=-1
+ok   rtt: nan.5ms                           nan.5ms                    rc=-1
+0 failed of 40

@@ -1,0 +1,60 @@
+From 4702bb69d8d56d3e2229e8b010ae83a06dd562a7 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:35:36 -0800
+Subject: [PATCH iproute2] tc: monitor: follow link changes in the name cache
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  ip link add d3 index 10 type dummy
+  tc monitor &
+  ip link del d3
+  ip link add d4 index 10 type dummy
+  tc qdisc add dev d4 root pfifo
+
+The monitor prints the event with the name of the deleted link:
+
+  qdisc pfifo 80c8: dev d3 root refcnt 2 limit 1000p
+
+tc monitor fills the ifindex to name cache once and listens only to
+RTNLGRP_TC, so a link deleted or renamed later keeps its first name.
+
+Listen to RTNLGRP_LINK as well and pass link messages to
+ll_remember_index(), as ip monitor does. They print nothing. A rename
+also needs "lib: ll_map: store the new name when a link is renamed".
+
+Fixes: 5bec34845bba ("This patch adds ability to monitor tc events similar to ipmonitor. User runs "tc monitor" (without quotes) and watches events of addition, deletion and updates from qdiscs, classes, filters and actions as they happen.")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_monitor.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/tc/tc_monitor.c b/tc/tc_monitor.c
+index 5b9bccbe..8d8490c4 100644
+--- a/tc/tc_monitor.c
++++ b/tc/tc_monitor.c
+@@ -34,6 +34,11 @@ static int accept_tcmsg(struct rtnl_ctrl_data *ctrl,
+ {
+ 	FILE *fp = (FILE *)arg;
+ 
++	if (n->nlmsg_type == RTM_NEWLINK || n->nlmsg_type == RTM_DELLINK) {
++		ll_remember_index(n, NULL);
++		return 0;
++	}
++
+ 	if (timestamp)
+ 		print_timestamp(fp);
+ 
+@@ -69,7 +74,7 @@ int do_tcmonitor(int argc, char **argv)
+ {
+ 	struct rtnl_handle rth;
+ 	char *file = NULL;
+-	unsigned int groups = nl_mgrp(RTNLGRP_TC);
++	unsigned int groups = nl_mgrp(RTNLGRP_TC) | nl_mgrp(RTNLGRP_LINK);
+ 
+ 	while (argc > 0) {
+ 		if (matches(*argv, "file") == 0) {
+-- 
+2.56.0
+

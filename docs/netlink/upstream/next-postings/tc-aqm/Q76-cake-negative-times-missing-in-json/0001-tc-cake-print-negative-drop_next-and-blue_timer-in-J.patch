@@ -1,0 +1,59 @@
+From f26a9e8b3258ce81cf980b3d404d19829c0f9304 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:36:09 -0800
+Subject: [PATCH iproute2] tc: cake: print negative drop_next and blue_timer in
+ JSON too
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+In the cake class statistics, drop_next and blue_timer are written to
+JSON only when they are not negative; a negative value is printed in
+text and left out of the JSON object. codel prints drop_next in both
+forms whatever its sign.
+
+Print the two values to JSON as signed integers before the sign test.
+Non-negative values are printed as before.
+
+Fixes: 714444c0cb26 ("Add support for CAKE qdisc")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_cake.c | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+
+diff --git a/tc/q_cake.c b/tc/q_cake.c
+index 250cc8b6..938209f1 100644
+--- a/tc/q_cake.c
++++ b/tc/q_cake.c
+@@ -690,12 +690,11 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 		if (st[TCA_CAKE_STATS_DROP_NEXT_US]) {
+ 			int drop_next = GET_STAT_S32(DROP_NEXT_US);
+ 
++			print_int(PRINT_JSON, "drop_next", NULL, drop_next);
+ 			if (drop_next < 0) {
+ 				print_string(PRINT_FP, NULL, " drop_next -%s",
+ 					sprint_time(-drop_next, b1));
+ 			} else {
+-				print_uint(PRINT_JSON, "drop_next", NULL,
+-					drop_next);
+ 				print_string(PRINT_FP, NULL, " drop_next %s",
+ 					sprint_time(drop_next, b1));
+ 			}
+@@ -708,12 +707,11 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 		if (st[TCA_CAKE_STATS_BLUE_TIMER_US]) {
+ 			int blue_timer = GET_STAT_S32(BLUE_TIMER_US);
+ 
++			print_int(PRINT_JSON, "blue_timer", NULL, blue_timer);
+ 			if (blue_timer < 0) {
+ 				print_string(PRINT_FP, NULL, " blue_timer -%s",
+ 					sprint_time(blue_timer, b1));
+ 			} else {
+-				print_uint(PRINT_JSON, "blue_timer", NULL,
+-					blue_timer);
+ 				print_string(PRINT_FP, NULL, " blue_timer %s",
+ 					sprint_time(blue_timer, b1));
+ 			}
+-- 
+2.56.0
+

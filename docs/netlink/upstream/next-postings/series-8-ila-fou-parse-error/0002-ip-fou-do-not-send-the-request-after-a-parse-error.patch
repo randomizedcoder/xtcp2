@@ -1,0 +1,57 @@
+From 3fbc2c413e37ef6dbc760119ae6cdbfba2c9c204 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 10 Dec 2026 06:55:20 -0800
+Subject: [PATCH iproute2-next 2/3] ip fou: do not send the request after a
+ parse error
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+do_add() and do_del() ignore the result of fou_parse_opt(). After a
+parse error the request is still sent, with no attributes. The kernel
+refuses it, so the user gets a second, less useful error:
+
+  # ip fou add ipproto 4
+  fou: missing port
+  RTNETLINK answers: Invalid argument
+
+Return when the parser fails. The exit status of such a command changes
+from 2 to 1.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Before, "ip fou add" or "del" with no port, no ipproto or gue, both of
+them, or a peer without a peer_port prints its own error, then the
+kernel's, and exits 2. Now each exits 1 with one message. Nothing was
+added in either case. A valid add and del work as before.
+
+ ip/ipfou.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/ip/ipfou.c b/ip/ipfou.c
+index 8c1e061a..2fc8a14e 100644
+--- a/ip/ipfou.c
++++ b/ip/ipfou.c
+@@ -192,7 +192,8 @@ static int do_add(int argc, char **argv)
+ {
+ 	FOU_REQUEST(req, 1024, FOU_CMD_ADD, NLM_F_REQUEST);
+ 
+-	fou_parse_opt(argc, argv, &req.n, true);
++	if (fou_parse_opt(argc, argv, &req.n, true))
++		return -1;
+ 
+ 	if (rtnl_talk(&genl_rth, &req.n, NULL) < 0)
+ 		return -2;
+@@ -204,7 +205,8 @@ static int do_del(int argc, char **argv)
+ {
+ 	FOU_REQUEST(req, 1024, FOU_CMD_DEL, NLM_F_REQUEST);
+ 
+-	fou_parse_opt(argc, argv, &req.n, false);
++	if (fou_parse_opt(argc, argv, &req.n, false))
++		return -1;
+ 
+ 	if (rtnl_talk(&genl_rth, &req.n, NULL) < 0)
+ 		return -2;
+-- 
+2.56.0
+

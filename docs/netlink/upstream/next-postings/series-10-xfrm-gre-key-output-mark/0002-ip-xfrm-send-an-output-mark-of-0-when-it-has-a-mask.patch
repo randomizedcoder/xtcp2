@@ -1,0 +1,49 @@
+From dee50a113cf2264a1139642113a11738bee15629 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 19:53:49 -0800
+Subject: [PATCH iproute2-next 2/3] ip xfrm: send an output-mark of 0 when it
+ has a mask
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+"output-mark 0 mask M" asks the kernel to clear the bits of M in the
+packet's mark. ip sends XFRMA_OUTPUT_MARK only when the mark is not 0,
+so here it sends the mask alone. The kernel reads the mask only together
+with the mark, and the state is added with no output mark:
+
+  # ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x131 \
+      output-mark 0 mask 0xff \
+      enc 'cbc(aes)' 0x000102030405060708090a0b0c0d0e0f
+  # ip xfrm state list
+
+Send the mark when a mask is given. "output-mark 0" with no mask still
+sends nothing.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Before, "output-mark 0 mask 0xff" and "output-mark 0 mask 0xffffffff"
+exit 0 and "state list" shows no output-mark. Now it shows
+"output-mark 0x0/0xff" and "output-mark 0x0/0xffffffff". A mark that is
+not 0, with or without a mask, is sent as before, and so are
+"output-mark 0" and "output-mark 0 mask 0" (nothing is sent).
+
+ ip/xfrm_state.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/ip/xfrm_state.c b/ip/xfrm_state.c
+index a67f9c86..6f7cf4d5 100644
+--- a/ip/xfrm_state.c
++++ b/ip/xfrm_state.c
+@@ -755,7 +755,7 @@ static int xfrm_state_modify(int cmd, unsigned int flags, int argc, char **argv)
+ 		}
+ 	}
+ 
+-	if (output_mark.v)
++	if (output_mark.v || output_mark.m)
+ 		addattr32(&req.n, sizeof(req.buf), XFRMA_OUTPUT_MARK, output_mark.v);
+ 
+ 	if (output_mark.m)
+-- 
+2.56.0
+

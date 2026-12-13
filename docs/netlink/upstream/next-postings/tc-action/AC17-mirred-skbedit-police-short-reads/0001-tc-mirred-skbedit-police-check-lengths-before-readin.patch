@@ -1,0 +1,94 @@
+From 698272931538541025d78544a8f789d8c159de5f Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:34:39 -0800
+Subject: [PATCH iproute2] tc: mirred, skbedit, police: check lengths before
+ reading
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+print_mirred() and print_skbedit() cast their PARMS attribute to the
+parameter struct, and read BLOCKID as a u32 and FLAGS as a u64,
+without looking at the attribute length. print_police() reads AVRATE
+the same way, although it checks TBF and RATE64.
+
+The kernel sends full attributes, so this needs a crafted message:
+with "tc monitor file", an 8-byte mirred PARMS prints the bytes that
+follow it as the action, ref and bind.
+
+Treat a short PARMS as missing, and skip a short BLOCKID, FLAGS or
+AVRATE.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_mirred.c  | 6 ++++--
+ tc/m_police.c  | 3 ++-
+ tc/m_skbedit.c | 6 ++++--
+ 3 files changed, 10 insertions(+), 5 deletions(-)
+
+diff --git a/tc/m_mirred.c b/tc/m_mirred.c
+index e9ae5199..968fbfad 100644
+--- a/tc/m_mirred.c
++++ b/tc/m_mirred.c
+@@ -309,7 +309,8 @@ print_mirred(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	parse_rtattr_nested(tb, TCA_MIRRED_MAX, arg);
+ 
+-	if (tb[TCA_MIRRED_PARMS] == NULL) {
++	if (tb[TCA_MIRRED_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_MIRRED_PARMS]) < sizeof(*p)) {
+ 		fprintf(stderr, "Missing mirred parameters\n");
+ 		return -1;
+ 	}
+@@ -326,7 +327,8 @@ print_mirred(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 		     mirred_action(p->eaction));
+ 	print_string(PRINT_JSON, "direction", NULL,
+ 		     mirred_direction(p->eaction));
+-	if (tb[TCA_MIRRED_BLOCKID]) {
++	if (tb[TCA_MIRRED_BLOCKID] &&
++	    RTA_PAYLOAD(tb[TCA_MIRRED_BLOCKID]) >= sizeof(__u32)) {
+ 		const __u32 *blockid = RTA_DATA(tb[TCA_MIRRED_BLOCKID]);
+ 
+ 		print_uint(PRINT_ANY, "to_blockid", " to blockid %u)",
+diff --git a/tc/m_police.c b/tc/m_police.c
+index f5c538c9..e55ead9f 100644
+--- a/tc/m_police.c
++++ b/tc/m_police.c
+@@ -314,7 +314,8 @@ static int print_police(const struct action_util *a, FILE *funused, struct rtatt
+ 	if (prate64)
+ 		tc_print_rate(PRINT_FP, NULL, "peakrate %s ", prate64);
+ 
+-	if (tb[TCA_POLICE_AVRATE])
++	if (tb[TCA_POLICE_AVRATE] &&
++	    RTA_PAYLOAD(tb[TCA_POLICE_AVRATE]) >= sizeof(__u32))
+ 		tc_print_rate(PRINT_FP, NULL, "avrate %s ",
+ 			      rta_getattr_u32(tb[TCA_POLICE_AVRATE]));
+ 
+diff --git a/tc/m_skbedit.c b/tc/m_skbedit.c
+index 5c9b2f24..124677c5 100644
+--- a/tc/m_skbedit.c
++++ b/tc/m_skbedit.c
+@@ -192,7 +192,8 @@ static int print_skbedit(const struct action_util *au, FILE *f, struct rtattr *a
+ 
+ 	parse_rtattr_nested(tb, TCA_SKBEDIT_MAX, arg);
+ 
+-	if (tb[TCA_SKBEDIT_PARMS] == NULL) {
++	if (tb[TCA_SKBEDIT_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_SKBEDIT_PARMS]) < sizeof(*p)) {
+ 		fprintf(stderr, "Missing skbedit parameters\n");
+ 		return -1;
+ 	}
+@@ -231,7 +232,8 @@ static int print_skbedit(const struct action_util *au, FILE *f, struct rtattr *a
+ 		else
+ 			print_uint(PRINT_ANY, "ptype", " ptype %u", ptype);
+ 	}
+-	if (tb[TCA_SKBEDIT_FLAGS] != NULL) {
++	if (tb[TCA_SKBEDIT_FLAGS] != NULL &&
++	    RTA_PAYLOAD(tb[TCA_SKBEDIT_FLAGS]) >= sizeof(__u64)) {
+ 		__u64 flags = rta_getattr_u64(tb[TCA_SKBEDIT_FLAGS]);
+ 
+ 		if (flags & SKBEDIT_F_INHERITDSFIELD)
+-- 
+2.56.0
+

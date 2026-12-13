@@ -1,0 +1,63 @@
+From 857d4e3e5f90b3d92eb2349e9522ff4f53cc5500 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 1 Nov 2026 14:04:33 -0800
+Subject: [PATCH net-next] selftests: netdevsim: ethtool-coalesce: accept
+ plural frame names
+To: netdev@vger.kernel.org
+Cc: Jakub Kicinski <kuba@kernel.org>,
+    Andrew Lunn <andrew@lunn.ch>,
+    Michal Kubecek <mkubecek@suse.cz>,
+    "David S. Miller" <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+
+The test expects ethtool -c to print the singular names rx-frame-low,
+tx-frame-low, rx-frame-high and tx-frame-high, as the netlink -c has
+since ethtool 5.8. An ethtool patch changes them to the plural names
+-C takes, as the ioctl -c has printed since ethtool 5.1. The test then
+cannot read those four fields back and fails:
+
+  FAILED 20/22 checks
+
+Accept both spellings so the test works with either ethtool version.
+
+Tested on netdevsim:
+- ethtool 7.2 (bae2dbd): PASSED all 22 checks
+- ethtool 7.2 plus the ethtool series: PASSED all 22 checks
+
+Assisted-by: Claude:claude-opus-5-5
+---
+The ethtool patch is "netlink: coalesce: match output names to -C
+options", patch 3 of:
+<lore link of the ethtool series, once posted>
+
+ .../drivers/net/netdevsim/ethtool-coalesce.sh          | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/tools/testing/selftests/drivers/net/netdevsim/ethtool-coalesce.sh b/tools/testing/selftests/drivers/net/netdevsim/ethtool-coalesce.sh
+index b9fcafad4258..f1a461ebf981 100755
+--- a/tools/testing/selftests/drivers/net/netdevsim/ethtool-coalesce.sh
++++ b/tools/testing/selftests/drivers/net/netdevsim/ethtool-coalesce.sh
+@@ -26,11 +26,13 @@ NSIM_NETDEV=$(make_netdev)
+ 
+ set -o pipefail
+ 
++# Older ethtool prints rx-frames-low and the other three as
++# rx-frame-low etc.; newer versions use the names -C takes. Match both.
+ declare -A SETTINGS_MAP=(
+-    ["rx-frames-low"]="rx-frame-low"
+-    ["tx-frames-low"]="tx-frame-low"
+-    ["rx-frames-high"]="rx-frame-high"
+-    ["tx-frames-high"]="tx-frame-high"
++    ["rx-frames-low"]="rx-frames?-low"
++    ["tx-frames-low"]="tx-frames?-low"
++    ["rx-frames-high"]="rx-frames?-high"
++    ["tx-frames-high"]="tx-frames?-high"
+     ["rx-usecs"]="rx-usecs"
+     ["rx-frames"]="rx-frames"
+     ["rx-usecs-irq"]="rx-usecs-irq"
+-- 
+2.56.0
+

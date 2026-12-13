@@ -1,0 +1,25 @@
+== n-stock
+--- patch 1
+rc=0
+src 192.0.2.1 dst 192.0.2.2
+	proto esp spi 0x00000131 reqid 0 mode transport
+	replay-window 0 
+	enc cbc(aes) 0x000102030405060708090a0b0c0d0e0f
+	anti-replay context: seq 0x0, oseq 0x0, bitmap 0x00000000
+	sel src 0.0.0.0/0 dst 0.0.0.0/0 
+--- patch 2
+rc=0
+== b-p2
+--- patch 1
+rc=0
+src 192.0.2.1 dst 192.0.2.2
+	proto esp spi 0x00000131 reqid 0 mode transport
+	replay-window 0 
+	output-mark 0x0/0xff
+	enc cbc(aes) 0x000102030405060708090a0b0c0d0e0f
+	anti-replay context: seq 0x0, oseq 0x0, bitmap 0x00000000
+	sel src 0.0.0.0/0 dst 0.0.0.0/0 
+--- patch 2
+rc=0
+src 192.0.2.0/24 dst 198.51.100.0/24 proto gre key 131077 
+	dir out priority 0 

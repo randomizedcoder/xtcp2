@@ -1,0 +1,140 @@
+Suggested email revisions (2026-11-01)
+
+Review
+
+- Lead with the user-visible failure. Remove "I may well be missing
+  something" and the port-to-Go backstory from the iproute2 opening.
+- Put the ethtool compatibility change near the top: four text labels
+  and four JSON keys change; the existing kernel selftest breaks.
+- Replace "every patch ... on its own" with "at each commit in the
+  series". The recorded builds are cumulative; tests alone fail.
+- Replace "output ... can be fed back to -C" with "field names match
+  the options accepted by -C". Labels and JSON still require parsing.
+- Replace "nothing is sent to the kernel" with "no configuration
+  request is sent"; initialization can already have used netlink.
+- Delete repeated width history, source line numbers, exhaustive audit
+  claims and speculation about why nobody noticed. Keep these in the
+  supporting notes and the relevant patch messages.
+- Keep one before/after example and a short test summary per issue.
+  Retain the synthetic-message and manual-TDR testing qualifications.
+- Remove "take these or leave them". State patch independence once.
+- Keep AI disclosure brief and factual; preserve it in individual
+  patches too. The proposed letters retain the original attribution.
+
+Scope: reviewed all patch messages, both posting alternatives, supporting
+notes and recorded results. Checked the bond attribute and schema in
+local Linux/net-next 46fec1c3029b, the iproute2 regression commit, and
+ethtool bae2dbd's parser, output names and kernel selftest consumer.
+Test results below come from the supplied logs; I did not rerun builds
+or live tests. Original draft emails and code diffs are unchanged.
+
+Suggested replacement: iproute2/0000 cover body
+
+On big-endian systems, ip reports a nonzero LACP partner state as 0
+with no flags. The kernel sends the attribute as u16; ip reads u8.
+This series restores the u16 reader and adds regression coverage.
+
+- Patch 1 fixes the reader and can be applied independently.
+- Patch 2 fixes test_on_not(), which can pass when a forbidden pattern
+  appears alongside a nonmatching line.
+- Patch 3 tests partner values, flags, zero and absent attributes,
+  and the actor's u8 state using generated RTM_NEWLINK messages.
+
+Validation:
+- x86_64: 5/6 assertions pass without the fix; 6/6 with it.
+- s390x under qemu-user: 4/6 pass without the fix; 6/6 with it.
+  A generated partner state of 0x3f prints 0 before the fix and 63 after.
+- The synthetic 0x0100 case detects the width error on either byte
+  order. Real LACP states use only the low eight bits.
+- Rootless testsuite: 16 tests pass; the same three environment-related
+  failures occur on the unpatched base. The bridge VLAN test passes.
+
+An LLM found the mismatch and drafted the patches and this letter.
+I reviewed the changes and take responsibility for them.
+
+[Retain the generated patch list and diffstat.]
+
+Suggested replacement: ethtool/0000 cover body
+
+This series fixes missing-value handling and inconsistent coalescing
+field names in ethtool's netlink path.
+
+- Patches 1-2 require values for hds-thresh and the four TDR parameters.
+  A trailing parameter reports "no value for parameter" instead of
+  passing NULL to the invalid-value diagnostic's %s conversion.
+- Patch 3 renames rx/tx-frame-low/high to rx/tx-frames-low/high in text
+  and JSON, matching the -C options and ioctl output.
+- Patches 4-5 test missing-value diagnostics and coalescing output names.
+
+Compatibility: patch 3 changes four JSON keys and four text labels.
+Consumers of the singular names need updating. A separate kernel patch
+makes the netdevsim selftest accept both spellings; with the current
+selftest, the renamed output causes 20 of 22 checks to fail.
+
+Validation:
+- make check passes at each commit in the series.
+- The new tests alone on bae2dbd fail 12 cases; the full series passes.
+- The updated kernel selftest passes all 22 checks with both the base
+  ethtool and the full series.
+- TDR missing-value handling was checked manually. test-cmdline lacks
+  the monitor multicast group and exits before reaching that parser.
+
+Patches 1-3 can be applied independently of the test patches.
+
+Claude Opus 5.5 found the issues, drafted the patches and messages,
+and ran the checks while helping build a netlink capture corpus.
+I reviewed the changes and take responsibility for them.
+
+[Retain the generated patch list and diffstat.]
+
+Suggested replacement: kernel selftest commit message
+
+The netdevsim coalescing test expects singular field names such as
+rx-frame-low. An ethtool fix changes four names to their plural forms,
+matching the -C options and ioctl output. The current test then fails
+20 of 22 checks because it cannot read those fields.
+
+Accept both spellings so the test works with either ethtool version.
+
+Validation on netdevsim:
+- Base ethtool bae2dbd: all 22 checks pass.
+- Base plus the ethtool series: all 22 checks pass.
+
+An LLM coding assistant (Claude Opus 5.5) found the issue and drafted
+this patch.
+
+[Retain the ethtool-series reference below the --- separator.]
+
+Individual patch messages
+
+- iproute2 patches 1-2 are already short. Keep their explanation of
+  the width mismatch and grep exit status; further bullets add little.
+- iproute2 patch 3: use bullets for the cases (normal/zero/absent,
+  actor u8, synthetic 0x0100), keeping the byte-order explanation.
+- ethtool patches 1-2: replace the parser call-by-call narrative with
+  one cause sentence, one before/after example, and the min_argc fix.
+- ethtool patch 3: keep the compatibility paragraph and both precedents.
+  Keep c62310eb2999 to one sentence: it renamed coalescing JSON keys to
+  match setter names, with Jakub's review. This directly supports the
+  JSON change; the 2019 ioctl text-label fix alone does not.
+- ethtool patch 4: say "Capture stderr" instead of "keeps what ethtool
+  wrote to stderr". Keep why exit-status checks cannot catch the bug.
+- ethtool patch 5: say "Check that printed field names match -C options".
+- Shorter subjects for ethtool patches 3-5:
+    netlink: coalesce: match output names to -C options
+    test-cmdline: check missing-value diagnostics
+    test-coalesce: check text and JSON field names
+- Prefer the existing single iproute2 series; the alternate posting
+  duplicates explanation and adds a cross-thread dependency. If used,
+  apply the same trimming to its cover letter and retain the prerequisite.
+
+Submission details to resolve
+
+- The ethtool and kernel selftest patches lack the submitter's sign-off.
+  Add your own after review; none was added by this editorial review.
+- Replace the placeholder lore links when the related messages exist.
+- The iproute2 cover's checkpatch claim omits the MAINTAINERS warning
+  recorded in its log. The proposed shorter cover omits that claim.
+- The s390x log used iproute2 7.1.0 with/without the accessor fix; the
+  native series used e11870d5. Do not imply an identical base or a live
+  negotiated LACP test across the two architectures.

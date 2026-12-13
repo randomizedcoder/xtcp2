@@ -1,0 +1,64 @@
+From 1c087825ede22d54174bd4cc35c846f93deeb957 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:30:58 -0800
+Subject: [PATCH iproute2] tc: tunnel_key: check the vxlan and erspan option
+ attributes
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+tunnel_key_print_vxlan_options() reads GBP, and
+tunnel_key_print_erspan_options() reads VER and then INDEX or DIR and
+HWID, without testing that parse_rtattr() found them. An option nest
+missing one is a NULL dereference.
+
+The kernel does not send this today: it always puts GBP, VER and the
+fields of that version. Seen with hand-built records replayed through
+"tc monitor file".
+
+Print nothing for an option that lacks an attribute it needs.
+
+Fixes: f72c3ad00f3b ("tc: m_tunnel_key: add options support for vxlan")
+Fixes: 668fd9b25d9e ("tc: m_tunnel_key: add options support for erpsan")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_tunnel_key.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/tc/m_tunnel_key.c b/tc/m_tunnel_key.c
+index b65d88e0..c2a86e2a 100644
+--- a/tc/m_tunnel_key.c
++++ b/tc/m_tunnel_key.c
+@@ -608,6 +608,8 @@ static void tunnel_key_print_vxlan_options(struct rtattr *attr)
+ 	__u32 gbp;
+ 
+ 	parse_rtattr(tb, TCA_TUNNEL_KEY_ENC_OPT_VXLAN_MAX, i, rem);
++	if (!tb[TCA_TUNNEL_KEY_ENC_OPT_VXLAN_GBP])
++		return;
+ 	gbp = rta_getattr_u32(tb[TCA_TUNNEL_KEY_ENC_OPT_VXLAN_GBP]);
+ 
+ 	print_nl();
+@@ -629,12 +631,19 @@ static void tunnel_key_print_erspan_options(struct rtattr *attr)
+ 	__u32 idx;
+ 
+ 	parse_rtattr(tb, TCA_TUNNEL_KEY_ENC_OPT_ERSPAN_MAX, i, rem);
++	if (!tb[TCA_TUNNEL_KEY_ENC_OPT_ERSPAN_VER])
++		return;
+ 	ver = rta_getattr_u8(tb[TCA_TUNNEL_KEY_ENC_OPT_ERSPAN_VER]);
+ 	if (ver == 1) {
++		if (!tb[TCA_TUNNEL_KEY_ENC_OPT_ERSPAN_INDEX])
++			return;
+ 		idx = rta_getattr_be32(tb[TCA_TUNNEL_KEY_ENC_OPT_ERSPAN_INDEX]);
+ 		dir = 0;
+ 		hwid = 0;
+ 	} else {
++		if (!tb[TCA_TUNNEL_KEY_ENC_OPT_ERSPAN_DIR] ||
++		    !tb[TCA_TUNNEL_KEY_ENC_OPT_ERSPAN_HWID])
++			return;
+ 		idx = 0;
+ 		dir = rta_getattr_u8(tb[TCA_TUNNEL_KEY_ENC_OPT_ERSPAN_DIR]);
+ 		hwid = rta_getattr_u8(tb[TCA_TUNNEL_KEY_ENC_OPT_ERSPAN_HWID]);
+-- 
+2.56.0
+

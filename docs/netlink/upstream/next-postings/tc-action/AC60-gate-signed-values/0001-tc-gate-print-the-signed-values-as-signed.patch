@@ -1,0 +1,84 @@
+From 7b25fe2bec978cff7de231dc573eacc6ec931743 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:36:39 -0800
+Subject: [PATCH iproute2] tc: gate: print the signed values as signed
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo clsact
+  tc filter add dev lo ingress matchall action gate clockid CLOCK_TAI \
+      cycle-time-ext -5 sched-entry open 200000000ns -2 -3
+  tc actions ls action gate
+
+shows the entry with
+
+  ipv 4294967294	 max-octets 1.71799e+10Gb
+
+and -j has "cycle_time_ext":18446744073709551611, "ipv":4294967294 and
+"max_octets":18446744073709551613. These are s32 and s64 attributes,
+but the s32 ipv is printed through print_uint(), the s32 max-octets
+through print_size(), which takes a u64, and the s64 times through
+print_lluint(). Only -1 was handled.
+
+Print ipv with print_int() and the times with print_s64(). The kernel
+applies max-octets only when it is not negative, so print any negative
+value as "wildcard" in text, with the value itself in JSON as for -1.
+
+Fixes: 07d5ee70b5b3 ("iproute2-next:tc:action: add a gate control action")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_gate.c | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/tc/m_gate.c b/tc/m_gate.c
+index d71dd609..41aefeb6 100644
+--- a/tc/m_gate.c
++++ b/tc/m_gate.c
+@@ -417,13 +417,13 @@ static int print_gate_list(struct rtattr *list)
+ 			     sprint_time64(interval, buf));
+ 
+ 		if (ipv != -1) {
+-			print_uint(PRINT_ANY, "ipv", "\t ipv %-10u", ipv);
++			print_int(PRINT_ANY, "ipv", "\t ipv %-10d", ipv);
+ 		} else {
+ 			print_int(PRINT_JSON, "ipv", NULL, ipv);
+ 			print_string(PRINT_FP, NULL, "\t ipv %s", "wildcard");
+ 		}
+ 
+-		if (maxoctets != -1) {
++		if (maxoctets >= 0) {
+ 			print_size(PRINT_ANY, "max_octets", "\t max-octets %s",
+ 				   maxoctets);
+ 		} else {
+@@ -496,7 +496,7 @@ static int print_gate(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 	memset(buf, 0, sizeof(buf));
+ 	print_string(PRINT_FP, NULL, "\tbase-time %s",
+ 		     sprint_time64(base_time, buf));
+-	print_lluint(PRINT_JSON, "base_time", NULL, base_time);
++	print_s64(PRINT_JSON, "base_time", NULL, base_time);
+ 
+ 	if (tb[TCA_GATE_CYCLE_TIME])
+ 		cycle_time = rta_getattr_s64(tb[TCA_GATE_CYCLE_TIME]);
+@@ -504,7 +504,7 @@ static int print_gate(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 	memset(buf, 0, sizeof(buf));
+ 	print_string(PRINT_FP, NULL,
+ 		     "\tcycle-time %s", sprint_time64(cycle_time, buf));
+-	print_lluint(PRINT_JSON, "cycle_time", NULL, cycle_time);
++	print_s64(PRINT_JSON, "cycle_time", NULL, cycle_time);
+ 
+ 	if (tb[TCA_GATE_CYCLE_TIME_EXT])
+ 		cycle_time_ext = rta_getattr_s64(tb[TCA_GATE_CYCLE_TIME_EXT]);
+@@ -512,7 +512,7 @@ static int print_gate(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 	memset(buf, 0, sizeof(buf));
+ 	print_string(PRINT_FP, NULL, "\tcycle-time-ext %s",
+ 		     sprint_time64(cycle_time_ext, buf));
+-	print_lluint(PRINT_JSON, "cycle_time_ext", NULL, cycle_time_ext);
++	print_s64(PRINT_JSON, "cycle_time_ext", NULL, cycle_time_ext);
+ 
+ 	if (tb[TCA_GATE_ENTRY_LIST])
+ 		print_gate_list(tb[TCA_GATE_ENTRY_LIST]);
+-- 
+2.56.0
+

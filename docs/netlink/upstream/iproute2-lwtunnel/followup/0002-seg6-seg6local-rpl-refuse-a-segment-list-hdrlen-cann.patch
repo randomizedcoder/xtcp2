@@ -1,0 +1,68 @@
+From cbc6901b6ed997c261b9d624e304922ad2d81d74 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2 2/4] seg6, seg6local, rpl: refuse a segment list
+ hdrlen cannot describe
+
+The SRH hdrlen field is an eight-bit count of eight-byte units after
+the initial eight bytes. A header longer than 2048 bytes wraps the field;
+callers then copy only the wrapped length, producing a malformed request.
+
+Reject oversized headers before allocation. Check for NULL in the
+seg6local and rpl callers before reading the returned header.
+
+Fixes: e8493916a8ed ("iproute: add support for SR-IPv6 lwtunnel encapsulation")
+Fixes: 9f91f1b7b81d ("lwtunnel: add support for rpl segment routing")
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+
+---
+ ip/iproute_lwtunnel.c | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index 944bda23..96d2f5ff 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -924,6 +924,11 @@ static struct ipv6_sr_hdr *parse_srh(char *segbuf, int hmac, bool encap)
+ 	if (hmac)
+ 		srhlen += 40;
+ 
++	if (srhlen > 2048) {
++		fprintf(stderr, "Too many segments\n");
++		return NULL;
++	}
++
+ 	srh = malloc(srhlen);
+ 	if (srh == NULL)
+ 		return NULL;
+@@ -1083,6 +1088,11 @@ static struct ipv6_rpl_sr_hdr *parse_rpl_srh(char *segbuf)
+ 
+ 	srhlen = 8 + 16 * nsegs;
+ 
++	if (srhlen > 2048) {
++		fprintf(stderr, "Too many segments\n");
++		return NULL;
++	}
++
+ 	srh = calloc(1, srhlen);
+ 	if (srh == NULL)
+ 		return NULL;
+@@ -1128,6 +1138,8 @@ static int parse_encap_rpl(struct rtattr *rta, size_t len, int *argcp,
+ 	}
+ 
+ 	srh = parse_rpl_srh(segbuf);
++	if (srh == NULL)
++		return -1;
+ 	srhlen = (srh->hdrlen + 1) << 3;
+ 
+ 	if (rta_addattr_l(rta, len, RPL_IPTUNNEL_SRH, srh,
+@@ -1599,6 +1611,8 @@ static int parse_encap_seg6local(struct rtattr *rta, size_t len, int *argcp,
+ 
+ 		srh = parse_srh(segbuf, hmac,
+ 				action == SEG6_LOCAL_ACTION_END_B6_ENCAP);
++		if (srh == NULL)
++			return -1;
+ 		srhlen = (srh->hdrlen + 1) << 3;
+ 		ret = rta_addattr_l(rta, len, SEG6_LOCAL_SRH, srh, srhlen);
+ 		free(srh);

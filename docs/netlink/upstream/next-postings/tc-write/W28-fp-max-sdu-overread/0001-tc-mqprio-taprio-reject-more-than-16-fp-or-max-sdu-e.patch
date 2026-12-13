@@ -1,0 +1,73 @@
+From 668d17b5e4583342377f2f0f79a3df110b463891 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:27:57 -0800
+Subject: [PATCH] tc: mqprio, taprio: reject more than 16 fp or max-sdu entries
+
+Return an error when repeated "fp" (mqprio, taprio) or "max-sdu"
+(taprio) lists add up to more than 16 entries. Each repeat restarts the
+array index at 0 but keeps adding to the entry count, so
+
+  tc qdisc add dev eth0 root taprio ... fp $(yes E | head -16) fp P
+
+leaves num_fp_entries at 17, and add_tc_entries() then reads fp[16],
+past the end of the 16-element stack array (ASan: stack buffer
+overflow). The kernel refuses the resulting message ("integer out of
+range"), so nothing that installs today is rejected. A repeat that
+stays within 16 entries is unchanged.
+
+Fixes: 1dedc6d8cff4 ("tc/mqprio: add support for preemptible traffic classes")
+Fixes: 5fbca3b469ec ("tc/taprio: add support for preemptible traffic classes")
+Fixes: b10a6509c195 ("taprio: support dumping and setting per-tc max SDU")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_mqprio.c |  5 +++++
+ tc/q_taprio.c | 10 ++++++++++
+ 2 files changed, 15 insertions(+)
+
+diff --git a/tc/q_mqprio.c b/tc/q_mqprio.c
+index 493c6eb5..52afaf9f 100644
+--- a/tc/q_mqprio.c
++++ b/tc/q_mqprio.c
+@@ -127,6 +127,11 @@ static int mqprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 				num_fp_entries++;
+ 				idx++;
+ 			}
++			if (num_fp_entries > TC_QOPT_MAX_QUEUE) {
++				fprintf(stderr, "\"fp\" has more than %d entries\n",
++					TC_QOPT_MAX_QUEUE);
++				return -1;
++			}
+ 			have_tc_entries = true;
+ 		} else if (strcmp(*argv, "hw") == 0) {
+ 			NEXT_ARG();
+diff --git a/tc/q_taprio.c b/tc/q_taprio.c
+index 689c7a8f..0553808b 100644
+--- a/tc/q_taprio.c
++++ b/tc/q_taprio.c
+@@ -221,6 +221,11 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 				num_fp_entries++;
+ 				idx++;
+ 			}
++			if (num_fp_entries > TC_QOPT_MAX_QUEUE) {
++				fprintf(stderr, "\"fp\" has more than %d entries\n",
++					TC_QOPT_MAX_QUEUE);
++				return -1;
++			}
+ 			have_tc_entries = true;
+ 		} else if (strcmp(*argv, "max-sdu") == 0) {
+ 			while (idx < TC_QOPT_MAX_QUEUE && NEXT_ARG_OK()) {
+@@ -232,6 +237,11 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 				num_max_sdu_entries++;
+ 				idx++;
+ 			}
++			if (num_max_sdu_entries > TC_QOPT_MAX_QUEUE) {
++				fprintf(stderr, "\"max-sdu\" has more than %d entries\n",
++					TC_QOPT_MAX_QUEUE);
++				return -1;
++			}
+ 			have_tc_entries = true;
+ 		} else if (strcmp(*argv, "sched-entry") == 0) {
+ 			uint32_t mask, interval;
+-- 
+2.56.0
+

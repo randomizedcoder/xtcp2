@@ -1,0 +1,12 @@
+#!/bin/busybox sh
+B=/bin/busybox
+$B mount -t proc proc /proc; $B mount -t sysfs sys /sys; $B mount -t devtmpfs dev /dev 2>/dev/null
+$B mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+$B mount -t 9p -o trans=virtio,ro,version=9p2000.L,msize=262144 store /nix/store
+$B mount -t 9p -o trans=virtio,ro,version=9p2000.L,msize=262144 scratch /s
+for a in sh cat grep sed head wc tr printf sleep seq rm ls dmesg; do $B ln -s busybox /bin/$a; done
+export PATH=/bin
+echo "=== uname: $($B uname -r)"
+$B sh /s/ktest.sh 2>&1
+echo "=== end"
+$B poweroff -f

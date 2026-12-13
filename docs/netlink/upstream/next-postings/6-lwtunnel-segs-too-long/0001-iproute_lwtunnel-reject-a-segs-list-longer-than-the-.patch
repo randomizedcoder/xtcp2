@@ -1,0 +1,59 @@
+From 1883e90d3f9ce4c8ab98b0589afd91de18d22c05 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 23 Nov 2026 08:54:17 -0800
+Subject: [PATCH iproute2] iproute_lwtunnel: reject a segs list longer than the
+ buffer
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+The seg6, seg6local and rpl parsers ignore the result of strlcpy() when
+copying "segs" into a 1024-byte buffer. With seg6, the cut can leave a
+different valid address: a list ending in 2001:db8::1234:5678:9abc
+installs 2001:db8::1234:5678:9ab. Reject a list that does not fit.
+
+Fixes: e8493916a8ed ("iproute: add support for SR-IPv6 lwtunnel encapsulation")
+Fixes: 8db158b9caac ("iproute: add support for SRv6 local segment processing")
+Fixes: 9f91f1b7b81d ("lwtunnel: add support for rpl segment routing")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/iproute_lwtunnel.c | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index 9a1e747c..c166560f 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -1008,7 +1008,8 @@ static int parse_encap_seg6(struct rtattr *rta, size_t len, int *argcp,
+ 				invarg("\"segs\" provided before \"mode\"\n",
+ 				       *argv);
+ 
+-			strlcpy(segbuf, *argv, sizeof(segbuf));
++			if (strlcpy(segbuf, *argv, sizeof(segbuf)) >= sizeof(segbuf))
++				invarg("\"segs\" value is too long\n", *argv);
+ 		} else if (strcmp(*argv, "hmac") == 0) {
+ 			NEXT_ARG();
+ 			if (hmac_ok++)
+@@ -1117,7 +1118,8 @@ static int parse_encap_rpl(struct rtattr *rta, size_t len, int *argcp,
+ 			if (segs_ok++)
+ 				duparg2("segs", *argv);
+ 
+-			strlcpy(segbuf, *argv, sizeof(segbuf));
++			if (strlcpy(segbuf, *argv, sizeof(segbuf)) >= sizeof(segbuf))
++				invarg("\"segs\" value is too long\n", *argv);
+ 		} else {
+ 			break;
+ 		}
+@@ -1558,7 +1560,8 @@ static int parse_encap_seg6local(struct rtattr *rta, size_t len, int *argcp,
+ 			NEXT_ARG();
+ 			if (segs_ok++)
+ 				duparg2("segs", *argv);
+-			strlcpy(segbuf, *argv, sizeof(segbuf));
++			if (strlcpy(segbuf, *argv, sizeof(segbuf)) >= sizeof(segbuf))
++				invarg("\"segs\" value is too long\n", *argv);
+ 			if (!NEXT_ARG_OK())
+ 				break;
+ 			NEXT_ARG();
+-- 
+2.56.0
+

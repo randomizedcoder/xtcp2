@@ -1,0 +1,216 @@
+ 1 tbf: ordinary latency is unchanged
+   cmd      qdisc: tbf rate 1mbit burst 10k latency 50ms
+   stock    ok   rc=0 |  | qdisc tbf 8557: root refcnt 2 rate 1Mbit burst 10Kb/1 mpu 0b lat 50ms linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8558: root refcnt 2 rate 1Mbit burst 10Kb/1 mpu 0b lat 50ms linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 2 tbf: largest limit that fits (4.0e9) is still accepted
+   cmd      qdisc: tbf rate 4gbit burst 10k latency 8s
+   stock    ok   rc=0 |  | qdisc tbf 855b: root refcnt 2 rate 4Gbit burst 10Kb/1 mpu 0b lat 8s linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 855c: root refcnt 2 rate 4Gbit burst 10Kb/1 mpu 0b lat 8s linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 3 tbf: limit 4.5e9 does not fit
+   cmd      qdisc: tbf rate 4gbit burst 10k latency 9s
+   stock    ok   rc=0 |  | qdisc tbf 855f: root refcnt 2 rate 4Gbit burst 10Kb/1 mpu 0b lat 410ms linklayer ethernet 
+   patched  ok   rc=1 | tbf: latency out of range
+   sanitizer reports: stock 1, patched 0
+ 4 tbf: commit message command, 12.5 GB
+   cmd      qdisc: tbf rate 100gbit burst 10k latency 1s
+   stock    ok   rc=0 |  | qdisc tbf 8561: root refcnt 2 rate 100Gbit burst 9600b/1 mpu 0b lat 313ms linklayer ethernet 
+   patched  ok   rc=1 | tbf: latency out of range
+   sanitizer reports: stock 1, patched 0
+ 5 tbf: the smaller of the rate and peakrate limits is used, and it fits
+   cmd      qdisc: tbf rate 1gbit burst 10k peakrate 100gbit mtu 1500 latency 1s
+   stock    ok   rc=0 |  | qdisc tbf 8563: root refcnt 2 rate 1Gbit burst 10Kb/1 mpu 0b peakrate 100Gbit mtu 800b/1 mpu 0b lat 1e+03ms linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8564: root refcnt 2 rate 1Gbit burst 10Kb/1 mpu 0b peakrate 100Gbit mtu 800b/1 mpu 0b lat 1e+03ms linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 6 tbf: explicit limit is not affected
+   cmd      qdisc: tbf rate 100gbit burst 10k limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 8567: root refcnt 2 rate 100Gbit burst 9600b/1 mpu 0b lat 0us linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8568: root refcnt 2 rate 100Gbit burst 9600b/1 mpu 0b lat 0us linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 7 tbf: commit message command, burst 5 GiB at 100 Gbit
+   cmd      qdisc: tbf rate 100gbit burst 5gb limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 856b: root refcnt 2 rate 100Gbit burst 15625000800b/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 856c: root refcnt 2 rate 100Gbit burst 5Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 8 tbf: burst 5 GiB below 2^32 B/s was already right
+   cmd      qdisc: tbf rate 30gbit burst 5gb limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 856f: root refcnt 2 rate 30Gbit burst 5Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8570: root refcnt 2 rate 30Gbit burst 5Gb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+ 9 tbf: burst under 4 GiB at 100 Gbit is unchanged
+   cmd      qdisc: tbf rate 100gbit burst 1gb limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 8573: root refcnt 2 rate 100Gbit burst 1024Mb/1 mpu 0b limit 10Kb linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8574: root refcnt 2 rate 100Gbit burst 1024Mb/1 mpu 0b limit 10Kb linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+10 tbf: burst too long for the rate is still refused
+   cmd      qdisc: tbf rate 8bit burst 10k limit 100k
+   stock    ok   rc=1 | tbf: burst out of range
+   patched  ok   rc=1 | tbf: burst out of range
+   sanitizer reports: stock 0, patched 0
+11 tbf: commit message command, latency 8307 s
+   cmd      qdisc: tbf rate 1kbit burst 10k limit 1mb
+   stock    ok   rc=0 |  | qdisc tbf 8577: root refcnt 2 rate 1Kbit burst 10Kb/1 mpu 0b lat 4.01e+03s linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8578: root refcnt 2 rate 1Kbit burst 10Kb/1 mpu 0b lat 8.31e+03s linklayer ethernet 
+   sanitizer reports: stock 1, patched 0
+12 tbf: latency 4014 s, below 4294 s, is unchanged
+   cmd      qdisc: tbf rate 1kbit burst 10k limit 500k
+   stock    ok   rc=0 |  | qdisc tbf 857b: root refcnt 2 rate 1Kbit burst 10Kb/1 mpu 0b lat 4.01e+03s linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 857c: root refcnt 2 rate 1Kbit burst 10Kb/1 mpu 0b lat 4.01e+03s linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+13 tbf: zero latency is unchanged
+   cmd      qdisc: tbf rate 1mbit burst 10k limit 10k
+   stock    ok   rc=0 |  | qdisc tbf 857f: root refcnt 2 rate 1Mbit burst 10Kb/1 mpu 0b lat 0us linklayer ethernet 
+   patched  ok   rc=0 |  | qdisc tbf 8580: root refcnt 2 rate 1Mbit burst 10Kb/1 mpu 0b lat 0us linklayer ethernet 
+   sanitizer reports: stock 0, patched 0
+14 red: ordinary probability
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.02
+   stock    ok   rc=0 |  | qdisc red 8583: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.02 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 8584: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.02 Scell_log 14 
+   sanitizer reports: stock 0, patched 0
+15 red: just below 1
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 0.999
+   stock    ok   rc=0 |  | qdisc red 8587: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.999 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 8588: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.999 Scell_log 14 
+   sanitizer reports: stock 0, patched 0
+16 red: probability 1
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1
+   stock    ok   rc=0 |  | qdisc red 858b: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.624995 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 858c: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   sanitizer reports: stock 1, patched 0
+17 red: probability above 1
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability 1.5
+   stock    ok   rc=0 |  | qdisc red 858f: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.5 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 8590: root refcnt 2 limit 100Kb min 10Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   sanitizer reports: stock 1, patched 0
+18 red: commit message command
+   cmd      qdisc: red limit 400000 min 30000 max 90000 avpkt 1000 bandwidth 10mbit probability 1
+   stock    ok   rc=0 |  | qdisc red 8593: root refcnt 2 limit 400000b min 30000b max 90000b ewma 5 probability 0.915513 Scell_log 15 
+   patched  ok   rc=0 |  | qdisc red 8594: root refcnt 2 limit 400000b min 30000b max 90000b ewma 5 probability 1 Scell_log 15 
+   sanitizer reports: stock 1, patched 0
+19 sfq: probability 1
+   cmd      qdisc: sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability 1
+   stock    ok   rc=0 |  | qdisc sfq 8597: root refcnt 2 limit 127p quantum 64Kb depth 127 flows 128 divisor 1024 ewma 4 min 10000b max 30000b probability 0.610347 
+   patched  ok   rc=0 |  | qdisc sfq 8598: root refcnt 2 limit 127p quantum 64Kb depth 127 flows 128 divisor 1024 ewma 4 min 10000b max 30000b probability 1 
+   sanitizer reports: stock 1, patched 0
+20 sfq: ordinary probability
+   cmd      qdisc: sfq redflowlimit 100000 min 10000 max 30000 avpkt 1000 burst 20 probability 0.02
+   stock    ok   rc=0 |  | qdisc sfq 859b: root refcnt 2 limit 127p quantum 64Kb depth 127 flows 128 divisor 1024 ewma 4 min 10000b max 30000b probability 0.02 
+   patched  ok   rc=0 |  | qdisc sfq 859c: root refcnt 2 limit 127p quantum 64Kb depth 127 flows 128 divisor 1024 ewma 4 min 10000b max 30000b probability 0.02 
+   sanitizer reports: stock 0, patched 0
+21 choke: probability 1
+   cmd      qdisc: choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability 1
+   stock    ok   rc=0 |  | qdisc choke 859f: root refcnt 2 limit 1000p min 100p max 300p ewma 7 probability 0.000762893 Scell_log 17 
+   patched  ok   rc=0 |  | qdisc choke 85a0: root refcnt 2 limit 1000p min 100p max 300p ewma 7 probability 1 Scell_log 17 
+   sanitizer reports: stock 1, patched 0
+22 choke: ordinary probability
+   cmd      qdisc: choke limit 1000 bandwidth 10mbit min 100 max 300 avpkt 1000 burst 200 probability 0.02
+   stock    ok   rc=0 |  | qdisc choke 85a3: root refcnt 2 limit 1000p min 100p max 300p ewma 7 probability 0.02 Scell_log 17 
+   patched  ok   rc=0 |  | qdisc choke 85a4: root refcnt 2 limit 1000p min 100p max 300p ewma 7 probability 0.02 Scell_log 17 
+   sanitizer reports: stock 0, patched 0
+23 gred: probability 1
+   cmd      gred: gred limit 100k min 10k max 30k avpkt 1000 burst 20 vq 1 probability 1
+   stock    ok   rc=0 |  | vq 1 prio 8 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.624995 Scell_log 14 
+   patched  ok   rc=0 |  | vq 1 prio 8 limit 100Kb min 10Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   sanitizer reports: stock 1, patched 0
+24 gred: ordinary probability
+   cmd      gred: gred limit 100k min 10k max 30k avpkt 1000 burst 20 vq 1 probability 0.02
+   stock    ok   rc=0 |  | vq 1 prio 8 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.02 Scell_log 14 
+   patched  ok   rc=0 |  | vq 1 prio 8 limit 100Kb min 10Kb max 30Kb ewma 4 probability 0.02 Scell_log 14 
+   sanitizer reports: stock 0, patched 0
+25 red: negative, min != max, already refused
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability -0.25
+   stock    ok   rc=1 | RED: failed to calculate probability.
+   patched  ok   rc=1 | RED: failed to calculate probability.
+   sanitizer reports: stock 0, patched 0
+26 red: nan, min != max, already refused
+   cmd      qdisc: red limit 100k min 10k max 30k avpkt 1000 burst 20 probability nan
+   stock    ok   rc=1 | RED: failed to calculate probability.
+   patched  ok   rc=1 | RED: failed to calculate probability.
+   sanitizer reports: stock 0, patched 0
+27 red: min == max, ordinary probability is unchanged
+   cmd      qdisc: red limit 100k min 30k max 30k avpkt 1000 burst 40 probability 0.5
+   stock    ok   rc=0 |  | qdisc red 85af: root refcnt 2 limit 100Kb min 30Kb max 30Kb ewma 4 probability 0.5 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 85b0: root refcnt 2 limit 100Kb min 30Kb max 30Kb ewma 4 probability 0.5 Scell_log 14 
+   sanitizer reports: stock 0, patched 0
+28 red: min == max, zero is unchanged
+   cmd      qdisc: red limit 100k min 30k max 30k avpkt 1000 burst 40 probability 0
+   stock    ok   rc=0 |  | qdisc red 85b3: root refcnt 2 limit 100Kb min 30Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   patched  ok   rc=0 |  | qdisc red 85b4: root refcnt 2 limit 100Kb min 30Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   sanitizer reports: stock 0, patched 0
+29 red: commit message command, min == max, negative
+   cmd      qdisc: red limit 100k min 30k max 30k avpkt 1000 burst 40 probability -0.25
+   stock    ok   rc=0 |  | qdisc red 85b7: root refcnt 2 limit 100Kb min 30Kb max 30Kb ewma 4 probability 0.75 Scell_log 14 
+   patched  ok   rc=1 | RED: failed to calculate probability.
+   sanitizer reports: stock 1, patched 0
+30 red: min == max, nan
+   cmd      qdisc: red limit 100k min 30k max 30k avpkt 1000 burst 40 probability nan
+   stock    ok   rc=0 |  | qdisc red 85b9: root refcnt 2 limit 100Kb min 30Kb max 30Kb ewma 4 probability 1 Scell_log 14 
+   patched  ok   rc=1 | RED: failed to calculate probability.
+   sanitizer reports: stock 1, patched 0
+31 gred: min == max, negative
+   cmd      gred: gred limit 100k min 30k max 30k avpkt 1000 burst 40 vq 1 probability -0.25
+   stock    ok   rc=0 |  | vq 1 prio 8 limit 100Kb min 30Kb max 30Kb ewma 4 probability 0.75 Scell_log 14 
+   patched  ok   rc=1 | GRED: failed to calculate probability.
+   sanitizer reports: stock 1, patched 0
+32 hfsc: commit message command, rate 0
+   cmd      hfsc: rt rate 0
+   stock    ok   rc=136 | 
+   patched  ok   rc=1 | HFSC: Service Curve has two zero slopes
+   sanitizer reports: stock 1, patched 0
+33 hfsc: commit message command, umax 0 dmax 10ms rate 0
+   cmd      hfsc: rt umax 0 dmax 10ms rate 0
+   stock    ok   rc=136 | 
+   patched  ok   rc=1 | HFSC: Service Curve has two zero slopes
+   sanitizer reports: stock 1, patched 0
+34 hfsc: rate 1bit rounds to 0
+   cmd      hfsc: sc rate 1bit
+   stock    ok   rc=136 | 
+   patched  ok   rc=1 | HFSC: Service Curve has two zero slopes
+   sanitizer reports: stock 1, patched 0
+35 hfsc: concave with rate 0 is unchanged
+   cmd      hfsc: sc umax 1500b dmax 10ms rate 0bit
+   stock    ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 1200Kbit d 10ms m2 0bit 
+   patched  ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 1200Kbit d 10ms m2 0bit 
+   sanitizer reports: stock 0, patched 0
+36 hfsc: umax 4096 B, product fits 32 bits, unchanged
+   cmd      hfsc: sc umax 4kb dmax 100ms rate 1mbit
+   stock    ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 0bit d 67.2ms m2 1Mbit 
+   patched  ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 0bit d 67.2ms m2 1Mbit 
+   sanitizer reports: stock 0, patched 0
+37 hfsc: umax 10240 B, product wraps
+   cmd      hfsc: sc umax 10kb dmax 100ms rate 1mbit
+   stock    ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 0bit d 86.8ms m2 1Mbit 
+   patched  ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 0bit d 18.1ms m2 1Mbit 
+   sanitizer reports: stock 0, patched 0
+38 hfsc: commit message command
+   cmd      hfsc: rt umax 5000 dmax 100ms rate 100mbit
+   stock    ok   rc=0 |  | class hfsc 1:5 parent 1: rt m1 0bit d 99.9ms m2 100Mbit 
+   patched  ok   rc=0 |  | class hfsc 1:5 parent 1: rt m1 0bit d 99.6ms m2 100Mbit 
+   sanitizer reports: stock 0, patched 0
+39 hfsc: plain rate curve is unchanged
+   cmd      hfsc: sc rate 1mbit
+   stock    ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 0bit d 0us m2 1Mbit 
+   patched  ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 0bit d 0us m2 1Mbit 
+   sanitizer reports: stock 0, patched 0
+40 hfsc: ordinary concave curve is unchanged
+   cmd      hfsc: sc umax 1500b dmax 10ms rate 1mbit
+   stock    ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 1200Kbit d 10ms m2 1Mbit 
+   patched  ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 1200Kbit d 10ms m2 1Mbit 
+   sanitizer reports: stock 0, patched 0
+41 hfsc: m1 4.294e9 B/s, just fits
+   cmd      hfsc: sc umax 4294b dmax 1us rate 1mbit
+   stock    ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 34352Mbit d 1us m2 1Mbit 
+   patched  ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 34352Mbit d 1us m2 1Mbit 
+   sanitizer reports: stock 0, patched 0
+42 hfsc: m1 4.295e9 B/s, just too large
+   cmd      hfsc: sc umax 4295b dmax 1us rate 1mbit
+   stock    ok   rc=0 |  | class hfsc 1:5 parent 1: sc m1 261632bit d 1us m2 1Mbit 
+   patched  ok   rc=1 | HFSC: umax/dmax is too large.
+   sanitizer reports: stock 1, patched 0
+43 hfsc: commit message command, 1e11 B/s
+   cmd      hfsc: rt umax 100000 dmax 1us rate 1mbit
+   stock    ok   rc=0 |  | class hfsc 1:5 parent 1: rt m1 9726Mbit d 1us m2 1Mbit 
+   patched  ok   rc=1 | HFSC: umax/dmax is too large.
+   sanitizer reports: stock 1, patched 0
+rows 43, failed 0

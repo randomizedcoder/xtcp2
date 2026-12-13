@@ -1,0 +1,102 @@
+From 745fb261b70d93831a3b3bcb1b9b3f1e814f652a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:32:20 -0800
+Subject: [PATCH iproute2] tc: ets: walk the quanta and priomap lists by
+ attribute
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+ets_print_opt_quanta() and ets_print_opt_priomap() run parse_rtattr()
+over the rest of the list from each offset and print the first band it
+finds, but advance by the length of the attribute at the offset (plus
+a fixed 3 bytes of padding for the priomap). An attribute of another
+type between two bands prints the next band twice, and a priomap band
+that is not one byte long puts the next offset inside an attribute.
+
+The kernel sends only canonical bands today; this was seen with
+crafted dump replies. Walk the lists with RTA_OK() and RTA_NEXT() and
+print each band attribute once.
+
+Fixes: d2773f126154 ("tc: Add support for ETS Qdisc")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_ets.c | 50 ++++++++++++--------------------------------------
+ 1 file changed, 12 insertions(+), 38 deletions(-)
+
+diff --git a/tc/q_ets.c b/tc/q_ets.c
+index dea5f044..3cfeaf0e 100644
+--- a/tc/q_ets.c
++++ b/tc/q_ets.c
+@@ -220,27 +220,14 @@ static int ets_parse_copt(const struct qdisc_util *qu, int argc, char **argv,
+ 
+ static int ets_print_opt_quanta(struct rtattr *opt)
+ {
+-	int len = RTA_PAYLOAD(opt);
+-	unsigned int offset;
++	int rem = RTA_PAYLOAD(opt);
++	struct rtattr *attr;
+ 
+ 	open_json_array(PRINT_ANY, "quanta");
+-	for (offset = 0; offset < len; ) {
+-		struct rtattr *tb[TCA_ETS_MAX + 1] = {NULL};
+-		struct rtattr *attr;
+-		__u32 quantum;
+-
+-		attr = RTA_DATA(opt) + offset;
+-		parse_rtattr(tb, TCA_ETS_MAX, attr, len - offset);
+-		offset += RTA_LENGTH(RTA_PAYLOAD(attr));
+-
+-		if (!tb[TCA_ETS_QUANTA_BAND]) {
+-			fprintf(stderr, "No ETS band quantum\n");
+-			return -1;
+-		}
+-
+-		quantum = rta_getattr_u32(tb[TCA_ETS_QUANTA_BAND]);
+-		print_uint(PRINT_ANY, NULL, " %u", quantum);
+-
++	for (attr = RTA_DATA(opt); RTA_OK(attr, rem); attr = RTA_NEXT(attr, rem)) {
++		if (attr->rta_type != TCA_ETS_QUANTA_BAND)
++			continue;
++		print_uint(PRINT_ANY, NULL, " %u", rta_getattr_u32(attr));
+ 	}
+ 	close_json_array(PRINT_ANY, " ");
+ 
+@@ -249,27 +236,14 @@ static int ets_print_opt_quanta(struct rtattr *opt)
+ 
+ static int ets_print_opt_priomap(struct rtattr *opt)
+ {
+-	int len = RTA_PAYLOAD(opt);
+-	unsigned int offset;
++	int rem = RTA_PAYLOAD(opt);
++	struct rtattr *attr;
+ 
+ 	open_json_array(PRINT_ANY, "priomap");
+-	for (offset = 0; offset < len; ) {
+-		struct rtattr *tb[TCA_ETS_MAX + 1] = {NULL};
+-		struct rtattr *attr;
+-		__u8 band;
+-
+-		attr = RTA_DATA(opt) + offset;
+-		parse_rtattr(tb, TCA_ETS_MAX, attr, len - offset);
+-		offset += RTA_LENGTH(RTA_PAYLOAD(attr)) + 3 /* padding */;
+-
+-		if (!tb[TCA_ETS_PRIOMAP_BAND]) {
+-			fprintf(stderr, "No ETS priomap band\n");
+-			return -1;
+-		}
+-
+-		band = rta_getattr_u8(tb[TCA_ETS_PRIOMAP_BAND]);
+-		print_uint(PRINT_ANY, NULL, " %u", band);
+-
++	for (attr = RTA_DATA(opt); RTA_OK(attr, rem); attr = RTA_NEXT(attr, rem)) {
++		if (attr->rta_type != TCA_ETS_PRIOMAP_BAND)
++			continue;
++		print_uint(PRINT_ANY, NULL, " %u", rta_getattr_u8(attr));
+ 	}
+ 	close_json_array(PRINT_ANY, " ");
+ 
+-- 
+2.56.0
+

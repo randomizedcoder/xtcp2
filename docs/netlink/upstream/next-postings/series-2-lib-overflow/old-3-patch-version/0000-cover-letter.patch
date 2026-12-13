@@ -1,0 +1,28 @@
+From 520fe1f8f8a88cbb955c920da3d95df5291d3a37 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:49:20 -0800
+Subject: [PATCH iproute2 0/3] lib: reject rates, sizes and times that
+ overflow or are NaN
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+get_rate64(), get_time(), get_time64() and get_time_rtt() convert a
+parsed double to an integer with no range check, and the first three
+also accept NaN. get_size64() has a check, but after the conversion.
+Test before converting in each. Patches 1 and 3 have a command that
+shows the problem on current main.
+
+Dave Seddon (3):
+  lib: get_rate64: reject overflow and NaN
+  lib: get_size64: test for overflow before converting
+  lib: reject a time that does not fit the result type
+
+ lib/utils.c      | 9 +++++++++
+ lib/utils_math.c | 9 +++++----
+ 2 files changed, 14 insertions(+), 4 deletions(-)
+
+-- 
+2.56.0
+

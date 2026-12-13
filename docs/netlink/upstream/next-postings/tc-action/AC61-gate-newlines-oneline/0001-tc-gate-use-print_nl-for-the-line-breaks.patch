@@ -1,0 +1,71 @@
+From b42d53d5f6a56098d101bd4bf5696f01d9d5ace6 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:37:33 -0800
+Subject: [PATCH iproute2] tc: gate: use print_nl() for the line breaks
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo clsact
+  tc filter add dev lo ingress matchall action gate clockid CLOCK_TAI \
+      sched-entry open 200000000ns
+  tc -o actions ls action gate
+
+prints the action on four lines: print_gate() writes the breaks after
+the order line, after the flags, before the index and at the end as
+literal newlines, which -o does not replace. The schedule's breaks
+already use _SL_.
+
+Use print_nl() for them. Output without -o is unchanged.
+
+Fixes: 07d5ee70b5b3 ("iproute2-next:tc:action: add a gate control action")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_gate.c | 9 +++++----
+ 1 file changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/tc/m_gate.c b/tc/m_gate.c
+index d71dd609..abaa8cf1 100644
+--- a/tc/m_gate.c
++++ b/tc/m_gate.c
+@@ -462,7 +462,7 @@ static int print_gate(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 		return -1;
+ 	}
+ 
+-	print_string(PRINT_FP, NULL, "%s", "\n");
++	print_nl();
+ 
+ 	parm = RTA_DATA(tb[TCA_GATE_PARMS]);
+ 
+@@ -488,7 +488,7 @@ static int print_gate(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 		print_0xhex(PRINT_ANY, "flags", "\tflags %#x", flags);
+ 	}
+ 
+-	print_string(PRINT_FP, NULL, "%s", "\n");
++	print_nl();
+ 
+ 	if (tb[TCA_GATE_BASE_TIME])
+ 		base_time = rta_getattr_s64(tb[TCA_GATE_BASE_TIME]);
+@@ -519,7 +519,8 @@ static int print_gate(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	print_action_control("\t", parm->action, "");
+ 
+-	print_uint(PRINT_ANY, "index", "\n\t index %u", parm->index);
++	print_nl();
++	print_uint(PRINT_ANY, "index", "\t index %u", parm->index);
+ 	print_int(PRINT_ANY, "ref", " ref %d", parm->refcnt);
+ 	print_int(PRINT_ANY, "bind", " bind %d", parm->bindcnt);
+ 
+@@ -531,7 +532,7 @@ static int print_gate(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 		}
+ 	}
+ 
+-	print_string(PRINT_FP, NULL, "%s", "\n");
++	print_nl();
+ 
+ 	return 0;
+ }
+-- 
+2.56.0
+

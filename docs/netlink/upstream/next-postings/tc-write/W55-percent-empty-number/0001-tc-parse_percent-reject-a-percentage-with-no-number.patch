@@ -1,0 +1,36 @@
+From c5cc8613aadcb3db9128cdb9ca6c3f521444e56a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:24:43 -0800
+Subject: [PATCH] tc: parse_percent: reject a percentage with no number
+
+Return an error when strtod() consumes nothing. parse_percent() accepts
+"%" and "" as 0%:
+
+  # tc qdisc add dev lo root dualpi2 classic_protection %   (installs 0%)
+  # tc qdisc add dev lo root netem loss gemodel %           (installs p 0%)
+
+With the patch both are refused (Illegal "classic_protection",
+Illegal "loss gemodel p"). "0", "0%", "10" and "100%" are accepted as
+before.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_util.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/tc/tc_util.c b/tc/tc_util.c
+index 45d76e75..9e9273f0 100644
+--- a/tc/tc_util.c
++++ b/tc/tc_util.c
+@@ -175,6 +175,8 @@ int parse_percent(double *val, const char *str)
+ 	char *p;
+ 
+ 	*val = strtod(str, &p) / 100.;
++	if (p == str)
++		return -1;
+ 	if (*val > 1.0 || *val < 0.0)
+ 		return 1;
+ 	if (*p && strcmp(p, "%"))
+-- 
+2.56.0
+

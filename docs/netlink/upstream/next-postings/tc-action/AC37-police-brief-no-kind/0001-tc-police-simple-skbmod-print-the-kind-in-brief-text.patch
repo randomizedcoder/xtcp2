@@ -1,0 +1,84 @@
+From b429dc687ffb5452ee30ee6b2632f5e76ab17e20 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:49:19 -0800
+Subject: [PATCH iproute2] tc: police, simple, skbmod: print the kind in brief
+ text output
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  # tc qdisc add dev lo clsact
+  # tc filter add dev lo ingress matchall \
+        action police rate 1mbit burst 10k index 9
+  # tc -br actions ls action police
+  total acts 1
+
+          action order 0:          index 9
+
+A terse dump carries no options. print_police() prints its kind only
+in JSON before returning, and print_simple() and print_skbmod() return
+before printing anything, where the other actions print their kind in
+text too ("action order 0: mirred"). Print the kind there in all
+three.
+
+Fixes: ea130da81ee1 ("tc: implement support for action terse dump")
+Fixes: 0d5cf51e0d6c ("police: Add support for json output")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_police.c | 4 +++-
+ tc/m_simple.c | 4 +++-
+ tc/m_skbmod.c | 4 +++-
+ 3 files changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/tc/m_police.c b/tc/m_police.c
+index f5c538c9..62f97947 100644
+--- a/tc/m_police.c
++++ b/tc/m_police.c
+@@ -275,8 +275,10 @@ static int print_police(const struct action_util *a, FILE *funused, struct rtatt
+ 	__u64 pps64, ppsburst64;
+ 
+ 	print_string(PRINT_JSON, "kind", "%s", "police");
+-	if (arg == NULL)
++	if (arg == NULL) {
++		print_string(PRINT_FP, NULL, "%s ", "police");
+ 		return 0;
++	}
+ 
+ 	parse_rtattr_nested(tb, TCA_POLICE_MAX, arg);
+ 
+diff --git a/tc/m_simple.c b/tc/m_simple.c
+index a3afc12e..9cfc85d0 100644
+--- a/tc/m_simple.c
++++ b/tc/m_simple.c
+@@ -161,8 +161,10 @@ static int print_simple(const struct action_util *au, FILE *f, struct rtattr *ar
+ 	struct rtattr *tb[TCA_DEF_MAX + 1];
+ 	char *simpdata;
+ 
+-	if (arg == NULL)
++	if (arg == NULL) {
++		print_string(PRINT_FP, NULL, "%s ", "simple");
+ 		return 0;
++	}
+ 
+ 	parse_rtattr_nested(tb, TCA_DEF_MAX, arg);
+ 
+diff --git a/tc/m_skbmod.c b/tc/m_skbmod.c
+index a13581be..1d280ff0 100644
+--- a/tc/m_skbmod.c
++++ b/tc/m_skbmod.c
+@@ -165,8 +165,10 @@ static int print_skbmod(const struct action_util *au, FILE *f, struct rtattr *ar
+ 	SPRINT_BUF(b1);
+ 	SPRINT_BUF(b2);
+ 
+-	if (arg == NULL)
++	if (arg == NULL) {
++		print_string(PRINT_FP, NULL, "%s ", "skbmod");
+ 		return 0;
++	}
+ 
+ 	parse_rtattr_nested(tb, TCA_SKBMOD_MAX, arg);
+ 
+-- 
+2.56.0
+

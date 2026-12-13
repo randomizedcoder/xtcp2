@@ -1,0 +1,31 @@
+Sent by the user from Gmail, 2026-11-24 19:07 PST (2026-11-25 03:07 UTC).
+To: Stephen Hemminger. Cc: netdev, David Ahern. Threaded on posting 3,
+following the user's earlier reply about the cast. No quoted text, no signature.
+
+G'day Stephen,
+
+A bit more context on "quite a few more", so it doesn't come as a
+surprise.
+
+I've been porting parts of ip and tc to Go. To check the port, I run
+iproute2 commands in a namespace and capture the netlink traffic with
+nlmon, so I now have a fairly large set of pcaps covering many
+iproute2/kernel interactions. Comparing the port against those
+captures, request by request and output line by output line, is what
+shakes out the small differences, and some of them turn out to be nits
+in iproute2 rather than in my port.
+
+Roughly, I have a few dozen more like the ones already posted. Most are
+small parsing and printing issues, each a line or two to fix, with a
+few crashes on unusual input among them. Nothing I'd call urgent.
+
+How would you like to receive them? I can keep sending single small
+patches a few at a time, or group them into short series per area (tc,
+xfrm, tipc, ...), whichever is easier for you to review. I'm also happy
+to go at whatever pace suits.
+
+If the captures would be useful to anyone else, for testing or
+otherwise, I'm glad to share them.
+
+Thanks,
+Dave

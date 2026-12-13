@@ -1,0 +1,31 @@
+From 5b4536b4b81e55b07cfbd735dac85a008bd48616 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 19:53:05 -0800
+Subject: [PATCH iproute2-next 0/2] ip: vti: keep the tunnel's device on change
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+"ip link change ... type vti" reads the tunnel's bound device as a u8,
+so on a device with an ifindex above 255 a change of any option moves
+the tunnel to another device, or unbinds it. Patch 1 reads the u32.
+
+Patch 2 is a testsuite test. It is separate so that it can be left out:
+patch 1 does not depend on it.
+
+Tested on x86-64, vti and vti6. Of the 22 rows in the test, 8 fail
+before and none after.
+
+Dave Seddon (2):
+  ip: vti: keep the tunnel's device on change
+  testsuite: add an ip link change type vti test
+
+ ip/link_vti.c                             |  2 +-
+ ip/link_vti6.c                            |  2 +-
+ testsuite/tests/ip/link/change_type_vti.t | 80 +++++++++++++++++++++++
+ 3 files changed, 82 insertions(+), 2 deletions(-)
+ create mode 100755 testsuite/tests/ip/link/change_type_vti.t
+
+-- 
+2.56.0
+

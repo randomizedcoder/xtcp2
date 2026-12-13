@@ -1,0 +1,48 @@
+From b54235cedb379d95df5a74ceb1a188e238c1779e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 8 Dec 2026 19:27:14 -0800
+Subject: [PATCH iproute2 3/3] ip xfrm: bound the security context by the
+ attribute's length
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+The security context printer prints ctx_len bytes after checking the
+payload only against the struct header, and the truncated branch prints
+the marker but reads on, so a crafted XFRMA_SEC_CTX with a large ctx_len
+prints memory past the attribute. A stock kernel sends a context that
+matches the payload.
+
+Check ctx_len against the payload, and stop in the truncated branch
+instead of printing on.
+
+Fixes: 605005538700 ("ip: xfrm: limit the length of the security context name when printing")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/ipxfrm.c | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/ip/ipxfrm.c b/ip/ipxfrm.c
+index 193e3856..cce1bab7 100644
+--- a/ip/ipxfrm.c
++++ b/ip/ipxfrm.c
+@@ -981,10 +981,14 @@ static void xfrm_sec_ctx_print(FILE *fp, struct rtattr *attr)
+ 
+ 	fprintf(fp, "\tsecurity context ");
+ 
+-	if (RTA_PAYLOAD(attr) < sizeof(*sctx))
++	sctx = RTA_DATA(attr);
++	if (RTA_PAYLOAD(attr) < sizeof(*sctx) ||
++	    sctx->ctx_len > RTA_PAYLOAD(attr) - sizeof(*sctx)) {
+ 		fprintf(fp, "(ERROR truncated)");
++		fprintf(fp, "%s", _SL_);
++		return;
++	}
+ 
+-	sctx = RTA_DATA(attr);
+ 	fprintf(fp, "%.*s %s", sctx->ctx_len, (char *)(sctx + 1), _SL_);
+ }
+ 
+-- 
+2.56.0
+

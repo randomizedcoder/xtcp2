@@ -1,0 +1,62 @@
+From 12bf409c299368a403a1019b156502ea55914768 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 16:19:38 -0800
+Subject: [PATCH iproute2-next 3/4] ip l2tp: refuse a session_id with del
+ tunnel
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+do_del() deletes a session whenever a session_id is given, also after
+"del tunnel":
+
+  # ip l2tp del tunnel tunnel_id 1 session_id 2
+
+deletes session 2, keeps the tunnel and exits 0. Choose by the "tunnel"
+or "session" word, and refuse a session_id with "del tunnel".
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+This changes a command that works today: a script that deletes a
+session with "del tunnel ... session_id N" now gets an error and has to
+say "del session". I chose to refuse it and not to delete the tunnel,
+so that an old script cannot remove more than it did before. If that is
+not wanted, patches 1 and 2 do not depend on this one.
+
+"del tunnel session ..." with both words still deletes the session,
+and "session_id 0" is still the same as no session_id.
+
+With the test in patch 4, the 3 rows for this fail before and pass
+after.
+
+ ip/ipl2tp.c | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/ip/ipl2tp.c b/ip/ipl2tp.c
+index 9f5222c9..8ec7882d 100644
+--- a/ip/ipl2tp.c
++++ b/ip/ipl2tp.c
+@@ -802,12 +802,16 @@ static int do_del(int argc, char **argv)
+ 	if ((p.session) && (p.session_id == 0))
+ 		missarg("session_id");
+ 
+-	if (p.session_id)
++	if (p.session)
+ 		return delete_session(&p);
+-	else
+-		return delete_tunnel(&p);
+ 
+-	return -1;
++	if (p.session_id) {
++		fprintf(stderr,
++			"Error: \"del tunnel\" does not take a session_id\n");
++		return -1;
++	}
++
++	return delete_tunnel(&p);
+ }
+ 
+ static int do_show(int argc, char **argv)
+-- 
+2.56.0
+

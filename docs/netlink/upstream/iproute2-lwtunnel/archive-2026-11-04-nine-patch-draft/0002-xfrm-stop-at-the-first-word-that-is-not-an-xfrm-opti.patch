@@ -1,0 +1,38 @@
+From f40d61e2ebfd0c95a1c87c21dea28eabc2a40342 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2 2/9] xfrm: stop at the first word that is not an xfrm
+ option
+
+parse_encap_xfrm()'s loop has no else break, so it skips every word
+after encap xfrm to the end of the command. The route options that come
+after it are dropped without an error:
+
+  ip route add 198.51.100.0/24 dev lo encap xfrm if_id 1 table 100 metric 7
+
+exits 0 and adds the route to table main with no metric, and
+
+  ip route add 198.51.100.0/24 encap xfrm if_id 1 dev lo
+
+sends no RTA_OIF. Break out at the first word it doesn't know, as the
+other encap parsers do and as the comment after the loop expects.
+---
+ ip/iproute_lwtunnel.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index 13c8e9d3..70649b17 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -2274,6 +2274,8 @@ static int parse_encap_xfrm(struct rtattr *rta, size_t len,
+ 			ret = rta_addattr32(rta, len, LWT_XFRM_LINK, link);
+ 		} else if (!strcmp(*argv, "help")) {
+ 			lwt_xfrm_usage();
++		} else {
++			break;
+ 		}
+ 		if (ret)
+ 			break;
+-- 
+2.56.0
+

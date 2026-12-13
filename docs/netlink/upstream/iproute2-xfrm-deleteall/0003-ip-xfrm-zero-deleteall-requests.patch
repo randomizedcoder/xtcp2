@@ -1,0 +1,49 @@
+From 208a45fc2ca122e534bc0709606e3de864fcf4f7 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 9 Nov 2026 10:35:12 -0800
+Subject: [PATCH iproute2 3/3] ip xfrm: zero deleteall requests
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+The deleteall paths build delete requests in an uninitialized stack
+buffer and never clear the fixed header and body, so struct padding is
+sent as stack contents. valgrind reports uninitialized bytes in
+sendto() for both policy and state deleteall.
+
+Zero each request before filling it in.
+
+Assisted-by: Claude:claude-fable-5-1
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/xfrm_policy.c | 1 +
+ ip/xfrm_state.c  | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/ip/xfrm_policy.c b/ip/xfrm_policy.c
+index c0eaf9d5..4a99b613 100644
+--- a/ip/xfrm_policy.c
++++ b/ip/xfrm_policy.c
+@@ -775,6 +775,7 @@ static int xfrm_policy_keep(struct nlmsghdr *n, void *arg)
+ 		return 0;
+ 
+ 	new_n = (struct nlmsghdr *)(xb->buf + xb->offset);
++	memset(new_n, 0, NLMSG_LENGTH(sizeof(*xpid)));
+ 	new_n->nlmsg_len = NLMSG_LENGTH(sizeof(*xpid));
+ 	new_n->nlmsg_flags = NLM_F_REQUEST;
+ 	new_n->nlmsg_type = XFRM_MSG_DELPOLICY;
+diff --git a/ip/xfrm_state.c b/ip/xfrm_state.c
+index 6c2b0b2b..c978f82a 100644
+--- a/ip/xfrm_state.c
++++ b/ip/xfrm_state.c
+@@ -1189,6 +1189,7 @@ static int xfrm_state_keep(struct nlmsghdr *n, void *arg)
+ 		return 0;
+ 
+ 	new_n = (struct nlmsghdr *)(xb->buf + xb->offset);
++	memset(new_n, 0, NLMSG_LENGTH(sizeof(*xsid)));
+ 	new_n->nlmsg_len = NLMSG_LENGTH(sizeof(*xsid));
+ 	new_n->nlmsg_flags = NLM_F_REQUEST;
+ 	new_n->nlmsg_type = XFRM_MSG_DELSA;
+-- 
+2.56.0
+

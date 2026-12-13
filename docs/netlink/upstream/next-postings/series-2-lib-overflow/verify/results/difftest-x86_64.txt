@@ -1,0 +1,7 @@
+29094 rows; patched differs from the model on 0
+stock differs from the model on 5992:
+   1287  stock accepts a value that does not fit (RATE64)
+    800  stock accepts a value that does not fit (RTT)
+   1330  stock accepts a value that does not fit (TIME)
+    940  stock accepts a value that does not fit (TIME64)
+   1635  stock writes the result on failure (SIZE)

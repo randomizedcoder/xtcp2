@@ -1,0 +1,3 @@
+cppcheck: stock 6 findings, patched 6 (line numbers removed before comparing)
+only on stock (fixed by the series):
+only on patched (new with the series):

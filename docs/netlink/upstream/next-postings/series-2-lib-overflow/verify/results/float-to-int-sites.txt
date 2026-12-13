@@ -1,0 +1,55 @@
+ip/iplink_can.c:163: bt.sample_point = (__u32)(sp * 1000);
+ip/iplink_can.c:194: fd_dbt.sample_point = (__u32)(sp * 1000);
+ip/iplink_can.c:240: xl_dbt.sample_point = (__u32)(sp * 1000);
+lib/utils.c:314: *val = t;
+lib/utils.c:1731: *time = t;
+lib/utils.c:1793: *time = nsec;
+lib/utils_math.c:69: *rate = bps;
+lib/utils_math.c:103: *rate = bps;
+lib/utils_math.c:142: *size = sz;
+misc/ifstat.c:380: (unsigned int)rates[i]);
+misc/ifstat.c:409: snprintf(temp, sizeof(temp), "%uM", (unsigned int)(rates[i]/mega));
+misc/ifstat.c:412: snprintf(temp, sizeof(temp), "%uK", (unsigned int)(rates[i]/kilo));
+misc/ifstat.c:415: fprintf(fp, "%-6u ", (unsigned int)rates[i]);
+misc/rtacct.c:132: sprintf(temp, "%uM", (unsigned int)rint(rate/(1024*1024)));
+misc/rtacct.c:135: sprintf(temp, "%uK", (unsigned int)rint(rate/1024));
+misc/rtacct.c:138: fprintf(fp, " %-10u", (unsigned int)rate);
+netem/maketable.c:110: index = (int)rint((input+DISTTABLEDOMAIN)*DISTTABLEGRANULARITY);
+netem/maketable.c:149: inverseindex = (int)rint(fvalue*inversesize);
+netem/maketable.c:150: inversevalue = (int)rint(findex*TABLEFACTOR);
+netem/normal.c:33: i = rint(TABLESIZE * normal(x, 0.0, 1.0));
+netem/normal.c:40: int value = (int) rint(table[i]*TABLEFACTOR);
+netem/pareto.c:34: printf(" %d", (int)rint(dvalue));
+netem/paretonormal.c:46: return (int)rint(dvalue);
+netem/paretonormal.c:57: i = rint(TABLESIZE*normal(x, 0.0, 1.0));
+netem/paretonormal.c:67: normvalue = (int) rint(table[i]*TABLEFACTOR);
+tc/q_choke.c:159: max_P = probability * pow(2, 32);
+tc/q_dualpi2.c:135: *field = (uint32_t)(field_f * ALPHA_BETA_SCALE);
+tc/q_dualpi2.c:147: *val = rint(per * 100);
+tc/q_dualpi2.c:307: tupdate = (double)rtt_typ < (double)rtt_max / 3.0f ?
+tc/q_dualpi2.c:333: alpha = alpha_f * ALPHA_BETA_SCALE;
+tc/q_dualpi2.c:334: beta = beta_f * ALPHA_BETA_SCALE;
+tc/q_gred.c:267: max_P = probability * pow(2, 32);
+tc/q_hfsc.c:387: sc->m1 = ceil(1.0 * umax * TIME_UNITS_PER_SEC / dmax); /* in bps */
+tc/q_hfsc.c:396: sc->d  = tc_core_time2ktime(ceil(dmax - umax * TIME_UNITS_PER_SEC / rate));
+tc/q_htb.c:321: print_size(PRINT_ANY, "burst", "burst %s/", buffer);
+tc/q_htb.c:324: print_size(PRINT_ANY, "cburst", "cburst %s/", cbuffer);
+tc/q_htb.c:329: print_size(PRINT_ANY, "burst", "burst %s ", buffer);
+tc/q_htb.c:330: print_size(PRINT_ANY, "cburst", "cburst %s", cbuffer);
+tc/q_netem.c:95: *percent = rint(per * UINT32_MAX);
+tc/q_red.c:174: max_P = probability * pow(2, 32);
+tc/q_sfb.c:39: *val = (__u32)(d * SFB_MAX_PROB + 0.5);
+tc/q_sfq.c:191: opt.max_P = probability * pow(2, 32);
+tc/q_tbf.c:211: opt.limit = lim;
+tc/q_tbf.c:287: sprintf(b1, "%s/%u",  sprint_size(buffer, b2),
+tc/q_tbf.c:292: print_size(PRINT_ANY, "burst", "burst %s ", buffer);
+tc/q_tbf.c:305: sprintf(b1, "%s/%u",  sprint_size(mtu, b2),
+tc/q_tbf.c:312: "minburst %s ", mtu);
+tc/q_tbf.c:330: print_u64(PRINT_JSON, "lat", NULL, latency);
+tc/q_tbf.c:332: sprint_time(latency, b1));
+tc/tc_core.c:39: return time * clock_factor;
+tc/tc_core.c:44: return ktime / clock_factor;
+tc/tc_core.c:52: return val > UINT_MAX ? UINT_MAX : val;
+tc/tc_core.c:57: return ((double)rate*tc_core_tick2time(ticks))/TIME_UNITS_PER_SEC;
+tc/tc_red.c:90: sbuf[i] = (i<<clog)*lW;
+TOTAL 54 files 258 failed 1 ['/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/8f828a6f-94b0-49d6-928e-74962bbb00a2/scratchpad/vp/tc/emp_ematch.lex.c']

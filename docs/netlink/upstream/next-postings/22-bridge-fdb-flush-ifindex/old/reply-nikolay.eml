@@ -1,0 +1,22 @@
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Subject: Re: [PATCH iproute2-next] bridge: fdb: do not truncate the brport ifindex on flush
+X-Intended-To: Nikolay Aleksandrov <razor@blackwall.org>
+X-Intended-Cc: netdev@vger.kernel.org, David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, bridge@lists.linux.dev
+In-Reply-To: <31c368b5-4f48-4a6f-9bc7-91ef78d5f444@blackwall.org>
+References: <20261209010023.629652-1-dave.seddon.ca@gmail.com> <31c368b5-4f48-4a6f-9bc7-91ef78d5f444@blackwall.org>
+
+On 09/12/2026 12:03, Nikolay Aleksandrov wrote:
+>> -	short vid = -1, brport_ifidx = -1;
+>> +	unsigned int brport_ifidx = 0;
+>> +	short vid = -1;
+>
+> you should keep the reverse xmas tree ordering
+
+Hi Nikolay,
+
+Thank you for taking the time to review this. You are right, sorry
+about that. I have moved both declarations so the order is kept, and
+will send v2 with only that change.
+
+Thanks,
+Dave

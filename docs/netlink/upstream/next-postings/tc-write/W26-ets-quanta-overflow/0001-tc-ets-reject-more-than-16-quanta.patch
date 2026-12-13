@@ -1,0 +1,41 @@
+From 68b853be47172602fd69259cc5fd1c806eaa349b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:27:57 -0800
+Subject: [PATCH] tc: ets: reject more than 16 quanta
+
+Check the count before storing a quantum. ets_parse_opt() writes each
+quantum to quanta[nquanta++] with no bound, so a 17th quantum is written
+past the end of the 16-element stack array:
+
+  tc qdisc add dev lo root ets quanta $(seq -s ' ' 17)
+
+Without the check this is a stack buffer overflow (ASan), and what is
+sent depends on the stack layout; the kernel replies "Invalid number of
+bands". With it, tc prints an error and exits. Sixteen quanta, the most
+the kernel accepts, are unchanged.
+
+Fixes: d2773f126154 ("tc: Add support for ETS Qdisc")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_ets.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/tc/q_ets.c b/tc/q_ets.c
+index dea5f044..041d2116 100644
+--- a/tc/q_ets.c
++++ b/tc/q_ets.c
+@@ -118,6 +118,11 @@ parse_quantum:
+ 			quantum = parse_quantum(*argv);
+ 			if (!quantum)
+ 				return -1;
++			if (nquanta >= TCQ_ETS_MAX_BANDS) {
++				fprintf(stderr, "\"quanta\" has more than %u elements\n",
++					TCQ_ETS_MAX_BANDS);
++				return -1;
++			}
+ 			quanta[nquanta++] = quantum;
+ 		} else if (priomap_mode) {
+ 			unsigned int band;
+-- 
+2.56.0
+

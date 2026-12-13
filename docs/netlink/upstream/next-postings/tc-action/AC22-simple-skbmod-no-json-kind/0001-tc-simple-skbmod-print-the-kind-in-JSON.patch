@@ -1,0 +1,54 @@
+From 13bc284d7edbcffb739a9d084dc6bf0419f4e42e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:38:27 -0800
+Subject: [PATCH iproute2] tc: simple, skbmod: print the kind in JSON
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  # tc qdisc add dev lo clsact
+  # tc filter add dev lo ingress matchall action simple sdata hello
+  # tc -j actions ls action simple
+  [{"total acts":1},{"actions":[{"order":0,"simple":"hello",
+  "index":1,"ref":1,"bind":1,"not_in_hw":true}]}]
+
+The other actions start their JSON object with "kind"; simple and
+skbmod have none, so a reader of a filter's action list cannot tell
+what they are. Add it to both.
+
+Fixes: 69d55c213da8 ("simple: support json output")
+Fixes: af0ddbfa51f9 ("skbmod: support json in print")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_simple.c | 1 +
+ tc/m_skbmod.c | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/tc/m_simple.c b/tc/m_simple.c
+index a3afc12e..7e87a6f3 100644
+--- a/tc/m_simple.c
++++ b/tc/m_simple.c
+@@ -161,6 +161,7 @@ static int print_simple(const struct action_util *au, FILE *f, struct rtattr *ar
+ 	struct rtattr *tb[TCA_DEF_MAX + 1];
+ 	char *simpdata;
+ 
++	print_string(PRINT_JSON, "kind", NULL, "simple");
+ 	if (arg == NULL)
+ 		return 0;
+ 
+diff --git a/tc/m_skbmod.c b/tc/m_skbmod.c
+index a13581be..e95183a8 100644
+--- a/tc/m_skbmod.c
++++ b/tc/m_skbmod.c
+@@ -165,6 +165,7 @@ static int print_skbmod(const struct action_util *au, FILE *f, struct rtattr *ar
+ 	SPRINT_BUF(b1);
+ 	SPRINT_BUF(b2);
+ 
++	print_string(PRINT_JSON, "kind", NULL, "skbmod");
+ 	if (arg == NULL)
+ 		return 0;
+ 
+-- 
+2.56.0
+

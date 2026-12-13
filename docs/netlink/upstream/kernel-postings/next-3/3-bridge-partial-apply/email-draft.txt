@@ -1,0 +1,18 @@
+DRAFT ONLY - not ready to send
+
+Subject: [PATCH net 0/N] bridge: validate port settings before changing flags
+To: netdev@vger.kernel.org
+Cc: [scripts/get_maintainer.pl output]
+
+br_setport() changes port flags before validating later attributes.  A
+request such as "hairpin on cost 70000" returns ERANGE but leaves
+hairpin enabled.
+
+Validate the attributes whose errors are knowable up front before
+changing the port, and add a regression test that reads every setting
+back after a refused request.  This series addresses br_setport(); the
+separate VLAN-range, VNI-range, FDB and master/self transaction paths
+are not changed here.
+
+Tested: [exact stock and patched tests]
+Base: [exact commit]

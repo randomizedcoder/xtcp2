@@ -1,0 +1,115 @@
+From ede8ac24df7bc90b8ebbe142919f6e9df5ddbc9b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:39:46 -0800
+Subject: [PATCH iproute2] tc: cake: honour -oneline in the statistics
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo root cake
+  tc -o -s qdisc show dev lo
+
+still prints the cake statistics over several lines: the memory,
+capacity, size and offset lines and the 3 and 4 tin table headers end
+in a literal "\n", while the rows of the tin table use _SL_.
+
+Use print_nl() and _SL_ for those line ends. Output without -o is
+unchanged.
+
+Fixes: 714444c0cb26 ("Add support for CAKE qdisc")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_cake.c | 35 ++++++++++++++++++++++++-----------
+ 1 file changed, 24 insertions(+), 11 deletions(-)
+
+diff --git a/tc/q_cake.c b/tc/q_cake.c
+index 250cc8b6..70f0964d 100644
+--- a/tc/q_cake.c
++++ b/tc/q_cake.c
+@@ -635,8 +635,9 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 		print_size(PRINT_FP, NULL, " memory used: %s",
+ 			   GET_STAT_U32(MEMORY_USED));
+ 
+-		print_size(PRINT_FP, NULL, " of %s\n",
++		print_size(PRINT_FP, NULL, " of %s",
+ 			   GET_STAT_U32(MEMORY_LIMIT));
++		print_nl();
+ 
+ 		print_uint(PRINT_JSON, "memory_used", NULL,
+ 			GET_STAT_U32(MEMORY_USED));
+@@ -644,10 +645,12 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 			GET_STAT_U32(MEMORY_LIMIT));
+ 	}
+ 
+-	if (st[TCA_CAKE_STATS_CAPACITY_ESTIMATE64])
++	if (st[TCA_CAKE_STATS_CAPACITY_ESTIMATE64]) {
+ 		tc_print_rate(PRINT_ANY, "capacity_estimate",
+-			      " capacity estimate: %s\n",
++			      " capacity estimate: %s",
+ 			      GET_STAT_U64(CAPACITY_ESTIMATE64));
++		print_nl();
++	}
+ 
+ 	if (st[TCA_CAKE_STATS_MIN_NETLEN] &&
+ 	    st[TCA_CAKE_STATS_MAX_NETLEN]) {
+@@ -655,7 +658,8 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 			   " min/max network layer size: %12u",
+ 			   GET_STAT_U32(MIN_NETLEN));
+ 		print_uint(PRINT_ANY, "max_network_size",
+-			   " /%8u\n", GET_STAT_U32(MAX_NETLEN));
++			   " /%8u", GET_STAT_U32(MAX_NETLEN));
++		print_nl();
+ 	}
+ 
+ 	if (st[TCA_CAKE_STATS_MIN_ADJLEN] &&
+@@ -664,18 +668,24 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 			   " min/max overhead-adjusted size: %8u",
+ 			   GET_STAT_U32(MIN_ADJLEN));
+ 		print_uint(PRINT_ANY, "max_adj_size",
+-			   " /%8u\n", GET_STAT_U32(MAX_ADJLEN));
++			   " /%8u", GET_STAT_U32(MAX_ADJLEN));
++		print_nl();
+ 	}
+ 
+-	if (st[TCA_CAKE_STATS_ACTIVE_QUEUES])
++	if (st[TCA_CAKE_STATS_ACTIVE_QUEUES]) {
+ 		print_uint(PRINT_ANY, "active_queues",
+-			   " active queues: %25u\n",
++			   " active queues: %25u",
+ 			   GET_STAT_U32(ACTIVE_QUEUES));
++		print_nl();
++	}
+ 
+-	if (st[TCA_CAKE_STATS_AVG_NETOFF])
++	if (st[TCA_CAKE_STATS_AVG_NETOFF]) {
+ 		print_uint(PRINT_ANY, "avg_hdr_offset",
+-			   " average network hdr offset: %12u\n\n",
++			   " average network hdr offset: %12u",
+ 			   GET_STAT_U32(AVG_NETOFF));
++		print_nl();
++		print_nl();
++	}
+ 
+ 	/* class stats */
+ 	if (st[TCA_CAKE_STATS_DEFICIT])
+@@ -753,11 +763,14 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 
+ 		switch (num_tins) {
+ 		case 3:
+-			fprintf(f, "                   Bulk  Best Effort        Voice\n");
++			fprintf(f, "                   Bulk  Best Effort        Voice%s",
++				_SL_);
+ 			break;
+ 
+ 		case 4:
+-			fprintf(f, "                   Bulk  Best Effort        Video        Voice\n");
++			fprintf(f,
++				"                   Bulk  Best Effort        Video        Voice%s",
++				_SL_);
+ 			break;
+ 
+ 		default:
+-- 
+2.56.0
+

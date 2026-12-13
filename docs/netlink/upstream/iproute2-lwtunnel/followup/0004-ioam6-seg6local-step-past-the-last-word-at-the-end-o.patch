@@ -1,0 +1,68 @@
+From 598bd9c3d9c221d56178ff0f58c4082f33271065 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2 4/4] ioam6, seg6local: step past the last word at the
+ end of the command
+
+When ioam6 trace options or seg6local srh segs end the command, their
+parsers leave argv on the last consumed value. The common step back
+then makes the route parser read that value again. For example:
+
+  ip -6 route add 2001:db8:6::/64 dev lo encap seg6local action End.B6 \
+    srh segs 2001:db8:9::1
+
+fails with "either to is duplicate, or 2001:db8:9::1 is garbage".
+
+Advance past the last consumed value when reaching the end of argv.
+
+Fixes: 32f4969d44a3 ("New IOAM6 encap type for routes")
+Fixes: 8db158b9caac ("iproute: add support for SRv6 local segment processing")
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+
+---
+ ip/iproute_lwtunnel.c | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index fc447acf..48d347cf 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -1189,6 +1189,7 @@ static int parse_encap_ioam6(struct rtattr *rta, size_t len, int *argcp,
+ 			     char ***argvp)
+ {
+ 	int ns_found = 0, argc = *argcp;
++	bool unparsed = false;
+ 	__u16 trace_ns, trace_size = 0;
+ 	struct ioam6_trace_hdr *trace;
+ 	inet_prefix saddr, daddr;
+@@ -1315,10 +1316,17 @@ static int parse_encap_ioam6(struct rtattr *rta, size_t len, int *argcp,
+ 			if (trace_size > IOAM6_TRACE_DATA_SIZE_MAX)
+ 				invarg("Trace size is too big", *argv);
+ 		} else {
++			unparsed = true;
+ 			break;
+ 		}
+ 	}
+ 
++	/* the loop ran out of words with argv on the last one it read;
++	 * move past it, so the step back below lands on it
++	 */
++	if (!unparsed)
++		NEXT_ARG_FWD();
++
+ 	if (!trace_type)
+ 		missarg("type");
+ 	if (!ns_found)
+@@ -1576,8 +1584,10 @@ static int parse_encap_seg6local(struct rtattr *rta, size_t len, int *argcp,
+ 				duparg2("segs", *argv);
+ 			if (strlcpy(segbuf, *argv, sizeof(segbuf)) >= sizeof(segbuf))
+ 				invarg("\"segs\" value is too long\n", *argv);
+-			if (!NEXT_ARG_OK())
++			if (!NEXT_ARG_OK()) {
++				NEXT_ARG_FWD();
+ 				break;
++			}
+ 			NEXT_ARG();
+ 			if (strcmp(*argv, "hmac") == 0) {
+ 				NEXT_ARG();

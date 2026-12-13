@@ -1,0 +1,53 @@
+From 49a3baf33344f04e2eeffd013fa74c4ad740ebc9 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:51:47 -0800
+Subject: [PATCH iproute2] tc: hfsc, htb: do not end the class stats with a
+ blank line
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  ip link add d0 type dummy
+  tc qdisc add dev d0 root handle 1: hfsc default 10
+  tc class add dev d0 parent 1: classid 1:10 hfsc sc rate 1mbit
+  tc -s class show dev d0
+
+prints an empty line after each class, and so does the same command on
+an htb class. hfsc_print_xstats() and htb_print_xstats() end with
+their own newline and print_class() adds one after calling them. Drop
+the one in the two print_xstats().
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_hfsc.c | 1 -
+ tc/q_htb.c  | 1 -
+ 2 files changed, 2 deletions(-)
+
+diff --git a/tc/q_hfsc.c b/tc/q_hfsc.c
+index f68e8351..6e25d441 100644
+--- a/tc/q_hfsc.c
++++ b/tc/q_hfsc.c
+@@ -133,7 +133,6 @@ hfsc_print_xstats(const struct qdisc_util *qu, FILE *f, struct rtattr *xstats)
+ 		print_lluint(PRINT_ANY, "rtwork", "rtwork %llu bytes ",
+ 			     (unsigned long long)st->rtwork);
+ 	print_uint(PRINT_ANY, "level", " level %u ", st->level);
+-	print_string(PRINT_FP, NULL, "%s", _SL_);
+ 
+ 	return 0;
+ }
+diff --git a/tc/q_htb.c b/tc/q_htb.c
+index a3ad4215..88253577 100644
+--- a/tc/q_htb.c
++++ b/tc/q_htb.c
+@@ -375,7 +375,6 @@ static int htb_print_xstats(const struct qdisc_util *qu, FILE *f, struct rtattr
+ 	print_nl();
+ 	print_int(PRINT_ANY, "tokens", " tokens: %d ", st->tokens);
+ 	print_int(PRINT_ANY, "ctokens", "ctokens: %d", st->ctokens);
+-	print_nl();
+ 	return 0;
+ }
+ 
+-- 
+2.56.0
+

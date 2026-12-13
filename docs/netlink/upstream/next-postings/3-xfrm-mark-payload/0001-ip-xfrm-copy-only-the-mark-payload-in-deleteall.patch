@@ -1,0 +1,49 @@
+From 9de9e6ebd049dba0b26e5c7d4962c83c9a80f76b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 9 Nov 2026 10:34:42 -0800
+Subject: [PATCH iproute2] ip xfrm: copy only the mark payload in deleteall
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+deleteall copies XFRMA_MARK with rta_len, which includes the attribute
+header, so each delete request carries four extra bytes. Use
+RTA_PAYLOAD().
+
+Fixes: 0c7d651b38d6 ("xfrm_{state, policy}: Allow to deleteall polices/states with marks")
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/xfrm_policy.c | 2 +-
+ ip/xfrm_state.c  | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/ip/xfrm_policy.c b/ip/xfrm_policy.c
+index 5261a292..1a41f2a9 100644
+--- a/ip/xfrm_policy.c
++++ b/ip/xfrm_policy.c
+@@ -783,7 +783,7 @@ static int xfrm_policy_keep(struct nlmsghdr *n, void *arg)
+ 
+ 	if (tb[XFRMA_MARK]) {
+ 		int r = addattr_l(new_n, xb->size, XFRMA_MARK,
+-				(void *)RTA_DATA(tb[XFRMA_MARK]), tb[XFRMA_MARK]->rta_len);
++				(void *)RTA_DATA(tb[XFRMA_MARK]), RTA_PAYLOAD(tb[XFRMA_MARK]));
+ 		if (r < 0) {
+ 			fprintf(stderr, "%s: XFRMA_MARK failed\n", __func__);
+ 			exit(1);
+diff --git a/ip/xfrm_state.c b/ip/xfrm_state.c
+index dcd08d59..7e365b19 100644
+--- a/ip/xfrm_state.c
++++ b/ip/xfrm_state.c
+@@ -1203,7 +1203,7 @@ static int xfrm_state_keep(struct nlmsghdr *n, void *arg)
+ 
+ 	if (tb[XFRMA_MARK]) {
+ 		int r = addattr_l(new_n, xb->size, XFRMA_MARK,
+-				(void *)RTA_DATA(tb[XFRMA_MARK]), tb[XFRMA_MARK]->rta_len);
++				(void *)RTA_DATA(tb[XFRMA_MARK]), RTA_PAYLOAD(tb[XFRMA_MARK]));
+ 		if (r < 0) {
+ 			fprintf(stderr, "%s: XFRMA_MARK failed\n", __func__);
+ 			exit(1);
+-- 
+2.56.0
+

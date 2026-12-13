@@ -1,0 +1,57 @@
+From 0ece38f818a563536740f070e7d45abdab594e39 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2] xfrm: stop at the first word that is not an xfrm
+ option
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+parse_encap_xfrm()'s loop has no else break, so it skips every word
+after encap xfrm to the end of the command. The route options that come
+after it are dropped without an error:
+
+  ip route add 198.51.100.0/24 dev d0 encap xfrm if_id 7 table 100 metric 7
+
+exits 0 and adds the route to table main with no metric. Apart from the
+netlink sequence number, an nlmon capture shows the same request bytes
+as without those two options:
+
+  RTM_NEWROUTE          rtm_table  RTA_PRIORITY
+  without this patch          254  absent
+  with this patch             100  7
+
+If the dropped option is one the route needs, the command fails instead:
+
+  ip route add 198.51.100.0/24 encap xfrm if_id 7 dev d0
+
+ip never looks up d0 and sends no RTA_OIF, so the kernel returns ENODEV.
+With this patch, the request is identical, apart from the netlink sequence
+number, to the one sent for dev d0 encap xfrm if_id 7.
+
+Break out at the first word it doesn't know, as the other encap parsers
+do and as the comment after the loop expects.
+
+Fixes: 75776cf2472d ("ip: xfrm: support adding xfrm metadata as lwtunnel info in routes")
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/iproute_lwtunnel.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index 9a1e747c..6b110552 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -2276,6 +2276,8 @@ static int parse_encap_xfrm(struct rtattr *rta, size_t len,
+ 			ret = rta_addattr32(rta, len, LWT_XFRM_LINK, link);
+ 		} else if (!strcmp(*argv, "help")) {
+ 			lwt_xfrm_usage();
++		} else {
++			break;
+ 		}
+ 		if (ret)
+ 			break;
+-- 
+2.56.0
+

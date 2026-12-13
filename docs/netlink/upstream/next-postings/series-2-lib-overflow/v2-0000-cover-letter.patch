@@ -1,0 +1,32 @@
+From 7e01ed27a06c20b6204ec771d12f2ea9a50563a6 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 8 Dec 2026 15:58:44 -0800
+Subject: [PATCH iproute2-next v2 0/5] reject rates, sizes and times that overflow or are NaN
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Check that a parsed rate, size or time fits before converting it to an
+integer.
+
+Tested on x86-64 with 35 tc and ip commands and 40 calls of the helpers
+at their boundaries: 9 and 14 give the wrong result before, none after.
+
+v2: target iproute2-next and drop the Fixes tags (Stephen)
+
+Dave Seddon (5):
+  lib: get_rate64: reject overflow and NaN
+  lib: get_size: do not copy the size out when get_size64() fails
+  lib: test for overflow before converting a rate or size
+  lib: reject a time that does not fit the result type
+  ip route: reject an rtt or rttvar that overflows when scaled
+
+ ip/iproute.c     |  6 ++++--
+ lib/utils.c      |  9 +++++++++
+ lib/utils_math.c | 18 +++++++++---------
+ 3 files changed, 22 insertions(+), 11 deletions(-)
+
+-- 
+2.56.0
+

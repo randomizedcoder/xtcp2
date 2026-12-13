@@ -1,0 +1,103 @@
+# root in QEMU, kernel built from linux 08d0d57c8b4e (7.4-rc) with NET_IPVTI, IPV6_VTI, MACSEC, XFRM_USER, INET_ESP, CRYPTO_NULL;
+# each file run as testsuite/Makefile does: unshare -n SHELL tests/FILE, with IP= the build named
+=== uname: 7.4.0-rc5-g08d0d57c8b4e
+##### ip/link/change_type_vti.t ip=n-stock sh=dash: FAILED (8 failed)
+[Testing that ip link change type vti keeps the tunnel's device]
+positive: vti, change ikey, device index 100: rc 0: dm0
+positive: vti, change to another device: rc 0: dm1
+positive: vti, change ikey and device: rc 0: dm1
+negative: vti, change to a device that is not there: rc 255: dm0
+boundary: vti, device index 255: rc 0: dm0
+corner: vti, device index 300, nothing to change: rc 0: dm0
+corner: vti, no device, change ikey: rc 0: none
+positive: vti6, change ikey, device index 100: rc 0: dm0
+positive: vti6, change to another device: rc 0: dm1
+positive: vti6, change ikey and device: rc 0: dm1
+negative: vti6, change to a device that is not there: rc 255: dm0
+boundary: vti6, device index 255: rc 0: dm0
+corner: vti6, device index 300, nothing to change: rc 0: dm0
+corner: vti6, no device, change ikey: rc 0: none
+tests/ip/link/change_type_vti.t: boundary: vti, device index 256: expected [rc 0: dm0] got [rc 0: none]
+tests/ip/link/change_type_vti.t: boundary: vti, device index 257: expected [rc 0: dm0] got [rc 0: lo]
+tests/ip/link/change_type_vti.t: boundary: vti, device index 65536: expected [rc 0: dm0] got [rc 0: none]
+tests/ip/link/change_type_vti.t: boundary: vti, device index 2147483647: expected [rc 0: dm0] got [rc 0: if255]
+tests/ip/link/change_type_vti.t: boundary: vti6, device index 256: expected [rc 0: dm0] got [rc 0: none]
+tests/ip/link/change_type_vti.t: boundary: vti6, device index 257: expected [rc 0: dm0] got [rc 0: lo]
+tests/ip/link/change_type_vti.t: boundary: vti6, device index 65536: expected [rc 0: dm0] got [rc 0: none]
+tests/ip/link/change_type_vti.t: boundary: vti6, device index 2147483647: expected [rc 0: dm0] got [rc 0: if255]
+##### ip/link/change_type_vti.t ip=a-p sh=dash: PASS (0 failed)
+[Testing that ip link change type vti keeps the tunnel's device]
+positive: vti, change ikey, device index 100: rc 0: dm0
+positive: vti, change to another device: rc 0: dm1
+positive: vti, change ikey and device: rc 0: dm1
+negative: vti, change to a device that is not there: rc 255: dm0
+boundary: vti, device index 255: rc 0: dm0
+boundary: vti, device index 256: rc 0: dm0
+boundary: vti, device index 257: rc 0: dm0
+boundary: vti, device index 65536: rc 0: dm0
+boundary: vti, device index 2147483647: rc 0: dm0
+corner: vti, device index 300, nothing to change: rc 0: dm0
+corner: vti, no device, change ikey: rc 0: none
+positive: vti6, change ikey, device index 100: rc 0: dm0
+positive: vti6, change to another device: rc 0: dm1
+positive: vti6, change ikey and device: rc 0: dm1
+negative: vti6, change to a device that is not there: rc 255: dm0
+boundary: vti6, device index 255: rc 0: dm0
+boundary: vti6, device index 256: rc 0: dm0
+boundary: vti6, device index 257: rc 0: dm0
+boundary: vti6, device index 65536: rc 0: dm0
+boundary: vti6, device index 2147483647: rc 0: dm0
+corner: vti6, device index 300, nothing to change: rc 0: dm0
+corner: vti6, no device, change ikey: rc 0: none
+##### ip/link/change_type_vti.t ip=a-p sh=busybox sh: PASS (0 failed)
+[Testing that ip link change type vti keeps the tunnel's device]
+positive: vti, change ikey, device index 100: rc 0: dm0
+positive: vti, change to another device: rc 0: dm1
+positive: vti, change ikey and device: rc 0: dm1
+negative: vti, change to a device that is not there: rc 255: dm0
+boundary: vti, device index 255: rc 0: dm0
+boundary: vti, device index 256: rc 0: dm0
+boundary: vti, device index 257: rc 0: dm0
+boundary: vti, device index 65536: rc 0: dm0
+boundary: vti, device index 2147483647: rc 0: dm0
+corner: vti, device index 300, nothing to change: rc 0: dm0
+corner: vti, no device, change ikey: rc 0: none
+positive: vti6, change ikey, device index 100: rc 0: dm0
+positive: vti6, change to another device: rc 0: dm1
+positive: vti6, change ikey and device: rc 0: dm1
+negative: vti6, change to a device that is not there: rc 255: dm0
+boundary: vti6, device index 255: rc 0: dm0
+boundary: vti6, device index 256: rc 0: dm0
+boundary: vti6, device index 257: rc 0: dm0
+boundary: vti6, device index 65536: rc 0: dm0
+boundary: vti6, device index 2147483647: rc 0: dm0
+corner: vti6, device index 300, nothing to change: rc 0: dm0
+corner: vti6, no device, change ikey: rc 0: none
+##### ip/link/change_type_vti.t ip=a-p sh=bash --posix: PASS (0 failed)
+[Testing that ip link change type vti keeps the tunnel's device]
+positive: vti, change ikey, device index 100: rc 0: dm0
+positive: vti, change to another device: rc 0: dm1
+positive: vti, change ikey and device: rc 0: dm1
+negative: vti, change to a device that is not there: rc 255: dm0
+boundary: vti, device index 255: rc 0: dm0
+boundary: vti, device index 256: rc 0: dm0
+boundary: vti, device index 257: rc 0: dm0
+boundary: vti, device index 65536: rc 0: dm0
+boundary: vti, device index 2147483647: rc 0: dm0
+corner: vti, device index 300, nothing to change: rc 0: dm0
+corner: vti, no device, change ikey: rc 0: none
+positive: vti6, change ikey, device index 100: rc 0: dm0
+positive: vti6, change to another device: rc 0: dm1
+positive: vti6, change ikey and device: rc 0: dm1
+negative: vti6, change to a device that is not there: rc 255: dm0
+boundary: vti6, device index 255: rc 0: dm0
+boundary: vti6, device index 256: rc 0: dm0
+boundary: vti6, device index 257: rc 0: dm0
+boundary: vti6, device index 65536: rc 0: dm0
+boundary: vti6, device index 2147483647: rc 0: dm0
+corner: vti6, device index 300, nothing to change: rc 0: dm0
+corner: vti6, no device, change ikey: rc 0: none
+##### dmesg
+[    3.503089] l2tp_debugfs: L2TP debugfs support
+dmesg lines: 427
+=== end

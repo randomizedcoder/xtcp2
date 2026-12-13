@@ -1,0 +1,150 @@
+From 856a8392b6c595c81416411fe2afb95639461ad5 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 10 Dec 2026 08:42:46 -0800
+Subject: [PATCH iproute2-next 3/3] testsuite: add ip ila and ip fou parse error tests
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Run "ip ila" and "ip fou" add and del with valid and invalid arguments,
+and check the exit status and the number of mappings or ports
+afterwards. A command with a parse error must change nothing.
+
+Each test is skipped if the kernel does not have the family.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+This patch is only the tests. Patches 1 and 2 do not depend on it.
+
+ila: 11 rows, 8 fail without patch 1. fou: 12 rows, 7 fail without
+patch 2. None fail with them. Run with dash, busybox sh and bash.
+
+ testsuite/tests/ip/fou/parse_error.t | 51 +++++++++++++++++++++++++
+ testsuite/tests/ip/ila/parse_error.t | 57 ++++++++++++++++++++++++++++
+ 2 files changed, 108 insertions(+)
+ create mode 100755 testsuite/tests/ip/fou/parse_error.t
+ create mode 100755 testsuite/tests/ip/ila/parse_error.t
+
+diff --git a/testsuite/tests/ip/fou/parse_error.t b/testsuite/tests/ip/fou/parse_error.t
+new file mode 100755
+index 00000000..0193b3a4
+--- /dev/null
++++ b/testsuite/tests/ip/fou/parse_error.t
+@@ -0,0 +1,51 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing ip fou add and del with a parse error]"
++
++$IP fou show > /dev/null 2>&1 || ts_skip
++
++reset()
++{
++	$IP fou show | sed -n 's/^port \([0-9]*\).*/\1/p' | while read -r port; do
++		$IP fou del port "$port"
++	done
++	$IP fou add port 5555 ipproto 4
++}
++
++# Each row starts from one port, 5555 ipproto 4, and runs "ip fou" with
++# ARGUMENTS. EXPECTED is the exit status, then the number of ports
++# afterwards.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	reset > /dev/null 2>&1
++	$IP fou "$@" > /dev/null 2>&1
++	got="rc $?: $($IP fou show | grep -c '^port') ports"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION                              EXPECTED        ARGUMENTS
++row "positive: add"                          "rc 0: 2 ports" add port 5566 ipproto 47
++row "positive: add gue"                      "rc 0: 2 ports" add port 5567 gue
++row "positive: del"                          "rc 0: 0 ports" del port 5555
++row "boundary: add port 65535"               "rc 0: 2 ports" add port 65535 ipproto 4
++row "boundary: add port 65536"               "rc 255: 1 ports" add port 65536 ipproto 4
++row "negative: add, no port"                 "rc 1: 1 ports" add ipproto 4
++row "negative: add, no ipproto or gue"       "rc 1: 1 ports" add port 5566
++row "negative: add, ipproto and gue"         "rc 1: 1 ports" add port 5566 gue ipproto 4
++row "negative: add, peer without peer_port"  "rc 1: 1 ports" add port 5566 ipproto 4 \
++							peer 192.0.2.1
++row "negative: del, no port"                 "rc 1: 1 ports" del ipproto 4
++row "corner: add, no arguments"              "rc 1: 1 ports" add
++row "corner: del, no arguments"              "rc 1: 1 ports" del
+diff --git a/testsuite/tests/ip/ila/parse_error.t b/testsuite/tests/ip/ila/parse_error.t
+new file mode 100755
+index 00000000..d4f31dbe
+--- /dev/null
++++ b/testsuite/tests/ip/ila/parse_error.t
+@@ -0,0 +1,57 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing ip ila add and del with a parse error]"
++
++$IP ila list > /dev/null 2>&1 || ts_skip
++
++reset()
++{
++	$IP ila list | while read -r match loc rest; do
++		$IP ila del loc_match "$match" loc "$loc"
++	done
++	$IP ila add loc_match 2001:db8:1:2 loc 2001:db8:3:4
++}
++
++# Each row starts from one mapping, 2001:db8:1:2 to 2001:db8:3:4, and
++# runs "ip ila" with ARGUMENTS. EXPECTED is the exit status, then the
++# number of mappings afterwards.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	reset > /dev/null 2>&1
++	$IP ila "$@" > /dev/null 2>&1
++	got="rc $?: $($IP ila list | grep -c .) mappings"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++M="loc_match 2001:db8:1:9"
++L="loc 2001:db8:3:9"
++OLD="loc_match 2001:db8:1:2 loc 2001:db8:3:4"
++
++#   DESCRIPTION                       EXPECTED             ARGUMENTS
++row "positive: add"                   "rc 0: 2 mappings" add $M $L
++row "positive: add with csum-mode"    "rc 0: 2 mappings" add $M $L \
++						csum-mode adj-transport
++row "positive: del"                   "rc 0: 0 mappings" del $OLD
++row "negative: add, no loc"           "rc 1: 1 mappings" add $M
++row "negative: add, no loc_match"     "rc 1: 1 mappings" add $L
++row "negative: add, bad csum-mode"    "rc 1: 1 mappings" add $M $L \
++						csum-mode frob
++row "negative: add, bad ident-type"   "rc 1: 1 mappings" add $M $L \
++						ident-type frob
++row "negative: add, bad locator"      "rc 1: 1 mappings" add $M loc frob
++row "negative: add, no such device"   "rc 1: 1 mappings" add $M $L dev nosuch
++row "negative: del, bad csum-mode"    "rc 1: 1 mappings" del $OLD \
++						csum-mode frob
++row "corner: add, no arguments"       "rc 1: 1 mappings" add
+-- 
+2.56.0
+

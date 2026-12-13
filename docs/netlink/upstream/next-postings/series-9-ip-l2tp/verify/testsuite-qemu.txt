@@ -1,0 +1,210 @@
+c[?7l[2J=== uname: 7.4.0-rc5-gba019e1f7b6b-dirty
+/s/ktest.sh: line 3: ip: not found
+##### ip/l2tp/show_cookie.t ip=l-stock sh=dash: FAILED (7 failed)
+[Testing ip l2tp show session with and without cookies]
+positive: one session, no cookie: 1=-/-
+positive: one session, both cookies: 1=0102030405060708/1112131415161718
+positive: two sessions, both with cookies: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+boundary: 4 byte cookie after an 8 byte cookie: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+boundary: 8 byte cookie after a 4 byte cookie: 1=a1a2a3a4/b1b2b3b4 2=0102030405060708/1112131415161718
+tests/ip/l2tp/show_cookie.t: negative: no cookie after a session with both: expected [1=0102030405060708/1112131415161718 2=-/-] got [1=0102030405060708/1112131415161718 2=0102030405060708/1112131415161718]
+tests/ip/l2tp/show_cookie.t: negative: no cookie after one, in JSON: expected [1=0102030405060708/1112131415161718 2=-/-] got [1=0102030405060708/1112131415161718 2=0102030405060708/1112131415161718]
+tests/ip/l2tp/show_cookie.t: negative: no peer cookie after a session with one: expected [1=0102030405060708/1112131415161718 2=a1a2a3a4/-] got [1=0102030405060708/1112131415161718 2=a1a2a3a4/1112131415161718]
+tests/ip/l2tp/show_cookie.t: negative: no cookie after a session with one: expected [1=0102030405060708/1112131415161718 2=-/b1b2b3b4] got [1=0102030405060708/1112131415161718 2=0102030405060708/b1b2b3b4]
+tests/ip/l2tp/show_cookie.t: negative: no cookie after one, in another tunnel: expected [1=0102030405060708/1112131415161718 2=-/-] got [1=0102030405060708/1112131415161718 2=0102030405060708/1112131415161718]
+tests/ip/l2tp/show_cookie.t: corner: cookie, none, cookie: expected [1=0102030405060708/- 2=-/- 3=-/b1b2b3b4] got [1=0102030405060708/- 2=0102030405060708/- 3=0102030405060708/b1b2b3b4]
+tests/ip/l2tp/show_cookie.t: corner: none, cookie, none: expected [1=-/- 2=0102030405060708/1112131415161718 3=-/-] got [1=-/- 2=0102030405060708/1112131415161718 3=0102030405060708/1112131415161718]
+##### ip/l2tp/add_del.t ip=l-stock sh=dash: FAILED (5 failed)
+[Testing ip l2tp add and del of tunnels and sessions]
+positive: add tunnel: rc 0: 2 tunnels 1 sessions
+positive: add session: rc 0: 1 tunnels 2 sessions
+positive: add tunnel and session in one command: rc 0: 2 tunnels 2 sessions
+negative: add tunnel that exists: rc 2: 1 tunnels 1 sessions
+corner: add tunnel and session, session refused: rc 2: 2 tunnels 1 sessions
+positive: del session: rc 0: 1 tunnels 0 sessions
+positive: del tunnel: rc 0: 0 tunnels 0 sessions
+positive: del tunnel session, both words: rc 0: 1 tunnels 0 sessions
+negative: del session that is not there: rc 2: 1 tunnels 1 sessions
+negative: del tunnel that is not there: rc 2: 1 tunnels 1 sessions
+boundary: del tunnel with session_id 0: rc 0: 0 tunnels 0 sessions
+corner: del session, no session_id: rc 255: 1 tunnels 1 sessions
+corner: del tunnel, no tunnel_id: rc 255: 1 tunnels 1 sessions
+tests/ip/l2tp/add_del.t: negative: add tunnel that exists, and a new session: expected [rc 2: 1 tunnels 1 sessions] got [rc 0: 1 tunnels 2 sessions]
+tests/ip/l2tp/add_del.t: negative: add tunnel and session that both exist: expected [rc 2: 1 tunnels 1 sessions] got [rc 0: 1 tunnels 1 sessions]
+tests/ip/l2tp/add_del.t: negative: del tunnel with a session_id: expected [rc 1: 1 tunnels 1 sessions] got [rc 0: 1 tunnels 0 sessions]
+tests/ip/l2tp/add_del.t: negative: del tunnel with a session_id that is not there: expected [rc 1: 1 tunnels 1 sessions] got [rc 2: 1 tunnels 1 sessions]
+tests/ip/l2tp/add_del.t: boundary: del tunnel with session_id 4294967295: expected [rc 1: 1 tunnels 1 sessions] got [rc 2: 1 tunnels 1 sessions]
+##### ip/l2tp/show_cookie.t ip=l-p1 sh=dash: PASS (0 failed)
+[Testing ip l2tp show session with and without cookies]
+positive: one session, no cookie: 1=-/-
+positive: one session, both cookies: 1=0102030405060708/1112131415161718
+positive: two sessions, both with cookies: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+negative: no cookie after a session with both: 1=0102030405060708/1112131415161718 2=-/-
+negative: no cookie after one, in JSON: 1=0102030405060708/1112131415161718 2=-/-
+negative: no peer cookie after a session with one: 1=0102030405060708/1112131415161718 2=a1a2a3a4/-
+negative: no cookie after a session with one: 1=0102030405060708/1112131415161718 2=-/b1b2b3b4
+negative: no cookie after one, in another tunnel: 1=0102030405060708/1112131415161718 2=-/-
+boundary: 4 byte cookie after an 8 byte cookie: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+boundary: 8 byte cookie after a 4 byte cookie: 1=a1a2a3a4/b1b2b3b4 2=0102030405060708/1112131415161718
+corner: cookie, none, cookie: 1=0102030405060708/- 2=-/- 3=-/b1b2b3b4
+corner: none, cookie, none: 1=-/- 2=0102030405060708/1112131415161718 3=-/-
+##### ip/l2tp/add_del.t ip=l-p1 sh=dash: FAILED (5 failed)
+[Testing ip l2tp add and del of tunnels and sessions]
+positive: add tunnel: rc 0: 2 tunnels 1 sessions
+positive: add session: rc 0: 1 tunnels 2 sessions
+positive: add tunnel and session in one command: rc 0: 2 tunnels 2 sessions
+negative: add tunnel that exists: rc 2: 1 tunnels 1 sessions
+corner: add tunnel and session, session refused: rc 2: 2 tunnels 1 sessions
+positive: del session: rc 0: 1 tunnels 0 sessions
+positive: del tunnel: rc 0: 0 tunnels 0 sessions
+positive: del tunnel session, both words: rc 0: 1 tunnels 0 sessions
+negative: del session that is not there: rc 2: 1 tunnels 1 sessions
+negative: del tunnel that is not there: rc 2: 1 tunnels 1 sessions
+boundary: del tunnel with session_id 0: rc 0: 0 tunnels 0 sessions
+corner: del session, no session_id: rc 255: 1 tunnels 1 sessions
+corner: del tunnel, no tunnel_id: rc 255: 1 tunnels 1 sessions
+tests/ip/l2tp/add_del.t: negative: add tunnel that exists, and a new session: expected [rc 2: 1 tunnels 1 sessions] got [rc 0: 1 tunnels 2 sessions]
+tests/ip/l2tp/add_del.t: negative: add tunnel and session that both exist: expected [rc 2: 1 tunnels 1 sessions] got [rc 0: 1 tunnels 1 sessions]
+tests/ip/l2tp/add_del.t: negative: del tunnel with a session_id: expected [rc 1: 1 tunnels 1 sessions] got [rc 0: 1 tunnels 0 sessions]
+tests/ip/l2tp/add_del.t: negative: del tunnel with a session_id that is not there: expected [rc 1: 1 tunnels 1 sessions] got [rc 2: 1 tunnels 1 sessions]
+tests/ip/l2tp/add_del.t: boundary: del tunnel with session_id 4294967295: expected [rc 1: 1 tunnels 1 sessions] got [rc 2: 1 tunnels 1 sessions]
+##### ip/l2tp/show_cookie.t ip=l-p2 sh=dash: PASS (0 failed)
+[Testing ip l2tp show session with and without cookies]
+positive: one session, no cookie: 1=-/-
+positive: one session, both cookies: 1=0102030405060708/1112131415161718
+positive: two sessions, both with cookies: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+negative: no cookie after a session with both: 1=0102030405060708/1112131415161718 2=-/-
+negative: no cookie after one, in JSON: 1=0102030405060708/1112131415161718 2=-/-
+negative: no peer cookie after a session with one: 1=0102030405060708/1112131415161718 2=a1a2a3a4/-
+negative: no cookie after a session with one: 1=0102030405060708/1112131415161718 2=-/b1b2b3b4
+negative: no cookie after one, in another tunnel: 1=0102030405060708/1112131415161718 2=-/-
+boundary: 4 byte cookie after an 8 byte cookie: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+boundary: 8 byte cookie after a 4 byte cookie: 1=a1a2a3a4/b1b2b3b4 2=0102030405060708/1112131415161718
+corner: cookie, none, cookie: 1=0102030405060708/- 2=-/- 3=-/b1b2b3b4
+corner: none, cookie, none: 1=-/- 2=0102030405060708/1112131415161718 3=-/-
+##### ip/l2tp/add_del.t ip=l-p2 sh=dash: FAILED (3 failed)
+[Testing ip l2tp add and del of tunnels and sessions]
+positive: add tunnel: rc 0: 2 tunnels 1 sessions
+positive: add session: rc 0: 1 tunnels 2 sessions
+positive: add tunnel and session in one command: rc 0: 2 tunnels 2 sessions
+negative: add tunnel that exists: rc 2: 1 tunnels 1 sessions
+negative: add tunnel that exists, and a new session: rc 2: 1 tunnels 1 sessions
+negative: add tunnel and session that both exist: rc 2: 1 tunnels 1 sessions
+corner: add tunnel and session, session refused: rc 2: 2 tunnels 1 sessions
+positive: del session: rc 0: 1 tunnels 0 sessions
+positive: del tunnel: rc 0: 0 tunnels 0 sessions
+positive: del tunnel session, both words: rc 0: 1 tunnels 0 sessions
+negative: del session that is not there: rc 2: 1 tunnels 1 sessions
+negative: del tunnel that is not there: rc 2: 1 tunnels 1 sessions
+boundary: del tunnel with session_id 0: rc 0: 0 tunnels 0 sessions
+corner: del session, no session_id: rc 255: 1 tunnels 1 sessions
+corner: del tunnel, no tunnel_id: rc 255: 1 tunnels 1 sessions
+tests/ip/l2tp/add_del.t: negative: del tunnel with a session_id: expected [rc 1: 1 tunnels 1 sessions] got [rc 0: 1 tunnels 0 sessions]
+tests/ip/l2tp/add_del.t: negative: del tunnel with a session_id that is not there: expected [rc 1: 1 tunnels 1 sessions] got [rc 2: 1 tunnels 1 sessions]
+tests/ip/l2tp/add_del.t: boundary: del tunnel with session_id 4294967295: expected [rc 1: 1 tunnels 1 sessions] got [rc 2: 1 tunnels 1 sessions]
+##### ip/l2tp/show_cookie.t ip=l-p3 sh=dash: PASS (0 failed)
+[Testing ip l2tp show session with and without cookies]
+positive: one session, no cookie: 1=-/-
+positive: one session, both cookies: 1=0102030405060708/1112131415161718
+positive: two sessions, both with cookies: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+negative: no cookie after a session with both: 1=0102030405060708/1112131415161718 2=-/-
+negative: no cookie after one, in JSON: 1=0102030405060708/1112131415161718 2=-/-
+negative: no peer cookie after a session with one: 1=0102030405060708/1112131415161718 2=a1a2a3a4/-
+negative: no cookie after a session with one: 1=0102030405060708/1112131415161718 2=-/b1b2b3b4
+negative: no cookie after one, in another tunnel: 1=0102030405060708/1112131415161718 2=-/-
+boundary: 4 byte cookie after an 8 byte cookie: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+boundary: 8 byte cookie after a 4 byte cookie: 1=a1a2a3a4/b1b2b3b4 2=0102030405060708/1112131415161718
+corner: cookie, none, cookie: 1=0102030405060708/- 2=-/- 3=-/b1b2b3b4
+corner: none, cookie, none: 1=-/- 2=0102030405060708/1112131415161718 3=-/-
+##### ip/l2tp/add_del.t ip=l-p3 sh=dash: PASS (0 failed)
+[Testing ip l2tp add and del of tunnels and sessions]
+positive: add tunnel: rc 0: 2 tunnels 1 sessions
+positive: add session: rc 0: 1 tunnels 2 sessions
+positive: add tunnel and session in one command: rc 0: 2 tunnels 2 sessions
+negative: add tunnel that exists: rc 2: 1 tunnels 1 sessions
+negative: add tunnel that exists, and a new session: rc 2: 1 tunnels 1 sessions
+negative: add tunnel and session that both exist: rc 2: 1 tunnels 1 sessions
+corner: add tunnel and session, session refused: rc 2: 2 tunnels 1 sessions
+positive: del session: rc 0: 1 tunnels 0 sessions
+positive: del tunnel: rc 0: 0 tunnels 0 sessions
+positive: del tunnel session, both words: rc 0: 1 tunnels 0 sessions
+negative: del tunnel with a session_id: rc 1: 1 tunnels 1 sessions
+negative: del tunnel with a session_id that is not there: rc 1: 1 tunnels 1 sessions
+negative: del session that is not there: rc 2: 1 tunnels 1 sessions
+negative: del tunnel that is not there: rc 2: 1 tunnels 1 sessions
+boundary: del tunnel with session_id 0: rc 0: 0 tunnels 0 sessions
+boundary: del tunnel with session_id 4294967295: rc 1: 1 tunnels 1 sessions
+corner: del session, no session_id: rc 255: 1 tunnels 1 sessions
+corner: del tunnel, no tunnel_id: rc 255: 1 tunnels 1 sessions
+##### ip/l2tp/show_cookie.t ip=l-p3 sh=busybox sh: PASS (0 failed)
+[Testing ip l2tp show session with and without cookies]
+positive: one session, no cookie: 1=-/-
+positive: one session, both cookies: 1=0102030405060708/1112131415161718
+positive: two sessions, both with cookies: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+negative: no cookie after a session with both: 1=0102030405060708/1112131415161718 2=-/-
+negative: no cookie after one, in JSON: 1=0102030405060708/1112131415161718 2=-/-
+negative: no peer cookie after a session with one: 1=0102030405060708/1112131415161718 2=a1a2a3a4/-
+negative: no cookie after a session with one: 1=0102030405060708/1112131415161718 2=-/b1b2b3b4
+negative: no cookie after one, in another tunnel: 1=0102030405060708/1112131415161718 2=-/-
+boundary: 4 byte cookie after an 8 byte cookie: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+boundary: 8 byte cookie after a 4 byte cookie: 1=a1a2a3a4/b1b2b3b4 2=0102030405060708/1112131415161718
+corner: cookie, none, cookie: 1=0102030405060708/- 2=-/- 3=-/b1b2b3b4
+corner: none, cookie, none: 1=-/- 2=0102030405060708/1112131415161718 3=-/-
+##### ip/l2tp/add_del.t ip=l-p3 sh=busybox sh: PASS (0 failed)
+[Testing ip l2tp add and del of tunnels and sessions]
+positive: add tunnel: rc 0: 2 tunnels 1 sessions
+positive: add session: rc 0: 1 tunnels 2 sessions
+positive: add tunnel and session in one command: rc 0: 2 tunnels 2 sessions
+negative: add tunnel that exists: rc 2: 1 tunnels 1 sessions
+negative: add tunnel that exists, and a new session: rc 2: 1 tunnels 1 sessions
+negative: add tunnel and session that both exist: rc 2: 1 tunnels 1 sessions
+corner: add tunnel and session, session refused: rc 2: 2 tunnels 1 sessions
+positive: del session: rc 0: 1 tunnels 0 sessions
+positive: del tunnel: rc 0: 0 tunnels 0 sessions
+positive: del tunnel session, both words: rc 0: 1 tunnels 0 sessions
+negative: del tunnel with a session_id: rc 1: 1 tunnels 1 sessions
+negative: del tunnel with a session_id that is not there: rc 1: 1 tunnels 1 sessions
+negative: del session that is not there: rc 2: 1 tunnels 1 sessions
+negative: del tunnel that is not there: rc 2: 1 tunnels 1 sessions
+boundary: del tunnel with session_id 0: rc 0: 0 tunnels 0 sessions
+boundary: del tunnel with session_id 4294967295: rc 1: 1 tunnels 1 sessions
+corner: del session, no session_id: rc 255: 1 tunnels 1 sessions
+corner: del tunnel, no tunnel_id: rc 255: 1 tunnels 1 sessions
+##### ip/l2tp/show_cookie.t ip=l-p3 sh=bash --posix: PASS (0 failed)
+[Testing ip l2tp show session with and without cookies]
+positive: one session, no cookie: 1=-/-
+positive: one session, both cookies: 1=0102030405060708/1112131415161718
+positive: two sessions, both with cookies: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+negative: no cookie after a session with both: 1=0102030405060708/1112131415161718 2=-/-
+negative: no cookie after one, in JSON: 1=0102030405060708/1112131415161718 2=-/-
+negative: no peer cookie after a session with one: 1=0102030405060708/1112131415161718 2=a1a2a3a4/-
+negative: no cookie after a session with one: 1=0102030405060708/1112131415161718 2=-/b1b2b3b4
+negative: no cookie after one, in another tunnel: 1=0102030405060708/1112131415161718 2=-/-
+boundary: 4 byte cookie after an 8 byte cookie: 1=0102030405060708/1112131415161718 2=a1a2a3a4/b1b2b3b4
+boundary: 8 byte cookie after a 4 byte cookie: 1=a1a2a3a4/b1b2b3b4 2=0102030405060708/1112131415161718
+corner: cookie, none, cookie: 1=0102030405060708/- 2=-/- 3=-/b1b2b3b4
+corner: none, cookie, none: 1=-/- 2=0102030405060708/1112131415161718 3=-/-
+##### ip/l2tp/add_del.t ip=l-p3 sh=bash --posix: PASS (0 failed)
+[Testing ip l2tp add and del of tunnels and sessions]
+positive: add tunnel: rc 0: 2 tunnels 1 sessions
+positive: add session: rc 0: 1 tunnels 2 sessions
+positive: add tunnel and session in one command: rc 0: 2 tunnels 2 sessions
+negative: add tunnel that exists: rc 2: 1 tunnels 1 sessions
+negative: add tunnel that exists, and a new session: rc 2: 1 tunnels 1 sessions
+negative: add tunnel and session that both exist: rc 2: 1 tunnels 1 sessions
+corner: add tunnel and session, session refused: rc 2: 2 tunnels 1 sessions
+positive: del session: rc 0: 1 tunnels 0 sessions
+positive: del tunnel: rc 0: 0 tunnels 0 sessions
+positive: del tunnel session, both words: rc 0: 1 tunnels 0 sessions
+negative: del tunnel with a session_id: rc 1: 1 tunnels 1 sessions
+negative: del tunnel with a session_id that is not there: rc 1: 1 tunnels 1 sessions
+negative: del session that is not there: rc 2: 1 tunnels 1 sessions
+negative: del tunnel that is not there: rc 2: 1 tunnels 1 sessions
+boundary: del tunnel with session_id 0: rc 0: 0 tunnels 0 sessions
+boundary: del tunnel with session_id 4294967295: rc 1: 1 tunnels 1 sessions
+corner: del session, no session_id: rc 255: 1 tunnels 1 sessions
+corner: del tunnel, no tunnel_id: rc 255: 1 tunnels 1 sessions
+##### dmesg
+[    3.298768] l2tp_debugfs: L2TP debugfs support
+dmesg lines: 422
+=== end

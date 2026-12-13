@@ -1,0 +1,35 @@
+From ff7beb1409adda13c0dcd9a6d9ac22728ca2601d Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:24:17 -0800
+Subject: [PATCH iproute2] tc: gred: check the per-VQ prio
+
+Parse the gred "prio" with get_u8() and report a bad value. Today it is
+strtol()'d into a __u8 with no check, so "prio 300" is sent as 44 and
+"prio abc" or "prio 256" as 0, which the kernel replaces with the
+default; all return 0.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_gred.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/tc/q_gred.c b/tc/q_gred.c
+index 95573218..1bc0ba13 100644
+--- a/tc/q_gred.c
++++ b/tc/q_gred.c
+@@ -194,8 +194,10 @@ static int gred_parse_opt(const struct qdisc_util *qu, int argc, char **argv, st
+ 			ok++;
+ 		} else if (strcmp(*argv, "prio") == 0) {
+ 			NEXT_ARG();
+-			opt.prio = strtol(*argv, (char **)NULL, 10);
+-			/* some error check here */
++			if (get_u8(&opt.prio, *argv, 10)) {
++				fprintf(stderr, "Illegal \"prio\"\n");
++				return -1;
++			}
+ 			ok++;
+ 		} else if (strcmp(*argv, "bandwidth") == 0) {
+ 			NEXT_ARG();
+-- 
+2.56.0
+

@@ -1,6 +1,6 @@
 # Kernel: an fdb bulk flush with no flag filter deletes the bridge's own local entries; its match never masks the wanted flags (K60)
 
-**Status:** recorded only. Not submitted to netdev.
+**Status:** closed as intentional/documented bulk-flush semantics. No patch or mail was sent.
 
 **Found:** 2026-12-06, in the gobridge increment 29 capture (29C, `docs/netlink/gobridge-status.md` V133). The
 kernel notes for the `bridge fdb` writes, K54–K69, are in [iproute2-bridge-write.md](iproute2-bridge-write.md);
@@ -10,6 +10,19 @@ unreachable from iproute2, and that what a user hits is the first point below, s
 **Code checked:** linux v7.4-rc4 (`b6a9fa34ce41`), and torvalds `master` at `292ac9b693fa` (2026-12-06), where
 `net/bridge/br_fdb.c`'s newest commit is `8f8a20dc7bf0` (already in rc4), so the code below is unchanged.
 **Seen live:** workbench kernel 7.3.1, `bridge` 7.2.0.
+
+## Resolution (2026-12-08)
+
+Do not submit the proposed filterless-default change. The 2022 design history makes the broad operation
+intentional: `1f78ee14eeac` introduced fine-grained flush descriptions and explicitly noted that this path can
+delete permanent entries even when ports use them; `564445fb4f0f` then changed the bulk descriptor's default
+from dynamic-only to an empty filter while adding explicit state/flag masks. Current `bridge(8)` says the command
+flushes matching entries, offers `[no]permanent`, and defines local entries as permanent. An empty set of match
+criteria therefore means all entries, including local/permanent entries.
+
+The unmasked wanted-flags comparison remains a source-level hardening lead, but iproute2 always masks each value
+it requests and no user-visible failure was found. It is not a reason to change the established filterless ABI or
+to keep K60 in the urgent bug queue.
 
 ## Summary
 
@@ -73,7 +86,9 @@ point 1 with a static-only mask (ec-095, ec-123).
 
 Two batches on one boot gave identical results.
 
-## Fix sketch
+## Rejected fix sketch
+
+The following ideas predate the history review above and should not be posted as K60 fixes:
 
 - Give the filterless bulk flush the same default the bridge's other flush paths use: spare BR_FDB_LOCAL (or
   require an explicit state filter to touch it).

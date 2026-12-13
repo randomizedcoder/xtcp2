@@ -1,0 +1,41 @@
+From c7144da9627b632af7c973b4e3688d2470b2ea25 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:34:16 -0800
+Subject: [PATCH iproute2] tc: tbf: drop a stray slash from an error message
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo root tbf rate 1mbit burst 10k limit 10k latency 1ms
+
+prints
+
+  tbf: specifying both "limit" and "/latency" is not allowed
+
+There is no "/latency" option. The message for the other order has it
+right.
+
+Fixes: 3bed7bb7e738 ("iproute2: clearer error messages for fifo and tbf qdiscs")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_tbf.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/tc/q_tbf.c b/tc/q_tbf.c
+index cbe11025..21ca960a 100644
+--- a/tc/q_tbf.c
++++ b/tc/q_tbf.c
+@@ -66,7 +66,8 @@ static int tbf_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+ 				return -1;
+ 			}
+ 			if (opt.limit) {
+-				fprintf(stderr, "tbf: specifying both \"limit\" and \"/latency\" is not allowed\n");
++				fprintf(stderr,
++					"tbf: specifying both \"limit\" and \"latency\" is not allowed\n");
+ 				return -1;
+ 			}
+ 			if (get_time(&latency, *argv)) {
+-- 
+2.56.0
+

@@ -1,0 +1,48 @@
+From 1607974c6f827fe5a2e73d9d9399b333a5a96649 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:53 -0800
+Subject: [PATCH iproute2] tc: pedit: keep the "not LEGIT" note out of JSON
+ output
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+For a pedit action with no keys print_pedit() writes
+
+  pedit 1 keys 0 is not LEGIT
+
+with fprintf() to the output stream, between the opening and closing
+of the JSON "keys" array, so under -j it lands inside the JSON text.
+
+The kernel refuses to create a pedit with no keys, so this needs a
+message it does not send today. The text output was checked unchanged
+with a hand-built record replayed through "tc monitor file"; the JSON
+side is from reading the code, as tc monitor does not print JSON.
+
+Print the note with PRINT_FP so that only text output has it.
+
+Fixes: 081d6c310d3a ("tc: pedit: Support JSON dumping")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_pedit.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/m_pedit.c b/tc/m_pedit.c
+index 040d6168..a9e91de6 100644
+--- a/tc/m_pedit.c
++++ b/tc/m_pedit.c
+@@ -845,8 +845,8 @@ static int print_pedit(const struct action_util *au, FILE *f, struct rtattr *arg
+ 			close_json_object();
+ 		}
+ 	} else {
+-		fprintf(f, "\npedit %x keys %d is not LEGIT", sel->index,
+-			sel->nkeys);
++		print_hex(PRINT_FP, NULL, "\npedit %x", sel->index);
++		print_uint(PRINT_FP, NULL, " keys %d is not LEGIT", sel->nkeys);
+ 	}
+ 	close_json_array(PRINT_JSON, " ");
+ 
+-- 
+2.56.0
+

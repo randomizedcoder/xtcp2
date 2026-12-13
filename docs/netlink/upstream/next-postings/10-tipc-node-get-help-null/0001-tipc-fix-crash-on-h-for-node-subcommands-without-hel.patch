@@ -1,0 +1,62 @@
+From 5254104868c789c12da86306f1e489c8c31428c1 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 23 Nov 2026 08:54:17 -0800
+Subject: [PATCH iproute2] tipc: fix crash on -h for node subcommands without
+ help
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jon Maloy <jmaloy@redhat.com>
+
+"tipc -h node get identity" crashes: the handler calls cmd->help, which
+is NULL in the command table. So do get netid/clusterid, set
+netid/clusterid and flush key. Use the parent command's help.
+
+Fixes: f043759dd492 ("tipc: add new TIPC configuration tool")
+Fixes: 725ebfbf6254 ("tipc: introduce command for handling a new 128-bit node identity")
+Fixes: 24bee3bf9752 ("tipc: add new commands to set TIPC AEAD key")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tipc/node.c | 12 ++++++------
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/tipc/node.c b/tipc/node.c
+index b84a3fa1..9b8d55e3 100644
+--- a/tipc/node.c
++++ b/tipc/node.c
+@@ -421,7 +421,7 @@ static int cmd_node_flush(struct nlmsghdr *nlh, const struct cmd *cmd,
+ 			  struct cmdl *cmdl, void *data)
+ {
+ 	const struct cmd cmds[] = {
+-		{ "key",        cmd_node_flush_key,     NULL },
++		{ "key",        cmd_node_flush_key,     cmd_node_flush_help },
+ 		{ NULL }
+ 	};
+ 
+@@ -445,8 +445,8 @@ static int cmd_node_set(struct nlmsghdr *nlh, const struct cmd *cmd,
+ 	const struct cmd cmds[] = {
+ 		{ "address",    cmd_node_set_addr,      NULL },
+ 		{ "identity",	cmd_node_set_nodeid,	NULL },
+-		{ "netid",	cmd_node_set_netid,	NULL },
+-		{ "clusterid",	cmd_node_set_netid,	NULL },
++		{ "netid",	cmd_node_set_netid,	cmd_node_set_help },
++		{ "clusterid",	cmd_node_set_netid,	cmd_node_set_help },
+ 		{ "key",	cmd_node_set_key,	cmd_node_set_key_help },
+ 		{ NULL }
+ 	};
+@@ -469,9 +469,9 @@ static int cmd_node_get(struct nlmsghdr *nlh, const struct cmd *cmd,
+ {
+ 	const struct cmd cmds[] = {
+ 		{ "address",	cmd_node_get_addr,	NULL },
+-		{ "identity",	cmd_node_get_nodeid,	NULL },
+-		{ "netid",	cmd_node_get_netid,	NULL },
+-		{ "clusterid",	cmd_node_get_netid,	NULL },
++		{ "identity",	cmd_node_get_nodeid,	cmd_node_get_help },
++		{ "netid",	cmd_node_get_netid,	cmd_node_get_help },
++		{ "clusterid",	cmd_node_get_netid,	cmd_node_get_help },
+ 		{ NULL }
+ 	};
+ 
+-- 
+2.56.0
+

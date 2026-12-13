@@ -1,0 +1,43 @@
+From ce41421bdefeb2216f5ee4597e22daaad11b331a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:35:03 -0800
+Subject: [PATCH iproute2] tc: flower: print the tcp_flags mask with 0x
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo clsact
+  tc filter add dev lo ingress protocol ip flower \
+     ip_proto tcp tcp_flags 0x2/12
+  tc filter show dev lo ingress | grep tcp_flags
+
+prints "tcp_flags 0x2/12": the value has a 0x prefix and the mask,
+which is also hexadecimal (0x12, SYN and ACK), has none, so it reads as
+decimal 12. The other masked flower fields print the mask as /0x%x.
+
+Print the mask with 0x as well: "tcp_flags 0x2/0x12". The parser reads
+both parts as hexadecimal with or without the prefix, so the new output
+is still valid input. The JSON string changes in the same way.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 6fc2c6a1..a7d9e3ac 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -2575,7 +2575,7 @@ static void flower_print_tcp_flags(const char *name, struct rtattr *flags_attr,
+ 
+ 	done = sprintf(out, "0x%x", rta_getattr_be16(flags_attr));
+ 	if (mask_attr)
+-		sprintf(out + done, "/%x", rta_getattr_be16(mask_attr));
++		sprintf(out + done, "/0x%x", rta_getattr_be16(mask_attr));
+ 
+ 	print_indent_name_value(name, out);
+ }
+-- 
+2.56.0
+

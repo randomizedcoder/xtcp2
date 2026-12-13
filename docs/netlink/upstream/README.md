@@ -4,7 +4,9 @@ One directory per finding, one line per finding in the index below, and a
 check that keeps both honest
 ([`test-goip-docs`](../../../nix/checks/goip-docs.nix): every artifact listed
 here, every note linked from a reader, every link under `docs/netlink/`
-resolved). The bar is set by the flagship,
+resolved). What left the repo and what happened to it on the list is the
+[email log](email-log.md); the consolidated inventory and prioritisation is
+[summary.md](summary.md). The bar is set by the flagship,
 [iproute2-bond-partner-state-width.md](iproute2-bond-partner-state-width.md):
 found by a capture, reproduced, fixed, tested, reviewed — and ready to send.
 
@@ -14,7 +16,7 @@ found by a capture, reproduced, fixed, tested, reviewed — and ready to send.
 |---|---|---|---|---|---|
 | [iproute2-bond-partner-state-width.md](iproute2-bond-partner-state-width.md) | `ip` reads the u16 `IFLA_BOND_SLAVE_AD_PARTNER_OPER_PORT_STATE` as a u8; big-endian hosts always print `0 <>` | ≤ HEAD | no (patches 0001–0003, this directory) | the LACP pair captures; `testsuite/tests/ip/link/show_bond_slave_lacp_state.t` | not yet; series ready |
 | [iproute2-rta-addattr-uninit-padding.md](iproute2-rta-addattr-uninit-padding.md) | `rta_addattr_l` sends uninitialized stack bytes as attribute padding, so request bytes vary run to run | 7.2.0, 7.3.0 | yes — `c5b76cbb` (2026-11-09, untagged) | V038 (`cubic\0p\0` vs `cubic\0\0\0`); V069's 9 verdiff request diffs | nothing to send |
-| [iproute2-print-json-bugs.md](iproute2-print-json-bugs.md) | `print_proto_down` reads the u32 reason value as a u8, gates it on `IFLA_BROADCAST` instead of the nest, and misses a space | ≤ HEAD | no | linkpd rows ec-004, pw-001, pw-006, rn1-004 (V065) | not yet; three lines |
+| [iproute2-print-json-bugs.md](iproute2-print-json-bugs.md) ([P1-P14 detail](iproute2-print-json-p1-p14.md)) | `print_proto_down` reads the u32 reason value as a u8, gates it on `IFLA_BROADCAST` instead of the nest, and misses a space | ≤ HEAD | no | linkpd rows ec-004, pw-001, pw-006, rn1-004 (V065) | not yet; three lines |
 | [iproute2-rt-names-table-load.md](iproute2-rt-names-table-load.md) | `rtnl_tab_initialize` accepts `id == size` (one pointer past the table); the name tables load lazily, so id 0 prints differently across one dump | ≤ HEAD | no | V062's 32 `dscp 0` readbacks; V066's realms | not yet; R1 is one character |
 | [iproute2-devlink-print-widths.md](iproute2-devlink-print-widths.md) | `resource_show` prints three u64 fields through `print_uint`, and `pr_out_param_value_print` has no `U64` case | ≤ HEAD | no | the 22-row devlink ws corpus (genl-clones 1C/V079); both latent on netdevsim | not yet; drafts |
 | [iproute2-vdpa-vstats-and-print-paths.md](iproute2-vdpa-vstats-and-print-paths.md) | `print_queue_type` mislabels rx and control queues without `MAX_VQP`, reads the u32 `QUEUE_INDEX` as u16, and emits JSON keys `"link "` and `"link_announce "` with trailing spaces; five more | ≤ HEAD | no | the `vdpa_sim_net` ws corpus (findings 1–4 reached) | not yet; drafts |
@@ -48,6 +50,8 @@ found by a capture, reproduced, fixed, tested, reviewed — and ready to send.
 | [iproute2-tc-ematch-write.md](iproute2-tc-ematch-write.md) | The ematch grammar's write path: a lexer that shares one buffer among its tokens, a parser that undoes what it never took, and state that outlives the line — W123–W155, K56–K62 | 7.2.0; later status in note | see note (every finding present at HEAD) | `ws/tcematch/` (257 rows), increment 21 | not yet; drafts |
 | [iproute2-tc-action-write.md](iproute2-tc-action-write.md) | `tc action` writes: parsers that hand unknown words to the next action, a copy that sends the environment, and "0 means unset" | 7.2.0; later status in note | see note | `ws/tcactwrite/` (363 rows), increment 22 | not yet; drafts |
 | [iproute2-tc-flower-write.md](iproute2-tc-flower-write.md) | `tc filter` flower writes: a keyword chain that captures common prefixes, a MAC length nobody checks, and option buffers one byte short — W321–W410, K90–K112 | 7.2.0; later status in note | see note | `ws/tcflowerwrite/` (262 rows), increment 24 | not yet; drafts |
+| [iproute2-netshaper-print-and-write.md](iproute2-netshaper-print-and-write.md) | netshaper: help says `get` but only `show` parses, `-j` refused though its printers pass JSON keys, errors on stdout, a type-varying `scope` key, a second `leaves` word that drops the first set, repeated `handle`/`parent` overwrites; the kernel side checked and clean; two `ip xfrm` leads (no JSON at all, a DELSA message naming POLICY) — N1–N7, X1–X2 | v6.18.0 (N1–N3), v7.2.0 (N4–N7); ≤ HEAD | no | none yet: found by reading `d7e038f9` (= `origin/main`); live rows need a 7.4-rc guest | not yet; recorded only |
+| [iproute2-xfrm-print-paths.md](iproute2-xfrm-print-paths.md) | xfrm: a crafted AEAD `alg_key_len` is `alloca`'d and copied before any check, crashing `ip`; an ESN `bmp_len` and a sec_ctx `ctx_len` read past the payload; six truncated-attribute `return`s drop the rest; `nokeys` leaks keys on SA events; the kernel's iptfs attributes print nowhere and iptfs prints as `mode 5`; `list` ends a `-batch` — X1–X22, the crafted-reply sweep (`ip xfrm monitor file`), 34 corpus rows checked into the repo | 2004–2021; ≤ HEAD | no | the crafted corpus (`internal/goip/testdata/xfrm-crafted/`, `TestXfrmMonitorCrafted`); live `nokeys`/`-batch`/`-j` checks on iproute2 7.2.0 | X1–X3 **sent 2026-12-08** ([series 6](next-postings/series-6-xfrm-reply-lengths/)); X12 drafted ([posting 23](next-postings/23-xfrm-monitor-nokeys/)), held; rest recorded only |
 | [bug-classes.md](bug-classes.md) | not a finding report but the working checklist: the dozen recurring shapes the ~70 recorded bugs fall into, run over the target code before every conversion increment captures | — | — | every increment's plan since 6 (`bridge`) | not for sending |
 
 The bond series' artifacts, all against `e11870d5`:
@@ -74,6 +78,47 @@ The bond series' artifacts, all against `e11870d5`:
 | [kernel-l2tp-duplicate-session-in-tunnel.md](kernel-l2tp-duplicate-session-in-tunnel.md) | A UDP-encap L2TPv3 tunnel accepts the same session id twice, and the dump hides the second (L2-6) | kernel 7.3.1 observed; 7.4-rc4 checked | no | `l2tp/dup-session-udp` | not yet; recorded only |
 | [iproute2-xfrm-objects.md](iproute2-xfrm-objects.md) | xfrm state and policy objects: `seq` sent big-endian, `output-mark 0` with a mask sends the mask alone, `count` ignores what follows, the GRE key filter uses the low 16 bits, `-s` prints seq as decimal behind `0x` — X23-X29 | 7.2.0, ≤ HEAD | no | the W5 xfrmobj rows | not yet; recorded only |
 | [iproute2-tcp-metrics.md](iproute2-tcp-metrics.md) | `-j tcp_metrics show ADDR` prints text, an exact miss is rc 2 while a prefix miss is rc 0, fo_mss and SYN-drop print paths — TM | 7.2.0, ≤ HEAD | no | the W7 tcpm rows | not yet; recorded only |
+
+## The November batch (indexed 2026-12-10)
+
+The material that arrived around the 2026-11-27 posting batch, one line each — the queue-era
+per-finding rows above cover the rest. Every status line is the note's own.
+
+| artifact | the finding |
+|---|---|
+| [ethtool-missing-value-and-coalesce-names.md](ethtool-missing-value-and-coalesce-names.md) | ethtool: missing-value parameters read NULL; `-c` misnames four coalescing keys |
+| [iproute2-bond-partner-state-width.md](iproute2-bond-partner-state-width.md) | bond slave partner port state read as u8, sent as u16 |
+| [iproute2-ila-seg6-ioam6.md](iproute2-ila-seg6-ioam6.md) | `ip ila`, `ip sr` and `ip ioam` (IL, SR, IO) |
+| [iproute2-ipfou-print-path.md](iproute2-ipfou-print-path.md) | `ip fou`: a dropped REMCSUM_NOPARTIAL, and a zero-check that trusts the family's width |
+| [iproute2-l2tp.md](iproute2-l2tp.md) | `ip l2tp` (L2) |
+| [iproute2-lwtunnel-encap-parsing.md](iproute2-lwtunnel-encap-parsing.md) | `ip route`/`ip nexthop` `encap` argument parsing (seg6, seg6local, ila, xfrm, ioam6, rpl) |
+| [iproute2-macsec.md](iproute2-macsec.md) | `ip macsec` and the macsec link (MS) |
+| [iproute2-mptcp-show-paths.md](iproute2-mptcp-show-paths.md) | `ip mptcp`: `-j limits show` prints text, `limits show` takes a set's arguments, family read at the wrong width |
+| [iproute2-mroute-mrule.md](iproute2-mroute-mrule.md) | `ip mroute` and `ip mrule` (MR, MU) |
+| [iproute2-netns-nsid.md](iproute2-netns-nsid.md) | `ip netns set` and `list-id` (RS) |
+| [iproute2-nexthop-rpl-readback-overreads.md](iproute2-nexthop-rpl-readback-overreads.md) | `print_rpl_srh` and `parse_nh_group_stats_rta` trust the attribute's length |
+| [iproute2-rtnl-config-objects.md](iproute2-rtnl-config-objects.md) | addrlabel, ntable, netconf and token (RA, RT, RN, RK) |
+| [iproute2-tc-monitor.md](iproute2-tc-monitor.md) | `tc monitor`: a 16 KiB receive under a 64 KiB event, event words that never print, `-j` ignored, statics that outlive their command |
+| [iproute2-tcp-metrics.md](iproute2-tcp-metrics.md) | `ip tcp_metrics` (TM) |
+| [iproute2-vrf.md](iproute2-vrf.md) | `ip vrf` (MV) |
+| [iproute2-xfrm-objects.md](iproute2-xfrm-objects.md) | `ip xfrm state` and `ip xfrm policy` objects (X23-X29) |
+| [kernel-fdb-bulk-flush-deletes-local.md](kernel-fdb-bulk-flush-deletes-local.md) | fdb bulk flush with no flag filter deletes the bridge's own local entries (K60); closed as intentional |
+| [kernel-ila-add-requires-nothing.md](kernel-ila-add-requires-nothing.md) | ILA_CMD_ADD requires no attribute, so an empty add stores a zero mapping (IL4) |
+| [kernel-ipmr-rule-selectors-ignored.md](kernel-ipmr-rule-selectors-ignored.md) | ipmr and ip6mr rules accept selectors they ignore (MU2) |
+| [kernel-l2tp-duplicate-session-in-tunnel.md](kernel-l2tp-duplicate-session-in-tunnel.md) | a UDP-encap L2TPv3 tunnel accepts the same session id twice, and the dump hides the second (L2-6) |
+| [kernel-neigh-queue-len-unbounded.md](kernel-neigh-queue-len-unbounded.md) | RTM_SETNEIGHTBL takes any NDTPA_QUEUE_LEN, so the byte limit wraps (RT5) |
+| [kernel-vxlan-vnifilter-vni-unbounded.md](kernel-vxlan-vnifilter-vni-unbounded.md) | the vxlan vni filter accepts any 32-bit VNI and loops a wire u32 with no domain check (K45, K52); fixed in net-next |
+| [ethtool/](ethtool/) | the ethtool postings: missing-value v1/v2, selftest, coalesce names, cmdline tests, and the 2026-11-01 archive |
+| [iproute2-addattr-l/](iproute2-addattr-l/) | the landed `addattr_l` zero-padding posting (2026-11-09, `104413f986e9`) |
+| [iproute2-rta-addattr/](iproute2-rta-addattr/) | the landed `rta_addattr_l` zero-padding v2 (2026-11-09, `c5b76cbbfefd`) |
+| [iproute2-lwtunnel/](iproute2-lwtunnel/) | the lwtunnel encap postings (postings 1-6 era) |
+| [iproute2-nexthop-rpl-readback-overreads/](iproute2-nexthop-rpl-readback-overreads/) | the RPL readback postings |
+| [iproute2-xfrm-deleteall/](iproute2-xfrm-deleteall/) | the xfrm deleteall dossier (postings 7/7b/8) |
+| [kernel-postings/](kernel-postings/) | the kernel postings queue: [1-cls-matchall-notify](kernel-postings/1-cls-matchall-notify/) applied to net-next 2026-12-06, [2-l2tp-duplicate-session](kernel-postings/2-l2tp-duplicate-session/) drafted, next-3 |
+| [email-review-2026-11-01.txt](email-review-2026-11-01.txt) | suggested email revisions for the ethtool series (2026-11-01) |
+| [pushback-review-2026-11-01.txt](pushback-review-2026-11-01.txt) | the ethtool pushback review and simpler posting plan (2026-11-01) |
+| [recipient-review-2026-11-01.txt](recipient-review-2026-11-01.txt) | the ethtool recipient review (2026-11-01) |
+| [flake.nix](flake.nix) / [flake.lock](flake.lock) | the stock-vs-patched static-analysis flake for an iproute2 tree (November) |
 
 ## When a note is owed
 

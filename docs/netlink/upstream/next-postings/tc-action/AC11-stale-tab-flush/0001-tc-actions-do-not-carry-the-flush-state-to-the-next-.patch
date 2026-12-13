@@ -1,0 +1,40 @@
+From b8b1a0033e168db9d65e21bd3048329b9da62b21 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:23 -0800
+Subject: [PATCH iproute2] tc: actions: do not carry the flush state to the
+ next message
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+print_action() sets the static tab_flush for a flush notification, and
+only tc_print_action_flush() clears it. If the table of that message
+is not a single entry at order 0, the flag stays set, and the next
+message that does have that shape is printed as a flush: its
+TCA_FCNT, which is not there, is dereferenced.
+
+The kernel does not send such a flush today; two crafted records read
+with "tc monitor file" show it. Clear the flag at the start of each
+message.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_action.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/tc/m_action.c b/tc/m_action.c
+index bbc8e6a6..f596ffa7 100644
+--- a/tc/m_action.c
++++ b/tc/m_action.c
+@@ -563,6 +563,7 @@ int print_action(struct nlmsghdr *n, void *arg)
+ 		return -1;
+ 	}
+ 
++	tab_flush = 0;
+ 	if (n->nlmsg_type == RTM_DELACTION) {
+ 		if (n->nlmsg_flags & NLM_F_ROOT) {
+ 			fprintf(fp, "Flushed table ");
+-- 
+2.56.0
+

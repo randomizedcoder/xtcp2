@@ -1,0 +1,44 @@
+From 492f67967573d733a3fb8d64161ea4d6cbfffe62 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:37:48 -0800
+Subject: [PATCH iproute2] tc: bpf: end the action with print_nl()
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo clsact
+  tc filter add dev lo ingress matchall action bpf bytecode '1,6 0 0 0'
+  tc actions ls action bpf
+
+prints the line after the index with a space before its tab:
+
+  	 index 1 ref 1 bind 1
+   	not_in_hw
+
+and with -o the output breaks there. The bpf action ends with the
+literal "\n ", so the space starts whatever is printed next, and -o
+does not replace the newline. Use print_nl() as the other actions do.
+
+Fixes: 46031294e3e2 ("tc: bpf: fix extra newline in JSON output")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_bpf.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/m_bpf.c b/tc/m_bpf.c
+index 83b21b57..b144bd2c 100644
+--- a/tc/m_bpf.c
++++ b/tc/m_bpf.c
+@@ -201,7 +201,7 @@ static int bpf_print_opt(const struct action_util *au, FILE *f, struct rtattr *a
+ 		}
+ 	}
+ 
+-	print_string(PRINT_FP, NULL, "%s", "\n ");
++	print_nl();
+ 	return 0;
+ }
+ 
+-- 
+2.56.0
+

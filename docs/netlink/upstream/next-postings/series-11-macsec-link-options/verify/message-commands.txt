@@ -1,0 +1,25 @@
+== n-stock
+--- patch 1
+rc=0
+macsec sci 0200000000100000
+--- patch 2
+replay on window -2147483648
+"window":-2147483648
+window 2147483648
+--- patch 3
+replay protection enabled, but no window set. did you mean 'replay on window VALUE'?
+rc=1
+Device "ms0" does not exist.
+== c-p3
+--- patch 1
+Error: argument "02:00:00:00:00:09" is wrong: expected port after address
+rc=255
+Device "ms0" does not exist.
+Cannot find device "ms0"
+--- patch 2
+replay on window 2147483648
+"window":2147483648
+window 2147483648
+--- patch 3
+rc=0
+replay on window 4294967295

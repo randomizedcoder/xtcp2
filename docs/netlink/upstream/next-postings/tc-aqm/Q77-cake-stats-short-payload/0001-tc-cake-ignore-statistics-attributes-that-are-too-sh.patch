@@ -1,0 +1,53 @@
+From 4a4b14b38c8f9216c9ae34d7d262adc962bc52ca Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:36:33 -0800
+Subject: [PATCH iproute2] tc: cake: ignore statistics attributes that are too
+ short
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+cake_print_xstats() reads the TCA_CAKE_STATS_* attributes as u32, s32
+or u64 without looking at their length. An attribute with a shorter
+payload makes tc print the bytes that follow it, for example the next
+attribute's header as "active queues".
+
+The kernel does not send short attributes today; a crafted message
+read with "tc -s monitor file" does. Drop the attributes that cannot
+hold a u32, and require 8 bytes for the one u64.
+
+Fixes: 714444c0cb26 ("Add support for CAKE qdisc")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_cake.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/tc/q_cake.c b/tc/q_cake.c
+index 250cc8b6..9fc0fc88 100644
+--- a/tc/q_cake.c
++++ b/tc/q_cake.c
+@@ -630,6 +630,10 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 
+ 	parse_rtattr_nested(st, TCA_CAKE_STATS_MAX, xstats);
+ 
++	for (i = 1; i <= TCA_CAKE_STATS_MAX; i++)
++		if (st[i] && RTA_PAYLOAD(st[i]) < sizeof(__u32))
++			st[i] = NULL;
++
+ 	if (st[TCA_CAKE_STATS_MEMORY_USED] &&
+ 	    st[TCA_CAKE_STATS_MEMORY_LIMIT]) {
+ 		print_size(PRINT_FP, NULL, " memory used: %s",
+@@ -644,7 +648,8 @@ static int cake_print_xstats(const struct qdisc_util *qu, FILE *f,
+ 			GET_STAT_U32(MEMORY_LIMIT));
+ 	}
+ 
+-	if (st[TCA_CAKE_STATS_CAPACITY_ESTIMATE64])
++	if (st[TCA_CAKE_STATS_CAPACITY_ESTIMATE64] &&
++	    RTA_PAYLOAD(st[TCA_CAKE_STATS_CAPACITY_ESTIMATE64]) >= sizeof(__u64))
+ 		tc_print_rate(PRINT_ANY, "capacity_estimate",
+ 			      " capacity estimate: %s\n",
+ 			      GET_STAT_U64(CAPACITY_ESTIMATE64));
+-- 
+2.56.0
+

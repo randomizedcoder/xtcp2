@@ -1,0 +1,227 @@
+ethtool series: pushback review and simpler posting plan (2026-11-01)
+
+Adopted 2026-11-01: the four postings below were generated into
+ethtool/1-missing-value, 2-selftest, 3-coalesce-names and 4-tests; the
+five-patch series is in ethtool/archive-2026-11-01-v2-5-patch-series.
+
+Where the pushback will come from, most important first
+
+1. The series bundles two unrelated changes. Patches 1-2 are six lines
+   of min_argc and carry no risk. Patch 3 changes user-visible output and
+   JSON keys and needs a kernel selftest change in another tree. Bundled,
+   the trivial fixes wait on the argument over patch 3, and a reviewer
+   must read 636 lines of mail to find 14 lines of fix.
+
+2. Patch 3 changes four JSON keys, and JSON -c exists only on the netlink
+   path (the ioctl do_gcoalesce() prints plain text). So every JSON
+   consumer since ethtool 6.2 has only ever seen rx-frame-low. The
+   precedent is strong: c62310eb2999 renamed JSON coalescing keys to
+   match -C, with Fixes: tags and Jakub's Reviewed-by, and shipped in
+   6.14 NEWS as a Fix. Expect "who is affected", not a refusal. Fallback
+   if the JSON keys must stay: accept the singular names as -C aliases.
+
+3. The kernel selftest dependency points the wrong way. NIPA runs
+   vmksft-netdevsim with ethtool-coalesce.sh. The cover letter says the
+   series makes that test fail 20 of 22 checks, and the selftest patch
+   references the ethtool series. Jakub will want the selftest to accept
+   both spellings before ethtool changes, so CI cannot go red whichever
+   ethtool the CI image carries. Post the selftest patch first and have
+   the ethtool patch link to it, not the other way round.
+
+4. Tests are 220 of the 230 lines, in a harness only Michal maintains.
+   Nobody else has materially changed test-common.c since 2016. Patch 4
+   refactors test_cmdline() and adds stderr capture; patch 5 adds a new
+   test binary, a new pattern (synthesised netlink replies fed to a reply
+   callback) and Makefile.am changes. That is new infrastructure the
+   maintainer has to own, to guard a six-line and a four-line fix. He may
+   welcome it or take only 1-3. Either way, the fixes should be judged
+   first and the tests offered as a follow-up.
+
+5. Bug 1 is cosmetic and the letter half-admits it. Exit status is
+   already 1 and no request is sent; only the message is wrong. Calling
+   it undefined behavior invites pedantry (glibc prints "(null)").
+   The honest pitch: wrong message, inconsistent with the other 59
+   value-taking entries, one line each, Fixes: tags.
+
+6. Disclosure. The Assisted-by trailer is accepted (five ethtool commits
+   carry one). The cover letter's "while helping me build a netlink
+   capture corpus" is backstory the maintainers do not need. One line is
+   enough. If the rewritten messages below are used, the cover's claim
+   that Opus 5.5 drafted the messages is no longer exact: Fable 5.1
+   rewrote them. Say "Claude" or name both.
+
+What the user impact is today
+
+Bug 2 (worth their time):
+- ethtool -c prints four of the 22 coalescing parameters under names
+  ethtool -C rejects. Copy rx-frame-low from the show output into the set
+  command and you get "unknown parameter". The man page documents only
+  the plural names.
+- Anything that reads -c back into -C (snapshot/restore tuning scripts)
+  needs a four-entry rename table. The kernel's own netdevsim selftest
+  has carried exactly that table (SETTINGS_MAP) since Antonio Cardace
+  added the test in 2020. That is the best single sentence of evidence.
+- It is a regression of a 2019 fix (66501a7e93de) that Michal reviewed.
+
+Bug 1 (cosmetic):
+- Leave the value off hds-thresh or a TDR parameter and the error says
+  "invalid value '(null)'" instead of "no value for parameter". Nothing
+  else differs.
+
+Recommended simplification: three small postings instead of one series
+
+A. [PATCH ethtool] netlink: require a value for hds-thresh and the TDR
+   parameters. Patches 1 and 2 squashed: six lines, two files, two
+   Fixes: tags, Cc Taehee and Andrew. No cover letter, no test patch.
+
+B. [PATCH net-next] selftests: netdevsim: ethtool-coalesce: accept
+   plural frame names. Post first. Harmless on its own.
+
+C. [PATCH ethtool] netlink: coalesce: print the names -C accepts.
+   Patch 3 alone, with the user impact in the first lines and a link to
+   B. Cc Maxim, Jakub, optionally Michael Edwards.
+
+D. Later, if wanted: [PATCH ethtool 0/2] test: capture stderr and check
+   netlink reply output. Patches 4-5, judged as test infrastructure on
+   their own merit once the fixes are in.
+
+Draft A: single ethtool patch (replaces 0001 + 0002)
+
+Subject: [PATCH ethtool] netlink: require a value for hds-thresh and the TDR parameters
+
+hds-thresh (-G) and first, last, step and pair (--cable-test-tdr) take
+a value, but their parser entries leave min_argc at 0. Given as the
+last word on the line, the value handler reads the NULL that ends argv
+and the error message prints it:
+
+  # ethtool -G eth0 hds-thresh
+  ethtool (-G): invalid value '(null)' for parameter 'hds-thresh'
+  # ethtool --cable-test-tdr eth0 first 1 last
+  ethtool (--cable-test-tdr): invalid value '(null)' for parameter 'last'
+
+Set min_argc to 1, as every other value-taking parameter does, so the
+parser reports the missing value itself:
+
+  ethtool (-G): no value for parameter 'hds-thresh'
+
+Only the message changes: the exit status was already 1 and no request
+was sent. The TDR case was checked by hand; test-cmdline's fake family
+has no monitor group, so --cable-test-tdr exits before parsing.
+
+Fixes: 66e5dcf295c0 ("ethtool: Add support for configuring hds-thresh")
+Fixes: 9561db9b76f4 ("Add cable test TDR support")
+Assisted-by: Claude:claude-opus-5-5
+
+Draft B: kernel selftest patch, posted first (replaces selftest/0001)
+
+Subject: [PATCH net-next] selftests: netdevsim: ethtool-coalesce: accept plural frame names
+
+On the netlink path ethtool -c prints rx-frames-low, tx-frames-low,
+rx-frames-high and tx-frames-high as rx-frame-low etc., unlike -C, the
+man page and the ioctl path, which all use the plural names. The test
+works around this with a map from the -C name to the printed one.
+
+An ethtool fix makes -c print the plural names. With it the test cannot
+read those four fields back and fails 20 of 22 checks.
+
+Match either spelling so the test passes with any ethtool version.
+
+Tested on netdevsim with ethtool 7.2 (bae2dbd), which prints the
+singular names, and with the fix applied: all 22 checks pass in both
+cases.
+
+Assisted-by: Claude:claude-opus-5-5
+---
+The ethtool patch is being posted to netdev separately.
+
+Draft C: single ethtool patch (replaces 0003)
+
+Subject: [PATCH ethtool] netlink: coalesce: print the names -C accepts
+
+ethtool -c prints four coalescing parameters under names ethtool -C
+rejects:
+
+  # ethtool -c eth0 | grep frame-low
+  rx-frame-low:	0
+  tx-frame-low:	0
+  # ethtool -C eth0 rx-frame-low 10
+  ethtool (-C): unknown parameter 'rx-frame-low'
+
+-C, the man page and the ioctl -c all use rx-frames-low, tx-frames-low,
+rx-frames-high and tx-frames-high; 66501a7e93de fixed the ioctl output
+to match in 2019. The netlink -c brought the singular names back and the
+JSON output inherited them. Anything that feeds -c output back to -C has
+to special-case these four; the kernel's netdevsim ethtool-coalesce.sh
+selftest has carried a translation table for them since 2020.
+
+Print the plural names in text and JSON, as c62310eb2999 did for the
+adaptive and cqe-mode keys.
+
+This changes four text labels and four JSON keys. The netdevsim selftest
+has been updated to accept both spellings (<lore link to B>) and should
+go in first.
+
+Fixes: 7483f9cef76e ("netlink: add netlink handler for gcoalesce (-c)")
+Fixes: 8cee2091ae2a ("JSON output support for Netlink implementation of --show-coalesce option")
+Assisted-by: Claude:claude-opus-5-5
+
+Draft D: cover letter if the five-patch series is kept anyway
+
+Subject: [PATCH ethtool 0/5] netlink: print -c names -C accepts; report missing values
+
+ethtool -c prints four coalescing parameters under names ethtool -C
+rejects, and five parameters given without a value report
+"invalid value '(null)'" instead of a missing value. This series fixes
+both and adds tests.
+
+Patch 3, coalescing names:
+
+  # ethtool -c eth0 | grep frame-low
+  rx-frame-low:	0
+  # ethtool -C eth0 rx-frame-low 10
+  ethtool (-C): unknown parameter 'rx-frame-low'
+
+-C, the man page and the ioctl -c use rx-frames-low etc.; the netlink -c
+and its JSON output use the singular names, so reading -c back into -C
+needs a special case for these four. The kernel's netdevsim
+ethtool-coalesce.sh selftest has carried one since 2020. Patch 3 prints
+the -C names in text and JSON, as c62310eb2999 did for the adaptive and
+cqe-mode keys.
+
+Compatibility: four text labels and four JSON keys change. The netdevsim
+selftest is updated to accept both spellings (<lore link>); it should go
+in first.
+
+Patches 1-2, missing values: hds-thresh (-G) and first, last, step and
+pair (--cable-test-tdr) have min_argc 0, so given last they hand the
+NULL ending argv to the value parser:
+
+  # ethtool -G eth0 hds-thresh
+  ethtool (-G): invalid value '(null)' for parameter 'hds-thresh'
+
+They now report "no value for parameter 'hds-thresh'", as the other
+parameters do. Exit status and behavior are otherwise unchanged.
+
+Patches 4-5 add tests: stderr capture for test-cmdline, and a test that
+runs coalesce_reply_cb() on generated replies and checks the names. They
+are optional; patches 1-3 stand alone.
+
+make check passes at each commit. The new tests fail on bae2dbd without
+the fixes. The TDR case was checked by hand: test-cmdline's fake family
+has no monitor group, so --cable-test-tdr exits before parsing.
+
+Claude found the issues and drafted the patches; I reviewed them and
+take responsibility for them.
+
+Facts checked for this review (2026-11-01)
+- ethtool bae2dbd: do_gcoalesce() ioctl path has no JSON; JSON -c is
+  netlink only. ioctl dump, -C table, usage and man page all plural.
+- c62310eb2999: JSON key rename, Fixes: tags, Reviewed-by Jakub, in
+  6.14 NEWS as "Fix: fix JSON output for IRQ coalescing".
+- No other in-tree consumer of the singular names (grep of the tree).
+- test-common.c: last non-Michal change 2016 (Maciej Zenczykowski).
+- net-next 46fec1c3029b: ethtool-coalesce.sh matches SETTINGS_MAP values
+  as awk regexes ($0 ~ pattern), so "rx-frames?-low" is valid. The map
+  dates from fbb7a1f8137d (Antonio Cardace, 2020-11-18).
+- NIPA runs vmksft-netdevsim with an ethtool-coalesce-sh entry:
+  https://netdev-3.bots.linux.dev/vmksft-netdevsim/results/607221

@@ -1,0 +1,42 @@
+From 7e1352cfe3cc71e169ca68369c2de4f668065c2b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 23 Nov 2026 08:54:17 -0800
+Subject: [PATCH iproute2] ip nexthop: bound group stats by the group size
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Petr Machata <me@pmachata.org>
+
+A malformed nexthop message replayed with "ip -s monitor file" can
+contain more group statistics entries than group members. The array is
+sized by the member count, so the extra entries write past its end.
+Stop when the array is full.
+
+Fixes: 529ada74c401 ("ip: ipnexthop: Support dumping next hop group stats")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/ipnexthop.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/ip/ipnexthop.c b/ip/ipnexthop.c
+index ae6a28d4..2281a320 100644
+--- a/ip/ipnexthop.c
++++ b/ip/ipnexthop.c
+@@ -332,10 +332,13 @@ static void parse_nh_group_stats_rta(const struct rtattr *grp_stats_attr,
+ 	int i = 0;
+ 
+ 	rtattr_for_each_nested(pos, grp_stats_attr) {
+-		struct nh_grp_stats *nh_grp_stats = &nhe->nh_grp_stats[i++];
++		struct nh_grp_stats *nh_grp_stats;
+ 		struct rtattr *tb[NHA_GROUP_STATS_ENTRY_MAX + 1];
+ 		struct rtattr *rta;
+ 
++		if (i >= nhe->nh_groups_cnt)
++			break;
++		nh_grp_stats = &nhe->nh_grp_stats[i++];
+ 		parse_rtattr_nested(tb, NHA_GROUP_STATS_ENTRY_MAX, pos);
+ 
+ 		if (tb[NHA_GROUP_STATS_ENTRY_ID]) {
+-- 
+2.56.0
+

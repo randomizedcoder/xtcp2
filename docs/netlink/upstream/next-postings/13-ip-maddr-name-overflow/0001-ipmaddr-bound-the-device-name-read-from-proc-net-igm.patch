@@ -1,0 +1,34 @@
+From 75daa94ee3de7b16eb7ef9db7e401300a5a33c9c Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 23 Nov 2026 08:54:17 -0800
+Subject: [PATCH iproute2] ipmaddr: bound the device name read from
+ /proc/net/igmp
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+read_igmp() reads the device name with an unbounded %s into
+name[IFNAMSIZ]; a 15-character name plus its colon needs 17 bytes.
+Limit the conversion to 15 characters.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/ipmaddr.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/ip/ipmaddr.c b/ip/ipmaddr.c
+index 95b703d2..abd3d7b7 100644
+--- a/ip/ipmaddr.c
++++ b/ip/ipmaddr.c
+@@ -149,7 +149,7 @@ static void read_igmp(struct ma_info **result_p)
+ 		if (buf[0] != '\t') {
+ 			size_t len;
+ 
+-			sscanf(buf, "%d%s", &m.index, m.name);
++			sscanf(buf, "%d%15s", &m.index, m.name);
+ 			len = strlen(m.name);
+ 			if (len == 0)
+ 				continue;
+-- 
+2.56.0
+

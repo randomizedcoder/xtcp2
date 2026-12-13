@@ -1,0 +1,43 @@
+From 2040a5a24ae7ac238dacf59d44988cf893c99585 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:36:37 -0800
+Subject: [PATCH iproute2] tc: monitor: print the unknown message length
+ without zero padding
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  printf '\024\0\0\0\020\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0' > unk.bin
+  tc monitor file unk.bin
+
+prints
+
+  Unknown message: length 00000020 type 00000010 flags 00000000
+
+The file holds one 20-byte message. The length is printed with %08d, so
+it is decimal but looks like the two hex fields beside it. Print it
+with %u.
+
+Fixes: 5bec34845bba ("This patch adds ability to monitor tc events similar to ipmonitor. User runs "tc monitor" (without quotes) and watches events of addition, deletion and updates from qdiscs, classes, filters and actions as they happen.")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_monitor.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/tc_monitor.c b/tc/tc_monitor.c
+index 5b9bccbe..da87c7a2 100644
+--- a/tc/tc_monitor.c
++++ b/tc/tc_monitor.c
+@@ -59,7 +59,7 @@ static int accept_tcmsg(struct rtnl_ctrl_data *ctrl,
+ 	}
+ 	if (n->nlmsg_type != NLMSG_ERROR && n->nlmsg_type != NLMSG_NOOP &&
+ 	    n->nlmsg_type != NLMSG_DONE) {
+-		fprintf(stderr, "Unknown message: length %08d type %08x flags %08x\n",
++		fprintf(stderr, "Unknown message: length %u type %08x flags %08x\n",
+ 			n->nlmsg_len, n->nlmsg_type, n->nlmsg_flags);
+ 	}
+ 	return 0;
+-- 
+2.56.0
+

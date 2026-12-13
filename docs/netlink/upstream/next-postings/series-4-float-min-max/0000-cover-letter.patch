@@ -1,0 +1,33 @@
+From 3634b59a18bb262c9b6ed106174e07dd85c70263 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 3 Dec 2026 00:16:33 -0800
+Subject: [PATCH iproute2 0/2] reject NaN in get_float_min_max(), use it for the CAN sample points
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Chia-Yu Chang <chia-yu.chang@nokia-bell-labs.com>,
+    Marc Kleine-Budde <mkl@pengutronix.de>,
+    Vincent Mailhol <mailhol@kernel.org>,
+    linux-can@vger.kernel.org
+
+get_float_min_max() lets NaN through, because NaN compares false with
+both limits. Patch 1 makes it fail, which shows in tc dualpi2.
+
+Patch 2 uses the helper for the three CAN sample points, which are
+multiplied by 1000 and cast to __u32 with no range check. It needs
+patch 1 to refuse NaN.
+
+Both were run with and without a sanitizer build; the CAN change only
+on a vcan device.
+
+Dave Seddon (2):
+  lib: get_float_min_max: reject NaN
+  ip: can: check the range of the sample points
+
+ ip/iplink_can.c | 6 +++---
+ lib/utils.c     | 2 +-
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+-- 
+2.56.0
+

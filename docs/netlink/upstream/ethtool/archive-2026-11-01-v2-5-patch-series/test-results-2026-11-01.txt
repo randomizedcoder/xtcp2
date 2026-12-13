@@ -1,0 +1,78 @@
+ethtool series test results, 2026-11-01
+Base: ethtool master bae2dbd (v7.2-5-gbae2dbd). Each commit built in its own worktree: autogen, configure, make, make check.
+2294765 = master + patches 4 and 5 only (the red run).
+
+=== bae2dbd sfp: add support for newer SFF-8472 Rate Identifiers
+PASS test-cmdline (exit status: 0)
+check-rc=0
+=== 0361b87 netlink: rings: require a value for hds-thresh
+PASS test-cmdline (exit status: 0)
+check-rc=0
+=== 10774b6 netlink: cable_test: require a value for the TDR parameters
+PASS test-cmdline (exit status: 0)
+check-rc=0
+=== bdba359 netlink: coalesce: print frame thresholds under the names -C uses
+PASS test-cmdline (exit status: 0)
+check-rc=0
+=== 3f213a4 test-cmdline: check the error for a parameter missing its value
+PASS test-cmdline (exit status: 0)
+check-rc=0
+=== fa889b9 test-coalesce: check the names -c prints for the coalescing parameters
+PASS test-cmdline (exit status: 0)
+PASS test-coalesce (exit status: 0)
+check-rc=0
+=== 2294765 test-coalesce: check the names -c prints for the coalescing parameters
+E: ethtool -G devname hds-thresh returns 1, stderr: ethtool (-G): invalid value '(null)' for parameter 'hds-thresh'
+E: ethtool -G devname rx 1 hds-thresh returns 1, stderr: ethtool (-G): invalid value '(null)' for parameter 'hds-thresh'
+E: text attr 15: want "rx-frames-low:	3
+E: text attr 17: want "tx-frames-low:	4
+E: text attr 20: want "rx-frames-high:	5
+E: text attr 22: want "tx-frames-high:	6
+E: text attr 22: want "tx-frames-high:	4294967295
+E: json attr 15: want ""rx-frames-low": 3", got:
+E: json attr 17: want ""tx-frames-low": 4", got:
+E: json attr 20: want ""rx-frames-high": 5", got:
+E: json attr 22: want ""tx-frames-high": 6", got:
+E: json attr 22: want ""tx-frames-high": 0", got:
+
+Red tree rerun directly (the per-commit script stops at a failing make check):
+check-rc=2
+FAIL: test-cmdline
+FAIL: test-coalesce
+test-cmdline.log:2
+test-coalesce.log:10
+
+Selftest matrix on the workbench VM (kernel 7.3.0, netdevsim), net-next 46fec1c3029b ethtool-coalesce.sh:
+  ethtool bae2dbd + current selftest:   PASSED all 22 checks
+  ethtool bae2dbd + patched selftest:   PASSED all 22 checks
+  ethtool series  + current selftest:   FAILED 20/22 checks
+  ethtool series  + patched selftest:   PASSED all 22 checks
+
+v2 (same day): revised commit messages, Assisted-by trailers, and one
+comment line in test-coalesce.c. No other code changes from the run above.
+Each commit built in its own worktree: autogen, configure, make, make check.
+
+=== bae2dbd  base                                          warnings=1  check-rc=0
+=== 8d6a98d  netlink: rings: require a value for hds-thresh   warnings=1  check-rc=0
+=== 5653ae3  netlink: cable_test: require a value for the TDR parameters  warnings=1  check-rc=0
+=== 8f0f45f  netlink: coalesce: match output names to -C options  warnings=1  check-rc=0
+=== 8c13ab2  test-cmdline: check missing-value diagnostics   warnings=1  check-rc=0
+=== ddb6539  test-coalesce: check text and JSON field names  warnings=1  check-rc=0  (PASS test-cmdline, PASS test-coalesce)
+The one warning at every commit, base included:
+  netlink/monitor.c:234:13: variable 'argc' set but not used
+
+Red: bae2dbd + patches 4 and 5 only (020671a)
+  check-rc=2, FAIL test-cmdline (2 E: lines), FAIL test-coalesce (10 E: lines)
+
+git am of 0001-0005 onto bae2dbd gives the same tree as the v2 branch.
+
+checkpatch --strict (net-next 46fec1c3029b), run inside the repos:
+  all patches: Assisted-by "Non-standard signature" / "Unrecognized email
+    address", and Missing Signed-off-by (the submitter adds it).
+  patch 5 also: MAINTAINERS prompt, no SPDX line, uint16_t/uint32_t. ethtool
+    has no MAINTAINERS file, its test files carry no SPDX line, and it uses
+    uint*_t throughout.
+  selftest: the Assisted-by and Signed-off-by items only.
+
+Selftest matrix: not rerun for v2. The ethtool output code and the
+selftest diff are unchanged, so the results above still apply.

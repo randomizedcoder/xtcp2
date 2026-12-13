@@ -1,0 +1,3 @@
+set output diag
+set bind-root true
+match castExpr(hasType(isInteger()), hasSourceExpression(hasType(realFloatingPointType())), isExpansionInMainFile())

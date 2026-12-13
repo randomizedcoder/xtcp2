@@ -1,0 +1,39 @@
+From 2d028fc68b08bc5aaf4efeef4ad96ae4def514e0 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2 3/9] seg6, seg6local: refuse an invalid hmac key id
+
+get_u32()'s return isn't checked, so a key id it can't parse leaves hmac
+at 0, which means no HMAC. "hmac x", "hmac 5x" and "hmac 4294967296"
+send an SRH with no HMAC flag and no HMAC TLV, and ip exits 0.
+---
+ ip/iproute_lwtunnel.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index 70649b17..c3bf36cf 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -1013,7 +1013,8 @@ static int parse_encap_seg6(struct rtattr *rta, size_t len, int *argcp,
+ 			NEXT_ARG();
+ 			if (hmac_ok++)
+ 				duparg2("hmac", *argv);
+-			get_u32(&hmac, *argv, 0);
++			if (get_u32(&hmac, *argv, 0))
++				invarg("\"hmac\" value is invalid\n", *argv);
+ 		} else if (strcmp(*argv, "lookup") == 0) {
+ 			NEXT_ARG();
+ 			if (lookup_ok++)
+@@ -1564,7 +1565,8 @@ static int parse_encap_seg6local(struct rtattr *rta, size_t len, int *argcp,
+ 				NEXT_ARG();
+ 				if (hmac_ok++)
+ 					duparg2("hmac", *argv);
+-				get_u32(&hmac, *argv, 0);
++				if (get_u32(&hmac, *argv, 0))
++					invarg("\"hmac\" value is invalid\n", *argv);
+ 			} else {
+ 				continue;
+ 			}
+-- 
+2.56.0
+

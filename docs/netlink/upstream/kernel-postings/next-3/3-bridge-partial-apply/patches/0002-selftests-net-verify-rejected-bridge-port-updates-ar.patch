@@ -1,0 +1,200 @@
+From 6f5015ff308a300f16d49df77b6c2ffb8e3557aa Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 8 Dec 2026 13:04:14 -0800
+Subject: [PATCH 2/2] selftests: net: verify rejected bridge port updates are
+ atomic
+
+Exercise bridge port requests which combine hairpin mode with a setting
+that the kernel rejects. Read hairpin mode back after each error so an
+error return alone cannot hide a partial update.
+
+Cover invalid cost, priority, state, multicast router type, group
+forwarding mask and backup port, plus a state change refused by kernel
+STP. Also verify that a valid combined update still applies every
+setting.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tools/testing/selftests/net/Makefile          |   1 +
+ .../selftests/net/bridge_port_setlink.sh      | 157 ++++++++++++++++++
+ 2 files changed, 158 insertions(+)
+ create mode 100755 tools/testing/selftests/net/bridge_port_setlink.sh
+
+diff --git a/tools/testing/selftests/net/Makefile b/tools/testing/selftests/net/Makefile
+index 4409ecaf0b5f..89314af3d8b5 100644
+--- a/tools/testing/selftests/net/Makefile
++++ b/tools/testing/selftests/net/Makefile
+@@ -16,6 +16,7 @@ TEST_PROGS := \
+ 	big_tcp_tunnels.sh \
+ 	bind_bhash.sh \
+ 	bpf_offload.py \
++	bridge_port_setlink.sh \
+ 	bridge_stp_mode.sh \
+ 	bridge_vlan_dump.sh \
+ 	broadcast_ether_dst.sh \
+diff --git a/tools/testing/selftests/net/bridge_port_setlink.sh b/tools/testing/selftests/net/bridge_port_setlink.sh
+new file mode 100755
+index 000000000000..9d28cc19efb7
+--- /dev/null
++++ b/tools/testing/selftests/net/bridge_port_setlink.sh
+@@ -0,0 +1,157 @@
++#!/bin/bash
++# SPDX-License-Identifier: GPL-2.0
++# shellcheck disable=SC1091,SC2034,SC2154,SC2317,SC2329
++#
++# Verify that a rejected bridge port update does not apply an earlier flag.
++
++source lib.sh
++
++require_command jq
++
++ALL_TESTS="
++	test_invalid_cost
++	test_invalid_priority
++	test_invalid_state
++	test_stp_managed_state
++	test_invalid_mcast_router
++	test_invalid_group_fwd_mask
++	test_invalid_backup_port
++	test_valid_combined_update
++"
++
++port_attr_get()
++{
++	local attr=$1; shift
++
++	ip -n "$NS1" -j -d link show dev p1 |
++		jq -r ".[0].linkinfo.info_slave_data.$attr"
++}
++
++reject_and_check_hairpin()
++{
++	local what=$1; shift
++
++	ip -n "$NS1" link set dev p1 type bridge_slave hairpin off
++	check_err $? "Failed to disable hairpin before $what test"
++
++	"$@" 2>/dev/null
++	check_fail $? "$what update should fail"
++
++	[ "$(port_attr_get hairpin)" = "false" ]
++	check_err $? "Rejected $what update enabled hairpin"
++
++	log_test "reject $what before changing bridge port flags"
++}
++
++test_invalid_cost()
++{
++	RET=0
++
++	reject_and_check_hairpin "invalid cost" \
++		bridge -n "$NS1" link set dev p1 hairpin on cost 70000
++}
++
++test_invalid_priority()
++{
++	RET=0
++
++	reject_and_check_hairpin "invalid priority" \
++		bridge -n "$NS1" link set dev p1 hairpin on priority 64
++}
++
++test_invalid_state()
++{
++	RET=0
++
++	reject_and_check_hairpin "invalid state" \
++		bridge -n "$NS1" link set dev p1 hairpin on state 5
++}
++
++test_stp_managed_state()
++{
++	RET=0
++
++	ip -n "$NS1" link set dev br0 type bridge stp_state 1
++	check_err $? "Failed to enable STP"
++
++	reject_and_check_hairpin "kernel-managed state" \
++		bridge -n "$NS1" link set dev p1 hairpin on state 3
++
++	ip -n "$NS1" link set dev br0 type bridge stp_state 0
++	check_err $? "Failed to disable STP"
++}
++
++test_invalid_mcast_router()
++{
++	RET=0
++
++	reject_and_check_hairpin "invalid multicast router type" \
++		bridge -n "$NS1" link set dev p1 hairpin on mcast_router 4
++}
++
++test_invalid_group_fwd_mask()
++{
++	RET=0
++
++	reject_and_check_hairpin "invalid group forwarding mask" \
++		ip -n "$NS1" link set dev p1 type bridge_slave \
++			hairpin on group_fwd_mask 2
++}
++
++test_invalid_backup_port()
++{
++	RET=0
++
++	reject_and_check_hairpin "invalid backup port" \
++		bridge -n "$NS1" link set dev p1 hairpin on backup_port p3
++}
++
++test_valid_combined_update()
++{
++	RET=0
++
++	bridge -n "$NS1" link set dev p1 hairpin on cost 100 priority 32 \
++		state 3 mcast_router 2 backup_port p2
++	check_err $? "Valid combined update failed"
++
++	[ "$(port_attr_get hairpin)" = "true" ]
++	check_err $? "Hairpin was not enabled"
++	[ "$(port_attr_get cost)" = "100" ]
++	check_err $? "Cost was not updated"
++	[ "$(port_attr_get priority)" = "32" ]
++	check_err $? "Priority was not updated"
++	[ "$(port_attr_get state)" = "forwarding" ]
++	check_err $? "State was not updated"
++	[ "$(port_attr_get multicast_router)" = "2" ]
++	check_err $? "Multicast router type was not updated"
++	[ "$(port_attr_get backup_port)" = "p2" ]
++	check_err $? "Backup port was not updated"
++
++	log_test "apply a valid combined bridge port update"
++}
++
++setup_prepare()
++{
++	setup_ns NS1
++
++	ip -n "$NS1" link add br0 type bridge
++	ip -n "$NS1" link set dev br0 up
++
++	ip -n "$NS1" link add p1 type dummy
++	ip -n "$NS1" link add p2 type dummy
++	ip -n "$NS1" link add p3 type dummy
++	ip -n "$NS1" link set dev p1 up master br0
++	ip -n "$NS1" link set dev p2 up master br0
++}
++
++cleanup()
++{
++	cleanup_all_ns
++}
++
++trap cleanup EXIT
++
++setup_prepare
++tests_run
++
++exit "$EXIT_STATUS"
+-- 
+2.56.0
+

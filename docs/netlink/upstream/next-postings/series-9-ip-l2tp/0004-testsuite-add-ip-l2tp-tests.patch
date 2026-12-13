@@ -1,0 +1,255 @@
+From c319dd3154e144d5bd6696f3b96a629db6d12b8c Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 16:19:38 -0800
+Subject: [PATCH iproute2-next 4/4] testsuite: add ip l2tp tests
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+show_cookie.t adds sessions with and without cookies and checks which
+cookies "ip l2tp show session" prints for each.
+
+add_del.t runs "ip l2tp add" and "del" with valid and invalid arguments
+and checks the exit status and the tunnels and sessions left.
+
+Both are skipped if a tunnel cannot be added.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+This patch is only the tests. Patches 1 to 3 do not depend on it.
+
+show_cookie.t: 12 rows, 7 fail without patch 1. add_del.t: 18 rows, 5
+fail without patches 2 and 3. None fail with them. Run with dash,
+busybox sh and bash.
+
+ testsuite/tests/ip/l2tp/add_del.t     |  99 +++++++++++++++++++++++
+ testsuite/tests/ip/l2tp/show_cookie.t | 111 ++++++++++++++++++++++++++
+ 2 files changed, 210 insertions(+)
+ create mode 100755 testsuite/tests/ip/l2tp/add_del.t
+ create mode 100755 testsuite/tests/ip/l2tp/show_cookie.t
+
+diff --git a/testsuite/tests/ip/l2tp/add_del.t b/testsuite/tests/ip/l2tp/add_del.t
+new file mode 100755
+index 00000000..fe7ab9f9
+--- /dev/null
++++ b/testsuite/tests/ip/l2tp/add_del.t
+@@ -0,0 +1,99 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing ip l2tp add and del of tunnels and sessions]"
++
++T1="tunnel_id 1 peer_tunnel_id 1 encap udp local 127.0.0.1 remote 127.0.0.1"
++T1="$T1 udp_sport 5001 udp_dport 6001"
++T2="tunnel_id 2 peer_tunnel_id 2 encap udp local 127.0.0.1 remote 127.0.0.1"
++T2="$T2 udp_sport 5002 udp_dport 6002"
++S2="session_id 2 peer_session_id 2"
++S3="session_id 3 peer_session_id 3"
++
++$IP link set lo up
++$IP l2tp add tunnel $T1 > /dev/null 2>&1 || ts_skip
++
++count()
++{
++	$IP l2tp show "$1" | grep -c "^$2 "
++}
++
++# Start again with tunnel 1 and its session 2. A tunnel is deleted in
++# the background, so wait for it to go.
++reset()
++{
++	for tid in 1 2; do
++		$IP l2tp del tunnel tunnel_id $tid
++	done
++	i=0
++	while [ "$(count tunnel Tunnel)" != 0 ] && [ $i -lt 50 ]; do
++		sleep 0.1
++		i=$((i + 1))
++	done
++	$IP l2tp add tunnel $T1
++	$IP l2tp add session tunnel_id 1 $S2
++}
++
++# Each row runs "ip l2tp" with ARGUMENTS. EXPECTED is the exit status,
++# then the number of tunnels and sessions afterwards.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	reset > /dev/null 2>&1
++	$IP l2tp "$@" > /dev/null 2>&1
++	got="rc $?: $(count tunnel Tunnel) tunnels $(count session Session) sessions"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED                         ARGUMENTS
++row "positive: add tunnel" \
++	"rc 0: 2 tunnels 1 sessions"     add tunnel $T2
++row "positive: add session" \
++	"rc 0: 1 tunnels 2 sessions"     add session tunnel_id 1 $S3
++row "positive: add tunnel and session in one command" \
++	"rc 0: 2 tunnels 2 sessions"     add tunnel session $T2 $S3
++row "negative: add tunnel that exists" \
++	"rc 2: 1 tunnels 1 sessions"     add tunnel $T1
++row "negative: add tunnel that exists, and a new session" \
++	"rc 2: 1 tunnels 1 sessions"     add tunnel session $T1 $S3
++row "negative: add tunnel and session that both exist" \
++	"rc 2: 1 tunnels 1 sessions"     add tunnel session $T1 $S2
++row "corner: add tunnel and session, session refused" \
++	"rc 2: 2 tunnels 1 sessions"     add tunnel session $T2 $S3 name lo
++
++row "positive: del session" \
++	"rc 0: 1 tunnels 0 sessions"     del session tunnel_id 1 session_id 2
++row "positive: del tunnel" \
++	"rc 0: 0 tunnels 0 sessions"     del tunnel tunnel_id 1
++row "positive: del tunnel session, both words" \
++	"rc 0: 1 tunnels 0 sessions"     del tunnel session tunnel_id 1 session_id 2
++row "negative: del tunnel with a session_id" \
++	"rc 1: 1 tunnels 1 sessions"     del tunnel tunnel_id 1 session_id 2
++row "negative: del tunnel with a session_id that is not there" \
++	"rc 1: 1 tunnels 1 sessions"     del tunnel tunnel_id 1 session_id 3
++row "negative: del session that is not there" \
++	"rc 2: 1 tunnels 1 sessions"     del session tunnel_id 1 session_id 3
++row "negative: del tunnel that is not there" \
++	"rc 2: 1 tunnels 1 sessions"     del tunnel tunnel_id 2
++row "boundary: del tunnel with session_id 0" \
++	"rc 0: 0 tunnels 0 sessions"     del tunnel tunnel_id 1 session_id 0
++row "boundary: del tunnel with session_id 4294967295" \
++	"rc 1: 1 tunnels 1 sessions"     del tunnel tunnel_id 1 session_id 4294967295
++row "corner: del session, no session_id" \
++	"rc 255: 1 tunnels 1 sessions"   del session tunnel_id 1
++row "corner: del tunnel, no tunnel_id" \
++	"rc 255: 1 tunnels 1 sessions"   del tunnel
++
++reset > /dev/null 2>&1
++$IP l2tp del tunnel tunnel_id 1
+diff --git a/testsuite/tests/ip/l2tp/show_cookie.t b/testsuite/tests/ip/l2tp/show_cookie.t
+new file mode 100755
+index 00000000..59bbee2a
+--- /dev/null
++++ b/testsuite/tests/ip/l2tp/show_cookie.t
+@@ -0,0 +1,111 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing ip l2tp show session with and without cookies]"
++
++$IP link set lo up
++$IP l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 encap udp \
++	local 127.0.0.1 remote 127.0.0.1 udp_sport 5001 udp_dport 6001 \
++	> /dev/null 2>&1 || ts_skip
++$IP l2tp add tunnel tunnel_id 2 peer_tunnel_id 2 encap udp \
++	local 127.0.0.1 remote 127.0.0.1 udp_sport 5002 udp_dport 6002
++
++C8=0102030405060708
++C4=a1a2a3a4
++P8=1112131415161718
++P4=b1b2b3b4
++
++# "ID=COOKIE/PEER_COOKIE" for each session shown, "-" for no cookie
++shown()
++{
++	$IP l2tp show session | awk '
++		function out() { if (id) printf "%s%s=%s/%s", sep, id, c, p; if (id) sep = " " }
++		/^Session/ { out(); id = $2; c = "-"; p = "-" }
++		{
++			for (i = 1; i < NF; i++) {
++				if ($i != "cookie")
++					continue
++				if (i > 1 && $(i - 1) == "peer")
++					p = $(i + 1)
++				else
++					c = $(i + 1)
++			}
++		}
++		END { out() }'
++}
++
++# the same from JSON, to check the keys
++shown_json()
++{
++	$IP -j -p l2tp show session | awk '
++		function out() { if (id) printf "%s%s=%s/%s", sep, id, c, p; if (id) sep = " " }
++		{ gsub(/[",]/, "") }
++		$1 == "session_id:" { out(); id = $2; c = "-"; p = "-" }
++		$1 == "cookie:" { c = $2 }
++		$1 == "peer_cookie:" { p = $2 }
++		END { out() }'
++}
++
++# Each row adds its sessions, which are "TUNNEL:ID:COOKIE:PEER_COOKIE"
++# with "-" for no cookie, then compares what is shown with EXPECTED.
++row()
++{
++	desc=$1
++	expected=$2
++	show=$3
++	shift 3
++
++	$IP l2tp show session | sed -n 's/^Session \([0-9]*\) in tunnel \([0-9]*\)$/\2 \1/p' |
++	while read -r tid sid; do
++		$IP l2tp del session tunnel_id "$tid" session_id "$sid"
++	done
++
++	for s in "$@"; do
++		IFS=: read -r tid sid cookie peer <<EOT
++$s
++EOT
++		[ "$cookie" = - ] && cookie="" || cookie="cookie $cookie"
++		[ "$peer" = - ] && peer="" || peer="peer_cookie $peer"
++		$IP l2tp add session tunnel_id "$tid" session_id "$sid" \
++			peer_session_id "$sid" $cookie $peer
++	done
++
++	got=$($show)
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED                                   SHOW    SESSIONS
++row "positive: one session, no cookie" \
++	"1=-/-"                                    shown   1:1:-:-
++row "positive: one session, both cookies" \
++	"1=$C8/$P8"                                shown   1:1:$C8:$P8
++row "positive: two sessions, both with cookies" \
++	"1=$C8/$P8 2=$C4/$P4"                      shown   1:1:$C8:$P8 1:2:$C4:$P4
++row "negative: no cookie after a session with both" \
++	"1=$C8/$P8 2=-/-"                          shown   1:1:$C8:$P8 1:2:-:-
++row "negative: no cookie after one, in JSON" \
++	"1=$C8/$P8 2=-/-"                          shown_json 1:1:$C8:$P8 1:2:-:-
++row "negative: no peer cookie after a session with one" \
++	"1=$C8/$P8 2=$C4/-"                        shown   1:1:$C8:$P8 1:2:$C4:-
++row "negative: no cookie after a session with one" \
++	"1=$C8/$P8 2=-/$P4"                        shown   1:1:$C8:$P8 1:2:-:$P4
++row "negative: no cookie after one, in another tunnel" \
++	"1=$C8/$P8 2=-/-"                          shown   1:1:$C8:$P8 2:2:-:-
++row "boundary: 4 byte cookie after an 8 byte cookie" \
++	"1=$C8/$P8 2=$C4/$P4"                      shown   1:1:$C8:$P8 1:2:$C4:$P4
++row "boundary: 8 byte cookie after a 4 byte cookie" \
++	"1=$C4/$P4 2=$C8/$P8"                      shown   1:1:$C4:$P4 1:2:$C8:$P8
++row "corner: cookie, none, cookie" \
++	"1=$C8/- 2=-/- 3=-/$P4"                    shown   1:1:$C8:- 1:2:-:- 1:3:-:$P4
++row "corner: none, cookie, none" \
++	"1=-/- 2=$C8/$P8 3=-/-"                    shown   1:1:-:- 1:2:$C8:$P8 1:3:-:-
++
++$IP l2tp del tunnel tunnel_id 1
++$IP l2tp del tunnel tunnel_id 2
+-- 
+2.56.0
+

@@ -1,0 +1,43 @@
+From 71482ff2b2d91ede5433ddec0ff549da5e5443e7 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 29 Nov 2026 09:26:46 -0800
+Subject: [PATCH iproute2 2/3] lib: get_size64: test for overflow before
+ converting
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+get_size64() converts the size to an integer and then tests whether it
+survived. Converting a double that is out of range is undefined: on
+arm64 it saturates, so a size of 2^64 passes the test and is returned
+as UINT64_MAX. Test before converting, as get_rate64() now does.
+
+Fixes: e07c57e94e27 ("tc_util: detect overflow in get_size")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/utils_math.c | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+
+diff --git a/lib/utils_math.c b/lib/utils_math.c
+index d082a391..12c77858 100644
+--- a/lib/utils_math.c
++++ b/lib/utils_math.c
+@@ -136,12 +136,10 @@ int get_size64(__u64 *size, const char *str)
+ 			return -1;
+ 	}
+ 
+-	*size = sz;
+-
+-	/* detect if an overflow happened */
+-	if (*size != floor(sz))
++	if (isnan(sz) || sz >= (double)ULLONG_MAX)
+ 		return -1;
+ 
++	*size = sz;
+ 	return 0;
+ }
+ 
+-- 
+2.56.0
+

@@ -1,0 +1,35 @@
+From d550fb57ba72d147fbb34f1bc7313516563cee79 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:39:29 -0800
+Subject: [PATCH iproute2] tc: etf: add skip_sock_check to the usage
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo root etf help
+
+does not list skip_sock_check, which the parser accepts and the man
+page describes. Add it.
+
+Fixes: d9114263d00d ("etf: Add skip_sock_check")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_etf.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/tc/q_etf.c b/tc/q_etf.c
+index 4e89f723..69959503 100644
+--- a/tc/q_etf.c
++++ b/tc/q_etf.c
+@@ -23,6 +23,7 @@ static void explain(void)
+ {
+ 	fprintf(stderr,
+ 		"Usage: ... etf delta NANOS clockid CLOCKID [offload] [deadline_mode]\n"
++		"	   [skip_sock_check]\n"
+ 		"CLOCKID must be a valid SYS-V id (i.e. CLOCK_TAI)\n");
+ }
+ 
+-- 
+2.56.0
+

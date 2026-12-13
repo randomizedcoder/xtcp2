@@ -1,6 +1,6 @@
 # goip ↔ `ip` live forms: implementation status
 
-**Last updated:** 2026-11-03
+**Last updated:** 2026-11-07
 
 **Summary:**
 - The design and the task plan are in [goip-live-forms.md](goip-live-forms.md). This document tracks progress against them.
@@ -87,7 +87,7 @@
 - **`xdpoffload off` is rc 0 and an `index` in use `EEXIST`, not the plan's rc 2 and `EBUSY`.** `dev_xdp_attach` calls the driver only when the program changes, and a detach with none attached doesn't; `rtnl_newlink` finds `lo` by index 1 and the add's `NLM_F_EXCL` refuses it. The plan's forms table is corrected; LF2-T01's capture is the check.
 - **Up to three duplicates per space, not one per add.** `deriveDupGone`'s limit, as the other spaces; GW5's selection passes duplicates over anyway, so more would add capture time and nothing to the matrix.
 - **`xdpoffload off`'s flags are the axis and `XDP_FLAGS_UPDATE_IF_NOEXIST`.** The row's `xdp_flags` 8 is the mode; `xdp_parse` adds `UPDATE_IF_NOEXIST` unless `-force`, so the request sends 9 and O3 expects it.
-- **O5 zeroes `ip`'s encap padding rather than calling the rows `differs`.** `ipnexthop_modify` hands `lwt_parse_encap` an uninitialized `char buf[1024]` (`ip/ipnexthop.c:1102`) and copies it with `addraw_l`; `rta_addattr_l` doesn't clear alignment padding, so the bytes are whatever was on the stack. The kernel ignores padding, so they aren't part of the request's meaning; goip writes zeros. It is the `RTA_METRICS` case again (`wsO5ZeroMetricsPad`), and gets its own count line so neither hides the other. Not reported upstream from here.
+- **O5 zeroes `ip`'s encap padding rather than calling the rows `differs`.** `ipnexthop_modify` hands `lwt_parse_encap` an uninitialized `char buf[1024]` (`ip/ipnexthop.c:1102`) and copies it with `addraw_l`; `rta_addattr_l` doesn't clear alignment padding, so the bytes are whatever was on the stack. The kernel ignores padding, so they aren't part of the request's meaning; goip writes zeros. It is the `RTA_METRICS` case again (`wsO5ZeroMetricsPad`), and gets its own count line so neither hides the other. Not reported upstream from here. Since reported separately: [the padding patch](upstream/iproute2-rta-addattr-uninit-padding.md) was sent 2026-11-03 and has not landed as of 2026-11-07, so O5 keeps zeroing.
 - **The `kwlive` rows are the last route rows.** The first `encap mpls` request autoloads `mpls_router` and `mpls_iptunnel` (`lwtunnel_valid_encap_type`'s `request_module`), and `mpls_router` adds AF_MPLS to an AF_UNSPEC `netconf show` and to `afstats`. Every row after the block is generic netlink or XFRM, so no row reads a reply the modules changed.
 - **The vrf forms name their VRF.** Both vrf rows' setup makes `vrf0` (table 100) and `vrf1` (table 1111), so a pre pattern on the table alone matched both; each form now matches `vrf vrfN` in the cmd and `vrfN type vrf table` in the pre.
 - **The one-label MPLS form excludes `ttl`.** `\bencap mpls \d+ ` matched the ttl row's duplicate at rc 2, whose argv then barred `kwnh/ec-003` from the ttl form; the form is now `\bencap mpls \d+ via `.

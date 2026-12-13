@@ -1,6 +1,7 @@
 # The repository without the files no Go build or guest test artifact reads:
 # Markdown and Nix expressions outside testdata/ (bar the one document a test
-# reads), the flake lock, docs/, editor and CI directories, and result links. Derivations built from it,
+# reads), the flake lock, docs/, kernel patch experiments, editor and CI
+# directories, and result links. Derivations built from it,
 # and the vm-* guest checks that boot them, stay cached across a docs- or
 # Nix-only change.
 #
@@ -12,10 +13,12 @@ let
   root = toString src;
   # pkg/linkmonitor's TestRDMACounterCatalog reads the metric reference.
   readByTests = [ "cmd/go-link-monitor/METRICS.md" ];
-  # Top-level paths no build reads; .git is the worktree's gitdir pointer.
+  # Paths no Go build reads; .git is the worktree's gitdir pointer.
   topLevel = [
     "flake.lock"
     "docs"
+    "kernel"
+    "nix/kernel"
     ".git"
     ".github"
     ".vscode"

@@ -1,0 +1,33 @@
+From 5ca4b244778e11d7bbe9e5faa103df40df7cb851 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 9 Dec 2026 15:53:06 -0800
+Subject: [PATCH iproute2-next v3 0/2] bridge: fdb: do not truncate the brport ifindex on flush
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+bridge fdb flush keeps the brport ifindex in a short, so on a host
+with an ifindex above 32767 it can flush every port or the wrong port.
+Patch 2 fixes that.
+
+v2 also refused an ifindex above INT_MAX in fdb_flush(). Stephen
+suggested checking that where the "ifN" name is parsed, which is
+patch 1. It also stops names like "if5x" being taken as interface 5.
+
+v3: move the range check into ll_idx_a2n() (Stephen); new patch 1.
+v2: keep the declarations in reverse xmas tree order (Nikolay).
+
+Dave Seddon (2):
+  ll_map: parse "ifN" interface indices strictly
+  bridge: fdb: do not truncate the brport ifindex on flush
+
+ bridge/fdb.c |  5 +++--
+ lib/ll_map.c | 14 +++++++++++---
+ 2 files changed, 14 insertions(+), 5 deletions(-)
+
+-- 
+2.56.0
+

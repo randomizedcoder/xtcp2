@@ -1,0 +1,49 @@
+From d85e667e6378fbc8b0f5f7d17959230fe7dcfc3c Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:34:25 -0800
+Subject: [PATCH iproute2] tc: pedit: use print_nl() before each key
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+With a pedit action on a filter,
+
+  tc qdisc add dev lo clsact
+  tc filter add dev lo ingress matchall \
+      action pedit munge offset 8 u32 set 2
+  tc -o actions ls action pedit
+
+prints
+
+  total acts 1\\	action order 0:  pedit action pass keys 1
+   	 index 1 ref 1 bind 1
+  	 key #0  at 8: val 00000002 mask 00000000\	not_in_hw\
+
+Each key starts on a new line under -o because the newline is part of
+its format string. Use print_nl() there, so that -o replaces it as it
+does the others. Output without -o is unchanged.
+
+Fixes: 081d6c310d3a ("tc: pedit: Support JSON dumping")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_pedit.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/tc/m_pedit.c b/tc/m_pedit.c
+index 040d6168..883ba116 100644
+--- a/tc/m_pedit.c
++++ b/tc/m_pedit.c
+@@ -823,7 +823,8 @@ static int print_pedit(const struct action_util *au, FILE *f, struct rtattr *arg
+ 			}
+ 
+ 			open_json_object(NULL);
+-			print_uint(PRINT_FP, NULL, "\n\t key #%d  at ", i);
++			print_nl();
++			print_uint(PRINT_FP, NULL, "\t key #%d  at ", i);
+ 
+ 			err = print_pedit_location(f, htype, key->off);
+ 			if (err) {
+-- 
+2.56.0
+

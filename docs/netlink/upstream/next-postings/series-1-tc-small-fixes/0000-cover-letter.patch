@@ -1,0 +1,32 @@
+From a61634b4def3a32698b3b95d8b532aed9deef2f5 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:48:18 -0800
+Subject: [PATCH iproute2 0/4] tc: four small fixes
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Four small, independent tc fixes. Each message has a command that shows
+the problem on current main.
+
+Patches 3 and 4 have no Fixes tag: the code dates from the initial 2004
+import.
+
+Dave Seddon (4):
+  tc: netem: mark TCA_NETEM_CORR present for duplicate
+  tc: sfq: reject avpkt 0
+  tc: actions: fail list and flush of an unknown action kind
+  tc: return after usage() for help
+
+ tc/m_action.c  | 2 ++
+ tc/q_netem.c   | 1 +
+ tc/q_sfq.c     | 2 +-
+ tc/tc_class.c  | 2 ++
+ tc/tc_filter.c | 1 +
+ tc/tc_qdisc.c  | 2 ++
+ 6 files changed, 9 insertions(+), 1 deletion(-)
+
+-- 
+2.56.0
+

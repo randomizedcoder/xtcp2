@@ -1,0 +1,15 @@
+SENT 2026-12-11 17:52 PST (SMTP 250, To David Ahern, Cc netdev and
+Stephen Hemminger; sent with his one line quoted above the text). Reply to David Ahern, 2026-12-11 16:02 UTC, on the
+"[PATCH iproute2 0/5] reject rates, sizes and times that overflow or
+are NaN" thread ("these no longer apply to iproute2-next. please
+rebase."). To: David Ahern, Cc: netdev, Stephen Hemminger. Plain text.
+
+G'day David,
+
+No rebase is needed. Andrii Tereshchenko's series that you merged
+(b52a59c6, f337ebd5, c22bc359) covers the same cases. I ran my 35 test
+commands on iproute2-next at 4ee530ba and they all give the expected
+result, so please drop this series, v1 and v2.
+
+Thanks,
+Dave

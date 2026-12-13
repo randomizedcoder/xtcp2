@@ -1,0 +1,27 @@
+##### ip/ila/parse_error.t ip=/s/i-stock/ip/ip sh=dash: FAILED (4 rows logged, 8 failed)
+[Testing ip ila add and del with a parse error]
+positive: add: rc 0: 2 mappings
+positive: add with csum-mode: rc 0: 2 mappings
+positive: del: rc 0: 0 mappings
+tests/ip/ila/parse_error.t: negative: add, no loc: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: add, no loc_match: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: add, bad csum-mode: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: add, bad ident-type: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: add, bad locator: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: add, no such device: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: del, bad csum-mode: expected [rc 1: 1 mappings] got [rc 0: 1 mappings]
+tests/ip/ila/parse_error.t: corner: add, no arguments: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+##### ip/fou/parse_error.t ip=/s/i-stock/ip/ip sh=dash: FAILED (6 rows logged, 7 failed)
+[Testing ip fou add and del with a parse error]
+positive: add: rc 0: 2 ports
+positive: add gue: rc 0: 2 ports
+positive: del: rc 0: 0 ports
+boundary: add port 65535: rc 0: 2 ports
+boundary: add port 65536: rc 255: 1 ports
+tests/ip/fou/parse_error.t: negative: add, no port: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: negative: add, no ipproto or gue: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: negative: add, ipproto and gue: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: negative: add, peer without peer_port: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: negative: del, no port: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: corner: add, no arguments: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: corner: del, no arguments: expected [rc 1: 1 ports] got [rc 2: 1 ports]

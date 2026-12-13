@@ -1,0 +1,43 @@
+From 64b68f2e4c2334fc5bb9e6b5e49a7e959bce0a01 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:43 -0800
+Subject: [PATCH iproute2] tc: stab: fail when the table cannot cover the mtu
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo root stab tsize 1 mtu 2147483648 mpu 64 pfifo
+
+never returns. With one slot, the loop in tc_calc_size_table() ends
+only when mtu >> cell_log is 0, which for an mtu of 2^31 or more needs
+a shift by 32. That is undefined, and on x86 it shifts by 0, so the
+loop spins. Stop when cell_log passes 31; tc then prints "failed to
+calculate size table." and exits.
+
+Fixes: 839c8456fbe0 ("add generic size table for qdiscs")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_core.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/tc/tc_core.c b/tc/tc_core.c
+index b13b7d78..d5d75db3 100644
+--- a/tc/tc_core.c
++++ b/tc/tc_core.c
+@@ -197,8 +197,10 @@ int tc_calc_size_table(struct tc_sizespec *s, __u16 **stab)
+ 		s->tsize = 512;
+ 
+ 	s->cell_log = 0;
+-	while ((s->mtu >> s->cell_log) > s->tsize - 1)
+-		s->cell_log++;
++	while ((s->mtu >> s->cell_log) > s->tsize - 1) {
++		if (++s->cell_log > 31)
++			return -1;
++	}
+ 
+ 	*stab = malloc(s->tsize * sizeof(__u16));
+ 	if (!*stab)
+-- 
+2.56.0
+

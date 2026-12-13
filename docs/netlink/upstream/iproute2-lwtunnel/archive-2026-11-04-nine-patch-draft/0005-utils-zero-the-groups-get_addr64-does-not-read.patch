@@ -1,0 +1,35 @@
+From fe9cb73c378056c136fd880103aa697b40a1c5e9 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2 5/9] utils: zero the groups get_addr64() does not
+ read
+
+get_addr64() accepts a locator of one to three groups and leaves the
+others uninitialized, so ip sends stack bytes in ILA_ATTR_LOCATOR
+(encap ila) and in ip ila add's loc and loc_match. valgrind:
+
+  Syscall param sendmsg(msg.msg_iov[0]) points to uninitialised byte(s)
+   Uninitialised value was created by a stack allocation
+     at get_addr64
+
+Zero the union, so the groups not given are 0.
+---
+ lib/utils.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/lib/utils.c b/lib/utils.c
+index c4cd3c3d..b65b5296 100644
+--- a/lib/utils.c
++++ b/lib/utils.c
+@@ -522,7 +522,7 @@ int get_addr64(__u64 *ap, const char *cp)
+ 	union {
+ 		__u16 v16[4];
+ 		__u64 v64;
+-	} val;
++	} val = {};
+ 
+ 	for (i = 0; i < 4; i++) {
+ 		unsigned long n;
+-- 
+2.56.0
+

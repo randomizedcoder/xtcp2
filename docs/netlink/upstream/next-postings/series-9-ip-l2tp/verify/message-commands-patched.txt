@@ -1,0 +1,33 @@
++ ip l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 encap udp local 127.0.0.1 remote 127.0.0.1 udp_sport 5000 udp_dport 6000
++ ip l2tp add session tunnel_id 1 session_id 1 peer_session_id 1 cookie 0102030405060708
++ ip l2tp add session tunnel_id 1 session_id 2 peer_session_id 2
++ ip l2tp show session
+Session 1 in tunnel 1
+  Peer session 1, tunnel 1
+  interface name: l2tpeth0
+  offset 0, peer offset 0
+  cookie 0102030405060708
+Session 2 in tunnel 1
+  Peer session 2, tunnel 1
+  interface name: l2tpeth1
+  offset 0, peer offset 0
+
++ ip l2tp add tunnel session tunnel_id 1 peer_tunnel_id 1 encap udp local 127.0.0.1 remote 127.0.0.1 udp_sport 5000 udp_dport 6000 session_id 3 peer_session_id 3
+RTNETLINK answers: File exists
++ echo rc=2
+rc=2
++ ip l2tp show session
++ grep '^Session'
+Session 1 in tunnel 1
+Session 2 in tunnel 1
++ ip l2tp del tunnel tunnel_id 1 session_id 2
+Error: "del tunnel" does not take a session_id
++ echo rc=1
+rc=1
++ ip l2tp show session
++ grep '^Session'
+Session 1 in tunnel 1
+Session 2 in tunnel 1
++ ip l2tp show tunnel
++ grep '^Tunnel'
+Tunnel 1, encap UDP

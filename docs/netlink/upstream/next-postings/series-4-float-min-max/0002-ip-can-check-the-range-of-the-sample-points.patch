@@ -1,0 +1,63 @@
+From 3634b59a18bb262c9b6ed106174e07dd85c70263 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 3 Dec 2026 00:15:32 -0800
+Subject: [PATCH iproute2 2/2] ip: can: check the range of the sample points
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Marc Kleine-Budde <mkl@pengutronix.de>,
+    Vincent Mailhol <mailhol@kernel.org>,
+    linux-can@vger.kernel.org
+
+Parse sample-point, dsample-point and xsample-point with
+get_float_min_max(). The value is multiplied by 1000 and cast to
+__u32 with no range check, which is undefined for a negative, large or
+NaN value. The kernel refuses a result of 1000 or more, but on x86-64
+"nan" and "1e30" are sent as 0, which asks for the default sample
+point:
+
+  # ip link set can0 type can bitrate 500000 sample-point nan
+
+Tested on a vcan device only, where the request gets as far as
+"Operation not supported"; "sample-point -1" stops earlier, at the
+kernel's range check.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/iplink_can.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/ip/iplink_can.c b/ip/iplink_can.c
+index 450a19b9..91a0b880 100644
+--- a/ip/iplink_can.c
++++ b/ip/iplink_can.c
+@@ -157,7 +157,7 @@ static int can_parse_opt(struct link_util *lu, int argc, char **argv,
+ 			float sp;
+ 
+ 			NEXT_ARG();
+-			if (get_float(&sp, *argv))
++			if (get_float_min_max(&sp, *argv, 0, 1))
+ 				invarg("invalid \"sample-point\" value",
+ 				       *argv);
+ 			bt.sample_point = (__u32)(sp * 1000);
+@@ -189,7 +189,7 @@ static int can_parse_opt(struct link_util *lu, int argc, char **argv,
+ 			float sp;
+ 
+ 			NEXT_ARG();
+-			if (get_float(&sp, *argv))
++			if (get_float_min_max(&sp, *argv, 0, 1))
+ 				invarg("invalid \"dsample-point\" value", *argv);
+ 			fd_dbt.sample_point = (__u32)(sp * 1000);
+ 		} else if (matches(*argv, "dtq") == 0) {
+@@ -235,7 +235,7 @@ static int can_parse_opt(struct link_util *lu, int argc, char **argv,
+ 			float sp;
+ 
+ 			NEXT_ARG();
+-			if (get_float(&sp, *argv))
++			if (get_float_min_max(&sp, *argv, 0, 1))
+ 				invarg("invalid \"xsample-point\" value", *argv);
+ 			xl_dbt.sample_point = (__u32)(sp * 1000);
+ 		} else if (strcmp(*argv, "xtq") == 0) {
+-- 
+2.56.0
+

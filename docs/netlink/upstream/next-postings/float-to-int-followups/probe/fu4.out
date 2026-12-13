@@ -1,0 +1,32 @@
+## tbf lat print
+qdisc tbf 841a: root refcnt 2 rate 1Kbit burst 10Kb lat 4.01e+03s 
+[{"kind":"tbf","handle":"841a:","root":true,"refcnt":2,"options":{"rate":125,"burst":10240,"lat":8306688000}}]
+q_tbf.c:332:9: runtime error: 8.30669e+09 is outside the range of representable values of type 'unsigned int'
+tbf: burst out of range
+qdisc noqueue 0: root refcnt 2 
+Error: Cannot delete qdisc with handle of zero.
+## red bandwidth 8bit
+tc_red.c:82:17: runtime error: left shift of 1 by 31 places cannot be represented in type 'int'
+tc_red.c:90:15: runtime error: left shift of 1 by 31 places cannot be represented in type 'int'
+bandwidth 8bit rc=0
+Scell_log 31
+bandwidth 1bit rc=0
+Scell_log 14
+tc_red.c:82:17: runtime error: left shift of 1 by 31 places cannot be represented in type 'int'
+tc_red.c:90:15: runtime error: left shift of 1 by 31 places cannot be represented in type 'int'
+bandwidth 100bit rc=0
+Scell_log 31
+tc_red.c:90:15: runtime error: left shift of 16 by 27 places cannot be represented in type 'int'
+tc_red.c:90:22: runtime error: -1.10876 is outside the range of representable values of type 'unsigned char'
+bandwidth 1kbit rc=0
+Scell_log 27
+## police
+'rate' or 'avrate' or 'mtu' or 'pkts_rate' MUST be specified.
+bad action parsing
+parse_action: bad value (5:police)!
+'rate' or 'avrate' or 'mtu' or 'pkts_rate' MUST be specified.
+bad action parsing
+parse_action: bad value (5:police)!
+POLICE: burst out of range
+bad action parsing
+parse_action: bad value (5:police)!

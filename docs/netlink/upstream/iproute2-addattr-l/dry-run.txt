@@ -1,0 +1,27 @@
+/home/das/Downloads/xtcp2/docs/netlink/upstream/iproute2-addattr-l/0001-libnetlink-zero-padding-in-addattr_l.patch
+(mbox) Adding cc: Dave Seddon <dave.seddon.ca@gmail.com> from line 'From: Dave Seddon <dave.seddon.ca@gmail.com>'
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+(body) Ignoring Assisted-by from line 'Assisted-by: Claude:claude-opus-5-5'
+(body) Adding cc: Dave Seddon <dave.seddon.ca@gmail.com> from line 'Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Dave Seddon <dave.seddon.ca@gmail.com>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>
+Subject: [PATCH iproute2] libnetlink: zero padding in addattr_l()
+Date: Mon,  9 Nov 2026 13:56:40 -0800
+Message-ID: <20261109215640.2981828-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

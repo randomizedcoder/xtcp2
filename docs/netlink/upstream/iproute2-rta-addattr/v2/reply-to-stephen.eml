@@ -1,0 +1,33 @@
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: Stephen Hemminger <stephen@networkplumber.org>
+Cc: netdev@vger.kernel.org, David Ahern <dsahern@kernel.org>
+Subject: Re: [PATCH iproute2] libnetlink: zero padding in rta_addattr_l()
+In-Reply-To: <20261108175712.37b4c6f7@phoenix.local>
+References: <20261104052901.2735000-1-dave.seddon.ca@gmail.com>
+ <20261108175712.37b4c6f7@phoenix.local>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=US-ASCII
+Content-Transfer-Encoding: 7bit
+
+On Sun, 8 Nov 2026 17:57:12 -0800
+Stephen Hemminger <stephen@networkplumber.org> wrote:
+
+> Looks good but AI had some bike shedding on details.
+
+Thanks for the review, Stephen.
+
+> PROBLEM 2 - Fixes tag is misdirected
+
+Agreed. v2 drops the tag and says it affects every caller passing an
+unaligned length:
+https://lore.kernel.org/netdev/20261109164116.2637408-1-dave.seddon.ca@gmail.com/
+
+> PROBLEM 1 - note below the --- is wrong
+>   Claims "addattr_l() has the same gap". It does not. addattr_l() has
+>   zeroed its padding since 07f9436201eb
+
+I think that commit added the memset to addraw_l(), not addattr_l();
+addattr_l() still copies only alen bytes. v2 cites addraw_l() as the
+precedent. I can send an addattr_l() patch too if you'd like.
+
+Dave

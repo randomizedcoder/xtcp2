@@ -1,0 +1,44 @@
+From 0d9a305d41959c609c979367d651bd3702d8e825 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:57 -0800
+Subject: [PATCH iproute2] tc: flower: print the whole pfcp seid in JSON
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Michal Swiatkowski <michal.swiatkowski@linux.intel.com>
+
+  tc qdisc add dev lo clsact
+  tc filter add dev lo ingress protocol ip flower \
+     enc_dst_port 8805 pfcp_opts 1:123456789/ff:ffffffffff action drop
+  tc -j filter show dev lo ingress
+
+shows "seid":591751049 (0x23456789) and a mask of "seid":4294967295,
+where the text output has 01:123456789/ff:ffffffffff. The seid is 64
+bits and print_uint() takes an unsigned int, so the upper half is lost.
+
+Use print_u64(). The same filter now shows "seid":4886718345 and
+"seid":1099511627775.
+
+Fixes: 976dca372e4c ("f_flower: implement pfcp opts")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 6fc2c6a1..81e43a70 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -2795,7 +2795,7 @@ static void flower_print_pfcp_opts(const char *name, struct rtattr *attr,
+ 	open_json_array(PRINT_JSON, name);
+ 	open_json_object(NULL);
+ 	print_uint(PRINT_JSON, "type", NULL, type);
+-	print_uint(PRINT_JSON, "seid", NULL, seid);
++	print_u64(PRINT_JSON, "seid", NULL, seid);
+ 	close_json_object();
+ 	close_json_array(PRINT_JSON, name);
+ 
+-- 
+2.56.0
+
