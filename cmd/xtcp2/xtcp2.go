@@ -632,13 +632,13 @@ func defineCapFlags(f *mainFlags) {
 func defineListenerFlags(f *mainFlags) {
 	f.ipv4Ttl = flag.Uint("ipv4Ttl", ipv4TtlCst, "outgoing IPv4 TTL for xtcp2's TCP listeners (Prometheus + gRPC); 0 = kernel default. The low default keeps replies from traveling far if the host is internet-exposed; raise it for a distant scraper. Falls back to IPV4_TTL env.")
 	f.ipv6HopLimit = flag.Uint("ipv6HopLimit", ipv6HopLimitCst, "outgoing IPv6 unicast hop limit for xtcp2's TCP listeners; 0 = kernel default. Falls back to IPV6_HOP_LIMIT env.")
-	f.listenerAuthMode = flag.String("listenerAuthMode", "", "shared listener auth mode: disabled, raw, hmac-utc-minute. Falls back to LISTENER_AUTH_MODE env.")
+	f.listenerAuthMode = flag.String("listenerAuthMode", "", "shared listener auth mode: disabled, raw, hmac-utc-minute. An unknown value is refused at startup (exit 64). Falls back to LISTENER_AUTH_MODE env.")
 	f.listenerRawToken = flag.String("listenerRawToken", "", "listener auth raw bearer token. Prefer LISTENER_RAW_TOKEN or LISTENER_RAW_TOKEN_FILE; never logged.")
 	f.listenerHMACKey = flag.String("listenerHMACSharedKey", "", "listener auth HMAC shared key. Prefer LISTENER_HMAC_SHARED_KEY or LISTENER_HMAC_SHARED_KEY_FILE; never logged.")
 	f.listenerSignedSkew = flag.Uint("listenerSignedSkewMinutes", uint(listenerauth.DefaultSignedTokenSkewMinutes), "HMAC UTC-minute signed token skew in minutes (0-5). Falls back to LISTENER_SIGNED_SKEW_MINUTES env.")
 	f.listenerJitterMin = flag.Duration("listenerAuthFailureJitterMin", listenerauth.DefaultFailureJitterMin, "minimum context-aware auth-failure jitter. Falls back to LISTENER_AUTH_FAILURE_JITTER_MIN env.")
 	f.listenerJitterMax = flag.Duration("listenerAuthFailureJitterMax", listenerauth.DefaultFailureJitterMax, "maximum context-aware auth-failure jitter. Falls back to LISTENER_AUTH_FAILURE_JITTER_MAX env.")
-	f.listenerAdminMode = flag.String("listenerAdminAuthMode", "", "admin listener auth mode: disabled, raw, hmac-utc-minute. When set, admin RPCs and /debug/pprof require this credential and the shared listener credential becomes read-only. Falls back to LISTENER_ADMIN_AUTH_MODE env.")
+	f.listenerAdminMode = flag.String("listenerAdminAuthMode", "", "admin listener auth mode: disabled, raw, hmac-utc-minute. An unknown value is refused at startup (exit 64). When set, admin RPCs and /debug/pprof require this credential and the shared listener credential becomes read-only. Falls back to LISTENER_ADMIN_AUTH_MODE env.")
 	f.listenerAdminToken = flag.String("listenerAdminRawToken", "", "admin listener auth raw bearer token. Prefer LISTENER_ADMIN_RAW_TOKEN or LISTENER_ADMIN_RAW_TOKEN_FILE; never logged.")
 	f.listenerAdminHMAC = flag.String("listenerAdminHMACSharedKey", "", "admin listener auth HMAC shared key. Prefer LISTENER_ADMIN_HMAC_SHARED_KEY or LISTENER_ADMIN_HMAC_SHARED_KEY_FILE; never logged.")
 	f.grpcPort = flag.Uint("grpcPort", grpcPortCst, "GRPC listening port")
@@ -1209,6 +1209,14 @@ func startupConfig(f *mainFlags) (*xtcp_config.XtcpConfig, int) {
 	if done {
 		return nil, 0
 	}
+	// #343: refuse an unknown mode before any file read or bind — the
+	// builders leave a typo as unset and the credential would infer the
+	// mode, so the daemon would keep working with the operator's typo
+	// visible only in the startup print.
+	if err := checkAuthModeStrings(f); err != nil {
+		fmt.Fprintln(os.Stderr, "xtcp2:", err)
+		return nil, exitCodeFor(err)
+	}
 	if err := applySecretFiles(c); err != nil {
 		fmt.Fprintln(os.Stderr, "xtcp2:", err)
 		return nil, exitCodeFor(err)
@@ -1777,7 +1785,10 @@ func buildAdminListenerAuth(f *mainFlags) *xtcp_config.ListenerAuth {
 
 // listenerAuthModeValue parses a mode flag or env value. Empty is unset, not
 // disabled: an unset read credential resolves to raw, so turning auth off
-// has to be typed.
+// has to be typed. An unknown value is left as unset HERE — startupConfig
+// refuses it (checkAuthModeStrings) before the daemon runs, so no typo'd
+// value can reach this parse; the credential inference below is for an unset
+// mode only.
 func listenerAuthModeValue(s string) xtcp_config.ListenerAuthMode {
 	if strings.TrimSpace(s) == "" {
 		return xtcp_config.ListenerAuthMode_LISTENER_AUTH_MODE_UNSPECIFIED
@@ -1787,6 +1798,31 @@ func listenerAuthModeValue(s string) xtcp_config.ListenerAuthMode {
 		return xtcp_config.ListenerAuthMode_LISTENER_AUTH_MODE_UNSPECIFIED
 	}
 	return mode
+}
+
+// checkAuthModeStrings refuses an unknown -listenerAuthMode,
+// -listenerAdminAuthMode, LISTENER_AUTH_MODE or LISTENER_ADMIN_AUTH_MODE
+// value (#343): the builders leave a typo as unset and the credential then
+// infers the mode, so a typo'd deployment keeps working and the drift
+// surfaces only in an incident's startup print. Startup is the whole fix —
+// there is no later check — so every one of the four knobs is read here,
+// flagged or env, and each refusal names the knob and the value.
+func checkAuthModeStrings(f *mainFlags) error {
+	knobs := []struct{ name, value string }{
+		{"-listenerAuthMode", *f.listenerAuthMode},
+		{"-listenerAdminAuthMode", *f.listenerAdminMode},
+		{"LISTENER_AUTH_MODE", os.Getenv("LISTENER_AUTH_MODE")},
+		{"LISTENER_ADMIN_AUTH_MODE", os.Getenv("LISTENER_ADMIN_AUTH_MODE")},
+	}
+	for _, knob := range knobs {
+		if strings.TrimSpace(knob.value) == "" {
+			continue // unset, not disabled — typing off stays deliberate
+		}
+		if _, err := listenerauth.ParseMode(knob.value); err != nil {
+			return fmt.Errorf("%w: %s %v", errUsage, knob.name, err)
+		}
+	}
+	return nil
 }
 
 func envOverrideListenerAuth(c *xtcp_config.XtcpConfig, debugLevel uint) {
@@ -1820,6 +1856,10 @@ func envOverrideListenerAuth(c *xtcp_config.XtcpConfig, debugLevel uint) {
 // applySecretFiles, which can fail startup on a bad file.
 func envOverrideAuthCredential(a *xtcp_config.ListenerAuth, prefix, what string, debugLevel uint) {
 	if v, ok := envString(prefix + "AUTH_MODE"); ok && strings.TrimSpace(v) != "" {
+		// A non-empty value that does not parse never reaches here in the
+		// daemon: startupConfig refuses it first (checkAuthModeStrings).
+		// The mode is only assigned on a clean parse so this helper stays
+		// inert for callers without that guard.
 		if mode, err := listenerauth.ParseMode(v); err == nil {
 			a.Mode = mode
 			logEnv(prefix+"AUTH_MODE", what+" auth mode set", debugLevel)

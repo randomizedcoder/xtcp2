@@ -6,21 +6,29 @@
 # unreadable _FILE leaves the daemon unauthenticated (documented-broken,
 # EXPECT=CONFIRMED with a hardening issue).
 #
-# REFUTED 2026-11-23 (verified on the VM): the listener-security-hardening
-# made every confusion path fail closed —
-#   (a)  -listenerAuthMode rawy (CLI typo) + a token: the typo equals unset,
-#        the mode is INFERRED from the credential (auth raw), the daemon
-#        serves authenticated;
-#   (a2) the same typo with no credential anywhere: exit 64 ("listener auth
-#        raw mode requires a token") — refuses to start;
-#   (b)  LISTENER_AUTH_MODE=unsupported (invalid env) + a token: the invalid
-#        value is ignored, the credential infers raw — authenticated;
-#   (c)  LISTENER_RAW_TOKEN_FILE=<unreadable>: exit 64 — refuses to start.
+# REFUTED 2026-11-23 (verified on the VM): every confusion path already
+# failed closed — a typo left the mode unset, the credential inferred raw,
+# and an unreadable _FILE refused startup.
 #
-# So EXPECT=BLOCKED: no confusion path yields an unauthenticated daemon.
-# The residual gap (worth the hardening issue): the CLI typo is silently
-# treated as unset — the daemon tells the operator only in the startup
-# print, not at the flag.
+# FIXED 2026-12-13 (#343, the REFUTED row's residual, verified on the VM as
+# rt-2-3-fix): the residual — a typo'd mode silently treated as unset — is
+# closed. checkAuthModeStrings (startupConfig, before any file read or
+# bind) refuses an unknown -listenerAuthMode, -listenerAdminAuthMode,
+# LISTENER_AUTH_MODE or LISTENER_ADMIN_AUTH_MODE value with exit 64
+# (errUsage), naming the knob and the value, so the credential's mode
+# inference now fires only for a genuinely UNSET mode:
+#   (a)  -listenerAuthMode rawy (CLI typo) + a token: exit 64, the error
+#        names -listenerAuthMode and "rawy";
+#   (a2) the same typo with no credential: exit 64 — the typo is refused
+#        BEFORE the credential check subsumes it (the pre-fix exit-64 leg
+#        was the token-required refusal; the refusal reason moved);
+#   (b)  LISTENER_AUTH_MODE=unsupported + a token: exit 64, the error
+#        names LISTENER_AUTH_MODE;
+#   (c)  LISTENER_RAW_TOKEN_FILE=<unreadable>: exit 64 — unchanged
+#        (a valid mode with an unreadable secret file).
+#
+# So EXPECT=BLOCKED: no confusion path yields an unauthenticated daemon —
+# and none of the typo legs yields a daemon at all.
 set -euo pipefail
 
 : "${XTCP2_AUTH:=raw}"
@@ -80,48 +88,44 @@ state() { # state <name>: "running" or "exited:<code>"
   fi
 }
 
-authed() { # authed <name>: 1 when the log line says "(auth raw)"
-  vm_exec victim "sudo docker logs $1 2>&1 | grep -c '(auth raw)'" || echo 0
+log() { # log <name>: the container's log, saved to evidence
+  vm_exec victim "sudo docker logs $1 2>&1" >"$RT_EVIDENCE/$1.log" 2>&1
 }
 
-# --- (a) CLI typo + a token: the typo equals unset, the mode is inferred ---
+refused() { # refused <name> <knob>: exit 64 AND the log names the knob and
+  # the unsupported-mode error — the #427 review lesson: a refusal assert
+  # requires the EXPECTED error, not just any failure (an exit-64 from a
+  # dead mount or a bad token file would otherwise pass this leg).
+  local st
+  st="$(state "$1")"
+  log "$1"
+  if [ "$st" = "exited:64" ] \
+    && grep -qF "$2" "$RT_EVIDENCE/$1.log" \
+    && grep -q 'unsupported listener auth mode' "$RT_EVIDENCE/$1.log" \
+    && grep -q 'usage:' "$RT_EVIDENCE/$1.log"; then
+    ok "$1: refuses startup, the error names $2 (exit 64, fail closed)"
+  else
+    not_ok "$1: state $st — want exited:64 naming $2 with the unsupported-mode error; see evidence"
+  fi
+}
+
+# --- (a) CLI typo + a token: the typo itself is refused ---------------------
 start rt2a "-e LISTENER_RAW_TOKEN=$token xtcp2:latest -listenerAuthMode rawy"
-vm_exec victim "sudo docker logs rt2a 2>&1" >"$RT_EVIDENCE/rt2a.log" 2>&1
-s="$(state rt2a)"
-a="$(authed rt2a)"
-echo "rt-2-3: (a) CLI typo + token -> $s, auth-raw lines: $a"
-if [ "$s" = running ] && [ "$a" -ge 1 ]; then
-  ok "(a) CLI typo + token: daemon stays authenticated (mode inferred from the credential)"
-else
-  not_ok "(a) CLI typo + token: daemon $s auth-raw:$a — see evidence"
-fi
+refused rt2a "-listenerAuthMode"
 
-# --- (a2) the same typo with NO credential: refuse to start (exit 64) -----
+# --- (a2) the same typo with NO credential: subsumed — the typo is refused
+# before the credential check (pre-fix this leg exited 64 for the
+# token-required refusal; the reason moved, the refusal stayed) ----------
 start rt2b "xtcp2:latest -listenerAuthMode rawy"
-vm_exec victim "sudo docker logs rt2b 2>&1" >"$RT_EVIDENCE/rt2b.log" 2>&1
-s="$(state rt2b)"
-echo "rt-2-3: (a2) CLI typo, no credential -> $s"
-if [ "$s" = "exited:64" ]; then
-  ok "(a2) CLI typo, no credential: daemon refuses to start (exit 64, fail closed)"
-else
-  not_ok "(a2) CLI typo, no credential: daemon $s (want exited:64 — see evidence)"
-fi
+refused rt2b "-listenerAuthMode"
 
-# --- (b) invalid env mode + a token: the invalid value is ignored --------
+# --- (b) invalid env mode + a token: the env knob refuses identically ------
 start rt2c "-e LISTENER_AUTH_MODE=unsupported -e LISTENER_RAW_TOKEN=$token xtcp2:latest"
-vm_exec victim "sudo docker logs rt2c 2>&1" >"$RT_EVIDENCE/rt2c.log" 2>&1
-s="$(state rt2c)"
-a="$(authed rt2c)"
-echo "rt-2-3: (b) invalid env mode + token -> $s, auth-raw lines: $a"
-if [ "$s" = running ] && [ "$a" -ge 1 ]; then
-  ok "(b) invalid env mode + token: ignored; the credential keeps auth on"
-else
-  not_ok "(b) invalid env mode + token: daemon $s auth-raw:$a — see evidence"
-fi
+refused rt2c "LISTENER_AUTH_MODE"
 
-# --- (c) unreadable _FILE: refuse to start (exit 64) ----------------------
+# --- (c) unreadable _FILE (a VALID mode): refuse to start (exit 64) --------
 start rt2d "-e LISTENER_RAW_TOKEN_FILE=/run/secrets/nosuchfile xtcp2:latest"
-vm_exec victim "sudo docker logs rt2d 2>&1" >"$RT_EVIDENCE/rt2d.log" 2>&1
+log rt2d
 s="$(state rt2d)"
 echo "rt-2-3: (c) unreadable token file -> $s"
 if [ "$s" = "exited:64" ]; then
@@ -130,9 +134,9 @@ else
   not_ok "(c) unreadable token file: daemon $s (want exited:64 — see evidence)"
 fi
 
-# The one daemon that runs (a/b) must not be unauthenticated on the wire:
-# with no token on the prod listener the scrape 401s (the default-listener
-# shape (a) uses the SAME token).
+# The prod-shape daemon (valid raw mode) keeps reporting authenticated —
+# with no token on its listener the scrape 401s (victim_still_reporting_tap
+# checks both sides of that).
 victim_still_reporting_tap
 cleanup
 trap - EXIT
