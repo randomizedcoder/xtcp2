@@ -3309,6 +3309,7 @@ rec {
     "NS_TRAFFIC"
     "NS_DOCKER"
     "NS_ANONYMOUS"
+    "NS_DISCOVERY"
     "NODROP"
     "CTL_HOT"
     "CTL_TRIGGER"

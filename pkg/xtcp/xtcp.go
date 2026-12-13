@@ -63,6 +63,16 @@ type XTCP struct {
 	nsResolver  *nsdiscover.Resolver
 	selfNsInode uint64
 
+	// Method C (listns) namespace discovery, used when the kernel has it and
+	// xtcp2 does not stay inside the namespaces (see selectNsDiscovery).
+	// nsLister is set once, by the reconcile owner, before any namespace is
+	// added; nsListnsActive is read by the per-namespace goroutines.
+	// nsMethodDecided and nsMethodReason belong to the reconcile owner.
+	nsLister        *nsdiscover.Lister
+	nsListnsActive  atomic.Bool
+	nsMethodDecided bool
+	nsMethodReason  string
+
 	// reconcileMu serializes reconcile(). Two goroutines call it now — the
 	// background mapReconciler ticker and the Poller's pre-poll reconcile — and
 	// nsScanner reuses buffers + a persistent /proc fd (lseek+getdents), so it is
@@ -286,6 +296,11 @@ type nsIdentity struct {
 	pid   int
 	name  string
 	path  string
+	// nsID is the namespace's listns id (0: not from a listns listing). When
+	// set, the namespace is entered by handle (open_by_handle_at), which
+	// cannot land in another namespace the way a reused pid can; pid is then
+	// only the source of the owner and the name.
+	nsID uint64
 	// owner is pid's quota owner (nsdiscover.Resolver.Owner), resolved for
 	// candidates only when -maxNetnsPerOwner is on.
 	owner string
@@ -313,6 +328,9 @@ type netNSitem struct {
 	// owner is the namespace's owner for -maxNetnsPerOwner (see
 	// nsIdentity.owner).
 	owner string
+	// nsID is the namespace's listns id (0: unknown). A tracked inode whose
+	// listed id differs is a new namespace that reused the inode.
+	nsID uint64
 }
 
 // queuedDump is a dump request waiting for its socket's running dump to
@@ -463,6 +481,9 @@ func (x *XTCP) Run(ctx context.Context, wg *sync.WaitGroup, runPoller bool) {
 	}
 
 	x.openDefaultNetLinkSocket(ctx)
+
+	// Before the first reconcile: listns or the /proc scan.
+	x.selectNsDiscovery()
 
 	workers.Add(1)
 	go x.nsMapCountReporter(ctx, &workers)

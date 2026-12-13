@@ -46,6 +46,13 @@
 #                                              a live process is discovered by
 #                                              the Method B /proc scan — the
 #                                              audit gap dir-scan/inotify missed
+#   XTCP2_SELF_TEST_NS_DISCOVERY_{PASS,FAIL}   which discovery method xtcp2
+#                                              selected (listns on Linux >= 6.19,
+#                                              else the /proc scan), that it is
+#                                              the one this VM's kernel calls for
+#                                              (expectedNsDiscovery), and that
+#                                              listns in steady state skips the
+#                                              /proc scan with no fallbacks
 #   XTCP2_SELF_TEST_NODROP_{PASS,FAIL}         no record parsed after its poll's
 #                                              flush (envelopePostFlushDrop 0,
 #                                              envelopeAppend >= 1); every flavor
@@ -218,6 +225,12 @@
   # serialized file output. Other flavors use non-file dests, so the file
   # wouldn't exist — hence the gate.
   runFileOutputCheck ? false,
+  # The namespace-discovery method this VM's xtcp2 must have selected: "listns"
+  # or "proc". "" asserts only that exactly one is selected (every flavor);
+  # the per-kernel lifecycle flavors (default.nix discoveryKernels) set it from
+  # their kernel's version, so a wrong selection on either side of Linux 6.19
+  # fails the run.
+  expectedNsDiscovery ? "",
   fileOutputPath ? "/var/log/xtcp2.jsonl",
   # When true, exercise both listener surfaces over private Unix sockets with
   # raw bearer authentication, including negative unauthenticated requests.
@@ -1642,6 +1655,46 @@ pkgs.writeShellApplication {
       echo "XTCP2_SELF_TEST_NS_ANONYMOUS_FAIL  (unshare not on PATH)"
     fi
     if [ "$check16" -ne 0 ]; then overall_ok=0; fi
+
+    # ─── Check 21: namespace discovery method ───────────────────────────────
+    # xtcp2 lists namespaces with listns(2) where the kernel has it (Linux >=
+    # 6.19) and it does not keep a thread inside each namespace; otherwise it
+    # scans /proc. It publishes the choice as two gauges, one of which is 1.
+    # Runs after the NS checks above (8-10, 16), which are the same on both
+    # methods and have by now driven adds and deletes through whichever is
+    # active. Under listns it also checks the point of the method: reconciles
+    # with nothing new did not scan /proc, and no listing fell back to it.
+    echo "--- check 21: namespace discovery method (expected: ${
+      if expectedNsDiscovery == "" then "any" else expectedNsDiscovery
+    }) ---"
+    check21=1
+    nsd_listns=$(metric_value "xtcp_gauges" 'function="discoverNamespaces"' 'variable="listns"')
+    nsd_proc=$(metric_value "xtcp_gauges" 'function="discoverNamespaces"' 'variable="proc"')
+    nsd_skipped=$(metric_value "xtcp_counts" 'function="discoverNamespaces"' 'variable="procScanSkipped"')
+    nsd_fallback=$(metric_value "xtcp_counts" 'function="discoverNamespaces"' 'variable="listnsFallback"')
+    nsd_found_listns=$(metric_value "xtcp_counts" 'function="discoverNamespaces"' 'variable="foundListns"')
+    nsd_found_proc=$(metric_value "xtcp_counts" 'function="discoverNamespaces"' 'variable="foundProc"')
+    nsd_method=none
+    if [ "$nsd_listns" -eq 1 ] && [ "$nsd_proc" -eq 0 ]; then nsd_method=listns; fi
+    if [ "$nsd_listns" -eq 0 ] && [ "$nsd_proc" -eq 1 ]; then nsd_method=proc; fi
+    nsd_detail="method:$nsd_method kernel:$(uname -r) foundListns:$nsd_found_listns foundProc:$nsd_found_proc procScanSkipped:$nsd_skipped listnsFallback:$nsd_fallback"
+    nsd_ok=1
+    nsd_expected="${expectedNsDiscovery}"
+    if [ "$nsd_method" = none ]; then nsd_ok=0; fi
+    if [ -n "$nsd_expected" ] && [ "$nsd_method" != "$nsd_expected" ]; then nsd_ok=0; fi
+    if [ "$nsd_method" = listns ]; then
+      if [ "$nsd_found_listns" -lt 1 ] || [ "$nsd_skipped" -lt 1 ] || [ "$nsd_fallback" -ne 0 ]; then nsd_ok=0; fi
+    fi
+    if [ "$nsd_method" = proc ]; then
+      if [ "$nsd_found_proc" -lt 1 ] || [ "$nsd_found_listns" -ne 0 ]; then nsd_ok=0; fi
+    fi
+    if [ "$nsd_ok" -eq 1 ]; then
+      echo "XTCP2_SELF_TEST_NS_DISCOVERY_PASS  ($nsd_detail)"
+      check21=0
+    else
+      echo "XTCP2_SELF_TEST_NS_DISCOVERY_FAIL  ($nsd_detail expected:''${nsd_expected:-any})"
+    fi
+    if [ "$check21" -ne 0 ]; then overall_ok=0; fi
 
     ${lib.optionalString runS3ParquetCheck ''
       # ─── Check 13: s3parquet object landed in Garage ─────────────────

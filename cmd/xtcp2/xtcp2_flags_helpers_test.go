@@ -89,7 +89,7 @@ const (
 	// mainFlags field must be a registered flag and every registered flag must
 	// have a field. A flag added without a field, or a field that stops being
 	// registered, is the drift this file exists to notice.
-	mainFlagsFieldCountCst = 151 // + treatmentConfig (embedded agent) and treatmentAttribution (journal reader); 146->151: the events export block (-eventsEnable/-eventsDest/-eventsFlush*), events-export.md Tier EXD-T02
+	mainFlagsFieldCountCst = 152 // 151->152: -nsDiscovery (listns namespace discovery); + treatmentConfig (embedded agent) and treatmentAttribution (journal reader); 146->151: the events export block (-eventsEnable/-eventsDest/-eventsFlush*), events-export.md Tier EXD-T02
 
 	printFlagsGoldenCst  = "testdata/printflags-golden.txt"
 	defineFlagsGoldenCst = "testdata/defineflags-golden.txt"
@@ -212,6 +212,7 @@ func populatedMainFlags() *mainFlags {
 		reconcileTimeout:         ms(1207),
 		maxNetnsPerOwner:         u(1208),
 		maxNetnsAddsPerReconcile: u(1209),
+		nsDiscovery:              s("nsDiscovery-v"),
 
 		dest:               s("dest-v"),
 		destWriteFiles:     u(121),

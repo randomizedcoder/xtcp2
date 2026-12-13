@@ -54,6 +54,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/randomizedcoder/xtcp2/pkg/nsdiscover"
 )
 
 const (
@@ -310,6 +312,10 @@ func measure(procRoot string, dirs []string, iters int) measureResult {
 		fmt.Fprintf(os.Stderr, "nsScanner close: %v\n", cerr)
 	}
 
+	methods := make([]methodResult, 0, 6)
+	methods = append(methods, dirRes, rlRes, stRes, reuseRes)
+	methods = append(methods, measureListns(procRoot, iters)...)
+
 	// Coverage: resolve A's paths → inodes, compare to B's inode set.
 	dirInodes := resolveDirInodes(scanDirNames(dirs))
 	procInodes := scanProcStat(procRoot).seen
@@ -324,12 +330,65 @@ func measure(procRoot string, dirs []string, iters int) measureResult {
 	return measureResult{
 		ProcRoot:   procRoot,
 		NetnsDirs:  dirs,
-		Methods:    []methodResult{dirRes, rlRes, stRes, reuseRes},
+		Methods:    methods,
 		CoverProcN: len(procInodes),
 		CoverDirN:  len(dirInodes),
 		BOnlyN:     len(bOnly),
 		BOnly:      bOnly,
 	}
+}
+
+// measureListns times Method C, listns(2), where the kernel has it (Linux >=
+// 6.19) and the caller may list every namespace; elsewhere it returns nothing
+// and the other methods' rows stand alone.
+//
+//   - "listns": one reused Lister, the daemon's steady state. After the first
+//     listing every id's inode is cached, so a listing is the listns calls.
+//   - "listns-cold": a new Lister per listing, which opens every namespace by
+//     handle to read its inode. The cost of a first listing.
+func measureListns(procRoot string, iters int) []methodResult {
+	l := nsdiscover.NewLister(procRoot)
+	if err := l.Probe(); err != nil {
+		fmt.Fprintf(os.Stderr, "listns not measured: %v\n", err)
+		return nil
+	}
+	count := func(l *nsdiscover.Lister) (int, int) {
+		n := 0
+		skipped, _, err := l.List(nsdiscover.ScanLimits{}, func(nsdiscover.ListedNamespace) { n++ })
+		if err != nil {
+			return 0, 0
+		}
+		return n, skipped
+	}
+	warm := timeScan("listns", iters, func() (int, int) { return count(l) })
+	cold := timeScan("listns-cold", iters, func() (int, int) { return count(nsdiscover.NewLister(procRoot)) })
+
+	// The same listing seven ids at a time, so it takes several listns calls
+	// and the cursor is exercised against the real kernel (the daemon's page
+	// is 1024, more namespaces than most hosts have). It must find the same
+	// namespaces as the one-page listing.
+	paged := nsdiscover.NewLister(procRoot)
+	paged.SetPageSize(listnsSmallPageCst)
+	small := timeScan("listns-page7", iters, func() (int, int) { return count(paged) })
+	if a, b := listedInodes(l), listedInodes(paged); !slices.Equal(a, b) {
+		fmt.Fprintf(os.Stderr, "DISCOBENCH_ERR listns paged listing differs: one page found %d namespaces, pages of %d found %d\n",
+			len(a), listnsSmallPageCst, len(b))
+		small.Name = "listns-page7-MISMATCH"
+	}
+	return []methodResult{warm, cold, small}
+}
+
+// listnsSmallPageCst is the page size of the "listns-page7" method.
+const listnsSmallPageCst = 7
+
+// listedInodes is one listing's inodes, sorted; nil if the listing failed.
+func listedInodes(l *nsdiscover.Lister) []uint64 {
+	var out []uint64
+	if _, _, err := l.List(nsdiscover.ScanLimits{}, func(ns nsdiscover.ListedNamespace) { out = append(out, ns.Inode) }); err != nil {
+		return nil
+	}
+	slices.Sort(out)
+	return out
 }
 
 func report(w io.Writer, r measureResult, asJSON bool) {

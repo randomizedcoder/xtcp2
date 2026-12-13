@@ -3,6 +3,7 @@ package xtcp
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"math"
@@ -29,7 +30,7 @@ var mountInfoDir = "/proc/self/mountinfo"
 // https://pkg.go.dev/github.com/vishvananda/netns#GetFromName
 // https://pkg.go.dev/github.com/vishvananda/netns#GetFromPath
 // https://tip.golang.org/doc/go1.10#runtime
-func (x *XTCP) netNamespaceInstance(nsCtx context.Context, nsCancel context.CancelFunc, inode uint64, pid int, name *string, path string) {
+func (x *XTCP) netNamespaceInstance(nsCtx context.Context, nsCancel context.CancelFunc, inode uint64, pid int, name *string, path string, nsID uint64) {
 
 	startTime := time.Now()
 	x.pC.WithLabelValues("netNamespaceInstance", "start", "counter").Inc()
@@ -70,6 +71,11 @@ func (x *XTCP) netNamespaceInstance(nsCtx context.Context, nsCancel context.Canc
 	// behavior of runtime.LockOSThread). The cost is one OS thread
 	// creation per failed restore (~10 µs) instead of an unbounded
 	// accumulation of tainted Ms.
+	//
+	// leave is that restore. The deferred call runs it on the way out; under
+	// listns discovery it also runs early, as soon as the sockets are open
+	// (see below), and the deferred call is then a no-op.
+	leave := func() bool { return false } // no origNs: the thread cannot leave
 	origNs, errOrig := os.Open("/proc/thread-self/ns/net")
 	if errOrig != nil {
 		x.pC.WithLabelValues("netNamespaceInstance", "snapshotOrigNs", "error").Inc()
@@ -84,7 +90,11 @@ func (x *XTCP) netNamespaceInstance(nsCtx context.Context, nsCancel context.Canc
 				log.Printf("netNamespaceInstance: origNs close: %v", cerr)
 			}
 		}()
-		defer func() {
+		left := false
+		leave = func() bool {
+			if left {
+				return true
+			}
 			if rerr := restoreNsSetns(int(origNs.Fd()), unix.CLONE_NEWNET); rerr != nil {
 				x.pC.WithLabelValues("netNamespaceInstance", "restoreNs", "error").Inc()
 				if x.debugLevel > 10 {
@@ -93,45 +103,44 @@ func (x *XTCP) netNamespaceInstance(nsCtx context.Context, nsCancel context.Canc
 				// Skip UnlockOSThread on failure — see top-of-function
 				// comment. Goroutine exits with the lock still held; Go
 				// runtime terminates the thread.
-				return
+				return false
 			}
+			left = true
 			x.pC.WithLabelValues("netNamespaceInstance", "restoreNs", "count").Inc()
-			runtime.UnlockOSThread() //nolint:forbidigo // safe: only called after Setns restore returned nil; tainted-M case takes the early `return` above.
-		}()
+			runtime.UnlockOSThread() //nolint:forbidigo // safe: only called after Setns restore returned nil; tainted-M case takes the early `return false` above.
+			return true
+		}
+		defer func() { leave() }()
 	}
 
 	// if x.debugLevel > 10 {
 	// 	log.Printf("netNamespaceInstance after LockOSThread: %s", ns.name)
 	// }
 
-	// Enter the namespace. Two handle sources (see nsIdentity / discoverNamespaces):
-	//   - path != "": a /run/netns or /run/docker/netns bind mount. Already mounted
-	//     when the scan found it, so no mount-readiness gate (checkMount=false).
-	//     This is the pid-less path that works without pid_mode:host.
-	//   - path == "": the /proc-scan path — enter by the representative pid's
-	//     /proc/<pid>/ns/net handle, valid the moment the pid is observable.
-	handle := path
-	if handle == "" {
-		handle = procNsPath(pid)
-	}
-	fd := x.openAndSetNSWithRetries(&handle, false)
-
-	// #386: a negative fd means the entry never opened (EACCES on a bare
-	// staging file whose nsfs mount never propagated — the rprivate shape) or
-	// every setns retry burned out (a poisoned entry: the resolver's stat
-	// follows a symlink to /dev/null, which opens fine but cannot be entered).
-	// Either way this thread is STILL in the daemon's own netns — proceeding
-	// would open the diag socket HERE and store it under this namespace's
-	// name, misattributing the daemon's own (host) records to the tenant every
-	// poll (rt-5-6: ~8.5k host records under the tenant's name, netnsInode =
-	// the staging file's tmpfs inode; rt-11-12: tenant-named records 15 → 6679
-	// in ~30 s with the listener-port count frozen — the discriminator that
-	// separates misattributed host dumps from a tenant's real records). Abort
-	// instead: the slot nsAdd reserved stays socketFD=-1 (skipped by the
-	// poller, torn down by nsDelete when the entry leaves the live set), and
-	// this counter plus the open/Setns error counters are the operator's
-	// signal. Fail-loud, not fail-forever: a healed entry arrives under a new
-	// inode and gets a fresh instance.
+	// Enter the namespace by one of three handles (see nsIdentity /
+	// discoverNamespaces):
+	//   - nsID != 0: a listns listing. Entered by handle, which names exactly
+	//     this namespace.
+	//   - path != "": a /run/netns or /run/docker/netns bind mount. Already
+	//     mounted when the scan found it, so no mount-readiness gate. This is
+	//     the pid-less path that works without pid_mode:host.
+	//   - otherwise the representative pid's /proc/<pid>/ns/net.
+	//
+	// #386: a failed entry must stop here. The thread is still in the daemon's
+	// own namespace, so the socket below would open there and the host's
+	// sockets would be recorded under this inode (rt-5-6: ~8.5k host records
+	// under a tenant's name; rt-11-12: 15 -> 6679 in ~30 s). The entry fails
+	// when the open fails (EACCES on a staging file whose nsfs mount never
+	// propagated; the pid exited), when every setns retry fails (a symlink to
+	// /dev/null opens but cannot be entered), or when it landed somewhere
+	// else: a pid can exit and be reused, and a bind mount replaced, between
+	// the scan and the open (enterNamespace checks the inode).
+	//
+	// The slot nsAdd reserved stays at socketFD=-1 (skipped by the poller,
+	// torn down by nsDelete when the namespace leaves the live set), so a
+	// namespace that cannot be entered is not retried every poll. This
+	// counter, with the open/Setns error counters, is the operator's signal.
+	fd := x.enterNamespace(inode, pid, path, nsID)
 	if fd < 0 {
 		x.pC.WithLabelValues("netNamespaceInstance", "abortedNoNamespaceEntry", "count").Inc()
 		return
@@ -215,6 +224,22 @@ func (x *XTCP) netNamespaceInstance(nsCtx context.Context, nsCancel context.Canc
 	}
 
 	x.closeFD(fd)
+
+	// Under listns discovery a namespace is gone when the kernel stops
+	// listing it, and a thread inside it keeps it listed (so does an open
+	// namespace fd; a socket does not). The sockets are open and stay bound
+	// to the namespace, so the thread goes home now and this goroutine waits
+	// off-thread. If it cannot go home the namespace is given up: reconcile
+	// adds it again while it is still listed, and the locked thread ends
+	// with this goroutine.
+	if x.nsListnsActive.Load() {
+		if !leave() {
+			x.pC.WithLabelValues("netNamespaceInstance", "leaveNs", "error").Inc()
+			x.nsAbandon(nsCtx, inode)
+			return
+		}
+		x.pC.WithLabelValues("netNamespaceInstance", "leaveNs", "count").Inc()
+	}
 
 	// Block until done (per-ns ctx, not parent — see comment above). With
 	// -localityEvents the wait runs the namespace's locality listener, on
@@ -485,6 +510,116 @@ func (x *XTCP) openAndSetNSWithRetries(nsName *string, checkMount bool) (fd int)
 	// closeFD's Close errors out cleanly via EBADF + its counter, but
 	// no real fd gets clobbered.
 	return -1
+}
+
+// enterNamespace setns()es the calling thread into the namespace keyed by
+// inode: by its listns id when it has one, else its bind-mount path, else
+// /proc/<pid>/ns/net. It returns the namespace fd, or -1 with nothing left
+// open when the entry failed or the handle turned out to be another
+// namespace (verifyNsFD). In the second case the thread is inside that other
+// namespace; the caller opens nothing there and restores it.
+func (x *XTCP) enterNamespace(inode uint64, pid int, path string, nsID uint64) int {
+	var fd int
+	if nsID != 0 {
+		fd = x.openAndSetNSByID(nsID)
+	} else {
+		handle := path
+		if handle == "" {
+			handle = procNsPath(pid)
+		}
+		fd = x.openAndSetNSWithRetries(&handle, false)
+	}
+	if fd < 0 {
+		return -1
+	}
+	if err := nsVerify(fd, inode); err != nil {
+		x.pC.WithLabelValues("netNamespaceInstance", "enterMismatch", "error").Inc()
+		log.Printf("enterNamespace: inode=%d pid=%d path=%q nsID=%d: %v; not polled until rediscovered", inode, pid, path, nsID, err)
+		x.closeFD(fd)
+		return -1
+	}
+	return fd
+}
+
+// nsVerify is the seam tests swap for verifyNsFD.
+var nsVerify = verifyNsFD
+
+// verifyNsFD checks that fd is the namespace with inode want. A handle found
+// by a scan names a pid or a path, not a namespace: the pid may have exited
+// and its number been reused, or the path remounted, before it was opened.
+func verifyNsFD(fd int, want uint64) error {
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		return fmt.Errorf("fstat namespace fd: %w", err)
+	}
+	if st.Ino != want {
+		return fmt.Errorf("%w: opened inode %d", errNsMismatch, st.Ino)
+	}
+	return nil
+}
+
+// errNsMismatch means a namespace handle opened a different namespace from
+// the one discovered.
+var errNsMismatch = errors.New("namespace handle is a different namespace")
+
+// openAndSetNSByID opens the namespace with listns id nsID by handle and
+// setns()es into it. One attempt: a handle either names a live namespace or
+// is stale, and neither changes with waiting (the retries in
+// openAndSetNSWithRetries are for a bind mount still being set up). It
+// returns the namespace fd, or -1 with nothing left open.
+func (x *XTCP) openAndSetNSByID(nsID uint64) int {
+	if x.nsLister == nil {
+		return -1
+	}
+	fd, err := x.nsLister.Open(nsID)
+	if err != nil {
+		x.pC.WithLabelValues("openAndSetNSByID", "open", "error").Inc()
+		if x.debugLevel > 10 {
+			log.Printf("openAndSetNSByID open nsID=%d err: %v", nsID, err)
+		}
+		return -1
+	}
+	if err := openAndSetnsSyscalls.setns(fd, unix.CLONE_NEWNET); err != nil {
+		x.pC.WithLabelValues("openAndSetNSByID", "Setns", "error").Inc()
+		if x.debugLevel > 10 {
+			log.Printf("openAndSetNSByID setns nsID=%d err: %v", nsID, err)
+		}
+		if errC := openAndSetnsSyscalls.close(fd); errC != nil {
+			x.pC.WithLabelValues("openAndSetNSByID", "close", "error").Inc()
+		}
+		return -1
+	}
+	return fd
+}
+
+// nsAbandon gives back the slot of a namespace whose instance could not be
+// set up, so a later reconcile can add it again. It only deletes the slot
+// this instance was started for: by the time it runs, reconcile may have
+// deleted that one and reserved the inode for a newer namespace.
+func (x *XTCP) nsAbandon(nsCtx context.Context, inode uint64) {
+	v, ok := x.nsMap.Load(inode)
+	if !ok {
+		return
+	}
+	if item, ok := v.(netNSitem); !ok || item.ctx != nsCtx {
+		return
+	}
+	x.nsDelete(inode)
+}
+
+// openNsFD opens a handle on id's namespace for a short use (an nsid query,
+// a locality dump): by listns id when it has one, else its bind-mount path,
+// else /proc/<pid>/ns/net. The caller closes it promptly — an open namespace
+// fd keeps the namespace listed by listns.
+func (x *XTCP) openNsFD(id nsIdentity) (int, error) {
+	if id.nsID != 0 && x.nsLister != nil {
+		return x.nsLister.Open(id.nsID)
+	}
+	handle := id.path
+	if handle == "" {
+		handle = procNsPath(id.pid)
+	}
+	return unix.Open(handle, unix.O_RDONLY|unix.O_CLOEXEC, 0)
 }
 
 // procNsPath returns the /proc/<pid>/ns/net handle path used to enter a

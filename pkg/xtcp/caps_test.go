@@ -484,6 +484,7 @@ func TestSetPreservesCaps(t *testing.T) {
 			S3QueueDepth: 32, S3MaxBufferedBytes: 64 << 20,
 			S3SpillDir: "/var/lib/xtcp2/s3spill", S3SpillMaxBytes: 1 << 30,
 			ReconcileTimeout: durationpb.New(700 * time.Millisecond),
+			NsDiscovery:      "listns",
 		}
 	}
 	tests := []struct {
@@ -507,6 +508,8 @@ func TestSetPreservesCaps(t *testing.T) {
 			running:  newRunning(),
 			in:       &xtcp_config.XtcpConfig{S3SpillDir: "/etc", S3SpillMaxBytes: 0},
 			expected: newRunning()},
+		{name: "set_changes_discovery", category: "N", description: "a Set cannot switch the discovery method of a running daemon",
+			running: newRunning(), in: &xtcp_config.XtcpConfig{NsDiscovery: "proc"}, expected: newRunning()},
 		{name: "set_same_caps", category: "P", description: "a Get→Set round trip",
 			running: newRunning(), in: newRunning(), expected: newRunning()},
 		{name: "running_timeout_unset", category: "C", description: "running has no timeout; a Set can't add one",

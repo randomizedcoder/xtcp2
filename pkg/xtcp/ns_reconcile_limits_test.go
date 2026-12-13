@@ -148,7 +148,8 @@ func TestReconcileLimits(t *testing.T) {
 			}
 
 			fake := openAndSetnsSyscallsT{
-				open:  func(string, int, uint32) (int, error) { return -1, syscall.ENOENT },
+				// A real fd: an entry that fails gives the slot back.
+				open:  func(string, int, uint32) (int, error) { return syscall.Open("/dev/null", syscall.O_RDONLY, 0) },
 				setns: func(int, int) error { return nil },
 				close: func(int) error { return nil },
 			}

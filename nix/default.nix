@@ -834,7 +834,7 @@ let
   # command: `nix run .#integration-all`. KVM is a single slot, so every
   # flavor runs SEQUENTIALLY.
   #
-  #   default        the 17 lifecycle flavors — each self-terminates on
+  #   default        the 19 lifecycle flavors — each self-terminates on
   #                  its XTCP2_SELF_TEST_OVERALL sentinel (minutes each) —
   #                  then the verdict runners, which terminate on a verdict
   #                  of their own rather than on that sentinel.
@@ -853,6 +853,14 @@ let
         {
           label = "lifecycle";
           drv = microvms.lifecycle.x86_64.fullTest;
+        }
+        {
+          label = "lifecycle-kernel-6_18";
+          drv = microvms.lifecycleKernels.x86_64."6_18".fullTest;
+        }
+        {
+          label = "lifecycle-kernel-7_3-proc";
+          drv = microvms.lifecycleKernels.x86_64."7_3-proc".fullTest;
         }
         {
           label = "uds-security";
@@ -986,7 +994,7 @@ let
                 "" \
                 "  Runs the xtcp2 microVM integration suite SEQUENTIALLY (KVM is single-slot)." \
                 "" \
-                "  default          the 17 lifecycle flavors; each self-terminates on its" \
+                "  default          the 19 lifecycle flavors; each self-terminates on its" \
                 "                   XTCP2_SELF_TEST_OVERALL sentinel (minutes each; the" \
                 "                   clickhouse-http one can take up to ~20m), then the" \
                 "                   verdict runners: tcp-controller (seven guests," \
@@ -1300,6 +1308,10 @@ in
     // {
       # Microvm lifecycle per arch shows up alongside the rest of the checks.
       microvm-lifecycle-x86_64 = microvms.checks.x86_64;
+      # Namespace discovery on the other side of listns(2): Linux 6.18 (no
+      # listns, the /proc scan) and 7.3 with the /proc scan forced.
+      microvm-lifecycle-x86_64-kernel-6_18 = microvms.kernelChecks.x86_64."6_18";
+      microvm-lifecycle-x86_64-kernel-7_3-proc = microvms.kernelChecks.x86_64."7_3-proc";
 
       # The nl_mon capture workbench's batch runner and CLI argument
       # handling, with stubs for the helper and ip: no VM.
@@ -1729,6 +1741,25 @@ in
       program = "${microvms.rdmaCapture.x86_64.runner}/bin/xtcp2-rdma-capture-x86_64";
     };
   }
+  # The lifecycle and the discovery benchmark on the kernels of
+  # discoveryKernels (nix/microvms/default.nix), which span Linux 6.19 where
+  # listns(2) arrived: microvm-x86_64-lifecycle-kernel-6_18,
+  # microvm-x86_64-lifecycle-kernel-7_3-proc (the /proc scan forced) and
+  # microvm-x86_64-discovery-bench-kernel-6_18 and so on.
+  // lib.mapAttrs' (
+    k: v:
+    lib.nameValuePair "microvm-x86_64-lifecycle-kernel-${k}" {
+      type = "app";
+      program = "${v.fullTest}/bin/xtcp2-lifecycle-full-test-x86_64-kernel-${k}";
+    }
+  ) microvms.lifecycleKernels.x86_64
+  // lib.mapAttrs' (
+    k: runner:
+    lib.nameValuePair "microvm-x86_64-discovery-bench-kernel-${k}" {
+      type = "app";
+      program = "${runner}/bin/xtcp2-discovery-bench-x86_64";
+    }
+  ) microvms.discoveryBench.x86_64.kernels
   # The RDMA capture on the other kernels of rdmaCaptureKernels
   # (nix/microvms/default.nix): microvm-x86_64-rdma-capture-7_2 and so on.
   // lib.mapAttrs' (

@@ -406,11 +406,6 @@ func (l *localityIndex) Refresh(nss map[uint64]nsIdentity) {
 // (throttled by locality_refresh_interval and the retry backoff), so the
 // per-call thread teardown is cheap. Best-effort: any error yields (nil, false).
 func (x *XTCP) nsLocalitySnapshot(id nsIdentity) (*localnet.Snapshot, bool) {
-	handle := id.path
-	if handle == "" {
-		handle = procNsPath(id.pid)
-	}
-
 	type result struct {
 		snap *localnet.Snapshot
 		ok   bool
@@ -420,7 +415,7 @@ func (x *XTCP) nsLocalitySnapshot(id nsIdentity) (*localnet.Snapshot, bool) {
 	go func() {
 		runtime.LockOSThread() //nolint:forbidigo // intentional: thread is netns-tainted after setns; goroutine returns without UnlockOSThread so the runtime terminates it (no tainted-M reuse).
 
-		fd, err := unix.Open(handle, unix.O_RDONLY|unix.O_CLOEXEC, 0)
+		fd, err := x.openNsFD(id)
 		if err != nil {
 			x.pC.WithLabelValues("refreshLocality", "open", "error").Inc()
 			ch <- result{}

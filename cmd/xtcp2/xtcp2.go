@@ -164,6 +164,8 @@ const (
 	reconcileTimeoutCst              = 1 * time.Second
 	maxNetnsPerOwnerCst         uint = 64
 	maxNetnsAddsPerReconcileCst uint = 256
+	// nsDiscoveryCst: listns(2) where it can be trusted, else the /proc scan.
+	nsDiscoveryCst = "auto"
 
 	// Pyroscope continuous-profiling defaults. Agent disabled when
 	// pyroscopeUrlCst is empty; flip on via -pyroscopeUrl (or
@@ -355,6 +357,7 @@ type mainFlags struct {
 	reconcileTimeout         *time.Duration
 	maxNetnsPerOwner         *uint
 	maxNetnsAddsPerReconcile *uint
+	nsDiscovery              *string
 
 	dest               *string
 	destWriteFiles     *uint
@@ -610,6 +613,7 @@ func defineCapFlags(f *mainFlags) {
 	f.reconcileTimeout = flag.Duration("reconcileTimeout", reconcileTimeoutCst, "time budget for one reconcile's namespace scan; a scan cut short adds what it found but deletes nothing (xtcp_reconcile_incomplete_total). 0 = no limit. Falls back to RECONCILE_TIMEOUT env.")
 	f.maxNetnsPerOwner = flag.Uint("maxNetnsPerOwner", maxNetnsPerOwnerCst, "cap on the namespaces one owner (outermost container id) may have tracked; bind-mounted namespaces with no process are exempt (xtcp_netns_dropped_total{reason=\"owner_quota\"}). 0 = no limit. Falls back to MAX_NETNS_PER_OWNER env.")
 	f.maxNetnsAddsPerReconcile = flag.Uint("maxNetnsAddsPerReconcile", maxNetnsAddsPerReconcileCst, "cap on namespaces added per reconcile; the rest wait their turn (xtcp_netns_dropped_total{reason=\"add_rate\"}). 0 = no limit. Falls back to MAX_NETNS_ADDS_PER_RECONCILE env.")
+	f.nsDiscovery = flag.String("nsDiscovery", nsDiscoveryCst, "how network namespaces are found: auto (listns(2) where it can be trusted: Linux >= 6.19, initial user namespace, no locality or events listener; else the /proc scan), listns (the same, with a startup warning when the /proc scan is used instead) or proc (always the /proc scan). Falls back to NS_DISCOVERY env.")
 }
 
 // defineListenerFlags registers the flags for xtcp2's own inbound listeners:
@@ -812,6 +816,7 @@ func printCapFlags(f *mainFlags) {
 	fmt.Println("*reconcileTimeout:", *f.reconcileTimeout)
 	fmt.Println("*maxNetnsPerOwner:", *f.maxNetnsPerOwner)
 	fmt.Println("*maxNetnsAddsPerReconcile:", *f.maxNetnsAddsPerReconcile)
+	fmt.Println("*nsDiscovery:", *f.nsDiscovery)
 }
 
 // printListenerAuthFlags prints the shared listener-auth run, listenerAuthMode
@@ -949,6 +954,7 @@ func buildConfig(f *mainFlags, des *xtcp_config.EnabledDeserializers) *xtcp_conf
 		ReconcileTimeout:             durationpb.New(*f.reconcileTimeout),
 		MaxNetnsPerOwner:             uint32(*f.maxNetnsPerOwner),
 		MaxNetnsAddsPerReconcile:     uint32(*f.maxNetnsAddsPerReconcile),
+		NsDiscovery:                  *f.nsDiscovery,
 		PyroscopeUrl:                 *f.pyroscopeUrl,
 		PyroscopeAppName:             *f.pyroscopeAppName,
 		PyroscopeSampleHz:            uint32(*f.pyroscopeSampleHz),
@@ -2565,6 +2571,10 @@ func envOverrideReconcileLimits(c *xtcp_config.XtcpConfig, debugLevel uint) {
 		c.MaxNetnsAddsPerReconcile = v
 		logEnv("MAX_NETNS_ADDS_PER_RECONCILE", fmt.Sprintf("c.MaxNetnsAddsPerReconcile:%d", v), debugLevel)
 	}
+	if v, ok := envString("NS_DISCOVERY"); ok && strings.TrimSpace(v) != "" {
+		c.NsDiscovery = strings.TrimSpace(v)
+		logEnv("NS_DISCOVERY", fmt.Sprintf("c.NsDiscovery:%s", c.NsDiscovery), debugLevel)
+	}
 }
 
 // printConfigCaps prints the three tenant caps for printConfig.
@@ -2578,6 +2588,7 @@ func printConfigCaps(c *xtcp_config.XtcpConfig) {
 	fmt.Println("c.ReconcileTimeout:", c.ReconcileTimeout.AsDuration())
 	fmt.Println("c.MaxNetnsPerOwner:", c.MaxNetnsPerOwner)
 	fmt.Println("c.MaxNetnsAddsPerReconcile:", c.MaxNetnsAddsPerReconcile)
+	fmt.Println("c.NsDiscovery:", c.NsDiscovery)
 	fmt.Println("c.S3QueueDepth:", c.S3QueueDepth)
 	fmt.Println("c.TcpWriteTimeout:", c.TcpWriteTimeout)
 	fmt.Println("c.TcpQueueDepth:", c.TcpQueueDepth)

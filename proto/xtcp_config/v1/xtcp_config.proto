@@ -902,6 +902,19 @@ message XtcpConfig {
 		(buf.validate.field).required = false
 	];
 
+	// How the set of network namespaces is found. "auto" (and empty): with
+	// listns(2) where it can be trusted (Linux >= 6.19, xtcp2 in the initial
+	// user namespace, and no locality or events listener keeping a thread
+	// inside each namespace), else with the /proc scan. "listns": the same,
+	// and a warning at startup when the /proc scan is used instead. "proc":
+	// always the /proc scan. With listns the /proc scan still runs whenever
+	// an untracked namespace is listed, to find its owner and name.
+	// Startup-only. Daemon default "auto".
+	string ns_discovery                                = 46 [
+		(buf.validate.field).required = false,
+		(buf.validate.field).string = { in: ["", "auto", "listns", "proc"] }
+	];
+
 	// ---- capture / debug (50-59) ---------------------------------------------
 
 	// Write netlink packets to writeFiles number of files ( to generate test data ) per netlinker

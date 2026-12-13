@@ -118,7 +118,7 @@ func (x *XTCP) reconcile(ctx context.Context) (dels, stores int) {
 	// namespaces; xtcp_reconcile_incomplete_total{reason="timeout"} shows
 	// either way.
 	if stop != nsdiscover.ScanTimeout {
-		dels = x.deleteGone(live)
+		dels = x.deleteGone(live, stop == nsdiscover.ScanCap && x.nsListnsActive.Load())
 	}
 	stores = x.addNew(ctx, live, stop, startTime)
 	return dels, stores
@@ -173,10 +173,19 @@ func (x *XTCP) reconcileIncomplete(stop nsdiscover.ScanStop, found int, start ti
 // never deleted. The scan cannot vouch for it: it skips xtcp's own pid,
 // and when xtcp is alone in its netns (a container without pid_mode:host)
 // no other pid shows it.
-func (x *XTCP) deleteGone(live map[uint64]nsIdentity) (dels int) {
-	x.nsMap.Range(func(key, _ interface{}) bool {
+//
+// keepUnlisted is set after a listns listing that hit its cap. Past the cap
+// the lister reports only the ids it has already resolved, so it cannot
+// vouch for a tracked namespace it never listed: one admitted by a /proc
+// scan, on a reconcile where listns failed, has no id (nsID 0). Those are
+// kept until a complete listing.
+func (x *XTCP) deleteGone(live map[uint64]nsIdentity, keepUnlisted bool) (dels int) {
+	x.nsMap.Range(func(key, value interface{}) bool {
 		inode, ok := key.(uint64)
 		if !ok || inode == x.selfNsInode {
+			return true
+		}
+		if item, isItem := value.(netNSitem); keepUnlisted && isItem && item.nsID == 0 {
 			return true
 		}
 		if _, stillLive := live[inode]; !stillLive {
@@ -244,13 +253,14 @@ func (x *XTCP) addNew(ctx context.Context, live map[uint64]nsIdentity, stop nsdi
 		// can't fill the queue, or keep its namespaces reported past the
 		// scan cap. Its place only matters once the owner is under quota.
 		overQuota := func(id nsIdentity) bool {
-			if lim.maxPerOwner == 0 || id.pid <= 0 {
+			owner, exempt := quotaOwner(id)
+			if lim.maxPerOwner == 0 || exempt {
 				return false
 			}
-			if _, resolved := x.nsOwners[id.inode]; !resolved {
+			if _, resolved := x.nsOwners[id.inode]; id.pid > 0 && !resolved {
 				return false
 			}
-			return owners[id.owner] >= int(lim.maxPerOwner)
+			return owners[owner] >= int(lim.maxPerOwner)
 		}
 		x.nsWaiting, x.nsWaitingSeq, overflow = queueWaiting(x.nsWaiting, x.nsWaitingSeq, candidates, admit, scanCapPerMaxNetns*int(lim.maxNetns), overQuota)
 		if overflow > 0 {
@@ -265,6 +275,9 @@ func (x *XTCP) addNew(ctx context.Context, live map[uint64]nsIdentity, stop nsdi
 	}
 	for _, id := range admit {
 		id.name = strpolicy.Clean(x.nsResolver.Name(id.inode, id.pid), strpolicy.MaxLen)
+		if o, exempt := quotaOwner(id); !exempt {
+			id.owner = o // the slot remembers what it counts against
+		}
 		x.nsAdd(ctx, id)
 		stores++
 	}
@@ -288,12 +301,14 @@ func keepUnseenWaiters(next, prev map[uint64]uint64, live map[uint64]nsIdentity)
 }
 
 // trackedOwners counts tracked namespaces per owner; xtcp2's own and
-// bind-mount-only ones (no pid) are exempt from the quota.
+// bind-mount-only ones are exempt from the quota (quotaOwner). A tracked
+// namespace with no process counts when it was admitted against
+// noProcessOwnerCst.
 func (x *XTCP) trackedOwners() map[string]int {
 	owners := make(map[string]int)
 	x.nsMap.Range(func(key, value interface{}) bool {
 		item, ok := value.(netNSitem)
-		if ok && item.pid > 0 && item.inode != x.selfNsInode {
+		if ok && item.inode != x.selfNsInode && (item.pid > 0 || item.owner == noProcessOwnerCst) {
 			owners[item.owner]++
 		}
 		return true
@@ -316,7 +331,7 @@ func (x *XTCP) resolveOwners(candidates []nsIdentity, deadline time.Time) []nsId
 	for i := range candidates {
 		id := &candidates[i]
 		if id.pid <= 0 {
-			out = append(out, *id) // exempt: no owner to read
+			out = append(out, *id) // no process: no owner to read (quotaOwner)
 			continue
 		}
 		if o, ok := x.nsOwners[id.inode]; ok {
