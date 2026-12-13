@@ -401,10 +401,21 @@ var (
 // print_tuntap): the name, then tun or tap. The name must hold a non-digit,
 // so `4: tun: <POINTOPOINT>` (an `ip link` stanza of a device named tun)
 // is not one. reTnlCont is a stanza's continuation: an indented line.
+// reTnlStatsHead matches an `ip tunnel -s` statistics heading — UNindented,
+// unlike link stats' indented reStatsHeader form — and reTnlStatsRow one of
+// its indented number rows (the ws/tunnel pw-010 and ec-010 corpus
+// captures): the tables `ip -j -s tunnel show` also interleaves between the
+// JSON objects (upstream iptunnel.c prints them with plain printf, T1). A
+// heading joins an open stanza, so a plain `-s` listing's tables are part of
+// each tunnel's element; a row is an ordinary indented continuation, which
+// reTnlCont already takes. The JSON facet strips both shapes (see
+// tnlStripStatsTables).
 var (
 	reTnlHeader    = regexp.MustCompile(`^([^\s:]+): (any|ip|ipv6|gre)/(ip|ipv6) `)
 	reTuntapHeader = regexp.MustCompile(`^([^\s:]*[^\s:0-9][^\s:]*): (tun|tap)( |$)`)
 	reTnlCont      = regexp.MustCompile(`^\s`)
+	reTnlStatsHead = regexp.MustCompile(`^(RX|TX): Packets\b`)
+	reTnlStatsRow  = regexp.MustCompile(`^\s+[0-9]`)
 )
 
 // tnlStanzaSepCst joins a tunnel stanza's lines into one element.
@@ -428,7 +439,7 @@ func tnlStanzas(lines []string) []string {
 		case reTnlHeader.MatchString(line) || reTuntapHeader.MatchString(line):
 			flush()
 			cur, open = collapsed, true
-		case open && reTnlCont.MatchString(line):
+		case open && (reTnlCont.MatchString(line) || reTnlStatsHead.MatchString(line)):
 			cur += tnlStanzaSepCst + collapsed
 		default:
 			flush()
@@ -436,6 +447,26 @@ func tnlStanzas(lines []string) []string {
 	}
 	flush()
 	return out
+}
+
+// tnlStripStatsTables removes iproute2's raw `ip tunnel -s` statistics
+// tables from s: the unindented `RX: Packets…`/`TX: Packets…` headings and
+// their indented number rows. jsonEntries retries a failed decode on the
+// stripped text, so `ip -j -s tunnel show`'s objects (which the tables
+// interleave and break, T1) compare as JSON instead of the whole listing
+// falling to the text facet, which has no tunnel stanza to find. Only
+// lines of exactly those two shapes are removed; a listing broken for
+// any other reason strips to itself and still fails.
+func tnlStripStatsTables(s string) string {
+	var b strings.Builder
+	for _, line := range strings.Split(s, "\n") {
+		if reTnlStatsHead.MatchString(line) || reTnlStatsRow.MatchString(line) {
+			continue
+		}
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
+	return strings.TrimSpace(b.String())
 }
 
 // flagTokens are the bare flag words, spelled as render.RtFlagTokens /

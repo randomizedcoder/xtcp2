@@ -84,7 +84,22 @@ func jsonEntries(s string) ([]any, bool) {
 	d.UseNumber()
 	v, err := decodeOrdered(d)
 	if err != nil {
-		return nil, false
+		// iproute2's `ip -j -s tunnel show` interleaves the raw statistics
+		// tables between the JSON objects (T1) — the headings and number
+		// rows break the array. Strip exactly those lines and try once more,
+		// so the objects' fields (ttl, hoplimit, key, flags…) compare in the
+		// -j -s rows; the tables themselves stay the plain -s rows' stanza
+		// elements (tnlStanzas), and a listing broken for any other reason
+		// strips to itself and still fails.
+		stripped := tnlStripStatsTables(t)
+		if stripped == t {
+			return nil, false
+		}
+		d = json.NewDecoder(bytes.NewReader([]byte(stripped)))
+		d.UseNumber()
+		if v, err = decodeOrdered(d); err != nil {
+			return nil, false
+		}
 	}
 	// Trailing content after the value means this was not a single listing.
 	if _, err := d.Token(); err == nil {
@@ -386,12 +401,28 @@ func jsonTnlElement(e any) (string, bool) {
 
 // jsonPlain is a decoded value with each jsonObject as a map, which
 // json.Marshal writes with its keys sorted.
+//
+// A repeated member keeps every value: iproute2 prints one `pr` (and
+// `pdr`) member per isatap router — the ws/tunnel pw-038 capture has
+// sixteen — and a plain map assignment would keep only the last, so a
+// renderer that dropped an earlier router would canonicalize
+// identically. The second and later values collect into an array, so the
+// element changes with the router count.
 func jsonPlain(v any) any {
 	switch t := v.(type) {
 	case jsonObject:
 		m := make(map[string]any, len(t))
 		for _, mem := range t {
-			m[mem.Key] = jsonPlain(mem.Val)
+			pv := jsonPlain(mem.Val)
+			if prev, seen := m[mem.Key]; seen {
+				if arr, isArr := prev.([]any); isArr {
+					m[mem.Key] = append(arr, pv)
+				} else {
+					m[mem.Key] = []any{prev, pv}
+				}
+				continue
+			}
+			m[mem.Key] = pv
 		}
 		return m
 	case []any:

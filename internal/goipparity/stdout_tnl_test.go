@@ -39,6 +39,27 @@ const (
 	tnlTap0Cst = "tap0: tap one_queue persist user 1000 group 100"
 	tnlTun1Cst = "tun1: tun multi_queue vnet_hdr persist"
 	tnlTap2Cst = "tap2: tap pi persist filter"
+
+	// tnlGre0StatsCst is gre0's `-s` stanza: the tables iproute2 appends
+	// unindented (the ec-010 capture), joined as the stanza's tail — the
+	// review's third finding: they belong to the element, or a changed RX
+	// count is invisible to parity.
+	tnlGre0StatsCst = "gre0: gre/ip remote any local any ttl inherit nopmtudisc | " +
+		"RX: Packets Bytes Errors CsumErrs OutOfSeq Mcasts | 0 0 0 0 0 0 | " +
+		"TX: Packets Bytes Errors DeadLoop NoRoute NoBufs | 0 0 0 0 0 0"
+
+	// tnlSit0JsonCst is sit0's object from the -j -s capture (pw-010): the
+	// raw tables interleaved between the objects are stripped for the
+	// decode, so the JSON — and its ttl — compares in the -j -s rows too.
+	tnlSit0JsonCst = `{"ifname":"sit0","local":"0.0.0.0","mode":"ipv6/ip","nopmtudisc":null,"remote":"0.0.0.0","ttl":64}`
+
+	// tnlIsa16JsonCst is isa16's object from pw-038: sixteen repeated `pr`
+	// members, every one kept (the review's second finding) — last-wins
+	// canonicalization let a dropped earlier router pass.
+	tnlIsa16JsonCst = `{"ifname":"isa16","local":"192.0.2.1","mode":"ipv6/ip","pr":[` +
+		`"192.0.2.25","192.0.2.24","192.0.2.23","192.0.2.22","192.0.2.21","192.0.2.20",` +
+		`"192.0.2.19","192.0.2.18","192.0.2.17","192.0.2.16","192.0.2.15","192.0.2.14",` +
+		`"192.0.2.13","192.0.2.12","192.0.2.11"],"remote":"0.0.0.0"}`
 )
 
 func TestStdoutTnlLines(t *testing.T) {
@@ -55,6 +76,8 @@ func TestStdoutTnlLines(t *testing.T) {
 		{description: "positive: the v4 tunnels", row: "tunnel/ec-003", count: 14,
 			has: []string{tnlGre1Cst, tnlGre3Cst}},
 		{description: "positive: the v6 tunnels", row: "tunnel/ec-039", count: 8, has: []string{tnlIp6t1Cst}},
+		{description: "positive: the -s tables join the stanza", row: "tunnel/ec-010", count: 14,
+			has: []string{tnlGre0StatsCst}},
 		{description: "positive: the tuntap flags", row: "tuntap/pw-001", count: 3,
 			has: []string{tnlTap0Cst, tnlTun1Cst, tnlTap2Cst}},
 		{description: "positive: the holders", row: "tuntap/ec-015", count: 3, has: []string{
@@ -126,6 +149,9 @@ func TestStdoutJSONTnlLines(t *testing.T) {
 			count: 0},
 		{description: "corner: key order does not matter", in: `[{"mode":"gre/ip","ifname":"g"}]`, count: 1,
 			has: []string{`{"ifname":"g","mode":"gre/ip"}`}},
+		{description: "positive: -j -s, the interleaved tables stripped for the JSON", row: "tunnel/pw-010",
+			count: 14, has: []string{tnlSit0JsonCst}},
+		{description: "positive: isatap keeps every pr", row: "tunnel/pw-038", count: 1, has: []string{tnlIsa16JsonCst}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
@@ -166,6 +192,14 @@ func TestStdoutJSONTnlLines(t *testing.T) {
 }
 
 func TestCompareStdoutTnl(t *testing.T) {
+	// The -s goldens for the review's planted faults: a changed RX count
+	// (the tables are part of the stanza), a wrong ttl in the -j -s JSON
+	// (the interleaved tables no longer break the decode), and a dropped
+	// isatap router (every pr kept). Each is a tnllines finding with the
+	// stanza or element on both sides.
+	sTnl := tnlGolden(t, "tunnel/ec-010")
+	jsTnl := tnlGolden(t, "tunnel/pw-010")
+	isa := tnlGolden(t, "tunnel/pw-038")
 	tnl := tnlGolden(t, "tunnel/ec-003")
 	tap := tnlGolden(t, "tuntap/ec-015")
 	lines := strings.SplitAfter(tnl, "\n")
@@ -206,6 +240,16 @@ func TestCompareStdoutTnl(t *testing.T) {
 			&[2]string{tnlGre3Cst, ""}},
 		{"boundary: both empty", "", "", nil},
 		{"corner: reordered stanzas", tnl, strings.Join(reversed, ""), nil},
+		{"positive: a changed RX packet count", sTnl,
+			strings.Replace(sTnl, "RX: Packets    Bytes        Errors CsumErrs OutOfSeq Mcasts\n    0 ",
+				"RX: Packets    Bytes        Errors CsumErrs OutOfSeq Mcasts\n    1 ", 1),
+			&[2]string{tnlGre0StatsCst, strings.Replace(tnlGre0StatsCst, "Mcasts | 0 0 0 0 0 0", "Mcasts | 1 0 0 0 0 0", 1)}},
+		{"positive: a wrong ttl in the -j -s JSON", jsTnl,
+			strings.Replace(jsTnl, `"ttl":64,"nopmtudisc"`, `"ttl":63,"nopmtudisc"`, 1),
+			&[2]string{tnlSit0JsonCst, strings.Replace(tnlSit0JsonCst, `"ttl":64`, `"ttl":63`, 1)}},
+		{"positive: a dropped isatap router", isa,
+			strings.Replace(isa, `"pr":"192.0.2.25",`, "", 1),
+			&[2]string{tnlIsa16JsonCst, strings.Replace(tnlIsa16JsonCst, `"192.0.2.25",`, "", 1)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
