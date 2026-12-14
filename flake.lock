@@ -1,5 +1,26 @@
 {
   "nodes": {
+    "borrir": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796616287,
+        "narHash": "sha256-wdDVoXzUveWmQv2Y86fKviLXI6E+dcttRl0I9dTxzRA=",
+        "owner": "fzakaria",
+        "repo": "borrir",
+        "rev": "1790d74c7335ebb0fed9173d60cffad94fcecd02",
+        "type": "github"
+      },
+      "original": {
+        "owner": "fzakaria",
+        "repo": "borrir",
+        "rev": "1790d74c7335ebb0fed9173d60cffad94fcecd02",
+        "type": "github"
+      }
+    },
     "flake-utils": {
       "inputs": {
         "systems": "systems"
@@ -36,6 +57,24 @@
         "type": "github"
       }
     },
+    "iproute2-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797100810,
+        "narHash": "sha256-/QuAqk5BL9pN3fX2S1co146Fmxu30IM5TGfZ+UhlDLQ=",
+        "ref": "master",
+        "rev": "69369c5c2f627718637aa0af5f3bf4501860194e",
+        "revCount": 7183,
+        "type": "git",
+        "url": "https://git.kernel.org/pub/scm/network/iproute2/iproute2.git"
+      },
+      "original": {
+        "ref": "master",
+        "rev": "69369c5c2f627718637aa0af5f3bf4501860194e",
+        "type": "git",
+        "url": "https://git.kernel.org/pub/scm/network/iproute2/iproute2.git"
+      }
+    },
     "libvfio-user": {
       "flake": false,
       "locked": {
@@ -49,6 +88,23 @@
       "original": {
         "owner": "nutanix",
         "repo": "libvfio-user",
+        "type": "github"
+      }
+    },
+    "linux-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795388260,
+        "narHash": "sha256-dFsArfJiDGxNSPKTTXqhz9epG5ohw2+E2sufdCY2xz8=",
+        "owner": "torvalds",
+        "repo": "linux",
+        "rev": "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "torvalds",
+        "repo": "linux",
+        "rev": "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f",
         "type": "github"
       }
     },
@@ -158,7 +214,10 @@
     },
     "root": {
       "inputs": {
+        "borrir": "borrir",
         "flake-utils": "flake-utils",
+        "iproute2-src": "iproute2-src",
+        "linux-src": "linux-src",
         "microvm": "microvm",
         "nixpkgs": "nixpkgs",
         "rocm-ernic": "rocm-ernic",

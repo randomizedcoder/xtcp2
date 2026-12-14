@@ -10,6 +10,9 @@
   nixpkgs,
   xdp2,
   rocmErnic,
+  borrir,
+  iproute2Src,
+  linuxSrc,
 }:
 
 let
@@ -183,6 +186,26 @@ let
       lintBaselineMeasure
       ;
     linkmonitor = linkmonitorPackages.go-link-monitor;
+  };
+
+  # borrIR (LLVM-IR borrow checker) over the two C sides of the netlink
+  # boundary: iproute2 and the kernel's netlink surface (nix/borrir).
+  # The reports are packages, not checks: findings are a review queue
+  # (review.txt), not a pass/fail gate. The selftests of the ownership
+  # rules ARE checks, so the rule files cannot silently rot.
+  #
+  # Named borrirAnalysis, not borrir: the let-bound name would shadow
+  # the borrir function parameter inside its own `inherit borrir` (Nix
+  # lets are recursive), which used to smuggle this module attrset into
+  # nativeBuildInputs and fail with "Dependency is not of a valid type".
+  borrirAnalysis = import ./borrir {
+    inherit
+      pkgs
+      lib
+      iproute2Src
+      linuxSrc
+      borrir
+      ;
   };
 
   # Behavioral test runners
@@ -1138,6 +1161,8 @@ in
     // inetDiagBounded.packages
     // inetDiagSnapshot.packages
     // linkmonitorPerformance.packages
+    # borrIR reports + compilation databases (nix/borrir/default.nix).
+    // borrirAnalysis.packages
     // {
       # IA4-T01 of cmd/go-link-monitor/IP-ARGV-PATHS-IMPLEMENTATION-PLAN.md:
       # `nix run .#test-goip-argv-paths-vm`, which needs /dev/kvm or TCG.
@@ -1305,6 +1330,7 @@ in
 
   checks =
     checks
+    // borrirAnalysis.checks
     // {
       # Microvm lifecycle per arch shows up alongside the rest of the checks.
       microvm-lifecycle-x86_64 = microvms.checks.x86_64;

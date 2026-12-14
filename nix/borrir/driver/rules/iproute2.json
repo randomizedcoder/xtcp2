@@ -1,0 +1,16 @@
+[
+  {"description": "iproute2's json_writer (lib/json_writer.c): jsonw_new() returns an owned writer, jsonw_destroy(json_writer_t **) releases it. The double-pointer convention means the free lands on the caller's stack slot, so the pairing is checked by the selftest rather than assumed.", "match": "jsonw_new", "returns": "alloc", "borrows": "all"},
+  {"description": "jsonw_destroy(json_writer_t **self_p)", "match": "jsonw_destroy", "frees": 0},
+  {"description": "every other jsonw_ call only writes through the writer", "match": "jsonw_\\w+", "borrows": "all"},
+
+  {"description": "lib/json_print.c output layer: printers, JSON object/array open/close and the sprint_ buffer renderers. They write into caller buffers and keep nothing. (Verified against include/json_print.h: print_string/print_color_*/print_range/sprint_size, open_json_object, ...)", "match": "print_\\w+|sprint_\\w+|open_json_(object|array)|close_json_(object|array)|new_json_obj(_plain)?|delete_json_obj(_plain)?|is_json_context|print_nl", "borrows": "all"},
+
+  {"description": "libmnl sockets (lib/mnl_utils.c, include/mnlg.h)", "match": "mnl_socket_open", "returns": "alloc", "borrows": "all"},
+  {"description": "mnl_socket_close(struct mnl_socket *)", "match": "mnl_socket_close", "frees": 0},
+  {"description": "mnlg_new() returns an owned struct mnlg_socket", "match": "mnlg_new", "returns": "alloc", "borrows": "all"},
+  {"description": "mnlg_close(struct mnlg_socket *)", "match": "mnlg_close", "frees": 0},
+
+  {"description": "netlink request building and talking (include/libnetlink.h): addattr*/rta_* write into the caller's request buffer, rtnl_*/netlink_* neither keep nor free it", "match": "addattr\\w*|rta_(addattr\\w*|nest_(start|end))|parse_rtattr\\w*|rtnl_\\w+|netlink_\\w+|nl_connect", "borrows": "all"},
+
+  {"description": "lib/utils.c renderers (rt_addr_n2a, format_host, ll_addr_n2a, ll_map lookups): write into caller buffers, return them or static storage, keep nothing", "match": "rt_addr_n2a|format_host\\w*|ll_\\w+|ipa6_n2a|netdev_\\w+|hbh_\\w+|name_from\\w*|pretty_\\w+|hr_\\w+", "borrows": "all"}
+]

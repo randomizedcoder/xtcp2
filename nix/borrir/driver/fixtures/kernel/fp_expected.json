@@ -1,0 +1,42 @@
+[
+  {
+    "description": "const strings into a defined helper",
+    "function": "fp_string",
+    "expect": "fp"
+  },
+  {
+    "description": "helper itself is clean",
+    "function": "dbg_name",
+    "expect": "none"
+  },
+  {
+    "description": "correlated guard frees under the same condition",
+    "function": "fp_correlated",
+    "expect": "fp"
+  },
+  {
+    "description": "real leak stays in review",
+    "function": "keep_leak",
+    "expect": "keep"
+  },
+  {
+    "description": "OOM guard: borrIR's own null and consume analysis",
+    "function": "fp_oom",
+    "expect": "none"
+  },
+  {
+    "description": "memmove overlap is defined",
+    "function": "fp_memmove",
+    "expect": "fp"
+  },
+  {
+    "description": "aggregate-field writes through the parent",
+    "function": "fp_aggregate",
+    "expect": "none"
+  },
+  {
+    "description": "consuming-sender findings stay in review",
+    "function": "keep_consume",
+    "expect": "keep"
+  }
+]
