@@ -414,7 +414,9 @@ func rdMine(slug string) bool {
 // rdTaken is every non-W10 row's Name and signature.
 func rdTaken() map[string]bool {
 	taken := map[string]bool{}
-	for _, c := range Commands() {
+	cmds := Commands()
+	for i := range cmds {
+		c := &cmds[i]
 		if rdMine(c.Slug) {
 			continue
 		}
@@ -495,12 +497,20 @@ func TestRdDump(t *testing.T) {
 		}
 		fmt.Fprintf(b, "},\n")
 	}
+	// The files go under $W10_DUMP's directory, opened as a root, so a
+	// stem holding ".." cannot write outside it.
+	root, err := os.OpenRoot(filepath.Dir(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	stem := filepath.Base(out)
 	for proto, ext := range map[string]string{"": ".rows", ProtoGenericCst: ".genl", ProtoXfrmCst: ".xfrm"} {
-		if err := os.WriteFile(out+ext, []byte(rowsOut[proto].String()), 0o600); err != nil {
+		if err := root.WriteFile(stem+ext, []byte(rowsOut[proto].String()), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(out+".vars", []byte(varsOut.String()), 0o600); err != nil {
+	if err := root.WriteFile(stem+".vars", []byte(varsOut.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("%d picks, %d setups", len(pick), len(vars))
@@ -679,10 +689,11 @@ func TestReadsMatrixRows(t *testing.T) {
 	all := Commands()
 	var mine []Command
 	index := map[string]int{}
-	for i, c := range all {
+	for i := range all {
+		c := &all[i]
 		index[c.Slug] = i
 		if rdMine(c.Slug) {
-			mine = append(mine, c)
+			mine = append(mine, *c)
 		}
 	}
 	rows := rdLoad(t, rdFamilies)
@@ -696,8 +707,9 @@ func TestReadsMatrixRows(t *testing.T) {
 			t.Errorf("%d picks, %d rows; expected %d", len(pick), len(mine), total)
 		}
 		bySlug := map[string]Command{}
-		for _, c := range mine {
-			bySlug[c.Slug] = c
+		for i := range mine {
+			c := &mine[i]
+			bySlug[c.Slug] = *c
 		}
 		perFam := map[string]int{}
 		for name, id := range pick {
@@ -717,7 +729,8 @@ func TestReadsMatrixRows(t *testing.T) {
 		}
 	})
 	t.Run("positive: each row's setup, protocol and kind are its corpus row's", func(t *testing.T) {
-		for _, c := range mine {
+		for i := range mine {
+			c := &mine[i]
 			r, ok := corpus[c.Slug]
 			if !ok {
 				t.Errorf("%s: no corpus row", c.Slug)
@@ -738,7 +751,8 @@ func TestReadsMatrixRows(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, c := range mine {
+		for i := range mine {
+			c := &mine[i]
 			if !al.IsGated(c.Name) {
 				t.Errorf("%s (%s): not in gated_commands", c.Slug, c.Name)
 			}
@@ -755,14 +769,16 @@ func TestReadsMatrixRows(t *testing.T) {
 				t.Errorf("%s: a row", id)
 			}
 		}
-		for _, c := range mine {
+		for i := range mine {
+			c := &mine[i]
 			if slices.Contains(c.Args, "-p") || slices.Contains(c.Args, "-batch") || slices.Contains(c.Args, "connected") {
 				t.Errorf("%s: %q", c.Slug, c.Name)
 			}
 		}
 	})
 	t.Run("boundary: 1 <= Floor <= the corpus ip.pcap's records", func(t *testing.T) {
-		for _, c := range mine {
+		for i := range mine {
+			c := &mine[i]
 			if r := corpus[c.Slug]; r != nil && (c.Floor < 1 || c.Floor > r.floor) {
 				t.Errorf("%s: Floor %d; expected 1..%d", c.Slug, c.Floor, r.floor)
 			}
@@ -770,7 +786,8 @@ func TestReadsMatrixRows(t *testing.T) {
 	})
 	t.Run("corner: a row loading mpls_router comes after the MPLS route rows", func(t *testing.T) {
 		last := index["mpls_route_get_as"]
-		for _, c := range mine {
+		for i := range mine {
+			c := &mine[i]
 			if len(c.Setup) > 0 && strings.Contains(c.Setup[0], "mpls_router") && index[c.Slug] <= last {
 				t.Errorf("%s: at %d, before mpls_route_get_as at %d", c.Slug, index[c.Slug], last)
 			}
@@ -778,7 +795,8 @@ func TestReadsMatrixRows(t *testing.T) {
 	})
 	t.Run("corner: no Name another row has", func(t *testing.T) {
 		seen := map[string]string{}
-		for _, c := range all {
+		for i := range all {
+			c := &all[i]
 			if prev, dup := seen[c.Name]; dup {
 				t.Errorf("%q: %s and %s", c.Name, prev, c.Slug)
 			}
@@ -787,12 +805,14 @@ func TestReadsMatrixRows(t *testing.T) {
 	})
 	t.Run("corner: each row's section is one the table had", func(t *testing.T) {
 		known := map[string]bool{}
-		for _, c := range all {
+		for i := range all {
+			c := &all[i]
 			if !rdMine(c.Slug) {
 				known[c.Section()] = true
 			}
 		}
-		for _, c := range mine {
+		for i := range mine {
+			c := &mine[i]
 			if !known[c.Section()] {
 				t.Errorf("%s: section %q", c.Slug, c.Section())
 			}
