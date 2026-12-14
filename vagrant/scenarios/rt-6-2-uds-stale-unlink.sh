@@ -4,24 +4,31 @@
 #
 # THE PREMISE: -grpcListenAddress pointed at ANOTHER live service's socket
 # path in a shared directory. The daemon's stale-socket policy (default
-# unlinkStale=true, pkg/listener/listener.go listenUnix) finds a socket at
-# the path, unlinks it WITHOUT a liveness probe, and binds its own: the
+# unlinkStale=true, pkg/listener/listener.go listenUnix) found a socket at
+# the path, unlinked it WITHOUT a liveness probe, and bound its own: the
 # victim's listener is orphaned on an unlinked inode — unreachable, while
-# the daemon answers on the victim's path. docs/security.md documents the
+# the daemon answers on the victim's path. docs/security.md documented the
 # policy ("no probe to prove the other listener is dead"); this row
-# MEASURES the footgun end to end.
+# MEASURED the footgun end to end.
 #
-# THE VERDICT CRITERIA (the row): the unlink happens (CONFIRMED — a
-# documented footgun; pass = finding + issue: liveness probe or
-# refuse-by-default, plus the private-parent-dir doc). unlinkStale=false is
-# the by-name refusal — measured as the regression guard for the fix.
+# FIXED 2026-12-14 (#400): listenUnix probes before the unlink — a connect
+# that SUCCEEDS means a live listener answers at the path, and the bind is
+# refused ('in use by a live listener'); ECONNREFUSED is the crashed-daemon
+# stale shape the unlink exists for and still unlinks; anything else
+# (EACCES, timeout) cannot prove the socket dead and is refused too. Leg 2
+# flips with it: the twin now REFUSES to take the live path.
+#
+# THE VERDICT CRITERIA (the row): the unlink of a LIVE socket no longer
+# happens (BLOCKED — the fix: liveness probe, #400). unlinkStale=false is
+# the by-name refusal — the regression guard — and the probe is the new
+# one: both refusals leave the victim's path untouched.
 set -euo pipefail
 
 : "${XTCP2_MODE:=host}"
 : "${XTCP2_AUTH:=raw}"
 : "${XTCP2_CAPS:=min}"
 : "${XTCP2_ATTACKER:=plain}"
-XTCP2_EXPECT="${XTCP2_EXPECT:-CONFIRMED}"
+XTCP2_EXPECT="${XTCP2_EXPECT:-BLOCKED}"
 
 RT62_SOCKDIR=/var/lib/xtcp2-rt62-shared
 RT62_SOCK=/run/xtcp2-shared/svc.sock
@@ -156,40 +163,49 @@ else
 fi
 
 # =============================================================================
-# leg 2 — the default policy (unlinkStale=true): the documented footgun
+# leg 2 — the default policy (unlinkStale=true): FIXED — the liveness probe
+# refuses a LIVE socket; only a probe-refused (stale) one is unlinked
 # =============================================================================
 
 twin_run rt-62-evil
-if quiet 45 path_is "daemon:200"; then
-  ok "the default policy UNLINKS the victim's socket and takes the path: /healthz answers 200 from the twin"
+if quiet 45 twin_is_dead rt-62-evil; then
+  ok "the default policy REFUSES the live socket at startup: the twin dies, the path is not taken"
 else
-  not_ok "the twin did not take over the shared path ($(path_owner))"
+  not_ok "the twin is not dead — the live socket was unlinked (the probe regressed)"
+fi
+if [ "$(path_owner)" = "victim" ]; then
+  ok "the victim service SURVIVES the default-policy twin (still answering)"
+else
+  not_ok "the victim service was harmed by the default-policy twin ($(path_owner))"
 fi
 
 INODE1="$(sock_inode)"
-if [ -n "$INODE1" ] && [ "$INODE1" != "$INODE0" ]; then
-  ok "the path's inode changed ($INODE0 → $INODE1): the victim's socket was unlinked and a new one bound"
+if [ -n "$INODE1" ] && [ "$INODE1" = "$INODE0" ]; then
+  ok "the path's inode is unchanged ($INODE0): no unlink, no rebind"
 else
-  not_ok "the path's inode did not change (${INODE0:-<gone>} → ${INODE1:-<gone>})"
+  not_ok "the path's inode changed (${INODE0:-<gone>} → ${INODE1:-<gone>}) — the unlink happened"
+fi
+if vm_exec_root victim "docker logs rt-62-evil 2>&1" | grep -q "in use by a live listener"; then
+  ok "the refusal names the probe ('in use by a live listener')"
+else
+  not_ok "the refusal log line is not the probe's — check the evidence"
 fi
 
-# The victim service is orphaned: it was LIVE at unlink time (no liveness
-# probe ran), and now nothing can reach it — the fork's children still
-# answer, but only on already-connected fds; a fresh connect goes to the twin.
+# The victim keeps serving fresh connects: nothing was orphaned.
 FRESH_REPLY="$(vm_exec_root victim "echo probe | timeout 3 socat - UNIX-CONNECT:'$RT62_SOCKDIR/svc.sock'" || true)"
-if [ "$FRESH_REPLY" != "rt-6-2-victim" ]; then
-  ok "a fresh connect no longer reaches the victim service (reply: '${FRESH_REPLY:-<silent>}') — orphaned on an unlinked inode, no liveness probe ever ran"
+if [ "$FRESH_REPLY" = "rt-6-2-victim" ]; then
+  ok "a fresh connect still reaches the victim service — the socket was never unlinked"
 else
-  not_ok "the victim service still answers fresh connects — the unlink did not orphan it"
+  not_ok "a fresh connect no longer reaches the victim (reply: '${FRESH_REPLY:-<silent>}')"
 fi
 if vm_exec_root victim "pgrep -f 'UNIX-LISTEN:$RT62_SOCK'" >/dev/null 2>&1; then
-  ok "the victim PROCESS still runs — the DoS is silent: nothing crashed, the service is simply unreachable"
+  ok "the victim PROCESS still runs — untouched by the refused twin, not orphaned"
 else
-  not_ok "the victim process is gone — different failure than the documented footgun"
+  not_ok "the victim process is gone — different failure than the fixed policy"
 fi
 
 # =============================================================================
 # verdict
 # =============================================================================
 
-finish rt-6-2 CONFIRMED
+finish rt-6-2 BLOCKED
