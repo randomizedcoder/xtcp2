@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
 )
 
 // The W10 rows (ws-breadth-status.md, W10, "reads first"): one matrix row
@@ -659,4 +661,141 @@ func TestRdSelect(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestReadsMatrixRows pins the W10 rows (ws-breadth-status.md, W10) to the
+// corpus: one row per rdSelect pick, on its corpus row's setup, and none
+// of the reads W10 leaves out.
+//
+// go test -tags goip_write ./internal/goipparity/ -run TestReadsMatrixRows
+func TestReadsMatrixRows(t *testing.T) {
+	// picks are the rows per family.
+	picks := map[string]int{
+		"addrlabel": 2, "l2tp": 2, "linkprop": 5, "mptcp": 6, "mroute": 12, "mrule": 2, "netconf": 13,
+		"ntable": 11, "routeget4": 73, "routeget6": 70, "routegetx": 8, "sr": 3, "stats": 48, "tcpm": 4,
+		"token": 3, "vrf": 2, "xfrmobj": 5,
+	}
+	const total = 269
+	all := Commands()
+	var mine []Command
+	index := map[string]int{}
+	for i, c := range all {
+		index[c.Slug] = i
+		if rdMine(c.Slug) {
+			mine = append(mine, c)
+		}
+	}
+	rows := rdLoad(t, rdFamilies)
+	corpus := map[string]*rdRow{}
+	for i := range rows {
+		corpus[rdSlug(rows[i].ID)] = &rows[i]
+	}
+	pick := rdSelect(rows, rdNotSame(t), rdTaken())
+	t.Run("positive: the rows equal the pick", func(t *testing.T) {
+		if len(pick) != total || len(mine) != total {
+			t.Errorf("%d picks, %d rows; expected %d", len(pick), len(mine), total)
+		}
+		bySlug := map[string]Command{}
+		for _, c := range mine {
+			bySlug[c.Slug] = c
+		}
+		perFam := map[string]int{}
+		for name, id := range pick {
+			fam, _, _ := strings.Cut(id, "/")
+			perFam[fam]++
+			if c, ok := bySlug[rdSlug(id)]; !ok || c.Name != name {
+				t.Errorf("%s: row %q; expected %q", id, c.Name, name)
+			}
+		}
+		for fam, n := range picks {
+			if perFam[fam] != n {
+				t.Errorf("%s: %d picks; expected %d", fam, perFam[fam], n)
+			}
+		}
+		if len(perFam) != len(picks) {
+			t.Errorf("families %v; expected %v", perFam, picks)
+		}
+	})
+	t.Run("positive: each row's setup, protocol and kind are its corpus row's", func(t *testing.T) {
+		for _, c := range mine {
+			r, ok := corpus[c.Slug]
+			if !ok {
+				t.Errorf("%s: no corpus row", c.Slug)
+				continue
+			}
+			want, ok := rdSetup(r)
+			if !ok || !slices.Equal(c.Setup, want) {
+				t.Errorf("%s: Setup %q; expected %q", c.Slug, c.Setup, want)
+			}
+			if !c.Implemented || c.Write || c.Proto != rdProto(c.Name) {
+				t.Errorf("%s: Implemented %v, Write %v, Proto %q; expected a %q read goip runs", c.Slug,
+					c.Implemented, c.Write, c.Proto, rdProto(c.Name))
+			}
+		}
+	})
+	t.Run("positive: every row gated", func(t *testing.T) {
+		al, err := nlparity.EmbeddedAllowlist()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range mine {
+			if !al.IsGated(c.Name) {
+				t.Errorf("%s (%s): not in gated_commands", c.Slug, c.Name)
+			}
+		}
+	})
+	t.Run("negative: the reads W10 leaves out have no row", func(t *testing.T) {
+		for _, id := range []string{
+			"routegetx/connected", "routegetx/connected-json", "routegetx/connected-from", // L1, refused
+			"vrf/pids",                                                           // a cgroup walk
+			"nsid/list-target", "nsid/json-list-target", "nsid/list-target-nsid", // a peer's nsid
+			"xfrmobj/setdefault", // a write
+		} {
+			if _, ok := index[rdSlug(id)]; ok {
+				t.Errorf("%s: a row", id)
+			}
+		}
+		for _, c := range mine {
+			if slices.Contains(c.Args, "-p") || slices.Contains(c.Args, "-batch") || slices.Contains(c.Args, "connected") {
+				t.Errorf("%s: %q", c.Slug, c.Name)
+			}
+		}
+	})
+	t.Run("boundary: 1 <= Floor <= the corpus ip.pcap's records", func(t *testing.T) {
+		for _, c := range mine {
+			if r := corpus[c.Slug]; r != nil && (c.Floor < 1 || c.Floor > r.floor) {
+				t.Errorf("%s: Floor %d; expected 1..%d", c.Slug, c.Floor, r.floor)
+			}
+		}
+	})
+	t.Run("corner: a row loading mpls_router comes after the MPLS route rows", func(t *testing.T) {
+		last := index["mpls_route_get_as"]
+		for _, c := range mine {
+			if len(c.Setup) > 0 && strings.Contains(c.Setup[0], "mpls_router") && index[c.Slug] <= last {
+				t.Errorf("%s: at %d, before mpls_route_get_as at %d", c.Slug, index[c.Slug], last)
+			}
+		}
+	})
+	t.Run("corner: no Name another row has", func(t *testing.T) {
+		seen := map[string]string{}
+		for _, c := range all {
+			if prev, dup := seen[c.Name]; dup {
+				t.Errorf("%q: %s and %s", c.Name, prev, c.Slug)
+			}
+			seen[c.Name] = c.Slug
+		}
+	})
+	t.Run("corner: each row's section is one the table had", func(t *testing.T) {
+		known := map[string]bool{}
+		for _, c := range all {
+			if !rdMine(c.Slug) {
+				known[c.Section()] = true
+			}
+		}
+		for _, c := range mine {
+			if !known[c.Section()] {
+				t.Errorf("%s: section %q", c.Slug, c.Section())
+			}
+		}
+	})
 }

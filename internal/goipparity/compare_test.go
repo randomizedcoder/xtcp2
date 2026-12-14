@@ -78,7 +78,10 @@ func writeGenlReadRow(t *testing.T, dir string, c Command) {
 		return
 	}
 	src := filepath.Join(tdGenl, c.Slug)
-	if c.Proto == ProtoXfrmCst {
+	switch {
+	case rdMine(c.Slug):
+		src = rdCorpusDir(t, c.Slug)
+	case c.Proto == ProtoXfrmCst:
 		src = filepath.Join(tdXfrm, strings.TrimPrefix(c.Slug, xfrmSlugPrefixCst))
 	}
 	writeTriple(t, dir, c, sameAll(filepath.Join(src, "ip.pcap")), sameAll(mustRead(t, filepath.Join(src, "ip.out"))))
