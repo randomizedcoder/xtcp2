@@ -56,8 +56,8 @@
     "frees": 0
   },
   {
-    "description": "nlmsg_unicast(sk, skb, portid) / genlmsg_unicast(net, skb, portid) / genlmsg_multicast family consume skb, parameter 1. Static inline wrappers -> frees-on-define for the internal ones, declarations for genlmsg_multicast_allns.",
-    "match": "nlmsg_unicast|genlmsg_unicast|genlmsg_multicast\\w*",
+    "description": "nlmsg_unicast(sk, skb, portid) / genlmsg_unicast(net, skb, portid) / genlmsg_multicast / nlmsg_multicast(ssk, skb, ...) families consume skb, parameter 1. Static inline wrappers -> frees-on-define for the internal ones, declarations for the multicast entry points.",
+    "match": "nlmsg_unicast|genlmsg_unicast|(genl|nl)msg_multicast\\w*",
     "frees": 1
   },
   {

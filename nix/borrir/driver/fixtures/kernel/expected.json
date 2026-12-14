@@ -85,6 +85,11 @@
     ]
   },
   {
+    "description": "nlmsg_multicast (declared consumes-1) alone is clean",
+    "function": "consume_multicast_ok",
+    "expected": []
+  },
+  {
     "description": "neigh_release twice (the second drops a dead reference)",
     "function": "neigh_use_after_release",
     "expected": [

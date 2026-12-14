@@ -23,6 +23,7 @@ struct genl_info;
 struct fib_info;
 struct neighbour;
 struct nlattr;
+typedef unsigned int __u32;
 
 /* ---- mm/, the __always_inline kmalloc wrappers collapse to these ---- */
 void *__kmalloc_noprof(size_t size, unsigned int flags);
@@ -69,6 +70,8 @@ static inline int genlmsg_reply(struct sk_buff *skb, struct genl_info *info)
 {
 	return genlmsg_unicast((struct net *)0, skb, 0);
 }
+int nlmsg_multicast(struct sock *ssk, struct sk_buff *skb, __u32 portid,
+		    unsigned int group, unsigned int flags);
 
 /* ---- include/net/neighbour.h ---- */
 struct neighbour *neigh_lookup(void *tbl, const void *pkey, void *dev);
@@ -186,6 +189,17 @@ int use_after_unicast(struct sock *sk, unsigned int portid)
 	int err = netlink_unicast(sk, skb, portid, 0);
 
 	kfree_skb(skb);
+	return err;
+}
+
+int consume_multicast_ok(struct sock *ssk, __u32 portid)
+{
+	struct sk_buff *skb = nlmsg_new(64, 0);
+	int err;
+
+	if (!skb)
+		return -12;
+	err = nlmsg_multicast(ssk, skb, portid, 1, 0);
 	return err;
 }
 

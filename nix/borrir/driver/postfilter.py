@@ -164,7 +164,7 @@ def _aggregate(span, sec_all):
 # ---- E0007: leak-at-return, refuted by CFG path reasoning ----
 
 LABEL = re.compile(r"^(\d+|\w+):")
-BR = re.compile(r"^br (?:label %(?P<l>\w+)|i1 (?P<c>%[\w.]+), "
+BR = re.compile(r"^br (?:label %(?P<l>\w+)|i1 (?P<c>%[\w.]+|true|false), "
                 r"label %(?P<t>\w+), label %(?P<f>\w+))")
 SWITCH = re.compile(r"^switch \S+ (%[\w.]+), label %(\w+) \[")
 TERM = ("br ", "ret ", "switch ", "unreachable", "indirectbr")
@@ -233,11 +233,16 @@ class FnIr:
         is somewhere inside a stack object but not a stable field
         (variable index): still the caller's frame, so a store there is
         not an escape. None: not a stack place at all (a parameter, a
-        heap object, a global)."""
-        path = []
+        heap object, a global) -- including a gep of a pointer a local
+        slot holds (`tab[i]` where tab is a local pointing into a heap
+        array): the base must actually be an alloca before a store
+        counts as into-the-frame."""
+        path, variable = [], False
         for _ in range(8):
             d = self.defn(reg) or ""
             if re.match(rf"\s*{re.escape(reg)} = alloca\b", d):
+                if variable:
+                    return "stack", None
                 return "stable", (reg, tuple(path))
             m = re.match(rf"\s*{re.escape(reg)} = bitcast ptr (%[\w.]+) to ptr\b", d)
             if m:
@@ -248,8 +253,9 @@ class FnIr:
             if m:
                 idx = [x.strip() for x in m.group(2).split(",")]
                 if not all(re.match(r"i\d+ -?\d+$", x) for x in idx):
-                    return "stack", None
-                path = idx + path
+                    variable = True
+                else:
+                    path = idx + path
                 reg = m.group(1)
                 continue
             return None
@@ -267,6 +273,38 @@ class FnIr:
             name = m.group(1)
         return name
 
+    def null_guard(self, cond, hits):
+        """'eq' or 'ne': how `br i1 cond` tests the chain against null,
+        or None. The C `if (!p)` is lifted through xor/zext/sext chains
+        before the branch (`%94 = icmp ne ptr %.0311, null` becomes
+        `%95 = xor i1 %94, true`, zext, sext, `%100 = icmp ne i64
+        %99, 0`), and each xor-with-true flips the polarity. The walk
+        descends the lifting chain to the icmp, carrying the flip
+        count."""
+        name, flips = cond, 0
+        for _ in range(10):
+            d = (self.defn(name) or "").split(", !dbg")[0]
+            m = re.match(rf"\s*{re.escape(name)} = icmp (eq|ne) \S+ "
+                         rf"(%[\w.]+), (?:null|0)$", d)
+            if m:
+                if hits(m.group(2)):
+                    pol = m.group(1)
+                    return ("ne" if pol == "eq" else "eq") if flips % 2 else pol
+                # the icmp re-tests a lifted boolean: descend into it
+                name = m.group(2)
+                continue
+            m = re.match(rf"\s*{re.escape(name)} = xor i1 (%[\w.]+), true$", d)
+            if m:
+                name, flips = m.group(1), flips + 1
+                continue
+            m = re.match(rf"\s*{re.escape(name)} = (?:zext|trunc|sext) \S+ "
+                         rf"(%[\w.]+) to \S+$", d)
+            if m:
+                name = m.group(1)
+                continue
+            return None
+        return None
+
 
 def _succs(term):
     """[(cond-or-None, outcome, label)] for a terminator; None = give up."""
@@ -276,7 +314,12 @@ def _succs(term):
     if m:
         if m.group("l"):
             return [(None, None, m.group("l"))]
-        return [(m.group("c"), True, m.group("t")), (m.group("c"), False, m.group("f"))]
+        c = m.group("c")
+        if c == "true":
+            return [(None, None, m.group("t"))]
+        if c == "false":
+            return [(None, None, m.group("f"))]
+        return [(c, True, m.group("t")), (c, False, m.group("f"))]
     m = SWITCH.match(term)
     if m:
         return [(None, None, l) for l in re.findall(r"label %(\w+)", term)]
@@ -311,7 +354,8 @@ def _dedicated_slots(fn, chain):
             sentinels.add(m.group(1))
     stores = {}
     for li, l, b in fn.ins():
-        sm = re.match(r"\s*store \S+ (%[\w.]+|null), ptr (%[\w.]+)", l)
+        sm = re.match(r"\s*store (?:volatile |atomic |release )*\S+ "
+                    r"(%[\w.]+|null), ptr (@[\w.]+|%[\w.]+)", l)
         if not sm:
             continue
         p = fn.place(sm.group(2))
@@ -355,7 +399,7 @@ def _e0007(d, ir, rules):
     while changed:
         changed = False
         for li, l, b in fn.ins():
-            dm = re.match(r"\s*(%[\w.]+) = (?:phi|select|bitcast|ptrtoint)\b", l)
+            dm = re.match(r"\s*(%[\w.]+) = (?:phi|select|bitcast|ptrtoint|inttoptr)\b", l)
             if dm and dm.group(1) not in chain \
                     and any(re.search(_tok(c), l) for c in chain):
                 chain.add(dm.group(1))
@@ -412,7 +456,8 @@ def _e0007(d, ir, rules):
                 else:
                     consumes.add(li)  # escape: the callee may keep or free it
         elif l.lstrip().startswith("store "):
-            sm = re.match(r"\s*store \S+ (%[\w.]+|null), ptr (%[\w.]+)", l)
+            sm = re.match(r"\s*store (?:volatile |atomic |release )*\S+ "
+                    r"(%[\w.]+|null), ptr (@[\w.]+|%[\w.]+)", l)
             if not sm:
                 continue
             if sm.group(1) != "null" and sm.group(1) in chain \
@@ -424,15 +469,16 @@ def _e0007(d, ir, rules):
             # what it holds -- a slot that never reaches a frees-rule
             # callee is exactly the leak E0007 reports. A store INTO a
             # chain object (its fields) is a mutation, not a hand-off.
-    # null guards: branches on an icmp eq/ne of the chain against null
+    # null guards: branches on an icmp eq/ne of the chain against null,
+    # however deep the lifting chain hides it
     guard_cond = {}
     for b in fn.order:
         bm = re.match(r"br i1 (%[\w.]+),", fn.blocks[b]["term"] or "")
         if not bm:
             continue
-        dl = fn.defn(bm.group(1)) or ""
-        if "null" in dl and hits(dl):
-            guard_cond[bm.group(1)] = "eq" if " eq " in dl else "ne"
+        g = fn.null_guard(bm.group(1), hits)
+        if g:
+            guard_cond[bm.group(1)] = g
 
     # borrIR loses the root of an allocation returned through a phi that
     # also merges null (null guard + error return + success return): the
