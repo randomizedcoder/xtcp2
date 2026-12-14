@@ -185,12 +185,22 @@ EOF
 # (baseline 1.4K–3.8K lines/6s, scaled 56K–257K). The two-arm regression
 # signal stays the pre-fix one (the ratio floor OR the absolute floor):
 # EITHER arm tripping means the filter is off or broken.
+# No rung at 3500+ conns (the knee broke the ladder early, or the holder
+# came up short) leaves scaled_delta empty; $((...)) would read that as 0
+# and pass the guard without measuring anything, so it fails instead.
+case "$scaled_delta" in
+  '' | *[!0-9]*)
+    not_ok "amplification not measured: no ladder rung reached 3500 conns with a catcher delta (scaled='${scaled_conns}' delta='${scaled_delta}') — see ladder.txt"
+    ;;
+  *)
 amp_ratio=$((scaled_delta / AMP_BASE))
 if [ "$amp_ratio" -ge 25 ] || [ "$scaled_delta" -ge 60000 ]; then
   not_ok "REGRESSION: the attack's sockets are reported again — ${scaled_conns} idle conns multiplied the record volume ${amp_ratio}x (baseline ${BASE_DELTA}/6s -> ${scaled_delta}/6s) — the own-listener filter is off or broken (issue #342)"
 else
   ok "no telemetry amplification: ${scaled_conns} idle conns moved the record volume ${amp_ratio}x (baseline ${BASE_DELTA}/6s -> ${scaled_delta}/6s) — the own-listener filter drops the attack's sockets at decode (rt-4-1-fix)"
 fi
+    ;;
+esac
 
 # Require evidence of filtering during the test window. metric_get leaves a
 # missing sample empty, which num_sub rejects. The numeric helpers accept

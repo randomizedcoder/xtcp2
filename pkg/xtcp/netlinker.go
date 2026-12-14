@@ -205,10 +205,24 @@ type dumpTracker struct {
 	maxRecords uint64
 	seq        uint32 // the sequence number bytes and records count for
 	seqSet     bool
+	// ownPorts, when set, returns the ports of records the decoder drops as
+	// the daemon's own listener sockets (#342); those records do not count
+	// toward maxRecords, so an attack's sockets cannot push real records
+	// past the cap. nil counts every record.
+	ownPorts func() *map[uint32]struct{}
 }
 
 func newDumpTracker(maxBytes, maxRecords uint64) *dumpTracker {
 	return &dumpTracker{dump: new(dumpState), maxBytes: maxBytes, maxRecords: maxRecords}
+}
+
+// newNetlinkerDumpTracker is the tracker a netlinker uses: the configured
+// caps, and the own-listener filter's ports so the record cap counts only
+// the records the decoder keeps.
+func (x *XTCP) newNetlinkerDumpTracker() *dumpTracker {
+	t := newDumpTracker(x.config.GetMaxDumpBytes(), x.config.GetMaxRecordsPerNetns())
+	t.ownPorts = x.ownListenerPorts
+	return t
 }
 
 // assignment is what assign decided for a packet: its dump; whether to
@@ -245,7 +259,11 @@ func (t *dumpTracker) assign(b []byte) assignment {
 		}
 	}
 	t.packets++
-	done, recs := packetScan(b)
+	var own *map[uint32]struct{}
+	if t.maxRecords != 0 && t.ownPorts != nil {
+		own = t.ownPorts()
+	}
+	done, recs := packetScan(b, own)
 	a := assignment{dump: t.dump}
 	if t.maxBytes != 0 {
 		wasOver := t.bytes > t.maxBytes
@@ -314,7 +332,7 @@ func (x *XTCP) netlinkReceiver(ctx context.Context, packetCh chan<- dumpPacket, 
 
 	wf := x.config.WriteFiles
 
-	tracker := newDumpTracker(x.config.GetMaxDumpBytes(), x.config.GetMaxRecordsPerNetns())
+	tracker := x.newNetlinkerDumpTracker()
 
 	recvfromCalls := x.pC.WithLabelValues("Netlinker", "RecvfromCalls", "count")
 	packetsCount := x.pC.WithLabelValues("Netlinker", "packets", "count")
@@ -414,7 +432,7 @@ func (x *XTCP) packetDecoded(d *dumpState, fd int) {
 // packetHasDone reports whether a netlink packet contains an NLMSG_DONE
 // message; see packetScan.
 func packetHasDone(b []byte) bool {
-	done, _ := packetScan(b)
+	done, _ := packetScan(b, nil)
 	return done
 }
 
@@ -423,13 +441,22 @@ func packetHasDone(b []byte) bool {
 // records come before it. A header whose nlmsg_len is shorter than a header
 // stops the walk, like Deserialize, so a malformed packet can't loop
 // forever.
-func packetScan(b []byte) (done bool, records int) {
+//
+// own is the own-listener filter's ports (nil: off). A record whose source
+// or destination port is in it is not counted: the decoder drops it, so it
+// must not use up -maxRecordsPerNetns. The ports are read from the
+// inet_diag_sockid at the same offsets, and in the same byte order, as
+// DeserializeInetDiagMsgXTCP; a record too short to hold them is counted,
+// as the decoder keeps it.
+func packetScan(b []byte, own *map[uint32]struct{}) (done bool, records int) {
 	for off := 0; off+xtcpnl.NlMsgHdrSizeCst <= len(b); {
 		switch binary.LittleEndian.Uint16(b[off+4 : off+6]) {
 		case xtcpnl.NlMsgHdrTypeDoneCst:
 			return true, records
 		case xtcpnl.NlMsgHdrTypeInetDiagCst:
-			records++
+			if !packetRecordIsOwn(b[off:], own) {
+				records++
+			}
 		}
 		l := int(binary.LittleEndian.Uint32(b[off : off+4]))
 		if l < xtcpnl.NlMsgHdrSizeCst {
@@ -438,6 +465,24 @@ func packetScan(b []byte) (done bool, records int) {
 		off += nlmsgAlign(l)
 	}
 	return false, records
+}
+
+// inetDiagPortsOffCst is where inet_diag_sockid's big-endian sport and dport
+// start in a netlink message: the header, then the family, state, timer and
+// retrans bytes of inet_diag_msg.
+const inetDiagPortsOffCst = xtcpnl.NlMsgHdrSizeCst + 4
+
+// packetRecordIsOwn reports whether the inet_diag message at the start of m
+// has a port in own. A message (or buffer) too short to hold the ports is
+// not.
+func packetRecordIsOwn(m []byte, own *map[uint32]struct{}) bool {
+	if own == nil || len(m) < inetDiagPortsOffCst+4 ||
+		int(binary.LittleEndian.Uint32(m[0:4])) < inetDiagPortsOffCst+4 {
+		return false
+	}
+	sport := uint32(binary.BigEndian.Uint16(m[inetDiagPortsOffCst:]))
+	dport := uint32(binary.BigEndian.Uint16(m[inetDiagPortsOffCst+2:]))
+	return isOwnListenerPort(own, sport, dport)
 }
 
 // nlmsgAlign rounds a netlink message length up to NLMSG_ALIGNTO (4).

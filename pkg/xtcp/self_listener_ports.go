@@ -44,14 +44,26 @@ func SetSelfListenerPorts(ports ...uint16) {
 // report_own_listener_sockets=true opts the deployment back into
 // self-observation; an empty port set (no TCP listeners) matches nothing.
 func (x *XTCP) dropOwnListenerRecord(rec *xtcp_flat_record.XtcpFlatRecord) bool {
+	return isOwnListenerPort(x.ownListenerPorts(), rec.InetDiagMsgSocketSourcePort, rec.InetDiagMsgSocketDestinationPort)
+}
+
+// ownListenerPorts is the port set the filter drops, or nil when it drops
+// nothing: report_own_listener_sockets is on, or no TCP listener was
+// registered. The decoder and the receiver's -maxRecordsPerNetns count
+// (dumpTracker) both read it, so they agree on which records are dropped.
+func (x *XTCP) ownListenerPorts() *map[uint32]struct{} {
 	if x.config.GetReportOwnListenerSockets() {
+		return nil
+	}
+	return selfListenerPorts.Load()
+}
+
+// isOwnListenerPort reports whether either port is in ports (nil: none).
+func isOwnListenerPort(ports *map[uint32]struct{}, sport, dport uint32) bool {
+	if ports == nil {
 		return false
 	}
-	m := selfListenerPorts.Load()
-	if m == nil {
-		return false
-	}
-	_, sport := (*m)[rec.InetDiagMsgSocketSourcePort]
-	_, dport := (*m)[rec.InetDiagMsgSocketDestinationPort]
-	return sport || dport
+	_, s := (*ports)[sport]
+	_, d := (*ports)[dport]
+	return s || d
 }

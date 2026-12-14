@@ -222,7 +222,7 @@ func (x *XTCP) netlinkerIoUring(ctx context.Context, nsName *string, fd int, pac
 	// "kernel has no more data" detection share one knob.
 	nlTimeout := iouringResolveTimeout(x.config.NlTimeoutMilliseconds)
 
-	tracker := newDumpTracker(x.config.GetMaxDumpBytes(), x.config.GetMaxRecordsPerNetns())
+	tracker := x.newNetlinkerDumpTracker()
 	armed := true
 	packets := uint64(0)
 	for !x.checkDoneNonBlocking(ctx) {

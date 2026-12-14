@@ -172,9 +172,10 @@ func (x *XTCP) Deserialize(ctx context.Context, d DeserializeArgs) (n uint64, er
 			}
 			continue
 		}
-		kept++
-
-		offset = x.processInetDiagRecord(ctx, d, xtcpRecord, nlh, offset, n)
+		// kept counts toward keep only the records processInetDiagRecord
+		// keeps: an own-listener record (#342) is dropped, as the
+		// receiver's packetScan did not count it either.
+		offset = x.processInetDiagRecord(ctx, d, xtcpRecord, nlh, offset, n, &kept)
 		d.nlhPool.Put(nlh)
 		d.m.record.done(nlPacketStartTime)
 	}
@@ -198,7 +199,8 @@ func skipRecordBody(d *DeserializeArgs, rec *xtcp_flat_record.XtcpFlatRecord, nl
 // processInetDiagRecord parses the InetDiagMsg body + its attributes
 // into xtcpRecord, fans the populated record out to the gRPC stream
 // service, and ships it through the configured destination. Returns
-// the new offset after consuming the message body.
+// the new offset after consuming the message body. It adds one to *kept
+// unless the own-listener filter (#342) dropped the record.
 //
 // All slice operations on d.NLPacket are bounded against len(*d.NLPacket)
 // and against nlh.Len. A malformed (or adversarial) netlink message that
@@ -212,6 +214,7 @@ func (x *XTCP) processInetDiagRecord(
 	nlh *xtcpnl.NlMsgHdr,
 	offset int,
 	n uint64,
+	kept *int,
 ) int {
 	bufEnd := len(*d.NLPacket)
 	length := xtcpnl.InetDiagMsgSizeCst
@@ -219,6 +222,7 @@ func (x *XTCP) processInetDiagRecord(
 		// Truncated inet-diag header — skip the rest of the buffer
 		// instead of panicking on the slice expression below.
 		d.pC.WithLabelValues("Deserialize", "truncatedInetDiagMsg", "error").Inc()
+		*kept++
 		return bufEnd
 	}
 	if ierr := xtcpnl.DeserializeInetDiagMsgXTCP((*d.NLPacket)[offset:offset+length], xtcpRecord); ierr != nil {
@@ -258,6 +262,8 @@ func (x *XTCP) processInetDiagRecord(
 		d.m.ownListenerDrop.Inc()
 		return offset + attrLen
 	}
+
+	*kept++
 
 	x.DeserializeAttributes(DeserializeAttributesArgs{
 		NLPacket:   d.NLPacket,

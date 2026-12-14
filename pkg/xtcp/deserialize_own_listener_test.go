@@ -52,7 +52,7 @@ func TestDeserializeOwnListenerFilter(t *testing.T) {
 		optIn       bool
 		wantDropped bool
 	}{
-		{"the listener itself (LISTEN row): sport matches", 9088, 44312, false, true},
+		{"the listener itself (LISTEN row, dport 0): sport matches", 9088, 0, false, true},
 		{"a conn accepted by the metrics listener: sport matches", 9088, 49152, false, true},
 		{"a conn accepted by the gRPC listener: sport matches", 52000, 8889, false, true},
 		{"the client-side mirror in the attacker's namespace: dport matches", 40200, 9088, false, true},
@@ -140,6 +140,168 @@ func TestDeserializeOwnListenerFilterMiddleRecord(t *testing.T) {
 	if got := ownListenerDropCount(x); got != 2 {
 		t.Fatalf("ownListenerDrop = %v, want 2", got)
 	}
+	if got, want := envelopePorts(x), [][2]uint32{{40200, 443}, {49152, 49153}}; !slices.Equal(got, want) {
+		t.Fatalf("kept records (sport, dport) = %v, want %v (the unrelated pair, in order)", got, want)
+	}
+}
+
+// envelopePorts is the (sport, dport) of each record in the envelope, in order.
+func envelopePorts(x *XTCP) [][2]uint32 {
+	x.envelopeMu.Lock()
+	defer x.envelopeMu.Unlock()
+	var out [][2]uint32
+	if x.currentEnvelope == nil {
+		return out
+	}
+	for _, r := range x.currentEnvelope.Row {
+		out = append(out, [2]uint32{r.InetDiagMsgSocketSourcePort, r.InetDiagMsgSocketDestinationPort})
+	}
+	return out
+}
+
+// TestDeserializeOwnListenerKeep: under -maxRecordsPerNetns, a dropped
+// own-listener record does not use up the packet's keep budget, so the
+// attack's sockets cannot push real records out.
+func TestDeserializeOwnListenerKeep(t *testing.T) {
+	defer SetSelfListenerPorts()
+	SetSelfListenerPorts(9088)
+
+	own := func() []byte { return mkInetDiagRecord(9088, 49152) }
+	host := func(p uint16) []byte { return mkInetDiagRecord(40000+p, 443) }
+
+	tests := []struct {
+		description   string
+		buf           []byte
+		keep          int
+		optIn         bool
+		expectedPorts []uint32 // the kept records' sports
+		expectedDrops float64
+	}{
+		{description: "positive: own records ahead of the real ones leave the budget to the real ones",
+			buf: slices.Concat(own(), own(), host(1), host(2), host(3)), keep: 2,
+			expectedPorts: []uint32{40001, 40002}, expectedDrops: 2},
+		{description: "negative: with no own records the budget is the first keep records",
+			buf: slices.Concat(host(1), host(2), host(3)), keep: 2,
+			expectedPorts: []uint32{40001, 40002}},
+		{description: "boundary: own records after the budget is spent are skipped, not counted as drops",
+			buf: slices.Concat(host(1), own(), host(2), own()), keep: 2,
+			expectedPorts: []uint32{40001, 40002}, expectedDrops: 1},
+		{description: "boundary: keep 0 keeps every real record",
+			buf: slices.Concat(own(), host(1), own(), host(2)), keep: 0,
+			expectedPorts: []uint32{40001, 40002}, expectedDrops: 2},
+		{description: "corner: opted in, own records are kept and use the budget",
+			buf: slices.Concat(own(), own(), host(1)), keep: 2, optIn: true,
+			expectedPorts: []uint32{9088, 9088}},
+		{description: "corner: a packet of only own records keeps nothing",
+			buf: slices.Concat(own(), own(), own()), keep: 1,
+			expectedDrops: 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.description, func(t *testing.T) {
+			x := newTestDeserializeXTCP(t)
+			x.config.ReportOwnListenerSockets = tt.optIn
+			if _, _, err := runDeserializeKeep(t, x, tt.buf, tt.keep); err != nil {
+				t.Fatalf("Deserialize: %v", err)
+			}
+			got := envelopePorts(x)
+			sports := make([]uint32, 0, len(got))
+			for _, p := range got {
+				sports = append(sports, p[0])
+			}
+			if !slices.Equal(sports, tt.expectedPorts) && (len(sports) != 0 || len(tt.expectedPorts) != 0) {
+				t.Errorf("kept sports = %v, expected %v", sports, tt.expectedPorts)
+			}
+			if got := ownListenerDropCount(x); got != tt.expectedDrops {
+				t.Errorf("ownListenerDrop = %v, expected %v", got, tt.expectedDrops)
+			}
+		})
+	}
+}
+
+// TestPacketScanOwnListener: the receiver's header walk does not count
+// own-listener records toward -maxRecordsPerNetns, reading the ports as the
+// decoder does.
+func TestPacketScanOwnListener(t *testing.T) {
+	ports := map[uint32]struct{}{9088: {}}
+	short := mkInetDiagRecord(9088, 9088)[:xtcpnl.NlMsgHdrSizeCst+4] // header + 4 body bytes: no ports
+	binary.LittleEndian.PutUint32(short[0:4], uint32(len(short)))
+
+	tests := []struct {
+		description     string
+		buf             []byte
+		own             *map[uint32]struct{}
+		expectedRecords int
+	}{
+		{description: "positive: sport or dport on an own port is not counted",
+			buf: slices.Concat(mkInetDiagRecord(9088, 1), mkInetDiagRecord(1, 9088), mkInetDiagRecord(1, 2)), own: &ports, expectedRecords: 1},
+		{description: "negative: no filter counts every record",
+			buf: slices.Concat(mkInetDiagRecord(9088, 1), mkInetDiagRecord(1, 2)), own: nil, expectedRecords: 2},
+		{description: "negative: an empty port set counts every record",
+			buf: slices.Concat(mkInetDiagRecord(9088, 1), mkInetDiagRecord(1, 2)), own: &map[uint32]struct{}{}, expectedRecords: 2},
+		{description: "boundary: a port byte-swapped (0x8023 vs 9088 = 0x2380) is counted",
+			buf: mkInetDiagRecord(0x8023, 0x8023), own: &ports, expectedRecords: 1},
+		{description: "corner: a record too short to hold the ports is counted, as the decoder keeps it",
+			buf: short, own: &ports, expectedRecords: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.description, func(t *testing.T) {
+			if _, got := packetScan(tt.buf, tt.own); got != tt.expectedRecords {
+				t.Errorf("records = %d, expected %d", got, tt.expectedRecords)
+			}
+		})
+	}
+}
+
+// TestDumpTrackerOwnListener: across a dump, own-listener records do not
+// use up the record cap, in the packet that crosses it or before.
+func TestDumpTrackerOwnListener(t *testing.T) {
+	defer SetSelfListenerPorts()
+	SetSelfListenerPorts(9088)
+	own := func(k int) []byte {
+		b := make([]byte, 0, k*(xtcpnl.NlMsgHdrSizeCst+xtcpnl.InetDiagMsgSizeCst))
+		for range k {
+			b = append(b, mkInetDiagRecord(9088, 49152)...)
+		}
+		return b
+	}
+	host := func(k int) []byte {
+		b := make([]byte, 0, k*(xtcpnl.NlMsgHdrSizeCst+xtcpnl.InetDiagMsgSizeCst))
+		for range k {
+			b = append(b, mkInetDiagRecord(40000, 443)...)
+		}
+		return b
+	}
+
+	tests := []struct {
+		description string
+		optIn       bool
+		packets     [][]byte
+		expectKeep  []int  // assignment.keep per packet
+		expectDrop  []bool // assignment.drop per packet
+	}{
+		{description: "positive: a packet of only own records does not use the budget",
+			packets: [][]byte{own(10), host(3)}, expectKeep: []int{0, 0}, expectDrop: []bool{false, false}},
+		{description: "positive: own records in the crossing packet leave room for its real ones",
+			packets: [][]byte{host(2), slices.Concat(own(5), host(2))}, expectKeep: []int{0, 1}, expectDrop: []bool{false, false}},
+		{description: "negative: opted in, own records count and fill the budget",
+			optIn: true, packets: [][]byte{own(3), host(1)}, expectKeep: []int{0, 0}, expectDrop: []bool{false, true}},
+		{description: "boundary: real records exactly at the cap, then more, drains the next packet",
+			packets: [][]byte{slices.Concat(own(2), host(3)), host(1)}, expectKeep: []int{0, 0}, expectDrop: []bool{false, true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.description, func(t *testing.T) {
+			x := newTestDeserializeXTCP(t)
+			x.config.ReportOwnListenerSockets = tt.optIn
+			x.config.MaxRecordsPerNetns = 3
+			tr := x.newNetlinkerDumpTracker()
+			for i, p := range tt.packets {
+				a := tr.assign(p)
+				if a.keep != tt.expectKeep[i] || a.drop != tt.expectDrop[i] {
+					t.Errorf("packet %d: keep=%d drop=%t, expected keep=%d drop=%t", i, a.keep, a.drop, tt.expectKeep[i], tt.expectDrop[i])
+				}
+			}
+		})
+	}
 }
 
 // TestSetSelfListenerPortsConcurrent: the registry is written once at
@@ -160,10 +322,17 @@ func TestSetSelfListenerPortsConcurrent(t *testing.T) {
 			SetSelfListenerPorts()
 		}
 	}()
+	// Each record is either dropped (the set held 9088) or kept (it was
+	// empty): exactly one of the two, every time.
 	for i := 0; i < 200; i++ {
-		buf := mkInetDiagRecord(9088, 49152)
-		if _, _, err := runDeserialize(t, x, buf); err != nil {
+		before := ownListenerDropCount(x)
+		rec, _, err := runDeserialize(t, x, mkInetDiagRecord(9088, 49152))
+		if err != nil {
 			t.Fatalf("Deserialize: %v", err)
+		}
+		dropped := ownListenerDropCount(x) - before
+		if rows := rec.EnvelopeRows(); float64(rows)+dropped != 1 {
+			t.Fatalf("iteration %d: rows=%d drops=%v, want exactly one of kept or dropped", i, rows, dropped)
 		}
 	}
 	<-done
