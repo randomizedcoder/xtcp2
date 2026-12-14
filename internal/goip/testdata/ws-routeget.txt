@@ -2,6 +2,7 @@
 # routeget6: 75 same, 5 differ
 # fibrule: 74 same, 14 differ
 # fibt: 57 same, 12 differ
+# routegetx: 8 same, 11 differ
 routeget4/ng-001 stderr | ip -4 route get 192.0.2.1 mark 4294967296
 routeget4/ng-002 stderr | ip -4 route get 192.0.2.1 dport 65536
 routeget4/ng-003 stderr | ip -4 route get 192.0.2.1 ipproto 255
@@ -39,3 +40,14 @@ fibt/fib_unreg_test-003 stderr | ip route get fibmatch 198.51.100.2
 fibt/fib_unreg_test-004 stderr | ip -6 route get fibmatch 2001:db8:1::2
 fibt/fib_unreg_test-009 stderr | ip route get fibmatch 203.0.113.1
 fibt/fib_unreg_test-011 stderr | ip -6 route get fibmatch 2001:db8:3::1
+routegetx/connected rc 1/0, stdout, stderr, requests 0/3 | ip route get 192.0.2.5 connected
+routegetx/connected-from rc 1/0, stdout, stderr, requests 0/2 | ip route get 192.0.2.5 from 192.0.2.10 connected
+routegetx/connected-json rc 1/0, stdout, stderr, requests 0/3 | ip -j route get 192.0.2.5 connected
+routegetx/fl-21bit stderr | ip -6 route get 2001:db8:1::1 flowlabel 0x100000
+routegetx/fl-abbrev stderr | ip -6 route get fl 5
+routegetx/fl-v4 stderr | ip -4 route get 192.0.2.1 flowlabel 0x12345
+routegetx/tos-big stderr | ip route get 192.0.2.1 tos 0x100
+routegetx/vrf-name-16 stderr, requests 0/1 | ip route get 203.0.113.5 vrf abcdefghijklmnop
+routegetx/vrf-nodst stderr | ip route get vrf red
+routegetx/vrf-nosuch stderr | ip route get 203.0.113.5 vrf nosuch
+routegetx/vrf-notvrf stderr | ip route get 203.0.113.5 vrf d0

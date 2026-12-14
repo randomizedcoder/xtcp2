@@ -1,0 +1,1 @@
+2001:db8:5::5 from :: dev d1 table 10 proto kernel src 2001:db8:5::10 metric 256 pref medium
