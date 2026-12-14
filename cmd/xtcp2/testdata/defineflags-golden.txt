@@ -71,12 +71,12 @@ linkMonitorStatsInclude	.*	regexp of interfaces whose statistics are collected. 
 linkMonitorStatsInterval	15s	interface statistics collection interval (positive). Falls back to LINK_MONITOR_STATS_INTERVAL env.
 linkMonitorWatchInterval	1m0s	on demand: error and state polling interval (positive). Falls back to LINK_MONITOR_WATCH_INTERVAL env.
 listener		a listener, repeatable: name=<name>,serves=<class>[+<class>...],address=<path|host:port>[,network=unix|tcp][,mode=0600][,unlinkStale=true][,auth=raw|hmac-utc-minute|disabled][,tokenFile=<path>][,hmacKeyFile=<path>][,adminAuth=raw|hmac-utc-minute][,adminTokenFile=<path>][,adminHmacKeyFile=<path>]. Classes: health, metrics, metrics-detail, ip, debug, grpc-read, grpc-admin; each served by one listener. Credentials are files only. With none, xtcp2 serves health, metrics and metrics-detail on /run/xtcp2/metrics.sock (mode 0600, raw bearer token from LISTENER_RAW_TOKEN_FILE). Replaces the deprecated -prom*/-grpc*/-linkMonitorIPListen flags. Falls back to LISTENERS env, specs separated by ';'.
-listenerAdminAuthMode		admin listener auth mode: disabled, raw, hmac-utc-minute. When set, admin RPCs and /debug/pprof require this credential and the shared listener credential becomes read-only. Falls back to LISTENER_ADMIN_AUTH_MODE env.
+listenerAdminAuthMode		admin listener auth mode: disabled, raw, hmac-utc-minute. An unknown value is refused at startup (exit 64). When set, admin RPCs and /debug/pprof require this credential and the shared listener credential becomes read-only. Falls back to LISTENER_ADMIN_AUTH_MODE env.
 listenerAdminHMACSharedKey		admin listener auth HMAC shared key. Prefer LISTENER_ADMIN_HMAC_SHARED_KEY or LISTENER_ADMIN_HMAC_SHARED_KEY_FILE; never logged.
 listenerAdminRawToken		admin listener auth raw bearer token. Prefer LISTENER_ADMIN_RAW_TOKEN or LISTENER_ADMIN_RAW_TOKEN_FILE; never logged.
 listenerAuthFailureJitterMax	200ms	maximum context-aware auth-failure jitter. Falls back to LISTENER_AUTH_FAILURE_JITTER_MAX env.
 listenerAuthFailureJitterMin	20ms	minimum context-aware auth-failure jitter. Falls back to LISTENER_AUTH_FAILURE_JITTER_MIN env.
-listenerAuthMode		shared listener auth mode: disabled, raw, hmac-utc-minute. Falls back to LISTENER_AUTH_MODE env.
+listenerAuthMode		shared listener auth mode: disabled, raw, hmac-utc-minute. An unknown value is refused at startup (exit 64). Falls back to LISTENER_AUTH_MODE env.
 listenerHMACSharedKey		listener auth HMAC shared key. Prefer LISTENER_HMAC_SHARED_KEY or LISTENER_HMAC_SHARED_KEY_FILE; never logged.
 listenerRawToken		listener auth raw bearer token. Prefer LISTENER_RAW_TOKEN or LISTENER_RAW_TOKEN_FILE; never logged.
 listenerSignedSkewMinutes	1	HMAC UTC-minute signed token skew in minutes (0-5). Falls back to LISTENER_SIGNED_SKEW_MINUTES env.
