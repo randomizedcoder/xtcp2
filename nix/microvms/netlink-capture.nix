@@ -11,7 +11,7 @@
 # This exports ONE thing: `xtcp2-nlcap`, a helper installed on the guest's
 # PATH (with `xtcp2-nl-mcdump`, `xtcp2-nl-ipmon`, `xtcp2-nl-brmon`,
 # `xtcp2-nl-brmon-ws`, `xtcp2-nl-tcmon`, `xtcp2-nl-xfrmmon`, `xtcp2-nl-espinudp`, `xtcp2-nl-ra`, `xtcp2-nl-tcp`,
-# `xtcp2-nl-ioam` and `xtcp2-nl-mptcp`, below, on its own PATH)
+# `xtcp2-nl-mrt`, `xtcp2-nl-ioam` and `xtcp2-nl-mptcp`, below, on its own PATH)
 # and invoked one subcommand at a time by a host driver
 # (nix/microvms/scripts/capture-netlink-dumps.exp, goip-parity.exp,
 # capture-link-writes.exp and capture-lacp-pair.exp) over the serial console.
@@ -1084,6 +1084,125 @@ let
     main()
   '';
 
+  # xtcp2-nl-mrt <4|6> <table> <devs> [mfc...] <ready-file>
+  #
+  # A multicast routing table held open, for the mroute rows (W10). The
+  # kernel keeps one only while a socket holds MRT_INIT (MRT6_INIT), and
+  # adds a VIF or an MFC entry only through that socket's setsockopt, so
+  # this takes MRT_TABLE (when <table> is not 0) and MRT_INIT, adds a VIF
+  # per device in <devs> (comma separated, VIF i is the i-th) and each MFC
+  # entry, source/group/parent/oif+oif..., touches <ready-file>, and holds
+  # the socket until it is killed. The calls, their order and their
+  # structs are the workbench's holder's (mrtScript in
+  # tools/nlcapgen/matrix_mroute.go), so a goip-parity row sees the table
+  # the corpus row captured. The MFC entries are static, so nothing ages.
+  #
+  # A bad argument exits 2, before any socket is opened; a failed socket
+  # call, 1.
+  mrt = pkgs.writers.writePython3Bin "xtcp2-nl-mrt" { } ''
+    import ipaddress
+    import signal
+    import socket
+    import struct
+    import sys
+
+    MRT_INIT, MRT_ADD_VIF, MRT_ADD_MFC, MRT_TABLE = 200, 202, 204, 209
+    VIFF_USE_IFINDEX = 8
+    MAXVIFS = 32
+
+
+    def fail(rc, msg):
+        print("xtcp2-nl-mrt: " + msg, file=sys.stderr)
+        sys.exit(rc)
+
+
+    def parse_mfc(v6, m, nvifs):
+        parts = m.split("/")
+        if len(parts) != 4:
+            fail(2, "an MFC entry is source/group/parent/oif+oif: " + m)
+        try:
+            src = ipaddress.ip_address(parts[0])
+            grp = ipaddress.ip_address(parts[1])
+            parent = int(parts[2])
+            oifs = [int(n) for n in parts[3].split("+") if n]
+        except ValueError as e:
+            fail(2, str(e))
+        if src.version != (6 if v6 else 4) or grp.version != src.version:
+            fail(2, "an MFC entry of the other family: " + m)
+        for k in [parent] + oifs:
+            if not 0 <= k < nvifs:
+                fail(2, "VIF %d out of range in %s" % (k, m))
+        return src, grp, parent, oifs
+
+
+    def sa6(a):
+        return struct.pack("HHI16sI", socket.AF_INET6, 0, 0, a.packed, 0)
+
+
+    def main():
+        if len(sys.argv) < 5:
+            fail(2, "usage: xtcp2-nl-mrt <4|6> <table> <devs> [mfc...]"
+                    " <ready-file>")
+        if sys.argv[1] not in ("4", "6"):
+            fail(2, "family is 4 or 6, not " + sys.argv[1])
+        v6 = sys.argv[1] == "6"
+        try:
+            table = int(sys.argv[2])
+        except ValueError as e:
+            fail(2, str(e))
+        if not 0 <= table < 1 << 32:
+            fail(2, "table out of range: %d" % table)
+        devs = [d for d in sys.argv[3].split(",") if d]
+        if not devs or len(devs) > MAXVIFS:
+            fail(2, "1 to %d devices, not %d" % (MAXVIFS, len(devs)))
+        mfcs = [parse_mfc(v6, m, len(devs)) for m in sys.argv[4:-1]]
+        ready = sys.argv[-1]
+        try:
+            idx = [socket.if_nametoindex(d) for d in devs]
+            if v6:
+                s = socket.socket(socket.AF_INET6, socket.SOCK_RAW,
+                                  socket.IPPROTO_ICMPV6)
+                lvl = socket.IPPROTO_IPV6
+            else:
+                s = socket.socket(socket.AF_INET, socket.SOCK_RAW,
+                                  socket.IPPROTO_IGMP)
+                lvl = socket.IPPROTO_IP
+            if table:
+                s.setsockopt(lvl, MRT_TABLE, struct.pack("I", table))
+            s.setsockopt(lvl, MRT_INIT, struct.pack("i", 1))
+            for i, x in enumerate(idx):
+                if v6:
+                    vif = struct.pack("HBBH2xI", i, 0, 1, x, 0)
+                else:
+                    vif = struct.pack("HBBIiI", i, VIFF_USE_IFINDEX, 1, 0,
+                                      x, 0)
+                s.setsockopt(lvl, MRT_ADD_VIF, vif)
+            for src, grp, parent, oifs in mfcs:
+                bits = bytearray(32)
+                for k in oifs:
+                    if v6:
+                        bits[k // 8] |= 1 << (k % 8)
+                    else:
+                        bits[k] = 1
+                if v6:
+                    mfc = struct.pack("28s28sH2x32s", sa6(src), sa6(grp),
+                                      parent, bytes(bits))
+                else:
+                    mfc = struct.pack("4s4sH32s2xIIIi", src.packed,
+                                      grp.packed, parent, bytes(bits),
+                                      0, 0, 0, 0)
+                s.setsockopt(lvl, MRT_ADD_MFC, mfc)
+            open(ready, "w").close()
+        except OSError as e:
+            fail(1, str(e))
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        while True:
+            signal.pause()
+
+
+    main()
+  '';
+
   # xtcp2-nl-ioam <dst|-> <ioam-namespace> [tries]
   #
   # `ip ioam monitor` while a traced packet arrives, for the IOAM6 event row
@@ -1424,7 +1543,7 @@ pkgs.writeShellApplication {
   name = "xtcp2-nlcap";
   # For nix/checks/vm-lib-exp.nix, which runs xtcp2-nl-ipmon's,
   # xtcp2-nl-brmon's, xtcp2-nl-xfrmmon's, xtcp2-nl-espinudp's,
-  # xtcp2-nl-ra's, xtcp2-nl-tcp's, xtcp2-nl-ioam's and xtcp2-nl-mptcp's
+  # xtcp2-nl-ra's, xtcp2-nl-tcp's, xtcp2-nl-mrt's, xtcp2-nl-ioam's and xtcp2-nl-mptcp's
   # hermetic rows.
   passthru = {
     inherit
@@ -1436,6 +1555,7 @@ pkgs.writeShellApplication {
       espinudp
       ra
       tcp
+      mrt
       ioam
       mptcp
       tunhold
@@ -1451,6 +1571,7 @@ pkgs.writeShellApplication {
     espinudp
     ra
     tcp
+    mrt
     ioam
     mptcp
     tunhold
@@ -1651,10 +1772,11 @@ pkgs.writeShellApplication {
       echo "NLCAP_NS_OK $ns"
     }
 
-    # stop_held_mroute <ns> - end a daemon mroute-start left in <ns>, which
-    # would otherwise outlive the namespace's name and hold it open: a
-    # goip-parity read row's `smcroute` Setup step starts one in the row's
-    # namespace, and the next row's ns-add recreates that namespace.
+    # stop_held_mroute <ns> - end a daemon mroute-start or a holder mrt left
+    # in <ns>, which would otherwise outlive the namespace's name and hold it
+    # open: a goip-parity read row's `smcroute` or `mrt` Setup step starts
+    # one in the row's namespace, and the next row's ns-add recreates that
+    # namespace.
     stop_held_mroute() {
       if [ -e "$MHOLD/$1.hold" ]; then
         cmd_mroute_stop "$1" >/dev/null
@@ -2898,7 +3020,46 @@ pkgs.writeShellApplication {
       echo "NLCAP_TUNHOLD_STOPPED ''${1:-all}"
     }
 
-    # mroute-stop <ns> - stop mroute-start's daemon; its routes go with it.
+    # mrt <ns> <subdir> <4|6> <table> <devs> [mfc...]
+    #
+    # mroute-start's twin for a table smcrouted cannot describe: several
+    # VIFs, several (S,G) entries, a numbered table, IPv6. xtcp2-nl-mrt
+    # (above), the workbench mroute rows' holder, runs in <ns> with the
+    # same arguments until mroute-stop, or the namespace's next ns-add or
+    # ns-del, ends it. Waits up to 5 s for its ready file, outside every
+    # capture window. It shares mroute-start's hold file, so a namespace
+    # holds one table: a second start is refused.
+    cmd_mrt() {
+      [ $# -ge 5 ] || die "usage: mrt <ns> <subdir> <4|6> <table> <devs> [mfc...]"
+      local ns=$1 subdir=$2 deadline
+      shift 2
+      [ ! -e "$MHOLD/$ns.hold" ] || die "mrt: $ns already holds a table"
+      mkdir -p "$MHOLD" "$OUT/$subdir"
+      rm -f -- "$MHOLD/$ns.ready"
+      setsid ip netns exec "$ns" xtcp2-nl-mrt "$@" "$MHOLD/$ns.ready" \
+        >"$MHOLD/$ns.log" 2>&1 </dev/null &
+      echo "$!" >"$MHOLD/$ns.hold"
+      deadline=$(( $(date +%s) + 5 ))
+      while [ "$(date +%s)" -lt "$deadline" ]; do
+        if [ -e "$MHOLD/$ns.ready" ]; then
+          printf 'ok    [%s] mrt %s\n' "$ns" "$*" >>"$OUT/$subdir/topology"
+          echo "NLCAP_MRT_OK $ns $1 $2"
+          return 0
+        fi
+        if ! kill -0 "$(cat "$MHOLD/$ns.hold")" 2>/dev/null; then
+          break
+        fi
+        sleep 0.05
+      done
+      printf 'FAIL  [%s] mrt %s\n' "$ns" "$*" >>"$OUT/$subdir/topology"
+      echo "NLCAP_MRT_FAIL $ns $1 $2"
+      sed 's/^/mrt: /' "$MHOLD/$ns.log"
+      cmd_mroute_stop "$ns" >/dev/null
+      return 1
+    }
+
+    # mroute-stop <ns> - stop mroute-start's daemon or mrt's holder; its
+    # routes go with it.
     cmd_mroute_stop() {
       [ $# -eq 1 ] || die "usage: mroute-stop <ns>"
       local ns=$1 pid deadline
@@ -2910,7 +3071,7 @@ pkgs.writeShellApplication {
         sleep 0.05
       done
       kill -KILL -- "-$pid" 2>/dev/null || true
-      rm -f -- "$MHOLD/$ns.hold" "$MHOLD/$ns.conf" "$MHOLD/$ns.sock" "$MHOLD/$ns.daemon.pid"
+      rm -f -- "$MHOLD/$ns.hold" "$MHOLD/$ns.conf" "$MHOLD/$ns.sock" "$MHOLD/$ns.daemon.pid" "$MHOLD/$ns.ready"
       echo "NLCAP_MROUTE_STOPPED $ns"
     }
 
@@ -2995,7 +3156,7 @@ pkgs.writeShellApplication {
     }
 
     if [ $# -lt 1 ]; then
-      die "usage: xtcp2-nlcap <ns-add|ns-init|ns-del|topo|cap|capio|write|mon|side|wait-lacp|wait-sysfs|wait-linkwatch|wait-addr-flag|sysctl|tcp|hmac|modules|kinds|note|wait-churn|strace|strace-monitor|wait-rdma-port|rdma-hold|rdma-hold-wait|rdma-hold-stop|rdma-user-cqn|mroute-start|mroute-stop|tunhold|tunhold-stop|dir|inventory|pack|tcpdump-drops|filter> [--proto route|generic|xfrm|sock_diag] ..."
+      die "usage: xtcp2-nlcap <ns-add|ns-init|ns-del|topo|cap|capio|write|mon|side|wait-lacp|wait-sysfs|wait-linkwatch|wait-addr-flag|sysctl|tcp|hmac|modules|kinds|note|wait-churn|strace|strace-monitor|wait-rdma-port|rdma-hold|rdma-hold-wait|rdma-hold-stop|rdma-user-cqn|mroute-start|mrt|mroute-stop|tunhold|tunhold-stop|dir|inventory|pack|tcpdump-drops|filter> [--proto route|generic|xfrm|sock_diag] ..."
     fi
 
     sub=$1
@@ -3041,6 +3202,7 @@ pkgs.writeShellApplication {
       rdma-hold-stop) cmd_rdma_hold_stop "$@" ;;
       rdma-user-cqn) cmd_rdma_user_cqn "$@" ;;
       mroute-start) cmd_mroute_start "$@" ;;
+      mrt)       cmd_mrt "$@" ;;
       mroute-stop) cmd_mroute_stop "$@" ;;
       tunhold)   cmd_tunhold "$@" ;;
       tunhold-stop) cmd_tunhold_stop "$@" ;;
