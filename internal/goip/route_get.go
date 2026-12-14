@@ -1,7 +1,9 @@
 package goip
 
 import (
+	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/model"
@@ -14,6 +16,21 @@ import (
 // routeGetVerbCst is do_iproute's `get`, matched with matches() after the
 // list verbs (ip/iproute.c:2447), so `g` is get.
 const routeGetVerbCst = "get"
+
+// ErrRouteGetUsage is a refusal iproute_get ends with exit(-1), 255: invarg
+// and, in NEXT_ARG, incomplete_command. A bad prefix is not one: get_prefix
+// and get_addr exit 1 themselves, and nodev and "need at least a destination
+// address" return -1, which do_cmd turns into 1.
+var ErrRouteGetUsage = errors.New("route get")
+
+// routeGetInvarg is invarg, which exits -1.
+func routeGetInvarg(msg, arg string) error {
+	return fmt.Errorf("%w: %w", ErrRouteGetUsage, invargErr(msg, arg))
+}
+
+// routeGetVRFChecker is name_is_vrf (ip/iplink_vrf.c:170-222): whether name
+// is a VRF device, asked of the kernel while the walk is under way.
+type routeGetVRFChecker func(name string) (bool, error)
 
 // routeGetState is iproute_get's locals (ip/iproute.c:2043-2065): the request
 // it fills as it walks argv, and what it resolves after the walk.
@@ -41,6 +58,12 @@ const (
 	routeGetArmUID
 	routeGetArmFibmatch
 	routeGetArmAs
+	routeGetArmTos
+	routeGetArmVrf
+	routeGetArmSport
+	routeGetArmDport
+	routeGetArmIPProto
+	routeGetArmFlowlabel
 )
 
 // routeGetKeyword is one test in the chain: an exact strcmp or a matches()
@@ -55,13 +78,14 @@ type routeGetKeyword struct {
 // its order, which decides what an abbreviation means: `d` is dsfield and not
 // dport, `i` is iif and not ipproto, `f` is from and not fibmatch.
 //
-// The arms goip does not implement are refused by name rather than read as a
-// destination, which is where an unknown word goes: tos and dsfield (a
-// rt_dsfield name table), connected (a second get built from the first's
-// reply), vrf (a VRF check by name), and the four flow keys.
+// The one arm goip does not implement, connected, is refused by name rather
+// than read as a destination, which is where an unknown word goes. ip's
+// connected prints the first reply and then sends the same request again
+// (docs/netlink/upstream/iproute2-route-get.md, L1), so there is no second
+// lookup to copy.
 var routeGetKeywords = []routeGetKeyword{
-	{keyword: tosKeywordCst, arm: routeGetArmUnsupported},
-	{keyword: dsfieldKeywordCst, prefix: true, arm: routeGetArmUnsupported},
+	{keyword: tosKeywordCst, arm: routeGetArmTos},
+	{keyword: dsfieldKeywordCst, prefix: true, arm: routeGetArmTos},
 	{keyword: fromKeywordCst, prefix: true, arm: routeGetArmFrom},
 	{keyword: iifKeywordCst, prefix: true, arm: routeGetArmIif},
 	{keyword: "mark", prefix: true, arm: routeGetArmMark},
@@ -69,14 +93,14 @@ var routeGetKeywords = []routeGetKeyword{
 	{keyword: devKeywordCst, arm: routeGetArmOif},
 	{keyword: "notify", prefix: true, arm: routeGetArmNotify},
 	{keyword: "connected", prefix: true, arm: routeGetArmUnsupported},
-	{keyword: vrfKeywordCst, prefix: true, arm: routeGetArmUnsupported},
+	{keyword: vrfKeywordCst, prefix: true, arm: routeGetArmVrf},
 	{keyword: "uid", prefix: true, arm: routeGetArmUID},
 	{keyword: "fibmatch", prefix: true, arm: routeGetArmFibmatch},
 	{keyword: routeAsKeywordCst, arm: routeGetArmAs},
-	{keyword: "sport", prefix: true, arm: routeGetArmUnsupported},
-	{keyword: "dport", prefix: true, arm: routeGetArmUnsupported},
-	{keyword: "ipproto", prefix: true, arm: routeGetArmUnsupported},
-	{keyword: "flowlabel", arm: routeGetArmUnsupported},
+	{keyword: "sport", prefix: true, arm: routeGetArmSport},
+	{keyword: "dport", prefix: true, arm: routeGetArmDport},
+	{keyword: "ipproto", prefix: true, arm: routeGetArmIPProto},
+	{keyword: "flowlabel", arm: routeGetArmFlowlabel},
 }
 
 // lookupRouteGetKeyword is the chain's first match, or nil for the final else,
@@ -95,13 +119,15 @@ func lookupRouteGetKeyword(arg string) *routeGetKeyword {
 // up to the name lookups (ip/iproute.c:2067-2195). family is preferred_family.
 //
 // Warnings go to warn, as iproute_get's fprintf(stderr) does: a destination
-// prefix that is not a host route is sent as one anyway.
-func parseRouteGetArgs(family uint8, args []string, warn func(string)) (routeGetState, error) {
+// prefix that is not a host route is sent as one anyway. isVRF is asked
+// during the walk, as ip asks it, so a `vrf` before a refused word has
+// already sent its RTM_GETLINK.
+func parseRouteGetArgs(family uint8, args []string, warn func(string), isVRF routeGetVRFChecker) (routeGetState, error) {
 	st := routeGetState{g: xtcpnl.RouteGet{Family: family}}
 	for i := 0; i < len(args); i++ {
 		var err error
 		if kw := lookupRouteGetKeyword(args[i]); kw != nil {
-			i, err = st.keyword(kw, args, i)
+			i, err = st.keyword(kw, args, i, isVRF)
 		} else {
 			i, err = st.destination(args, i, warn)
 		}
@@ -115,7 +141,7 @@ func parseRouteGetArgs(family uint8, args []string, warn func(string)) (routeGet
 	return st, nil
 }
 
-func (st *routeGetState) keyword(kw *routeGetKeyword, args []string, i int) (int, error) {
+func (st *routeGetState) keyword(kw *routeGetKeyword, args []string, i int, isVRF routeGetVRFChecker) (int, error) {
 	switch kw.arm {
 	case routeGetArmUnsupported:
 		return i, fmt.Errorf("route get %q: %w", kw.keyword, ErrNotImplemented)
@@ -139,7 +165,7 @@ func (st *routeGetState) keyword(kw *routeGetKeyword, args []string, i int) (int
 	}
 	i, err := nextArg(args, i)
 	if err != nil {
-		return i, err
+		return i, fmt.Errorf("%w: %w", ErrRouteGetUsage, err)
 	}
 	v := args[i]
 	switch kw.arm {
@@ -149,22 +175,80 @@ func (st *routeGetState) keyword(kw *routeGetKeyword, args []string, i int) (int
 		st.idev, st.idevSet = v, true
 	case routeGetArmOif:
 		st.odev, st.odevSet = v, true
+	case routeGetArmVrf:
+		return i, st.vrf(v, isVRF)
 	case routeGetArmMark:
 		m, ok := getU32(v, 0)
 		if !ok {
-			return i, invargErr("invalid mark value", v)
+			return i, routeGetInvarg("invalid mark value", v)
 		}
 		st.mark = m
 	case routeGetArmUID:
 		u, ok := getU32(v, 0)
 		if !ok {
-			return i, invargErr("invalid UID\n", v)
+			return i, routeGetInvarg("invalid UID\n", v)
 		}
 		st.g.Attrs = append(st.g.Attrs, xtcpnl.RouteAttrU32(uint16(unix.RTA_UID), u))
 	default:
-		// The value-less arms returned above.
+		return i, st.flowKey(kw.arm, v)
 	}
 	return i, nil
+}
+
+// vrf is the vrf arm (ip/iproute.c:2104-2108): name_is_vrf, then the name as
+// odev, so whichever of vrf, oif and dev comes last is the one sent.
+func (st *routeGetState) vrf(v string, isVRF routeGetVRFChecker) error {
+	ok, err := isVRF(v)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return routeGetInvarg("Invalid VRF\n", v)
+	}
+	st.odev, st.odevSet = v, true
+	return nil
+}
+
+// flowKey is the arms that write the header's tos or one flow attribute, in
+// argv order (ip/iproute.c:2068-2074, 2129-2158): tos and dsfield through
+// rtnl_dsfield_a2n, the ports through get_be16 and the flow label through
+// get_be32, each in network order, and ipproto through inet_proto_a2n.
+func (st *routeGetState) flowKey(arm routeGetArm, v string) error {
+	switch arm {
+	case routeGetArmTos:
+		t, ok := rtnlDsfieldA2N(v)
+		if !ok {
+			return routeGetInvarg("TOS value is invalid\n", v)
+		}
+		st.g.Tos = t
+	case routeGetArmSport, routeGetArmDport:
+		msg, typ := "invalid sport\n", uint16(unix.RTA_SPORT)
+		if arm == routeGetArmDport {
+			msg, typ = "invalid dport\n", uint16(unix.RTA_DPORT)
+		}
+		p, ok := getU16(v, 0)
+		if !ok {
+			return routeGetInvarg(msg, v)
+		}
+		st.g.Attrs = append(st.g.Attrs, xtcpnl.RouteAttrBytes(typ, binary.BigEndian.AppendUint16(nil, p)))
+	case routeGetArmIPProto:
+		p, ok := getU8(v, 10)
+		if !ok {
+			if p, ok = protoByName(v); !ok {
+				return routeGetInvarg("Invalid \"ipproto\" value\n", v)
+			}
+		}
+		st.g.Attrs = append(st.g.Attrs, xtcpnl.RouteAttrBytes(uint16(unix.RTA_IP_PROTO), []byte{p}))
+	case routeGetArmFlowlabel:
+		l, ok := getU32(v, 0)
+		if !ok {
+			return routeGetInvarg("invalid flowlabel", v)
+		}
+		st.g.Attrs = append(st.g.Attrs, xtcpnl.RouteAttrBytes(xtcpnl.RtaFlowlabel, binary.BigEndian.AppendUint32(nil, l)))
+	default:
+		// Every other arm is handled by keyword.
+	}
+	return nil
 }
 
 // from is the `from` arm (ip/iproute.c:2076-2088): a prefix in the request's
@@ -279,13 +363,15 @@ func (st *routeGetState) finish(resolve linkResolver) error {
 // one test that can: a reply in a family other than a set preferred_family is
 // silently not printed (ip/iproute.c:188-189).
 func routeGet(c *runCtx, args []string) error {
+	svc := service.New(c.src, c.nextSeq)
 	st, err := parseRouteGetArgs(c.family, args, func(s string) {
 		fmt.Fprint(c.errOut, s)
+	}, func(name string) (bool, error) {
+		return svc.IsVRF(c.family, name)
 	})
 	if err != nil {
 		return err
 	}
-	svc := service.New(c.src, c.nextSeq)
 	resolve := newLinkNameResolverRemember(svc, func(l xtcpnl.LinkInfo) {
 		c.lltab.Fill([]xtcpnl.LinkInfo{l})
 	})

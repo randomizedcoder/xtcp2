@@ -192,7 +192,7 @@ func exitCodeOf(err error) int {
 		errors.Is(err, ErrL2tpUsage), errors.Is(err, ErrMacsecUsage), errors.Is(err, ErrXfrmUsage),
 		errors.Is(err, ErrVrfUsage), errors.Is(err, ErrVrfInvalid), errors.Is(err, ErrMaddrUsage),
 		errors.Is(err, ErrStatsUsage), errors.Is(err, ErrTunnelUsage), errors.Is(err, ErrMrouteUsage),
-		errors.Is(err, ErrRuleUsage):
+		errors.Is(err, ErrRuleUsage), errors.Is(err, ErrRouteGetUsage):
 		return ExitMinusOne
 	case errors.Is(err, ErrStatsInval), errors.Is(err, ErrRuleInval):
 		return ExitEINVAL

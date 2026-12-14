@@ -40,13 +40,15 @@ func routeGetSrc(s string) xtcpnl.RouteAttr {
 func TestParseRouteGetArgs(t *testing.T) {
 	v4 := uint8(unix.AF_INET)
 	tests := []struct {
-		description string
-		family      uint8
-		args        string
-		expected    routeGetState
-		wantWarn    string
-		wantErr     error
-		wantErrText string
+		description  string
+		family       uint8
+		args         string
+		expected     routeGetState
+		wantWarn     string
+		wantErr      error
+		wantErrText  string
+		vrfs         map[string]bool
+		wantVRFCalls []string
 	}{
 		{
 			description: "positive: a bare destination is RTA_DST with dst_len 32",
@@ -170,40 +172,187 @@ func TestParseRouteGetArgs(t *testing.T) {
 			wantErr:     ErrNotImplemented,
 		},
 		{
-			description: "corner: `d` is dsfield, not dport, so it is refused as dsfield",
-			args:        "d 0x10 192.0.2.5",
-			wantErr:     ErrNotImplemented,
-			wantErrText: `"dsfield"`,
+			description: "positive: tos is the header's rtm_tos, parsed base 16",
+			args:        "192.0.2.5 tos 10",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Tos: 0x10, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5")}}},
 		},
 		{
-			description: "corner: `tos` must be spelled out; it is refused by name",
-			args:        "tos 0x10 192.0.2.5",
-			wantErr:     ErrNotImplemented,
-			wantErrText: `"tos"`,
+			description: "positive: dsfield takes an rt_dsfield name",
+			args:        "dsfield CS1 192.0.2.5",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Tos: 0x20, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5")}}},
 		},
 		{
-			description: "corner: `connected` is refused before the destination is read",
+			description: "positive: `d` is dsfield, which the chain tests before dport",
+			args:        "d 0x08 192.0.2.5",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Tos: 0x08, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5")}}},
+		},
+		{
+			description: "positive: sport and dport are big-endian u16s, in argv order",
+			args:        "192.0.2.5 sport 1234 dport 443",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5"),
+					xtcpnl.RouteAttrBytes(uint16(unix.RTA_SPORT), []byte{0x04, 0xd2}),
+					xtcpnl.RouteAttrBytes(uint16(unix.RTA_DPORT), []byte{0x01, 0xbb})}}},
+		},
+		{
+			description: "positive: ipproto by name is one byte",
+			args:        "192.0.2.5 ipproto tcp",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5"),
+					xtcpnl.RouteAttrBytes(uint16(unix.RTA_IP_PROTO), []byte{6})}}},
+		},
+		{
+			description: "positive: ipproto by number, base 10",
+			args:        "192.0.2.5 ipproto 17",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5"),
+					xtcpnl.RouteAttrBytes(uint16(unix.RTA_IP_PROTO), []byte{17})}}},
+		},
+		{
+			description: "positive: flowlabel is RTA_FLOWLABEL, a big-endian u32",
+			family:      unix.AF_INET6,
+			args:        "2001:db8::5 flowlabel 0x12345",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: unix.AF_INET6, DstLen: 128, Attrs: []xtcpnl.RouteAttr{routeGetDst("2001:db8::5"),
+					xtcpnl.RouteAttrBytes(xtcpnl.RtaFlowlabel, []byte{0x00, 0x01, 0x23, 0x45})}}},
+		},
+		{
+			description:  "positive: vrf checks the name and makes it the oif",
+			args:         "vrf red 192.0.2.5",
+			vrfs:         map[string]bool{"red": true},
+			wantVRFCalls: []string{"red"},
+			expected: routeGetState{odev: "red", odevSet: true, addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5")}}},
+		},
+		{
+			description: "negative: a tos over 0xff is invarg, exit 255",
+			args:        "tos 0x100 192.0.2.5",
+			wantErr:     ErrRouteGetUsage,
+			wantErrText: "TOS value is invalid\n",
+		},
+		{
+			description: "negative: a dport over a u16 is invarg",
+			args:        "192.0.2.5 dport 65536",
+			wantErr:     ErrRouteGetUsage,
+			wantErrText: "invalid dport\n",
+		},
+		{
+			description: "negative: an sport that is not a number is invarg",
+			args:        "192.0.2.5 sport x",
+			wantErr:     ErrRouteGetUsage,
+			wantErrText: "invalid sport\n",
+		},
+		{
+			description: "negative: an unknown ipproto name is invarg",
+			args:        "192.0.2.5 ipproto nosuch",
+			wantErr:     ErrRouteGetUsage,
+			wantErrText: "Invalid \"ipproto\" value\n",
+		},
+		{
+			description: "negative: a flowlabel over a u32 is invarg, with no newline",
+			family:      unix.AF_INET6,
+			args:        "2001:db8::5 flowlabel 0x100000000",
+			wantErr:     ErrRouteGetUsage,
+			wantErrText: "is wrong: invalid flowlabel",
+		},
+		{
+			description:  "negative: a vrf name that is not a VRF is invarg",
+			args:         "vrf d0 192.0.2.5",
+			vrfs:         map[string]bool{},
+			wantVRFCalls: []string{"d0"},
+			wantErr:      ErrRouteGetUsage,
+			wantErrText:  "Invalid VRF\n",
+		},
+		{
+			description: "negative: a mark over a u32 is invarg, exit 255, not 1",
+			args:        "192.0.2.5 mark 4294967296",
+			wantErr:     ErrRouteGetUsage,
+			wantErrText: "invalid mark value",
+		},
+		{
+			description: "negative: a keyword with no value is incomplete_command, exit 255",
+			args:        "192.0.2.5 dport",
+			wantErr:     ErrRouteGetUsage,
+			wantErrText: "Command line is not complete",
+		},
+		{
+			description: "boundary: dport 0 and sport 65535",
+			args:        "192.0.2.5 dport 0 sport 65535",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5"),
+					xtcpnl.RouteAttrBytes(uint16(unix.RTA_DPORT), []byte{0, 0}),
+					xtcpnl.RouteAttrBytes(uint16(unix.RTA_SPORT), []byte{0xff, 0xff})}}},
+		},
+		{
+			description: "boundary: tos 0xff is the largest",
+			args:        "tos 0xff 192.0.2.5",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Tos: 0xff, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5")}}},
+		},
+		{
+			description: "boundary: flowlabel 0xffffffff is sent as it is; only the kernel checks 20 bits",
+			family:      unix.AF_INET6,
+			args:        "2001:db8::5 flowlabel 0xffffffff",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: unix.AF_INET6, DstLen: 128, Attrs: []xtcpnl.RouteAttr{routeGetDst("2001:db8::5"),
+					xtcpnl.RouteAttrBytes(xtcpnl.RtaFlowlabel, []byte{0xff, 0xff, 0xff, 0xff})}}},
+		},
+		{
+			description: "corner: flowlabel is strcmp, so `fl` is read as a destination",
+			args:        "fl 5",
+			wantErr:     ErrInvalidArgument,
+		},
+		{
+			description:  "corner: whichever of vrf and oif comes last is the oif",
+			args:         "vrf red oif d0 192.0.2.5",
+			vrfs:         map[string]bool{"red": true},
+			wantVRFCalls: []string{"red"},
+			expected: routeGetState{odev: "d0", odevSet: true, addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5")}}},
+		},
+		{
+			description:  "corner: the vrf check is asked before the missing destination is found",
+			args:         "vrf red",
+			vrfs:         map[string]bool{"red": true},
+			wantVRFCalls: []string{"red"},
+			wantErr:      ErrInvalidArgument,
+			wantErrText:  "need at least a destination address",
+		},
+		{
+			description: "corner: tos accepts a sign, as strtoul does (L9)",
+			args:        "tos -FFFFFFFFFFFFFFFF 192.0.2.5",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Tos: 1, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5")}}},
+		},
+		{
+			description: "corner: `ip` is ipproto",
+			args:        "ip tcp 192.0.2.5",
+			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, Attrs: []xtcpnl.RouteAttr{
+					xtcpnl.RouteAttrBytes(uint16(unix.RTA_IP_PROTO), []byte{6}), routeGetDst("192.0.2.5")}}},
+		},
+		{
+			description: "corner: `connected` is still refused, before the destination is read",
 			args:        "192.0.2.5 connected",
 			wantErr:     ErrNotImplemented,
 			wantErrText: `"connected"`,
-		},
-		{
-			description: "corner: `ip` is ipproto, which is refused",
-			args:        "ip tcp 192.0.2.5",
-			wantErr:     ErrNotImplemented,
-			wantErrText: `"ipproto"`,
-		},
-		{
-			description: "corner: `vrf`, `as`, `sport` and `flowlabel` are refused by name",
-			args:        "vrf red 192.0.2.5",
-			wantErr:     ErrNotImplemented,
-			wantErrText: `"vrf"`,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			var warn strings.Builder
-			got, err := parseRouteGetArgs(tc.family, strings.Fields(tc.args), func(s string) { warn.WriteString(s) })
+			var calls []string
+			got, err := parseRouteGetArgs(tc.family, strings.Fields(tc.args), func(s string) { warn.WriteString(s) },
+				func(name string) (bool, error) {
+					calls = append(calls, name)
+					return tc.vrfs[name], nil
+				})
+			if !reflect.DeepEqual(calls, tc.wantVRFCalls) {
+				t.Errorf("vrf checks = %q, want %q", calls, tc.wantVRFCalls)
+			}
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tc.wantErr)
 			}

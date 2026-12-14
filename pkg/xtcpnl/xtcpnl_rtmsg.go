@@ -43,6 +43,11 @@ const (
 	// the id of the nexthop object a route points at instead of carrying its
 	// own RTA_GATEWAY / RTA_OIF. golang.org/x/sys/unix does not export it.
 	RtaNhID uint16 = 30
+
+	// RtaFlowlabel is RTA_FLOWLABEL from include/uapi/linux/rtnetlink.h
+	// (Linux 6.14+, ba4138032ae3): a route get's IPv6 flow label, a __be32.
+	// golang.org/x/sys/unix does not export it.
+	RtaFlowlabel uint16 = 31
 )
 
 var (
