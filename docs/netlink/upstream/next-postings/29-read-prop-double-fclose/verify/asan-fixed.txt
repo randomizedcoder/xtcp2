@@ -1,0 +1,4 @@
+value "notanumber" in file /sys/class/net/d0/speed is not a number
+Failed to parse /sys/class/net/d0/speed
+tbf: illegal value for "rate": "10%"
+exit: 1

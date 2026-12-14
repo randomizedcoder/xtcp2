@@ -1,0 +1,22 @@
+0001-lib-fix-a-double-fclose-in-read_prop.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>
+Subject: [PATCH iproute2] lib: fix a double fclose() in read_prop()
+Date: Mon, 14 Dec 2026 09:24:47 -0800
+Message-ID: <20261214172447.1506375-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

@@ -119,7 +119,9 @@ out:
   `fclose` on a closed `FILE *` is undefined behaviour. glibc usually tolerates it, but a stream freed by the first
   call can be reused by another `fopen` in between, or abort under `MALLOC_CHECK_`/ASan. The `fgets`-failed path
   jumps to `out:` before :83, so it is correct. **Fix:** move the `fclose` at :83 below the checks, or drop the
-  `fclose` from `out:` and close before each `goto`.
+  `fclose` from `out:` and close before each `goto`. **Drafted** as
+  [posting 29](next-postings/29-read-prop-double-fclose/) (the first shape the borrIR scan triaged to a patch;
+  see [borrir-scope.md](../borrir-scope.md)): the move-below-the-checks variant, verified with ASan both ways.
 - **T14 (not silent):** the plan's lead said a failed read drops the device silently. It does drop the device, but
   only after printing one of `fopen %s: %s`, `property "%s" in file %s is currently unknown`, `value "%s" in file %s
   is not a number` or the strtol line, and then `Failed to parse %s`. That is the intended behaviour; the lead is

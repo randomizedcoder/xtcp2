@@ -1,0 +1,13 @@
+WARNING: Unknown commit id '927e3cfb52b58', maybe rebased or not pulled?
+#18: 
+Fixes: 927e3cfb52b58 ("tc: B.W limits can now be specified in %.")
+
+total: 0 errors, 1 warnings, 15 lines checked
+
+NOTE: For some of the reported defects, checkpatch may be able to
+      mechanically convert to the typical style using --fix or --fix-inplace.
+
+0001-lib-fix-a-double-fclose-in-read_prop.patch has style problems, please review.
+
+NOTE: If any of the errors are false positives, please report
+      them to the maintainer, see CHECKPATCH in MAINTAINERS.
