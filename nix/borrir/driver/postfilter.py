@@ -68,16 +68,15 @@ def classify(d, ir, rules):
     if code == "E0004":
         return _e0004(d.get("message", ""), fn, span, sec_all)
     if code in ("E0003", "E0006"):
-        if code == "E0003":
-            try:
-                found = _e0003_primary(FnIr(ir if isinstance(ir, list)
-                                            else ir.split("\n"), fn),
-                                       d.get("message", ""))
-            except (KeyError, IndexError, RecursionError):
-                found = None
+        try:
+            fir = FnIr(ir if isinstance(ir, list) else ir.split("\n"), fn)
+        except (KeyError, IndexError, RecursionError):
+            fir = None
+        if code == "E0003" and fir:
+            found = _e0003_primary(fir, d.get("message", ""))
             if found:
                 return found
-        return _aggregate(span, sec_all)
+        return _aggregate(span, sec_all, fir)
     if code == "E0007":
         return _e0007(d, ir, rules)
     if code == "W0001":
@@ -120,10 +119,14 @@ def _e0003_primary(fn, msg):
     &dl->flash.overwrite), the kernel's call_rcu(&obj->rcu, ...)),
     which borrIR reports as mutable aliasing but is deliberate C:
     the callee writes through the field selector while reading the
-    parent."""
+    parent. Also the same register passed twice (the intrusive-list
+    head-as-node cast: __skb_queue_after(list, (struct sk_buff *)list,
+    newsk)): the callee is written for that view."""
     m = re.search(r"`(%[\w.]+)` and `(%[\w.]+)` both alias", msg)
     if not m:
         return None
+    if m.group(1) == m.group(2):
+        return "same pointer passed twice (the intrusive-list head-as-node / API-view idiom)"
     a, b = _base(fn, m.group(1)), _base(fn, m.group(2))
     if not a or not b or a[0] != b[0]:
         return None
@@ -136,18 +139,26 @@ def _e0003_primary(fn, msg):
 def _e0004(msg, fn, span, sec_all):
     m = re.search(r"immutable borrow `(\S+)`", msg)
     operand = m.group(1) if m else ""
-    # const string literals and __func__ globals into read-only sinks,
-    # and the phis/selects of them (snprintf format pieces).
-    if operand.startswith(("@.str", "@__func__")) or "@.str" in sec_all \
-            or "@__func__" in sec_all:
-        return "const string literal or __func__ into a read-only sink"
+    # const globals and the phis of them (string literals, __func__,
+    # policy tables, well-known constant arrays) into a callee whose
+    # unannotated parameter borrIR models as mutable: the callee's own
+    # signature is the missing knowledge, not a caller bug. borrIR's own
+    # "is a immutable global" secondary is the proof -- a mutable
+    # global handed to a borrows-annotated callee that mutates stays.
+    if "is a immutable global" in sec_all:
+        return "const global into an unannotated (mutable-modeled) parameter"
+    # the function's own readonly parameter forwarded on to another
+    # unannotated callee
+    if "shared borrow" in sec_all \
+            and re.search(r"readonly [^)]*" + re.escape(operand), sec_all):
+        return "readonly parameter forwarded to an unannotated callee"
     if "byval(" in span and operand.startswith("%") \
             and re.search(_tok(operand), span):
         return "byval struct copy (value, not reference, semantics)"
     return None
 
 
-def _aggregate(span, sec_all):
+def _aggregate(span, sec_all, fn=None):
     """E0003/E0006: the conflicting borrow is a getelementptr into an
     aggregate: parent + embedded-field access, array cursors, template
     self-copies -- the C nested-aggregate idiom."""
@@ -155,7 +166,23 @@ def _aggregate(span, sec_all):
     if callee:
         if callee.group(2) == "memmove":
             return "memmove: overlap defined by the standard (compaction)"
-        return None  # memcpy overlap is the one shape worth reading by hand
+        if callee.group(2) == "memset":
+            # zeroing the aggregate's own storage through a cursor
+            # (memset(&buf[0], 0, sizeof(buf))): borrIR proved the alias,
+            # so the write is the array itself, not an overlap hazard
+            return "memset of the borrowed aggregate's own storage (self-clear)"
+        # memcpy: the destination cursoring into the borrowed buffer
+        # with a foreign source is the append idiom (addattr_l's tail
+        # copy); source and destination both from the same buffer is a
+        # real overlap, worth reading by hand
+        if fn:
+            args = re.findall(r"ptr (?:align \d+ )?(%[\w.]+)", span)
+            if len(args) >= 2:
+                db, sb = _base(fn, args[0]), _base(fn, args[1])
+                if db and sb and db[0] != sb[0]:
+                    return ("memcpy append into the borrowed buffer "
+                            "(destination cursor, foreign source)")
+        return None
     if "getelementptr" in sec_all:
         return "aggregate-field borrow (parent + embedded / cursor / self-copy)"
     return None
