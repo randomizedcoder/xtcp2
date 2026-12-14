@@ -17,8 +17,8 @@ func TestSections(t *testing.T) {
 	want := []string{
 		"addr", "addrlabel", "fou", "ila", "ioam", "l2tp", "link", "macsec", "maddress", "monitor",
 		"mptcp", "mroute", "mrule", "neigh", "netconf", "netns", "nexthop",
-		"ntable", "route", "rule", "sr", "stats", "tcp_metrics", "token", "vrf",
-		"xfrm",
+		"ntable", "route", "rule", "sr", "stats", "tcp_metrics", "token", "tunnel", "tuntap",
+		"vrf", "xfrm",
 	}
 	if got := Sections(); !slices.Equal(got, want) {
 		t.Errorf("Sections() = %v\nwant %v", got, want)
@@ -45,6 +45,7 @@ func TestCommandSection(t *testing.T) {
 		{"corner: only options", []string{"-d", "-j"}, ""},
 		{"corner: an abbreviated object is its own section", []string{"l", "s"}, "l"},
 		{"corner: a later option-like word does not matter", []string{"route", "-6"}, "route"},
+		{"corner: an alias object is its own section (why the W8 rows respell tunl)", []string{"tunl", "show"}, "tunl"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {

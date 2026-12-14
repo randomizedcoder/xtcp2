@@ -550,7 +550,13 @@ proc capture_monfile_triple {slug impl setup args knob golden} {
 # xtcp2-nlcap hmac (its hmac pre step), or `modules NAME...`, loaded through
 # xtcp2-nlcap modules. A module is kernel-wide and stays loaded, so a row
 # whose Setup loads one comes after every row it would change: the MPLS
-# route rows' mpls_router, last among the route rows.
+# route rows' mpls_router, last among the route rows. `tunhold DEV FLAGS
+# ?xns?` starts a process holding the tun/tap device DEV open (TUNSETIFF
+# with FLAGS, the device's own) through xtcp2-nlcap tunhold, until the
+# namespace's next ns-add or ns-del, so `ip -d tuntap show` lists it under
+# "Attached to processes:"; with xns the holder makes its own tap DEV in a
+# namespace of its own (the corpus's tunXnsFix). `tunhold-stop` ends every
+# namespace's holders, since the /proc walk sees them all (tunHolderKill).
 ###############################################################################
 
 proc setup_step {ns step} {
@@ -606,6 +612,22 @@ proc setup_step {ns step} {
             return 1
         }
         lassign [vmlib::run_out "xtcp2-nlcap modules $SUBDIR [join [lrange $step 1 end] { }]"] rc out
+        return $rc
+    }
+    if {[lindex $step 0] eq "tunhold"} {
+        if {[llength $step] ni {3 4} || ([llength $step] == 4 && [lindex $step 3] ne "xns")} {
+            vmlib::log "setup: a tunhold step is {tunhold DEV FLAGS ?xns?}: $step"
+            return 1
+        }
+        lassign [vmlib::run_out "xtcp2-nlcap tunhold $ns $SUBDIR [join [lrange $step 1 end] { }]"] rc out
+        return $rc
+    }
+    if {[lindex $step 0] eq "tunhold-stop"} {
+        if {[llength $step] != 1} {
+            vmlib::log "setup: a tunhold-stop step is {tunhold-stop}: $step"
+            return 1
+        }
+        lassign [vmlib::run_out "xtcp2-nlcap tunhold-stop"] rc out
         return $rc
     }
     if {[lindex $step 0] eq "smcroute"} {
