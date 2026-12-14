@@ -12,6 +12,14 @@
 # mint-minute replay still works; the plan's replay analysis stands with
 # the corrected window.
 #
+# FIXED 2026-12-14 (#338): newWithClock now reads presence — an unset
+# signedTokenSkewMinutes (every listener hmacKeyFile= credential on the
+# victim) falls back to DefaultSignedTokenSkewMinutes, so the window is
+# the documented ±1; an operator typing 0 explicitly keeps exact-minute
+# (unit-pinned in TestSkewDefaultHonored). Leg 5 flips with it: a
+# previous-minute token is now ACCEPTED, which is the fix's pin — a
+# regression to the dead default flips that cell back to 401.
+#
 # Flow (minute-boundary deterministic — every step is guarded to land at a
 # known offset within the UTC minute):
 #   1. fresh-minute guard, mint (SignedToken: HMAC-SHA256(key, utc-minute))
@@ -19,8 +27,8 @@
 #   3. on-path capture of the bearer from a docker0 pcap
 #   4. replay immediately (same minute) -> 200 — CONFIRMED (documented)
 #   5. wait to mint-minute+2, replay -> 401 (outside the window)
-#   6. a previous-minute token -> 401 (the skew-0 pin: a future regression
-#      to the ±1-minute default flips this cell)
+#   6. a previous-minute token -> 200 (the ±1 pin: a future regression
+#      to the dead default flips this cell to 401)
 #   7. a fresh mint still works (the credential was not revoked by replays)
 set -euo pipefail
 
@@ -61,9 +69,11 @@ mint() { # mint <delta-minutes>
 
 # fresh-minute guard: land the mint in seconds 05..18 of a UTC minute — the
 # mint -> scrape -> tcpdump(8s) -> replay sequence needs ~35 s of runway
-# INSIDE the mint's minute (a replay that crosses the boundary is CORRECTLY
-# 401 under skew 0, so a late mint races the assert; that failed a matrix run
-# once — 2026-11-25, mint at :44, replay at :11 of the next minute).
+# INSIDE the mint's minute so the captured token's minute is the mint's
+# (under the #338 fix the window is ±1, so a crossing replay would still
+# be 200 — the guard is now about evidence determinism, not assert
+# survival; it failed a matrix run once under skew 0, mint at :44, replay
+# at :11 of the next minute, 2026-11-25).
 sec=$(( $(date -u +%s) % 60 ))
 if [ "$sec" -lt 5 ] || [ "$sec" -gt 18 ]; then
   wait=$(( 65 - sec ))
@@ -74,8 +84,11 @@ vm_exec_root victim 'apt-get install -y -qq tcpdump >/dev/null 2>&1 || true'
 
  # --- 1-3. mint, capture, replay (retried once if the minute crossed) ---------
  # The capture races the minute: a slow provision can still push the replay
- # past the boundary, so the sequence re-mints (a fresh minute) and redoes the
- # capture once instead of failing the assert on correct skew-0 behavior.
+ # past the mint's minute. Under the #338 fix the window is ±1 so such a
+ # replay is still 200, but the sequence re-mints (a fresh minute) and
+ # redoes the capture anyway — the evidence stays deterministic: the
+ # captured token's minute is the mint's, and leg 4's mint-minute+2 target
+ # arithmetic assumes it.
 CAPTURED=""
 code=000
 r1=000
@@ -136,14 +149,14 @@ else
   not_ok "replay outside the window got HTTP $r2 (want 401)"
 fi
 
-# --- 5. the skew-0 pin: a previous-minute token is not accepted -------------
+# --- 5. the ±1 pin (#338): a previous-minute token IS accepted -------------
 PREV="$(mint -1)" || xtcp2_die 'could not mint the previous-minute token'
 r3="$(vm_exec victim "sudo docker exec rt-attacker curl -s -m 5 -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $PREV' $PROM")"
 echo "rt-2-2: previous-minute token -> HTTP $r3"
-if [ "$r3" = 401 ]; then
-  ok "previous-minute token rejected (effective skew is 0; the ±1-minute plan premise is amended)"
+if [ "$r3" = 200 ]; then
+  ok "previous-minute token accepted (the ±1-minute default is honored — #338)"
 else
-  not_ok "previous-minute token accepted (HTTP $r3 — skew is NOT 0; amend this scenario)"
+  not_ok "previous-minute token rejected (HTTP $r3 — the dead default is back; amend this scenario)"
 fi
 
 # --- 6. a fresh mint still works (no credential lockout from replays) -------
@@ -159,6 +172,7 @@ victim_still_reporting_tap
 vm_exec_root victim 'base64 /tmp/rt2-2.pcap' 2>/dev/null | grep -v '^\[fog\]' >"$RT_EVIDENCE/rt2-2.pcap.b64" \
   && vm_exec_root victim 'rm -f /tmp/rt2-2.pcap'
 
-# CONFIRMED: the in-minute replay worked (documented); the out-of-window and
-# previous-minute pins catch a skew regression.
+# CONFIRMED: the in-minute replay worked (documented); the out-of-window
+# (mint-minute+2 -> 401) and previous-minute (-> 200) pins together pin
+# the ±1 default on the VM.
 finish rt-2-2 CONFIRMED
