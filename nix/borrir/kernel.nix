@@ -144,7 +144,6 @@ let
             -d SYSTEM_REVOCATION_KEYS -d RANDSTRUCT -d X86_NATIVE_CPU
 
           make -s LLVM=1 olddefconfig
-          grep -E "MODULE_SIG|IMA_APPRAISE_MODSIG" .config || true
 
           # CC is the RAW clang (llvm.clang is the wrapped one): the
           # wrapper injects -nostdlibinc on every invocation, and Kbuild's
