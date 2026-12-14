@@ -473,18 +473,13 @@ func destAddr(family uint32, b []byte) (netip.Addr, bool) {
 
 // refreshNsids rebuilds the opt-in netns-inode -> nsid snapshot for the current
 // namespace set and publishes it atomically for the stamping path. Each nsid is
-// queried via RTM_GETNSID against a freshly-opened handle (the bind-mount path
-// when available, else /proc/<pid>/ns/net). Best-effort throughout: an
+// queried via RTM_GETNSID against a freshly-opened handle (openNsFD). Best-effort throughout: an
 // unopenable handle or an unassigned id is simply omitted (stamps 0). Called
 // only from the single-owner reconcile path (discoverNamespaces).
 func (x *XTCP) refreshNsids(nss map[uint64]nsIdentity) {
 	m := make(map[uint64]int32, len(nss))
 	for inode, id := range nss {
-		handle := id.path
-		if handle == "" {
-			handle = procNsPath(id.pid)
-		}
-		fd, err := unix.Open(handle, unix.O_RDONLY|unix.O_CLOEXEC, 0)
+		fd, err := x.openNsFD(id)
 		if err != nil {
 			continue
 		}

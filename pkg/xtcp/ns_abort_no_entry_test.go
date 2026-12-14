@@ -113,7 +113,7 @@ func TestNetNamespaceInstance_abortsWhenEntryNeverOpens(t *testing.T) {
 	}, func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		x.netNamespaceInstance(ctx, cancel, inode, 0, &name, "/run/netns/"+name)
+		x.netNamespaceInstance(ctx, cancel, inode, 0, &name, "/run/netns/"+name, 0)
 	})
 
 	if got := abortCount(x); got != 1 {
@@ -156,7 +156,7 @@ func TestNetNamespaceInstance_abortsAfterSetnsExhaustion(t *testing.T) {
 	}, func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		x.netNamespaceInstance(ctx, cancel, inode, 0, &name, "/run/netns/"+name)
+		x.netNamespaceInstance(ctx, cancel, inode, 0, &name, "/run/netns/"+name, 0)
 	})
 
 	if got := abortCount(x); got != 1 {
@@ -260,7 +260,7 @@ func TestNetNamespaceInstance_healthyEntryStillStores(t *testing.T) {
 		// exercising the healthy path. Park here until the store happened
 		// (well past the last seam read: open, then setns).
 		go func() {
-			x.netNamespaceInstance(ctx, cancel, inode, 1, &name, "/run/netns/"+name)
+			x.netNamespaceInstance(ctx, cancel, inode, 1, &name, "/run/netns/"+name, 0)
 			close(exited)
 		}()
 		if !waitForCounter(5*time.Second, func() bool { return storesStarted(x) >= 1 }) {

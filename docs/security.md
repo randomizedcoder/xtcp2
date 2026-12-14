@@ -169,6 +169,8 @@ monitor on):
 | `CAP_SYS_RESOURCE` | yes, `WARN` line | works | works | works | up | healthy |
 | all five | no — exit 1 naming both fatal caps, after all three `WARN` lines | — | — | — | — | — |
 
+The table was measured with the `/proc` scan. With `listns(2)` discovery (Linux ≥ 6.19, [network namespaces](network-namespaces.md#discovery-method)) dropping `CAP_SYS_PTRACE` no longer hides any namespace; it leaves new namespaces without an owner or a container name.
+
 Notes. `CAP_NET_ADMIN` and `CAP_SYS_ADMIN` are hard-required: the daemon
 refuses to start without them (exit 1, an actionable multi-line message
 including the systemd `AmbientCapabilities` snippet). `CAP_SYS_PTRACE` is

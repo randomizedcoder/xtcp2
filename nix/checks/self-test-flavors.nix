@@ -26,6 +26,20 @@ let
       flags.runFileOutputCheck = true;
     }
     {
+      description = "positive: minimal on a kernel with listns (lifecycle-kernel-7_3)";
+      flags = {
+        runFileOutputCheck = true;
+        expectedNsDiscovery = "listns";
+      };
+    }
+    {
+      description = "positive: minimal on a kernel without listns (lifecycle-kernel-6_18)";
+      flags = {
+        runFileOutputCheck = true;
+        expectedNsDiscovery = "proc";
+      };
+    }
+    {
       description = "positive: uds-security";
       flags.runUdsSecurityCheck = true;
     }

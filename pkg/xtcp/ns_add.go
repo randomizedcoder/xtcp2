@@ -6,8 +6,8 @@ import (
 )
 
 // nsAdd reserves the namespace's slot (keyed by inode) and starts its
-// netNamespaceInstance goroutine, which enters the namespace via
-// /proc/<pid>/ns/net and opens its netlink socket.
+// netNamespaceInstance goroutine, which enters the namespace (by listns id,
+// bind-mount path or /proc/<pid>/ns/net) and opens its netlink socket.
 //
 // The per-ns context + cancel are created HERE and stored in nsMap *before* the
 // goroutine is launched, so nsDelete can always reach cancel() even if the
@@ -35,6 +35,7 @@ func (x *XTCP) nsAdd(ctx context.Context, id nsIdentity) {
 		cancel:   nsCancel,
 		socketFD: -1, // not opened yet; netNamespaceInstance fills it in
 		owner:    id.owner,
+		nsID:     id.nsID,
 	}); loaded {
 		// Already tracked — release the context we just made and bail.
 		nsCancel()
@@ -45,5 +46,5 @@ func (x *XTCP) nsAdd(ctx context.Context, id nsIdentity) {
 		return
 	}
 
-	go x.netNamespaceInstance(nsCtx, nsCancel, id.inode, id.pid, &name, id.path)
+	go x.netNamespaceInstance(nsCtx, nsCancel, id.inode, id.pid, &name, id.path, id.nsID)
 }

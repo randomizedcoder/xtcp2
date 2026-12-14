@@ -98,6 +98,7 @@ modulus	1	modulus. Report every X inetd messages to output
 netlinkers	2	decoders per socket that parse netlink dump packets (one receiver reads each socket). increase this if you have many flows
 nlmsgSeq	666	nlmsgSeq sequence number (start), which should be uint32
 nltimeout	1000	Netlink socket timeout in milliseconds.  Zero(0) for no timeout
+nsDiscovery	auto	how network namespaces are found: auto (listns(2) where it can be trusted: Linux >= 6.19, initial user namespace, no locality or events listener; else the /proc scan), listns (the same, with a startup warning when the /proc scan is used instead) or proc (always the /proc scan). Falls back to NS_DISCOVERY env.
 packetSize	0	netlinker packetSize.  buffer size = packetSize * packetSizeMply. Use zero (0) for syscall.Getpagesize()
 packetSizeMply	8	netlinker packetSize multiplier.  buffer size = packetSize * packetSizeMply
 pollJitterPct	20	Poll-schedule jitter as a percent (0-100) of -frequency, applied to the startup delay and each tick to avoid a synchronized fleet. 0 disables (immediate first poll, fixed interval).

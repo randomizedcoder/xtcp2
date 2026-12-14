@@ -2,6 +2,13 @@
 
 **xtcp2 monitors TCP sockets inside every network namespace on a host, which means it must keep an open, bound netlink socket in each live namespace and tear it down when the namespace goes away. Today that "which namespaces are live" set is maintained by a *push* model — an inotify watcher mutates a long-lived in-memory mirror as filesystem events arrive — backed by a fixed 5-minute reconcile loop that re-scans the filesystem to repair anything the watcher missed. That reconcile fires on a fixed cadence regardless of how often the daemon actually polls: with a 24 h poll frequency it runs 288 times a day to protect an invariant that only matters once a day. This document describes the risks (wasted CPU at fleet scale, a real drift window on inotify overflow, and an async socket-readiness gap), redesigns reconciliation to be *pull-based and proportional to the poll frequency* so correctness is guaranteed at the only moment it matters, and — at the user's request — steps back to evaluate whether inotify is even the right primitive, sketching alternative discovery designs that could eliminate drift structurally.**
 
+## Status
+
+Two decisions, in order:
+
+1. **Method B** (below): the `/proc/<pid>/ns/net` scan replaced the directory/inotify model.
+2. **Method C** ([listns(2)](#method-c-listns2-linux--619)): on Linux ≥ 6.19 the kernel lists the namespaces and the `/proc` scan runs only when a new one appears. Method B is unchanged and is the fallback everywhere else.
+
 ## Decision (post-benchmark, confirmed)
 
 The "step back" question below was resolved in favor of the strongest-correctness
@@ -19,8 +26,10 @@ see [integration-testing.md](integration-testing.md#discovery-bench--namespace-d
   A ~60× per-scan gap — but discovery now runs **once per poll** (pull-at-poll),
   so even the worst cell is ~0.017% of a core at 1-minute polling, negligible at
   hour scale.
-- The `stat` variant beats `readlink` (no ptrace-gated skips when privileged, no
-  string parse). A **reused, zero-allocation scanner** (`tools/discovery-bench/
+- In the benchmark the `stat` variant beats `readlink` (no ptrace-gated skips
+  when privileged, no string parse). Production (`pkg/nsdiscover/scanner.go`)
+  uses a raw `readlinkat` on a persistent `/proc` fd instead, which needs no
+  per-pid path and no allocation. A **reused, zero-allocation scanner** (`tools/discovery-bench/
   nsscanner.go`: persistent `/proc` fd + `getdents` + raw `readlinkat` + reused
   map/buffers) is **0 allocs/op flat, independent of process count**, and the
   fastest variant — the right shape for a long-running daemon.
@@ -37,20 +46,142 @@ approved PR breakdown):
 - **Enter by fd**: namespaces are entered via `/proc/<pid>/ns/net` + `setns`,
   which *removes* the `checkMountInfo` mountinfo-readiness gate (an ns fd is
   already valid).
-- **Process-visibility semantic**: Method B only sees namespaces with a **live
-  process**. An empty `ip netns add` (no process) is invisible — correct (nothing
-  to poll), but it changes the mental model and the microVM self-test (which must
-  run a process inside the test ns).
+- **Process-visibility semantic**: the `/proc` scan only sees namespaces with a
+  **live process**. A second pass over `/run/netns` and `/run/docker/netns`
+  (added later, `nsResolver.EachBindMount`) also finds bind-mounted namespaces
+  with no visible process, which is what makes discovery work without
+  `pid_mode:host`. A namespace held only by an open fd is invisible to both;
+  Method C lists it.
 - **Which features survive**: Feature 1 (pre-poll reconcile) becomes the core
   integration point; Feature 2 (proportional/optional background reconcile)
   survives as an optional socket pre-warm re-scan; **Feature 3 (inotify overflow
   self-heal) is moot** — there is no inotify.
 
-Everything below is the analysis that led here; it is retained as the rationale.
+Everything from "Background" down is the analysis that led to Method B; it is retained as the rationale.
+
+## Method C: listns(2) (Linux ≥ 6.19)
+
+### Why
+
+The `/proc` scan is O(processes): about 0.4 ms at 100 pids, 10 ms at 3000, and by extrapolation 0.3 s at 100k, before every poll, bounded by `-reconcileTimeout` (1 s). `listns(2)` returns the ids of the active network namespaces, O(namespaces): 12 µs for 201 namespaces on Linux 7.3.5. An id opens with `open_by_handle_at(FD_NSFS_ROOT)`, with no pid and no bind mount.
+
+`discovery-bench` grid, Linux 7.3.1 microVM, median per listing (both methods found the same namespaces in every cell):
+
+| namespaces | pids | `/proc` scan (`proc-reuse`) | `listns` (steady state) | `listns-cold` (every id opened) |
+|---|---|---|---|---|
+| 1 | 100 | 267 µs | 0.4 µs | 6 µs |
+| 1 | 3000 | 5737 µs | 0.4 µs | 5 µs |
+| 10 | 3000 | 5604 µs | 1.3 µs | 22 µs |
+| 100 | 100 | 276 µs | 9.9 µs | 204 µs |
+| 100 | 3000 | 7264 µs | 12.4 µs | 214 µs |
+
+The scan grows with processes and `listns` does not; `listns` grows with namespaces, about 0.1 µs each cached and 2 µs each when opened.
+
+### What the kernel does (measured, Linux 7.3.5, root, initial user namespace)
+
+A throwaway PID 1 in a QEMU guest created namespaces and held them in different ways.
+
+| Question | Result |
+|---|---|
+| Does root see every network namespace? | Yes. |
+| What does an unprivileged caller, or one in another user namespace, see? | Only the namespaces it is in. No error. |
+| Which handle opens a namespace? | `{ns_id, ns_type=0, ns_inum=0}` or the full triple. `{ns_id, ns_type, 0}` and a wrong inode are `ESTALE`. Handle type `0xf1`, 16 bytes. |
+| Is a namespace listed when its only holder is a thread inside it? | **Yes.** |
+| … an open namespace fd? | **Yes**, and it opens by handle. |
+| … a bind mount? | Yes, and it opens by handle. |
+| … a netlink socket created in it? | **No.** It is not listed and `ESTALE` by handle. The socket still works. |
+| … an open `/proc/net/sockstat` from inside it? | No. The fd still reads. |
+| How soon does a namespace leave the list? | At once: it was gone from the first listing after its last holder went. |
+| Are inode numbers reused? | Immediately: namespaces created one after another got the same inode number. Ids only grow. |
+
+### Consequences for the design
+
+- **xtcp2's own thread would hide deletes.** `netNamespaceInstance` used to park its OS thread inside the namespace for the namespace's lifetime. Under listns that thread keeps a dead namespace listed forever. So under listns the thread leaves as soon as the diag socket and the sockstat fds are open (neither keeps the namespace listed) and the goroutine waits off-thread.
+- **Listeners need the thread.** The locality listener and the events export run inside the namespace on that thread. With either on, listns is not used: discovery is Method B. Making those leave after opening their sockets is future work.
+- **Complete only for init-userns root.** Anywhere else listns returns a partial list without an error, so the probe refuses unless `CAP_SYS_ADMIN` is effective, the user namespace is the initial one, and a listing contains xtcp2's own namespace.
+- **xtcp2 stays keyed by inode** (records, metrics and enrichment all use it), so each listed id is opened once to `fstat` its inode, then cached.
+- **Inode reuse is now detectable.** A tracked inode listed under a different id is a new namespace: the old one is deleted and the new one added in the same reconcile. Method B cannot tell and keeps polling the dead namespace's socket.
+
+### Algorithm (`discoverByListns`, `pkg/xtcp/ns_discover_listns.go`)
+
+Per reconcile:
+
+1. `listns(NET_NS)`, paginated. Inodes come from the cache; only new ids are opened.
+2. If the listing lacks xtcp2's own namespace it is not the whole set: this reconcile uses Method B (`listnsFallback`). The probe makes the same check once at startup; this repeats it for every listing. A listing cut short by the deadline is excused, since it deletes nothing.
+3. Delete tracked inodes whose id changed (reuse).
+4. If every listed inode is tracked: done. No `/proc` scan (`procScanSkipped`).
+5. Otherwise run Method B's scan and take each new namespace's pid or bind-mount path from it, for the owner and the name.
+6. A new namespace the scan found no pid for is admitted pid-less only if the scan was complete. After a timed-out or capped scan it is left out and seen again next reconcile.
+7. Deletes are reconcile's existing rule applied to the listing: a tracked namespace not in it is gone. One exception: past its cap the lister reports only ids it has already resolved, so after a capped listing a tracked namespace with no recorded id (admitted by Method B on a reconcile where listns failed) is kept until a complete listing.
+
+### Entering a namespace
+
+Namespaces with an id are entered by handle, not by `/proc/<pid>/ns/net`: a pid can exit and be reused between the scan and the open, an id cannot. Two rules apply to every entry, by id, pid or bind-mount path:
+
+- **A failed entry opens no socket** (`abortedNoNamespaceEntry`, redteam rt-5-6 / #386). The thread is still in xtcp2's own namespace, so a socket opened there would record the host's sockets under this inode. The slot stays empty and is removed when the namespace is no longer found; it is not retried every poll.
+- **The fd is checked before any socket is opened.** `fstat` on the namespace fd must give the inode the slot is keyed by (`verifyNsFD`). A reused pid or a replaced bind mount fails it (`enterMismatch`) and is handled as a failed entry. One `fstat` per namespace added, none per poll.
+
+### Why hybrid and not listns alone
+
+The per-owner quota (`-maxNetnsPerOwner`) and the container name both come from `/proc/<pid>/cgroup`. With listns alone no namespace would have an owner and a tenant could bypass the quota. Rule 6 stops a tenant getting a namespace admitted pid-less by making the scan time out.
+
+### Namespaces no process is in
+
+listns shows namespaces the `/proc` scan never could: ones held only by an open fd. A tenant with a user namespace can make these without limit (a thread unshares, opens its namespace, and goes back), so they cannot be exempt from the quota the way host bind mounts are (`quotaOwner`, `pkg/xtcp/caps.go`):
+
+| Namespace | Counts against |
+|---|---|
+| has a process | that process's owner |
+| no process, bind-mounted in a scanned directory | nothing (only the host can create the mount) |
+| no process, no bind mount (listns only) | one shared owner, `(no process)` |
+
+So all fd-held namespaces together get one owner's share of `-maxNetns`. Measured on 7.3.5 with `-maxNetnsPerOwner=3`: of 12 fd-held namespaces 3 were tracked, the rest counted as `owner_quota` drops, and a namespace with a process was still admitted.
+
+The same rule applies when xtcp2 lacks `CAP_SYS_PTRACE`: the scan then finds no pids, so every namespace outside the bind-mount directories shares that one owner. Before listns those namespaces were not seen at all.
+
+Cost: a host where a new namespace appears before every poll scans `/proc` every poll, as today. A host in steady state does not scan at all.
+
+### Selection and fallback
+
+`-nsDiscovery` (`NS_DISCOVERY`, config `ns_discovery`), decided once before the first reconcile:
+
+| Value | Behaviour |
+|---|---|
+| `auto` (default) | listns when the probe passes and no listener is on; else the `/proc` scan. |
+| `listns` | The same, plus a startup warning and `listnsUnavailable` when the `/proc` scan is used. The daemon keeps running. |
+| `proc` | Always the `/proc` scan. The kernel is not asked. |
+
+The choice and the reason are logged once (`namespace discovery: listns (…)`) and published as `xtcp_gauges{function="discoverNamespaces",variable="listns"|"proc"}`. A listing that fails at runtime uses the `/proc` scan for that reconcile (`listnsFallback`). A namespace admitted by such a scan has no listns id; it takes the id it is listed under on a later listing (`nsIDFilled`), so inode reuse is caught for it too. A namespace thread that cannot leave its namespace (a failed restore `setns`, or no handle on xtcp2's own namespace) switches discovery to the scan for the rest of the run (`listnsGiveUp`): the failure is the daemon's, not the namespace's, so giving that namespace up and re-adding it would fail again every reconcile.
+
+### What an operator sees change on a ≥ 6.19 kernel
+
+- Steady-state reconciles stop scanning `/proc`: `foundProc` stops rising, `procScanSkipped` rises.
+- One fewer OS thread per tracked namespace (measured: 48 threads with 40 namespaces tracked, against 89 with the `/proc` scan).
+- A namespace held only by an open fd is now tracked, against the shared `(no process)` owner. A namespace whose bind-mount directory was created after xtcp2 started is too (Method B fixes its directories at startup).
+- `CAP_SYS_PTRACE` is no longer needed to see namespaces. It is still needed for owners and names.
+
+### Verification
+
+- Unit: `pkg/nsdiscover/listns_test.go`, `pkg/xtcp/ns_discover_listns_test.go` (table-driven, fake kernel through `ListnsSyscalls`).
+- Real kernel: the lifecycle microVM on 6.12, 6.18 (the `/proc` scan), 7.2, 7.3 (listns) and 7.3 with `NS_DISCOVERY=proc`; self-test check 21 asserts the method. See [integration-testing.md](integration-testing.md#kernel-axis-namespace-discovery).
+- Entry and quota rules: `pkg/xtcp/ns_sync_test.go`.
+- `discovery-bench` reports `listns` and `listns-cold` rows beside the `/proc` methods, and `listns-page7`: the same listing seven ids per call, which must find the same namespaces (the daemon's page is 1024, so only this exercises the cursor on a real kernel).
+
+### Not done
+
+- Listeners (locality events, events export) still force Method B.
+- A namespace whose entry failed is not tried again while it stays in the live set (the #386 rule). If the failure was transient, for example its representative pid exited while other processes remain, it goes uncollected until it is deleted and re-created. `abortedNoNamespaceEntry` counts these.
+- While any namespace is waiting for a slot or refused by the quota, every reconcile runs the `/proc` scan, so a tenant at its quota brings back the O(processes) cost. Remembering "already scanned" would trade accuracy for speed where a tenant controls the input.
+- A namespace's name and owner are read once, when it is admitted. One seen before its process reaches its final cgroup keeps the early values (both methods).
+- Method B's scan is not a snapshot, and one miss deletes: a namespace whose only process is replaced mid-scan can be deleted and added again a poll later.
+- xtcp2's socket keeps a dead namespace's `struct net` alive until the next reconcile.
+- `listns()` cannot be told to notify; discovery is still a pull before each poll.
 
 ## Table of contents
 
+- [Status](#status)
 - [Decision (post-benchmark, confirmed)](#decision-post-benchmark-confirmed)
+- [Method C: listns(2) (Linux ≥ 6.19)](#method-c-listns2-linux--619)
 - [Background: how namespace tracking works today](#background-how-namespace-tracking-works-today)
 - [The observation: work decoupled from need](#the-observation-work-decoupled-from-need)
 - [Risks](#risks)
@@ -262,7 +393,7 @@ Consistent with the repo's table-driven, seam-injected style (positive / negativ
 - **Single reconcile owner:** confirm the coalescing-channel design vs. a mutex around `reconcile`; the channel matches the poller's existing back-pressure idiom.
 - **Gauge folding:** publish the count from the reconcile path vs. keep an independent (proportional) reporter — the former removes a whole loop.
 - **Pull-only default:** timeline for flipping inotify off by default once Feature 1 is fleet-proven.
-- **`/proc/*/ns/net` coverage upgrade:** separate design if anonymous container netns must be covered.
+- **`/proc/*/ns/net` coverage upgrade:** done (Method B, above).
 - **eBPF / CRI:** revisit only under a future sub-second-reaction or authoritative-container-identity requirement.
 
 ## See also

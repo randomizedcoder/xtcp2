@@ -58,6 +58,35 @@ func sortByQueue(candidates []nsIdentity, waiting map[uint64]uint64) {
 	})
 }
 
+// noProcessOwnerCst is the -maxNetnsPerOwner owner of every namespace that
+// has neither a process nor a bind mount. Not a cgroup path, so it cannot
+// collide with a real owner.
+const noProcessOwnerCst = "(no process)"
+
+// quotaOwner returns the owner id counts against for -maxNetnsPerOwner, or
+// exempt when it counts against none:
+//
+//   - a namespace with a process: that process's owner (id.owner);
+//   - a bind-mounted namespace with no process: exempt. Only the host can
+//     create those mounts;
+//   - a namespace listns reported with neither (held by an open fd, or a
+//     mount outside the directories scanned): noProcessOwnerCst. A tenant
+//     with a user namespace can create these without limit, so together
+//     they get one owner's share.
+//
+// Without a listns id (the /proc scan) a pid-less namespace always came from
+// a bind mount.
+func quotaOwner(id nsIdentity) (owner string, exempt bool) {
+	switch {
+	case id.pid > 0:
+		return id.owner, false
+	case id.nsID != 0 && id.path == "":
+		return noProcessOwnerCst, false
+	default:
+		return "", true
+	}
+}
+
 // admitLimits are the admission caps; 0 turns one off.
 type admitLimits struct {
 	maxNetns    uint32 // -maxNetns: tracked namespaces
@@ -86,9 +115,11 @@ func (d admitDrops) total() int { return d.maxNetns + d.ownerQuota + d.addRate }
 // namespace always gets in. A candidate is left out by -maxNetns when
 // every slot is taken, by the add rate once this reconcile has added
 // maxAdds, and by the owner quota when its owner has maxPerOwner tracked.
-// Namespaces with no pid (bind mounts only) have no owner and are exempt
-// from the quota: tenants can't create host bind mounts. It returns the
-// candidates to add and what each cap left out.
+// Bind-mounted namespaces with no process have no owner and are exempt from
+// the quota: tenants can't create host bind mounts. A namespace with neither
+// a process nor a bind mount (held by an open fd, which a tenant can
+// arrange) is charged to one shared owner, noProcessOwnerCst (quotaOwner).
+// It returns the candidates to add and what each cap left out.
 //
 // The owner is nsdiscover.Resolver.Owner: the cgroup path cut at the
 // runtime's container component.
@@ -106,19 +137,20 @@ func admitNamespaces(candidates []nsIdentity, tracked int, owners map[string]int
 			adds++
 			continue
 		}
+		owner, exempt := quotaOwner(id)
 		switch {
 		case lim.maxNetns != 0 && tracked >= int(lim.maxNetns):
 			drops.maxNetns++
 		case lim.maxAdds != 0 && adds >= int(lim.maxAdds):
 			drops.addRate++
-		case lim.maxPerOwner != 0 && id.pid > 0 && owners[id.owner] >= int(lim.maxPerOwner):
+		case lim.maxPerOwner != 0 && !exempt && owners[owner] >= int(lim.maxPerOwner):
 			drops.ownerQuota++
 		default:
 			admit = append(admit, id)
 			tracked++
 			adds++
-			if lim.maxPerOwner != 0 && id.pid > 0 {
-				owners[id.owner]++
+			if lim.maxPerOwner != 0 && !exempt {
+				owners[owner]++
 			}
 		}
 	}

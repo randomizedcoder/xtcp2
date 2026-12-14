@@ -24,7 +24,7 @@ matched workloads, raw sample fields and performance-evidence limits.
 
 Today xtcp2 performs these steps for each namespace it discovers:
 
-1. find it (scan `/proc/<pid>/ns/net`, or bind mounts under `/run/netns`);
+1. find it (`listns(2)` on Linux ≥ 6.19; before that, scan `/proc/<pid>/ns/net` and the bind mounts under `/run/netns`);
 2. `setns()` a locked thread into it and open a `NETLINK_SOCK_DIAG` socket there;
 3. send a dump request on that socket every poll.
 
@@ -33,6 +33,8 @@ Today xtcp2 performs these steps for each namespace it discovers:
 The target tree already supports an indexed userspace collector. With the appropriate permissions, it can enumerate visible active namespace IDs using `listns()` filtered to `CLONE_NEWNET`, open an nsfs handle by ID with `open_by_handle_at(FD_NSFS_ROOT, ...)`, then use `setns()` and ordinary TCP diagnostics. This also finds active namespaces without a visible PID or named mount. Enumeration and opening are separate operations, so collectors still reconcile departures and issue one dump per namespace and family. The kernel exercises listing network namespaces and opening their handles in `tools/testing/selftests/namespaces/listns_test.c`.
 
 There is a deliberate limit to the index. `listns()` uses `ns_get_unless_inactive()`. A socket can keep a network namespace alive after its last active namespace reference is gone. A holder of a suitable socket fd can obtain the namespace via `SIOCGSKNS` with the required authority (`fs/nsfs.c`, `net/socket.c`). An independent collector cannot assume it has such an fd. The RFC's private-table walk uses `maybe_get_net()`, and its shared-table walk can emit matching sockets directly. Whether a host diagnostic reader should see those records is an explicit policy question.
+
+The cost is the smaller problem. The monitor has to keep its own copy of the kernel's set of namespaces, with no notification of changes and with handles (pid, path, inode number) that can come to name a different namespace. When the copy is wrong nothing fails: sockets are missed, or reported under the wrong namespace. [How xtcp2 collects TCP sockets from every namespace today](netns-collection-today.md#what-makes-this-hard) lists the eight ways this goes wrong and the defects xtcp2 had from them.
 
 ## How a dump works today
 

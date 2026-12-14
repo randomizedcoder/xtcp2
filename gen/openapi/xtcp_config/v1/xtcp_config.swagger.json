@@ -782,6 +782,10 @@
           "format": "int64",
           "description": "Cap on namespaces added per reconcile, so a burst cannot open\nthousands of sockets (each a setns on a locked thread) at once. The\nrest wait their turn (reason=\"add_rate\"). Startup-only.\n0 = no limit. Daemon default 256."
         },
+        "nsDiscovery": {
+          "type": "string",
+          "description": "How the set of network namespaces is found. \"auto\" (and empty): with\nlistns(2) where it can be trusted (Linux \u003e= 6.19, xtcp2 in the initial\nuser namespace, and no locality or events listener keeping a thread\ninside each namespace), else with the /proc scan. \"listns\": the same,\nand a warning at startup when the /proc scan is used instead. \"proc\":\nalways the /proc scan. With listns the /proc scan still runs whenever\nan untracked namespace is listed, to find its owner and name.\nStartup-only. Daemon default \"auto\"."
+        },
         "writeFiles": {
           "type": "integer",
           "format": "int64",

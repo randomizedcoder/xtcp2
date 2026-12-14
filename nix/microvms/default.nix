@@ -75,6 +75,47 @@ let
       sink = "minimal";
     };
 
+  # discoveryKernels are the kernels the namespace-discovery tests boot besides
+  # linuxPackages_latest, by app suffix. xtcp2 lists namespaces with listns(2)
+  # on Linux >= 6.19 and falls back to the /proc scan below that, so the set
+  # spans both sides: 6.12 (the LTS most fleets run) and 6.18 (the last
+  # kernel without listns) take the fallback, 7.2 and 7.3 take listns.
+  discoveryKernels = {
+    "6_12" = pkgs.linuxPackages_6_12;
+    "6_18" = pkgs.linuxPackages_6_18;
+    "7_2" = pkgs.linuxPackages_7_2;
+    "7_3" = pkgs.linuxPackages_7_3;
+  };
+
+  # The discovery method xtcp2 must select on kernelPackages, from the
+  # kernel's version: the self-test fails the run on any other
+  # (self-test.nix check 21).
+  nsDiscoveryOn =
+    kernelPackages:
+    if lib.versionAtLeast kernelPackages.kernel.version "6.19" then "listns" else "proc";
+
+  # The minimal lifecycle VM on another kernel. forceProc runs xtcp2 with
+  # NS_DISCOVERY=proc, so the fallback is also exercised on a kernel that has
+  # listns.
+  mkOneOnKernel =
+    kernelPackages: forceProc: arch:
+    import ./mkVm.nix {
+      inherit
+        pkgs
+        lib
+        microvm
+        nixpkgs
+        arch
+        xtcp2Package
+        xtcp2AllPackage
+        ipfeedCollectorPackage
+        ;
+      sink = "minimal";
+      extraModules = [ { boot.kernelPackages = lib.mkForce kernelPackages; } ];
+      expectedNsDiscovery = if forceProc then "proc" else nsDiscoveryOn kernelPackages;
+      xtcp2Environment = lib.optionalAttrs forceProc { NS_DISCOVERY = "proc"; };
+    };
+
   # UDS security lifecycle flavor: both operator listeners are private Unix
   # sockets and the guest self-test drives them with the shipped clients.
   mkOneUdsSecurity =
@@ -536,8 +577,12 @@ let
 
   # discovery-bench: root VM that runs the namespace-discovery A/B grid
   # (tools/discovery-bench -mode grid) against a real kernel, then powers off.
-  mkOneDiscoveryBench =
-    arch:
+  mkOneDiscoveryBench = mkOneDiscoveryBenchOn null;
+
+  # The same VM on another kernel; null keeps mkVm's linuxPackages_latest.
+  # The grid reports the listns rows only where the kernel has listns.
+  mkOneDiscoveryBenchOn =
+    kernelPackages: arch:
     import ./mkVm.nix {
       inherit
         pkgs
@@ -550,6 +595,9 @@ let
         ipfeedCollectorPackage
         ;
       sink = "discovery-bench";
+      extraModules = lib.optional (kernelPackages != null) {
+        boot.kernelPackages = lib.mkForce kernelPackages;
+      };
     };
 
   # socket-scale: root VM that runs xtcp2 against namespaces with 10^5
@@ -813,6 +861,30 @@ let
     };
   });
 
+  # The minimal lifecycle on each of discoveryKernels (suffix -kernel-6_18 and
+  # so on), plus the newest of them with the /proc scan forced
+  # (-kernel-7_3-proc). The NS checks are the same on every one; check 21
+  # asserts the method each kernel calls for.
+  lifecycleKernels = lib.genAttrs constants.supportedArchs (
+    arch:
+    lib.mapAttrs (name: kernelPackages: {
+      fullTest = microvmLib.mkLifecycleFullTest {
+        inherit arch;
+        vm = mkOneOnKernel kernelPackages false arch;
+        suffix = "-kernel-${name}";
+      };
+    }) discoveryKernels
+    // {
+      "7_3-proc" = {
+        fullTest = microvmLib.mkLifecycleFullTest {
+          inherit arch;
+          vm = mkOneOnKernel discoveryKernels."7_3" true arch;
+          suffix = "-kernel-7_3-proc";
+        };
+      };
+    }
+  );
+
   lifecycleUdsSecurity = lib.genAttrs constants.supportedArchs (arch: {
     fullTest = microvmLib.mkLifecycleFullTest {
       inherit arch;
@@ -1044,6 +1116,13 @@ let
       inherit arch;
       vm = vmsDiscoveryBench.${arch};
     };
+    kernels = lib.mapAttrs (
+      _: kernelPackages:
+      microvmLib.mkDiscoveryBenchRunner {
+        inherit arch;
+        vm = mkOneDiscoveryBenchOn kernelPackages arch;
+      }
+    ) discoveryKernels;
   });
 
   socketScale = lib.genAttrs constants.supportedArchs (arch: {
@@ -1301,12 +1380,12 @@ let
   # runner's summary, the console transcript and QEMU's log, escapes
   # stripped (stripEscapes.nix); a failure prints the summary and the
   # transcript's tail.
-  checks = lib.genAttrs constants.supportedArchs (
-    arch:
-    pkgs.runCommand "xtcp2-microvm-lifecycle-${arch}"
+  lifecycleCheck =
+    arch: suffix: fullTest:
+    pkgs.runCommand "xtcp2-microvm-lifecycle-${arch}${suffix}"
       {
         nativeBuildInputs = [
-          lifecycle.${arch}.fullTest
+          fullTest
           (import ./stripEscapes.nix { inherit pkgs; })
         ];
         requiredSystemFeatures = [ "kvm" ];
@@ -1314,7 +1393,7 @@ let
       ''
         mkdir -p "$out"
         rc=0
-        xtcp2-lifecycle-full-test-${arch} < /dev/null > "$out/summary.raw" 2>&1 || rc=$?
+        xtcp2-lifecycle-full-test-${arch}${suffix} < /dev/null > "$out/summary.raw" 2>&1 || rc=$?
         vm-strip-escapes "$out/summary.raw" > "$out/summary.txt"
         rm "$out/summary.raw"
         # The runner's transcript is mktemp -t xtcp2-vm-XXXX.log in $TMPDIR,
@@ -1332,7 +1411,21 @@ let
           tail -n 60 "$out/serial.log" 2>/dev/null || true
           exit 1
         fi
-      ''
+      '';
+
+  checks = lib.genAttrs constants.supportedArchs (
+    arch: lifecycleCheck arch "" lifecycle.${arch}.fullTest
+  );
+
+  # The same check on the kernels either side of listns: 6.18, the last
+  # without it (the /proc scan), and 7.3 with the /proc scan forced. The plain
+  # check above already covers listns, on linuxPackages_latest.
+  kernelChecks = lib.genAttrs constants.supportedArchs (
+    arch:
+    lib.genAttrs [
+      "6_18"
+      "7_3-proc"
+    ] (name: lifecycleCheck arch "-kernel-${name}" lifecycleKernels.${arch}.${name}.fullTest)
   );
 
 in
@@ -1394,6 +1487,8 @@ in
     s3ParquetStressVariants
     s3ParquetLowfreq
     lifecycle
+    lifecycleKernels
+    kernelChecks
     lifecycleUdsSecurity
     lifecycleClickHttp
     lifecycleClickPipe

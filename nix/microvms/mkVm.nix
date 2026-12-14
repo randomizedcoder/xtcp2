@@ -45,6 +45,10 @@
   # GOMAXPROCS and others override its flags, so a variant can change them
   # without touching a flavor's arg list. Empty leaves the VM unchanged.
   xtcp2Environment ? { },
+  # The namespace-discovery method the self-test asserts xtcp2 selected
+  # ("listns" or "proc"); "" asserts only that one is selected. Set by the
+  # per-kernel lifecycle flavors (default.nix discoveryKernels).
+  expectedNsDiscovery ? "",
   # stress-ng CPU contention alongside xtcp2: { workers; loadPct; } runs
   # `stress-ng --cpu <workers> --cpu-load <loadPct>` for the life of the VM.
   # null (the default) adds nothing.
@@ -583,6 +587,7 @@ let
     # minimal flavor only: validate the daemon's jsonl file-dest output.
     runFileOutputCheck = isMinimal;
     inherit fileOutputPath;
+    inherit expectedNsDiscovery;
     runUdsSecurityCheck = isUdsSecurity;
     inherit udsGrpcSocket udsPromSocket udsAuthToken;
     listenerTokenFile = vmListenerTokenFile;

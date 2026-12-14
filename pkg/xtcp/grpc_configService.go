@@ -589,7 +589,8 @@ func (c *xtcpConfigService) SetEnvelopeFlush(
 
 // preserveCaps keeps the running daemon's tenant caps (-maxDumpBytes,
 // -maxRecordsPerNetns, -maxNetns, -maxRecordsPerPoll, -maxNetnsPerOwner,
-// -maxNetnsAddsPerReconcile, -reconcileTimeout, the sockstat ring sizing and
+// -maxNetnsAddsPerReconcile, -reconcileTimeout, -nsDiscovery (the method is
+// chosen once, before the first reconcile), the sockstat ring sizing and
 // the S3 queue bounds -s3QueueDepth and -s3MaxBufferedBytes, and the spill
 // -s3SpillDir and -s3SpillMaxBytes) across a Set. They bound what a workload
 // can cost the collector, so they are startup-only: a Set that omitted them
@@ -606,6 +607,7 @@ func preserveCaps(in, running *xtcp_config.XtcpConfig) {
 	in.IoUringSockstatWorkers = running.GetIoUringSockstatWorkers()
 	in.MaxNetnsPerOwner = running.GetMaxNetnsPerOwner()
 	in.MaxNetnsAddsPerReconcile = running.GetMaxNetnsAddsPerReconcile()
+	in.NsDiscovery = running.GetNsDiscovery()
 	in.S3QueueDepth = running.GetS3QueueDepth()
 	in.S3MaxBufferedBytes = running.GetS3MaxBufferedBytes()
 	in.S3SpillDir = running.GetS3SpillDir()

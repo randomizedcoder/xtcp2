@@ -42,10 +42,11 @@ func (x *XTCP) createNetlinkersAndStore(nsCtx context.Context, nsCancel context.
 		socketFD: fd,
 		stat:     stat,
 	}
-	// Keep the owner nsAdd reserved the slot with.
+	// Keep the owner and listns id nsAdd reserved the slot with.
 	if prev, ok := x.nsMap.Load(inode); ok {
 		if p, ok := prev.(netNSitem); ok {
 			nsi.owner = p.owner
+			nsi.nsID = p.nsID
 		}
 	}
 

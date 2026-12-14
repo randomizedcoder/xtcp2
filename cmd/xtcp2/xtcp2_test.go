@@ -1077,6 +1077,7 @@ func TestPrintFlags(t *testing.T) {
 	f.reconcileTimeout = &d
 	f.maxNetnsPerOwner = &n
 	f.maxNetnsAddsPerReconcile = &n
+	f.nsDiscovery = &s
 	f.pyroscopeUrl = &s
 	f.pyroscopeAppName = &s
 	f.pyroscopeSampleHz = &n
@@ -1325,6 +1326,7 @@ func TestBuildConfig(t *testing.T) {
 		reconcileTimeout:          &rf,
 		maxNetnsPerOwner:          &wf,
 		maxNetnsAddsPerReconcile:  &wf,
+		nsDiscovery:               &mar,
 		pyroscopeUrl:              &mar,
 		pyroscopeAppName:          &mar,
 		pyroscopeSampleHz:         &wf,
@@ -2004,6 +2006,50 @@ func TestEnvOverrideCaps(t *testing.T) {
 			got := [3]uint64{c.MaxDumpBytes, c.MaxRecordsPerNetns, uint64(c.MaxNetns)}
 			if got != tc.expected {
 				t.Errorf("%s: caps %v, expected %v", tc.description, got, tc.expected)
+			}
+		})
+	}
+}
+
+// TestNsDiscoveryConfig: -nsDiscovery from flag, env and validation.
+func TestNsDiscoveryConfig(t *testing.T) {
+	ptr := func(s string) *string { return &s }
+	tests := []struct {
+		description   string
+		flag          string
+		env           *string // nil: NS_DISCOVERY unset
+		expected      string
+		expectedValid bool
+	}{
+		{description: "positive: the flag default is auto", flag: nsDiscoveryCst, expected: "auto", expectedValid: true},
+		{description: "positive: the env var overrides the flag", flag: "auto", env: ptr("proc"), expected: "proc", expectedValid: true},
+		{description: "positive: listns is accepted", flag: "listns", expected: "listns", expectedValid: true},
+		{description: "positive: proc is accepted", flag: "proc", expected: "proc", expectedValid: true},
+		{description: "negative: an unknown method from the flag fails validation", flag: "inotify", expected: "inotify", expectedValid: false},
+		{description: "negative: an unknown method from the env fails validation", flag: "auto", env: ptr("netlink"), expected: "netlink", expectedValid: false},
+		{description: "boundary: an empty flag value is valid and means auto", flag: "", expected: "", expectedValid: true},
+		{description: "boundary: an empty env var keeps the flag value", flag: "proc", env: ptr(""), expected: "proc", expectedValid: true},
+		{description: "boundary: a blank env var keeps the flag value", flag: "listns", env: ptr("   "), expected: "listns", expectedValid: true},
+		{description: "corner: spaces around the env value are trimmed", flag: "auto", env: ptr(" listns\t"), expected: "listns", expectedValid: true},
+		{description: "corner: the value is case-sensitive", flag: "LISTNS", expected: "LISTNS", expectedValid: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.description, func(t *testing.T) {
+			if tt.env != nil {
+				t.Setenv("NS_DISCOVERY", *tt.env)
+			}
+			c := validBaselineConfig()
+			c.NsDiscovery = tt.flag
+			envOverrideCaps(c, 0)
+			if c.NsDiscovery != tt.expected {
+				t.Errorf("NsDiscovery = %q, expected %q", c.NsDiscovery, tt.expected)
+			}
+			// Only this field's rule is under test: other fields of the
+			// baseline may carry violations of their own.
+			err := protovalidate.Validate(c)
+			valid := err == nil || !strings.Contains(err.Error(), "ns_discovery")
+			if valid != tt.expectedValid {
+				t.Errorf("Validate = %v, expected ns_discovery valid=%t", err, tt.expectedValid)
 			}
 		})
 	}

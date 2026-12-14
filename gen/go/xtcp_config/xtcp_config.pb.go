@@ -1622,6 +1622,15 @@ type XtcpConfig struct {
 	// rest wait their turn (reason="add_rate"). Startup-only.
 	// 0 = no limit. Daemon default 256.
 	MaxNetnsAddsPerReconcile uint32 `protobuf:"varint,45,opt,name=max_netns_adds_per_reconcile,json=maxNetnsAddsPerReconcile,proto3" json:"max_netns_adds_per_reconcile,omitempty"`
+	// How the set of network namespaces is found. "auto" (and empty): with
+	// listns(2) where it can be trusted (Linux >= 6.19, xtcp2 in the initial
+	// user namespace, and no locality or events listener keeping a thread
+	// inside each namespace), else with the /proc scan. "listns": the same,
+	// and a warning at startup when the /proc scan is used instead. "proc":
+	// always the /proc scan. With listns the /proc scan still runs whenever
+	// an untracked namespace is listed, to find its owner and name.
+	// Startup-only. Daemon default "auto".
+	NsDiscovery string `protobuf:"bytes,46,opt,name=ns_discovery,json=nsDiscovery,proto3" json:"ns_discovery,omitempty"`
 	// Write netlink packets to writeFiles number of files ( to generate test data ) per netlinker
 	// xtcp will capture this many Netlink response packets when it starts
 	// This is PER netlinker
@@ -2200,6 +2209,13 @@ func (x *XtcpConfig) GetMaxNetnsAddsPerReconcile() uint32 {
 		return x.MaxNetnsAddsPerReconcile
 	}
 	return 0
+}
+
+func (x *XtcpConfig) GetNsDiscovery() string {
+	if x != nil {
+		return x.NsDiscovery
+	}
+	return ""
 }
 
 func (x *XtcpConfig) GetWriteFiles() uint32 {
@@ -2902,7 +2918,7 @@ const file_xtcp_config_v1_xtcp_config_proto_rawDesc = "" +
 	"\x0e_error_classesB\x15\n" +
 	"\x13_metrics_categoriesB\x1a\n" +
 	"\x18_metrics_interface_pathsB\x13\n" +
-	"\x11_metrics_all_path\"\xb01\n" +
+	"\x11_metrics_all_path\"\xf31\n" +
 	"\n" +
 	"XtcpConfig\x12F\n" +
 	"\x17nl_timeout_milliseconds\x18\n" +
@@ -2941,7 +2957,8 @@ const file_xtcp_config_v1_xtcp_config_proto_rawDesc = "" +
 	"\tmax_netns\x18* \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\bmaxNetns\x12S\n" +
 	"\x11reconcile_timeout\x18+ \x01(\v2\x19.google.protobuf.DurationB\v\xbaH\b\xc8\x01\x00\xaa\x01\x022\x00R\x10reconcileTimeout\x125\n" +
 	"\x13max_netns_per_owner\x18, \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\x10maxNetnsPerOwner\x12F\n" +
-	"\x1cmax_netns_adds_per_reconcile\x18- \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\x18maxNetnsAddsPerReconcile\x12.\n" +
+	"\x1cmax_netns_adds_per_reconcile\x18- \x01(\rB\x06\xbaH\x03\xc8\x01\x00R\x18maxNetnsAddsPerReconcile\x12A\n" +
+	"\fns_discovery\x18. \x01(\tB\x1e\xbaH\x1b\xc8\x01\x00r\x16R\x00R\x04autoR\x06listnsR\x04procR\vnsDiscovery\x12.\n" +
 	"\vwrite_files\x182 \x01(\rB\r\xbaH\n" +
 	"\xc8\x01\x00*\x05\x18\xe8\a(\x00R\n" +
 	"writeFiles\x12/\n" +

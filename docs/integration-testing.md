@@ -16,6 +16,7 @@ A comprehensive Nix-driven setup that boots xtcp2 inside QEMU microvms alongside
   - [tcp_server / tcp_client — socket population](#tcp_server--tcp_client--socket-population)
   - [oci-xtcp2-tcp-stress — containerized stress image](#oci-xtcp2-tcp-stress--containerized-stress-image)
   - [discovery-bench — namespace-discovery A/B](#discovery-bench--namespace-discovery-ab)
+  - [Kernel axis: namespace discovery](#kernel-axis-namespace-discovery)
   - [xtcp2ctl — runtime control client](#xtcp2ctl--runtime-control-client)
   - [clickhouse-pipeline-rate — runtime-control rate test](#clickhouse-pipeline-rate--runtime-control-rate-test)
   - [Redpanda](#redpanda)
@@ -414,7 +415,7 @@ In the `tcp-stress` and `clickhouse-pipeline` flavors, `dockerd` pre-loads this 
 
 ### discovery-bench — namespace-discovery A/B
 
-`tools/discovery-bench/`. A re-runnable benchmark comparing the two ways xtcp2 can discover the set of network namespaces to poll:
+`tools/discovery-bench/`. A re-runnable benchmark comparing the ways xtcp2 can discover the set of network namespaces to poll (on Linux ≥ 6.19, run as root, it adds `listns` and `listns-cold` rows for Method C):
 
 - **Method A — directory scan** (the legacy mechanism, since **replaced** by Method B): `os.ReadDir(/run/netns, /run/docker/netns)`. Cost is O(named-namespaces); it only sees bind-mounted namespaces, so **anonymous** container/`unshare -n` netns are invisible to it — the audit gap that motivated the switch.
 - **Method B — `/proc/<pid>/ns/net` inode scan** (**what xtcp2 does today**): walk `/proc`, dedup namespaces by inode. Cost is O(processes); it sees **every** namespace with a live process, including anonymous ones. Two sub-variants: `readlink`+parse vs `stat`→`Stat_t.Ino`.
@@ -422,6 +423,22 @@ In the `tcp-stress` and `clickhouse-pipeline` flavors, `dockerd` pre-loads this 
 Modes: `measure` (time each method against the live system + a coverage diff + per-method skip counts), `grid` (root-only `N namespaces × P processes` sweep, one JSON line per cell). The **`discovery-bench` microVM flavor** runs `grid` on boot as root — so Method B's `/proc` scan sees every namespace with no ptrace-gated skips, and `ip netns` builds the controlled grid — emitting `DISCOBENCH_START` / `DISCOBENCH_GRID` (per cell) / `DISCOBENCH_DONE` sentinels to the serial console. The grid populates each cell with cheap `sleep infinity` processes (`ip netns exec <ns> sleep infinity` for the in-namespace ones), so P can reach thousands without the RSS a fleet of real binaries would cost. Grid sizes are overridable via the `DISCO_NS_GRID` / `DISCO_PID_GRID` / `DISCO_ITERS` service env.
 
 A hermetic Go microbenchmark (the algorithmic O(namespaces) vs O(processes) shape) and a root-gated coverage proof (an anonymous `unshare -n` netns is found only by the `/proc` scan) ship in `discovery_bench_test.go` and run under ordinary `go test`. Background and motivation live in [docs/design-namespace-discovery-and-reconcile.md](design-namespace-discovery-and-reconcile.md).
+
+### Kernel axis: namespace discovery
+
+xtcp2 discovers namespaces with `listns(2)` on Linux ≥ 6.19 and with the `/proc` scan below that, so the two paths need two kernels. Every other flavor boots `linuxPackages_latest`; these boot the kernels of `discoveryKernels` (`nix/microvms/default.nix`):
+
+| App | Kernel | Method asserted |
+|---|---|---|
+| `microvm-x86_64-lifecycle-kernel-6_12` | 6.12 LTS | `/proc` scan |
+| `microvm-x86_64-lifecycle-kernel-6_18` | 6.18, the last without `listns` | `/proc` scan |
+| `microvm-x86_64-lifecycle-kernel-7_2` | 7.2 | `listns` |
+| `microvm-x86_64-lifecycle-kernel-7_3` | 7.3 | `listns` |
+| `microvm-x86_64-lifecycle-kernel-7_3-proc` | 7.3, `NS_DISCOVERY=proc` | `/proc` scan |
+
+Each is the minimal lifecycle VM, so the namespace checks (8, 9, 10, 16) run unchanged on both methods. Check 21 (`NS_DISCOVERY`) asserts the method: the expected value comes from the kernel's version in Nix (`nsDiscoveryOn`), not from `uname` in the guest. `6_18` and `7_3-proc` are also flake checks (`checks.microvm-lifecycle-x86_64-kernel-*`) and part of `integration-all`; the plain lifecycle check covers `listns` on the latest kernel.
+
+`microvm-x86_64-discovery-bench-kernel-<k>` runs the benchmark grid on the same kernels. The `listns`, `listns-cold` and `listns-page7` rows appear only where the kernel has `listns`; `listns-page7` lists seven ids per call and is renamed `listns-page7-MISMATCH` if it finds a different set from `listns`.
 
 ### xtcp2ctl — runtime control client
 
@@ -574,7 +591,7 @@ WHERE timestamp_ns > now() - INTERVAL 5 MINUTE
 
 ## Lifecycle phases
 
-The shared self-test (`nix/microvms/self-test.nix`) runs a sequence of checks on every lifecycle boot. Each emits a sentinel line on the serial console that the host harness greps: `XTCP2_SELF_TEST_<NAME>_(PASS|FAIL)`. Checks are independent — a failure in one doesn't skip later ones, so an `OVERALL_FAIL` pinpoints exactly what broke. The baseline checks — 1-10 plus `POLL_STREAM`/`HEALTH`/`LISTEN_STREAM` (5b/5c/5e), `NS_ANONYMOUS` (16), and the runtime-control checks (17-19) — run on every lifecycle boot. The rest are flavor-gated: `OUTPUT_CONTENT` (5d, minimal), `RAW_SOCKET` (5f, socket sinks), the ClickHouse/S3 checks (11-15, 11h), and the broker `*_CONSUME` checks.
+The shared self-test (`nix/microvms/self-test.nix`) runs a sequence of checks on every lifecycle boot. Each emits a sentinel line on the serial console that the host harness greps: `XTCP2_SELF_TEST_<NAME>_(PASS|FAIL)`. Checks are independent — a failure in one doesn't skip later ones, so an `OVERALL_FAIL` pinpoints exactly what broke. The baseline checks — 1-10 plus `POLL_STREAM`/`HEALTH`/`LISTEN_STREAM` (5b/5c/5e), `NS_ANONYMOUS` (16), the runtime-control checks (17-19) and `NS_DISCOVERY` (21) — run on every lifecycle boot. The rest are flavor-gated: `OUTPUT_CONTENT` (5d, minimal), `RAW_SOCKET` (5f, socket sinks), the ClickHouse/S3 checks (11-15, 11h), and the broker `*_CONSUME` checks.
 
 The `#` column mirrors the check labels in `self-test.nix`, which are lettered (5b, 5c, …, 11h) where checks were inserted between existing ones — treat it as indicative, not a stable index. What each run actually surfaces in its summary is `baseSentinels` (18 tokens in `nix/microvms/lib.nix`) plus the flavor's `extraSentinels` (in `nix/microvms/default.nix`) plus `OVERALL`; that regex is **display-only** — pass/fail keys solely on `OVERALL`.
 
@@ -604,6 +621,7 @@ The `#` column mirrors the check labels in `self-test.nix`, which are lettered (
 | 14c | `NODROP` | `Deserialize/envelopePostFlushDrop` is 0 **and** `envelopeAppend` ≥1: no record was parsed after its poll's flush ([investigation](investigations/envelope-post-flush-drop.md)). Runs before checks 17-19, since `CTL_RESTART` resets the counters | all |
 | 15 | `CLICKHOUSE_PARQUET` | ClickHouse `s3()` table function reads the Garage parquet, `count() > 0` | clickhouse-pipeline-parquet |
 | 16 | `NS_ANONYMOUS` | **the Method B audit-gap proof**: an anonymous `unshare -n` netns (no `/run/netns` bind mount) held by a live process is discovered purely via `/proc` — the exact case dir-scan/inotify was blind to | all |
+| 21 | `NS_DISCOVERY` | the discovery method xtcp2 selected is the one this VM's kernel calls for (`listns` on Linux ≥ 6.19, else the `/proc` scan; any, where the flavor does not say); under `listns`, reconciles with nothing new skipped the `/proc` scan and no listing fell back | all |
 | 17 | `CTL_HOT` | `xtcp2ctl set-poll-frequency` is reflected by a later `get` + bumps the Poller `ticker.Reset` counter | all |
 | 18 | `CTL_TRIGGER` | with the ticker parked, `xtcp2ctl trigger-poll` + `poll-burst` advance the Poller `pollRequestCh` counter | all |
 | 19 | `CTL_RESTART` | `xtcp2ctl reconfigure` = in-place soft restart (`syscall.Exec`): same systemd MainPID, and the new `tag` shows up in `get` **and** streamed records (skipped under coverage — a re-exec drops `-cover` counters) | all (non-coverage) |
