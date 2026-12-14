@@ -1,0 +1,41 @@
+# routeget4: 75 same, 6 differ
+# routeget6: 75 same, 5 differ
+# fibrule: 74 same, 14 differ
+# fibt: 57 same, 12 differ
+routeget4/ng-001 stderr | ip -4 route get 192.0.2.1 mark 4294967296
+routeget4/ng-002 stderr | ip -4 route get 192.0.2.1 dport 65536
+routeget4/ng-003 stderr | ip -4 route get 192.0.2.1 ipproto 255
+routeget4/ng-004 stderr | ip -4 route get 192.0.2.1 ipproto ipv6-icmp
+routeget4/ng-005 stderr | ip -4 route get 192.0.2.1 ipproto nosuch
+routeget4/ng-006 stderr | ip -4 route get 192.0.2.1 oif nosuch
+routeget6/ng-001 stderr | ip -6 route get 2001:db8:1::1 mark 4294967296
+routeget6/ng-002 stderr | ip -6 route get 2001:db8:1::1 ipproto icmp
+routeget6/ng-003 stderr | ip -6 route get 2001:db8:1::1 notify
+routeget6/ng-004 stderr | ip -6 route get 2001:db8:1::1 flowlabel 0x100000000
+routeget6/ng-005 stderr | ip -6 route get 2001:db8:1::1 ipproto nosuch
+fibrule/fib_rule4_vrf_test-007 stderr | ip route get 192.51.100.2 from 192.51.100.3 iif lo
+fibrule/fib_rule4_vrf_test-013 stderr | ip route get 192.51.100.2 tos 0x20
+fibrule/fib_rule4_vrf_test-016 stderr | ip route get 192.51.100.2 tos 0x20
+fibrule/fib_rule4_vrf_test-019 stderr | ip route get 192.51.100.2 tos 0x20
+fibrule/fib_rule4_vrf_test-022 stderr | ip route get 192.51.100.2 tos 0x20
+fibrule/fib_rule4_vrf_test-037 stderr | ip route get 192.51.100.2 mark 0x63
+fibrule/fib_rule6_test-004 stderr | ip -6 route get 2001:db8:1::2 oif lo
+fibrule/fib_rule6_vrf_test-004 stderr | ip -6 route get 2001:db8:1::2 oif lo
+fibrule/fib_rule6_vrf_test-007 stderr | ip -6 route get 2001:db8:1::2 from 2001:db8:1::3 iif lo
+fibrule/fib_rule6_vrf_test-013 stderr | ip -6 route get 2001:db8:1::2 tos 0x20
+fibrule/fib_rule6_vrf_test-016 stderr | ip -6 route get 2001:db8:1::2 tos 0x20
+fibrule/fib_rule6_vrf_test-019 stderr | ip -6 route get 2001:db8:1::2 tos 0x20
+fibrule/fib_rule6_vrf_test-022 stderr | ip -6 route get 2001:db8:1::2 tos 0x20
+fibrule/fib_rule6_vrf_test-037 stderr | ip -6 route get 2001:db8:1::2 mark 0x63
+fibt/fib_down_test-003 stderr | ip route get fibmatch 198.51.100.2
+fibt/fib_down_test-004 stderr | ip -6 route get fibmatch 2001:db8:1::2
+fibt/fib_down_test-009 stderr | ip route get fibmatch 203.0.113.1 oif dummy0
+fibt/fib_down_test-010 stderr | ip -6 route get fibmatch 2001:db8:3::1 oif dummy0
+fibt/fib_down_test-017 stderr | ip route get fibmatch 203.0.113.1 oif dummy1
+fibt/fib_down_test-018 stderr | ip -6 route get fibmatch 2001:db8:3::1 oif dummy1
+fibt/fib_down_test-025 stderr | ip route get fibmatch 203.0.113.1
+fibt/fib_down_test-026 stderr | ip -6 route get fibmatch 2001:db8:3::1
+fibt/fib_unreg_test-003 stderr | ip route get fibmatch 198.51.100.2
+fibt/fib_unreg_test-004 stderr | ip -6 route get fibmatch 2001:db8:1::2
+fibt/fib_unreg_test-009 stderr | ip route get fibmatch 203.0.113.1
+fibt/fib_unreg_test-011 stderr | ip -6 route get fibmatch 2001:db8:3::1
