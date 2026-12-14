@@ -1,0 +1,26 @@
+# .t files run directly with dash under unshare -rn, 2026-12-13. Stock = iproute2-next 69369c5c; patched = this bundle. rc 127 = skipped. For D, nc from nixpkgs#netcat-openbsd is on the PATH; rc 2 on tcp_metrics is the final flush, not a failure.
+D-stock tests/ip/netconf/show_json.t rc=0 rows=13 fails=6
+D-stock tests/ip/tcp_metrics/show_json.t rc=2 rows=12 fails=5
+D-stock tests/ip/vrf/show_json.t rc=0 rows=13 fails=5
+D-patched tests/ip/netconf/show_json.t rc=0 rows=13 fails=0
+D-patched tests/ip/tcp_metrics/show_json.t rc=2 rows=12 fails=0
+D-patched tests/ip/vrf/show_json.t rc=0 rows=13 fails=0
+--- D-stock tests_ip_netconf_show_json.t
+tests/ip/netconf/show_json.t: positive: show dev, IPv4, JSON: expected [rc 0: json 1] got [rc 0: text 1]
+tests/ip/netconf/show_json.t: positive: show dev, IPv6, JSON: expected [rc 0: json 1] got [rc 0: text 1]
+tests/ip/netconf/show_json.t: positive: show dev, IPv4, JSON, the object the list prints: expected [rc 0: json 1] got [rc 0: text 0]
+tests/ip/netconf/show_json.t: boundary: show dev with a name of 15 characters, IPv4, JSON: expected [rc 0: json 1] got [rc 0: text 1]
+tests/ip/netconf/show_json.t: boundary: show dev with a name of 15 characters, IPv6, JSON: expected [rc 0: json 1] got [rc 0: text 1]
+tests/ip/netconf/show_json.t: corner: show dev, IPv4, pretty JSON: expected [rc 0: json-pretty 1] got [rc 0: text 1]
+--- D-stock tests_ip_tcp_metrics_show_json.t
+tests/ip/tcp_metrics/show_json.t: positive: show ADDRESS, JSON: expected [rc 0: json 1] got [rc 0: text 1]
+tests/ip/tcp_metrics/show_json.t: positive: show ADDRESS, JSON, the object the list prints: expected [rc 0: json 1] got [rc 0: text 0]
+tests/ip/tcp_metrics/show_json.t: boundary: show ADDRESS/32, JSON: expected [rc 0: json 1] got [rc 0: text 1]
+tests/ip/tcp_metrics/show_json.t: corner: show ADDRESS, pretty JSON: expected [rc 0: json-pretty 1] got [rc 0: text 1]
+tests/ip/tcp_metrics/show_json.t: corner: show address ADDRESS, JSON: expected [rc 0: json 1] got [rc 0: text 1]
+--- D-stock tests_ip_vrf_show_json.t
+tests/ip/vrf/show_json.t: positive: show NAME, JSON: expected [rc 0: json 1] got [rc 0: text 1]
+tests/ip/vrf/show_json.t: positive: show NAME, JSON, the object the list prints: expected [rc 0: json 1] got [rc 0: text 0]
+tests/ip/vrf/show_json.t: boundary: show NAME of 15 characters, JSON: expected [rc 0: json 1] got [rc 0: text 1]
+tests/ip/vrf/show_json.t: boundary: show NAME with table 4294967295, JSON: expected [rc 0: json 1] got [rc 0: text 1]
+tests/ip/vrf/show_json.t: corner: show NAME, pretty JSON: expected [rc 0: json-pretty 1] got [rc 0: text 1]

@@ -1,0 +1,34 @@
+From 93610f1fbe19f6b19368e43b1a9c1177f4de9433 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 09:11:11 -0800
+Subject: [PATCH iproute2-next 0/2] bridge: mst show and vlan tunnelshow -s
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+Two small corrections to bridge. Neither depends on the other.
+
+1. "bridge mst show" prints "Dump terminated" and exits 255 on a bridge
+   with MST off, which is the default, and with MST on when a port is
+   in no VLAN.
+2. "bridge -s vlan tunnelshow" prints the per-VLAN statistics and no
+   tunnel.
+
+I will send the testsuite tests for these as a separate series. With
+them, 19 of 30 rows fail before these patches and none after. Tested on
+x86-64.
+
+Dave Seddon (2):
+  bridge: mst: do not end the dump at a port with no MST state
+  bridge: vlan: show the tunnels for tunnelshow with -s
+
+ bridge/mst.c  | 2 +-
+ bridge/vlan.c | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+-- 
+2.56.0
+

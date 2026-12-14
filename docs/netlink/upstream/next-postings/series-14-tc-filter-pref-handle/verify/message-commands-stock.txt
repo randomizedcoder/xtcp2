@@ -1,0 +1,69 @@
++ ip link add d0 type dummy
++ tc qdisc add dev d0 clsact
++ tc filter add dev d0 ingress pref 4464 matchall action drop
++ tc filter show dev d0 ingress pref 70000
+filter protocol all pref 4464 matchall chain 0 
+filter protocol all pref 4464 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+
++ echo 'rc 0'
+rc 0
++ tc filter show dev d0 ingress pref 65536
+filter protocol all pref 4464 matchall chain 0 
+filter protocol all pref 4464 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+
++ echo 'rc 0'
+rc 0
++ tc filter add dev d0 ingress pref 5 handle 1junk matchall action drop
++ echo 'rc 0'
+rc 0
++ tc filter show dev d0 ingress pref 5
+filter protocol all matchall chain 0 
+filter protocol all matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 2 ref 1 bind 1
+
++ tc filter add dev d0 ingress pref 6 handle foo matchall action drop
++ echo 'rc 0'
+rc 0
++ tc filter add dev d0 ingress pref 7 handle 4294967297 matchall action drop
++ echo 'rc 0'
+rc 0
++ tc filter show dev d0 ingress
+filter protocol all pref 5 matchall chain 0 
+filter protocol all pref 5 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 2 ref 1 bind 1
+
+filter protocol all pref 6 matchall chain 0 
+filter protocol all pref 6 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 3 ref 1 bind 1
+
+filter protocol all pref 7 matchall chain 0 
+filter protocol all pref 7 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 4 ref 1 bind 1
+
+filter protocol all pref 4464 matchall chain 0 
+filter protocol all pref 4464 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

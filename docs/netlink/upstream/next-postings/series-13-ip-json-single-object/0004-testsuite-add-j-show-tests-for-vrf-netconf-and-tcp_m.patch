@@ -1,0 +1,285 @@
+From 61742a8416add57099bb47c54a37d76c115a3280 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:30:46 -0800
+Subject: [PATCH iproute2-next 4/4] testsuite: add -j show tests for vrf,
+ netconf and tcp_metrics
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Each test runs "ip" with and without -j, for the list and for one
+entry, and checks the exit status, whether the output is JSON or text,
+and how many entries it holds.
+
+The tcp_metrics test needs a TCP connection over the loopback device to
+have an entry to show. It makes one with nc, or busybox nc, and is
+skipped when neither is there.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ testsuite/tests/ip/netconf/show_json.t     | 71 +++++++++++++++++
+ testsuite/tests/ip/tcp_metrics/show_json.t | 93 ++++++++++++++++++++++
+ testsuite/tests/ip/vrf/show_json.t         | 73 +++++++++++++++++
+ 3 files changed, 237 insertions(+)
+ create mode 100755 testsuite/tests/ip/netconf/show_json.t
+ create mode 100755 testsuite/tests/ip/tcp_metrics/show_json.t
+ create mode 100755 testsuite/tests/ip/vrf/show_json.t
+
+diff --git a/testsuite/tests/ip/netconf/show_json.t b/testsuite/tests/ip/netconf/show_json.t
+new file mode 100755
+index 00000000..03500a28
+--- /dev/null
++++ b/testsuite/tests/ip/netconf/show_json.t
+@@ -0,0 +1,71 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing ip -j netconf show with a device and a family]"
++
++LONG=dev-of-15-chars
++
++$IP link set lo up
++$IP netconf show dev lo > /dev/null 2>&1 || ts_skip
++$IP link add $LONG type dummy > /dev/null 2>&1 || ts_skip
++
++# Each row runs "ip" with ARGUMENTS. EXPECTED is the exit status, the
++# form of the output (json, json-pretty, text or none) and how many
++# times MARKER is in it.
++row()
++{
++	desc=$1
++	expected=$2
++	marker=$3
++	shift 3
++
++	out=$($IP "$@" 2> /dev/null)
++	rc=$?
++	case "$out" in
++	"")		form=none ;;
++	"[{"*"}]")	form=json ;;
++	"["*"]")	form=json-pretty ;;
++	*)		form=text ;;
++	esac
++	n=$(printf "%s\\n" "$out" | grep -o -w -e "$marker" | wc -l)
++	got="rc $rc: $form $((n))"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED               MARKER      ARGUMENTS
++row "positive: show dev, text, both families" \
++	"rc 0: text 2"         proxy_neigh netconf show dev lo
++row "positive: show dev, IPv4, text" \
++	"rc 0: text 1"         proxy_neigh -4 netconf show dev lo
++row "positive: show dev, JSON, both families" \
++	"rc 0: json 2"         proxy_neigh -j netconf show dev lo
++row "positive: show dev, IPv4, JSON" \
++	"rc 0: json 1"         proxy_neigh -j -4 netconf show dev lo
++row "positive: show dev, IPv6, JSON" \
++	"rc 0: json 1"         proxy_neigh -j -6 netconf show dev lo
++row "positive: show dev, IPv4, JSON, the object the list prints" \
++	"rc 0: json 1"         '{"family":"inet","interface":"lo"' -j -4 netconf show dev lo
++row "negative: show a device that is not there, IPv4, text" \
++	"rc 1: none 0"       forwarding -4 netconf show dev nosuch
++row "negative: show a device that is not there, IPv4, JSON" \
++	"rc 1: none 0"       forwarding -j -4 netconf show dev nosuch
++row "boundary: show dev with a name of 15 characters, IPv4, JSON" \
++	"rc 0: json 1"         "$LONG"    -j -4 netconf show dev $LONG
++row "boundary: show dev with a name of 15 characters, IPv6, JSON" \
++	"rc 0: json 1"         "$LONG"    -j -6 netconf show dev $LONG
++row "corner: show dev, IPv4, pretty JSON" \
++	"rc 0: json-pretty 1"  forwarding -j -p -4 netconf show dev lo
++row "corner: show with no device, IPv4, JSON" \
++	"rc 0: json 1"         '"interface":"lo"' -j -4 netconf show
++row "corner: show dev, IPv4, -p and no -j, text" \
++	"rc 0: text 1"         proxy_neigh -p -4 netconf show dev lo
++
++$IP link del $LONG
+diff --git a/testsuite/tests/ip/tcp_metrics/show_json.t b/testsuite/tests/ip/tcp_metrics/show_json.t
+new file mode 100755
+index 00000000..051d5be1
+--- /dev/null
++++ b/testsuite/tests/ip/tcp_metrics/show_json.t
+@@ -0,0 +1,93 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing ip -j tcp_metrics show with and without an address]"
++
++# The kernel saves the metrics for a destination when a connection to
++# it closes, so make one over the loopback device. The first argument
++# is the netcat to use, the rest are its arguments to listen.
++try_connect()
++{
++	nc=$1
++	shift
++
++	$nc "$@" > /dev/null 2>&1 &
++	server=$!
++	sleep 0.3
++	echo hello | $nc 127.0.0.1 5555 > /dev/null 2>&1 &
++	client=$!
++	sleep 0.3
++	kill $client $server 2> /dev/null
++	wait
++	[ -n "$($IP tcp_metrics show 127.0.0.1 2> /dev/null)" ]
++}
++
++connect()
++{
++	try_connect nc -l -p 5555 ||
++	try_connect nc -l 5555 ||
++	try_connect "busybox nc" -l -p 5555
++}
++
++$IP link set lo up
++$IP tcp_metrics show > /dev/null 2>&1 || ts_skip
++connect || ts_skip
++
++# Each row runs "ip" with ARGUMENTS. EXPECTED is the exit status, the
++# form of the output (json, json-pretty, text or none) and how many
++# times MARKER is in it.
++row()
++{
++	desc=$1
++	expected=$2
++	marker=$3
++	shift 3
++
++	out=$($IP "$@" 2> /dev/null)
++	rc=$?
++	case "$out" in
++	"")		form=none ;;
++	"[{"*"}]")	form=json ;;
++	"["*"]")	form=json-pretty ;;
++	*)		form=text ;;
++	esac
++	n=$(printf "%s\\n" "$out" | grep -o -w -e "$marker" | wc -l)
++	got="rc $rc: $form $((n))"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED               MARKER ARGUMENTS
++row "positive: show, text" \
++	"rc 0: text 1"         age    tcp_metrics show
++row "positive: show ADDRESS, text" \
++	"rc 0: text 1"         age    tcp_metrics show 127.0.0.1
++row "positive: show, JSON" \
++	"rc 0: json 1"         age    -j tcp_metrics show
++row "positive: show ADDRESS, JSON" \
++	"rc 0: json 1"         age    -j tcp_metrics show 127.0.0.1
++row "positive: show ADDRESS, JSON, the object the list prints" \
++	"rc 0: json 1"         '{"dst":"127.0.0.1","age"' -j tcp_metrics show 127.0.0.1
++row "negative: show an address with no entry, text" \
++	"rc 2: none 0"         age    tcp_metrics show 127.0.0.9
++row "negative: show an address with no entry, JSON" \
++	"rc 2: none 0"         age    -j tcp_metrics show 127.0.0.9
++row "boundary: show ADDRESS/32, JSON" \
++	"rc 0: json 1"         age    -j tcp_metrics show 127.0.0.1/32
++row "boundary: show a prefix, JSON" \
++	"rc 0: json 1"         age    -j tcp_metrics show 127.0.0.0/8
++row "corner: show ADDRESS, pretty JSON" \
++	"rc 0: json-pretty 1"  age    -j -p tcp_metrics show 127.0.0.1
++row "corner: show address ADDRESS, JSON" \
++	"rc 0: json 1"         age    -j tcp_metrics show address 127.0.0.1
++row "corner: show ADDRESS, -p and no -j, text" \
++	"rc 0: text 1"         age    -p tcp_metrics show 127.0.0.1
++
++$IP tcp_metrics flush > /dev/null 2>&1
+diff --git a/testsuite/tests/ip/vrf/show_json.t b/testsuite/tests/ip/vrf/show_json.t
+new file mode 100755
+index 00000000..0033ffab
+--- /dev/null
++++ b/testsuite/tests/ip/vrf/show_json.t
+@@ -0,0 +1,73 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing ip -j vrf show with and without a name]"
++
++LONG=vrf-of-15-chars
++
++$IP link add vrf1 type vrf table 10 > /dev/null 2>&1 || ts_skip
++$IP link add vrf2 type vrf table 4294967295
++$IP link add $LONG type vrf table 1
++
++# Each row runs "ip" with ARGUMENTS. EXPECTED is the exit status, the
++# form of the output (json, json-pretty, text or none) and how many
++# times MARKER is in it.
++row()
++{
++	desc=$1
++	expected=$2
++	marker=$3
++	shift 3
++
++	out=$($IP "$@" 2> /dev/null)
++	rc=$?
++	case "$out" in
++	"")		form=none ;;
++	"[{"*"}]")	form=json ;;
++	"["*"]")	form=json-pretty ;;
++	*)		form=text ;;
++	esac
++	n=$(printf "%s\\n" "$out" | grep -o -w -e "$marker" | wc -l)
++	got="rc $rc: $form $((n))"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED               MARKER    ARGUMENTS
++row "positive: show, text" \
++	"rc 0: text 2"         'vrf[12]' vrf show
++row "positive: show NAME, text" \
++	"rc 0: text 1"         'vrf1 10' vrf show vrf1
++row "positive: show, JSON" \
++	"rc 0: json 2"         'vrf[12]' -j vrf show
++row "positive: show NAME, JSON" \
++	"rc 0: json 1"         'vrf[12]' -j vrf show vrf1
++row "positive: show NAME, JSON, the object the list prints" \
++	"rc 0: json 1"         '{"name":"vrf1","table":10}' -j vrf show vrf1
++row "negative: show a name that is not there, text" \
++	"rc 255: none 0"         nosuch    vrf show nosuch
++row "negative: show a name that is not there, JSON" \
++	"rc 255: none 0"         nosuch    -j vrf show nosuch
++row "negative: show a device that is not a VRF, JSON" \
++	"rc 255: none 0"         lo        -j vrf show lo
++row "boundary: show NAME of 15 characters, JSON" \
++	"rc 0: json 1"         "$LONG"   -j vrf show $LONG
++row "boundary: show NAME with table 4294967295, JSON" \
++	"rc 0: json 1"         4294967295 -j vrf show vrf2
++row "corner: show NAME, pretty JSON" \
++	"rc 0: json-pretty 1"  vrf1      -j -p vrf show vrf1
++row "corner: show NAME with -p and no -j, text" \
++	"rc 0: text 1"         'vrf1 10' -p vrf show vrf1
++row "corner: show two names is refused" \
++	"rc 255: none 0"       'vrf[12]' -j vrf show vrf1 vrf2
++
++for v in vrf1 vrf2 $LONG; do
++	$IP link del "$v"
++done
+-- 
+2.56.0
+

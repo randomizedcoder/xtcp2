@@ -1,0 +1,114 @@
+0000-cover-letter.patch
+0001-testsuite-ip-l2tp-add-del-tunnel-rows-with-a-session.patch
+0002-testsuite-ip-link-macsec-add-rows-for-an-address-wit.patch
+0003-testsuite-add-a-bridge-show-VLAN-ID-filter-test.patch
+0004-testsuite-add-a-tc-filter-handle-test.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Ido Schimmel <idosch@nvidia.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org idosch@nvidia.com razor@blackwall.org bridge@lists.linux.dev jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Ido Schimmel <idosch@nvidia.com>,
+	Nikolay Aleksandrov <razor@blackwall.org>,
+	bridge@lists.linux.dev,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 0/4] testsuite: tests for the four stricter input checks
+Date: Sun, 13 Dec 2026 09:11:37 -0800
+Message-ID: <20261213171141.807525-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 1/4] testsuite: ip l2tp: add del tunnel rows with a session_id
+Date: Sun, 13 Dec 2026 09:11:38 -0800
+Message-ID: <20261213171141.807525-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213171141.807525-1-dave.seddon.ca@gmail.com>
+References: <20261213171141.807525-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 2/4] testsuite: ip link macsec: add rows for an address with no port
+Date: Sun, 13 Dec 2026 09:11:39 -0800
+Message-ID: <20261213171141.807525-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213171141.807525-1-dave.seddon.ca@gmail.com>
+References: <20261213171141.807525-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Ido Schimmel <idosch@nvidia.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org idosch@nvidia.com razor@blackwall.org bridge@lists.linux.dev
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Ido Schimmel <idosch@nvidia.com>,
+	Nikolay Aleksandrov <razor@blackwall.org>,
+	bridge@lists.linux.dev
+Subject: [PATCH iproute2-next 3/4] testsuite: add a bridge show VLAN ID filter test
+Date: Sun, 13 Dec 2026 09:11:40 -0800
+Message-ID: <20261213171141.807525-4-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213171141.807525-1-dave.seddon.ca@gmail.com>
+References: <20261213171141.807525-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 4/4] testsuite: add a tc filter handle test
+Date: Sun, 13 Dec 2026 09:11:41 -0800
+Message-ID: <20261213171141.807525-5-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213171141.807525-1-dave.seddon.ca@gmail.com>
+References: <20261213171141.807525-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

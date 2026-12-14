@@ -1,0 +1,49 @@
+From 48171c5e049705e0a128aa273249a8f6a5f67c71 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:24:37 -0800
+Subject: [PATCH iproute2-next] ip: maddr: bound the device name read from
+ /proc/net/igmp
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+read_igmp() reads the device name with an unbounded %s into
+name[IFNAMSIZ]. /proc/net/igmp prints the name with a colon after it,
+so a 15-character name is 16 characters and its terminating NUL is
+written one byte past the field:
+
+  5	a23456789012345:     1      V3
+
+The byte lands in the next member of the same struct, which is zero
+already, so the output is not affected. Limit the conversion to 15
+characters. The colon of a shorter name is still removed by the code
+that follows.
+
+read_igmp() runs only when the kernel does not report IFA_MC_USERS
+(before v7.3).
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Not visible to a user. Tested with dummy devices named with 1, 14 and
+15 characters: "ip maddr show" prints the same before and after, both
+through netlink and with read_igmp() forced.
+
+ ip/ipmaddr.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/ip/ipmaddr.c b/ip/ipmaddr.c
+index 95b703d2..abd3d7b7 100644
+--- a/ip/ipmaddr.c
++++ b/ip/ipmaddr.c
+@@ -149,7 +149,7 @@ static void read_igmp(struct ma_info **result_p)
+ 		if (buf[0] != '\t') {
+ 			size_t len;
+ 
+-			sscanf(buf, "%d%s", &m.index, m.name);
++			sscanf(buf, "%d%15s", &m.index, m.name);
+ 			len = strlen(m.name);
+ 			if (len == 0)
+ 				continue;
+-- 
+2.56.0
+

@@ -1,0 +1,96 @@
+0000-cover-letter.patch
+0001-l2tp-refuse-a-duplicate-session-ID-in-the-same-UDP-t.patch
+0002-selftests-net-add-an-l2tp-session-ID-test.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: "David S . Miller" <davem@davemloft.net> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Eric Dumazet <edumazet@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Jakub Kicinski <kuba@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Paolo Abeni <pabeni@redhat.com> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Simon Horman <horms@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: James Chapman <jchapman@katalix.com> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Guillaume Nault <gnault@redhat.com> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Shuah Khan <shuah@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: linux-kselftest@vger.kernel.org from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org davem@davemloft.net edumazet@kernel.org kuba@kernel.org pabeni@redhat.com horms@kernel.org jchapman@katalix.com gnault@redhat.com shuah@kernel.org linux-kselftest@vger.kernel.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: "David S . Miller" <davem@davemloft.net>,
+	Eric Dumazet <edumazet@kernel.org>,
+	Jakub Kicinski <kuba@kernel.org>,
+	Paolo Abeni <pabeni@redhat.com>,
+	Simon Horman <horms@kernel.org>,
+	James Chapman <jchapman@katalix.com>,
+	Guillaume Nault <gnault@redhat.com>,
+	Shuah Khan <shuah@kernel.org>,
+	linux-kselftest@vger.kernel.org
+Subject: [PATCH net 0/2] l2tp: refuse a duplicate session ID in the same UDP tunnel
+Date: Sun, 13 Dec 2026 07:52:12 -0800
+Message-ID: <20261213155214.319741-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: "David S . Miller" <davem@davemloft.net> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>'
+(mbox) Adding cc: Eric Dumazet <edumazet@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>'
+(mbox) Adding cc: Jakub Kicinski <kuba@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>'
+(mbox) Adding cc: Paolo Abeni <pabeni@redhat.com> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>'
+(mbox) Adding cc: Simon Horman <horms@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>'
+(mbox) Adding cc: James Chapman <jchapman@katalix.com> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>'
+(mbox) Adding cc: Guillaume Nault <gnault@redhat.com> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org davem@davemloft.net edumazet@kernel.org kuba@kernel.org pabeni@redhat.com horms@kernel.org jchapman@katalix.com gnault@redhat.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: "David S . Miller" <davem@davemloft.net>,
+	Eric Dumazet <edumazet@kernel.org>,
+	Jakub Kicinski <kuba@kernel.org>,
+	Paolo Abeni <pabeni@redhat.com>,
+	Simon Horman <horms@kernel.org>,
+	James Chapman <jchapman@katalix.com>,
+	Guillaume Nault <gnault@redhat.com>
+Subject: [PATCH net 1/2] l2tp: refuse a duplicate session ID in the same UDP tunnel
+Date: Sun, 13 Dec 2026 07:52:13 -0800
+Message-ID: <20261213155214.319741-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213155214.319741-1-dave.seddon.ca@gmail.com>
+References: <20261213155214.319741-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: "David S . Miller" <davem@davemloft.net> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Eric Dumazet <edumazet@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Jakub Kicinski <kuba@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Paolo Abeni <pabeni@redhat.com> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Simon Horman <horms@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: James Chapman <jchapman@katalix.com> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Guillaume Nault <gnault@redhat.com> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Shuah Khan <shuah@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: linux-kselftest@vger.kernel.org from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, James Chapman <jchapman@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org davem@davemloft.net edumazet@kernel.org kuba@kernel.org pabeni@redhat.com horms@kernel.org jchapman@katalix.com gnault@redhat.com shuah@kernel.org linux-kselftest@vger.kernel.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: "David S . Miller" <davem@davemloft.net>,
+	Eric Dumazet <edumazet@kernel.org>,
+	Jakub Kicinski <kuba@kernel.org>,
+	Paolo Abeni <pabeni@redhat.com>,
+	Simon Horman <horms@kernel.org>,
+	James Chapman <jchapman@katalix.com>,
+	Guillaume Nault <gnault@redhat.com>,
+	Shuah Khan <shuah@kernel.org>,
+	linux-kselftest@vger.kernel.org
+Subject: [PATCH net 2/2] selftests: net: add an l2tp session ID test
+Date: Sun, 13 Dec 2026 07:52:14 -0800
+Message-ID: <20261213155214.319741-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213155214.319741-1-dave.seddon.ca@gmail.com>
+References: <20261213155214.319741-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

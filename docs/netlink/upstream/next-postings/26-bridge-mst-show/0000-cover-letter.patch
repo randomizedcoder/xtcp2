@@ -1,0 +1,33 @@
+From 3461bedea3e248a62fa76a5eb6b662a1d40c3357 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:26:46 -0800
+Subject: [PATCH iproute2-next 0/2] bridge: mst: show on a bridge with MST off
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+"bridge mst show" prints "Dump terminated" and exits 255 on a bridge
+with MST off, which is the default, and with MST on when a port is in
+no VLAN. Patch 1 skips a port that has no MST state.
+
+Patch 2 is a testsuite test. It is separate so that it can be left out:
+patch 1 does not depend on it.
+
+Tested on x86-64. Of the 17 rows in the test, 10 fail before and none
+after.
+
+Dave Seddon (2):
+  bridge: mst: do not end the dump at a port with no MST state
+  testsuite: add a bridge mst show test
+
+ bridge/mst.c                      |   2 +-
+ testsuite/tests/bridge/mst/show.t | 108 ++++++++++++++++++++++++++++++
+ 2 files changed, 109 insertions(+), 1 deletion(-)
+ create mode 100755 testsuite/tests/bridge/mst/show.t
+
+-- 
+2.56.0
+

@@ -1,0 +1,69 @@
+# .t files run directly with dash under unshare -rn, 2026-12-13. Stock = iproute2-next 69369c5c; patched = this bundle. rc 127 = skipped (needs real root: see testsuite-qemu.txt).
+A-stock tests/ip/fou/parse_error.t rc=127 rows=12 fails=0
+A-stock tests/ip/ila/parse_error.t rc=127 rows=11 fails=0
+A-stock tests/ip/l2tp/add_del.t rc=0 rows=18 fails=5
+A-stock tests/ip/l2tp/show_cookie.t rc=0 rows=12 fails=7
+A-stock tests/ip/link/add_type_macsec.t rc=0 rows=25 fails=5
+A-stock tests/ip/link/afstats.t rc=0 rows=11 fails=5
+A-stock tests/ip/link/change_type_vti.t rc=0 rows=0 fails=8
+A-stock tests/ip/sr/hmac_secret.t rc=127 rows=12 fails=0
+A-stock tests/ip/xfrm/output_mark.t rc=0 rows=14 fails=2
+A-stock tests/ip/xfrm/policy_gre_key.t rc=0 rows=15 fails=9
+A-patched tests/ip/fou/parse_error.t rc=127 rows=12 fails=0
+A-patched tests/ip/ila/parse_error.t rc=127 rows=11 fails=0
+A-patched tests/ip/l2tp/add_del.t rc=0 rows=18 fails=0
+A-patched tests/ip/l2tp/show_cookie.t rc=0 rows=12 fails=0
+A-patched tests/ip/link/add_type_macsec.t rc=0 rows=25 fails=0
+A-patched tests/ip/link/afstats.t rc=0 rows=11 fails=0
+A-patched tests/ip/link/change_type_vti.t rc=0 rows=0 fails=0
+A-patched tests/ip/sr/hmac_secret.t rc=127 rows=12 fails=0
+A-patched tests/ip/xfrm/output_mark.t rc=0 rows=14 fails=0
+A-patched tests/ip/xfrm/policy_gre_key.t rc=0 rows=15 fails=0
+--- A-stock tests_ip_l2tp_add_del.t
+tests/ip/l2tp/add_del.t: negative: add tunnel that exists, and a new session: expected [rc 2: 1 tunnels 1 sessions] got [rc 0: 1 tunnels 2 sessions]
+tests/ip/l2tp/add_del.t: negative: add tunnel and session that both exist: expected [rc 2: 1 tunnels 1 sessions] got [rc 0: 1 tunnels 1 sessions]
+tests/ip/l2tp/add_del.t: negative: del tunnel with a session_id: expected [rc 1: 1 tunnels 1 sessions] got [rc 0: 1 tunnels 0 sessions]
+tests/ip/l2tp/add_del.t: negative: del tunnel with a session_id that is not there: expected [rc 1: 1 tunnels 1 sessions] got [rc 2: 1 tunnels 1 sessions]
+tests/ip/l2tp/add_del.t: boundary: del tunnel with session_id 4294967295: expected [rc 1: 1 tunnels 1 sessions] got [rc 2: 1 tunnels 1 sessions]
+--- A-stock tests_ip_l2tp_show_cookie.t
+tests/ip/l2tp/show_cookie.t: negative: no cookie after a session with both: expected [1=0102030405060708/1112131415161718 2=-/-] got [1=0102030405060708/1112131415161718 2=0102030405060708/1112131415161718]
+tests/ip/l2tp/show_cookie.t: negative: no cookie after one, in JSON: expected [1=0102030405060708/1112131415161718 2=-/-] got [1=0102030405060708/1112131415161718 2=0102030405060708/1112131415161718]
+tests/ip/l2tp/show_cookie.t: negative: no peer cookie after a session with one: expected [1=0102030405060708/1112131415161718 2=a1a2a3a4/-] got [1=0102030405060708/1112131415161718 2=a1a2a3a4/1112131415161718]
+tests/ip/l2tp/show_cookie.t: negative: no cookie after a session with one: expected [1=0102030405060708/1112131415161718 2=-/b1b2b3b4] got [1=0102030405060708/1112131415161718 2=0102030405060708/b1b2b3b4]
+tests/ip/l2tp/show_cookie.t: negative: no cookie after one, in another tunnel: expected [1=0102030405060708/1112131415161718 2=-/-] got [1=0102030405060708/1112131415161718 2=0102030405060708/1112131415161718]
+tests/ip/l2tp/show_cookie.t: corner: cookie, none, cookie: expected [1=0102030405060708/- 2=-/- 3=-/b1b2b3b4] got [1=0102030405060708/- 2=0102030405060708/- 3=0102030405060708/b1b2b3b4]
+tests/ip/l2tp/show_cookie.t: corner: none, cookie, none: expected [1=-/- 2=0102030405060708/1112131415161718 3=-/-] got [1=-/- 2=0102030405060708/1112131415161718 3=0102030405060708/1112131415161718]
+--- A-stock tests_ip_link_add_type_macsec.t
+tests/ip/link/add_type_macsec.t: negative: address, no port: expected [rc 255: no device] got [rc 0: sci 0200000000100000 window none/none]
+tests/ip/link/add_type_macsec.t: negative: address, no port, another option: expected [rc 255: no device] got [rc 0: sci 0200000000100000 window none/none]
+tests/ip/link/add_type_macsec.t: boundary: window 2147483648: expected [rc 0: sci 0200000000100001 window 2147483648/2147483648] got [rc 0: sci 0200000000100001 window -2147483648/-2147483648]
+tests/ip/link/add_type_macsec.t: boundary: window 4294967294: expected [rc 0: sci 0200000000100001 window 4294967294/4294967294] got [rc 0: sci 0200000000100001 window -2/-2]
+tests/ip/link/add_type_macsec.t: boundary: window 4294967295: expected [rc 0: sci 0200000000100001 window 4294967295/4294967295] got [rc 1: no device]
+--- A-stock tests_ip_link_afstats.t
+tests/ip/link/afstats.t: negative: a device that is not there: expected [rc 1] got [rc 0]
+tests/ip/link/afstats.t: negative: a device that is not there, JSON: expected [rc 1] got [rc 0]
+tests/ip/link/afstats.t: boundary: a 16 character name: expected [rc 1] got [rc 0]
+tests/ip/link/afstats.t: boundary: an empty name: expected [rc 1] got [rc 0]
+tests/ip/link/afstats.t: corner: batch, a device that is not there: expected [rc 1] got [rc 0]
+--- A-stock tests_ip_link_change_type_vti.t
+tests/ip/link/change_type_vti.t: boundary: vti, device index 256: expected [rc 0: dm0] got [rc 0: none]
+tests/ip/link/change_type_vti.t: boundary: vti, device index 257: expected [rc 0: dm0] got [rc 0: lo]
+tests/ip/link/change_type_vti.t: boundary: vti, device index 65536: expected [rc 0: dm0] got [rc 0: none]
+tests/ip/link/change_type_vti.t: boundary: vti, device index 2147483647: expected [rc 0: dm0] got [rc 0: if255]
+tests/ip/link/change_type_vti.t: boundary: vti6, device index 256: expected [rc 0: dm0] got [rc 0: none]
+tests/ip/link/change_type_vti.t: boundary: vti6, device index 257: expected [rc 0: dm0] got [rc 0: lo]
+tests/ip/link/change_type_vti.t: boundary: vti6, device index 65536: expected [rc 0: dm0] got [rc 0: none]
+tests/ip/link/change_type_vti.t: boundary: vti6, device index 2147483647: expected [rc 0: dm0] got [rc 0: if255]
+--- A-stock tests_ip_xfrm_output_mark.t
+tests/ip/xfrm/output_mark.t: boundary: mark 0 with a mask: expected [rc 0: 0x0/0xff] got [rc 0: none]
+tests/ip/xfrm/output_mark.t: boundary: mark 0 with mask 0xffffffff: expected [rc 0: 0x0/0xffffffff] got [rc 0: none]
+--- A-stock tests_ip_xfrm_policy_gre_key.t
+tests/ip/xfrm/policy_gre_key.t: positive: list a key, low half shared: expected [65541] got [65541 131077]
+tests/ip/xfrm/policy_gre_key.t: positive: deleteall a key, low half shared: expected [65535 65542 131077 4294967295] got [65535 65542 4294967295]
+tests/ip/xfrm/policy_gre_key.t: negative: list a key that is not there, low half shared: expected [none] got [65541 131077]
+tests/ip/xfrm/policy_gre_key.t: negative: deleteall a key that is not there, low half shared: expected [65535 65541 65542 131077 4294967295] got [65535 65542 4294967295]
+tests/ip/xfrm/policy_gre_key.t: boundary: list key 5, high half 0: expected [none] got [65541 131077]
+tests/ip/xfrm/policy_gre_key.t: boundary: list key 0xffff: expected [65535] got [65535 4294967295]
+tests/ip/xfrm/policy_gre_key.t: boundary: list key 0xffffffff: expected [4294967295] got [65535 4294967295]
+tests/ip/xfrm/policy_gre_key.t: boundary: deleteall key 0xffff: expected [65541 65542 131077 4294967295] got [65541 65542 131077]
+tests/ip/xfrm/policy_gre_key.t: corner: list a key in dotted form: expected [131077] got [65541 131077]

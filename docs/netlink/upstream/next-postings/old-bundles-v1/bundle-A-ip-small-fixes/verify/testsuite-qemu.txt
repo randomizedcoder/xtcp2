@@ -1,0 +1,40 @@
+=== uname: 7.4.0-rc5-g08d0d57c8b4e
+##### ip/sr/hmac_secret.t ip=wtSTOCK: FAILED rc=1 (11 lines logged, 6 failed)
+tests/ip/sr/hmac_secret.t: boundary: 64 characters, the maximum: expected [rc 0: 64] got [rc 0: 63]
+tests/ip/sr/hmac_secret.t: boundary: 256 characters, key unchanged: expected [rc 1: 16] got [rc 0: no key]
+tests/ip/sr/hmac_secret.t: boundary: 257 characters, key unchanged: expected [rc 1: 16] got [rc 0: 1]
+tests/ip/sr/hmac_secret.t: negative: 300 characters, key unchanged: expected [rc 1: 16] got [rc 0: 44]
+tests/ip/sr/hmac_secret.t: boundary: 320 characters, key unchanged: expected [rc 1: 16] got [rc 0: 63]
+tests/ip/sr/hmac_secret.t: negative: 512 characters, key unchanged: expected [rc 1: 16] got [rc 0: no key]
+##### ip/ila/parse_error.t ip=wtSTOCK: FAILED rc=0 (4 lines logged, 8 failed)
+tests/ip/ila/parse_error.t: negative: add, no loc: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: add, no loc_match: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: add, bad csum-mode: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: add, bad ident-type: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: add, bad locator: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: add, no such device: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+tests/ip/ila/parse_error.t: negative: del, bad csum-mode: expected [rc 1: 1 mappings] got [rc 0: 1 mappings]
+tests/ip/ila/parse_error.t: corner: add, no arguments: expected [rc 1: 1 mappings] got [rc 0: 2 mappings]
+##### ip/fou/parse_error.t ip=wtSTOCK: FAILED rc=0 (6 lines logged, 7 failed)
+tests/ip/fou/parse_error.t: negative: add, no port: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: negative: add, no ipproto or gue: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: negative: add, ipproto and gue: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: negative: add, peer without peer_port: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: negative: del, no port: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: corner: add, no arguments: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+tests/ip/fou/parse_error.t: corner: del, no arguments: expected [rc 1: 1 ports] got [rc 2: 1 ports]
+##### ip/sr/hmac_secret.t ip=wtA: PASS rc=1 (13 lines logged, 0 failed)
+##### ip/ila/parse_error.t ip=wtA: PASS rc=0 (12 lines logged, 0 failed)
+##### ip/fou/parse_error.t ip=wtA: PASS rc=0 (13 lines logged, 0 failed)
+##### ip/sr/hmac_secret.t ip=wtALL: PASS rc=1 (13 lines logged, 0 failed)
+##### ip/ila/parse_error.t ip=wtALL: PASS rc=0 (12 lines logged, 0 failed)
+##### ip/fou/parse_error.t ip=wtALL: PASS rc=0 (13 lines logged, 0 failed)
+##### dmesg
+[    0.138698] rcu: 	RCU lockdep checking is enabled.
+[    0.185320] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.185324] ... MAX_LOCKDEP_KEYS:        8192
+[    0.185328] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.185330] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.347887] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    1.291468] l2tp_debugfs: L2TP debugfs support
+=== end

@@ -1,0 +1,139 @@
+From 91a07ba24b6885b60221a735bb570b227152f935 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:26:20 -0800
+Subject: [PATCH iproute2-next 1/2] testsuite: add a bridge mst show test
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+Run "bridge mst show" on a bridge with MST off, and with MST on and
+ports that are in no VLAN, and check the exit status and the table.
+
+The test is skipped if a bridge cannot be added with mst_enabled.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ testsuite/tests/bridge/mst/show.t | 108 ++++++++++++++++++++++++++++++
+ 1 file changed, 108 insertions(+)
+ create mode 100755 testsuite/tests/bridge/mst/show.t
+
+diff --git a/testsuite/tests/bridge/mst/show.t b/testsuite/tests/bridge/mst/show.t
+new file mode 100755
+index 00000000..cef7f507
+--- /dev/null
++++ b/testsuite/tests/bridge/mst/show.t
+@@ -0,0 +1,108 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing bridge mst show with ports that have no MST state]"
++
++MST="vlan_filtering 1 vlan_default_pvid 0 mst_enabled 1"
++
++$IP link add br0 type bridge $MST > /dev/null 2>&1 || ts_skip
++$IP link del br0
++
++# The table "bridge mst show" prints, as "PORT=MSTI,MSTI PORT=MSTI".
++# JSON output is kept as it is.
++shown()
++{
++	awk '/^\[/ { printf "%s", $0; n = 1; next }
++	     NR > 1 && /^[^ ]/ { printf "%s%s=%s", sep, $1, $2; sep = " "; n = 1 }
++	     /^ +[0-9]+$/ { printf ",%s", $1 }
++	     END { if (!n) printf "-" }'
++}
++
++# Each row makes bridge br0 with MST on or off (none: no bridge) and
++# the ports d0 and d1. A port is put in the VLANs listed for it ("-":
++# in none); VLAN 20 is mapped to MSTI 3. Then "bridge ARGUMENTS" is
++# run. EXPECTED is its exit status and what it printed.
++row()
++{
++	desc=$1
++	expected=$2
++	mst=$3
++	vids0=$4
++	vids1=$5
++	shift 5
++
++	case $mst in
++	on)	$IP link add br0 type bridge $MST ;;
++	off)	$IP link add br0 type bridge vlan_filtering 1 ;;
++	esac
++	if [ "$mst" != none ]; then
++		for d in d0 d1; do
++			$IP link add $d type dummy
++			$IP link set $d master br0
++		done
++		for v in $vids0; do
++			[ "$v" != - ] && $BRIDGE vlan add dev d0 vid "$v"
++		done
++		for v in $vids1; do
++			[ "$v" != - ] && $BRIDGE vlan add dev d1 vid "$v"
++		done
++		[ "$mst" = on ] &&
++			$BRIDGE vlan global set dev br0 vid 20 msti 3 2> /dev/null
++	fi
++
++	out=$($BRIDGE "$@" 2> /dev/null)
++	got="rc $?: $(echo "$out" | shown)"
++
++	if [ "$mst" != none ]; then
++		$IP link del d0
++		$IP link del d1
++		$IP link del br0
++	fi
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED                 MST  D0      D1   ARGUMENTS
++row "positive: MST on, both ports in a VLAN" \
++	"rc 0: d0=0 d1=0"        on   10      10   mst show
++row "positive: MST on, a port in two MSTIs" \
++	"rc 0: d0=0,3 d1=3"      on   "10 20" 20   mst show
++row "positive: MST on, both ports in a VLAN, dev d1" \
++	"rc 0: d1=0"             on   10      10   mst show dev d1
++row "positive: MST on, both ports in a VLAN, JSON" \
++	'rc 0: [{"ifname":"d0","mst":[{"msti":0,"state":"disabled"}]},{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]' \
++	                         on   10      10   -j mst show
++row "negative: MST off" \
++	"rc 0: -"                off  -       -    mst show
++row "negative: MST off, JSON" \
++	"rc 0: []"               off  -       -    -j mst show
++row "negative: MST off, dev d0" \
++	"rc 0: -"                off  -       -    mst show dev d0
++row "negative: MST off, ports in another VLAN" \
++	"rc 0: -"                off  10      10   mst show
++row "negative: a device that is not there" \
++	"rc 255: -"              on   10      10   mst show dev nodev0
++row "boundary: MST on, no port in a VLAN" \
++	"rc 0: -"                on   -       -    mst show
++row "boundary: MST on, only the first port in a VLAN" \
++	"rc 0: d0=0"             on   10      -    mst show
++row "boundary: MST on, only the last port in a VLAN" \
++	"rc 0: d1=0"             on   -       10   mst show
++row "boundary: MST on, only the last port in a VLAN, JSON" \
++	'rc 0: [{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]' \
++	                         on   -       10   -j mst show
++row "corner: MST on, dev is the port in a VLAN" \
++	"rc 0: d0=0"             on   10      -    mst show dev d0
++row "corner: MST on, dev is the port in no VLAN" \
++	"rc 0: -"                on   10      -    mst show dev d1
++row "corner: MST on, dev is the bridge" \
++	"rc 0: -"                on   10      10   mst show dev br0
++row "corner: no bridge" \
++	"rc 0: -"                none -       -    mst show
+-- 
+2.56.0
+

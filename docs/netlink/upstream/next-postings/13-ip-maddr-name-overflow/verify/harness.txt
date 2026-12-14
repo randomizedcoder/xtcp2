@@ -1,0 +1,4 @@
+fmt %s: offsetof(addr)-offsetof(name)=16 strlen(name)=16 addr.flags=0xff00
+fmt %15s: offsetof(addr)-offsetof(name)=16 strlen(name)=15 addr.flags=0xffff
+fmt %s: offsetof(addr)-offsetof(name)=16 strlen(name)=16 addr.flags=0xff00
+asan rc 0

@@ -1,0 +1,55 @@
+From 668a536b097b3bc678ed3be1639ec6ee6ba4c035 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:23:32 -0800
+Subject: [PATCH iproute2-next 1/3] ip: vrf: print JSON for show with a name
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+With a name, "ip -j vrf show" prints text:
+
+  # ip link add vrf1 type vrf table 10
+  # ip -j vrf show vrf1
+  vrf1 10
+  # ip -j vrf show
+  [{"name":"vrf1","table":10}]
+
+The branch for a name prints with printf() and never opens the JSON
+output. Print the same object as the list does:
+
+  # ip -j vrf show vrf1
+  [{"name":"vrf1","table":10}]
+
+The text output does not change.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Tested on x86-64 in a network namespace: text before, JSON after, and
+the text output without -j is the same. With vrf/show_json.t, to
+follow in a testsuite series, 5 of 13 rows fail before, none after.
+
+ ip/ipvrf.c | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/ip/ipvrf.c b/ip/ipvrf.c
+index e7c702ab..c7ada1ee 100644
+--- a/ip/ipvrf.c
++++ b/ip/ipvrf.c
+@@ -595,7 +595,13 @@ static int ipvrf_show(int argc, char **argv)
+ 			fprintf(stderr, "Invalid VRF\n");
+ 			return 1;
+ 		}
+-		printf("%s %u\n", argv[0], tb_id);
++		new_json_obj(json);
++		open_json_object(NULL);
++		print_string(PRINT_ANY, "name", "%s", argv[0]);
++		print_uint(PRINT_ANY, "table", " %u", tb_id);
++		print_string(PRINT_FP, NULL, "%s", "\n");
++		close_json_object();
++		delete_json_obj();
+ 		return 0;
+ 	}
+ 
+-- 
+2.56.0
+

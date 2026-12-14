@@ -1,0 +1,150 @@
+From 7d928907c3edc41b21fecaf5a3161ae3594c0bfb Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:27:51 -0800
+Subject: [PATCH iproute2-next 2/2] testsuite: add an ip xfrm monitor nokeys
+ test
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Run the monitor with and without nokeys, add, update and delete a
+state, and count the event lines that show a key and those that hide
+one. Two rows check "ip xfrm state list" the same way.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ testsuite/tests/ip/xfrm/monitor_nokeys.t | 122 +++++++++++++++++++++++
+ 1 file changed, 122 insertions(+)
+ create mode 100755 testsuite/tests/ip/xfrm/monitor_nokeys.t
+
+diff --git a/testsuite/tests/ip/xfrm/monitor_nokeys.t b/testsuite/tests/ip/xfrm/monitor_nokeys.t
+new file mode 100755
+index 00000000..6ca94824
+--- /dev/null
++++ b/testsuite/tests/ip/xfrm/monitor_nokeys.t
+@@ -0,0 +1,122 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing ip xfrm monitor nokeys]"
++
++SA="src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100"
++KA=0x0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20
++KE=0x000102030405060708090a0b0c0d0e0f
++KG=0x202122232425262728292a2b2c2d2e2f30313233
++
++AUTH_ENC="auth hmac(sha256) $KA enc cbc(aes) $KE"
++ENC="enc cbc(aes) $KE"
++TRUNC="auth-trunc hmac(sha256) $KA 128 enc cbc(aes) $KE"
++AEAD="aead rfc4106(gcm(aes)) $KG 96"
++
++for algo in "$AUTH_ENC" "$AEAD"; do
++	$IP xfrm state add $SA $algo > /dev/null 2>&1 || ts_skip
++	$IP xfrm state flush
++done
++
++OUT=$(mktemp)
++trap 'rm -f "$OUT"' EXIT
++
++# Count the SA events, the lines that show a key and the lines that hide
++# one in $OUT.
++counts()
++{
++	echo "events $(grep -c 'src 192.0.2.1 dst 192.0.2.2$' "$OUT")" \
++	     "shown $(grep -c -e $KA -e $KE -e $KG "$OUT")" \
++	     "hidden $(grep -c 'Keys hidden' "$OUT")"
++}
++
++# Each row runs "ip xfrm monitor MONITOR", then adds, updates and deletes
++# a state that has the keys of ALGO. EXPECTED is what the monitor printed.
++row()
++{
++	desc=$1
++	expected=$2
++	monitor=$3
++	algo=$4
++
++	$IP xfrm monitor $monitor > "$OUT" 2>&1 &
++	pid=$!
++	sleep 1
++	$IP xfrm state add $SA $algo
++	$IP xfrm state update $SA $algo
++	$IP xfrm state delete $SA
++	tries=5
++	while [ "$(counts)" != "$expected" ] && [ $tries -gt 0 ]; do
++		sleep 1
++		tries=$((tries - 1))
++	done
++	kill $pid
++	wait $pid 2> /dev/null
++	got=$(counts)
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++# Each row runs "ip xfrm state list LIST" on a state with two keys.
++# EXPECTED is what the list printed.
++list_row()
++{
++	desc=$1
++	expected=$2
++	list=$3
++
++	$IP xfrm state add $SA $AUTH_ENC
++	$IP xfrm state list $list > "$OUT" 2>&1
++	$IP xfrm state flush
++	got=$(counts)
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED                      MONITOR            ALGO
++row "positive: nokeys, auth and enc" \
++	"events 3 shown 0 hidden 6"   "nokeys"           "$AUTH_ENC"
++row "positive: nokeys, enc" \
++	"events 3 shown 0 hidden 3"   "nokeys"           "$ENC"
++row "positive: nokeys, auth-trunc and enc" \
++	"events 3 shown 0 hidden 6"   "nokeys"           "$TRUNC"
++row "positive: nokeys, aead" \
++	"events 3 shown 0 hidden 3"   "nokeys"           "$AEAD"
++row "positive: nokeys all" \
++	"events 3 shown 0 hidden 6"   "nokeys all"       "$AUTH_ENC"
++row "positive: nokeys SA" \
++	"events 3 shown 0 hidden 6"   "nokeys SA"        "$AUTH_ENC"
++row "negative: no nokeys, auth and enc" \
++	"events 3 shown 6 hidden 0"   ""                 "$AUTH_ENC"
++row "negative: no nokeys, aead" \
++	"events 3 shown 3 hidden 0"   ""                 "$AEAD"
++row "negative: SA with no nokeys" \
++	"events 3 shown 6 hidden 0"   "SA"               "$AUTH_ENC"
++row "boundary: nokeys after the object" \
++	"events 3 shown 0 hidden 6"   "SA nokeys"        "$AUTH_ENC"
++row "boundary: nokeys given twice" \
++	"events 3 shown 0 hidden 6"   "nokeys nokeys"    "$AUTH_ENC"
++row "corner: nokeys with all-nsid" \
++	"events 3 shown 0 hidden 6"   "all-nsid nokeys"  "$AUTH_ENC"
++row "corner: nokeys policy shows no SA event" \
++	"events 0 shown 0 hidden 0"   "nokeys policy"    "$AUTH_ENC"
++row "corner: nokeys SA policy" \
++	"events 3 shown 0 hidden 6"   "nokeys SA policy" "$AUTH_ENC"
++
++#        DESCRIPTION
++#            EXPECTED                      LIST
++list_row "positive: state list nokeys" \
++	"events 1 shown 0 hidden 2"   "nokeys"
++list_row "negative: state list" \
++	"events 1 shown 2 hidden 0"   ""
+-- 
+2.56.0
+

@@ -1,0 +1,53 @@
+From f2b5f0ff5965b78003a048e901418482b722d633 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 09:11:11 -0800
+Subject: [PATCH iproute2-next 0/4] refuse four kinds of input that are accepted today
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Each of these four patches refuses a command that exits 0 today. They
+are in one series, apart from the small fixes, so that each can be
+judged on whether the stricter check is wanted. No patch depends on
+another, so any of them can be dropped.
+
+1. ip l2tp: "del tunnel tunnel_id 1 session_id 2" deletes session 2 and
+   keeps the tunnel.
+2. macsec: "address LLADDR" with no port is read and ignored, and the
+   device gets the parent's address and port 0.
+3. bridge: a VLAN ID that is not a number, given to a show filter, is
+   read as 0 and every VLAN is shown.
+4. tc basic, cgroup, matchall: "handle 1junk" is taken as 1 and
+   "handle foo" as 0.
+
+What a script that uses such a command sees after the change is below
+the line in each patch.
+
+I will send the testsuite tests for these as a separate series. With
+them, 40 rows fail before these patches and none after. Tested on
+x86-64.
+
+Dave Seddon (4):
+  ip l2tp: refuse a session_id with del tunnel
+  ip: macsec: refuse an address with no port
+  bridge: check the VLAN ID given to the show filters
+  tc: refuse a handle that is not a number for basic, cgroup and
+    matchall
+
+ bridge/fdb.c    |  4 +++-
+ bridge/mdb.c    |  4 +++-
+ bridge/vlan.c   |  8 ++++++--
+ ip/ipl2tp.c     | 12 ++++++++----
+ ip/ipmacsec.c   |  5 +++++
+ tc/f_basic.c    |  5 +----
+ tc/f_cgroup.c   |  6 +-----
+ tc/f_matchall.c |  5 +----
+ 8 files changed, 28 insertions(+), 21 deletions(-)
+
+-- 
+2.56.0
+

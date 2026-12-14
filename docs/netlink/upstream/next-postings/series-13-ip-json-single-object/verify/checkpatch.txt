@@ -1,0 +1,43 @@
+-----------------------------------------------------------------------------------------------------------------------------------------------
+0001-ip-vrf-print-JSON-for-show-with-a-name.patch
+-----------------------------------------------------------------------------------------------------------------------------------------------
+total: 0 errors, 0 warnings, 0 checks, 14 lines checked
+0001-ip-vrf-print-JSON-for-show-with-a-name.patch has no obvious style problems and is ready for submission.
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+0002-ip-tcp_metrics-print-JSON-for-show-with-an-address.patch
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNING: Prefer a maximum 75 chars per line (possible unwrapped commit description?)
+#15: 
+  [{"dst":"127.0.0.1","age":3.012,"cwnd":10,"rtt":3.7e-05,"rttvar":3.7e-05,"source":"127.0.0.1"}]
+total: 0 errors, 1 warnings, 0 checks, 12 lines checked
+NOTE: For some of the reported defects, checkpatch may be able to
+      mechanically convert to the typical style using --fix or --fix-inplace.
+0002-ip-tcp_metrics-print-JSON-for-show-with-an-address.patch has style problems, please review.
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+0003-ip-netconf-print-JSON-for-show-with-a-device-and-a-f.patch
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+WARNING: Prefer a maximum 75 chars per line (possible unwrapped commit description?)
+#13: 
+  inet6 lo forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off
+total: 0 errors, 1 warnings, 0 checks, 9 lines checked
+NOTE: For some of the reported defects, checkpatch may be able to
+      mechanically convert to the typical style using --fix or --fix-inplace.
+0003-ip-netconf-print-JSON-for-show-with-a-device-and-a-f.patch has style problems, please review.
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+0004-testsuite-add-j-show-tests-for-vrf-netconf-and-tcp_m.patch
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ERROR: do not set execute permissions for source files
+#29: FILE: testsuite/tests/ip/netconf/show_json.t
+WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+#29: 
+new file mode 100755
+ERROR: do not set execute permissions for source files
+#106: FILE: testsuite/tests/ip/tcp_metrics/show_json.t
+ERROR: do not set execute permissions for source files
+#205: FILE: testsuite/tests/ip/vrf/show_json.t
+total: 3 errors, 1 warnings, 0 checks, 237 lines checked
+NOTE: For some of the reported defects, checkpatch may be able to
+      mechanically convert to the typical style using --fix or --fix-inplace.
+0004-testsuite-add-j-show-tests-for-vrf-netconf-and-tcp_m.patch has style problems, please review.
+NOTE: If any of the errors are false positives, please report
+      them to the maintainer, see CHECKPATCH in MAINTAINERS.

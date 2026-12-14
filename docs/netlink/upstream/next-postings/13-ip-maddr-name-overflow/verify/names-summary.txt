@@ -1,0 +1,28 @@
+##### n-stock
+## sh=dash
+rows 15, failed 0
+## sh=busybox sh
+rows 15, failed 0
+## sh=bash --posix
+rows 15, failed 0
+##### w9/w9-p
+## sh=dash
+rows 15, failed 0
+## sh=busybox sh
+rows 15, failed 0
+## sh=bash --posix
+rows 15, failed 0
+##### w9/w9-asan
+## sh=dash
+rows 15, failed 0
+## sh=busybox sh
+rows 15, failed 0
+## sh=bash --posix
+rows 15, failed 0
+##### w9/w9-fort
+## sh=dash
+rows 15, failed 0
+## sh=busybox sh
+rows 15, failed 0
+## sh=bash --posix
+rows 15, failed 0

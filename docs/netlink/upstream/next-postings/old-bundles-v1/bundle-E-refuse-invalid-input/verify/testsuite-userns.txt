@@ -1,0 +1,40 @@
+# .t files run directly under unshare -rn with dash, iproute2-next 69369c5c, host kernel 7.3.5
+# columns: run, file, exit status (127 = skipped), rows in the file, rows failed
+E-patched tests/bridge/vlan/show_vid.t rc=0 rows=28 fails=0
+E-patched tests/ip/l2tp/add_del.t rc=0 rows=18 fails=0
+E-patched tests/ip/link/add_type_macsec.t rc=0 rows=25 fails=0
+E-patched tests/tc/filter_handle.t rc=0 rows=0 fails=0
+E-without-ip tests/bridge/vlan/show_vid.t rc=0 rows=28 fails=14
+E-without-ip tests/ip/l2tp/add_del.t rc=0 rows=18 fails=3
+E-without-ip tests/ip/link/add_type_macsec.t rc=0 rows=25 fails=2
+E-without-ip tests/tc/filter_handle.t rc=0 rows=0 fails=21
+E-without-tc tests/bridge/vlan/show_vid.t rc=0 rows=28 fails=14
+E-without-tc tests/ip/l2tp/add_del.t rc=0 rows=18 fails=5
+E-without-tc tests/ip/link/add_type_macsec.t rc=0 rows=25 fails=5
+E-without-tc tests/tc/filter_handle.t rc=0 rows=0 fails=21
+E-without-br tests/bridge/vlan/show_vid.t rc=0 rows=28 fails=14
+E-without-br tests/ip/l2tp/add_del.t rc=0 rows=18 fails=5
+E-without-br tests/ip/link/add_type_macsec.t rc=0 rows=25 fails=5
+E-without-br tests/tc/filter_handle.t rc=0 rows=0 fails=21
+# stock, every test file at its final version:
+stock tests/bridge/mst/show.t rc=0 rows=17 fails=10
+stock tests/bridge/vlan/show_vid.t rc=0 rows=28 fails=14
+stock tests/bridge/vlan/tunnelshow_stats.t rc=0 rows=13 fails=9
+stock tests/ip/fou/parse_error.t rc=127 rows=12 fails=0
+stock tests/ip/ila/parse_error.t rc=127 rows=11 fails=0
+stock tests/ip/l2tp/add_del.t rc=0 rows=18 fails=5
+stock tests/ip/l2tp/show_cookie.t rc=0 rows=12 fails=7
+stock tests/ip/link/add_type_macsec.t rc=0 rows=25 fails=5
+stock tests/ip/link/afstats.t rc=0 rows=11 fails=5
+stock tests/ip/link/change_type_vti.t rc=0 rows=0 fails=8
+stock tests/ip/netconf/show_json.t rc=0 rows=13 fails=6
+stock tests/ip/sr/hmac_secret.t rc=127 rows=12 fails=0
+stock tests/ip/tcp_metrics/show_json.t rc=2 rows=12 fails=5
+stock tests/ip/vrf/show_json.t rc=0 rows=13 fails=5
+stock tests/ip/xfrm/output_mark.t rc=0 rows=14 fails=2
+stock tests/ip/xfrm/policy_gre_key.t rc=0 rows=15 fails=9
+stock tests/tc/action_errors.t rc=0 rows=19 fails=11
+stock tests/tc/filter_get_block.t rc=0 rows=18 fails=8
+stock tests/tc/filter_handle.t rc=0 rows=0 fails=21
+stock tests/tc/filter_show_pref.t rc=0 rows=16 fails=5
+stock tests/tc/flower_pfcp.t rc=0 rows=11 fails=8

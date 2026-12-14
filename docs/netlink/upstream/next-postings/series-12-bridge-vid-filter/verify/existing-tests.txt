@@ -1,0 +1,74 @@
+##### bridge/vlan/show.t bridge=n-stock sh=dash: PASS (0 failed)
+[Testing vlan show]
+tests/bridge/vlan/show.t: Add dev-ClSgaP bridge interface succeeded
+tests/bridge/vlan/show.t: Add dev-kauUJp vxlan interface succeeded
+tests/bridge/vlan/show.t: Enslave dev-kauUJp under dev-ClSgaP succeeded
+tests/bridge/vlan/show.t: Delete default vlan from dev-kauUJp succeeded
+tests/bridge/vlan/show.t: Add dev-tdmTXA vxlan interface succeeded
+tests/bridge/vlan/show.t: Enslave dev-tdmTXA under dev-ClSgaP succeeded
+tests/bridge/vlan/show.t: Show vlan succeeded with output:
+port              vlan-id  
+dev-ClSgaP        1 PVID Egress Untagged
+dev-tdmTXA        1 PVID Egress Untagged
+test on absence: "dev-kauUJp" [SUCCESS]
+tests/bridge/vlan/show.t: Show vlan tunnel info succeeded with output:
+port              vlan-id    tunnel-id
+test on lines count (1):  [SUCCESS]
+##### bridge/vlan/tunnelshow.t bridge=n-stock sh=dash: PASS (0 failed)
+[Testing tunnelshow]
+tests/bridge/vlan/tunnelshow.t: Add dev-NuuJhF bridge interface succeeded
+tests/bridge/vlan/tunnelshow.t: Add dev-jiyrnq vxlan interface succeeded
+tests/bridge/vlan/tunnelshow.t: Enslave dev-jiyrnq under dev-NuuJhF succeeded
+tests/bridge/vlan/tunnelshow.t: Set vlan_tunnel on dev-jiyrnq succeeded
+tests/bridge/vlan/tunnelshow.t: Add single vlan succeeded
+tests/bridge/vlan/tunnelshow.t: Add single tunnel succeeded
+tests/bridge/vlan/tunnelshow.t: Add vlan range succeeded
+tests/bridge/vlan/tunnelshow.t: Add tunnel range succeeded
+tests/bridge/vlan/tunnelshow.t: Add single vlan succeeded
+tests/bridge/vlan/tunnelshow.t: Add tunnel with vni > 16k succeeded
+tests/bridge/vlan/tunnelshow.t: Show tunnel info succeeded with output:
+port              vlan-id    tunnel-id
+dev-jiyrnq        1000       1000
+                  1010-1020  1010-1020
+                  1030       65556
+test on: "1030\s+65556" [SUCCESS]
+test on lines count (4):  [SUCCESS]
+tests/bridge/vlan/tunnelshow.t: Dump tunnel info succeeded with output:
+[{"ifname":"dev-jiyrnq","tunnels":[{"vlan":1000,"tunid":1000},{"vlan":1010,"vlanEnd":1020,"tunid":1010,"tunidEnd":1020},{"vlan":1030,"tunid":65556}]}]
+##### bridge/vlan/show.t bridge=w2-p2 sh=dash: PASS (0 failed)
+[Testing vlan show]
+tests/bridge/vlan/show.t: Add dev-WJGeeT bridge interface succeeded
+tests/bridge/vlan/show.t: Add dev-pvHoBA vxlan interface succeeded
+tests/bridge/vlan/show.t: Enslave dev-pvHoBA under dev-WJGeeT succeeded
+tests/bridge/vlan/show.t: Delete default vlan from dev-pvHoBA succeeded
+tests/bridge/vlan/show.t: Add dev-hUFnCc vxlan interface succeeded
+tests/bridge/vlan/show.t: Enslave dev-hUFnCc under dev-WJGeeT succeeded
+tests/bridge/vlan/show.t: Show vlan succeeded with output:
+port              vlan-id  
+dev-WJGeeT        1 PVID Egress Untagged
+dev-hUFnCc        1 PVID Egress Untagged
+test on absence: "dev-pvHoBA" [SUCCESS]
+tests/bridge/vlan/show.t: Show vlan tunnel info succeeded with output:
+port              vlan-id    tunnel-id
+test on lines count (1):  [SUCCESS]
+##### bridge/vlan/tunnelshow.t bridge=w2-p2 sh=dash: PASS (0 failed)
+[Testing tunnelshow]
+tests/bridge/vlan/tunnelshow.t: Add dev-CxbcSn bridge interface succeeded
+tests/bridge/vlan/tunnelshow.t: Add dev-MLmMzl vxlan interface succeeded
+tests/bridge/vlan/tunnelshow.t: Enslave dev-MLmMzl under dev-CxbcSn succeeded
+tests/bridge/vlan/tunnelshow.t: Set vlan_tunnel on dev-MLmMzl succeeded
+tests/bridge/vlan/tunnelshow.t: Add single vlan succeeded
+tests/bridge/vlan/tunnelshow.t: Add single tunnel succeeded
+tests/bridge/vlan/tunnelshow.t: Add vlan range succeeded
+tests/bridge/vlan/tunnelshow.t: Add tunnel range succeeded
+tests/bridge/vlan/tunnelshow.t: Add single vlan succeeded
+tests/bridge/vlan/tunnelshow.t: Add tunnel with vni > 16k succeeded
+tests/bridge/vlan/tunnelshow.t: Show tunnel info succeeded with output:
+port              vlan-id    tunnel-id
+dev-MLmMzl        1000       1000
+                  1010-1020  1010-1020
+                  1030       65556
+test on: "1030\s+65556" [SUCCESS]
+test on lines count (4):  [SUCCESS]
+tests/bridge/vlan/tunnelshow.t: Dump tunnel info succeeded with output:
+[{"ifname":"dev-MLmMzl","tunnels":[{"vlan":1000,"tunid":1000},{"vlan":1010,"vlanEnd":1020,"tunid":1010,"tunidEnd":1020},{"vlan":1030,"tunid":65556}]}]

@@ -1,0 +1,58 @@
+From 21af2f808ff16480e79bf9602940a6d1abfa5766 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:26:20 -0800
+Subject: [PATCH iproute2-next 1/2] bridge: mst: do not end the dump at a port
+ with no MST state
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+On a bridge with MST off, which is the default, "bridge mst show"
+fails:
+
+  # ip link add br0 type bridge
+  # ip link add d0 type dummy
+  # ip link set d0 master br0
+  # bridge mst show
+  Dump terminated
+  port              msti
+  # echo $?
+  255
+
+The kernel sends no IFLA_AF_SPEC for a port that has nothing to put in
+it, and print_msts() returns -1 for such a message, which ends the
+dump. With MST on, a port that is in no VLAN does the same, and the
+ports after it are not shown.
+
+Skip the message, as "bridge vlan show" does.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Before, the command above exits 255 in text and with -j, with and
+without "dev". With MST on and d0 in a VLAN but d1 in none, d0 is shown
+and the exit status is still 255; with d1 in a VLAN but d0 in none,
+nothing is shown. Now each gives the ports that have MST state and
+exits 0. A bridge where every port has MST state prints as before.
+
+ bridge/mst.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/bridge/mst.c b/bridge/mst.c
+index df242c9d..b9b8e595 100644
+--- a/bridge/mst.c
++++ b/bridge/mst.c
+@@ -73,7 +73,7 @@ static int print_msts(struct nlmsghdr *n, void *arg)
+ 
+ 	af_spec = parse_rtattr_one(IFLA_AF_SPEC, IFLA_RTA(ifi), rem);
+ 	if (!af_spec)
+-		return -1;
++		return 0;
+ 
+ 	if (filter_index && filter_index != ifi->ifi_index)
+ 		return 0;
+-- 
+2.56.0
+

@@ -1,0 +1,58 @@
+0000-cover-letter.patch
+0001-ip-link-return-the-afstats-error.patch
+0002-testsuite-add-an-ip-link-afstats-exit-status-test.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 0/2] ip: link: return the afstats error
+Date: Sun, 13 Dec 2026 07:52:10 -0800
+Message-ID: <20261213155212.319471-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 1/2] ip: link: return the afstats error
+Date: Sun, 13 Dec 2026 07:52:11 -0800
+Message-ID: <20261213155212.319471-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213155212.319471-1-dave.seddon.ca@gmail.com>
+References: <20261213155212.319471-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 2/2] testsuite: add an ip link afstats exit status test
+Date: Sun, 13 Dec 2026 07:52:12 -0800
+Message-ID: <20261213155212.319471-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213155212.319471-1-dave.seddon.ca@gmail.com>
+References: <20261213155212.319471-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

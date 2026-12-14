@@ -1,0 +1,74 @@
+##### monitor_nokeys.t ip=n-stock sh=dash: FAILED (10 failed)
+[Testing ip xfrm monitor nokeys]
+negative: no nokeys, auth and enc: events 3 shown 6 hidden 0
+negative: no nokeys, aead: events 3 shown 3 hidden 0
+negative: SA with no nokeys: events 3 shown 6 hidden 0
+corner: nokeys policy shows no SA event: events 0 shown 0 hidden 0
+positive: state list nokeys: events 1 shown 0 hidden 2
+negative: state list: events 1 shown 2 hidden 0
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys, auth and enc: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys, enc: expected [events 3 shown 0 hidden 3] got [events 3 shown 3 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys, auth-trunc and enc: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys, aead: expected [events 3 shown 0 hidden 3] got [events 3 shown 3 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys all: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys SA: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: boundary: nokeys after the object: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: boundary: nokeys given twice: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: corner: nokeys with all-nsid: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: corner: nokeys SA policy: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+##### monitor_nokeys.t ip=w8-p1 sh=dash: PASS (0 failed)
+[Testing ip xfrm monitor nokeys]
+positive: nokeys, auth and enc: events 3 shown 0 hidden 6
+positive: nokeys, enc: events 3 shown 0 hidden 3
+positive: nokeys, auth-trunc and enc: events 3 shown 0 hidden 6
+positive: nokeys, aead: events 3 shown 0 hidden 3
+positive: nokeys all: events 3 shown 0 hidden 6
+positive: nokeys SA: events 3 shown 0 hidden 6
+negative: no nokeys, auth and enc: events 3 shown 6 hidden 0
+negative: no nokeys, aead: events 3 shown 3 hidden 0
+negative: SA with no nokeys: events 3 shown 6 hidden 0
+boundary: nokeys after the object: events 3 shown 0 hidden 6
+boundary: nokeys given twice: events 3 shown 0 hidden 6
+corner: nokeys with all-nsid: events 3 shown 0 hidden 6
+corner: nokeys policy shows no SA event: events 0 shown 0 hidden 0
+corner: nokeys SA policy: events 3 shown 0 hidden 6
+positive: state list nokeys: events 1 shown 0 hidden 2
+negative: state list: events 1 shown 2 hidden 0
+##### monitor_nokeys.t ip=w8-p1 sh=busybox sh: PASS (0 failed)
+[Testing ip xfrm monitor nokeys]
+positive: nokeys, auth and enc: events 3 shown 0 hidden 6
+positive: nokeys, enc: events 3 shown 0 hidden 3
+positive: nokeys, auth-trunc and enc: events 3 shown 0 hidden 6
+positive: nokeys, aead: events 3 shown 0 hidden 3
+positive: nokeys all: events 3 shown 0 hidden 6
+positive: nokeys SA: events 3 shown 0 hidden 6
+negative: no nokeys, auth and enc: events 3 shown 6 hidden 0
+negative: no nokeys, aead: events 3 shown 3 hidden 0
+negative: SA with no nokeys: events 3 shown 6 hidden 0
+boundary: nokeys after the object: events 3 shown 0 hidden 6
+boundary: nokeys given twice: events 3 shown 0 hidden 6
+corner: nokeys with all-nsid: events 3 shown 0 hidden 6
+corner: nokeys policy shows no SA event: events 0 shown 0 hidden 0
+corner: nokeys SA policy: events 3 shown 0 hidden 6
+positive: state list nokeys: events 1 shown 0 hidden 2
+negative: state list: events 1 shown 2 hidden 0
+##### monitor_nokeys.t ip=w8-p1 sh=bash --posix: PASS (0 failed)
+[Testing ip xfrm monitor nokeys]
+positive: nokeys, auth and enc: events 3 shown 0 hidden 6
+positive: nokeys, enc: events 3 shown 0 hidden 3
+positive: nokeys, auth-trunc and enc: events 3 shown 0 hidden 6
+positive: nokeys, aead: events 3 shown 0 hidden 3
+positive: nokeys all: events 3 shown 0 hidden 6
+positive: nokeys SA: events 3 shown 0 hidden 6
+negative: no nokeys, auth and enc: events 3 shown 6 hidden 0
+negative: no nokeys, aead: events 3 shown 3 hidden 0
+negative: SA with no nokeys: events 3 shown 6 hidden 0
+boundary: nokeys after the object: events 3 shown 0 hidden 6
+boundary: nokeys given twice: events 3 shown 0 hidden 6
+corner: nokeys with all-nsid: events 3 shown 0 hidden 6
+corner: nokeys policy shows no SA event: events 0 shown 0 hidden 0
+corner: nokeys SA policy: events 3 shown 0 hidden 6
+positive: state list nokeys: events 1 shown 0 hidden 2
+negative: state list: events 1 shown 2 hidden 0
+##### shellcheck -s sh -e SC1091,SC2086
+rc 0

@@ -1,0 +1,46 @@
+From 1985d07d8989a9e518badace4c2f54e7569fe80b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:29:35 -0800
+Subject: [PATCH iproute2-next 0/3] bridge: show filter VLAN ID and tunnelshow -s
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+G'day,
+
+Two small corrections to the bridge show commands, and a test for them.
+
+1/3: "bridge vlan show dev d0 vid abc" shows every VLAN and exits 0,
+because the filter value is read with atoi(). The same holds for
+"vlan tunnelshow", "vlan global show", "mdb show" and "fdb show vlan".
+The patch refuses a value that is not a number or is 4096 or more.
+
+2/3: "bridge -s vlan tunnelshow" prints the per-VLAN statistics and no
+tunnel. The patch prints the tunnels.
+
+3/3 is optional: two testsuite files, 41 rows. Without 1/3 and 2/3,
+23 of the rows fail.
+
+1/3 only touches the show filters. The add, del, get and flush
+commands also read the VLAN ID with atoi(); they are not changed here.
+
+Dave Seddon (3):
+  bridge: check the VLAN ID given to the show filters
+  bridge: vlan: show the tunnels for tunnelshow with -s
+  testsuite: add bridge show filter and tunnelshow -s tests
+
+ bridge/fdb.c                                  |   4 +-
+ bridge/mdb.c                                  |   4 +-
+ bridge/vlan.c                                 |  10 +-
+ testsuite/tests/bridge/vlan/show_vid.t        | 105 ++++++++++++++++++
+ .../tests/bridge/vlan/tunnelshow_stats.t      |  75 +++++++++++++
+ 5 files changed, 193 insertions(+), 5 deletions(-)
+ create mode 100755 testsuite/tests/bridge/vlan/show_vid.t
+ create mode 100755 testsuite/tests/bridge/vlan/tunnelshow_stats.t
+
+-- 
+2.56.0
+

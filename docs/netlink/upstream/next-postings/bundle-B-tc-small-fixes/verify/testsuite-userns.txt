@@ -1,0 +1,69 @@
+# .t files run directly with dash under unshare -rn, 2026-12-13. Stock = iproute2-next 69369c5c; patched = this bundle. rc 127 = skipped.
+B-stock tests/tc/action_errors.t rc=0 rows=19 fails=11
+B-stock tests/tc/filter_get_block.t rc=0 rows=18 fails=8
+B-stock tests/tc/filter_handle.t rc=0 rows=0 fails=21
+B-stock tests/tc/filter_show_pref.t rc=0 rows=16 fails=5
+B-stock tests/tc/flower_pfcp.t rc=0 rows=11 fails=8
+B-patched tests/tc/action_errors.t rc=0 rows=19 fails=0
+B-patched tests/tc/filter_get_block.t rc=0 rows=18 fails=0
+B-patched tests/tc/filter_handle.t rc=0 rows=0 fails=0
+B-patched tests/tc/filter_show_pref.t rc=0 rows=16 fails=0
+B-patched tests/tc/flower_pfcp.t rc=0 rows=11 fails=0
+--- B-stock tests_tc_action_errors.t
+tests/tc/action_errors.t: negative: get an action that is not there: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: negative: get an action that is not there, JSON: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: negative: delete an action that is not there: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: negative: delete an action bound to a filter: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: boundary: get index 0: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: boundary: get index 4294967295: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: corner: batch, a failed get and then a good one: expected [rc 1: kernel] got [rc 1: kernel+unknown]
+tests/tc/action_errors.t: negative: police with rate and avrate: expected [rc 255: parse+reason] got [rc 255: parse]
+tests/tc/action_errors.t: negative: police with avrate and then rate: expected [rc 255: parse+reason] got [rc 255: parse]
+tests/tc/action_errors.t: negative: police with rate and avrate, in a filter: expected [rc 1: parse+reason] got [rc 1: parse]
+tests/tc/action_errors.t: boundary: police with rate 8bit and avrate 8bit, the lowest: expected [rc 255: parse+reason] got [rc 255: parse]
+--- B-stock tests_tc_filter_get_block.t
+tests/tc/filter_get_block.t: positive: filter get on a block: expected [rc 0: pref 1 chain 0 handle 0x1] got [rc 255: none]
+tests/tc/filter_get_block.t: positive: filter get on a block, chain 5: expected [rc 0: pref 2 chain 5 handle 0x7] got [rc 255: none]
+tests/tc/filter_get_block.t: positive: chain get on a block: expected [rc 0: chain 5] got [rc 255: none]
+tests/tc/filter_get_block.t: negative: filter get on a block, handle not there: expected [rc 2: none] got [rc 255: none]
+tests/tc/filter_get_block.t: negative: filter get on a block, pref not there: expected [rc 2: none] got [rc 255: none]
+tests/tc/filter_get_block.t: negative: filter get on a block that is not there: expected [rc 2: none] got [rc 255: none]
+tests/tc/filter_get_block.t: negative: chain get on a block, chain not there: expected [rc 2: none] got [rc 255: none]
+tests/tc/filter_get_block.t: boundary: filter get on block 4294967295: expected [rc 0: pref 4 chain 0 handle 0x4] got [rc 255: none]
+--- B-stock tests_tc_filter_handle.t
+tests/tc/filter_handle.t: negative: basic, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: basic, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle foo: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 0x: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967296: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: cgroup, empty handle: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: matchall, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: matchall, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+--- B-stock tests_tc_filter_show_pref.t
+tests/tc/filter_show_pref.t: negative: pref 70000 (65536 + 4464): expected [rc 255: none] got [rc 0: 0x22]
+tests/tc/filter_show_pref.t: boundary: pref 65536: expected [rc 255: none] got [rc 0: 0x11 0x22 0x33]
+tests/tc/filter_show_pref.t: boundary: pref 65537: expected [rc 255: none] got [rc 0: 0x11]
+tests/tc/filter_show_pref.t: boundary: pref 4294967295: expected [rc 255: none] got [rc 0: 0x33]
+tests/tc/filter_show_pref.t: corner: pref 131073 (2 * 65536 + 1): expected [rc 255: none] got [rc 0: 0x11]
+--- B-stock tests_tc_flower_pfcp.t
+tests/tc/flower_pfcp.t: positive: seid 1, no mask: expected [rc 0: 01:1/ff:ffffffffffffffff: 1 18446744073709551615] got [rc 0: 01:1/ff:ffffffffffffffff: 1 4294967295]
+tests/tc/flower_pfcp.t: positive: seid 0x123456789 with a mask: expected [rc 0: 01:123456789/ff:ffffffffff: 4886718345 1099511627775] got [rc 0: 01:123456789/ff:ffffffffff: 591751049 4294967295]
+tests/tc/flower_pfcp.t: boundary: seid 0xffffffff: expected [rc 0: 01:ffffffff/ff:ffffffffffffffff: 4294967295 18446744073709551615] got [rc 0: 01:ffffffff/ff:ffffffffffffffff: 4294967295 4294967295]
+tests/tc/flower_pfcp.t: boundary: seid 0x100000000: expected [rc 0: 01:100000000/ff:ffffffffffffffff: 4294967296 18446744073709551615] got [rc 0: 01:100000000/ff:ffffffffffffffff: 0 4294967295]
+tests/tc/flower_pfcp.t: boundary: seid 0xffffffffffffffff: expected [rc 0: 01:ffffffffffffffff/ff:ffffffffffffffff: 18446744073709551615 18446744073709551615] got [rc 0: 01:ffffffffffffffff/ff:ffffffffffffffff: 4294967295 4294967295]
+tests/tc/flower_pfcp.t: corner: seid 0: expected [rc 0: 01:0/ff:ffffffffffffffff: 0 18446744073709551615] got [rc 0: 01:0/ff:ffffffffffffffff: 0 4294967295]
+tests/tc/flower_pfcp.t: corner: seid 0x100000001, low half equal to seid 1: expected [rc 0: 01:100000001/ff:ffffffffffffffff: 4294967297 18446744073709551615] got [rc 0: 01:100000001/ff:ffffffffffffffff: 1 4294967295]
+tests/tc/flower_pfcp.t: corner: mask with only the high half set: expected [rc 0: 01:100000000/ff:ffffffff00000000: 4294967296 18446744069414584320] got [rc 0: 01:100000000/ff:ffffffff00000000: 0 0]

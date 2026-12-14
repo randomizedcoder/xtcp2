@@ -1,0 +1,93 @@
+[
+  {
+    "description": "kmalloc family. kmalloc()/kzalloc()/kmalloc_array()/kvmalloc() are alloc_hooks macros over __always_inline wrappers, so at -O0 the call sites land on these external callees (or, when clang does not inline them, on internal defines that the same rule covers: alloc annotations are valid on both).",
+    "match": "(__)?kmalloc\\w*|kzalloc\\w*|kvmalloc\\w*|kvzalloc\\w*|kvcalloc\\w*|kmalloc_trace|kmalloc_trace_noprof|kmem_cache_alloc\\w*|kmem_cache_zalloc\\w*",
+    "returns": "alloc"
+  },
+  {
+    "description": "kmemdup/kstrdup/kasprintf family and netlink attribute copies (mm/util.c, lib/nlattr.c): all return owned memory",
+    "match": "kmemdup\\w*|kstrdup\\w*|kstrndup|kstrdup_const|kmemdup_nul|kasprintf|kvasprintf|nla_strdup|nla_memdup\\w*",
+    "returns": "alloc"
+  },
+  {
+    "description": "vmalloc family",
+    "match": "(__)?vmalloc\\w*|__vmalloc_node\\w*|vzalloc\\w*|vmap|__vmalloc_area\\w*",
+    "returns": "alloc"
+  },
+  {
+    "description": "sock_kmalloc (allocations accounted to a socket)",
+    "match": "sock_kmalloc",
+    "returns": "alloc"
+  },
+  {
+    "description": "kfree and friends release parameter 0. kfree_skb/consume_skb/nlmsg_free are plain static inline wrappers (skbuff.h, netlink.h), so at -O0 they appear as internal defines: frees annotations are valid on defines (see ownership.py), and propagate to every caller.",
+    "match": "kfree|kfree_sensitive|kfree_nolock|kvfree\\w*|kfree_skb\\w*|consume_skb|__kfree_skb|nlmsg_free|vfree|kmem_cache_destroy",
+    "frees": 0
+  },
+  {
+    "description": "krealloc hands the old pointer (parameter 0) over to the result, like libc realloc (which borrIR knows natively)",
+    "match": "krealloc\\w*|kvrealloc\\w*",
+    "returns": "alloc",
+    "frees": 0
+  },
+  {
+    "description": "kmem_cache_free(cachep, objp) releases objp, parameter 1",
+    "match": "kmem_cache_free",
+    "frees": 1
+  },
+  {
+    "description": "sock_kfree_s(sk, mem, size) releases mem, parameter 1",
+    "match": "sock_kfree_s",
+    "frees": 1
+  },
+  {
+    "description": "skb allocations: skbs are the netlink currency. The inline ones (alloc_skb, nlmsg_new, pskb_copy...) are covered as alloc-on-define; the external ones (__alloc_skb, skb_clone, skb_copy...) as declarations. Deliberately NOT skb_copy_bits, which copies into a caller buffer and returns an int.",
+    "match": "__alloc_skb|__build_skb|build_skb\\w*|napi_build_skb|slab_build_skb|alloc_skb\\w*|__dev_alloc_skb|dev_alloc_skb|netdev_alloc_skb\\w*|napi_alloc_skb\\w*|skb_clone|__skb_clone|skb_copy|skb_copy_expand|__pskb_copy|pskb_copy|nlmsg_new|nlmsg_new_large|skb_dequeue",
+    "returns": "alloc"
+  },
+  {
+    "description": "netlink_unicast(sk, skb, portid, nonblock) consumes skb (parameter 1): freed on error, owned by the socket on success. Same for the broadcast and dump senders (__netlink_dump_start, nlmsg_notify). These are the classic kernel netlink leak/double-free bug shapes, so they are modeled even though the failure path is invisible to the caller.",
+    "match": "netlink_unicast\\w*|netlink_broadcast\\w*|__netlink_dump_start|nlmsg_notify",
+    "frees": 1
+  },
+  {
+    "description": "rtnl_unicast(skb, net, pid) and genlmsg_reply(skb, info) consume their skb, parameter 0 (genlmsg_reply is a plain static inline wrapper -> frees-on-define)",
+    "match": "rtnl_unicast|genlmsg_reply",
+    "frees": 0
+  },
+  {
+    "description": "nlmsg_unicast(sk, skb, portid) / genlmsg_unicast(net, skb, portid) / genlmsg_multicast / nlmsg_multicast(ssk, skb, ...) families consume skb, parameter 1. Static inline wrappers -> frees-on-define for the internal ones, declarations for the multicast entry points.",
+    "match": "nlmsg_unicast|genlmsg_unicast|(genl|nl)msg_multicast\\w*",
+    "frees": 1
+  },
+  {
+    "description": "neigh_lookup returns a reference the caller must drop with neigh_release (plain static inline -> frees-on-define)",
+    "match": "neigh_lookup",
+    "returns": "alloc"
+  },
+  {
+    "description": "neigh_release(neigh) drops the lookup reference",
+    "match": "neigh_release",
+    "frees": 0
+  },
+  {
+    "description": "IPv4 FIB: fib_create_info returns a refcounted fib_info that the caller drops with free_fib_info / fib_info_put (plain static inline -> frees-on-define)",
+    "match": "fib_create_info",
+    "returns": "alloc"
+  },
+  {
+    "description": "free_fib_info / fib_info_put release the fib_create_info reference",
+    "match": "free_fib_info|fib_info_put|fib_info_release",
+    "frees": 0
+  },
+  {
+    "description": "netlink message and attribute writing helpers write into the skb they are handed; nothing is kept. borrows annotations go on declarations and call sites only -- never on defines (see ownership.py).",
+    "match": "nlmsg_\\w+|nla_\\w+|genlmsg_\\w+|skb_put\\w*|skb_push\\w*|skb_pull\\w*|skb_reserve|skb_trim",
+    "borrows": "all"
+  },
+  {
+    "description": "skb_free_datagram(sk, skb) releases the skb, parameter 1",
+    "match": "skb_free_datagram",
+    "frees": 1
+  }
+]

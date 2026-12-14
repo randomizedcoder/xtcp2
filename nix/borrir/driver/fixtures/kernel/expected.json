@@ -1,0 +1,128 @@
+[
+  {
+    "description": "libc: read after free",
+    "function": "libc_use_after_free",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "kmalloc, read after kfree",
+    "function": "k_use_after_free",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "kmalloc leaks on the error return",
+    "function": "k_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "kmalloc, kfree twice",
+    "function": "k_double_free",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "old pointer read after krealloc",
+    "function": "k_realloc_old",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "kstrdup returning NULL owns nothing",
+    "function": "k_strdup_null",
+    "expected": []
+  },
+  {
+    "description": "nlmsg_new (alloc-on-define) leaks on the error return",
+    "function": "skb_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "alloc_skb (alloc-on-define), kfree_skb twice",
+    "function": "skb_double_kfree",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "nlmsg_new then nlmsg_free (frees-on-define) is clean",
+    "function": "skb_handoff_ok",
+    "expected": []
+  },
+  {
+    "description": "kfree_skb after nlmsg_unicast already consumed the skb",
+    "function": "consume_unicast_then_kfree",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "kfree_skb after genlmsg_reply already consumed the skb",
+    "function": "consume_reply_then_kfree",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "netlink_unicast (declared consumes-1) alone is clean",
+    "function": "consume_ok",
+    "expected": []
+  },
+  {
+    "description": "kfree_skb after netlink_unicast consumed the skb",
+    "function": "use_after_unicast",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "nlmsg_multicast (declared consumes-1) alone is clean",
+    "function": "consume_multicast_ok",
+    "expected": []
+  },
+  {
+    "description": "neigh_release twice (the second drops a dead reference)",
+    "function": "neigh_use_after_release",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "neigh_lookup + neigh_release through the null guard is clean",
+    "function": "neigh_ok",
+    "expected": []
+  },
+  {
+    "description": "fib_info_put twice",
+    "function": "fib_use_after_put",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "fib_create_info + free_fib_info through the null guard is clean",
+    "function": "fib_ok",
+    "expected": []
+  },
+  {
+    "description": "nla_strdup + kfree is clean",
+    "function": "nla_strdup_ok",
+    "expected": []
+  },
+  {
+    "description": "nla_strdup leaks on the error return",
+    "function": "nla_strdup_leak",
+    "expected": [
+      "E0007"
+    ]
+  }
+]

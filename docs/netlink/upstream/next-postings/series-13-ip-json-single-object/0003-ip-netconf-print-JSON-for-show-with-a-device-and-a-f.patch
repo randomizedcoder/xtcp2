@@ -1,0 +1,52 @@
+From e359989e6a922659a4610d18ee6b955404c6932f Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:25:21 -0800
+Subject: [PATCH iproute2-next 3/4] ip: netconf: print JSON for show with a
+ device and a family
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+With a device and a family, "ip -j netconf show" prints text:
+
+  # ip -j -6 netconf show dev lo
+  inet6 lo forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off
+  # ip -j -6 netconf show
+  [{"family":"inet6","interface":"lo","forwarding":false,"mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false},...]
+
+That case asks the kernel for one entry and prints the reply without
+opening the JSON output, as the dump does. Open and close it there too,
+so that the one entry is printed as it is in the list:
+
+  # ip -j -6 netconf show dev lo
+  [{"family":"inet6","interface":"lo","forwarding":false,"mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false}]
+
+The text output does not change.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+
+Notes:
+    Tested on x86-64 in a network namespace, -4 and -6.
+    netconf/show_json.t in patch 4: 6 of 13 rows fail before, none after.
+
+ ip/ipnetconf.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/ip/ipnetconf.c b/ip/ipnetconf.c
+index 915d84ff..7c9ccfad 100644
+--- a/ip/ipnetconf.c
++++ b/ip/ipnetconf.c
+@@ -199,7 +199,9 @@ static int do_show(int argc, char **argv)
+ 		if (rtnl_talk(&rth, &req.n, &answer) < 0)
+ 			exit(2);
+ 
++		new_json_obj(json);
+ 		print_netconf2(answer, stdout);
++		delete_json_obj();
+ 		free(answer);
+ 	} else {
+ 		rth.flags = RTNL_HANDLE_F_SUPPRESS_NLERR;
+-- 
+2.56.0
+

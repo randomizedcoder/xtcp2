@@ -1,0 +1,31 @@
+From 7d928907c3edc41b21fecaf5a3161ae3594c0bfb Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:30:03 -0800
+Subject: [PATCH iproute2-next 0/2] ip xfrm: monitor: hide keys with nokeys
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+G'day,
+
+"ip xfrm monitor nokeys" still prints the keys of every state that is
+added, updated or deleted. Patch 1 hides them, as "ip xfrm state list
+nokeys" does. Patch 2 is a testsuite test for it and is optional.
+
+On iproute2-next 4ee530ba the test fails 10 of its 16 rows; with
+patch 1 it passes.
+
+Dave Seddon (2):
+  ip xfrm: monitor: hide the keys of SA events with nokeys
+  testsuite: add an ip xfrm monitor nokeys test
+
+ ip/xfrm.h                                |   1 +
+ ip/xfrm_monitor.c                        |   5 +-
+ ip/xfrm_state.c                          |   2 +-
+ testsuite/tests/ip/xfrm/monitor_nokeys.t | 122 +++++++++++++++++++++++
+ 4 files changed, 128 insertions(+), 2 deletions(-)
+ create mode 100755 testsuite/tests/ip/xfrm/monitor_nokeys.t
+
+-- 
+2.56.0
+

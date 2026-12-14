@@ -1,0 +1,17 @@
+=== n-stock
++ ip link add br0 type bridge
++ ip link add d0 type dummy
++ ip link set d0 master br0
++ bridge mst show
+Dump terminated
+port              msti     
++ echo 255
+255
+=== w1/w1-p1
++ ip link add br0 type bridge
++ ip link add d0 type dummy
++ ip link set d0 master br0
++ bridge mst show
+port              msti     
++ echo 0
+0

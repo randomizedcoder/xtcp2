@@ -1,0 +1,43 @@
+# .t files run directly with dash under unshare -rn, 2026-12-13. Stock = iproute2-next 69369c5c; patched = this bundle.
+C-stock tests/bridge/mst/show.t rc=0 rows=17 fails=10
+C-stock tests/bridge/vlan/show_vid.t rc=0 rows=28 fails=14
+C-stock tests/bridge/vlan/tunnelshow_stats.t rc=0 rows=13 fails=9
+C-patched tests/bridge/mst/show.t rc=0 rows=17 fails=0
+C-patched tests/bridge/vlan/show_vid.t rc=0 rows=28 fails=0
+C-patched tests/bridge/vlan/tunnelshow_stats.t rc=0 rows=13 fails=0
+--- C-stock tests_bridge_mst_show.t
+tests/bridge/mst/show.t: negative: MST off: expected [rc 0: -] got [rc 255: -]
+tests/bridge/mst/show.t: negative: MST off, JSON: expected [rc 0: []] got [rc 255: []]
+tests/bridge/mst/show.t: negative: MST off, dev d0: expected [rc 0: -] got [rc 255: -]
+tests/bridge/mst/show.t: negative: MST off, ports in another VLAN: expected [rc 0: -] got [rc 255: -]
+tests/bridge/mst/show.t: boundary: MST on, no port in a VLAN: expected [rc 0: -] got [rc 255: -]
+tests/bridge/mst/show.t: boundary: MST on, only the first port in a VLAN: expected [rc 0: d0=0] got [rc 255: d0=0]
+tests/bridge/mst/show.t: boundary: MST on, only the last port in a VLAN: expected [rc 0: d1=0] got [rc 255: -]
+tests/bridge/mst/show.t: boundary: MST on, only the last port in a VLAN, JSON: expected [rc 0: [{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]] got [rc 255: []]
+tests/bridge/mst/show.t: corner: MST on, dev is the port in a VLAN: expected [rc 0: d0=0] got [rc 255: d0=0]
+tests/bridge/mst/show.t: corner: MST on, dev is the port in no VLAN: expected [rc 0: -] got [rc 255: -]
+--- C-stock tests_bridge_vlan_show_vid.t
+tests/bridge/vlan/show_vid.t: negative: vlan show, vid abc: expected [rc 255: 0] got [rc 0: 4]
+tests/bridge/vlan/show_vid.t: negative: vlan show, vid 5x: expected [rc 255: 0] got [rc 0: 1]
+tests/bridge/vlan/show_vid.t: negative: vlan show, vid -1: expected [rc 255: 0] got [rc 0: 0]
+tests/bridge/vlan/show_vid.t: negative: vlan show, empty vid: expected [rc 255: 0] got [rc 0: 4]
+tests/bridge/vlan/show_vid.t: negative: -d vlan show, vid abc: expected [rc 255: 0] got [rc 0: 8]
+tests/bridge/vlan/show_vid.t: negative: -s vlan show, vid abc: expected [rc 255: 0] got [rc 0: 12]
+tests/bridge/vlan/show_vid.t: negative: vlan tunnelshow, vid abc: expected [rc 255: 0] got [rc 0: 2]
+tests/bridge/vlan/show_vid.t: negative: vlan global show, vid abc: expected [rc 255: 0] got [rc 0: 10]
+tests/bridge/vlan/show_vid.t: negative: mdb show, vid abc: expected [rc 255: 0] got [rc 0: 4]
+tests/bridge/vlan/show_vid.t: negative: fdb show, vlan abc: expected [rc 255: 0] got [rc 0: 7]
+tests/bridge/vlan/show_vid.t: boundary: vlan show, vid 4096: expected [rc 255: 0] got [rc 0: 0]
+tests/bridge/vlan/show_vid.t: boundary: vlan show, vid 65541: expected [rc 255: 0] got [rc 0: 0]
+tests/bridge/vlan/show_vid.t: boundary: fdb show, vlan 4096: expected [rc 255: 0] got [rc 0: 0]
+tests/bridge/vlan/show_vid.t: corner: vlan show, vid 0x5: expected [rc 255: 0] got [rc 0: 4]
+--- C-stock tests_bridge_vlan_tunnelshow_stats.t
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s: expected [rc 0: tunnels 2] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and dev: expected [rc 0: tunnels 2] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and vid: expected [rc 0: tunnels 1] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and -d: expected [rc 0: tunnels 2] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and -j: expected [rc 0: tunnels 0] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: boundary: tunnelshow with -s, tunnel id 1: expected [rc 0: tunnels 1] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: boundary: tunnelshow with -s, tunnel id 16777215: expected [rc 0: tunnels 1] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: corner: tunnelshow with -s, a port with no tunnel: expected [rc 0: tunnels 0] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: corner: tunnelshow with -s given twice: expected [rc 0: tunnels 2] got [rc 0: stats 0]

@@ -1,0 +1,32 @@
+route get 192.0.2.9                      [{"dst":"192.0.2.9","dev":"d0","prefsrc":"192.0.2.1","flags"
+neigh get 192.0.2.9 dev d0               [{"dst":"192.0.2.9","dev":"d0","lladdr":"02:00:00:00:00:01",
+nexthop get id 1                         [{"id":1,"dev":"d0","scope":"host","flags":[]}] 
+link show dev lo                         [{"ifindex":1,"ifname":"lo","flags":["LOOPBACK","UP","LOWER_
+addr show dev lo                         [{"ifindex":1,"ifname":"lo","flags":["LOOPBACK","UP","LOWER_
+token get dev d0                         [] 
+token list                               [{"token":"::","ifname":"br0"}] 
+ntable show dev d0 name arp_cache        [{"family":"inet","name":"arp_cache","dev":"d0","refcnt":2,"
+netns list-id                            [] 
+mptcp limits show                        {"add_addr_accepted":0,"subflows":2} 
+mptcp endpoint show                      [] 
+rule show pref 100                       [{"priority":100,"src":"192.0.2.0","srclen":24,"table":"5"}]
+addrlabel list                           [{"address":"::1","prefixlen":128,"label":0},{"address":"::"
+maddr show dev lo                        [{"ifindex":1,"ifname":"lo","maddr":[{"family":"inet","addre
+stats show dev lo group link             [{"ifindex":1,"ifname":"lo","group":"link","stats64":{"rx":{
+sr hmac show                             RTNETLINK answers: Operation not permitted Dump terminated [
+sr tunsrc show                           RTNETLINK answers: Operation not permitted 
+ioam namespace show                      RTNETLINK answers: Operation not permitted Dump terminated [
+fou show                                 RTNETLINK answers: No such file or directory Error talking t
+l2tp show tunnel                         [] 
+macsec show                              [] 
+tuntap show                              [] 
+mroute show                              [] 
+nexthop bucket show                      [] 
+netconf show dev lo                      [{"family":"inet","interface":"lo","forwarding":true,"rp_fil
+ila list                                 RTNETLINK answers: No such file or directory Error talking t
+tunnel show                              [{"ifname":"ip_vti0","mode":"ip/ip","remote":"0.0.0.0","loca
+-6 tunnel show                           [{"ifname":"ip6tnl0","mode":"ipv6/ipv6","remote":"::","local
+xfrm state list                          
+neigh show proxy                         [] 
+vrf show                                 [] 
+link afstats dev lo                      [] 

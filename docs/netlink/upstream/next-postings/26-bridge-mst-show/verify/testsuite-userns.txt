@@ -1,0 +1,80 @@
+##### bridge/mst/show.t bridge=n-stock sh=dash: rc=0 failed=10
+[Testing bridge mst show with ports that have no MST state]
+positive: MST on, both ports in a VLAN: rc 0: d0=0 d1=0
+positive: MST on, a port in two MSTIs: rc 0: d0=0,3 d1=3
+positive: MST on, both ports in a VLAN, dev d1: rc 0: d1=0
+positive: MST on, both ports in a VLAN, JSON: rc 0: [{"ifname":"d0","mst":[{"msti":0,"state":"disabled"}]},{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]
+negative: a device that is not there: rc 255: -
+corner: MST on, dev is the bridge: rc 0: -
+corner: no bridge: rc 0: -
+tests/bridge/mst/show.t: negative: MST off: expected [rc 0: -] got [rc 255: -]
+tests/bridge/mst/show.t: negative: MST off, JSON: expected [rc 0: []] got [rc 255: []]
+tests/bridge/mst/show.t: negative: MST off, dev d0: expected [rc 0: -] got [rc 255: -]
+tests/bridge/mst/show.t: negative: MST off, ports in another VLAN: expected [rc 0: -] got [rc 255: -]
+tests/bridge/mst/show.t: boundary: MST on, no port in a VLAN: expected [rc 0: -] got [rc 255: -]
+tests/bridge/mst/show.t: boundary: MST on, only the first port in a VLAN: expected [rc 0: d0=0] got [rc 255: d0=0]
+tests/bridge/mst/show.t: boundary: MST on, only the last port in a VLAN: expected [rc 0: d1=0] got [rc 255: -]
+tests/bridge/mst/show.t: boundary: MST on, only the last port in a VLAN, JSON: expected [rc 0: [{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]] got [rc 255: []]
+tests/bridge/mst/show.t: corner: MST on, dev is the port in a VLAN: expected [rc 0: d0=0] got [rc 255: d0=0]
+tests/bridge/mst/show.t: corner: MST on, dev is the port in no VLAN: expected [rc 0: -] got [rc 255: -]
+##### bridge/mst/show.t bridge=w1/w1-p1 sh=dash: rc=0 failed=0
+[Testing bridge mst show with ports that have no MST state]
+positive: MST on, both ports in a VLAN: rc 0: d0=0 d1=0
+positive: MST on, a port in two MSTIs: rc 0: d0=0,3 d1=3
+positive: MST on, both ports in a VLAN, dev d1: rc 0: d1=0
+positive: MST on, both ports in a VLAN, JSON: rc 0: [{"ifname":"d0","mst":[{"msti":0,"state":"disabled"}]},{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]
+negative: MST off: rc 0: -
+negative: MST off, JSON: rc 0: []
+negative: MST off, dev d0: rc 0: -
+negative: MST off, ports in another VLAN: rc 0: -
+negative: a device that is not there: rc 255: -
+boundary: MST on, no port in a VLAN: rc 0: -
+boundary: MST on, only the first port in a VLAN: rc 0: d0=0
+boundary: MST on, only the last port in a VLAN: rc 0: d1=0
+boundary: MST on, only the last port in a VLAN, JSON: rc 0: [{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]
+corner: MST on, dev is the port in a VLAN: rc 0: d0=0
+corner: MST on, dev is the port in no VLAN: rc 0: -
+corner: MST on, dev is the bridge: rc 0: -
+corner: no bridge: rc 0: -
+##### bridge/mst/show.t bridge=w1/w1-p1 sh=busybox sh: rc=0 failed=0
+[Testing bridge mst show with ports that have no MST state]
+positive: MST on, both ports in a VLAN: rc 0: d0=0 d1=0
+positive: MST on, a port in two MSTIs: rc 0: d0=0,3 d1=3
+positive: MST on, both ports in a VLAN, dev d1: rc 0: d1=0
+positive: MST on, both ports in a VLAN, JSON: rc 0: [{"ifname":"d0","mst":[{"msti":0,"state":"disabled"}]},{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]
+negative: MST off: rc 0: -
+negative: MST off, JSON: rc 0: []
+negative: MST off, dev d0: rc 0: -
+negative: MST off, ports in another VLAN: rc 0: -
+negative: a device that is not there: rc 255: -
+boundary: MST on, no port in a VLAN: rc 0: -
+boundary: MST on, only the first port in a VLAN: rc 0: d0=0
+boundary: MST on, only the last port in a VLAN: rc 0: d1=0
+boundary: MST on, only the last port in a VLAN, JSON: rc 0: [{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]
+corner: MST on, dev is the port in a VLAN: rc 0: d0=0
+corner: MST on, dev is the port in no VLAN: rc 0: -
+corner: MST on, dev is the bridge: rc 0: -
+corner: no bridge: rc 0: -
+##### bridge/mst/show.t bridge=w1/w1-p1 sh=bash --posix: rc=0 failed=0
+[Testing bridge mst show with ports that have no MST state]
+positive: MST on, both ports in a VLAN: rc 0: d0=0 d1=0
+positive: MST on, a port in two MSTIs: rc 0: d0=0,3 d1=3
+positive: MST on, both ports in a VLAN, dev d1: rc 0: d1=0
+positive: MST on, both ports in a VLAN, JSON: rc 0: [{"ifname":"d0","mst":[{"msti":0,"state":"disabled"}]},{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]
+negative: MST off: rc 0: -
+negative: MST off, JSON: rc 0: []
+negative: MST off, dev d0: rc 0: -
+negative: MST off, ports in another VLAN: rc 0: -
+negative: a device that is not there: rc 255: -
+boundary: MST on, no port in a VLAN: rc 0: -
+boundary: MST on, only the first port in a VLAN: rc 0: d0=0
+boundary: MST on, only the last port in a VLAN: rc 0: d1=0
+boundary: MST on, only the last port in a VLAN, JSON: rc 0: [{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]
+corner: MST on, dev is the port in a VLAN: rc 0: d0=0
+corner: MST on, dev is the port in no VLAN: rc 0: -
+corner: MST on, dev is the bridge: rc 0: -
+corner: no bridge: rc 0: -
+##### bridge/mst/show.t bridge=w1/w1-p1 sh=dash: rc=0 failed=0 awk=mawk
+##### bridge/mst/show.t bridge=n-stock sh=dash: rc=0 failed=10 awk=mawk
+##### bridge/mst/show.t bridge=w1/w1-p1 sh=dash: rc=0 failed=0 awk=busybox
+##### bridge/mst/show.t bridge=n-stock sh=dash: rc=0 failed=10 awk=busybox

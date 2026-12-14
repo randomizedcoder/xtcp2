@@ -1,0 +1,26 @@
+===== n-stock
++ tc actions get action gact index 99
+Error: TC action with specified index not found.
+We have an error talking to the kernel
+Command "action" is unknown, try "tc actions help".
++ echo 255
+255
++ tc actions add action police rate 1mbit burst 10k avrate 1mbit
+bad action parsing
+parse_action: bad value (7:police)!
+Illegal "action"
++ echo 255
+255
+===== w7-p
++ tc actions get action gact index 99
+Error: TC action with specified index not found.
+We have an error talking to the kernel
++ echo 255
+255
++ tc actions add action police rate 1mbit burst 10k avrate 1mbit
+'rate' and 'avrate' are not allowed in same action.
+bad action parsing
+parse_action: bad value (7:police)!
+Illegal "action"
++ echo 255
+255

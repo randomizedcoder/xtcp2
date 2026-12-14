@@ -1,0 +1,53 @@
+From daf792792adacdf3b733959893e23093198992d8 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 09:11:11 -0800
+Subject: [PATCH iproute2-next 0/7] testsuite: tests for the ip small fixes
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Tests for the series "ip: small fixes". They are separate so that the
+fixes can be read without them.
+
+Each file is a table of rows with a description and the expected exit
+status and result. A file is skipped when the kernel does not have the
+feature.
+
+Without that series 57 rows fail; with it none. There is no test for
+its patch 1 (seg6 hmac key id). Run with dash, as root in QEMU for sr,
+ila and fou and in a network namespace for the rest.
+
+Dave Seddon (7):
+  testsuite: add an ip link change type vti test
+  testsuite: add an ip link afstats exit status test
+  testsuite: add an ip sr hmac secret length test
+  testsuite: add ip ila and ip fou parse error tests
+  testsuite: add ip xfrm GRE key filter and output-mark tests
+  testsuite: add ip l2tp tests
+  testsuite: add an ip link add type macsec test
+
+ testsuite/tests/ip/fou/parse_error.t      |  51 ++++++++++
+ testsuite/tests/ip/ila/parse_error.t      |  57 +++++++++++
+ testsuite/tests/ip/l2tp/add_del.t         |  93 ++++++++++++++++++
+ testsuite/tests/ip/l2tp/show_cookie.t     | 111 ++++++++++++++++++++++
+ testsuite/tests/ip/link/add_type_macsec.t |  99 +++++++++++++++++++
+ testsuite/tests/ip/link/afstats.t         |  72 ++++++++++++++
+ testsuite/tests/ip/link/change_type_vti.t |  80 ++++++++++++++++
+ testsuite/tests/ip/sr/hmac_secret.t       |  62 ++++++++++++
+ testsuite/tests/ip/xfrm/output_mark.t     |  69 ++++++++++++++
+ testsuite/tests/ip/xfrm/policy_gre_key.t  |  89 +++++++++++++++++
+ 10 files changed, 783 insertions(+)
+ create mode 100755 testsuite/tests/ip/fou/parse_error.t
+ create mode 100755 testsuite/tests/ip/ila/parse_error.t
+ create mode 100755 testsuite/tests/ip/l2tp/add_del.t
+ create mode 100755 testsuite/tests/ip/l2tp/show_cookie.t
+ create mode 100755 testsuite/tests/ip/link/add_type_macsec.t
+ create mode 100755 testsuite/tests/ip/link/afstats.t
+ create mode 100755 testsuite/tests/ip/link/change_type_vti.t
+ create mode 100755 testsuite/tests/ip/sr/hmac_secret.t
+ create mode 100755 testsuite/tests/ip/xfrm/output_mark.t
+ create mode 100755 testsuite/tests/ip/xfrm/policy_gre_key.t
+
+-- 
+2.56.0
+

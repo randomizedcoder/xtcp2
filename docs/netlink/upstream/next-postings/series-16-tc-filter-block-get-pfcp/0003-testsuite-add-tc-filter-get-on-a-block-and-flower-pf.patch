@@ -1,0 +1,231 @@
+From 0c2614c4810ba5b5d01162b5a32c88ac54f29f3e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:27:05 -0800
+Subject: [PATCH iproute2-next 3/3] testsuite: add tc filter get on a block and
+ flower pfcp_opts tests
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+filter_get_block.t runs "tc filter get" and "tc chain get" on a shared
+block and on a device, and checks the exit status and the filter or
+chain printed.
+
+flower_pfcp.t adds a flower filter with pfcp_opts and checks the text
+output and the seid of the key and of the mask in JSON.
+
+Each row has a description, the expected result and the arguments.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ testsuite/tests/tc/filter_get_block.t | 102 ++++++++++++++++++++++++++
+ testsuite/tests/tc/flower_pfcp.t      |  87 ++++++++++++++++++++++
+ 2 files changed, 189 insertions(+)
+ create mode 100755 testsuite/tests/tc/filter_get_block.t
+ create mode 100755 testsuite/tests/tc/flower_pfcp.t
+
+diff --git a/testsuite/tests/tc/filter_get_block.t b/testsuite/tests/tc/filter_get_block.t
+new file mode 100755
+index 00000000..a82064f8
+--- /dev/null
++++ b/testsuite/tests/tc/filter_get_block.t
+@@ -0,0 +1,102 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing tc filter get and tc chain get on a shared block]"
++
++$IP link add dm0 type dummy || ts_skip
++$TC qdisc add dev dm0 ingress_block 20 clsact > /dev/null 2>&1 || ts_skip
++$TC filter add block 20 pref 1 handle 1 matchall action drop \
++	> /dev/null 2>&1 || ts_skip
++$TC filter add block 20 chain 5 pref 2 handle 7 matchall action drop
++$TC filter add dev dm0 egress pref 3 handle 9 matchall action drop
++$IP link add dm1 type dummy
++$TC qdisc add dev dm1 ingress_block 4294967295 clsact
++$TC filter add block 4294967295 pref 4 handle 4 matchall action drop
++
++# What a get printed: the filter's "pref P chain C handle H", or the
++# chain's "chain C", or nothing.
++found()
++{
++	sed -n -e 's/^filter .*\(pref [0-9]*\) .*\(chain [0-9]*\) \(handle 0x[0-9a-f]*\).*/\1 \2 \3/p' \
++		-e 's/^chain .*\(chain [0-9]*\).*/\1/p' | grep . || echo none
++}
++
++# Each row runs "tc ARGUMENTS". EXPECTED is the exit status and what
++# was printed.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	out=$($TC "$@" 2> /dev/null)
++	got="rc $?: $(echo "$out" | found)"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED                              ARGUMENTS
++row "positive: filter get on a block" \
++	"rc 0: pref 1 chain 0 handle 0x1" \
++	filter get block 20 pref 1 handle 1 protocol all matchall
++row "positive: filter get on a block, chain 5" \
++	"rc 0: pref 2 chain 5 handle 0x7" \
++	filter get block 20 chain 5 pref 2 handle 7 protocol all matchall
++row "positive: chain get on a block" \
++	"rc 0: chain 5" \
++	chain get block 20 chain 5
++row "positive: filter get on a device with a parent" \
++	"rc 0: pref 3 chain 0 handle 0x9" \
++	filter get dev dm0 egress pref 3 handle 9 protocol all matchall
++row "positive: chain get on a device with a parent" \
++	"rc 0: chain 0" \
++	chain get dev dm0 egress chain 0
++row "negative: filter get on a block, handle not there" \
++	"rc 2: none" \
++	filter get block 20 pref 1 handle 2 protocol all matchall
++row "negative: filter get on a block, pref not there" \
++	"rc 2: none" \
++	filter get block 20 pref 8 handle 1 protocol all matchall
++row "negative: filter get on a block that is not there" \
++	"rc 2: none" \
++	filter get block 21 pref 1 handle 1 protocol all matchall
++row "negative: chain get on a block, chain not there" \
++	"rc 2: none" \
++	chain get block 20 chain 6
++row "negative: filter get on a device with no parent" \
++	"rc 255: none" \
++	filter get dev dm0 pref 3 handle 9 protocol all matchall
++row "negative: chain get on a device with no parent" \
++	"rc 255: none" \
++	chain get dev dm0 chain 0
++row "negative: filter get with neither a device nor a block" \
++	"rc 255: none" \
++	filter get pref 1 handle 1 protocol all matchall
++row "boundary: filter get on block 4294967295" \
++	"rc 0: pref 4 chain 0 handle 0x4" \
++	filter get block 4294967295 pref 4 handle 4 protocol all matchall
++row "boundary: filter get on block 0" \
++	"rc 255: none" \
++	filter get block 0 pref 1 handle 1 protocol all matchall
++row "boundary: filter get on block 4294967296" \
++	"rc 255: none" \
++	filter get block 4294967296 pref 1 handle 1 protocol all matchall
++row "corner: filter get on a block, with a parent as well" \
++	"rc 0: pref 1 chain 0 handle 0x1" \
++	filter get block 20 parent 1: pref 1 handle 1 protocol all matchall
++row "corner: filter get on a block and a device" \
++	"rc 255: none" \
++	filter get block 20 dev dm0 pref 1 handle 1 protocol all matchall
++row "corner: filter get on a block, no handle" \
++	"rc 255: none" \
++	filter get block 20 pref 1 protocol all matchall
++
++$IP link del dm0
++$IP link del dm1
+diff --git a/testsuite/tests/tc/flower_pfcp.t b/testsuite/tests/tc/flower_pfcp.t
+new file mode 100755
+index 00000000..19b30c62
+--- /dev/null
++++ b/testsuite/tests/tc/flower_pfcp.t
+@@ -0,0 +1,87 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing the pfcp_opts of a flower filter, text and JSON]"
++
++$IP link add dm0 type dummy || ts_skip
++$TC qdisc add dev dm0 clsact > /dev/null 2>&1 || ts_skip
++$TC filter add dev dm0 ingress pref 1 protocol ip flower \
++	enc_dst_port 8805 pfcp_opts 1:1 action drop > /dev/null 2>&1 || ts_skip
++$TC filter del dev dm0 ingress
++
++# The seid of the key and of the mask in the JSON output, in decimal.
++json()
++{
++	$TC -j filter show dev dm0 ingress |
++		sed -n 's/.*"pfcp_opt_key":\[{"type":[0-9]*,"seid":\([0-9]*\)}\],"pfcp_opt_mask":\[{"type":[0-9]*,"seid":\([0-9]*\)}\].*/\1 \2/p' |
++		grep . || echo none
++}
++
++# The pfcp_opts in the text output.
++text()
++{
++	$TC filter show dev dm0 ingress |
++		sed -n 's/^ *pfcp_opts \(.*\)/\1/p' | grep . || echo none
++}
++
++# Each row adds a filter with "pfcp_opts OPTS". EXPECTED is the exit
++# status of the add, the text form and the two seids in JSON.
++row()
++{
++	desc=$1
++	expected=$2
++	opts=$3
++
++	$TC filter add dev dm0 ingress pref 1 protocol ip flower \
++		enc_dst_port 8805 pfcp_opts "$opts" action drop > /dev/null 2>&1
++	got="rc $?: $(text): $(json)"
++	$TC filter del dev dm0 ingress > /dev/null 2>&1
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++M=18446744073709551615
++
++#   DESCRIPTION
++#       EXPECTED                                               OPTS
++row "positive: seid 1, no mask" \
++	"rc 0: 01:1/ff:ffffffffffffffff: 1 $M" \
++	1:1
++row "positive: seid 0x123456789 with a mask" \
++	"rc 0: 01:123456789/ff:ffffffffff: 4886718345 1099511627775" \
++	1:123456789/ff:ffffffffff
++row "positive: seid below 2^32 with a mask below 2^32" \
++	"rc 0: 01:1234/ff:ffff: 4660 65535" \
++	1:1234/ff:ffff
++row "negative: seid is not hexadecimal" \
++	"rc 1: none: none" \
++	1:xyz
++row "boundary: seid 0xffffffff" \
++	"rc 0: 01:ffffffff/ff:ffffffffffffffff: 4294967295 $M" \
++	1:ffffffff
++row "boundary: seid 0x100000000" \
++	"rc 0: 01:100000000/ff:ffffffffffffffff: 4294967296 $M" \
++	1:100000000
++row "boundary: seid 0xffffffffffffffff" \
++	"rc 0: 01:ffffffffffffffff/ff:ffffffffffffffff: $M $M" \
++	1:ffffffffffffffff
++row "boundary: seid 0x10000000000000000" \
++	"rc 1: none: none" \
++	1:10000000000000000
++row "corner: seid 0" \
++	"rc 0: 01:0/ff:ffffffffffffffff: 0 $M" \
++	1:0
++row "corner: seid 0x100000001, low half equal to seid 1" \
++	"rc 0: 01:100000001/ff:ffffffffffffffff: 4294967297 $M" \
++	1:100000001
++row "corner: mask with only the high half set" \
++	"rc 0: 01:100000000/ff:ffffffff00000000: 4294967296 18446744069414584320" \
++	1:100000000/ff:ffffffff00000000
++
++$IP link del dm0
+-- 
+2.56.0
+

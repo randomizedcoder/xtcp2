@@ -1,0 +1,50 @@
+From c7d30e876324a57e337f4d9db2fd8405678db6ee Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:27:05 -0800
+Subject: [PATCH iproute2-next 3/9] tc: flower: print the whole pfcp seid in
+ JSON
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+The JSON output of a flower filter with pfcp_opts shows only the low 32
+bits of the session id:
+
+  # tc qdisc add dev lo clsact
+  # tc filter add dev lo ingress protocol ip flower \
+        enc_dst_port 8805 pfcp_opts 1:123456789/ff:ffffffffff action drop
+  # tc -j filter show dev lo ingress
+
+This prints "seid":591751049 (0x23456789) and, for the mask,
+"seid":4294967295. The text output is right:
+pfcp_opts 01:123456789/ff:ffffffffff.
+
+The seid is 64 bits and print_uint() takes an unsigned int. Use
+print_u64().
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+A filter with no mask given shows a mask of "seid":4294967295 before
+and "seid":18446744073709551615 now. A seid below 2^32 is printed as
+before. The text output does not change.
+
+ tc/f_flower.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 6fc2c6a1..81e43a70 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -2795,7 +2795,7 @@ static void flower_print_pfcp_opts(const char *name, struct rtattr *attr,
+ 	open_json_array(PRINT_JSON, name);
+ 	open_json_object(NULL);
+ 	print_uint(PRINT_JSON, "type", NULL, type);
+-	print_uint(PRINT_JSON, "seid", NULL, seid);
++	print_u64(PRINT_JSON, "seid", NULL, seid);
+ 	close_json_object();
+ 	close_json_array(PRINT_JSON, name);
+ 
+-- 
+2.56.0
+

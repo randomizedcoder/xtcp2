@@ -1,0 +1,66 @@
+c[?7l[2J=== uname: 7.4.0-rc5-g08d0d57c8b4e
+##### kt=w3
+##### ip/link/afstats.t ip=n-stock sh=dash: FAILED (5 failed)
+[Testing the exit status of ip link afstats]
+positive: all devices: rc 0
+positive: one device: rc 0
+positive: one device, JSON: rc 0
+negative: dev with no name: rc 255
+negative: an unknown word: rc 255
+boundary: a 15 character name: rc 0
+corner: dev given twice: rc 255
+corner: batch, one device: rc 0
+tests/ip/link/afstats.t: negative: a device that is not there: expected [rc 1] got [rc 0]
+tests/ip/link/afstats.t: negative: a device that is not there, JSON: expected [rc 1] got [rc 0]
+tests/ip/link/afstats.t: boundary: a 16 character name: expected [rc 1] got [rc 0]
+tests/ip/link/afstats.t: boundary: an empty name: expected [rc 1] got [rc 0]
+tests/ip/link/afstats.t: corner: batch, a device that is not there: expected [rc 1] got [rc 0]
+##### ip/link/afstats.t ip=w3/w3-p1 sh=dash: PASS (0 failed)
+[Testing the exit status of ip link afstats]
+positive: all devices: rc 0
+positive: one device: rc 0
+positive: one device, JSON: rc 0
+negative: a device that is not there: rc 1
+negative: a device that is not there, JSON: rc 1
+negative: dev with no name: rc 255
+negative: an unknown word: rc 255
+boundary: a 15 character name: rc 0
+boundary: a 16 character name: rc 1
+boundary: an empty name: rc 1
+corner: dev given twice: rc 255
+corner: batch, one device: rc 0
+corner: batch, a device that is not there: rc 1
+##### ip/link/afstats.t ip=w3/w3-p1 sh=busybox sh: PASS (0 failed)
+[Testing the exit status of ip link afstats]
+positive: all devices: rc 0
+positive: one device: rc 0
+positive: one device, JSON: rc 0
+negative: a device that is not there: rc 1
+negative: a device that is not there, JSON: rc 1
+negative: dev with no name: rc 255
+negative: an unknown word: rc 255
+boundary: a 15 character name: rc 0
+boundary: a 16 character name: rc 1
+boundary: an empty name: rc 1
+corner: dev given twice: rc 255
+corner: batch, one device: rc 0
+corner: batch, a device that is not there: rc 1
+##### ip/link/afstats.t ip=w3/w3-p1 sh=bash --posix: PASS (0 failed)
+[Testing the exit status of ip link afstats]
+positive: all devices: rc 0
+positive: one device: rc 0
+positive: one device, JSON: rc 0
+negative: a device that is not there: rc 1
+negative: a device that is not there, JSON: rc 1
+negative: dev with no name: rc 255
+negative: an unknown word: rc 255
+boundary: a 15 character name: rc 0
+boundary: a 16 character name: rc 1
+boundary: an empty name: rc 1
+corner: dev given twice: rc 255
+corner: batch, one device: rc 0
+corner: batch, a device that is not there: rc 1
+##### dmesg
+[    2.380804] l2tp_debugfs: L2TP debugfs support
+dmesg lines: 441
+=== end

@@ -1,0 +1,111 @@
+c[?7l[2J=== uname: 7.4.0-rc5-g08d0d57c8b4e
+##### kt=w7
+##### tc/action_errors.t tc=n-stock sh=dash: FAILED (11 of 19 rows failed)
+[Testing the errors of tc actions get, delete and police]
+positive: get an action that is there: rc 0: none
+positive: get an action that is there, JSON: rc 0: none
+negative: get an action of an unknown kind: rc 255: other
+corner: get with no index: rc 255: other
+positive: police with rate and burst: rc 0: none
+positive: police with pkts_rate and pkts_burst: rc 0: none
+negative: police with rate and no burst: rc 255: parse
+corner: police with nothing: rc 255: other
+tests/tc/action_errors.t: negative: get an action that is not there: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: negative: get an action that is not there, JSON: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: negative: delete an action that is not there: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: negative: delete an action bound to a filter: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: boundary: get index 0: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: boundary: get index 4294967295: expected [rc 255: kernel] got [rc 255: kernel+unknown]
+tests/tc/action_errors.t: corner: batch, a failed get and then a good one: expected [rc 1: kernel] got [rc 1: kernel+unknown]
+tests/tc/action_errors.t: negative: police with rate and avrate: expected [rc 255: parse+reason] got [rc 255: parse]
+tests/tc/action_errors.t: negative: police with avrate and then rate: expected [rc 255: parse+reason] got [rc 255: parse]
+tests/tc/action_errors.t: negative: police with rate and avrate, in a filter: expected [rc 1: parse+reason] got [rc 1: parse]
+tests/tc/action_errors.t: boundary: police with rate 8bit and avrate 8bit, the lowest: expected [rc 255: parse+reason] got [rc 255: parse]
+##### tc/action_errors.t tc=w7/w7-p1 sh=dash: FAILED (4 of 19 rows failed)
+[Testing the errors of tc actions get, delete and police]
+positive: get an action that is there: rc 0: none
+positive: get an action that is there, JSON: rc 0: none
+negative: get an action that is not there: rc 255: kernel
+negative: get an action that is not there, JSON: rc 255: kernel
+negative: delete an action that is not there: rc 255: kernel
+negative: delete an action bound to a filter: rc 255: kernel
+negative: get an action of an unknown kind: rc 255: other
+boundary: get index 0: rc 255: kernel
+boundary: get index 4294967295: rc 255: kernel
+corner: get with no index: rc 255: other
+corner: batch, a failed get and then a good one: rc 1: kernel
+positive: police with rate and burst: rc 0: none
+positive: police with pkts_rate and pkts_burst: rc 0: none
+negative: police with rate and no burst: rc 255: parse
+corner: police with nothing: rc 255: other
+tests/tc/action_errors.t: negative: police with rate and avrate: expected [rc 255: parse+reason] got [rc 255: parse]
+tests/tc/action_errors.t: negative: police with avrate and then rate: expected [rc 255: parse+reason] got [rc 255: parse]
+tests/tc/action_errors.t: negative: police with rate and avrate, in a filter: expected [rc 1: parse+reason] got [rc 1: parse]
+tests/tc/action_errors.t: boundary: police with rate 8bit and avrate 8bit, the lowest: expected [rc 255: parse+reason] got [rc 255: parse]
+##### tc/action_errors.t tc=w7/w7-p sh=dash: PASS (0 of 19 rows failed)
+[Testing the errors of tc actions get, delete and police]
+positive: get an action that is there: rc 0: none
+positive: get an action that is there, JSON: rc 0: none
+negative: get an action that is not there: rc 255: kernel
+negative: get an action that is not there, JSON: rc 255: kernel
+negative: delete an action that is not there: rc 255: kernel
+negative: delete an action bound to a filter: rc 255: kernel
+negative: get an action of an unknown kind: rc 255: other
+boundary: get index 0: rc 255: kernel
+boundary: get index 4294967295: rc 255: kernel
+corner: get with no index: rc 255: other
+corner: batch, a failed get and then a good one: rc 1: kernel
+positive: police with rate and burst: rc 0: none
+positive: police with pkts_rate and pkts_burst: rc 0: none
+negative: police with rate and avrate: rc 255: parse+reason
+negative: police with avrate and then rate: rc 255: parse+reason
+negative: police with rate and avrate, in a filter: rc 1: parse+reason
+negative: police with rate and no burst: rc 255: parse
+boundary: police with rate 8bit and avrate 8bit, the lowest: rc 255: parse+reason
+corner: police with nothing: rc 255: other
+##### tc/action_errors.t tc=w7/w7-p sh=busybox sh: PASS (0 of 19 rows failed)
+[Testing the errors of tc actions get, delete and police]
+positive: get an action that is there: rc 0: none
+positive: get an action that is there, JSON: rc 0: none
+negative: get an action that is not there: rc 255: kernel
+negative: get an action that is not there, JSON: rc 255: kernel
+negative: delete an action that is not there: rc 255: kernel
+negative: delete an action bound to a filter: rc 255: kernel
+negative: get an action of an unknown kind: rc 255: other
+boundary: get index 0: rc 255: kernel
+boundary: get index 4294967295: rc 255: kernel
+corner: get with no index: rc 255: other
+corner: batch, a failed get and then a good one: rc 1: kernel
+positive: police with rate and burst: rc 0: none
+positive: police with pkts_rate and pkts_burst: rc 0: none
+negative: police with rate and avrate: rc 255: parse+reason
+negative: police with avrate and then rate: rc 255: parse+reason
+negative: police with rate and avrate, in a filter: rc 1: parse+reason
+negative: police with rate and no burst: rc 255: parse
+boundary: police with rate 8bit and avrate 8bit, the lowest: rc 255: parse+reason
+corner: police with nothing: rc 255: other
+##### tc/action_errors.t tc=w7/w7-p sh=bash --posix: PASS (0 of 19 rows failed)
+[Testing the errors of tc actions get, delete and police]
+positive: get an action that is there: rc 0: none
+positive: get an action that is there, JSON: rc 0: none
+negative: get an action that is not there: rc 255: kernel
+negative: get an action that is not there, JSON: rc 255: kernel
+negative: delete an action that is not there: rc 255: kernel
+negative: delete an action bound to a filter: rc 255: kernel
+negative: get an action of an unknown kind: rc 255: other
+boundary: get index 0: rc 255: kernel
+boundary: get index 4294967295: rc 255: kernel
+corner: get with no index: rc 255: other
+corner: batch, a failed get and then a good one: rc 1: kernel
+positive: police with rate and burst: rc 0: none
+positive: police with pkts_rate and pkts_burst: rc 0: none
+negative: police with rate and avrate: rc 255: parse+reason
+negative: police with avrate and then rate: rc 255: parse+reason
+negative: police with rate and avrate, in a filter: rc 1: parse+reason
+negative: police with rate and no burst: rc 255: parse
+boundary: police with rate 8bit and avrate 8bit, the lowest: rc 255: parse+reason
+corner: police with nothing: rc 255: other
+##### dmesg
+[    1.661354] l2tp_debugfs: L2TP debugfs support
+dmesg lines: 444
+=== end

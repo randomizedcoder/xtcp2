@@ -1,0 +1,13 @@
+[
+  {"description": "const strings into a defined helper", "function": "fp_string", "expect": "fp"},
+  {"description": "helper itself is clean", "function": "dbg_name", "expect": "none"},
+  {"description": "correlated guard destroys under the same condition", "function": "fp_correlated", "expect": "fp"},
+  {"description": "plain destroy(&w), unguarded", "function": "fp_destroy", "expect": "fp"},
+  {"description": "real leak stays in review", "function": "keep_leak", "expect": "keep"},
+  {"description": "OOM guard: null on the early path, destroy on the rest", "function": "fp_oom", "expect": "fp"},
+  {"description": "memmove overlap is defined", "function": "fp_memmove", "expect": "fp"},
+  {"description": "allocation returned through a null-merged phi", "function": "fp_phi_return", "expect": "fp"},
+  {"description": "hand-off through an embedded member pointer", "function": "fp_embedded", "expect": "fp"},
+  {"description": "leak-return (live, not returned, not freed) stays in review", "function": "keep_leak_ret", "expect": "keep"},
+  {"description": "aggregate-field writes through the parent", "function": "fp_aggregate", "expect": "none"}
+]

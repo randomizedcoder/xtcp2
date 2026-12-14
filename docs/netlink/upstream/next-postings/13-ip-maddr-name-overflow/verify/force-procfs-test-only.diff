@@ -1,0 +1,13 @@
+diff --git a/ip/ipmaddr.c b/ip/ipmaddr.c
+index 95b703d2..9aaa89b9 100644
+--- a/ip/ipmaddr.c
++++ b/ip/ipmaddr.c
+@@ -282,7 +282,7 @@ static int read_maddr_netlink(int family, struct ma_info **result_p)
+ 	/* Kernels that dump multicast addresses but do not report the
+ 	 * users count via IFA_MC_USERS cannot replace procfs.
+ 	 */
+-	if (err < 0 || ctx.mc_users_missing) {
++	if (1 || err < 0 || ctx.mc_users_missing) {
+ 		maddr_clear(ctx.list);
+ 		return -1;
+ 	}

@@ -1,0 +1,198 @@
+From 49b47b40c28c2b0cc284ce7ef01cd1763c9ac4d3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:26:58 -0800
+Subject: [PATCH iproute2-next 3/3] testsuite: add tc filter pref and handle
+ tests
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+filter_show_pref.t checks which filters "tc filter show ... pref N"
+lists, for a pref up to and above 65535. filter_handle.t checks the
+handle a basic, cgroup or matchall filter gets, for a handle that is
+and is not a number.
+
+Each row has a description, the expected exit status and the handles
+expected afterwards.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ testsuite/tests/tc/filter_handle.t    | 84 +++++++++++++++++++++++++++
+ testsuite/tests/tc/filter_show_pref.t | 73 +++++++++++++++++++++++
+ 2 files changed, 157 insertions(+)
+ create mode 100755 testsuite/tests/tc/filter_handle.t
+ create mode 100755 testsuite/tests/tc/filter_show_pref.t
+
+diff --git a/testsuite/tests/tc/filter_handle.t b/testsuite/tests/tc/filter_handle.t
+new file mode 100755
+index 00000000..90587e47
+--- /dev/null
++++ b/testsuite/tests/tc/filter_handle.t
+@@ -0,0 +1,84 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing the handle of basic, cgroup and matchall filters]"
++
++DEV="$(rand_dev)"
++$IP link add name "$DEV" type dummy
++$TC qdisc add dev "$DEV" clsact > /dev/null 2>&1 || ts_skip
++
++# Each row runs "tc filter add dev DEV ingress pref 5 handle HANDLE KIND
++# OPTIONS" (no handle when HANDLE is "-"). EXPECTED is the exit status and
++# the handle the filter has afterwards.
++row()
++{
++	desc=$1
++	expected=$2
++	kind=$3
++	handle=$4
++
++	if [ "$handle" = - ]; then
++		$TC filter add dev "$DEV" ingress pref 5 "$kind" $opts \
++			> /dev/null 2>&1
++	else
++		$TC filter add dev "$DEV" ingress pref 5 handle "$handle" \
++			"$kind" $opts > /dev/null 2>&1
++	fi
++	got="rc $?: $($TC filter show dev "$DEV" ingress pref 5 |
++		sed -n 's/.* handle \(0x[0-9a-f]*\).*/\1/p' | grep . ||
++		echo none)"
++	$TC filter del dev "$DEV" ingress pref 5 > /dev/null 2>&1
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++tested=0
++for k in basic cgroup matchall; do
++	# basic and matchall need an option, cgroup takes no classid
++	opts="classid 1:1"
++	[ $k = cgroup ] && opts=
++	$TC filter add dev "$DEV" ingress pref 5 handle 1 $k $opts \
++		> /dev/null 2>&1 || continue
++	$TC filter del dev "$DEV" ingress pref 5
++	tested=1
++
++	#   DESCRIPTION
++	#       EXPECTED              KIND HANDLE
++	row "positive: $k, handle 1" \
++		"rc 0: 0x1"           $k   1
++	row "positive: $k, handle 0x10" \
++		"rc 0: 0x10"          $k   0x10
++	row "positive: $k, handle 010 (octal)" \
++		"rc 0: 0x8"           $k   010
++	row "negative: $k, handle 1junk" \
++		"rc 1: none"          $k   1junk
++	row "negative: $k, handle foo" \
++		"rc 1: none"          $k   foo
++	row "negative: $k, handle 0x" \
++		"rc 1: none"          $k   0x
++	row "negative: $k, handle 1.5" \
++		"rc 1: none"          $k   1.5
++	row "boundary: $k, handle 4294967295" \
++		"rc 0: 0xffffffff"    $k   4294967295
++	row "boundary: $k, handle 4294967296" \
++		"rc 1: none"          $k   4294967296
++	row "boundary: $k, handle 4294967297" \
++		"rc 1: none"          $k   4294967297
++	row "corner: $k, empty handle" \
++		"rc 1: none"          $k   ""
++	# cgroup has one filter per pref and needs a handle
++	[ $k = cgroup ] && continue
++	row "boundary: $k, handle 0, the kernel chooses" \
++		"rc 0: 0x1"           $k   0
++	row "corner: $k, no handle, the kernel chooses" \
++		"rc 0: 0x1"           $k   -
++done
++
++$IP link del dev "$DEV"
++[ $tested = 1 ] || ts_skip
+diff --git a/testsuite/tests/tc/filter_show_pref.t b/testsuite/tests/tc/filter_show_pref.t
+new file mode 100755
+index 00000000..b78ff7b9
+--- /dev/null
++++ b/testsuite/tests/tc/filter_show_pref.t
+@@ -0,0 +1,73 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing the pref given to tc filter show]"
++
++DEV="$(rand_dev)"
++$IP link add name "$DEV" type dummy
++$TC qdisc add dev "$DEV" clsact > /dev/null 2>&1 || ts_skip
++$TC filter add dev "$DEV" ingress pref 1 handle 0x11 matchall \
++	classid 1:1 > /dev/null 2>&1 || ts_skip
++$TC filter add dev "$DEV" ingress pref 4464 handle 0x22 matchall \
++	classid 1:1
++$TC filter add dev "$DEV" ingress pref 65535 handle 0x33 matchall \
++	classid 1:1
++
++# Each row runs "tc filter show dev DEV ingress" with ARGUMENTS. The
++# filters have pref 1, 4464 and 65535, with handle 0x11, 0x22 and 0x33.
++# EXPECTED is the exit status and the handles listed.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	out=$($TC filter show dev "$DEV" ingress "$@" 2> /dev/null)
++	got="rc $?: $(echo "$out" | sed -n 's/.* handle \(0x[0-9a-f]*\).*/\1/p' |
++		tr '\n' ' ' | sed 's/ $//' | grep . || echo none)"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED                 ARGUMENTS
++row "positive: no pref" \
++	"rc 0: 0x11 0x22 0x33"
++row "positive: pref 1" \
++	"rc 0: 0x11"             pref 1
++row "positive: pref 4464" \
++	"rc 0: 0x22"             pref 4464
++row "positive: pref 4464 in hex" \
++	"rc 0: 0x22"             pref 0x1170
++row "positive: pref with no filter" \
++	"rc 0: none"             pref 2
++row "negative: pref 70000 (65536 + 4464)" \
++	"rc 255: none"           pref 70000
++row "negative: pref is not a number" \
++	"rc 255: none"           pref abc
++row "negative: pref -1" \
++	"rc 255: none"           pref -1
++row "boundary: pref 65534" \
++	"rc 0: none"             pref 65534
++row "boundary: pref 65535" \
++	"rc 0: 0x33"             pref 65535
++row "boundary: pref 65536" \
++	"rc 255: none"           pref 65536
++row "boundary: pref 65537" \
++	"rc 255: none"           pref 65537
++row "boundary: pref 4294967295" \
++	"rc 255: none"           pref 4294967295
++row "boundary: pref 4294967296" \
++	"rc 255: none"           pref 4294967296
++row "corner: pref 0 lists every pref" \
++	"rc 0: 0x11 0x22 0x33"   pref 0
++row "corner: pref 131073 (2 * 65536 + 1)" \
++	"rc 255: none"           pref 131073
++
++$IP link del dev "$DEV"
+-- 
+2.56.0
+

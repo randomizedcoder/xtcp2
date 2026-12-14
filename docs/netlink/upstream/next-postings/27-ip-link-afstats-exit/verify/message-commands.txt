@@ -1,0 +1,18 @@
+=== n-stock
++ ip link afstats dev nosuch
+Device "nosuch" does not exist.
++ echo 0
+0
++ ip link show dev nosuch
+Device "nosuch" does not exist.
++ echo 1
+1
+=== w3-p1
++ ip link afstats dev nosuch
+Device "nosuch" does not exist.
++ echo 1
+1
++ ip link show dev nosuch
+Device "nosuch" does not exist.
++ echo 1
+1

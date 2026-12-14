@@ -1,0 +1,16 @@
+[
+  {"description": "libc: read after free", "function": "libc_use_after_free", "expected": ["E0002"]},
+  {"description": "libc: free twice", "function": "libc_double_free", "expected": ["E0002"]},
+  {"description": "libc: leak on the error return", "function": "libc_leak", "expected": ["E0007"]},
+  {"description": "libc: strdup returning NULL owns nothing", "function": "libc_null_ok", "expected": []},
+
+  {"description": "jsonw pair: raw E0007 from the passed-on slot (borrIR cannot follow a slot handed to a callee; postfilter refutes it -- fp fixtures)", "function": "jsonw_ok", "expected": ["E0007"]},
+  {"description": "jsonw used after jsonw_destroy(&w): E0002 real, raw E0007 refuted by postfilter", "function": "jsonw_use_after_destroy", "expected": ["E0002", "E0007"]},
+  {"description": "json_writer leaks on the error return", "function": "jsonw_leak", "expected": ["E0007"]},
+
+  {"description": "print_* borrows: strdup printed then freed is clean", "function": "print_keeps_nothing", "expected": []},
+  {"description": "print_* borrows: two print calls then free is clean", "function": "print_borrow_then_free_ok", "expected": []},
+  {"description": "strdup only ever handed to print_* leaks", "function": "print_only_then_leak", "expected": ["E0007"]},
+
+  {"description": "addattr_l/rtnl_talk borrow the request buffer", "function": "addattr_borrows", "expected": []}
+]

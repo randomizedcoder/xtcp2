@@ -1,0 +1,86 @@
+$ tc filter add dev d0 ingress pref 70000 matchall action drop
+Error: argument "70000" is wrong: invalid priority value
+rc 255
+$ tc filter del dev d0 ingress pref 70000
+Error: argument "70000" is wrong: invalid priority value
+rc 255
+$ tc filter get dev d0 ingress pref 70000 protocol all handle 1 matchall
+Error: argument "70000" is wrong: invalid priority value
+rc 255
+$ tc filter show dev d0 ingress pref 70000
+filter protocol all pref 4464 matchall chain 0 
+filter protocol all pref 4464 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+rc 0
+$ tc filter show dev d0 ingress pref 65536
+filter protocol all pref 4464 matchall chain 0 
+filter protocol all pref 4464 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+rc 0
+$ tc filter show dev d0 ingress pref 65535
+rc 0
+$ tc filter show dev d0 ingress pref 0
+filter protocol all pref 4464 matchall chain 0 
+filter protocol all pref 4464 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+rc 0
+$ tc filter show dev d0 ingress pref -1
+Error: argument "-1" is wrong: invalid preference
+rc 255
+$ matchall handle '1junk'
+rc 0 handle 0x1
+$ matchall handle 'foo'
+rc 0 handle 0x1
+$ matchall handle '4294967297'
+rc 0 handle 0x1
+$ matchall handle '-1'
+rc 0 handle 0xffffffff
+$ matchall handle '0x10'
+rc 0 handle 0x10
+$ matchall handle '4294967295'
+rc 0 handle 0xffffffff
+$ matchall handle '0'
+rc 0 handle 0x1
+$ matchall handle ''
+rc 0 handle 0x1
+$ basic handle '1junk'
+rc 0 handle 0x1
+$ basic handle 'foo'
+rc 0 handle 0x1
+$ basic handle '4294967297'
+rc 0 handle 0x1
+$ basic handle '-1'
+rc 0 handle 0xffffffff
+$ basic handle '0x10'
+rc 0 handle 0x10
+$ basic handle '4294967295'
+rc 0 handle 0xffffffff
+$ basic handle '0'
+rc 0 handle 0x1
+$ basic handle ''
+rc 0 handle 0x1
+$ cgroup handle '1junk'
+rc 0 handle 0x1
+$ cgroup handle 'foo'
+RTNETLINK answers: Invalid argument
+We have an error talking to the kernel
+rc 0 
+$ cgroup handle '4294967297'
+rc 0 handle 0x1
+$ cgroup handle '-1'
+rc 0 handle 0xffffffff
+$ cgroup handle '0x10'
+rc 0 handle 0x10
+$ cgroup handle '4294967295'
+rc 0 handle 0xffffffff
+$ cgroup handle '0'
+RTNETLINK answers: Invalid argument
+We have an error talking to the kernel
+rc 0 
+$ cgroup handle ''
+RTNETLINK answers: Invalid argument
+We have an error talking to the kernel
+rc 0 

@@ -148,6 +148,37 @@
       inputs.flake-utils.follows = "flake-utils";
       inputs.microvm.follows = "microvm";
     };
+
+    # borrIR (github:fzakaria/borrir), a borrow checker over LLVM IR,
+    # pinned by rev like rocm-ernic. Consumed by nix/borrir (the iproute2
+    # and kernel netlink scans). See docs/netlink/borrir-scope.md.
+    borrir = {
+      url = "github:fzakaria/borrir/1790d74c7335ebb0fed9173d60cffad94fcecd02";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # The two C trees the borrir scan covers (nix/borrir): iproute2 as of
+    # v7.3.0-128-g69369c5c2f62 (the local checkout at ~/Downloads/iproute2,
+    # clean) and the kernel at v7.4-rc4 -- the same rev the inet-diag pin
+    # uses (nix/kernel/inet-diag-all-netns.nix sourceSpec). Iterating on a
+    # local tree, without repinning:
+    #   nix build .#borrir-iproute2 \
+    #     --override-input iproute2-src 'git+file:///home/das/Downloads/iproute2?ref=<branch>&shallow=1'
+    #   nix build .#borrir-kernel \
+    #     --override-input linux-src 'git+file:///home/das/Downloads/linux?ref=<branch>&shallow=1'
+    # (git+file, not path: a path input copies .git into the store, the
+    # git fetcher does not. Commit locally and point ref at the branch.)
+    # The iproute2 pin is ref=master + rev because kernel.org's cgit only
+    # serves snapshots at tags and the local tree is 128 commits past
+    # v7.3.0; the repo is small, so a full clone is the honest pin.
+    iproute2-src = {
+      url = "git+https://git.kernel.org/pub/scm/network/iproute2/iproute2.git?ref=master&rev=69369c5c2f627718637aa0af5f3bf4501860194e";
+      flake = false;
+    };
+    linux-src = {
+      url = "github:torvalds/linux/b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f";
+      flake = false;
+    };
   };
 
   nixConfig = {
@@ -165,6 +196,9 @@
       microvm,
       xdp2,
       rocm-ernic,
+      borrir,
+      iproute2-src,
+      linux-src,
     }:
     flake-utils.lib.eachSystem [ "x86_64-linux" ] (
       system:
@@ -184,6 +218,9 @@
             ;
           rocmErnic = rocm-ernic;
           src = ./.;
+          borrir = borrir.packages.${system}.default;
+          iproute2Src = iproute2-src;
+          linuxSrc = linux-src;
         };
       in
       {

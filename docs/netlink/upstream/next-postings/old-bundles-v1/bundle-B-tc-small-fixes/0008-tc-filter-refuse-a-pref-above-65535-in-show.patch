@@ -1,0 +1,50 @@
+From af19bc39891b5f465d9bb9302382d11bffa71f79 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:24:04 -0800
+Subject: [PATCH iproute2-next 8/8] tc: filter: refuse a pref above 65535 in
+ show
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+"tc filter show" accepts any 32-bit pref and uses the low 16 bits, so
+it lists the filters of another pref:
+
+  # ip link add d0 type dummy
+  # tc qdisc add dev d0 clsact
+  # tc filter add dev d0 ingress pref 4464 matchall action drop
+  # tc filter show dev d0 ingress pref 70000
+  filter protocol all pref 4464 matchall chain 0
+  ...
+
+70000 is 65536 + 4464. With pref 65536 it lists every filter.
+
+add, change, replace, del and get already refuse a pref above 65535.
+Do the same in show.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+A pref up to 65535, "pref 0" (every pref) and a pref with no filter
+give the same output as before. The error is the one show already
+prints for a pref that is not a number.
+
+ tc/tc_filter.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/tc_filter.c b/tc/tc_filter.c
+index 31f27b1f..90924be2 100644
+--- a/tc/tc_filter.c
++++ b/tc/tc_filter.c
+@@ -665,7 +665,7 @@ static int tc_filter_list(int cmd, int argc, char **argv)
+ 			NEXT_ARG();
+ 			if (prio)
+ 				duparg("priority", *argv);
+-			if (get_u32(&prio, *argv, 0))
++			if (get_u32(&prio, *argv, 0) || prio > 0xFFFF)
+ 				invarg("invalid preference", *argv);
+ 			filter_prio = prio;
+ 		} else if (matches(*argv, "protocol") == 0) {
+-- 
+2.56.0
+
