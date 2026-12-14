@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
@@ -475,6 +476,8 @@ func TestLinkShowByName(t *testing.T) {
 		name        string
 		wantLen     int
 		wantErr     error
+		// wantAlt is a name check_ifname refuses, sent as IFLA_ALT_IFNAME.
+		wantAlt bool
 	}{
 		{
 			// 16 + 16 + 8 (ext-mask) + 4+3 padded to 8 (IFLA_IFNAME "lo\0").
@@ -492,10 +495,16 @@ func TestLinkShowByName(t *testing.T) {
 			wantLen:     60,
 		},
 		{
-			// One over. IFNAMSIZ is 16 *including* the NUL, so 16 characters do
-			// not fit and iproute2 would be unable to name the interface either.
-			description: "negative: a 16-character name is rejected",
+			// One past IFNAMSIZ, 16 *including* the NUL: check_ifname refuses
+			// it, so ll_link_get asks for it as an alternative name.
+			description: "boundary: a 16-character name is IFLA_ALT_IFNAME",
 			name:        "ve-nordlayer-vpn",
+			wantLen:     64, // 16 + 16 + 8 + 4+17 padded to 24
+			wantAlt:     true,
+		},
+		{
+			description: "negative: a name of ALTIFNAMSIZ bytes no device can have is rejected",
+			name:        strings.Repeat("x", 128),
 			wantErr:     xtcpnl.ErrBadIfName,
 		},
 		{
@@ -512,11 +521,12 @@ func TestLinkShowByName(t *testing.T) {
 			wantErr:     xtcpnl.ErrBadIfName,
 		},
 		{
-			// A slash cannot appear in an interface name, and accepting one
-			// would let a caller smuggle a path into a request.
-			description: "corner: a name containing a slash is rejected",
+			// A slash cannot appear in an interface name, but it can in an
+			// alternative name, so ll_link_get asks for it as one.
+			description: "corner: a name containing a slash is IFLA_ALT_IFNAME",
 			name:        "eth/0",
-			wantErr:     xtcpnl.ErrBadIfName,
+			wantLen:     52, // 16 + 16 + 8 + 4+6 padded to 12
+			wantAlt:     true,
 		},
 	}
 
@@ -547,8 +557,12 @@ func TestLinkShowByName(t *testing.T) {
 			if at := binary.LittleEndian.Uint16(got[34:36]); at != uint16(unix.IFLA_EXT_MASK) {
 				t.Errorf("first attribute = %d, want IFLA_EXT_MASK", at)
 			}
-			if at := binary.LittleEndian.Uint16(got[42:44]); at != uint16(unix.IFLA_IFNAME) {
-				t.Errorf("second attribute = %d, want IFLA_IFNAME", at)
+			wantName := uint16(unix.IFLA_IFNAME)
+			if tc.wantAlt {
+				wantName = unix.IFLA_ALT_IFNAME
+			}
+			if at := binary.LittleEndian.Uint16(got[42:44]); at != wantName {
+				t.Errorf("second attribute = %d, want %d", at, wantName)
 			}
 		})
 	}
@@ -1129,6 +1143,8 @@ func TestLinkShowDev(t *testing.T) {
 		name        string
 		wantLen     int
 		wantErr     error
+		// wantAlt is a name check_ifname refuses, sent as IFLA_ALT_IFNAME.
+		wantAlt bool
 	}{
 		{
 			// Same 48 bytes as LinkShowByName: the two attributes are the
@@ -1144,8 +1160,14 @@ func TestLinkShowDev(t *testing.T) {
 			wantLen:     60,
 		},
 		{
-			description: "negative: a 16-character name is rejected",
+			description: "boundary: a 16-character name is IFLA_ALT_IFNAME, as iplink_get sends it",
 			name:        "ve-nordlayer-vpn",
+			wantLen:     64, // 16 + 16 + 8 + 4+17 padded to 24
+			wantAlt:     true,
+		},
+		{
+			description: "negative: a name of ALTIFNAMSIZ bytes no device can have is rejected",
+			name:        strings.Repeat("x", 128),
 			wantErr:     xtcpnl.ErrBadIfName,
 		},
 		{
@@ -1159,9 +1181,10 @@ func TestLinkShowDev(t *testing.T) {
 			wantErr:     xtcpnl.ErrBadIfName,
 		},
 		{
-			description: "corner: a name containing a slash is rejected",
+			description: "corner: a name containing a slash is IFLA_ALT_IFNAME",
 			name:        "eth/0",
-			wantErr:     xtcpnl.ErrBadIfName,
+			wantLen:     52, // 16 + 16 + 8 + 4+6 padded to 12
+			wantAlt:     true,
 		},
 	}
 
@@ -1196,8 +1219,12 @@ func TestLinkShowDev(t *testing.T) {
 			}
 			// And the attribute order, reversed from ll_link_get's:
 			// IFLA_IFNAME at ip/iplink.c:1513, IFLA_EXT_MASK at :1514.
-			if at := binary.LittleEndian.Uint16(got[34:36]); at != uint16(unix.IFLA_IFNAME) {
-				t.Errorf("first attribute = %d, want IFLA_IFNAME", at)
+			wantName := uint16(unix.IFLA_IFNAME)
+			if tc.wantAlt {
+				wantName = unix.IFLA_ALT_IFNAME
+			}
+			if at := binary.LittleEndian.Uint16(got[34:36]); at != wantName {
+				t.Errorf("first attribute = %d, want %d", at, wantName)
 			}
 			second := 36 + len(tc.name) + 1
 			second += (4 - second%4) % 4 // rta_align past the name payload

@@ -11,10 +11,10 @@ Built 2026-12-13 from the queued drafts, for review. **Not sent.** The source dr
 
 | # | Subject | Size | Source draft |
 |---|---|---|---|
-| 1 | [ip l2tp: refuse a session_id with del tunnel](0001-ip-l2tp-refuse-a-session_id-with-del-tunnel.patch) | +8 -4 | [series-9-ip-l2tp](../series-9-ip-l2tp/) patch 3 |
-| 2 | [ip: macsec: refuse an address with no port](0002-ip-macsec-refuse-an-address-with-no-port.patch) | +5 -0 | [series-11-macsec-link-options](../series-11-macsec-link-options/) patch 1 |
-| 3 | [bridge: check the VLAN ID given to the show filters](0003-bridge-check-the-VLAN-ID-given-to-the-show-filters.patch) | +12 -4 | [series-12-bridge-vid-filter](../series-12-bridge-vid-filter/) patch 1 |
-| 4 | [tc: refuse a handle that is not a number for basic, cgroup and matchall](0004-tc-refuse-a-handle-that-is-not-a-number-for-basic-cg.patch) | +3 -13 | [series-14-tc-filter-pref-handle](../series-14-tc-filter-pref-handle/) patch 2 |
+| 1 | [ip l2tp: refuse a session_id with del tunnel](0001-ip-l2tp-refuse-a-session_id-with-del-tunnel.patch) | +8 -4 | [series-9-ip-l2tp](../../series-9-ip-l2tp/) patch 3 |
+| 2 | [ip: macsec: refuse an address with no port](0002-ip-macsec-refuse-an-address-with-no-port.patch) | +5 -0 | [series-11-macsec-link-options](../../series-11-macsec-link-options/) patch 1 |
+| 3 | [bridge: check the VLAN ID given to the show filters](0003-bridge-check-the-VLAN-ID-given-to-the-show-filters.patch) | +12 -4 | [series-12-bridge-vid-filter](../../series-12-bridge-vid-filter/) patch 1 |
+| 4 | [tc: refuse a handle that is not a number for basic, cgroup and matchall](0004-tc-refuse-a-handle-that-is-not-a-number-for-basic-cg.patch) | +3 -13 | [series-14-tc-filter-pref-handle](../../series-14-tc-filter-pref-handle/) patch 2 |
 
 ## Checks
 

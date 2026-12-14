@@ -2918,6 +2918,10 @@ func TestRouteGetRowsGated(t *testing.T) {
 			case c.Slug == "monitor_route_autoconf", c.Slug == "monitor_prefix_route_ra":
 				// The RA rows' two: accept_ra and accept_ra_from_local on r0.
 				expected = 2
+			case c.Slug == "rd_netconf_mpls_input":
+				// W10's netconf/mpls-input: d0's MPLS input, so -M
+				// netconf shows it on.
+				expected = 1
 			case c.Slug == "monitor_netconf_del":
 				// The netconf event prints d0's forwarding state.
 				expected = 1
@@ -3617,7 +3621,10 @@ func TestMrouteRows(t *testing.T) {
 		{"positive: table all, no RTA_TABLE", "mroute show table all", gated},
 		{"corner: -s, whose Age no facet reads", "-s mroute show", gated},
 		{"positive: -j", "-j mroute show", gated},
-		{"corner: the bare object is not in the matrix", "mroute", want{}},
+		// W10 added the bare object as a corpus read (rd_mroute_bare), on
+		// the corpus's own mrt fixture rather than this topology.
+		{"corner: the bare object is W10's corpus row, not this topology's", "mroute",
+			want{implemented: true, gated: true, floor: 6}},
 		{"corner: the from filter is not in the matrix", "mroute show from 192.0.2.10", want{}},
 	}
 	for _, r := range rows {
@@ -3713,7 +3720,10 @@ func TestTokenRows(t *testing.T) {
 		{"negative: add on a NOARP dummy, refused by the kernel", "token add ::1:2:3:4/64 dev d0",
 			want{implemented: true, write: true, gated: true, setup: "dummy", floor: 4}},
 		{"corner: del has no capture, so no row", "token del dev d0", want{}},
-		{"corner: the bare object is not in the matrix", "token", want{}},
+		// W10 added the bare object as a corpus read (rd_token_bare), on
+		// rdTokenSetup rather than any setup here.
+		{"corner: the bare object is W10's corpus row, on its own setup", "token",
+			want{implemented: true, gated: true, floor: 5}},
 	}
 	setups := map[string][]string{"token": tokenSetup, "veth": tokenVethSetup, "dummy": d0UpSetup}
 	for _, r := range rows {
@@ -3863,6 +3873,9 @@ func TestGenlStandInRows(t *testing.T) {
 	// xfrmStateRows are G7-T01's XFRM rows, after them, xfrmStateWriteRows
 	// G7-T02's, xfrmPolicyRows G7-T03's and xfrmPolicyWriteRows G7-T04's.
 	const xfrmStateRows, xfrmStateWriteRows, xfrmPolicyRows, xfrmPolicyWriteRows = 9, 17, 10, 13
+	// w10GenlRows and w10XfrmRows are W10's reads (TestReadsMatrixRows),
+	// closing the genl and XFRM blocks.
+	const w10GenlRows, w10XfrmRows = 15, 5
 
 	cmds := Commands()
 	first := len(cmds)
@@ -3905,7 +3918,8 @@ func TestGenlStandInRows(t *testing.T) {
 					}
 				}
 				if n := tcpmRows + srRows + ioamRows + mptcpRows + fouRows + ilaRows + l2tpRows + macsecRows +
-					xfrmStateRows + xfrmStateWriteRows + xfrmPolicyRows + xfrmPolicyWriteRows; len(cmds)-first != n {
+					xfrmStateRows + xfrmStateWriteRows + xfrmPolicyRows + xfrmPolicyWriteRows + w10GenlRows +
+					w10XfrmRows; len(cmds)-first != n {
 					t.Errorf("%d rows from the first genl one, want %d", len(cmds)-first, n)
 				}
 			},
@@ -5263,7 +5277,7 @@ func TestStatsNX5aRowsGated(t *testing.T) {
 		{"positive: one device, l3_stats on", "stats show dev d0", true, statsL3Setup},
 		{"positive: the l3_stats point get", "stats show dev d0 group offload subgroup l3_stats", true, statsL3Setup},
 		{"positive: the offload point get as JSON", "-j stats show dev d0 group offload", true, statsL3Setup},
-		{"negative: a selection the matrix has no row for is not gated", "stats show group offload subgroup cpu_hit", false, nil},
+		{"negative: a selection the matrix has no row for is not gated", "stats show group offload subgroup cpu_hit subgroup hw_stats_info", false, nil},
 	}
 	for _, r := range rows {
 		t.Run(r.description, func(t *testing.T) {

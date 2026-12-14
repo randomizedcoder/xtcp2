@@ -889,10 +889,14 @@ func TestRequestBuilderErrors(t *testing.T) {
 		description string
 		build       func() ([]byte, error)
 		wantErr     error
+		// wantName is the attribute the name went in, when it built:
+		// IFLA_IFNAME, or IFLA_ALT_IFNAME for what check_ifname refuses.
+		wantName uint16
 	}{
 		{
 			description: "positive: a normal name builds",
 			build:       func() ([]byte, error) { return BuildGetLinkByNameRequest(unix.AF_UNSPEC, "eth0", 0, 1) },
+			wantName:    unix.IFLA_IFNAME,
 		},
 		{
 			description: "negative: an empty name is ErrBadIfName",
@@ -901,54 +905,63 @@ func TestRequestBuilderErrors(t *testing.T) {
 		},
 		{
 			// 16 characters plus the NUL does not fit IFNAMSIZ.
-			description: "negative: a 16-character name is ErrBadIfName",
+			description: "boundary: a 16-character name is an alternative name",
 			build: func() ([]byte, error) {
 				return BuildGetLinkByNameRequest(unix.AF_UNSPEC, "abcdefghijklmnop", 0, 1)
 			},
-			wantErr: ErrBadIfName,
+			wantName: unix.IFLA_ALT_IFNAME,
 		},
 		{
-			description: "negative: a name containing '/' is ErrBadIfName (dev_valid_name)",
+			description: "positive: a 127-character name is an alternative name (linkprop/rn1-007)",
+			build: func() ([]byte, error) {
+				return BuildGetLinkByNameRequest(unix.AF_UNSPEC, strings.Repeat("b", 127), 0, 1)
+			},
+			wantName: unix.IFLA_ALT_IFNAME,
+		},
+		{
+			description: "positive: a name containing '/' is an alternative name (linkprop/rn1-008)",
 			build:       func() ([]byte, error) { return BuildGetLinkByNameRequest(unix.AF_UNSPEC, "a/b", 0, 1) },
-			wantErr:     ErrBadIfName,
+			wantName:    unix.IFLA_ALT_IFNAME,
 		},
 		{
-			description: "negative: a name containing a space is ErrBadIfName (dev_valid_name)",
+			description: "positive: a name containing a space is an alternative name",
 			build:       func() ([]byte, error) { return BuildGetLinkByNameRequest(unix.AF_UNSPEC, "eth 0", 0, 1) },
-			wantErr:     ErrBadIfName,
+			wantName:    unix.IFLA_ALT_IFNAME,
 		},
 		{
-			description: "negative: a name containing a newline is ErrBadIfName",
+			description: "positive: a name containing a newline is an alternative name",
 			build:       func() ([]byte, error) { return BuildGetLinkByNameRequest(unix.AF_UNSPEC, "eth\n0", 0, 1) },
-			wantErr:     ErrBadIfName,
+			wantName:    unix.IFLA_ALT_IFNAME,
 		},
 		{
-			description: "boundary: \".\" is rejected, as the kernel rejects it",
+			description: "boundary: \".\" is an alternative name, as check_ifname refuses it",
 			build:       func() ([]byte, error) { return BuildGetLinkByNameRequest(unix.AF_UNSPEC, ".", 0, 1) },
-			wantErr:     ErrBadIfName,
+			wantName:    unix.IFLA_ALT_IFNAME,
 		},
 		{
-			description: "boundary: \"..\" is rejected, as the kernel rejects it",
+			description: "boundary: \"..\" is an alternative name",
 			build:       func() ([]byte, error) { return BuildGetLinkByNameRequest(unix.AF_UNSPEC, "..", 0, 1) },
-			wantErr:     ErrBadIfName,
+			wantName:    unix.IFLA_ALT_IFNAME,
 		},
 		{
-			description: "boundary: a 15-character name is accepted",
+			description: "boundary: a 15-character name is IFLA_IFNAME",
 			build: func() ([]byte, error) {
 				return BuildGetLinkByNameRequest(unix.AF_UNSPEC, "abcdefghijklmno", 0, 1)
 			},
+			wantName: unix.IFLA_IFNAME,
 		},
 		{
 			description: "corner: a name of only a dot-prefixed word is fine",
 			build:       func() ([]byte, error) { return BuildGetLinkByNameRequest(unix.AF_UNSPEC, ".hidden", 0, 1) },
+			wantName:    unix.IFLA_IFNAME,
 		},
 		{
-			// dev_valid_name rejects ':' alongside '/' (net/core/dev.c:1335).
-			// It is excluded because `ip` uses "dev:label" syntax for address
-			// labels, so a colon in a device name makes an argument ambiguous.
-			description: "negative: a name containing ':' is ErrBadIfName (dev_valid_name rejects it too)",
+			// dev_valid_name rejects ':' (net/core/dev.c), but check_ifname,
+			// which picks the attribute, does not: ip sends it as IFLA_IFNAME
+			// and the kernel answers no such device.
+			description: "corner: a name containing ':' is IFLA_IFNAME, as check_ifname allows it",
 			build:       func() ([]byte, error) { return BuildGetLinkByNameRequest(unix.AF_UNSPEC, "eth0:1", 0, 1) },
-			wantErr:     ErrBadIfName,
+			wantName:    unix.IFLA_IFNAME,
 		},
 		{
 			// **The one rule the kernel cannot express.** dev_valid_name's
@@ -987,6 +1000,7 @@ func TestRequestBuilderErrors(t *testing.T) {
 		{
 			description: "positive: iplink_get accepts a normal name",
 			build:       func() ([]byte, error) { return BuildIplinkGetRequest(unix.AF_PACKET, "eth0", 0, 1) },
+			wantName:    unix.IFLA_IFNAME,
 		},
 		{
 			description: "negative: iplink_get rejects an empty name with ErrBadIfName",
@@ -998,14 +1012,14 @@ func TestRequestBuilderErrors(t *testing.T) {
 			build: func() ([]byte, error) {
 				return BuildIplinkGetRequest(unix.AF_PACKET, "abcdefghijklmno", 0, 1)
 			},
-			wantErr: nil,
+			wantName: unix.IFLA_IFNAME,
 		},
 		{
-			description: "negative: iplink_get rejects a 16-character name with ErrBadIfName",
+			description: "boundary: iplink_get asks for a 16-character name as an alternative name",
 			build: func() ([]byte, error) {
 				return BuildIplinkGetRequest(unix.AF_PACKET, "abcdefghijklmnop", 0, 1)
 			},
-			wantErr: ErrBadIfName,
+			wantName: unix.IFLA_ALT_IFNAME,
 		},
 		{
 			description: "corner: iplink_get rejects an embedded NUL rather than asking about \"lo\"",
@@ -1035,8 +1049,29 @@ func TestRequestBuilderErrors(t *testing.T) {
 			if len(got) < NlMsgHdrSizeCst+IfInfomsgSizeCst {
 				t.Fatalf("request is %d bytes, too short to hold an ifinfomsg", len(got))
 			}
+			if name := linkGetNameType(got); name != tc.wantName {
+				t.Errorf("name attribute %d, expected %d", name, tc.wantName)
+			}
 		})
 	}
+}
+
+// linkGetNameType is the type of a GETLINK request's name attribute,
+// IFLA_IFNAME or IFLA_ALT_IFNAME, or 0 when it has neither.
+func linkGetNameType(req []byte) uint16 {
+	attrs := req[NlMsgHdrSizeCst+IfInfomsgSizeCst:]
+	for len(attrs) >= 4 {
+		l := int(binary.LittleEndian.Uint16(attrs[0:2]))
+		typ := binary.LittleEndian.Uint16(attrs[2:4])
+		if typ == unix.IFLA_IFNAME || typ == unix.IFLA_ALT_IFNAME {
+			return typ
+		}
+		if l < 4 {
+			return 0
+		}
+		attrs = attrs[min((l+3)&^3, len(attrs)):]
+	}
+	return 0
 }
 
 // ---- TalkRtnetlink -----------------------------------------------------------

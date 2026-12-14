@@ -74,12 +74,19 @@ const (
 	// linux/include/uapi/linux/if.h
 	IfNameSizeCst = 16
 
+	// AltIfNameSizeCst is the kernel's ALTIFNAMSIZ: an alternative name's
+	// buffer, NUL included (include/uapi/linux/if.h).
+	AltIfNameSizeCst = 128
+
 	// reqAttrBufCst sizes the local attribute buffer these builders encode
 	// into. The largest attribute stream any of them produces is an
-	// IFLA_EXT_MASK (8) plus an IFLA_IFNAME (up to 4+16 = 20, padded), so 32 is
-	// ample and keeps the builders allocation-free apart from the request
+	// IFLA_EXT_MASK (8) plus an IFLA_ALT_IFNAME, 4 bytes of header and a name
+	// ip sends whatever its length (ll_link_get checks none); an altname the
+	// kernel accepts is under ALTIFNAMSIZ, so 8+4+128 rounded up is ample, and
+	// a longer one is the builder's error rather than a truncated request.
+	// The buffer keeps the builders allocation-free apart from the request
 	// itself.
-	reqAttrBufCst = 32
+	reqAttrBufCst = 8 + 4 + AltIfNameSizeCst + 4
 )
 
 // BuildDumpLinkRequestExt builds an RTM_GETLINK dump request carrying
@@ -244,19 +251,18 @@ func BuildGetLinkByIndexRequest(family uint8, ifindex int32, extMask, seq uint32
 // (lib/ll_map.c:289-293), and pkg/nlparity compares requests for full byte
 // equality, so emitting the two the other way round is a divergence.
 //
-// Names are validated here rather than truncated: IFLA_IFNAME is a
-// NUL-terminated string in an IFNAMSIZ buffer, and the kernel rejects a name
-// containing '/' or whitespace (dev_valid_name). iproute2 additionally falls
-// back to IFLA_ALT_IFNAME for names its check_ifname rejects; alternative names
-// are out of scope here, so such a name is an error rather than a silently
-// different request.
+// The name goes in IFLA_IFNAME when iproute2's check_ifname accepts it and in
+// IFLA_ALT_IFNAME when it does not (lib/ll_map.c:294-297), as linkNameAttrType
+// decides: `ip link show alternate-name-0` and `ip link show a/b` ask for an
+// alternative name (the W10 linkprop rows).
 //
 // There is no committed capture of this form — every single-get in the corpus
 // is the by-index one, because `ip` already had the index. Item 7 of the goip
 // plan adds `ip link show dev lo` to the capture script; until then its test
 // rows are structural and say so.
 func BuildGetLinkByNameRequest(family uint8, name string, extMask, seq uint32) ([]byte, error) {
-	if err := validIfName(name); err != nil {
+	nameType, err := linkNameAttrType(name)
+	if err != nil {
 		return nil, err
 	}
 
@@ -270,7 +276,7 @@ func BuildGetLinkByNameRequest(family uint8, name string, extMask, seq uint32) (
 			return nil, err
 		}
 	}
-	if err := ab.PutString(uint16(unix.IFLA_IFNAME), name); err != nil {
+	if err := ab.PutString(nameType, name); err != nil {
 		return nil, err
 	}
 	return BuildRequest(uint16(unix.RTM_GETLINK), 0, seq, hdr, ab.Bytes())
@@ -315,7 +321,8 @@ func BuildGetLinkByNameRequest(family uint8, name string, extMask, seq uint32) (
 // gets a four-byte zero attribute rather than no attribute — which is what
 // `ip -s novf link show dev lo` puts on the wire.
 func BuildIplinkGetRequest(family uint8, name string, extMask, seq uint32) ([]byte, error) {
-	if err := validIfName(name); err != nil {
+	nameType, err := linkNameAttrType(name)
+	if err != nil {
 		return nil, err
 	}
 
@@ -324,7 +331,7 @@ func BuildIplinkGetRequest(family uint8, name string, extMask, seq uint32) ([]by
 
 	var raw [reqAttrBufCst]byte
 	ab := NewAttrBuilder(raw[:])
-	if err := ab.PutString(uint16(unix.IFLA_IFNAME), name); err != nil {
+	if err := ab.PutString(nameType, name); err != nil {
 		return nil, err
 	}
 	if err := ab.PutU32(uint16(unix.IFLA_EXT_MASK), extMask); err != nil {
@@ -957,6 +964,51 @@ func extMaskAttrs(extMask uint32) ([]byte, error) {
 		return nil, err
 	}
 	return ab.Bytes(), nil
+}
+
+// linkNameAttrType is the attribute a by-name get names its device with, as
+// ll_link_get and iplink_get choose it (lib/ll_map.c:294-297,
+// ip/iplink.c:1503-1507): IFLA_IFNAME when check_ifname accepts the name, and
+// IFLA_ALT_IFNAME otherwise, with no other check, so a 16-character name, one
+// with a '/' or a space, "." and ".." all ask for an alternative name.
+//
+// check_ifname (lib/utils.c:844-858) is dev_valid_name without the ':' test,
+// so "eth0:1" goes in IFLA_IFNAME, as ip sends it.
+//
+// Three names are refused: the empty name, which argv cannot carry to ip as
+// a selector; a name with a NUL in it, which PutString would cut short
+// (validIfName's extra rule); and a name of ALTIFNAMSIZ bytes or more, which
+// no device can have. ip sends that last one and the kernel's policy refuses
+// it, so ip reports no such device where goip reports the name; a kernel
+// cannot have such a name, so no capture can tell the two apart.
+func linkNameAttrType(name string) (uint16, error) {
+	if name == "" || strings.IndexByte(name, 0) >= 0 || len(name) >= AltIfNameSizeCst {
+		return 0, ErrBadIfName
+	}
+	if len(name) >= IfNameSizeCst || name == "." || name == ".." || strings.ContainsAny(name, "/ \t\n\v\f\r") {
+		return uint16(unix.IFLA_ALT_IFNAME), nil
+	}
+	return uint16(unix.IFLA_IFNAME), nil
+}
+
+// BuildNameIsVrfRequest is name_is_vrf's request (ip/iplink_vrf.c:170-195):
+// an RTM_GETLINK with ifi_family = preferred_family, no IFLA_EXT_MASK, and
+// the name in IFLA_IFNAME whatever it is. Unlike ll_link_get it never falls
+// back to IFLA_ALT_IFNAME, so a name validIfName refuses is an error here:
+// the kernel refuses the IFLA_IFNAME too, and name_is_vrf reads any refusal
+// as not a VRF.
+func BuildNameIsVrfRequest(family uint8, name string, seq uint32) ([]byte, error) {
+	if err := validIfName(name); err != nil {
+		return nil, err
+	}
+	hdr := make([]byte, IfInfomsgSizeCst)
+	hdr[0] = family
+	var raw [reqAttrBufCst]byte
+	ab := NewAttrBuilder(raw[:])
+	if err := ab.PutString(uint16(unix.IFLA_IFNAME), name); err != nil {
+		return nil, err
+	}
+	return BuildRequest(uint16(unix.RTM_GETLINK), 0, seq, hdr, ab.Bytes())
 }
 
 // validIfName applies the kernel's dev_valid_name rules to an IFLA_IFNAME

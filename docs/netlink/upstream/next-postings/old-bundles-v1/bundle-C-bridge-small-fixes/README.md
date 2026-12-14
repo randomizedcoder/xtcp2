@@ -11,8 +11,8 @@ Built 2026-12-13 from the queued drafts, for review. **Not sent.** The source dr
 
 | # | Subject | Size | Source draft |
 |---|---|---|---|
-| 1 | [bridge: mst: do not end the dump at a port with no MST state](0001-bridge-mst-do-not-end-the-dump-at-a-port-with-no-MST.patch) | +1 -1 | [26-bridge-mst-show](../26-bridge-mst-show/) patch 1 |
-| 2 | [bridge: vlan: show the tunnels for tunnelshow with -s](0002-bridge-vlan-show-the-tunnels-for-tunnelshow-with-s.patch) | +1 -1 | [series-12-bridge-vid-filter](../series-12-bridge-vid-filter/) patch 2 |
+| 1 | [bridge: mst: do not end the dump at a port with no MST state](0001-bridge-mst-do-not-end-the-dump-at-a-port-with-no-MST.patch) | +1 -1 | [26-bridge-mst-show](../../26-bridge-mst-show/) patch 1 |
+| 2 | [bridge: vlan: show the tunnels for tunnelshow with -s](0002-bridge-vlan-show-the-tunnels-for-tunnelshow-with-s.patch) | +1 -1 | [series-12-bridge-vid-filter](../../series-12-bridge-vid-filter/) patch 2 |
 
 ## Checks
 

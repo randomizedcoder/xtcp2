@@ -541,6 +541,9 @@ proc capture_monfile_triple {slug impl setup args knob golden} {
 # id can pre-assign it — or `smcroute CONF-LINE`, which xtcp2-nlcap mroute-start runs as smcrouted's
 # whole configuration and holds in the namespace, its (S,G) entry listed,
 # until the namespace's next ns-add or ns-del (`ip mroute show`), or
+# `mrt 4|6 TABLE DEVS MFC...`, the same held for a table smcrouted cannot
+# describe (several VIFs and (S,G) entries, a numbered table, IPv6):
+# xtcp2-nlcap mrt runs the workbench mroute rows' holder, xtcp2-nl-mrt, or
 # `peer NAME [ID]`, a namespace made from the root (deleted first, so each
 # side meets a new one, as rtnl-read-corpus.exp's peer step) and, given ID,
 # that nsid in the row's namespace (`ip netns list-id`, `ip netns set`), or
@@ -628,6 +631,14 @@ proc setup_step {ns step} {
             return 1
         }
         lassign [vmlib::run_out "xtcp2-nlcap tunhold-stop"] rc out
+        return $rc
+    }
+    if {[lindex $step 0] eq "mrt"} {
+        if {[llength $step] < 4} {
+            vmlib::log "setup: an mrt step is {mrt 4|6 TABLE DEVS ?MFC...?}: $step"
+            return 1
+        }
+        lassign [vmlib::run_out "xtcp2-nlcap mrt $ns $SUBDIR [join [lrange $step 1 end] { }]"] rc out
         return $rc
     }
     if {[lindex $step 0] eq "smcroute"} {

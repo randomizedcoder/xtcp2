@@ -1,0 +1,3 @@
+[{"dst":"192.0.2.5","dev":"d0","prefsrc":"192.0.2.10","flags":[],"uid":0,"cache":[]}]
+192.0.2.5 dev d0 src 192.0.2.10 uid 0 
+    cache 

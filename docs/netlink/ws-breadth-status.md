@@ -29,6 +29,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W7 | tcpm (22), mptcpwrite (24) | 60 / 10 / 0 | [iproute2-tcp-metrics.md](upstream/iproute2-tcp-metrics.md): TM1, TM4 confirmed; TM2, TM3 leads. [iproute2-mptcp-show-paths.md](upstream/iproute2-mptcp-show-paths.md): MP8, MP9 confirmed |
 | W8 | tunnel (82), tuntap (26) matrix rows | 108 / 0 / 0 live, gated | no new finding; the rows, the `tnllines` facet and the `tunhold` step are in [goip-tunnel-status.md](goip-tunnel-status.md) V008 |
 | W9 | regenerate the parity table (`nix run .#goip-coverage`) | | matrix rows with a ws capture 238 → 366 of 1495 (the 15 objects with none now have 3-17 each); ws rows 3919 → 4442; goip statement coverage 92.9 % → 93.2 % |
+| W10 | routegetx (19); 269 read matrix rows from 17 read families (`commands_reads_test.go`) | routegetx 8 / 11 / 0 (the 3 `connected` rows refused; the rest stderr) | [iproute2-route-get.md](upstream/iproute2-route-get.md): L1, L3, L5-L10 confirmed; L2, L11 leads; L4 dropped |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 

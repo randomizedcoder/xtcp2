@@ -755,6 +755,33 @@ foreach {description cmd want_rc want_re} [list \
     ccheck $description $cmd $want_rc $want_re
 }
 
+# xtcp2-nl-mrt and `xtcp2-nlcap mrt` (W10): the argument checks, which run
+# before any socket is opened. A table needs a raw socket and MRT_INIT, so
+# holding one is the VM's to show (the goip-parity mroute rows); the corner
+# row's device does not exist, so the helper fails before it could hold.
+foreach {description cmd want_rc want_re} [list \
+    "negative: no arguments is a usage error" \
+        "xtcp2-nl-mrt" 2 {xtcp2-nl-mrt: usage:} \
+    "negative: a family that is not 4 or 6" \
+        "xtcp2-nl-mrt 5 0 d0 /run/r" 2 {family is 4 or 6, not 5} \
+    "negative: a table that is not a number" \
+        "xtcp2-nl-mrt 4 x d0 /run/r" 2 {xtcp2-nl-mrt: .*'x'} \
+    "negative: an IPv6 MFC entry for an IPv4 table" \
+        "xtcp2-nl-mrt 4 0 d0,d1 2001:db8::1/ff0e::1/0/1 /run/r" 2 {of the other family} \
+    "negative: an MFC entry with three fields" \
+        "xtcp2-nl-mrt 4 0 d0,d1 10.0.0.1/239.1.1.1/0 /run/r" 2 {source/group/parent/oif} \
+    "boundary: an oif one past the last VIF" \
+        "xtcp2-nl-mrt 4 0 d0,d1 10.0.0.1/239.1.1.1/0/2 /run/r" 2 {VIF 2 out of range} \
+    "boundary: 33 devices, one past MAXVIFS" \
+        "xtcp2-nl-mrt 4 0 [join [lmap i [lsearch -all [lrepeat 33 x] x] {string cat d$i}] ,] /run/r" 2 {1 to 32 devices, not 33} \
+    "corner: a device that does not exist is rc 1, before any socket" \
+        "xtcp2-nl-mrt 4 0 xtcp2nodev $::out_dir/mrt.ready" 1 {xtcp2-nl-mrt: .*} \
+    "negative: xtcp2-nlcap mrt without devices is a usage error" \
+        "xtcp2-nlcap mrt - mrt 4 0" 2 {NLCAP_ERR usage: mrt} \
+] {
+    ccheck $description $cmd $want_rc $want_re
+}
+
 # xtcp2-nl-tcp and `xtcp2-nlcap tcp` (C2-T01). The sandbox has a loopback, so
 # a whole connection runs here; that it leaves a tcp_metrics entry is the
 # VM's to show (TestGenlTcpMetricsCorpus).

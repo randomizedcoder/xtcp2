@@ -11,9 +11,9 @@ Built 2026-12-13 from the queued drafts, for review. **Not sent.** The source dr
 
 | # | Subject | Size | Source draft |
 |---|---|---|---|
-| 1 | [ip: vrf: print JSON for show with a name](0001-ip-vrf-print-JSON-for-show-with-a-name.patch) | +7 -1 | [series-13-ip-json-single-object](../series-13-ip-json-single-object/) patch 1 |
-| 2 | [ip: tcp_metrics: print JSON for show with an address](0002-ip-tcp_metrics-print-JSON-for-show-with-an-address.patch) | +2 -0 | [series-13-ip-json-single-object](../series-13-ip-json-single-object/) patch 2 |
-| 3 | [ip: netconf: print JSON for show with a device and a family](0003-ip-netconf-print-JSON-for-show-with-a-device-and-a-f.patch) | +2 -0 | [series-13-ip-json-single-object](../series-13-ip-json-single-object/) patch 3 |
+| 1 | [ip: vrf: print JSON for show with a name](0001-ip-vrf-print-JSON-for-show-with-a-name.patch) | +7 -1 | [series-13-ip-json-single-object](../../series-13-ip-json-single-object/) patch 1 |
+| 2 | [ip: tcp_metrics: print JSON for show with an address](0002-ip-tcp_metrics-print-JSON-for-show-with-an-address.patch) | +2 -0 | [series-13-ip-json-single-object](../../series-13-ip-json-single-object/) patch 2 |
+| 3 | [ip: netconf: print JSON for show with a device and a family](0003-ip-netconf-print-JSON-for-show-with-a-device-and-a-f.patch) | +2 -0 | [series-13-ip-json-single-object](../../series-13-ip-json-single-object/) patch 3 |
 
 ## Checks
 

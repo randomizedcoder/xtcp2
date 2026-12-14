@@ -249,7 +249,7 @@ func AddrShowLinkDumpFilter(family uint8, extMask uint32, lf AddrShowLinkFilter,
 // two-character name, against ll_link_get's 52, and that missing mask (with
 // the family) is why it is not LinkShowByName.
 func VrfCheckByName(family uint8, name string, seq uint32) ([]byte, error) {
-	return xtcpnl.BuildGetLinkByNameRequest(family, name, 0, seq)
+	return xtcpnl.BuildNameIsVrfRequest(family, name, seq)
 }
 
 // AddrShowDump builds the LAST request `ip addr show` sends: the address dump
@@ -508,11 +508,9 @@ func LinkShowByIndex(index int32, seq uint32) ([]byte, error) {
 // `!check_ifname(name) ? IFLA_IFNAME : IFLA_ALT_IFNAME` (:287-289). A name
 // that is not a valid interface name is sent as an *alternative* name instead
 // of being rejected, which is how `ip link show dev enxe04f43e628ef` works for
-// a 15-character altname and how a longer altname would work too. goip rejects
-// an invalid name here rather than falling back, because the fallback needs
-// IFLA_ALT_IFNAME on the request side and there is no captured example of one
-// to check against. Recorded rather than silently diverged: a by-name
-// single-get fixture is on the plan's Item 7 list.
+// a 15-character altname. A name check_ifname refuses (16 characters or more,
+// a '/' or a space) goes in IFLA_ALT_IFNAME instead, as ll_link_get sends it;
+// the W10 linkprop captures hold both forms (TestWsLinkpropShow).
 func LinkShowByName(name string, seq uint32) ([]byte, error) {
 	return xtcpnl.BuildGetLinkByNameRequest(unix.AF_UNSPEC, name, ExtMaskLLLinkGet(), seq)
 }

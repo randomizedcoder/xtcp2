@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // tdXfrmCrafted is the crafted XFRM corpus: messages no stock kernel sends,
@@ -167,6 +168,12 @@ func TestXfrmMonitorCrafted(t *testing.T) {
 		{description: "negative: a MAPPING 8 bytes of a 64-byte struct, the same; goip ends the walk",
 			row: "mapping-short", expected: "", text: "a mapping change"},
 	}
+	// ip printed lastused in the recording host's zone, PST (1700000000 is
+	// 22:13:20 UTC); goip formats in time.Local, so pin it rather than
+	// read the zone of whatever host runs the test (the nix sandbox is UTC).
+	prevLocal := time.Local
+	time.Local = time.FixedZone("PST", -8*60*60)
+	t.Cleanup(func() { time.Local = prevLocal })
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			args := "monitor"
