@@ -373,7 +373,7 @@ func TestDumpTrackerSharedBudget(t *testing.T) {
 				for _, p := range pkts {
 					first := tr.dump
 					a := tr.assign(p)
-					_, recs := packetScan(p)
+					_, recs := packetScan(p, nil)
 					switch {
 					case a.drop:
 					case a.keep > 0:

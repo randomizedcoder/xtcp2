@@ -17,12 +17,15 @@
 # http_server.go:26) reaps a never-speaking conn 5 s after accept, so the
 # FD budget CHURNS at the ceiling instead of pinning: scrape stays 200 and
 # the catcher keeps flowing even with FDs pinned at 4096. What the ladder
-# DOES pin: (a) a telemetry amplifier — every attack socket is itself a
+# DID pin: (a) a telemetry amplifier — every attack socket is itself a
 # reported record, so ~4K idle conns multiply the record volume ~590x
-# (baseline ~150 lines/6s -> 88K+/6s); (b) the FD budget consumed by
-# accept/reap churn (API availability degrades; collection survives). The
-# conns that CAN hold FDs past the reap are the dribbling ones — that is
-# rt-11-2's shape, not this row's.
+# (baseline ~150 lines/6s -> 88K+/6s) — FIXED by the own-listener filter
+# (issue #342: records whose local or remote port is one of the daemon's
+# own TCP listener ports are dropped at decode; the assert below is the
+# fix guard); (b) the FD budget consumed by accept/reap churn (API
+# availability degrades; collection survives). The conns that CAN hold
+# FDs past the reap are the dribbling ones — that is rt-11-2's shape, not
+# this row's.
 #
 # Premortem (docs/redteam-implementation.md Phase 4): the §29 shape's
 # docker default nofile is 524287 — too wide to walk (and conntrack knees
@@ -35,6 +38,8 @@
 #   - the ladder table: connections -> {FDs, metrics scrape, catcher delta};
 #   - the knee: a connection count where the scrape fails AND the catcher
 #     stops growing (the collection crossover — RT-11's answer);
+#   - rt-4-1-fix: NO amplification at the scaled rung (the own-listener
+#     filter, issue #342) and ownListenerDrop increases during the test;
 #   - release + recovery: after the holder exits, metrics 200 and the
 #     catcher resume within a few poll cycles;
 #   - cleanup: the co-tenant's holder is gone, the FD count is back at
@@ -123,6 +128,7 @@ BASE_FDS="$(daemon_fds)"
 BASE_RSS="$(daemon_rss_mb)"
 BASE_DELTA="$(catcher_delta_6s)"
 ok "baseline: FDs=$BASE_FDS RSS=${BASE_RSS}MiB scrape=$(scrape_code) catcher_delta=$BASE_DELTA/6s"
+own_listener_before="$(metric_get xtcp_counts 'function="Deserialize"' 'variable="ownListenerDrop"' || true)"
 echo "rt-4-1: ladder: conns -> FDs / scrape / catcher-delta / RSS"
 
 # --- the ladder: coarse-to-fine to the knee -----------------------------------
@@ -171,11 +177,39 @@ EOF
 # 3500+ rung — covers the high-baseline matrix regime where the ratio
 # wobbles while the scaled volume stays high; ~16x the largest ambient
 # baseline, so only the amplification reaches it).
+# rt-4-1-fix (issue #342): the own-listener filter drops the attack's
+# sockets at decode — both sides of each connection (the accepted socket
+# in the daemon's netns, the client-side mirror in the attacker's, and
+# the TIME_WAIT churn both leave behind), BEFORE attributes are decoded
+# or enriched. The measured amplifier band pre-fix was 23x–149x
+# (baseline 1.4K–3.8K lines/6s, scaled 56K–257K). The two-arm regression
+# signal stays the pre-fix one (the ratio floor OR the absolute floor):
+# EITHER arm tripping means the filter is off or broken.
+# No rung at 3500+ conns (the knee broke the ladder early, or the holder
+# came up short) leaves scaled_delta empty; $((...)) would read that as 0
+# and pass the guard without measuring anything, so it fails instead.
+case "$scaled_delta" in
+  '' | *[!0-9]*)
+    not_ok "amplification not measured: no ladder rung reached 3500 conns with a catcher delta (scaled='${scaled_conns}' delta='${scaled_delta}') — see ladder.txt"
+    ;;
+  *)
 amp_ratio=$((scaled_delta / AMP_BASE))
 if [ "$amp_ratio" -ge 25 ] || [ "$scaled_delta" -ge 60000 ]; then
-  ok "FINDING: the attack's sockets are themselves telemetry — ${scaled_conns} idle conns multiplied the record volume ${amp_ratio}x (baseline ${BASE_DELTA}/6s -> ${scaled_delta}/6s)"
+  not_ok "REGRESSION: the attack's sockets are reported again — ${scaled_conns} idle conns multiplied the record volume ${amp_ratio}x (baseline ${BASE_DELTA}/6s -> ${scaled_delta}/6s) — the own-listener filter is off or broken (issue #342)"
 else
-  not_ok "no telemetry amplification measured (ratio ${amp_ratio}x, scaled ${scaled_delta}/6s) — see ladder.txt"
+  ok "no telemetry amplification: ${scaled_conns} idle conns moved the record volume ${amp_ratio}x (baseline ${BASE_DELTA}/6s -> ${scaled_delta}/6s) — the own-listener filter drops the attack's sockets at decode (rt-4-1-fix)"
+fi
+    ;;
+esac
+
+# Require evidence of filtering during the test window. metric_get leaves a
+# missing sample empty, which num_sub rejects. The numeric helpers accept
+# the exponent form that Prometheus uses for large counters.
+own_listener_after="$(metric_get xtcp_counts 'function="Deserialize"' 'variable="ownListenerDrop"' || true)"
+if own_listener_delta="$(num_sub "$own_listener_after" "$own_listener_before")" && num_cmp "$own_listener_delta" -gt 0; then
+  ok "ownListenerDrop increased by ${own_listener_delta} records during the test window"
+else
+  not_ok "ownListenerDrop must increase during the test window (before=${own_listener_before:-missing}, after=${own_listener_after:-missing})"
 fi
 
 # --- release + recovery --------------------------------------------------------

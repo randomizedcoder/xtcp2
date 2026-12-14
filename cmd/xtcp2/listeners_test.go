@@ -21,9 +21,9 @@ func stubListeners(t *testing.T) *[]listeners.Spec {
 	t.Setenv("LISTENER_AUTH_MODE", "disabled")
 	var started []listeners.Spec
 	prev := listenersStarter
-	listenersStarter = func(_ context.Context, _ *sync.WaitGroup, specs []listeners.Spec, _ string) ([]xtcp.GRPCListener, error) {
+	listenersStarter = func(_ context.Context, _ *sync.WaitGroup, specs []listeners.Spec, _ string) ([]xtcp.GRPCListener, []uint16, error) {
 		started = specs
-		return nil, nil
+		return nil, nil, nil
 	}
 	t.Cleanup(func() { listenersStarter = prev })
 	return &started

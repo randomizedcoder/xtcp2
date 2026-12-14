@@ -128,6 +128,13 @@ func TestSignalNetlinkerDone_blockingPath(t *testing.T) {
 // (n, err) tuple so the table-driven cases can assert.
 func runDeserialize(t *testing.T, x *XTCP, buf []byte) (rec *recordingDest, n uint64, err error) {
 	t.Helper()
+	return runDeserializeKeep(t, x, buf, 0)
+}
+
+// runDeserializeKeep is runDeserialize with the packet's -maxRecordsPerNetns
+// budget (DeserializeArgs.keep; 0 keeps every record).
+func runDeserializeKeep(t *testing.T, x *XTCP, buf []byte, keep int) (rec *recordingDest, n uint64, err error) {
+	t.Helper()
 	rec = newRecordingDest(x)
 	x.dest = rec
 
@@ -148,6 +155,7 @@ func runDeserialize(t *testing.T, x *XTCP, buf []byte) (rec *recordingDest, n ui
 		pC:             x.pC,
 		pH:             x.pH,
 		id:             0,
+		keep:           keep,
 	}
 
 	// Bound the call: a hang or infinite loop here should fail visibly,

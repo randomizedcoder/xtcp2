@@ -214,9 +214,9 @@ var listenersStarter = startListeners
 
 // startListeners binds every listener before serving any, so a bad address
 // or a port in use fails startup cleanly. It serves the HTTP listeners on
-// workers that join wg and drain when ctx ends, and returns the gRPC ones
-// for the daemon to serve.
-func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.Spec, promPath string) ([]xtcp.GRPCListener, error) {
+// workers that join wg and drain when ctx ends. It returns the gRPC listeners
+// for the daemon to serve and the bound TCP ports for the decode filter.
+func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.Spec, promPath string) ([]xtcp.GRPCListener, []uint16, error) {
 	type bound struct {
 		spec    listeners.Spec
 		ln      net.Listener
@@ -236,19 +236,23 @@ func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.S
 			var err error
 			if h, err = httpHandler(s, promPath); err != nil {
 				closeAll()
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		ln, err := s.Listen(ctx, rateLimitedRejectLog(s.Name, ipRejectLogEvery))
 		if err != nil {
 			closeAll()
-			return nil, err
+			return nil, nil, err
 		}
 		all = append(all, bound{s, ln, h})
 	}
 	var grpcLns []xtcp.GRPCListener
+	tcpPorts := make([]uint16, 0, len(all))
 	for i := range all {
 		b := &all[i]
+		if addr, ok := b.ln.Addr().(*net.TCPAddr); ok {
+			tcpPorts = append(tcpPorts, uint16(addr.Port))
+		}
 		for _, cl := range b.spec.Classes {
 			listenerActive.WithLabelValues(b.spec.Name, b.spec.Endpoint.Network, listeners.ClassName(cl)).Set(1)
 		}
@@ -260,7 +264,7 @@ func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.S
 		wg.Add(1)
 		go serveHTTP(ctx, wg, "listener "+b.spec.Name, newHTTPServer(b.handler), b.ln, httpShutdownGrace, httpServeFailed(b.spec))
 	}
-	return grpcLns, nil
+	return grpcLns, tcpPorts, nil
 }
 
 // httpServeFailed is what a listener's serve failure does. Losing health or

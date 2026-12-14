@@ -855,6 +855,23 @@ message XtcpConfig {
 			gte: { seconds: 0 }
 	}];
 
+	// Report sockets on xtcp2's own TCP listener ports (self-observation).
+	// Default false: a record whose local OR remote port is one of the ports
+	// this daemon's own TCP listeners bound is dropped at decode — before
+	// attribute deserialization and enrichment — and counted in
+	// xtcp_counts{function="Deserialize", variable="ownListenerDrop"}.
+	// The listener's own conns are the cheapest record amplifier on the API
+	// path: an unprivileged co-tenant's ~4K idle connections to a published
+	// listener multiplied record volume ~149x (issue #342), because every
+	// attack socket is itself telemetry — both sides of each conn, in every
+	// tracked namespace. The price: a co-tenant connection to an unrelated
+	// service on the same port number is dropped too. Unix listeners produce
+	// no inet_diag records and never apply. The port set is what this daemon
+	// bound at startup; change the toggle with a restart (gRPC Set is one).
+	bool report_own_listener_sockets = 30 [
+		(buf.validate.field).required = false
+	];
+
 	// Run a namespace reconcile immediately before each poll cycle, so a
 	// namespace that appeared since the last cycle is entered and gets a socket
 	// within ~1 poll interval instead of waiting for the background ticker. Ties
