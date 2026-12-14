@@ -1,0 +1,15 @@
+total: 0 errors, 0 warnings, 0 checks, 16 lines checked
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/series-15-tc-action-errors/0001-tc-actions-stop-after-a-failed-get-or-delete.patch has no obvious style problems and is ready for submission.
+total: 0 errors, 0 warnings, 0 checks, 11 lines checked
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/series-15-tc-action-errors/0002-tc-police-say-why-rate-with-avrate-is-refused.patch has no obvious style problems and is ready for submission.
+ERROR: do not set execute permissions for source files
+#22: FILE: testsuite/tests/tc/action_errors.t
+WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+#22: 
+new file mode 100755
+total: 1 errors, 1 warnings, 0 checks, 107 lines checked
+NOTE: For some of the reported defects, checkpatch may be able to
+      mechanically convert to the typical style using --fix or --fix-inplace.
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/series-15-tc-action-errors/0003-testsuite-add-a-test-for-tc-action-error-messages.patch has style problems, please review.
+NOTE: If any of the errors are false positives, please report
+      them to the maintainer, see CHECKPATCH in MAINTAINERS.

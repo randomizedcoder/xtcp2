@@ -1,0 +1,53 @@
+From 059342f669adb437c21c9274687f492f0b027f74 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:27:05 -0800
+Subject: [PATCH iproute2-next 1/3] tc: filter: do not ask for a parent in get
+ on a block
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+A get of a filter or a chain on a shared block is refused:
+
+  # tc qdisc add dev lo ingress_block 20 clsact
+  # tc filter add block 20 pref 1 handle 1 matchall action drop
+  # tc filter get block 20 pref 1 handle 1 protocol all matchall
+  Must specify filter parent
+  # tc chain add block 20 chain 5
+  # tc chain get block 20 chain 5
+  Must specify filter parent
+
+The usage text has no parent for a block, and add, del and show on a
+block do not need one. tcm_block_index is the same field as tcm_parent,
+so a parent given to pass the check is overwritten by the block index.
+
+Skip the check when a block is given.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Before, every get on a block exits 255 with "Must specify filter
+parent", for a filter or chain that is there or not. Now a filter or
+chain that is there is printed, and one that is not there gets the
+kernel's error and exit status 2. A get on a device with no parent is
+still refused, and "get block N parent X" works as before.
+
+ tc/tc_filter.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/tc_filter.c b/tc/tc_filter.c
+index a67288e4..31f27b1f 100644
+--- a/tc/tc_filter.c
++++ b/tc/tc_filter.c
+@@ -524,7 +524,7 @@ static int tc_filter_get(int cmd, unsigned int flags, int argc, char **argv)
+ 	if (chain_index_set)
+ 		addattr32(&req.n, sizeof(req), TCA_CHAIN, chain_index);
+ 
+-	if (req.t.tcm_parent == TC_H_UNSPEC) {
++	if (req.t.tcm_parent == TC_H_UNSPEC && !block_index) {
+ 		fprintf(stderr, "Must specify filter parent\n");
+ 		return -1;
+ 	}
+-- 
+2.56.0
+

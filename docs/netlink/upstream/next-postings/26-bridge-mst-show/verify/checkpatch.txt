@@ -1,0 +1,21 @@
+== 0001-bridge-mst-do-not-end-the-dump-at-a-port-with-no-MST.patch
+total: 0 errors, 0 warnings, 0 checks, 8 lines checked
+
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/26-bridge-mst-show/0001-bridge-mst-do-not-end-the-dump-at-a-port-with-no-MST.patch has no obvious style problems and is ready for submission.
+== 0002-testsuite-add-a-bridge-mst-show-test.patch
+ERROR: do not set execute permissions for source files
+#29: FILE: testsuite/tests/bridge/mst/show.t
+
+WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+#29: 
+new file mode 100755
+
+total: 1 errors, 1 warnings, 0 checks, 108 lines checked
+
+NOTE: For some of the reported defects, checkpatch may be able to
+      mechanically convert to the typical style using --fix or --fix-inplace.
+
+/home/das/Downloads/xtcp2/docs/netlink/upstream/next-postings/26-bridge-mst-show/0002-testsuite-add-a-bridge-mst-show-test.patch has style problems, please review.
+
+NOTE: If any of the errors are false positives, please report
+      them to the maintainer, see CHECKPATCH in MAINTAINERS.

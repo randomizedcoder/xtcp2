@@ -1,0 +1,50 @@
+From 61742a8416add57099bb47c54a37d76c115a3280 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:32:17 -0800
+Subject: [PATCH iproute2-next 0/4] ip: print JSON for show of one vrf, tcp_metrics or netconf entry
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+With -j, three "show" commands print JSON for the list and text when
+one entry is asked for:
+
+  # ip -j vrf show vrf1
+  vrf1 10
+  # ip -j tcp_metrics show 127.0.0.1
+  127.0.0.1 age 3.012sec cwnd 10 rtt 37us rttvar 37us source 127.0.0.1
+  # ip -j -6 netconf show dev lo
+  inet6 lo forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off
+
+In each, the path for one entry does not open the JSON output. Patches
+1 to 3 open it, one file each, so that the entry is printed as it is in
+the list: an array with one object, the same keys. The text output
+without -j does not change. This is what e33f2e99 ("mptcp: limits: fix
+JSON support") did for "ip mptcp limits show".
+
+Patch 4 adds testsuite tests. It is separate so that it can be left
+out: patches 1 to 3 do not depend on it.
+
+Tested on x86-64 in a network namespace. Of the 38 rows in the three
+tests, 16 fail before and none after.
+
+Dave Seddon (4):
+  ip: vrf: print JSON for show with a name
+  ip: tcp_metrics: print JSON for show with an address
+  ip: netconf: print JSON for show with a device and a family
+  testsuite: add -j show tests for vrf, netconf and tcp_metrics
+
+ ip/ipnetconf.c                             |  2 +
+ ip/ipvrf.c                                 |  8 +-
+ ip/tcp_metrics.c                           |  2 +
+ testsuite/tests/ip/netconf/show_json.t     | 71 +++++++++++++++++
+ testsuite/tests/ip/tcp_metrics/show_json.t | 93 ++++++++++++++++++++++
+ testsuite/tests/ip/vrf/show_json.t         | 73 +++++++++++++++++
+ 6 files changed, 248 insertions(+), 1 deletion(-)
+ create mode 100755 testsuite/tests/ip/netconf/show_json.t
+ create mode 100755 testsuite/tests/ip/tcp_metrics/show_json.t
+ create mode 100755 testsuite/tests/ip/vrf/show_json.t
+
+-- 
+2.56.0
+

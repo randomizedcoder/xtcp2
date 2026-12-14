@@ -1,0 +1,47 @@
+From 00bae480eced8a4636e0e39cdcf26eb852aa5186 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:25:28 -0800
+Subject: [PATCH iproute2-next 1/2] ip: link: return the afstats error
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+"ip link afstats" exits 0 when the device does not exist, and when the
+dump fails, because do_iplink() ignores what iplink_afstats() returns.
+
+  # ip link afstats dev nosuch; echo $?
+  Device "nosuch" does not exist.
+  0
+
+Return it, as the other ip link commands do. The exit status for a
+missing device is now 1, the same as "ip link show dev nosuch".
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+The dump error paths in iplink_afstats() return 1, so they now exit
+with 255 instead of 0. No other command in do_iplink() drops a return
+value.
+
+ ip/iplink.c | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+
+diff --git a/ip/iplink.c b/ip/iplink.c
+index 6b325e20..d6ebf616 100644
+--- a/ip/iplink.c
++++ b/ip/iplink.c
+@@ -1835,10 +1835,8 @@ int do_iplink(int argc, char **argv)
+ 	if (matches(*argv, "xstats") == 0)
+ 		return iplink_ifla_xstats(argc-1, argv+1);
+ 
+-	if (matches(*argv, "afstats") == 0) {
+-		iplink_afstats(argc-1, argv+1);
+-		return 0;
+-	}
++	if (matches(*argv, "afstats") == 0)
++		return iplink_afstats(argc-1, argv+1);
+ 
+ 	if (matches(*argv, "property") == 0)
+ 		return iplink_prop(argc-1, argv+1);
+-- 
+2.56.0
+

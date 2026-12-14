@@ -1,0 +1,108 @@
+From 5ae8d36b403a8a1dda1ff003cee70ef081f85734 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:27:45 -0800
+Subject: [PATCH iproute2-next 2/2] testsuite: add a bridge vlan tunnelshow -s
+ test
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+tunnelshow_stats.t checks that "bridge vlan tunnelshow" prints the
+tunnels with -s: 13 rows.
+
+Each row has a description and the expected exit status and output.
+The test is skipped when the kernel has no bridge or vxlan.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ .../tests/bridge/vlan/tunnelshow_stats.t      | 75 +++++++++++++++++++
+ 1 file changed, 75 insertions(+)
+ create mode 100755 testsuite/tests/bridge/vlan/tunnelshow_stats.t
+
+diff --git a/testsuite/tests/bridge/vlan/tunnelshow_stats.t b/testsuite/tests/bridge/vlan/tunnelshow_stats.t
+new file mode 100755
+index 00000000..64ac2c47
+--- /dev/null
++++ b/testsuite/tests/bridge/vlan/tunnelshow_stats.t
+@@ -0,0 +1,75 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing that bridge vlan tunnelshow shows tunnels with -s]"
++
++$IP link add br0 type bridge vlan_filtering 1 > /dev/null 2>&1 || ts_skip
++$IP link add vx0 type vxlan dstport 4789 external > /dev/null 2>&1 || ts_skip
++$IP link add d0 type dummy || ts_skip
++
++# vx0 maps VLAN 10 to tunnel 1 and VLAN 20 to tunnel 16777215. d0 has
++# VLAN 10 and no tunnel.
++$IP link set vx0 master br0
++$IP link set d0 master br0
++$BRIDGE link set dev vx0 vlan_tunnel on
++$BRIDGE vlan add dev vx0 vid 10
++$BRIDGE vlan add dev vx0 vid 10 tunnel_info id 1
++$BRIDGE vlan add dev vx0 vid 20
++$BRIDGE vlan add dev vx0 vid 20 tunnel_info id 16777215
++$BRIDGE vlan add dev d0 vid 10
++
++# Each row runs "bridge ARGUMENTS". EXPECTED is the exit status, what
++# was printed (tunnels, stats, both or none) and the number of lines
++# with a tunnel id.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	out=$($BRIDGE "$@" 2> /dev/null)
++	rc=$?
++	kind=
++	echo "$out" | grep -q -e 'tunnel-id' -e '"tunnels"' && kind=tunnels
++	echo "$out" | grep -q -e 'RX:' -e 'rx_bytes' && kind=${kind:+both}
++	echo "$out" | grep -q -e 'RX:' -e 'rx_bytes' && kind=${kind:-stats}
++	ids=$(echo "$out" | grep -c -e ' 1$' -e ' 16777215$')
++	got="rc $rc: ${kind:-none} $ids"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED           ARGUMENTS
++row "positive: tunnelshow" \
++	"rc 0: tunnels 2"  vlan tunnelshow
++row "positive: tunnelshow with -s" \
++	"rc 0: tunnels 2"  -s vlan tunnelshow
++row "positive: tunnelshow with -s and dev" \
++	"rc 0: tunnels 2"  -s vlan tunnelshow dev vx0
++row "positive: tunnelshow with -s and vid" \
++	"rc 0: tunnels 1"  -s vlan tunnelshow dev vx0 vid 10
++row "positive: tunnelshow with -d" \
++	"rc 0: tunnels 2"  -d vlan tunnelshow
++row "positive: tunnelshow with -s and -d" \
++	"rc 0: tunnels 2"  -s -d vlan tunnelshow
++row "positive: tunnelshow with -s and -j" \
++	"rc 0: tunnels 0"  -s -j vlan tunnelshow
++row "positive: show with -s still prints the statistics" \
++	"rc 0: stats 0"    -s vlan show dev vx0
++row "negative: tunnelshow with -s, no such device" \
++	"rc 255: none 0"   -s vlan tunnelshow dev nodev0
++row "boundary: tunnelshow with -s, tunnel id 1" \
++	"rc 0: tunnels 1"  -s vlan tunnelshow dev vx0 vid 10
++row "boundary: tunnelshow with -s, tunnel id 16777215" \
++	"rc 0: tunnels 1"  -s vlan tunnelshow dev vx0 vid 20
++row "corner: tunnelshow with -s, a port with no tunnel" \
++	"rc 0: tunnels 0"  -s vlan tunnelshow dev d0
++row "corner: tunnelshow with -s given twice" \
++	"rc 0: tunnels 2"  -s -s vlan tunnelshow
+-- 
+2.56.0
+

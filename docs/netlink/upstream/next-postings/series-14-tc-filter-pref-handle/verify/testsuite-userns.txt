@@ -1,0 +1,513 @@
+##### tc/filter_show_pref.t tc=n-stock sh=dash: FAILED (5 failed of 16 rows)
+[Testing the pref given to tc filter show]
+positive: no pref: rc 0: 0x11 0x22 0x33
+positive: pref 1: rc 0: 0x11
+positive: pref 4464: rc 0: 0x22
+positive: pref 4464 in hex: rc 0: 0x22
+positive: pref with no filter: rc 0: none
+negative: pref is not a number: rc 255: none
+negative: pref -1: rc 255: none
+boundary: pref 65534: rc 0: none
+boundary: pref 65535: rc 0: 0x33
+boundary: pref 4294967296: rc 255: none
+corner: pref 0 lists every pref: rc 0: 0x11 0x22 0x33
+tests/tc/filter_show_pref.t: negative: pref 70000 (65536 + 4464): expected [rc 255: none] got [rc 0: 0x22]
+tests/tc/filter_show_pref.t: boundary: pref 65536: expected [rc 255: none] got [rc 0: 0x11 0x22 0x33]
+tests/tc/filter_show_pref.t: boundary: pref 65537: expected [rc 255: none] got [rc 0: 0x11]
+tests/tc/filter_show_pref.t: boundary: pref 4294967295: expected [rc 255: none] got [rc 0: 0x33]
+tests/tc/filter_show_pref.t: corner: pref 131073 (2 * 65536 + 1): expected [rc 255: none] got [rc 0: 0x11]
+##### tc/filter_handle.t tc=n-stock sh=dash: FAILED (21 failed of 37 rows)
+[Testing the handle of basic, cgroup and matchall filters]
+positive: basic, handle 1: rc 0: 0x1
+positive: basic, handle 0x10: rc 0: 0x10
+positive: basic, handle 010 (octal): rc 0: 0x8
+boundary: basic, handle 4294967295: rc 0: 0xffffffff
+boundary: basic, handle 0, the kernel chooses: rc 0: 0x1
+corner: basic, no handle, the kernel chooses: rc 0: 0x1
+positive: cgroup, handle 1: rc 0: 0x1
+positive: cgroup, handle 0x10: rc 0: 0x10
+positive: cgroup, handle 010 (octal): rc 0: 0x8
+boundary: cgroup, handle 4294967295: rc 0: 0xffffffff
+positive: matchall, handle 1: rc 0: 0x1
+positive: matchall, handle 0x10: rc 0: 0x10
+positive: matchall, handle 010 (octal): rc 0: 0x8
+boundary: matchall, handle 4294967295: rc 0: 0xffffffff
+boundary: matchall, handle 0, the kernel chooses: rc 0: 0x1
+corner: matchall, no handle, the kernel chooses: rc 0: 0x1
+tests/tc/filter_handle.t: negative: basic, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: basic, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle foo: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 0x: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967296: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: cgroup, empty handle: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: matchall, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: matchall, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+##### tc/filter_show_pref.t tc=w6-p1 sh=dash: PASS (0 failed of 16 rows)
+[Testing the pref given to tc filter show]
+positive: no pref: rc 0: 0x11 0x22 0x33
+positive: pref 1: rc 0: 0x11
+positive: pref 4464: rc 0: 0x22
+positive: pref 4464 in hex: rc 0: 0x22
+positive: pref with no filter: rc 0: none
+negative: pref 70000 (65536 + 4464): rc 255: none
+negative: pref is not a number: rc 255: none
+negative: pref -1: rc 255: none
+boundary: pref 65534: rc 0: none
+boundary: pref 65535: rc 0: 0x33
+boundary: pref 65536: rc 255: none
+boundary: pref 65537: rc 255: none
+boundary: pref 4294967295: rc 255: none
+boundary: pref 4294967296: rc 255: none
+corner: pref 0 lists every pref: rc 0: 0x11 0x22 0x33
+corner: pref 131073 (2 * 65536 + 1): rc 255: none
+##### tc/filter_handle.t tc=w6-p1 sh=dash: FAILED (21 failed of 37 rows)
+[Testing the handle of basic, cgroup and matchall filters]
+positive: basic, handle 1: rc 0: 0x1
+positive: basic, handle 0x10: rc 0: 0x10
+positive: basic, handle 010 (octal): rc 0: 0x8
+boundary: basic, handle 4294967295: rc 0: 0xffffffff
+boundary: basic, handle 0, the kernel chooses: rc 0: 0x1
+corner: basic, no handle, the kernel chooses: rc 0: 0x1
+positive: cgroup, handle 1: rc 0: 0x1
+positive: cgroup, handle 0x10: rc 0: 0x10
+positive: cgroup, handle 010 (octal): rc 0: 0x8
+boundary: cgroup, handle 4294967295: rc 0: 0xffffffff
+positive: matchall, handle 1: rc 0: 0x1
+positive: matchall, handle 0x10: rc 0: 0x10
+positive: matchall, handle 010 (octal): rc 0: 0x8
+boundary: matchall, handle 4294967295: rc 0: 0xffffffff
+boundary: matchall, handle 0, the kernel chooses: rc 0: 0x1
+corner: matchall, no handle, the kernel chooses: rc 0: 0x1
+tests/tc/filter_handle.t: negative: basic, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: basic, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle foo: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 0x: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967296: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: cgroup, empty handle: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: matchall, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: matchall, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+##### tc/filter_show_pref.t tc=w6-p2 sh=dash: PASS (0 failed of 16 rows)
+[Testing the pref given to tc filter show]
+positive: no pref: rc 0: 0x11 0x22 0x33
+positive: pref 1: rc 0: 0x11
+positive: pref 4464: rc 0: 0x22
+positive: pref 4464 in hex: rc 0: 0x22
+positive: pref with no filter: rc 0: none
+negative: pref 70000 (65536 + 4464): rc 255: none
+negative: pref is not a number: rc 255: none
+negative: pref -1: rc 255: none
+boundary: pref 65534: rc 0: none
+boundary: pref 65535: rc 0: 0x33
+boundary: pref 65536: rc 255: none
+boundary: pref 65537: rc 255: none
+boundary: pref 4294967295: rc 255: none
+boundary: pref 4294967296: rc 255: none
+corner: pref 0 lists every pref: rc 0: 0x11 0x22 0x33
+corner: pref 131073 (2 * 65536 + 1): rc 255: none
+##### tc/filter_handle.t tc=w6-p2 sh=dash: PASS (0 failed of 37 rows)
+[Testing the handle of basic, cgroup and matchall filters]
+positive: basic, handle 1: rc 0: 0x1
+positive: basic, handle 0x10: rc 0: 0x10
+positive: basic, handle 010 (octal): rc 0: 0x8
+negative: basic, handle 1junk: rc 1: none
+negative: basic, handle foo: rc 1: none
+negative: basic, handle 0x: rc 1: none
+negative: basic, handle 1.5: rc 1: none
+boundary: basic, handle 4294967295: rc 0: 0xffffffff
+boundary: basic, handle 4294967296: rc 1: none
+boundary: basic, handle 4294967297: rc 1: none
+corner: basic, empty handle: rc 1: none
+boundary: basic, handle 0, the kernel chooses: rc 0: 0x1
+corner: basic, no handle, the kernel chooses: rc 0: 0x1
+positive: cgroup, handle 1: rc 0: 0x1
+positive: cgroup, handle 0x10: rc 0: 0x10
+positive: cgroup, handle 010 (octal): rc 0: 0x8
+negative: cgroup, handle 1junk: rc 1: none
+negative: cgroup, handle foo: rc 1: none
+negative: cgroup, handle 0x: rc 1: none
+negative: cgroup, handle 1.5: rc 1: none
+boundary: cgroup, handle 4294967295: rc 0: 0xffffffff
+boundary: cgroup, handle 4294967296: rc 1: none
+boundary: cgroup, handle 4294967297: rc 1: none
+corner: cgroup, empty handle: rc 1: none
+positive: matchall, handle 1: rc 0: 0x1
+positive: matchall, handle 0x10: rc 0: 0x10
+positive: matchall, handle 010 (octal): rc 0: 0x8
+negative: matchall, handle 1junk: rc 1: none
+negative: matchall, handle foo: rc 1: none
+negative: matchall, handle 0x: rc 1: none
+negative: matchall, handle 1.5: rc 1: none
+boundary: matchall, handle 4294967295: rc 0: 0xffffffff
+boundary: matchall, handle 4294967296: rc 1: none
+boundary: matchall, handle 4294967297: rc 1: none
+corner: matchall, empty handle: rc 1: none
+boundary: matchall, handle 0, the kernel chooses: rc 0: 0x1
+corner: matchall, no handle, the kernel chooses: rc 0: 0x1
+##### tc/filter_show_pref.t tc=n-stock sh=busybox sh: FAILED (5 failed of 16 rows)
+[Testing the pref given to tc filter show]
+positive: no pref: rc 0: 0x11 0x22 0x33
+positive: pref 1: rc 0: 0x11
+positive: pref 4464: rc 0: 0x22
+positive: pref 4464 in hex: rc 0: 0x22
+positive: pref with no filter: rc 0: none
+negative: pref is not a number: rc 255: none
+negative: pref -1: rc 255: none
+boundary: pref 65534: rc 0: none
+boundary: pref 65535: rc 0: 0x33
+boundary: pref 4294967296: rc 255: none
+corner: pref 0 lists every pref: rc 0: 0x11 0x22 0x33
+tests/tc/filter_show_pref.t: negative: pref 70000 (65536 + 4464): expected [rc 255: none] got [rc 0: 0x22]
+tests/tc/filter_show_pref.t: boundary: pref 65536: expected [rc 255: none] got [rc 0: 0x11 0x22 0x33]
+tests/tc/filter_show_pref.t: boundary: pref 65537: expected [rc 255: none] got [rc 0: 0x11]
+tests/tc/filter_show_pref.t: boundary: pref 4294967295: expected [rc 255: none] got [rc 0: 0x33]
+tests/tc/filter_show_pref.t: corner: pref 131073 (2 * 65536 + 1): expected [rc 255: none] got [rc 0: 0x11]
+##### tc/filter_handle.t tc=n-stock sh=busybox sh: FAILED (21 failed of 37 rows)
+[Testing the handle of basic, cgroup and matchall filters]
+positive: basic, handle 1: rc 0: 0x1
+positive: basic, handle 0x10: rc 0: 0x10
+positive: basic, handle 010 (octal): rc 0: 0x8
+boundary: basic, handle 4294967295: rc 0: 0xffffffff
+boundary: basic, handle 0, the kernel chooses: rc 0: 0x1
+corner: basic, no handle, the kernel chooses: rc 0: 0x1
+positive: cgroup, handle 1: rc 0: 0x1
+positive: cgroup, handle 0x10: rc 0: 0x10
+positive: cgroup, handle 010 (octal): rc 0: 0x8
+boundary: cgroup, handle 4294967295: rc 0: 0xffffffff
+positive: matchall, handle 1: rc 0: 0x1
+positive: matchall, handle 0x10: rc 0: 0x10
+positive: matchall, handle 010 (octal): rc 0: 0x8
+boundary: matchall, handle 4294967295: rc 0: 0xffffffff
+boundary: matchall, handle 0, the kernel chooses: rc 0: 0x1
+corner: matchall, no handle, the kernel chooses: rc 0: 0x1
+tests/tc/filter_handle.t: negative: basic, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: basic, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle foo: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 0x: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967296: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: cgroup, empty handle: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: matchall, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: matchall, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+##### tc/filter_show_pref.t tc=w6-p1 sh=busybox sh: PASS (0 failed of 16 rows)
+[Testing the pref given to tc filter show]
+positive: no pref: rc 0: 0x11 0x22 0x33
+positive: pref 1: rc 0: 0x11
+positive: pref 4464: rc 0: 0x22
+positive: pref 4464 in hex: rc 0: 0x22
+positive: pref with no filter: rc 0: none
+negative: pref 70000 (65536 + 4464): rc 255: none
+negative: pref is not a number: rc 255: none
+negative: pref -1: rc 255: none
+boundary: pref 65534: rc 0: none
+boundary: pref 65535: rc 0: 0x33
+boundary: pref 65536: rc 255: none
+boundary: pref 65537: rc 255: none
+boundary: pref 4294967295: rc 255: none
+boundary: pref 4294967296: rc 255: none
+corner: pref 0 lists every pref: rc 0: 0x11 0x22 0x33
+corner: pref 131073 (2 * 65536 + 1): rc 255: none
+##### tc/filter_handle.t tc=w6-p1 sh=busybox sh: FAILED (21 failed of 37 rows)
+[Testing the handle of basic, cgroup and matchall filters]
+positive: basic, handle 1: rc 0: 0x1
+positive: basic, handle 0x10: rc 0: 0x10
+positive: basic, handle 010 (octal): rc 0: 0x8
+boundary: basic, handle 4294967295: rc 0: 0xffffffff
+boundary: basic, handle 0, the kernel chooses: rc 0: 0x1
+corner: basic, no handle, the kernel chooses: rc 0: 0x1
+positive: cgroup, handle 1: rc 0: 0x1
+positive: cgroup, handle 0x10: rc 0: 0x10
+positive: cgroup, handle 010 (octal): rc 0: 0x8
+boundary: cgroup, handle 4294967295: rc 0: 0xffffffff
+positive: matchall, handle 1: rc 0: 0x1
+positive: matchall, handle 0x10: rc 0: 0x10
+positive: matchall, handle 010 (octal): rc 0: 0x8
+boundary: matchall, handle 4294967295: rc 0: 0xffffffff
+boundary: matchall, handle 0, the kernel chooses: rc 0: 0x1
+corner: matchall, no handle, the kernel chooses: rc 0: 0x1
+tests/tc/filter_handle.t: negative: basic, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: basic, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle foo: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 0x: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967296: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: cgroup, empty handle: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: matchall, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: matchall, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+##### tc/filter_show_pref.t tc=w6-p2 sh=busybox sh: PASS (0 failed of 16 rows)
+[Testing the pref given to tc filter show]
+positive: no pref: rc 0: 0x11 0x22 0x33
+positive: pref 1: rc 0: 0x11
+positive: pref 4464: rc 0: 0x22
+positive: pref 4464 in hex: rc 0: 0x22
+positive: pref with no filter: rc 0: none
+negative: pref 70000 (65536 + 4464): rc 255: none
+negative: pref is not a number: rc 255: none
+negative: pref -1: rc 255: none
+boundary: pref 65534: rc 0: none
+boundary: pref 65535: rc 0: 0x33
+boundary: pref 65536: rc 255: none
+boundary: pref 65537: rc 255: none
+boundary: pref 4294967295: rc 255: none
+boundary: pref 4294967296: rc 255: none
+corner: pref 0 lists every pref: rc 0: 0x11 0x22 0x33
+corner: pref 131073 (2 * 65536 + 1): rc 255: none
+##### tc/filter_handle.t tc=w6-p2 sh=busybox sh: PASS (0 failed of 37 rows)
+[Testing the handle of basic, cgroup and matchall filters]
+positive: basic, handle 1: rc 0: 0x1
+positive: basic, handle 0x10: rc 0: 0x10
+positive: basic, handle 010 (octal): rc 0: 0x8
+negative: basic, handle 1junk: rc 1: none
+negative: basic, handle foo: rc 1: none
+negative: basic, handle 0x: rc 1: none
+negative: basic, handle 1.5: rc 1: none
+boundary: basic, handle 4294967295: rc 0: 0xffffffff
+boundary: basic, handle 4294967296: rc 1: none
+boundary: basic, handle 4294967297: rc 1: none
+corner: basic, empty handle: rc 1: none
+boundary: basic, handle 0, the kernel chooses: rc 0: 0x1
+corner: basic, no handle, the kernel chooses: rc 0: 0x1
+positive: cgroup, handle 1: rc 0: 0x1
+positive: cgroup, handle 0x10: rc 0: 0x10
+positive: cgroup, handle 010 (octal): rc 0: 0x8
+negative: cgroup, handle 1junk: rc 1: none
+negative: cgroup, handle foo: rc 1: none
+negative: cgroup, handle 0x: rc 1: none
+negative: cgroup, handle 1.5: rc 1: none
+boundary: cgroup, handle 4294967295: rc 0: 0xffffffff
+boundary: cgroup, handle 4294967296: rc 1: none
+boundary: cgroup, handle 4294967297: rc 1: none
+corner: cgroup, empty handle: rc 1: none
+positive: matchall, handle 1: rc 0: 0x1
+positive: matchall, handle 0x10: rc 0: 0x10
+positive: matchall, handle 010 (octal): rc 0: 0x8
+negative: matchall, handle 1junk: rc 1: none
+negative: matchall, handle foo: rc 1: none
+negative: matchall, handle 0x: rc 1: none
+negative: matchall, handle 1.5: rc 1: none
+boundary: matchall, handle 4294967295: rc 0: 0xffffffff
+boundary: matchall, handle 4294967296: rc 1: none
+boundary: matchall, handle 4294967297: rc 1: none
+corner: matchall, empty handle: rc 1: none
+boundary: matchall, handle 0, the kernel chooses: rc 0: 0x1
+corner: matchall, no handle, the kernel chooses: rc 0: 0x1
+##### tc/filter_show_pref.t tc=n-stock sh=bash --posix: FAILED (5 failed of 16 rows)
+[Testing the pref given to tc filter show]
+positive: no pref: rc 0: 0x11 0x22 0x33
+positive: pref 1: rc 0: 0x11
+positive: pref 4464: rc 0: 0x22
+positive: pref 4464 in hex: rc 0: 0x22
+positive: pref with no filter: rc 0: none
+negative: pref is not a number: rc 255: none
+negative: pref -1: rc 255: none
+boundary: pref 65534: rc 0: none
+boundary: pref 65535: rc 0: 0x33
+boundary: pref 4294967296: rc 255: none
+corner: pref 0 lists every pref: rc 0: 0x11 0x22 0x33
+tests/tc/filter_show_pref.t: negative: pref 70000 (65536 + 4464): expected [rc 255: none] got [rc 0: 0x22]
+tests/tc/filter_show_pref.t: boundary: pref 65536: expected [rc 255: none] got [rc 0: 0x11 0x22 0x33]
+tests/tc/filter_show_pref.t: boundary: pref 65537: expected [rc 255: none] got [rc 0: 0x11]
+tests/tc/filter_show_pref.t: boundary: pref 4294967295: expected [rc 255: none] got [rc 0: 0x33]
+tests/tc/filter_show_pref.t: corner: pref 131073 (2 * 65536 + 1): expected [rc 255: none] got [rc 0: 0x11]
+##### tc/filter_handle.t tc=n-stock sh=bash --posix: FAILED (21 failed of 37 rows)
+[Testing the handle of basic, cgroup and matchall filters]
+positive: basic, handle 1: rc 0: 0x1
+positive: basic, handle 0x10: rc 0: 0x10
+positive: basic, handle 010 (octal): rc 0: 0x8
+boundary: basic, handle 4294967295: rc 0: 0xffffffff
+boundary: basic, handle 0, the kernel chooses: rc 0: 0x1
+corner: basic, no handle, the kernel chooses: rc 0: 0x1
+positive: cgroup, handle 1: rc 0: 0x1
+positive: cgroup, handle 0x10: rc 0: 0x10
+positive: cgroup, handle 010 (octal): rc 0: 0x8
+boundary: cgroup, handle 4294967295: rc 0: 0xffffffff
+positive: matchall, handle 1: rc 0: 0x1
+positive: matchall, handle 0x10: rc 0: 0x10
+positive: matchall, handle 010 (octal): rc 0: 0x8
+boundary: matchall, handle 4294967295: rc 0: 0xffffffff
+boundary: matchall, handle 0, the kernel chooses: rc 0: 0x1
+corner: matchall, no handle, the kernel chooses: rc 0: 0x1
+tests/tc/filter_handle.t: negative: basic, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: basic, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle foo: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 0x: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967296: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: cgroup, empty handle: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: matchall, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: matchall, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+##### tc/filter_show_pref.t tc=w6-p1 sh=bash --posix: PASS (0 failed of 16 rows)
+[Testing the pref given to tc filter show]
+positive: no pref: rc 0: 0x11 0x22 0x33
+positive: pref 1: rc 0: 0x11
+positive: pref 4464: rc 0: 0x22
+positive: pref 4464 in hex: rc 0: 0x22
+positive: pref with no filter: rc 0: none
+negative: pref 70000 (65536 + 4464): rc 255: none
+negative: pref is not a number: rc 255: none
+negative: pref -1: rc 255: none
+boundary: pref 65534: rc 0: none
+boundary: pref 65535: rc 0: 0x33
+boundary: pref 65536: rc 255: none
+boundary: pref 65537: rc 255: none
+boundary: pref 4294967295: rc 255: none
+boundary: pref 4294967296: rc 255: none
+corner: pref 0 lists every pref: rc 0: 0x11 0x22 0x33
+corner: pref 131073 (2 * 65536 + 1): rc 255: none
+##### tc/filter_handle.t tc=w6-p1 sh=bash --posix: FAILED (21 failed of 37 rows)
+[Testing the handle of basic, cgroup and matchall filters]
+positive: basic, handle 1: rc 0: 0x1
+positive: basic, handle 0x10: rc 0: 0x10
+positive: basic, handle 010 (octal): rc 0: 0x8
+boundary: basic, handle 4294967295: rc 0: 0xffffffff
+boundary: basic, handle 0, the kernel chooses: rc 0: 0x1
+corner: basic, no handle, the kernel chooses: rc 0: 0x1
+positive: cgroup, handle 1: rc 0: 0x1
+positive: cgroup, handle 0x10: rc 0: 0x10
+positive: cgroup, handle 010 (octal): rc 0: 0x8
+boundary: cgroup, handle 4294967295: rc 0: 0xffffffff
+positive: matchall, handle 1: rc 0: 0x1
+positive: matchall, handle 0x10: rc 0: 0x10
+positive: matchall, handle 010 (octal): rc 0: 0x8
+boundary: matchall, handle 4294967295: rc 0: 0xffffffff
+boundary: matchall, handle 0, the kernel chooses: rc 0: 0x1
+corner: matchall, no handle, the kernel chooses: rc 0: 0x1
+tests/tc/filter_handle.t: negative: basic, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: basic, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: basic, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: basic, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: cgroup, handle foo: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 0x: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: cgroup, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967296: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: boundary: cgroup, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: cgroup, empty handle: expected [rc 1: none] got [rc 2: none]
+tests/tc/filter_handle.t: negative: matchall, handle 1junk: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle foo: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 0x: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: negative: matchall, handle 1.5: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967296: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: boundary: matchall, handle 4294967297: expected [rc 1: none] got [rc 0: 0x1]
+tests/tc/filter_handle.t: corner: matchall, empty handle: expected [rc 1: none] got [rc 0: 0x1]
+##### tc/filter_show_pref.t tc=w6-p2 sh=bash --posix: PASS (0 failed of 16 rows)
+[Testing the pref given to tc filter show]
+positive: no pref: rc 0: 0x11 0x22 0x33
+positive: pref 1: rc 0: 0x11
+positive: pref 4464: rc 0: 0x22
+positive: pref 4464 in hex: rc 0: 0x22
+positive: pref with no filter: rc 0: none
+negative: pref 70000 (65536 + 4464): rc 255: none
+negative: pref is not a number: rc 255: none
+negative: pref -1: rc 255: none
+boundary: pref 65534: rc 0: none
+boundary: pref 65535: rc 0: 0x33
+boundary: pref 65536: rc 255: none
+boundary: pref 65537: rc 255: none
+boundary: pref 4294967295: rc 255: none
+boundary: pref 4294967296: rc 255: none
+corner: pref 0 lists every pref: rc 0: 0x11 0x22 0x33
+corner: pref 131073 (2 * 65536 + 1): rc 255: none
+##### tc/filter_handle.t tc=w6-p2 sh=bash --posix: PASS (0 failed of 37 rows)
+[Testing the handle of basic, cgroup and matchall filters]
+positive: basic, handle 1: rc 0: 0x1
+positive: basic, handle 0x10: rc 0: 0x10
+positive: basic, handle 010 (octal): rc 0: 0x8
+negative: basic, handle 1junk: rc 1: none
+negative: basic, handle foo: rc 1: none
+negative: basic, handle 0x: rc 1: none
+negative: basic, handle 1.5: rc 1: none
+boundary: basic, handle 4294967295: rc 0: 0xffffffff
+boundary: basic, handle 4294967296: rc 1: none
+boundary: basic, handle 4294967297: rc 1: none
+corner: basic, empty handle: rc 1: none
+boundary: basic, handle 0, the kernel chooses: rc 0: 0x1
+corner: basic, no handle, the kernel chooses: rc 0: 0x1
+positive: cgroup, handle 1: rc 0: 0x1
+positive: cgroup, handle 0x10: rc 0: 0x10
+positive: cgroup, handle 010 (octal): rc 0: 0x8
+negative: cgroup, handle 1junk: rc 1: none
+negative: cgroup, handle foo: rc 1: none
+negative: cgroup, handle 0x: rc 1: none
+negative: cgroup, handle 1.5: rc 1: none
+boundary: cgroup, handle 4294967295: rc 0: 0xffffffff
+boundary: cgroup, handle 4294967296: rc 1: none
+boundary: cgroup, handle 4294967297: rc 1: none
+corner: cgroup, empty handle: rc 1: none
+positive: matchall, handle 1: rc 0: 0x1
+positive: matchall, handle 0x10: rc 0: 0x10
+positive: matchall, handle 010 (octal): rc 0: 0x8
+negative: matchall, handle 1junk: rc 1: none
+negative: matchall, handle foo: rc 1: none
+negative: matchall, handle 0x: rc 1: none
+negative: matchall, handle 1.5: rc 1: none
+boundary: matchall, handle 4294967295: rc 0: 0xffffffff
+boundary: matchall, handle 4294967296: rc 1: none
+boundary: matchall, handle 4294967297: rc 1: none
+corner: matchall, empty handle: rc 1: none
+boundary: matchall, handle 0, the kernel chooses: rc 0: 0x1
+corner: matchall, no handle, the kernel chooses: rc 0: 0x1

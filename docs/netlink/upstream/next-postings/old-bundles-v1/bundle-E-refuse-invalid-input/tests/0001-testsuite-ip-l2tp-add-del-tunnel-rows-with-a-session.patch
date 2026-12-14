@@ -1,0 +1,43 @@
+From 47a4130b7b55806e82f276e1ea48aac73c32b2cb Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 09:05:40 -0800
+Subject: [PATCH iproute2-next 1/4] testsuite: ip l2tp: add del tunnel rows
+ with a session_id
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Add three rows to add_del.t: "ip l2tp del tunnel" with a session_id is
+refused, and the tunnel and its session are still there.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ testsuite/tests/ip/l2tp/add_del.t | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/testsuite/tests/ip/l2tp/add_del.t b/testsuite/tests/ip/l2tp/add_del.t
+index b8e1ef05..fe7ab9f9 100755
+--- a/testsuite/tests/ip/l2tp/add_del.t
++++ b/testsuite/tests/ip/l2tp/add_del.t
+@@ -78,12 +78,18 @@ row "positive: del tunnel" \
+ 	"rc 0: 0 tunnels 0 sessions"     del tunnel tunnel_id 1
+ row "positive: del tunnel session, both words" \
+ 	"rc 0: 1 tunnels 0 sessions"     del tunnel session tunnel_id 1 session_id 2
++row "negative: del tunnel with a session_id" \
++	"rc 1: 1 tunnels 1 sessions"     del tunnel tunnel_id 1 session_id 2
++row "negative: del tunnel with a session_id that is not there" \
++	"rc 1: 1 tunnels 1 sessions"     del tunnel tunnel_id 1 session_id 3
+ row "negative: del session that is not there" \
+ 	"rc 2: 1 tunnels 1 sessions"     del session tunnel_id 1 session_id 3
+ row "negative: del tunnel that is not there" \
+ 	"rc 2: 1 tunnels 1 sessions"     del tunnel tunnel_id 2
+ row "boundary: del tunnel with session_id 0" \
+ 	"rc 0: 0 tunnels 0 sessions"     del tunnel tunnel_id 1 session_id 0
++row "boundary: del tunnel with session_id 4294967295" \
++	"rc 1: 1 tunnels 1 sessions"     del tunnel tunnel_id 1 session_id 4294967295
+ row "corner: del session, no session_id" \
+ 	"rc 255: 1 tunnels 1 sessions"   del session tunnel_id 1
+ row "corner: del tunnel, no tunnel_id" \
+-- 
+2.56.0
+

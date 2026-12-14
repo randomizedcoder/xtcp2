@@ -1,0 +1,22 @@
+# .t files run directly under unshare -rn with dash, iproute2-next 69369c5c, host kernel 7.3.5
+# columns: run, file, exit status (127 = skipped), rows in the file, rows failed
+A-stock tests/ip/fou/parse_error.t rc=127 rows=12 fails=0
+A-stock tests/ip/ila/parse_error.t rc=127 rows=11 fails=0
+A-stock tests/ip/l2tp/add_del.t rc=0 rows=15 fails=2
+A-stock tests/ip/l2tp/show_cookie.t rc=0 rows=12 fails=7
+A-stock tests/ip/link/add_type_macsec.t rc=0 rows=23 fails=3
+A-stock tests/ip/link/afstats.t rc=0 rows=11 fails=5
+A-stock tests/ip/link/change_type_vti.t rc=0 rows=0 fails=8
+A-stock tests/ip/sr/hmac_secret.t rc=127 rows=12 fails=0
+A-stock tests/ip/xfrm/output_mark.t rc=0 rows=14 fails=2
+A-stock tests/ip/xfrm/policy_gre_key.t rc=0 rows=15 fails=9
+A-patched tests/ip/fou/parse_error.t rc=127 rows=12 fails=0
+A-patched tests/ip/ila/parse_error.t rc=127 rows=11 fails=0
+A-patched tests/ip/l2tp/add_del.t rc=0 rows=15 fails=0
+A-patched tests/ip/l2tp/show_cookie.t rc=0 rows=12 fails=0
+A-patched tests/ip/link/add_type_macsec.t rc=0 rows=23 fails=0
+A-patched tests/ip/link/afstats.t rc=0 rows=11 fails=0
+A-patched tests/ip/link/change_type_vti.t rc=0 rows=0 fails=0
+A-patched tests/ip/sr/hmac_secret.t rc=127 rows=12 fails=0
+A-patched tests/ip/xfrm/output_mark.t rc=0 rows=14 fails=0
+A-patched tests/ip/xfrm/policy_gre_key.t rc=0 rows=15 fails=0

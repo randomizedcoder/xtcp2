@@ -1,0 +1,4 @@
+clang-tidy: stock 39 patched 39 new 0
+cppcheck: stock 1 patched 1 new 0
+gcc-analyzer: stock 2 patched 2 new 0
+clang: stock 143 patched 142 new 0

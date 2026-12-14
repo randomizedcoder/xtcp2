@@ -1,0 +1,208 @@
+c[?7l[2J=== uname: 7.4.0-rc5-g08d0d57c8b4e
+##### kt=w10
+##### w10 probes
+clsact block rc 0
+matchall rc 0
+flower pfcp rc 0
+##### tc/filter_get_block.t tc=n-stock sh=dash: FAILED (8 failed)
+[Testing tc filter get and tc chain get on a shared block]
+positive: filter get on a device with a parent: rc 0: pref 3 chain 0 handle 0x9
+positive: chain get on a device with a parent: rc 0: chain 0
+negative: filter get on a device with no parent: rc 255: none
+negative: chain get on a device with no parent: rc 255: none
+negative: filter get with neither a device nor a block: rc 255: none
+boundary: filter get on block 0: rc 255: none
+boundary: filter get on block 4294967296: rc 255: none
+corner: filter get on a block, with a parent as well: rc 0: pref 1 chain 0 handle 0x1
+corner: filter get on a block and a device: rc 255: none
+corner: filter get on a block, no handle: rc 255: none
+tests/tc/filter_get_block.t: positive: filter get on a block: expected [rc 0: pref 1 chain 0 handle 0x1] got [rc 255: none]
+tests/tc/filter_get_block.t: positive: filter get on a block, chain 5: expected [rc 0: pref 2 chain 5 handle 0x7] got [rc 255: none]
+tests/tc/filter_get_block.t: positive: chain get on a block: expected [rc 0: chain 5] got [rc 255: none]
+tests/tc/filter_get_block.t: negative: filter get on a block, handle not there: expected [rc 2: none] got [rc 255: none]
+tests/tc/filter_get_block.t: negative: filter get on a block, pref not there: expected [rc 2: none] got [rc 255: none]
+tests/tc/filter_get_block.t: negative: filter get on a block that is not there: expected [rc 2: none] got [rc 255: none]
+tests/tc/filter_get_block.t: negative: chain get on a block, chain not there: expected [rc 2: none] got [rc 255: none]
+tests/tc/filter_get_block.t: boundary: filter get on block 4294967295: expected [rc 0: pref 4 chain 0 handle 0x4] got [rc 255: none]
+##### tc/flower_pfcp.t tc=n-stock sh=dash: FAILED (8 failed)
+[Testing the pfcp_opts of a flower filter, text and JSON]
+positive: seid below 2^32 with a mask below 2^32: rc 0: 01:1234/ff:ffff: 4660 65535
+negative: seid is not hexadecimal: rc 1: none: none
+boundary: seid 0x10000000000000000: rc 1: none: none
+tests/tc/flower_pfcp.t: positive: seid 1, no mask: expected [rc 0: 01:1/ff:ffffffffffffffff: 1 18446744073709551615] got [rc 0: 01:1/ff:ffffffffffffffff: 1 4294967295]
+tests/tc/flower_pfcp.t: positive: seid 0x123456789 with a mask: expected [rc 0: 01:123456789/ff:ffffffffff: 4886718345 1099511627775] got [rc 0: 01:123456789/ff:ffffffffff: 591751049 4294967295]
+tests/tc/flower_pfcp.t: boundary: seid 0xffffffff: expected [rc 0: 01:ffffffff/ff:ffffffffffffffff: 4294967295 18446744073709551615] got [rc 0: 01:ffffffff/ff:ffffffffffffffff: 4294967295 4294967295]
+tests/tc/flower_pfcp.t: boundary: seid 0x100000000: expected [rc 0: 01:100000000/ff:ffffffffffffffff: 4294967296 18446744073709551615] got [rc 0: 01:100000000/ff:ffffffffffffffff: 0 4294967295]
+tests/tc/flower_pfcp.t: boundary: seid 0xffffffffffffffff: expected [rc 0: 01:ffffffffffffffff/ff:ffffffffffffffff: 18446744073709551615 18446744073709551615] got [rc 0: 01:ffffffffffffffff/ff:ffffffffffffffff: 4294967295 4294967295]
+tests/tc/flower_pfcp.t: corner: seid 0: expected [rc 0: 01:0/ff:ffffffffffffffff: 0 18446744073709551615] got [rc 0: 01:0/ff:ffffffffffffffff: 0 4294967295]
+tests/tc/flower_pfcp.t: corner: seid 0x100000001, low half equal to seid 1: expected [rc 0: 01:100000001/ff:ffffffffffffffff: 4294967297 18446744073709551615] got [rc 0: 01:100000001/ff:ffffffffffffffff: 1 4294967295]
+tests/tc/flower_pfcp.t: corner: mask with only the high half set: expected [rc 0: 01:100000000/ff:ffffffff00000000: 4294967296 18446744069414584320] got [rc 0: 01:100000000/ff:ffffffff00000000: 0 0]
+##### tc/filter_get_block.t tc=w10/w10-p1 sh=dash: PASS (0 failed)
+[Testing tc filter get and tc chain get on a shared block]
+positive: filter get on a block: rc 0: pref 1 chain 0 handle 0x1
+positive: filter get on a block, chain 5: rc 0: pref 2 chain 5 handle 0x7
+positive: chain get on a block: rc 0: chain 5
+positive: filter get on a device with a parent: rc 0: pref 3 chain 0 handle 0x9
+positive: chain get on a device with a parent: rc 0: chain 0
+negative: filter get on a block, handle not there: rc 2: none
+negative: filter get on a block, pref not there: rc 2: none
+negative: filter get on a block that is not there: rc 2: none
+negative: chain get on a block, chain not there: rc 2: none
+negative: filter get on a device with no parent: rc 255: none
+negative: chain get on a device with no parent: rc 255: none
+negative: filter get with neither a device nor a block: rc 255: none
+boundary: filter get on block 4294967295: rc 0: pref 4 chain 0 handle 0x4
+boundary: filter get on block 0: rc 255: none
+boundary: filter get on block 4294967296: rc 255: none
+corner: filter get on a block, with a parent as well: rc 0: pref 1 chain 0 handle 0x1
+corner: filter get on a block and a device: rc 255: none
+corner: filter get on a block, no handle: rc 255: none
+##### tc/flower_pfcp.t tc=w10/w10-p1 sh=dash: FAILED (8 failed)
+[Testing the pfcp_opts of a flower filter, text and JSON]
+positive: seid below 2^32 with a mask below 2^32: rc 0: 01:1234/ff:ffff: 4660 65535
+negative: seid is not hexadecimal: rc 1: none: none
+boundary: seid 0x10000000000000000: rc 1: none: none
+tests/tc/flower_pfcp.t: positive: seid 1, no mask: expected [rc 0: 01:1/ff:ffffffffffffffff: 1 18446744073709551615] got [rc 0: 01:1/ff:ffffffffffffffff: 1 4294967295]
+tests/tc/flower_pfcp.t: positive: seid 0x123456789 with a mask: expected [rc 0: 01:123456789/ff:ffffffffff: 4886718345 1099511627775] got [rc 0: 01:123456789/ff:ffffffffff: 591751049 4294967295]
+tests/tc/flower_pfcp.t: boundary: seid 0xffffffff: expected [rc 0: 01:ffffffff/ff:ffffffffffffffff: 4294967295 18446744073709551615] got [rc 0: 01:ffffffff/ff:ffffffffffffffff: 4294967295 4294967295]
+tests/tc/flower_pfcp.t: boundary: seid 0x100000000: expected [rc 0: 01:100000000/ff:ffffffffffffffff: 4294967296 18446744073709551615] got [rc 0: 01:100000000/ff:ffffffffffffffff: 0 4294967295]
+tests/tc/flower_pfcp.t: boundary: seid 0xffffffffffffffff: expected [rc 0: 01:ffffffffffffffff/ff:ffffffffffffffff: 18446744073709551615 18446744073709551615] got [rc 0: 01:ffffffffffffffff/ff:ffffffffffffffff: 4294967295 4294967295]
+tests/tc/flower_pfcp.t: corner: seid 0: expected [rc 0: 01:0/ff:ffffffffffffffff: 0 18446744073709551615] got [rc 0: 01:0/ff:ffffffffffffffff: 0 4294967295]
+tests/tc/flower_pfcp.t: corner: seid 0x100000001, low half equal to seid 1: expected [rc 0: 01:100000001/ff:ffffffffffffffff: 4294967297 18446744073709551615] got [rc 0: 01:100000001/ff:ffffffffffffffff: 1 4294967295]
+tests/tc/flower_pfcp.t: corner: mask with only the high half set: expected [rc 0: 01:100000000/ff:ffffffff00000000: 4294967296 18446744069414584320] got [rc 0: 01:100000000/ff:ffffffff00000000: 0 0]
+##### tc/filter_get_block.t tc=w10/w10-p2 sh=dash: PASS (0 failed)
+[Testing tc filter get and tc chain get on a shared block]
+positive: filter get on a block: rc 0: pref 1 chain 0 handle 0x1
+positive: filter get on a block, chain 5: rc 0: pref 2 chain 5 handle 0x7
+positive: chain get on a block: rc 0: chain 5
+positive: filter get on a device with a parent: rc 0: pref 3 chain 0 handle 0x9
+positive: chain get on a device with a parent: rc 0: chain 0
+negative: filter get on a block, handle not there: rc 2: none
+negative: filter get on a block, pref not there: rc 2: none
+negative: filter get on a block that is not there: rc 2: none
+negative: chain get on a block, chain not there: rc 2: none
+negative: filter get on a device with no parent: rc 255: none
+negative: chain get on a device with no parent: rc 255: none
+negative: filter get with neither a device nor a block: rc 255: none
+boundary: filter get on block 4294967295: rc 0: pref 4 chain 0 handle 0x4
+boundary: filter get on block 0: rc 255: none
+boundary: filter get on block 4294967296: rc 255: none
+corner: filter get on a block, with a parent as well: rc 0: pref 1 chain 0 handle 0x1
+corner: filter get on a block and a device: rc 255: none
+corner: filter get on a block, no handle: rc 255: none
+##### tc/flower_pfcp.t tc=w10/w10-p2 sh=dash: PASS (0 failed)
+[Testing the pfcp_opts of a flower filter, text and JSON]
+positive: seid 1, no mask: rc 0: 01:1/ff:ffffffffffffffff: 1 18446744073709551615
+positive: seid 0x123456789 with a mask: rc 0: 01:123456789/ff:ffffffffff: 4886718345 1099511627775
+positive: seid below 2^32 with a mask below 2^32: rc 0: 01:1234/ff:ffff: 4660 65535
+negative: seid is not hexadecimal: rc 1: none: none
+boundary: seid 0xffffffff: rc 0: 01:ffffffff/ff:ffffffffffffffff: 4294967295 18446744073709551615
+boundary: seid 0x100000000: rc 0: 01:100000000/ff:ffffffffffffffff: 4294967296 18446744073709551615
+boundary: seid 0xffffffffffffffff: rc 0: 01:ffffffffffffffff/ff:ffffffffffffffff: 18446744073709551615 18446744073709551615
+boundary: seid 0x10000000000000000: rc 1: none: none
+corner: seid 0: rc 0: 01:0/ff:ffffffffffffffff: 0 18446744073709551615
+corner: seid 0x100000001, low half equal to seid 1: rc 0: 01:100000001/ff:ffffffffffffffff: 4294967297 18446744073709551615
+corner: mask with only the high half set: rc 0: 01:100000000/ff:ffffffff00000000: 4294967296 18446744069414584320
+##### tc/filter_get_block.t tc=w10/w10-p3 sh=dash: PASS (0 failed)
+[Testing tc filter get and tc chain get on a shared block]
+positive: filter get on a block: rc 0: pref 1 chain 0 handle 0x1
+positive: filter get on a block, chain 5: rc 0: pref 2 chain 5 handle 0x7
+positive: chain get on a block: rc 0: chain 5
+positive: filter get on a device with a parent: rc 0: pref 3 chain 0 handle 0x9
+positive: chain get on a device with a parent: rc 0: chain 0
+negative: filter get on a block, handle not there: rc 2: none
+negative: filter get on a block, pref not there: rc 2: none
+negative: filter get on a block that is not there: rc 2: none
+negative: chain get on a block, chain not there: rc 2: none
+negative: filter get on a device with no parent: rc 255: none
+negative: chain get on a device with no parent: rc 255: none
+negative: filter get with neither a device nor a block: rc 255: none
+boundary: filter get on block 4294967295: rc 0: pref 4 chain 0 handle 0x4
+boundary: filter get on block 0: rc 255: none
+boundary: filter get on block 4294967296: rc 255: none
+corner: filter get on a block, with a parent as well: rc 0: pref 1 chain 0 handle 0x1
+corner: filter get on a block and a device: rc 255: none
+corner: filter get on a block, no handle: rc 255: none
+##### tc/flower_pfcp.t tc=w10/w10-p3 sh=dash: PASS (0 failed)
+[Testing the pfcp_opts of a flower filter, text and JSON]
+positive: seid 1, no mask: rc 0: 01:1/ff:ffffffffffffffff: 1 18446744073709551615
+positive: seid 0x123456789 with a mask: rc 0: 01:123456789/ff:ffffffffff: 4886718345 1099511627775
+positive: seid below 2^32 with a mask below 2^32: rc 0: 01:1234/ff:ffff: 4660 65535
+negative: seid is not hexadecimal: rc 1: none: none
+boundary: seid 0xffffffff: rc 0: 01:ffffffff/ff:ffffffffffffffff: 4294967295 18446744073709551615
+boundary: seid 0x100000000: rc 0: 01:100000000/ff:ffffffffffffffff: 4294967296 18446744073709551615
+boundary: seid 0xffffffffffffffff: rc 0: 01:ffffffffffffffff/ff:ffffffffffffffff: 18446744073709551615 18446744073709551615
+boundary: seid 0x10000000000000000: rc 1: none: none
+corner: seid 0: rc 0: 01:0/ff:ffffffffffffffff: 0 18446744073709551615
+corner: seid 0x100000001, low half equal to seid 1: rc 0: 01:100000001/ff:ffffffffffffffff: 4294967297 18446744073709551615
+corner: mask with only the high half set: rc 0: 01:100000000/ff:ffffffff00000000: 4294967296 18446744069414584320
+##### tc/filter_get_block.t tc=w10/w10-p3 sh=busybox sh: PASS (0 failed)
+[Testing tc filter get and tc chain get on a shared block]
+positive: filter get on a block: rc 0: pref 1 chain 0 handle 0x1
+positive: filter get on a block, chain 5: rc 0: pref 2 chain 5 handle 0x7
+positive: chain get on a block: rc 0: chain 5
+positive: filter get on a device with a parent: rc 0: pref 3 chain 0 handle 0x9
+positive: chain get on a device with a parent: rc 0: chain 0
+negative: filter get on a block, handle not there: rc 2: none
+negative: filter get on a block, pref not there: rc 2: none
+negative: filter get on a block that is not there: rc 2: none
+negative: chain get on a block, chain not there: rc 2: none
+negative: filter get on a device with no parent: rc 255: none
+negative: chain get on a device with no parent: rc 255: none
+negative: filter get with neither a device nor a block: rc 255: none
+boundary: filter get on block 4294967295: rc 0: pref 4 chain 0 handle 0x4
+boundary: filter get on block 0: rc 255: none
+boundary: filter get on block 4294967296: rc 255: none
+corner: filter get on a block, with a parent as well: rc 0: pref 1 chain 0 handle 0x1
+corner: filter get on a block and a device: rc 255: none
+corner: filter get on a block, no handle: rc 255: none
+##### tc/flower_pfcp.t tc=w10/w10-p3 sh=busybox sh: PASS (0 failed)
+[Testing the pfcp_opts of a flower filter, text and JSON]
+positive: seid 1, no mask: rc 0: 01:1/ff:ffffffffffffffff: 1 18446744073709551615
+positive: seid 0x123456789 with a mask: rc 0: 01:123456789/ff:ffffffffff: 4886718345 1099511627775
+positive: seid below 2^32 with a mask below 2^32: rc 0: 01:1234/ff:ffff: 4660 65535
+negative: seid is not hexadecimal: rc 1: none: none
+boundary: seid 0xffffffff: rc 0: 01:ffffffff/ff:ffffffffffffffff: 4294967295 18446744073709551615
+boundary: seid 0x100000000: rc 0: 01:100000000/ff:ffffffffffffffff: 4294967296 18446744073709551615
+boundary: seid 0xffffffffffffffff: rc 0: 01:ffffffffffffffff/ff:ffffffffffffffff: 18446744073709551615 18446744073709551615
+boundary: seid 0x10000000000000000: rc 1: none: none
+corner: seid 0: rc 0: 01:0/ff:ffffffffffffffff: 0 18446744073709551615
+corner: seid 0x100000001, low half equal to seid 1: rc 0: 01:100000001/ff:ffffffffffffffff: 4294967297 18446744073709551615
+corner: mask with only the high half set: rc 0: 01:100000000/ff:ffffffff00000000: 4294967296 18446744069414584320
+##### tc/filter_get_block.t tc=w10/w10-p3 sh=bash --posix: PASS (0 failed)
+[Testing tc filter get and tc chain get on a shared block]
+positive: filter get on a block: rc 0: pref 1 chain 0 handle 0x1
+positive: filter get on a block, chain 5: rc 0: pref 2 chain 5 handle 0x7
+positive: chain get on a block: rc 0: chain 5
+positive: filter get on a device with a parent: rc 0: pref 3 chain 0 handle 0x9
+positive: chain get on a device with a parent: rc 0: chain 0
+negative: filter get on a block, handle not there: rc 2: none
+negative: filter get on a block, pref not there: rc 2: none
+negative: filter get on a block that is not there: rc 2: none
+negative: chain get on a block, chain not there: rc 2: none
+negative: filter get on a device with no parent: rc 255: none
+negative: chain get on a device with no parent: rc 255: none
+negative: filter get with neither a device nor a block: rc 255: none
+boundary: filter get on block 4294967295: rc 0: pref 4 chain 0 handle 0x4
+boundary: filter get on block 0: rc 255: none
+boundary: filter get on block 4294967296: rc 255: none
+corner: filter get on a block, with a parent as well: rc 0: pref 1 chain 0 handle 0x1
+corner: filter get on a block and a device: rc 255: none
+corner: filter get on a block, no handle: rc 255: none
+##### tc/flower_pfcp.t tc=w10/w10-p3 sh=bash --posix: PASS (0 failed)
+[Testing the pfcp_opts of a flower filter, text and JSON]
+positive: seid 1, no mask: rc 0: 01:1/ff:ffffffffffffffff: 1 18446744073709551615
+positive: seid 0x123456789 with a mask: rc 0: 01:123456789/ff:ffffffffff: 4886718345 1099511627775
+positive: seid below 2^32 with a mask below 2^32: rc 0: 01:1234/ff:ffff: 4660 65535
+negative: seid is not hexadecimal: rc 1: none: none
+boundary: seid 0xffffffff: rc 0: 01:ffffffff/ff:ffffffffffffffff: 4294967295 18446744073709551615
+boundary: seid 0x100000000: rc 0: 01:100000000/ff:ffffffffffffffff: 4294967296 18446744073709551615
+boundary: seid 0xffffffffffffffff: rc 0: 01:ffffffffffffffff/ff:ffffffffffffffff: 18446744073709551615 18446744073709551615
+boundary: seid 0x10000000000000000: rc 1: none: none
+corner: seid 0: rc 0: 01:0/ff:ffffffffffffffff: 0 18446744073709551615
+corner: seid 0x100000001, low half equal to seid 1: rc 0: 01:100000001/ff:ffffffffffffffff: 4294967297 18446744073709551615
+corner: mask with only the high half set: rc 0: 01:100000000/ff:ffffffff00000000: 4294967296 18446744069414584320
+##### dmesg
+[    1.341971] l2tp_debugfs: L2TP debugfs support
+dmesg lines: 440
+=== end

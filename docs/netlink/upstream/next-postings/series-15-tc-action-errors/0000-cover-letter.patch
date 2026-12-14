@@ -1,0 +1,39 @@
+From e3a9a029c9e33fc7932b425a19413be50be75509 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:26:41 -0800
+Subject: [PATCH iproute2-next 0/3] tc: actions: two error message corrections
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Two error paths in "tc actions", each seen with a plain command:
+
+1. A get or delete that the kernel refuses prints its error and then
+   a second, wrong one: Command "action" is unknown.
+2. A police action with both rate and avrate is refused with no
+   reason given.
+
+Neither changes an exit status, and no command that works today is
+changed.
+
+Patch 3 adds a testsuite test. It is separate so that it can be left
+out: patches 1 and 2 do not depend on it.
+
+Tested on x86-64, kernel 7.3, in a network namespace. Of the 19 rows
+in the test, 11 fail before and none after.
+
+Dave Seddon (3):
+  tc: actions: stop after a failed get or delete
+  tc: police: say why rate with avrate is refused
+  testsuite: add a test for tc action error messages
+
+ tc/m_action.c                      |   4 +-
+ tc/m_police.c                      |   4 +-
+ testsuite/tests/tc/action_errors.t | 107 +++++++++++++++++++++++++++++
+ 3 files changed, 112 insertions(+), 3 deletions(-)
+ create mode 100755 testsuite/tests/tc/action_errors.t
+
+-- 
+2.56.0
+

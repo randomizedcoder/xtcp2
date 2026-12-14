@@ -1,0 +1,36 @@
+From 4b6834e30007f6f8127614ff9bf01aeee98661fe Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 09:11:11 -0800
+Subject: [PATCH iproute2-next 0/3] testsuite: tests for the tc small fixes
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Tests for the series "tc: small fixes", for its patches 2, 3, 4, 5 and
+8. They are separate so that the fixes can be read without them.
+
+Each file is a table of rows with a description and the expected exit
+status and result.
+
+Without that series 32 of 64 rows fail; with it none. Run with dash in
+a network namespace.
+
+Dave Seddon (3):
+  testsuite: add tc filter get on a block and flower pfcp_opts tests
+  testsuite: add a test for tc action error messages
+  testsuite: add a tc filter show pref test
+
+ testsuite/tests/tc/action_errors.t    | 107 ++++++++++++++++++++++++++
+ testsuite/tests/tc/filter_get_block.t | 102 ++++++++++++++++++++++++
+ testsuite/tests/tc/filter_show_pref.t |  73 ++++++++++++++++++
+ testsuite/tests/tc/flower_pfcp.t      |  87 +++++++++++++++++++++
+ 4 files changed, 369 insertions(+)
+ create mode 100755 testsuite/tests/tc/action_errors.t
+ create mode 100755 testsuite/tests/tc/filter_get_block.t
+ create mode 100755 testsuite/tests/tc/filter_show_pref.t
+ create mode 100755 testsuite/tests/tc/flower_pfcp.t
+
+-- 
+2.56.0
+

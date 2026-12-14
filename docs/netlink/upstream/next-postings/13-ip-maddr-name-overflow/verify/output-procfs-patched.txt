@@ -1,0 +1,17 @@
+1:	lo
+	inet6 ff02::1
+	inet6 ff01::1
+2:	ip6tnl0
+	inet6 ff02::1
+	inet6 ff01::1
+4:	ip6_vti0
+	inet6 ff02::1
+	inet6 ff01::1
+5:	c23456789012345
+	link  33:33:00:00:00:01
+	link  01:00:5e:00:00:01
+	inet  224.0.0.1
+	inet6 ff02::1
+	inet6 ff01::1
+[{"ifindex":1,"ifname":"lo","maddr":[{"family":"inet6","address":"ff02::1"},{"family":"inet6","address":"ff01::1"}]},{"ifindex":2,"ifname":"ip6tnl0","maddr":[{"family":"inet6","address":"ff02::1"},{"family":"inet6","address":"ff01::1"}]},{"ifindex":4,"ifname":"ip6_vti0","maddr":[{"family":"inet6","address":"ff02::1"},{"family":"inet6","address":"ff01::1"}]},{"ifindex":5,"ifname":"c23456789012345","maddr":[{"link":"33:33:00:00:00:01"},{"link":"01:00:5e:00:00:01"},{"family":"inet","address":"224.0.0.1"},{"family":"inet6","address":"ff02::1"},{"family":"inet6","address":"ff01::1"}]}]
+rc 0

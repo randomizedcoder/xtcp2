@@ -1,0 +1,218 @@
+0000-cover-letter.patch
+0001-tc-ematch-accept-a-match-that-ends-the-command-line.patch
+0002-tc-filter-do-not-ask-for-a-parent-in-get-on-a-block.patch
+0003-tc-flower-print-the-whole-pfcp-seid-in-JSON.patch
+0004-tc-actions-stop-after-a-failed-get-or-delete.patch
+0005-tc-police-say-why-rate-with-avrate-is-refused.patch
+0006-tc-tbf-compute-the-burst-time-from-the-64-bit-rate.patch
+0007-tc-red-send-max_P-0xffffffff-for-a-probability-of-1.patch
+0008-tc-filter-refuse-a-pref-above-65535-in-show.patch
+0009-tc-refuse-a-handle-that-is-not-a-number-for-basic-cg.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 0/9] tc: small fixes
+Date: Sun, 13 Dec 2026 12:30:27 -0800
+Message-ID: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 1/9] tc: ematch: accept a match that ends the command line
+Date: Sun, 13 Dec 2026 12:30:28 -0800
+Message-ID: <20261213203036.1737515-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 2/9] tc: filter: do not ask for a parent in get on a block
+Date: Sun, 13 Dec 2026 12:30:29 -0800
+Message-ID: <20261213203036.1737515-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 3/9] tc: flower: print the whole pfcp seid in JSON
+Date: Sun, 13 Dec 2026 12:30:30 -0800
+Message-ID: <20261213203036.1737515-4-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 4/9] tc: actions: stop after a failed get or delete
+Date: Sun, 13 Dec 2026 12:30:31 -0800
+Message-ID: <20261213203036.1737515-5-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 5/9] tc: police: say why rate with avrate is refused
+Date: Sun, 13 Dec 2026 12:30:32 -0800
+Message-ID: <20261213203036.1737515-6-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 6/9] tc: tbf: compute the burst time from the 64-bit rate
+Date: Sun, 13 Dec 2026 12:30:33 -0800
+Message-ID: <20261213203036.1737515-7-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 7/9] tc: red: send max_P 0xffffffff for a probability of 1
+Date: Sun, 13 Dec 2026 12:30:34 -0800
+Message-ID: <20261213203036.1737515-8-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 8/9] tc: filter: refuse a pref above 65535 in show
+Date: Sun, 13 Dec 2026 12:30:35 -0800
+Message-ID: <20261213203036.1737515-9-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 9/9] tc: refuse a handle that is not a number for basic, cgroup and matchall
+Date: Sun, 13 Dec 2026 12:30:36 -0800
+Message-ID: <20261213203036.1737515-10-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737515-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

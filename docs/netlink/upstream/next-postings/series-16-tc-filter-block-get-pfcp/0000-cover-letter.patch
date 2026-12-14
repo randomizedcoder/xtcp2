@@ -1,0 +1,42 @@
+From 0c2614c4810ba5b5d01162b5a32c88ac54f29f3e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:28:17 -0800
+Subject: [PATCH iproute2-next 0/3] tc: get on a block, and the pfcp seid in JSON
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Two small corrections in tc, each of one line.
+
+Patch 1: "tc filter get block N ..." and "tc chain get block N ..." are
+refused with "Must specify filter parent", although a block has no
+parent. With the patch they work as the usage text says.
+
+Patch 2: the JSON output of a flower filter with pfcp_opts shows only
+the low 32 bits of the 64-bit session id, and of its mask. The text
+output is right.
+
+Patch 3 is a testsuite test for both. It is separate so that it can be
+left out: patches 1 and 2 do not depend on it or on each other.
+
+Tested on x86-64. Of the 18 rows of the block test 8 fail before and
+none after patch 1; of the 11 rows of the pfcp test 8 fail before and
+none after patch 2.
+
+Dave Seddon (3):
+  tc: filter: do not ask for a parent in get on a block
+  tc: flower: print the whole pfcp seid in JSON
+  testsuite: add tc filter get on a block and flower pfcp_opts tests
+
+ tc/f_flower.c                         |   2 +-
+ tc/tc_filter.c                        |   2 +-
+ testsuite/tests/tc/filter_get_block.t | 102 ++++++++++++++++++++++++++
+ testsuite/tests/tc/flower_pfcp.t      |  87 ++++++++++++++++++++++
+ 4 files changed, 191 insertions(+), 2 deletions(-)
+ create mode 100755 testsuite/tests/tc/filter_get_block.t
+ create mode 100755 testsuite/tests/tc/flower_pfcp.t
+
+-- 
+2.56.0
+

@@ -1,0 +1,39 @@
+From 26907bae5e8058f136f31beee774a85e31046203 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:27:18 -0800
+Subject: [PATCH iproute2-next 0/2] ip: netkit: more than one device in a batch file
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Daniel Borkmann <daniel@iogearbox.net>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bpf@vger.kernel.org
+
+G'day,
+
+"ip -batch" stops at the second "link add ... type netkit" line that
+gives a mode or a peer:
+
+  Error: duplicate "mode": "l2" is the second value.
+
+A policy or scrub option on a line after one with a peer is set on the
+peer device. Patch 1 is the change, +2/-2.
+
+Patch 2 is an optional test for the testsuite: 18 batch files, 10 give
+the wrong result without patch 1 and none with it. Please drop it if
+it is not wanted.
+
+Based on iproute2-next 4ee530ba.
+
+Dave Seddon (2):
+  ip: netkit: do not keep options from the previous batch line
+  testsuite: add an ip -batch test for netkit
+
+ ip/iplink_netkit.c                            |   4 +-
+ .../tests/ip/link/add_type_netkit_batch.t     | 109 ++++++++++++++++++
+ 2 files changed, 111 insertions(+), 2 deletions(-)
+ create mode 100755 testsuite/tests/ip/link/add_type_netkit_batch.t
+
+-- 
+2.56.0
+

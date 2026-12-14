@@ -1,0 +1,30 @@
+c[?7l[2J=== uname: 7.4.0-rc5-g08d0d57c8b4e
+##### kt=w9
+##### maddr-names ip=n-stock sh=dash: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### maddr-names ip=n-stock sh=busybox sh: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### maddr-names ip=n-stock sh=bash --posix: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### maddr-names ip=w9/w9-p sh=dash: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### maddr-names ip=w9/w9-p sh=busybox sh: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### maddr-names ip=w9/w9-p sh=bash --posix: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### maddr-names ip=w9/w9-asan sh=dash: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### maddr-names ip=w9/w9-asan sh=busybox sh: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### maddr-names ip=w9/w9-asan sh=bash --posix: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### maddr-names ip=w9/w9-fort sh=dash: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### maddr-names ip=w9/w9-fort sh=busybox sh: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### maddr-names ip=w9/w9-fort sh=bash --posix: PASS (0 failed, 15 ok)
+rows 15, failed 0
+##### dmesg
+[    1.414788] l2tp_debugfs: L2TP debugfs support
+dmesg lines: 441
+=== end

@@ -1,0 +1,28 @@
+From 3e9263a7fb6da0ed549f550e40ba2201f425cbaa Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:25:37 -0800
+Subject: [PATCH iproute2-next 0/2] ip: link: return the afstats error
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+"ip link afstats dev nosuch" prints an error and exits 0, so a script
+cannot tell that it failed.
+
+Patch 1 is the change. Patch 2 is a test for it and is optional; patch 1
+does not depend on it.
+
+Dave Seddon (2):
+  ip: link: return the afstats error
+  testsuite: add an ip link afstats exit status test
+
+ ip/iplink.c                       |  6 +--
+ testsuite/tests/ip/link/afstats.t | 72 +++++++++++++++++++++++++++++++
+ 2 files changed, 74 insertions(+), 4 deletions(-)
+ create mode 100755 testsuite/tests/ip/link/afstats.t
+
+
+base-commit: 4ee530bac4ab98fdd6edc0bad151aa28074a1265
+-- 
+2.56.0
+

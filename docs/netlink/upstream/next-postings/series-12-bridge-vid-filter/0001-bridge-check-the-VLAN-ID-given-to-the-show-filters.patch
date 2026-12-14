@@ -1,0 +1,110 @@
+From 434fec09b9d149a69bb65dcfa8dba5164ac032fd Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:24:27 -0800
+Subject: [PATCH iproute2-next 1/3] bridge: check the VLAN ID given to the show
+ filters
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+A VLAN ID that is not a number is read as 0, which means no filter, so
+the command shows every VLAN and exits 0:
+
+  # ip link add br0 type bridge vlan_filtering 1
+  # ip link add d0 type dummy
+  # ip link set d0 master br0
+  # bridge vlan add dev d0 vid 5
+  # bridge vlan show dev d0 vid abc
+  port              vlan-id
+  d0                1 PVID Egress Untagged
+                    5
+
+The same holds for "vlan tunnelshow", "vlan global show", "mdb show"
+and "fdb show vlan". They all read the value with atoi().
+
+Read it with get_unsigned() and refuse a value that is not a number or
+is 4096 or more, as "bridge vlan add" does:
+
+  # bridge vlan show dev d0 vid abc
+  Error: argument "abc" is wrong: invalid VLAN ID
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Tested with testsuite/tests/bridge/vlan/show_vid.t (patch 3/3), 28 rows:
+14 fail before this patch, none after.
+
+The value is read in base 10, as atoi() did, so "vid 010" is still 10.
+"vid 0" still means no filter. "vid 4095" is still accepted and matches
+nothing.
+
+An earlier patch on the list covered more ground and was not applied:
+"[PATCH] bridge: tighten VLAN parsing", 2026-08-01, William Gonzalez.
+This one is limited to the show filters.
+
+ bridge/fdb.c  | 4 +++-
+ bridge/mdb.c  | 4 +++-
+ bridge/vlan.c | 8 ++++++--
+ 3 files changed, 12 insertions(+), 4 deletions(-)
+
+diff --git a/bridge/fdb.c b/bridge/fdb.c
+index 05f093b5..8ce7a1e7 100644
+--- a/bridge/fdb.c
++++ b/bridge/fdb.c
+@@ -367,7 +367,9 @@ static int fdb_show(int argc, char **argv)
+ 			NEXT_ARG();
+ 			if (filter_vlan)
+ 				duparg("vlan", *argv);
+-			filter_vlan = atoi(*argv);
++			if (get_unsigned(&filter_vlan, *argv, 10) ||
++			    filter_vlan >= 4096)
++				invarg("invalid VLAN ID", *argv);
+ 		} else if (strcmp(*argv, "state") == 0) {
+ 			unsigned int state;
+ 
+diff --git a/bridge/mdb.c b/bridge/mdb.c
+index ccaf41da..563b6599 100644
+--- a/bridge/mdb.c
++++ b/bridge/mdb.c
+@@ -455,7 +455,9 @@ static int mdb_show(int argc, char **argv)
+ 			NEXT_ARG();
+ 			if (filter_vlan)
+ 				duparg("vid", *argv);
+-			filter_vlan = atoi(*argv);
++			if (get_unsigned(&filter_vlan, *argv, 10) ||
++			    filter_vlan >= 4096)
++				invarg("invalid VLAN ID", *argv);
+ 		}
+ 		argc--; argv++;
+ 	}
+diff --git a/bridge/vlan.c b/bridge/vlan.c
+index ff03ac86..0f4c41a5 100644
+--- a/bridge/vlan.c
++++ b/bridge/vlan.c
+@@ -1123,7 +1123,9 @@ static int vlan_show(int argc, char **argv, int subject)
+ 			NEXT_ARG();
+ 			if (filter_vlan)
+ 				duparg("vid", *argv);
+-			filter_vlan = atoi(*argv);
++			if (get_unsigned(&filter_vlan, *argv, 10) ||
++			    filter_vlan >= 4096)
++				invarg("invalid VLAN ID", *argv);
+ 		}
+ 		argc--; argv++;
+ 	}
+@@ -1240,7 +1242,9 @@ static int vlan_global_show(int argc, char **argv)
+ 			NEXT_ARG();
+ 			if (filter_vlan)
+ 				duparg("vid", *argv);
+-			filter_vlan = atoi(*argv);
++			if (get_unsigned(&filter_vlan, *argv, 10) ||
++			    filter_vlan >= 4096)
++				invarg("invalid VLAN ID", *argv);
+ 		}
+ 		argc--; argv++;
+ 	}
+-- 
+2.56.0
+

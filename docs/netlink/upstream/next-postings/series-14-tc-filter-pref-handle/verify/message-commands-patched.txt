@@ -1,0 +1,32 @@
++ ip link add d0 type dummy
++ tc qdisc add dev d0 clsact
++ tc filter add dev d0 ingress pref 4464 matchall action drop
++ tc filter show dev d0 ingress pref 70000
+Error: argument "70000" is wrong: invalid preference
++ echo 'rc 255'
+rc 255
++ tc filter show dev d0 ingress pref 65536
+Error: argument "65536" is wrong: invalid preference
++ echo 'rc 255'
+rc 255
++ tc filter add dev d0 ingress pref 5 handle 1junk matchall action drop
+Illegal handle "1junk", must be numeric.
++ echo 'rc 1'
+rc 1
++ tc filter show dev d0 ingress pref 5
++ tc filter add dev d0 ingress pref 6 handle foo matchall action drop
+Illegal handle "foo", must be numeric.
++ echo 'rc 1'
+rc 1
++ tc filter add dev d0 ingress pref 7 handle 4294967297 matchall action drop
+Illegal handle "4294967297", must be numeric.
++ echo 'rc 1'
+rc 1
++ tc filter show dev d0 ingress
+filter protocol all pref 4464 matchall chain 0 
+filter protocol all pref 4464 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

@@ -1,0 +1,141 @@
+From 26907bae5e8058f136f31beee774a85e31046203 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:27:04 -0800
+Subject: [PATCH iproute2-next 2/2] testsuite: add an ip -batch test for netkit
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Daniel Borkmann <daniel@iogearbox.net>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bpf@vger.kernel.org
+
+Run ip -batch on files with one or more "link add ... type netkit"
+lines and check the exit status and the mode, policy and scrub value
+of each pair of devices afterwards.
+
+The test is skipped if a netkit device cannot be added.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ .../tests/ip/link/add_type_netkit_batch.t     | 109 ++++++++++++++++++
+ 1 file changed, 109 insertions(+)
+ create mode 100755 testsuite/tests/ip/link/add_type_netkit_batch.t
+
+diff --git a/testsuite/tests/ip/link/add_type_netkit_batch.t b/testsuite/tests/ip/link/add_type_netkit_batch.t
+new file mode 100755
+index 00000000..6e80cc0d
+--- /dev/null
++++ b/testsuite/tests/ip/link/add_type_netkit_batch.t
+@@ -0,0 +1,109 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing ip -batch with more than one netkit device]"
++
++$IP link add nk9 type netkit peer name nk9p > /dev/null 2>&1 || ts_skip
++$IP link del nk9
++
++BATCH=$(mktemp)
++trap 'rm -f "$BATCH"' EXIT
++
++# One word per netkit pair, from the primary device:
++# NAME@PEER,MODE,POLICY/PEER-POLICY,SCRUB/PEER-SCRUB
++pairs()
++{
++	$IP -d -o link show type netkit | sed -n \
++		's/^[0-9]*: \([^:]*\):.* netkit mode \([^ ]*\) type primary policy \([^ ]*\) peer policy \([^ ]*\) scrub \([^ ]*\) peer scrub \([^ ]*\) .*/\1,\2,\3\/\4,\5\/\6/p' |
++		tr '\n' ' ' | sed 's/ $//' | grep . || echo none
++}
++
++# Each row runs "ip OPTIONS -batch" on a file with one "link add NAME type
++# netkit" line for each of the LINES, which are separated by "|".
++# EXPECTED is the exit status and the pairs that exist afterwards.
++row()
++{
++	desc=$1
++	expected=$2
++	opts=$3
++	lines=$4
++
++	echo "$lines" | tr '|' '\n' |
++		sed 's/^ *\([^ ]*\)/link add \1 type netkit/' > "$BATCH"
++	$IP ${opts:+"$opts"} -batch "$BATCH" > /dev/null 2>&1
++	got="rc $?: $(pairs)"
++	$IP -o link show type netkit |
++		sed -n 's/^[0-9]*: \([^@]*\)@.*/\1/p' |
++		while read -r d; do
++			$IP link del "$d" 2> /dev/null
++		done
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++D=default/default
++F=forward/forward
++
++#   DESCRIPTION
++#       EXPECTED
++#       OPTIONS LINES
++row "positive: one line, mode and peer" \
++	"rc 0: na@pa,l2,$F,$D" \
++	"" "na mode l2 peer name pa"
++row "positive: one line, policy and scrub for both ends" \
++	"rc 0: na@pa,l3,blackhole/forward,none/default" \
++	"" "na blackhole scrub none peer forward scrub default name pa"
++row "positive: two lines, no options" \
++	"rc 0: na@nk0,l3,$F,$D nb@nk1,l3,$F,$D" \
++	"" "na | nb"
++row "positive: two lines, mode and peer on both" \
++	"rc 0: na@pa,l2,$F,$D nb@pb,l2,$F,$D" \
++	"" "na mode l2 peer name pa | nb mode l2 peer name pb"
++row "positive: two lines, peer on both" \
++	"rc 0: na@pa,l3,$F,$D nb@pb,l3,$F,$D" \
++	"" "na peer name pa | nb peer name pb"
++row "positive: two lines, mode on both, no peer" \
++	"rc 0: na@nk0,l2,$F,$D nb@nk1,l3,$F,$D" \
++	"" "na mode l2 | nb mode l3"
++row "positive: policy on the line after a peer" \
++	"rc 0: na@pa,l3,$F,$D nb@nk0,l3,blackhole/forward,$D" \
++	"" "na peer name pa | nb blackhole"
++row "positive: scrub on the line after a peer" \
++	"rc 0: na@pa,l3,$F,$D nb@nk0,l3,$F,none/default" \
++	"" "na peer name pa | nb scrub none"
++row "positive: policy for both ends on the line after a peer" \
++	"rc 0: na@pa,l3,$F,$D nb@pb,l3,blackhole/blackhole,$D" \
++	"" "na peer name pa | nb blackhole peer blackhole name pb"
++row "negative: mode twice on one line" \
++	"rc 255: none" \
++	"" "na mode l2 mode l3"
++row "negative: peer twice on one line" \
++	"rc 255: none" \
++	"" "na peer peer name pa"
++row "negative: mode twice on the second line" \
++	"rc 255: na@pa,l2,$F,$D" \
++	"" "na mode l2 peer name pa | nb mode l2 mode l3"
++row "negative: unknown mode on the second line" \
++	"rc 1: na@nk0,l2,$F,$D" \
++	"" "na mode l2 | nb mode l9"
++row "boundary: three lines, mode and peer on each" \
++	"rc 0: na@pa,l2,$F,$D nb@pb,l3,$F,$D nc@pc,l2,$F,$D" \
++	"" "na mode l2 peer name pa | nb mode l3 peer name pb | nc mode l2 peer name pc"
++row "boundary: -force, a line after one with an unknown mode" \
++	"rc 1: nb@pb,l2,$F,$D" \
++	"-force" "na mode l9 peer name pa | nb mode l2 peer name pb"
++row "boundary: -force, a line after one the kernel refuses" \
++	"rc 1: na@pa,l2,$F,$D nc@pc,l3,$F,$D" \
++	"-force" "na mode l2 peer name pa | na mode l2 peer name pb | nc mode l3 peer name pc"
++row "corner: no options on the line after a peer" \
++	"rc 0: na@pa,l3,$F,$D nb@nk0,l3,$F,$D" \
++	"" "na peer name pa | nb"
++row "corner: peer on the line after one with no options" \
++	"rc 0: na@nk0,l3,$F,$D nb@pb,l3,$F,$D" \
++	"" "na | nb peer name pb"
+-- 
+2.56.0
+

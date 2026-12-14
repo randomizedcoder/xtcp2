@@ -1,0 +1,28 @@
+From e05fc1dd601fa33c96c1667029bdebb9ce66bcec Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 09:11:11 -0800
+Subject: [PATCH iproute2-next 0/1] testsuite: tests for ip -j show of one entry
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Tests for the series "ip: print JSON for show of one vrf, tcp_metrics
+or netconf entry".
+
+Without that series 16 of 38 rows fail; with it none. Run with dash in
+a network namespace.
+
+Dave Seddon (1):
+  testsuite: add -j show tests for vrf, netconf and tcp_metrics
+
+ testsuite/tests/ip/netconf/show_json.t     | 71 +++++++++++++++++
+ testsuite/tests/ip/tcp_metrics/show_json.t | 93 ++++++++++++++++++++++
+ testsuite/tests/ip/vrf/show_json.t         | 73 +++++++++++++++++
+ 3 files changed, 237 insertions(+)
+ create mode 100755 testsuite/tests/ip/netconf/show_json.t
+ create mode 100755 testsuite/tests/ip/tcp_metrics/show_json.t
+ create mode 100755 testsuite/tests/ip/vrf/show_json.t
+
+-- 
+2.56.0
+

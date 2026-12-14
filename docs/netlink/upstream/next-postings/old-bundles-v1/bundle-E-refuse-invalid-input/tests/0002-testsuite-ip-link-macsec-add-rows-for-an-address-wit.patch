@@ -1,0 +1,35 @@
+From caf6b91c56e0fe232d91fd7e6da3b81712c3ece1 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 09:05:40 -0800
+Subject: [PATCH iproute2-next 2/4] testsuite: ip link macsec: add rows for an
+ address with no port
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Add two rows to add_type_macsec.t: an address that is not followed by
+a port is refused and no device is added.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ testsuite/tests/ip/link/add_type_macsec.t | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/testsuite/tests/ip/link/add_type_macsec.t b/testsuite/tests/ip/link/add_type_macsec.t
+index 66b55f74..5c905da3 100755
+--- a/testsuite/tests/ip/link/add_type_macsec.t
++++ b/testsuite/tests/ip/link/add_type_macsec.t
+@@ -52,6 +52,10 @@ row "positive: address and port" \
+ 	"rc 0: sci 0200000000090005 window none/none"  address $A9 port 5
+ row "positive: sci" \
+ 	"rc 0: sci 0200000000090007 window none/none"  sci 0200000000090007
++row "negative: address, no port" \
++	"rc 255: no device"                            address $A9
++row "negative: address, no port, another option" \
++	"rc 255: no device"                            address $A9 encrypt on
+ row "negative: address is not an lladdr" \
+ 	"rc 255: no device"                            address x port 5
+ row "negative: port 0" \
+-- 
+2.56.0
+

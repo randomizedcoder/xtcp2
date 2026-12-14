@@ -1,0 +1,53 @@
+===== n-stock
++ tc qdisc add dev lo ingress_block 20 clsact
++ tc filter add block 20 pref 1 handle 1 matchall action drop
++ tc filter get block 20 pref 1 handle 1 protocol all matchall
+Must specify filter parent
++ tc chain add block 20 chain 5
++ tc chain get block 20 chain 5
+Must specify filter parent
++ tc qdisc del dev lo clsact
++ tc qdisc add dev lo clsact
++ tc filter add dev lo ingress protocol ip flower enc_dst_port 8805 pfcp_opts 1:123456789/ff:ffffffffff action drop
++ tc -j filter show dev lo ingress
+[{"protocol":"ip","pref":49152,"kind":"flower","chain":0},{"protocol":"ip","pref":49152,"kind":"flower","chain":0,"options":{"handle":1,"keys":{"eth_type":"ipv4","enc_dst_port":8805,"pfcp_opt_key":[{"type":1,"seid":591751049}],"pfcp_opt_mask":[{"type":255,"seid":4294967295}]},"not_in_hw":true,"actions":[{"order":1,"kind":"gact","control_action":{"type":"drop"},"prob":{"random_type":"none","control_action":{"type":"pass"},"val":0},"index":2,"ref":1,"bind":1}]}}]
++ tc filter show dev lo ingress
+filter protocol ip pref 49152 flower chain 0 
+filter protocol ip pref 49152 flower chain 0 handle 0x1 
+  eth_type ipv4
+  enc_dst_port 8805
+  pfcp_opts 01:123456789/ff:ffffffffff
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 2 ref 1 bind 1
+
+===== w10/w10-p2
++ tc qdisc add dev lo ingress_block 20 clsact
++ tc filter add block 20 pref 1 handle 1 matchall action drop
++ tc filter get block 20 pref 1 handle 1 protocol all matchall
+filter protocol all pref 1 matchall chain 0 handle 0x1 
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+
++ tc chain add block 20 chain 5
++ tc chain get block 20 chain 5
+chain chain 5 
++ tc qdisc del dev lo clsact
++ tc qdisc add dev lo clsact
++ tc filter add dev lo ingress protocol ip flower enc_dst_port 8805 pfcp_opts 1:123456789/ff:ffffffffff action drop
++ tc -j filter show dev lo ingress
+[{"protocol":"ip","pref":49152,"kind":"flower","chain":0},{"protocol":"ip","pref":49152,"kind":"flower","chain":0,"options":{"handle":1,"keys":{"eth_type":"ipv4","enc_dst_port":8805,"pfcp_opt_key":[{"type":1,"seid":4886718345}],"pfcp_opt_mask":[{"type":255,"seid":1099511627775}]},"not_in_hw":true,"actions":[{"order":1,"kind":"gact","control_action":{"type":"drop"},"prob":{"random_type":"none","control_action":{"type":"pass"},"val":0},"index":1,"ref":1,"bind":1}]}}]
++ tc filter show dev lo ingress
+filter protocol ip pref 49152 flower chain 0 
+filter protocol ip pref 49152 flower chain 0 handle 0x1 
+  eth_type ipv4
+  enc_dst_port 8805
+  pfcp_opts 01:123456789/ff:ffffffffff
+  not_in_hw
+	action order 1: gact action drop
+	 random type none pass val 0
+	 index 1 ref 1 bind 1
+

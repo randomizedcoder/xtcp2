@@ -1,0 +1,95 @@
+From 82422e144871763e6bf447ff20f925b29961664d Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 12:30:00 -0800
+Subject: [PATCH iproute2-next 00/15] ip: small fixes
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+G'day Stephen and David,
+
+Thanks for reviewing the recent small iproute2 improvements. I've got
+quite a backlog of small fixes, so I thought that it might be better
+for all of us to do some larger batches for the smaller improvements.
+Please let me know if this works ok for you. Here's an example of a
+batch.
+
+Thanks in advance,
+Dave
+
+Fifteen small corrections to ip. Each was seen with plain commands,
+which are in the commit messages. No patch depends on another, so any
+of them can be dropped.
+
+ 1. seg6: an invalid "hmac" key id is ignored and the route is
+    installed with no HMAC.
+ 2. vti: "ip link change" moves the tunnel to another device when its
+    device has an ifindex above 255.
+ 3. "ip link afstats" exits 0 for a device that does not exist.
+ 4. ip sr: a secret of 256 characters deletes the key, and a longer
+    one is cut short.
+ 5. ip sr: a 64 byte secret is shown without its last byte.
+ 6. ip ila: after a parse error an all-zero mapping is added.
+ 7. ip fou: after a parse error the request is still sent, and the
+    kernel's error is printed after ip's own.
+ 8. ip xfrm: the GRE key filter of "policy list" and "deleteall"
+    compares the low 16 bits only.
+ 9. ip xfrm: "output-mark 0 mask M" adds the state with no output mark.
+10. ip l2tp: a session with no cookie is shown with the cookie of the
+    session before it.
+11. ip l2tp: "add tunnel session" adds the session when the tunnel
+    could not be added.
+12. macsec: a replay window of 2^31 or more is shown as negative.
+13. macsec: a replay window of 4294967295 is refused.
+14. ip l2tp: "del tunnel tunnel_id 1 session_id 2" deletes session 2
+    and keeps the tunnel.
+15. macsec: "address LLADDR" with no port is ignored, and the device
+    gets the parent's address and port 0.
+
+Patches 1, 3, 4, 6 and 11 turn an exit status of 0 into an error. In
+each the command had not done what was asked. Patch 7 changes an exit
+status of 2 to 1.
+
+Patches 14 and 15 are of another kind: each refuses a command that
+exits 0 today. They are last so that either can be dropped if the
+stricter check is not wanted. What a script that uses such a command
+sees after the change is below the line in each.
+
+I will send the testsuite tests for these as a separate series. With
+them, 62 rows fail before these patches and none after. Tested on
+x86-64; seg6, ila and fou as root in QEMU, the rest in a network
+namespace.
+
+Dave Seddon (15):
+  ip: seg6: reject an invalid hmac key id
+  ip: vti: keep the tunnel's device on change
+  ip: link: return the afstats error
+  ip: sr: refuse an hmac secret longer than 64 bytes
+  ip: sr: show all of a 64 byte hmac secret
+  ip: ila: do not send the request after a parse error
+  ip: fou: do not send the request after a parse error
+  ip: xfrm: match the whole GRE key in policy list and deleteall
+  ip: xfrm: send an output-mark of 0 when it has a mask
+  ip: l2tp: do not show the previous session's cookie
+  ip: l2tp: stop when the tunnel cannot be added
+  ip: macsec: show the replay window as unsigned
+  ip: macsec: accept a replay window of 4294967295
+  ip: l2tp: refuse a session_id with del tunnel
+  ip: macsec: refuse an address with no port
+
+ ip/ipfou.c            |  6 ++++--
+ ip/ipila.c            |  6 ++++--
+ ip/ipl2tp.c           | 20 ++++++++++++++++----
+ ip/iplink.c           | 10 ++++------
+ ip/ipmacsec.c         | 21 ++++++++++++++-------
+ ip/iproute_lwtunnel.c |  6 ++++--
+ ip/ipseg6.c           | 17 +++++++++++------
+ ip/ipxfrm.c           |  1 +
+ ip/link_vti.c         |  2 +-
+ ip/link_vti6.c        |  2 +-
+ ip/xfrm_state.c       |  2 +-
+ 11 files changed, 61 insertions(+), 32 deletions(-)
+
+-- 
+2.56.0
+

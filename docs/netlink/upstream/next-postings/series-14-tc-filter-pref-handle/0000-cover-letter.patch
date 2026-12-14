@@ -1,0 +1,44 @@
+From 49b47b40c28c2b0cc284ce7ef01cd1763c9ac4d3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:26:58 -0800
+Subject: [PATCH iproute2-next 0/3] tc: filter: pref above 65535 in show, handle not a number
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Two places where tc filter takes a value it should refuse and acts on
+another one.
+
+Patch 1: "tc filter show ... pref 70000" lists the filters of pref 4464.
+add, change, replace, del and get already refuse a pref above 65535.
+
+Patch 2: basic, cgroup and matchall take "handle 1junk" as 1 and
+"handle foo" as 0. The other classifiers refuse both. This one refuses
+commands that exit 0 today.
+
+Patch 3 adds testsuite tests. It is separate so that it can be left out:
+patches 1 and 2 do not depend on it or on each other.
+
+Tested on x86-64. Of the 53 rows in the two tests, 26 fail before and
+none after.
+
+Dave Seddon (3):
+  tc: filter: refuse a pref above 65535 in show
+  tc: refuse a handle that is not a number for basic, cgroup and
+    matchall
+  testsuite: add tc filter pref and handle tests
+
+ tc/f_basic.c                          |  5 +-
+ tc/f_cgroup.c                         |  6 +-
+ tc/f_matchall.c                       |  5 +-
+ tc/tc_filter.c                        |  2 +-
+ testsuite/tests/tc/filter_handle.t    | 84 +++++++++++++++++++++++++++
+ testsuite/tests/tc/filter_show_pref.t | 73 +++++++++++++++++++++++
+ 6 files changed, 161 insertions(+), 14 deletions(-)
+ create mode 100755 testsuite/tests/tc/filter_handle.t
+ create mode 100755 testsuite/tests/tc/filter_show_pref.t
+
+-- 
+2.56.0
+

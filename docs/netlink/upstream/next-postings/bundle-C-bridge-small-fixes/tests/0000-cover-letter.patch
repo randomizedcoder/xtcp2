@@ -1,0 +1,36 @@
+From 413bfd81ecd40e9c4fc6a34c1f796e29a347e269 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 12:30:00 -0800
+Subject: [PATCH iproute2-next 0/2] testsuite: tests for the bridge small fixes
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+Tests for the series "bridge: small fixes". They
+are separate so that the fixes can be read without them.
+
+Each file is a table of rows with a description and the expected exit
+status and output. A file is skipped when the kernel has no bridge or
+vxlan.
+
+Without that series 33 of 58 rows fail; with it none. Run with dash in
+a network namespace.
+
+Dave Seddon (2):
+  testsuite: add a bridge mst show test
+  testsuite: add bridge show filter and tunnelshow -s tests
+
+ testsuite/tests/bridge/mst/show.t             | 108 ++++++++++++++++++
+ testsuite/tests/bridge/vlan/show_vid.t        | 105 +++++++++++++++++
+ .../tests/bridge/vlan/tunnelshow_stats.t      |  75 ++++++++++++
+ 3 files changed, 288 insertions(+)
+ create mode 100755 testsuite/tests/bridge/mst/show.t
+ create mode 100755 testsuite/tests/bridge/vlan/show_vid.t
+ create mode 100755 testsuite/tests/bridge/vlan/tunnelshow_stats.t
+
+-- 
+2.56.0
+

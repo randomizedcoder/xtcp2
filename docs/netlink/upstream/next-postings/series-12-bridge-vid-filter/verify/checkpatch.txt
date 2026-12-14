@@ -1,0 +1,17 @@
+total: 0 errors, 0 warnings, 0 checks, 40 lines checked
+0001-bridge-check-the-VLAN-ID-given-to-the-show-filters.patch has no obvious style problems and is ready for submission.
+total: 0 errors, 0 warnings, 0 checks, 8 lines checked
+0002-bridge-vlan-show-the-tunnels-for-tunnelshow-with-s.patch has no obvious style problems and is ready for submission.
+ERROR: do not set execute permissions for source files
+#33: FILE: testsuite/tests/bridge/vlan/show_vid.t
+WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+#33: 
+new file mode 100755
+ERROR: do not set execute permissions for source files
+#144: FILE: testsuite/tests/bridge/vlan/tunnelshow_stats.t
+total: 2 errors, 1 warnings, 0 checks, 180 lines checked
+NOTE: For some of the reported defects, checkpatch may be able to
+      mechanically convert to the typical style using --fix or --fix-inplace.
+0003-testsuite-add-bridge-show-filter-and-tunnelshow-s-te.patch has style problems, please review.
+NOTE: If any of the errors are false positives, please report
+      them to the maintainer, see CHECKPATCH in MAINTAINERS.

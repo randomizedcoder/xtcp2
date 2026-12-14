@@ -1,0 +1,305 @@
+c[?7l[2J=== uname: 7.4.0-rc5-g08d0d57c8b4e
+##### kt=w2
+##### bridge/vlan/show_vid.t bridge=n-stock sh=dash: FAILED (14 failed)
+[Testing the VLAN ID of the bridge show filters]
+positive: vlan show, no vid: rc 0: 4
+positive: vlan show, vid 5: rc 0: 1
+positive: -d vlan show, vid 5: rc 0: 2
+positive: -s vlan show, vid 5: rc 0: 3
+positive: vlan tunnelshow, vid 10: rc 0: 1
+positive: vlan global show, vid 5: rc 0: 2
+positive: mdb show, vid 5: rc 0: 1
+positive: fdb show, vlan 5: rc 0: 1
+boundary: vlan show, vid 1: rc 0: 1
+boundary: vlan show, vid 4094: rc 0: 1
+boundary: vlan show, vid 4095: rc 0: 0
+corner: vlan show, vid 0 is no filter: rc 0: 4
+corner: vlan show, vid 010 is 10: rc 0: 1
+corner: vlan show, a vid the port does not have: rc 0: 0
+tests/bridge/vlan/show_vid.t: negative: vlan show, vid abc: expected [rc 255: 0] got [rc 0: 4]
+tests/bridge/vlan/show_vid.t: negative: vlan show, vid 5x: expected [rc 255: 0] got [rc 0: 1]
+tests/bridge/vlan/show_vid.t: negative: vlan show, vid -1: expected [rc 255: 0] got [rc 0: 0]
+tests/bridge/vlan/show_vid.t: negative: vlan show, empty vid: expected [rc 255: 0] got [rc 0: 4]
+tests/bridge/vlan/show_vid.t: negative: -d vlan show, vid abc: expected [rc 255: 0] got [rc 0: 8]
+tests/bridge/vlan/show_vid.t: negative: -s vlan show, vid abc: expected [rc 255: 0] got [rc 0: 12]
+tests/bridge/vlan/show_vid.t: negative: vlan tunnelshow, vid abc: expected [rc 255: 0] got [rc 0: 2]
+tests/bridge/vlan/show_vid.t: negative: vlan global show, vid abc: expected [rc 255: 0] got [rc 0: 10]
+tests/bridge/vlan/show_vid.t: negative: mdb show, vid abc: expected [rc 255: 0] got [rc 0: 4]
+tests/bridge/vlan/show_vid.t: negative: fdb show, vlan abc: expected [rc 255: 0] got [rc 0: 7]
+tests/bridge/vlan/show_vid.t: boundary: vlan show, vid 4096: expected [rc 255: 0] got [rc 0: 0]
+tests/bridge/vlan/show_vid.t: boundary: vlan show, vid 65541: expected [rc 255: 0] got [rc 0: 0]
+tests/bridge/vlan/show_vid.t: boundary: fdb show, vlan 4096: expected [rc 255: 0] got [rc 0: 0]
+tests/bridge/vlan/show_vid.t: corner: vlan show, vid 0x5: expected [rc 255: 0] got [rc 0: 4]
+##### bridge/vlan/tunnelshow_stats.t bridge=n-stock sh=dash: FAILED (9 failed)
+[Testing that bridge vlan tunnelshow shows tunnels with -s]
+positive: tunnelshow: rc 0: tunnels 2
+positive: tunnelshow with -d: rc 0: tunnels 2
+positive: show with -s still prints the statistics: rc 0: stats 0
+negative: tunnelshow with -s, no such device: rc 255: none 0
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s: expected [rc 0: tunnels 2] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and dev: expected [rc 0: tunnels 2] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and vid: expected [rc 0: tunnels 1] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and -d: expected [rc 0: tunnels 2] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and -j: expected [rc 0: tunnels 0] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: boundary: tunnelshow with -s, tunnel id 1: expected [rc 0: tunnels 1] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: boundary: tunnelshow with -s, tunnel id 16777215: expected [rc 0: tunnels 1] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: corner: tunnelshow with -s, a port with no tunnel: expected [rc 0: tunnels 0] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: corner: tunnelshow with -s given twice: expected [rc 0: tunnels 2] got [rc 0: stats 0]
+##### bridge/vlan/show_vid.t bridge=w2/w2-p1 sh=dash: PASS (0 failed)
+[Testing the VLAN ID of the bridge show filters]
+positive: vlan show, no vid: rc 0: 4
+positive: vlan show, vid 5: rc 0: 1
+positive: -d vlan show, vid 5: rc 0: 2
+positive: -s vlan show, vid 5: rc 0: 3
+positive: vlan tunnelshow, vid 10: rc 0: 1
+positive: vlan global show, vid 5: rc 0: 2
+positive: mdb show, vid 5: rc 0: 1
+positive: fdb show, vlan 5: rc 0: 1
+negative: vlan show, vid abc: rc 255: 0
+negative: vlan show, vid 5x: rc 255: 0
+negative: vlan show, vid -1: rc 255: 0
+negative: vlan show, empty vid: rc 255: 0
+negative: -d vlan show, vid abc: rc 255: 0
+negative: -s vlan show, vid abc: rc 255: 0
+negative: vlan tunnelshow, vid abc: rc 255: 0
+negative: vlan global show, vid abc: rc 255: 0
+negative: mdb show, vid abc: rc 255: 0
+negative: fdb show, vlan abc: rc 255: 0
+boundary: vlan show, vid 1: rc 0: 1
+boundary: vlan show, vid 4094: rc 0: 1
+boundary: vlan show, vid 4095: rc 0: 0
+boundary: vlan show, vid 4096: rc 255: 0
+boundary: vlan show, vid 65541: rc 255: 0
+boundary: fdb show, vlan 4096: rc 255: 0
+corner: vlan show, vid 0 is no filter: rc 0: 4
+corner: vlan show, vid 010 is 10: rc 0: 1
+corner: vlan show, vid 0x5: rc 255: 0
+corner: vlan show, a vid the port does not have: rc 0: 0
+##### bridge/vlan/tunnelshow_stats.t bridge=w2/w2-p1 sh=dash: FAILED (9 failed)
+[Testing that bridge vlan tunnelshow shows tunnels with -s]
+positive: tunnelshow: rc 0: tunnels 2
+positive: tunnelshow with -d: rc 0: tunnels 2
+positive: show with -s still prints the statistics: rc 0: stats 0
+negative: tunnelshow with -s, no such device: rc 255: none 0
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s: expected [rc 0: tunnels 2] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and dev: expected [rc 0: tunnels 2] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and vid: expected [rc 0: tunnels 1] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and -d: expected [rc 0: tunnels 2] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: positive: tunnelshow with -s and -j: expected [rc 0: tunnels 0] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: boundary: tunnelshow with -s, tunnel id 1: expected [rc 0: tunnels 1] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: boundary: tunnelshow with -s, tunnel id 16777215: expected [rc 0: tunnels 1] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: corner: tunnelshow with -s, a port with no tunnel: expected [rc 0: tunnels 0] got [rc 0: stats 0]
+tests/bridge/vlan/tunnelshow_stats.t: corner: tunnelshow with -s given twice: expected [rc 0: tunnels 2] got [rc 0: stats 0]
+##### bridge/vlan/show_vid.t bridge=w2/w2-p2 sh=dash: PASS (0 failed)
+[Testing the VLAN ID of the bridge show filters]
+positive: vlan show, no vid: rc 0: 4
+positive: vlan show, vid 5: rc 0: 1
+positive: -d vlan show, vid 5: rc 0: 2
+positive: -s vlan show, vid 5: rc 0: 3
+positive: vlan tunnelshow, vid 10: rc 0: 1
+positive: vlan global show, vid 5: rc 0: 2
+positive: mdb show, vid 5: rc 0: 1
+positive: fdb show, vlan 5: rc 0: 1
+negative: vlan show, vid abc: rc 255: 0
+negative: vlan show, vid 5x: rc 255: 0
+negative: vlan show, vid -1: rc 255: 0
+negative: vlan show, empty vid: rc 255: 0
+negative: -d vlan show, vid abc: rc 255: 0
+negative: -s vlan show, vid abc: rc 255: 0
+negative: vlan tunnelshow, vid abc: rc 255: 0
+negative: vlan global show, vid abc: rc 255: 0
+negative: mdb show, vid abc: rc 255: 0
+negative: fdb show, vlan abc: rc 255: 0
+boundary: vlan show, vid 1: rc 0: 1
+boundary: vlan show, vid 4094: rc 0: 1
+boundary: vlan show, vid 4095: rc 0: 0
+boundary: vlan show, vid 4096: rc 255: 0
+boundary: vlan show, vid 65541: rc 255: 0
+boundary: fdb show, vlan 4096: rc 255: 0
+corner: vlan show, vid 0 is no filter: rc 0: 4
+corner: vlan show, vid 010 is 10: rc 0: 1
+corner: vlan show, vid 0x5: rc 255: 0
+corner: vlan show, a vid the port does not have: rc 0: 0
+##### bridge/vlan/tunnelshow_stats.t bridge=w2/w2-p2 sh=dash: PASS (0 failed)
+[Testing that bridge vlan tunnelshow shows tunnels with -s]
+positive: tunnelshow: rc 0: tunnels 2
+positive: tunnelshow with -s: rc 0: tunnels 2
+positive: tunnelshow with -s and dev: rc 0: tunnels 2
+positive: tunnelshow with -s and vid: rc 0: tunnels 1
+positive: tunnelshow with -d: rc 0: tunnels 2
+positive: tunnelshow with -s and -d: rc 0: tunnels 2
+positive: tunnelshow with -s and -j: rc 0: tunnels 0
+positive: show with -s still prints the statistics: rc 0: stats 0
+negative: tunnelshow with -s, no such device: rc 255: none 0
+boundary: tunnelshow with -s, tunnel id 1: rc 0: tunnels 1
+boundary: tunnelshow with -s, tunnel id 16777215: rc 0: tunnels 1
+corner: tunnelshow with -s, a port with no tunnel: rc 0: tunnels 0
+corner: tunnelshow with -s given twice: rc 0: tunnels 2
+##### bridge/vlan/show_vid.t bridge=w2/w2-p2 sh=busybox sh: PASS (0 failed)
+[Testing the VLAN ID of the bridge show filters]
+positive: vlan show, no vid: rc 0: 4
+positive: vlan show, vid 5: rc 0: 1
+positive: -d vlan show, vid 5: rc 0: 2
+positive: -s vlan show, vid 5: rc 0: 3
+positive: vlan tunnelshow, vid 10: rc 0: 1
+positive: vlan global show, vid 5: rc 0: 2
+positive: mdb show, vid 5: rc 0: 1
+positive: fdb show, vlan 5: rc 0: 1
+negative: vlan show, vid abc: rc 255: 0
+negative: vlan show, vid 5x: rc 255: 0
+negative: vlan show, vid -1: rc 255: 0
+negative: vlan show, empty vid: rc 255: 0
+negative: -d vlan show, vid abc: rc 255: 0
+negative: -s vlan show, vid abc: rc 255: 0
+negative: vlan tunnelshow, vid abc: rc 255: 0
+negative: vlan global show, vid abc: rc 255: 0
+negative: mdb show, vid abc: rc 255: 0
+negative: fdb show, vlan abc: rc 255: 0
+boundary: vlan show, vid 1: rc 0: 1
+boundary: vlan show, vid 4094: rc 0: 1
+boundary: vlan show, vid 4095: rc 0: 0
+boundary: vlan show, vid 4096: rc 255: 0
+boundary: vlan show, vid 65541: rc 255: 0
+boundary: fdb show, vlan 4096: rc 255: 0
+corner: vlan show, vid 0 is no filter: rc 0: 4
+corner: vlan show, vid 010 is 10: rc 0: 1
+corner: vlan show, vid 0x5: rc 255: 0
+corner: vlan show, a vid the port does not have: rc 0: 0
+##### bridge/vlan/tunnelshow_stats.t bridge=w2/w2-p2 sh=busybox sh: PASS (0 failed)
+[Testing that bridge vlan tunnelshow shows tunnels with -s]
+positive: tunnelshow: rc 0: tunnels 2
+positive: tunnelshow with -s: rc 0: tunnels 2
+positive: tunnelshow with -s and dev: rc 0: tunnels 2
+positive: tunnelshow with -s and vid: rc 0: tunnels 1
+positive: tunnelshow with -d: rc 0: tunnels 2
+positive: tunnelshow with -s and -d: rc 0: tunnels 2
+positive: tunnelshow with -s and -j: rc 0: tunnels 0
+positive: show with -s still prints the statistics: rc 0: stats 0
+negative: tunnelshow with -s, no such device: rc 255: none 0
+boundary: tunnelshow with -s, tunnel id 1: rc 0: tunnels 1
+boundary: tunnelshow with -s, tunnel id 16777215: rc 0: tunnels 1
+corner: tunnelshow with -s, a port with no tunnel: rc 0: tunnels 0
+corner: tunnelshow with -s given twice: rc 0: tunnels 2
+##### bridge/vlan/show.t bridge=w2/w2-p2 sh=busybox sh: PASS (0 failed)
+[Testing vlan show]
+tests/bridge/vlan/show.t: Add dev-dkacGc bridge interface succeeded
+tests/bridge/vlan/show.t: Add dev-hNhwQO vxlan interface succeeded
+tests/bridge/vlan/show.t: Enslave dev-hNhwQO under dev-dkacGc succeeded
+tests/bridge/vlan/show.t: Delete default vlan from dev-hNhwQO succeeded
+tests/bridge/vlan/show.t: Add dev-rEYqgp vxlan interface succeeded
+tests/bridge/vlan/show.t: Enslave dev-rEYqgp under dev-dkacGc succeeded
+tests/bridge/vlan/show.t: Show vlan succeeded with output:
+port              vlan-id  
+dev-dkacGc        1 PVID Egress Untagged
+dev-rEYqgp        1 PVID Egress Untagged
+test on absence: "dev-hNhwQO" [SUCCESS]
+tests/bridge/vlan/show.t: Show vlan tunnel info succeeded with output:
+port              vlan-id    tunnel-id
+test on lines count (1):  [SUCCESS]
+##### bridge/vlan/tunnelshow.t bridge=w2/w2-p2 sh=busybox sh: PASS (0 failed)
+[Testing tunnelshow]
+tests/bridge/vlan/tunnelshow.t: Add dev-ZGuBcN bridge interface succeeded
+tests/bridge/vlan/tunnelshow.t: Add dev-TmZYah vxlan interface succeeded
+tests/bridge/vlan/tunnelshow.t: Enslave dev-TmZYah under dev-ZGuBcN succeeded
+tests/bridge/vlan/tunnelshow.t: Set vlan_tunnel on dev-TmZYah succeeded
+tests/bridge/vlan/tunnelshow.t: Add single vlan succeeded
+tests/bridge/vlan/tunnelshow.t: Add single tunnel succeeded
+tests/bridge/vlan/tunnelshow.t: Add vlan range succeeded
+tests/bridge/vlan/tunnelshow.t: Add tunnel range succeeded
+tests/bridge/vlan/tunnelshow.t: Add single vlan succeeded
+tests/bridge/vlan/tunnelshow.t: Add tunnel with vni > 16k succeeded
+tests/bridge/vlan/tunnelshow.t: Show tunnel info succeeded with output:
+port              vlan-id    tunnel-id
+dev-TmZYah        1000       1000
+                  1010-1020  1010-1020
+                  1030       65556
+test on: "1030\s+65556" [SUCCESS]
+test on lines count (4):  [SUCCESS]
+tests/bridge/vlan/tunnelshow.t: Dump tunnel info succeeded with output:
+[{"ifname":"dev-TmZYah","tunnels":[{"vlan":1000,"tunid":1000},{"vlan":1010,"vlanEnd":1020,"tunid":1010,"tunidEnd":1020},{"vlan":1030,"tunid":65556}]}]
+##### bridge/vlan/show_vid.t bridge=w2/w2-p2 sh=bash --posix: PASS (0 failed)
+[Testing the VLAN ID of the bridge show filters]
+positive: vlan show, no vid: rc 0: 4
+positive: vlan show, vid 5: rc 0: 1
+positive: -d vlan show, vid 5: rc 0: 2
+positive: -s vlan show, vid 5: rc 0: 3
+positive: vlan tunnelshow, vid 10: rc 0: 1
+positive: vlan global show, vid 5: rc 0: 2
+positive: mdb show, vid 5: rc 0: 1
+positive: fdb show, vlan 5: rc 0: 1
+negative: vlan show, vid abc: rc 255: 0
+negative: vlan show, vid 5x: rc 255: 0
+negative: vlan show, vid -1: rc 255: 0
+negative: vlan show, empty vid: rc 255: 0
+negative: -d vlan show, vid abc: rc 255: 0
+negative: -s vlan show, vid abc: rc 255: 0
+negative: vlan tunnelshow, vid abc: rc 255: 0
+negative: vlan global show, vid abc: rc 255: 0
+negative: mdb show, vid abc: rc 255: 0
+negative: fdb show, vlan abc: rc 255: 0
+boundary: vlan show, vid 1: rc 0: 1
+boundary: vlan show, vid 4094: rc 0: 1
+boundary: vlan show, vid 4095: rc 0: 0
+boundary: vlan show, vid 4096: rc 255: 0
+boundary: vlan show, vid 65541: rc 255: 0
+boundary: fdb show, vlan 4096: rc 255: 0
+corner: vlan show, vid 0 is no filter: rc 0: 4
+corner: vlan show, vid 010 is 10: rc 0: 1
+corner: vlan show, vid 0x5: rc 255: 0
+corner: vlan show, a vid the port does not have: rc 0: 0
+##### bridge/vlan/tunnelshow_stats.t bridge=w2/w2-p2 sh=bash --posix: PASS (0 failed)
+[Testing that bridge vlan tunnelshow shows tunnels with -s]
+positive: tunnelshow: rc 0: tunnels 2
+positive: tunnelshow with -s: rc 0: tunnels 2
+positive: tunnelshow with -s and dev: rc 0: tunnels 2
+positive: tunnelshow with -s and vid: rc 0: tunnels 1
+positive: tunnelshow with -d: rc 0: tunnels 2
+positive: tunnelshow with -s and -d: rc 0: tunnels 2
+positive: tunnelshow with -s and -j: rc 0: tunnels 0
+positive: show with -s still prints the statistics: rc 0: stats 0
+negative: tunnelshow with -s, no such device: rc 255: none 0
+boundary: tunnelshow with -s, tunnel id 1: rc 0: tunnels 1
+boundary: tunnelshow with -s, tunnel id 16777215: rc 0: tunnels 1
+corner: tunnelshow with -s, a port with no tunnel: rc 0: tunnels 0
+corner: tunnelshow with -s given twice: rc 0: tunnels 2
+##### bridge/vlan/show.t bridge=w2/w2-p2 sh=bash --posix: PASS (0 failed)
+[Testing vlan show]
+tests/bridge/vlan/show.t: Add dev-HzVock bridge interface succeeded
+tests/bridge/vlan/show.t: Add dev-oJWXJB vxlan interface succeeded
+tests/bridge/vlan/show.t: Enslave dev-oJWXJB under dev-HzVock succeeded
+tests/bridge/vlan/show.t: Delete default vlan from dev-oJWXJB succeeded
+tests/bridge/vlan/show.t: Add dev-VYQZCV vxlan interface succeeded
+tests/bridge/vlan/show.t: Enslave dev-VYQZCV under dev-HzVock succeeded
+tests/bridge/vlan/show.t: Show vlan succeeded with output:
+port              vlan-id  
+dev-HzVock        1 PVID Egress Untagged
+dev-VYQZCV        1 PVID Egress Untagged
+test on absence: "dev-oJWXJB" [SUCCESS]
+tests/bridge/vlan/show.t: Show vlan tunnel info succeeded with output:
+port              vlan-id    tunnel-id
+test on lines count (1):  [SUCCESS]
+##### bridge/vlan/tunnelshow.t bridge=w2/w2-p2 sh=bash --posix: PASS (0 failed)
+[Testing tunnelshow]
+tests/bridge/vlan/tunnelshow.t: Add dev-GrhYiu bridge interface succeeded
+tests/bridge/vlan/tunnelshow.t: Add dev-McTtZc vxlan interface succeeded
+tests/bridge/vlan/tunnelshow.t: Enslave dev-McTtZc under dev-GrhYiu succeeded
+tests/bridge/vlan/tunnelshow.t: Set vlan_tunnel on dev-McTtZc succeeded
+tests/bridge/vlan/tunnelshow.t: Add single vlan succeeded
+tests/bridge/vlan/tunnelshow.t: Add single tunnel succeeded
+tests/bridge/vlan/tunnelshow.t: Add vlan range succeeded
+tests/bridge/vlan/tunnelshow.t: Add tunnel range succeeded
+tests/bridge/vlan/tunnelshow.t: Add single vlan succeeded
+tests/bridge/vlan/tunnelshow.t: Add tunnel with vni > 16k succeeded
+tests/bridge/vlan/tunnelshow.t: Show tunnel info succeeded with output:
+port              vlan-id    tunnel-id
+dev-McTtZc        1000       1000
+                  1010-1020  1010-1020
+                  1030       65556
+test on: "1030\s+65556" [SUCCESS]
+test on lines count (4):  [SUCCESS]
+tests/bridge/vlan/tunnelshow.t: Dump tunnel info succeeded with output:
+[{"ifname":"dev-McTtZc","tunnels":[{"vlan":1000,"tunid":1000},{"vlan":1010,"vlanEnd":1020,"tunid":1010,"tunidEnd":1020},{"vlan":1030,"tunid":65556}]}]
+##### dmesg
+[    1.439774] l2tp_debugfs: L2TP debugfs support
+dmesg lines: 634
+=== end

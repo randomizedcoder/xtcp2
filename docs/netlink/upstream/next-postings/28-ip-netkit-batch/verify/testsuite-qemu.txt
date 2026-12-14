@@ -1,0 +1,87 @@
+c[?7l[2J=== uname: 7.4.0-rc5-g08d0d57c8b4e
+##### kt=w4
+netkit probe rc 0
+##### add_type_netkit_batch.t ip=n-stock sh=dash: FAILED (10 failed of 18)
+[Testing ip -batch with more than one netkit device]
+positive: one line, mode and peer: rc 0: na@pa,l2,forward/forward,default/default
+positive: one line, policy and scrub for both ends: rc 0: na@pa,l3,blackhole/forward,none/default
+positive: two lines, no options: rc 0: na@nk0,l3,forward/forward,default/default nb@nk1,l3,forward/forward,default/default
+negative: mode twice on one line: rc 255: none
+negative: peer twice on one line: rc 255: none
+negative: mode twice on the second line: rc 255: na@pa,l2,forward/forward,default/default
+corner: no options on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,default/default
+corner: peer on the line after one with no options: rc 0: na@nk0,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default
+/s/w4/add_type_netkit_batch.t: positive: two lines, mode and peer on both: expected [rc 0: na@pa,l2,forward/forward,default/default nb@pb,l2,forward/forward,default/default] got [rc 255: na@pa,l2,forward/forward,default/default]
+/s/w4/add_type_netkit_batch.t: positive: two lines, peer on both: expected [rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default] got [rc 255: na@pa,l3,forward/forward,default/default]
+/s/w4/add_type_netkit_batch.t: positive: two lines, mode on both, no peer: expected [rc 0: na@nk0,l2,forward/forward,default/default nb@nk1,l3,forward/forward,default/default] got [rc 255: na@nk0,l2,forward/forward,default/default]
+/s/w4/add_type_netkit_batch.t: positive: policy on the line after a peer: expected [rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,blackhole/forward,default/default] got [rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/blackhole,default/default]
+/s/w4/add_type_netkit_batch.t: positive: scrub on the line after a peer: expected [rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,none/default] got [rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,default/none]
+/s/w4/add_type_netkit_batch.t: positive: policy for both ends on the line after a peer: expected [rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,blackhole/blackhole,default/default] got [rc 255: na@pa,l3,forward/forward,default/default]
+/s/w4/add_type_netkit_batch.t: negative: unknown mode on the second line: expected [rc 1: na@nk0,l2,forward/forward,default/default] got [rc 255: na@nk0,l2,forward/forward,default/default]
+/s/w4/add_type_netkit_batch.t: boundary: three lines, mode and peer on each: expected [rc 0: na@pa,l2,forward/forward,default/default nb@pb,l3,forward/forward,default/default nc@pc,l2,forward/forward,default/default] got [rc 255: na@pa,l2,forward/forward,default/default]
+/s/w4/add_type_netkit_batch.t: boundary: -force, a line after one with an unknown mode: expected [rc 1: nb@pb,l2,forward/forward,default/default] got [rc 255: none]
+/s/w4/add_type_netkit_batch.t: boundary: -force, a line after one the kernel refuses: expected [rc 1: na@pa,l2,forward/forward,default/default nc@pc,l3,forward/forward,default/default] got [rc 255: na@pa,l2,forward/forward,default/default]
+##### add_type_netkit_batch.t ip=w4/w4-p1 sh=dash: PASS (0 failed of 18)
+[Testing ip -batch with more than one netkit device]
+positive: one line, mode and peer: rc 0: na@pa,l2,forward/forward,default/default
+positive: one line, policy and scrub for both ends: rc 0: na@pa,l3,blackhole/forward,none/default
+positive: two lines, no options: rc 0: na@nk0,l3,forward/forward,default/default nb@nk1,l3,forward/forward,default/default
+positive: two lines, mode and peer on both: rc 0: na@pa,l2,forward/forward,default/default nb@pb,l2,forward/forward,default/default
+positive: two lines, peer on both: rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default
+positive: two lines, mode on both, no peer: rc 0: na@nk0,l2,forward/forward,default/default nb@nk1,l3,forward/forward,default/default
+positive: policy on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,blackhole/forward,default/default
+positive: scrub on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,none/default
+positive: policy for both ends on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,blackhole/blackhole,default/default
+negative: mode twice on one line: rc 255: none
+negative: peer twice on one line: rc 255: none
+negative: mode twice on the second line: rc 255: na@pa,l2,forward/forward,default/default
+negative: unknown mode on the second line: rc 1: na@nk0,l2,forward/forward,default/default
+boundary: three lines, mode and peer on each: rc 0: na@pa,l2,forward/forward,default/default nb@pb,l3,forward/forward,default/default nc@pc,l2,forward/forward,default/default
+boundary: -force, a line after one with an unknown mode: rc 1: nb@pb,l2,forward/forward,default/default
+boundary: -force, a line after one the kernel refuses: rc 1: na@pa,l2,forward/forward,default/default nc@pc,l3,forward/forward,default/default
+corner: no options on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,default/default
+corner: peer on the line after one with no options: rc 0: na@nk0,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default
+##### add_type_netkit_batch.t ip=w4/w4-p1 sh=busybox sh: PASS (0 failed of 18)
+[Testing ip -batch with more than one netkit device]
+positive: one line, mode and peer: rc 0: na@pa,l2,forward/forward,default/default
+positive: one line, policy and scrub for both ends: rc 0: na@pa,l3,blackhole/forward,none/default
+positive: two lines, no options: rc 0: na@nk0,l3,forward/forward,default/default nb@nk1,l3,forward/forward,default/default
+positive: two lines, mode and peer on both: rc 0: na@pa,l2,forward/forward,default/default nb@pb,l2,forward/forward,default/default
+positive: two lines, peer on both: rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default
+positive: two lines, mode on both, no peer: rc 0: na@nk0,l2,forward/forward,default/default nb@nk1,l3,forward/forward,default/default
+positive: policy on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,blackhole/forward,default/default
+positive: scrub on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,none/default
+positive: policy for both ends on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,blackhole/blackhole,default/default
+negative: mode twice on one line: rc 255: none
+negative: peer twice on one line: rc 255: none
+negative: mode twice on the second line: rc 255: na@pa,l2,forward/forward,default/default
+negative: unknown mode on the second line: rc 1: na@nk0,l2,forward/forward,default/default
+boundary: three lines, mode and peer on each: rc 0: na@pa,l2,forward/forward,default/default nb@pb,l3,forward/forward,default/default nc@pc,l2,forward/forward,default/default
+boundary: -force, a line after one with an unknown mode: rc 1: nb@pb,l2,forward/forward,default/default
+boundary: -force, a line after one the kernel refuses: rc 1: na@pa,l2,forward/forward,default/default nc@pc,l3,forward/forward,default/default
+corner: no options on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,default/default
+corner: peer on the line after one with no options: rc 0: na@nk0,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default
+##### add_type_netkit_batch.t ip=w4/w4-p1 sh=bash --posix: PASS (0 failed of 18)
+[Testing ip -batch with more than one netkit device]
+positive: one line, mode and peer: rc 0: na@pa,l2,forward/forward,default/default
+positive: one line, policy and scrub for both ends: rc 0: na@pa,l3,blackhole/forward,none/default
+positive: two lines, no options: rc 0: na@nk0,l3,forward/forward,default/default nb@nk1,l3,forward/forward,default/default
+positive: two lines, mode and peer on both: rc 0: na@pa,l2,forward/forward,default/default nb@pb,l2,forward/forward,default/default
+positive: two lines, peer on both: rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default
+positive: two lines, mode on both, no peer: rc 0: na@nk0,l2,forward/forward,default/default nb@nk1,l3,forward/forward,default/default
+positive: policy on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,blackhole/forward,default/default
+positive: scrub on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,none/default
+positive: policy for both ends on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,blackhole/blackhole,default/default
+negative: mode twice on one line: rc 255: none
+negative: peer twice on one line: rc 255: none
+negative: mode twice on the second line: rc 255: na@pa,l2,forward/forward,default/default
+negative: unknown mode on the second line: rc 1: na@nk0,l2,forward/forward,default/default
+boundary: three lines, mode and peer on each: rc 0: na@pa,l2,forward/forward,default/default nb@pb,l3,forward/forward,default/default nc@pc,l2,forward/forward,default/default
+boundary: -force, a line after one with an unknown mode: rc 1: nb@pb,l2,forward/forward,default/default
+boundary: -force, a line after one the kernel refuses: rc 1: na@pa,l2,forward/forward,default/default nc@pc,l3,forward/forward,default/default
+corner: no options on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,default/default
+corner: peer on the line after one with no options: rc 0: na@nk0,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default
+##### dmesg
+[    3.948456] l2tp_debugfs: L2TP debugfs support
+dmesg lines: 444
+=== end

@@ -1,0 +1,98 @@
+0000-cover-letter.patch
+0001-ip-macsec-refuse-an-address-with-no-port.patch
+0002-ip-macsec-show-the-replay-window-as-unsigned.patch
+0003-ip-macsec-accept-a-replay-window-of-4294967295.patch
+0004-testsuite-add-an-ip-link-add-type-macsec-test.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 0/4] ip: macsec: address, port and replay window
+Date: Sun, 13 Dec 2026 07:52:10 -0800
+Message-ID: <20261213155214.319701-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 1/4] ip: macsec: refuse an address with no port
+Date: Sun, 13 Dec 2026 07:52:11 -0800
+Message-ID: <20261213155214.319701-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213155214.319701-1-dave.seddon.ca@gmail.com>
+References: <20261213155214.319701-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 2/4] ip: macsec: show the replay window as unsigned
+Date: Sun, 13 Dec 2026 07:52:12 -0800
+Message-ID: <20261213155214.319701-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213155214.319701-1-dave.seddon.ca@gmail.com>
+References: <20261213155214.319701-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 3/4] ip: macsec: accept a replay window of 4294967295
+Date: Sun, 13 Dec 2026 07:52:13 -0800
+Message-ID: <20261213155214.319701-4-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213155214.319701-1-dave.seddon.ca@gmail.com>
+References: <20261213155214.319701-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 4/4] testsuite: add an ip link add type macsec test
+Date: Sun, 13 Dec 2026 07:52:14 -0800
+Message-ID: <20261213155214.319701-5-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213155214.319701-1-dave.seddon.ca@gmail.com>
+References: <20261213155214.319701-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

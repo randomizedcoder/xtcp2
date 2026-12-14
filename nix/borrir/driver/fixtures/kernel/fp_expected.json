@@ -30,6 +30,21 @@
     "expect": "fp"
   },
   {
+    "description": "allocation returned through a null-merged phi",
+    "function": "fp_phi_return",
+    "expect": "fp"
+  },
+  {
+    "description": "hand-off through an embedded member pointer",
+    "function": "fp_embedded",
+    "expect": "fp"
+  },
+  {
+    "description": "leak-return (live, not returned, not freed) stays in review",
+    "function": "keep_leak_ret",
+    "expect": "keep"
+  },
+  {
     "description": "aggregate-field writes through the parent",
     "function": "fp_aggregate",
     "expect": "none"

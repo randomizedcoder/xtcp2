@@ -1,0 +1,7 @@
+== 0001-ip-netkit-do-not-keep-options-from-the-previous-batc.patch
+total: 0 errors, 0 warnings, 0 checks, 10 lines checked
+== 0002-testsuite-add-an-ip-batch-test-for-netkit.patch
+ERROR: do not set execute permissions for source files
+WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+WARNING: Possible repeated word: 'peer'
+total: 1 errors, 2 warnings, 0 checks, 109 lines checked

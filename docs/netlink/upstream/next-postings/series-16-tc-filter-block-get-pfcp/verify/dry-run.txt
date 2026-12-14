@@ -1,0 +1,86 @@
+0000-cover-letter.patch
+0001-tc-filter-do-not-ask-for-a-parent-in-get-on-a-block.patch
+0002-tc-flower-print-the-whole-pfcp-seid-in-JSON.patch
+0003-testsuite-add-tc-filter-get-on-a-block-and-flower-pf.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 0/3] tc: get on a block, and the pfcp seid in JSON
+Date: Sun, 13 Dec 2026 07:52:10 -0800
+Message-ID: <20261213155213.319573-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 1/3] tc: filter: do not ask for a parent in get on a block
+Date: Sun, 13 Dec 2026 07:52:11 -0800
+Message-ID: <20261213155213.319573-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213155213.319573-1-dave.seddon.ca@gmail.com>
+References: <20261213155213.319573-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 2/3] tc: flower: print the whole pfcp seid in JSON
+Date: Sun, 13 Dec 2026 07:52:12 -0800
+Message-ID: <20261213155213.319573-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213155213.319573-1-dave.seddon.ca@gmail.com>
+References: <20261213155213.319573-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+(mbox) Adding cc: Jamal Hadi Salim <jhs@mojatatu.com> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Jamal Hadi Salim <jhs@mojatatu.com>'
+Dry-OK. Log says:
+Sendmail: <sendmail stub; the dry run never sends> -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>,
+	Jamal Hadi Salim <jhs@mojatatu.com>
+Subject: [PATCH iproute2-next 3/3] testsuite: add tc filter get on a block and flower pfcp_opts tests
+Date: Sun, 13 Dec 2026 07:52:13 -0800
+Message-ID: <20261213155213.319573-4-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213155213.319573-1-dave.seddon.ca@gmail.com>
+References: <20261213155213.319573-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

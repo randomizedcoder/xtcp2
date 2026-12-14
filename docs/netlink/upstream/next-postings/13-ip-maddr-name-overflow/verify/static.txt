@@ -1,0 +1,5 @@
+clang-tidy: stock 15 patched 15 new 0 gone 0
+cppcheck: stock 4 patched 3 new 0 gone 1
+ip/ipmaddr.c: warning: sscanf() without field width limits can crash with huge input data. [invalidscanf]
+gcc-analyzer: stock 0 patched 0 new 0 gone 0
+clang: stock 34 patched 34 new 0 gone 0

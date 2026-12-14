@@ -68,6 +68,15 @@ def classify(d, ir, rules):
     if code == "E0004":
         return _e0004(d.get("message", ""), fn, span, sec_all)
     if code in ("E0003", "E0006"):
+        if code == "E0003":
+            try:
+                found = _e0003_primary(FnIr(ir if isinstance(ir, list)
+                                            else ir.split("\n"), fn),
+                                       d.get("message", ""))
+            except (KeyError, IndexError, RecursionError):
+                found = None
+            if found:
+                return found
         return _aggregate(span, sec_all)
     if code == "E0007":
         return _e0007(d, ir, rules)
@@ -75,6 +84,52 @@ def classify(d, ir, rules):
         # provenance lost via inttoptr: hash/compare pointer-int round trips
         # -- informational, nothing to fix
         return "inttoptr provenance note (informational)"
+    return None
+
+
+def _base(fn, reg, depth=0):
+    """The object a register points into: walking constant-index
+    getelementptrs and bitcasts (a subobject selector) up to 8 levels.
+    Returns (base, went-through-gep): the register the chain starts
+    from, and whether it selected into it. A phi is a merge, so it
+    only counts when every incoming value traces to the same base
+    with the same gep-ness."""
+    if depth > 8 or not reg.startswith("%"):
+        return None
+    d0 = fn.defn(reg) or ""
+    m = re.match(r"\s*" + re.escape(reg) + r" = getelementptr [^,]+, ptr (%[\w.]+), ", d0)
+    if m:
+        up = _base(fn, m.group(1), depth + 1)
+        return up and (up[0], True)
+    m = re.match(r"\s*" + re.escape(reg) + r" = bitcast ptr (%[\w.]+) to ptr\b", d0)
+    if m:
+        return _base(fn, m.group(1), depth + 1)
+    m = re.match(r"\s*" + re.escape(reg) + r" = phi ptr (.*)$", d0.split(", !dbg")[0])
+    if m:
+        vals = re.findall(r"\[ (%[\w.]+),", m.group(1))
+        if vals:
+            ups = {_base(fn, v, depth + 1) for v in vals}
+            return len(ups) == 1 and next(iter(ups))
+    return (reg, False)
+
+
+def _e0003_primary(fn, msg):
+    """The two flagged arguments, one a subobject of the other: the
+    parent + embedded-field idiom in the CALL arguments themselves
+    (`helper(ctx, &ctx->field)` -- devlink's dl_argv_uint32_t(dl,
+    &dl->flash.overwrite), the kernel's call_rcu(&obj->rcu, ...)),
+    which borrIR reports as mutable aliasing but is deliberate C:
+    the callee writes through the field selector while reading the
+    parent."""
+    m = re.search(r"`(%[\w.]+)` and `(%[\w.]+)` both alias", msg)
+    if not m:
+        return None
+    a, b = _base(fn, m.group(1)), _base(fn, m.group(2))
+    if not a or not b or a[0] != b[0]:
+        return None
+    if a[1] or b[1]:
+        return ("parent + embedded-field arguments (call-site selector "
+                "into the same object)")
     return None
 
 
@@ -109,9 +164,9 @@ def _aggregate(span, sec_all):
 # ---- E0007: leak-at-return, refuted by CFG path reasoning ----
 
 LABEL = re.compile(r"^(\d+|\w+):")
-BR = re.compile(r"^br (?:label %(?P<l>\w+)|i1 (?P<c>%\w+), "
+BR = re.compile(r"^br (?:label %(?P<l>\w+)|i1 (?P<c>%[\w.]+), "
                 r"label %(?P<t>\w+), label %(?P<f>\w+))")
-SWITCH = re.compile(r"^switch \S+ (%\w+), label %(\w+) \[")
+SWITCH = re.compile(r"^switch \S+ (%[\w.]+), label %(\w+) \[")
 TERM = ("br ", "ret ", "switch ", "unreachable", "indirectbr")
 
 
@@ -184,11 +239,11 @@ class FnIr:
             d = self.defn(reg) or ""
             if re.match(rf"\s*{re.escape(reg)} = alloca\b", d):
                 return "stable", (reg, tuple(path))
-            m = re.match(rf"\s*{re.escape(reg)} = bitcast ptr (%\w+) to ptr\b", d)
+            m = re.match(rf"\s*{re.escape(reg)} = bitcast ptr (%[\w.]+) to ptr\b", d)
             if m:
                 reg = m.group(1)
                 continue
-            m = re.match(rf"\s*{re.escape(reg)} = getelementptr [^,]+, ptr (%\w+), (.+?)\s*$",
+            m = re.match(rf"\s*{re.escape(reg)} = getelementptr [^,]+, ptr (%[\w.]+), (.+?)\s*$",
                          d.split(", !dbg")[0])
             if m:
                 idx = [x.strip() for x in m.group(2).split(",")]
@@ -206,7 +261,7 @@ class FnIr:
         guards compare under different SSA names)."""
         for _ in range(8):
             d = self.defn(name) or ""
-            m = re.match(rf"\s*{re.escape(name)} = (?:zext|trunc) \w+ (%\w+) to \w+", d)
+            m = re.match(rf"\s*{re.escape(name)} = (?:zext|trunc) \w+ (%[\w.]+) to \w+", d)
             if not m:
                 return name
             name = m.group(1)
@@ -237,14 +292,26 @@ def _tok(c):
 
 
 def _dedicated_slots(fn, chain):
-    """The stable stack places every store to which stores a chain value
-    or NULL, at least one chain value: the -O0 local dedicated to this
-    allocation (or the struct field of one). Loads from such a place are
-    exact copies of the allocation, and a frees-rule call taking the
-    place as its frees argument frees what it holds."""
+    """The stable stack places every store to which stores a chain value,
+    NULL, or an error sentinel, at least one chain value: the -O0 local
+    dedicated to this allocation (or the struct field of one). Loads
+    from such a place are exact copies of the allocation, and a
+    frees-rule call taking the place as its frees argument frees what it
+    holds. The sentinel allowance is the kernel's `p = alloc(); ...;
+    p = ERR_PTR(err); return p;` idiom: the stored inttoptr value is
+    never the allocation, so the slot still holds the allocation exactly
+    when it holds a chain value."""
+    sentinels = set()
+    for li, l, b in fn.ins():
+        m = re.match(r"\s*(%[\w.]+) = inttoptr \S+ \S+ to ptr\b", l)
+        if m:
+            sentinels.add(m.group(1))
+        m = re.match(r"\s*(%[\w.]+) = bitcast ptr (%[\w.]+) to ptr\b", l)
+        if m and m.group(2) in sentinels:
+            sentinels.add(m.group(1))
     stores = {}
     for li, l, b in fn.ins():
-        sm = re.match(r"\s*store \S+ (%\w+|null), ptr (%\w+)", l)
+        sm = re.match(r"\s*store \S+ (%[\w.]+|null), ptr (%[\w.]+)", l)
         if not sm:
             continue
         p = fn.place(sm.group(2))
@@ -252,7 +319,8 @@ def _dedicated_slots(fn, chain):
             stores.setdefault(p, []).append(sm.group(1))
     return {p for p, vals in stores.items()
             if any(v in chain for v in vals)
-            and all(v in chain or v == "null" for v in vals)}
+            and all(v in chain or v == "null" or v in sentinels
+                    for v in vals)}
 
 
 def _e0007(d, ir, rules):
@@ -292,10 +360,19 @@ def _e0007(d, ir, rules):
                     and any(re.search(_tok(c), l) for c in chain):
                 chain.add(dm.group(1))
                 changed = True
-            lm = re.match(r"\s*(%[\w.]+) = load [^,]+, ptr (%\w+)\b", l)
+            lm = re.match(r"\s*(%[\w.]+) = load [^,]+, ptr (%[\w.]+)\b", l)
             if lm and lm.group(1) not in chain \
                     and fn.place(lm.group(2)) in slot_places:
                 chain.add(lm.group(1))
+                changed = True
+            # a getelementptr of a chain value is a pointer into the
+            # same allocation: borrIR's own provenance carries the root
+            # through it, so a callee taking &item->list (the embedded
+            # list_head of a hand-off) escapes the object, and the
+            # stores into its fields mutate it
+            gm = re.match(r"\s*(%[\w.]+) = getelementptr [^,]+, ptr (%[\w.]+), ", l)
+            if gm and gm.group(2) in chain and gm.group(1) not in chain:
+                chain.add(gm.group(1))
                 changed = True
         new_places = _dedicated_slots(fn, chain)
         if new_places != slot_places:
@@ -321,7 +398,7 @@ def _e0007(d, ir, rules):
             if not callee or args is None:
                 continue
             for i, a in enumerate(args):
-                am = re.search(r"(%\w+)\s*$", a.strip())
+                am = re.search(r"(%[\w.]+)\s*$", a.strip())
                 place = am and fn.place(am.group(1))
                 if place in slot_places and rule and rule.get("frees") == i:
                     consumes.add(li)  # frees the pointee: destroy(&w)
@@ -334,74 +411,125 @@ def _e0007(d, ir, rules):
                     pass  # callee only reads it
                 else:
                     consumes.add(li)  # escape: the callee may keep or free it
-        elif l.lstrip().startswith("store ") and hits(l):
-            sm = re.match(r"\s*store \S+ (%\w+|null), ptr (%\w+)", l)
+        elif l.lstrip().startswith("store "):
+            sm = re.match(r"\s*store \S+ (%[\w.]+|null), ptr (%[\w.]+)", l)
             if not sm:
                 continue
-            if fn.place(sm.group(2)) is None:
-                consumes.add(li)  # into a heap object, a global, a caller's
+            if sm.group(1) != "null" and sm.group(1) in chain \
+                    and fn.place(sm.group(2)) is None:
+                consumes.add(li)  # the chain value moves into a heap
+                # object, a global, a caller's object: a hand-off
             # a stack slot is not an escape: the frame dies with the
             # function, and only the dedicated-slot destroy above frees
             # what it holds -- a slot that never reaches a frees-rule
-            # callee is exactly the leak E0007 reports
+            # callee is exactly the leak E0007 reports. A store INTO a
+            # chain object (its fields) is a mutation, not a hand-off.
     # null guards: branches on an icmp eq/ne of the chain against null
     guard_cond = {}
     for b in fn.order:
-        bm = re.match(r"br i1 (%\w+),", fn.blocks[b]["term"] or "")
+        bm = re.match(r"br i1 (%[\w.]+),", fn.blocks[b]["term"] or "")
         if not bm:
             continue
         dl = fn.defn(bm.group(1)) or ""
         if "null" in dl and hits(dl):
             guard_cond[bm.group(1)] = "eq" if " eq " in dl else "ne"
 
+    # borrIR loses the root of an allocation returned through a phi that
+    # also merges null (null guard + error return + success return): the
+    # provenance of the merged value does not reach the root, and every
+    # such function reports a leak at its ret. Returning the allocation
+    # IS the hand-off -- borrIR accepts it for a plain `return p` -- so a
+    # ret whose operand is a chain value hands it off on that path. At
+    # -O0 clang merges all returns into one ret fed by a phi, so the
+    # hand-off is per incoming edge: the value the phi yields for the
+    # predecessor this path arrived from.
+    rterm = (fn.blocks[b_ret]["term"] or "").split(",")[0].strip()
+    rm = re.match(r"ret \S+ (%[\w.]+)$", rterm)
+    ret_val = rm and rm.group(1)
+    ret_for_pred = {}
+    direct_hand = False
+    if ret_val:
+        d = (fn.defn(ret_val) or "").split(", !dbg")[0]
+        pm = re.match(r"\s*" + re.escape(ret_val) + r" = phi ptr (.*)$", d)
+        if pm:
+            # a phi in the chain only means SOME incoming edge carries
+            # the allocation: the hand-off is decided per edge
+            for val, pred in re.findall(r"\[ ([^,]+), %(\w+) \]", pm.group(1)):
+                ret_for_pred[pred] = val.strip() in chain
+        else:
+            direct_hand = ret_val in chain
+
+    def hands_off_from(prev):
+        if direct_hand:
+            return True
+        return ret_for_pred.get(prev, False)
+
     # DFS from the entry; consumption counting starts at the allocation.
     # Only paths that actually reach the allocation can leak it; a return
     # reached only without it (the value is NULL there) is not evidence.
     # Branch facts are keyed on the resolved root, so a guard re-tested
     # under a different SSA name (zext/trunc of a bool parameter) still
-    # prunes the infeasible edge.
-    LIMIT = 20000
-    seen, ret_states = set(), []
-    stack = [(fn.order[0], {}, False, False, False)]
-    while stack:
-        b, facts, cons, null, passed = stack.pop()
-        key = (b, cons, null, passed, tuple(sorted(facts.items())))
-        if key in seen:
-            continue
-        seen.add(key)
-        if len(seen) > LIMIT:
-            return None  # too entangled: leave for review
-        for li, l in fn.blocks[b]["ins"]:
-            if (b != b_alloc or li > alloc_line) and li in consumes:
-                cons = True
-        if b == b_alloc:
-            passed = True
-        if b == b_ret:
-            if passed:
-                ret_states.append((cons, null))
-            continue
-        succs = _succs(fn.blocks[b]["term"])
-        if succs is None:
-            return None
-        for cond, outcome, nb in succs:
-            if nb not in fn.blocks:
+    # prunes the infeasible edge. A function with many independent
+    # conditionals between the allocation and the return (tcp_show_info
+    # and its tb[]/tcpi_* chain) blows the state cap: the facts are a
+    # prune, never a widening, so falling back to plain reachability is
+    # sound -- it explores a superset of the feasible paths, keeps the
+    # path-local null reasoning, and only ever refutes less.
+    def dfs(use_facts):
+        LIMIT = 20000
+        seen, ret_states = set(), []
+        stack = [(fn.order[0], None, {}, False, False, False)]
+        while stack:
+            b, prev, facts, cons, null, passed = stack.pop()
+            key = (b, cons, null, passed,
+                   prev if b == b_ret else None,
+                   tuple(sorted(facts.items())) if use_facts else ())
+            if key in seen:
                 continue
-            root = cond and fn.root(cond) or cond
-            if root and root in facts and facts[root] != outcome:
-                continue  # contradicts a branch already taken: infeasible
-            nf = dict(facts)
-            if root:
-                nf[root] = outcome
-            nulled = null or (cond is not None and (
-                (guard_cond.get(cond) == "eq" and outcome)
-                or (guard_cond.get(cond) == "ne" and not outcome)))
-            stack.append((nb, nf, cons, nulled, passed))
+            seen.add(key)
+            if len(seen) > LIMIT:
+                return None  # too entangled: retry / leave for review
+            for li, l in fn.blocks[b]["ins"]:
+                if (b != b_alloc or li > alloc_line) and li in consumes:
+                    cons = True
+            if b == b_alloc:
+                passed = True
+            if b == b_ret:
+                if passed:
+                    ret_states.append((cons, null, hands_off_from(prev)))
+                continue
+            succs = _succs(fn.blocks[b]["term"])
+            if succs is None:
+                return None
+            for cond, outcome, nb in succs:
+                if nb not in fn.blocks:
+                    continue
+                root = cond and fn.root(cond) or cond
+                if use_facts and root and root in facts \
+                        and facts[root] != outcome:
+                    continue  # contradicts a branch already taken
+                nf = facts if not use_facts else dict(facts)
+                if use_facts and root:
+                    nf[root] = outcome
+                nulled = null or (cond is not None and (
+                    (guard_cond.get(cond) == "eq" and outcome)
+                    or (guard_cond.get(cond) == "ne" and not outcome)))
+                stack.append((nb, b, nf, cons, nulled, passed))
+        return ret_states
+
+    ret_states = dfs(True)
+    if ret_states is None:
+        ret_states = dfs(False)
+    if ret_states is None:
+        return None  # both passes entangled: leave for review
 
     if not ret_states:
         return "return is not reachable from the allocation (early exit past it)"
-    if all(c or n for c, n in ret_states):
-        if all(n for _, n in ret_states):
+    if all(c or n or h for c, n, h in ret_states):
+        if all(n for _, n, _ in ret_states):
             return "only reachable with the value NULL (OOM/null guard)"
-        return ("freed, escaped or NULL on every path from the allocation "
-                "(correlated guard or consuming callee)")
+        if all(h for _, _, h in ret_states):
+            return "allocation is returned to the caller on every live path"
+        return ("freed, escaped, returned or NULL on every path from the "
+                "allocation (correlated guard, hand-off or consuming callee)")
     return None

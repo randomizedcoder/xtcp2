@@ -12,6 +12,12 @@
 #include <stdio.h>
 #include <string.h>
 
+/* bare clang (the selftest runs it with no sysroot setup): the libc
+ * allocators borrIR knows natively */
+extern void *calloc(size_t nmemb, size_t size);
+extern void free(void *ptr);
+extern char *strdup(const char *s);
+
 typedef struct json_writer json_writer_t;
 json_writer_t *jsonw_new(FILE *f);
 void jsonw_destroy(json_writer_t **self);
@@ -87,6 +93,99 @@ void fp_memmove(void)
 	char buf[32] = "0123456789abcdef0123456789abcdef";
 
 	memmove(buf, buf + 2, 16);
+}
+
+/* ---- E0007: allocation returned through a phi that also merges null
+ * (null guard + consuming error path + success return): borrIR's
+ * provenance of the merged value loses the root and flags the ret.
+ * Returning the allocation is the hand-off -- a plain `return p` is
+ * clean in borrIR -- so the live paths refute. */
+/* expect: fp "allocation is returned to the caller" */
+struct s12 { char *a; char *b; int i; char *c; };
+
+void *fp_phi_return(const char *x)
+{
+	struct s12 *p = calloc(1, sizeof(*p));
+
+	if (!p)
+		return NULL;
+	p->a = strdup(x);
+	p->b = strdup(x);
+	p->c = strdup(x);
+	if (!p->a || !p->b || !p->c) {
+		free(p);
+		return NULL;
+	}
+	return p;
+}
+
+/* ---- E0007: hand-off through an embedded member (list_add_tail(&item
+ * ->list, ...): borrIR's own provenance carries the root through the
+ * getelementptr, so the callee escapes the object; storing into its
+ * fields is a mutation, not a hand-off of the container) ---- */
+/* expect: fp "freed, escaped, returned" */
+struct lh {
+	struct lh *next, *prev;
+};
+
+struct item {
+	struct lh list;
+	int payload;
+};
+
+/* the real list_add_tail/__list_add shape: the callee links the node
+ * into the container (stores it through the head), which borrIR's
+ * summary reads as a write, not a capture, so the item stays owned and
+ * the ret leaks in borrIR's own model; ownership moved into the list
+ */
+static void lh_add(struct lh *n, struct lh *prev, struct lh *next)
+{
+	next->prev = n;
+	n->next = next;
+	n->prev = prev;
+	prev->next = n;
+}
+
+static inline void list_add_tail(struct lh *n, struct lh *head)
+{
+	struct lh *prev = head->prev;
+
+	lh_add(n, prev, head);
+}
+
+__attribute__((noinline)) static struct item *item_alloc(void)
+{
+	return calloc(1, sizeof(struct item));
+}
+
+void fp_embedded(struct lh *head, struct lh *head2, int pool_type)
+{
+	struct item *item = item_alloc();
+
+	if (!item)
+		return;
+	item->payload = 1;
+	if (pool_type == 0)
+		list_add_tail(&item->list, head);
+	else if (pool_type == 1)
+		list_add_tail(&item->list, head2);
+	else
+		free(item);
+}
+
+/* ---- E0007: the negative for the phi-return refutation: live,
+ * unconsumed, NOT returned -- a real leak that must stay in review ---- */
+/* expect: keep */
+void *keep_leak_ret(const char *x, bool bad)
+{
+	struct s12 *p = calloc(1, sizeof(*p));
+
+	(void)x;
+	if (!p)
+		return NULL;
+	if (bad)
+		return NULL;
+	return p;
 }
 
 /* ---- E0003/E0006: the C nested-aggregate idiom ---- */

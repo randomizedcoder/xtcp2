@@ -1,0 +1,88 @@
+##### ip/vrf/show_json.t ip=w5-p3 sh=busybox sh: PASS (0 failed)
+[Testing ip -j vrf show with and without a name]
+positive: show, text: rc 0: text 2
+positive: show NAME, text: rc 0: text 1
+positive: show, JSON: rc 0: json 2
+positive: show NAME, JSON: rc 0: json 1
+positive: show NAME, JSON, the object the list prints: rc 0: json 1
+negative: show a name that is not there, text: rc 255: none 0
+negative: show a name that is not there, JSON: rc 255: none 0
+negative: show a device that is not a VRF, JSON: rc 255: none 0
+boundary: show NAME of 15 characters, JSON: rc 0: json 1
+boundary: show NAME with table 4294967295, JSON: rc 0: json 1
+corner: show NAME, pretty JSON: rc 0: json-pretty 1
+corner: show NAME with -p and no -j, text: rc 0: text 1
+corner: show two names is refused: rc 255: none 0
+##### ip/netconf/show_json.t ip=w5-p3 sh=busybox sh: PASS (0 failed)
+[Testing ip -j netconf show with a device and a family]
+positive: show dev, text, both families: rc 0: text 2
+positive: show dev, IPv4, text: rc 0: text 1
+positive: show dev, JSON, both families: rc 0: json 2
+positive: show dev, IPv4, JSON: rc 0: json 1
+positive: show dev, IPv6, JSON: rc 0: json 1
+positive: show dev, IPv4, JSON, the object the list prints: rc 0: json 1
+negative: show a device that is not there, IPv4, text: rc 1: none 0
+negative: show a device that is not there, IPv4, JSON: rc 1: none 0
+boundary: show dev with a name of 15 characters, IPv4, JSON: rc 0: json 1
+boundary: show dev with a name of 15 characters, IPv6, JSON: rc 0: json 1
+corner: show dev, IPv4, pretty JSON: rc 0: json-pretty 1
+corner: show with no device, IPv4, JSON: rc 0: json 1
+corner: show dev, IPv4, -p and no -j, text: rc 0: text 1
+##### ip/tcp_metrics/show_json.t ip=w5-p3 sh=busybox sh: PASS (0 failed)
+[Testing ip -j tcp_metrics show with and without an address]
+positive: show, text: rc 0: text 1
+positive: show ADDRESS, text: rc 0: text 1
+positive: show, JSON: rc 0: json 1
+positive: show ADDRESS, JSON: rc 0: json 1
+positive: show ADDRESS, JSON, the object the list prints: rc 0: json 1
+negative: show an address with no entry, text: rc 2: none 0
+negative: show an address with no entry, JSON: rc 2: none 0
+boundary: show ADDRESS/32, JSON: rc 0: json 1
+boundary: show a prefix, JSON: rc 0: json 1
+corner: show ADDRESS, pretty JSON: rc 0: json-pretty 1
+corner: show address ADDRESS, JSON: rc 0: json 1
+corner: show ADDRESS, -p and no -j, text: rc 0: text 1
+##### ip/vrf/show_json.t ip=w5-p3 sh=bash --posix: PASS (0 failed)
+[Testing ip -j vrf show with and without a name]
+positive: show, text: rc 0: text 2
+positive: show NAME, text: rc 0: text 1
+positive: show, JSON: rc 0: json 2
+positive: show NAME, JSON: rc 0: json 1
+positive: show NAME, JSON, the object the list prints: rc 0: json 1
+negative: show a name that is not there, text: rc 255: none 0
+negative: show a name that is not there, JSON: rc 255: none 0
+negative: show a device that is not a VRF, JSON: rc 255: none 0
+boundary: show NAME of 15 characters, JSON: rc 0: json 1
+boundary: show NAME with table 4294967295, JSON: rc 0: json 1
+corner: show NAME, pretty JSON: rc 0: json-pretty 1
+corner: show NAME with -p and no -j, text: rc 0: text 1
+corner: show two names is refused: rc 255: none 0
+##### ip/netconf/show_json.t ip=w5-p3 sh=bash --posix: PASS (0 failed)
+[Testing ip -j netconf show with a device and a family]
+positive: show dev, text, both families: rc 0: text 2
+positive: show dev, IPv4, text: rc 0: text 1
+positive: show dev, JSON, both families: rc 0: json 2
+positive: show dev, IPv4, JSON: rc 0: json 1
+positive: show dev, IPv6, JSON: rc 0: json 1
+positive: show dev, IPv4, JSON, the object the list prints: rc 0: json 1
+negative: show a device that is not there, IPv4, text: rc 1: none 0
+negative: show a device that is not there, IPv4, JSON: rc 1: none 0
+boundary: show dev with a name of 15 characters, IPv4, JSON: rc 0: json 1
+boundary: show dev with a name of 15 characters, IPv6, JSON: rc 0: json 1
+corner: show dev, IPv4, pretty JSON: rc 0: json-pretty 1
+corner: show with no device, IPv4, JSON: rc 0: json 1
+corner: show dev, IPv4, -p and no -j, text: rc 0: text 1
+##### ip/tcp_metrics/show_json.t ip=w5-p3 sh=bash --posix: PASS (0 failed)
+[Testing ip -j tcp_metrics show with and without an address]
+positive: show, text: rc 0: text 1
+positive: show ADDRESS, text: rc 0: text 1
+positive: show, JSON: rc 0: json 1
+positive: show ADDRESS, JSON: rc 0: json 1
+positive: show ADDRESS, JSON, the object the list prints: rc 0: json 1
+negative: show an address with no entry, text: rc 2: none 0
+negative: show an address with no entry, JSON: rc 2: none 0
+boundary: show ADDRESS/32, JSON: rc 0: json 1
+boundary: show a prefix, JSON: rc 0: json 1
+corner: show ADDRESS, pretty JSON: rc 0: json-pretty 1
+corner: show address ADDRESS, JSON: rc 0: json 1
+corner: show ADDRESS, -p and no -j, text: rc 0: text 1

@@ -1,0 +1,39 @@
+From 99c0c66c6a4976673039f0db94979fd88c07b8b3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 09:11:11 -0800
+Subject: [PATCH iproute2-next 0/4] testsuite: tests for the four stricter input checks
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Tests for the series "refuse four kinds of input that are accepted
+today".
+
+Patches 1 and 2 add rows to add_del.t and add_type_macsec.t, which the
+series "testsuite: tests for the ip small fixes" adds, so they apply
+after it. Patches 3 and 4 add new files.
+
+Without the fixes 40 rows fail; with them none. Run with dash in a
+network namespace.
+
+Dave Seddon (4):
+  testsuite: ip l2tp: add del tunnel rows with a session_id
+  testsuite: ip link macsec: add rows for an address with no port
+  testsuite: add a bridge show VLAN ID filter test
+  testsuite: add a tc filter handle test
+
+ testsuite/tests/bridge/vlan/show_vid.t    | 105 ++++++++++++++++++++++
+ testsuite/tests/ip/l2tp/add_del.t         |   6 ++
+ testsuite/tests/ip/link/add_type_macsec.t |   4 +
+ testsuite/tests/tc/filter_handle.t        |  84 +++++++++++++++++
+ 4 files changed, 199 insertions(+)
+ create mode 100755 testsuite/tests/bridge/vlan/show_vid.t
+ create mode 100755 testsuite/tests/tc/filter_handle.t
+
+-- 
+2.56.0
+

@@ -1,0 +1,38 @@
++ ip link add vrf1 type vrf table 10
++ w5/w5-p3/ip/ip link add vrf1 type vrf table 10
++ ip -j vrf show vrf1
++ w5/w5-p3/ip/ip -j vrf show vrf1
+[{"name":"vrf1","table":10}]
++ ip -j vrf show
++ w5/w5-p3/ip/ip -j vrf show
+[{"name":"vrf1","table":10}]
++ ip vrf show vrf1
++ w5/w5-p3/ip/ip vrf show vrf1
+vrf1 10
++ ip -j tcp_metrics show 127.0.0.1
++ w5/w5-p3/ip/ip -j tcp_metrics show 127.0.0.1
+[{"dst":"127.0.0.1","age":0.018,"cwnd":10,"rtt":2.8e-05,"rttvar":2.4e-05,"source":"127.0.0.1"}]
++ ip -j tcp_metrics show
++ w5/w5-p3/ip/ip -j tcp_metrics show
+[{"dst":"127.0.0.1","age":0.02,"cwnd":10,"rtt":2.8e-05,"rttvar":2.4e-05,"source":"127.0.0.1"}]
++ ip tcp_metrics show 127.0.0.1
++ w5/w5-p3/ip/ip tcp_metrics show 127.0.0.1
+127.0.0.1 age 0.022sec cwnd 10 rtt 28us rttvar 24us source 127.0.0.1
++ ip -j -6 netconf show dev lo
++ w5/w5-p3/ip/ip -j -6 netconf show dev lo
+[{"family":"inet6","interface":"lo","forwarding":false,"mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false}]
++ ip -j -6 netconf show
++ w5/w5-p3/ip/ip -j -6 netconf show
+[{"family":"inet6","interface":"lo","forwarding":false,"mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false},{"family":"inet6","interface":"ip6tnl0","forwarding":false,"mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false},{"family":"inet6","interface":"ip6_vti0","forwarding":false,"mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false},{"family":"inet6","interface":"vrf1","forwarding":false,"mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false},{"family":"inet6","interface":"all","forwarding":false,"mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false},{"family":"inet6","interface":"default","forwarding":false,"mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false}]
++ ip -6 netconf show dev lo
++ w5/w5-p3/ip/ip -6 netconf show dev lo
+inet6 lo forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off 
++ set +x
+valid JSON: list 1 ['name', 'table']
+valid JSON: list 1 ['name', 'table']
+valid JSON: list 1 ['age', 'cwnd', 'dst']
+valid JSON: list 1 ['age', 'cwnd', 'dst']
+valid JSON: list 1 ['family', 'forwarding', 'ignore_routes_with_linkdown']
+valid JSON: list 1 ['family', 'forwarding', 'ignore_routes_with_linkdown']
+valid JSON: list 1 ['family', 'forwarding', 'ignore_routes_with_linkdown']
+valid JSON: list 1 ['family', 'forwarding', 'ignore_routes_with_linkdown']

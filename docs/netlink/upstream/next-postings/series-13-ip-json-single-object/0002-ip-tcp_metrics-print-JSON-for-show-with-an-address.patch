@@ -1,0 +1,53 @@
+From 5e9fa7975e03eb053dde0e9dab9ace3ca89322c4 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:25:21 -0800
+Subject: [PATCH iproute2-next 2/4] ip: tcp_metrics: print JSON for show with
+ an address
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+With an address, "ip -j tcp_metrics show" prints text:
+
+  # ip -j tcp_metrics show 127.0.0.1
+  127.0.0.1 age 3.012sec cwnd 10 rtt 37us rttvar 37us source 127.0.0.1
+  # ip -j tcp_metrics show
+  [{"dst":"127.0.0.1","age":3.012,"cwnd":10,"rtt":3.7e-05,"rttvar":3.7e-05,"source":"127.0.0.1"}]
+
+The request for one address prints the reply without opening the JSON
+output, as the dump does. Open and close it there too, so that the one
+entry is printed as it is in the list.
+
+The text output does not change.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+
+Notes:
+    Tested on x86-64 in a network namespace, with an entry made by a TCP
+    connection over lo. tcp_metrics/show_json.t in patch 4: 5 of 12 rows
+    fail before, none after.
+
+ ip/tcp_metrics.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/ip/tcp_metrics.c b/ip/tcp_metrics.c
+index 6b9e6831..a04b00b5 100644
+--- a/ip/tcp_metrics.c
++++ b/ip/tcp_metrics.c
+@@ -496,10 +496,12 @@ static int tcpm_do_cmd(int cmd, int argc, char **argv)
+ 	} else if (atype >= 0) {
+ 		if (rtnl_talk(&grth, &req.n, &answer) < 0)
+ 			return -2;
++		new_json_obj(json);
+ 		if (process_msg(answer, stdout) < 0) {
+ 			fprintf(stderr, "Dump terminated\n");
+ 			exit(1);
+ 		}
++		delete_json_obj();
+ 		free(answer);
+ 	} else {
+ 		req.n.nlmsg_seq = grth.dump = ++grth.seq;
+-- 
+2.56.0
+

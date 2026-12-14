@@ -1,0 +1,30 @@
+===== stock
+$ cat netkit.batch
+link add nk0 type netkit mode l2 peer name nk0p
+link add nk1 type netkit mode l2 peer name nk1p
+$ ip -batch netkit.batch
+Error: duplicate "mode": "l2" is the second value.
+rc 255
+ nk0p@nk0  nk0@nk0p 
+$ cat netkit.batch
+link add a0 type netkit peer name a1
+link add b0 type netkit blackhole
+$ ip -batch netkit.batch
+rc 0
+$ ip -d link show b0 | grep -o 'policy.*blackhole'
+policy forward peer policy blackhole
+
+===== patched
+$ cat netkit.batch
+link add nk0 type netkit mode l2 peer name nk0p
+link add nk1 type netkit mode l2 peer name nk1p
+$ ip -batch netkit.batch
+rc 0
+ nk0p@nk0  nk0@nk0p  nk1p@nk1  nk1@nk1p 
+$ cat netkit.batch
+link add a0 type netkit peer name a1
+link add b0 type netkit blackhole
+$ ip -batch netkit.batch
+rc 0
+$ ip -d link show b0 | grep -o 'policy.*blackhole'
+policy blackhole

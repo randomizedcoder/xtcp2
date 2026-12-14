@@ -1,0 +1,158 @@
+0000-cover-letter.patch
+0001-testsuite-add-an-ip-link-change-type-vti-test.patch
+0002-testsuite-add-an-ip-link-afstats-exit-status-test.patch
+0003-testsuite-add-an-ip-sr-hmac-secret-length-test.patch
+0004-testsuite-add-ip-ila-and-ip-fou-parse-error-tests.patch
+0005-testsuite-add-ip-xfrm-GRE-key-filter-and-output-mark.patch
+0006-testsuite-add-ip-l2tp-tests.patch
+0007-testsuite-add-an-ip-link-add-type-macsec-test.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 0/7] testsuite: tests for the ip small fixes
+Date: Sun, 13 Dec 2026 12:30:29 -0800
+Message-ID: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 1/7] testsuite: add an ip link change type vti test
+Date: Sun, 13 Dec 2026 12:30:30 -0800
+Message-ID: <20261213203036.1737635-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 2/7] testsuite: add an ip link afstats exit status test
+Date: Sun, 13 Dec 2026 12:30:31 -0800
+Message-ID: <20261213203036.1737635-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 3/7] testsuite: add an ip sr hmac secret length test
+Date: Sun, 13 Dec 2026 12:30:32 -0800
+Message-ID: <20261213203036.1737635-4-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 4/7] testsuite: add ip ila and ip fou parse error tests
+Date: Sun, 13 Dec 2026 12:30:33 -0800
+Message-ID: <20261213203036.1737635-5-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 5/7] testsuite: add ip xfrm GRE key filter and output-mark tests
+Date: Sun, 13 Dec 2026 12:30:34 -0800
+Message-ID: <20261213203036.1737635-6-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 6/7] testsuite: add ip l2tp tests
+Date: Sun, 13 Dec 2026 12:30:35 -0800
+Message-ID: <20261213203036.1737635-7-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 7/7] testsuite: add an ip link add type macsec test
+Date: Sun, 13 Dec 2026 12:30:36 -0800
+Message-ID: <20261213203036.1737635-8-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+References: <20261213203036.1737635-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
