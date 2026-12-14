@@ -11,7 +11,27 @@ import (
 	"testing"
 
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_config"
+	"golang.org/x/sys/unix"
 )
+
+// bindStaleUnixSocket binds a unix socket file at path with no listener
+// behind it — the crashed-daemon shape the unlink policy exists for. A
+// net.Listen followed by Close would not do: the stdlib's UnixListener.Close
+// removes the very file it created (see unixListener.Close's comment), so
+// the bind must come from the raw socket layer and never listen at all. A
+// connect to the result is refused by the kernel (ECONNREFUSED), which is
+// what the liveness probe reads as stale.
+func bindStaleUnixSocket(t *testing.T, path string) {
+	t.Helper()
+	fd, err := unix.Socket(unix.AF_UNIX, unix.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatalf("create raw unix socket: %v", err)
+	}
+	defer unix.Close(fd)
+	if err := unix.Bind(fd, &unix.SockaddrUnix{Name: path}); err != nil {
+		t.Fatalf("bind raw unix socket at %s: %v", path, err)
+	}
+}
 
 func TestProtoEndpoint_table(t *testing.T) {
 	tests := []struct {
@@ -174,13 +194,11 @@ func TestListenUnix_table(t *testing.T) {
 	ctx := context.Background()
 	tmp := t.TempDir()
 	stalePath := filepath.Join(tmp, "stale.sock")
-	stale, err := net.Listen(NetworkUnix, stalePath)
-	if err != nil {
-		t.Fatalf("create stale unix socket: %v", err)
-	}
-	if err := stale.Close(); err != nil {
-		t.Fatalf("close stale unix socket: %v", err)
-	}
+	// The genuinely stale shape: a bound socket file with no listener behind
+	// it. The old setup here was net.Listen + Close, which the stdlib makes a
+	// no-op — Close removes the file it created — so the "stale socket is
+	// unlinked" row never saw a socket at all.
+	bindStaleUnixSocket(t, stalePath)
 
 	regularPath := filepath.Join(tmp, "regular.sock")
 	if err := os.WriteFile(regularPath, []byte("not a socket"), 0o600); err != nil {
@@ -283,6 +301,77 @@ func TestListenUnix_table(t *testing.T) {
 				t.Fatalf("expected outcome %q: socket should be removed on close, stat err=%v", tt.expectedOutcome, err)
 			}
 		})
+	}
+}
+
+// TestListenUnixLivenessProbe pins #400: the stale-socket unlink is
+// refused when a live listener answers at the path, and refused again when
+// the socket cannot be probed — the unlink only ever removes a socket the
+// kernel proves dead (ECONNREFUSED). Before the probe, listenUnix unlinked
+// whatever sat at the path, live or not, which is how rt-6-2's twin took
+// a live service's path while the victim kept running, orphaned on its
+// unlinked inode.
+func TestListenUnixLivenessProbe(t *testing.T) {
+	ctx := context.Background()
+	tmp := t.TempDir()
+
+	// --- a live listener is refused, not replaced --------------------------
+	livePath := filepath.Join(tmp, "live.sock")
+	live, err := net.Listen(NetworkUnix, livePath)
+	if err != nil {
+		t.Fatalf("create live unix listener: %v", err)
+	}
+	defer live.Close()
+	before, err := os.Lstat(livePath)
+	if err != nil {
+		t.Fatalf("lstat live socket: %v", err)
+	}
+
+	ln, err := Listen(ctx, Endpoint{Network: NetworkUnix, Address: livePath, UnlinkStaleUnixSocket: true}, 0, 0)
+	if err == nil {
+		ln.Close()
+		t.Fatal("Listen bound over a LIVE listener; the probe did not fire")
+	}
+	if !strings.Contains(err.Error(), "in use by a live listener") {
+		t.Fatalf("err = %v, want the live-listener refusal", err)
+	}
+
+	// The victim keeps the path: same inode, and still answering.
+	after, err := os.Lstat(livePath)
+	if err != nil {
+		t.Fatalf("lstat live socket after the refusal: %v", err)
+	}
+	if !os.SameFile(before, after) {
+		t.Fatal("the live socket was replaced; SameFile no longer matches")
+	}
+	conn, err := net.Dial(NetworkUnix, livePath)
+	if err != nil {
+		t.Fatalf("the live listener no longer answers after the refusal: %v", err)
+	}
+	conn.Close()
+
+	// --- an unprobeable socket is refused, and left in place --------------
+	// Root bypasses the DAC check and connects anyway, so under root this
+	// refusal is the live-listener one and the EACCES row cannot run.
+	if os.Geteuid() == 0 {
+		t.Log("running as root: the EACCES row is skipped (root bypasses the DAC check)")
+		return
+	}
+	darkPath := filepath.Join(tmp, "dark.sock")
+	bindStaleUnixSocket(t, darkPath)
+	if err := os.Chmod(darkPath, 0o000); err != nil {
+		t.Fatalf("chmod dark socket: %v", err)
+	}
+	ln2, err := Listen(ctx, Endpoint{Network: NetworkUnix, Address: darkPath, UnlinkStaleUnixSocket: true}, 0, 0)
+	if err == nil {
+		ln2.Close()
+		t.Fatal("Listen unlinked a socket it could not probe")
+	}
+	if !strings.Contains(err.Error(), "cannot prove the socket dead") {
+		t.Fatalf("err = %v, want the cannot-prove refusal", err)
+	}
+	if _, err := os.Lstat(darkPath); err != nil {
+		t.Fatalf("the unprobeable socket was removed: %v", err)
 	}
 }
 
