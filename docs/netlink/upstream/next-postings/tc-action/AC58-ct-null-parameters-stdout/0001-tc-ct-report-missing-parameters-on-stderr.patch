@@ -1,0 +1,41 @@
+From 6688051f1f634e22ee1035b1afcc19c559e3cfa6 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:38:19 -0800
+Subject: [PATCH iproute2] tc: ct: report missing parameters on stderr
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+For a ct action with no TCA_CT_PARMS print_ct() writes
+"[NULL ct parameters]" to stdout, with no newline, and returns -1. The
+text joins the output that follows, and under -j it would be skipped
+altogether, as it is printed with PRINT_FP.
+
+The kernel does not send this today: it always puts the parameters.
+Seen with a hand-built record replayed through "tc monitor file".
+
+Write "Missing ct parameters" to stderr, as the other actions do.
+
+Fixes: c8a494314c40 ("tc: Introduce tc ct action")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_ct.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/m_ct.c b/tc/m_ct.c
+index e549cb9c..278b2e48 100644
+--- a/tc/m_ct.c
++++ b/tc/m_ct.c
+@@ -501,7 +501,7 @@ static int print_ct(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	parse_rtattr_nested(tb, TCA_CT_MAX, arg);
+ 	if (tb[TCA_CT_PARMS] == NULL) {
+-		print_string(PRINT_FP, NULL, "%s", "[NULL ct parameters]");
++		fprintf(stderr, "Missing ct parameters\n");
+ 		return -1;
+ 	}
+ 
+-- 
+2.56.0
+

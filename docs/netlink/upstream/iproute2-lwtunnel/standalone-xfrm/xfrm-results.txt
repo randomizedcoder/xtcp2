@@ -1,0 +1,48 @@
+positive: dev, then encap last | expect: rc 0, dev lo
+    stock  rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo scope link
+    solo   rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo scope link
+positive: options before encap | expect: rc 0, table 100 metric 7
+    stock  rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo table 100 scope link metric 7
+    solo   rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo table 100 scope link metric 7
+positive: if_id and link_dev, then table | expect: rc 0, table 100
+    stock  rc=0 => 198.51.100.0/24 encap xfrm if_id 1 link_dev lo dev lo scope link
+    solo   rc=0 => 198.51.100.0/24 encap xfrm if_id 1 link_dev lo dev lo table 100 scope link
+positive: link_dev before if_id | expect: rc 0
+    stock  rc=0 => 198.51.100.0/24 encap xfrm if_id 1 link_dev lo dev lo scope link
+    solo   rc=0 => 198.51.100.0/24 encap xfrm if_id 1 link_dev lo dev lo scope link
+negative: table and metric after encap | expect: rc 0, table 100 metric 7
+    stock  rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo scope link
+    solo   rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo table 100 scope link metric 7
+negative: dev after encap | expect: rc 0, dev lo
+    stock  rc=2 RTNETLINK answers: No such device => (none)
+    solo   rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo scope link
+negative: metric after encap | expect: rc 0, metric 7
+    stock  rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo scope link
+    solo   rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo scope link metric 7
+negative: scope after encap | expect: rc 0, scope host
+    stock  rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo scope link
+    solo   rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo scope host
+negative: typo after encap | expect: error, not ignored
+    stock  rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo scope link
+    solo   rc=255 Error: either "to" is duplicate, or "tabel" is garbage. => (none)
+negative: no if_id | expect: error
+    stock  rc=255 Command line is not complete. Try option "help" => (none)
+    solo   rc=255 Command line is not complete. Try option "help" => (none)
+negative: if_id with no value | expect: error
+    stock  rc=255 Error: argument "encap type" is required => (none)
+    solo   rc=255 Error: argument "encap type" is required => (none)
+negative: duplicate if_id | expect: error
+    stock  rc=255 Error: either "if_id" is duplicate, or "2" is garbage. => (none)
+    solo   rc=255 Error: either "if_id" is duplicate, or "2" is garbage. => (none)
+corner: option first, no if_id | expect: error
+    stock  rc=255 Usage: ip route ... encap xfrm if_id IF_ID [ link_dev LINK => (none)
+    solo   rc=255 Usage: ip route ... encap xfrm if_id IF_ID [ link_dev LINK => (none)
+positive: hop in multipath, then metric | expect: rc 0, metric 7
+    stock  rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo metric 7
+    solo   rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo metric 7
+negative: multipath hop, weight after encap | expect: rc 0, weight 5
+    stock  rc=2 RTNETLINK answers: No such device => (none)
+    solo   rc=0 => 198.51.100.0/24 encap xfrm if_id 1 dev lo
+negative: nexthop object, dev after encap | expect: rc 0, dev lo
+    stock  rc=2 Error: Invalid address family. => (none)
+    solo   rc=0 => id 1 encap xfrm if_id 1 dev lo scope host

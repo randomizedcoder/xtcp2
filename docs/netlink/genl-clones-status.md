@@ -155,6 +155,7 @@
 
 ## Decision log
 
+- **2026-12-06 — netshaper recorded before any port.** A sweep for bugs in the unported tools found seven in netshaper — help says `get` but only `show` parses, `-j` refused though its printers already pass JSON keys, errors on stdout, a type-varying `scope` key, a bare `id` for the parent's id, a second `leaves` word that silently drops the first set, repeated `handle`/`parent` overwrites — read at `d7e038f9` (v7.3.0-63, `origin/main` at 2026-12-06) and recorded in [upstream/iproute2-netshaper-print-and-write.md](upstream/iproute2-netshaper-print-and-write.md): nothing goes to netdev until the user decides. The kernel side checked clean — net/shaper at 7.4-rc4 commits two-phase and rolls back every failure, and its leaves are pre-counted, so the two leads the tool suggested are refuted there. No increment is chosen: the `net_shaper` genl family needs a 7.4-rc guest, and the user picks the next family as before. The scope-type decision (N4) is made the same day, the user accepting the recommendation: always a string — the name, or the number as a decimal string for a scope the binary doesn't know — decided while the JSON mode doesn't exist, so the patch changes no text byte; N5's `parent id` joins it, and both land before the JSON mode does. Recorded only: nothing sent.
 - **2026-11-22 — increment 4 is mptcp.** With the three families done, the user chose
   `ip mptcp` (genl `mptcp_pm`) over `ip l2tp` and `teamnl`. Like fou, it is an `ip`
   sub-command over a hardware-free, netnsok family, and the repo already decodes it.

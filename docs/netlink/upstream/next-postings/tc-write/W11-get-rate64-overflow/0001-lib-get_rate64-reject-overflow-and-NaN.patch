@@ -1,0 +1,39 @@
+From 0bb61087493e7372ca9147463bc83ffdf1e4f571 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 19:26:32 -0800
+Subject: [PATCH iproute2] lib: get_rate64: reject overflow and NaN
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Check that the rate fits in 64 bits before converting it to an integer.
+Without the check
+
+  # tc qdisc add dev lo root tbf rate nan burst 10k limit 10k
+
+is accepted and installs "rate 0bit".
+
+Fixes: 8334bb325d51 ("htb: support 64bit rates")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/utils_math.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/lib/utils_math.c b/lib/utils_math.c
+index 4b0ac266..d082a391 100644
+--- a/lib/utils_math.c
++++ b/lib/utils_math.c
+@@ -97,6 +97,9 @@ int get_rate64(__u64 *rate, const char *str)
+ 		return -1; /* unknown suffix */
+ 
+ 	bps /= 8; /* -> bytes per second */
++	if (isnan(bps) || bps >= (double)ULLONG_MAX)
++		return -1;
++
+ 	*rate = bps;
+ 	return 0;
+ }
+-- 
+2.56.0
+

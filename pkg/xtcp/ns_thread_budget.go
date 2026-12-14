@@ -94,7 +94,7 @@ func SetNetnsThreadBudget(maxThreads int) {
 // always admitted regardless, by admitNamespaces). It also returns the
 // effective thread ceiling and the per-namespace cost, for the clamp's
 // one-line announcement.
-func (x *XTCP) netnsThreadCap() (cap, threads, per int) {
+func (x *XTCP) netnsThreadCap() (nsCap, threads, per int) {
 	threads = int(netnsThreadBudget.Load())
 	if threads <= 0 {
 		threads = goDefaultMaxThreads
@@ -110,11 +110,11 @@ func (x *XTCP) netnsThreadCap() (cap, threads, per int) {
 	if x.config.GetEventsEnable() && x.config.GetLocalityEventsEnable() {
 		per = netnsThreadsPerNsEvents
 	}
-	cap = (threads - netnsThreadHeadroomCst) / per
-	if cap < 1 {
-		cap = 1
+	nsCap = (threads - netnsThreadHeadroomCst) / per
+	if nsCap < 1 {
+		nsCap = 1
 	}
-	return cap, threads, per
+	return nsCap, threads, per
 }
 
 // warnNetnsThreadCapOnce keeps the clamp announcement to a single log line:
@@ -137,13 +137,13 @@ func (x *XTCP) effectiveMaxNetns() uint32 {
 		})
 		return 0
 	}
-	cap, threads, per := x.netnsThreadCap()
-	if int(configured) > cap {
+	nsCap, threads, per := x.netnsThreadCap()
+	if int(configured) > nsCap {
 		warnNetnsThreadCapOnce.Do(func() {
 			log.Printf("maxNetns admission capped by the thread budget: -maxNetns %d exceeds the %d namespaces %d threads can hold (%d per namespace, %d headroom); admitting at most %d — the rest wait in the -maxNetns queue (xtcp_netns_dropped_total{reason=\"max_netns\"}); raise -maxThreads or lower -maxNetns",
-				configured, cap, threads, per, netnsThreadHeadroomCst, cap)
+				configured, nsCap, threads, per, netnsThreadHeadroomCst, nsCap)
 		})
-		return uint32(cap)
+		return uint32(nsCap)
 	}
 	return configured
 }

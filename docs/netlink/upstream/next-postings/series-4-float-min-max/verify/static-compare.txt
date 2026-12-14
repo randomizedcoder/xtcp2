@@ -1,0 +1,13 @@
+== clang-tidy: stock 77, patched 77
+only on stock (fixed):
+only on patched (new):
+== cppcheck: stock 5, patched 5
+only on stock (fixed):
+only on patched (new):
+== gcc-analyzer: stock 5, patched 5
+only on stock (fixed):
+only on patched (new):
+== clang: stock 201, patched 201
+only on stock (fixed):
+only on patched (new):
+new findings with the patch: 0

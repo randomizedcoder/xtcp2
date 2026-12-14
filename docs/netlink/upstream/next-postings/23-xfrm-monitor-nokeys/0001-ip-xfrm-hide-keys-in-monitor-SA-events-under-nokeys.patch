@@ -1,0 +1,65 @@
+From b14315bb76ade36f7aa8b6d3f68d2ff31e377cd8 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 8 Dec 2026 19:32:45 -0800
+Subject: [PATCH iproute2] ip xfrm: hide keys in monitor SA events under nokeys
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+The monitor's nokeys word reaches only the report printer; SA events go
+through xfrm_state_print(), which prints keys, so `ip xfrm monitor
+nokeys` prints the key of every SA event. Use the nokeys state printer
+the list already has.
+
+Fixes: a6af9f2e6195 ("xfrm: add option to hide keys in state output")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/xfrm.h         | 1 +
+ ip/xfrm_monitor.c | 5 ++++-
+ ip/xfrm_state.c   | 2 +-
+ 3 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/ip/xfrm.h b/ip/xfrm.h
+index 5238fc8b..33c42730 100644
+--- a/ip/xfrm.h
++++ b/ip/xfrm.h
+@@ -90,6 +90,7 @@ struct xfrm_filter {
+ extern struct xfrm_filter filter;
+ 
+ int xfrm_state_print(struct nlmsghdr *n, void *arg);
++int xfrm_state_print_nokeys(struct nlmsghdr *n, void *arg);
+ int xfrm_policy_print(struct nlmsghdr *n, void *arg);
+ int do_xfrm_state(int argc, char **argv);
+ int do_xfrm_policy(int argc, char **argv);
+diff --git a/ip/xfrm_monitor.c b/ip/xfrm_monitor.c
+index a96358b0..f6f26ef3 100644
+--- a/ip/xfrm_monitor.c
++++ b/ip/xfrm_monitor.c
+@@ -276,7 +276,10 @@ static int xfrm_accept_msg(struct rtnl_ctrl_data *ctrl,
+ 	case XFRM_MSG_DELSA:
+ 	case XFRM_MSG_UPDSA:
+ 	case XFRM_MSG_EXPIRE:
+-		xfrm_state_print(n, arg);
++		if (nokeys)
++			xfrm_state_print_nokeys(n, arg);
++		else
++			xfrm_state_print(n, arg);
+ 		return 0;
+ 	case XFRM_MSG_NEWPOLICY:
+ 	case XFRM_MSG_DELPOLICY:
+diff --git a/ip/xfrm_state.c b/ip/xfrm_state.c
+index db80a0e0..776d1b00 100644
+--- a/ip/xfrm_state.c
++++ b/ip/xfrm_state.c
+@@ -1060,7 +1060,7 @@ int xfrm_state_print(struct nlmsghdr *n, void *arg)
+ 	return __do_xfrm_state_print(n, arg, false);
+ }
+ 
+-static int xfrm_state_print_nokeys(struct nlmsghdr *n, void *arg)
++int xfrm_state_print_nokeys(struct nlmsghdr *n, void *arg)
+ {
+ 	return __do_xfrm_state_print(n, arg, true);
+ }
+-- 
+2.56.0
+

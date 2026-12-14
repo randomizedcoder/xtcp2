@@ -1,0 +1,27 @@
+From dd07eef61f8b62e100a6aa3779fc654fd26f6d30 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 19:48:03 -0800
+Subject: [PATCH iproute2 v2 0/2] ip xfrm: deleteall mark payload, and drop the cast
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+Stephen asked why RTA_DATA() is cast to (void *) in the deleteall mark
+fix. The cast predates the fix and is not needed, so patch 1 is the fix
+as posted and patch 2 removes the two casts.
+
+v2: add patch 2; drop the Assisted-by tag.
+
+Dave Seddon (2):
+  ip xfrm: copy only the mark payload in deleteall
+  ip xfrm: drop the cast of RTA_DATA() in deleteall
+
+ ip/xfrm_policy.c | 2 +-
+ ip/xfrm_state.c  | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+
+base-commit: 35033e4713fef87ac204fe0fe574045563d1475d
+-- 
+2.56.0
+

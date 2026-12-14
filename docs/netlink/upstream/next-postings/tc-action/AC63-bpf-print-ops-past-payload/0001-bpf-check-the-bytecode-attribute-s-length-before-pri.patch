@@ -1,0 +1,44 @@
+From 50df1b58f36b4966bd6aeb3201d7f5ea439b9a9b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:32:26 -0800
+Subject: [PATCH iproute2] bpf: check the bytecode attribute's length before
+ printing it
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+bpf_print_ops() prints as many instructions as TCA_BPF_OPS_LEN (or
+TCA_ACT_BPF_OPS_LEN) says, without comparing that with the length of
+the OPS attribute. A message whose count is larger than its OPS holds
+makes tc print whatever follows the attribute as instructions.
+
+The kernel does not send this today: it dumps exactly OPS_LEN
+instructions. Seen with hand-built records replayed through
+"tc monitor file", for the bpf action and the bpf filter: a count of 5
+over one instruction printed four more from a previous message.
+
+Print no bytecode when the attribute is too short for the count.
+
+Fixes: 1d129d191a3a ("tc: push bpf common code into separate file")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/bpf_legacy.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/lib/bpf_legacy.c b/lib/bpf_legacy.c
+index 9d5fcf5f..7ca46d61 100644
+--- a/lib/bpf_legacy.c
++++ b/lib/bpf_legacy.c
+@@ -346,7 +346,7 @@ void bpf_print_ops(struct rtattr *bpf_ops, __u16 len)
+ 	struct sock_filter *ops = RTA_DATA(bpf_ops);
+ 	int i;
+ 
+-	if (len == 0)
++	if (len == 0 || RTA_PAYLOAD(bpf_ops) < len * sizeof(*ops))
+ 		return;
+ 
+ 	open_json_object("bytecode");
+-- 
+2.56.0
+

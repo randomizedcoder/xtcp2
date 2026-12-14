@@ -1,0 +1,51 @@
+From cc07f1a1de511a599c25d984e8b3af0536f40c03 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:30:29 -0800
+Subject: [PATCH iproute2] tc: gred: ignore virtual queue attributes that are
+ too short
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+gred_parse_vqs() reads every TCA_GRED_VQ_* attribute with
+rta_getattr_u32() without looking at its length. For an attribute with
+less than 4 bytes of payload that reads the bytes after it: a short
+TCA_GRED_VQ_DP takes the next attribute's header as the queue number.
+
+The kernel does not send short attributes today; a crafted message
+read with "tc monitor file" does. Drop the attributes that cannot hold
+a u32 before they are used.
+
+Fixes: fdaff63c6a4e ("tc: gred: use extended stats if available")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_gred.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/tc/q_gred.c b/tc/q_gred.c
+index 95573218..a38575d7 100644
+--- a/tc/q_gred.c
++++ b/tc/q_gred.c
+@@ -304,6 +304,7 @@ gred_parse_vqs(struct tc_gred_info *info, struct rtattr *vqs)
+ 		struct rtattr *entry;
+ 		unsigned int len;
+ 		unsigned int dp;
++		unsigned int i;
+ 
+ 		entry = RTA_DATA(vqs) + offset;
+ 
+@@ -321,6 +322,10 @@ gred_parse_vqs(struct tc_gred_info *info, struct rtattr *vqs)
+ 		parse_rtattr_nested(tb, TCA_GRED_VQ_MAX,
+ 				    tb_entry[TCA_GRED_VQ_ENTRY]);
+ 
++		for (i = TCA_GRED_VQ_DP; i <= TCA_GRED_VQ_MAX; i++)
++			if (tb[i] && RTA_PAYLOAD(tb[i]) < sizeof(__u32))
++				tb[i] = NULL;
++
+ 		if (!tb[TCA_GRED_VQ_DP]) {
+ 			fprintf(stderr,
+ 				"ERROR: Virtual Queue without DP attribute\n");
+-- 
+2.56.0
+

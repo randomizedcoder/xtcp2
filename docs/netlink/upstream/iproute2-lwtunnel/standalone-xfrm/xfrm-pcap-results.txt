@@ -1,0 +1,139 @@
+Byte comparisons normalize nlmsg_seq; field comparisons are labeled below.
+
+ 1 positive: if_id
+   ip -6 route add 2001:db8:2::/64 dev d0 encap xfrm if_id 1
+   stock   ok   rc 0 (want 0), all requests identical to corpus:ec-001
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=76 table=254 scope=0 DST=20010db8000200000000000000000000 ENCAP=0800010001000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 2001:db8:2::/64  encap xfrm if_id 1 dev d0 metric 1024 pref medium
+   patched ok   rc 0 (want 0), all requests identical to corpus:ec-001
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=76 table=254 scope=0 DST=20010db8000200000000000000000000 ENCAP=0800010001000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 2001:db8:2::/64  encap xfrm if_id 1 dev d0 metric 1024 pref medium
+ 2 positive: if_id link_dev
+   ip -6 route add 2001:db8:2::/64 dev d0 encap xfrm if_id 1 link_dev d0
+   stock   ok   rc 0 (want 0), all requests identical to corpus:ec-002
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=84 table=254 scope=0 DST=20010db8000200000000000000000000 ENCAP=08000100010000000800020003000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 2001:db8:2::/64  encap xfrm if_id 1 link_dev d0 dev d0 metric 1024 pref medium
+   patched ok   rc 0 (want 0), all requests identical to corpus:ec-002
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=84 table=254 scope=0 DST=20010db8000200000000000000000000 ENCAP=08000100010000000800020003000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 2001:db8:2::/64  encap xfrm if_id 1 link_dev d0 dev d0 metric 1024 pref medium
+ 3 positive: IPv4
+   ip -4 route add 198.51.100.0/24 dev d0 encap xfrm if_id 7
+   stock   ok   rc 0 (want 0), all requests identical to corpus:ec-003
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=64 table=254 scope=253 DST=c6336400 ENCAP=0800010007000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 scope link
+   patched ok   rc 0 (want 0), all requests identical to corpus:ec-003
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=64 table=254 scope=253 DST=c6336400 ENCAP=0800010007000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 scope link
+ 4 negative: dev after encap is dropped by stock
+   ip -6 route add 2001:db8:2::/64 encap xfrm if_id 1 dev d0
+   stock   ok   rc 2 (want 2), all requests identical to corpus:ng-001
+           stderr: RTNETLINK answers: No such device
+           RTM_NEWROUTE len=68 table=254 scope=0 DST=20010db8000200000000000000000000 ENCAP=0800010001000000 ENCAP_TYPE=0a00
+   patched ok   rc 0 (want 0), all requests identical to corpus:ec-001
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=76 table=254 scope=0 DST=20010db8000200000000000000000000 ENCAP=0800010001000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 2001:db8:2::/64  encap xfrm if_id 1 dev d0 metric 1024 pref medium
+ 5 negative: if_id 0
+   ip -6 route add 2001:db8:2::/64 dev d0 encap xfrm if_id 0
+   stock   ok   rc 255 (want 255), no route request
+           stderr: Error: argument "0" is wrong: "if_id" value is invalid
+   patched ok   rc 255 (want 255), no route request
+           stderr: Error: argument "0" is wrong: "if_id" value is invalid
+ 6 negative: no if_id
+   ip -6 route add 2001:db8:2::/64 dev d0 encap xfrm link_dev d0
+   stock   ok   rc 255 (want 255), no route request
+           stderr: Usage: ip route ... encap xfrm if_id IF_ID [ link_dev LINK ]
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+   patched ok   rc 255 (want 255), no route request
+           stderr: Usage: ip route ... encap xfrm if_id IF_ID [ link_dev LINK ]
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+ 7 negative: table metric scope after encap
+   ip -4 route add 198.51.100.0/24 dev d0 encap xfrm if_id 7 table 100 metric 7 scope link
+   stock   ok   rc 0 (want 0), requests identical to `ip -4 route add 198.51.100.0/24 dev d0 encap xfrm if_id 7`: True
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=64 table=254 scope=253 DST=c6336400 ENCAP=0800010007000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 scope link
+   patched ok   rc 0 (want 0), same fields as `ip -4 route add 198.51.100.0/24 dev d0 table 100 metric 7 scope link encap xfrm if_id 7`: True
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=72 table=100 scope=253 DST=c6336400 ENCAP=0800010007000000 ENCAP_TYPE=0a00 PRIORITY=07000000 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 table 100 scope link metric 7
+ 8 negative: typo after encap
+   ip -4 route add 198.51.100.0/24 dev d0 encap xfrm if_id 7 tabel 100
+   stock   ok   rc 0 (want 0), requests identical to `ip -4 route add 198.51.100.0/24 dev d0 encap xfrm if_id 7`: True
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=64 table=254 scope=253 DST=c6336400 ENCAP=0800010007000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 scope link
+   patched ok   rc 255 (want 255), no route request
+           stderr: Error: either "to" is duplicate, or "tabel" is garbage.
+ 9 boundary: encap last, options first
+   ip -4 route add 198.51.100.0/24 dev d0 table 100 metric 7 scope link encap xfrm if_id 7
+   stock   ok   rc 0 (want 0), required fields match: True
+           fields: {'type': 24, 'family': 2, 'table': 100, 'metric': 7, 'scope': 253, 'oif': 3, 'encap_type': 10, 'if_id': 7}
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=72 table=100 scope=253 DST=c6336400 PRIORITY=07000000 ENCAP=0800010007000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 table 100 scope link metric 7
+   patched ok   rc 0 (want 0), required fields match: True
+           fields: {'type': 24, 'family': 2, 'table': 100, 'metric': 7, 'scope': 253, 'oif': 3, 'encap_type': 10, 'if_id': 7}, requests identical to stock: True
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=72 table=100 scope=253 DST=c6336400 PRIORITY=07000000 ENCAP=0800010007000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 table 100 scope link metric 7
+10 corner: multipath hop, dev and weight after encap
+   ip -4 route add 198.51.100.0/24 nexthop encap xfrm if_id 7 dev d0 weight 5
+   stock   ok   rc 2 (want 2), required fields match: True
+           fields: {'type': 24, 'family': 2, 'table': 254, 'metric': None, 'scope': 0, 'oif': None, 'encap_type': None, 'if_id': None, 'multipath': [{'oif': 0, 'weight': 1, 'encap_type': 10, 'if_id': 7}]}
+           stderr: RTNETLINK answers: No such device
+           RTM_NEWROUTE len=68 table=254 scope=0 DST=c6336400 MULTIPATH=1c000000000000000c0016800800010007000000060015000a000000
+   patched ok   rc 0 (want 0), required fields match: True
+           fields: {'type': 24, 'family': 2, 'table': 254, 'metric': None, 'scope': 0, 'oif': None, 'encap_type': None, 'if_id': None, 'multipath': [{'oif': 3, 'weight': 5, 'encap_type': 10, 'if_id': 7}]}
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=68 table=254 scope=0 DST=c6336400 MULTIPATH=1c000004030000000c0016800800010007000000060015000a000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0
+11 corner: nexthop object, dev after encap
+   ip nexthop add id 1 encap xfrm if_id 7 dev d0
+   stock   ok   rc 2 (want 2), required fields match: True
+           fields: {'type': 104, 'family': 0, 'id': 1, 'oif': None, 'encap_type': 10, 'if_id': 7}
+           stderr: Error: Invalid address family.
+           RTM_NEWNEXTHOP len=52 000000000000000008000100010000000c0008800800010007000000060007000a000000
+   patched ok   rc 0 (want 0), required fields match: True
+           fields: {'type': 104, 'family': 2, 'id': 1, 'oif': 3, 'encap_type': 10, 'if_id': 7}
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWNEXTHOP len=60 020000000000000008000100010000000c0008800800010007000000060007000a0000000800050003000000
+           shows: id 1  encap xfrm if_id 7 dev d0 scope host
+12 message: no options, as IPv4 with no -4
+   ip route add 198.51.100.0/24 dev d0 encap xfrm if_id 7
+   stock   ok   rc 0 (want 0), all requests identical to corpus:ec-003
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=64 table=254 scope=253 DST=c6336400 ENCAP=0800010007000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 scope link
+   patched ok   rc 0 (want 0), all requests identical to corpus:ec-003
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=64 table=254 scope=253 DST=c6336400 ENCAP=0800010007000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 scope link
+13 message: table metric after encap
+   ip route add 198.51.100.0/24 dev d0 encap xfrm if_id 7 table 100 metric 7
+   stock   ok   rc 0 (want 0), requests identical to `ip route add 198.51.100.0/24 dev d0 encap xfrm if_id 7`: True
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=64 table=254 scope=253 DST=c6336400 ENCAP=0800010007000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 scope link
+   patched ok   rc 0 (want 0), same fields as `ip route add 198.51.100.0/24 dev d0 table 100 metric 7 encap xfrm if_id 7`: True
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=72 table=100 scope=253 DST=c6336400 ENCAP=0800010007000000 ENCAP_TYPE=0a00 PRIORITY=07000000 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 table 100 scope link metric 7
+14 message: dev after encap
+   ip route add 198.51.100.0/24 encap xfrm if_id 7 dev d0
+   stock   ok   rc 2 (want 2), required fields match: True
+           fields: {'type': 24, 'family': 2, 'table': 254, 'metric': None, 'scope': 253, 'oif': None, 'encap_type': 10, 'if_id': 7}
+           stderr: RTNETLINK answers: No such device
+           RTM_NEWROUTE len=56 table=254 scope=253 DST=c6336400 ENCAP=0800010007000000 ENCAP_TYPE=0a00
+   patched ok   rc 0 (want 0), requests identical to `ip route add 198.51.100.0/24 dev d0 encap xfrm if_id 7`: True
+           RTM_GETLINK len=48 0000000000000000000000000000000008001d00090100000700030064300000
+           RTM_NEWROUTE len=64 table=254 scope=253 DST=c6336400 ENCAP=0800010007000000 ENCAP_TYPE=0a00 OIF=03000000
+           shows: 198.51.100.0/24  encap xfrm if_id 7 dev d0 scope link
+
+14 rows, 0 checks failed

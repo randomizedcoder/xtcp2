@@ -1,0 +1,42 @@
+From c319dd3154e144d5bd6696f3b96a629db6d12b8c Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 17:13:24 -0800
+Subject: [PATCH iproute2-next 0/4] ip l2tp: show, add and del corrections
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Three problems in "ip l2tp", each seen with plain commands:
+
+1. "show session" prints the cookie of the session before on a session
+   that has none, also with -j.
+2. "add tunnel session" exits 0 and adds the session when the tunnel
+   could not be added.
+3. "del tunnel tunnel_id 1 session_id 2" deletes session 2 and keeps
+   the tunnel.
+
+Patch 3 changes a command that works today, so it has a longer note.
+It can be dropped without touching the others.
+
+Patch 4 adds testsuite tests. It is separate so that it can be left
+out: patches 1 to 3 do not depend on it.
+
+Tested on x86-64 as root in QEMU, kernel 7.4-rc5. Of the 30 rows in the
+two tests, 12 fail before and none after.
+
+Dave Seddon (4):
+  ip l2tp: do not show the previous session's cookie
+  ip l2tp: stop when the tunnel cannot be added
+  ip l2tp: refuse a session_id with del tunnel
+  testsuite: add ip l2tp tests
+
+ ip/ipl2tp.c                           |  20 ++++-
+ testsuite/tests/ip/l2tp/add_del.t     |  99 +++++++++++++++++++++++
+ testsuite/tests/ip/l2tp/show_cookie.t | 111 ++++++++++++++++++++++++++
+ 3 files changed, 226 insertions(+), 4 deletions(-)
+ create mode 100755 testsuite/tests/ip/l2tp/add_del.t
+ create mode 100755 testsuite/tests/ip/l2tp/show_cookie.t
+
+-- 
+2.56.0
+

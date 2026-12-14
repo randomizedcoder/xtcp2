@@ -1,0 +1,50 @@
+From 2c6c09ef51f204066364f166637b40139c9f5f59 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:50:36 -0800
+Subject: [PATCH iproute2] tc: actions: stop after a failed get or delete
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  # tc actions get action gact index 9
+  Error: TC action with specified index not found.
+  We have an error talking to the kernel
+  Command "action" is unknown, try "tc actions help".
+
+When the request fails, tc_action_gd() returns 1 without consuming its
+arguments. do_action() only stops on a negative value, so it loops and
+parses "action" as a command. Return -1, as tc_action_modify() does.
+The reply that cannot be printed ("Dump terminated") returns 1 the
+same way; change it too.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_action.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/m_action.c b/tc/m_action.c
+index bbc8e6a6..557c5ef0 100644
+--- a/tc/m_action.c
++++ b/tc/m_action.c
+@@ -696,7 +696,7 @@ static int tc_action_gd(int cmd, unsigned int flags,
+ 
+ 	if (ret < 0) {
+ 		fprintf(stderr, "We have an error talking to the kernel\n");
+-		return 1;
++		return -1;
+ 	}
+ 
+ 	if (cmd == RTM_GETACTION) {
+@@ -706,7 +706,7 @@ static int tc_action_gd(int cmd, unsigned int flags,
+ 			fprintf(stderr, "Dump terminated\n");
+ 			free(ans);
+ 			delete_json_obj();
+-			return 1;
++			return -1;
+ 		}
+ 		delete_json_obj();
+ 	}
+-- 
+2.56.0
+

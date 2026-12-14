@@ -1,0 +1,35 @@
+From cdd27c01d9fd5edbc80c10544d9a65484b9228b6 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 10 Dec 2026 08:42:46 -0800
+Subject: [PATCH iproute2-next 0/3] ip sr: hmac secret length
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+"ip sr hmac set" sends the secret's length in a u8, so a secret of 256
+characters is sent with length 0 and deletes the key, and one of 300
+is stored as its first 44. Both exit 0. Patch 1 refuses a secret longer
+than the kernel's limit of 64 bytes.
+
+Patch 2 is the display side: a 64 byte secret is shown without its last
+byte.
+
+Patch 3 is a testsuite test for both. It is separate so that it can be
+left out: patches 1 and 2 do not depend on it.
+
+Tested on x86-64 as root in QEMU, kernel 7.4-rc5. Of the 12 rows in the
+test, 6 fail before and none after.
+
+Dave Seddon (3):
+  ip sr: refuse an hmac secret longer than 64 bytes
+  ip sr: show all of a 64 byte hmac secret
+  testsuite: add an ip sr hmac secret length test
+
+ ip/ipseg6.c                         | 17 ++++++----
+ testsuite/tests/ip/sr/hmac_secret.t | 62 +++++++++++++++++++++++++++++
+ 2 files changed, 73 insertions(+), 6 deletions(-)
+ create mode 100755 testsuite/tests/ip/sr/hmac_secret.t
+
+-- 
+2.56.0
+

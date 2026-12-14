@@ -1,0 +1,7 @@
+== stock, 30 s
+==2112151== ERROR: libFuzzer: deadly signal
+SUMMARY: libFuzzer: deadly signal
+artifact_prefix='./'; Test unit written to ./crash-da39a3ee5e6b4b0d3255bfef95601890afd80709
+== patched, 300 s
+#96281426	DONE   cov: 116 ft: 128 corp: 38/133b lim: 64 exec/s: 319871 rss: 613Mb
+Done 96281426 runs in 301 second(s)

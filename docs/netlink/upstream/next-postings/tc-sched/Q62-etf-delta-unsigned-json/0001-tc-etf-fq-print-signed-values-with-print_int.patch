@@ -1,0 +1,57 @@
+From 5b5706cd7409f0f78c1d36d586d78036adea63db Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:53:11 -0800
+Subject: [PATCH iproute2] tc: etf, fq: print signed values with print_int
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Eric Dumazet <edumazet@google.com>
+
+delta is an __s32 in struct tc_etf_qopt and the fq band weights are
+ints, but etf_print_opt() and fq_print_opt() pass them to print_uint()
+with "%d". The text output is signed and the JSON output is not: a
+delta of -5 is "delta -5" in text and "delta":4294967291 with -j, and
+a weight of -5 becomes 4294967291 in the weights array.
+
+Neither can be set today: the kernel rejects a negative delta ("Delta
+must be positive") and tc rejects a negative weight, so this was only
+seen with crafted dump replies. Use print_int().
+
+Fixes: 7da5ef22009a ("tc: Add support for the ETF Qdisc")
+Fixes: 567eb4e41045 ("tc: fq: add TCA_FQ_WEIGHTS handling")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_etf.c | 2 +-
+ tc/q_fq.c  | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/q_etf.c b/tc/q_etf.c
+index 4e89f723..18fbe2e2 100644
+--- a/tc/q_etf.c
++++ b/tc/q_etf.c
+@@ -127,7 +127,7 @@ static int etf_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr *op
+ 	print_string(PRINT_ANY, "clockid", "clockid %s ",
+ 		     get_clock_name(qopt->clockid));
+ 
+-	print_uint(PRINT_ANY, "delta", "delta %d ", qopt->delta);
++	print_int(PRINT_ANY, "delta", "delta %d ", qopt->delta);
+ 	print_string(PRINT_ANY, "offload", "offload %s ",
+ 				(qopt->flags & TC_ETF_OFFLOAD_ON) ? "on" : "off");
+ 	print_string(PRINT_ANY, "deadline_mode", "deadline_mode %s ",
+diff --git a/tc/q_fq.c b/tc/q_fq.c
+index 13c5a896..5879d0e1 100644
+--- a/tc/q_fq.c
++++ b/tc/q_fq.c
+@@ -418,7 +418,7 @@ static int fq_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr *opt
+ 
+ 		open_json_array(PRINT_ANY, "weights ");
+ 		for (i = 0; i < FQ_BANDS; ++i)
+-			print_uint(PRINT_ANY, NULL, "%d ", weights[i]);
++			print_int(PRINT_ANY, NULL, "%d ", weights[i]);
+ 		close_json_array(PRINT_ANY, "");
+ 	}
+ 	if (tb[TCA_FQ_QUANTUM] &&
+-- 
+2.56.0
+

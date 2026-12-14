@@ -1,0 +1,37 @@
+From bfa0fd66d59b8296267b58ca7622be582576a053 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 2 Nov 2026 09:29:20 -0800
+Subject: [PATCH ethtool v2 0/2] netlink: require a value for hds-thresh and the TDR parameters
+To: Michal Kubecek <mkubecek@suse.cz>,
+    netdev@vger.kernel.org
+Cc: Taehee Yoo <ap420073@gmail.com>,
+    Andrew Lunn <andrew@lunn.ch>
+
+hds-thresh (-G) and first, last, step and pair (--cable-test-tdr) take
+a value but leave min_argc at 0, so a missing value prints
+"invalid value '(null)'" instead of "no value for parameter". Each
+patch sets min_argc to 1 for one command.
+
+Changes in v2:
+- Split into one patch per command, each with its own Fixes tag
+  (Andrew Lunn).
+- v1: https://lore.kernel.org/netdev/20261102023919.1472495-1-dave.seddon.ca@gmail.com/
+
+Checked by hand on a build of each patch on bae2dbd: the parameters
+it covers print "no value for parameter", the others are unchanged.
+make check passes.
+
+Claude found the issue while porting the code from C to Go, and drafted
+the patches; I reviewed them and take responsibility for them.
+
+Dave Seddon (2):
+  netlink: rings: require a value for hds-thresh
+  netlink: cable_test: require a value for the TDR parameters
+
+ netlink/cable_test.c | 4 ++++
+ netlink/rings.c      | 2 +-
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+-- 
+2.56.0
+

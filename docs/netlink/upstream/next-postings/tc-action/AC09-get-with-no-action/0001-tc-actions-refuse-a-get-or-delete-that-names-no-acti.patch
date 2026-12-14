@@ -1,0 +1,42 @@
+From e018a3ab8a3a2df9a15354b53f740c23bade4110 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:36:08 -0800
+Subject: [PATCH iproute2] tc: actions: refuse a get or delete that names no
+ action
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  # tc actions get
+  total acts 0
+
+and the same for "tc actions get help" and "tc actions get action",
+all with exit status 0. tc_action_gd() skips the word after get
+unread, finds no action, and still sends a request with an empty
+table. Print the usage and fail when no action was given.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_action.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/tc/m_action.c b/tc/m_action.c
+index bbc8e6a6..f497738b 100644
+--- a/tc/m_action.c
++++ b/tc/m_action.c
+@@ -681,6 +681,11 @@ static int tc_action_gd(int cmd, unsigned int flags,
+ 
+ 	}
+ 
++	if (!prio) {
++		act_usage();
++		return -1;
++	}
++
+ 	addattr_nest_end(&req.n, tail);
+ 
+ 	req.n.nlmsg_seq = rth.dump = ++rth.seq;
+-- 
+2.56.0
+

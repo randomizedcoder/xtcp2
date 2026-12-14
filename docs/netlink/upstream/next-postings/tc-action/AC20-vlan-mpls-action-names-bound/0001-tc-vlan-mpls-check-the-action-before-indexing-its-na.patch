@@ -1,0 +1,60 @@
+From 2f9b829904fcba088cec9e9c9c013ccbf52468c0 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:53 -0800
+Subject: [PATCH iproute2] tc: vlan, mpls: check the action before indexing its
+ name
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+print_vlan() and print_mpls() index action_names[] with v_action and
+m_action as received. The kernel only sends actions tc knows, so this
+needs a crafted message: with "tc monitor file", an action of 9 reads
+past the table and a large one crashes; 0 prints "(null)".
+
+Check the value against the table and report an unknown action.
+
+Fixes: 4654173e9083 ("tc: m_vlan: Add vlan modify action")
+Fixes: fb57b0920f06 ("tc: add mpls actions")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_mpls.c | 5 +++++
+ tc/m_vlan.c | 5 +++++
+ 2 files changed, 10 insertions(+)
+
+diff --git a/tc/m_mpls.c b/tc/m_mpls.c
+index 89137456..b48e38c8 100644
+--- a/tc/m_mpls.c
++++ b/tc/m_mpls.c
+@@ -230,6 +230,11 @@ static int print_mpls(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 	}
+ 	parm = RTA_DATA(tb[TCA_MPLS_PARMS]);
+ 
++	if (parm->m_action >= ARRAY_SIZE(action_names) ||
++	    !action_names[parm->m_action]) {
++		fprintf(stderr, "Unknown mpls action %d\n", parm->m_action);
++		return -1;
++	}
+ 	print_string(PRINT_ANY, "mpls_action", " %s",
+ 		     action_names[parm->m_action]);
+ 
+diff --git a/tc/m_vlan.c b/tc/m_vlan.c
+index 5ff8c712..a6ba149a 100644
+--- a/tc/m_vlan.c
++++ b/tc/m_vlan.c
+@@ -246,6 +246,11 @@ static int print_vlan(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 	}
+ 	parm = RTA_DATA(tb[TCA_VLAN_PARMS]);
+ 
++	if (parm->v_action >= ARRAY_SIZE(action_names) ||
++	    !action_names[parm->v_action]) {
++		fprintf(stderr, "Unknown vlan action %d\n", parm->v_action);
++		return -1;
++	}
+ 	print_string(PRINT_ANY, "vlan_action", " %s",
+ 		     action_names[parm->v_action]);
+ 
+-- 
+2.56.0
+

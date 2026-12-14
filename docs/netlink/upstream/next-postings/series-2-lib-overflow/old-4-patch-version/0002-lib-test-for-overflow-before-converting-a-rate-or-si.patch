@@ -1,0 +1,59 @@
+From 76ebc3f8634ec3f00aa70a4193e9d829d5b60056 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 2 Dec 2026 15:16:54 -0800
+Subject: [PATCH iproute2 2/4] lib: test for overflow before converting a rate
+ or size
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+get_rate() and get_size64() convert the value to an integer and then
+test whether it survived. Converting a double that is out of range is
+undefined: on arm64 it saturates, so get_size64() accepts a size of
+2^64 and returns UINT64_MAX. Test before converting, as get_rate64()
+now does.
+
+Fixes: a303853e844c ("get_rate: detect 32bit overflows")
+Fixes: e07c57e94e27 ("tc_util: detect overflow in get_size")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/utils_math.c | 12 +++++-------
+ 1 file changed, 5 insertions(+), 7 deletions(-)
+
+diff --git a/lib/utils_math.c b/lib/utils_math.c
+index d082a391..388bf25e 100644
+--- a/lib/utils_math.c
++++ b/lib/utils_math.c
+@@ -63,10 +63,10 @@ int get_rate(unsigned int *rate, const char *str)
+ 		return -1; /* unknown suffix */
+ 
+ 	bps /= 8; /* -> bytes per second */
+-	*rate = bps;
+-	/* detect if an overflow happened */
+-	if (*rate != floor(bps))
++	if (isnan(bps) || floor(bps) > UINT_MAX)
+ 		return -1;
++
++	*rate = bps;
+ 	return 0;
+ }
+ 
+@@ -136,12 +136,10 @@ int get_size64(__u64 *size, const char *str)
+ 			return -1;
+ 	}
+ 
+-	*size = sz;
+-
+-	/* detect if an overflow happened */
+-	if (*size != floor(sz))
++	if (isnan(sz) || sz >= (double)ULLONG_MAX)
+ 		return -1;
+ 
++	*size = sz;
+ 	return 0;
+ }
+ 
+-- 
+2.56.0
+

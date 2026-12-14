@@ -1,0 +1,126 @@
+From da915f3c8e0bea425f4156aa2f1d40f1c853fb5a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 20:01:29 -0800
+Subject: [PATCH iproute2-next 2/2] tc: red: send max_P 0xffffffff for a
+ probability of 1
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+"probability 1" installs a smaller probability in red, gred, choke and
+sfq:
+
+  # tc qdisc add dev lo root red limit 400000 min 30000 max 90000 \
+      avpkt 1000 bandwidth 10mbit probability 1
+  # tc -d qdisc show dev lo
+
+shows "probability 0.915513".
+
+max_P is the probability times 2^32, converted to a __u32. For 1 that
+is 2^32, which does not fit: on x86-64 it is sent as 0, and the kernel
+takes 0 as "derive max_P from Plog". Add tc_red_max_P(), which
+saturates at UINT32_MAX, and use it in the four qdiscs. A probability
+above 1 is saturated too instead of wrapping.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Before, "probability 1" is shown by "tc -d qdisc show" as 0.624995 or
+0.915513 (red, gred, depending on the thresholds), 0.610347 (sfq) and
+0.000762893 (choke), and 1.5 as 0.5. Now each is shown as 1. A
+probability below 1 is sent as before.
+
+ tc/q_choke.c | 2 +-
+ tc/q_gred.c  | 2 +-
+ tc/q_red.c   | 2 +-
+ tc/q_sfq.c   | 2 +-
+ tc/tc_red.c  | 8 ++++++++
+ tc/tc_red.h  | 1 +
+ 6 files changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/tc/q_choke.c b/tc/q_choke.c
+index c1f0128f..aaf06aa9 100644
+--- a/tc/q_choke.c
++++ b/tc/q_choke.c
+@@ -156,7 +156,7 @@ static int choke_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+ 	tail = addattr_nest(n, 1024, TCA_OPTIONS);
+ 	addattr_l(n, 1024, TCA_CHOKE_PARMS, &opt, sizeof(opt));
+ 	addattr_l(n, 1024, TCA_CHOKE_STAB, sbuf, 256);
+-	max_P = probability * pow(2, 32);
++	max_P = tc_red_max_P(probability);
+ 	addattr_l(n, 1024, TCA_CHOKE_MAX_P, &max_P, sizeof(max_P));
+ 	addattr_nest_end(n, tail);
+ 	return 0;
+diff --git a/tc/q_gred.c b/tc/q_gred.c
+index 956fca97..38ad474a 100644
+--- a/tc/q_gred.c
++++ b/tc/q_gred.c
+@@ -264,7 +264,7 @@ static int gred_parse_opt(const struct qdisc_util *qu, int argc, char **argv, st
+ 	tail = addattr_nest(n, 1024, TCA_OPTIONS);
+ 	addattr_l(n, 1024, TCA_GRED_PARMS, &opt, sizeof(opt));
+ 	addattr_l(n, 1024, TCA_GRED_STAB, sbuf, 256);
+-	max_P = probability * pow(2, 32);
++	max_P = tc_red_max_P(probability);
+ 	addattr32(n, 1024, TCA_GRED_MAX_P, max_P);
+ 
+ 	vqs = addattr_nest(n, 1024, TCA_GRED_VQ_LIST);
+diff --git a/tc/q_red.c b/tc/q_red.c
+index 45e37e56..d07de4d5 100644
+--- a/tc/q_red.c
++++ b/tc/q_red.c
+@@ -171,7 +171,7 @@ static int red_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+ 	tail = addattr_nest(n, 1024, TCA_OPTIONS);
+ 	addattr_l(n, 1024, TCA_RED_PARMS, &opt, sizeof(opt));
+ 	addattr_l(n, 1024, TCA_RED_STAB, sbuf, 256);
+-	max_P = probability * pow(2, 32);
++	max_P = tc_red_max_P(probability);
+ 	addattr_l(n, 1024, TCA_RED_MAX_P, &max_P, sizeof(max_P));
+ 	addattr_l(n, 1024, TCA_RED_FLAGS, &flags_bf, sizeof(flags_bf));
+ 	if (qevents_dump(qevents, n))
+diff --git a/tc/q_sfq.c b/tc/q_sfq.c
+index 5ed1ad07..e43409ed 100644
+--- a/tc/q_sfq.c
++++ b/tc/q_sfq.c
+@@ -188,7 +188,7 @@ static int sfq_parse_opt(const struct qdisc_util *qu, int argc, char **argv, str
+ 			return -1;
+ 		}
+ 		opt.Plog = wlog;
+-		opt.max_P = probability * pow(2, 32);
++		opt.max_P = tc_red_max_P(probability);
+ 	}
+ 
+ 	if (ok || red)
+diff --git a/tc/tc_red.c b/tc/tc_red.c
+index 700a9212..14548568 100644
+--- a/tc/tc_red.c
++++ b/tc/tc_red.c
+@@ -44,6 +44,14 @@ int tc_red_eval_P(unsigned int qmin, unsigned int qmax, double prob)
+ 	return i;
+ }
+ 
++/* max_P is probability * 2^32; a probability of 1 does not fit */
++__u32 tc_red_max_P(double prob)
++{
++	if (prob >= 1.0)
++		return UINT32_MAX;
++	return prob * pow(2, 32);
++}
++
+ /*
+    burst + 1 - qmin/avpkt < (1-(1-W)^burst)/W
+  */
+diff --git a/tc/tc_red.h b/tc/tc_red.h
+index 3882c831..2ea36c6c 100644
+--- a/tc/tc_red.h
++++ b/tc/tc_red.h
+@@ -6,6 +6,7 @@ int tc_red_eval_P(unsigned qmin, unsigned qmax, double prob);
+ int tc_red_eval_ewma(unsigned qmin, unsigned burst, unsigned avpkt);
+ int tc_red_eval_idle_damping(int wlog, unsigned avpkt, unsigned bandwidth,
+ 			     __u8 *sbuf);
++__u32 tc_red_max_P(double prob);
+ void tc_red_print_flags(__u32 flags);
+ 
+ #endif
+-- 
+2.56.0
+

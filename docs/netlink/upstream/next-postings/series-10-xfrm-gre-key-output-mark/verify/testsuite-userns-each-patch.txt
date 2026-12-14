@@ -1,0 +1,165 @@
+##### ip/xfrm/policy_gre_key.t ip=n-stock sh=dash: rc=0 failed=9
+[Testing the GRE key filter of ip xfrm policy list and deleteall]
+positive: list a key, low half not shared: 65542
+positive: deleteall a key, low half not shared: 65535 65541 131077 4294967295
+negative: list a key that is not there, low half not shared: none
+boundary: list key 0: none
+corner: list proto gre, no key: 65535 65541 65542 131077 4294967295
+corner: deleteall proto gre, no key: none
+tests/ip/xfrm/policy_gre_key.t: positive: list a key, low half shared: expected [65541] got [65541 131077]
+tests/ip/xfrm/policy_gre_key.t: positive: deleteall a key, low half shared: expected [65535 65542 131077 4294967295] got [65535 65542 4294967295]
+tests/ip/xfrm/policy_gre_key.t: negative: list a key that is not there, low half shared: expected [none] got [65541 131077]
+tests/ip/xfrm/policy_gre_key.t: negative: deleteall a key that is not there, low half shared: expected [65535 65541 65542 131077 4294967295] got [65535 65542 4294967295]
+tests/ip/xfrm/policy_gre_key.t: boundary: list key 5, high half 0: expected [none] got [65541 131077]
+tests/ip/xfrm/policy_gre_key.t: boundary: list key 0xffff: expected [65535] got [65535 4294967295]
+tests/ip/xfrm/policy_gre_key.t: boundary: list key 0xffffffff: expected [4294967295] got [65535 4294967295]
+tests/ip/xfrm/policy_gre_key.t: boundary: deleteall key 0xffff: expected [65541 65542 131077 4294967295] got [65541 65542 131077]
+tests/ip/xfrm/policy_gre_key.t: corner: list a key in dotted form: expected [131077] got [65541 131077]
+##### ip/xfrm/output_mark.t ip=n-stock sh=dash: rc=0 failed=2
+[Testing ip xfrm state output-mark]
+positive: no output-mark: rc 0: none
+positive: mark: rc 0: 0x5/0xffffffff
+positive: mark and mask: rc 0: 0x5/0xff
+negative: mark is not a number: rc 255: none
+negative: mask is not a number: rc 255: none
+boundary: mark 0xffffffff: rc 0: 0xffffffff/0xffffffff
+boundary: mark and mask 0xffffffff: rc 0: 0xffffffff/0xffffffff
+boundary: mark 4294967296: rc 255: none
+boundary: mask 4294967296: rc 255: none
+corner: mark 0, no mask: rc 0: none
+corner: mark 0 with mask 0: rc 0: none
+corner: mark with mask 0: rc 0: 0x5/0xffffffff
+tests/ip/xfrm/output_mark.t: boundary: mark 0 with a mask: expected [rc 0: 0x0/0xff] got [rc 0: none]
+tests/ip/xfrm/output_mark.t: boundary: mark 0 with mask 0xffffffff: expected [rc 0: 0x0/0xffffffff] got [rc 0: none]
+##### ip/xfrm/policy_gre_key.t ip=b-p1 sh=dash: rc=0 failed=0
+[Testing the GRE key filter of ip xfrm policy list and deleteall]
+positive: list a key, low half not shared: 65542
+positive: list a key, low half shared: 65541
+positive: deleteall a key, low half not shared: 65535 65541 131077 4294967295
+positive: deleteall a key, low half shared: 65535 65542 131077 4294967295
+negative: list a key that is not there, low half shared: none
+negative: deleteall a key that is not there, low half shared: 65535 65541 65542 131077 4294967295
+negative: list a key that is not there, low half not shared: none
+boundary: list key 5, high half 0: none
+boundary: list key 0xffff: 65535
+boundary: list key 0xffffffff: 4294967295
+boundary: deleteall key 0xffff: 65541 65542 131077 4294967295
+boundary: list key 0: none
+corner: list a key in dotted form: 131077
+corner: list proto gre, no key: 65535 65541 65542 131077 4294967295
+corner: deleteall proto gre, no key: none
+##### ip/xfrm/output_mark.t ip=b-p1 sh=dash: rc=0 failed=2
+[Testing ip xfrm state output-mark]
+positive: no output-mark: rc 0: none
+positive: mark: rc 0: 0x5/0xffffffff
+positive: mark and mask: rc 0: 0x5/0xff
+negative: mark is not a number: rc 255: none
+negative: mask is not a number: rc 255: none
+boundary: mark 0xffffffff: rc 0: 0xffffffff/0xffffffff
+boundary: mark and mask 0xffffffff: rc 0: 0xffffffff/0xffffffff
+boundary: mark 4294967296: rc 255: none
+boundary: mask 4294967296: rc 255: none
+corner: mark 0, no mask: rc 0: none
+corner: mark 0 with mask 0: rc 0: none
+corner: mark with mask 0: rc 0: 0x5/0xffffffff
+tests/ip/xfrm/output_mark.t: boundary: mark 0 with a mask: expected [rc 0: 0x0/0xff] got [rc 0: none]
+tests/ip/xfrm/output_mark.t: boundary: mark 0 with mask 0xffffffff: expected [rc 0: 0x0/0xffffffff] got [rc 0: none]
+##### ip/xfrm/policy_gre_key.t ip=b-p2 sh=dash: rc=0 failed=0
+[Testing the GRE key filter of ip xfrm policy list and deleteall]
+positive: list a key, low half not shared: 65542
+positive: list a key, low half shared: 65541
+positive: deleteall a key, low half not shared: 65535 65541 131077 4294967295
+positive: deleteall a key, low half shared: 65535 65542 131077 4294967295
+negative: list a key that is not there, low half shared: none
+negative: deleteall a key that is not there, low half shared: 65535 65541 65542 131077 4294967295
+negative: list a key that is not there, low half not shared: none
+boundary: list key 5, high half 0: none
+boundary: list key 0xffff: 65535
+boundary: list key 0xffffffff: 4294967295
+boundary: deleteall key 0xffff: 65541 65542 131077 4294967295
+boundary: list key 0: none
+corner: list a key in dotted form: 131077
+corner: list proto gre, no key: 65535 65541 65542 131077 4294967295
+corner: deleteall proto gre, no key: none
+##### ip/xfrm/output_mark.t ip=b-p2 sh=dash: rc=0 failed=0
+[Testing ip xfrm state output-mark]
+positive: no output-mark: rc 0: none
+positive: mark: rc 0: 0x5/0xffffffff
+positive: mark and mask: rc 0: 0x5/0xff
+negative: mark is not a number: rc 255: none
+negative: mask is not a number: rc 255: none
+boundary: mark 0 with a mask: rc 0: 0x0/0xff
+boundary: mark 0 with mask 0xffffffff: rc 0: 0x0/0xffffffff
+boundary: mark 0xffffffff: rc 0: 0xffffffff/0xffffffff
+boundary: mark and mask 0xffffffff: rc 0: 0xffffffff/0xffffffff
+boundary: mark 4294967296: rc 255: none
+boundary: mask 4294967296: rc 255: none
+corner: mark 0, no mask: rc 0: none
+corner: mark 0 with mask 0: rc 0: none
+corner: mark with mask 0: rc 0: 0x5/0xffffffff
+##### ip/xfrm/policy_gre_key.t ip=b-p2 sh=busybox sh: rc=0 failed=0
+[Testing the GRE key filter of ip xfrm policy list and deleteall]
+positive: list a key, low half not shared: 65542
+positive: list a key, low half shared: 65541
+positive: deleteall a key, low half not shared: 65535 65541 131077 4294967295
+positive: deleteall a key, low half shared: 65535 65542 131077 4294967295
+negative: list a key that is not there, low half shared: none
+negative: deleteall a key that is not there, low half shared: 65535 65541 65542 131077 4294967295
+negative: list a key that is not there, low half not shared: none
+boundary: list key 5, high half 0: none
+boundary: list key 0xffff: 65535
+boundary: list key 0xffffffff: 4294967295
+boundary: deleteall key 0xffff: 65541 65542 131077 4294967295
+boundary: list key 0: none
+corner: list a key in dotted form: 131077
+corner: list proto gre, no key: 65535 65541 65542 131077 4294967295
+corner: deleteall proto gre, no key: none
+##### ip/xfrm/policy_gre_key.t ip=b-p2 sh=bash --posix: rc=0 failed=0
+[Testing the GRE key filter of ip xfrm policy list and deleteall]
+positive: list a key, low half not shared: 65542
+positive: list a key, low half shared: 65541
+positive: deleteall a key, low half not shared: 65535 65541 131077 4294967295
+positive: deleteall a key, low half shared: 65535 65542 131077 4294967295
+negative: list a key that is not there, low half shared: none
+negative: deleteall a key that is not there, low half shared: 65535 65541 65542 131077 4294967295
+negative: list a key that is not there, low half not shared: none
+boundary: list key 5, high half 0: none
+boundary: list key 0xffff: 65535
+boundary: list key 0xffffffff: 4294967295
+boundary: deleteall key 0xffff: 65541 65542 131077 4294967295
+boundary: list key 0: none
+corner: list a key in dotted form: 131077
+corner: list proto gre, no key: 65535 65541 65542 131077 4294967295
+corner: deleteall proto gre, no key: none
+##### ip/xfrm/output_mark.t ip=b-p2 sh=busybox sh: rc=0 failed=0
+[Testing ip xfrm state output-mark]
+positive: no output-mark: rc 0: none
+positive: mark: rc 0: 0x5/0xffffffff
+positive: mark and mask: rc 0: 0x5/0xff
+negative: mark is not a number: rc 255: none
+negative: mask is not a number: rc 255: none
+boundary: mark 0 with a mask: rc 0: 0x0/0xff
+boundary: mark 0 with mask 0xffffffff: rc 0: 0x0/0xffffffff
+boundary: mark 0xffffffff: rc 0: 0xffffffff/0xffffffff
+boundary: mark and mask 0xffffffff: rc 0: 0xffffffff/0xffffffff
+boundary: mark 4294967296: rc 255: none
+boundary: mask 4294967296: rc 255: none
+corner: mark 0, no mask: rc 0: none
+corner: mark 0 with mask 0: rc 0: none
+corner: mark with mask 0: rc 0: 0x5/0xffffffff
+##### ip/xfrm/output_mark.t ip=b-p2 sh=bash --posix: rc=0 failed=0
+[Testing ip xfrm state output-mark]
+positive: no output-mark: rc 0: none
+positive: mark: rc 0: 0x5/0xffffffff
+positive: mark and mask: rc 0: 0x5/0xff
+negative: mark is not a number: rc 255: none
+negative: mask is not a number: rc 255: none
+boundary: mark 0 with a mask: rc 0: 0x0/0xff
+boundary: mark 0 with mask 0xffffffff: rc 0: 0x0/0xffffffff
+boundary: mark 0xffffffff: rc 0: 0xffffffff/0xffffffff
+boundary: mark and mask 0xffffffff: rc 0: 0xffffffff/0xffffffff
+boundary: mark 4294967296: rc 255: none
+boundary: mask 4294967296: rc 255: none
+corner: mark 0, no mask: rc 0: none
+corner: mark 0 with mask 0: rc 0: none
+corner: mark with mask 0: rc 0: 0x5/0xffffffff

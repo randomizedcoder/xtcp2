@@ -1,0 +1,41 @@
+From 6e7be4b277600ef0db4646739821d628bc1e23dd Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:38:24 -0800
+Subject: [PATCH iproute2] tc: mqprio: drop the blank line after the fp list
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Vladimir Oltean <vladimir.oltean@nxp.com>
+
+  ip link add d1 numtxqueues 2 type dummy
+  tc qdisc add dev d1 root handle 1: mqprio num_tc 2 map 0 1 \
+      queues 1@0 1@1 hw 0
+  tc qdisc show dev d1 | head -7
+
+prints an empty line between the "fp:" line and the next qdisc.
+dump_tc_entries() ends with print_nl() and print_qdisc() prints
+another after the options. Remove the one in dump_tc_entries().
+
+Fixes: 1dedc6d8cff4 ("tc/mqprio: add support for preemptible traffic classes")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_mqprio.c | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/tc/q_mqprio.c b/tc/q_mqprio.c
+index 493c6eb5..973f3d30 100644
+--- a/tc/q_mqprio.c
++++ b/tc/q_mqprio.c
+@@ -309,8 +309,6 @@ static void dump_tc_entries(FILE *f, struct rtattr *opt, int len)
+ 				     "?");
+ 		}
+ 		close_json_array(PRINT_ANY, "");
+-
+-		print_nl();
+ 	}
+ }
+ 
+-- 
+2.56.0
+

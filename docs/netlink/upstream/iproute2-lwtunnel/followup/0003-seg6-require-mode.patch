@@ -1,0 +1,34 @@
+From c0c3cc3f449fed668e30d62e8bb5f8c3826b5374 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2 3/4] seg6: require mode
+
+The seg6 parser initializes mode to -1 but does not require it after
+parsing. "encap seg6 dev lo" therefore sends an invalid mode to the
+kernel instead of identifying the missing option.
+
+Require mode before building the header. Preserve the accepted form
+with an explicit mode and no segs argument.
+
+Fixes: e8493916a8ed ("iproute: add support for SR-IPv6 lwtunnel encapsulation")
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+
+---
+ ip/iproute_lwtunnel.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/ip/iproute_lwtunnel.c b/ip/iproute_lwtunnel.c
+index 96d2f5ff..fc447acf 100644
+--- a/ip/iproute_lwtunnel.c
++++ b/ip/iproute_lwtunnel.c
+@@ -1034,6 +1034,9 @@ static int parse_encap_seg6(struct rtattr *rta, size_t len, int *argcp,
+ 		argc--; argv++;
+ 	}
+ 
++	if (encap == -1)
++		missarg("mode");
++
+ 	srh = parse_srh(segbuf, hmac, encap);
+ 	if (srh == NULL)
+ 		goto out;

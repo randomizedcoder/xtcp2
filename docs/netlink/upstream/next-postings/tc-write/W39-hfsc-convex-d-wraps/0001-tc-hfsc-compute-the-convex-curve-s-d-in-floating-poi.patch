@@ -1,0 +1,37 @@
+From a5f8d3968137f96228584a9b51da7572c12cf7b3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:24:17 -0800
+Subject: [PATCH iproute2] tc: hfsc: compute the convex curve's d in floating
+ point
+
+Multiply umax by TIME_UNITS_PER_SEC as a double when computing d for a
+convex service curve, as the concave branch already does. Today the
+product is unsigned 32-bit and wraps for umax above 4294 bytes, so
+
+  # tc class add dev lo parent 1: classid 1:1 hfsc rt \
+	umax 5000 dmax 100ms rate 100mbit
+
+installs "d 99.9ms" instead of 100ms - 5000B/12.5MB/s = 99.6ms.
+
+Fixes: f0bda7e5a52d ("Introduce TIME_UNITS_PER_SEC to represent internal clock resolution")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_hfsc.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/q_hfsc.c b/tc/q_hfsc.c
+index f68e8351..c57c15b0 100644
+--- a/tc/q_hfsc.c
++++ b/tc/q_hfsc.c
+@@ -393,7 +393,7 @@ hfsc_get_sc2(int *argcp, char ***argvp, struct tc_service_curve *sc, const char
+ 		 * is at dmax - umax / rate
+ 		 */
+ 		sc->m1 = 0;
+-		sc->d  = tc_core_time2ktime(ceil(dmax - umax * TIME_UNITS_PER_SEC / rate));
++		sc->d  = tc_core_time2ktime(ceil(dmax - 1.0 * umax * TIME_UNITS_PER_SEC / rate));
+ 		sc->m2 = rate;
+ 	}
+ 
+-- 
+2.56.0
+

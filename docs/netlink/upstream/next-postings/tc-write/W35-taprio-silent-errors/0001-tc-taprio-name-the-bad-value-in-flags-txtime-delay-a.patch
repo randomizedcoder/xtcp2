@@ -1,0 +1,66 @@
+From d6229c08e15304935338985878e8113bf71ae52a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:27:57 -0800
+Subject: [PATCH] tc: taprio: name the bad value in flags, txtime-delay and
+ unknown words
+
+Print what was wrong. A "flags" or "txtime-delay" value that does not
+parse makes taprio_parse_opt() return -1 with no message at all, and an
+unknown word prints a bare "Unknown argument":
+
+  $ tc qdisc add dev eth0 root taprio flags zz; echo $?
+  1
+  $ tc qdisc add dev eth0 root taprio bogus
+  Unknown argument
+
+Now:
+
+  taprio: illegal "flags": "zz"
+  taprio: unknown argument "bogus"
+
+like the existing "clockid" message. Drop the PREV_ARG() before the
+two returns, which had no effect.
+
+Fixes: ee000bf21787 ("taprio: Add support for setting flags")
+Fixes: a5e6ee3b3422 ("taprio: add support for setting txtime_delay.")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_taprio.c | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/tc/q_taprio.c b/tc/q_taprio.c
+index 689c7a8f..81e88943 100644
+--- a/tc/q_taprio.c
++++ b/tc/q_taprio.c
+@@ -312,7 +312,8 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 				return -1;
+ 			}
+ 			if (get_u32(&taprio_flags, *argv, 0)) {
+-				PREV_ARG();
++				fprintf(stderr, "taprio: illegal \"flags\": \"%s\"\n",
++					*argv);
+ 				return -1;
+ 			}
+ 
+@@ -323,7 +324,8 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 				return -1;
+ 			}
+ 			if (get_u32(&txtime_delay, *argv, 0)) {
+-				PREV_ARG();
++				fprintf(stderr, "taprio: illegal \"txtime-delay\": \"%s\"\n",
++					*argv);
+ 				return -1;
+ 			}
+ 
+@@ -331,7 +333,7 @@ static int taprio_parse_opt(const struct qdisc_util *qu, int argc,
+ 			explain();
+ 			return -1;
+ 		} else {
+-			fprintf(stderr, "Unknown argument\n");
++			fprintf(stderr, "taprio: unknown argument \"%s\"\n", *argv);
+ 			return -1;
+ 		}
+ 		argc--; argv++;
+-- 
+2.56.0
+

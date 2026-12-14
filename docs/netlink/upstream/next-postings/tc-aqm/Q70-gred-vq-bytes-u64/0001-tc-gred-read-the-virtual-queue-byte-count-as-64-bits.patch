@@ -1,0 +1,39 @@
+From 7aca118a471d4dae8a4ab61eeff5a927ef8a8746 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:30:58 -0800
+Subject: [PATCH iproute2] tc: gred: read the virtual queue byte count as 64
+ bits
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+The kernel sends TCA_GRED_VQ_STAT_BYTES with nla_put_u64_64bit(), and
+struct tc_gred_info keeps it in a __u64, but gred_parse_vqs() reads it
+with rta_getattr_u32(). "tc -s qdisc show" therefore shows the byte
+count of a virtual queue modulo 4 GiB: 5 GiB prints as "(1Gb)".
+
+Read it with rta_getattr_u64().
+
+Fixes: fdaff63c6a4e ("tc: gred: use extended stats if available")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_gred.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/q_gred.c b/tc/q_gred.c
+index 95573218..b7cf0a85 100644
+--- a/tc/q_gred.c
++++ b/tc/q_gred.c
+@@ -331,7 +331,7 @@ gred_parse_vqs(struct tc_gred_info *info, struct rtattr *vqs)
+ 
+ 		if (tb[TCA_GRED_VQ_STAT_BYTES])
+ 			info[dp].bytes =
+-				rta_getattr_u32(tb[TCA_GRED_VQ_STAT_BYTES]);
++				rta_getattr_u64(tb[TCA_GRED_VQ_STAT_BYTES]);
+ 		if (tb[TCA_GRED_VQ_STAT_PACKETS])
+ 			info[dp].packets =
+ 				rta_getattr_u32(tb[TCA_GRED_VQ_STAT_PACKETS]);
+-- 
+2.56.0
+

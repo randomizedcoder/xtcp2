@@ -1,0 +1,72 @@
+From 8115fba5104f74cb8d4e3a123a2118d8c5ee1f22 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:39:43 -0800
+Subject: [PATCH iproute2] tc: ctinfo: send the printer's diagnostics to stderr
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+print_ctinfo() reports a missing TCA_CTINFO_ACT and a short dscp or
+cpmark mask with print_string(PRINT_FP), so the text goes to stdout,
+in the middle of the action's line and with no newline:
+
+  action order 1: ctinfo [invalid dscp mask parameter]zone 0 pipe
+
+The kernel does not send such a message today; this is from a crafted
+one read with "tc monitor file". Write the four messages to stderr
+with a newline, as the other actions do.
+
+Fixes: d7f2bccd0f39 ("tc: add support for action act_ctinfo")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_ctinfo.c | 12 ++++--------
+ 1 file changed, 4 insertions(+), 8 deletions(-)
+
+diff --git a/tc/m_ctinfo.c b/tc/m_ctinfo.c
+index 41449c11..2634c7be 100644
+--- a/tc/m_ctinfo.c
++++ b/tc/m_ctinfo.c
+@@ -194,8 +194,7 @@ static int print_ctinfo(const struct action_util *au, FILE *f, struct rtattr *ar
+ 
+ 	parse_rtattr_nested(tb, TCA_CTINFO_MAX, arg);
+ 	if (!tb[TCA_CTINFO_ACT]) {
+-		print_string(PRINT_FP, NULL, "%s",
+-			     "[NULL ctinfo action parameters]");
++		fprintf(stderr, "[NULL ctinfo action parameters]\n");
+ 		return -1;
+ 	}
+ 
+@@ -207,8 +206,7 @@ static int print_ctinfo(const struct action_util *au, FILE *f, struct rtattr *ar
+ 			dscpmask = rta_getattr_u32(
+ 					tb[TCA_CTINFO_PARMS_DSCP_MASK]);
+ 		else
+-			print_string(PRINT_FP, NULL, "%s",
+-				     "[invalid dscp mask parameter]");
++			fprintf(stderr, "[invalid dscp mask parameter]\n");
+ 	}
+ 
+ 	if (tb[TCA_CTINFO_PARMS_DSCP_STATEMASK]) {
+@@ -217,8 +215,7 @@ static int print_ctinfo(const struct action_util *au, FILE *f, struct rtattr *ar
+ 			dscpstatemask = rta_getattr_u32(
+ 					tb[TCA_CTINFO_PARMS_DSCP_STATEMASK]);
+ 		else
+-			print_string(PRINT_FP, NULL, "%s",
+-				     "[invalid dscp statemask parameter]");
++			fprintf(stderr, "[invalid dscp statemask parameter]\n");
+ 	}
+ 
+ 	if (tb[TCA_CTINFO_PARMS_CPMARK_MASK]) {
+@@ -227,8 +224,7 @@ static int print_ctinfo(const struct action_util *au, FILE *f, struct rtattr *ar
+ 			cpmarkmask = rta_getattr_u32(
+ 					tb[TCA_CTINFO_PARMS_CPMARK_MASK]);
+ 		else
+-			print_string(PRINT_FP, NULL, "%s",
+-				     "[invalid cpmark mask parameter]");
++			fprintf(stderr, "[invalid cpmark mask parameter]\n");
+ 	}
+ 
+ 	if (tb[TCA_CTINFO_ZONE] && RTA_PAYLOAD(tb[TCA_CTINFO_ZONE]) >=
+-- 
+2.56.0
+

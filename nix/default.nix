@@ -14,6 +14,54 @@
 
 let
   versions = import ./versions.nix { inherit pkgs; };
+  inetDiagAllNetns =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/inet-diag-all-netns.nix {
+        inherit pkgs lib goSource;
+        xtcp2Package = binaries.xtcp2;
+      }
+    else
+      {
+        packages = { };
+        checks = { };
+        apps = { };
+      };
+  inetDiagNetNext =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/inet-diag-net-next.nix {
+        inherit pkgs lib goSource;
+        xtcp2Package = binaries.xtcp2;
+      }
+    else
+      {
+        packages = { };
+        checks = { };
+        apps = { };
+      };
+  inetDiagBounded =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/inet-diag-net-next.nix {
+        inherit pkgs lib goSource;
+        xtcp2Package = binaries.xtcp2;
+        variant = "bounded";
+      }
+    else
+      { packages = { }; checks = { }; apps = { }; };
+  inetDiagProfile = import ./kernel/inet-diag-profile.nix { inherit pkgs binaries; };
+  inetDiagStockReuse = import ./tests/inet-diag-stock-reuse.nix { inherit pkgs binaries; };
+  inetDiagSnapshot =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/inet-diag-net-next.nix {
+        inherit pkgs lib goSource;
+        xtcp2Package = binaries.xtcp2;
+        variant = "snapshot";
+      }
+    else
+      {
+        packages = { };
+        checks = { };
+        apps = { };
+      };
 
   # The tree less the files no Go build reads (lib/goSource.nix), and its
   # vendored copy. The binaries, go-link-monitor and the guest test
@@ -1073,6 +1121,14 @@ in
       rdma-capture-manifest = rdmaCaptureManifest;
       capture-rdma-testdata = captureRdmaTestdata;
     }
+    // inetDiagProfile.packages
+    // inetDiagAllNetns.packages
+    // inetDiagNetNext.packages
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {
+      test-inet-diag-stock-reuse = inetDiagStockReuse;
+    }
+    // inetDiagBounded.packages
+    // inetDiagSnapshot.packages
     // linkmonitorPerformance.packages
     // {
       # IA4-T01 of cmd/go-link-monitor/IP-ARGV-PATHS-IMPLEMENTATION-PLAN.md:
@@ -1304,6 +1360,11 @@ in
       test-oci-ipmeta-bootstrap-snapshot-contents = tests.oci-ipmeta-bootstrap-snapshot-contents;
     }
     // vmChecks
+    // { inet-diag-tenant-replay = inetDiagProfile.check; }
+    // inetDiagAllNetns.checks
+    // inetDiagNetNext.checks
+    // inetDiagBounded.checks
+    // inetDiagSnapshot.checks
     // {
       vm-linkmonitor-performance-bundle = vmTests.linkmonitor-performance.bundleTest;
     }
@@ -1755,6 +1816,11 @@ in
       program = "${ociImageSizeReport}/bin/xtcp2-oci-size-report";
     };
   }
+  // { inet-diag-tenant-replay = inetDiagProfile.app; }
+  // inetDiagAllNetns.apps
+  // inetDiagNetNext.apps
+  // inetDiagBounded.apps
+  // inetDiagSnapshot.apps
   // linkmonitorPerformance.apps
   # The five tiers as apps too, so `nix run .#lint-quick` works without
   # entering the dev shell. Each derivation's single binary is named for the

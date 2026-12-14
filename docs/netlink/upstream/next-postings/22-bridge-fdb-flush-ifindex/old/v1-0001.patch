@@ -1,0 +1,82 @@
+From 6e0c83fae00a91159acdf8a68bdd442071734528 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 8 Dec 2026 16:11:45 -0800
+Subject: [PATCH iproute2-next] bridge: fdb: do not truncate the brport ifindex
+ on flush
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+bridge fdb flush keeps the brport ifindex in a short, so an ifindex
+above 32767 is not sent correctly. The kernel hands out ifindexes in
+increasing order, so a host that creates many interfaces gets there.
+With 32768
+
+  # ip link add br0 type bridge
+  # ip link add pa index 32768 master br0 type dummy
+  # ip link add pb index 100 master br0 type dummy
+  # bridge fdb add 02:00:00:00:00:0b dev pb master static
+  # bridge fdb flush dev br0 brport pa static
+
+leaves the port out of the request and flushes every port, including
+pb; with 65636 it flushes pb instead of pa.
+
+Keep the ifindex unsigned, as ll_name_to_index() returns it, and send
+it whenever brport is given. Reject a value above INT_MAX, which only
+an "ifN" name can produce.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Tested in a new netns per row, with one static entry on each of pa and
+pb, then "bridge fdb flush dev br0 brport pa static". Entries left:
+
+  ifindex of pa   before          after
+  32767           pb              pb
+  32768           none            pb
+  65536           pa pb (error)   pb
+  65636           pa              pb
+  2147483647      none            pb
+
+"brport if4294967295" flushed every port before and is refused now.
+
+ bridge/fdb.c | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/bridge/fdb.c b/bridge/fdb.c
+index 05f093b5..70fc9a57 100644
+--- a/bridge/fdb.c
++++ b/bridge/fdb.c
+@@ -758,7 +758,8 @@ static int fdb_flush(int argc, char **argv)
+ 	};
+ 	unsigned short ndm_state_mask = 0;
+ 	unsigned short ndm_flags_mask = 0;
+-	short vid = -1, brport_ifidx = -1;
++	unsigned int brport_ifidx = 0;
++	short vid = -1;
+ 	char *d = NULL, *brport = NULL;
+ 	unsigned short ndm_flags = 0;
+ 	unsigned short ndm_state = 0;
+@@ -894,7 +895,7 @@ static int fdb_flush(int argc, char **argv)
+ 
+ 	if (brport) {
+ 		brport_ifidx = ll_name_to_index(brport);
+-		if (brport_ifidx == 0) {
++		if (brport_ifidx == 0 || brport_ifidx > INT_MAX) {
+ 			fprintf(stderr, "Cannot find bridge port device \"%s\"\n",
+ 				brport);
+ 			return -1;
+@@ -912,7 +913,7 @@ static int fdb_flush(int argc, char **argv)
+ 
+ 	req.ndm.ndm_flags = ndm_flags;
+ 	req.ndm.ndm_state = ndm_state;
+-	if (brport_ifidx > -1)
++	if (brport)
+ 		addattr32(&req.n, sizeof(req), NDA_IFINDEX, brport_ifidx);
+ 	if (vid > -1)
+ 		addattr16(&req.n, sizeof(req), NDA_VLAN, vid);
+-- 
+2.56.0
+

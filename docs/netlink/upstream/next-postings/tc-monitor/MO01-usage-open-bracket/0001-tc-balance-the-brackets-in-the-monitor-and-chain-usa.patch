@@ -1,0 +1,62 @@
+From 1aae8e6eb77b50fd173025cd6124344ac45ec1b7 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:36:50 -0800
+Subject: [PATCH iproute2] tc: balance the brackets in the monitor and chain
+ usage
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc monitor help
+
+prints
+
+  Usage: tc [-timestamp [-tshort] monitor
+
+and "tc chain help" ends with
+
+         tc chain [ add | del | get | show ] [ block BLOCK_INDEX ] ]
+
+The first line has a bracket that is never closed, the second has one
+too many. The monitor line also leaves out "file FILENAME", the one
+argument that tc monitor takes and tc(8) documents, and -tshort does not
+need -timestamp, so list the two options side by side.
+
+Fixes: 32a6fbe56316 ("tc : add timestamps to tc monitor")
+Fixes: afcd06991db2 ("tc: introduce support for chain templates")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_filter.c  | 2 +-
+ tc/tc_monitor.c | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/tc_filter.c b/tc/tc_filter.c
+index 7b504029..b32b0204 100644
+--- a/tc/tc_filter.c
++++ b/tc/tc_filter.c
+@@ -44,7 +44,7 @@ static void chain_usage(void)
+ {
+ 	fprintf(stderr,
+ 		"Usage: tc chain [ add | del | get | show ] [ dev STRING ]\n"
+-		"       tc chain [ add | del | get | show ] [ block BLOCK_INDEX ] ]\n");
++		"       tc chain [ add | del | get | show ] [ block BLOCK_INDEX ]\n");
+ }
+ 
+ struct tc_filter_req {
+diff --git a/tc/tc_monitor.c b/tc/tc_monitor.c
+index 5b9bccbe..47317317 100644
+--- a/tc/tc_monitor.c
++++ b/tc/tc_monitor.c
+@@ -24,7 +24,7 @@ static void usage(void) __attribute__((noreturn));
+ 
+ static void usage(void)
+ {
+-	fprintf(stderr, "Usage: tc [-timestamp [-tshort] monitor\n");
++	fprintf(stderr, "Usage: tc [-timestamp] [-tshort] monitor [ file FILENAME ]\n");
+ 	exit(-1);
+ }
+ 
+-- 
+2.56.0
+

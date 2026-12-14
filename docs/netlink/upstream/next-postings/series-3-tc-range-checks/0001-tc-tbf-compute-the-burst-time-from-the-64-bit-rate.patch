@@ -1,0 +1,49 @@
+From 784d3a4193768644034b8d7b141ab0a144c9a51e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 20:01:29 -0800
+Subject: [PATCH iproute2-next 1/2] tc: tbf: compute the burst time from the
+ 64-bit rate
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+At a rate of 2^32 bytes per second (34.4 Gbit) or more, a burst of
+4 GiB or more is installed too large, by the rate divided by 2^32:
+
+  # tc qdisc add dev lo root tbf rate 40gbit burst 4gb limit 10k
+  # tc qdisc show dev lo
+
+shows "burst 5000000320b".
+
+The burst time is computed from opt.rate.rate, which is capped at ~0U
+for these rates. The kernel recomputes the time from TCA_TBF_BURST, but
+that attribute is not sent for a burst of 4 GiB or more. Pass rate64 to
+tc_calc_xmittime(), as htb does.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Before, a burst of 4gb is shown as 5000000320b at 40 Gbit and as 8Gb at
+2^33 bytes per second. Now each is shown as 4Gb. A burst below 4 GiB at
+any rate, and any burst at a rate below 2^32 bytes per second, are sent
+as before.
+
+ tc/q_tbf.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/q_tbf.c b/tc/q_tbf.c
+index 60c0b6d5..a6bcf232 100644
+--- a/tc/q_tbf.c
++++ b/tc/q_tbf.c
+@@ -222,7 +222,7 @@ static int tbf_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+ 		fprintf(stderr, "tbf: failed to calculate rate table.\n");
+ 		return -1;
+ 	}
+-	opt.buffer = tc_calc_xmittime(opt.rate.rate, buffer64);
++	opt.buffer = tc_calc_xmittime(rate64, buffer64);
+ 	if (opt.buffer == UINT_MAX) {
+ 		fprintf(stderr, "tbf: burst out of range\n");
+ 		return -1;
+-- 
+2.56.0
+

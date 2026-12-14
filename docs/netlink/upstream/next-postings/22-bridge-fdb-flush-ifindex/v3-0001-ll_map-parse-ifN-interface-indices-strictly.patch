@@ -1,0 +1,78 @@
+From e8320db396443a9c23dd632d8c6cca49c9c3335c Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 9 Dec 2026 15:17:34 -0800
+Subject: [PATCH iproute2-next v3 1/2] ll_map: parse "ifN" interface indices
+ strictly
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+When no interface has the given name, ll_name_to_index() reads it as
+"ifN", an interface index, with sscanf("if%u"). That stops at the first
+character that is not part of a number and does not check the range, so
+with an interface at index 5
+
+  # ip link set dev if5x up
+  # ip link set dev if4294967301 up
+  # ip link set dev if-4294967291 up
+
+each brings up that interface, and a value above INT_MAX, which no
+interface can have, is returned to the caller.
+
+Parse the number with strtoul() and accept only decimal digits to the
+end of the name, with a value up to INT_MAX.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Tested with a table of 29 names: 14 failures on x86-64 and 15 on
+32-bit x86 before; none after. "if5", "if005" and "if2147483647" are
+read as before.
+
+A name that is not all digits after "if" was taken as an interface
+index before and is "not found" now, in every caller of
+ll_name_to_index(). A real interface with such a name is not affected:
+it is looked up by name first.
+
+ lib/ll_map.c | 14 +++++++++++---
+ 1 file changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/lib/ll_map.c b/lib/ll_map.c
+index 21dd1249..cd7d3a78 100644
+--- a/lib/ll_map.c
++++ b/lib/ll_map.c
+@@ -9,6 +9,8 @@
+ #include <stdlib.h>
+ #include <unistd.h>
+ #include <fcntl.h>
++#include <errno.h>
++#include <limits.h>
+ #include <sys/socket.h>
+ #include <netinet/in.h>
+ #include <string.h>
+@@ -254,11 +256,17 @@ const char *ll_idx_n2a(unsigned int idx)
+ 
+ static unsigned int ll_idx_a2n(const char *name)
+ {
+-	unsigned int idx;
++	unsigned long idx;
++	char *end;
+ 
+-	if (sscanf(name, "if%u", &idx) != 1)
++	if (strncmp(name, "if", 2) != 0 || name[2] < '0' || name[2] > '9')
+ 		return 0;
+-	return idx;
++
++	errno = 0;
++	idx = strtoul(name + 2, &end, 10);
++	if (errno || *end || idx > INT_MAX)
++		return 0;
++	return (unsigned int)idx;
+ }
+ 
+ static int ll_link_get(const char *name, int index)
+-- 
+2.56.0
+

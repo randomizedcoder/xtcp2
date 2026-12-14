@@ -60,8 +60,8 @@ func TestNetnsThreadCap_derivation(t *testing.T) {
 		t.Run(tc.description, func(t *testing.T) {
 			withNetnsThreadBudget(t, tc.maxThreads)
 			x := newThreadBudgetXTCP(t, 4096, tc.eventsAndLocality)
-			if cap, _, _ := x.netnsThreadCap(); cap != tc.expected {
-				t.Fatalf("netnsThreadCap() = %d, want %d", cap, tc.expected)
+			if nsCap, _, _ := x.netnsThreadCap(); nsCap != tc.expected {
+				t.Fatalf("netnsThreadCap() = %d, want %d", nsCap, tc.expected)
 			}
 		})
 	}

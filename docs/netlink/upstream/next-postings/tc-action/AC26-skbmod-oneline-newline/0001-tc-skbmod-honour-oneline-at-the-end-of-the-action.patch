@@ -1,0 +1,39 @@
+From af7584c3c79e08ab96cc3b0554f8e336c21f9ecd Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:39:15 -0800
+Subject: [PATCH iproute2] tc: skbmod: honour -oneline at the end of the action
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  # tc qdisc add dev lo clsact
+  # tc filter add dev lo ingress matchall action skbmod swap mac
+  # tc -o actions ls action skbmod
+
+prints the action on two lines: the output breaks after "bind 1",
+before "not_in_hw". print_skbmod() ends with a literal "\n" where the
+other actions call print_nl(). Use print_nl().
+
+Fixes: da65128998af ("actions: add skbmod action")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_skbmod.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/m_skbmod.c b/tc/m_skbmod.c
+index a13581be..d750fca2 100644
+--- a/tc/m_skbmod.c
++++ b/tc/m_skbmod.c
+@@ -227,7 +227,7 @@ static int print_skbmod(const struct action_util *au, FILE *f, struct rtattr *ar
+ 		}
+ 	}
+ 
+-	print_string(PRINT_FP, NULL, "\n", NULL);
++	print_nl();
+ 
+ 	return 0;
+ }
+-- 
+2.56.0
+

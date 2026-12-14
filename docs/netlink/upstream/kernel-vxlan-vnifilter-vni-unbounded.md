@@ -1,6 +1,6 @@
 # Kernel: the vxlan vni filter accepts any 32-bit VNI and loops a wire u32 with no domain check (K45, K52)
 
-**Status:** recorded only. Not submitted to netdev.
+**Status:** fixed independently in net-next. No local patch or mail was sent.
 
 **Found:** 2026-12-06, in the gobridge increment 28 capture (28C, `docs/netlink/gobridge-status.md` V127). Kernel
 notes K45–K53 for the `bridge vni` writes are in [iproute2-bridge-write.md](iproute2-bridge-write.md); this note is
@@ -9,6 +9,16 @@ K45 and K52 there. K45 is seen live; K52 is read from source only, since no test
 **Code checked:** linux v7.4-rc4 (`b6a9fa34ce41`), and torvalds `master` at `55b53566aca7` (2026-12-06), where
 `drivers/net/vxlan/vxlan_vnifilter.c`'s latest commit is `599d0e97610f` (already in rc4) and the entry policy, the
 `vxlan_vni_add_del` loop and `VXLAN_N_VID` are unchanged. **Seen live:** workbench kernel 7.3.1, `bridge` 7.2.0.
+
+## Resolution (2026-12-08)
+
+Fresh net-next `origin/main` at `fa54bbfafb9e` contains Ali Firas's commit `4d00df6019f8` ("vxlan: vnifilter:
+reject VNIs outside the 24-bit space"), committed by Jakub Kicinski on 2026-11-20. It implements both parts of
+this report: START and END use a full-range netlink policy capped at `VXLAN_N_VID - 1`, and the range counter is
+now `u32`. Policy validation runs before mutation because `599d0e97610f` already attached the nested policy.
+
+The upstream commit message identifies the same `START=0xffffffff` wrap/allocation loop and out-of-domain VNI
+storage. This workstream is therefore closed as fixed by someone else; its draft must not be sent.
 
 ## Summary
 

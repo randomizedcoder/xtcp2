@@ -1,0 +1,47 @@
+From dd6482631947e12a861c5f1deac72dd7eb691cb3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:32:44 -0800
+Subject: [PATCH iproute2] tc: actions: fail a get or delete that does not fit
+ the request
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+A get that names more actions than fit in the 16384-byte request, for
+example 682 times "action gact index N", prints
+
+  addattr_l ERROR: message exceeded bound of 16384
+
+for each attribute that did not fit, sends what did fit and exits 0.
+The last action can be sent with its kind but no index. tc_action_gd()
+ignores the return values of addattr_l() and addattr32(). Check them
+and fail before anything is sent.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_action.c | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/tc/m_action.c b/tc/m_action.c
+index bbc8e6a6..bf110d8e 100644
+--- a/tc/m_action.c
++++ b/tc/m_action.c
+@@ -674,9 +674,11 @@ static int tc_action_gd(int cmd, unsigned int flags,
+ 		}
+ 
+ 		tail2 = addattr_nest(&req.n, MAX_MSG, ++prio);
+-		addattr_l(&req.n, MAX_MSG, TCA_ACT_KIND, k, strlen(k) + 1);
+-		if (i > 0)
+-			addattr32(&req.n, MAX_MSG, TCA_ACT_INDEX, i);
++		if (addattr_l(&req.n, MAX_MSG, TCA_ACT_KIND, k, strlen(k) + 1) ||
++		    (i > 0 && addattr32(&req.n, MAX_MSG, TCA_ACT_INDEX, i))) {
++			ret = -1;
++			goto bad_val;
++		}
+ 		addattr_nest_end(&req.n, tail2);
+ 
+ 	}
+-- 
+2.56.0
+

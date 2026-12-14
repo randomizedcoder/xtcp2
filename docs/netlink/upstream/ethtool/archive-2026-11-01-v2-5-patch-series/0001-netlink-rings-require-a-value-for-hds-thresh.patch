@@ -1,0 +1,46 @@
+From 8d6a98ddca781e9f003b2f5895ee545860225b98 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 1 Nov 2026 15:32:03 -0800
+Subject: [PATCH ethtool 1/5] netlink: rings: require a value for hds-thresh
+To: Michal Kubecek <mkubecek@suse.cz>,
+    netdev@vger.kernel.org
+Cc: Andrew Lunn <andrew@lunn.ch>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Taehee Yoo <ap420073@gmail.com>,
+    Maxim Georgiev <glipus@gmail.com>
+
+hds-thresh takes a value but its parser entry has min_argc 0, so when it
+is the last word its handler reads the NULL that ends argv and the error
+prints it through "%s", which is undefined behavior; glibc prints:
+
+  # ethtool -G eth0 hds-thresh
+  ethtool (-G): invalid value '(null)' for parameter 'hds-thresh'
+
+Set min_argc to 1, as for every other -G parameter, so that the parser
+reports the missing value itself:
+
+  # ethtool -G eth0 hds-thresh
+  ethtool (-G): no value for parameter 'hds-thresh'
+
+Fixes: 66e5dcf295c0 ("ethtool: Add support for configuring hds-thresh")
+Assisted-by: Claude:claude-opus-5-5
+---
+ netlink/rings.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/netlink/rings.c b/netlink/rings.c
+index 5c695ab..22552df 100644
+--- a/netlink/rings.c
++++ b/netlink/rings.c
+@@ -202,7 +202,7 @@ static const struct param_parser sring_params[] = {
+ 		.arg		= "hds-thresh",
+ 		.type		= ETHTOOL_A_RINGS_HDS_THRESH,
+ 		.handler	= nl_parse_direct_u32,
+-		.min_argc	= 0,
++		.min_argc	= 1,
+ 	},
+ 	{}
+ };
+-- 
+2.56.0
+

@@ -1,0 +1,69 @@
+From f37765730a3ef3ed66d6c88ab88b82fb1f018554 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:31:00 -0800
+Subject: [PATCH iproute2] tc: mqprio: check num_tc and the mode and shaper
+ lengths
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+mqprio_print_opt() uses num_tc from the message to index the 16 entry
+count[] and offset[] arrays of struct tc_mqprio_qopt, and the 16 entry
+min_rate64[] and max_rate64[] arrays on the stack. It also reads
+TCA_MQPRIO_MODE and TCA_MQPRIO_SHAPER as a __u16 without looking at
+the attribute length.
+
+The kernel does not send this today: num_tc is at most
+TC_QOPT_MAX_QUEUE and both attributes are u16. A message with num_tc
+17 and a min_rate nest, replayed with "tc monitor file" on an ASan
+build, is a stack-buffer-overflow read; an empty mode attribute prints
+"mode:channel" from the bytes that follow it.
+
+Refuse a num_tc above TC_QOPT_MAX_QUEUE, and compare the mode and the
+shaper only when the attribute holds a u16.
+
+Fixes: e1ac5b06f26d ("tc/mqprio: Offload mode and shaper options in mqprio")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_mqprio.c | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/tc/q_mqprio.c b/tc/q_mqprio.c
+index 493c6eb5..76936bfa 100644
+--- a/tc/q_mqprio.c
++++ b/tc/q_mqprio.c
+@@ -332,6 +332,10 @@ static int mqprio_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr
+ 	}
+ 
+ 	qopt = RTA_DATA(opt);
++	if (qopt->num_tc > TC_QOPT_MAX_QUEUE) {
++		fprintf(stderr, "mqprio: invalid num_tc %u\n", qopt->num_tc);
++		return -1;
++	}
+ 
+ 	print_uint(PRINT_ANY, "tc", "tc %u ", qopt->num_tc);
+ 	open_json_array(PRINT_ANY, is_json_context() ? "map" : "map ");
+@@ -357,7 +361,8 @@ static int mqprio_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr
+ 		if (tb[TCA_MQPRIO_MODE]) {
+ 			__u16 *mode = RTA_DATA(tb[TCA_MQPRIO_MODE]);
+ 
+-			if (*mode == TC_MQPRIO_MODE_CHANNEL)
++			if (RTA_PAYLOAD(tb[TCA_MQPRIO_MODE]) >= sizeof(*mode) &&
++			    *mode == TC_MQPRIO_MODE_CHANNEL)
+ 				print_string(PRINT_ANY, "mode", "\n             mode:%s", "channel");
+ 		} else {
+ 			print_string(PRINT_ANY, "mode", "\n             mode:%s", "dcb");
+@@ -366,7 +371,8 @@ static int mqprio_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr
+ 		if (tb[TCA_MQPRIO_SHAPER]) {
+ 			__u16 *shaper = RTA_DATA(tb[TCA_MQPRIO_SHAPER]);
+ 
+-			if (*shaper == TC_MQPRIO_SHAPER_BW_RATE)
++			if (RTA_PAYLOAD(tb[TCA_MQPRIO_SHAPER]) >= sizeof(*shaper) &&
++			    *shaper == TC_MQPRIO_SHAPER_BW_RATE)
+ 				print_string(PRINT_ANY, "shaper", "\n             shaper:%s", "bw_rlimit");
+ 		} else {
+ 			print_string(PRINT_ANY, "shaper", "\n             shaper:%s", "dcb");
+-- 
+2.56.0
+

@@ -1,0 +1,8 @@
+==2109812==WARNING: MemorySanitizer: use-of-uninitialized-value
+    #0 0x55555562eeea  (/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/8f828a6f-94b0-49d6-928e-74962bbb00a2/scratchpad/ms/bt-msan+0xdaeea)
+    #1 0x7ffff7c2b390  (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #2 0x7ffff7c2b4a7  (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #3 0x555555588864  (/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/8f828a6f-94b0-49d6-928e-74962bbb00a2/scratchpad/ms/bt-msan+0x34864)
+
+SUMMARY: MemorySanitizer: use-of-uninitialized-value (/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/8f828a6f-94b0-49d6-928e-74962bbb00a2/scratchpad/ms/bt-msan+0xdaeea) 
+Exiting

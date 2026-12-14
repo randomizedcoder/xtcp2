@@ -1,0 +1,41 @@
+From 8f859e4c3ff1832666c80d0a0f052f9d3c704f7b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:37:40 -0800
+Subject: [PATCH iproute2] tc: class: print deleted as a bool in JSON
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Max Tottenham <mtottenh@akamai.com>
+
+print_class() marks a deleted class with print_null(), which in JSON is
+"deleted":null, while print_qdisc() and print_filter() print
+"deleted":true. Use print_bool() as they do. The text output is the
+same.
+
+Only tc monitor prints class delete events and it does not produce JSON
+today, so nothing changes yet; the value was seen with a tc monitor
+changed to open a JSON object.
+
+Fixes: 010a8388aea1 ("tc: Add JSON output to tc-class")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_class.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/tc_class.c b/tc/tc_class.c
+index 82f0f85e..d17a2ba9 100644
+--- a/tc/tc_class.c
++++ b/tc/tc_class.c
+@@ -331,7 +331,7 @@ int print_class(struct nlmsghdr *n, void *arg)
+ 
+ 	open_json_object(NULL);
+ 	if (n->nlmsg_type == RTM_DELTCLASS)
+-		print_null(PRINT_ANY, "deleted", "deleted ", NULL);
++		print_bool(PRINT_ANY, "deleted", "deleted ", true);
+ 
+ 	abuf[0] = 0;
+ 	if (t->tcm_handle) {
+-- 
+2.56.0
+

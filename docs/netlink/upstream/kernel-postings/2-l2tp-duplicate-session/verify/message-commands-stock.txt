@@ -1,0 +1,10 @@
+##### l2tp message commands
+rc=0
+rc=0
+l2tpeth0         DOWN           8a:14:39:e9:18:fd <BROADCAST,MULTICAST> 
+l2tpeth1         DOWN           16:28:9a:52:1f:cf <BROADCAST,MULTICAST> 
+1
+rc=0
+l2tpeth0         DOWN           8a:14:39:e9:18:fd <BROADCAST,MULTICAST> 
+1
+rc=0

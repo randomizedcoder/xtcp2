@@ -4,7 +4,7 @@
 it cites are recorded in this directory; none was sent as a patch, PR or sign-off.
 
 Each iproute2 → Go increment so far has turned up several iproute2 bugs per tool,
-about 70 across the docs here. Most fall into a dozen recurring shapes. Since
+about 95 across the docs here. Most fall into a dozen recurring shapes. Since
 increment 6 (`bridge`, [gobridge.md](../gobridge.md)), every increment's plan opens by
 running this list over the target code and listing the concrete leads it finds, each
 with the capture or unit row that will show it. The bug hunt that ends the increment
@@ -15,6 +15,7 @@ Prior findings are cited as *doc #n*. These are the docs:
 | short name | doc |
 |---|---|
 | bond | [iproute2-bond-partner-state-width.md](iproute2-bond-partner-state-width.md) |
+| bridge | [iproute2-bridge-print-paths.md](iproute2-bridge-print-paths.md) |
 | devlink | [iproute2-devlink-print-widths.md](iproute2-devlink-print-widths.md) |
 | fou | [iproute2-ipfou-print-path.md](iproute2-ipfou-print-path.md) |
 | mptcp | [iproute2-mptcp-show-paths.md](iproute2-mptcp-show-paths.md) |
@@ -26,8 +27,10 @@ Prior findings are cited as *doc #n*. These are the docs:
 | rt | `iproute2-rt-names-table-load.md` (R1, R2) |
 | rta | `iproute2-rta-addattr-uninit-padding.md` |
 | ethtool | `ethtool-missing-value-and-coalesce-names.md` |
+| netshaper | [iproute2-netshaper-print-and-write.md](iproute2-netshaper-print-and-write.md) |
+| xfrm | [iproute2-xfrm-print-paths.md](iproute2-xfrm-print-paths.md) |
 
-The last six are in the working tree, not committed yet.
+The last eight are in the working tree, not committed yet.
 
 ## The classes
 
@@ -63,3 +66,17 @@ The last six are in the working tree, not committed yet.
    `~/Downloads/iproute2` tree (read-only, no fetch) or upstream on the web. Note any
    lead already fixed, and give each doc a "Still present in the latest code" section.
 5. **Record only.** Each doc is marked "Not submitted to netdev".
+
+## Leads
+
+What the checklist has surfaced outside an increment — recorded, not findings: each
+waits for the increment that runs the full list over its code. Written as the plan's
+step 1 asks: file:line, class, what happens, and how a row will show it. The two
+xfrm leads once here — no JSON at all, the DELSA diagnostic naming the policy path —
+are findings X11 and X10 of [xfrm](iproute2-xfrm-print-paths.md) now, run and
+replayed through the crafted corpus that increment checked in.
+
+| lead | class | what happens | how a row will show it |
+|---|---|---|---|
+| `ip xfrm` has no JSON at all: no `new_json_obj` in `ip/xfrm_state.c`, `ip/xfrm_policy.c` or `ip/xfrm_monitor.c`, so `ip -j xfrm state show` prints text and exits 0 (X1, [netshaper](iproute2-netshaper-print-and-write.md)) | C5 | the whole subsystem — state, policy, monitor — ignores `-j` | an xfrm corpus row under `-j`, pinned when the xfrm increment captures |
+| the `XFRM_MSG_DELSA` short-attribute check prints `Buggy XFRM_MSG_DELPOLICY: too short XFRMA_POLICY len` (`ip/xfrm_state.c:1038` at `d7e038f9`, since 669ae748) (X2, [netshaper](iproute2-netshaper-print-and-write.md)) | C10 | a state-path diagnostic names the policy path it was copied from | a crafted short `XFRMA_SA` reply, or the source alone when drafted |

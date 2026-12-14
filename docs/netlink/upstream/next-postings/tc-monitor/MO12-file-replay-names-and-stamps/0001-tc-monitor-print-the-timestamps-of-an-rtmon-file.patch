@@ -1,0 +1,49 @@
+From 27f4951f53eb74bec4b991675d098ca10095e209 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:36:23 -0800
+Subject: [PATCH iproute2] tc: monitor: print the timestamps of an rtmon file
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  ip link add d0 type dummy
+  rtmon file tc.rec all &
+  tc qdisc add dev d0 root pfifo
+  kill $!
+  tc monitor file tc.rec
+
+prints, for each timestamp that rtmon wrote before an event:
+
+  Unknown message: length 00000024 type 0000000f flags 00000000
+
+so the time of a recorded event cannot be shown: -timestamp prints the
+time of the replay. accept_tcmsg() does not know NLMSG_TSTAMP.
+
+Print the record with print_nlmsg_timestamp(), as ip monitor does.
+
+Fixes: 5bec34845bba ("This patch adds ability to monitor tc events similar to ipmonitor. User runs "tc monitor" (without quotes) and watches events of addition, deletion and updates from qdiscs, classes, filters and actions as they happen.")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_monitor.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/tc/tc_monitor.c b/tc/tc_monitor.c
+index 5b9bccbe..27202fea 100644
+--- a/tc/tc_monitor.c
++++ b/tc/tc_monitor.c
+@@ -34,6 +34,11 @@ static int accept_tcmsg(struct rtnl_ctrl_data *ctrl,
+ {
+ 	FILE *fp = (FILE *)arg;
+ 
++	if (n->nlmsg_type == NLMSG_TSTAMP) {
++		print_nlmsg_timestamp(fp, n);
++		return 0;
++	}
++
+ 	if (timestamp)
+ 		print_timestamp(fp);
+ 
+-- 
+2.56.0
+

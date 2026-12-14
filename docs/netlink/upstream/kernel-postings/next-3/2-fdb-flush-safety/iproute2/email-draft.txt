@@ -1,0 +1,35 @@
+DRAFT ONLY - reviewed locally, not sent
+
+Subject: [PATCH iproute2 0/3] bridge: keep fdb flush selectors from widening
+To: netdev@vger.kernel.org
+Cc: stephen@networkplumber.org, dsahern@kernel.org,
+    idosch@nvidia.com, razor@blackwall.org, amcohen@nvidia.com,
+    bridge@lists.linux-foundation.org
+
+Three parser errors can silently broaden an FDB flush. A large bridge
+port ifindex and some VLAN values disappear after narrowing, while the
+help keyword consumes the following selector and continues.
+
+Preserve the full interface index, validate a VLAN before narrowing it,
+and stop after help.  Rejected commands now return an error without
+sending a flush.
+
+The three changes are intentionally separate so each Fixes tag identifies
+the commit that introduced that parser path.
+
+Tested against Linux 7.3.5 in disposable network namespaces:
+- port ifindex 32768 flushes only the selected port
+- VLAN 1 still flushes; -5, 40000 and 65546 are rejected without a flush
+- "help static" exits and leaves the entry intact
+- make -j4
+- checkpatch.pl --strict: 0 errors, 0 warnings
+
+Base: d7e038f99479 ("uapi: update bpf.h")
+
+Dave Seddon (3):
+  bridge: fdb: preserve large flush port ifindices
+  bridge: fdb: validate flush VLAN IDs before narrowing
+  bridge: fdb: stop flush after help
+
+ bridge/fdb.c | 21 +++++++++++----------
+ 1 file changed, 11 insertions(+), 10 deletions(-)

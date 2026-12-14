@@ -1,0 +1,30 @@
+ok   positive: if5                                [if5] expected 5 got 5
+ok   positive: if1, smallest                      [if1] expected 1 got 1
+ok   positive: leading zeros                      [if005] expected 5 got 5
+ok   boundary: INT_MAX, largest ifindex           [if2147483647] expected 2147483647 got 2147483647
+FAIL boundary: INT_MAX + 1                        [if2147483648] expected 0 got 2147483648
+FAIL boundary: UINT_MAX                           [if4294967295] expected 0 got 4294967295
+ok   boundary: UINT_MAX + 1                       [if4294967296] expected 0 got 0
+FAIL boundary: 2^32 + 5 wraps to 5                [if4294967301] expected 0 got 5
+FAIL boundary: 2^64 + 5                           [if18446744073709551621] expected 0 got 4294967295
+FAIL boundary: 20 nines                           [if99999999999999999999] expected 0 got 4294967295
+ok   boundary: if0 is not an ifindex              [if0] expected 0 got 0
+FAIL negative: minus sign                         [if-1] expected 0 got 4294967295
+FAIL negative: minus, wraps to 5 on 64-bit        [if-4294967291] expected 0 got 5
+FAIL negative: minus, wraps to 5 from 2^64        [if-18446744073709551611] expected 0 got 5
+FAIL negative: plus sign                          [if+5] expected 0 got 5
+FAIL negative: space before the number            [if 5] expected 0 got 5
+FAIL negative: tab before the number              [if	5] expected 0 got 5
+FAIL negative: letter after the number            [if5x] expected 0 got 5
+FAIL negative: fraction                           [if5.9] expected 0 got 5
+FAIL negative: space after the number             [if5 ] expected 0 got 5
+ok   negative: hex                                [if0x5] expected 0 got 0
+ok   negative: no number                          [if] expected 0 got 0
+ok   negative: not a number                       [ifx] expected 0 got 0
+ok   negative: empty name                         [] expected 0 got 0
+ok   negative: one letter                         [i] expected 0 got 0
+ok   negative: other prefix                       [eth5] expected 0 got 0
+ok   negative: upper case prefix                  [IF5] expected 0 got 0
+ok   negative: number only                        [5] expected 0 got 0
+ok   corner: errno left set by an earlier call    [if7] expected 7 got 7
+14 failed

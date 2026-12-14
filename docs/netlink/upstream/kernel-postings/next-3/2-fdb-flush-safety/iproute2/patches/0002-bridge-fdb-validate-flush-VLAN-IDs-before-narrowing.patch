@@ -1,0 +1,75 @@
+From 8271333df17b780682581ba7cfb059fe87eb6938 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 7 Dec 2026 23:32:32 -0800
+Subject: [PATCH iproute2 2/3] bridge: fdb: validate flush VLAN IDs before
+ narrowing
+
+fdb_flush() parses a VLAN with atoi() and stores it in a short. Negative
+values and values from 32768 through 65535 become negative, so the VLAN
+attribute is omitted and the flush covers every VLAN. Larger values can
+wrap to another valid VLAN.
+
+Parse the argument as u16, check the VLAN domain before building the
+request and track its presence separately.
+
+Fixes: d9c15896f1d3 ("bridge: fdb: add flush vlan matching")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ bridge/fdb.c | 18 +++++++++---------
+ 1 file changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/bridge/fdb.c b/bridge/fdb.c
+index 7c633a2f..bcb575f4 100644
+--- a/bridge/fdb.c
++++ b/bridge/fdb.c
+@@ -758,7 +758,8 @@ static int fdb_flush(int argc, char **argv)
+ 	};
+ 	unsigned short ndm_state_mask = 0;
+ 	unsigned short ndm_flags_mask = 0;
+-	short vid = -1;
++	bool vid_set = false;
++	__u16 vid = 0;
+ 	int brport_ifidx = -1;
+ 	char *d = NULL, *brport = NULL;
+ 	unsigned short ndm_flags = 0;
+@@ -833,10 +834,14 @@ static int fdb_flush(int argc, char **argv)
+ 			NEXT_ARG();
+ 			brport = *argv;
+ 		} else if (strcmp(*argv, "vlan") == 0) {
+-			if (vid >= 0)
++			if (vid_set)
+ 				duparg2("vlan", *argv);
+ 			NEXT_ARG();
+-			vid = atoi(*argv);
++			if (get_u16(&vid, *argv, 0) || vid >= 4096) {
++				fprintf(stderr, "Invalid VLAN ID \"%s\"\n", *argv);
++				return -1;
++			}
++			vid_set = true;
+ 		} else if (strcmp(*argv, "src_vni") == 0) {
+ 			NEXT_ARG();
+ 			src_vni = strtoul(*argv, &endptr, 0);
+@@ -902,11 +907,6 @@ static int fdb_flush(int argc, char **argv)
+ 		}
+ 	}
+ 
+-	if (vid >= 4096) {
+-		fprintf(stderr, "Invalid VLAN ID \"%hu\"\n", vid);
+-		return -1;
+-	}
+-
+ 	/* if self and master were not specified assume self */
+ 	if (!(ndm_flags & (NTF_SELF | NTF_MASTER)))
+ 		ndm_flags |= NTF_SELF;
+@@ -915,7 +915,7 @@ static int fdb_flush(int argc, char **argv)
+ 	req.ndm.ndm_state = ndm_state;
+ 	if (brport_ifidx > -1)
+ 		addattr32(&req.n, sizeof(req), NDA_IFINDEX, brport_ifidx);
+-	if (vid > -1)
++	if (vid_set)
+ 		addattr16(&req.n, sizeof(req), NDA_VLAN, vid);
+ 	if (src_vni != ~0)
+ 		addattr32(&req.n, sizeof(req), NDA_SRC_VNI, src_vni);
+-- 
+2.56.0
+

@@ -1,0 +1,52 @@
+From 0adf8a258b07964e280ad3024618d52982308971 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:33:45 -0800
+Subject: [PATCH iproute2] tc: sfq: fix the depth and quantum error messages
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo root sfq depth x
+
+prints
+
+  Illegal "flows"
+
+and a bad "quantum" prints
+
+  Illegal "limit"
+
+Both messages were copied from another option. Name the right one.
+
+Fixes: 6987ecf0832d ("sfq: add optional RED on top of SFQ")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_sfq.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/q_sfq.c b/tc/q_sfq.c
+index 37ebd977..34d6c4ab 100644
+--- a/tc/q_sfq.c
++++ b/tc/q_sfq.c
+@@ -43,7 +43,7 @@ static int sfq_parse_opt(const struct qdisc_util *qu, int argc, char **argv, str
+ 		if (strcmp(*argv, "quantum") == 0) {
+ 			NEXT_ARG();
+ 			if (get_size(&opt.v0.quantum, *argv)) {
+-				fprintf(stderr, "Illegal \"limit\"\n");
++				fprintf(stderr, "Illegal \"quantum\"\n");
+ 				return -1;
+ 			}
+ 			ok++;
+@@ -82,7 +82,7 @@ static int sfq_parse_opt(const struct qdisc_util *qu, int argc, char **argv, str
+ 		} else if (strcmp(*argv, "depth") == 0) {
+ 			NEXT_ARG();
+ 			if (get_u32(&opt.depth, *argv, 0)) {
+-				fprintf(stderr, "Illegal \"flows\"\n");
++				fprintf(stderr, "Illegal \"depth\"\n");
+ 				return -1;
+ 			}
+ 			ok++;
+-- 
+2.56.0
+

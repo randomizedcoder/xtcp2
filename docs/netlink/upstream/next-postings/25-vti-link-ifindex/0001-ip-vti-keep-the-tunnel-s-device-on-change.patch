@@ -1,0 +1,62 @@
+From 18cd47e1d5b1cf1ee7cb3a79e60d3b9176c7daa3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 19:52:18 -0800
+Subject: [PATCH iproute2-next 1/2] ip: vti: keep the tunnel's device on change
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+"ip link change ... type vti" reads the tunnel's current options first,
+and reads the bound device's ifindex with rta_getattr_u8(). An ifindex
+above 255 is truncated and sent back, so a change of any other option
+moves the tunnel to another device, or to none:
+
+  # ip link add d0 index 257 type dummy
+  # ip link add v0 type vti local 192.0.2.1 remote 192.0.2.2 key 5 dev d0
+  # ip link change v0 type vti ikey 6
+  # ip -d link show v0
+
+The tunnel is now bound to lo (ifindex 1). vti6 does the same.
+
+IFLA_VTI_LINK is a u32. Read it as one.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Before, with the device at ifindex 256 or 65536 the tunnel is left with
+no device, at 257 it moves to lo, and at 2147483647 it is shown as
+"dev if255". Now it stays where it was. An ifindex up to 255, a tunnel
+with no device and "change ... dev OTHER" work as before.
+
+ ip/link_vti.c  | 2 +-
+ ip/link_vti6.c | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/ip/link_vti.c b/ip/link_vti.c
+index 2106a9d2..c596e664 100644
+--- a/ip/link_vti.c
++++ b/ip/link_vti.c
+@@ -101,7 +101,7 @@ static int vti_parse_opt(struct link_util *lu, int argc, char **argv,
+ 			okey = rta_getattr_u32(vtiinfo[IFLA_VTI_OKEY]);
+ 
+ 		if (vtiinfo[IFLA_VTI_LINK])
+-			link = rta_getattr_u8(vtiinfo[IFLA_VTI_LINK]);
++			link = rta_getattr_u32(vtiinfo[IFLA_VTI_LINK]);
+ 
+ 		if (vtiinfo[IFLA_VTI_FWMARK])
+ 			fwmark = rta_getattr_u32(vtiinfo[IFLA_VTI_FWMARK]);
+diff --git a/ip/link_vti6.c b/ip/link_vti6.c
+index 7362f336..f2124737 100644
+--- a/ip/link_vti6.c
++++ b/ip/link_vti6.c
+@@ -103,7 +103,7 @@ static int vti6_parse_opt(struct link_util *lu, int argc, char **argv,
+ 			okey = rta_getattr_u32(vtiinfo[IFLA_VTI_OKEY]);
+ 
+ 		if (vtiinfo[IFLA_VTI_LINK])
+-			link = rta_getattr_u8(vtiinfo[IFLA_VTI_LINK]);
++			link = rta_getattr_u32(vtiinfo[IFLA_VTI_LINK]);
+ 
+ 		if (vtiinfo[IFLA_VTI_FWMARK])
+ 			fwmark = rta_getattr_u32(vtiinfo[IFLA_VTI_FWMARK]);
+-- 
+2.56.0
+

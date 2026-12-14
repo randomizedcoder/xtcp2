@@ -1,0 +1,12 @@
+FAIL positive: match is the last word             expected [rc 0: cmp(u8 at 0 layer 1 eq 1)] got [rc 1: What is "cmp(u8 at 0 eq 1)"?]
+FAIL positive: match split over words, last       expected [rc 0: cmp(u8 at 0 layer 1 eq 1)] got [rc 1: What is "1)"?]
+FAIL positive: two matches joined by and, last    expected [rc 0: cmp(u8 at 0 layer 1 eq 1) AND cmp(u8 at 1 layer 1 eq 2)] got [rc 1: What is "cmp(u8 at 1 eq 2)"?]
+ok   positive: classid after the match            expected [rc 0: cmp(u8 at 0 layer 1 eq 1)] got [rc 0: cmp(u8 at 0 layer 1 eq 1)]
+ok   positive: action after the match             expected [rc 0: cmp(u8 at 0 layer 1 eq 1)] got [rc 0: cmp(u8 at 0 layer 1 eq 1)]
+FAIL positive: cgroup filter, match last          expected [rc 0: cmp(u8 at 0 layer 1 eq 1)] got [rc 1: What is "cmp(u8 at 0 eq 1)"?]
+FAIL flow filter, match last: parsed, kernel refuses flow in a userns expected [rc 2: RTNETLINK answers: Operation not supported] got [rc 1: What is "cmp(u8 at 0 eq 1)"?]
+ok   negative: unknown word after the match       expected [rc 1: What is "bogus"?] got [rc 1: What is "bogus"?]
+ok   negative: dangling and                       expected [rc 1: Parse error: syntax error] got [rc 1: Parse error: syntax error]
+ok   negative: unbalanced bracket                 expected [rc 1: Parse error: syntax error] got [rc 1: Parse error: syntax error]
+ok   corner: match keyword with nothing after     expected [rc 255: Command line is not complete. Try option "help"] got [rc 255: Command line is not complete. Try option "help"]
+5 failed

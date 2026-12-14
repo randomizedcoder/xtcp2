@@ -51,6 +51,8 @@
 #   nix build path:.#test-linkmonitor -L  # focused monitor gates; includes untracked files
 #   nix run    .#microvm-x86_64-lifecycle  # boot xtcp2 in a VM, run 3-check self-test
 #   nix run    .#microvm-x86_64-discovery-bench  # ns-discovery A/B (dir vs /proc scan)
+#   nix build path:.#test-inet-diag-stock-reuse  # NixOS stock/patched local TCP dumps
+#   nix run path:.#test-inet-diag-all-netns-bounded-bench-tenant-vm -- --accel=kvm  # one tenant latency boot
 #   nix run    .#microvm-x86_64-socket-scale  # socket-count gate, SYN + netns floods
 #   nix run    .#microvm-x86_64-goip-parity  # ip vs goip netlink comparison (needs /dev/kvm)
 #
@@ -195,5 +197,6 @@
     )
     // {
       overlays.default = import ./nix/overlays.nix { inherit self; };
+      nixosModules.inet-diag-all-netns = import ./nix/modules/inet-diag-all-netns.nix;
     };
 }

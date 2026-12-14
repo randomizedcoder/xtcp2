@@ -1,0 +1,30 @@
+From 208a45fc2ca122e534bc0709606e3de864fcf4f7 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 09 Nov 2026 15:08:52 -0800
+Subject: [PATCH iproute2 0/3] ip xfrm: fix deleteall request building
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+Fix XFRM deleteall request construction: copy only the mark payload,
+check the complete request against the remaining buffer, and initialize
+the fixed request bytes. This prevents buffer overruns, aborted bulk
+deletions, and transmission of uninitialized bytes.
+
+The bounds calculation depends on the mark-length correction, so that
+patch comes first. Tested before and after in isolated network namespaces
+with ASan and Valgrind; the recorded cases include 137 and 200 states and
+79 and 300 policies with mark and if_id.
+
+Dave Seddon (3):
+  ip xfrm: copy only the mark payload in deleteall
+  ip xfrm: keep deleteall requests inside the buffer
+  ip xfrm: zero deleteall requests
+
+ ip/xfrm_policy.c | 11 +++++++++--
+ ip/xfrm_state.c  | 17 ++++++++++-------
+ 2 files changed, 19 insertions(+), 9 deletions(-)
+
+-- 
+2.56.0
+

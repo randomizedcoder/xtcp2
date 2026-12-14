@@ -1,0 +1,73 @@
+From 8f0f45f0e1f0d99800509f736641ddb513371669 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 1 Nov 2026 15:32:03 -0800
+Subject: [PATCH ethtool 3/5] netlink: coalesce: match output names to -C
+ options
+To: Michal Kubecek <mkubecek@suse.cz>,
+    netdev@vger.kernel.org
+Cc: Andrew Lunn <andrew@lunn.ch>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Taehee Yoo <ap420073@gmail.com>,
+    Maxim Georgiev <glipus@gmail.com>
+
+-C sets rx-frames-low, tx-frames-low, rx-frames-high and tx-frames-high,
+but the netlink -c prints them as rx-frame-low, tx-frame-low,
+rx-frame-high and tx-frame-high, in text and in JSON, so the names it
+shows are not ones -C accepts:
+
+  # ethtool -c eth0 | grep frame-low
+  rx-frame-low:	0
+  tx-frame-low:	0
+  # ethtool -C eth0 rx-frame-low 10
+  ethtool (-C): unknown parameter 'rx-frame-low'
+
+Commit 66501a7e93de ("ethtool: fix up dump_coalesce output to match
+actual option names") fixed the same mismatch in the ioctl output in
+2019, which still prints the plural names; the netlink handler brought
+the singular names back. Print the -C names, as the ioctl output and
+the man page do. Commit c62310eb2999 ("ethtool: Fix JSON output for IRQ
+coalescing") renamed other coalescing JSON keys for the same reason.
+
+This changes four text labels and four JSON keys. Scripts that read the
+singular names need updating; the kernel's netdevsim ethtool-coalesce.sh
+selftest is one, and a separate net-next patch makes it accept both.
+
+Fixes: 7483f9cef76e ("netlink: add netlink handler for gcoalesce (-c)")
+Fixes: 8cee2091ae2a ("JSON output support for Netlink implementation of --show-coalesce option")
+Assisted-by: Claude:claude-opus-5-5
+---
+ netlink/coalesce.c | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/netlink/coalesce.c b/netlink/coalesce.c
+index f36b8e8..b5b3348 100644
+--- a/netlink/coalesce.c
++++ b/netlink/coalesce.c
+@@ -69,20 +69,20 @@ int coalesce_reply_cb(const struct nlmsghdr *nlhdr, void *data)
+ 	show_cr();
+ 	show_u32("rx-usecs-low", "rx-usecs-low:\t",
+ 		 tb[ETHTOOL_A_COALESCE_RX_USECS_LOW]);
+-	show_u32("rx-frame-low", "rx-frame-low:\t",
++	show_u32("rx-frames-low", "rx-frames-low:\t",
+ 		 tb[ETHTOOL_A_COALESCE_RX_MAX_FRAMES_LOW]);
+ 	show_u32("tx-usecs-low", "tx-usecs-low:\t",
+ 		 tb[ETHTOOL_A_COALESCE_TX_USECS_LOW]);
+-	show_u32("tx-frame-low", "tx-frame-low:\t",
++	show_u32("tx-frames-low", "tx-frames-low:\t",
+ 		 tb[ETHTOOL_A_COALESCE_TX_MAX_FRAMES_LOW]);
+ 	show_cr();
+ 	show_u32("rx-usecs-high", "rx-usecs-high:\t",
+ 		 tb[ETHTOOL_A_COALESCE_RX_USECS_HIGH]);
+-	show_u32("rx-frame-high", "rx-frame-high:\t",
++	show_u32("rx-frames-high", "rx-frames-high:\t",
+ 		 tb[ETHTOOL_A_COALESCE_RX_MAX_FRAMES_HIGH]);
+ 	show_u32("tx-usecs-high", "tx-usecs-high:\t",
+ 		 tb[ETHTOOL_A_COALESCE_TX_USECS_HIGH]);
+-	show_u32("tx-frame-high", "tx-frame-high:\t",
++	show_u32("tx-frames-high", "tx-frames-high:\t",
+ 		 tb[ETHTOOL_A_COALESCE_TX_MAX_FRAMES_HIGH]);
+ 	show_cr();
+ 	show_bool("cqe-mode-rx", "CQE mode RX: %s  ",
+-- 
+2.56.0
+

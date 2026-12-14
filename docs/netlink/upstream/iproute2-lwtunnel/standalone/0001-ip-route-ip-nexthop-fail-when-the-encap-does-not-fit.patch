@@ -1,0 +1,91 @@
+From be69593e425cbef2cd9ba85c9e6cbcac79634db2 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 4 Nov 2026 14:09:31 -0800
+Subject: [PATCH iproute2] ip route, ip nexthop: fail when the encap does not
+ fit
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+iproute_modify() and ipnh_modify() ignore the returns of
+lwt_parse_encap() and addraw_l(). When an encap fits its 1024-byte
+buffer but not what is left of the request, ip prints an error, sends
+the request without the encap and exits 0. A replace then strips the
+encap from a working route:
+
+  ip -6 route add 2001:db8:4::/64 encap seg6 mode encap \
+	segs 2001:db8:9::1 dev lo
+  ip -6 route replace 2001:db8:4::/64 encap seg6 mode encap \
+	segs <60 addresses> dev lo
+  addraw_l ERROR: message exceeded bound of 1024
+  (exit 0; the route no longer has an encap)
+
+ip route add does the same, and ip nexthop add and replace do from 61
+segments. When the encap doesn't fit its own buffer,
+lwt_parse_encap() returns without moving argv, and the route parser
+reports the encap type as garbage.
+
+Fail in both cases before sending anything, as the multipath path
+already does. The existing route or nexthop is left as it was.
+
+Fixes: 1e5293056a02 ("lwtunnel: Add encapsulation support to ip route")
+Fixes: 63df8e8543b0 ("Add support for nexthop objects")
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/ipnexthop.c | 13 +++++++------
+ ip/iproute.c   | 12 +++++++-----
+ 2 files changed, 14 insertions(+), 11 deletions(-)
+
+diff --git a/ip/ipnexthop.c b/ip/ipnexthop.c
+index ad8ad0c0..d45194ca 100644
+--- a/ip/ipnexthop.c
++++ b/ip/ipnexthop.c
+@@ -1105,13 +1105,14 @@ static int ipnh_modify(int cmd, unsigned int flags, int argc, char **argv)
+ 			rta->rta_type = NHA_ENCAP;
+ 			rta->rta_len = RTA_LENGTH(0);
+ 
+-			lwt_parse_encap(rta, sizeof(buf), &argc, &argv,
+-					NHA_ENCAP, NHA_ENCAP_TYPE);
++			if (lwt_parse_encap(rta, sizeof(buf), &argc, &argv,
++					    NHA_ENCAP, NHA_ENCAP_TYPE))
++				return -1;
+ 
+-			if (rta->rta_len > RTA_LENGTH(0)) {
+-				addraw_l(&req.n, 1024, RTA_DATA(rta),
+-					 RTA_PAYLOAD(rta));
+-			}
++			if (rta->rta_len > RTA_LENGTH(0) &&
++			    addraw_l(&req.n, 1024, RTA_DATA(rta),
++				     RTA_PAYLOAD(rta)))
++				return -1;
+ 		} else if (!strcmp(*argv, "blackhole")) {
+ 			addattr_l(&req.n, sizeof(req), NHA_BLACKHOLE, NULL, 0);
+ 			if (req.nhm.nh_family == AF_UNSPEC)
+diff --git a/ip/iproute.c b/ip/iproute.c
+index 1ce71f78..926148da 100644
+--- a/ip/iproute.c
++++ b/ip/iproute.c
+@@ -1522,12 +1522,14 @@ static int iproute_modify(int cmd, unsigned int flags, int argc, char **argv)
+ 			rta->rta_type = RTA_ENCAP;
+ 			rta->rta_len = RTA_LENGTH(0);
+ 
+-			lwt_parse_encap(rta, sizeof(buf), &argc, &argv,
+-					RTA_ENCAP, RTA_ENCAP_TYPE);
++			if (lwt_parse_encap(rta, sizeof(buf), &argc, &argv,
++					    RTA_ENCAP, RTA_ENCAP_TYPE))
++				return -1;
+ 
+-			if (rta->rta_len > RTA_LENGTH(0))
+-				addraw_l(&req.n, 1024
+-					 , RTA_DATA(rta), RTA_PAYLOAD(rta));
++			if (rta->rta_len > RTA_LENGTH(0) &&
++			    addraw_l(&req.n, 1024,
++				     RTA_DATA(rta), RTA_PAYLOAD(rta)))
++				return -1;
+ 		} else if (strcmp(*argv, "ttl-propagate") == 0) {
+ 			__u8 ttl_prop;
+ 
+-- 
+2.56.0
+

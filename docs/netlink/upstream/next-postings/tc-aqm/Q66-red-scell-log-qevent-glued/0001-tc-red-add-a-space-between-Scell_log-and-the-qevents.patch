@@ -1,0 +1,42 @@
+From 298c4e4784963ed6dd39f407f6bb76e88f92fede Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:37:24 -0800
+Subject: [PATCH iproute2] tc: red: add a space between Scell_log and the
+ qevents
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc qdisc add dev lo root red limit 100k min 10k max 30k avpkt 1000 \
+     burst 20 qevent early_drop block 10
+  tc -d qdisc show dev lo
+
+prints "... Scell_log 14qevent early_drop block 10". Scell_log is the
+last detail and has no trailing space, and the qevents are printed
+right after it.
+
+Add the space, as gred has.
+
+Fixes: d0e450438571 ("tc: q_red: Add support for qevents "mark" and "early_drop"")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_red.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/q_red.c b/tc/q_red.c
+index 1aa6d2b1..6bbbce51 100644
+--- a/tc/q_red.c
++++ b/tc/q_red.c
+@@ -221,7 +221,7 @@ static int red_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr *op
+ 				    "probability %lg ", max_P / pow(2, 32));
+ 		else
+ 			print_uint(PRINT_ANY, "Plog", "Plog %u ", qopt->Plog);
+-		print_uint(PRINT_ANY, "Scell_log", "Scell_log %u",
++		print_uint(PRINT_ANY, "Scell_log", "Scell_log %u ",
+ 			   qopt->Scell_log);
+ 	}
+ 
+-- 
+2.56.0
+

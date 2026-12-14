@@ -1,0 +1,50 @@
+From 8e276205837696bff347b0037950a000d313726a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 23 Nov 2026 19:29:31 -0800
+Subject: [PATCH iproute2] ip xfrm: keep policy deleteall requests inside the
+ buffer
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Eyal Birger <eyal.birger@gmail.com>
+
+xfrm_policy_keep() checks only the fixed part of each delete request
+against the space left in the 8 KiB buffer, so XFRMA_MARK and
+XFRMA_IF_ID can be written past its end. Check the whole request.
+
+Fixes: 0c7d651b38d6 ("xfrm_{state, policy}: Allow to deleteall polices/states with marks")
+Fixes: f33a871b8094 ("ip xfrm: policy: support policies with IF_ID in get/delete/deleteall")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/xfrm_policy.c | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/ip/xfrm_policy.c b/ip/xfrm_policy.c
+index 1a41f2a9..fcd6227f 100644
+--- a/ip/xfrm_policy.c
++++ b/ip/xfrm_policy.c
+@@ -734,6 +734,7 @@ static int xfrm_policy_keep(struct nlmsghdr *n, void *arg)
+ 	__u8 ptype = XFRM_POLICY_TYPE_MAIN;
+ 	struct nlmsghdr *new_n;
+ 	struct xfrm_userpolicy_id *xpid;
++	int need;
+ 
+ 	if (n->nlmsg_type != XFRM_MSG_NEWPOLICY) {
+ 		fprintf(stderr, "Not a policy: %08x %08x %08x\n",
+@@ -767,7 +768,12 @@ static int xfrm_policy_keep(struct nlmsghdr *n, void *arg)
+ 	if (xpinfo->dir >= XFRM_POLICY_MAX)
+ 		return 0;
+ 
+-	if (xb->offset + NLMSG_LENGTH(sizeof(*xpid)) > xb->size)
++	need = NLMSG_LENGTH(sizeof(*xpid));
++	if (tb[XFRMA_MARK])
++		need += RTA_ALIGN(tb[XFRMA_MARK]->rta_len);
++	if (tb[XFRMA_IF_ID])
++		need += RTA_SPACE(sizeof(__u32));
++	if (xb->offset + need > xb->size)
+ 		return 0;
+ 
+ 	new_n = (struct nlmsghdr *)(xb->buf + xb->offset);
+-- 
+2.56.0
+

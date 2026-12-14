@@ -1,0 +1,104 @@
+Evidence for "ip xfrm: fix deleteall request building"
+
+Builds (all from upstream c5b76cbbfefd, in unshare -rn):
+  main        unpatched upstream main
+  series      main + the three patches
+  ASan        CCOPTS="-O1 -g -fsanitize=address -fno-omit-frame-pointer"
+The ASan "series" binary was built from e1194e83, whose tree is identical
+to the series head (only commit messages changed since).
+
+Reproduce:  tests/xfrm-probe.sh base|fixed /path/to/ip
+Exit 0 means every row matched its expectation for that mode.
+
+1. Probe matrix
+
+-- main, ASan (mode base)
+PASS  state: 1 SA                                          expected ok       got ok
+PASS  state: 136 SAs, the most that fit                    expected ok       got ok
+PASS  state: 137 SAs, last request ends 28 bytes past expected overflow got overflow rc=1 left=137
+PASS  state: 200 SAs                                       expected overflow got overflow rc=1 left=200
+PASS  state: 200 SAs with mark                             expected overflow got overflow rc=1 left=200
+PASS  policy: 1 with mark and if_id                        expected ok       got ok
+PASS  policy: 85 with mark                                 expected ok       got ok
+PASS  policy: 79 with mark and if_id                       expected overflow got overflow rc=1 left=79
+PASS  policy: 300 with mark and if_id                      expected overflow got overflow rc=1 left=300
+PASS  policy: 300 without attributes                       expected ok       got ok
+0 of 10 rows did not match
+exit=0
+
+-- main, plain (mode base)
+PASS  state: 1 SA                                          expected ok       got ok
+PASS  state: 136 SAs, the most that fit                    expected ok       got ok
+PASS  state: 137 SAs, last request ends 28 bytes past expected ok       got ok
+PASS  state: 200 SAs                                       expected fail     got fail rc=1 left=200 State buffer overflow
+PASS  state: 200 SAs with mark                             expected fail     got fail rc=1 left=200 State buffer overflow
+PASS  policy: 1 with mark and if_id                        expected ok       got ok
+PASS  policy: 85 with mark                                 expected ok       got ok
+PASS  policy: 79 with mark and if_id                       expected ok       got ok
+PASS  policy: 300 with mark and if_id                      expected ok       got ok
+PASS  policy: 300 without attributes                       expected ok       got ok
+0 of 10 rows did not match
+exit=0
+
+-- series, ASan (mode fixed)
+PASS  state: 1 SA                                          expected ok       got ok
+PASS  state: 136 SAs, the most that fit                    expected ok       got ok
+PASS  state: 137 SAs, last request ends 28 bytes past expected ok       got ok
+PASS  state: 200 SAs                                       expected ok       got ok
+PASS  state: 200 SAs with mark                             expected ok       got ok
+PASS  policy: 1 with mark and if_id                        expected ok       got ok
+PASS  policy: 85 with mark                                 expected ok       got ok
+PASS  policy: 79 with mark and if_id                       expected ok       got ok
+PASS  policy: 300 with mark and if_id                      expected ok       got ok
+PASS  policy: 300 without attributes                       expected ok       got ok
+0 of 10 rows did not match
+exit=0
+
+-- series, plain (mode fixed)
+PASS  state: 1 SA                                          expected ok       got ok
+PASS  state: 136 SAs, the most that fit                    expected ok       got ok
+PASS  state: 137 SAs, last request ends 28 bytes past expected ok       got ok
+PASS  state: 200 SAs                                       expected ok       got ok
+PASS  state: 200 SAs with mark                             expected ok       got ok
+PASS  policy: 1 with mark and if_id                        expected ok       got ok
+PASS  policy: 85 with mark                                 expected ok       got ok
+PASS  policy: 79 with mark and if_id                       expected ok       got ok
+PASS  policy: 300 with mark and if_id                      expected ok       got ok
+PASS  policy: 300 without attributes                       expected ok       got ok
+0 of 10 rows did not match
+exit=0
+
+-- negative check: /bin/false as ip (mode fixed)
+   (first row) FAIL  state: 1 SA                                          expected ok       got setup-failed ip link set lo up
+exit=1
+10 of 10 rows did not match
+
+-- negative check: listing fails after deleteall (wrapper around series ip)
+   every row, modes base and fixed: FAIL ... got list-failed rc=0 listing broken
+exit=1
+10 of 10 rows did not match
+
+2. Thresholds (8192-byte buffer, main)
+  state, no mark: 60-byte requests (16 nlmsghdr + 24 xfrm_usersa_id +
+    20 XFRMA_SRCADDR). 136 fit (8160 bytes). The check only tests
+    offset > size, so the 137th request is written at 8160 and ends at
+    8220, 28 bytes past the buffer; addattr_l() is given the buffer size,
+    not the space left, so it does not stop it. With 138 or more SAs the
+    next call sees offset > size and aborts with "State buffer
+    overflow", deleting nothing.
+  policy, mark + if_id: 80-byte fixed part checked, 104 bytes written
+    (16-byte mark on main + 8-byte if_id). At offset 8112 (78 requests)
+    the check passes and the 79th request ends at 8216, 24 bytes past.
+
+3. XFRMA_MARK on the wire (strace -xx, first XFRM_MSG_DELSA)
+  main  :  10 00 15 00 07 00 00 00 ff ff ff ff 10 00 0a 00
+  series:  0c 00 15 00 07 00 00 00 ff ff ff ff
+  main sends a 16-byte attribute: len 0x10, type 0x15, mark 7, mask
+  0xffffffff, then "10 00 0a 00", the header of the next dump attribute.
+  The series sends 12 bytes. DELSA nlmsg_len: main 76, series 72.
+
+4. valgrind (one policy with mark + if_id, one SA with mark)
+  "points to uninitialised byte(s)" reports, policy / state deleteall:
+  main 1 / 1, series 0 / 0.
+  Cause: struct padding in xfrm_userpolicy_id (3 bytes after dir) and
+  xfrm_usersa_id (1 byte after proto) in the uninitialised buffer.

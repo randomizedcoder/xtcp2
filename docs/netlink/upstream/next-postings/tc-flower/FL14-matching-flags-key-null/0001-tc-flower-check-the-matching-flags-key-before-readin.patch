@@ -1,0 +1,42 @@
+From 0289b44dccd16e84f469de655cfcf445f5cd54bb Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:29:38 -0800
+Subject: [PATCH iproute2] tc: flower: check the matching flags key before
+ reading it
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+flower_print_matching_flags() tests that the mask attribute is there
+and four bytes long, then reads the key attribute without a test. A
+message that has TCA_FLOWER_KEY_FLAGS_MASK and no TCA_FLOWER_KEY_FLAGS
+makes tc read through a NULL pointer and crash.
+
+The kernel does not send this today: it puts both attributes or
+neither. Seen with a hand-built message fed to "tc monitor file".
+
+Return when the key is missing too.
+
+Fixes: 22a8f019891c ("tc: flower: support matching flags")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 6fc2c6a1..e0a440c6 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -2457,7 +2457,7 @@ static void flower_print_matching_flags(char *name,
+ 	__u32 mtf;
+ 	__u32 mtf_mask;
+ 
+-	if (!mask_attr || RTA_PAYLOAD(mask_attr) != 4)
++	if (!attr || !mask_attr || RTA_PAYLOAD(mask_attr) != 4)
+ 		return;
+ 
+ 	mtf = ntohl(rta_getattr_u32(attr));
+-- 
+2.56.0
+

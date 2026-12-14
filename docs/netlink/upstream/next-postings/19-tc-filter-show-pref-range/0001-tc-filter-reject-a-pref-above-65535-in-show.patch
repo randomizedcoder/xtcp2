@@ -1,0 +1,36 @@
+From 5108852faf1fa6bd97546985a1350d6d549dc55d Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 24 Nov 2026 17:45:38 -0800
+Subject: [PATCH iproute2] tc: filter: reject a pref above 65535 in show
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  tc filter show dev lo parent 1: pref 70000
+
+lists the filters with pref 4464, because only the low 16 bits of the
+value fit in tcm_info. add, del and get already reject such a value; do
+the same in show.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_filter.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/tc_filter.c b/tc/tc_filter.c
+index 7b504029..404fea43 100644
+--- a/tc/tc_filter.c
++++ b/tc/tc_filter.c
+@@ -665,7 +665,7 @@ static int tc_filter_list(int cmd, int argc, char **argv)
+ 			NEXT_ARG();
+ 			if (prio)
+ 				duparg("priority", *argv);
+-			if (get_u32(&prio, *argv, 0))
++			if (get_u32(&prio, *argv, 0) || prio > 0xFFFF)
+ 				invarg("invalid preference", *argv);
+ 			filter_prio = prio;
+ 		} else if (matches(*argv, "protocol") == 0) {
+-- 
+2.56.0
+

@@ -1,0 +1,39 @@
+From 4fd741989da51c61f70fe2c03d74f0e6a9aaffa4 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 19:57:50 -0800
+Subject: [PATCH iproute2-next 0/3] ip xfrm: GRE key filter and output-mark 0
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Two small corrections to "ip xfrm".
+
+Patch 1: the GRE key filter of "policy list" and "policy deleteall"
+compares the low 16 bits of the key only, so "deleteall proto gre key K"
+also deletes the policies whose key has the same low half.
+
+Patch 2: "output-mark 0 mask M" is added with no output mark, because
+the mark is sent only when it is not 0.
+
+Patch 3 is the testsuite tests for both. It is separate so that it can
+be left out: patches 1 and 2 do not depend on it.
+
+Tested on x86-64. Of the 29 rows in the tests, 11 fail before and none
+after.
+
+Dave Seddon (3):
+  ip xfrm: match the whole GRE key in policy list and deleteall
+  ip xfrm: send an output-mark of 0 when it has a mask
+  testsuite: add ip xfrm GRE key filter and output-mark tests
+
+ ip/ipxfrm.c                              |  1 +
+ ip/xfrm_state.c                          |  2 +-
+ testsuite/tests/ip/xfrm/output_mark.t    | 69 ++++++++++++++++++
+ testsuite/tests/ip/xfrm/policy_gre_key.t | 89 ++++++++++++++++++++++++
+ 4 files changed, 160 insertions(+), 1 deletion(-)
+ create mode 100755 testsuite/tests/ip/xfrm/output_mark.t
+ create mode 100755 testsuite/tests/ip/xfrm/policy_gre_key.t
+
+-- 
+2.56.0
+

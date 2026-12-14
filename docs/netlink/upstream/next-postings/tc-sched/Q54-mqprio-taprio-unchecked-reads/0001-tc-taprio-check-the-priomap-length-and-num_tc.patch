@@ -1,0 +1,49 @@
+From dd07851031b40b5b24e4d0e3f2daa3d5b6a537d8 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:31:17 -0800
+Subject: [PATCH iproute2] tc: taprio: check the priomap length and num_tc
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+taprio_print_opt() casts TCA_TAPRIO_ATTR_PRIOMAP to struct
+tc_mqprio_qopt without looking at the attribute length, then uses
+num_tc from it to index the 16 entry offset[] and count[] arrays.
+
+The kernel does not send this today: the attribute is the whole
+struct and num_tc is at most TC_QOPT_MAX_QUEUE. Replayed with "tc
+monitor file", a 4 byte priomap prints the attributes that follow it
+as the map, and num_tc 200 prints 200 queues.
+
+Print nothing when the attribute is shorter than the struct or num_tc
+is above TC_QOPT_MAX_QUEUE, as is done when the attribute is missing.
+
+Fixes: 0dd16449356f ("tc: Add support for configuring the taprio scheduler")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_taprio.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/tc/q_taprio.c b/tc/q_taprio.c
+index 689c7a8f..888d965e 100644
+--- a/tc/q_taprio.c
++++ b/tc/q_taprio.c
+@@ -564,10 +564,13 @@ static int taprio_print_opt(const struct qdisc_util *qu, FILE *f, struct rtattr
+ 
+ 	parse_rtattr_nested(tb, TCA_TAPRIO_ATTR_MAX, opt);
+ 
+-	if (tb[TCA_TAPRIO_ATTR_PRIOMAP] == NULL)
++	if (tb[TCA_TAPRIO_ATTR_PRIOMAP] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_TAPRIO_ATTR_PRIOMAP]) < sizeof(*qopt))
+ 		return -1;
+ 
+ 	qopt = RTA_DATA(tb[TCA_TAPRIO_ATTR_PRIOMAP]);
++	if (qopt->num_tc > TC_QOPT_MAX_QUEUE)
++		return -1;
+ 
+ 	print_uint(PRINT_ANY, "tc", "tc %u ", qopt->num_tc);
+ 
+-- 
+2.56.0
+

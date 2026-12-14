@@ -1,0 +1,46 @@
+From b2c1729ee3816e99475675e5e31f781d1b28445b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:35:22 -0800
+Subject: [PATCH iproute2] tc: ife: print the type with a lower case 0x again
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+With an ife action on a filter,
+
+  tc qdisc add dev lo clsact
+  tc filter add dev lo ingress matchall action ife encode allow mark
+  tc actions ls action ife
+
+prints
+
+  	action order 0: ife encode action pipe type 0XED3E
+
+and a decode action prints "type 0". The format was "type 0x%X" until
+it became "type %#llX", where the # flag takes the case of the
+conversion and adds nothing to a zero. Write the prefix out, as before:
+"type 0xED3E" and "type 0x0". JSON output is unchanged.
+
+Fixes: 90c5c969f0b9 ("fix print_0xhex on 32 bit")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_ife.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/m_ife.c b/tc/m_ife.c
+index 90bc7a5b..10a02050 100644
+--- a/tc/m_ife.c
++++ b/tc/m_ife.c
+@@ -241,7 +241,7 @@ static int print_ife(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 	if (tb[TCA_IFE_TYPE]) {
+ 		ife_type = rta_getattr_u16(tb[TCA_IFE_TYPE]);
+ 		has_optional = 1;
+-		print_0xhex(PRINT_ANY, "type", "type %#llX ", ife_type);
++		print_0xhex(PRINT_ANY, "type", "type 0x%llX ", ife_type);
+ 	}
+ 
+ 	if (has_optional)
+-- 
+2.56.0
+

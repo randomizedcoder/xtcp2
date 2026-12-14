@@ -1,0 +1,44 @@
+From f35fa6bbde2450aac781432a7c526eab7a89b467 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 3 Dec 2026 00:08:53 -0800
+Subject: [PATCH iproute2 5/8] tc: red: reject a negative or NaN probability
+ when min equals max
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Jakub Kicinski <kuba@kernel.org>
+
+Test the probability in tc_red_eval_P() before the shortcut for
+min == max. With different thresholds a negative or NaN probability is
+refused, but with equal ones the function returns early and the value
+is converted to the 32-bit max_P, so
+
+  # tc qdisc add dev lo root red limit 100k min 30k max 30k \
+	avpkt 1000 burst 40 probability -0.25
+  # tc -d qdisc show dev lo
+
+installs "probability 0.75". gred uses the same function.
+
+Fixes: e0850bdedc22 ("tc: red: allow setting th_min and th_max to the same value")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_red.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/tc/tc_red.c b/tc/tc_red.c
+index 14548568..5d824230 100644
+--- a/tc/tc_red.c
++++ b/tc/tc_red.c
+@@ -27,6 +27,8 @@ int tc_red_eval_P(unsigned int qmin, unsigned int qmax, double prob)
+ {
+ 	int i = qmax - qmin;
+ 
++	if (isnan(prob) || prob < 0)
++		return -1;
+ 	if (!i)
+ 		return 0;
+ 	if (i < 0)
+-- 
+2.56.0
+

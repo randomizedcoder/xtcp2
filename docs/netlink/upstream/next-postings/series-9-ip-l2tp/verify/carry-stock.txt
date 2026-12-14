@@ -1,0 +1,17 @@
+rc 0
+rc 0
+Session 1 in tunnel 1
+  Peer session 1, tunnel 1
+  interface name: first0
+  offset 0, peer offset 0
+  reorder timeout: 500
+Session 2 in tunnel 1
+  Peer session 2, tunnel 1
+  interface name: l2tpeth0
+  offset 0, peer offset 0
+  reorder timeout: 500
+Session 3 in tunnel 1
+  Peer session 3, tunnel 1
+  interface name: l2tpeth0
+  offset 0, peer offset 0
+  reorder timeout: 500

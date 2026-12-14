@@ -1,0 +1,40 @@
+From c3805a5c5ea4f25a9eddfaac88adb73f1e542bdc Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:24:17 -0800
+Subject: [PATCH iproute2] tc: choke: reject thresholds whose byte size
+ overflows
+
+Return an error when "max" times "avpkt" does not fit in 32 bits.
+choke's thresholds are in packets and are scaled by avpkt for the
+EWMA and probability calculations, in unsigned 32-bit arithmetic, so
+
+  # tc qdisc add dev lo root choke limit 1000 bandwidth 10mbit \
+	min 1 max 3 avpkt 2147483648
+
+computes both from wrapped values and installs "ewma 1" with Plog 0.
+
+Fixes: a4eca97cff03 ("CHOKe scheduler")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_choke.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/tc/q_choke.c b/tc/q_choke.c
+index a16f5f68..c583bf22 100644
+--- a/tc/q_choke.c
++++ b/tc/q_choke.c
+@@ -128,6 +128,11 @@ static int choke_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+ 		return -1;
+ 	}
+ 
++	if (opt.qth_max > UINT_MAX / avpkt) {
++		fprintf(stderr, "\"max\" times \"avpkt\" is too large\n");
++		return -1;
++	}
++
+ 	wlog = tc_red_eval_ewma(opt.qth_min*avpkt, burst, avpkt);
+ 	if (wlog < 0) {
+ 		fprintf(stderr, "CHOKE: failed to calculate EWMA constant.\n");
+-- 
+2.56.0
+

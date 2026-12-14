@@ -1,0 +1,35 @@
+From 750e0b5683cab241e5e652b734f797a6de46de9f Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:24:17 -0800
+Subject: [PATCH iproute2] lib: reject NaN in get_float_min_max()
+
+Write the range check so that NaN fails it. Today both comparisons are
+false for NaN, so
+
+  # tc qdisc add dev lo root dualpi2 alpha nan
+
+passes tc's check and sends alpha 0, which the kernel refuses with
+"integer out of range".
+
+Fixes: 3dfc7dad0a6a ("Add get_float_min_max() in lib/utils.c")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/utils.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/lib/utils.c b/lib/utils.c
+index f4bd53ff..9fe7fdce 100644
+--- a/lib/utils.c
++++ b/lib/utils.c
+@@ -244,7 +244,7 @@ int get_float_min_max(float *val, const char *arg, float min, float max)
+ 	res = strtof(arg, &ptr);
+ 	if (!ptr || ptr == arg || *ptr)
+ 		return -1;
+-	if (res < min || res > max)
++	if (!(res >= min && res <= max))
+ 		return -1;
+ 	*val = res;
+ 	return 0;
+-- 
+2.56.0
+

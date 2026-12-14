@@ -1,0 +1,73 @@
+From 2871fe9bad903e70034118f364fb3b1fa0a3baa5 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:51:51 -0800
+Subject: [PATCH iproute2] tc: actions: keep the echo headings out of JSON
+ output
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Victor Nogueira <victor@mojatatu.com>
+
+  # tc -j -echo actions add action gact drop index 2
+  [{{"total acts":0}Added action ,{"actions":[{"order":1,
+  "kind":"gact",...
+
+and "tc -j -echo actions flush action gact" prints
+"Flushed table ,{ gact (2 entries)" the same way.
+
+print_action() writes "Added action ", "Replaced action ", "Deleted
+action " and "Flushed table " with fprintf(), and
+tc_print_action_flush() does the same with the kind and count of a
+flush. Since actions can be echoed, these are written inside the JSON
+object that rtnl_echo_talk() opens.
+
+Print them in text output only. Text output is unchanged.
+
+Fixes: 071144c0bbb9 ("tc: add NLM_F_ECHO support for actions")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_action.c | 11 ++++++-----
+ 1 file changed, 6 insertions(+), 5 deletions(-)
+
+diff --git a/tc/m_action.c b/tc/m_action.c
+index bbc8e6a6..500f7e6b 100644
+--- a/tc/m_action.c
++++ b/tc/m_action.c
+@@ -483,7 +483,8 @@ tc_print_action_flush(FILE *f, const struct rtattr *arg)
+ 		return err;
+ 
+ 	delete_count = RTA_DATA(tb[TCA_FCNT]);
+-	fprintf(f, " %s (%d entries)\n", a->id, *delete_count);
++	if (!is_json_context())
++		fprintf(f, " %s (%d entries)\n", a->id, *delete_count);
+ 	tab_flush = 0;
+ 	return 0;
+ }
+@@ -565,19 +566,19 @@ int print_action(struct nlmsghdr *n, void *arg)
+ 
+ 	if (n->nlmsg_type == RTM_DELACTION) {
+ 		if (n->nlmsg_flags & NLM_F_ROOT) {
+-			fprintf(fp, "Flushed table ");
++			print_string(PRINT_FP, NULL, "Flushed table ", NULL);
+ 			tab_flush = 1;
+ 		} else {
+-			fprintf(fp, "Deleted action ");
++			print_string(PRINT_FP, NULL, "Deleted action ", NULL);
+ 		}
+ 	}
+ 
+ 	if (n->nlmsg_type == RTM_NEWACTION) {
+ 		if ((n->nlmsg_flags & NLM_F_CREATE) &&
+ 		    !(n->nlmsg_flags & NLM_F_REPLACE)) {
+-			fprintf(fp, "Added action ");
++			print_string(PRINT_FP, NULL, "Added action ", NULL);
+ 		} else if (n->nlmsg_flags & NLM_F_REPLACE) {
+-			fprintf(fp, "Replaced action ");
++			print_string(PRINT_FP, NULL, "Replaced action ", NULL);
+ 		}
+ 	}
+ 
+-- 
+2.56.0
+

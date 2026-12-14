@@ -1,0 +1,19 @@
+DO NOT SEND - history and documentation establish the current semantics
+
+Subject: [RFC PATCH net-next 0/N] bridge: spare local entries in an unfiltered FDB bulk flush
+To: netdev@vger.kernel.org
+Cc: [scripts/get_maintainer.pl output]
+
+RTM_DELNEIGH with NLM_F_BULK and no state or flag filter removes the
+bridge's own and its ports' local FDB entries.  The older bridge flush
+paths leave those entries in place.
+
+Make the filterless bulk operation use the same safe default: flush
+ordinary entries but retain local entries unless the request explicitly
+selects them.  Add a namespace regression test for filterless and
+explicitly filtered flushes.
+
+The 2022 fine-grained-flush series deliberately made an empty filter match
+all entries, including permanent/local entries, and bridge(8) documents the
+permanent selector. Changing that default would change established ABI
+semantics. This draft is retained only as the rejected proposal record.

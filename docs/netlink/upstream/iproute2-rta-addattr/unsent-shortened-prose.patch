@@ -1,0 +1,37 @@
+From ba5565f2f4fd922a9c2d4af639f7b010693005ee Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 3 Nov 2026 21:14:09 -0800
+Subject: [PATCH iproute2] libnetlink: zero padding in rta_addattr_l()
+
+rta_addattr_l() copies the payload but leaves up to three alignment
+bytes unwritten. Callers building nested attributes in uninitialized
+stack buffers send those bytes to the kernel. For example:
+
+  ip nexthop add id 53 encap mpls 101 ttl 10 via 192.0.2.1 dev d0
+
+leaves three unwritten bytes after MPLS_IPTUNNEL_TTL, and Valgrind
+reports "sendmsg(msg.msg_iov[0]) points to uninitialised byte(s)".
+
+Zero the padding, as addraw_l() and the kernel's __nla_reserve() do.
+Attribute values and lengths are unchanged.
+
+Fixes: 6ef87f9cce21 ("ip: route: add congestion control metric")
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+
+---
+ lib/libnetlink.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/lib/libnetlink.c b/lib/libnetlink.c
+index edf3a8ba..c4a8e694 100644
+--- a/lib/libnetlink.c
++++ b/lib/libnetlink.c
+@@ -1502,6 +1502,7 @@ int rta_addattr_l(struct rtattr *rta, int maxlen, int type,
+ 	subrta->rta_len = len;
+ 	if (alen)
+ 		memcpy(RTA_DATA(subrta), data, alen);
++	memset((void *)subrta + len, 0, RTA_ALIGN(len) - len);
+ 	rta->rta_len = NLMSG_ALIGN(rta->rta_len) + RTA_ALIGN(len);
+ 	return 0;
+ }

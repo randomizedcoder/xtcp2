@@ -1,0 +1,49 @@
+From ec6055ef350a8a0513c69e4472e73f8cf80b29c5 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 21:24:11 -0800
+Subject: [PATCH] tc: dualpi2: reject a typical_rtt whose max_rtt does not fit
+
+Reject a typical_rtt above UINT32_MAX / 6 us when max_rtt is not given.
+dualpi2 derives max_rtt as typical_rtt * 6 in 32 bits, so a typical_rtt
+of 716s gives a max_rtt of 1.03s and is installed with alpha and beta
+computed from that:
+
+  # tc qdisc add dev lo root dualpi2 typical_rtt 716s
+  Auto-config [max_rtt: 1.03s, typical_rtt: 716s]: target=716s ...
+
+typical_rtt 715.827883s wraps to a max_rtt of 2us and installs with
+alpha 25000 and beta 150000. With the patch both are Illegal "typical_rtt".
+Values up to 715.827882s are handled as before.
+
+Fixes: 0ad8fef32236 ("tc: add dualpi2 scheduler module")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_dualpi2.c | 10 +++++++---
+ 1 file changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/tc/q_dualpi2.c b/tc/q_dualpi2.c
+index dab74203..ea4ed45f 100644
+--- a/tc/q_dualpi2.c
++++ b/tc/q_dualpi2.c
+@@ -291,11 +291,15 @@ static int dualpi2_parse_opt(const struct qdisc_util *qu, int argc,
+ 		SPRINT_BUF(tupdate_t);
+ 		SPRINT_BUF(target_t);
+ 
+-		if (!rtt_typ)
++		if (!rtt_typ) {
+ 			rtt_typ = max(rtt_max / RTT_TYP_TO_MAX, 1U);
+-		else if (!rtt_max)
++		} else if (!rtt_max) {
++			if (rtt_typ > UINT32_MAX / RTT_TYP_TO_MAX) {
++				fprintf(stderr, "Illegal \"typical_rtt\"\n");
++				return -1;
++			}
+ 			rtt_max = rtt_typ * RTT_TYP_TO_MAX;
+-		else if (rtt_typ > rtt_max) {
++		} else if (rtt_typ > rtt_max) {
+ 			fprintf(stderr, "typical_rtt must be <= max_rtt!\n");
+ 			return -1;
+ 		}
+-- 
+2.56.0
+

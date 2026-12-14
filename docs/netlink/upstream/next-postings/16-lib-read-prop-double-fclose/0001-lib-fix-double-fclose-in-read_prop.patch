@@ -1,0 +1,45 @@
+From 2e0adb20d0d2c13e24dd401a8ae010af4c6a3c38 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 24 Nov 2026 16:53:59 -0800
+Subject: [PATCH iproute2] lib: fix double fclose in read_prop
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+read_prop() closes the file before parsing the value, then closes it
+again at the out label when the value is not a number or is out of
+range. With glibc that aborts "ip tuntap show":
+
+  free(): double free detected in tcache 2
+
+Close the file once, after the value has been parsed.
+
+Fixes: 927e3cfb52b5 ("tc: B.W limits can now be specified in %.")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/utils.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/lib/utils.c b/lib/utils.c
+index f4bd53ff..ef7dda1c 100644
+--- a/lib/utils.c
++++ b/lib/utils.c
+@@ -80,7 +80,6 @@ int read_prop(const char *dev, char *prop, long *value)
+ 	if (nl)
+ 		*nl = '\0';
+ 
+-	fclose(fp);
+ 	result = strtol(buf, &endp, 0);
+ 
+ 	if (*endp || buf == endp) {
+@@ -94,6 +93,7 @@ int read_prop(const char *dev, char *prop, long *value)
+ 		goto out;
+ 	}
+ 
++	fclose(fp);
+ 	*value = result;
+ 	return 0;
+ out:
+-- 
+2.56.0
+

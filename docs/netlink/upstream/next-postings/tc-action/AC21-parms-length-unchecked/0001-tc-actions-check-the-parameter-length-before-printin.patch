@@ -1,0 +1,274 @@
+From 13e71fad6059ba8f409fde8a8644ac57de16c54c Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:48:35 -0800
+Subject: [PATCH iproute2] tc: actions: check the parameter length before
+ printing
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+The gact, vlan, mpls, csum, nat, simple, connmark, ctinfo, sample,
+skbmod, tunnel_key, ife, ct, gate and bpf printers cast their
+parameter attribute to its struct without looking at the attribute
+length. gact does the same with its probability attribute, and simple
+prints its string with "%s" without looking for a NUL.
+
+The kernel sends full structs and a terminated string, so this needs
+a crafted message: with "tc monitor file", a simple action with an
+8-byte PARMS prints "ref 26984", which is the two bytes of the string
+that follows.
+
+Treat a short parameter attribute, and an unterminated string, as
+missing.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_bpf.c        | 3 ++-
+ tc/m_connmark.c   | 3 ++-
+ tc/m_csum.c       | 3 ++-
+ tc/m_ct.c         | 3 ++-
+ tc/m_ctinfo.c     | 3 ++-
+ tc/m_gact.c       | 6 ++++--
+ tc/m_gate.c       | 3 ++-
+ tc/m_ife.c        | 3 ++-
+ tc/m_mpls.c       | 3 ++-
+ tc/m_nat.c        | 3 ++-
+ tc/m_sample.c     | 3 ++-
+ tc/m_simple.c     | 6 ++++--
+ tc/m_skbmod.c     | 3 ++-
+ tc/m_tunnel_key.c | 3 ++-
+ tc/m_vlan.c       | 3 ++-
+ 15 files changed, 34 insertions(+), 17 deletions(-)
+
+diff --git a/tc/m_bpf.c b/tc/m_bpf.c
+index 83b21b57..9e6200b9 100644
+--- a/tc/m_bpf.c
++++ b/tc/m_bpf.c
+@@ -163,7 +163,8 @@ static int bpf_print_opt(const struct action_util *au, FILE *f, struct rtattr *a
+ 
+ 	parse_rtattr_nested(tb, TCA_ACT_BPF_MAX, arg);
+ 
+-	if (!tb[TCA_ACT_BPF_PARMS]) {
++	if (!tb[TCA_ACT_BPF_PARMS] ||
++	    RTA_PAYLOAD(tb[TCA_ACT_BPF_PARMS]) < sizeof(*parm)) {
+ 		fprintf(stderr, "Missing bpf parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_connmark.c b/tc/m_connmark.c
+index fa5ae79b..b3968aca 100644
+--- a/tc/m_connmark.c
++++ b/tc/m_connmark.c
+@@ -104,7 +104,8 @@ static int print_connmark(const struct action_util *au, FILE *f, struct rtattr *
+ 		return 0;
+ 
+ 	parse_rtattr_nested(tb, TCA_CONNMARK_MAX, arg);
+-	if (tb[TCA_CONNMARK_PARMS] == NULL) {
++	if (tb[TCA_CONNMARK_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_CONNMARK_PARMS]) < sizeof(*ci)) {
+ 		fprintf(stderr, "Missing connmark parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_csum.c b/tc/m_csum.c
+index f558d979..a96331c0 100644
+--- a/tc/m_csum.c
++++ b/tc/m_csum.c
+@@ -171,7 +171,8 @@ print_csum(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	parse_rtattr_nested(tb, TCA_CSUM_MAX, arg);
+ 
+-	if (tb[TCA_CSUM_PARMS] == NULL) {
++	if (tb[TCA_CSUM_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_CSUM_PARMS]) < sizeof(*sel)) {
+ 		fprintf(stderr, "Missing csum parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_ct.c b/tc/m_ct.c
+index e549cb9c..f68dec4a 100644
+--- a/tc/m_ct.c
++++ b/tc/m_ct.c
+@@ -500,7 +500,8 @@ static int print_ct(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 		return 0;
+ 
+ 	parse_rtattr_nested(tb, TCA_CT_MAX, arg);
+-	if (tb[TCA_CT_PARMS] == NULL) {
++	if (tb[TCA_CT_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_CT_PARMS]) < sizeof(*p)) {
+ 		print_string(PRINT_FP, NULL, "%s", "[NULL ct parameters]");
+ 		return -1;
+ 	}
+diff --git a/tc/m_ctinfo.c b/tc/m_ctinfo.c
+index 41449c11..f4d6930c 100644
+--- a/tc/m_ctinfo.c
++++ b/tc/m_ctinfo.c
+@@ -193,7 +193,8 @@ static int print_ctinfo(const struct action_util *au, FILE *f, struct rtattr *ar
+ 		return 0;
+ 
+ 	parse_rtattr_nested(tb, TCA_CTINFO_MAX, arg);
+-	if (!tb[TCA_CTINFO_ACT]) {
++	if (!tb[TCA_CTINFO_ACT] ||
++	    RTA_PAYLOAD(tb[TCA_CTINFO_ACT]) < sizeof(*ci)) {
+ 		print_string(PRINT_FP, NULL, "%s",
+ 			     "[NULL ctinfo action parameters]");
+ 		return -1;
+diff --git a/tc/m_gact.c b/tc/m_gact.c
+index 854d823e..312e0dee 100644
+--- a/tc/m_gact.c
++++ b/tc/m_gact.c
+@@ -172,7 +172,8 @@ print_gact(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	parse_rtattr_nested(tb, TCA_GACT_MAX, arg);
+ 
+-	if (tb[TCA_GACT_PARMS] == NULL) {
++	if (tb[TCA_GACT_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_GACT_PARMS]) < sizeof(*p)) {
+ 		fprintf(stderr, "Missing gact parameters\n");
+ 		return -1;
+ 	}
+@@ -180,7 +181,8 @@ print_gact(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	print_action_control("action ", p->action, "");
+ #ifdef CONFIG_GACT_PROB
+-	if (tb[TCA_GACT_PROB] != NULL) {
++	if (tb[TCA_GACT_PROB] != NULL &&
++	    RTA_PAYLOAD(tb[TCA_GACT_PROB]) >= sizeof(*pp)) {
+ 		pp = RTA_DATA(tb[TCA_GACT_PROB]);
+ 	} else {
+ 		/* need to keep consistent output */
+diff --git a/tc/m_gate.c b/tc/m_gate.c
+index d71dd609..8c31611b 100644
+--- a/tc/m_gate.c
++++ b/tc/m_gate.c
+@@ -457,7 +457,8 @@ static int print_gate(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	parse_rtattr_nested(tb, TCA_GATE_MAX, arg);
+ 
+-	if (!tb[TCA_GATE_PARMS]) {
++	if (!tb[TCA_GATE_PARMS] ||
++	    RTA_PAYLOAD(tb[TCA_GATE_PARMS]) < sizeof(*parm)) {
+ 		fprintf(stderr, "Missing gate parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_ife.c b/tc/m_ife.c
+index 90bc7a5b..ff38e4ff 100644
+--- a/tc/m_ife.c
++++ b/tc/m_ife.c
+@@ -228,7 +228,8 @@ static int print_ife(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	parse_rtattr_nested(tb, TCA_IFE_MAX, arg);
+ 
+-	if (tb[TCA_IFE_PARMS] == NULL) {
++	if (tb[TCA_IFE_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_IFE_PARMS]) < sizeof(*p)) {
+ 		fprintf(stderr, "Missing ife parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_mpls.c b/tc/m_mpls.c
+index 89137456..3e788c19 100644
+--- a/tc/m_mpls.c
++++ b/tc/m_mpls.c
+@@ -224,7 +224,8 @@ static int print_mpls(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	parse_rtattr_nested(tb, TCA_MPLS_MAX, arg);
+ 
+-	if (!tb[TCA_MPLS_PARMS]) {
++	if (!tb[TCA_MPLS_PARMS] ||
++	    RTA_PAYLOAD(tb[TCA_MPLS_PARMS]) < sizeof(*parm)) {
+ 		fprintf(stderr, "[NULL mpls parameters]\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_nat.c b/tc/m_nat.c
+index 0ec3fd11..2a2a983f 100644
+--- a/tc/m_nat.c
++++ b/tc/m_nat.c
+@@ -150,7 +150,8 @@ print_nat(const struct action_util *au, FILE * f, struct rtattr *arg)
+ 
+ 	parse_rtattr_nested(tb, TCA_NAT_MAX, arg);
+ 
+-	if (tb[TCA_NAT_PARMS] == NULL) {
++	if (tb[TCA_NAT_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_NAT_PARMS]) < sizeof(*sel)) {
+ 		fprintf(stderr, "Missing nat parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_sample.c b/tc/m_sample.c
+index 44ba859f..7aa7f7cb 100644
+--- a/tc/m_sample.c
++++ b/tc/m_sample.c
+@@ -142,7 +142,8 @@ static int print_sample(const struct action_util *au, FILE *f, struct rtattr *ar
+ 	parse_rtattr_nested(tb, TCA_SAMPLE_MAX, arg);
+ 
+ 	if (!tb[TCA_SAMPLE_PARMS] || !tb[TCA_SAMPLE_RATE] ||
+-	    !tb[TCA_SAMPLE_PSAMPLE_GROUP]) {
++	    !tb[TCA_SAMPLE_PSAMPLE_GROUP] ||
++	    RTA_PAYLOAD(tb[TCA_SAMPLE_PARMS]) < sizeof(*p)) {
+ 		fprintf(stderr, "Missing sample parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_simple.c b/tc/m_simple.c
+index a3afc12e..6cf9fbd1 100644
+--- a/tc/m_simple.c
++++ b/tc/m_simple.c
+@@ -166,13 +166,15 @@ static int print_simple(const struct action_util *au, FILE *f, struct rtattr *ar
+ 
+ 	parse_rtattr_nested(tb, TCA_DEF_MAX, arg);
+ 
+-	if (tb[TCA_DEF_PARMS] == NULL) {
++	if (tb[TCA_DEF_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_DEF_PARMS]) < sizeof(*sel)) {
+ 		fprintf(stderr, "Missing simple parameters\n");
+ 		return -1;
+ 	}
+ 	sel = RTA_DATA(tb[TCA_DEF_PARMS]);
+ 
+-	if (tb[TCA_DEF_DATA] == NULL) {
++	if (tb[TCA_DEF_DATA] == NULL ||
++	    !memchr(RTA_DATA(tb[TCA_DEF_DATA]), 0, RTA_PAYLOAD(tb[TCA_DEF_DATA]))) {
+ 		fprintf(stderr, "Missing simple string\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_skbmod.c b/tc/m_skbmod.c
+index a13581be..70ea4f67 100644
+--- a/tc/m_skbmod.c
++++ b/tc/m_skbmod.c
+@@ -170,7 +170,8 @@ static int print_skbmod(const struct action_util *au, FILE *f, struct rtattr *ar
+ 
+ 	parse_rtattr_nested(tb, TCA_SKBMOD_MAX, arg);
+ 
+-	if (tb[TCA_SKBMOD_PARMS] == NULL) {
++	if (tb[TCA_SKBMOD_PARMS] == NULL ||
++	    RTA_PAYLOAD(tb[TCA_SKBMOD_PARMS]) < sizeof(*p)) {
+ 		fprintf(stderr, "Missing skbmod parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_tunnel_key.c b/tc/m_tunnel_key.c
+index b65d88e0..48981b54 100644
+--- a/tc/m_tunnel_key.c
++++ b/tc/m_tunnel_key.c
+@@ -699,7 +699,8 @@ static int print_tunnel_key(const struct action_util *au, FILE *f, struct rtattr
+ 
+ 	parse_rtattr_nested(tb, TCA_TUNNEL_KEY_MAX, arg);
+ 
+-	if (!tb[TCA_TUNNEL_KEY_PARMS]) {
++	if (!tb[TCA_TUNNEL_KEY_PARMS] ||
++	    RTA_PAYLOAD(tb[TCA_TUNNEL_KEY_PARMS]) < sizeof(*parm)) {
+ 		fprintf(stderr, "Missing tunnel_key parameters\n");
+ 		return -1;
+ 	}
+diff --git a/tc/m_vlan.c b/tc/m_vlan.c
+index 5ff8c712..91e2ec52 100644
+--- a/tc/m_vlan.c
++++ b/tc/m_vlan.c
+@@ -240,7 +240,8 @@ static int print_vlan(const struct action_util *au, FILE *f, struct rtattr *arg)
+ 
+ 	parse_rtattr_nested(tb, TCA_VLAN_MAX, arg);
+ 
+-	if (!tb[TCA_VLAN_PARMS]) {
++	if (!tb[TCA_VLAN_PARMS] ||
++	    RTA_PAYLOAD(tb[TCA_VLAN_PARMS]) < sizeof(*parm)) {
+ 		fprintf(stderr, "Missing vlan parameters\n");
+ 		return -1;
+ 	}
+-- 
+2.56.0
+

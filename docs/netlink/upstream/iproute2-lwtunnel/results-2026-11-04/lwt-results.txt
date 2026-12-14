@@ -1,0 +1,112 @@
+p1 | positive: seg6 encap, one segment | expect: rc 0, installed
+    stock  rc 0, shows: 2001:db8:1::/64  encap seg6 mode encap segs 1 [..] dev lo metric 1024 pref medium
+    wave1  rc 0, shows: 2001:db8:1::/64  encap seg6 mode encap segs 1 [..] dev lo metric 1024 pref medium
+    full   rc 0, shows: 2001:db8:1::/64  encap seg6 mode encap segs 1 [..] dev lo metric 1024 pref medium
+p2 | positive: seg6 hmac 5 | expect: rc 0, hmac 5
+    stock  rc 0, shows: 2001:db8:1::/64  encap seg6 mode encap segs 1 [..] hmac 5 dev lo metric 1024 pref medium
+    wave1  rc 0, shows: 2001:db8:1::/64  encap seg6 mode encap segs 1 [..] hmac 5 dev lo metric 1024 pref medium
+    full   rc 0, shows: 2001:db8:1::/64  encap seg6 mode encap segs 1 [..] hmac 5 dev lo metric 1024 pref medium
+p3 | positive: next-csid lblen 32 nflen 16 last | expect: rc 0
+    stock  rc 0, shows: 2001:db8:2::/64  encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo met
+    wave1  rc 0, shows: 2001:db8:2::/64  encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo met
+    full   rc 0, shows: 2001:db8:2::/64  encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo met
+p4 | positive: next-csid then dev lo | expect: rc 0
+    stock  rc 0, shows: 2001:db8:2::/64  encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo met
+    wave1  rc 0, shows: 2001:db8:2::/64  encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo met
+    full   rc 0, shows: 2001:db8:2::/64  encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo met
+p5 | positive: xfrm after dev, table 100, metric 7 | expect: rc 0, table 100 metric 7
+    stock  rc 0, shows: 198.51.100.0/24  encap xfrm if_id 1 dev lo table 100 scope link metric 7 
+    wave1  rc 0, shows: 198.51.100.0/24  encap xfrm if_id 1 dev lo table 100 scope link metric 7 
+    full   rc 0, shows: 198.51.100.0/24  encap xfrm if_id 1 dev lo table 100 scope link metric 7 
+p6 | positive: a route at 59 segments | expect: rc 0, segs 59
+    stock  rc 0, shows: 2001:db8:4::/64  encap seg6 mode encap segs 59 [..] dev lo metric 1024 pref medium
+    wave1  rc 0, shows: 2001:db8:4::/64  encap seg6 mode encap segs 59 [..] dev lo metric 1024 pref medium
+    full   rc 0, shows: 2001:db8:4::/64  encap seg6 mode encap segs 59 [..] dev lo metric 1024 pref medium
+p7 | positive: a nexthop at 60 segments | expect: rc 0, segs 60
+    stock  rc 0, shows: id 1  encap seg6 mode encap segs 60 [..] dev lo scope host
+    wave1  rc 0, shows: id 1  encap seg6 mode encap segs 60 [..] dev lo scope host
+    full   rc 0, shows: id 1  encap seg6 mode encap segs 60 [..] dev lo scope host
+p8 | positive: ioam6 trace then dev lo | expect: same as stock
+    stock  rc 2, err: Error: lwt encapsulation type not supported., shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    wave1  rc 2, err: Error: lwt encapsulation type not supported., shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    full   rc 2, err: Error: lwt encapsulation type not supported., shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+p9 | positive: seg6local srh segs then dev lo | expect: rc 0
+    stock  rc 0, shows: 2001:db8:6::/64  encap seg6local action End.B6 segs 2 [..] dev lo metric 1024 pref medium
+    wave1  rc 0, shows: 2001:db8:6::/64  encap seg6local action End.B6 segs 2 [..] dev lo metric 1024 pref medium
+    full   rc 0, shows: 2001:db8:6::/64  encap seg6local action End.B6 segs 2 [..] dev lo metric 1024 pref medium
+b1a | corner: next-csid last (1) | expect: rc 0, no crash
+    stock  rc 139, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    wave1  rc 0, shows: 2001:db8:2::/64  encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo met
+    full   rc 0, shows: 2001:db8:2::/64  encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo met
+b1b | corner: next-csid lblen 32 last (1) | expect: rc 0, no crash
+    stock  rc 139, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    wave1  rc 0, shows: 2001:db8:2::/64  encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo met
+    full   rc 0, shows: 2001:db8:2::/64  encap seg6local action End flavors next-csid lblen 32 nflen 16 dev lo met
+b2a | negative: xfrm if_id 1 table 100 metric 7 (2) | expect: table 100 metric 7
+    stock  rc 0, shows: 198.51.100.0/24  encap xfrm if_id 1 dev lo scope link 
+    wave1  rc 0, shows: 198.51.100.0/24  encap xfrm if_id 1 dev lo table 100 scope link metric 7 
+    full   rc 0, shows: 198.51.100.0/24  encap xfrm if_id 1 dev lo table 100 scope link metric 7 
+b2b | negative: xfrm if_id 1 dev lo (2) | expect: rc 0, dev lo
+    stock  rc 2, err: RTNETLINK answers: No such device, shows: local 127.0.0.0/8 dev lo table local proto kernel scope host src 127.0.0.1 
+    wave1  rc 0, shows: 198.51.100.0/24  encap xfrm if_id 1 dev lo scope link 
+    full   rc 0, shows: 198.51.100.0/24  encap xfrm if_id 1 dev lo scope link 
+b3 | negative: hmac x (3) | expect: refused
+    stock  rc 0, shows: 2001:db8:3::/64  encap seg6 mode encap segs 1 [..] dev lo metric 1024 pref medium
+    wave1  rc 255, err: Error: argument "x" is wrong: "hmac" value is invalid, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    full   rc 255, err: Error: argument "x" is wrong: "hmac" value is invalid, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+b4 | boundary: segs of 1024 bytes (4) | expect: refused
+    stock  rc 0, shows: 2001:db8:4::/64  encap seg6 mode encap segs 26 [..] dev lo metric 1024 pref medium
+    wave1  rc 255, err: Error: argument "2001:0db8:0000:0000:0000:0000:0000:0001,2001:0db8:0000:0000:0000:0000:000, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    full   rc 255, err: Error: argument "2001:0db8:0000:0000:0000:0000:0000:0001,2001:0db8:0000:0000:0000:0000:000, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+b9a | boundary: a route at 60 segments (9) | expect: rc 1, nothing installed
+    stock  rc 0, err: addraw_l ERROR: message exceeded bound of 1024, shows: 2001:db8:4::/64 dev lo metric 1024 pref medium
+    wave1  rc 1, err: addraw_l ERROR: message exceeded bound of 1024, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    full   rc 1, err: addraw_l ERROR: message exceeded bound of 1024, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+b9b | boundary: a nexthop at 61 segments (9) | expect: rc 1, nothing installed
+    stock  rc 0, err: addraw_l ERROR: message exceeded bound of 1024, shows: id 1 dev lo scope host
+    wave1  rc 1, err: addraw_l ERROR: message exceeded bound of 1024
+    full   rc 1, err: addraw_l ERROR: message exceeded bound of 1024
+b9c | boundary: a route at 63 short segments (9) | expect: rc 1, rta_addattr_l error
+    stock  rc 255, err: rta_addattr_l: Error! max allowed bound 1024 exceeded, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    wave1  rc 1, err: rta_addattr_l: Error! max allowed bound 1024 exceeded, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    full   rc 1, err: rta_addattr_l: Error! max allowed bound 1024 exceeded, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+b9d | boundary: a nexthop at 63 short segments (9) | expect: rc 1, rta_addattr_l error
+    stock  rc 255, err: rta_addattr_l: Error! max allowed bound 1024 exceeded
+    wave1  rc 1, err: rta_addattr_l: Error! max allowed bound 1024 exceeded
+    full   rc 1, err: rta_addattr_l: Error! max allowed bound 1024 exceeded
+b6a | boundary: seg6, 128 :: (6) | expect: rc 1, Too many segments
+    stock  rc 2, err: RTNETLINK answers: Invalid argument, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    wave1  rc 2, err: RTNETLINK answers: Invalid argument, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    full   rc 1, err: Too many segments, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+b6b | boundary: rpl, 128 :: (6) | expect: rc 1, Too many segments
+    stock  rc 2, err: Error: lwt encapsulation type not supported., shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    wave1  rc 2, err: Error: lwt encapsulation type not supported., shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    full   rc 1, err: Too many segments, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+b6c | boundary: seg6local End.B6.Encaps, 128 :: (6, new) | expect: rc 1, no crash
+    stock  rc 2, err: RTNETLINK answers: Invalid argument, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    wave1  rc 2, err: RTNETLINK answers: Invalid argument, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    full   rc 1, err: Too many segments, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+b7 | negative: encap seg6 dev lo (7) | expect: mode is required
+    stock  rc 2, err: RTNETLINK answers: Invalid argument, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    wave1  rc 2, err: RTNETLINK answers: Invalid argument, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    full   rc 255, err: Error: argument "mode" is required, shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+b7b | positive: mode encap, no segs (7, new) | expect: rc 0, as stock
+    stock  rc 0, shows: 2001:db8:2::/64  encap seg6 mode encap segs 1 [..] dev lo metric 1024 pref medium
+    wave1  rc 0, shows: 2001:db8:2::/64  encap seg6 mode encap segs 1 [..] dev lo metric 1024 pref medium
+    full   rc 0, shows: 2001:db8:2::/64  encap seg6 mode encap segs 1 [..] dev lo metric 1024 pref medium
+b8a | corner: ioam6 trace last (8) | expect: sent (kernel may lack ioam6)
+    stock  rc 255, err: Error: either "to" is duplicate, or "12" is garbage., shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    wave1  rc 255, err: Error: either "to" is duplicate, or "12" is garbage., shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    full   rc 2, err: Error: lwt encapsulation type not supported., shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+b8b | corner: srh segs S last (8) | expect: rc 0
+    stock  rc 255, err: Error: either "to" is duplicate, or "2001:db8:9::1" is garbage., shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    wave1  rc 255, err: Error: either "to" is duplicate, or "2001:db8:9::1" is garbage., shows: local ::1 dev lo table local proto kernel metric 0 pref medium
+    full   rc 0, shows: 2001:db8:6::/64  encap seg6local action End.B6 segs 2 [..] dev lo metric 1024 pref medium
+b5 | corner: encap ila 1:2 under valgrind (5) | expect: 0 from get_addr64
+    stock  rc 2, uninit 1 (origins: get_addr64)
+    wave1  rc 2, uninit 1 (origins: get_addr64)
+    full   rc 2, uninit 1 (origins: iproute_modify)
+b5b | positive: encap ila 1:2:3:4 under valgrind | expect: 0 from get_addr64
+    stock  rc 2, uninit 1 (origins: iproute_modify)
+    wave1  rc 2, uninit 1 (origins: iproute_modify)
+    full   rc 2, uninit 1 (origins: iproute_modify)

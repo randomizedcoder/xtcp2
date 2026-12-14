@@ -1,0 +1,26 @@
+iproute2 FDB flush series validation, 2026-12-08
+=================================================
+
+Base: d7e038f994799205b805df3629ab40ac0c97f9ee
+Patched commits:
+  a5d3bab59cca bridge: fdb: preserve large flush port ifindices
+  8271333df17b bridge: fdb: validate flush VLAN IDs before narrowing
+  346a13a94be3 bridge: fdb: stop flush after help
+Kernel: Linux 7.3.5
+
+Build:
+  make -j4                                      PASS
+
+Patch style, each patch separately:
+  scripts/checkpatch.pl --strict --no-tree      0 errors, 0 warnings, 0 checks
+
+Disposable unshare -rn namespace matrix:
+  case                         stock             patched
+  port ifindex 32768           FAIL (too broad)  PASS
+  VLAN 1                       PASS              PASS
+  VLAN -5                      FAIL (accepted)   PASS (rejected, no change)
+  VLAN 40000                   FAIL (accepted)   PASS (rejected, no change)
+  VLAN 65546                   FAIL (accepted)   PASS (rejected, no change)
+  help static                  FAIL (flushed)    PASS (exited, no change)
+
+No email has been sent.

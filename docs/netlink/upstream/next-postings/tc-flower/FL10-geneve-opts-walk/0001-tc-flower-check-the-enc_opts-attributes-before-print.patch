@@ -1,0 +1,125 @@
+From a72757f23339b6df0f9c1897451a556687fe2497 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:48:42 -0800
+Subject: [PATCH iproute2] tc: flower: check the enc_opts attributes before
+ printing them
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>,
+    Michal Swiatkowski <michal.swiatkowski@linux.intel.com>
+
+The geneve, vxlan, erspan, gtp and pfcp option printers read the
+attributes of an option without testing that parse_rtattr() found
+them. An option that lacks one makes tc read a NULL pointer and crash.
+The geneve walk also steps by the unpadded data length and loops
+"while (rem)", which a step past the end of the nest turns negative,
+so data that is not a multiple of four bytes ends the same way.
+
+The kernel does not send any of these today: it dumps every attribute
+these printers read, and geneve data in multiples of four. Seen with
+hand-built messages fed to "tc monitor file".
+
+Print nothing for an option that lacks an attribute. In the geneve
+walk, stop there, step by the aligned data length and stop when
+nothing remains.
+
+Fixes: 56155d4df86d ("tc: f_flower: add geneve option match support to flower")
+Fixes: 93c8d5f72f8c ("tc: f_flower: add options support for vxlan")
+Fixes: 4e578c78fedf ("tc: f_flower: add options support for erspan")
+Fixes: 28add1373825 ("f_flower: Implement gtp options support")
+Fixes: 976dca372e4c ("f_flower: implement pfcp opts")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 27 +++++++++++++++++++++++----
+ 1 file changed, 23 insertions(+), 4 deletions(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 660b5fd4..add28227 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -2683,16 +2683,20 @@ static void flower_print_geneve_opts(const char *name, struct rtattr *attr,
+ 	__u16 class;
+ 
+ 	open_json_array(PRINT_JSON, name);
+-	while (rem) {
++	while (rem > 0) {
+ 		parse_rtattr(tb, TCA_FLOWER_KEY_ENC_OPT_GENEVE_MAX, i, rem);
++		if (!tb[TCA_FLOWER_KEY_ENC_OPT_GENEVE_CLASS] ||
++		    !tb[TCA_FLOWER_KEY_ENC_OPT_GENEVE_TYPE] ||
++		    !tb[TCA_FLOWER_KEY_ENC_OPT_GENEVE_DATA])
++			break;
+ 		class = rta_getattr_be16(tb[TCA_FLOWER_KEY_ENC_OPT_GENEVE_CLASS]);
+ 		type = rta_getattr_u8(tb[TCA_FLOWER_KEY_ENC_OPT_GENEVE_TYPE]);
+ 		data_len = RTA_PAYLOAD(tb[TCA_FLOWER_KEY_ENC_OPT_GENEVE_DATA]);
+ 		hexstring_n2a(RTA_DATA(tb[TCA_FLOWER_KEY_ENC_OPT_GENEVE_DATA]),
+ 			      data_len, data, sizeof(data));
+ 		hex2mem(data, data_r, data_len);
+-		offset += data_len + 20;
+-		rem -= data_len + 20;
++		offset += RTA_ALIGN(data_len) + 20;
++		rem -= RTA_ALIGN(data_len) + 20;
+ 		i = RTA_DATA(attr) + offset;
+ 
+ 		open_json_object(NULL);
+@@ -2706,7 +2710,7 @@ static void flower_print_geneve_opts(const char *name, struct rtattr *attr,
+ 
+ 		slen += sprintf(strbuf + slen, "%04x:%02x:%s",
+ 				class, type, data);
+-		if (rem)
++		if (rem > 0)
+ 			slen += sprintf(strbuf + slen, ",");
+ 	}
+ 	close_json_array(PRINT_JSON, name);
+@@ -2721,6 +2725,8 @@ static void flower_print_vxlan_opts(const char *name, struct rtattr *attr,
+ 	__u32 gbp;
+ 
+ 	parse_rtattr(tb, TCA_FLOWER_KEY_ENC_OPT_VXLAN_MAX, i, rem);
++	if (!tb[TCA_FLOWER_KEY_ENC_OPT_VXLAN_GBP])
++		return;
+ 	gbp = rta_getattr_u32(tb[TCA_FLOWER_KEY_ENC_OPT_VXLAN_GBP]);
+ 
+ 	open_json_array(PRINT_JSON, name);
+@@ -2741,12 +2747,19 @@ static void flower_print_erspan_opts(const char *name, struct rtattr *attr,
+ 
+ 	parse_rtattr(tb, TCA_FLOWER_KEY_ENC_OPT_ERSPAN_MAX, RTA_DATA(attr),
+ 		     RTA_PAYLOAD(attr));
++	if (!tb[TCA_FLOWER_KEY_ENC_OPT_ERSPAN_VER])
++		return;
+ 	ver = rta_getattr_u8(tb[TCA_FLOWER_KEY_ENC_OPT_ERSPAN_VER]);
+ 	if (ver == 1) {
++		if (!tb[TCA_FLOWER_KEY_ENC_OPT_ERSPAN_INDEX])
++			return;
+ 		idx = rta_getattr_be32(tb[TCA_FLOWER_KEY_ENC_OPT_ERSPAN_INDEX]);
+ 		hwid = 0;
+ 		dir = 0;
+ 	} else {
++		if (!tb[TCA_FLOWER_KEY_ENC_OPT_ERSPAN_HWID] ||
++		    !tb[TCA_FLOWER_KEY_ENC_OPT_ERSPAN_DIR])
++			return;
+ 		idx = 0;
+ 		hwid = rta_getattr_u8(tb[TCA_FLOWER_KEY_ENC_OPT_ERSPAN_HWID]);
+ 		dir = rta_getattr_u8(tb[TCA_FLOWER_KEY_ENC_OPT_ERSPAN_DIR]);
+@@ -2772,6 +2785,9 @@ static void flower_print_gtp_opts(const char *name, struct rtattr *attr,
+ 
+ 	parse_rtattr(tb, TCA_FLOWER_KEY_ENC_OPT_GTP_MAX, RTA_DATA(attr),
+ 		     RTA_PAYLOAD(attr));
++	if (!tb[TCA_FLOWER_KEY_ENC_OPT_GTP_PDU_TYPE] ||
++	    !tb[TCA_FLOWER_KEY_ENC_OPT_GTP_QFI])
++		return;
+ 
+ 	pdu_type = rta_getattr_u8(tb[TCA_FLOWER_KEY_ENC_OPT_GTP_PDU_TYPE]);
+ 	qfi = rta_getattr_u8(tb[TCA_FLOWER_KEY_ENC_OPT_GTP_QFI]);
+@@ -2789,6 +2805,9 @@ static void flower_print_pfcp_opts(const char *name, struct rtattr *attr,
+ 	__u8 type;
+ 
+ 	parse_rtattr(tb, TCA_FLOWER_KEY_ENC_OPT_PFCP_MAX, i, rem);
++	if (!tb[TCA_FLOWER_KEY_ENC_OPT_PFCP_TYPE] ||
++	    !tb[TCA_FLOWER_KEY_ENC_OPT_PFCP_SEID])
++		return;
+ 	type = rta_getattr_u8(tb[TCA_FLOWER_KEY_ENC_OPT_PFCP_TYPE]);
+ 	seid = rta_getattr_be64(tb[TCA_FLOWER_KEY_ENC_OPT_PFCP_SEID]);
+ 
+-- 
+2.56.0
+

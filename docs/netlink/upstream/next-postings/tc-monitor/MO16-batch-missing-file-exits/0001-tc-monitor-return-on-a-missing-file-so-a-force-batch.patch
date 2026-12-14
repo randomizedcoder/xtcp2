@@ -1,0 +1,44 @@
+From 89993946f1bee3f38b3824a656763bb9abdb3c35 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:30:44 -0800
+Subject: [PATCH iproute2] tc: monitor: return on a missing file so a -force
+ batch goes on
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+  ip link set lo up
+  printf 'monitor file /nonexistent\nqdisc show dev lo\n' |
+	tc -force -batch -
+
+prints "Cannot fopen: No such file or directory" and stops with status
+255: the second line never runs. do_tcmonitor() calls exit() when
+fopen() fails, while a file that cannot be parsed returns -1 and lets
+the batch continue.
+
+Return -1 for a failed fopen() too. Outside a batch the exit status is
+unchanged.
+
+Fixes: 5bec34845bba ("This patch adds ability to monitor tc events similar to ipmonitor. User runs "tc monitor" (without quotes) and watches events of addition, deletion and updates from qdiscs, classes, filters and actions as they happen.")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/tc_monitor.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tc/tc_monitor.c b/tc/tc_monitor.c
+index 5b9bccbe..e317940b 100644
+--- a/tc/tc_monitor.c
++++ b/tc/tc_monitor.c
+@@ -92,7 +92,7 @@ int do_tcmonitor(int argc, char **argv)
+ 
+ 		if (fp == NULL) {
+ 			perror("Cannot fopen");
+-			exit(-1);
++			return -1;
+ 		}
+ 
+ 		ret = rtnl_from_file(fp, accept_tcmsg, stdout);
+-- 
+2.56.0
+

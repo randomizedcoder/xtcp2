@@ -1,0 +1,35 @@
+From bc85ac1b57638c223eaf107837cdf71432cf840d Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 23 Nov 2026 08:54:17 -0800
+Subject: [PATCH iproute2] rt_names: do not write past the end of the name
+ tables
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+rtnl_tab_initialize() accepts id == size, so an id of 256 in rt_protos,
+rt_scopes, rt_realms, rt_dsfield or rt_addrprotos writes one entry past
+the 256-entry table. Use >=.
+
+Assisted-by: Claude:claude-opus-5-5
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/rt_names.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/lib/rt_names.c b/lib/rt_names.c
+index 3dba9642..97f520ff 100644
+--- a/lib/rt_names.c
++++ b/lib/rt_names.c
+@@ -115,7 +115,7 @@ static int rtnl_tab_initialize(const char *file, char **tab, int size)
+ 			fclose(fp);
+ 			return -EINVAL;
+ 		}
+-		if (id < 0 || id > size)
++		if (id < 0 || id >= size)
+ 			continue;
+ 
+ 		tab[id] = strdup(namebuf);
+-- 
+2.56.0
+

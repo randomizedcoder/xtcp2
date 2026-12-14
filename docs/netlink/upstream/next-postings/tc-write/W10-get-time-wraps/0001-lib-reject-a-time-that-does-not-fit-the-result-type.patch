@@ -1,0 +1,71 @@
+From f60d89d0178ce20b6eec61d39b1cc46b2fdccd39 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 28 Nov 2026 16:43:50 -0800
+Subject: [PATCH iproute2] lib: reject a time that does not fit the result
+ type
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Return an error from get_time(), get_time64() and get_time_rtt() when
+the parsed time does not fit the result, and from the first two when it
+is not a number. Today
+
+  # tc qdisc add dev lo root fq_codel target 5000s
+  # ip route add 198.51.100.0/24 dev lo rto_min 5000000s
+
+install "target 705s" and "rto_min lock 705033s",
+
+  # tc qdisc add dev lo root netem delay 1s 10000000000s
+
+sends a negative jitter, which the kernel rejects, and
+
+  # tc qdisc add dev lo root fq_codel target nan
+
+is accepted and installs the default target.
+
+Fixes: 54e0b2e71d72 ("rto support for ip command")
+Fixes: abf70ef494fd ("tc: support conversions to or from 64 bit nanosecond-based time")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/utils.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/lib/utils.c b/lib/utils.c
+index f4bd53ff..e58af9ff 100644
+--- a/lib/utils.c
++++ b/lib/utils.c
+@@ -307,6 +307,9 @@ int get_time_rtt(unsigned int *val, const char *arg, int *raw)
+ 			return -1;
+ 	}
+ 
++	if (t > UINT_MAX)
++		return -1;
++
+ 	/* emulate ceil() without having to bring-in -lm and always be >= 1 */
+ 	*val = t;
+ 	if (*val < t)
+@@ -1722,6 +1725,9 @@ int get_time(unsigned int *time, const char *str)
+ 			return -1;
+ 	}
+ 
++	if (isnan(t) || t > UINT_MAX)
++		return -1;
++
+ 	*time = t;
+ 	return 0;
+ }
+@@ -1781,6 +1787,9 @@ int get_time64(__s64 *time, const char *str)
+ 			return -1;
+ 	}
+ 
++	if (isnan(nsec) || nsec >= (double)LLONG_MAX)
++		return -1;
++
+ 	*time = nsec;
+ 	return 0;
+ }
+-- 
+2.56.0
+

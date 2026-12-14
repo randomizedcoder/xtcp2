@@ -1,0 +1,48 @@
+From 90dbed84f1587c79fb678bfb515c2c06c4fcf2ea Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 27 Nov 2026 17:32:21 -0800
+Subject: [PATCH iproute2] tc: ets: close the JSON array when a band is missing
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+ets_print_opt_quanta() and ets_print_opt_priomap() return -1 from
+inside the array they opened when the list holds no further band.
+print_qdisc() ignores the return value and closes the options object,
+so "tc -j qdisc show" prints "No ETS band quantum" and then aborts on
+the json_writer assertion `self->depth == 0'.
+
+The kernel does not send such a list today; this was seen with a
+crafted dump reply whose quanta nest ends in an attribute of another
+type. Close the array before returning.
+
+Fixes: d2773f126154 ("tc: Add support for ETS Qdisc")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/q_ets.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/tc/q_ets.c b/tc/q_ets.c
+index dea5f044..f92689e5 100644
+--- a/tc/q_ets.c
++++ b/tc/q_ets.c
+@@ -235,6 +235,7 @@ static int ets_print_opt_quanta(struct rtattr *opt)
+ 
+ 		if (!tb[TCA_ETS_QUANTA_BAND]) {
+ 			fprintf(stderr, "No ETS band quantum\n");
++			close_json_array(PRINT_JSON, NULL);
+ 			return -1;
+ 		}
+ 
+@@ -264,6 +265,7 @@ static int ets_print_opt_priomap(struct rtattr *opt)
+ 
+ 		if (!tb[TCA_ETS_PRIOMAP_BAND]) {
+ 			fprintf(stderr, "No ETS priomap band\n");
++			close_json_array(PRINT_JSON, NULL);
+ 			return -1;
+ 		}
+ 
+-- 
+2.56.0
+

@@ -1,0 +1,100 @@
+From f9cf2750b6164d3e83c905e684b4d31ec1bb0967 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 9 Nov 2026 10:35:04 -0800
+Subject: [PATCH iproute2 2/3] ip xfrm: keep deleteall requests inside the
+ buffer
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+ip xfrm state deleteall and ip xfrm policy deleteall can write past
+their 8 KiB stack buffer. With 138 or more SAs, state deleteall also
+aborts with "State buffer overflow" and deletes nothing.
+
+The callbacks check only part of each request against the space left:
+states check only that the offset is not already past the end, and
+policies leave out XFRMA_MARK and XFRMA_IF_ID. Check the whole request
+before writing it, and leave a request that does not fit for the next
+round, as commit d5eb0564da49 ("ip/xfrm: Fix deleteall when having
+many policies installed") did for the fixed part of policies.
+
+The state check dates from the 2004 xfrm import; the tags below name the
+commits that added attributes without extending either check.
+
+Fixes: 0c7d651b38d6 ("xfrm_{state, policy}: Allow to deleteall polices/states with marks")
+Fixes: f33a871b8094 ("ip xfrm: policy: support policies with IF_ID in get/delete/deleteall")
+Assisted-by: Claude:claude-fable-5-1
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ ip/xfrm_policy.c |  8 +++++++-
+ ip/xfrm_state.c  | 14 ++++++++------
+ 2 files changed, 15 insertions(+), 7 deletions(-)
+
+diff --git a/ip/xfrm_policy.c b/ip/xfrm_policy.c
+index ff6d3cf3..c0eaf9d5 100644
+--- a/ip/xfrm_policy.c
++++ b/ip/xfrm_policy.c
+@@ -732,6 +732,7 @@ static int xfrm_policy_keep(struct nlmsghdr *n, void *arg)
+ 	__u8 ptype = XFRM_POLICY_TYPE_MAIN;
+ 	struct nlmsghdr *new_n;
+ 	struct xfrm_userpolicy_id *xpid;
++	int need;
+ 
+ 	if (n->nlmsg_type != XFRM_MSG_NEWPOLICY) {
+ 		fprintf(stderr, "Not a policy: %08x %08x %08x\n",
+@@ -765,7 +766,12 @@ static int xfrm_policy_keep(struct nlmsghdr *n, void *arg)
+ 	if (xpinfo->dir >= XFRM_POLICY_MAX)
+ 		return 0;
+ 
+-	if (xb->offset + NLMSG_LENGTH(sizeof(*xpid)) > xb->size)
++	need = NLMSG_LENGTH(sizeof(*xpid));
++	if (tb[XFRMA_MARK])
++		need += RTA_ALIGN(tb[XFRMA_MARK]->rta_len);
++	if (tb[XFRMA_IF_ID])
++		need += RTA_SPACE(sizeof(__u32));
++	if (xb->offset + need > xb->size)
+ 		return 0;
+ 
+ 	new_n = (struct nlmsghdr *)(xb->buf + xb->offset);
+diff --git a/ip/xfrm_state.c b/ip/xfrm_state.c
+index 7e365b19..6c2b0b2b 100644
+--- a/ip/xfrm_state.c
++++ b/ip/xfrm_state.c
+@@ -1159,6 +1159,7 @@ static int xfrm_state_keep(struct nlmsghdr *n, void *arg)
+ 	struct nlmsghdr *new_n;
+ 	struct xfrm_usersa_id *xsid;
+ 	struct rtattr *tb[XFRMA_MAX+1];
++	int need;
+ 
+ 	if (n->nlmsg_type != XFRM_MSG_NEWSA) {
+ 		fprintf(stderr, "Not a state: %08x %08x %08x\n",
+@@ -1179,10 +1180,13 @@ static int xfrm_state_keep(struct nlmsghdr *n, void *arg)
+ 	    xsinfo->id.proto == IPPROTO_IPV6)
+ 		return 0;
+ 
+-	if (xb->offset > xb->size) {
+-		fprintf(stderr, "State buffer overflow\n");
+-		return -1;
+-	}
++	parse_rtattr(tb, XFRMA_MAX, XFRMS_RTA(xsinfo), len);
++
++	need = NLMSG_LENGTH(sizeof(*xsid)) + RTA_SPACE(sizeof(xsid->daddr));
++	if (tb[XFRMA_MARK])
++		need += RTA_ALIGN(tb[XFRMA_MARK]->rta_len);
++	if (xb->offset + need > xb->size)
++		return 0;
+ 
+ 	new_n = (struct nlmsghdr *)(xb->buf + xb->offset);
+ 	new_n->nlmsg_len = NLMSG_LENGTH(sizeof(*xsid));
+@@ -1199,8 +1203,6 @@ static int xfrm_state_keep(struct nlmsghdr *n, void *arg)
+ 	addattr_l(new_n, xb->size, XFRMA_SRCADDR, &xsinfo->saddr,
+ 		  sizeof(xsid->daddr));
+ 
+-	parse_rtattr(tb, XFRMA_MAX, XFRMS_RTA(xsinfo), len);
+-
+ 	if (tb[XFRMA_MARK]) {
+ 		int r = addattr_l(new_n, xb->size, XFRMA_MARK,
+ 				(void *)RTA_DATA(tb[XFRMA_MARK]), RTA_PAYLOAD(tb[XFRMA_MARK]));
+-- 
+2.56.0
+
