@@ -151,7 +151,7 @@ Cost: a host where a new namespace appears before every poll scans `/proc` every
 | `listns` | The same, plus a startup warning and `listnsUnavailable` when the `/proc` scan is used. The daemon keeps running. |
 | `proc` | Always the `/proc` scan. The kernel is not asked. |
 
-The choice and the reason are logged once (`namespace discovery: listns (…)`) and published as `xtcp_gauges{function="discoverNamespaces",variable="listns"|"proc"}`. A listing that fails at runtime uses the `/proc` scan for that reconcile (`listnsFallback`).
+The choice and the reason are logged once (`namespace discovery: listns (…)`) and published as `xtcp_gauges{function="discoverNamespaces",variable="listns"|"proc"}`. A listing that fails at runtime uses the `/proc` scan for that reconcile (`listnsFallback`). A namespace admitted by such a scan has no listns id; it takes the id it is listed under on a later listing (`nsIDFilled`), so inode reuse is caught for it too. A namespace thread that cannot leave its namespace (a failed restore `setns`, or no handle on xtcp2's own namespace) switches discovery to the scan for the rest of the run (`listnsGiveUp`): the failure is the daemon's, not the namespace's, so giving that namespace up and re-adding it would fail again every reconcile.
 
 ### What an operator sees change on a ≥ 6.19 kernel
 

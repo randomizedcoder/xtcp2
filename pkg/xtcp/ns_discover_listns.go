@@ -89,6 +89,25 @@ func (x *XTCP) probeListns(want string) (*nsdiscover.Lister, string) {
 	return lister, nsMethodReasonListnsCst
 }
 
+// nsListnsGiveUp switches namespace discovery to the /proc scan for the rest
+// of the run. It is called when a namespace thread cannot leave its
+// namespace: under listns that thread would keep a dead namespace listed, and
+// the failure is the daemon's, so it would repeat for every namespace. Under
+// the scan a thread inside each namespace is the normal state. Namespaces
+// already tracked stay tracked; the next reconcile is a /proc scan. Only the
+// first call does anything.
+func (x *XTCP) nsListnsGiveUp(reason string) {
+	if !x.nsListnsActive.CompareAndSwap(true, false) {
+		return
+	}
+	x.pC.WithLabelValues("discoverNamespaces", "listnsGiveUp", "error").Inc()
+	if x.pGV != nil {
+		x.pGV.WithLabelValues("discoverNamespaces", nsDiscoveryListnsCst, "gauge").Set(0)
+		x.pGV.WithLabelValues("discoverNamespaces", nsDiscoveryProcCst, "gauge").Set(1)
+	}
+	log.Printf("WARNING: namespace discovery: %s; using the /proc scan from now on", reason)
+}
+
 // discoverByListns is the listns discovery (Method C). The kernel's listing
 // is the set of namespaces; the /proc scan runs only when the listing holds a
 // namespace xtcp2 does not track, to find the pid its owner and name are read
@@ -174,16 +193,35 @@ func (x *XTCP) discoverByListns(lim nsdiscover.ScanLimits) (map[uint64]nsIdentit
 
 // deleteReusedInodes deletes each tracked namespace whose inode is now listed
 // under a different listns id: the namespace xtcp2 holds a socket in is gone
-// and a new one has its inode number. xtcp2's own namespace and entries with
-// no recorded id are left alone.
+// and a new one has its inode number. xtcp2's own namespace is left alone.
+//
+// A tracked entry with no recorded id (admitted by a /proc scan on a
+// reconcile where listns failed) takes the id it is listed under now, so
+// inode reuse is caught for it from here on and a capped listing no longer
+// has to keep it unlisted (deleteGone). Only an entry whose instance has
+// stored its socket is filled in: before that the instance's own Store would
+// overwrite it. The caller holds reconcileMu, and every delete runs under it,
+// so a live entry cannot be deleted between the check and the Store.
 func (x *XTCP) deleteReusedInodes(listed map[uint64]nsIdentity) {
 	x.nsMap.Range(func(key, value interface{}) bool {
 		inode, ok := key.(uint64)
 		item, okI := value.(netNSitem)
-		if !ok || !okI || inode == x.selfNsInode || item.nsID == 0 {
+		if !ok || !okI || inode == x.selfNsInode {
 			return true
 		}
-		if now, live := listed[inode]; live && now.nsID != item.nsID {
+		now, live := listed[inode]
+		if !live || now.nsID == 0 {
+			return true
+		}
+		if item.nsID == 0 {
+			if item.socketFD >= 0 && item.ctx != nil && item.ctx.Err() == nil {
+				item.nsID = now.nsID
+				x.nsMap.Store(inode, item)
+				x.pC.WithLabelValues("discoverNamespaces", "nsIDFilled", "counter").Inc()
+			}
+			return true
+		}
+		if now.nsID != item.nsID {
 			x.nsDelete(inode)
 			x.pC.WithLabelValues("discoverNamespaces", "inodeReused", "counter").Inc()
 		}

@@ -229,16 +229,21 @@ func (x *XTCP) netNamespaceInstance(nsCtx context.Context, nsCancel context.Canc
 	// listing it, and a thread inside it keeps it listed (so does an open
 	// namespace fd; a socket does not). The sockets are open and stay bound
 	// to the namespace, so the thread goes home now and this goroutine waits
-	// off-thread. If it cannot go home the namespace is given up: reconcile
-	// adds it again while it is still listed, and the locked thread ends
-	// with this goroutine.
+	// off-thread.
+	//
+	// If it cannot go home, the cause is the thread or the daemon (the
+	// restore's EPERM mode above, or no origNs after EMFILE), not this
+	// namespace, so giving the namespace up and adding it again would fail
+	// the same way every reconcile. Instead discovery switches to the /proc
+	// scan for the rest of the run, where a thread inside a namespace is how
+	// every namespace is held, and this one stays polled.
 	if x.nsListnsActive.Load() {
-		if !leave() {
+		if leave() {
+			x.pC.WithLabelValues("netNamespaceInstance", "leaveNs", "count").Inc()
+		} else {
 			x.pC.WithLabelValues("netNamespaceInstance", "leaveNs", "error").Inc()
-			x.nsAbandon(nsCtx, inode)
-			return
+			x.nsListnsGiveUp("a namespace thread could not return to xtcp2's own namespace")
 		}
-		x.pC.WithLabelValues("netNamespaceInstance", "leaveNs", "count").Inc()
 	}
 
 	// Block until done (per-ns ctx, not parent — see comment above). With
@@ -590,21 +595,6 @@ func (x *XTCP) openAndSetNSByID(nsID uint64) int {
 		return -1
 	}
 	return fd
-}
-
-// nsAbandon gives back the slot of a namespace whose instance could not be
-// set up, so a later reconcile can add it again. It only deletes the slot
-// this instance was started for: by the time it runs, reconcile may have
-// deleted that one and reserved the inode for a newer namespace.
-func (x *XTCP) nsAbandon(nsCtx context.Context, inode uint64) {
-	v, ok := x.nsMap.Load(inode)
-	if !ok {
-		return
-	}
-	if item, ok := v.(netNSitem); !ok || item.ctx != nsCtx {
-		return
-	}
-	x.nsDelete(inode)
 }
 
 // openNsFD opens a handle on id's namespace for a short use (an nsid query,

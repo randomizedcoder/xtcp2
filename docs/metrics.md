@@ -171,6 +171,8 @@ All are in `xtcp_counts`.
 | `discoverNamespaces` | `procScanSkipped` | counter | counts | reconciles under listns that needed no `/proc` scan (nothing new) |
 | `discoverNamespaces` | `listnsDeferred` | counter | counts | new namespaces left for the next reconcile because the `/proc` scan was cut short |
 | `discoverNamespaces` | `inodeReused` | counter | counts | tracked namespaces replaced because a new namespace had their inode number |
+| `discoverNamespaces` | `nsIDFilled` | counter | counts | tracked namespaces admitted by a fallback `/proc` scan that took their listns id from a later listing |
+| `discoverNamespaces` | `listnsGiveUp` | error | counts | a namespace thread could not leave its namespace, so discovery switched to the `/proc` scan for the rest of the run |
 | `discoverNamespaces` | `listnsFallback`, `listnsUnavailable` | error | counts | a listing failed and that reconcile scanned `/proc`; `-nsDiscovery=listns` could not be honoured at startup |
 | `reconcile` | `start` | count | counts | reconcile runs |
 | `reconcile` | `complete` | counter | histograms | how long a reconcile took |
@@ -190,7 +192,7 @@ All are in `xtcp_counts`.
 | `openAndSetNSWithRetries` | `open`, `Setns`, `SetnsAfterRetries`, `close` | error | counts | entering a namespace failed |
 | `openAndSetNSByID` | `open`, `Setns`, `close` | error | counts | entering a namespace by its listns id failed |
 | `netNamespaceInstance` | `leaveNs` | count | counts | the thread left the namespace once its sockets were open (listns) |
-| `netNamespaceInstance` | `leaveNs` | error | counts | the thread could not leave the namespace |
+| `netNamespaceInstance` | `leaveNs` | error | counts | the thread could not leave the namespace; it stays in it, the namespace stays polled, and discovery switches to the `/proc` scan (`listnsGiveUp`) |
 | `netNamespaceInstance` | `abortedNoNamespaceEntry` | count | counts | the namespace could not be entered (by id, pid or path), so no socket was opened (#386); its slot stays empty until the namespace is no longer found |
 | `netNamespaceInstance` | `enterMismatch` | error | counts | the handle opened a different namespace from the one discovered (a reused pid, a replaced bind mount); counted in `abortedNoNamespaceEntry` too. Should stay 0 |
 | `checkMountInfo` | `start`, `found`, `notFound` | count | counts | `/proc/self/mountinfo` checks and their result |

@@ -865,33 +865,105 @@ func TestOpenAndSetNSByID(t *testing.T) {
 	}
 }
 
-// TestNsAbandon: an instance gives back only its own slot.
-func TestNsAbandon(t *testing.T) {
-	const ino = uint64(4026533000)
-	mine, cancelMine := context.WithCancel(context.Background())
-	defer cancelMine()
-	other, cancelOther := context.WithCancel(context.Background())
-	defer cancelOther()
-
+// TestNsListnsGiveUp: the switch to the /proc scan happens once, and moves
+// the method gauges with it.
+func TestNsListnsGiveUp(t *testing.T) {
 	tests := []struct {
-		description  string
-		slot         context.Context // nil: no slot for the inode
-		expectedKept bool
+		description string
+		listns      bool
+		calls       int
+
+		expectedGiveUps float64
+		expectedListns  float64 // the listns gauge after the calls (-1: never set)
 	}{
-		{description: "positive: the slot this instance was started for is deleted", slot: mine, expectedKept: false},
-		{description: "negative: a newer namespace's slot under the same inode is left alone", slot: other, expectedKept: true},
-		{description: "boundary: no slot (reconcile already deleted it) is a no-op", slot: nil, expectedKept: false},
+		{description: "positive: listns active, one call switches to the scan", listns: true, calls: 1, expectedGiveUps: 1, expectedListns: 0},
+		{description: "negative: already the scan, a call does nothing", listns: false, calls: 1, expectedGiveUps: 0, expectedListns: -1},
+		{description: "boundary: no call leaves listns on", listns: true, calls: 0, expectedGiveUps: 0, expectedListns: -1},
+		{description: "corner: concurrent failures switch once and count once", listns: true, calls: 8, expectedGiveUps: 1, expectedListns: 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
 			x := newRunFixture(t)
-			if tt.slot != nil {
-				name := "n"
-				x.nsMap.Store(ino, netNSitem{inode: ino, name: &name, ctx: tt.slot, cancel: func() {}, socketFD: -1})
+			x.pGV = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "g"}, promLabels)
+			x.pGV.WithLabelValues("discoverNamespaces", "listns", "gauge").Set(-1)
+			x.nsListnsActive.Store(tt.listns)
+
+			var wg sync.WaitGroup
+			for range tt.calls {
+				wg.Add(1)
+				go func() { defer wg.Done(); x.nsListnsGiveUp("test") }()
 			}
-			x.nsAbandon(mine, ino)
-			if _, kept := x.nsMap.Load(ino); kept != tt.expectedKept {
-				t.Errorf("slot kept = %t, expected %t", kept, tt.expectedKept)
+			wg.Wait()
+
+			if g := counter(x, "discoverNamespaces", "listnsGiveUp", "error"); g != tt.expectedGiveUps {
+				t.Errorf("listnsGiveUp = %v, expected %v", g, tt.expectedGiveUps)
+			}
+			if want := tt.listns && tt.expectedGiveUps == 0; x.nsListnsActive.Load() != want {
+				t.Errorf("nsListnsActive = %t, expected %t", x.nsListnsActive.Load(), want)
+			}
+			if g := testutil.ToFloat64(x.pGV.WithLabelValues("discoverNamespaces", "listns", "gauge")); g != tt.expectedListns {
+				t.Errorf("listns gauge = %v, expected %v", g, tt.expectedListns)
+			}
+		})
+	}
+}
+
+// TestDeleteReusedInodesFillsID: a tracked namespace with no listns id takes
+// the id it is listed under, but only once its instance has stored its socket
+// and while it is live.
+func TestDeleteReusedInodesFillsID(t *testing.T) {
+	const ino = uint64(4026533000)
+	const self = uint64(4026531840)
+
+	tests := []struct {
+		description string
+		inode       uint64
+		trackedID   uint64
+		socketFD    int
+		canceled    bool
+		listedID    uint64 // 0: not listed
+
+		expectedID      uint64
+		expectedTracked bool
+		expectedFilled  float64
+	}{
+		{description: "positive: a stored, live nsID-0 entry takes its listed id", inode: ino, trackedID: 0, socketFD: 5, listedID: 11, expectedID: 11, expectedTracked: true, expectedFilled: 1},
+		{description: "negative: an entry with the same id is unchanged", inode: ino, trackedID: 11, socketFD: 5, listedID: 11, expectedID: 11, expectedTracked: true},
+		{description: "negative: an entry listed under a different id is a reused inode and is deleted", inode: ino, trackedID: 11, socketFD: 5, listedID: 12, expectedTracked: false},
+		{description: "boundary: an unlisted nsID-0 entry is left as it is", inode: ino, trackedID: 0, socketFD: 5, listedID: 0, expectedID: 0, expectedTracked: true},
+		{description: "corner: a slot whose instance has not stored its socket yet is not filled", inode: ino, trackedID: 0, socketFD: -1, listedID: 11, expectedID: 0, expectedTracked: true},
+		{description: "corner: a canceled entry is not filled", inode: ino, trackedID: 0, socketFD: 5, canceled: true, listedID: 11, expectedID: 0, expectedTracked: true},
+		{description: "corner: xtcp2's own namespace is never touched", inode: self, trackedID: 0, socketFD: 5, listedID: 11, expectedID: 0, expectedTracked: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.description, func(t *testing.T) {
+			x := newRunFixture(t)
+			x.selfNsInode = self
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tt.canceled {
+				cancel()
+			}
+			name := "n"
+			x.nsMap.Store(tt.inode, netNSitem{inode: tt.inode, name: &name, ctx: ctx, cancel: cancel, socketFD: tt.socketFD, nsID: tt.trackedID})
+			listed := map[uint64]nsIdentity{}
+			if tt.listedID != 0 {
+				listed[tt.inode] = nsIdentity{inode: tt.inode, nsID: tt.listedID}
+			}
+
+			x.deleteReusedInodes(listed)
+
+			v, tracked := x.nsMap.Load(tt.inode)
+			if tracked != tt.expectedTracked {
+				t.Fatalf("tracked = %t, expected %t", tracked, tt.expectedTracked)
+			}
+			if tracked {
+				if g := v.(netNSitem); g.nsID != tt.expectedID || g.socketFD != tt.socketFD {
+					t.Errorf("nsID = %d socketFD = %d, expected %d and %d", g.nsID, g.socketFD, tt.expectedID, tt.socketFD)
+				}
+			}
+			if g := counter(x, "discoverNamespaces", "nsIDFilled", "counter"); g != tt.expectedFilled {
+				t.Errorf("nsIDFilled = %v, expected %v", g, tt.expectedFilled)
 			}
 		})
 	}
@@ -912,6 +984,7 @@ func TestNetNamespaceInstance_leavesUnderListns(t *testing.T) {
 		expectedLeaveErr float64
 		expectedTracked  bool    // the slot is still there once set up
 		expectedRestores float64 // restoreNs count before the namespace is deleted
+		expectedGiveUps  float64 // listnsGiveUp count
 	}{
 		{
 			description:  "positive: under listns the thread leaves as soon as the socket is open and the namespace stays tracked",
@@ -924,9 +997,9 @@ func TestNetNamespaceInstance_leavesUnderListns(t *testing.T) {
 			expectedTracked: true,
 		},
 		{
-			description: "corner: a thread that cannot leave gives the namespace up, so a dead namespace is not kept listed",
+			description: "corner: a thread that cannot leave keeps the namespace polled and switches discovery to the /proc scan",
 			listns:      true, restoreErr: unix.EPERM,
-			expectedLeaveErr: 1, expectedTracked: false,
+			expectedLeaveErr: 1, expectedTracked: true, expectedGiveUps: 1,
 		},
 	}
 
@@ -966,8 +1039,11 @@ func TestNetNamespaceInstance_leavesUnderListns(t *testing.T) {
 				case <-time.After(5 * time.Millisecond):
 				}
 			}
-			if tt.restoreErr != nil {
-				waitForNsInstanceEnd(t, x, 1)
+			if g := counter(x, "discoverNamespaces", "listnsGiveUp", "error"); g != tt.expectedGiveUps {
+				t.Errorf("listnsGiveUp = %v, expected %v", g, tt.expectedGiveUps)
+			}
+			if want := tt.listns && tt.expectedGiveUps == 0; x.nsListnsActive.Load() != want {
+				t.Errorf("nsListnsActive = %t, expected %t", x.nsListnsActive.Load(), want)
 			}
 
 			if g := counter(x, "netNamespaceInstance", "leaveNs", "count"); g != tt.expectedLeft {

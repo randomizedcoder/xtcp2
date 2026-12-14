@@ -52,7 +52,7 @@ With `listns(2)`:
 - Namespaces are entered by kernel id, not by `/proc/<pid>/ns/net`, so a pid that exits and is reused cannot send xtcp2 into the wrong namespace. On every path the opened namespace's inode is checked, and a failed or mismatched entry opens no socket (`abortedNoNamespaceEntry`, `enterMismatch`). A namespace that reuses a dead one's inode number is detected and replaced (`inodeReused`).
 - xtcp2's thread leaves each namespace once its sockets are open, so there is one fewer OS thread per namespace.
 
-If a listing fails at runtime, that reconcile scans instead (`listnsFallback`). The design and the kernel measurements behind it are in [Design: namespace discovery](design-namespace-discovery-and-reconcile.md#method-c-listns2-linux--619).
+If a listing fails at runtime, that reconcile scans instead (`listnsFallback`). If a namespace's thread cannot leave the namespace once its sockets are open, discovery switches to the scan for the rest of the run (`listnsGiveUp`), since under listns that thread would keep a dead namespace listed. The design and the kernel measurements behind it are in [Design: namespace discovery](design-namespace-discovery-and-reconcile.md#method-c-listns2-linux--619).
 
 ## Watching for churn
 

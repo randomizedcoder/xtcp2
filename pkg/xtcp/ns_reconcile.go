@@ -103,6 +103,10 @@ func (x *XTCP) reconcile(ctx context.Context) (dels, stores int) {
 	}()
 	x.pC.WithLabelValues("reconcile", "start", "count").Inc()
 
+	// Read once, before discovery: nsListnsGiveUp can switch it off while
+	// this reconcile runs. If it does, a capped /proc scan keeps unlisted
+	// nsID-0 entries one reconcile longer, which deletes nothing wrongly.
+	listns := x.nsListnsActive.Load()
 	lim := x.scanLimits(startTime)
 	live, stop := x.discoverNamespaces(lim)
 	if stop != nsdiscover.ScanComplete {
@@ -118,7 +122,7 @@ func (x *XTCP) reconcile(ctx context.Context) (dels, stores int) {
 	// namespaces; xtcp_reconcile_incomplete_total{reason="timeout"} shows
 	// either way.
 	if stop != nsdiscover.ScanTimeout {
-		dels = x.deleteGone(live, stop == nsdiscover.ScanCap && x.nsListnsActive.Load())
+		dels = x.deleteGone(live, stop == nsdiscover.ScanCap && listns)
 	}
 	stores = x.addNew(ctx, live, stop, startTime)
 	return dels, stores
