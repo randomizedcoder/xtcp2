@@ -11,14 +11,14 @@ Built 2026-12-13 from the queued drafts, for review. **Not sent.** The source dr
 
 | # | Subject | Size | Source draft |
 |---|---|---|---|
-| 1 | [tc: ematch: accept a match that ends the command line](0001-tc-ematch-accept-a-match-that-ends-the-command-line.patch) | +5 -2 | [18-tc-ematch-last-word](../18-tc-ematch-last-word/) patch 1 |
-| 2 | [tc: filter: do not ask for a parent in get on a block](0002-tc-filter-do-not-ask-for-a-parent-in-get-on-a-block.patch) | +1 -1 | [series-16-tc-filter-block-get-pfcp](../series-16-tc-filter-block-get-pfcp/) patch 1 |
-| 3 | [tc: flower: print the whole pfcp seid in JSON](0003-tc-flower-print-the-whole-pfcp-seid-in-JSON.patch) | +1 -1 | [series-16-tc-filter-block-get-pfcp](../series-16-tc-filter-block-get-pfcp/) patch 2 |
-| 4 | [tc: actions: stop after a failed get or delete](0004-tc-actions-stop-after-a-failed-get-or-delete.patch) | +2 -2 | [series-15-tc-action-errors](../series-15-tc-action-errors/) patch 1 |
-| 5 | [tc: police: say why rate with avrate is refused](0005-tc-police-say-why-rate-with-avrate-is-refused.patch) | +3 -1 | [series-15-tc-action-errors](../series-15-tc-action-errors/) patch 2 |
-| 6 | [tc: tbf: compute the burst time from the 64-bit rate](0006-tc-tbf-compute-the-burst-time-from-the-64-bit-rate.patch) | +1 -1 | [series-3-tc-range-checks](../series-3-tc-range-checks/) patch 1 |
-| 7 | [tc: red: send max_P 0xffffffff for a probability of 1](0007-tc-red-send-max_P-0xffffffff-for-a-probability-of-1.patch) | +13 -4 | [series-3-tc-range-checks](../series-3-tc-range-checks/) patch 2 |
-| 8 | [tc: filter: refuse a pref above 65535 in show](0008-tc-filter-refuse-a-pref-above-65535-in-show.patch) | +1 -1 | [series-14-tc-filter-pref-handle](../series-14-tc-filter-pref-handle/) patch 1 |
+| 1 | [tc: ematch: accept a match that ends the command line](0001-tc-ematch-accept-a-match-that-ends-the-command-line.patch) | +5 -2 | [18-tc-ematch-last-word](../../18-tc-ematch-last-word/) patch 1 |
+| 2 | [tc: filter: do not ask for a parent in get on a block](0002-tc-filter-do-not-ask-for-a-parent-in-get-on-a-block.patch) | +1 -1 | [series-16-tc-filter-block-get-pfcp](../../series-16-tc-filter-block-get-pfcp/) patch 1 |
+| 3 | [tc: flower: print the whole pfcp seid in JSON](0003-tc-flower-print-the-whole-pfcp-seid-in-JSON.patch) | +1 -1 | [series-16-tc-filter-block-get-pfcp](../../series-16-tc-filter-block-get-pfcp/) patch 2 |
+| 4 | [tc: actions: stop after a failed get or delete](0004-tc-actions-stop-after-a-failed-get-or-delete.patch) | +2 -2 | [series-15-tc-action-errors](../../series-15-tc-action-errors/) patch 1 |
+| 5 | [tc: police: say why rate with avrate is refused](0005-tc-police-say-why-rate-with-avrate-is-refused.patch) | +3 -1 | [series-15-tc-action-errors](../../series-15-tc-action-errors/) patch 2 |
+| 6 | [tc: tbf: compute the burst time from the 64-bit rate](0006-tc-tbf-compute-the-burst-time-from-the-64-bit-rate.patch) | +1 -1 | [series-3-tc-range-checks](../../series-3-tc-range-checks/) patch 1 |
+| 7 | [tc: red: send max_P 0xffffffff for a probability of 1](0007-tc-red-send-max_P-0xffffffff-for-a-probability-of-1.patch) | +13 -4 | [series-3-tc-range-checks](../../series-3-tc-range-checks/) patch 2 |
+| 8 | [tc: filter: refuse a pref above 65535 in show](0008-tc-filter-refuse-a-pref-above-65535-in-show.patch) | +1 -1 | [series-14-tc-filter-pref-handle](../../series-14-tc-filter-pref-handle/) patch 1 |
 
 ## Checks
 
