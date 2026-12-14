@@ -78,6 +78,7 @@ The bond series' artifacts, all against `e11870d5`:
 | [kernel-l2tp-duplicate-session-in-tunnel.md](kernel-l2tp-duplicate-session-in-tunnel.md) | A UDP-encap L2TPv3 tunnel accepts the same session id twice, and the dump hides the second (L2-6) | kernel 7.3.1 observed; 7.4-rc4 checked | no | `l2tp/dup-session-udp` | not yet; recorded only |
 | [iproute2-xfrm-objects.md](iproute2-xfrm-objects.md) | xfrm state and policy objects: `seq` sent big-endian, `output-mark 0` with a mask sends the mask alone, `count` ignores what follows, the GRE key filter uses the low 16 bits, `-s` prints seq as decimal behind `0x` — X23-X29 | 7.2.0, ≤ HEAD | no | the W5 xfrmobj rows | not yet; recorded only |
 | [iproute2-tcp-metrics.md](iproute2-tcp-metrics.md) | `-j tcp_metrics show ADDR` prints text, an exact miss is rc 2 while a prefix miss is rc 0, fo_mss and SYN-drop print paths — TM | 7.2.0, ≤ HEAD | no | the W7 tcpm rows | not yet; recorded only |
+| [iproute2-route-get.md](iproute2-route-get.md) | `ip route get ... connected` resends the unchanged request (route printed twice, no connected lookup; since `86bf43c7`, v4.16) and under `-j` prints text after the closed array; invarg messages with a stray `\n`; a last `vrf`/`oif`/`dev` silently wins; a missing VRF reads `Invalid VRF`; `fl` is not `flowlabel`; `tos -FFFFFFFFFFFFFFFF` is tos 1; flowlabel unchecked for family and width — L1-L11 | 7.2.0, ≤ HEAD | no | the W10 `routegetx` rows; `routeget4`/`routeget6` ng rows | not yet; recorded only |
 
 ## The November batch (indexed 2026-12-10)
 
