@@ -537,9 +537,11 @@ func TestLinkShowDev(t *testing.T) {
 			wantErr:     true,
 		},
 		{
+			// A 16-character name is asked for as an altname now, so the
+			// unbuildable one is past ALTIFNAMSIZ.
 			description: "negative: an unbuildable name never reaches the source",
 			talkBody:    namedLinkBody(3, "eth0"),
-			name:        "this-name-is-too-long",
+			name:        strings.Repeat("x", 128),
 			wantTalks:   0,
 			wantErr:     true,
 		},

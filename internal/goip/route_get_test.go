@@ -32,6 +32,9 @@ func routeGetSrc(s string) xtcpnl.RouteAttr {
 	return xtcpnl.RouteAttrBytes(uint16(unix.RTA_SRC), a.AsSlice())
 }
 
+// errRouteGetTalk is a vrf check's talk failing.
+var errRouteGetTalk = errors.New("talk failed")
+
 // TestParseRouteGetArgs is iproute_get's argument loop: which arm each word
 // takes in the chain's order, the attributes in argv order, and the errors it
 // stops on before any request is sent.
@@ -48,6 +51,7 @@ func TestParseRouteGetArgs(t *testing.T) {
 		wantErr      error
 		wantErrText  string
 		vrfs         map[string]bool
+		vrfErr       error
 		wantVRFCalls []string
 	}{
 		{
@@ -267,6 +271,21 @@ func TestParseRouteGetArgs(t *testing.T) {
 			wantErrText:  "Invalid VRF\n",
 		},
 		{
+			description:  "negative: a vrf name IFLA_IFNAME cannot carry is not a VRF, as the kernel's refusal is to ip",
+			args:         "vrf " + strings.Repeat("v", 16) + " 192.0.2.5",
+			vrfErr:       xtcpnl.ErrBadIfName,
+			wantVRFCalls: []string{strings.Repeat("v", 16)},
+			wantErr:      ErrRouteGetUsage,
+			wantErrText:  "Invalid VRF\n",
+		},
+		{
+			description:  "negative: a failed vrf check is returned as it is",
+			args:         "vrf red 192.0.2.5",
+			vrfErr:       errors.New("talk failed"),
+			wantVRFCalls: []string{"red"},
+			wantErr:      errRouteGetTalk,
+		},
+		{
 			description: "negative: a mark over a u32 is invarg, exit 255, not 1",
 			args:        "192.0.2.5 mark 4294967296",
 			wantErr:     ErrRouteGetUsage,
@@ -348,7 +367,10 @@ func TestParseRouteGetArgs(t *testing.T) {
 			got, err := parseRouteGetArgs(tc.family, strings.Fields(tc.args), func(s string) { warn.WriteString(s) },
 				func(name string) (bool, error) {
 					calls = append(calls, name)
-					return tc.vrfs[name], nil
+					if tc.vrfErr != nil && !errors.Is(tc.vrfErr, xtcpnl.ErrBadIfName) {
+						return false, errRouteGetTalk
+					}
+					return tc.vrfs[name], tc.vrfErr
 				})
 			if !reflect.DeepEqual(calls, tc.wantVRFCalls) {
 				t.Errorf("vrf checks = %q, want %q", calls, tc.wantVRFCalls)

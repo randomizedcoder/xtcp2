@@ -196,10 +196,12 @@ func (st *routeGetState) keyword(kw *routeGetKeyword, args []string, i int, isVR
 }
 
 // vrf is the vrf arm (ip/iproute.c:2104-2108): name_is_vrf, then the name as
-// odev, so whichever of vrf, oif and dev comes last is the one sent.
+// odev, so whichever of vrf, oif and dev comes last is the one sent. A name
+// that cannot go in IFLA_IFNAME is not a VRF, as the kernel's refusal of it
+// is to name_is_vrf; goip refuses it without sending, as the vrf object does.
 func (st *routeGetState) vrf(v string, isVRF routeGetVRFChecker) error {
 	ok, err := isVRF(v)
-	if err != nil {
+	if err != nil && !errors.Is(err, xtcpnl.ErrBadIfName) {
 		return err
 	}
 	if !ok {
