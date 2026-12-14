@@ -134,6 +134,88 @@ The kernel mostly passes its pointers directly (`neigh_release(n)`,
 null guard included — the dedicated-slot machinery is needed only for
 the iproute2 double-pointer destroyers.
 
+### The other borrIR shapes the E0007 engine refutes
+
+The full-tree triage (the round that took iproute2 from 76 review rows
+to 9 and the kernel from 471 to 25) isolated more -O0/borrIR shapes,
+each now part of the engine and pinned by a fixture:
+
+* **DFS state explosion** — many independent conditionals between the
+  allocation and the return (tcp_show_info) blow the 20000-state cap
+  through the branch-facts tuples. Facts are a prune, never a
+  widening: on overflow the engine retries with plain reachability.
+* **phi-merged returns** — clang at -O0 folds every `return` into one
+  ret fed by a phi, and borrIR's provenance of a phi that also merges
+  null loses the root, so every null-guarded allocator reports a
+  leak at its ret. A ret edge whose phi incoming carries the chain
+  hands the allocation off on that path (path-sensitive; a `return
+  NULL` with the value live stays in review).
+* **embedded-member hand-off** — `list_add_tail(&item->list, head)`:
+  the chain grows through getelementptrs of chain values, so a callee
+  taking `&obj->field` escapes the object and a store *into* the
+  object's fields is a mutation, not a hand-off.
+* **ERR_PTR slot stores** — `p = alloc(); p = ERR_PTR(err); return
+  p;` stores an inttoptr into the slot; sentinels join null as the
+  allowed non-chain stores.
+* **volatile publication** — `rcu_assign_pointer` stores through a
+  volatile, round-tripped via ptrtoint/inttoptr, and the store regexes
+  now take the qualifiers, `@globals`, and both halves of the round
+  trip. A variable-index gep is stack only when its base is an
+  alloca (`tab[i]` through a local is an escape).
+* **lifted null guards** — `if (!p)` compiles to xor/zext/sext chains
+  ending in `icmp ne i64 %lifted, 0`; the guard walk descends the
+  lifting chain counting polarity flips, or the OOM path of every
+  allocator reads as a leak.
+* **`br i1 false`** — the WARN_ON macros leave constant-folded
+  branches; `_succs` yields the taken edge.
+
+And the classifier's adjudicated-FP shapes beyond E0007:
+
+* **E0003 parent+embedded call arguments** — `helper(ctx, &ctx->field)`
+  (devlink's `dl_argv_uint32_t(dl, &dl->flash.overwrite)`, the
+  kernel's `call_rcu(&obj->rcu, …)`): one argument a constant-index
+  selector into the other's object. The same register passed twice is
+  the intrusive-list head-as-node cast (`__skb_queue_after(list,
+  (struct sk_buff *)list, newsk)`).
+* **E0004 const globals** — any rodata global (policy tables,
+  `@all_zeros_mac`, `rtnl_msg_handlers`) into a callee whose
+  unannotated parameter borrIR models as mutable; borrIR's own “is a
+  immutable global” secondary is the proof. A readonly parameter
+  forwarded to another unannotated callee is the same shape.
+* **E0006 memset/memcpy aggregates** — `memset(&buf[0], 0, n)` through
+  a cursor is the array's own storage; a memcpy whose destination
+  cursors into the borrowed buffer with a foreign source is
+  `addattr_l`'s append idiom. A memcpy with both operands from the
+  same buffer stays for reading — that is the real overlap shape.
+
+## The triage result
+
+The review queues are the product; `fp.txt` records every classified
+shape with its reason. After the machine pass, what is left needs a
+human:
+
+**iproute2 (9 rows)** — `lib/utils.c:read_prop` **double `fclose`**:
+the success path closes the FILE* at line 83 and the malformed-value
+branches after it (89, 94) `goto out` → `fclose(fp)` again at 100 — a real bug (UB on
+a closed FILE*, heap-corruption class). The five E0005s are the
+`filter.flushb = flushb` idiom (a file-scope global retaining a stack
+buffer past the flush loop — real escape, benign in iproute2's
+one-command-per-process lifecycle). `lnstat_util.c:254` and the two
+E0003s are single-alias calls to read by hand.
+
+**kernel (25 rows)** — two E0002 refcount shapes that need the
+refcount borrIR cannot see: `neigh_delete` (`neigh_release` then
+`neigh_remove_one` — the table's reference keeps the object alive;
+introduced by `5071034e4af7` “Really delete an arp/neigh entry”), and
+`nlmsg_notify` (`refcount_inc(&skb->users)` before the multicast
+compensating the multicast+unicast double consume). Seven E0007s are
+double-test correlations (`tcf_chain0_head_change_cb_add` re-loads
+`chain0` between two tests of it; correlating loads of the same place
+through intervening calls cannot be proven sound cheaply — those stay
+by design). The rest are single derived-alias calls and scoped stack
+escapes (`LIST_HEAD` batching heads, `cb->extack = &extack`) whose
+safety depends on callee behavior.
+
 ### Kernel IR quirks the driver repairs
 
 * **`callbr` (asm goto)** — the kernel headers are full of it (jump
