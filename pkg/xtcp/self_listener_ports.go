@@ -9,7 +9,7 @@ import (
 // selfListenerPorts holds the TCP ports xtcp2's own listeners bound, keyed
 // for the decode-path membership check. nil (never set, or set empty)
 // means the daemon registered no TCP listener — the filter is a no-op.
-// Written once at startup (cmd/xtcp2, after listeners.Resolve) and read
+// Written once at startup (cmd/xtcp2, after binding the listeners) and read
 // once per decoded record, so an atomic pointer keeps the hot path
 // lock-free. The getter shape follows SetNetnsThreadBudget.
 var selfListenerPorts atomic.Pointer[map[uint32]struct{}]

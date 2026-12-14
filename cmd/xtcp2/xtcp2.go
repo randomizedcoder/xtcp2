@@ -1300,12 +1300,6 @@ func runMain(ctx context.Context) int {
 		return exitCodeFor(err)
 	}
 
-	// #342: register the daemon's own TCP listener ports for the
-	// self-observation record filter — registered unconditionally, so a
-	// later opt-in (report_own_listener_sockets) needs no re-registration.
-	// Must run before the first poll could decode anything.
-	xtcp.SetSelfListenerPorts(listenerTCPPorts(specs)...)
-
 	environmentOverrideGoMaxProcs(f.goMaxProcs, debugLevel)
 	if runtime.NumCPU() > int(*f.goMaxProcs) {
 		mp := runtime.GOMAXPROCS(int(*f.goMaxProcs))
@@ -1348,11 +1342,13 @@ func runMain(ctx context.Context) int {
 	var httpWG sync.WaitGroup
 	defer httpWG.Wait()
 	defer cancel()
-	grpcLns, err := listenersStarter(runCtx, &httpWG, specs, *f.promPath)
+	grpcLns, tcpPorts, err := listenersStarter(runCtx, &httpWG, specs, *f.promPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "xtcp2:", err)
 		return exitCodeFor(err)
 	}
+	// Publish the actual bound ports before the first poll can decode records.
+	xtcp.SetSelfListenerPorts(tcpPorts...)
 
 	// c.Location, not the flag: LOCATION from the environment counts too.
 	stopTreatments, err := startTreatments(runCtx, *f.treatmentConfig, *f.treatmentAttribution, c.Location)

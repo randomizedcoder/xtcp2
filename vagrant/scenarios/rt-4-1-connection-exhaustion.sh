@@ -39,7 +39,7 @@
 #   - the knee: a connection count where the scrape fails AND the catcher
 #     stops growing (the collection crossover — RT-11's answer);
 #   - rt-4-1-fix: NO amplification at the scaled rung (the own-listener
-#     filter, issue #342) AND ownListenerDrop > 0 (the filter fired);
+#     filter, issue #342) and ownListenerDrop increases during the test;
 #   - release + recovery: after the holder exits, metrics 200 and the
 #     catcher resume within a few poll cycles;
 #   - cleanup: the co-tenant's holder is gone, the FD count is back at
@@ -128,6 +128,7 @@ BASE_FDS="$(daemon_fds)"
 BASE_RSS="$(daemon_rss_mb)"
 BASE_DELTA="$(catcher_delta_6s)"
 ok "baseline: FDs=$BASE_FDS RSS=${BASE_RSS}MiB scrape=$(scrape_code) catcher_delta=$BASE_DELTA/6s"
+own_listener_before="$(metric_get xtcp_counts 'function="Deserialize"' 'variable="ownListenerDrop"' || true)"
 echo "rt-4-1: ladder: conns -> FDs / scrape / catcher-delta / RSS"
 
 # --- the ladder: coarse-to-fine to the knee -----------------------------------
@@ -191,20 +192,14 @@ else
   ok "no telemetry amplification: ${scaled_conns} idle conns moved the record volume ${amp_ratio}x (baseline ${BASE_DELTA}/6s -> ${scaled_delta}/6s) — the own-listener filter drops the attack's sockets at decode (rt-4-1-fix)"
 fi
 
-# The filter must also be ACTIVE, not just absent amplification: the
-# ladder's conns landed on the daemon's own listener, so its counter must
-# have ticked (metric_or_zero: a missing counter or a failed scrape reads
-# 0, and this check fails on 0 — the right failure direction).
-# metric_or_zero prints the exposition's raw sample — a Prometheus float in
-# scientific notation at this volume (1.8e+06 observed), which bash cannot
-# integer-compare: normalize through awk first (the vacuous-0 rule stays —
-# metric_or_zero's 0-on-absent contract is what makes a missing counter or a
-# failed scrape fail closed).
-own_listener_drops="$(metric_or_zero xtcp_counts 'function="Deserialize"' 'variable="ownListenerDrop"' | awk '{printf "%d", $1}')"
-if [ "$own_listener_drops" -gt 0 ]; then
-  ok "the own-listener filter fired: ownListenerDrop=${own_listener_drops} records dropped at decode (the attack's sockets, not telemetry)"
+# Require evidence of filtering during the test window. metric_get leaves a
+# missing sample empty, which num_sub rejects. The numeric helpers accept
+# the exponent form that Prometheus uses for large counters.
+own_listener_after="$(metric_get xtcp_counts 'function="Deserialize"' 'variable="ownListenerDrop"' || true)"
+if own_listener_delta="$(num_sub "$own_listener_after" "$own_listener_before")" && num_cmp "$own_listener_delta" -gt 0; then
+  ok "ownListenerDrop increased by ${own_listener_delta} records during the test window"
 else
-  not_ok "ownListenerDrop is 0 while the ladder held conns on the daemon's own listener — the filter never fired (absent metric reads 0; a failed scrape reads 0 too)"
+  not_ok "ownListenerDrop must increase during the test window (before=${own_listener_before:-missing}, after=${own_listener_after:-missing})"
 fi
 
 # --- release + recovery --------------------------------------------------------

@@ -11,7 +11,6 @@ import (
 	"net/http/pprof" // registered explicitly on a debug listener's mux in httpHandler
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -203,33 +202,6 @@ func legacyEndpoint(ep *xtcp_config.ListenerEndpoint, address string) *xtcp_conf
 	return out
 }
 
-// listenerTCPPorts extracts the TCP ports xtcp2's own listeners bind, for
-// the decode-path self-observation filter (issue #342: a record whose
-// local or remote port is one of these is dropped unless
-// -reportOwnListenerSockets opts in). Unix listeners produce no inet_diag
-// records and never apply. Port 0 (an ephemeral bind request) registers
-// nothing: the filter is skipped rather than matching arbitrary records.
-// The addresses were validated by listeners.Resolve, so a port that fails
-// to parse here cannot happen; it is skipped defensively anyway.
-func listenerTCPPorts(specs []listeners.Spec) []uint16 {
-	var ports []uint16
-	for _, s := range specs {
-		if s.Endpoint.Network != listener.NetworkTCP {
-			continue
-		}
-		_, port, err := net.SplitHostPort(s.Endpoint.Address)
-		if err != nil {
-			continue
-		}
-		p, err := strconv.ParseUint(port, 10, 16)
-		if err != nil || p == 0 {
-			continue
-		}
-		ports = append(ports, uint16(p))
-	}
-	return ports
-}
-
 // listenerActive is 1 per class each listener serves.
 var listenerActive = promauto.NewGaugeVec(prometheus.GaugeOpts{
 	Name: "xtcp2_listener_active",
@@ -242,9 +214,9 @@ var listenersStarter = startListeners
 
 // startListeners binds every listener before serving any, so a bad address
 // or a port in use fails startup cleanly. It serves the HTTP listeners on
-// workers that join wg and drain when ctx ends, and returns the gRPC ones
-// for the daemon to serve.
-func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.Spec, promPath string) ([]xtcp.GRPCListener, error) {
+// workers that join wg and drain when ctx ends. It returns the gRPC listeners
+// for the daemon to serve and the bound TCP ports for the decode filter.
+func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.Spec, promPath string) ([]xtcp.GRPCListener, []uint16, error) {
 	type bound struct {
 		spec    listeners.Spec
 		ln      net.Listener
@@ -264,19 +236,23 @@ func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.S
 			var err error
 			if h, err = httpHandler(s, promPath); err != nil {
 				closeAll()
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		ln, err := s.Listen(ctx, rateLimitedRejectLog(s.Name, ipRejectLogEvery))
 		if err != nil {
 			closeAll()
-			return nil, err
+			return nil, nil, err
 		}
 		all = append(all, bound{s, ln, h})
 	}
 	var grpcLns []xtcp.GRPCListener
+	tcpPorts := make([]uint16, 0, len(all))
 	for i := range all {
 		b := &all[i]
+		if addr, ok := b.ln.Addr().(*net.TCPAddr); ok {
+			tcpPorts = append(tcpPorts, uint16(addr.Port))
+		}
 		for _, cl := range b.spec.Classes {
 			listenerActive.WithLabelValues(b.spec.Name, b.spec.Endpoint.Network, listeners.ClassName(cl)).Set(1)
 		}
@@ -288,7 +264,7 @@ func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.S
 		wg.Add(1)
 		go serveHTTP(ctx, wg, "listener "+b.spec.Name, newHTTPServer(b.handler), b.ln, httpShutdownGrace, httpServeFailed(b.spec))
 	}
-	return grpcLns, nil
+	return grpcLns, tcpPorts, nil
 }
 
 // httpServeFailed is what a listener's serve failure does. Losing health or

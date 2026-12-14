@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -98,6 +99,7 @@ func TestStartListeners(t *testing.T) {
 		promPath                    string
 		requests                    []req
 		grpc                        int
+		tcpPorts                    int
 		wantErr                     string
 	}{
 		{
@@ -181,6 +183,26 @@ func TestStartListeners(t *testing.T) {
 			grpc: 1,
 		},
 		{
+			name: "ephemeral_tcp_ports", category: "boundary",
+			description: "reports the ports assigned to HTTP and gRPC, and excludes Unix sockets",
+			listeners: func(t *testing.T, dir string) []*xtcp_config.Listener {
+				network := xtcp_config.ListenerNetwork_LISTENER_NETWORK_TCP
+				grpcAuth := &xtcp_config.ListenerAuth{
+					Mode:         xtcp_config.ListenerAuthMode_LISTENER_AUTH_MODE_RAW_TOKEN,
+					RawTokenFile: writeToken(t, dir, "grpc-token"),
+				}
+				return []*xtcp_config.Listener{
+					unixListener(dir, "metrics", authOff, listeners.Metrics),
+					{Name: "health", Serves: []xtcp_config.EndpointClass{listeners.Health}, Auth: authOff,
+						Endpoint: &xtcp_config.ListenerEndpoint{Network: network, Address: "127.0.0.1:0"}},
+					{Name: "grpc", Serves: []xtcp_config.EndpointClass{listeners.GRPCRead}, Auth: grpcAuth,
+						Endpoint: &xtcp_config.ListenerEndpoint{Network: network, Address: "127.0.0.1:0"}},
+				}
+			},
+			grpc:     1,
+			tcpPorts: 2,
+		},
+		{
 			name: "ip_prom_path_collision", category: "negative",
 			description: "a promPath that is an ip route on the same listener is refused before binding",
 			ipPaths:     true,
@@ -228,10 +250,13 @@ func TestStartListeners(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			var wg sync.WaitGroup
-			grpcLns, err := startListeners(ctx, &wg, specs, promPath)
+			grpcLns, tcpPorts, err := startListeners(ctx, &wg, specs, promPath)
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("%s: err = %v, want %q", tc.description, err, tc.wantErr)
+				}
+				if len(tcpPorts) != 0 {
+					t.Errorf("%s: ports returned after failed bind: %v", tc.description, tcpPorts)
 				}
 				waitReturns(t, &wg, time.Second)
 				if _, err := os.Lstat(filepath.Join(dir, "metrics.sock")); !os.IsNotExist(err) {
@@ -245,6 +270,14 @@ func TestStartListeners(t *testing.T) {
 			defer closeGRPCListeners(grpcLns)
 			if len(grpcLns) != tc.grpc {
 				t.Errorf("%s: %d gRPC listeners returned, want %d", tc.description, len(grpcLns), tc.grpc)
+			}
+			if len(tcpPorts) != tc.tcpPorts || slices.Contains(tcpPorts, 0) {
+				t.Errorf("%s: TCP ports %v, want %d nonzero ports", tc.description, tcpPorts, tc.tcpPorts)
+			}
+			for _, ln := range grpcLns {
+				if addr, ok := ln.Listener.Addr().(*net.TCPAddr); ok && !slices.Contains(tcpPorts, uint16(addr.Port)) {
+					t.Errorf("%s: gRPC port %d missing from %v", tc.description, addr.Port, tcpPorts)
+				}
 			}
 			for _, r := range tc.requests {
 				c := unixClient(filepath.Join(dir, r.listener+".sock"))
