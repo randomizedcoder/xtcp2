@@ -1,0 +1,47 @@
+From f15af13038897963d84525ce17577b50ee6e61dc Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 14 Dec 2026 09:14:17 -0800
+Subject: [PATCH iproute2] lib: fix a double fclose() in read_prop()
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+read_prop() closes the stream before parsing the value, and both
+parse-failure paths jump to out:, which closes it again. The second
+fclose() runs on a FILE * the first one already freed: under ASan or
+MALLOC_CHECK_ it aborts, and an fopen() in between can reuse the freed
+object.
+
+The fgets()-failed path jumps to out: before the first close, so it is
+correct.
+
+Fixes: 927e3cfb52b58 ("tc: B.W limits can now be specified in %.")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ lib/utils.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/lib/utils.c b/lib/utils.c
+index f4bd53ff..efc1ad9d 100644
+--- a/lib/utils.c
++++ b/lib/utils.c
+@@ -80,7 +80,6 @@ int read_prop(const char *dev, char *prop, long *value)
+ 	if (nl)
+ 		*nl = '\0';
+ 
+-	fclose(fp);
+ 	result = strtol(buf, &endp, 0);
+ 
+ 	if (*endp || buf == endp) {
+@@ -94,6 +93,8 @@ int read_prop(const char *dev, char *prop, long *value)
+ 		goto out;
+ 	}
+ 
++	fclose(fp);
++
+ 	*value = result;
+ 	return 0;
+ out:
+-- 
+2.56.0
+

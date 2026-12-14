@@ -197,7 +197,9 @@ human:
 **iproute2 (9 rows)** — `lib/utils.c:read_prop` **double `fclose`**:
 the success path closes the FILE* at line 83 and the malformed-value
 branches after it (89, 94) `goto out` → `fclose(fp)` again at 100 — a real bug (UB on
-a closed FILE*, heap-corruption class). The five E0005s are the
+a closed FILE*, heap-corruption class), drafted upstream as T23 →
+[posting 29](upstream/next-postings/29-read-prop-double-fclose/)
+(`iproute2-tunnel-tuntap.md`'s original triage). The five E0005s are the
 `filter.flushb = flushb` idiom (a file-scope global retaining a stack
 buffer past the flush loop — real escape, benign in iproute2's
 one-command-per-process lifecycle). `lnstat_util.c:254` and the two

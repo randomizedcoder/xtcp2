@@ -1,0 +1,46 @@
+value "notanumber" in file /sys/class/net/d0/speed is not a number
+=================================================================
+==1504766==ERROR: AddressSanitizer: attempting double-free on 0x7490851e0300 in thread T0:
+    #0 0x77408672b0cf in free.part.0 (/nix/store/myhwfdgqm39yms5clinafii9i1nmq43h-gcc-16.2.0-lib/lib/libasan.so.8+0x12b0cf)
+    #1 0x7740862874cb in _IO_fclose@@GLIBC_2.2.5 (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x874cb) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #2 0x7740867053c8 in fclose (/nix/store/myhwfdgqm39yms5clinafii9i1nmq43h-gcc-16.2.0-lib/lib/libasan.so.8+0x1053c8)
+    #3 0x57fc4ba59817 in read_prop (/tmp/jw/ipr-stock/tc/tc+0x116817)
+    #4 0x57fc4b9ba6b3 in parse_percent_rate.constprop.0 (/tmp/jw/ipr-stock/tc/tc+0x776b3)
+    #5 0x57fc4b9bab96 in get_percent_rate64 (/tmp/jw/ipr-stock/tc/tc+0x77b96)
+    #6 0x57fc4b9db9d1 in tbf_parse_opt (/tmp/jw/ipr-stock/tc/tc+0x989d1)
+    #7 0x57fc4b9af624 in tc_qdisc_modify (/tmp/jw/ipr-stock/tc/tc+0x6c624)
+    #8 0x57fc4b9aae0b in main (/tmp/jw/ipr-stock/tc/tc+0x67e0b)
+    #9 0x77408622b390 in __libc_start_call_main (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #10 0x77408622b4a7 in __libc_start_main_impl (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #11 0x57fc4b9ac2b4 in _start (/tmp/jw/ipr-stock/tc/tc+0x692b4)
+
+0x7490851e0300 is located 0 bytes inside of 472-byte region [0x7490851e0300,0x7490851e04d8)
+freed by thread T0 here:
+    #0 0x77408672b0cf in free.part.0 (/nix/store/myhwfdgqm39yms5clinafii9i1nmq43h-gcc-16.2.0-lib/lib/libasan.so.8+0x12b0cf)
+    #1 0x7740862874cb in _IO_fclose@@GLIBC_2.2.5 (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x874cb) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #2 0x7740867053c8 in fclose (/nix/store/myhwfdgqm39yms5clinafii9i1nmq43h-gcc-16.2.0-lib/lib/libasan.so.8+0x1053c8)
+    #3 0x57fc4b9ba6b3 in parse_percent_rate.constprop.0 (/tmp/jw/ipr-stock/tc/tc+0x776b3)
+    #4 0x57fc4b9bab96 in get_percent_rate64 (/tmp/jw/ipr-stock/tc/tc+0x77b96)
+    #5 0x57fc4b9db9d1 in tbf_parse_opt (/tmp/jw/ipr-stock/tc/tc+0x989d1)
+    #6 0x57fc4b9af624 in tc_qdisc_modify (/tmp/jw/ipr-stock/tc/tc+0x6c624)
+    #7 0x57fc4b9aae0b in main (/tmp/jw/ipr-stock/tc/tc+0x67e0b)
+    #8 0x77408622b390 in __libc_start_call_main (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #9 0x77408622b4a7 in __libc_start_main_impl (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #10 0x57fc4b9ac2b4 in _start (/tmp/jw/ipr-stock/tc/tc+0x692b4)
+
+previously allocated by thread T0 here:
+    #0 0x77408672c01f in malloc (/nix/store/myhwfdgqm39yms5clinafii9i1nmq43h-gcc-16.2.0-lib/lib/libasan.so.8+0x12c01f)
+    #1 0x77408628800e in __fopen_internal (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x8800e) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #2 0x57fc4ba5960f in read_prop (/tmp/jw/ipr-stock/tc/tc+0x11660f)
+    #3 0x57fc4b9ba6b3 in parse_percent_rate.constprop.0 (/tmp/jw/ipr-stock/tc/tc+0x776b3)
+    #4 0x57fc4b9bab96 in get_percent_rate64 (/tmp/jw/ipr-stock/tc/tc+0x77b96)
+    #5 0x57fc4b9db9d1 in tbf_parse_opt (/tmp/jw/ipr-stock/tc/tc+0x989d1)
+    #6 0x57fc4b9af624 in tc_qdisc_modify (/tmp/jw/ipr-stock/tc/tc+0x6c624)
+    #7 0x57fc4b9aae0b in main (/tmp/jw/ipr-stock/tc/tc+0x67e0b)
+    #8 0x77408622b390 in __libc_start_call_main (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #9 0x77408622b4a7 in __libc_start_main_impl (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #10 0x57fc4b9ac2b4 in _start (/tmp/jw/ipr-stock/tc/tc+0x692b4)
+
+SUMMARY: AddressSanitizer: double-free (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x874cb) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1) in _IO_fclose@@GLIBC_2.2.5
+==1504766==ABORTING
+exit: 1

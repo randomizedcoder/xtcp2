@@ -1,0 +1,2 @@
+exit: 0
+qdisc tbf 8017: root refcnt 2 rate 1Gbit burst 16Kb lat 50ms 
