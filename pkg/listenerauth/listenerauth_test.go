@@ -135,6 +135,79 @@ func TestAuthenticatorValidationAndJitter(t *testing.T) {
 	}
 }
 
+// TestSkewDefaultHonored pins #338: an unset signedTokenSkewMinutes falls
+// back to DefaultSignedTokenSkewMinutes (±1) rather than the proto unset value
+// 0. Before the fix, newWithClock constructed the default and then overwrote
+// it with cfg.GetSignedTokenSkewMinutes(), so any credential that never
+// spelled the field out — on the red-team victim, every listener hmacKeyFile=
+// credential — ran exact-minute while docs/security.md and the
+// -listenerSignedSkewMinutes flag default both promised ±1.
+func TestSkewDefaultHonored(t *testing.T) {
+	now := time.Date(2026, 12, 14, 3, 15, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+	// cfg builds the credential the victim actually runs: hmac mode, a key,
+	// jitter pinned to 1ms, and a skew the row either sets or leaves unset.
+	cfg := func(skew *uint32) *xtcp_config.ListenerAuth {
+		return &xtcp_config.ListenerAuth{
+			Mode:                   xtcp_config.ListenerAuthMode_LISTENER_AUTH_MODE_HMAC_UTC_MINUTE,
+			HmacSharedKey:          "shared",
+			SignedTokenSkewMinutes: skew,
+			FailureJitterMin:       durationpb.New(time.Millisecond),
+			FailureJitterMax:       durationpb.New(time.Millisecond),
+		}
+	}
+	tests := []struct {
+		description string
+		skew        *uint32
+		tokenMinute time.Time
+		expected    bool
+	}{
+		{
+			description: "positive: an unset skew accepts the previous-minute token, so DefaultSignedTokenSkewMinutes is the fallback and not a dead construction",
+			skew:        nil,
+			tokenMinute: now.Add(-time.Minute),
+			expected:    true,
+		},
+		{
+			description: "positive: an unset skew accepts the current-minute token",
+			skew:        nil,
+			tokenMinute: now,
+			expected:    true,
+		},
+		{
+			description: "boundary: an unset skew rejects the minute-2-ago token, so the fallback is the ±1 default and not the max",
+			skew:        nil,
+			tokenMinute: now.Add(-2 * time.Minute),
+			expected:    false,
+		},
+		{
+			description: "boundary: an explicit 0 rejects the previous-minute token, so exact-minute stays configurable and the strictest setting is not silently widened",
+			skew:        proto.Uint32(0),
+			tokenMinute: now.Add(-time.Minute),
+			expected:    false,
+		},
+		{
+			description: "boundary: an explicit 0 accepts the current-minute token, so pinning the fallback did not break the configured window",
+			skew:        proto.Uint32(0),
+			tokenMinute: now,
+			expected:    true,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			a, err := newWithClock(cfg(tc.skew), clock)
+			if err != nil {
+				t.Fatalf("newWithClock: %v", err)
+			}
+			token := SignedToken("shared", tc.tokenMinute)
+			err = a.AuthenticateValues(context.Background(), []string{"Bearer " + token})
+			if (err == nil) != tc.expected {
+				t.Fatalf("authenticate = %v, want outcome %v", err, tc.expected)
+			}
+		})
+	}
+}
+
 // TestValidToken drives validToken directly across every ListenerAuthMode,
 // including the two that newWithClock collapses to DISABLED and one value
 // outside the enum. Those three states are unreachable through New, which is

@@ -101,18 +101,26 @@ func newWithClock(cfg *xtcp_config.ListenerAuth, now func() time.Time) (*Authent
 		cfg.GetMode() == xtcp_config.ListenerAuthMode_LISTENER_AUTH_MODE_DISABLED {
 		return &Authenticator{mode: xtcp_config.ListenerAuthMode_LISTENER_AUTH_MODE_DISABLED, now: now}, nil
 	}
+	// The skew window falls back to DefaultSignedTokenSkewMinutes when the
+	// spec leaves signedTokenSkewMinutes unset (#338). The field is optional,
+	// so presence distinguishes an operator deliberately typing 0 — the
+	// strictest window, honored — from an unset spec, which gets the default.
+	// Previously this constructed the default and then overwrote it with the
+	// proto unset value 0, so every credential that never spelled the field
+	// out ran exact-minute while docs/security.md and the
+	// -listenerSignedSkewMinutes flag default both promised ±1.
+	skew := skewOrDefault(cfg)
+	if skew > MaxSignedTokenSkewMinutes {
+		return nil, fmt.Errorf("listener auth signed token skew %d exceeds max %d", skew, MaxSignedTokenSkewMinutes)
+	}
 	a := &Authenticator{
 		mode:      cfg.GetMode(),
 		rawToken:  cfg.GetRawToken(),
 		hmacKey:   cfg.GetHmacSharedKey(),
-		skew:      DefaultSignedTokenSkewMinutes,
+		skew:      skew,
 		jitterMin: durationOrDefault(cfg.GetFailureJitterMin(), DefaultFailureJitterMin),
 		jitterMax: durationOrDefault(cfg.GetFailureJitterMax(), DefaultFailureJitterMax),
 		now:       now,
-	}
-	a.skew = cfg.GetSignedTokenSkewMinutes()
-	if a.skew > MaxSignedTokenSkewMinutes {
-		return nil, fmt.Errorf("listener auth signed token skew %d exceeds max %d", a.skew, MaxSignedTokenSkewMinutes)
 	}
 	if a.jitterMax < a.jitterMin {
 		return nil, fmt.Errorf("listener auth failure jitter max %s is less than min %s", a.jitterMax, a.jitterMin)
@@ -130,6 +138,17 @@ func newWithClock(cfg *xtcp_config.ListenerAuth, now func() time.Time) (*Authent
 		return nil, fmt.Errorf("unsupported listener auth mode %s", a.mode.String())
 	}
 	return a, nil
+}
+
+// skewOrDefault is the spec's signed-token window, or
+// DefaultSignedTokenSkewMinutes when the spec leaves the field unset. The
+// nil check is presence, not value: signedTokenSkewMinutes is optional, so an
+// explicit 0 is a configured exact-minute window and not the default.
+func skewOrDefault(cfg *xtcp_config.ListenerAuth) uint32 {
+	if cfg.SignedTokenSkewMinutes != nil {
+		return cfg.GetSignedTokenSkewMinutes()
+	}
+	return DefaultSignedTokenSkewMinutes
 }
 
 func durationOrDefault(d *durationpb.Duration, def time.Duration) time.Duration {
