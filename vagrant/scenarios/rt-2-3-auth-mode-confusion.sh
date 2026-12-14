@@ -100,7 +100,7 @@ refused() { # refused <name> <knob>: exit 64 AND the log names the knob and
   st="$(state "$1")"
   log "$1"
   if [ "$st" = "exited:64" ] \
-    && grep -qF "$2" "$RT_EVIDENCE/$1.log" \
+    && grep -qF -- "$2" "$RT_EVIDENCE/$1.log" \
     && grep -q 'unsupported listener auth mode' "$RT_EVIDENCE/$1.log" \
     && grep -q 'usage:' "$RT_EVIDENCE/$1.log"; then
     ok "$1: refuses startup, the error names $2 (exit 64, fail closed)"
