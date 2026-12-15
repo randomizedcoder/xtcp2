@@ -139,7 +139,7 @@ fix queue, not a claim that local CLI memory bugs are remotely exploitable.
 
 Execution of the first three workstreams is recorded in [kernel-postings/next-3](kernel-postings/next-3/).
 K45/K52 was already fixed in net-next; the B115-B117 iproute2 series is locally ready; K60 closed after history
-review; and the K25 patch/test remains the active kernel item. Nothing in that directory has been sent.
+review; and the K25 patch/test is **drafted and verified, held** (2026-12-14; the other K25-family siblings stay undrafted). Nothing in that directory has been sent.
 
 1. **P0 — destructive or non-atomic state:** B115-B117; the K25 partial-apply family; K63 and K69. These can
    delete more FDB state than requested, report failure after changing state, report success without doing the

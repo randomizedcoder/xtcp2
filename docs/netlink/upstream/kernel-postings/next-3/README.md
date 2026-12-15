@@ -10,7 +10,7 @@ can be kept narrow.
 |---|---|---|---|
 | 1 | [VXLAN VNI bounds](1-vxlan-vni-bounds/) (K45/K52) | **closed: fixed independently** by net-next `4d00df6019f8` | The upstream patch bounds both endpoints and makes the loop counter `u32`. |
 | 2 | [FDB flush safety](2-fdb-flush-safety/) (B115-B117/K60) | **iproute2 series ready locally; K60 closed** | Three selector-loss fixes pass the namespace matrix; kernel history confirms filterless flush semantics are intentional. |
-| 3 | [Bridge partial apply](3-bridge-partial-apply/) (K25 family) | **implementation and test in progress** | A refused request can already have changed bridge state. The sibling paths need separate designs. |
+| 3 | [Bridge partial apply](3-bridge-partial-apply/) (K25 family) | **K25 drafted, verified, held** (2026-12-14: 2-patch series on `net` `548a0565220f`, selftest 7/8 fail stock → 8/8 pass patched) | A refused request can already have changed bridge state. The sibling paths need separate designs. |
 
 The second row no longer has a kernel submission. B115-B117 form one iproute2 series; the K60 draft is retained
 only as a do-not-send record of the rejected semantics change.

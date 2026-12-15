@@ -1,0 +1,17 @@
+# Lore duplicate search (2026-12-14)
+
+NNTP walk of org.kernel.vger.netdev (nntp.lore.kernel.org),
+XHDR Subject 1270000-1321915 — the last ~52 000 messages, i.e.
+back to the start of November 2026. Keywords: setport, "port
+settings", hairpin, br_port, port_setlink, "bridge port",
+br_netlink+port, bridge+partial, bridge+atomic, bridge+validate.
+
+Every hit is unrelated (DSA, netfilter, ice, mlx5e; the closest,
+"net: bridge: mcast: validate the source limit before replace", is
+the multicast source limit, a different module and file). No patch
+touching br_setport, its validation order, or bridge-port partial
+application is on the list.
+
+History check: net tip 548a0565220f moved br_netlink.c twice since
+October (fcc00b15cb21 vlan dump error, f0a349b92120 fdb cleanup) —
+neither is near the patch's hunks; the bug is unchanged.
