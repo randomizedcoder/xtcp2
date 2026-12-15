@@ -11,9 +11,11 @@ import (
 )
 
 // TestInvargTextEndsLikeIp pins the whole tail of each invarg message
-// ip route and ip address print, newline included (AW8): iproute2 7.2.0's
-// ip/iproute.c iproute_modify and ip/ipaddress.c ipaddr_modify end these
-// texts in "\n", so stderr carries a blank line, and goip's must too. The
+// ip route, ip address, ip neigh and ip nexthop print, newline included
+// (AW8, NB3, NH3): iproute2 7.2.0's ip/iproute.c iproute_modify,
+// ip/ipaddress.c ipaddr_modify, ip/ipneigh.c ipneigh_modify and
+// ip/ipnexthop.c ipnh_modify end these texts in "\n", so stderr carries a
+// blank line, and goip's must too. The
 // other write tests match a fragment, which cannot see the newline.
 //
 // go test ./internal/goip/ -run TestInvargTextEndsLikeIp
@@ -21,7 +23,7 @@ func TestInvargTextEndsLikeIp(t *testing.T) {
 	const p24 = "198.51.100.0/24"
 	tests := []struct {
 		description string
-		object      string // "route" or "addr"
+		object      string // "route", "addr", "neigh", "nexthop" or "nexthop730" (Keywords730 on)
 		args        string
 		expected    string // the error's suffix
 	}{
@@ -48,18 +50,34 @@ func TestInvargTextEndsLikeIp(t *testing.T) {
 		{"negative: addr proto (ipaddress.c:2558)", "addr", "192.0.2.1/24 proto 300 dev d0", "\"proto\" value is invalid\n"},
 		{"negative: addr metric (2528)", "addr", "192.0.2.1/24 metric x dev d0", "\"metric\" value is invalid\n"},
 		{"corner: addr scope has no newline in ip either (2511)", "addr", "192.0.2.1/24 scope bogus dev d0", "invalid scope value."},
+		{"negative: neigh protocol (ipneigh.c:166, NB3)", "neigh", "192.0.2.1 lladdr 02:00:00:00:00:01 dev d0 protocol bogus", "\"protocol\" value is invalid\n"},
+		{"corner: neigh nud has no newline in ip either (ipneigh.c:134)", "neigh", "192.0.2.1 nud s dev d0", "nud state is bad"},
+		{"negative: nexthop group (ipnexthop.c:1121, NH3)", "nexthop", "id 10 group 21/22/x", "\"group\" value is invalid\n"},
+		{"boundary: nexthop weight 65537 (ipnexthop.c:928, NH4)", "nexthop", "id 10 group 21,65537", "\"weight\" is invalid\n"},
+		{"negative: nexthop protocol (ipnexthop.c:1129)", "nexthop", "id 10 dev d0 protocol bogus", "\"protocol\" value is invalid\n"},
+		{"negative: 7.3.0 nexthop dst_port (HEAD ipnexthop.c:1126)", "nexthop730", "id 10 via 192.0.2.1 fdb dst_port x", "\"dst_port\" value is invalid\n"},
+		{"corner: an unknown nexthop word has an empty reason (ipnexthop.c:1145, NH8)", "nexthop", "id 1 bogus", "is wrong: "},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			var err error
 			args := strings.Fields(tc.args)
-			if tc.object == "route" {
+			resolve := func(string) (int32, error) { return 3, nil }
+			switch tc.object {
+			case "route":
 				links := newFakeLinks()
 				_, err = parseRouteWriteArgs(lookupRouteWriteVerb("add"), unix.AF_UNSPEC, args, links.resolve, links.vrfTable)
-			} else {
+			case "addr":
 				links := &fakeLinks{idx: map[string]int32{"d0": 3}}
 				var warn bytes.Buffer
 				_, err = parseAddrWriteArgs(lookupAddrWriteVerb("add"), unix.AF_UNSPEC, args, links.resolve, &warn)
+			case "neigh":
+				_, err = parseNeighWriteArgs(unix.AF_UNSPEC, args)
+			default: // nexthop, nexthop730
+				prev := Keywords730
+				Keywords730 = tc.object == "nexthop730"
+				defer func() { Keywords730 = prev }()
+				_, err = parseNexthopWriteArgs(unix.AF_UNSPEC, resolve, args)
 			}
 			if err == nil || !strings.HasSuffix(err.Error(), tc.expected) {
 				t.Fatalf("err = %v, want one ending in %q", err, tc.expected)
