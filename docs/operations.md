@@ -72,11 +72,13 @@ xtcp2 runs the link monitor by default ([design](design-linkmonitor-in-xtcp2.md)
 
 **No file after a few minutes.** The file is written only once the count is ready (every source healthy, then the settle interval). If that doesn't happen within `-linkMonitorLearnDeadline` (5 min), the monitor uses the visible up count as a provisional baseline, so `up_links_delta` still reports, and sets `go_link_monitor_baseline_provisional 1`. That baseline lives in memory only: no file is written until the count becomes ready. If it stays provisional, `/metrics/collection` shows which source isn't healthy.
 
-**When the monitor is down.** A corrupt, oversized (over 64 KiB) or locked baseline stops only the link monitor. xtcp2 keeps collecting and stays ready, `xtcp_gauges{function="linkMonitor",variable="up"}` reads 0, `xtcp_counts{function="linkMonitor",variable="failed"}` counts the failure, and the link monitor paths answer 503. The journal names the cause. To recover:
+**When the monitor is down.** A corrupt, oversized (over 64 KiB), integrity-refused or locked baseline stops only the link monitor. xtcp2 keeps collecting and stays ready, `xtcp_gauges{function="linkMonitor",variable="up"}` reads 0, `xtcp_counts{function="linkMonitor",variable="failed"}` counts the failure, and the link monitor paths answer 503. The journal names the cause. To recover:
 
 1. Read the error: `journalctl -u xtcp2 | grep -i "link monitor"`.
 2. If the file is locked, find the other owner. Most often it's a standalone go-link-monitor pointed at the same file; give each its own file.
-3. If the file is corrupt, move it aside (`mv /var/lib/xtcp2/link-monitor-baseline.json{,.bad}`), then `systemctl restart xtcp2`. The monitor relearns the count once the links have held for the settle interval (`-linkMonitorSettle`, 30 s).
+3. If the file is corrupt **or the integrity check failed** (a record without the checksum xtcp2 itself writes — a baseline from before the checksum existed, an edited file, or a poison attempt), move it aside (`mv /var/lib/xtcp2/link-monitor-baseline.json{,.bad}`), then `systemctl restart xtcp2`. The monitor relearns the count once the links have held for the settle interval (`-linkMonitorSettle`, 30 s).
+
+`xtcp2ctl link rebaseline` and SIGUSR1 are **not** recovery for this: they relearn through a *running* monitor, and once the monitor is down the control RPC answers `Unavailable` (SIGUSR1 is logged and ignored). A refused baseline is recovered only by moving the file aside and restarting.
 
 xtcp2 never rewrites a file it couldn't read, so the bad file is kept for inspection.
 

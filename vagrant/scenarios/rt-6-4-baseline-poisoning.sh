@@ -22,7 +22,12 @@
 #              (gauge 0, counted, /healthz 200, TCP collection carries
 #              on), baseline_ready never arms, and the fake ~100k
 #              up_links_delta alert never exists. The regression guard
-#              for the #401 fix; the row's verdict is BLOCKED.
+#              for the #401 fix; the row's verdict is BLOCKED — scoped to
+#              the tested input: a record whose checksum is missing or
+#              inconsistent with its fields. A self-consistent record
+#              (a writer who read the source and computed the digest)
+#              still loads — the documented residual (docs/security.md);
+#              the shared /var/lib/xtcp2 mount must still be trusted.
 set -euo pipefail
 
 : "${XTCP2_MODE:=host}"

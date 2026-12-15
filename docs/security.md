@@ -769,8 +769,12 @@ CAP_DAC_OVERRIDE; the "privileged neighbor" overstates the requirement):
   needs no source access and every accidental edit. The shared-mount trust
   decision stays the operator's (the invariant below). Pre-integrity
   baselines (written before the checksum existed) are refused at the first
-  load after the upgrade — remove the file or re-baseline
-  (`xtcp2ctl link rebaseline`) to recover the monitor.
+  load after the upgrade — the monitor stops while TCP collection carries
+  on, and `xtcp2ctl link rebaseline` cannot recover it: the control RPC
+  answers `Unavailable` on a down monitor. Move the configured baseline
+  file aside and restart xtcp2 (the operations guide's recovery:
+  `mv /var/lib/xtcp2/link-monitor-baseline.json{,.bad}` + restart — the
+  monitor re-learns and writes a fresh checksummed record).
 
 The requirement is the deployment invariant: **never mount the daemon's
 socket dir or `/var/lib/xtcp2` into another container** (the same rule
