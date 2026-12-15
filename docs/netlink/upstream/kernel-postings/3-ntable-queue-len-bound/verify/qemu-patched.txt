@@ -1,0 +1,9 @@
+# RT5 selftest under the PATCHED kernel (net-next tip 933099928a74 + the two patches, 027564cd0aee)
+# run: see tools/krun.sh; 2026-12-14, same initramfs, same userspace, same commands
+
+c[?7l[2J=== uname: 7.4.0-rc6-g027564cd0aee
+TEST: refuse the queue length that would wrap the byte limit        [ OK ]
+TEST: apply a normal queue length                                   [ OK ]
+TEST: apply queue length 0                                          [ OK ]
+selftest-exit=0
+=== end

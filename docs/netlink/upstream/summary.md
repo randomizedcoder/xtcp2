@@ -262,8 +262,10 @@ goes to iproute2 until one of them closes. Each send still needs Dave's approval
 3. Then the old item 3: xfrm X12 `monitor nokeys`, vti link u8, posting 24. The vti link u8 is now [posting 25](next-postings/25-vti-link-ifindex/) (drafted 2026-12-11).
 4. Kernel, separate maintainers, so it does not add to Stephen's queue: **L2-6** is **drafted and tested
    2026-12-10, not sent** ([kernel 2](kernel-postings/2-l2tp-duplicate-session/), `[PATCH net 0/2]`: fix with
-   `Fixes: d18d3f0a24fc`, then an optional selftest patch, 18 cases, 9 fail before and 0 after; existing `l2tp.sh` passes 16 of 16 before and after); **RT5** is the smallest (a policy maximum, net-next). MU2 and IL4 change accepted
-   input and should start as a question, not a patch. The K25 work stays ahead of all four.
+   `Fixes: d18d3f0a24fc`, then an optional selftest patch, 18 cases, 9 fail before and 0 after; existing `l2tp.sh` passes 16 of 16 before and after); **RT5** is **drafted and tested 2026-12-14, not sent**
+   ([kernel 3](kernel-postings/3-ntable-queue-len-bound/): the policy maximum and a selftest on net-next
+   `933099928a74`; stock fails the wrap case, patched 3/3). MU2 and IL4 change accepted
+   input and should start as a question, not a patch. The K25 work is drafted and verified (see above).
 5. Before any draft: lore search for a duplicate, `git blame` for the tag decision, and the usual verify pass.
 
 ### Send order (2026-12-08)

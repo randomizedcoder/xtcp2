@@ -1,0 +1,18 @@
+# Lore duplicate search (2026-12-14)
+
+NNTP walk of org.kernel.vger.netdev (nntp.lore.kernel.org),
+XHDR Subject 1270000-1321915 — the last ~52 000 messages, back to the
+start of November 2026. Keywords: queue_len, "queue len", "queue
+length", NDTPA, neigh+queue, neigh+bound, neigh+ntable, neigh+sysctl,
+unres_qlen, tx_queue_len.
+
+The only close-family subjects are unrelated (tx_queue_len qdisc
+work, af_unix SO_MAX_DGRAM_QLEN, SUNRPC, vsock queue narrowing, the
+mlx5e IPsec neighbour-key out-of-bounds, "net: neighbour: Serialize
+proxy queue admission" — a different queue). No patch bounds
+NDTPA_QUEUE_LEN / NDTPA_QUEUE_LENBYTES or the neigh table queue byte
+limit.
+
+History check: net-next tip 933099928a74 still has the bare
+{ .type = NLA_U32 } entries; the QUEUE lines are unchanged from the
+net tip and v7.4-rc4 (where the capture first traced the wrap).
