@@ -49,7 +49,8 @@ const wsO5IP730Prefix = "ip730/"
 // neighbor and link matrices', then the kwlive keyword forms', then the
 // lwt encap forms', then the lwtx ones', then the netns and MPLS rows',
 // then NC3-T02's rows at 7.2.0 and at 7.3.0, then NC8's lwtenc and nhstats
-// rows, then W11's link and address write leads.
+// rows, then W11's link and address write leads and W12's neighbour and
+// nexthop ones.
 var wsO5Spaces = []string{"route4", "route6", "rule4", "rule6", "nh4", "nh6", "nhgrp", "fibt", "fibnh", "fibrule",
 	"addr4", "addr6", "neigh4", "neigh6", "linkset", "linkadd", "linkattr", "linkpd", "linkprop",
 	"kwroute4", "kwroute6", "kwlink", "kwnh", "kwrule", "lwtroute4", "lwtroute6", "lwthop", "lwtnh",
@@ -57,11 +58,11 @@ var wsO5Spaces = []string{"route4", "route6", "rule4", "rule6", "nh4", "nh6", "n
 	"v730lladdr", "v730nh", "v730bond", "v730seg6", "v730ovpn", "v730maddr",
 	"ip730/v730lladdr", "ip730/v730nh", "ip730/v730bond", "ip730/v730seg6", "ip730/v730ovpn", "ip730/v730maddr",
 	"rplroute", "ioam6route", "bpfroute", "lwtencnh", "lwtenchop", "nhstats",
-	"linkaddrx"}
+	"linkaddrx", "nbnhx"}
 
 // wsO5Spaces731 are the spaces outside v730 that the 7.3.1 kernel ran.
 var wsO5Spaces731 = []string{"linkns", "mpls", "rplroute", "ioam6route", "bpfroute", "lwtencnh", "lwtenchop", "nhstats",
-	"linkaddrx"}
+	"linkaddrx", "nbnhx"}
 
 // wsO5SpacePath is the directory of a space's rows: 7.3.1's for those
 // captured there, at 7.3.0 for an ip730/ space, else 7.3.0's kernel.
@@ -127,8 +128,13 @@ func wsO5Argv(cmd string) (family uint8, object string, args []string, err error
 			family = unix.AF_INET
 		case "-6":
 			family = unix.AF_INET6
-		case "-j":
-			// A readback's, never a write's: O5 counts it as not a write.
+		case "-j", "-force":
+			// -j is a readback's, never a write's: O5 counts it as not a
+			// write. -force only matters to a batch.
+		case "-batch":
+			// A batch is many commands, not one request to replay: O5
+			// counts it as not a write (W12's nbnhx/nb4-force-batch).
+			return family, "batch", nil, nil
 		case "-f":
 			if len(f) < 2 || readFamily(f[1]) == unix.AF_UNSPEC {
 				return 0, "", nil, fmt.Errorf("bad -f in %q", cmd)
@@ -900,6 +906,9 @@ func TestWsO5Argv(t *testing.T) {
 		{"positive: nex is nexthop", "ip nex del id 1", "0 nexthop [del id 1]"},
 		{"positive: ru is rule", "ip -6 ru add pref 5", "10 rule [add pref 5]"},
 		{"negative: an object ip does not have", "ip zz add", `unknown object zz in "ip zz add"`},
+		{"corner: a -force batch is not one request", "ip -force -batch b.txt", "0 batch []"},
+		{"boundary: -batch with -4 keeps the family", "ip -4 -batch b.txt", "2 batch []"},
+		{"negative: -force alone has no object", "ip -force", `no object in "ip -force"`},
 	}
 	for i := range tests {
 		tc := &tests[i]

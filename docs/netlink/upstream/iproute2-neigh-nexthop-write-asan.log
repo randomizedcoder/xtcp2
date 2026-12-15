@@ -1,0 +1,124 @@
+== NB5: ip neigh add 192.0.2.9 lladdr <21 groups> dev d0
+=================================================================
+==1579973==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7b2511af0314 at pc 0x7f2514129d54 bp 0x7fff59b65910 sp 0x7fff59b650d0
+READ of size 21 at 0x7b2511af0314 thread T0
+    #0 0x7f2514129d53 in memcpy (/nix/store/…-gcc-16.2.0-lib/lib/libasan.so.8+0x129d53)
+    #1 0x573ea3c795b6 in addattr_l (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x19a5b6)
+    #2 0x573ea3b9ee7b in ipneigh_modify (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0xbfe7b)
+    #3 0x573ea3ba0863 in do_ipneigh (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0xc1863)
+    #4 0x573ea3b64fc0 in do_cmd (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x85fc0)
+    #5 0x573ea3b65e0c in main (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x86e0c)
+    #6 0x7f2513c2b390 in __libc_start_call_main (/nix/store/…-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #7 0x7f2513c2b4a7 in __libc_start_main_impl (/nix/store/…-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #8 0x573ea3b64e64 in _start (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x85e64)
+
+Address 0x7b2511af0314 is located in stack of thread T0 at offset 788 in frame
+    #0 0x573ea3b9e08c in ipneigh_modify (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0xbf08c)
+
+  This frame has 6 object(s):
+    [32, 36) 'ext_flags' (line 114)
+    [48, 52) 'state' (line 130)
+    [64, 68) 'proto' (line 162)
+    [80, 344) 'dst' (line 120)
+    [416, 700) 'req' (line 107)
+    [768, 788) 'llabuf' (line 195) <== Memory access at offset 788 overflows this variable
+HINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork
+      (longjmp and C++ exceptions *are* supported)
+SUMMARY: AddressSanitizer: stack-buffer-overflow (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x19a5b6) in addattr_l
+Shadow bytes around the buggy address:
+  0x7b2511af0080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7b2511af0100: 00 00 00 00 00 00 00 00 00 00 00 f2 f2 f2 f2 f2
+  0x7b2511af0180: f2 f2 f2 f2 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7b2511af0200: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7b2511af0280: 00 00 00 00 00 00 00 04 f2 f2 f2 f2 f2 f2 f2 f2
+=>0x7b2511af0300: 00 00[04]f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+  0x7b2511af0380: f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+  0x7b2511af0400: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7b2511af0480: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7b2511af0500: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7b2511af0580: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==1579973==ABORTING
+rc=1
+== NH6: ip nexthop add id 1000 fdb group 1/../126 type resilient buckets 128
+addattr_l ERROR: message exceeded bound of 1048
+=================================================================
+==1581558==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x77ff416f061a at pc 0x61a94da56ee7 bp 0x7ffd38e01d30 sp 0x7ffd38e01d28
+READ of size 2 at 0x77ff416f061a thread T0
+    #0 0x61a94da56ee6 in ipnh_modify (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x155ee6)
+    #1 0x61a94da5ad86 in do_ipnh (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x159d86)
+    #2 0x61a94d986fc0 in do_cmd (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x85fc0)
+    #3 0x61a94d987e0c in main (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x86e0c)
+    #4 0x7bff4362b390 in __libc_start_call_main (/nix/store/…-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #5 0x7bff4362b4a7 in __libc_start_main_impl (/nix/store/…-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #6 0x61a94d986e64 in _start (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x85e64)
+
+Address 0x77ff416f061a is located in stack of thread T0 at offset 1562 in frame
+    #0 0x61a94da561ff in ipnh_modify (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x1551ff)
+
+  This frame has 11 object(s):
+    [32, 34) 'buckets' (line 970)
+    [48, 52) 'prot' (line 1125)
+    [64, 68) 'ret' (line 1133)
+    [80, 84) 'w' (line 924)
+    [96, 100) 'idle_timer' (line 978)
+    [112, 116) 'unbalanced_timer' (line 988)
+    [128, 132) 'argc' (line 1048)
+    [144, 152) 'argv' (line 1048)
+    [176, 440) 'addr' (line 1079)
+    [512, 1560) 'req' (line 1054) <== Memory access at offset 1562 overflows this variable
+    [1696, 2720) 'buf' (line 1096)
+HINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork
+      (longjmp and C++ exceptions *are* supported)
+SUMMARY: AddressSanitizer: stack-buffer-overflow (/nix/store/…-iproute2-asan-7.2.0/bin/ip+0x155ee6) in ipnh_modify
+Shadow bytes around the buggy address:
+  0x77ff416f0380: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x77ff416f0400: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x77ff416f0480: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x77ff416f0500: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x77ff416f0580: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+=>0x77ff416f0600: 00 00 00[f2]f2 f2 f2 f2 f2 f2 f2 f2 f2 f2 f2 f2
+  0x77ff416f0680: f2 f2 f2 f2 00 00 00 00 00 00 00 00 00 00 00 00
+  0x77ff416f0700: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x77ff416f0780: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x77ff416f0800: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x77ff416f0880: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==1581558==ABORTING
+rc=1
