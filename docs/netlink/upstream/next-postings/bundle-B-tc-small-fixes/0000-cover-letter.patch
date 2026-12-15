@@ -1,11 +1,16 @@
 From 2fa8db4878a32b064652aafb5ee2db852b81d3e4 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Sun, 13 Dec 2026 12:30:00 -0800
-Subject: [PATCH iproute2-next 0/9] tc: small fixes
+Subject: [PATCH iproute2 0/9] tc: small fixes
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
     Stephen Hemminger <stephen@networkplumber.org>,
     Jamal Hadi Salim <jhs@mojatatu.com>
+
+Thanks for the reviews Stephen and Hangbin.
+
+Here's another batch of these minor improvements, this time targeting
+iproute2.
 
 Nine small corrections to tc. Each was seen with plain commands, which
 are in the commit messages. No patch depends on another, so any of them
@@ -33,10 +38,10 @@ command work that is refused today.
 Patch 9 refuses handles that are accepted today. It is last so that
 it can be dropped if the stricter check is not wanted.
 
-I will send the testsuite tests for patches 2, 3, 4, 5, 8 and 9 as
-a separate series. With them, 53 rows fail before these patches and none
-after. Patches 1, 6 and 7 were tested by hand; the results are below
-the line in each. Tested on x86-64.
+I have testsuite tests for patches 2, 3, 4, 5, 8 and 9: 53 rows fail
+before these patches and none after. I can send them as a separate
+series if they are wanted. Patches 1, 6 and 7 were tested by hand; the
+results are below the line in each. Tested on x86-64.
 
 Dave Seddon (9):
   tc: ematch: accept a match that ends the command line

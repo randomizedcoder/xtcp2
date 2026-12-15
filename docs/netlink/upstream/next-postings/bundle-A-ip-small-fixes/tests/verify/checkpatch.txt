@@ -1,0 +1,24 @@
+0001-testsuite-add-an-ip-link-change-type-vti-test.patch:22: ERROR: do not set execute permissions for source files
+0001-testsuite-add-an-ip-link-change-type-vti-test.patch:22: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+total: 1 errors, 1 warnings, 0 checks, 80 lines checked
+0002-testsuite-add-an-ip-link-afstats-exit-status-test.patch:20: ERROR: do not set execute permissions for source files
+0002-testsuite-add-an-ip-link-afstats-exit-status-test.patch:20: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+total: 1 errors, 1 warnings, 0 checks, 72 lines checked
+0003-testsuite-add-an-ip-sr-hmac-secret-length-test.patch:24: ERROR: do not set execute permissions for source files
+0003-testsuite-add-an-ip-sr-hmac-secret-length-test.patch:24: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+total: 1 errors, 1 warnings, 0 checks, 62 lines checked
+0004-testsuite-add-ip-ila-and-ip-fou-parse-error-tests.patch:25: ERROR: do not set execute permissions for source files
+0004-testsuite-add-ip-ila-and-ip-fou-parse-error-tests.patch:25: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+0004-testsuite-add-ip-ila-and-ip-fou-parse-error-tests.patch:82: ERROR: do not set execute permissions for source files
+total: 2 errors, 1 warnings, 0 checks, 108 lines checked
+0005-testsuite-add-ip-xfrm-GRE-key-filter-and-output-mark.patch:28: ERROR: do not set execute permissions for source files
+0005-testsuite-add-ip-xfrm-GRE-key-filter-and-output-mark.patch:28: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+0005-testsuite-add-ip-xfrm-GRE-key-filter-and-output-mark.patch:103: ERROR: do not set execute permissions for source files
+total: 2 errors, 1 warnings, 0 checks, 158 lines checked
+0006-testsuite-add-ip-l2tp-tests.patch:26: ERROR: do not set execute permissions for source files
+0006-testsuite-add-ip-l2tp-tests.patch:26: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+0006-testsuite-add-ip-l2tp-tests.patch:131: ERROR: do not set execute permissions for source files
+total: 2 errors, 1 warnings, 0 checks, 210 lines checked
+0007-testsuite-add-an-ip-link-add-type-macsec-test.patch:23: ERROR: do not set execute permissions for source files
+0007-testsuite-add-an-ip-link-add-type-macsec-test.patch:23: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+total: 1 errors, 1 warnings, 0 checks, 103 lines checked

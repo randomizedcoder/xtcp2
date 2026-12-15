@@ -1,0 +1,7 @@
+0001-testsuite-add-a-bridge-mst-show-test.patch:24: ERROR: do not set execute permissions for source files
+0001-testsuite-add-a-bridge-mst-show-test.patch:24: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+total: 1 errors, 1 warnings, 0 checks, 108 lines checked
+0002-testsuite-add-bridge-show-filter-and-tunnelshow-s-te.patch:30: ERROR: do not set execute permissions for source files
+0002-testsuite-add-bridge-show-filter-and-tunnelshow-s-te.patch:30: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+0002-testsuite-add-bridge-show-filter-and-tunnelshow-s-te.patch:141: ERROR: do not set execute permissions for source files
+total: 2 errors, 1 warnings, 0 checks, 180 lines checked

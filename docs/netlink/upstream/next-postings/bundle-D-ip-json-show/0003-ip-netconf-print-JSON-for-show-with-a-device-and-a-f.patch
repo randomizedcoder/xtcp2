@@ -1,7 +1,7 @@
 From 76918bc37afed185f645c3effcf03cd209c0323a Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:25:21 -0800
-Subject: [PATCH iproute2-next 3/3] ip: netconf: print JSON for show with a
+Subject: [PATCH iproute2 3/3] ip: netconf: print JSON for show with a
  device and a family
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
@@ -33,10 +33,10 @@ fail before, none after.
  1 file changed, 2 insertions(+)
 
 diff --git a/ip/ipnetconf.c b/ip/ipnetconf.c
-index 915d84ff..7c9ccfad 100644
+index 57bb99d1..7d64a454 100644
 --- a/ip/ipnetconf.c
 +++ b/ip/ipnetconf.c
-@@ -199,7 +199,9 @@ static int do_show(int argc, char **argv)
+@@ -195,7 +195,9 @@ static int do_show(int argc, char **argv)
  		if (rtnl_talk(&rth, &req.n, &answer) < 0)
  			exit(2);
  

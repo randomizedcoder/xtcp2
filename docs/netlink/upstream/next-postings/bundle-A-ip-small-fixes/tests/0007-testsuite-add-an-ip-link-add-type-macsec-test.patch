@@ -1,7 +1,7 @@
 From 9e8d1754b30fd978e86ba3b42dfd4c142d37741a Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 19:59:51 -0800
-Subject: [PATCH iproute2-next 7/7] testsuite: add an ip link add type macsec
+Subject: [PATCH iproute2 7/7] testsuite: add an ip link add type macsec
  test
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

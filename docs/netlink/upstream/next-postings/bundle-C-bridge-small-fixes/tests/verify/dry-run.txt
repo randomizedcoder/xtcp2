@@ -8,7 +8,7 @@
 (mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
 (mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
 Dry-OK. Log says:
-Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org idosch@nvidia.com razor@blackwall.org bridge@lists.linux.dev
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org idosch@nvidia.com razor@blackwall.org bridge@lists.linux.dev
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
@@ -16,9 +16,9 @@ Cc: David Ahern <dsahern@kernel.org>,
 	Ido Schimmel <idosch@nvidia.com>,
 	Nikolay Aleksandrov <razor@blackwall.org>,
 	bridge@lists.linux.dev
-Subject: [PATCH iproute2-next 0/2] testsuite: tests for the bridge small fixes
-Date: Sun, 13 Dec 2026 12:30:34 -0800
-Message-ID: <20261213203036.1737713-1-dave.seddon.ca@gmail.com>
+Subject: [PATCH iproute2 0/2] testsuite: tests for the bridge small fixes
+Date: Tue, 15 Dec 2026 11:09:45 -0800
+Message-ID: <20261215190948.1870962-1-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
@@ -31,7 +31,7 @@ Result: OK
 (mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
 (mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
 Dry-OK. Log says:
-Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org idosch@nvidia.com razor@blackwall.org bridge@lists.linux.dev
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org idosch@nvidia.com razor@blackwall.org bridge@lists.linux.dev
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
@@ -39,12 +39,12 @@ Cc: David Ahern <dsahern@kernel.org>,
 	Ido Schimmel <idosch@nvidia.com>,
 	Nikolay Aleksandrov <razor@blackwall.org>,
 	bridge@lists.linux.dev
-Subject: [PATCH iproute2-next 1/2] testsuite: add a bridge mst show test
-Date: Sun, 13 Dec 2026 12:30:35 -0800
-Message-ID: <20261213203036.1737713-2-dave.seddon.ca@gmail.com>
+Subject: [PATCH iproute2 1/2] testsuite: add a bridge mst show test
+Date: Tue, 15 Dec 2026 11:09:46 -0800
+Message-ID: <20261215190948.1870962-2-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
-In-Reply-To: <20261213203036.1737713-1-dave.seddon.ca@gmail.com>
-References: <20261213203036.1737713-1-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261215190948.1870962-1-dave.seddon.ca@gmail.com>
+References: <20261215190948.1870962-1-dave.seddon.ca@gmail.com>
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
 
@@ -56,7 +56,7 @@ Result: OK
 (mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
 (mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
 Dry-OK. Log says:
-Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org idosch@nvidia.com razor@blackwall.org bridge@lists.linux.dev
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org idosch@nvidia.com razor@blackwall.org bridge@lists.linux.dev
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
@@ -64,12 +64,12 @@ Cc: David Ahern <dsahern@kernel.org>,
 	Ido Schimmel <idosch@nvidia.com>,
 	Nikolay Aleksandrov <razor@blackwall.org>,
 	bridge@lists.linux.dev
-Subject: [PATCH iproute2-next 2/2] testsuite: add bridge show filter and tunnelshow -s tests
-Date: Sun, 13 Dec 2026 12:30:36 -0800
-Message-ID: <20261213203036.1737713-3-dave.seddon.ca@gmail.com>
+Subject: [PATCH iproute2 2/2] testsuite: add bridge show filter and tunnelshow -s tests
+Date: Tue, 15 Dec 2026 11:09:47 -0800
+Message-ID: <20261215190948.1870962-3-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
-In-Reply-To: <20261213203036.1737713-1-dave.seddon.ca@gmail.com>
-References: <20261213203036.1737713-1-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261215190948.1870962-1-dave.seddon.ca@gmail.com>
+References: <20261215190948.1870962-1-dave.seddon.ca@gmail.com>
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
 

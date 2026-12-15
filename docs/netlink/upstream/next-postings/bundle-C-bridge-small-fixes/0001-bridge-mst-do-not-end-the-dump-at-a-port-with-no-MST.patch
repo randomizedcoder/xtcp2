@@ -1,7 +1,7 @@
 From 06387f94c33ca788ce4939d2283ac1ffcd9564a1 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:26:20 -0800
-Subject: [PATCH iproute2-next 1/3] bridge: mst: do not end the dump at a port
+Subject: [PATCH iproute2 1/3] bridge: mst: do not end the dump at a port
  with no MST state
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

@@ -1,7 +1,7 @@
 From 413bfd81ecd40e9c4fc6a34c1f796e29a347e269 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:27:45 -0800
-Subject: [PATCH iproute2-next 2/2] testsuite: add bridge show filter and
+Subject: [PATCH iproute2 2/2] testsuite: add bridge show filter and
  tunnelshow -s tests
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

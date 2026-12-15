@@ -1,7 +1,7 @@
 From 53b4cdf37f8b3d50987791b9b2e02e9c32a79005 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 10 Dec 2026 08:42:46 -0800
-Subject: [PATCH iproute2-next 4/7] testsuite: add ip ila and ip fou parse
+Subject: [PATCH iproute2 4/7] testsuite: add ip ila and ip fou parse
  error tests
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

@@ -1,0 +1,38 @@
+0000-cover-letter.patch
+0001-testsuite-add-j-show-tests-for-vrf-netconf-and-tcp_m.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 0/1] testsuite: tests for ip -j show of one entry
+Date: Sun, 13 Dec 2026 12:30:36 -0800
+Message-ID: <20261213203037.1737746-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: David Ahern <dsahern@kernel.org>, Stephen Hemminger <stephen@networkplumber.org>'
+Dry-OK. Log says:
+Sendmail: /tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/q/fake-sendmail -i netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+	Stephen Hemminger <stephen@networkplumber.org>
+Subject: [PATCH iproute2-next 1/1] testsuite: add -j show tests for vrf, netconf and tcp_metrics
+Date: Sun, 13 Dec 2026 12:30:37 -0800
+Message-ID: <20261213203037.1737746-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261213203037.1737746-1-dave.seddon.ca@gmail.com>
+References: <20261213203037.1737746-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

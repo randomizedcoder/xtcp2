@@ -1,0 +1,73 @@
+From 2fa8db4878a32b064652aafb5ee2db852b81d3e4 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 12:30:00 -0800
+Subject: [PATCH iproute2-next 0/9] tc: small fixes
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Nine small corrections to tc. Each was seen with plain commands, which
+are in the commit messages. No patch depends on another, so any of them
+can be dropped.
+
+1. ematch: a match that ends the command line is rejected.
+2. filter, chain: "get" on a block is refused with "Must specify filter
+   parent".
+3. flower: -j prints only the low 32 bits of a pfcp seid.
+4. actions: a failed get or delete prints a second, wrong error.
+5. police: rate with avrate is refused and nothing says why.
+6. tbf: a burst of 4 GiB or more at a rate above 34.4 Gbit is installed
+   too large.
+7. red, gred, choke, sfq: "probability 1" installs a smaller
+   probability.
+8. filter: "show" with a pref above 65535 lists the filters of another
+   pref.
+9. basic, cgroup, matchall: "handle 1junk" is taken as 1 and "handle
+   foo" as 0.
+
+Patch 8 turns an exit status of 0 into an error: show now refuses such
+a pref, as add, change, replace, del and get do. Patch 2 makes a
+command work that is refused today.
+
+Patch 9 refuses handles that are accepted today. It is last so that
+it can be dropped if the stricter check is not wanted.
+
+I will send the testsuite tests for patches 2, 3, 4, 5, 8 and 9 as
+a separate series. With them, 53 rows fail before these patches and none
+after. Patches 1, 6 and 7 were tested by hand; the results are below
+the line in each. Tested on x86-64.
+
+Dave Seddon (9):
+  tc: ematch: accept a match that ends the command line
+  tc: filter: do not ask for a parent in get on a block
+  tc: flower: print the whole pfcp seid in JSON
+  tc: actions: stop after a failed get or delete
+  tc: police: say why rate with avrate is refused
+  tc: tbf: compute the burst time from the 64-bit rate
+  tc: red: send max_P 0xffffffff for a probability of 1
+  tc: filter: refuse a pref above 65535 in show
+  tc: refuse a handle that is not a number for basic, cgroup and
+    matchall
+
+ tc/f_basic.c    | 5 +----
+ tc/f_cgroup.c   | 6 +-----
+ tc/f_flower.c   | 2 +-
+ tc/f_matchall.c | 5 +----
+ tc/m_action.c   | 4 ++--
+ tc/m_ematch.c   | 6 ++++--
+ tc/m_ematch.h   | 1 +
+ tc/m_police.c   | 4 +++-
+ tc/q_choke.c    | 2 +-
+ tc/q_gred.c     | 2 +-
+ tc/q_red.c      | 2 +-
+ tc/q_sfq.c      | 2 +-
+ tc/q_tbf.c      | 2 +-
+ tc/tc_filter.c  | 4 ++--
+ tc/tc_red.c     | 8 ++++++++
+ tc/tc_red.h     | 1 +
+ 16 files changed, 30 insertions(+), 26 deletions(-)
+
+-- 
+2.56.0
+

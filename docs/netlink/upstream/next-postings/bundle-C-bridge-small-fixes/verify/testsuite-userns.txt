@@ -1,10 +1,11 @@
-# .t files run directly with dash under unshare -rn, 2026-12-13. Stock = iproute2-next 69369c5c; patched = this bundle.
-C-stock tests/bridge/mst/show.t rc=0 rows=17 fails=10
-C-stock tests/bridge/vlan/show_vid.t rc=0 rows=28 fails=14
-C-stock tests/bridge/vlan/tunnelshow_stats.t rc=0 rows=13 fails=9
-C-patched tests/bridge/mst/show.t rc=0 rows=17 fails=0
-C-patched tests/bridge/vlan/show_vid.t rc=0 rows=28 fails=0
-C-patched tests/bridge/vlan/tunnelshow_stats.t rc=0 rows=13 fails=0
+# .t files run directly with dash under unshare -rn, 2026-12-15, on iproute2 main ee771593. rc 127 = skipped (needs root/QEMU).
+# C-stock = main; C-patched = main + bundle C
+C-stock tests_bridge_mst_show.t fails=10
+C-stock tests_bridge_vlan_show_vid.t fails=14
+C-stock tests_bridge_vlan_tunnelshow_stats.t fails=9
+C-patched tests_bridge_mst_show.t fails=0
+C-patched tests_bridge_vlan_show_vid.t fails=0
+C-patched tests_bridge_vlan_tunnelshow_stats.t fails=0
 --- C-stock tests_bridge_mst_show.t
 tests/bridge/mst/show.t: negative: MST off: expected [rc 0: -] got [rc 255: -]
 tests/bridge/mst/show.t: negative: MST off, JSON: expected [rc 0: []] got [rc 255: []]

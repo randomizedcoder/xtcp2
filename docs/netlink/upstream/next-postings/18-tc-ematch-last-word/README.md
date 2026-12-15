@@ -80,3 +80,14 @@ byacc (the open box above): `make YACC=byacc` builds, and `ematch_char` is byacc
 followed by any word (`classid 1:1`, `action drop`) is `Parse error: syntax error` on **stock and patched** alike, so
 byacc-built tc cannot use ematch with a classid at all. Not caused by this patch; a separate finding, not written up.
 With the patch, the match-last rows pass under byacc.
+
+## Send-ready check (2026-12-13). Not sent
+
+| Check | Result |
+|---|---|
+| `git am` on iproute2-next `69369c5c` | clean |
+| Build | no new warnings (35, as stock) |
+| `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
+| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 1 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com |
+
+To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.

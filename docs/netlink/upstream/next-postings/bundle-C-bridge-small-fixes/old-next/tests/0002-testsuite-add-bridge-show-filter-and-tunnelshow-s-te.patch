@@ -1,0 +1,223 @@
+From 413bfd81ecd40e9c4fc6a34c1f796e29a347e269 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:27:45 -0800
+Subject: [PATCH iproute2-next 2/2] testsuite: add bridge show filter and
+ tunnelshow -s tests
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+show_vid.t checks the VLAN ID given to the show filters of "bridge
+vlan", "bridge mdb" and "bridge fdb": 28 rows. tunnelshow_stats.t
+checks that "bridge vlan tunnelshow" prints the tunnels with -s: 13
+rows.
+
+Each row has a description and the expected exit status and output.
+Before the two changes 14 and 9 rows fail.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ testsuite/tests/bridge/vlan/show_vid.t        | 105 ++++++++++++++++++
+ .../tests/bridge/vlan/tunnelshow_stats.t      |  75 +++++++++++++
+ 2 files changed, 180 insertions(+)
+ create mode 100755 testsuite/tests/bridge/vlan/show_vid.t
+ create mode 100755 testsuite/tests/bridge/vlan/tunnelshow_stats.t
+
+diff --git a/testsuite/tests/bridge/vlan/show_vid.t b/testsuite/tests/bridge/vlan/show_vid.t
+new file mode 100755
+index 00000000..ca03ce92
+--- /dev/null
++++ b/testsuite/tests/bridge/vlan/show_vid.t
+@@ -0,0 +1,105 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing the VLAN ID of the bridge show filters]"
++
++$IP link add br0 type bridge vlan_filtering 1 > /dev/null 2>&1 || ts_skip
++$IP link add vx0 type vxlan dstport 4789 external > /dev/null 2>&1 || ts_skip
++$IP link add d0 type dummy || ts_skip
++
++# d0 has VLANs 1, 5, 10 and 4094, each with one fdb entry, and a group in
++# VLAN 5. vx0 maps VLANs 10 and 20 to tunnels.
++$IP link set br0 up
++$IP link set d0 master br0
++$IP link set d0 up
++$IP link set vx0 master br0
++$BRIDGE link set dev vx0 vlan_tunnel on
++for vid in 5 10 4094; do
++	$BRIDGE vlan add dev d0 vid $vid
++	$BRIDGE vlan add dev br0 vid $vid self
++done
++$BRIDGE vlan add dev vx0 vid 10
++$BRIDGE vlan add dev vx0 vid 10 tunnel_info id 100
++$BRIDGE vlan add dev vx0 vid 20
++$BRIDGE vlan add dev vx0 vid 20 tunnel_info id 200
++$BRIDGE mdb add dev br0 port d0 grp 239.1.1.1 permanent vid 5
++$BRIDGE mdb add dev br0 port d0 grp 239.1.1.2 permanent vid 10
++
++# Each row runs "bridge ARGUMENTS". EXPECTED is the exit status and the
++# number of lines printed, the header not counted.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	lines=$($BRIDGE "$@" 2> /dev/null)
++	got="rc $?: $(echo "$lines" | grep -c -v -e '^port ' -e '^$')"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED     ARGUMENTS
++row "positive: vlan show, no vid" \
++	"rc 0: 4"    vlan show dev d0
++row "positive: vlan show, vid 5" \
++	"rc 0: 1"    vlan show dev d0 vid 5
++row "positive: -d vlan show, vid 5" \
++	"rc 0: 2"    -d vlan show dev d0 vid 5
++row "positive: -s vlan show, vid 5" \
++	"rc 0: 3"    -s vlan show dev d0 vid 5
++row "positive: vlan tunnelshow, vid 10" \
++	"rc 0: 1"    vlan tunnelshow dev vx0 vid 10
++row "positive: vlan global show, vid 5" \
++	"rc 0: 2"    vlan global show dev br0 vid 5
++row "positive: mdb show, vid 5" \
++	"rc 0: 1"    mdb show dev br0 vid 5
++row "positive: fdb show, vlan 5" \
++	"rc 0: 1"    fdb show dev d0 vlan 5
++row "negative: vlan show, vid abc" \
++	"rc 255: 0"  vlan show dev d0 vid abc
++row "negative: vlan show, vid 5x" \
++	"rc 255: 0"  vlan show dev d0 vid 5x
++row "negative: vlan show, vid -1" \
++	"rc 255: 0"  vlan show dev d0 vid -1
++row "negative: vlan show, empty vid" \
++	"rc 255: 0"  vlan show dev d0 vid ""
++row "negative: -d vlan show, vid abc" \
++	"rc 255: 0"  -d vlan show dev d0 vid abc
++row "negative: -s vlan show, vid abc" \
++	"rc 255: 0"  -s vlan show dev d0 vid abc
++row "negative: vlan tunnelshow, vid abc" \
++	"rc 255: 0"  vlan tunnelshow dev vx0 vid abc
++row "negative: vlan global show, vid abc" \
++	"rc 255: 0"  vlan global show dev br0 vid abc
++row "negative: mdb show, vid abc" \
++	"rc 255: 0"  mdb show dev br0 vid abc
++row "negative: fdb show, vlan abc" \
++	"rc 255: 0"  fdb show dev d0 vlan abc
++row "boundary: vlan show, vid 1" \
++	"rc 0: 1"    vlan show dev d0 vid 1
++row "boundary: vlan show, vid 4094" \
++	"rc 0: 1"    vlan show dev d0 vid 4094
++row "boundary: vlan show, vid 4095" \
++	"rc 0: 0"    vlan show dev d0 vid 4095
++row "boundary: vlan show, vid 4096" \
++	"rc 255: 0"  vlan show dev d0 vid 4096
++row "boundary: vlan show, vid 65541" \
++	"rc 255: 0"  vlan show dev d0 vid 65541
++row "boundary: fdb show, vlan 4096" \
++	"rc 255: 0"  fdb show dev d0 vlan 4096
++row "corner: vlan show, vid 0 is no filter" \
++	"rc 0: 4"    vlan show dev d0 vid 0
++row "corner: vlan show, vid 010 is 10" \
++	"rc 0: 1"    vlan show dev d0 vid 010
++row "corner: vlan show, vid 0x5" \
++	"rc 255: 0"  vlan show dev d0 vid 0x5
++row "corner: vlan show, a vid the port does not have" \
++	"rc 0: 0"    vlan show dev d0 vid 2
+diff --git a/testsuite/tests/bridge/vlan/tunnelshow_stats.t b/testsuite/tests/bridge/vlan/tunnelshow_stats.t
+new file mode 100755
+index 00000000..64ac2c47
+--- /dev/null
++++ b/testsuite/tests/bridge/vlan/tunnelshow_stats.t
+@@ -0,0 +1,75 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing that bridge vlan tunnelshow shows tunnels with -s]"
++
++$IP link add br0 type bridge vlan_filtering 1 > /dev/null 2>&1 || ts_skip
++$IP link add vx0 type vxlan dstport 4789 external > /dev/null 2>&1 || ts_skip
++$IP link add d0 type dummy || ts_skip
++
++# vx0 maps VLAN 10 to tunnel 1 and VLAN 20 to tunnel 16777215. d0 has
++# VLAN 10 and no tunnel.
++$IP link set vx0 master br0
++$IP link set d0 master br0
++$BRIDGE link set dev vx0 vlan_tunnel on
++$BRIDGE vlan add dev vx0 vid 10
++$BRIDGE vlan add dev vx0 vid 10 tunnel_info id 1
++$BRIDGE vlan add dev vx0 vid 20
++$BRIDGE vlan add dev vx0 vid 20 tunnel_info id 16777215
++$BRIDGE vlan add dev d0 vid 10
++
++# Each row runs "bridge ARGUMENTS". EXPECTED is the exit status, what
++# was printed (tunnels, stats, both or none) and the number of lines
++# with a tunnel id.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	out=$($BRIDGE "$@" 2> /dev/null)
++	rc=$?
++	kind=
++	echo "$out" | grep -q -e 'tunnel-id' -e '"tunnels"' && kind=tunnels
++	echo "$out" | grep -q -e 'RX:' -e 'rx_bytes' && kind=${kind:+both}
++	echo "$out" | grep -q -e 'RX:' -e 'rx_bytes' && kind=${kind:-stats}
++	ids=$(echo "$out" | grep -c -e ' 1$' -e ' 16777215$')
++	got="rc $rc: ${kind:-none} $ids"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED           ARGUMENTS
++row "positive: tunnelshow" \
++	"rc 0: tunnels 2"  vlan tunnelshow
++row "positive: tunnelshow with -s" \
++	"rc 0: tunnels 2"  -s vlan tunnelshow
++row "positive: tunnelshow with -s and dev" \
++	"rc 0: tunnels 2"  -s vlan tunnelshow dev vx0
++row "positive: tunnelshow with -s and vid" \
++	"rc 0: tunnels 1"  -s vlan tunnelshow dev vx0 vid 10
++row "positive: tunnelshow with -d" \
++	"rc 0: tunnels 2"  -d vlan tunnelshow
++row "positive: tunnelshow with -s and -d" \
++	"rc 0: tunnels 2"  -s -d vlan tunnelshow
++row "positive: tunnelshow with -s and -j" \
++	"rc 0: tunnels 0"  -s -j vlan tunnelshow
++row "positive: show with -s still prints the statistics" \
++	"rc 0: stats 0"    -s vlan show dev vx0
++row "negative: tunnelshow with -s, no such device" \
++	"rc 255: none 0"   -s vlan tunnelshow dev nodev0
++row "boundary: tunnelshow with -s, tunnel id 1" \
++	"rc 0: tunnels 1"  -s vlan tunnelshow dev vx0 vid 10
++row "boundary: tunnelshow with -s, tunnel id 16777215" \
++	"rc 0: tunnels 1"  -s vlan tunnelshow dev vx0 vid 20
++row "corner: tunnelshow with -s, a port with no tunnel" \
++	"rc 0: tunnels 0"  -s vlan tunnelshow dev d0
++row "corner: tunnelshow with -s given twice" \
++	"rc 0: tunnels 2"  -s -s vlan tunnelshow
+-- 
+2.56.0
+

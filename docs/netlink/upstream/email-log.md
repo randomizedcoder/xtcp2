@@ -1,14 +1,13 @@
 # The email log: every thread sent upstream
 
-The status board for everything mailed to netdev and its lists from this address — one row per thread, one line per plain reply. Checked against lore on **2026-12-10** (the method is recorded in [How this is checked](#how-this-is-checked)). The posting folders under [next-postings](next-postings/) and [kernel-postings](kernel-postings/) stay the source of truth for content and verification; this board answers "what happened to it on the list". Dates and times are PST, the local records' convention; a Message-ID timestamp is UTC. The queue rules and the held drafts live in the [posting queue](next-postings/README.md).
+The status board for everything mailed to netdev and its lists from this address — one row per thread, one line per plain reply. Checked against lore on **2026-12-10**; rows from 12-13 on added from the mailbox and send logs **2026-12-15** (the method is recorded in [How this is checked](#how-this-is-checked)). The posting folders under [next-postings](next-postings/) and [kernel-postings](kernel-postings/) stay the source of truth for content and verification; this board answers "what happened to it on the list". Dates and times are PST, the local records' convention; a Message-ID timestamp is UTC. The queue rules and the held drafts live in the [posting queue](next-postings/README.md).
 
-## Open now (2026-12-10)
+## Open now (2026-12-15)
 
 | sent | thread | waiting |
 |---|---|---|
-| 12-08 17:00 | [series 2 v2 — reject rates, sizes and times that overflow](https://lore.kernel.org/netdev/20261209010009.629310-1-dave.seddon.ca@gmail.com/) | first review (~45 h) |
-| 12-08 19:37 | [series 6 — ip xfrm: check reply lengths before reading past them](https://lore.kernel.org/netdev/20261209033739.2472028-1-dave.seddon.ca@gmail.com/) | first review (~40 h) |
-| 12-09 16:42 | [posting 22 v3 — bridge fdb ifindex + ll_map strict ifN](https://lore.kernel.org/netdev/20261210004230.600248-1-dave.seddon.ca@gmail.com/) | first review (~23 h) |
+| 12-13 14:20 | [net-next — tcp_diag: reuse scratch arrays across hash buckets](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) | first review; the all-netns RFC waits on it |
+| 12-15 12:05 | [bundle B — tc: small fixes (9)](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) | first review |
 
 ## The log
 
@@ -30,11 +29,12 @@ Ascending by send date. "landed" commits are named by the patchwork-bot mail and
 | 12-06 21:15 | [series 5 — tc: fix two memory errors in class show -g](https://lore.kernel.org/netdev/20261207051503.1679950-1-dave.seddon.ca@gmail.com/) | **landed 12-08**: `7a8b650408e8` `a6af1156c9ae` (Stephen) | none; pw-bot 12-08 | [series-5-tc-class-graph](next-postings/series-5-tc-class-graph/) |
 | 12-08 17:00 | [series 2 v2 — same, for iproute2-next, every `Fixes:` dropped](https://lore.kernel.org/netdev/20261209010009.629310-1-dave.seddon.ca@gmail.com/) | **dropped 12-12** (Dave's reply: Andrii's merged series covers the same cases; drop v1 and v2) | David Ahern 12-11: "these no longer apply to iproute2-next. please rebase" | [series-2-lib-overflow](next-postings/series-2-lib-overflow/) |
 | 12-08 17:00 | [posting 22 v1 — bridge: fdb: do not truncate the brport ifindex on flush](https://lore.kernel.org/netdev/20261209010023.629652-1-dave.seddon.ca@gmail.com/) | revised as v2 (12-09 10:29) | Nikolay Aleksandrov 12-09: keep the reverse xmas-tree ordering | [22-bridge-fdb-flush-ifindex](next-postings/22-bridge-fdb-flush-ifindex/) |
-| 12-08 19:37 | [series 6 — ip xfrm: check reply lengths before reading past them (X1–X3)](https://lore.kernel.org/netdev/20261209033739.2472028-1-dave.seddon.ca@gmail.com/) | in review | — | [series-6-xfrm-reply-lengths](next-postings/series-6-xfrm-reply-lengths/) |
+| 12-08 19:37 | [series 6 — ip xfrm: check reply lengths before reading past them (X1–X3)](https://lore.kernel.org/netdev/20261209033739.2472028-1-dave.seddon.ca@gmail.com/) | **landed in iproute2-next** (12-12, David Ahern) | pw-bot | [series-6-xfrm-reply-lengths](next-postings/series-6-xfrm-reply-lengths/) |
 | 12-09 10:29 | [posting 22 v2 — declaration order only](https://lore.kernel.org/netdev/20261209182919.3045778-1-dave.seddon.ca@gmail.com/) | revised as v3 (12-09 16:42) | Stephen 12-09: "maybe better to fix `ll_idx_n2a` to validate the result" | [22-bridge-fdb-flush-ifindex](next-postings/22-bridge-fdb-flush-ifindex/) |
-| 12-09 16:42 | [posting 22 v3 — ll_map strict ifN parsing + the fdb fix](https://lore.kernel.org/netdev/20261210004230.600248-1-dave.seddon.ca@gmail.com/) | in review | — | [22-bridge-fdb-flush-ifindex](next-postings/22-bridge-fdb-flush-ifindex/) |
-| 12-13 14:20 | [net: stop exposing device base address to userspace](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) | in review | — | not from this queue's write-ups |
-| 12-13 15:05 | [ip: small fixes, 15 patches](https://lore.kernel.org/netdev/20261213230529.2107201-1-dave.seddon.ca@gmail.com/) | **landed 12-15**, all fifteen, on iproute2 `main` (sent as -next): `13e5c15b3bb6` … `d62a4da42249` (Stephen); pw-bot 12-15 | Hangbin 12-13: `Reviewed-by` on 1/15 and 2/15; `Fixes:` suggestions on 1-3/15. Stephen 12-14: bug fixes tend to go through the iproute2 tree; on 02/15, `Fixes:` tags not needed (no maintenance releases) but kept if present | [5](next-postings/5-lwtunnel-hmac-key-id/), [25](next-postings/25-vti-link-ifindex/), [27](next-postings/27-ip-link-afstats-exit/), series 7-11 (fix patches; the testsuite patches held for a follow-up series) |
+| 12-09 16:42 | [posting 22 v3 — ll_map strict ifN parsing + the fdb fix](https://lore.kernel.org/netdev/20261210004230.600248-1-dave.seddon.ca@gmail.com/) | **landed in iproute2-next** (12-12, David Ahern) | — | [22-bridge-fdb-flush-ifindex](next-postings/22-bridge-fdb-flush-ifindex/) |
+| 12-13 14:20 | [net-next — tcp_diag: reuse scratch arrays across hash buckets](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) | in review | none yet (12-15) | `kernel/inet-diag-all-netns/array-reuse-posting/` |
+| 12-13 15:05 | [bundle A — ip: small fixes (15), sent as iproute2-next](https://lore.kernel.org/netdev/20261213230529.2107201-1-dave.seddon.ca@gmail.com/) | **landed 12-15**, all fifteen, on iproute2 `main` (sent as -next): `13e5c15b3bb6` … `d62a4da42249` (Stephen); pw-bot 12-15 | Hangbin 12-13: `Reviewed-by` on 1/15 and 2/15; `Fixes:` suggestions on 1-3/15. Stephen 12-14: bug fixes tend to go through the iproute2 tree; on 02/15, `Fixes:` tags not needed (no maintenance releases) but kept if present; Stephen 12-15: applied to main | [bundle-A-ip-small-fixes](next-postings/bundle-A-ip-small-fixes/) |
+| 12-15 12:05 | [bundle B — tc: small fixes (9)](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) | in review | — | [bundle-B-tc-small-fixes](next-postings/bundle-B-tc-small-fixes/) |
 
 ## Plain replies (no thread of their own)
 
@@ -56,4 +56,4 @@ Lore's web search, `t.mbox.gz` and the patchwork API sit behind the bot-wall for
 2. `https://lore.kernel.org/netdev/<msgid>/t.atom` per thread — the entries are the whole thread: replies, and the patchwork-bot mail that names the landed commits.
 3. Confirm landings in the trees (`iproute2` `origin/main`, `-next`, `net-next`) — series 1 landed with no bot mail, and Stephen rewrites `main` when applying (the queue's first four commits were rehashed once already).
 
-Last checked 2026-12-15; the "Open now" section above goes stale fastest.
+Lore last checked 2026-12-15 (mailbox note); rows from 12-12 on also reconciled with the send logs and summary.md 2026-12-15. The "Open now" section above goes stale fastest.

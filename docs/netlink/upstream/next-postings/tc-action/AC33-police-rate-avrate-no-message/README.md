@@ -1,3 +1,5 @@
+New draft on iproute2-next: [series 15](../../series-15-tc-action-errors/) (2026-12-11).
+
 # AC33: police with `rate` and `avrate` fails with no reason given
 
 Write-up: [iproute2-tc-action.md](../../../iproute2-tc-action.md), AC33.

@@ -1,7 +1,7 @@
 From 48b898fdfc0cecea20ccf544d9760b10c973103e Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:24:27 -0800
-Subject: [PATCH iproute2-next 3/3] bridge: check the VLAN ID given to the show
+Subject: [PATCH iproute2 3/3] bridge: check the VLAN ID given to the show
  filters
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
@@ -50,7 +50,7 @@ This one is limited to the show filters.
  3 files changed, 12 insertions(+), 4 deletions(-)
 
 diff --git a/bridge/fdb.c b/bridge/fdb.c
-index b6019c5d..4f21028b 100644
+index 05f093b5..8ce7a1e7 100644
 --- a/bridge/fdb.c
 +++ b/bridge/fdb.c
 @@ -367,7 +367,9 @@ static int fdb_show(int argc, char **argv)
@@ -65,7 +65,7 @@ index b6019c5d..4f21028b 100644
  			unsigned int state;
  
 diff --git a/bridge/mdb.c b/bridge/mdb.c
-index ccaf41da..563b6599 100644
+index 112deeb9..1437c8ca 100644
 --- a/bridge/mdb.c
 +++ b/bridge/mdb.c
 @@ -455,7 +455,9 @@ static int mdb_show(int argc, char **argv)

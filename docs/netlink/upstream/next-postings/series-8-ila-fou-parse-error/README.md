@@ -67,3 +67,14 @@ Two rows were changed while writing the test:
 - `fou add port 65536` exits 255, not 1: `invarg()` exits with -1. The row expects 255.
 
 Each test is skipped (exit 127) when the kernel does not have the family.
+
+## Send-ready check (2026-12-13). Not sent
+
+| Check | Result |
+|---|---|
+| `git am` on iproute2-next `69369c5c` | clean |
+| Build | no new warnings (35, as stock) |
+| `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
+| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 4 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org |
+
+To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.

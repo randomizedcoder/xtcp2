@@ -1,5 +1,7 @@
 # Posting 19: `tc filter show pref 70000` shows pref 4464
 
+**Superseded 2026-12-11 by [series 14](../series-14-tc-filter-pref-handle/) (rebased onto iproute2-next `4ee530ba`, new messages, tests). The text below is history.**
+
 Tier 2 row 47 in [summary.md](../../summary.md). Write-up:
 [iproute2-tc-filter.md](../../iproute2-tc-filter.md), L40.
 

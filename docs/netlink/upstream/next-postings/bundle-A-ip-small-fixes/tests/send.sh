@@ -1,6 +1,6 @@
 #!/bin/sh
-# [PATCH iproute2-next 0/7] testsuite: tests for the ip small fixes
-# Prepared 2026-12-13, applies on iproute2-next 69369c5c. NOT SENT.
+# [PATCH iproute2 0/7] testsuite: tests for the ip small fixes
+# Prepared 2026-12-13, applies on iproute2 main ee771593 (retargeted 2026-12-15). NOT SENT.
 #
 # This script only does a dry run: it prints the mails and recipients and
 # contacts no server. Recipients come from the To:/Cc: headers in the files.

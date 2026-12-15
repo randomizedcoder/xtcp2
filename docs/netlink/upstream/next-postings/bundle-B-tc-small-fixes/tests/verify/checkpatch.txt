@@ -1,0 +1,11 @@
+0001-testsuite-add-tc-filter-get-on-a-block-and-flower-pf.patch:29: ERROR: do not set execute permissions for source files
+0001-testsuite-add-tc-filter-get-on-a-block-and-flower-pf.patch:29: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+0001-testsuite-add-tc-filter-get-on-a-block-and-flower-pf.patch:137: ERROR: do not set execute permissions for source files
+total: 2 errors, 1 warnings, 0 checks, 189 lines checked
+0002-testsuite-add-a-test-for-tc-action-error-messages.patch:22: ERROR: do not set execute permissions for source files
+0002-testsuite-add-a-test-for-tc-action-error-messages.patch:22: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+total: 1 errors, 1 warnings, 0 checks, 107 lines checked
+0003-testsuite-add-tc-filter-pref-and-handle-tests.patch:28: ERROR: do not set execute permissions for source files
+0003-testsuite-add-tc-filter-pref-and-handle-tests.patch:28: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+0003-testsuite-add-tc-filter-pref-and-handle-tests.patch:118: ERROR: do not set execute permissions for source files
+total: 2 errors, 1 warnings, 0 checks, 157 lines checked

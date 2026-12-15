@@ -1,0 +1,99 @@
+From 697a98023e5fa190dd3f971b7caf3b19f2f80872 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:25:28 -0800
+Subject: [PATCH iproute2-next 2/7] testsuite: add an ip link afstats exit
+ status test
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+Run "ip link afstats" with and without a device, with a device that
+does not exist, and from a batch file, and check the exit status.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ testsuite/tests/ip/link/afstats.t | 72 +++++++++++++++++++++++++++++++
+ 1 file changed, 72 insertions(+)
+ create mode 100755 testsuite/tests/ip/link/afstats.t
+
+diff --git a/testsuite/tests/ip/link/afstats.t b/testsuite/tests/ip/link/afstats.t
+new file mode 100755
+index 00000000..83d099c1
+--- /dev/null
++++ b/testsuite/tests/ip/link/afstats.t
+@@ -0,0 +1,72 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing the exit status of ip link afstats]"
++
++BATCH=$(mktemp)
++
++$IP link add dm0 type dummy
++$IP link add a23456789012345 type dummy
++
++# Each row runs "ip ARGUMENTS". EXPECTED is the exit status.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	$IP "$@" > /dev/null 2>&1
++	got="rc $?"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++# The same, with "link afstats ARGUMENTS" as the one line of a batch file.
++batch_row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	echo "link afstats $*" > "$BATCH"
++	row "$desc" "$expected" -batch "$BATCH"
++}
++
++#   DESCRIPTION
++#       EXPECTED  ARGUMENTS
++row "positive: all devices" \
++	"rc 0"    link afstats
++row "positive: one device" \
++	"rc 0"    link afstats dev dm0
++row "positive: one device, JSON" \
++	"rc 0"    -j link afstats dev dm0
++row "negative: a device that is not there" \
++	"rc 1"    link afstats dev nodev0
++row "negative: a device that is not there, JSON" \
++	"rc 1"    -j link afstats dev nodev0
++row "negative: dev with no name" \
++	"rc 255"  link afstats dev
++row "negative: an unknown word" \
++	"rc 255"  link afstats nodev0
++row "boundary: a 15 character name" \
++	"rc 0"    link afstats dev a23456789012345
++row "boundary: a 16 character name" \
++	"rc 1"    link afstats dev a234567890123456
++row "boundary: an empty name" \
++	"rc 1"    link afstats dev ""
++row "corner: dev given twice" \
++	"rc 255"  link afstats dev dm0 dev dm0
++batch_row "corner: batch, one device" \
++	"rc 0"    dev dm0
++batch_row "corner: batch, a device that is not there" \
++	"rc 1"    dev nodev0
++
++$IP link del dm0
++$IP link del a23456789012345
++rm -f "$BATCH"
+-- 
+2.56.0
+

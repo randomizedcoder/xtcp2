@@ -1,7 +1,7 @@
 From 4dde619498874724f9c365e03ad5b106d954329c Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:27:05 -0800
-Subject: [PATCH iproute2-next 2/9] tc: filter: do not ask for a parent in get
+Subject: [PATCH iproute2 2/9] tc: filter: do not ask for a parent in get
  on a block
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

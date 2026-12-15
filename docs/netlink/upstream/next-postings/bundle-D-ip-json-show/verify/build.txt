@@ -1,0 +1,2 @@
+stock: rc=0 warnings=35 ip=y
+D-ip-json-show: rc=0 warnings=35 ip=y

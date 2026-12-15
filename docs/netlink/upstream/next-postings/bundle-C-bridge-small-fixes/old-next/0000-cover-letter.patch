@@ -1,0 +1,44 @@
+From 48b898fdfc0cecea20ccf544d9760b10c973103e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 13 Dec 2026 12:30:00 -0800
+Subject: [PATCH iproute2-next 0/3] bridge: small fixes
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+Three small corrections to bridge. No patch depends on another, so
+any of them can be dropped.
+
+1. "bridge mst show" prints "Dump terminated" and exits 255 on a bridge
+   with MST off, which is the default, and with MST on when a port is
+   in no VLAN.
+2. "bridge -s vlan tunnelshow" prints the per-VLAN statistics and no
+   tunnel.
+3. A VLAN ID that is not a number, given to a show filter of vlan, mdb
+   or fdb, is read as 0 and every VLAN is shown.
+
+Patch 3 refuses such a VLAN ID, so a command that exits 0 today now
+fails. It is last so that it can be dropped if the stricter check is
+not wanted.
+
+I will send the testsuite tests for these as a separate series. With
+them, 33 of 58 rows fail before these patches and none after. Tested on
+x86-64.
+
+Dave Seddon (3):
+  bridge: mst: do not end the dump at a port with no MST state
+  bridge: vlan: show the tunnels for tunnelshow with -s
+  bridge: check the VLAN ID given to the show filters
+
+ bridge/fdb.c  |  4 +++-
+ bridge/mdb.c  |  4 +++-
+ bridge/mst.c  |  2 +-
+ bridge/vlan.c | 10 +++++++---
+ 4 files changed, 14 insertions(+), 6 deletions(-)
+
+-- 
+2.56.0
+
