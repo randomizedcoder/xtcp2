@@ -389,18 +389,53 @@ func TestListenUnixBoundNotListening(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "starting.sock")
 	// Exactly the healthy-startup shape: bound, never listened, and the
-	// "service" (this test) is very much alive when the bind happens.
-	bindStaleUnixSocket(t, path)
+	// "service" (this test) still OWNS the fd while the daemon probes —
+	// the fixture holds it open for the whole test (#440 review: closing
+	// it first would leave a stale socket, which is the other shape and
+	// already covered). A connect to a bound-but-never-listened socket is
+	// ECONNREFUSED even with the owner alive, which is the boundary.
+	fd, err := unix.Socket(unix.AF_UNIX, unix.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatalf("create the starting service's socket: %v", err)
+	}
+	defer unix.Close(fd) //nolint:errcheck // the still-starting service's fd; released with the test
+	if err := unix.Bind(fd, &unix.SockaddrUnix{Name: path}); err != nil {
+		t.Fatalf("bind the starting service's socket: %v", err)
+	}
+	before, err := os.Lstat(path)
+	if err != nil {
+		t.Fatalf("lstat the starting service's socket: %v", err)
+	}
 
 	ln, err := Listen(ctx, Endpoint{Network: NetworkUnix, Address: path, UnlinkStaleUnixSocket: true}, 0, 0)
 	if err != nil {
 		t.Fatalf("the bound-not-yet-listening socket was not cleaned up as stale: %v", err)
+	}
+	// The starting service's fd is still open here: the cleanup removed its
+	// path while it was alive — the documented boundary, pinned as deliberate.
+	after, err := os.Lstat(path)
+	if err != nil {
+		t.Fatalf("lstat the daemon's socket: %v", err)
+	}
+	if os.SameFile(before, after) {
+		t.Fatal("the daemon bound the same inode; the cleanup did not run")
 	}
 	if err := ln.Close(); err != nil {
 		t.Fatalf("close the listener that took the path: %v", err)
 	}
 	if _, err := os.Lstat(path); !os.IsNotExist(err) {
 		t.Fatalf("the path should be free after Close; stat err=%v", err)
+	}
+}
+
+// TestProbeLiveUnixSocketVanished pins the #440 review's immediate
+// refusal: a probe that finds no socket at the path errors on the spot —
+// deferring to a re-stat would let the original inode reappear between the
+// two and authorize removing a file the probe never saw.
+func TestProbeLiveUnixSocketVanished(t *testing.T) {
+	err := probeLiveUnixSocket(context.Background(), filepath.Join(t.TempDir(), "nope.sock"))
+	if err == nil || !strings.Contains(err.Error(), "vanished while probing") {
+		t.Fatalf("a probe that finds no socket must refuse immediately; got err=%v", err)
 	}
 }
 

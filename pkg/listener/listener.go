@@ -169,7 +169,13 @@ func probeLiveUnixSocket(ctx context.Context, path string) error {
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return nil // nothing accepting behind the socket: stale, or the startup boundary above
 	case errors.Is(err, os.ErrNotExist):
-		return nil // raced away; removeProbedSocket refuses the race
+		// The path the Lstat saw is gone, and refusing here — not deferring to
+		// removeProbedSocket's re-stat — is the load-bearing choice (#440
+		// review): the original inode can reappear between the probe and the
+		// re-stat, a service that unlinks and rebinds or kernel inode reuse,
+		// and a follow-up stat that succeeds would then authorize removing a
+		// file the probe never saw.
+		return fmt.Errorf("socket vanished while probing: %w", err)
 	default:
 		return fmt.Errorf("cannot prove the socket dead (probe: %w); refusing to unlink", err)
 	}
