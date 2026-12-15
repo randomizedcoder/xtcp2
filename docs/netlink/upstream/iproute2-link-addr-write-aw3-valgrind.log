@@ -1,0 +1,66 @@
+==4421== Memcheck, a memory error detector
+==4421== Copyright (C) 2002-2026, and GNU GPL'd, by Julian Seward et al.
+==4421== Using Valgrind-3.27.1 and LibVEX; rerun with -h for copyright info
+==4421== Command: /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip -4 addr add brd + dev d0
+==4421== Conditional jump or move depends on uninitialised value(s)
+==4421==    at 0x4013FC7: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011E33: do_cmd (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011812: main (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==  Uninitialised value was created by a stack allocation
+==4421==    at 0x4013C44: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421== Conditional jump or move depends on uninitialised value(s)
+==4421==    at 0x401432D: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011E33: do_cmd (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011812: main (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==  Uninitialised value was created by a stack allocation
+==4421==    at 0x4013C44: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421== Conditional jump or move depends on uninitialised value(s)
+==4421==    at 0x408BF12: addattr_l (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x401403B: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011E33: do_cmd (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011812: main (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==  Uninitialised value was created by a stack allocation
+==4421==    at 0x4013C44: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421== Conditional jump or move depends on uninitialised value(s)
+==4421==    at 0x408BF26: addattr_l (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x401403B: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011E33: do_cmd (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011812: main (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==  Uninitialised value was created by a stack allocation
+==4421==    at 0x4013C44: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421== Syscall param sendmsg(msg.msg_iov) points to uninitialised byte(s)
+==4421==    at 0x4B62A10: sendmsg (in /nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6)
+==4421==    by 0x4089C3C: __rtnl_talk_iov.constprop.0 (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x408B7DE: rtnl_talk (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4014348: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011E33: do_cmd (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011812: main (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==  Address 0x1ffefff518 is on thread 1's stack
+==4421==  in frame #2, created by rtnl_talk (???:)
+==4421==  Uninitialised value was created by a stack allocation
+==4421==    at 0x4013C44: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421== Syscall param sendmsg(msg.msg_iov[0]) points to uninitialised byte(s)
+==4421==    at 0x4B62A10: sendmsg (in /nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6)
+==4421==    by 0x4089C3C: __rtnl_talk_iov.constprop.0 (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x408B7DE: rtnl_talk (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4014348: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011E33: do_cmd (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==    by 0x4011812: main (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+==4421==  Address 0x1ffefff8e0 is on thread 1's stack
+==4421==  in frame #3, created by ipaddr_modify (???:)
+==4421==  Uninitialised value was created by a stack allocation
+==4421==    at 0x4013C44: ipaddr_modify (in /nix/store/x1pwsbz5cm23hk58b7fcpn3hhg9j7gwh-iproute2-7.2.0/bin/ip)
+Error: Attribute failed policy validation.
+==4421== HEAP SUMMARY:
+==4421==     in use at exit: 67 bytes in 1 blocks
+==4421==   total heap usage: 3 allocs, 2 frees, 65,603 bytes allocated
+==4421== LEAK SUMMARY:
+==4421==    definitely lost: 0 bytes in 0 blocks
+==4421==    indirectly lost: 0 bytes in 0 blocks
+==4421==      possibly lost: 0 bytes in 0 blocks
+==4421==    still reachable: 67 bytes in 1 blocks
+==4421==         suppressed: 0 bytes in 0 blocks
+==4421== Rerun with --leak-check=full to see details of leaked memory
+==4421== For lists of detected and suppressed errors, rerun with: -s
+==4421== ERROR SUMMARY: 37 errors from 6 contexts (suppressed: 0 from 0)
+rc=99

@@ -387,6 +387,9 @@ Checked 2026-12-05 (27B, DOC040), read-only: iproute2 in the local clone with `g
 
 **Extended, not new:**
 
+- **B106, extended in W11:** `ip link set ... type macvlan macaddr set` ignores the same `addattr_l` bound;
+  100 MACs send a truncated list with rc 0, LW5 in
+  [iproute2-link-addr-write.md](iproute2-link-addr-write.md#lw5-macaddr-set-past-the-1024-byte-bound-sends-a-truncated-list-and-exits-0).
 - **B89** gains a fifth device text: S and G print `Cannot find network device "nosuch"` (ng-071, ng-096). They look
   the device up inline as the loop reads `dev`; A and D look it up after the loop (`Cannot find bridge device`,
   ng-031).

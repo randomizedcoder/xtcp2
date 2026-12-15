@@ -30,6 +30,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W8 | tunnel (82), tuntap (26) matrix rows | 108 / 0 / 0 live, gated | no new finding; the rows, the `tnllines` facet and the `tunhold` step are in [goip-tunnel-status.md](goip-tunnel-status.md) V008 |
 | W9 | regenerate the parity table (`nix run .#goip-coverage`) | | matrix rows with a ws capture 238 → 366 of 1495 (the 15 objects with none now have 3-17 each); ws rows 3919 → 4442; goip statement coverage 92.9 % → 93.2 % |
 | W10 | routegetx (19); 269 read matrix rows from 17 read families (`commands_reads_test.go`) | routegetx 8 / 11 / 0 (the 3 `connected` rows refused; the rest stderr) | [iproute2-route-get.md](upstream/iproute2-route-get.md): L1, L3, L5-L10 confirmed; L2, L11 leads; L4 dropped |
+| W11 | linkaddrx (46); the link and addr write matrix rows (in progress) | linkaddrx 42 / 4 / 0 (goip refuses `brd +` with no local, the two link-netns misses and the 100-MAC `macaddr set`) | [iproute2-link-addr-write.md](upstream/iproute2-link-addr-write.md): LW1-LW8, LW10, AW1-AW8 confirmed; LW9 lead (may be intentional). Kernel: [LW8](upstream/kernel-rtnl-linkprop-partial-apply.md), [LW10](upstream/kernel-vlan-changelink-ignores-id.md), [AW5](upstream/kernel-ipv4-newaddr-zero-local-success.md) (lead), [AW6](upstream/kernel-ipv4-addr-replace-ignores-scope-label.md), [AW7](upstream/kernel-ipv6-addr-drops-label-brd-anycast.md) |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 

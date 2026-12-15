@@ -183,6 +183,8 @@ text.
 - **Actual:** six of the eight messages print a second, empty line.
 - **Fix sketch:** drop the trailing `\n` from the six strings (the same fix as mptcp #6).
 - **goip:** prints the same bytes (route_get.go:208 keeps `"Invalid VRF\n"`).
+- **Extended in W11:** the same stray `\n` in `ip address` (`"metric" value is invalid\n`) and about twenty
+  `ip link` sites, AW8 in [iproute2-link-addr-write.md](iproute2-link-addr-write.md#aw8-invarg-messages-end-in-n-and-master-nosuch-says-device-does-not-exist).
 - **Status:** confirmed.
 
 ### L6: whichever of vrf, oif or dev comes last wins
