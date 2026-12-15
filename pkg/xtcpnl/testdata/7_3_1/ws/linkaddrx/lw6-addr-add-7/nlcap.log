@@ -1,0 +1,3 @@
+NLCAP_NS_OK ws0
+NLCAP_WRITE_OK linkaddrx/lw6-addr-add-7/ip datagrams=2 floor=0 rc=2
+NLCAP_CAP_OK linkaddrx/lw6-addr-add-7/netlink_route_dump datagrams=3 floor=0 stdout=linkaddrx/lw6-addr-add-7/dump.out bytes=1190

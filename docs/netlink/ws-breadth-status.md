@@ -30,8 +30,35 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W8 | tunnel (82), tuntap (26) matrix rows | 108 / 0 / 0 live, gated | no new finding; the rows, the `tnllines` facet and the `tunhold` step are in [goip-tunnel-status.md](goip-tunnel-status.md) V008 |
 | W9 | regenerate the parity table (`nix run .#goip-coverage`) | | matrix rows with a ws capture 238 → 366 of 1495 (the 15 objects with none now have 3-17 each); ws rows 3919 → 4442; goip statement coverage 92.9 % → 93.2 % |
 | W10 | routegetx (19); 269 read matrix rows from 17 read families (`commands_reads_test.go`) | routegetx 8 / 11 / 0 (the 3 `connected` rows refused; the rest stderr) | [iproute2-route-get.md](upstream/iproute2-route-get.md): L1, L3, L5-L10 confirmed; L2, L11 leads; L4 dropped |
+| W11 | linkaddrx (46); 457 link and addr write matrix rows from 8 write families (`commands_writes_test.go`), live, gated ([below](#w11-the-write-rows)) | linkaddrx 42 / 4 / 0 (goip refuses `brd +` with no local, the two link-netns misses and the 100-MAC `macaddr set`) | [iproute2-link-addr-write.md](upstream/iproute2-link-addr-write.md): LW1-LW8, LW10, AW1-AW8 confirmed; LW9 lead (may be intentional). Kernel: [LW8](upstream/kernel-rtnl-linkprop-partial-apply.md), [LW10](upstream/kernel-vlan-changelink-ignores-id.md), [AW5](upstream/kernel-ipv4-newaddr-zero-local-success.md) (lead), [AW6](upstream/kernel-ipv4-addr-replace-ignores-scope-label.md), [AW7](upstream/kernel-ipv6-addr-drops-label-brd-anycast.md) |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
+
+## W11: the write rows
+
+`TestWritesMatrixRows` picks one row per goipcov signature from the linkset, linkadd, linkattr, linkpd,
+linkprop, kwlink, addr4, addr6 and linkaddrx workbench captures. A row is kept when ip's rc is 0 or 2, the O5
+replay says goip sends ip's bytes, the command has no `$` and no `-batch`, the setup is plain `ip` steps, and its
+signature is not already a matrix row. The lowest id wins. That leaves addr4 97, addr6 90, linkadd 101,
+linkaddrx 24, linkattr 12, linkpd 11, linkprop 13 and linkset 109: 457 rows, each `Write: true` with Floor equal
+to ip's capture record count. Two clean `--section link,addr` runs passed all 1365 rows, the 457 included, with
+no missed floor, so the names are gated.
+
+The rows are slugged `wr_<family>_<id>`, not the plan's `gw_<family>_<id>`: `runGwMatrix` owns every `gw_`
+slug. A setup that brings a veth up gains `addrgenmode none` first (the DAD race, as in W8).
+
+Left out, with the reason:
+
+| rows | why |
+|---|---|
+| rows ip refuses before sending (rc 255, 1, 22) | goip exits non-zero there and `compareWriteNetlink` needs goip rc 0; the O5 replay covers them |
+| ack-then-fail rows (addr4 16, addr6 19) | rc 1 is not in `gwRcs`; admitting them needs a new comparator rule |
+| the 25 linkattr `netns $$` rows, 7.3.1 `linkns` | the shell builds the words; the hand `link_netns_*` rows cover netns |
+| `linkattr/xdp-not-last` | ip refuses it too (rc 255); goip's reason text stays in the O5 golden |
+| bond and macsec writes | their own families and docs |
+| route, rule, neigh, nexthop and xfrm writes | later waves (W12+) |
+| NX7f, reading the name-table files | a separate increment |
+| per-row kernel-state readback in the VM | equal request bytes leave equal kernel state, and the offline O9 readbacks are clean |
 
 ## How to rerun a wave
 

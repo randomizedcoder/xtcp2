@@ -318,6 +318,9 @@ func corpusWriteRow(t *testing.T, c Command) writeRowFiles {
 	if strings.HasPrefix(c.Slug, gwSlugPrefixCst) {
 		dir = gwCorpusDir(t, c.Slug)
 	}
+	if wrMine(c.Slug) {
+		dir = wrCorpusDir(t, c.Slug)
+	}
 	if row, ok := linkNetnsCorpus[c.Slug]; ok {
 		dir = filepath.Join(tdWs731, "linkns", row)
 	}

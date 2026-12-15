@@ -364,7 +364,7 @@ func TestParseAddrWriteArgs(t *testing.T) {
 		{description: "negative: proto over 255 (21)", verb: "add", args: p24 + " proto 300 dev d0",
 			expected: invalid(`"300" is wrong: "proto" value is invalid`)},
 		{description: "negative: a bad metric", verb: "add", args: p24 + " metric x dev d0",
-			expected: invalid(`"x" is wrong: "metric" value is invalid`)},
+			expected: invalid("\"x\" is wrong: \"metric\" value is invalid\n")},
 		{description: "negative: an over-long prefix (23)", verb: "add", args: "192.0.2.1/33 dev d0",
 			expected: invalid(`any valid prefix is expected rather than "192.0.2.1/33"`)},
 		{description: "negative: an IPv4 local under -6", verb: "add", family: unix.AF_INET6, args: p24 + " dev d0",
