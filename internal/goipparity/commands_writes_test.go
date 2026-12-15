@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
 )
 
 // The W11 rows (ws-breadth-status.md, W11, "link and addr writes"): one
@@ -54,6 +56,28 @@ func wrSlug(id string) string {
 // wrMine is whether a row is a W11 row.
 func wrMine(slug string) bool {
 	return strings.HasPrefix(slug, wrSlugPrefixCst)
+}
+
+// wrCorpusDir is the workbench row directory a W11 slug names.
+func wrCorpusDir(t *testing.T, slug string) string {
+	t.Helper()
+	for _, fam := range wrFamilies {
+		if !strings.HasPrefix(slug, wrSlug(fam)+"_") {
+			continue
+		}
+		dir := filepath.Join(rdRoot(t, fam), fam)
+		ents, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range ents {
+			if wrSlug(fam+"/"+e.Name()) == slug {
+				return filepath.Join(dir, e.Name())
+			}
+		}
+	}
+	t.Fatalf("%s: no workbench row", slug)
+	return ""
 }
 
 // wrName is a workbench cmd as a W11 row's Name: without its leading ip,
@@ -448,6 +472,154 @@ func TestWrLoad(t *testing.T) {
 		for _, fam := range wrFamilies {
 			if perFam[fam] == 0 {
 				t.Errorf("%s: no rows", fam)
+			}
+		}
+	})
+}
+
+// TestWritesMatrixRows pins the W11 rows (ws-breadth-status.md, W11) to
+// the corpus (U4): one row per wrSelect pick, on its corpus row's setup at
+// its ip.pcap's record count, gated, and none of the writes W11 leaves out.
+//
+// go test -tags goip_write ./internal/goipparity/ -run TestWritesMatrixRows
+func TestWritesMatrixRows(t *testing.T) {
+	// picks are the rows per family.
+	picks := map[string]int{
+		"addr4": 97, "addr6": 90, "linkadd": 101, "linkaddrx": 24, "linkattr": 12, "linkpd": 11, "linkprop": 13,
+		"linkset": 109,
+	}
+	const total = 457
+	all := Commands()
+	var mine []Command
+	index := map[string]int{}
+	for i := range all {
+		c := &all[i]
+		index[c.Slug] = i
+		if wrMine(c.Slug) {
+			mine = append(mine, *c)
+		}
+	}
+	rows := rdLoad(t, wrFamilies)
+	corpus := map[string]*rdRow{}
+	for i := range rows {
+		corpus[wrSlug(rows[i].ID)] = &rows[i]
+	}
+	pick := wrSelect(rows, rdNotSame(t), wrTaken())
+	t.Run("positive: the rows equal the pick", func(t *testing.T) {
+		if len(pick) != total || len(mine) != total {
+			t.Errorf("%d picks, %d rows; expected %d", len(pick), len(mine), total)
+		}
+		bySlug := map[string]Command{}
+		for i := range mine {
+			c := &mine[i]
+			bySlug[c.Slug] = *c
+		}
+		perFam := map[string]int{}
+		for name, id := range pick {
+			fam, _, _ := strings.Cut(id, "/")
+			perFam[fam]++
+			if c, ok := bySlug[wrSlug(id)]; !ok || c.Name != name {
+				t.Errorf("%s: row %q; expected %q", id, c.Name, name)
+			}
+		}
+		for fam, n := range picks {
+			if perFam[fam] != n {
+				t.Errorf("%s: %d picks; expected %d", fam, perFam[fam], n)
+			}
+		}
+		if len(perFam) != len(picks) {
+			t.Errorf("families %v; expected %v", perFam, picks)
+		}
+	})
+	t.Run("positive: each row's setup is its corpus row's, an implemented write", func(t *testing.T) {
+		for i := range mine {
+			c := &mine[i]
+			r, ok := corpus[c.Slug]
+			if !ok {
+				t.Errorf("%s: no corpus row", c.Slug)
+				continue
+			}
+			want, ok := wrSetup(r)
+			if !ok || !slices.Equal(c.Setup, want) {
+				t.Errorf("%s: Setup %q; expected %q", c.Slug, c.Setup, want)
+			}
+			if !c.Implemented || !c.Write || c.Proto != "" {
+				t.Errorf("%s: Implemented %v, Write %v, Proto %q; expected an rtnetlink write goip runs", c.Slug,
+					c.Implemented, c.Write, c.Proto)
+			}
+		}
+	})
+	t.Run("positive: every row gated", func(t *testing.T) {
+		al, err := nlparity.EmbeddedAllowlist()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range mine {
+			c := &mine[i]
+			if !al.IsGated(c.Name) {
+				t.Errorf("%s (%s): not in gated_commands", c.Slug, c.Name)
+			}
+		}
+	})
+	t.Run("negative: the writes W11 leaves out have no row", func(t *testing.T) {
+		for _, id := range []string{
+			"linkaddrx/lw2-group-2g",         // ip refuses before sending (rc 255)
+			"linkaddrx/lw6-addr-set-7",       // ack then fail (rc 1)
+			"linkaddrx/aw3-brd-plus-nolocal", // goip refuses: ip's bytes are not reproducible
+			"linkaddrx/lw5-macaddr-100",      // goip refuses: the truncated list
+			"linkattr/xdp-not-last",          // ip refuses it too (rc 255)
+		} {
+			if _, ok := index[wrSlug(id)]; ok {
+				t.Errorf("%s: a row", id)
+			}
+		}
+		for i := range mine {
+			c := &mine[i]
+			if slices.Contains(c.Args, "-batch") || strings.Contains(c.Name, "$") {
+				t.Errorf("%s: %q", c.Slug, c.Name)
+			}
+			if r := corpus[c.Slug]; r != nil && !slices.Contains(gwRcs[:], r.Result.RC) {
+				t.Errorf("%s: ip rc %d", c.Slug, r.Result.RC)
+			}
+		}
+	})
+	t.Run("boundary: each Floor is the corpus ip.pcap's records", func(t *testing.T) {
+		for i := range mine {
+			c := &mine[i]
+			if r := corpus[c.Slug]; r != nil && c.Floor != r.floor {
+				t.Errorf("%s: Floor %d; expected %d", c.Slug, c.Floor, r.floor)
+			}
+		}
+	})
+	t.Run("corner: disjoint from the GW link forms' rows", func(t *testing.T) {
+		gw := map[string]bool{}
+		for i := range all {
+			if strings.HasPrefix(all[i].Slug, gwSlugPrefixCst) {
+				gw[rdSignature(all[i].Argv("dev0"))] = true
+			}
+		}
+		for i := range mine {
+			c := &mine[i]
+			if gw[rdSignature(c.Argv("dev0"))] {
+				t.Errorf("%s: a GW row has its signature", c.Slug)
+			}
+		}
+	})
+	t.Run("corner: no Name another row has", func(t *testing.T) {
+		seen := map[string]string{}
+		for i := range all {
+			c := &all[i]
+			if prev, dup := seen[c.Name]; dup {
+				t.Errorf("%q: %s and %s", c.Name, prev, c.Slug)
+			}
+			seen[c.Name] = c.Slug
+		}
+	})
+	t.Run("corner: each row's section is link or addr", func(t *testing.T) {
+		for i := range mine {
+			c := &mine[i]
+			if s := c.Section(); s != "link" && s != "addr" {
+				t.Errorf("%s: section %q", c.Slug, s)
 			}
 		}
 	})
