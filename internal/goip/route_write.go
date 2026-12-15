@@ -320,7 +320,7 @@ func (st *routeParseState) value(kw *routeKeyword, v string) error {
 	case routeArmPriority:
 		m, ok := getU32(v, 0)
 		if !ok {
-			return invargErr(`"metric" value is invalid`, v)
+			return invargErr("\"metric\" value is invalid\n", v)
 		}
 		st.w.Attrs = append(st.w.Attrs, xtcpnl.RouteAttrU32(unix.RTA_PRIORITY, m))
 	case routeArmScope:

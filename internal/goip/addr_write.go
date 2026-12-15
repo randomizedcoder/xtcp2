@@ -306,7 +306,7 @@ func (st *addrParseState) value(kw *addrKeyword, v string) error {
 	case addrArmMetric:
 		m, ok := getU32(v, 0)
 		if !ok {
-			return invargErr(`"metric" value is invalid`, v)
+			return invargErr("\"metric\" value is invalid\n", v)
 		}
 		st.w.Attrs = append(st.w.Attrs, xtcpnl.AddrAttrU32(unix.IFA_RT_PRIORITY, m))
 	default: // addrArmProto
