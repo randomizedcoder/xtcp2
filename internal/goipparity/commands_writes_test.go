@@ -390,8 +390,8 @@ func TestWrSelect(t *testing.T) {
 	}{
 		{"positive: an rc 0, replayed-same row on an ip pre", []row{{"linkset/ec-010", "ip link set dev d0 mtu 1400", 0, 4, d0}},
 			map[string]string{"link set dev d0 mtu 1400": "linkset/ec-010"}},
-		{"positive: a kernel refusal (rc 2)", []row{{"linkattr/ng-004", "ip link set dev d0 addrgenmode stable_secret", 2, 4, d0}},
-			map[string]string{"link set dev d0 addrgenmode stable_secret": "linkattr/ng-004"}},
+		{"positive: a kernel refusal (rc 2)", []row{{"linkattr/ng-004", "ip link set dev d0 mtu 70000", 2, 4, d0}},
+			map[string]string{"link set dev d0 mtu 70000": "linkattr/ng-004"}},
 		{"negative: ip refused before sending (rc 255)", []row{{"linkadd/ng-001", "ip link add d1 numtxqueues 0 type dummy", 255, 0, d0}},
 			map[string]string{}},
 		{"negative: ack then fail (rc 1)", []row{{"addr4/ng-002", "ip -4 addr add 192.0.2.1/24 dev d0 nosuch", 1, 2, d0}},
