@@ -38,7 +38,8 @@ only the unknown-`Fixes:`-id message, where the patch has a `Fixes:` tag.
 ## Sibling check (2026-11-28, origin/main 35033e47)
 
 Pattern: a resource is released inline and again at a shared error label (`fclose()` then `goto out` where `out:` also closes).
-Search: a script over every function on `origin/main` (scratchpad `num-t/dblclose.py`): a `fclose|close|free|closedir|pclose(x)` followed,
+Search: a script over every function on `origin/main` (now tracked as
+[`sibling-tools/dblclose.py`](../sibling-tools/dblclose.py), then the `num-t` scratchpad): a `fclose|close|free|closedir|pclose(x)` followed,
 with no reassignment of `x`, by a `goto L` whose label block releases `x` again. 4 hits, all read.
 
 | Site | Verdict | How checked |
