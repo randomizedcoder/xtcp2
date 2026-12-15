@@ -65,3 +65,14 @@ Stock fails: the two `address` with no port rows, and windows 2147483648, 429496
 
 - MS1 (big-endian only, lead), MS5 (trailing words ignored), MS6 (column spacing).
 - `ip macsec add` (the genetlink side) is not touched.
+
+## Send-ready check (2026-12-13). Not sent
+
+| Check | Result |
+|---|---|
+| `git am` on iproute2-next `69369c5c` | clean |
+| Build | no new warnings (35, as stock) |
+| `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
+| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 5 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org |
+
+To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.

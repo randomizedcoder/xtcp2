@@ -1,5 +1,7 @@
 # FL2: the 64-bit pfcp seid is cut to 32 bits in JSON
 
+**Superseded 2026-12-11:** rebased onto iproute2-next `4ee530ba` with a short message and a test in [series 16](../../series-16-tc-filter-block-get-pfcp/). The patch file here is the old one.
+
 Write-up: [iproute2-tc-flower.md](../../../iproute2-tc-flower.md), FL2.
 
 ## The bug

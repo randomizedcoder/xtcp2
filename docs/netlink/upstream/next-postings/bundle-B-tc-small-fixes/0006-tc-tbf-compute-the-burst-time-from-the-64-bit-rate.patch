@@ -1,7 +1,7 @@
 From a87fb5194e46d94b25fa2b3ae3289295528e6018 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 20:01:29 -0800
-Subject: [PATCH iproute2-next 6/9] tc: tbf: compute the burst time from the
+Subject: [PATCH iproute2 6/9] tc: tbf: compute the burst time from the
  64-bit rate
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
@@ -32,10 +32,10 @@ as before.
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/tc/q_tbf.c b/tc/q_tbf.c
-index 60c0b6d5..a6bcf232 100644
+index cbe11025..728e6189 100644
 --- a/tc/q_tbf.c
 +++ b/tc/q_tbf.c
-@@ -222,7 +222,7 @@ static int tbf_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
+@@ -217,7 +217,7 @@ static int tbf_parse_opt(const struct qdisc_util *qu, int argc, char **argv,
  		fprintf(stderr, "tbf: failed to calculate rate table.\n");
  		return -1;
  	}

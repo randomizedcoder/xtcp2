@@ -1,14 +1,15 @@
-# .t files run directly with dash under unshare -rn, 2026-12-13. Stock = iproute2-next 69369c5c; patched = this bundle. rc 127 = skipped.
-B-stock tests/tc/action_errors.t rc=0 rows=19 fails=11
-B-stock tests/tc/filter_get_block.t rc=0 rows=18 fails=8
-B-stock tests/tc/filter_handle.t rc=0 rows=0 fails=21
-B-stock tests/tc/filter_show_pref.t rc=0 rows=16 fails=5
-B-stock tests/tc/flower_pfcp.t rc=0 rows=11 fails=8
-B-patched tests/tc/action_errors.t rc=0 rows=19 fails=0
-B-patched tests/tc/filter_get_block.t rc=0 rows=18 fails=0
-B-patched tests/tc/filter_handle.t rc=0 rows=0 fails=0
-B-patched tests/tc/filter_show_pref.t rc=0 rows=16 fails=0
-B-patched tests/tc/flower_pfcp.t rc=0 rows=11 fails=0
+# .t files run directly with dash under unshare -rn, 2026-12-15, on iproute2 main ee771593. rc 127 = skipped (needs root/QEMU).
+# B-stock = main; B-patched = main + bundle B
+B-stock tests_tc_action_errors.t fails=11
+B-stock tests_tc_filter_get_block.t fails=8
+B-stock tests_tc_filter_handle.t fails=21
+B-stock tests_tc_filter_show_pref.t fails=5
+B-stock tests_tc_flower_pfcp.t fails=8
+B-patched tests_tc_action_errors.t fails=0
+B-patched tests_tc_filter_get_block.t fails=0
+B-patched tests_tc_filter_handle.t fails=0
+B-patched tests_tc_filter_show_pref.t fails=0
+B-patched tests_tc_flower_pfcp.t fails=0
 --- B-stock tests_tc_action_errors.t
 tests/tc/action_errors.t: negative: get an action that is not there: expected [rc 255: kernel] got [rc 255: kernel+unknown]
 tests/tc/action_errors.t: negative: get an action that is not there, JSON: expected [rc 255: kernel] got [rc 255: kernel+unknown]

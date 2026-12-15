@@ -1,7 +1,7 @@
 From 6d1c7f5deef4caf5c3ec2e4c603eb52909c59d87 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:26:41 -0800
-Subject: [PATCH iproute2-next 2/3] testsuite: add a test for tc action error
+Subject: [PATCH iproute2 2/3] testsuite: add a test for tc action error
  messages
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

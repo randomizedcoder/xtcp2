@@ -80,3 +80,16 @@ string: the exit status of every add/del step, then the sessions and devices lef
 The "stock" kernel here is the patched tree with patch 1 reverse-applied, so its `uname` ends in `-dirty`.
 New tools: `tools/kbuild-veth-esp.sh` (rebuild with veth and ESP) and `tools/ktest-tests.sh` (guest script that runs
 the three new tests and `l2tp.sh`).
+
+## Send-ready check (2026-12-13). Not sent
+
+| Check | Result |
+|---|---|
+| `git am` on net `d18d88d15a68` | clean |
+| Build | not rebuilt (no change to net/l2tp since the tested base other than `83adde8bf05c`, `3bf0ed569563`) |
+| `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
+| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 3 mails: cover and selftest to netdev@vger.kernel.org davem@davemloft.net edumazet@kernel.org kuba@kernel.org pabeni@redhat.com horms@kernel.org jchapman@katalix.com gnault@redhat.com shuah@kernel.org linux-kselftest@vger.kernel.org; the fix to the same without Shuah and linux-kselftest |
+
+To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.
+
+`get_maintainer.pl` on net `d18d88d15a68` also names Tom Parkin (katalix), Willem de Bruijn, Kuniyuki Iwashima, Alice Mikityanska and Hengyu Liang from git history; not added. Kernel 2 goes to the net maintainers, not Stephen or David, so it is outside the two-at-a-time count.

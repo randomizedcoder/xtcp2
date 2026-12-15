@@ -1,7 +1,7 @@
 From c7d30e876324a57e337f4d9db2fd8405678db6ee Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:27:05 -0800
-Subject: [PATCH iproute2-next 3/9] tc: flower: print the whole pfcp seid in
+Subject: [PATCH iproute2 3/9] tc: flower: print the whole pfcp seid in
  JSON
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

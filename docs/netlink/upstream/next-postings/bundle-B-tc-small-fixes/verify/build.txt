@@ -1,0 +1,2 @@
+stock: rc=0 warnings=35 ip=y
+B-tc-small-fixes: rc=0 warnings=32 ip=y

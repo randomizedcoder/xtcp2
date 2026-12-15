@@ -1,0 +1,136 @@
+From 6d1c7f5deef4caf5c3ec2e4c603eb52909c59d87 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:26:41 -0800
+Subject: [PATCH iproute2-next 2/3] testsuite: add a test for tc action error
+ messages
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+Check what tc says and its exit status for a failed get or delete of an
+action, alone and in a batch, and for a police action with both rate
+and avrate. Rows are marked positive, negative, boundary or corner.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ testsuite/tests/tc/action_errors.t | 107 +++++++++++++++++++++++++++++
+ 1 file changed, 107 insertions(+)
+ create mode 100755 testsuite/tests/tc/action_errors.t
+
+diff --git a/testsuite/tests/tc/action_errors.t b/testsuite/tests/tc/action_errors.t
+new file mode 100755
+index 00000000..88605040
+--- /dev/null
++++ b/testsuite/tests/tc/action_errors.t
+@@ -0,0 +1,107 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++
++. lib/generic.sh
++
++ts_log "[Testing the errors of tc actions get, delete and police]"
++
++$IP link add dummy0 type dummy > /dev/null 2>&1 || ts_skip
++$TC qdisc add dev dummy0 clsact > /dev/null 2>&1 || ts_skip
++# gact index 1 is bound to a filter, so it can be read but not deleted
++$TC filter add dev dummy0 ingress pref 1 matchall \
++	action gact drop index 1 > /dev/null 2>&1 || ts_skip
++
++BATCH=$(mktemp)
++printf 'actions get action gact index 99\nactions get action gact index 1\n' \
++	> "$BATCH"
++
++# What tc wrote to stderr, as words joined by "+":
++#   kernel   the request was sent and the kernel refused it
++#   unknown  a word was read as an unknown command
++#   parse    the action could not be parsed
++#   reason   the message for rate with avrate
++#   other    something else; none: nothing
++said()
++{
++	s=
++	grep -q "error talking to the kernel" "$1" && s="$s+kernel"
++	grep -q "is unknown" "$1" && s="$s+unknown"
++	grep -q "bad action parsing" "$1" && s="$s+parse"
++	grep -q "'rate' and 'avrate' are not allowed" "$1" && s="$s+reason"
++	if [ -z "$s" ]; then
++		[ -s "$1" ] && s="+other" || s="+none"
++	fi
++	echo "${s#+}"
++}
++
++# Each row runs "tc" with ARGUMENTS. EXPECTED is the exit status, then
++# what was said on stderr.
++row()
++{
++	desc=$1
++	expected=$2
++	shift 2
++
++	$TC "$@" > /dev/null 2> "$STD_ERR"
++	got="rc $?: $(said "$STD_ERR")"
++
++	if [ "$got" = "$expected" ]; then
++		ts_log "$desc: $got"
++	else
++		ts_err "$0: $desc: expected [$expected] got [$got]"
++	fi
++}
++
++#   DESCRIPTION
++#       EXPECTED                 ARGUMENTS
++row "positive: get an action that is there" \
++	"rc 0: none"             actions get action gact index 1
++row "positive: get an action that is there, JSON" \
++	"rc 0: none"             -j actions get action gact index 1
++row "negative: get an action that is not there" \
++	"rc 255: kernel"         actions get action gact index 99
++row "negative: get an action that is not there, JSON" \
++	"rc 255: kernel"         -j actions get action gact index 99
++row "negative: delete an action that is not there" \
++	"rc 255: kernel"         actions delete action gact index 99
++row "negative: delete an action bound to a filter" \
++	"rc 255: kernel"         actions delete action gact index 1
++row "negative: get an action of an unknown kind" \
++	"rc 255: other"          actions get action nosuch index 1
++row "boundary: get index 0" \
++	"rc 255: kernel"         actions get action gact index 0
++row "boundary: get index 4294967295" \
++	"rc 255: kernel"         actions get action gact index 4294967295
++row "corner: get with no index" \
++	"rc 255: other"          actions get action gact
++row "corner: batch, a failed get and then a good one" \
++	"rc 1: kernel"           -force -batch "$BATCH"
++
++row "positive: police with rate and burst" \
++	"rc 0: none" \
++	filter add dev dummy0 ingress pref 2 matchall \
++	action police rate 1mbit burst 10k
++row "positive: police with pkts_rate and pkts_burst" \
++	"rc 0: none" \
++	filter add dev dummy0 ingress pref 3 matchall \
++	action police pkts_rate 10 pkts_burst 10
++row "negative: police with rate and avrate" \
++	"rc 255: parse+reason" \
++	actions add action police rate 1mbit burst 10k avrate 1mbit
++row "negative: police with avrate and then rate" \
++	"rc 255: parse+reason" \
++	actions add action police avrate 1mbit rate 1mbit burst 10k
++row "negative: police with rate and avrate, in a filter" \
++	"rc 1: parse+reason" \
++	filter add dev dummy0 ingress pref 4 matchall \
++	action police rate 1mbit burst 10k avrate 1mbit
++row "negative: police with rate and no burst" \
++	"rc 255: parse"          actions add action police rate 1mbit
++row "boundary: police with rate 8bit and avrate 8bit, the lowest" \
++	"rc 255: parse+reason" \
++	actions add action police rate 8bit burst 1 avrate 8bit
++row "corner: police with nothing" \
++	"rc 255: other"          actions add action police
++
++rm -f "$BATCH"
++$IP link del dummy0
+-- 
+2.56.0
+

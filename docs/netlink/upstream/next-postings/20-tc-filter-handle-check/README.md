@@ -1,5 +1,7 @@
 # Posting 20: basic, cgroup and matchall accept a non-numeric handle
 
+**Superseded 2026-12-11 by [series 14](../series-14-tc-filter-pref-handle/) (rebased onto iproute2-next `4ee530ba`, new messages, tests). The text below is history.**
+
 Tier 2 row 48 in [summary.md](../../summary.md) (the F5 half). Write-up:
 [iproute2-tc-filter.md](../../iproute2-tc-filter.md), F5.
 

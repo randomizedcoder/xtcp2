@@ -1,0 +1,59 @@
+From 95290cffd3309d780ddabed30d94d705a23e849b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:24:07 -0800
+Subject: [PATCH iproute2-next 4/9] tc: actions: stop after a failed get or
+ delete
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Jamal Hadi Salim <jhs@mojatatu.com>
+
+A get or delete of an action that fails prints a second, wrong error:
+
+  # tc actions get action gact index 99
+  Error: TC action with specified index not found.
+  We have an error talking to the kernel
+  Command "action" is unknown, try "tc actions help".
+
+tc_action_gd() returns 1 when the request fails, and do_action() only
+stops on a negative value, so it goes round again and reads "action" as
+a command. Return -1, as tc_action_modify() does. The "Dump terminated"
+path in the same function returns 1 too; change it the same way.
+
+The exit status is 255 before and after.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+With action_errors.t, to follow in a testsuite series, the 7 rows for
+this fail before and pass after. A get that succeeds prints the same
+as before. In a batch the extra line is gone too, and the lines after
+it run as before with -force.
+
+ tc/m_action.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/m_action.c b/tc/m_action.c
+index ee6d2aac..0372b4e0 100644
+--- a/tc/m_action.c
++++ b/tc/m_action.c
+@@ -696,7 +696,7 @@ static int tc_action_gd(int cmd, unsigned int flags,
+ 
+ 	if (ret < 0) {
+ 		fprintf(stderr, "We have an error talking to the kernel\n");
+-		return 1;
++		return -1;
+ 	}
+ 
+ 	if (cmd == RTM_GETACTION) {
+@@ -706,7 +706,7 @@ static int tc_action_gd(int cmd, unsigned int flags,
+ 			fprintf(stderr, "Dump terminated\n");
+ 			free(ans);
+ 			delete_json_obj();
+-			return 1;
++			return -1;
+ 		}
+ 		delete_json_obj();
+ 	}
+-- 
+2.56.0
+

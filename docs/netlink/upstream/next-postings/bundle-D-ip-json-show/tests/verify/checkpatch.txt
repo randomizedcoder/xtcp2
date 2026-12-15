@@ -1,0 +1,5 @@
+0001-testsuite-add-j-show-tests-for-vrf-netconf-and-tcp_m.patch:29: ERROR: do not set execute permissions for source files
+0001-testsuite-add-j-show-tests-for-vrf-netconf-and-tcp_m.patch:29: WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+0001-testsuite-add-j-show-tests-for-vrf-netconf-and-tcp_m.patch:106: ERROR: do not set execute permissions for source files
+0001-testsuite-add-j-show-tests-for-vrf-netconf-and-tcp_m.patch:205: ERROR: do not set execute permissions for source files
+total: 3 errors, 1 warnings, 0 checks, 237 lines checked

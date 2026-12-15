@@ -1,7 +1,7 @@
 From 07559c1cfc18dc8df3e2a590403ae21817ba57c8 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 19:52:27 -0800
-Subject: [PATCH iproute2-next 1/7] testsuite: add an ip link change type vti
+Subject: [PATCH iproute2 1/7] testsuite: add an ip link change type vti
  test
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

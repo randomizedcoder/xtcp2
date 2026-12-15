@@ -1,0 +1,66 @@
+From 23fe0a7a36bea678373c007ac1f397372ca45ed7 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:24:27 -0800
+Subject: [PATCH iproute2-next 2/3] bridge: vlan: show the tunnels for
+ tunnelshow with -s
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux.dev
+
+With -s, "bridge vlan tunnelshow" prints the per-VLAN statistics, the
+same as "bridge -s vlan show", and no tunnel:
+
+  # ip link add br0 type bridge vlan_filtering 1
+  # ip link add vx0 type vxlan dstport 4789 external
+  # ip link set vx0 master br0
+  # bridge link set dev vx0 vlan_tunnel on
+  # bridge vlan add dev vx0 vid 10
+  # bridge vlan add dev vx0 vid 10 tunnel_info id 100
+  # bridge -s vlan tunnelshow dev vx0
+  port              vlan-id
+  vx0               1 PVID Egress Untagged
+                      RX: 0 bytes 0 packets
+                      TX: 0 bytes 0 packets
+                    10
+                      RX: 0 bytes 0 packets
+                      TX: 0 bytes 0 packets
+
+vlan_show() chooses the statistics dump whenever -s is given and does
+not look at which command it was called for.
+
+There are no statistics per tunnel, so take the tunnel path for
+tunnelshow with or without -s:
+
+  # bridge -s vlan tunnelshow dev vx0
+  port              vlan-id    tunnel-id
+  vx0               10         100
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Tested with tunnelshow_stats.t, to follow in a testsuite series,
+13 rows: 9 fail before this patch, none after.
+
+"bridge -s vlan show" is not changed.
+
+ bridge/vlan.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/bridge/vlan.c b/bridge/vlan.c
+index ff03ac86..6dfd8d50 100644
+--- a/bridge/vlan.c
++++ b/bridge/vlan.c
+@@ -1164,7 +1164,7 @@ static int vlan_show(int argc, char **argv, int subject)
+ 		goto out;
+ 	}
+ 
+-	if (!show_stats) {
++	if (!show_stats || subject == VLAN_SHOW_TUNNELINFO) {
+ 		if (rtnl_linkdump_req_filter(&rth, PF_BRIDGE,
+ 					     (compress_vlans ?
+ 					      RTEXT_FILTER_BRVLAN_COMPRESSED :
+-- 
+2.56.0
+

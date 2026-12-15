@@ -1,7 +1,7 @@
 From c4340f013d4d228fa5932d548986e72417d41ccb Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Sun, 13 Dec 2026 12:30:00 -0800
-Subject: [PATCH iproute2-next 0/1] testsuite: tests for ip -j show of one entry
+Subject: [PATCH iproute2 0/1] testsuite: tests for ip -j show of one entry
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
     Stephen Hemminger <stephen@networkplumber.org>
