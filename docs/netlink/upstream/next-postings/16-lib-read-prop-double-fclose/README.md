@@ -38,7 +38,8 @@ only the unknown-`Fixes:`-id message, where the patch has a `Fixes:` tag.
 ## Sibling check (2026-11-28, origin/main 35033e47)
 
 Pattern: a resource is released inline and again at a shared error label (`fclose()` then `goto out` where `out:` also closes).
-Search: a script over every function on `origin/main` (scratchpad `num-t/dblclose.py`): a `fclose|close|free|closedir|pclose(x)` followed,
+Search: a script over every function on `origin/main` (now tracked as
+[`sibling-tools/dblclose.py`](../sibling-tools/dblclose.py), then the `num-t` scratchpad): a `fclose|close|free|closedir|pclose(x)` followed,
 with no reassignment of `x`, by a `goto L` whose label block releases `x` again. 4 hits, all read.
 
 | Site | Verdict | How checked |
@@ -48,3 +49,12 @@ with no reassignment of `x`, by a `goto L` whose label block releases `x` again.
 | lib/libnetlink.c:959, 970 | false hit: `free(buf)` is followed by `return` | by reading |
 
 Result: none. The script does not see a release hidden in a helper function.
+
+## Superseded (2026-12-14)
+
+This draft is the same T23 fix as [posting 29](../29-read-prop-double-fclose/), which the
+borrIR scan's triage re-drafted on iproute2 main `a6af1156` with the full verify pass: the
+ASan stock/patched/valid-rate repro, `checkpatch` 0 errors, a lore duplicate search, a
+`send.sh` dry run, and the fuller commit message (it explains the `fgets`-failed path too).
+**Do not send this draft** — send 29. The sibling check above stands (it is the T23 evidence,
+not the posting's); 29's README points back here.

@@ -41,3 +41,30 @@ The reproduction commands, including the two ASan builds (a `CC`
 wrapper carries the sanitizer through iproute2's recursive make), are
 [`verify/repro.sh`](verify/repro.sh); the send-email dry run is
 [`verify/dry-run.txt`](verify/dry-run.txt) and [`send.sh`](send.sh).
+
+## Sibling check (re-run 2026-12-15, `origin/main` `a6af1156` — the patch base)
+
+Pattern: a resource is released inline and again at a shared error
+label (`fclose()` then `goto out` where `out:` also closes). Search:
+[`sibling-tools/dblclose.py`](../sibling-tools/dblclose.py) over every
+function on `origin/main`. First run 2026-11-28 on `35033e47`
+([posting 16](../16-lib-read-prop-double-fclose/), the older draft of
+this same fix); re-run on this patch's own base — the same four hits.
+
+| Site | Verdict | How checked |
+|---|---|---|
+| lib/utils.c:83 `read_prop()` | SAME BUG, fixed by this posting | ran |
+| devlink/devlink.c:4846 | false hit: `close(pipe_r)` is in the forked child, which exits | by reading |
+| lib/libnetlink.c:959, 970 | false hit: `free(buf)` is followed by `return` | by reading |
+
+Result: none. The script does not see a release hidden in a helper
+function.
+
+## Follow-up it leaves
+
+T24 ([iproute2-tunnel-tuntap.md](../../iproute2-tunnel-tuntap.md)):
+the out-of-range message has no `\n`, so it and `Failed to parse` share
+one line; and `errno` is never set to 0 before `strtol()`, so a stale
+`ERANGE` from an earlier call, together with a file that legitimately
+holds `LONG_MAX`, would be reported as out of range. (Carried from the
+posting-16 record; deliberate non-goal of this patch.)
