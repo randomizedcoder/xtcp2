@@ -1,7 +1,7 @@
 From 76918bc37afed185f645c3effcf03cd209c0323a Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Sun, 13 Dec 2026 12:30:00 -0800
-Subject: [PATCH iproute2-next 0/3] ip: print JSON for show of one vrf, tcp_metrics or netconf entry
+Subject: [PATCH iproute2 0/3] ip: print JSON for show of one vrf, tcp_metrics or netconf entry
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
     Stephen Hemminger <stephen@networkplumber.org>

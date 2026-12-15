@@ -61,3 +61,14 @@ policies the user did not name.** That makes patch 1 the stronger of the two.
 
 - X23 `seq` sent in network order, X25 (encap pad bytes, lead), X26 (`count` ignores extra words).
 - `ip xfrm state` has no GRE key filter; nothing to change there.
+
+## Send-ready check (2026-12-13). Not sent
+
+| Check | Result |
+|---|---|
+| `git am` on iproute2-next `69369c5c` | clean |
+| Build | no new warnings (35, as stock) |
+| `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
+| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 4 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org |
+
+To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.

@@ -1,7 +1,7 @@
 From d6f2075ca1ddd9a1ac30c100c6714d1c65f461be Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Tue, 24 Nov 2026 17:45:37 -0800
-Subject: [PATCH iproute2-next 1/9] tc: ematch: accept a match that ends the
+Subject: [PATCH iproute2 1/9] tc: ematch: accept a match that ends the
  command line
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

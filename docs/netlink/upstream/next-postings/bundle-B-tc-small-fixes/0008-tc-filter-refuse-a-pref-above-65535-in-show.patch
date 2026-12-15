@@ -1,7 +1,7 @@
 From 571ee1802b647aea69bb1a1b44a0fe5ad458330a Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:24:04 -0800
-Subject: [PATCH iproute2-next 8/9] tc: filter: refuse a pref above 65535 in
+Subject: [PATCH iproute2 8/9] tc: filter: refuse a pref above 65535 in
  show
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

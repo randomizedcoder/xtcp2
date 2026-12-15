@@ -46,6 +46,23 @@ Everything unsent stays unsent until the user says so.
 | 2026-12-06 | net-next `714c569c7d23` | selftests: tc-testing: check the echoed matchall and cgroup add (kernel 1 3/3) | same |
 | 2026-12-08 | `7a8b6504` | tc: fix use-after-free in class show -g ([series 5](next-postings/series-5-tc-class-graph/README.md) 1/2) | [tc qdisc/class](iproute2-tc-qdisc-class.md) Q36 |
 | 2026-12-08 | `a6af1156` | tc: fix double free in class show -g in batch mode (series 5 2/2) | same, Q34 |
+| 2026-12-12 | next `b9a0b9ad` | ll_map: parse "ifN" interface indices strictly ([22](next-postings/22-bridge-fdb-flush-ifindex/) v3 1/2) | bridge B115 |
+| 2026-12-12 | next `db816e06` | bridge: fdb: do not truncate the brport ifindex on flush (22 v3 2/2) | same |
+| 2026-12-13 | main `13e5c15b` | ip: seg6: reject an invalid hmac key id (A 1, draft 5); Reviewed-by Hangbin | [bundle A](next-postings/bundle-A-ip-small-fixes/) |
+| 2026-12-13 | main `50915d9e` | ip: vti: keep the tunnel's device on change (A 2, draft 25); Reviewed-by Hangbin | same |
+| 2026-12-13 | main `7032bea7` | ip: link: return the afstats error (A 3, draft 27) | same |
+| 2026-12-13 | main `b3656701` | ip: sr: refuse an hmac secret longer than 64 bytes (A 4, series 7 1/2) | same |
+| 2026-12-13 | main `642bf31b` | ip: sr: show all of a 64 byte hmac secret (A 5, series 7 2/2) | same |
+| 2026-12-13 | main `282a6080` | ip: ila: do not send the request after a parse error (A 6, series 8 1/2) | same |
+| 2026-12-13 | main `d5ca8968` | ip: fou: do not send the request after a parse error (A 7, series 8 2/2) | same |
+| 2026-12-13 | main `da20f2ae` | ip: xfrm: match the whole GRE key in policy list and deleteall (A 8, series 10 1/2) | same |
+| 2026-12-13 | main `d17ffb37` | ip: xfrm: send an output-mark of 0 when it has a mask (A 9, series 10 2/2) | same |
+| 2026-12-13 | main `616d151f` | ip: l2tp: do not show the previous session's cookie (A 10, series 9 1/3) | same |
+| 2026-12-13 | main `105da51f` | ip: l2tp: stop when the tunnel cannot be added (A 11, series 9 2/3) | same |
+| 2026-12-13 | main `ba90f53a` | ip: macsec: show the replay window as unsigned (A 12, series 11 2/3) | same |
+| 2026-12-13 | main `6a024867` | ip: macsec: accept a replay window of 4294967295 (A 13, series 11 3/3) | same |
+| 2026-12-13 | main `f88fec52` | ip: l2tp: refuse a session_id with del tunnel (A 14, series 9 3/3) | same |
+| 2026-12-13 | main `d62a4da4` | ip: macsec: refuse an address with no port (A 15, series 11 1/3) | same |
 
 ## Fixed by someone else
 
@@ -57,14 +74,23 @@ Everything unsent stays unsent until the user says so.
 
 ## In review
 
-Mailbox last checked 2026-12-11 (evening). Open on netdev: posting 22 v3 only. Series 6 is applied. Series 2 needs
-a reply to David (see below), not a rebase. Ethtool v2: no new mail.
+Mailbox last checked 2026-12-15. **Bundle A (`ip: small fixes`, 15 patches) was applied by Stephen to the iproute2
+main tree, not iproute2-next** (all 15 on 2026-12-13, code identical to what was sent, checked by patch-id; Hangbin's
+Reviewed-by kept on patches 1 and 2). Stephen 2026-12-15 on the cover: "I tend to pull bug fixes through iproute2 tree
+and leave iproute2-next for new stuff." On Hangbin's suggested `Fixes:` tags (patches 1, 2, 3): "since iproute2 does
+not do maintenance releases for older versions, I have not bothered with Fixes: tags. If present I do keep them as
+useful additions." So: **bug-fix bundles go to `[PATCH iproute2]` on main**; `Fixes:` tags optional. Stephen did not
+object to the 15-patch batch size. David has not replied on batching.
+Posting 22 v3 was applied to iproute2-next by David Ahern 2026-12-12. Series 2 closed. Series 6 applied. Ethtool v2:
+no new mail. The kernel patch `tcp_diag: reuse scratch arrays across hash buckets` (sent 2026-12-13): no reply yet.
 
 | Posting | State | Next step |
 |---|---|---|
-| iproute2 `[PATCH iproute2 0/5]` reject rates, sizes and times that overflow or are NaN (2026-12-02 22:40 PST, [series 2](next-postings/series-2-lib-overflow/)) | Sent to netdev, Cc Stephen, David, Jamal, Eric Dumazet, Odin Ugedal, Jay Vosburgh. Cover Message-ID `20261203064014.2272012-1-…`. | Stephen 2026-12-08: belongs in **iproute2-next** ("real users won't care"); `Fixes:` "not warranted" on 2/5 and "a stretch" on 3/5. Not on `main` or `iproute2-next` (checked 2026-12-08); all five apply to next `06b62d17`. **v2 SENT 2026-12-08 17:00 PST** as `[PATCH iproute2-next v2 0/5]`, Cc Stephen, David, Jamal; cover Message-ID `20261209010009.629310-1-…`. Series 3, series 4 and posting 21 need the same triage first. |
-| iproute2-next `[PATCH iproute2-next v3 0/2]` bridge: fdb: do not truncate the brport ifindex on flush (v1 2026-12-08 17:00 PST, v2 2026-12-09 10:29 PST, v3 2026-12-09 16:42 PST, [22](next-postings/22-bridge-fdb-flush-ifindex/), B115) | Sent to netdev, Cc David, Stephen, Ido Schimmel, Nikolay Aleksandrov, `bridge@lists.linux.dev`. Message-ID `20261209010023.629652-1-…`. Sent to next with no `Fixes:` tag by Dave's choice (conservative after Stephen's reply). | Nikolay 2026-12-09: keep reverse xmas tree order. **v2 SENT 2026-12-09 10:29 PST** (declarations moved, thanks to Nikolay in the changelog; Message-ID `20261209182919.3045778-1-…`). Stephen 2026-12-09 12:04 PST, on the INT_MAX check: "Maybe better to fix ll_idx_n2a to validate the result" (the `ifN` parser is `ll_idx_a2n()` in `lib/ll_map.c`). **v3 SENT 2026-12-09 16:42 PST** (cover Message-ID `20261210004230.600248-1-…`, no `Suggested-by`), wait for review: 0/2 with a new patch 1 that parses `ifN` strictly in `ll_idx_a2n()` (also stops `if5x` meaning index 5), patch 2 is v2 without the INT_MAX test; review copies mailed to Dave. If asked for a tag: `bb9e453c1406`. |
+| iproute2 `[PATCH iproute2 0/5]` reject rates, sizes and times that overflow or are NaN (2026-12-02 22:40 PST, [series 2](next-postings/series-2-lib-overflow/)) | Sent to netdev, Cc Stephen, David, Jamal, Eric Dumazet, Odin Ugedal, Jay Vosburgh. Cover Message-ID `20261203064014.2272012-1-…`. | Stephen 2026-12-08: belongs in **iproute2-next** ("real users won't care"); `Fixes:` "not warranted" on 2/5 and "a stretch" on 3/5. Not on `main` or `iproute2-next` (checked 2026-12-08); all five apply to next `06b62d17`. **v2 SENT 2026-12-08 17:00 PST** as `[PATCH iproute2-next v2 0/5]`, Cc Stephen, David, Jamal; cover Message-ID `20261209010009.629310-1-…`. Series 3, series 4 and posting 21 need the same triage first. **Closed 2026-12-12**: superseded by Andrii Tereshchenko's merged series; David acknowledged the drop. |
+| iproute2-next `[PATCH iproute2-next v3 0/2]` bridge: fdb: do not truncate the brport ifindex on flush (v1 2026-12-08 17:00 PST, v2 2026-12-09 10:29 PST, v3 2026-12-09 16:42 PST, [22](next-postings/22-bridge-fdb-flush-ifindex/), B115) | Sent to netdev, Cc David, Stephen, Ido Schimmel, Nikolay Aleksandrov, `bridge@lists.linux.dev`. Message-ID `20261209010023.629652-1-…`. Sent to next with no `Fixes:` tag by Dave's choice (conservative after Stephen's reply). | Nikolay 2026-12-09: keep reverse xmas tree order. **v2 SENT 2026-12-09 10:29 PST** (declarations moved, thanks to Nikolay in the changelog; Message-ID `20261209182919.3045778-1-…`). Stephen 2026-12-09 12:04 PST, on the INT_MAX check: "Maybe better to fix ll_idx_n2a to validate the result" (the `ifN` parser is `ll_idx_a2n()` in `lib/ll_map.c`). **v3 SENT 2026-12-09 16:42 PST** (cover Message-ID `20261210004230.600248-1-…`, no `Suggested-by`), wait for review: 0/2 with a new patch 1 that parses `ifN` strictly in `ll_idx_a2n()` (also stops `if5x` meaning index 5), patch 2 is v2 without the INT_MAX test; review copies mailed to Dave. If asked for a tag: `bb9e453c1406`. **Applied to iproute2-next 2026-12-12** (`b9a0b9ad`, `db816e06`). Closed. |
 | iproute2 `[PATCH iproute2 0/3]` ip xfrm: check reply lengths before reading past them (2026-12-08 19:37 PST, [series 6](next-postings/series-6-xfrm-reply-lengths/), X1-X3) | Sent to netdev, Cc Stephen, David. Cover Message-ID `20261209033739.2472028-1-…`. | **Applied to iproute2-next by David Ahern 2026-12-11** (`6dbff5fdf6c1`, `872591e6a53c`, `6819f8761136`). Closed. |
+| net-next `[PATCH net-next]` tcp_diag: reuse scratch arrays across hash buckets (2026-12-13 14:20 PST, [array-reuse-posting](../../../kernel/inet-diag-all-netns/array-reuse-posting/)) | Sent to netdev, To Eric Dumazet, Neal Cardwell, Kuniyuki Iwashima; Cc David S. Miller, Jakub Kicinski, Paolo Abeni, Willem de Bruijn, Simon Horman. Message-ID `20261213222031.2060107-1-…`. Base net-next `a53bed0517b2`. One patch, with Signed-off-by; no `Fixes:` tag (a speed-up, not a bug). Checked before sending: applies on the tip, `tcp_diag.o` builds with `W=1` and `CONFIG_INIT_STACK_ALL_ZERO=y`, checkpatch `--strict` clean. | Wait for review; check lore and patchwork. The all-namespaces RFC ([net-next-bounded](../../../kernel/inet-diag-all-netns/net-next-bounded/)) carries the same change as its patch 1: once this lands, rebase its patches 2-7 on the merged commit and regenerate as six patches. |
+| iproute2-next `[PATCH iproute2-next 00/15]` ip: small fixes (2026-12-13 15:05 PST, [bundle A](next-postings/bundle-A-ip-small-fixes/)) | Sent to netdev, Cc David Ahern, Stephen Hemminger. Cover Message-ID `20261213230529.2107201-1-…`. Hangbin Liu 2026-12-14: Reviewed-by on 1 and 2, suggested `Fixes:` tags for 1, 2, 3. **Applied by Stephen to iproute2 main 2026-12-13, all 15, unchanged** (`13e5c15b`..`d62a4da4`). Stephen: fixes go through iproute2, -next is for new stuff. | Closed. Next: the 7-patch test series (`tests/`) as `[PATCH iproute2]` on main (all 7 apply to main `ee771593`; rerun the tests there first). Rebase B, C, D onto main as `[PATCH iproute2]`. |
 | ethtool v2 0/2 "require a value for hds-thresh and the TDR parameters" (2026-11-02) | Andrew Lunn gave Reviewed-by on 2/2. No word from Michal Kubecek in 34 days. Not applied: `master` is still `bae2dbd` (checked 2026-12-06). | Send a one-line plain-text ping on the v2 thread. Postings 2-4 wait until it's applied. |
 
 ## Complete report coverage and highest urgency
@@ -192,6 +218,90 @@ iproute2-next `06b62d17` and linux v7.4-rc4: all still present. No lore search f
 | 13 | Trailing or repeated words ignored: RA4, RN3, RK1, MS5, SR3, IO1, X26, MP9, RS4 | `junk` accepted, rc 0. | one class; a tree-wide cleanup, not per-object patches | P3 |
 | - | Do not send: exit-code notes (RS5, RA3, MV4, TM4), JSON key names (MR4, TM2: renaming breaks consumers), MR1/MR5/MR6, MU1/MU3, IO2, RT1, MV2/MV3, TM5, FO4/FO5, and the dropped rows (L2-4, RN2, X28). | - | - | note |
 
+### Send queue (2026-12-13), the one list to use
+
+Every draft below was checked on 2026-12-13 against iproute2-next `69369c5c` (net `d18d88d15a68` for kernel 2):
+`git am` clean, build with no new warnings, checkpatch as before, and a `send.sh` dry run, which contacts no server.
+Each folder's README has a "Send-ready check (2026-12-13)" section. **Nothing sent, no review copies mailed.**
+To send one, after Dave approves: run the command in its `send.sh` by hand without `--dry-run`. Two open with
+Stephen and David at a time; both slots are free now.
+
+Decisions still open for Dave, before the drafts they touch:
+
+- Series 9 patch 3, series 11 patch 1, series 12 patch 1, series 14 patch 2: each refuses a command that exits 0
+  today. Each drops out cleanly.
+- 23: next with no tag (as drafted) or main with `Fixes: a6af9f2e6195` (it shows keys to a user who asked to hide
+  them).
+- 28: the bpf list is now in Cc as MAINTAINERS asks; remove it if you prefer.
+- 5: optionally name Maks Mishin's 2024 patch below `---` (same fix for seg6local; Stephen asked for both sites,
+  which ours does).
+- 13: hold (no visible symptom).
+- The reply to Andrii's cover (`review-tereshchenko-v2/reply-cover.eml`): his series is merged, so a Tested-by
+  is late. Suggest dropping the reply.
+
+| # | Draft | Patches | Extra Cc beyond netdev, David, Stephen | Open decision |
+|---|---|---|---|---|
+| 1 | [5](next-postings/5-lwtunnel-hmac-key-id/) seg6 hmac key id | 1 | - | Mishin line |
+| 2 | [18](next-postings/18-tc-ematch-last-word/) tc ematch last word | 1 | Jamal | - |
+| 3 | [26](next-postings/26-bridge-mst-show/) bridge mst show | 2 | Ido, Nikolay, bridge list | - |
+| 4 | [25](next-postings/25-vti-link-ifindex/) vti link ifindex | 2 | - | - |
+| 5 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor nokeys | 2 | - | tree and tag |
+| 6 | [series 7](next-postings/series-7-ip-sr-hmac-secret/) ip sr hmac secret | 3 | - | - |
+| 7 | [series 8](next-postings/series-8-ila-fou-parse-error/) ila/fou parse error | 3 | - | - |
+| 8 | [28](next-postings/28-ip-netkit-batch/) netkit batch | 2 | Daniel, Nikolay, bpf list | bpf list |
+| 9 | [27](next-postings/27-ip-link-afstats-exit/) afstats exit | 2 | - | - |
+| 10 | [series 10](next-postings/series-10-xfrm-gre-key-output-mark/) xfrm GRE key, output-mark | 3 | - | - |
+| 11 | [series 9](next-postings/series-9-ip-l2tp/) ip l2tp | 4 | - | patch 3 |
+| 12 | [series 13](next-postings/series-13-ip-json-single-object/) JSON single object | 4 | - | - |
+| 13 | [series 16](next-postings/series-16-tc-filter-block-get-pfcp/) tc block get, pfcp | 3 | Jamal | - |
+| 14 | [series 15](next-postings/series-15-tc-action-errors/) tc action errors | 3 | Jamal | - |
+| 15 | [series 3](next-postings/series-3-tc-range-checks/) tbf burst, red probability | 2 | Jamal | - |
+| 16 | [series 14](next-postings/series-14-tc-filter-pref-handle/) tc filter pref, handle | 3 | Jamal | patch 2 |
+| 17 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | 1 | - | after 5 |
+| 18 | [series 12](next-postings/series-12-bridge-vid-filter/) bridge vid filter | 3 | Ido, Nikolay, bridge list | patch 1 |
+| 19 | [series 11](next-postings/series-11-macsec-link-options/) macsec | 4 | - | patch 1 |
+| - | [13](next-postings/13-ip-maddr-name-overflow/) maddr name | 1 | - | hold |
+| - | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session, `[PATCH net]` | 2 | net maintainers, James Chapman, Guillaume Nault; selftest also Shuah, kselftest | any time; other maintainers |
+
+Patch counts exclude the cover letter; the last patch of each multi-patch draft except series 3 is the optional
+testsuite patch.
+The sections below are kept as history; this table replaces their send-order lists.
+
+### Bundles (2026-12-13, revised). A applied to iproute2 main 2026-12-13; B sent to iproute2 main 2026-12-15 (cover <20261215200559.1930298-1-dave.seddon.ca@gmail.com>); C, D not sent
+
+**2026-12-15: Stephen takes bug fixes through iproute2 main, not -next. Done the same day:** B, C, D (code and tests)
+and A's tests regenerated on iproute2 main `ee771593` as `[PATCH iproute2]`. Code and messages unchanged (only subject
+prefix, `index` lines, hunk offsets). All 28 patches apply together with plain `git am`. Tests on main: A 41 fail before
+`13e5c15b`, 0 on main; B 53 to 0; C 33 to 0; D 16 to 0. Builds: B 32 warnings, C and D 35 (stock 35). Dry runs OK,
+recipients unchanged. The iproute2-next files are in each folder's `old-next/`. Posting 24 also applies to main and
+builds (35); it stays iproute2-next (new behaviour). **Nothing sent.**
+A's tests: skipped (Dave, 2026-12-15; A applied, nobody asked). B's cover now offers its tests instead of promising
+them. B sent 2026-12-15; **C is next.**
+
+The send queue above has 19 postings. To cut the number of threads, the small patches were also grouped by reviewer
+into four series. The queue above stays valid until Dave picks one of the two ways.
+
+| Bundle | Folder | Code patches | From | Extra Cc | Tests (stock fails, patched fails) |
+|---|---|---|---|---|---|
+| A | [bundle-A-ip-small-fixes](next-postings/bundle-A-ip-small-fixes/) | 15 | 5; 25; 27; series 7 (1, 2); series 8 (1, 2); series 10 (1, 2); series 9 (1, 2); series 11 (2, 3); then series 9 (3), series 11 (1) | none | 62, 0 |
+| B (sent 2026-12-15) | [bundle-B-tc-small-fixes](next-postings/bundle-B-tc-small-fixes/) | 9 | 18; series 16 (1, 2); series 15 (1, 2); series 3 (1, 2); series 14 (1); then series 14 (2) | Jamal | 53, 0 |
+| C | [bundle-C-bridge-small-fixes](next-postings/bundle-C-bridge-small-fixes/) | 3 | 26; series 12 (2); then series 12 (1) | Ido, Nikolay, bridge list | 33, 0 |
+| D | [bundle-D-ip-json-show](next-postings/bundle-D-ip-json-show/) | 3 | series 13 (1, 2, 3) | none | 16, 0 |
+
+- Revised after review the same day: the first version's bundle E (the four patches that refuse input accepted
+  today) is folded into the end of A, B and C, so each can be dropped alone and no reviewer gets another area's
+  patches. A patch 3 now also makes the afstats dump errors exit 1 (was 255). A subjects use `ip: <area>:`. D's
+  cover gives `e33f2e99a9b2`. First version: [old-bundles-v1](next-postings/old-bundles-v1/), do not send.
+- Code: the four bundles stacked give the source drafts stacked, except those two afstats lines.
+- Count: 30 code patches in the bundles, plus 23, 24 and 28 standalone and 13 on hold, make the 34 in the queue.
+- Each bundle folder has `tests/`, a second series to send after the fixes land. They are the source test patches
+  (unchanged for series 9, 11, 12, 14); each applies on the plain tip.
+- Every folder has a dry-run-only `send.sh`, `verify/` logs and a README with the patch-to-draft mapping.
+- Before sending C: add the lore link for William Gonzalez's "bridge: tighten VLAN parsing" (2026-08-01) to the
+  note in patch 3.
+- Suggested order if the bundles are used: A and B first (different reviewers), then C and D. 23, 24, 28 and
+  kernel 2 go as in the queue above.
+
 ### State on 2026-12-11
 
 iproute2-next moved from `06b62d17` to `4ee530ba` (35 commits). Not yet checked against the mailbox or lore replies.
@@ -269,16 +379,42 @@ posting folders.
   (`735793390700`, `2f7fbec2eb0e`) and 3/15 ("Maybe" `837552b445f5`). Stephen 2026-12-14 18:17 PST on the cover:
   "I tend to pull bug fixes through iproute2 tree and leave iproute2-next for new stuff." — a re-send as
   `[PATCH iproute2]` may be the outcome; Dave's call.
-- **[net: stop exposing device base address to userspace](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/)**,
-  `[PATCH net-next]`, sent 2026-12-13 14:20 PST. Not from this queue's write-ups (no local folder); in review,
-  no replies.
+- **[tcp_diag: reuse scratch arrays across hash buckets](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/)**,
+  `[PATCH net-next]`, sent 2026-12-13 14:20 PST (corrected 2026-12-15: this note first named it "net: stop exposing device
+  base address"; Gmail's sent copy of that Message-ID is the tcp_diag patch). In review, no replies.
 - **Posting 22 v3**: still no reply since 2026-12-09.
-- State now: three of Dave's threads are open with the maintainers (22 v3, the 15-patch series, the base-address
+- State now: three of Dave's threads are open with the maintainers (22 v3, the 15-patch series, the tcp_diag
   patch). With the two-at-a-time rule, nothing new goes out until they close — but that has always been Dave's
   call, and the 15-patch series already took the second batch with it.
 - Held and unsent, unchanged: [18](next-postings/18-tc-ematch-last-word/), [23](next-postings/23-xfrm-monitor-nokeys/),
   [24](next-postings/24-lib-unsigned-minus-sign/), [29](next-postings/29-read-prop-double-fclose/),
   [series 3](next-postings/series-3-tc-range-checks/), and the testsuite patches of 27 and series 7-11.
+- **Later (2026-12-15):** Stephen applied all 15 to iproute2 main; bundle B sent as `[PATCH iproute2]`; 22 v3
+  applied to iproute2-next 2026-12-12. See the
+  "In review" note and the bundles section.
+
+### Drafted 2026-12-11 (third batch, "next 10")
+
+Ten more built on iproute2-next `4ee530ba`, no `Fixes:` tag, each with a README, `verify/` logs and an optional
+testsuite patch last. **None sent, no review copies mailed.** Counts are failing test rows, the same in a user
+namespace and as root in QEMU (kernel 7.4-rc5, rebuilt with bridge, tc, vrf, netkit, mptcp, pfcp).
+
+| Draft | Subject | Stock / patched | For Dave |
+|---|---|---|---|
+| [26](next-postings/26-bridge-mst-show/) (B10, row 31) | `[PATCH iproute2-next 0/2] bridge: mst: show on a bridge with MST off` (+1/-1) | 10 of 17 / 0 | none; every changed case exits 255 today |
+| [series 12](next-postings/series-12-bridge-vid-filter/) (B5, B22, rows 33, 38) | `[PATCH iproute2-next 0/3] bridge: show filter VLAN ID and tunnelshow -s` | 23 of 41 / 0 | patch 1 refuses `vid abc`, `5x`, `-1`, 4096 and up (exit 0 today); William Gonzalez's 2026-08-01 "tighten VLAN parsing" covered this and was refused on form; add/del `atoi` paths not touched |
+| [27](next-postings/27-ip-link-afstats-exit/) (P4, row 22) | `[PATCH iproute2-next 0/2] ip: link: return the afstats error` (+2/-4) | 5 of 13 / 0 | none |
+| [28](next-postings/28-ip-netkit-batch/) (sibling item 6) | `[PATCH iproute2-next 0/2] ip: netkit: more than one device in a batch file` (+2/-2) | 10 of 18 / 0 | worse than recorded: after a line with `peer`, a later line's policy or scrub is set on the peer, rc 0; MAINTAINERS lists the bpf list for netkit, draft Ccs netdev, Daniel, Nikolay only |
+| [series 13](next-postings/series-13-ip-json-single-object/) (MV1, TM1, RN1) | `[PATCH iproute2-next 0/4] ip: print JSON for show of one vrf, tcp_metrics or netconf entry` | 16 of 38 / 0 | text under `-j` becomes JSON; no keys renamed; tcp_metrics test needs `nc` |
+| [series 14](next-postings/series-14-tc-filter-pref-handle/) (L40, F5, rows 47, 48; replaces 19 and 20) | `[PATCH iproute2-next 0/3] tc: filter: pref above 65535 in show, handle not a number` | 26 of 53 / 0 | patch 2 refuses `handle 1junk`, `foo`, empty, 2^32 and up, and `-1` (0xffffffff today); patch 1 is safe alone |
+| [series 15](next-postings/series-15-tc-action-errors/) (AC8, AC33, row 65) | `[PATCH iproute2-next 0/3] tc: actions: two error message corrections` | 11 of 19 / 0 | no exit status changes; patch 2 is message-only and weaker; AC9 left out |
+| [23](next-postings/23-xfrm-monitor-nokeys/) refreshed (X12) | `[PATCH iproute2-next 0/2] ip xfrm: monitor: hide keys with nokeys` (+6/-2) | 10 of 16 / 0 | leaks keys to a real user, so `Fixes: a6af9f2e6195` and main are defensible; drafted for next with no tag; optional Cc Benedict Wong, Steffen Klassert |
+| [series 16](next-postings/series-16-tc-filter-block-get-pfcp/) (FL22, FL2, row 66) | `[PATCH iproute2-next 0/3] tc: get on a block, and the pfcp seid in JSON` | 16 of 29 / 0 | patch 2 also changes the default mask in JSON to the 64-bit value; new side finding, not patched: `pfcp_opts 1:` installs seid ffffffffffffffff, rc 0 |
+| [13](next-postings/13-ip-maddr-name-overflow/) refreshed (P6) | `[PATCH iproute2-next] ip: maddr: bound the device name read from /proc/net/igmp` (+1/-1) | 0 of 15 / 0 | **recommend hold**: nothing visible (the stray NUL lands on a zero byte, sanitizers silent, the reader only runs on kernels before v7.3); Yuyang Huang has a pending v2 on the same file |
+
+Dropped while choosing: mptcp `limits junk` (row 25) is already refused on `4ee530ba`; `limits show` with set
+arguments (row 24) is left as weak. Suggested order within this batch: 26, 23, 28, 27, series 13, series 16,
+series 15, series 14 (1/3 alone if wanted), series 12; 13 held.
 
 ### Send order, reconsidered (2026-12-10)
 
@@ -405,28 +541,28 @@ The first three are the same class as the accepted bond fix: a u16 read as a u8.
 | 19 | P14: protodown reason read as u8 (+ wrong table check) | wrong reason | S (~4) | Stephen, David |
 | 20 | devlink #1: u64 resource fields via `print_uint` | truncated to 32 bits | S (3) | Jiri |
 | 21 | vdpa #1: queue type derived from absent `MAX_VQP` | rx/ctrl mislabelled on every 1-QP device | S-M | Parav |
-| 22 | P4: `ip link afstats` exits 0 on error | scripts see success | S (2) | Stephen, David |
+| 22 | P4: `ip link afstats` exits 0 on error | scripts see success | **drafted 2026-12-11, [27](next-postings/27-ip-link-afstats-exit/)** | Stephen, David |
 | 23 | tipc #9: callback errors print "Success", rc 0 | scripts see success | M (shared `lib/mnl_utils.c`) | + Jon Maloy |
 | 24 | mptcp #2: `limits show` accepts set args | a mistyped set silently becomes a read | S | Matthieu |
-| 25 | mptcp #4: `limits <junk>` falls into monitor | runs the monitor | S (1) | Matthieu |
+| 25 | mptcp #4: `limits <junk>` falls into monitor | runs the monitor | **closed 2026-12-11**: refused on `4ee530ba` | Matthieu |
 | 26 | lwt follow-ups 5-8 (get_addr64 uninit, hdrlen u8 wrap, seg6 mode required, end-of-argv step-back) | uninit bytes / bare EINVAL / valid command refused | XS ([followup/](iproute2-lwtunnel/followup/)) | Stephen, David |
 | 27 | R2: rt_dsfield loaded only on a miss | same DSCP printed as `0` and as `default` | S-M | Stephen, David |
 | 28 | P13: rdma driver stats narrowed to int | wrong JSON numbers | S (3) | Leon |
 | 29 | tipc #6: `1 << i` for i ≥ 31 | wrong up/down for members ≥ 31, UB | S (1) | + Jon Maloy |
 | 30 | tipc #4, #5, #13: unchecked attrs, scope index, divide by zero | latent NULL deref / OOB / SIGFPE | S each | + Jon Maloy |
-| 31 | bridge B10: `mst show` stops at the first port without `IFLA_AF_SPEC` | with MST off (the default) the whole dump aborts, rc 255 | S (~4) | Ido, Nikolay |
+| 31 | bridge B10: `mst show` stops at the first port without `IFLA_AF_SPEC` | with MST off (the default) the whole dump aborts, rc 255 | **drafted 2026-12-11, [26](next-postings/26-bridge-mst-show/)** | Ido, Nikolay |
 | 32 | bridge B1: a port named `master` cannot be filtered | `dev master master br0` is rc 0 and empty; other orders rc 255 | S (~2) | Ido, Nikolay |
-| 33 | bridge B5: `vid` parsed with `atoi` | `vid abc` = no filter; `vid 0 vid 5` escapes duparg | S (~4) | Ido, Nikolay |
+| 33 | bridge B5: `vid` parsed with `atoi` | `vid abc` = no filter; `vid 0 vid 5` escapes duparg | **drafted 2026-12-11, [series 12](next-postings/series-12-bridge-vid-filter/) 1/3** | Ido, Nikolay |
 | 34 | bridge B24: `dev if999` taken as ifindex 999 | header only, rc 0 | S-M (shared `lib/ll_map.c`) | Stephen, David |
 | 35 | bridge B16: unexpected messages reported and skipped | rc 0 | S (~2) | Ido, Nikolay |
 | 36 | bridge B4: `mst show` exits 255 where siblings exit 1 | same failure, different status per object | S (1) | Ido, Nikolay |
 | 37 | bridge B2: unknown words in the show commands ignored | a mistyped filter shows everything, rc 0 | S (~4) | Ido, Nikolay |
-| 38 | bridge B22: `-s vlan tunnelshow` prints VLAN statistics | the stats table, not tunnels | S (~4) | Ido, Nikolay |
+| 38 | bridge B22: `-s vlan tunnelshow` prints VLAN statistics | the stats table, not tunnels | **drafted 2026-12-11, [series 12](next-postings/series-12-bridge-vid-filter/) 2/3** | Ido, Nikolay |
 | 39 | bridge B7: `master` filter passes a link with no `IFLA_MASTER` | lists a device not in the bridge (latent, self mode) | S (~2) | Ido, Nikolay |
 | 40 | bridge B12: `mtu` printed through `print_int` | MTU > INT_MAX negative in JSON (latent) | S (1) | Ido, Nikolay |
 | 41 | bridge B15: tunnel info without an ID prints tunnel 0 | wrong id (latent) | S (~2) | Ido, Nikolay |
-| 47 | **drafted, posting 19.** tc L40: `filter show pref 70000` has no range check | asks for pref 4464 | S (~2) | Jamal |
-| 48 | **F5 drafted, posting 20; F6 not drafted.** tc F5, F6: filter handles parsed with no end check | `1junk` is 1, `foo` is 0, `800.0:1zz` is `800::1` | S each | Jamal |
+| 47 | **drafted, posting 19; rebased 2026-12-11 as [series 14](next-postings/series-14-tc-filter-pref-handle/).** tc L40: `filter show pref 70000` has no range check | asks for pref 4464 | S (~2) | Jamal |
+| 48 | **F5 drafted, posting 20; rebased 2026-12-11 as [series 14](next-postings/series-14-tc-filter-pref-handle/); F6 not drafted.** tc F5, F6: filter handles parsed with no end check | `1junk` is 1, `foo` is 0, `800.0:1zz` is `800::1` | S each | Jamal |
 | 49 | tc Q29, Q30, Q29f, Q31: statics never reset across batch lines | a filter from one line applies to the next; `-nm` names not loaded | S-M | Jamal |
 | 50 | **drafted, posting 18.** tc F25: `parse_ematch` undoes the look-ahead unconditionally | an ematch that ends the command is read twice: `What is "cmp(...)"?` | S | Jamal |
 | 51 | tc Q7, Q11, F10, F11, Q14, Q15, F24: u32/u64 values through narrower prints | negative or truncated numbers | S each | Jamal |

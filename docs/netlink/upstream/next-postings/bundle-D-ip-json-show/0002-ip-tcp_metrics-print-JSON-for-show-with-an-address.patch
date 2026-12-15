@@ -1,7 +1,7 @@
 From 36ca2e7b62d9b1a8ae9a750cbf74a77e8451fcd3 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:25:21 -0800
-Subject: [PATCH iproute2-next 2/3] ip: tcp_metrics: print JSON for show with
+Subject: [PATCH iproute2 2/3] ip: tcp_metrics: print JSON for show with
  an address
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
@@ -30,7 +30,7 @@ testsuite series, 5 of 12 rows fail before, none after.
  1 file changed, 2 insertions(+)
 
 diff --git a/ip/tcp_metrics.c b/ip/tcp_metrics.c
-index 6b9e6831..a04b00b5 100644
+index d24e0b99..34047739 100644
 --- a/ip/tcp_metrics.c
 +++ b/ip/tcp_metrics.c
 @@ -496,10 +496,12 @@ static int tcpm_do_cmd(int cmd, int argc, char **argv)

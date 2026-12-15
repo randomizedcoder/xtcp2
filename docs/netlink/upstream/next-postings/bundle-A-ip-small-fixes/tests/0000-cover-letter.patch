@@ -1,19 +1,19 @@
 From 9e8d1754b30fd978e86ba3b42dfd4c142d37741a Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Sun, 13 Dec 2026 12:30:00 -0800
-Subject: [PATCH iproute2-next 0/7] testsuite: tests for the ip small fixes
+Subject: [PATCH iproute2 0/7] testsuite: tests for the ip small fixes
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
     Stephen Hemminger <stephen@networkplumber.org>
 
-Tests for the series "ip: small fixes". They are separate so that the
-fixes can be read without them.
+Tests for the series "ip: small fixes", now applied as 13e5c15b to
+d62a4da4.
 
 Each file is a table of rows with a description and the expected exit
 status and result. A file is skipped when the kernel does not have the
 feature.
 
-Without that series 62 rows fail; with it none. There is no test for
+Before that series 62 rows fail; on main none do. There is no test for
 its patch 1 (seg6 hmac key id). Run with dash, as root in QEMU for sr,
 ila and fou and in a network namespace for the rest.
 

@@ -1,7 +1,7 @@
 From 3e72389dbd35a8af6038f83ac65a5078e6a62c88 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:24:07 -0800
-Subject: [PATCH iproute2-next 5/9] tc: police: say why rate with avrate is
+Subject: [PATCH iproute2 5/9] tc: police: say why rate with avrate is
  refused
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

@@ -1,5 +1,7 @@
 # Bundle A: ip small fixes
 
+**APPLIED 2026-12-13 by Stephen to iproute2 main (not -next), all 15 unchanged** (`13e5c15b`..`d62a4da4`; Hangbin's Reviewed-by on 1 and 2). Stephen 2026-12-15: bug fixes go through iproute2, -next is for new stuff. The tests in `tests/` apply to main `ee771593`; send them as `[PATCH iproute2]`. **Done 2026-12-15:** `tests/` regenerated on main as `[PATCH iproute2 0/7]`; the cover now says the fixes are applied. 41 userns rows fail before `13e5c15b`, 0 on main (sr, ila, fou skipped: need root). Old files in `tests/old-next/`. Not sent. **Skipped (Dave, 2026-12-15): A was applied and nobody asked for tests; keep them in case someone does.**
+
 **SENT 2026-12-13 15:05 PST** to netdev, Cc David Ahern, Stephen Hemminger. Cover Message-ID `20261213230529.2107201-1-…`. Log: `verify/sent.txt`. The cover has a short personal intro asking whether larger batches work for them. The test series in `tests/` is **not sent**; it waits for the fixes to land.
 
 Built 2026-12-13 from the queued drafts, for review. **Not sent.** The source drafts are unchanged and stay valid.

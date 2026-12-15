@@ -1,7 +1,7 @@
 From 1b73119a97063aee80b401291b10c945df3a6149 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:26:20 -0800
-Subject: [PATCH iproute2-next 1/2] testsuite: add a bridge mst show test
+Subject: [PATCH iproute2 1/2] testsuite: add a bridge mst show test
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
     Stephen Hemminger <stephen@networkplumber.org>,

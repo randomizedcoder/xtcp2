@@ -52,3 +52,14 @@ trailing character, so `strchr()` is enough. +5/-5 in one file.
 - **Duplicate check (2026-12-08):** no posting on lore for the sign in these helpers. Stephen's `c99a85a7`
   (2026-04) refuses negatives in the `strtod()` parsers, which is a precedent.
 - Send only after posting 5, and with two postings open at most.
+
+## Send-ready check (2026-12-13). Not sent
+
+| Check | Result |
+|---|---|
+| `git am` on iproute2-next `69369c5c` | clean |
+| Build | no new warnings (35, as stock) |
+| `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
+| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 1 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org |
+
+To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.

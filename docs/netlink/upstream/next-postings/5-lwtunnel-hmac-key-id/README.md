@@ -119,3 +119,16 @@ key 5) and that this will be sent separately because it is in the helper and cha
 `ip` on next `06b62d17`, stock and patched alike. The probe gained a row recording that behaviour, so it is 17 rows:
 stock 7 fail, patched 0. Code unchanged; checkpatch `--strict` clean. Review copy mailed to Dave. Not sent to netdev.
 The helper finding is under "Action items" in `summary.md`.
+
+## Send-ready check (2026-12-13). Not sent
+
+| Check | Result |
+|---|---|
+| `git am` on iproute2-next `69369c5c` | clean |
+| Build | no new warnings (35, as stock) |
+| `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
+| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 1 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org |
+
+Lore: Maks Mishin sent the seg6local half of this in 2024 ("iproute_lwtunnel: Add check for result of get_u32 function", `20240707154928.20090-1-maks.mishinFZ@gmail.com`); Stephen asked him to fix the other unchecked `get_u32()` in the file too, and no v2 came. This patch fixes both sites, which is what Stephen asked for. Optional: one line below `---` naming that thread. Hangbin Liu's `[PATCH iproute2-next RFC] ip: lwtunnel: add OAM flag support for seg6` (2026-12-09) touches the same parser; no conflict today.
+
+To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.

@@ -64,3 +64,14 @@ and sessions afterwards.
 - L2-1: the `show` filters (`tunnel_id`, `session_id`) do nothing. Separate change, larger.
 - A blank line is printed after a session with no cookie or timeout. Old behaviour, not touched.
 - No sibling sweep yet for other `ip` objects that keep per-reply state in a shared struct. Do it before sending.
+
+## Send-ready check (2026-12-13). Not sent
+
+| Check | Result |
+|---|---|
+| `git am` on iproute2-next `69369c5c` | clean |
+| Build | no new warnings (35, as stock) |
+| `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
+| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 5 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org |
+
+To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.

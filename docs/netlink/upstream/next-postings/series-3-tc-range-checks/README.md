@@ -59,3 +59,14 @@ host kernel 7.3.5).
 |---|---|---|---|---|
 | tbf (12) | burst 4 GiB at 40 Gbit; 5 GiB at 100 Gbit; ordinary; 5 GiB below 2^32 B/s; under 4 GiB at 100 Gbit | burst too long for the rate | burst 4 GiB - 1 and 4 GiB at 100 Gbit; 4 GiB at 2^32 - 1, 2^32 and 2^33 B/s | with a peakrate |
 | red, gred, sfq, choke (16) | probability 1 and an ordinary one, each qdisc | not a number; negative | just below 1; 1 - 2^-32; 0 | 1.25 and 2 saturate |
+
+## Send-ready check (2026-12-13). Not sent
+
+| Check | Result |
+|---|---|
+| `git am` on iproute2-next `69369c5c` | clean |
+| Build | 32 warnings (stock 35) |
+| `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
+| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 3 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org jhs@mojatatu.com |
+
+To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.

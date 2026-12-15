@@ -1,7 +1,7 @@
 From bcf13eb8b14c58e2eabb2a10bb17385180da3d85 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:27:05 -0800
-Subject: [PATCH iproute2-next 1/3] testsuite: add tc filter get on a block and
+Subject: [PATCH iproute2 1/3] testsuite: add tc filter get on a block and
  flower pfcp_opts tests
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

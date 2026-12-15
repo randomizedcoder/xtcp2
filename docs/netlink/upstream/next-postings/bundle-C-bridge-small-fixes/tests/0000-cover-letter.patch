@@ -1,7 +1,7 @@
 From 413bfd81ecd40e9c4fc6a34c1f796e29a347e269 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Sun, 13 Dec 2026 12:30:00 -0800
-Subject: [PATCH iproute2-next 0/2] testsuite: tests for the bridge small fixes
+Subject: [PATCH iproute2 0/2] testsuite: tests for the bridge small fixes
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
     Stephen Hemminger <stephen@networkplumber.org>,

@@ -1,7 +1,7 @@
 From 0cc20970a1817b1cf2ee2c213d10882b02499c73 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Sun, 13 Dec 2026 12:30:00 -0800
-Subject: [PATCH iproute2-next 0/3] testsuite: tests for the tc small fixes
+Subject: [PATCH iproute2 0/3] testsuite: tests for the tc small fixes
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
     Stephen Hemminger <stephen@networkplumber.org>,

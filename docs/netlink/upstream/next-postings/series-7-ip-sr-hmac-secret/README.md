@@ -69,3 +69,14 @@ The test is the probe table in testsuite form: 12 rows, each with a description 
 Not run through `make -C testsuite` itself (it needs sudo and a kernel config file); the guest script sets the same
 variables. The test is skipped (exit 127) when the key cannot be set, for example without `CONFIG_IPV6_SEG6_HMAC`
 or without `setsid`.
+
+## Send-ready check (2026-12-13). Not sent
+
+| Check | Result |
+|---|---|
+| `git am` on iproute2-next `69369c5c` | clean |
+| Build | no new warnings (35, as stock) |
+| `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
+| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 4 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org |
+
+To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.

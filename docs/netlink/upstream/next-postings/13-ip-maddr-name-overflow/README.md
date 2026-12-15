@@ -1,66 +1,102 @@
-# Posting 13: `ip maddr` writes one byte past `m.name`
+# Posting 13: `ip maddr show` device name from `/proc/net/igmp` (P6)
 
-Tier 1 row 13 in [summary.md](../../summary.md). Write-up:
-[iproute2-print-json-bugs.md](../../iproute2-print-json-bugs.md), bug P6.
-Drafted and tested; effort XS.
+Write-up: [iproute2-print-json-p1-p14.md](../../iproute2-print-json-p1-p14.md), P6. Tracker row 13 in
+[summary.md](../../summary.md). The 2026-11-23 draft is in [old-v0/](old-v0/).
 
-## The bug
+**Status (2026-12-11): drafted and tested 2026-12-11. Not sent, no review copy mailed. My advice is to hold it
+(see the decision below).**
 
-`read_igmp` (`ip/ipmaddr.c:152`) parses each /proc/net/igmp device line with
-`sscanf(buf, "%d%s", &m.index, m.name)`. The procfs line prints the device as
-`%d\t%-10s:`, so a name of 10 or more characters runs into its colon, and a
-15-character name gives 16 characters plus a NUL — 17 bytes — into
-`char name[IFNAMSIZ]`. One byte past the array. Nothing visible changes
-(the byte after `name` is already 0), but it is a write past the array.
+`[PATCH iproute2-next] ip: maddr: bound the device name read from /proc/net/igmp`, base iproute2-next `4ee530ba`.
+To netdev, Cc David Ahern, Stephen Hemminger. No `Fixes:` tag. One patch, no cover letter.
 
-7.2.0 takes this path on every `ip maddr show`; 7.3.0 takes it only when the
-`RTM_GETMULTICAST` dump fails. `5734dc8a` fixed the empty name, not this.
-The `sscanf` itself dates from the initial 2004 revision (`aba5acdf`), so per
-the rules the `Fixes:` tag is left out.
-
-## The fix
-
-Bound `%s` to `%15s`. Keep the existing trailing-colon removal for shorter
-names. The diff changes only the conversion width.
-
-## Status (2026-11-23, `origin/main` `87cb3f41`)
-
-Patch: `0001-ipmaddr-bound-the-device-name-read-from-proc-net-igm.patch`. +1/-1: `%s` becomes `%15s`. The existing colon strip still handles names of 14 or fewer characters. No `Fixes:` (2004).
-
-- [x] Checked: forcing the `/proc/net/igmp` path (strace
-      `-e inject=sendto,sendmsg:error=EOPNOTSUPP`) with a 15-character dummy
-      device gives identical output on stock and patched, and even ASan is
-      silent: the extra NUL lands inside the same struct (`addr`). So there is
-      no visible symptom, and the message claims only the 17-byte write.
-      Lowest value of the 13.
-- [x] checkpatch clean apart from the known noise (`Assisted-by`, `--no-tree`
-      Fixes ids, unchecked-`sscanf` warning already in the existing code).
-- [ ] On the day: `git fetch`; if `origin/main` moved, re-apply, re-run
-      `format-patch`, re-read the diff. Then `git send-email` the file here.
-
-## Send order
-
-Thirteenth of the 13 planned postings. Last of Tier 1 that is planned; rows 14-16
-(tipc #3 and two latent bridge rows) and Tier 2/3 stay in
-[summary.md](../../summary.md) unplanned.
-
-**2026-11-24:** the `Assisted-by` trailer was removed from the patch (Stephen: the
-kernel dropped the tag). Mentions of it above are history; checkpatch now shows
-only the unknown-`Fixes:`-id message, where the patch has a `Fixes:` tag.
-
-## Sibling check (2026-11-28, origin/main 35033e47)
-
-Pattern: `sscanf()` `%s` (or `%[`) with no field width into a fixed-size buffer.
-Search: `git grep -n -E 'scanf\(' origin/main -- '*.c' ':!testsuite' | grep -E '%s|%\['` (21 hits read), and the multi-line form with `-A2`.
-
-| Site | Verdict | How checked |
+| Patch | Finding | Change |
 |---|---|---|
-| ip/ipmaddr.c:152 `read_igmp()` | SAME BUG, fixed by this posting | by reading (17 bytes into 16) |
-| ip/ipmaddr.c:107 `read_dev_mcast()`, 190 `read_igmp6()` (`%s` into the same `m.name[IFNAMSIZ]`) | already guarded by the kernel's format: `%-4d %-15s ...` in net/core/net-procfs.c:377 and net/ipv6/mcast.c:3035, no colon, so at most 15 characters | by reading (linux v7.4-rc4) |
-| lib/names.c:31-38, lib/rt_names.c:49-52, tc/m_ematch.c:68, 106, misc/nstat.c:126, lib/bpf_legacy.c:2681 | already guarded: the destination is as large as the line buffer | by reading |
-| misc/arpd.c:710 | already guarded: `buf[128]` into `ipbuf[128]`, `macbuf[128]` | by reading |
-| misc/ss.c:5195 | already guarded: 256-byte line into `id[256]`, `rem[256]` | by reading |
-| tc/m_ct.c:168 `ct_parse_helper()` | already guarded: `strlen(str) >= 32` rejected first | by reading |
+| [0001](0001-ip-maddr-bound-the-device-name-read-from-proc-net-ig.patch) | P6 | `read_igmp()`: `"%d%s"` becomes `"%d%15s"`; +1/-1 |
 
-Result: none. Not widened: lines 107 and 190 cannot overflow with the kernel's format. Giving them the same `%15s`
-(+2/-2) would be consistency only; say so if a reviewer asks.
+## What happens on stock (rechecked 2026-12-11)
+
+- `/proc/net/igmp` prints the name with a colon (`%-10s:`), so a 15-character name is 16 characters and `sscanf`
+  writes its NUL at `name[16]`, one byte past `name[IFNAMSIZ]`.
+- That byte is the low byte of `addr.flags`, the next member of the same `struct ma_info`. `ip maddr` never sets
+  `addr.flags`, so a zero is written over a zero.
+- **Nothing is visible on any build**: plain, `-O2 -D_FORTIFY_SOURCE=3`, ASan and UBSan all print the right name
+  and exit 0 ([harness](verify/harness.txt)). The write stays inside the object, so the sanitizers do not report it.
+- The other two readers (`/proc/net/dev_mcast`, `/proc/net/igmp6`) print the name with no colon (`%-15s`), so 15
+  characters fit. They are left alone.
+- Since `b8cdda55` (2026-07) `read_igmp()` runs only when the kernel does not report `IFA_MC_USERS`, that is
+  before v7.3. On 7.3 and later the names come from netlink.
+
+## Decision for Dave: send or hold
+
+I would **hold** this one. The reasons:
+
+1. No user sees anything, on any kernel or build. Under Stephen's rule it is a tidy-up, not a fix.
+2. The code is a fallback for old kernels only.
+3. Yuyang Huang is changing this file now: `[PATCH iproute2-next v2 1/1] ipmaddr: read link-layer multicast
+   addresses via netlink` (2026-12-01, not applied on `4ee530ba`). It does not touch this line and applies after
+   our patch with `git am --3way`, but a second patch on the same file in the same weeks is noise for David.
+
+If it is sent, it is one line and the message says plainly that the output is not affected. It could also ride
+along as a "while here" line the next time we have a real change in `ip/ipmaddr.c`.
+
+## Checks (2026-12-11)
+
+| Check | Result |
+|---|---|
+| Build, patched | 35 warnings, same as stock |
+| The struct and conversion in a [harness](verify/harness.c), `%s` and `%15s` | `%s`: 16 characters stored, low byte of `addr.flags` cleared; `%15s`: 15 stored, `addr.flags` untouched; ASan and UBSan silent on `%s` ([log](verify/harness.txt)) |
+| [Name table](verify/maddr-names.sh), 15 rows, user namespace (`unshare -rn`, host kernel 7.3.5, netlink path), stock and patched | 0 of 15 fail on both ([stock](verify/names-stock.txt), [patched](verify/names-patched.txt)) |
+| Same table with `read_igmp()` forced ([test-only diff](verify/force-procfs-test-only.diff), UBSan builds; strace shows `/proc/net/igmp` opened), stock and patched | 0 of 15 fail on both, no UBSan report ([stock](verify/names-procfs-stock.txt), [patched](verify/names-procfs-patched.txt)) |
+| Full text and JSON output on the forced path, stock against patched | identical ([stock](verify/output-procfs-stock.txt), [patched](verify/output-procfs-patched.txt)) |
+| Table with dash, busybox sh and bash `--posix`, all four builds | 0 fail ([log](verify/names-summary.txt)) |
+| Same table as root in QEMU | same as the user namespace: 0 of 15 rows fail with every build; dmesg clean ([log](verify/testsuite-qemu.txt)) |
+| Static analysers on `ip/ipmaddr.c` | 0 new; cppcheck drops one `invalidscanf` line ([log](verify/static.txt)) |
+| `checkpatch.pl --no-tree --strict` | one warning, "unchecked sscanf return value", on the changed line; the line was unchecked before and the patch does not change that |
+| shellcheck (`-s sh`) on the table script | clean |
+| `git am` on a fresh `4ee530ba` | same tree as tested |
+| lore search (`ipmaddr`, `s:maddr`, `read_igmp`, since 2026-06) | no duplicate; Yuyang Huang's netlink series is on the same file (above). Petr Vorel's 2017 "fix igmp parsing when iface is long" added the colon handling |
+
+The commit message has no command to run; its example is the `/proc/net/igmp` line, copied from this kernel.
+
+## Test rows
+
+Each row has a kind, a description and the expected value (the whole device name, or a line count). The table
+cannot fail on stock, because the stray byte changes nothing. It is here to show the output is the same, and it
+is not offered as a testsuite patch.
+
+| positive | negative | boundary | corner |
+|---|---|---|---|
+| 1-character name with `dev`, text and JSON, and with no filter; 14-character name with `dev`, text and JSON, and with no filter in JSON | unknown device: empty list; the 15-character name less its last character: empty list | 15-character name with `dev` and with no filter, text and JSON; its IPv4 group is listed under it | 15-character name given without the `dev` word; 14-character name's IPv4 group listed once |
+
+## Sibling sweep
+
+Every `sscanf`/`fscanf` in the tree with an unbounded `%s` or `%[`:
+
+| Site | Bounded by |
+|---|---|
+| `ip/ipmaddr.c:107` (`dev_mcast`), `:190` (`igmp6`): name | the kernel's `%-15s`, no colon; 15 characters fit. `hexa[256]` is read from `buf[256]` |
+| `ip/ipmaddr.c:152` (`igmp`) | **this patch** |
+| `lib/names.c:31-38`, `lib/rt_names.c:49-52` | source line and destination are both `NAME_MAX_LEN` (512) |
+| `misc/nstat.c:126` | `idbuf[sizeof(buf)]` |
+| `ss/summary.c:88` | `buf[256]` into `id[256]` and `rem[256]` |
+| `tc/m_ct.c:168` | `strlen(str) >= 32` refused first |
+| `tc/m_ematch.c:68`, `:106` | `buf[512]` into `namebuf[512]` |
+
+## Not covered
+
+- The unchecked `sscanf` return values in the three readers. Old behaviour, not touched.
+- Not run on a kernel before v7.3, where `read_igmp()` runs without the test-only change.
+- No testsuite patch (see "Test rows").
+
+## Send-ready check (2026-12-13). Not sent
+
+| Check | Result |
+|---|---|
+| `git am` on iproute2-next `69369c5c` | clean |
+| Build | no new warnings (35, as stock) |
+| `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
+| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 1 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org |
+
+Yuyang Huang's change is now merged (`69369c5c`, link-layer entries via netlink). This patch still applies and `/proc/net/igmp` is still only the fallback for older kernels. Advice unchanged: hold.
+
+To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.

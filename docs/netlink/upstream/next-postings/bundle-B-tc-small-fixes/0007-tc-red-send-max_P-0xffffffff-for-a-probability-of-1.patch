@@ -1,7 +1,7 @@
 From 28444043039a0720ff1ba43d243657a6db6da391 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 20:01:29 -0800
-Subject: [PATCH iproute2-next 7/9] tc: red: send max_P 0xffffffff for a
+Subject: [PATCH iproute2 7/9] tc: red: send max_P 0xffffffff for a
  probability of 1
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

@@ -1,7 +1,7 @@
 From c4340f013d4d228fa5932d548986e72417d41ccb Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:30:46 -0800
-Subject: [PATCH iproute2-next 1/1] testsuite: add -j show tests for vrf,
+Subject: [PATCH iproute2 1/1] testsuite: add -j show tests for vrf,
  netconf and tcp_metrics
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

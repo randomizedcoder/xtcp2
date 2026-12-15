@@ -1,7 +1,7 @@
 From 23fe0a7a36bea678373c007ac1f397372ca45ed7 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:24:27 -0800
-Subject: [PATCH iproute2-next 2/3] bridge: vlan: show the tunnels for
+Subject: [PATCH iproute2 2/3] bridge: vlan: show the tunnels for
  tunnelshow with -s
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,

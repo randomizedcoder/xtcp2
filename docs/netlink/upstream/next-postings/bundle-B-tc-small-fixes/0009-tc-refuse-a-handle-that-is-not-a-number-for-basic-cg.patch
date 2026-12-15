@@ -1,7 +1,7 @@
 From 2fa8db4878a32b064652aafb5ee2db852b81d3e4 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:24:04 -0800
-Subject: [PATCH iproute2-next 9/9] tc: refuse a handle that is not a number
+Subject: [PATCH iproute2 9/9] tc: refuse a handle that is not a number
  for basic, cgroup and matchall
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
