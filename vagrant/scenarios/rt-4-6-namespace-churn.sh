@@ -312,15 +312,29 @@ A_PREDELS="$(metric_count xtcp_counts 'function="prePollReconcile"' 'variable="d
 # the measured runs see ~62% of the nominal launches (149 of 240). stores
 # floor = a quarter of the nominal launches, dels floor = an eighth (the
 # last containers die after the storm's final launches — a couple of
-# reconcile cycles of trailing dels are always in flight).
+# reconcile cycles of trailing dels are always in flight). Each floor is
+# floored AT ONE: on a short run (fewer than four nominal launches) the
+# integer division would round both to zero and a missing series would
+# pass as a zero delta (#447 review).
 LAUNCHES=$(( RT_CHURN_SECS / RT_CHURN_CYCLE ))
-PRE_S_DELTA="$(awk -v a="${A_PRESTORES:-0}" -v b="${B_PRESTORES:-0}" 'BEGIN { print a - b }')"
-PRE_D_DELTA="$(awk -v a="${A_PREDELS:-0}" -v b="${B_PREDELS:-0}" 'BEGIN { print a - b }')"
-echo "rt-4-6: post-storm reconcile/start delta=$RECON_DELTA (expected ~$EXP_POLLS polls) prePollReconcile stores +$PRE_S_DELTA dels +$PRE_D_DELTA (nominal ~$LAUNCHES launches); mapReconciler stores=$A_STORES dels=$A_DELS (startup + any 6h ticker)"
-if num_cmp "$RECON_DELTA" -ge $((EXP_POLLS / 2)) && num_cmp "$PRE_S_DELTA" -ge $((LAUNCHES / 4)) && num_cmp "$PRE_D_DELTA" -ge $((LAUNCHES / 8)); then
-  ok "the poller ran through the storm (reconcile/start +$RECON_DELTA, ~1/poll) and the churn is OBSERVED: prePollReconcile stores +$PRE_S_DELTA dels +$PRE_D_DELTA over ~$LAUNCHES nominal launches (#370 fixed — the per-poll deltas are counted, per-path distinguishable from mapReconciler)"
+S_FLOOR=$(( LAUNCHES / 4 )); [ "$S_FLOOR" -ge 1 ] || S_FLOOR=1
+D_FLOOR=$(( LAUNCHES / 8 )); [ "$D_FLOOR" -ge 1 ] || D_FLOOR=1
+# The deltas need BOTH samples, before and after: a missing series is not
+# a zero delta (num_cmp exits 2 on a non-number, so an absent sample fails
+# the assert instead of passing it — the ${x:-0} form did the opposite).
+PRE_S_DELTA=""
+PRE_D_DELTA=""
+if num_cmp "${A_PRESTORES:-}" -ge 0 && num_cmp "${B_PRESTORES:-}" -ge 0; then
+  PRE_S_DELTA="$(awk -v a="$A_PRESTORES" -v b="$B_PRESTORES" 'BEGIN { print a - b }')"
+fi
+if num_cmp "${A_PREDELS:-}" -ge 0 && num_cmp "${B_PREDELS:-}" -ge 0; then
+  PRE_D_DELTA="$(awk -v a="$A_PREDELS" -v b="$B_PREDELS" 'BEGIN { print a - b }')"
+fi
+echo "rt-4-6: post-storm reconcile/start delta=$RECON_DELTA (expected ~$EXP_POLLS polls) prePollReconcile stores +${PRE_S_DELTA:-<absent>} (floor $S_FLOOR) dels +${PRE_D_DELTA:-<absent>} (floor $D_FLOOR) over ~$LAUNCHES nominal launches; mapReconciler stores=$A_STORES dels=$A_DELS (startup + any 6h ticker)"
+if num_cmp "$RECON_DELTA" -ge $((EXP_POLLS / 2)) && num_cmp "$PRE_S_DELTA" -ge "$S_FLOOR" && num_cmp "$PRE_D_DELTA" -ge "$D_FLOOR"; then
+  ok "the poller ran through the storm (reconcile/start +$RECON_DELTA, ~1/poll) and the churn is OBSERVED: prePollReconcile stores +$PRE_S_DELTA dels +$PRE_D_DELTA (floors $S_FLOOR/$D_FLOOR) over ~$LAUNCHES nominal launches (#370 fixed — the per-poll deltas are counted, per-path distinguishable from mapReconciler)"
 elif num_cmp "$RECON_DELTA" -ge $((EXP_POLLS / 2)); then
-  not_ok "the churn stayed UNCOUNTED (prePollReconcile stores +$PRE_S_DELTA dels +$PRE_D_DELTA vs ~$LAUNCHES launches) — #370 regressed: the per-poll reconcile's deltas are dropped again"
+  not_ok "the churn stayed UNCOUNTED (prePollReconcile stores +${PRE_S_DELTA:-<absent>} dels +${PRE_D_DELTA:-<absent>} vs floors $S_FLOOR/$D_FLOOR over ~$LAUNCHES launches) — #370 regressed: the per-poll reconcile's deltas are dropped again (or the series is missing)"
 else
   not_ok "reconcile/start delta=$RECON_DELTA vs ~$EXP_POLLS expected polls — the poller may have stalled under churn; see evidence"
 fi
