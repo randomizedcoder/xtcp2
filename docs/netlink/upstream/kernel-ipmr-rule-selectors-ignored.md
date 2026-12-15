@@ -1,6 +1,6 @@
 # Kernel: ipmr and ip6mr rules accept selectors they ignore (MU2)
 
-**Status:** recorded only. Not submitted to netdev.
+**Status:** question drafted ([q1](kernel-postings/q1-ipmr-rule-selectors/), 2026-12-15), held — not submitted to netdev.
 
 **Found:** 2026-12-09, in workbench breadth wave W2 (the mrule capture family). The id is MU2 in
 `iproute2-mroute-mrule.md`.

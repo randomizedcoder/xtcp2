@@ -1,0 +1,24 @@
+# Trigger re-run (2026-12-15, host kernel 7.3.5, ip 7.2.0)
+
+The finding's live run was 2026-12-09 on kernel 7.3.1. Re-run the same
+commands in a fresh user+net namespace (unshare -Urmn), same shape:
+
+    $ unshare -Urmn sh -c '
+    ip link set lo up
+    ip mrule add tos 0x10 table 13 pref 400; echo "add tos rc=$?"
+    ip mrule show
+    ip mrule add tos 0x08 table 13 pref 400; echo "dup tos rc=$?"
+    '
+    add tos rc=0
+    400:	from all lookup 13
+    32767:	from all lookup default
+    RTNETLINK answers: File exists
+    dup tos rc=2
+
+- `tos 0x10` is accepted (rc 0); the readback shows `from all lookup
+  13` — the tos is not stored.
+- A second rule differing only in tos (`0x08`) is EEXIST (rc 2): the two
+  compare equal.
+
+Matches the recorded trigger (kernel 7.3.1): mrule/tos-ignored and
+mrule/dup-tos.

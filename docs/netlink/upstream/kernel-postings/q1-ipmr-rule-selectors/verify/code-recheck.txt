@@ -1,0 +1,31 @@
+# Code re-check (2026-12-15)
+
+The finding (kernel-ipmr-rule-selectors-ignored.md, MU2) was recorded
+against linux v7.4-rc4. Re-checked read-only on the current tips
+(anonymous git fetch of kernel.org, same day):
+
+    net      4f5fcf28ef40  Merge branch 'tcp-fix-ca-state-on-open'
+    net-next 078098e3d3c7  net: cpsw: don't disable NAPI on early open errors
+
+net/ipv4/ipmr.c — identical on both tips, and unchanged from the
+finding's shapes:
+
+  208  static int ipmr_rule_configure(struct fib_rule *rule, struct sk_buff *skb,
+  209			       struct fib_rule_hdr *frh, struct nlattr **tb,
+  210			       struct netlink_ext_ack *extack)
+  211  {
+  212	return 0;
+  213  }
+  215  static int ipmr_rule_compare(...) { return 1; }        (215-219)
+  221  static int ipmr_rule_fill(...)  { dst_len/src_len/tos = 0; } (221-227)
+
+net/ipv6/ip6mr.c — identical on both tips:
+
+  194  static int ip6mr_rule_configure(...) { return 0; }    (194-199)
+  201  static int ip6mr_rule_compare(...) { return 1; }     (201-205)
+  207  static int ip6mr_rule_fill(...) { zeros; }            (207-213)
+
+git diff net-tip net-next-tip -- net/ipv4/ipmr.c net/ipv6/ip6mr.c:
+100 lines, all unrelated to the rule ops (ipmr_cache_unresolved's
+skb_dst_force, ipmr_mfc_add mrt_lock, ip_mroute_getsockopt sockopt
+rework, the ip6mr equivalents).

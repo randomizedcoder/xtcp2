@@ -1,0 +1,45 @@
+DRAFT ONLY - not ready to send
+
+Subject: net: ila: should ILA_CMD_ADD require a locator?
+To: netdev@vger.kernel.org
+Cc: <MAINTAINERS of net/ipv6/ila/ - Dave to fill in>
+
+Question only - no patch. The fix would refuse input that is accepted
+today, so this starts as a question.
+
+Seen live (kernel 7.3.1, ip 7.2.0, a fresh network namespace with the
+ila module loaded; the code is unchanged on the current net and net-next
+tips):
+
+  # ip ila add loc_match 2001:db8:1:9
+  ila: missing locator
+  # echo $?
+  0
+  # ip ila list
+  0:0:0:0  0:0:0:0  *  no-action use-format
+
+ip prints its parse error but sends the now-empty request anyway (an
+iproute2 fix for that is posted separately, as 6/15 of the "ip: small
+fixes" series of 2026-12-13), so a raw ILA_CMD_ADD with no attributes at
+all also succeeds and stores the all-zero mapping: locator 0, locator
+match 0, no device, csum-mode no-action, ident-type use-format.
+
+The code (checked on net 4f5fcf28ef40 and net-next 078098e3d3c7):
+
+- parse_nl_config() (net/ipv6/ila/ila_xlat.c:95-118) reads
+  ILA_ATTR_LOCATOR and ILA_ATTR_LOCATOR_MATCH only when present, and
+  defaults everything else. It never returns an error.
+- ila_xlat_nl_cmd_add_mapping() (ila_xlat.c:345-356) passes the result
+  straight to ila_add_mapping().
+- The policy (net/ipv6/ila/ila_main.c:8-14) marks nothing required, and
+  the ops carry GENL_DONT_VALIDATE_STRICT (ila_main.c:16-25).
+- GENL_REQ_ATTR_CHECK (include/net/genetlink.h:167, used in
+  net/core/netdev-genl.c) exists for exactly this.
+
+The question: is an all-defaults mapping meaningful? If not, should
+ILA_CMD_ADD require ILA_ATTR_LOCATOR (and ILA_ATTR_LOCATOR_MATCH?), and
+refuse with an extack naming the missing attribute? That changes input
+that is accepted today (rc 0 to an error), so it is a question first.
+
+Note: ILA_CMD_DEL takes the same attributes; if add requires them, the
+same question applies there (parse_nl_config is shared).
