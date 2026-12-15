@@ -116,7 +116,7 @@ the deployed host.
 | HMAC clock skew | ±1 minute | Previous, current, and next UTC-minute tokens are accepted; configurable from 0 to 5 |
 | Failed-auth delay | Random 20–200 ms | Applied on auth/authorization failures; context cancellation can end the delay early |
 | UDS mode | `0600` | Socket owner only |
-| Remove existing UDS at bind | Enabled, probe-gated | An existing socket path is unlinked only after a connect probe proves nothing live answers it (ECONNREFUSED = stale); a live listener at the path is refused with `in use by a live listener`, and an unprobeable one (EACCES, timeout) is refused too |
+| Remove existing UDS at bind | Enabled, probe-gated and identity-checked | An existing socket path is unlinked only after a connect probe proves nothing live answers it and only if the path still holds the exact file the probe judged (a vanished or replaced socket refuses). A live listener at the path is refused with `in use by a live listener`, and an unprobeable one (EACCES, timeout) is refused too. ECONNREFUSED covers both a crashed daemon's leftover and a healthy service that has bound but not yet called `listen` — they are indistinguishable — so safe automatic cleanup requires a private parent directory or coordinated startup (one writer per path) |
 | TLS/mTLS | Not implemented in these listeners | HTTP and gRPC TCP payloads are plaintext |
 
 Authentication wraps each HTTP listener's whole mux, so `/healthz` and
@@ -709,8 +709,15 @@ firewall, certificate lifecycle, host access policy, or physical network topolog
   now gates the unlink — a live listener at the path is refused (`in use
   by a live listener`), an unprobeable one (EACCES, a full-backlog
   timeout) is refused too, and only the crashed-daemon stale shape
-  (ECONNREFUSED) is unlinked. `unlinkStale=false` refuses by name instead —
-  the by-name refusal measured as the fix's regression guard.
+  (ECONNREFUSED) is unlinked — and even then only after an identity check:
+  a socket that vanished or was replaced between the probe and the removal
+  refuses (`changed/vanished while probing`). The ECONNREFUSED branch is a
+  scope boundary, not a proof of death — a healthy service that has bound
+  but not yet called `listen` answers the same as a crashed daemon's
+  leftover — so safe automatic cleanup is scoped to coordinated startup:
+  a private parent directory or one writer per path. `unlinkStale=false`
+  refuses by name instead — the by-name refusal measured as the fix's
+  regression guard.
 - **The parent directory is the structural defense.** xtcp2 creates its own
   socket directories at `0750` and the sockets at `0600`, and **nothing a
   non-root process can do reaches them** — measured with a same-container
