@@ -12,7 +12,7 @@ stock-vs-patched reproduction.
 | 2b | [2b-lwtunnel-flavors-any-order](2b-lwtunnel-flavors-any-order/) | - | flavors `lblen`/`nflen` in either order (reviewer's suggestion) | XS | 2 applied |
 | 3 | [3-xfrm-mark-payload](3-xfrm-mark-payload/) | 3 | xfrm deleteall mark payload | XS | **landed 2026-12-01** `3e872bcd` + Stephen's `65af2682` |
 | 4 | [4-lwtunnel-xfrm-encap-break](4-lwtunnel-xfrm-encap-break/) | 4 | `encap xfrm` missing `else break` | XS | **landed 2026-12-01** `0cb93905` |
-| 5 | [5-lwtunnel-hmac-key-id](5-lwtunnel-hmac-key-id/) | 5 | hmac `get_u32` unchecked | XS | - (applies alone) |
+| 5 | [5-lwtunnel-hmac-key-id](5-lwtunnel-hmac-key-id/) | 5 | hmac `get_u32` unchecked | XS | **sent 2026-12-13** as 1/15 of the small-fixes series (in review; Reviewed-by Hangbin) |
 | 6 | [6-lwtunnel-segs-too-long](6-lwtunnel-segs-too-long/) | 6 | segs `strlcpy` truncation | XS | - (applies alone) |
 | 7 | [7-xfrm-deleteall-buffer-bounds](7-xfrm-deleteall-buffer-bounds/) | 7 | state deleteall request bounds | XS | superseded by Stephen's patch (2026-11-30); do not send |
 | 7b | [7b-xfrm-deleteall-policy-bounds](7b-xfrm-deleteall-policy-bounds/) | 7 | policy deleteall request bounds | XS | superseded by Stephen's patch (2026-11-30); do not send |
@@ -31,7 +31,7 @@ stock-vs-patched reproduction.
 | 20 | [20-tc-filter-handle-check](20-tc-filter-handle-check/) | 48 | basic/cgroup/matchall accept `handle foo` | XS | - |
 | 22 | [22-bridge-fdb-flush-ifindex](22-bridge-fdb-flush-ifindex/) | B115 | `fdb flush brport` hits the wrong ports above ifindex 32767 | XS | **sent 2026-12-08** to iproute2-next |
 | 23 | [23-xfrm-monitor-nokeys](23-xfrm-monitor-nokeys/) | X12 | `xfrm monitor nokeys` still prints SA keys | XS | - (drafted on `06b62d17` 2026-12-08; verified, unsent; held for a slot) |
-| s6 | [series-6-xfrm-reply-lengths](series-6-xfrm-reply-lengths/) | X1–X3 | the crafted-reply crash cluster: AEAD/auth-trunc `alloca`, ESN `bmp_len`, sec_ctx `ctx_len` | S | **sent 2026-12-08**, 3 patches + cover |
+| s6 | [series-6-xfrm-reply-lengths](series-6-xfrm-reply-lengths/) | X1–X3 | the crafted-reply crash cluster: AEAD/auth-trunc `alloca`, ESN `bmp_len`, sec_ctx `ctx_len` | S | **sent 2026-12-08**; **merged 2026-12-11** `6dbff5fd` `872591e6` `6819f876` |
 
 "Gated on" means a code dependency, checked with `git apply --check` against
 `87cb3f41` on 2026-11-23: 7 and 7b need 3, and 8 needs 7 and 7b. The other rows wait only for
