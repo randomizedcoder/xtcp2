@@ -122,8 +122,8 @@ func wrSetup(r *rdRow) ([]string, bool) {
 				dev = f[3]
 			}
 			veth[dev] = true
-			if i := slices.Index(f, "name"); i > 0 && i+1 < len(f) && slices.Contains(f[:i], "peer") {
-				veth[f[i+1]] = true
+			if peer := wrVethPeer(f); peer != "" {
+				veth[peer] = true
 			}
 		}
 		if dev, ok := wrUpDev(f); ok && veth[dev] && !slices.Contains(out, "link set "+dev+" addrgenmode none") {
@@ -132,6 +132,19 @@ func wrSetup(r *rdRow) ([]string, bool) {
 		out = append(out, s)
 	}
 	return out, true
+}
+
+// wrVethPeer is the peer a `link add … type veth peer [name|dev] P` step
+// names: the word after peer, or after the name or dev that follows it.
+func wrVethPeer(f []string) string {
+	i := slices.Index(f, "peer")
+	if i < 0 || i+1 >= len(f) {
+		return ""
+	}
+	if (f[i+1] == "name" || f[i+1] == "dev") && i+2 < len(f) {
+		return f[i+2]
+	}
+	return f[i+1]
 }
 
 // wrUpDev is the device a `link set [dev] X up` step brings up.
@@ -331,6 +344,11 @@ func TestWrSetup(t *testing.T) {
 				"link set p0 addrgenmode none", "link set dev p0 up"}, true}},
 		{"positive: a veth named by name", nil, []string{"ip link add name n0 mtu 1500 type veth peer name p0 && ip link set n0 up"},
 			result{[]string{"link add name n0 mtu 1500 type veth peer name p0", "link set n0 addrgenmode none", "link set n0 up"}, true}},
+		{"positive: a veth named by name, its peer brought up", nil,
+			[]string{"ip link add name n0 type veth peer name p0 && ip link set p0 up"},
+			result{[]string{"link add name n0 type veth peer name p0", "link set p0 addrgenmode none", "link set p0 up"}, true}},
+		{"positive: a bare peer name", nil, []string{"ip link add n0 type veth peer p0 && ip link set dev p0 up"},
+			result{[]string{"link add n0 type veth peer p0", "link set p0 addrgenmode none", "link set dev p0 up"}, true}},
 		{"positive: a module first", []string{"8021q"}, []string{"ip link add d0 type dummy"},
 			result{[]string{"modules 8021q", "link add d0 type dummy"}, true}},
 		{"negative: a shell step", nil, []string{"sleep 1"}, result{nil, false}},
@@ -418,6 +436,15 @@ func TestWrSelect(t *testing.T) {
 		{"corner: address and addr are one signature", []row{
 			{"addr6/ec-001", "ip -6 address add 2001:db8::1/64 dev d0", 0, 4, d0}, {"linkaddrx/aw1", "ip -6 addr add 2001:db8::2/64 dev d0", 0, 4, d0},
 		}, map[string]string{"-6 addr add 2001:db8::1/64 dev d0": "addr6/ec-001"}},
+		{"corner: options before the object are a set in any order; --stats is not -s (no abbreviation)", []row{
+			{"addr4/ec-002", "ip -s -4 addr add 192.0.2.2/24 dev d0", 0, 4, d0},
+			{"addr4/ec-001", "ip -4 -s addr add 192.0.2.1/24 dev d0", 0, 4, d0},
+			{"addr4/ec-003", "ip --stats -4 addr add 192.0.2.3/24 dev d0", 0, 4, d0},
+		}, map[string]string{"-4 -s addr add 192.0.2.1/24 dev d0": "addr4/ec-001", "--stats -4 addr add 192.0.2.3/24 dev d0": "addr4/ec-003"}},
+		{"negative: other options are another signature", []row{
+			{"addr4/ec-001", "ip -4 addr add 192.0.2.1/24 dev d0", 0, 4, d0},
+			{"addr6/ec-001", "ip -6 addr add 2001:db8::1/64 dev d0", 0, 4, d0},
+		}, map[string]string{"-4 addr add 192.0.2.1/24 dev d0": "addr4/ec-001", "-6 addr add 2001:db8::1/64 dev d0": "addr6/ec-001"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
