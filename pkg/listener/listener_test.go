@@ -11,7 +11,27 @@ import (
 	"testing"
 
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_config"
+	"golang.org/x/sys/unix"
 )
+
+// bindStaleUnixSocket binds a unix socket file at path with no listener
+// behind it — the crashed-daemon shape the unlink policy exists for. A
+// net.Listen followed by Close would not do: the stdlib's UnixListener.Close
+// removes the very file it created (see unixListener.Close's comment), so
+// the bind must come from the raw socket layer and never listen at all. A
+// connect to the result is refused by the kernel (ECONNREFUSED), which is
+// what the liveness probe reads as stale.
+func bindStaleUnixSocket(t *testing.T, path string) {
+	t.Helper()
+	fd, err := unix.Socket(unix.AF_UNIX, unix.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatalf("create raw unix socket: %v", err)
+	}
+	defer unix.Close(fd)
+	if err := unix.Bind(fd, &unix.SockaddrUnix{Name: path}); err != nil {
+		t.Fatalf("bind raw unix socket at %s: %v", path, err)
+	}
+}
 
 func TestProtoEndpoint_table(t *testing.T) {
 	tests := []struct {
@@ -174,13 +194,11 @@ func TestListenUnix_table(t *testing.T) {
 	ctx := context.Background()
 	tmp := t.TempDir()
 	stalePath := filepath.Join(tmp, "stale.sock")
-	stale, err := net.Listen(NetworkUnix, stalePath)
-	if err != nil {
-		t.Fatalf("create stale unix socket: %v", err)
-	}
-	if err := stale.Close(); err != nil {
-		t.Fatalf("close stale unix socket: %v", err)
-	}
+	// The genuinely stale shape: a bound socket file with no listener behind
+	// it. The old setup here was net.Listen + Close, which the stdlib makes a
+	// no-op — Close removes the file it created — so the "stale socket is
+	// unlinked" row never saw a socket at all.
+	bindStaleUnixSocket(t, stalePath)
 
 	regularPath := filepath.Join(tmp, "regular.sock")
 	if err := os.WriteFile(regularPath, []byte("not a socket"), 0o600); err != nil {
@@ -283,6 +301,198 @@ func TestListenUnix_table(t *testing.T) {
 				t.Fatalf("expected outcome %q: socket should be removed on close, stat err=%v", tt.expectedOutcome, err)
 			}
 		})
+	}
+}
+
+// TestListenUnixLivenessProbe pins #400: the stale-socket unlink is
+// refused when a live listener answers at the path, and refused again when
+// the socket cannot be probed — the unlink only ever removes a socket the
+// kernel proves dead (ECONNREFUSED). Before the probe, listenUnix unlinked
+// whatever sat at the path, live or not, which is how rt-6-2's twin took
+// a live service's path while the victim kept running, orphaned on its
+// unlinked inode.
+func TestListenUnixLivenessProbe(t *testing.T) {
+	ctx := context.Background()
+	tmp := t.TempDir()
+
+	// --- a live listener is refused, not replaced --------------------------
+	livePath := filepath.Join(tmp, "live.sock")
+	live, err := net.Listen(NetworkUnix, livePath)
+	if err != nil {
+		t.Fatalf("create live unix listener: %v", err)
+	}
+	defer func() { _ = live.Close() }() //nolint:errcheck // test socket; teardown best-effort
+	before, err := os.Lstat(livePath)
+	if err != nil {
+		t.Fatalf("lstat live socket: %v", err)
+	}
+
+	ln, err := Listen(ctx, Endpoint{Network: NetworkUnix, Address: livePath, UnlinkStaleUnixSocket: true}, 0, 0)
+	if err == nil {
+		_ = ln.Close() //nolint:errcheck // failing t.Fatal follows; the close is cleanup
+		t.Fatal("Listen bound over a LIVE listener; the probe did not fire")
+	}
+	if !strings.Contains(err.Error(), "in use by a live listener") {
+		t.Fatalf("err = %v, want the live-listener refusal", err)
+	}
+
+	// The victim keeps the path: same inode, and still answering.
+	after, err := os.Lstat(livePath)
+	if err != nil {
+		t.Fatalf("lstat live socket after the refusal: %v", err)
+	}
+	if !os.SameFile(before, after) {
+		t.Fatal("the live socket was replaced; SameFile no longer matches")
+	}
+	conn, err := net.Dial(NetworkUnix, livePath)
+	if err != nil {
+		t.Fatalf("the live listener no longer answers after the refusal: %v", err)
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatalf("close the probe connection: %v", err)
+	}
+
+	// --- an unprobeable socket is refused, and left in place --------------
+	// Root bypasses the DAC check and connects anyway, so under root this
+	// refusal is the live-listener one and the EACCES row cannot run.
+	if os.Geteuid() == 0 {
+		t.Log("running as root: the EACCES row is skipped (root bypasses the DAC check)")
+		return
+	}
+	darkPath := filepath.Join(tmp, "dark.sock")
+	bindStaleUnixSocket(t, darkPath)
+	if err := os.Chmod(darkPath, 0o000); err != nil {
+		t.Fatalf("chmod dark socket: %v", err)
+	}
+	ln2, err := Listen(ctx, Endpoint{Network: NetworkUnix, Address: darkPath, UnlinkStaleUnixSocket: true}, 0, 0)
+	if err == nil {
+		_ = ln2.Close() //nolint:errcheck // failing t.Fatal follows; the close is cleanup
+		t.Fatal("Listen unlinked a socket it could not probe")
+	}
+	if !strings.Contains(err.Error(), "cannot prove the socket dead") {
+		t.Fatalf("err = %v, want the cannot-prove refusal", err)
+	}
+	if _, err := os.Lstat(darkPath); err != nil {
+		t.Fatalf("the unprobeable socket was removed: %v", err)
+	}
+}
+
+// TestListenUnixBoundNotListening pins the #440 review's scope boundary:
+// a healthy service that has bound its socket but has not called listen
+// yet is indistinguishable from a crashed daemon's leftover — both answer
+// ECONNREFUSED — so the stale cleanup treats both as stale and removes
+// the socket. That is the deliberate, documented scope: the guarantee
+// holds for coordinated startup (one writer per path, a private parent
+// directory, or a supervisor that hands the socket over), not for
+// uncoordinated concurrent startups sharing a path.
+func TestListenUnixBoundNotListening(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "starting.sock")
+	// Exactly the healthy-startup shape: bound, never listened, and the
+	// "service" (this test) still OWNS the fd while the daemon probes —
+	// the fixture holds it open for the whole test (#440 review: closing
+	// it first would leave a stale socket, which is the other shape and
+	// already covered). A connect to a bound-but-never-listened socket is
+	// ECONNREFUSED even with the owner alive, which is the boundary.
+	fd, err := unix.Socket(unix.AF_UNIX, unix.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatalf("create the starting service's socket: %v", err)
+	}
+	defer unix.Close(fd) //nolint:errcheck // the still-starting service's fd; released with the test
+	if err := unix.Bind(fd, &unix.SockaddrUnix{Name: path}); err != nil {
+		t.Fatalf("bind the starting service's socket: %v", err)
+	}
+	before, err := os.Lstat(path)
+	if err != nil {
+		t.Fatalf("lstat the starting service's socket: %v", err)
+	}
+
+	ln, err := Listen(ctx, Endpoint{Network: NetworkUnix, Address: path, UnlinkStaleUnixSocket: true}, 0, 0)
+	if err != nil {
+		t.Fatalf("the bound-not-yet-listening socket was not cleaned up as stale: %v", err)
+	}
+	// The starting service's fd is still open here: the cleanup removed its
+	// path while it was alive — the documented boundary, pinned as deliberate.
+	after, err := os.Lstat(path)
+	if err != nil {
+		t.Fatalf("lstat the daemon's socket: %v", err)
+	}
+	if os.SameFile(before, after) {
+		t.Fatal("the daemon bound the same inode; the cleanup did not run")
+	}
+	if err := ln.Close(); err != nil {
+		t.Fatalf("close the listener that took the path: %v", err)
+	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Fatalf("the path should be free after Close; stat err=%v", err)
+	}
+}
+
+// TestProbeLiveUnixSocketVanished pins the #440 review's immediate
+// refusal: a probe that finds no socket at the path errors on the spot —
+// deferring to a re-stat would let the original inode reappear between the
+// two and authorize removing a file the probe never saw.
+func TestProbeLiveUnixSocketVanished(t *testing.T) {
+	err := probeLiveUnixSocket(context.Background(), filepath.Join(t.TempDir(), "nope.sock"))
+	if err == nil || !strings.Contains(err.Error(), "vanished while probing") {
+		t.Fatalf("a probe that finds no socket must refuse immediately; got err=%v", err)
+	}
+}
+
+// TestRemoveProbedSocket_table pins the #440 review's race refusals: the
+// removal only ever touches the exact file the probe judged dead.
+func TestRemoveProbedSocket_table(t *testing.T) {
+	tmp := t.TempDir()
+	path := filepath.Join(tmp, "raced.sock")
+
+	// --- same file: removed -----------------------------------------------
+	bindStaleUnixSocket(t, path)
+	probed, err := os.Lstat(path)
+	if err != nil {
+		t.Fatalf("lstat the probed socket: %v", err)
+	}
+	if err := removeProbedSocket(path, probed); err != nil {
+		t.Fatalf("the probed socket should be removed: %v", err)
+	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Fatalf("the socket was not removed; stat err=%v", err)
+	}
+
+	// --- replaced file: refused, the replacement survives -------------------
+	// The replacement is staged with a rename rather than a remove+rebind: a
+	// fresh bind can reuse the just-freed inode (measured on ext4 — that is
+	// exactly how this row first failed), which would make SameFile pass a
+	// replacement off as the probed file. Renaming a socket created while the
+	// probed one still existed gives the path a genuinely different inode.
+	// That kernel inode reuse can still defeat the check in principle is why
+	// the docs scope safe automatic cleanup to a private parent directory or
+	// coordinated writers — the identity check narrows the race, it cannot
+	// close it.
+	bindStaleUnixSocket(t, path)
+	probed, err = os.Lstat(path)
+	if err != nil {
+		t.Fatalf("lstat the probed socket: %v", err)
+	}
+	replacement := filepath.Join(tmp, "replacement.sock")
+	bindStaleUnixSocket(t, replacement)
+	if err := os.Rename(replacement, path); err != nil {
+		t.Fatalf("rename the replacement over the path: %v", err)
+	}
+	err = removeProbedSocket(path, probed)
+	if err == nil || !strings.Contains(err.Error(), "changed while probing") {
+		t.Fatalf("a replaced socket must be refused; got err=%v", err)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("the replacement must survive the refusal: %v", err)
+	}
+
+	// --- vanished file: refused --------------------------------------------
+	if err := os.Remove(path); err != nil {
+		t.Fatalf("remove the replacement to stage the vanish: %v", err)
+	}
+	err = removeProbedSocket(path, probed)
+	if err == nil || !strings.Contains(err.Error(), "vanished while probing") {
+		t.Fatalf("a vanished socket must be refused; got err=%v", err)
 	}
 }
 

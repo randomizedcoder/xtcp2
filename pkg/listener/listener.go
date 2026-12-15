@@ -3,8 +3,10 @@
 //
 // It converts an xtcp_config.ListenerEndpoint into a concrete net.Listener,
 // applying the IPv4 TTL / IPv6 hop-limit socket options for TCP and, for unix
-// sockets, the parent-directory check, the stale-socket unlink policy and the
-// socket mode (DefaultUnixSocketMode, 0o600). A unix listener returned from
+// sockets, the parent-directory check, the stale-socket unlink policy (a
+// connect probe proves nothing live answers at the path before it is
+// unlinked — a live listener is refused, not replaced) and the socket mode
+// (DefaultUnixSocketMode, 0o600). A unix listener returned from
 // Listen unlinks its own path on Close, once, and only if the path is still a
 // socket.
 package listener
@@ -18,6 +20,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
+	"time"
 
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_config"
 	"github.com/randomizedcoder/xtcp2/pkg/ipsockopt"
@@ -128,6 +132,77 @@ func Listen(ctx context.Context, ep Endpoint, ipv4TTL, ipv6HopLimit uint32) (net
 	}
 }
 
+// unixProbeTimeout bounds the liveness probe's connect. A stale socket is
+// refused by the kernel immediately, and a live one accepts just as fast; the
+// bound only matters for a live listener with a full backlog, where the
+// connect blocks — and that answer ("cannot prove it dead") is treated as
+// live too, so the timeout is on the refusing side, not the unlinking side.
+const unixProbeTimeout = 500 * time.Millisecond
+
+// probeLiveUnixSocket refuses the stale-socket unlink when a live listener
+// answers at path (#400). unlinkStale exists for the crashed-daemon socket —
+// a file with nothing listening behind it, which the kernel reports as
+// ECONNREFUSED on connect — and the unlink of a LIVE service's socket is the
+// rt-6-2 DoS: the victim is orphaned on its unlinked inode while this daemon
+// takes the path. A probe that connects proves a listener is live, whatever
+// service it belongs to; a refusal proves staleness; anything else (EACCES on
+// an unprobeable socket, a timeout on a full backlog) cannot prove the socket
+// dead, and the path is left alone — the operator removes it by hand, or the
+// deployment stops sharing the parent directory.
+//
+// The ECONNREFUSED branch is a scope boundary, not a proof of death: a
+// healthy service that has bound its socket but has not called listen yet
+// answers ECONNREFUSED exactly like a crashed daemon's leftover, and no
+// probe can tell them apart. The stale-cleanup guarantee is therefore
+// scoped to coordinated startup — one writer per path, a private parent
+// directory, or a supervisor that hands the socket over — which is every
+// shape xtcp2's own deployment docs recommend.
+func probeLiveUnixSocket(ctx context.Context, path string) error {
+	c, err := (&net.Dialer{Timeout: unixProbeTimeout}).DialContext(ctx, NetworkUnix, path)
+	if err == nil {
+		// The close result does not change the verdict: the probe connected,
+		// so the path is live and is not being unlinked whatever Close says.
+		_ = c.Close() //nolint:errcheck // probe conn; the verdict is already made
+		return errors.New("in use by a live listener (probe connected; refusing to unlink — remove the path or stop sharing the directory)")
+	}
+	switch {
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return nil // nothing accepting behind the socket: stale, or the startup boundary above
+	case errors.Is(err, os.ErrNotExist):
+		// The path the Lstat saw is gone, and refusing here — not deferring to
+		// removeProbedSocket's re-stat — is the load-bearing choice (#440
+		// review): the original inode can reappear between the probe and the
+		// re-stat, a service that unlinks and rebinds or kernel inode reuse,
+		// and a follow-up stat that succeeds would then authorize removing a
+		// file the probe never saw.
+		return fmt.Errorf("socket vanished while probing: %w", err)
+	default:
+		return fmt.Errorf("cannot prove the socket dead (probe: %w); refusing to unlink", err)
+	}
+}
+
+// removeProbedSocket removes path only when it is still the exact file the
+// probe judged dead (#440 review): the path can change between the probe
+// and the removal — a socket that vanished, or was replaced by a new one,
+// must not authorize removing whatever sits at the path now. Both races
+// refuse, fail-loud, and the next bind attempt sees the path's stable
+// state. Safe automatic cleanup of a shared path cannot be built from
+// these primitives alone; it needs a private parent directory or
+// coordinated writers.
+func removeProbedSocket(path string, probed os.FileInfo) error {
+	st, err := os.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("socket vanished while probing: %w", err)
+	}
+	if !os.SameFile(probed, st) {
+		return errors.New("socket changed while probing; refusing to unlink")
+	}
+	if err := os.Remove(path); err != nil {
+		return fmt.Errorf("remove stale unix listener socket: %w", err)
+	}
+	return nil
+}
+
 func listenUnix(ctx context.Context, ep Endpoint) (net.Listener, error) {
 	if ep.Address == "" {
 		return nil, fmt.Errorf("unix listener address is empty")
@@ -146,8 +221,11 @@ func listenUnix(ctx context.Context, ep Endpoint) (net.Listener, error) {
 		if !ep.UnlinkStaleUnixSocket {
 			return nil, fmt.Errorf("unix listener path %q already exists", ep.Address)
 		}
-		if err := os.Remove(ep.Address); err != nil {
-			return nil, fmt.Errorf("remove stale unix listener socket %q: %w", ep.Address, err)
+		if err := probeLiveUnixSocket(ctx, ep.Address); err != nil {
+			return nil, fmt.Errorf("unix listener path %q: %w", ep.Address, err)
+		}
+		if err := removeProbedSocket(ep.Address, st); err != nil {
+			return nil, fmt.Errorf("unix listener path %q: %w", ep.Address, err)
 		}
 	} else if !os.IsNotExist(err) {
 		return nil, fmt.Errorf("stat unix listener path %q: %w", ep.Address, err)
