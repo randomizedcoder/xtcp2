@@ -428,6 +428,14 @@ func (x *XTCP) reconcileThenPoll(ctx context.Context, pollingLoops uint64) (coun
 	// leaves discovery to the background mapReconciler ticker.
 	if x.reconcileBeforePollEnabled() {
 		dels, stores := x.reconcile(ctx)
+		// #370: this is the ACTUAL discovery path in the default shape (one
+		// reconcile per poll); its deltas were dropped, so netns churn was
+		// invisible unless the 6h ticker happened to fire. Counted under its
+		// own function label — prePollReconcile — so the two paths stay
+		// distinguishable (a churn investigation needs to know which one
+		// saw it; the ticker keeps mapReconciler stores/dels).
+		x.pC.WithLabelValues("prePollReconcile", "dels", "count").Add(float64(dels))
+		x.pC.WithLabelValues("prePollReconcile", "stores", "count").Add(float64(stores))
 		if (dels > 0 || stores > 0) && x.debugLevel > 10 {
 			log.Printf("reconcileThenPoll pre-poll reconcile dels:%d stores:%d", dels, stores)
 		}
