@@ -1,0 +1,11 @@
+# RT5 selftest under the STOCK kernel (net-next tip 933099928a74)
+# run: see tools/krun.sh; 2026-12-14, qemu -enable-kvm, defconfig + kvm_guest
+# + BRIDGE/IGMP_SNOOPING/DUMMY/NET_NS/USER_NS, iproute2 7.2.0 + jq 1.8.2 from the store
+
+c[?7l[2J=== uname: 7.4.0-rc6-g933099928a74
+TEST: refuse the queue length that would wrap the byte limit        [FAIL]
+	Queue length 4294967295 should be refused
+TEST: apply a normal queue length                                   [ OK ]
+TEST: apply queue length 0                                          [ OK ]
+selftest-exit=1
+=== end

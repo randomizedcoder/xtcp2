@@ -1,0 +1,51 @@
+DRAFT ONLY - not ready to send
+
+Subject: [PATCH net-next 0/2] net: neigh: bound NDTPA_QUEUE_LEN and NDTPA_QUEUE_LENBYTES
+To: netdev@vger.kernel.org
+Cc: Jakub Kicinski <kuba@kernel.org>,
+    David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+
+Recipients: get_maintainer.pl on both patches at base 933099928a74
+(verify/get_maintainer.txt). Shuah Khan and linux-kselftest are 2/2
+only (kernel selftest framework). The two patch files in patches/
+already carry these headers.
+
+neightbl_set() stores NDTPA_QUEUE_LEN multiplied by
+SKB_TRUESIZE(ETH_FRAME_LEN) in an int, and NDTPA_QUEUE_LENBYTES
+straight from a u32. A queue length above INT_MAX /
+SKB_TRUESIZE(ETH_FRAME_LEN) wraps the stored limit: "ip ntable change
+name arp_cache dev d0 queue 4294967295" is acked and a following "ip
+ntable show" reports "queue 1183684765", and __neigh_event_send
+compares the negative byte limit as unsigned, so the unresolved queue
+becomes effectively unbounded.
+
+The sysctl interface clamps the same value to unres_qlen_max (=
+INT_MAX / SKB_TRUESIZE(ETH_FRAME_LEN), net/core/neighbour.c,
+proc_unres_qlen). The series gives the netlink path the same bound in
+the attribute policy (patch 1) and adds a selftest: the wrapping
+queue length is refused and leaves the stored value unchanged, while
+normal values and 0 still apply (patch 2).
+
+Tested (2026-12-14; verify/qemu-{stock,patched}.txt): two builds of
+the net-next tip 933099928a74 (defconfig + kvm_guest, BRIDGE,
+BRIDGE_IGMP_SNOOPING, DUMMY, NET_NS, USER_NS on), the same
+initramfs, iproute2 7.2.0 and jq 1.8.2 — stock: the wrap case fails
+(queue 4294967295 accepted, readback 1183684765; the value and 0
+cases pass); patched: 3/3 pass, the refused change leaves the stored
+value unchanged.
+checkpatch --strict: 0/0 (1/2); 0/1 (new-file MAINTAINERS, 2/2).
+LORE: no duplicate (verify/lore-search.txt).
+
+Base: net-next 933099928a74 (git am clean; the QUEUE policy entries
+are unchanged in the net tip and v7.4-rc4). A new bound, not a
+regression fix: no Fixes: tag; target net-next by the 2026-12-10
+decision ("RT5 ... a policy maximum, net-next"). Source finding:
+kernel-neigh-queue-len-unbounded.md (RT5), the workbench ntable
+capture family.
+
+TODO before any send (the user's decision): git send-email --dry-run
+from this folder with the two patch files and this cover as 0000.
