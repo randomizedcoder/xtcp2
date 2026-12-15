@@ -6,7 +6,8 @@ found by the borrIR scan
 `FILE *` before parsing the value, and both parse-failure paths jump to
 `out:`, which closes it again — the second `fclose` runs on a `FILE *`
 the first already freed. **Drafted and verified, held: posting 22 (v3)
-and series 6 are in review** (series 5 was applied 2026-11-09).
+and the 2026-12-13 small-fixes series are in review** (series 6 was
+applied 2026-12-11).
 
 Callers: `ip tuntap show` (`tun_flags`, `owner`, `group`) and `tc`'s
 percent rates (`dev speed`); a sysfs property that reads back as

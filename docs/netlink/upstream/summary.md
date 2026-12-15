@@ -247,6 +247,39 @@ Suggested order once Dave approves sends (two open with Stephen at a time): 5 an
 series 8, series 10, series 9, series 3 (2/2 first if only one), posting 24, series 11 last. Kernel 2 goes to
 other maintainers and can go at any time.
 
+### Mailbox 2026-12-15 (found on lore)
+
+Checked over NNTP during the RT5 duplicate search; the mailbox had moved since 2026-12-11. Everything below is
+Dave's own hand-sent mail, recorded here because the queue is the state of record — nothing was sent from the
+posting folders.
+
+- **[The 15-patch small-fixes series](https://lore.kernel.org/netdev/20261213230529.2107201-1-dave.seddon.ca@gmail.com/)**,
+  sent 2026-12-13 15:05 PST, `[PATCH iproute2-next 00/15] ip: small fixes`, To netdev, Cc David Ahern:
+  "Fifteen small corrections to ip… No patch depends on another, so any of them can be dropped. I will send the
+  testsuite tests for these as a separate series. With them, 62 rows fail before these patches and none after."
+  It carries the fix patches of [5](next-postings/5-lwtunnel-hmac-key-id/) (1/15),
+  [25](next-postings/25-vti-link-ifindex/) (2/15), [27](next-postings/27-ip-link-afstats-exit/) (3/15),
+  [series 7](next-postings/series-7-ip-sr-hmac-secret/) (4-5/15),
+  [series 8](next-postings/series-8-ila-fou-parse-error/) (6-7/15),
+  [series 10](next-postings/series-10-xfrm-gre-key-output-mark/) (8-9/15),
+  [series 9](next-postings/series-9-ip-l2tp/) (10, 11, 14/15) and
+  [series 11](next-postings/series-11-macsec-link-options/) (12, 13, 15/15) — eleven of the drafted fixes; the
+  testsuite patches wait for the promised follow-up series. **Reviews so far:** Hangbin Liu 2026-12-13 19:06–19:20 PST —
+  `Reviewed-by` on 1/15 and 2/15, `Fixes:` suggestions on 1/15 (`e8493916a8ed`, `8db158b9caac`), 2/15
+  (`735793390700`, `2f7fbec2eb0e`) and 3/15 ("Maybe" `837552b445f5`). Stephen 2026-12-14 18:17 PST on the cover:
+  "I tend to pull bug fixes through iproute2 tree and leave iproute2-next for new stuff." — a re-send as
+  `[PATCH iproute2]` may be the outcome; Dave's call.
+- **[net: stop exposing device base address to userspace](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/)**,
+  `[PATCH net-next]`, sent 2026-12-13 14:20 PST. Not from this queue's write-ups (no local folder); in review,
+  no replies.
+- **Posting 22 v3**: still no reply since 2026-12-09.
+- State now: three of Dave's threads are open with the maintainers (22 v3, the 15-patch series, the base-address
+  patch). With the two-at-a-time rule, nothing new goes out until they close — but that has always been Dave's
+  call, and the 15-patch series already took the second batch with it.
+- Held and unsent, unchanged: [18](next-postings/18-tc-ematch-last-word/), [23](next-postings/23-xfrm-monitor-nokeys/),
+  [24](next-postings/24-lib-unsigned-minus-sign/), [29](next-postings/29-read-prop-double-fclose/),
+  [series 3](next-postings/series-3-tc-range-checks/), and the testsuite patches of 27 and series 7-11.
+
 ### Send order, reconsidered (2026-12-10)
 
 Three postings are open with Stephen (series 2 v2, 22 v3, series 6), one over the two-at-a-time rule. Nothing new
@@ -332,7 +365,7 @@ still need writing. **M** = needs a design or compatibility decision. **L** = fe
 | 2 | lwt #1: seg6local `flavors next-csid` at end of argv | SIGSEGV (`strcmp(NULL)`) | +2/-2 | XS ([2](next-postings/2-lwtunnel-next-csid/)) | Stephen, David |
 | 3 | xfrm deleteall 1/3: copy only the mark payload | reads 4 bytes past `XFRMA_MARK` | +2/-2 | XS ([3](next-postings/3-xfrm-mark-payload/)) | Stephen, David |
 | 4 | lwt #2: `encap xfrm` loop missing `else break` | `table 100 metric 7` silently dropped, route lands in main | +2 | XS ([4](next-postings/4-lwtunnel-xfrm-encap-break/)) | Stephen, David |
-| 5 | lwt #3: `hmac` `get_u32` unchecked | HMAC protection silently omitted | +4/-2 | XS ([5](next-postings/5-lwtunnel-hmac-key-id/)) | Stephen, David |
+| 5 | lwt #3: `hmac` `get_u32` unchecked | HMAC protection silently omitted | +4/-2 | XS ([5](next-postings/5-lwtunnel-hmac-key-id/); sent 2026-12-13 as 1/15 of the small-fixes series, in review) | Stephen, David |
 | 6 | lwt #4: `strlcpy` into `segbuf` unchecked | last segment silently truncated | +6/-3 | XS ([6](next-postings/6-lwtunnel-segs-too-long/)) | Stephen, David |
 | 7 | xfrm deleteall 2/3: bound the request by the buffer (state, then policy) | buffer overrun with many SAs/policies | +8/-6, +7/-1 | **superseded 2026-11-30** by Stephen's "ip xfrm: fix buffer overrun in deleteall" ([7](next-postings/7-xfrm-deleteall-buffer-bounds/), [7b](next-postings/7b-xfrm-deleteall-policy-bounds/)) | Stephen, David |
 | 8 | xfrm deleteall 3/3: zero requests | sends uninitialised bytes | +2 | XS ([8](next-postings/8-xfrm-deleteall-zero-requests/), regenerated and re-tested on `d7e038f9` 2026-12-02; applies alone; ready, unsent) | Stephen, David |

@@ -28,11 +28,13 @@ Ascending by send date. "landed" commits are named by the patchwork-bot mail and
 | 11-29 16:42 | [kernel 1 — net/sched: fix the add notification of matchall and cgroup](https://lore.kernel.org/netdev/20261130004241.4025907-1-dave.seddon.ca@gmail.com/) | **landed 12-06 in net-next** (Willem): `951a67a0612e` `8dff40e7d68d` `714c569c7d23`; no v2 needed | sinfo bot asked how found; answered in-thread 11-29 | [1-cls-matchall-notify](kernel-postings/1-cls-matchall-notify/) |
 | 12-02 22:40 | [series 2 v1 — reject rates, sizes and times that overflow or are NaN](https://lore.kernel.org/netdev/20261203064014.2272012-1-dave.seddon.ca@gmail.com/) | revised as v2 (12-08) | Stephen ×3, 12-08: "analyzer correctness … belongs in iproute2-next"; `Fixes:` "not warranted" (2/5), "a stretch" (3/5) | [series-2-lib-overflow](next-postings/series-2-lib-overflow/) |
 | 12-06 21:15 | [series 5 — tc: fix two memory errors in class show -g](https://lore.kernel.org/netdev/20261207051503.1679950-1-dave.seddon.ca@gmail.com/) | **landed 12-08**: `7a8b650408e8` `a6af1156c9ae` (Stephen) | none; pw-bot 12-08 | [series-5-tc-class-graph](next-postings/series-5-tc-class-graph/) |
-| 12-08 17:00 | [series 2 v2 — same, for iproute2-next, every `Fixes:` dropped](https://lore.kernel.org/netdev/20261209010009.629310-1-dave.seddon.ca@gmail.com/) | in review | — | [series-2-lib-overflow](next-postings/series-2-lib-overflow/) |
+| 12-08 17:00 | [series 2 v2 — same, for iproute2-next, every `Fixes:` dropped](https://lore.kernel.org/netdev/20261209010009.629310-1-dave.seddon.ca@gmail.com/) | **dropped 12-12** (Dave's reply: Andrii's merged series covers the same cases; drop v1 and v2) | David Ahern 12-11: "these no longer apply to iproute2-next. please rebase" | [series-2-lib-overflow](next-postings/series-2-lib-overflow/) |
 | 12-08 17:00 | [posting 22 v1 — bridge: fdb: do not truncate the brport ifindex on flush](https://lore.kernel.org/netdev/20261209010023.629652-1-dave.seddon.ca@gmail.com/) | revised as v2 (12-09 10:29) | Nikolay Aleksandrov 12-09: keep the reverse xmas-tree ordering | [22-bridge-fdb-flush-ifindex](next-postings/22-bridge-fdb-flush-ifindex/) |
 | 12-08 19:37 | [series 6 — ip xfrm: check reply lengths before reading past them (X1–X3)](https://lore.kernel.org/netdev/20261209033739.2472028-1-dave.seddon.ca@gmail.com/) | in review | — | [series-6-xfrm-reply-lengths](next-postings/series-6-xfrm-reply-lengths/) |
 | 12-09 10:29 | [posting 22 v2 — declaration order only](https://lore.kernel.org/netdev/20261209182919.3045778-1-dave.seddon.ca@gmail.com/) | revised as v3 (12-09 16:42) | Stephen 12-09: "maybe better to fix `ll_idx_n2a` to validate the result" | [22-bridge-fdb-flush-ifindex](next-postings/22-bridge-fdb-flush-ifindex/) |
 | 12-09 16:42 | [posting 22 v3 — ll_map strict ifN parsing + the fdb fix](https://lore.kernel.org/netdev/20261210004230.600248-1-dave.seddon.ca@gmail.com/) | in review | — | [22-bridge-fdb-flush-ifindex](next-postings/22-bridge-fdb-flush-ifindex/) |
+| 12-13 14:20 | [net: stop exposing device base address to userspace](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) | in review | — | not from this queue's write-ups |
+| 12-13 15:05 | [ip: small fixes, 15 patches](https://lore.kernel.org/netdev/20261213230529.2107201-1-dave.seddon.ca@gmail.com/) | in review | Hangbin 12-13: `Reviewed-by` on 1/15 and 2/15; `Fixes:` suggestions on 1-3/15. Stephen 12-14: bug fixes tend to go through the iproute2 tree | [5](next-postings/5-lwtunnel-hmac-key-id/), [25](next-postings/25-vti-link-ifindex/), [27](next-postings/27-ip-link-afstats-exit/), series 7-11 (fix patches; the testsuite patches held for a follow-up series) |
 
 ## Plain replies (no thread of their own)
 
@@ -40,10 +42,11 @@ Ascending by send date. "landed" commits are named by the patchwork-bot mail and
 - 2026-11-24 18:15 and 19:07 — [two](https://lore.kernel.org/netdev/CANypexRfRG1b8eXG+g9bnuzkaqV=8kPmnNO2uVT3+fB_UxCfNg@mail.gmail.com/) [answers](https://lore.kernel.org/netdev/CANypexRDsCpTadRiW2f-cPyZ2G1N0x8ubS59-_9VfBSe8zj+LA@mail.gmail.com/) to Stephen on posting 3 v1
 - 2026-11-29 17:01 — [answer to the sinfo bot](https://lore.kernel.org/netdev/CANypexTwG28H6r9MLZ1r-HKEAHCR=ebDyfkwfRaNSfyQTLa8hA@mail.gmail.com/) on the kernel series: found porting tc to Go, comparing nlmon captures against the port
 - 2026-11-30 15:51 — [reply on Stephen's "ip xfrm: fix buffer overrun in deleteall"](https://lore.kernel.org/netdev/CANypexRtHUFQaVhO_9J+cvfQeY8tps+vHbsYNHsGCXLUXBi78Q@mail.gmail.com/)
+- 2026-12-11 17:52 — [drop-reply to David Ahern on series 2](https://lore.kernel.org/netdev/20261212015216.1492915-1-dave.seddon.ca@gmail.com/) (Andrii's merged series `b52a59c6`, `f337ebd5`, `c22bc359` covers the same cases; drop v1 and v2)
 
 ## Held, not on lore
 
-The drafts and their gates are the [posting queue](next-postings/README.md)'s table; nothing there goes out without approval. As of 2026-12-10: postings 5, 6, 8 and 23, series 4, and [kernel 2 (l2tp duplicate session)](kernel-postings/2-l2tp-duplicate-session/) are drafted and unsent; 7 and 7b were superseded by Stephen's own patch.
+The drafts and their gates are the [posting queue](next-postings/README.md)'s table; nothing there goes out without approval. As of 2026-12-15: postings 6, 8, 18, 23, 24 and 29, [series 3](next-postings/series-3-tc-range-checks/), series 4, the testsuite patches of [27](next-postings/27-ip-link-afstats-exit/) and series 7-11, and [kernel 2](kernel-postings/2-l2tp-duplicate-session/) and [3](kernel-postings/3-ntable-queue-len-bound/) plus the [K25 work](kernel-postings/next-3/3-bridge-partial-apply/) are drafted and unsent; 7 and 7b were superseded by Stephen's own patch, 16 by 29, and 5, 25, 27 and the series 7-11 fix patches went out in Dave's hand-sent 15-patch series (2026-12-13, in review).
 
 ## How this is checked
 
@@ -53,4 +56,4 @@ Lore's web search, `t.mbox.gz` and the patchwork API sit behind the bot-wall for
 2. `https://lore.kernel.org/netdev/<msgid>/t.atom` per thread — the entries are the whole thread: replies, and the patchwork-bot mail that names the landed commits.
 3. Confirm landings in the trees (`iproute2` `origin/main`, `-next`, `net-next`) — series 1 landed with no bot mail, and Stephen rewrites `main` when applying (the queue's first four commits were rehashed once already).
 
-Last checked 2026-12-10; the "Open now" section above goes stale fastest.
+Last checked 2026-12-15; the "Open now" section above goes stale fastest.
