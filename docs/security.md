@@ -753,14 +753,28 @@ CAP_DAC_OVERRIDE; the "privileged neighbor" overstates the requirement):
   has **no listener-family counter at all** — there is no daemon-side
   signal for a stolen socket path; the operator's probe through the path
   is the only detector (the RUNBOOK's external-watchdog rule).
-- **The baseline poison is latent, then fires on any restart.** The
-  neighbor's single write to the shared baseline file does nothing to the
-  running daemon (`Store.LoadAndLock` runs at startup only) — the poison
-  waits for the next crash, upgrade, or node reboot, then loads as a
-  healthy baseline and pages a fake `up_links_delta ≈ −100k` alert
-  (#401's delivery leg). The one recovery for the stolen path — a
-  restart, whose stale-unlink re-takes it — is also the poison's
-  trigger.
+- **The baseline poison is latent — and refused at any restart (#401
+  fixed).** The neighbor's single write to the shared baseline file does
+  nothing to the running daemon (`Store.LoadAndLock` runs at startup only) —
+  the poison waits for the next crash, upgrade, or node reboot, which is
+  where the **required integrity checksum** answers: every baseline record
+  `encodeRecord` writes embeds a domain-separated SHA-256 over its fields,
+  and `decodeRecord` refuses to load a record whose checksum is absent or
+  mismatched — the crafted `expected_up_links` never becomes the baseline,
+  the monitor takes the corrupt-file degradation (gauge 0, failure counted,
+  TCP collection unaffected, `/healthz` 200), and the fake
+  `up_links_delta ≈ −100k` alert never arms. This is **integrity, not
+  authenticity**: the digest is not keyed, and a writer who reads the
+  source can compute it — what it removes is the one-file-write poison that
+  needs no source access and every accidental edit. The shared-mount trust
+  decision stays the operator's (the invariant below). Pre-integrity
+  baselines (written before the checksum existed) are refused at the first
+  load after the upgrade — the monitor stops while TCP collection carries
+  on, and `xtcp2ctl link rebaseline` cannot recover it: the control RPC
+  answers `Unavailable` on a down monitor. Move the configured baseline
+  file aside and restart xtcp2 (the operations guide's recovery:
+  `mv /var/lib/xtcp2/link-monitor-baseline.json{,.bad}` + restart — the
+  monitor re-learns and writes a fresh checksummed record).
 
 The requirement is the deployment invariant: **never mount the daemon's
 socket dir or `/var/lib/xtcp2` into another container** (the same rule

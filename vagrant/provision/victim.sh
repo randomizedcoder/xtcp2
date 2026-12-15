@@ -407,6 +407,16 @@ if [ -n "$TCP_WRITE_TIMEOUT" ] && [ "$TCP_WRITE_TIMEOUT" != 0 ] && [ "$TCP_WRITE
   TCP_WRITE_TIMEOUT_ARGS=(-tcpWriteTimeout "$TCP_WRITE_TIMEOUT")
 fi
 
+# A redeploy is a fresh daemon startup: the link-monitor baseline in the
+# persistent /var/lib/xtcp2 was written by a PREVIOUS image. The #401
+# integrity checksum refuses it BY DESIGN — the documented upgrade path
+# (docs/security.md: remove the file or `xtcp2ctl link rebaseline`) —
+# and the reference daemon would start monitor-down, failing every row's
+# healthy-reference leg. Deployment residue, not row state: no row asserts
+# the row daemon's baseline COUNT survives a redeploy, and learning mode
+# re-establishes one in the first poll cycle.
+rm -f /var/lib/xtcp2/link-monitor-baseline.json
+
 docker run -d --name rt-xtcp2 \
   --log-driver json-file --log-opt max-size=100m --log-opt max-file=2 \
   "${NET_ARGS[@]}" \
