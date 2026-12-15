@@ -326,14 +326,14 @@ func (st *routeParseState) value(kw *routeKeyword, v string) error {
 	case routeArmScope:
 		s, ok := rtnlNameA2N8(routeScopeNames, v)
 		if !ok {
-			return invargErr(`invalid "scope" value`, v)
+			return invargErr("invalid \"scope\" value\n", v)
 		}
 		st.w.Scope = s
 		st.scopeOK = true
 	case routeArmProtocol:
 		p, ok := rtnlNameA2N8(routeProtoNames, v)
 		if !ok {
-			return invargErr(`"protocol" value is invalid`, v)
+			return invargErr("\"protocol\" value is invalid\n", v)
 		}
 		st.w.Protocol = p
 	case routeArmTable:
@@ -343,26 +343,26 @@ func (st *routeParseState) value(kw *routeKeyword, v string) error {
 	case routeArmNhid:
 		id, ok := getU32(v, 0)
 		if !ok {
-			return invargErr(`"id" value is invalid`, v)
+			return invargErr("\"id\" value is invalid\n", v)
 		}
 		st.nhid = id
 		st.w.Attrs = append(st.w.Attrs, xtcpnl.RouteAttrU32(xtcpnl.RtaNhID, id))
 	case routeArmPref:
 		pref, ok := routePrefA2N(v)
 		if !ok {
-			return invargErr(`"pref" value is invalid`, v)
+			return invargErr("\"pref\" value is invalid\n", v)
 		}
 		st.attr(unix.RTA_PREF, []byte{pref})
 	case routeArmTos:
 		tos, ok := rtnlDsfieldA2N(v)
 		if !ok {
-			return invargErr(`"tos" value is invalid`, v)
+			return invargErr("\"tos\" value is invalid\n", v)
 		}
 		st.w.Tos = tos
 	case routeArmRealms:
 		r, ok := getRtRealmsOrRaw(v)
 		if !ok {
-			return invargErr(`"realm" value is invalid`, v)
+			return invargErr("\"realm\" value is invalid\n", v)
 		}
 		st.w.Attrs = append(st.w.Attrs, xtcpnl.RouteAttrU32(unix.RTA_FLOW, r))
 	case routeArmVrf:
@@ -372,7 +372,7 @@ func (st *routeParseState) value(kw *routeKeyword, v string) error {
 	case routeArmExpires:
 		e, ok := getU32(v, 0)
 		if !ok {
-			return invargErr(`"expires" value is invalid`, v)
+			return invargErr("\"expires\" value is invalid\n", v)
 		}
 		st.w.Attrs = append(st.w.Attrs, xtcpnl.RouteAttrU32(unix.RTA_EXPIRES, e))
 	default:
@@ -390,7 +390,7 @@ func (st *routeParseState) metric(kw *routeKeyword, v string) error {
 	case routeArmTime, routeArmRtoMin:
 		t, raw, ok := getTimeRtt(v)
 		if !ok {
-			return invargErr(fmt.Sprintf("%q value is invalid", kw.name), v)
+			return invargErr(fmt.Sprintf("%q value is invalid\n", kw.name), v)
 		}
 		if !raw && kw.scale != 0 {
 			t *= kw.scale // unsigned int arithmetic in `ip`, so it wraps too
@@ -399,16 +399,16 @@ func (st *routeParseState) metric(kw *routeKeyword, v string) error {
 	case routeArmBool:
 		b, ok := getU32(v, 0)
 		if !ok {
-			return invargErr(fmt.Sprintf("%q value is invalid", kw.name), v)
+			return invargErr(fmt.Sprintf("%q value is invalid\n", kw.name), v)
 		}
 		if b > 1 {
-			return invargErr(fmt.Sprintf("%q value should be 0 or 1", kw.name), v)
+			return invargErr(fmt.Sprintf("%q value should be 0 or 1\n", kw.name), v)
 		}
 		m.U32 = b
 	default:
 		u, ok := getU32(v, 0)
 		if !ok || (kw.maxVal != 0 && u > kw.maxVal) {
-			return invargErr(fmt.Sprintf("%q value is invalid", kw.name), v)
+			return invargErr(fmt.Sprintf("%q value is invalid\n", kw.name), v)
 		}
 		m.U32 = u
 	}
@@ -436,7 +436,7 @@ func (st *routeParseState) features(args []string, i int) (int, error) {
 		if j < len(args) {
 			arg = args[j]
 		}
-		return j, invargErr(`"features" value not valid`, arg)
+		return j, invargErr("\"features\" value not valid\n", arg)
 	}
 	st.w.Metrics = append(st.w.Metrics, xtcpnl.RouteMetric{Type: unix.RTAX_FEATURES, U32: f})
 	return j - 1, nil
@@ -454,7 +454,7 @@ var routeFeatureNames = map[string]uint32{
 // read.
 func (st *routeParseState) via(args []string, i int) (int, error) {
 	if st.gwOK {
-		return i, invargErr("use nexthop syntax to specify multiple via", args[i])
+		return i, invargErr("use nexthop syntax to specify multiple via\n", args[i])
 	}
 	st.gwOK = true
 	i, err := nextArg(args, i)
@@ -487,7 +487,7 @@ func (st *routeParseState) via(args []string, i int) (int, error) {
 func (st *routeParseState) table(v string) error {
 	id, ok := rtnlNameA2N(routeTableNames, v, math.MaxUint32)
 	if !ok {
-		return invargErr(`"table" value is invalid`, v)
+		return invargErr("\"table\" value is invalid\n", v)
 	}
 	st.putTable(id)
 	return nil
@@ -590,7 +590,7 @@ func (st *routeParseState) ttlPropagate(v string) error {
 		prop = 1
 	case matchesPrefix(v, "disabled"):
 	default:
-		return invargErr(`"ttl-propagate" value is invalid`, v)
+		return invargErr("\"ttl-propagate\" value is invalid\n", v)
 	}
 	st.attr(unix.RTA_TTL_PROPAGATE, []byte{prop})
 	return nil
@@ -679,7 +679,7 @@ func (st *routeParseState) parseOneNh(h *xtcpnl.RouteNexthop, args []string, i i
 			if i, err = nextArg(args, i); err == nil {
 				r, ok := getRtRealmsOrRaw(args[i])
 				if !ok {
-					return i, invargErr(`"realm" value is invalid`, args[i])
+					return i, invargErr("\"realm\" value is invalid\n", args[i])
 				}
 				h.Attrs = append(h.Attrs, xtcpnl.RouteAttrU32(unix.RTA_FLOW, r))
 			}
@@ -745,11 +745,11 @@ func nhDev(resolve linkResolver, name string) (int32, error) {
 func nhWeight(v string) (uint8, error) {
 	w, ok := cGetUnsigned(v, 0, math.MaxUint32)
 	if !ok || w == 0 || w > 256 {
-		return 0, invargErr(`"weight" is invalid`, v)
+		return 0, invargErr("\"weight\" is invalid\n", v)
 	}
 	hops, ok := cint.U8From64(w - 1)
 	if !ok {
-		return 0, invargErr(`"weight" is invalid`, v)
+		return 0, invargErr("\"weight\" is invalid\n", v)
 	}
 	return hops, nil
 }
@@ -762,7 +762,7 @@ func (st *routeParseState) vrf(v string) error {
 		return err
 	}
 	if id == 0 {
-		return invargErr("Invalid VRF", v)
+		return invargErr("Invalid VRF\n", v)
 	}
 	st.putTable(id)
 	return nil

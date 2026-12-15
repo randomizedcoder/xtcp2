@@ -497,7 +497,12 @@ to `ip link` and `ip address`.
 - **Expected:** one line; for master, "master device does not exist".
 - **Actual:** a blank second line, and a message that names the wrong device.
 - **Fix sketch:** drop the trailing `\n` from the 49 strings, and reword the master message.
-- **goip:** the link messages already kept the `\n` (link_write.go). The `metric` message in addr_write.go and
-  route_write.go had dropped it. W11 restored it, so goip's stderr matches ip's, blank line included
-  (`addr_write_test.go`, `route_write_test.go` rows "a bad metric" and "the metric keyword's value").
+- **goip:** the link messages already kept the `\n` (link_write.go). addr_write.go had dropped it from
+  `metric` and `proto` (ipaddress.c:2528, :2558), and route_write.go from every invarg text of iproute_modify
+  (iproute.c:1061-1539): scope, protocol, id, pref, tos, realm, expires, metric, the metrics keywords, features,
+  multiple via, table, ttl-propagate, the nexthop realm and weight, and VRF. W11 restored every one, so for these
+  messages goip's stderr matches ip's, blank line included. `TestInvargTextEndsLikeIp` (invarg_text_test.go)
+  pins each message's whole tail; the other write tests match a fragment and cannot see the newline. ip's
+  `ip address` scope message, `"invalid scope value."` (ipaddress.c:2511), has no `\n`, and goip's has none
+  either.
 - **Status:** confirmed.
