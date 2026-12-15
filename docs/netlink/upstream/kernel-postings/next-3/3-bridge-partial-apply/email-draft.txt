@@ -1,18 +1,48 @@
 DRAFT ONLY - not ready to send
 
-Subject: [PATCH net 0/N] bridge: validate port settings before changing flags
+Subject: [PATCH net 0/2] net: bridge: validate port settings before changing flags
 To: netdev@vger.kernel.org
-Cc: [scripts/get_maintainer.pl output]
+Cc: Nikolay Aleksandrov <razor@blackwall.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Shuah Khan <shuah@kernel.org>,
+    bridge@lists.linux.dev
 
-br_setport() changes port flags before validating later attributes.  A
-request such as "hairpin on cost 70000" returns ERANGE but leaves
-hairpin enabled.
+Recipients: get_maintainer.pl on both patches at base 548a0565220f
+(see verify/get_maintainer.txt); 25c71c75ac87's author is
+stephen@vyatta.com (2012; use stephen@networkplumber.org — confirm
+before sending). Shuah Khan is 2/2 only (kernel selftest framework).
+[PATCH net 2/2] regenerating the format-patch files with the "net"
+prefix and To/Cc headers is the last step before the dry run.
 
-Validate the attributes whose errors are knowable up front before
-changing the port, and add a regression test that reads every setting
-back after a refused request.  This series addresses br_setport(); the
-separate VLAN-range, VNI-range, FDB and master/self transaction paths
-are not changed here.
+A bridge port request can combine flags with cost, priority, state,
+multicast and backup-port settings. br_setport() changes the flags
+first and only then calls setters which can reject a later attribute,
+so the request fails with part of it applied: "hairpin on cost 70000"
+returns ERANGE but leaves hairpin mode enabled.
 
-Tested: [exact stock and patched tests]
-Base: [exact commit]
+Patch 1 prevalidates the deterministic failure paths before any
+mutation, reports the offending attribute through extack, and adds
+bounds to the attribute policy matching the setters' own bounds (no
+previously accepted request is refused). Patch 2 adds a selftest that
+reads the earlier flag back after each refused request, so an error
+return alone cannot hide a partial update.
+
+Tested (2026-12-14; verify/qemu-{stock,patched}.txt): two builds of
+the net tip 548a0565220f (defconfig + kvm_guest, BRIDGE,
+BRIDGE_IGMP_SNOOPING, DUMMY, NET_NS, USER_NS on), the same
+initramfs, iproute2 7.2.0 and jq 1.8.2 —
+stock: 7 of 8 selftest cases fail, each refused update leaving
+hairpin enabled (the valid combined update passes; the error message
+is the bare "RTNETLINK answers: Numerical result out of range");
+patched: 8 of 8 pass, and "hairpin on cost 70000" reports
+"Invalid bridge port cost" with hairpin still disabled.
+checkpatch --strict: 0 errors, 0 warnings (1/2); 0 errors, 1 warning
+(new-file MAINTAINERS, 2/2). LORE: no duplicate (verify/lore-search.txt).
+
+Base: net 548a0565220f (git am checked for both patches; the
+patched files are unchanged since v7.4-rc4, where the corpus first
+traced the reproducer).
