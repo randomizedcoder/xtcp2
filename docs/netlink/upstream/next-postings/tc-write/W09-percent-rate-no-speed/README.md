@@ -32,6 +32,6 @@ parse" line for this case.
 - Size: needs discussion
 - Repro: command
 - Output change: text (if changed)
-- Related: posting 16 (read_prop double fclose) touches the same function
+- Related: posting 29 (read_prop double fclose) touches the same function
 
 Unsent.

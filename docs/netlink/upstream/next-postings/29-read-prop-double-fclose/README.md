@@ -41,3 +41,12 @@ The reproduction commands, including the two ASan builds (a `CC`
 wrapper carries the sanitizer through iproute2's recursive make), are
 [`verify/repro.sh`](verify/repro.sh); the send-email dry run is
 [`verify/dry-run.txt`](verify/dry-run.txt) and [`send.sh`](send.sh).
+
+## Sibling check
+
+A `dblclose.py` sweep over every function on `origin/main`
+`35033e47` (2026-11-28, the posting-16 draft era) found no other
+release-then-`goto`-shared-label site: the three other hits were a
+`close()` in a forked child and two `free()`s followed by `return`.
+Full table in [posting 16's record](../16-lib-read-prop-double-fclose/),
+which this posting supersedes.
