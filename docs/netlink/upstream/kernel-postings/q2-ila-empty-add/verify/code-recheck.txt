@@ -1,0 +1,50 @@
+# Code re-check (2026-12-15)
+
+The finding (kernel-ila-add-requires-nothing.md, IL4) was recorded
+against linux v7.4-rc4. Re-checked read-only on the current tips
+(anonymous git fetch of kernel.org, same day):
+
+    net      4f5fcf28ef40  Merge branch 'tcp-fix-ca-state-on-open'
+    net-next 078098e3d3c7  net: cpsw: don't disable NAPI on early open errors
+
+net/ipv6/ila/ila_xlat.c — identical on both tips (no diff at all
+between them), and unchanged from the finding's shapes:
+
+  95   static int parse_nl_config(struct genl_info *info,
+  ...			     struct ila_xlat_params *xp)
+  ...  {
+  ...	memset(xp, 0, sizeof(*xp));
+  ...	if (info->attrs[ILA_ATTR_LOCATOR])        /* only if present */
+  ...	if (info->attrs[ILA_ATTR_LOCATOR_MATCH])  /* only if present */
+  ...	csum_mode  = nla_get_u8_default(..., ILA_CSUM_NO_ACTION)
+  ...	ident_type = nla_get_u8_default(..., ILA_ATYPE_USE_FORMAT)
+  ...	if (info->attrs[ILA_ATTR_IFINDEX])
+  ...	return 0;                                 /* never an error */
+  ...  }                                          (95-118)
+
+  345  int ila_xlat_nl_cmd_add_mapping(struct sk_buff *skb,
+  ...			       struct genl_info *info)
+  ...  {
+  ...	err = parse_nl_config(info, &p);
+  ...	if (err)  /* unreachable: parse_nl_config cannot fail */
+  ...		return err;
+  ...	return ila_add_mapping(net, &p);           (345-356)
+
+net/ipv6/ila/ila_main.c — identical on both tips:
+
+   8  static const struct nla_policy ila_nl_policy[ILA_ATTR_MAX + 1] = {
+   9	[ILA_ATTR_LOCATOR]        = { .type = NLA_U64, },   /* not required */
+  10	[ILA_ATTR_LOCATOR_MATCH]  = { .type = NLA_U64, },   /* not required */
+  11	[ILA_ATTR_IFINDEX]       = { .type = NLA_U32, },
+  12	[ILA_ATTR_CSUM_MODE]     = { .type = NLA_U8, },
+  13	[ILA_ATTR_IDENT_TYPE]    = { .type = NLA_U8, },
+  14  };
+
+  16  static const struct genl_ops ila_nl_ops[] = {
+  17	{ .cmd = ILA_CMD_ADD, .validate = GENL_DONT_VALIDATE_STRICT |
+  ...	GENL_DONT_VALIDATE_DUMP, .doit = ila_xlat_nl_cmd_add_mapping,
+  ...	.flags = GENL_ADMIN_PERM },                            (16-25)
+
+GENL_REQ_ATTR_CHECK confirmed in the same tree:
+include/net/genetlink.h:167; users in net/core/netdev-genl.c (119,
+230, 376, 569, ...).

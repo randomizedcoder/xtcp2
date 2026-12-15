@@ -265,7 +265,9 @@ goes to iproute2 until one of them closes. Each send still needs Dave's approval
    `Fixes: d18d3f0a24fc`, then an optional selftest patch, 18 cases, 9 fail before and 0 after; existing `l2tp.sh` passes 16 of 16 before and after); **RT5** is **drafted and tested 2026-12-14, not sent**
    ([kernel 3](kernel-postings/3-ntable-queue-len-bound/): the policy maximum and a selftest on net-next
    `933099928a74`; stock fails the wrap case, patched 3/3). MU2 and IL4 change accepted
-   input and should start as a question, not a patch. The K25 work is drafted and verified (see above).
+   input and start as questions, not patches — **question drafts ready 2026-12-15, held**
+   ([q1](kernel-postings/q1-ipmr-rule-selectors/), [q2](kernel-postings/q2-ila-empty-add/); both verified on the current
+   net/net-next tips, no duplicate on lore; the `Cc:` lines are MAINTAINERS placeholders for Dave). The K25 work is drafted and verified (see above).
 5. Before any draft: lore search for a duplicate, `git blame` for the tag decision, and the usual verify pass.
 
 ### Send order (2026-12-08)

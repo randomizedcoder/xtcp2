@@ -1,0 +1,8 @@
+# Lore duplicate search (2026-12-15)
+
+NNTP walk of org.kernel.vger.netdev (nntp.lore.kernel.org),
+XHDR Subject 1270000-1322068 — the last ~52 000 messages, back to the
+start of November 2026. Keywords: mrule, "ipmr rule", "ip6mr rule",
+"multicast rule", ipmr+rule, ip6mr+rule.
+
+Hits: none. No discussion of the multicast rule selectors in the window.

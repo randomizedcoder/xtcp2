@@ -1,0 +1,16 @@
+# Lore duplicate search (2026-12-15)
+
+NNTP walk of org.kernel.vger.netdev (nntp.lore.kernel.org),
+XHDR Subject 1270000-1322068 — the last ~52 000 messages, back to the
+start of November 2026. Keywords: "ila ", "ila:", "ila_", " ila",
+leading "ila".
+
+Hits: one —
+
+    [PATCH iproute2-next 06/15] ip: ila: do not send the request after
+    a parse error
+
+— our own IL3 half (posted 2026-12-13 by Dave, in the small-fixes
+series): ip stops sending the empty request after its parse error. The
+kernel-side question (should ILA_CMD_ADD itself require a locator, for
+raw netlink) is separate; no other ILA discussion in the window.

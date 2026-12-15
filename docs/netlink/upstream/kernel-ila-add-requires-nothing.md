@@ -1,6 +1,6 @@
 # Kernel: ILA_CMD_ADD requires no attribute, so an empty add stores a zero mapping (IL4)
 
-**Status:** recorded only. Not submitted to netdev.
+**Status:** question drafted ([q2](kernel-postings/q2-ila-empty-add/), 2026-12-15), held — not submitted to netdev.
 
 **Found:** 2026-12-09, in workbench breadth wave W4 (the `ilaobj` capture family). The id is IL4 in
 `iproute2-ila-seg6-ioam6.md`.
