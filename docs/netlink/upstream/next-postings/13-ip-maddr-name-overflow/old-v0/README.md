@@ -1,7 +1,7 @@
 # Posting 13: `ip maddr` writes one byte past `m.name`
 
-Tier 1 row 13 in [summary.md](../../summary.md). Write-up:
-[iproute2-print-json-bugs.md](../../iproute2-print-json-bugs.md), bug P6.
+Tier 1 row 13 in [summary.md](../../../summary.md). Write-up:
+[iproute2-print-json-bugs.md](../../../iproute2-print-json-bugs.md), bug P6.
 Drafted and tested; effort XS.
 
 ## The bug
@@ -42,7 +42,7 @@ Patch: `0001-ipmaddr-bound-the-device-name-read-from-proc-net-igm.patch`. +1/-1:
 
 Thirteenth of the 13 planned postings. Last of Tier 1 that is planned; rows 14-16
 (tipc #3 and two latent bridge rows) and Tier 2/3 stay in
-[summary.md](../../summary.md) unplanned.
+[summary.md](../../../summary.md) unplanned.
 
 **2026-11-24:** the `Assisted-by` trailer was removed from the patch (Stephen: the
 kernel dropped the tag). Mentions of it above are history; checkpatch now shows

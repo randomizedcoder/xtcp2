@@ -21,6 +21,32 @@ the fou (FO4-FO6) and mptcp (MP8-MP9) notes. All are in the coverage table and r
 
 Everything unsent stays unsent until the user says so.
 
+## Stephen's rules
+
+What Stephen Hemminger has asked for in his replies, newest first within a topic. Where two disagree, the newer one
+wins and the older one is marked. The "how to post" list below adds rules of our own (two open at a time,
+checkpatch, plain text) that are not his.
+
+| # | Rule | Said | Thread |
+|---|---|---|---|
+| S1 | **Bug fixes go to the `iproute2` tree, new features to `iproute2-next`.** "I tend to pull bug fixes through iproute2 tree and leave iproute2-next for new stuff." He then applied all fifteen `[PATCH iproute2-next]` fixes to `main`. So a fix a user can see is `[PATCH iproute2]`. | 2026-12-14 | [15-patch cover](https://lore.kernel.org/netdev/20261213230529.2107201-1-dave.seddon.ca@gmail.com/) |
+| S2 | **Analyzer-only correctness, no-behaviour-change cleanups and absurd inputs (NaN, 2^64) are not fixes.** "Belongs in iproute2-next" ("real users won't care"); no "fix" in the subject. S1 narrows this: what goes to -next is the non-user-visible work, not bug fixes. | 2026-12-08 | [series 2](https://lore.kernel.org/netdev/20261203064014.2272012-1-dave.seddon.ca@gmail.com/) |
+| S3 | **`Fixes:` tags are optional.** "Since iproute2 does not do maintenance releases for older versions, I have not bothered with Fixes: tags. If present I do keep them as useful additions." So a tag a reviewer suggests (Hangbin did on 1-3/15) can go in a v2 or be left out; neither blocks the patch. It replaces S3a. | 2026-12-14 | [02/15 vti](https://lore.kernel.org/netdev/20261214181903.46749564@phoenix.local/) |
+| S3a | *(older)* On analyzer-only patches, `Fixes:` was "not warranted" (series 2 2/5) and "a stretch" (3/5). Still true for S2 work: leave the tag off. | 2026-12-08 | series 2 |
+| S4 | **When a tag is given, take it from `git blame` on the root-cause line, not a caller.** His AI review rejected `6ef87f9c` on rta_addattr_l. If the bug predates git (`aba5acdf`, 2004), leave it out. | 2026-11 | rta_addattr_l |
+| S5 | **Fix the shared helper, not the caller.** On posting 22's INT_MAX check: "Maybe better to fix ll_idx_n2a to validate the result" (the parser is `ll_idx_a2n()`). v3 did. | 2026-12-09 | [22 v2](https://lore.kernel.org/netdev/20261209182919.3045778-1-dave.seddon.ca@gmail.com/) |
+| S6 | **Fix every site of the same pattern in one patch.** He widened our 3 v2 2/2 cast removal to "a couple of other places" himself (`65af2682`). Grep the tree before sending. | 2026-11-28 | [3 v2](https://lore.kernel.org/netdev/20261128064008.2028008-1-dave.seddon.ca@gmail.com/) |
+| S7 | **No `Assisted-by:` or other LLM trailer.** iproute2 follows the kernel, which dropped the tag (`1e035297ffda`). He removed it himself when applying posting 1. | 2026-11-24 | [posting 1](https://lore.kernel.org/netdev/20261124055549.3390238-1-dave.seddon.ca@gmail.com/) |
+| S8 | **No tests unless asked; code comments none or one short line.** On the bond test's comment: "AI generated. Wordy, awkward phrasing and unnecessary". | 2026-10 | bond partner state |
+
+How he works, observed rather than said:
+
+- He applies in batches, 1-8 days after a posting, sometimes with no review mail (series 1) and sometimes with
+  only the patchwork bot's.
+- He rewrites `main` when applying, so commit ids in a draft can change; confirm landings on the tree, not from mail.
+- A batch of independent small fixes was taken whole: the fifteen-patch `ip: small fixes` series (2026-12-13) was
+  applied to `main` two days later, every patch, `Fixes:` tags or not.
+
 ## Landed
 
 | Date | Commit | Patch | Write-up |
@@ -48,21 +74,14 @@ Everything unsent stays unsent until the user says so.
 | 2026-12-08 | `a6af1156` | tc: fix double free in class show -g in batch mode (series 5 2/2) | same, Q34 |
 | 2026-12-12 | next `b9a0b9ad` | ll_map: parse "ifN" interface indices strictly ([22](next-postings/22-bridge-fdb-flush-ifindex/) v3 1/2) | bridge B115 |
 | 2026-12-12 | next `db816e06` | bridge: fdb: do not truncate the brport ifindex on flush (22 v3 2/2) | same |
-| 2026-12-13 | main `13e5c15b` | ip: seg6: reject an invalid hmac key id (A 1, draft 5); Reviewed-by Hangbin | [bundle A](next-postings/bundle-A-ip-small-fixes/) |
-| 2026-12-13 | main `50915d9e` | ip: vti: keep the tunnel's device on change (A 2, draft 25); Reviewed-by Hangbin | same |
-| 2026-12-13 | main `7032bea7` | ip: link: return the afstats error (A 3, draft 27) | same |
-| 2026-12-13 | main `b3656701` | ip: sr: refuse an hmac secret longer than 64 bytes (A 4, series 7 1/2) | same |
-| 2026-12-13 | main `642bf31b` | ip: sr: show all of a 64 byte hmac secret (A 5, series 7 2/2) | same |
-| 2026-12-13 | main `282a6080` | ip: ila: do not send the request after a parse error (A 6, series 8 1/2) | same |
-| 2026-12-13 | main `d5ca8968` | ip: fou: do not send the request after a parse error (A 7, series 8 2/2) | same |
-| 2026-12-13 | main `da20f2ae` | ip: xfrm: match the whole GRE key in policy list and deleteall (A 8, series 10 1/2) | same |
-| 2026-12-13 | main `d17ffb37` | ip: xfrm: send an output-mark of 0 when it has a mask (A 9, series 10 2/2) | same |
-| 2026-12-13 | main `616d151f` | ip: l2tp: do not show the previous session's cookie (A 10, series 9 1/3) | same |
-| 2026-12-13 | main `105da51f` | ip: l2tp: stop when the tunnel cannot be added (A 11, series 9 2/3) | same |
-| 2026-12-13 | main `ba90f53a` | ip: macsec: show the replay window as unsigned (A 12, series 11 2/3) | same |
-| 2026-12-13 | main `6a024867` | ip: macsec: accept a replay window of 4294967295 (A 13, series 11 3/3) | same |
-| 2026-12-13 | main `f88fec52` | ip: l2tp: refuse a session_id with del tunnel (A 14, series 9 3/3) | same |
-| 2026-12-13 | main `d62a4da4` | ip: macsec: refuse an address with no port (A 15, series 11 1/3) | same |
+| 2026-12-15 | `13e5c15b3bb6` | ip: seg6: reject an invalid hmac key id ([15-patch series](https://lore.kernel.org/netdev/20261213230529.2107201-1-dave.seddon.ca@gmail.com/) 1/15, [5](next-postings/5-lwtunnel-hmac-key-id/); sent as iproute2-next, applied to `main`) | [lwtunnel](iproute2-lwtunnel-encap-parsing.md) |
+| 2026-12-15 | `50915d9e3207` | ip: vti: keep the tunnel's device on change (2/15, [25](next-postings/25-vti-link-ifindex/)) | same series |
+| 2026-12-15 | `7032bea78b0a` | ip: link: return the afstats error (3/15, [27](next-postings/27-ip-link-afstats-exit/)) | same series |
+| 2026-12-15 | `b36567018d4f`, `642bf31b2189` | ip: sr: refuse an hmac secret longer than 64 bytes; show all of a 64 byte hmac secret (4-5/15, [series 7](next-postings/series-7-ip-sr-hmac-secret/)) | same series |
+| 2026-12-15 | `282a6080b97a`, `d5ca8968c7c4` | ip: ila, ip: fou: do not send the request after a parse error (6-7/15, [series 8](next-postings/series-8-ila-fou-parse-error/)) | same series |
+| 2026-12-15 | `da20f2ae2872`, `d17ffb3721f8` | ip: xfrm: match the whole GRE key in policy list and deleteall; send an output-mark of 0 when it has a mask (8-9/15, [series 10](next-postings/series-10-xfrm-gre-key-output-mark/)) | same series |
+| 2026-12-15 | `616d151f8cc1`, `105da51f5967`, `f88fec52abff` | ip: l2tp: do not show the previous session's cookie; stop when the tunnel cannot be added; refuse a session_id with del tunnel (10, 11, 14/15, [series 9](next-postings/series-9-ip-l2tp/)) | same series |
+| 2026-12-15 | `ba90f53ad4eb`, `6a02486783ff`, `d62a4da42249` | ip: macsec: show the replay window as unsigned; accept a replay window of 4294967295; refuse an address with no port (12, 13, 15/15, [series 11](next-postings/series-11-macsec-link-options/)) | same series |
 
 ## Fixed by someone else
 
@@ -89,7 +108,7 @@ no new mail. The kernel patch `tcp_diag: reuse scratch arrays across hash bucket
 | iproute2 `[PATCH iproute2 0/5]` reject rates, sizes and times that overflow or are NaN (2026-12-02 22:40 PST, [series 2](next-postings/series-2-lib-overflow/)) | Sent to netdev, Cc Stephen, David, Jamal, Eric Dumazet, Odin Ugedal, Jay Vosburgh. Cover Message-ID `20261203064014.2272012-1-…`. | Stephen 2026-12-08: belongs in **iproute2-next** ("real users won't care"); `Fixes:` "not warranted" on 2/5 and "a stretch" on 3/5. Not on `main` or `iproute2-next` (checked 2026-12-08); all five apply to next `06b62d17`. **v2 SENT 2026-12-08 17:00 PST** as `[PATCH iproute2-next v2 0/5]`, Cc Stephen, David, Jamal; cover Message-ID `20261209010009.629310-1-…`. Series 3, series 4 and posting 21 need the same triage first. **Closed 2026-12-12**: superseded by Andrii Tereshchenko's merged series; David acknowledged the drop. |
 | iproute2-next `[PATCH iproute2-next v3 0/2]` bridge: fdb: do not truncate the brport ifindex on flush (v1 2026-12-08 17:00 PST, v2 2026-12-09 10:29 PST, v3 2026-12-09 16:42 PST, [22](next-postings/22-bridge-fdb-flush-ifindex/), B115) | Sent to netdev, Cc David, Stephen, Ido Schimmel, Nikolay Aleksandrov, `bridge@lists.linux.dev`. Message-ID `20261209010023.629652-1-…`. Sent to next with no `Fixes:` tag by Dave's choice (conservative after Stephen's reply). | Nikolay 2026-12-09: keep reverse xmas tree order. **v2 SENT 2026-12-09 10:29 PST** (declarations moved, thanks to Nikolay in the changelog; Message-ID `20261209182919.3045778-1-…`). Stephen 2026-12-09 12:04 PST, on the INT_MAX check: "Maybe better to fix ll_idx_n2a to validate the result" (the `ifN` parser is `ll_idx_a2n()` in `lib/ll_map.c`). **v3 SENT 2026-12-09 16:42 PST** (cover Message-ID `20261210004230.600248-1-…`, no `Suggested-by`), wait for review: 0/2 with a new patch 1 that parses `ifN` strictly in `ll_idx_a2n()` (also stops `if5x` meaning index 5), patch 2 is v2 without the INT_MAX test; review copies mailed to Dave. If asked for a tag: `bb9e453c1406`. **Applied to iproute2-next 2026-12-12** (`b9a0b9ad`, `db816e06`). Closed. |
 | iproute2 `[PATCH iproute2 0/3]` ip xfrm: check reply lengths before reading past them (2026-12-08 19:37 PST, [series 6](next-postings/series-6-xfrm-reply-lengths/), X1-X3) | Sent to netdev, Cc Stephen, David. Cover Message-ID `20261209033739.2472028-1-…`. | **Applied to iproute2-next by David Ahern 2026-12-11** (`6dbff5fdf6c1`, `872591e6a53c`, `6819f8761136`). Closed. |
-| net-next `[PATCH net-next]` tcp_diag: reuse scratch arrays across hash buckets (2026-12-13 14:20 PST, [array-reuse-posting](../../../kernel/inet-diag-all-netns/array-reuse-posting/)) | Sent to netdev, To Eric Dumazet, Neal Cardwell, Kuniyuki Iwashima; Cc David S. Miller, Jakub Kicinski, Paolo Abeni, Willem de Bruijn, Simon Horman. Message-ID `20261213222031.2060107-1-…`. Base net-next `a53bed0517b2`. One patch, with Signed-off-by; no `Fixes:` tag (a speed-up, not a bug). Checked before sending: applies on the tip, `tcp_diag.o` builds with `W=1` and `CONFIG_INIT_STACK_ALL_ZERO=y`, checkpatch `--strict` clean. | Wait for review; check lore and patchwork. The all-namespaces RFC ([net-next-bounded](../../../kernel/inet-diag-all-netns/net-next-bounded/)) carries the same change as its patch 1: once this lands, rebase its patches 2-7 on the merged commit and regenerate as six patches. |
+| net-next `[PATCH net-next]` tcp_diag: reuse scratch arrays across hash buckets (2026-12-13 14:20 PST, `kernel/inet-diag-all-netns/array-reuse-posting/`, not yet in the repo) | Sent to netdev, To Eric Dumazet, Neal Cardwell, Kuniyuki Iwashima; Cc David S. Miller, Jakub Kicinski, Paolo Abeni, Willem de Bruijn, Simon Horman. Message-ID `20261213222031.2060107-1-…`. Base net-next `a53bed0517b2`. One patch, with Signed-off-by; no `Fixes:` tag (a speed-up, not a bug). Checked before sending: applies on the tip, `tcp_diag.o` builds with `W=1` and `CONFIG_INIT_STACK_ALL_ZERO=y`, checkpatch `--strict` clean. | Wait for review; check lore and patchwork. The all-namespaces RFC (`kernel/inet-diag-all-netns/net-next-bounded/`) carries the same change as its patch 1: once this lands, rebase its patches 2-7 on the merged commit and regenerate as six patches. |
 | iproute2-next `[PATCH iproute2-next 00/15]` ip: small fixes (2026-12-13 15:05 PST, [bundle A](next-postings/bundle-A-ip-small-fixes/)) | Sent to netdev, Cc David Ahern, Stephen Hemminger. Cover Message-ID `20261213230529.2107201-1-…`. Hangbin Liu 2026-12-14: Reviewed-by on 1 and 2, suggested `Fixes:` tags for 1, 2, 3. **Applied by Stephen to iproute2 main 2026-12-13, all 15, unchanged** (`13e5c15b`..`d62a4da4`). Stephen: fixes go through iproute2, -next is for new stuff. | Closed. Next: the 7-patch test series (`tests/`) as `[PATCH iproute2]` on main (all 7 apply to main `ee771593`; rerun the tests there first). Rebase B, C, D onto main as `[PATCH iproute2]`. |
 | ethtool v2 0/2 "require a value for hds-thresh and the TDR parameters" (2026-11-02) | Andrew Lunn gave Reviewed-by on 2/2. No word from Michal Kubecek in 34 days. Not applied: `master` is still `bae2dbd` (checked 2026-12-06). | Send a one-line plain-text ping on the v2 thread. Postings 2-4 wait until it's applied. |
 
@@ -267,7 +286,7 @@ Patch counts exclude the cover letter; the last patch of each multi-patch draft 
 testsuite patch.
 The sections below are kept as history; this table replaces their send-order lists.
 
-### Bundles (2026-12-13, revised). A applied to iproute2 main 2026-12-13; B sent to iproute2 main 2026-12-15 (cover <20261215200559.1930298-1-dave.seddon.ca@gmail.com>); C, D not sent
+### Bundles (2026-12-13, revised). A applied to iproute2 main 2026-12-15; B sent to iproute2 main 2026-12-15 (cover <20261215200559.1930298-1-dave.seddon.ca@gmail.com>); C, D not sent
 
 **2026-12-15: Stephen takes bug fixes through iproute2 main, not -next. Done the same day:** B, C, D (code and tests)
 and A's tests regenerated on iproute2 main `ee771593` as `[PATCH iproute2]`. Code and messages unchanged (only subject
@@ -377,14 +396,18 @@ posting folders.
   testsuite patches wait for the promised follow-up series. **Reviews so far:** Hangbin Liu 2026-12-13 19:06–19:20 PST —
   `Reviewed-by` on 1/15 and 2/15, `Fixes:` suggestions on 1/15 (`e8493916a8ed`, `8db158b9caac`), 2/15
   (`735793390700`, `2f7fbec2eb0e`) and 3/15 ("Maybe" `837552b445f5`). Stephen 2026-12-14 18:17 PST on the cover:
-  "I tend to pull bug fixes through iproute2 tree and leave iproute2-next for new stuff." — a re-send as
-  `[PATCH iproute2]` may be the outcome; Dave's call.
+  "I tend to pull bug fixes through iproute2 tree and leave iproute2-next for new stuff." Stephen 2026-12-14
+  18:19 PST on 02/15, answering Hangbin's `Fixes:` suggestion: iproute2 has no maintenance releases, so he has
+  "not bothered with Fixes: tags. If present I do keep them as useful additions." **Applied 2026-12-15**, all
+  fifteen, to iproute2 `main` by Stephen (patchwork bot 17:00 UTC; on the GitHub mirror's `main` as
+  `13e5c15b3bb6`…`d62a4da42249`, checked 2026-12-15). No re-send needed; the Landed table lists the commits, and
+  both replies are rules S1 and S3 in [Stephen's rules](#stephens-rules).
 - **[tcp_diag: reuse scratch arrays across hash buckets](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/)**,
   `[PATCH net-next]`, sent 2026-12-13 14:20 PST (corrected 2026-12-15: this note first named it "net: stop exposing device
   base address"; Gmail's sent copy of that Message-ID is the tcp_diag patch). In review, no replies.
-- **Posting 22 v3**: still no reply since 2026-12-09.
-- State now: three of Dave's threads are open with the maintainers (22 v3, the 15-patch series, the tcp_diag
-  patch). With the two-at-a-time rule, nothing new goes out until they close — but that has always been Dave's
+- **Posting 22 v3**: applied to iproute2-next 2026-12-12 by David Ahern (see Landed).
+- State now (updated 2026-12-15): the 15-patch series is applied and 22 v3 landed, so the open threads are the
+  tcp_diag patch and bundle B (sent 2026-12-15). With the two-at-a-time rule, nothing new goes out until they close — but that has always been Dave's
   call, and the 15-patch series already took the second batch with it.
 - Held and unsent, unchanged: [18](next-postings/18-tc-ematch-last-word/), [23](next-postings/23-xfrm-monitor-nokeys/),
   [24](next-postings/24-lib-unsigned-minus-sign/), [29](next-postings/29-read-prop-double-fclose/),
@@ -501,7 +524,7 @@ still need writing. **M** = needs a design or compatibility decision. **L** = fe
 | 2 | lwt #1: seg6local `flavors next-csid` at end of argv | SIGSEGV (`strcmp(NULL)`) | +2/-2 | XS ([2](next-postings/2-lwtunnel-next-csid/)) | Stephen, David |
 | 3 | xfrm deleteall 1/3: copy only the mark payload | reads 4 bytes past `XFRMA_MARK` | +2/-2 | XS ([3](next-postings/3-xfrm-mark-payload/)) | Stephen, David |
 | 4 | lwt #2: `encap xfrm` loop missing `else break` | `table 100 metric 7` silently dropped, route lands in main | +2 | XS ([4](next-postings/4-lwtunnel-xfrm-encap-break/)) | Stephen, David |
-| 5 | lwt #3: `hmac` `get_u32` unchecked | HMAC protection silently omitted | +4/-2 | XS ([5](next-postings/5-lwtunnel-hmac-key-id/); sent 2026-12-13 as 1/15 of the small-fixes series, in review) | Stephen, David |
+| 5 | lwt #3: `hmac` `get_u32` unchecked | HMAC protection silently omitted | +4/-2 | XS ([5](next-postings/5-lwtunnel-hmac-key-id/); sent 2026-12-13 as 1/15 of the small-fixes series, applied to main 2026-12-15) | Stephen, David |
 | 6 | lwt #4: `strlcpy` into `segbuf` unchecked | last segment silently truncated | +6/-3 | XS ([6](next-postings/6-lwtunnel-segs-too-long/)) | Stephen, David |
 | 7 | xfrm deleteall 2/3: bound the request by the buffer (state, then policy) | buffer overrun with many SAs/policies | +8/-6, +7/-1 | **superseded 2026-11-30** by Stephen's "ip xfrm: fix buffer overrun in deleteall" ([7](next-postings/7-xfrm-deleteall-buffer-bounds/), [7b](next-postings/7b-xfrm-deleteall-policy-bounds/)) | Stephen, David |
 | 8 | xfrm deleteall 3/3: zero requests | sends uninitialised bytes | +2 | XS ([8](next-postings/8-xfrm-deleteall-zero-requests/), regenerated and re-tested on `d7e038f9` 2026-12-02; applies alone; ready, unsent) | Stephen, David |
@@ -748,6 +771,9 @@ from the out-of-tree `Fixes:`-id diagnostic (the `Assisted-by` trailer was remov
 4. Tests ([4-tests](ethtool/4-tests/)): send only if asked.
 
 ## How to post
+
+Stephen's own rules, with their dates and threads, are in [Stephen's rules](#stephens-rules); where this list and
+that table disagree, the table is newer.
 
 - **Call it a fix only if a user can see the bug (2026-12-08, Stephen on series 2).** "fix" in the subject, a `Fixes:` tag
   and the `iproute2` tree need a symptom a real user would hit with a normal build. Analyzer- or sanitizer-only findings,
