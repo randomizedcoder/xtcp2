@@ -462,6 +462,9 @@ func TestRunLinkMonitorDegrades(t *testing.T) {
 	}{
 		{"negative", "a baseline locked by another monitor stops only the monitor", "down, no fatal, 503", locked, false, true},
 		{"negative", "a corrupt baseline stops only the monitor", "down, no fatal, file unchanged", withContent("{bad"), false, true},
+		{"negative", "a crafted-but-valid baseline without the integrity checksum stops only the monitor (#401)", "down, no fatal, file unchanged", withContent(`{"version":1,"expected_up_links":99999,"recorded_at":"2026-12-05T00:00:00Z"}`), false, true},
+		{"negative", "a count changed under a stale checksum stops only the monitor (#401)", "down, no fatal, file unchanged", withContent(`{"version":1,"expected_up_links":99999,"recorded_at":"2026-12-05T00:00:00Z","checksum":"914c2b22dd7128e38da1f5086302efb88d8f07a4860d3c277ebef139a4a0b43e"}`), false, true},
+		{"corner", "a self-consistent forged record still loads — integrity, not authenticity (#401's documented residual; the mount trust is the operator's)", "monitor up on the forged baseline", withContent(`{"version":1,"expected_up_links":99999,"recorded_at":"2026-12-05T00:00:00Z","checksum":"9903cb669a9b4cb6b33c2171f461c7abf40398e684f9977d801823658dfb8ab2"}`), false, false},
 		{"boundary", "a baseline one byte over 64 KiB is corrupt", "down, no fatal, file unchanged", withContent(oversized), false, true},
 		{"corner", "the same failure after daemon shutdown is only logged", "not down, no fatal", locked, true, false},
 	}

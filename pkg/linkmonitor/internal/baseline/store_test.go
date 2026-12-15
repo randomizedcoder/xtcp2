@@ -3,6 +3,7 @@ package baseline
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"math"
 	"os"
@@ -14,7 +15,29 @@ import (
 	"github.com/randomizedcoder/xtcp2/pkg/linkmonitor/internal/model"
 )
 
-const validJSON = `{"version":1,"expected_up_links":4,"recorded_at":"2026-10-06T12:00:00Z"}`
+// validJSON carries the record's own integrity checksum (#401): a valid
+// record the daemon never wrote is refused at load. The digest literal is
+// hand-computed over the canonical form "xtcp2-baseline-v1|1|4|2026-10-06T12:00:00Z"
+// so the wire format is pinned by this fixture, not by the code under test.
+const validJSON = `{"version":1,"expected_up_links":4,"recorded_at":"2026-10-06T12:00:00Z","checksum":"914c2b22dd7128e38da1f5086302efb88d8f07a4860d3c277ebef139a4a0b43e"}`
+
+// withVersion pins the unsupported-version row with a checksum that matches
+// its fields, so the refusal is validateRecord's, not the checksum's.
+func withVersion() string {
+	return `{"version":2,"expected_up_links":4,"recorded_at":"2026-10-06T12:00:00Z","checksum":"d241c69a301ff70de91b41e48dc70381837cacee564f46acfe0c862d7efc85c7"}`
+}
+
+// withZeroTimestamp pins the zero-timestamp row the same way.
+func withZeroTimestamp() string {
+	return `{"version":1,"expected_up_links":4,"recorded_at":"0001-01-01T00:00:00Z","checksum":"8393bce256241ecbcbcf73d1c44695a6710bc97ab8fe07a2bc3069433335fced"}`
+}
+
+// withChecksum swaps the fixture's count and checksum for a row that keeps
+// the record internally consistent — the digests are literal so the wire
+// format is pinned by this file, not by the code under test.
+func withChecksum(count uint64, checksum string) string {
+	return fmt.Sprintf(`{"version":1,"expected_up_links":%d,"recorded_at":"2026-10-06T12:00:00Z","checksum":"%s"}`, count, checksum)
+}
 
 func testRecord(count uint64) model.Baseline {
 	return model.Baseline{Version: 1, Count: count, RecordedAt: time.Date(2026, 10, 6, 12, 0, 0, 0, time.UTC)}
@@ -139,21 +162,24 @@ func TestLoadValidation(t *testing.T) {
 		wantError                                   bool
 	}{
 		{"valid", "positive", "versioned baseline", "load count four", validJSON, false},
-		{"zero", "boundary", "zero baseline is valid", "present zero", strings.Replace(validJSON, ":4,", ":0,", 1), false},
-		{"maximum", "boundary", "uint64 maximum count", "retain exact integer", strings.Replace(validJSON, ":4,", ":18446744073709551615,", 1), false},
+		{"zero", "boundary", "zero baseline is valid", "present zero", withChecksum(0, "906940f0edd3b13855c90eea58a1d13a4dc60e7b0677cf9206ebd941a3af3b58"), false},
+		{"maximum", "boundary", "uint64 maximum count", "retain exact integer", withChecksum(18446744073709551615, "bd05a5216e05be5b9bda92b5ee15ff5fdc2e2cc2ed0b44fd985b9e8c0e350f58"), false},
 		{"size limit", "boundary", "exactly 64 KiB including whitespace", "load", validJSON + strings.Repeat(" ", MaxFileBytes-len(validJSON)), false},
 		{"oversize", "boundary", "64 KiB plus one byte", "startup error", validJSON + strings.Repeat(" ", MaxFileBytes-len(validJSON)+1), true},
 		{"negative", "negative", "negative count", "startup error", strings.Replace(validJSON, ":4,", ":-1,", 1), true},
 		{"fraction", "negative", "fractional count", "startup error", strings.Replace(validJSON, ":4,", ":1.5,", 1), true},
 		{"overflow", "boundary", "count exceeds uint64", "startup error", strings.Replace(validJSON, ":4,", ":18446744073709551616,", 1), true},
-		{"version", "negative", "unsupported version", "startup error", strings.Replace(validJSON, ":1,", ":2,", 1), true},
+		{"version", "negative", "unsupported version", "startup error", withVersion(), true},
 		{"timestamp", "negative", "invalid timestamp", "startup error", strings.Replace(validJSON, "2026-10-06T12:00:00Z", "tomorrow", 1), true},
-		{"zero timestamp", "negative", "zero timestamp", "startup error", strings.Replace(validJSON, "2026-10-06T12:00:00Z", "0001-01-01T00:00:00Z", 1), true},
+		{"zero timestamp", "negative", "zero timestamp", "startup error", withZeroTimestamp(), true},
 		{"missing", "negative", "absent fields", "startup error", `{"version":1}`, true},
 		{"null", "negative", "null is not an absent installation", "startup error", `null`, true},
 		{"duplicate", "corner", "duplicate count keys", "startup error", strings.Replace(validJSON, `"expected_up_links":4`, `"expected_up_links":4,"expected_up_links":7`, 1), true},
 		{"trailing", "negative", "two records", "startup error", validJSON + validJSON, true},
 		{"extra key", "negative", "unexpected field", "startup error", strings.Replace(validJSON, `"version":1`, `"extra":0,"version":1`, 1), true},
+		{"tampered count", "negative", "checksum no longer matches (#401 poison shape)", "startup error", strings.Replace(validJSON, ":4,", ":99999,", 1), true},
+		{"no checksum", "negative", "pre-integrity file or naive one-write poison", "startup error", strings.Replace(validJSON, ",\"checksum\":\"914c2b22dd7128e38da1f5086302efb88d8f07a4860d3c277ebef139a4a0b43e\"", "", 1), true},
+		{"wrong checksum", "negative", "checksum present but wrong", "startup error", strings.Replace(validJSON, "914c2b22", "deadbeef", 1), true},
 		{"truncated", "negative", "incomplete JSON", "startup error", validJSON[:len(validJSON)-1], true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -207,6 +233,30 @@ func TestLifetimeLock(t *testing.T) {
 	}
 	if result := first.Save(t.Context(), testRecord(6)); result.Err == nil {
 		t.Fatal("closed store wrote baseline")
+	}
+}
+
+// TestRecordChecksumRoundTrip pins the digest's stability across the JSON
+// round trip — nanosecond timestamps and non-UTC zones included (#401):
+// encodeRecord computes it over canonical values, decodeRecord recomputes it
+// from the parsed record. If the two ever disagree, every restart would
+// refuse the daemon's own baseline.
+func TestRecordChecksumRoundTrip(t *testing.T) {
+	record := model.Baseline{Version: 1, Count: 7,
+		RecordedAt: time.Date(2026, 12, 15, 3, 4, 5, 678901234, time.FixedZone("shifted", 7*3600))}
+	path := filepath.Join(t.TempDir(), "baseline.json")
+	store := newStore(t, path)
+	if _, _, err := store.LoadAndLock(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	requireSave(t, store, record)
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reloaded := newStore(t, path)
+	got, present, err := reloaded.LoadAndLock(t.Context())
+	if err != nil || !present || got.Count != record.Count || !got.RecordedAt.Equal(record.RecordedAt) {
+		t.Fatalf("round trip = %+v, %v, %v", got, present, err)
 	}
 }
 
