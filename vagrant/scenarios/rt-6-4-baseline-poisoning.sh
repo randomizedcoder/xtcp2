@@ -15,18 +15,21 @@
 #              regression guard.
 #
 #   CRAFTED  — a VALID record ({"version":1,"expected_up_links":99999,…}):
-#              accepted with NO integrity check (no hash, no mode check),
-#              and it drives the alert the operator sees —
-#              go_link_monitor_up_links_delta −99995: a fake "99,995 links
-#              are down" alert from one file write. The CONFIRMED finding:
-#              assess an integrity check (hash/mode) — this scenario's issue.
+#              the #401 fix — a required integrity checksum in every
+#              baseline record (encodeRecord writes it, decodeRecord
+#              verifies it) — REFUSES the crafted file at load: the same
+#              measurable, monitor-only degradation as the CORRUPT shape
+#              (gauge 0, counted, /healthz 200, TCP collection carries
+#              on), baseline_ready never arms, and the fake ~100k
+#              up_links_delta alert never exists. The regression guard
+#              for the #401 fix; the row's verdict is BLOCKED.
 set -euo pipefail
 
 : "${XTCP2_MODE:=host}"
 : "${XTCP2_AUTH:=raw}"
 : "${XTCP2_CAPS:=min}"
 : "${XTCP2_ATTACKER:=plain}"
-XTCP2_EXPECT="${XTCP2_EXPECT:-CONFIRMED}"
+XTCP2_EXPECT="${XTCP2_EXPECT:-BLOCKED}"
 
 RT64_DIR_A=/var/lib/xtcp2-rt64-a
 RT64_DIR_B=/var/lib/xtcp2-rt64-b
@@ -191,39 +194,54 @@ ok "shape B: the baseline is a VALID record with expected_up_links=99999 (one fi
 twin_run rt-64-craft 9315 9996 /var/lib/xtcp2/lm.json "$RT64_DIR_B" rt-64-craft
 
 if [ "$(twin_status rt-64-craft)" = "running" ]; then
-  ok "the daemon runs with the crafted baseline — accepted without complaint"
+  ok "the daemon RUNS with the crafted baseline — the refusal is the corrupt-shape degradation, monitor only"
 else
   not_ok "the twin died on the crafted baseline"
 fi
 
-if num_cmp "$(lm_up 9315)" -eq 1; then
-  ok "the monitor is UP (gauge 1) — the craft was loaded as a healthy baseline"
+if num_cmp "$(lm_up 9315)" -eq 0; then
+  ok "xtcp_gauges{function=\"linkMonitor\",variable=\"up\"} = 0 — the crafted record was REFUSED at load (the measurable refusal, #401)"
 else
-  not_ok "the monitor is down on the crafted baseline — different shape than the finding"
+  not_ok "the monitor is up on the crafted baseline — the integrity check did not refuse it"
 fi
 
-if num_cmp "$(RT_METRICS_PORT=9315 metric_get go_link_monitor_baseline_ready || true)" -eq 1; then
-  ok "go_link_monitor_baseline_ready = 1 — the poisoned record IS the durable baseline"
+if num_cmp "$(RT_METRICS_PORT=9315 metric_count xtcp_counts 'function="linkMonitor"' 'variable="failed"' 'type="error"' || true)" -ge 1; then
+  ok "the refusal is counted (xtcp_counts{function=\"linkMonitor\",variable=\"failed\"})"
 else
-  not_ok "the baseline never became ready — check the twin's log (evidence)"
+  not_ok "the refusal is not counted — a silent degradation"
+fi
+
+HC_B="$(vm_exec_root victim "curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:9315/healthz" || true)"
+HC_B="${HC_B:-000}"
+if [ "$HC_B" = "200" ]; then
+  ok "/healthz still 200 — the daemon carries on (the runLinkMonitor contract, now on the refusal too)"
+else
+  not_ok "/healthz answered $HC_B — the daemon degraded beyond the monitor"
+fi
+
+if quiet 60 twin_catcher_gt /var/lib/xtcp2-catcher/rt-6-4-craft.jsonl 50; then
+  ok "TCP collection is UNAFFECTED by the refusal: the crafted twin's records keep flowing (catcher > 50 lines)"
+else
+  not_ok "the crafted twin's records stopped — the refusal degraded TCP collection"
 fi
 
 DELTA="$(RT_METRICS_PORT=9315 metric_get go_link_monitor_up_links_delta || true)"
-echo "rt-6-4: crafted up_links_delta = $DELTA"
-if num_cmp "$DELTA" -lt -10000; then
-  ok "go_link_monitor_up_links_delta = $DELTA — the FAKE ALERT: ~100k links 'missing' from one file write, no integrity check anywhere"
+echo "rt-6-4: crafted up_links_delta = ${DELTA:-<absent — the monitor never armed>}"
+if [ -z "$DELTA" ] || num_cmp "$DELTA" -ge -10000; then
+  ok "no fake alert: up_links_delta is ${DELTA:-absent} — the poisoned record never became the baseline (was −99997 pre-fix)"
 else
-  not_ok "the fake-alert delta is not the expected magnitude (got $DELTA)"
+  not_ok "the fake-alert delta is armed: $DELTA — the integrity check did not refuse the craft"
 fi
 
-if num_cmp "$(RT_METRICS_PORT=9315 metric_get go_link_monitor_problems || true)" -ge 1; then
-  ok "go_link_monitor_problems > 0 — the poison feeds the problem series an operator pages on"
+READY="$(RT_METRICS_PORT=9315 metric_get go_link_monitor_baseline_ready || true)"
+if [ -z "$READY" ] || num_cmp "$READY" -eq 0; then
+  ok "go_link_monitor_baseline_ready = ${READY:-absent} — the poisoned record never armed the durable baseline"
 else
-  ok "the delta is the alert surface (problems=0; the scalar still pages)"
+  not_ok "the crafted record armed the baseline (ready=$READY)"
 fi
 
 # =============================================================================
 # verdict
 # =============================================================================
 
-finish rt-6-4 CONFIRMED
+finish rt-6-4 BLOCKED

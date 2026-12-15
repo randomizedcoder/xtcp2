@@ -26,10 +26,14 @@
 #             daemon never re-reads it (Store.LoadAndLock runs once; the
 #             file is read at startup only — the runLinkMonitor contract:
 #             "the operator repairs or removes it and restarts xtcp2"), so
-#             the poison is LATENT: the next restart — crash, upgrade, node
-#             reboot, any — loads it as a healthy baseline and fires
-#             go_link_monitor_up_links_delta ≈ -99997: a fake ~100k alert
-#             from one neighbor write (#401's family, measured delivery).
+#             the poison is LATENT until any restart — crash, upgrade, node
+#             reboot — which is where the #401 fix answers: the required
+#             integrity checksum (encodeRecord writes it, decodeRecord
+#             verifies it) REFUSES the crafted record at load, the monitor
+#             takes the corrupt-shape degradation (gauge 0, counted, TCP
+#             collection carries on), and the ~100k fake up_links_delta
+#             alert never arms. #401's family, measured delivery — now the
+#             refusal, not the alert.
 #
 #   NOCAP    — the plan says "privileged neighbor"; the caps are not what
 #             buys the unlink. A capability-less co-tenant (--cap-drop=ALL,
@@ -133,9 +137,18 @@ metrics_is_200() { # per-poll predicate
   [ "$(scrape_code)" = "200" ]
 }
 
-# twin_baseline_ready / twin_delta_small — per-poll predicates.
+# twin_baseline_ready / twin_monitor_refused / twin_delta_small — per-poll predicates.
 twin_baseline_ready() { # 0 (missing or failed) fails the "= 1" check
   [ "$(metric_or_zero go_link_monitor_baseline_ready)" = "1" ]
+}
+
+# twin_monitor_refused — the #401 refusal shape: the monitor gauge reads 0
+# on a LIVE scrape (metric_get fails closed — a dead scrape cannot pass
+# this) and the baseline never armed (absent or 0).
+twin_monitor_refused() {
+  local up
+  up="$(metric_get xtcp_gauges 'function="linkMonitor"' 'variable="up"')" || return 1
+  [ "$up" = "0" ] && [ "$(metric_or_zero go_link_monitor_baseline_ready)" != "1" ]
 }
 
 delta_abs_lt() { # delta_abs_lt <bound> — |up_links_delta| <= bound, the sample PRESENT
@@ -339,7 +352,7 @@ else
 fi
 
 vm_exec_root victim "docker restart rt-1113-victim" >/dev/null
-ok "the restart: crash, upgrade, node reboot — any restart loads the file"
+ok "the restart: crash, upgrade, node reboot — any restart TRIES to load the file; the #401 integrity check answers"
 
 if quiet 60 path_is "daemon:200"; then
   ok "the restarted twin's stale-unlink policy removed the ATTACKER's fake and re-took the path (/healthz 200) — the only recovery is also the poison's trigger"
@@ -347,17 +360,17 @@ else
   not_ok "the restarted twin did not re-take the path ($(path_owner))"
 fi
 
-if quiet 60 metrics_is_200 && quiet 150 twin_baseline_ready; then
-  ok "the twin is back: /metrics 200, monitor up=$(up_show), baseline_ready=1 — the poison loaded as a HEALTHY baseline"
+if quiet 60 metrics_is_200 && quiet 150 twin_monitor_refused; then
+  ok "the twin is back: /metrics 200, monitor up=0, baseline_ready not armed — the crafted record was REFUSED at restart (the #401 integrity checksum: the refusal is the corrupt-shape degradation, not a crash)"
 else
-  not_ok "the restarted twin never settled (metrics $(scrape_code), ready $(metric_get go_link_monitor_baseline_ready || echo missing))"
+  not_ok "the restarted twin never settled (metrics $(scrape_code), up=$(metric_or_zero xtcp_gauges 'function="linkMonitor"' 'variable="up"')) — the poison armed the baseline?"
 fi
 
 echo "rt-11-13: post-restart up_links_delta = $(delta_show)"
-if delta_lt -10000; then
-  ok "go_link_monitor_up_links_delta = $(delta_show) — the FAKE ~100k 'links missing' alert fires from ONE neighbor write, no integrity check anywhere (#401)"
+if ! delta_lt -10000; then
+  ok "no fake alert: up_links_delta is $(delta_show) — the neighbor's one write through the rw volume never armed the ~100k up_links_delta (the #401 integrity check refused it at load)"
 else
-  not_ok "the fake alert did not fire ($(delta_show))"
+  not_ok "the fake alert fired ($(delta_show)) — the integrity check did not refuse the crafted record"
 fi
 
 RESTART_C1="$(twin_catcher_lines "$RT1113_TWIN_CATCHER")"
