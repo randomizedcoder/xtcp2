@@ -13,7 +13,7 @@ import (
 // (NB6-NB10, NH12-NH15). iproute2's side is ip/ipneigh.c ipneigh_modify,
 // ip/ipnexthop.c ipnh_modify, add_nh_group_attr, parse_nh_group_type_res
 // and ipnh_list_flush, and lib/ll_addr.c ll_addr_a2n; the kernel's is
-// net/core/neighbour.c neigh_add and neigh_delete and net/ipv4/nexthop.c
+// net/core/ neigh_add and neigh_delete and net/ipv4/nexthop.c
 // rtm_to_nh_config and nh_check_attr_group.
 //
 // The neighbor fixture is neighSetup's veth pair; the nexthop one is

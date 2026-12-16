@@ -59,7 +59,7 @@ var wrObjects = map[string]string{
 }
 
 // wrTimerStates are the nud words, and the flags, whose entry the kernel
-// moves on by timer (neigh_timer_handler, net/core/neighbour.c): a probe
+// moves on by timer (neigh_timer_handler in net/core/): a probe
 // or a delay runs out, an incomplete entry fails. A use or managed entry
 // is sent to resolution at once (neigh_event_send).
 var wrTimerStates = map[string]bool{
