@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"sync"
+	"time"
 )
 
 // createNetlinkersAndStore takes the per-ns context/cancel from the caller
@@ -57,6 +58,10 @@ func (x *XTCP) createNetlinkersAndStore(nsCtx context.Context, nsCancel context.
 	// socketFD; register the reverse fd → inode lookup.
 	x.nsMap.Store(inode, nsi)
 	x.fdToNsMap.Store(fd, inode)
+	// Seed the coverage clock here too (#451 review): openDefaultNetLinkSocket
+	// bypasses nsAdd, so the default namespace's socket-open is its only seed
+	// point. If-absent — a discovered namespace keeps its discovery-time clock.
+	x.seedCoverage(inode, name, time.Now())
 	x.incrementStoreAndGenerationCounts()
 
 	// If a delete raced in between the guard above and the Store, undo it so
@@ -64,6 +69,7 @@ func (x *XTCP) createNetlinkersAndStore(nsCtx context.Context, nsCancel context.
 	if nsCtx.Err() != nil {
 		x.nsMap.Delete(inode)
 		x.fdToNsMap.Delete(fd)
+		x.forgetCoverage(inode)
 		x.pC.WithLabelValues("createWorksAndStore", "cancelRacedStore", "count").Inc()
 	}
 	if x.debugLevel > 10 {

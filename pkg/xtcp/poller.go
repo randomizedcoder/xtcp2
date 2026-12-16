@@ -115,10 +115,17 @@ func (x *XTCP) Poller(ctx context.Context, wg *sync.WaitGroup) {
 		case doneReceived := <-x.netlinkerDoneCh:
 			count = x.handleNetlinkerDone(doneReceived, count)
 			if count == 0 {
+				// Once per completed poll cycle — never per loop iteration
+				// (#451 review): a per-iteration refresh over N done signals is
+				// O(N²) metric updates for a poll of N namespaces.
+				x.refreshCoverageLags(time.Now())
 				x.flushEnvelope(ctx, "poll_end")
 			}
 		case <-x.pollTimeoutTimer.C:
 			count = x.handlePollTimeout()
+			// The timeout is the other cycle boundary: a hung namespace's
+			// growing lag must publish even when no poll completes.
+			x.refreshCoverageLags(time.Now())
 			x.flushEnvelope(ctx, "poll_timeout")
 		}
 
@@ -319,6 +326,7 @@ func computePollInterval(freq time.Duration, pct uint32, jitter func(time.Durati
 // namespace is done.
 func (x *XTCP) handleNetlinkerDone(d netlinkerDone, count int) int {
 	x.observeNetlinkerDone(d, count)
+	x.markCoverageDone(d.fd, d.t)
 	if next, ok := x.nextDump[d.fd]; ok {
 		delete(x.nextDump, d.fd)
 		binary.LittleEndian.PutUint32((*next.req)[8:12], next.seq)

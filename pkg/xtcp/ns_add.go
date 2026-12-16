@@ -3,6 +3,7 @@ package xtcp
 import (
 	"context"
 	"log"
+	"time"
 )
 
 // nsAdd reserves the namespace's slot (keyed by inode) and starts its
@@ -45,6 +46,11 @@ func (x *XTCP) nsAdd(ctx context.Context, id nsIdentity) {
 		}
 		return
 	}
+
+	// Seed the per-namespace coverage clock (#371): the lag grows from the
+	// moment the namespace was tracked, so one that never completes a dump
+	// (a wedged or aborted entry) is visible immediately, not an absence.
+	x.seedCoverage(id.inode, &name, time.Now())
 
 	go x.netNamespaceInstance(nsCtx, nsCancel, id.inode, id.pid, &name, id.path, id.nsID)
 }
