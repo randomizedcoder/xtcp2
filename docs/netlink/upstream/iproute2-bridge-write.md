@@ -399,6 +399,10 @@ Checked 2026-12-05 (27B, DOC040), read-only: iproute2 in the local clone with `g
   1048 bytes, `rta_type |=` and `addattr_nest_end` touch `req`+1048 to +1051 (ASan: a stack-buffer-overflow in
   `ipnh_modify`). NH6 in
   [iproute2-neigh-nexthop-write.md](iproute2-neigh-nexthop-write.md#nh6-at-exactly-1048-bytes-the-resilient-nest-writes-past-req).
+- **B110, extended in W13:** `ip route`'s `parse_nexthops` writes each hop's `rtnexthop` into `buf[4096]` before
+  any bound check, so the 512th bare `nexthop dev d0` writes past it (ASan: a stack-buffer-overflow `memset`;
+  stock ip aborts under FORTIFY). RT1 in
+  [iproute2-route-write.md](iproute2-route-write.md#rt1-parse_nexthops-writes-past-buf4096-at-the-512th-bare-hop).
 - **B103, extended in W12:** `ip nexthop`'s `hw_stats` returns `parse_on_off`'s `-EINVAL`, so a bad value exits
   22 where every other error exits 255 (NH7 in
   [iproute2-neigh-nexthop-write.md](iproute2-neigh-nexthop-write.md#nh7-hw_stats-maybe-exits-22-where-the-other-errors-exit-255)).

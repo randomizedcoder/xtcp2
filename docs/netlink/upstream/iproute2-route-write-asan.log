@@ -1,0 +1,193 @@
+== RT1: ip route add 198.51.100.0/24 + 511 x 'nexthop dev d0'
+addattr_l ERROR: message exceeded bound of 4096
+rc=1
+== RT1: ip route add 198.51.100.0/24 + 512 x 'nexthop dev d0'
+=================================================================
+==1012726==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x6d2f01cf3240 at pc 0x712f03f28dde bp 0x7fff33c49330 sp 0x7fff33c48b00
+WRITE of size 6 at 0x6d2f01cf3240 thread T0
+    #0 0x712f03f28ddd in memset (/nix/store/7a2cjhcgzyym5zaz6m4fksw47qvm150w-gcc-16.2.0-lib/lib/libasan.so.8+0x128ddd)
+    #1 0x57ff52e62f95 in iproute_modify (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x9ef95)
+    #2 0x57ff52e6b443 in do_iproute (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0xa7443)
+    #3 0x57ff52e49fc0 in do_cmd (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x85fc0)
+    #4 0x57ff52e4ae0c in main (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x86e0c)
+    #5 0x712f03a2b390 in __libc_start_call_main (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #6 0x712f03a2b4a7 in __libc_start_main_impl (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #7 0x57ff52e49e64 in _start (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x85e64)
+
+Address 0x6d2f01cf3240 is located in stack of thread T0 at offset 12864 in frame
+    #0 0x57ff52e5e137 in iproute_modify (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x9a137)
+
+  This frame has 42 object(s):
+    [32, 33) 'pref' (line 1505)
+    [48, 52) 'raw' (line 1180)
+    [64, 68) 'nhid' (line 1182)
+    [80, 84) 'tos' (line 1252)
+    [96, 100) 'expires' (line 1259)
+    [112, 116) 'metric' (line 1268)
+    [128, 132) 'scope' (line 1275)
+    [144, 148) 'mtu' (line 1283)
+    [160, 164) 'hoplimit' (line 1294)
+    [176, 180) 'mss' (line 1305)
+    [192, 196) 'reord' (line 1316)
+    [208, 212) 'rtt' (line 1327)
+    [224, 228) 'rto_min' (line 1339)
+    [240, 244) 'win' (line 1349)
+    [256, 260) 'win' (line 1360)
+    [272, 276) 'win' (line 1371)
+    [288, 292) 'win' (line 1383)
+    [304, 308) 'quickack' (line 1409)
+    [320, 324) 'win' (line 1427)
+    [336, 340) 'win' (line 1439)
+    [352, 356) 'realm' (line 1450)
+    [368, 372) 'prot' (line 1467)
+    [384, 388) 'tid' (line 1474)
+    [400, 404) 'fastopen_no_cookie' (line 1545)
+    [416, 420) 'type' (line 1554)
+    [432, 436) 'argc' (line 1022)
+    [448, 452) 'w' (line 1057)
+    [464, 468) 'realm' (line 1066)
+    [480, 484) 'argc' (line 1157)
+    [496, 504) 'argv' (line 1023)
+    [528, 536) 'argv' (line 1157)
+    [560, 824) 'addr' (line 1196)
+    [896, 1160) 'addr' (line 1205)
+    [1232, 1496) 'addr' (line 1217)
+    [1568, 1832) 'addr' (line 1241)
+    [1904, 2168) 'dst' (line 1555)
+    [2240, 2504) 'addr' (line 1027)
+    [2576, 2840) 'addr' (line 1082)
+    [2912, 7036) 'req' (line 1163)
+    [7296, 7552) 'mxbuf' (line 1171)
+    [7616, 8640) 'buf' (line 1518)
+    [8768, 12864) 'buf' (line 1103) <== Memory access at offset 12864 overflows this variable
+HINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork
+      (longjmp and C++ exceptions *are* supported)
+SUMMARY: AddressSanitizer: stack-buffer-overflow (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x9ef95) in iproute_modify
+Shadow bytes around the buggy address:
+  0x6d2f01cf2f80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x6d2f01cf3000: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x6d2f01cf3080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x6d2f01cf3100: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x6d2f01cf3180: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+=>0x6d2f01cf3200: 00 00 00 00 00 00 00 00[f3]f3 f3 f3 f3 f3 f3 f3
+  0x6d2f01cf3280: f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+  0x6d2f01cf3300: f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+  0x6d2f01cf3380: f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+  0x6d2f01cf3400: f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+  0x6d2f01cf3480: f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==1012726==ABORTING
+rc=1
+== RT1: ip route add 198.51.100.0/24 + 520 x 'nexthop dev d0'
+=================================================================
+==1012728==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7631356f3240 at pc 0x7a3137928dde bp 0x7fffd04e4470 sp 0x7fffd04e3c40
+WRITE of size 6 at 0x7631356f3240 thread T0
+    #0 0x7a3137928ddd in memset (/nix/store/7a2cjhcgzyym5zaz6m4fksw47qvm150w-gcc-16.2.0-lib/lib/libasan.so.8+0x128ddd)
+    #1 0x55e56c285f95 in iproute_modify (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x9ef95)
+    #2 0x55e56c28e443 in do_iproute (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0xa7443)
+    #3 0x55e56c26cfc0 in do_cmd (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x85fc0)
+    #4 0x55e56c26de0c in main (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x86e0c)
+    #5 0x7a313742b390 in __libc_start_call_main (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #6 0x7a313742b4a7 in __libc_start_main_impl (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #7 0x55e56c26ce64 in _start (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x85e64)
+
+Address 0x7631356f3240 is located in stack of thread T0 at offset 12864 in frame
+    #0 0x55e56c281137 in iproute_modify (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x9a137)
+
+  This frame has 42 object(s):
+    [32, 33) 'pref' (line 1505)
+    [48, 52) 'raw' (line 1180)
+    [64, 68) 'nhid' (line 1182)
+    [80, 84) 'tos' (line 1252)
+    [96, 100) 'expires' (line 1259)
+    [112, 116) 'metric' (line 1268)
+    [128, 132) 'scope' (line 1275)
+    [144, 148) 'mtu' (line 1283)
+    [160, 164) 'hoplimit' (line 1294)
+    [176, 180) 'mss' (line 1305)
+    [192, 196) 'reord' (line 1316)
+    [208, 212) 'rtt' (line 1327)
+    [224, 228) 'rto_min' (line 1339)
+    [240, 244) 'win' (line 1349)
+    [256, 260) 'win' (line 1360)
+    [272, 276) 'win' (line 1371)
+    [288, 292) 'win' (line 1383)
+    [304, 308) 'quickack' (line 1409)
+    [320, 324) 'win' (line 1427)
+    [336, 340) 'win' (line 1439)
+    [352, 356) 'realm' (line 1450)
+    [368, 372) 'prot' (line 1467)
+    [384, 388) 'tid' (line 1474)
+    [400, 404) 'fastopen_no_cookie' (line 1545)
+    [416, 420) 'type' (line 1554)
+    [432, 436) 'argc' (line 1022)
+    [448, 452) 'w' (line 1057)
+    [464, 468) 'realm' (line 1066)
+    [480, 484) 'argc' (line 1157)
+    [496, 504) 'argv' (line 1023)
+    [528, 536) 'argv' (line 1157)
+    [560, 824) 'addr' (line 1196)
+    [896, 1160) 'addr' (line 1205)
+    [1232, 1496) 'addr' (line 1217)
+    [1568, 1832) 'addr' (line 1241)
+    [1904, 2168) 'dst' (line 1555)
+    [2240, 2504) 'addr' (line 1027)
+    [2576, 2840) 'addr' (line 1082)
+    [2912, 7036) 'req' (line 1163)
+    [7296, 7552) 'mxbuf' (line 1171)
+    [7616, 8640) 'buf' (line 1518)
+    [8768, 12864) 'buf' (line 1103) <== Memory access at offset 12864 overflows this variable
+HINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork
+      (longjmp and C++ exceptions *are* supported)
+SUMMARY: AddressSanitizer: stack-buffer-overflow (/nix/store/1b4cgph5sdciinki3dd9xb7ihy8rq1k1-iproute2-asan-7.2.0/bin/ip+0x9ef95) in iproute_modify
+Shadow bytes around the buggy address:
+  0x7631356f2f80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7631356f3000: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7631356f3080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7631356f3100: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7631356f3180: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+=>0x7631356f3200: 00 00 00 00 00 00 00 00[f3]f3 f3 f3 f3 f3 f3 f3
+  0x7631356f3280: f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+  0x7631356f3300: f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+  0x7631356f3380: f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+  0x7631356f3400: f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+  0x7631356f3480: f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3 f3
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==1012728==ABORTING
+rc=1
