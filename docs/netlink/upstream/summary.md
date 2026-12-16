@@ -158,7 +158,7 @@ Kernel K entries that merely document normal wire behaviour are evidence, not bu
 | [tc AQM show](iproute2-tc-aqm.md) | Q66-Q89 | P1 | Q68 OOB write, Q71 loop, Q67/Q78 NULL reads |
 | [tc qdisc/class writes](iproute2-tc-write.md) | W1-W63, K44-K48 | P1 | hangs, SIGFPE, OOB array access and silent wrong installs; W7 dropped |
 | [tc filter writes](iproute2-tc-filter-write.md) | W64-W122, K49-K55 | P1 | uninitialised request bytes, sticky/wrong selectors and silent truncation |
-| [tc ematch writes](iproute2-tc-ematch-write.md) | W123-W155, K56-K62 | **P0** | heap overwrite/use-after-free, infinite loop and invalid free |
+| [tc ematch writes](iproute2-tc-ematch-write.md) | W123-W155, K56-K62 | **P0** | heap overwrite/use-after-free, infinite loop and invalid free; W123/W124/W127 drafted ([series 17](next-postings/series-17-tc-ematch-lexer/), 2026-12-15); W152-W154 moot (the ipt ematch was removed, `b80dcc4c`) |
 | [tc action writes](iproute2-tc-action-write.md) | W156-W320, K63-K89 | P1 | W189 leaks process environment; wrong actions/values and uninitialised data |
 | [tc flower writes](iproute2-tc-flower-write.md) | W321-W410, K90-K112 | **P0** | W383-W386 overflows/aborts; W370 leaks stack; silent wrong filters |
 | [netshaper and xfrm leads](iproute2-netshaper-print-and-write.md) | N1-N7, X1-X2 | P2 | N6 silently drops/leaks leaves; N4 type decision made; X1-X2 found by the [xfrm sweep](iproute2-xfrm-print-paths.md) (its X11, X10) |
@@ -192,6 +192,8 @@ review; and the K25 patch/test is **drafted and verified, held** (2026-12-14; th
    open until reviewed and applied.
 2. **P0 — memory corruption/hangs:** B110; W123-W124, W127 and W152; W383-W386; Q53/Q68, AC55 and FL11/FL12;
    W13 and Q71. Start with the directly reproducible parser bugs, then the crafted-reply printer bugs.
+   (W123/W124/W127 are drafted as [series 17](next-postings/series-17-tc-ematch-lexer/) on 2026-12-15; W152 is moot:
+   the ipt ematch was removed from next.)
 3. **P1 — information disclosure and wrong packet/control-plane behaviour:** W189, W294 and W370; K62/K30/K27/K44;
    W136/W147/W179/W323/W342/W380-W382; bridge B77-B81/B86-B87/B91-B98/B102/B105-B108/B111/B114/B118;
    [xfrm](iproute2-xfrm-print-paths.md) X12 (nokeys leaks keys on SA events, live) and X20 (a mark filter silently
@@ -242,6 +244,8 @@ iproute2-next `06b62d17` and linux v7.4-rc4: all still present. No lore search f
 Every draft below was checked on 2026-12-13 against iproute2-next `69369c5c` (net `d18d88d15a68` for kernel 2):
 `git am` clean, build with no new warnings, checkpatch as before, and a `send.sh` dry run, which contacts no server.
 Each folder's README has a "Send-ready check (2026-12-13)" section. **Nothing sent, no review copies mailed.**
+[Series 17](next-postings/series-17-tc-ematch-lexer/) (added 2026-12-15, replacing 18) was checked the same way
+but against main `ee771593`, its target tree.
 To send one, after Dave approves: run the command in its `send.sh` by hand without `--dry-run`. Two open with
 Stephen and David at a time; both slots are free now.
 
@@ -261,7 +265,7 @@ Decisions still open for Dave, before the drafts they touch:
 | # | Draft | Patches | Extra Cc beyond netdev, David, Stephen | Open decision |
 |---|---|---|---|---|
 | 1 | [5](next-postings/5-lwtunnel-hmac-key-id/) seg6 hmac key id | 1 | - | Mishin line |
-| 2 | [18](next-postings/18-tc-ematch-last-word/) tc ematch last word | 1 | Jamal | - |
+| 2 | [series 17](next-postings/series-17-tc-ematch-lexer/) tc ematch lexer fixes (replaces [18](next-postings/18-tc-ematch-last-word/), merged into its patch 3) | 3 | Jamal | - |
 | 3 | [26](next-postings/26-bridge-mst-show/) bridge mst show | 2 | Ido, Nikolay, bridge list | - |
 | 4 | [25](next-postings/25-vti-link-ifindex/) vti link ifindex | 2 | - | - |
 | 5 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor nokeys | 2 | - | tree and tag |
@@ -296,6 +300,19 @@ recipients unchanged. The iproute2-next files are in each folder's `old-next/`. 
 builds (35); it stays iproute2-next (new behaviour). **Nothing sent.**
 A's tests: skipped (Dave, 2026-12-15; A applied, nobody asked). B's cover now offers its tests instead of promising
 them. B sent 2026-12-15; **C is next.**
+
+### Drafted 2026-12-15: series 17 (the ematch P0 fixes)
+
+The three parser bugs from the [ematch write-up](iproute2-tc-ematch-write.md)'s P0 row: W123 (a quoted run past
+strbuf's 512 bytes writes past the heap block; ASan WRITE of 513 into 40, and after an escape a malloc abort),
+W124 (every quoted token points into the one shared strbuf, so `nbyte("abc" ...) or nbyte("xy" ...)` sends `xyc`),
+and W127 (a first word of 8191+ bytes is refused without being consumed and the undo hands it back, looping for
+ever: ~2M `match argument too long.` lines in 5 s). Patch 3 is posting 18's guard with the nothing-consumed case
+added, so [18](next-postings/18-tc-ematch-last-word/) is superseded and drops out of the queue. Target
+`[PATCH iproute2]` on main `ee771593` (fixes go through iproute2, not -next — this also retargets 18). Cc Jamal.
+Found by the goip capture port; corpus rows ec-102/103/104, ng-100, ec-105/106/126/144, ng-098/099/101 and
+ng-096/097. Verified 2026-12-15: stock and patched ASan tc's, five cases ([verify/](next-postings/series-17-tc-ematch-lexer/verify/)),
+checkpatch `--strict` (one deliberate `== NULL` CHECK), `send.sh` dry run. **Unsent.**
 
 The send queue above has 19 postings. To cut the number of threads, the small patches were also grouped by reviewer
 into four series. The queue above stays valid until Dave picks one of the two ways.

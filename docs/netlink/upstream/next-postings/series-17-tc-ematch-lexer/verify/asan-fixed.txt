@@ -1,0 +1,22 @@
+# sh repro.sh <patched-tree>  (ee771593 + the three patches, ASan tc), 2026-12-15
+# All five clean: 1-2 accepted (no ASan report), 3 shows "abc" then "xy" as two
+# separate needles, 4 prints the one error and stops (rc 1), 5 is accepted (rc 0).
+# The needle lines are truncated to 200 characters.
+--- case 1: W123 ec-104 (a 513-byte quoted run) ---
+rc=0
+--- case 2: W123 ng-100 (escape then a run) ---
+rc=0
+--- case 3: W124 ec-105 (two quoted tokens) ---
+rc=0
+nbyte(41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 …[truncated]
+nbyte(41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 …[truncated]
+nbyte(61 62 63 "abc" at 0 layer 1)
+nbyte(78 79 "xy" at 0 layer 1)
+--- case 4: W127 ng-096 (first word of 8200 bytes) ---
+rc=1 (124 = timed out in the endless loop)
+match argument too long.
+What is "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA …[truncated]
+Usage: ... basic [ match EMATCH_TREE ]
+... too-long lines total: 1
+--- case 5: F25 (match ends the command line) ---
+rc=0

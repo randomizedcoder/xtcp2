@@ -26,12 +26,13 @@ stock-vs-patched reproduction.
 | 15 | [15-tc-class-graph-batch-double-free](15-tc-class-graph-batch-double-free/) | 43 | `tc -g -batch` double free | XS | **landed 2026-12-08** in series 5 (`a6af1156c9ae`) |
 | 16 | [16-lib-read-prop-double-fclose](16-lib-read-prop-double-fclose/) | 44 | `read_prop` double `fclose` | XS | superseded by [29](29-read-prop-double-fclose/) (the same fix, re-drafted and verified 2026-12-14); do not send |
 | 17 | [17-ip6tunnel-encaplimit-check](17-ip6tunnel-encaplimit-check/) | 45 | invalid `encaplimit` accepted | XS | - |
-| 18 | [18-tc-ematch-last-word](18-tc-ematch-last-word/) | 50 | ematch as the last word is rejected | XS | - |
+| 18 | [18-tc-ematch-last-word](18-tc-ematch-last-word/) | 50 | ematch as the last word is rejected | XS | superseded by [series 17](series-17-tc-ematch-lexer/) patch 3 (2026-12-15); do not send |
 | 19 | [19-tc-filter-show-pref-range](19-tc-filter-show-pref-range/) | 47 | `filter show pref 70000` shows pref 4464 | XS | - |
 | 20 | [20-tc-filter-handle-check](20-tc-filter-handle-check/) | 48 | basic/cgroup/matchall accept `handle foo` | XS | - |
 | 22 | [22-bridge-fdb-flush-ifindex](22-bridge-fdb-flush-ifindex/) | B115 | `fdb flush brport` hits the wrong ports above ifindex 32767 | XS | **sent 2026-12-08** to iproute2-next |
 | 23 | [23-xfrm-monitor-nokeys](23-xfrm-monitor-nokeys/) | X12 | `xfrm monitor nokeys` still prints SA keys | XS | - (drafted on `06b62d17` 2026-12-08; verified, unsent; held for a slot) |
 | s6 | [series-6-xfrm-reply-lengths](series-6-xfrm-reply-lengths/) | X1–X3 | the crafted-reply crash cluster: AEAD/auth-trunc `alloca`, ESN `bmp_len`, sec_ctx `ctx_len` | S | **sent 2026-12-08**; **merged 2026-12-11** `6dbff5fd` `872591e6` `6819f876` |
+| s17 | [series-17-tc-ematch-lexer](series-17-tc-ematch-lexer/) | W123–W124, W127 (+F25) | lexer heap write past `strbuf`, quoted tokens sharing one buffer, the look-ahead undo loop; supersedes 18 | S | drafted 2026-12-15 on main `ee771593`, unsent |
 
 "Gated on" means a code dependency, checked with `git apply --check` against
 `87cb3f41` on 2026-11-23: 7 and 7b need 3, and 8 needs 7 and 7b. The other rows wait only for
@@ -100,6 +101,12 @@ series (`series-1-tc-small-fixes/`) and the kernel pair
 the new `is_name()` under-read in `tipc/misc.c:58`, which has no draft yet)
 instead of singly. Postings 2, 4, 5, 7, 9 and 10 carry a paste-able example;
 the others need ASan, valgrind or a crafted message to show anything.
+
+**Drafted 2026-12-15 (unsent): series 17**, the P0 ematch fixes — three patches
+from the ematch write-up (W123, W124, W127) on main `ee771593`, plus posting 18's
+F25 guard folded into patch 3. Target `[PATCH iproute2]` (fixes go through
+iproute2, not -next). Stock and patched ASan runs, checkpatch, dry run in the
+folder. Found by the goip capture port; see its README for the corpus rows.
 
 **State (2026-11-23):** each folder holds one draft `format-patch` file
 (standalone subject, To/Cc, short message: symptom, cause, fix). Its README's
