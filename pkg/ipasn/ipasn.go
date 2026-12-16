@@ -589,7 +589,7 @@ func digestRow(h hash.Hash, r row) {
 func digestField(h hash.Hash, lenbuf []byte, s string) {
 	binary.LittleEndian.PutUint32(lenbuf, uint32(len(s)))
 	h.Write(lenbuf)      //nolint:gosec // sha256 writes never fail
-	io.WriteString(h, s) //nolint:errcheck // sha256 writes never fail
+	io.WriteString(h, s) //nolint:errcheck,gosec // sha256 writes never fail
 }
 
 // digestRows is the write-side digest: the domain string, every row, and the
