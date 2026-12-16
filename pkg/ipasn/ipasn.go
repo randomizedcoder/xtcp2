@@ -18,8 +18,13 @@ package ipasn
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"net/netip"
 	"os"
@@ -41,6 +46,33 @@ import (
 // table would silently turn every lookup into a miss, so it is refused and the
 // table already in service is kept.
 var ErrNoPrefixes = errors.New("ipasn: artifact contains no usable prefixes")
+
+// ErrNoChecksum is returned by the verified load when the artifact carries no
+// ipmeta checksum in its Parquet footer — the artifact was not written by the
+// trusted writer (PublishLookupCache / the ipmeta-bootstrap tool) or was
+// crafted elsewhere. It is how the same-name swap of a file-based deploy is
+// refused at load (#341): the bootstrap and cache candidates are ours, so
+// they must look like ours.
+var ErrNoChecksum = errors.New("ipasn: artifact carries no ipmeta checksum")
+
+// ErrChecksumMismatch is returned by the verified load when the footer's
+// checksum does not match the artifact's own rows — the file was modified
+// after the trusted writer wrote it.
+var ErrChecksumMismatch = errors.New("ipasn: ipmeta checksum mismatch")
+
+const (
+	// checksumKey is the Parquet footer key/value pair carrying the artifact
+	// digest. PublishLookupCache sets it on every artifact it writes; the
+	// verified load requires it.
+	checksumKey = "xtcp2-ipmeta-checksum"
+
+	// checksumDomain prefixes the digest input, so a digest from another
+	// purpose (or a footer value borrowed from another artifact) cannot
+	// satisfy the check by accident. Versioned: bumping it refuses every
+	// previously written artifact, which is exactly what a format change
+	// should do.
+	checksumDomain = "xtcp2-ipmeta-v1"
+)
 
 // DefaultCacheSanityDelta is the inclusive +/- sanity window used when a newly
 // published lookup artifact is compared against the table already in service.
@@ -144,7 +176,7 @@ func New(path string) (*Index, error) {
 func (ix *Index) Reload(path string) error {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
-	_, _, err := ix.reloadLocked(path, true)
+	_, _, err := ix.reloadLocked(path, true, false)
 	return err
 }
 
@@ -156,17 +188,28 @@ func (ix *Index) Reload(path string) error {
 func (ix *Index) ReloadIfChanged(path string) (reloaded bool, err error) {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
-	reloaded, _, err = ix.reloadLocked(path, false)
+	reloaded, _, err = ix.reloadLocked(path, false, false)
 	return reloaded, err
 }
 
 // ReloadArtifact is Reload/ReloadIfChanged with the loaded artifact returned to
 // the caller. It exists for refresh paths that need to publish a validated
 // compressed cache copy after the trie has been swapped into service.
+// ReloadArtifactVerified is ReloadArtifact with the ipmeta checksum required
+// (#341): the artifact must carry the footer digest and it must match its own
+// rows. The bootstrap and cache candidates — artifacts the trusted writer
+// wrote — load through this; the live collector path stays on
+// ReloadArtifact, because the collector writes its own format.
+func (ix *Index) ReloadArtifactVerified(path string, force bool) (reloaded bool, artifact *Artifact, err error) {
+	ix.mu.Lock()
+	defer ix.mu.Unlock()
+	return ix.reloadLocked(path, force, true)
+}
+
 func (ix *Index) ReloadArtifact(path string, force bool) (reloaded bool, artifact *Artifact, err error) {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
-	return ix.reloadLocked(path, force)
+	return ix.reloadLocked(path, force, false)
 }
 
 // Len reports how many prefixes the table in service holds (0 before the first
@@ -199,7 +242,7 @@ func (ix *Index) Stats() Stats {
 // reloadLocked does the stat + build + swap. Callers hold ix.mu. The stat is
 // taken before the build so a file replaced mid-read is noticed (and reloaded
 // again) on the next call rather than mistaken for current.
-func (ix *Index) reloadLocked(path string, force bool) (bool, *Artifact, error) {
+func (ix *Index) reloadLocked(path string, force, requireChecksum bool) (bool, *Artifact, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return false, nil, err
@@ -210,7 +253,7 @@ func (ix *Index) reloadLocked(path string, force bool) (bool, *Artifact, error) 
 	}
 
 	start := time.Now()
-	artifact, err := LoadArtifact(path)
+	artifact, err := loadArtifact(path, requireChecksum)
 	if err != nil {
 		return false, nil, err
 	}
@@ -257,8 +300,22 @@ func build(path string) (*bart.Table[Attr], int, error) {
 
 // LoadArtifact opens a lookup artifact from uncompressed Parquet or
 // file-level zstd-compressed Parquet and builds the trie without publishing it
-// into an Index.
+// into an Index. The ipmeta checksum is not required here: the live collector
+// path loads through this, and the collector writes its own format.
 func LoadArtifact(path string) (*Artifact, error) {
+	return loadArtifact(path, false)
+}
+
+// LoadArtifactVerified is LoadArtifact with the ipmeta checksum required
+// (#341): the Parquet footer must carry xtcp2-ipmeta-checksum and the digest
+// must match the artifact's own rows. Refusals are ErrNoChecksum (not written
+// by the trusted writer — the same-name swap) and ErrChecksumMismatch
+// (modified after writing).
+func LoadArtifactVerified(path string) (*Artifact, error) {
+	return loadArtifact(path, true)
+}
+
+func loadArtifact(path string, requireChecksum bool) (*Artifact, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -270,7 +327,7 @@ func LoadArtifact(path string) (*Artifact, error) {
 	}
 	defer closeFn()
 
-	table, rows, err := buildFromReaderAt(path, r, size)
+	table, rows, err := buildFromReaderAt(path, r, size, requireChecksum)
 	if err != nil {
 		return nil, err
 	}
@@ -291,20 +348,43 @@ func LoadArtifact(path string) (*Artifact, error) {
 	}, nil
 }
 
-func buildFromReaderAt(name string, r io.ReaderAt, size int64) (*bart.Table[Attr], []row, error) {
+// buildFromReaderAt opens the Parquet file, reads every row and builds the
+// trie. With requireChecksum, the footer must carry the ipmeta digest and the
+// digest of the rows AS READ must match it — the digest runs over the raw
+// stored fields (before parse-skip and owner cleaning), so any row the
+// trusted writer did not write — or any edit of one it did — changes it.
+func buildFromReaderAt(name string, r io.ReaderAt, size int64, requireChecksum bool) (*bart.Table[Attr], []row, error) {
 	pf, err := parquet.OpenFile(r, size)
 	if err != nil {
 		return nil, nil, fmt.Errorf("ipasn: open parquet %s: %w", name, err)
 	}
+	want := ""
+	if requireChecksum {
+		v, ok := pf.Lookup(checksumKey)
+		if !ok {
+			return nil, nil, fmt.Errorf("%w: %s", ErrNoChecksum, name)
+		}
+		want = v
+	}
 	reader := parquet.NewGenericReader[row](pf)
 	defer reader.Close() //nolint:errcheck // read-only reader; close error is not actionable
 
+	var h hash.Hash
+	if requireChecksum {
+		h = sha256.New()
+		h.Write([]byte(checksumDomain))
+	}
 	t := new(bart.Table[Attr])
 	rows := make([]row, 0, 1024)
 	buf := make([]row, 1024)
+	read := 0 // rows as stored — including ones the parse-skip drops below
 	for {
 		n, err := reader.Read(buf)
+		read += n
 		for i := range n {
+			if h != nil {
+				digestRow(h, buf[i])
+			}
 			pfx, perr := netip.ParsePrefix(buf[i].Prefix)
 			if perr != nil {
 				continue // artifact is collector-canonicalized; skip any stray row
@@ -329,6 +409,19 @@ func buildFromReaderAt(name string, r io.ReaderAt, size int64) (*bart.Table[Attr
 	}
 	if len(rows) == 0 {
 		return nil, nil, fmt.Errorf("%w: %s", ErrNoPrefixes, name)
+	}
+	if h != nil {
+		// The row count rides at the digest's tail (not its head) so the
+		// streaming read and digestRows — which knows the count up front —
+		// hash the same bytes. It counts rows AS STORED, including ones the
+		// parse-skip drops: a file whose skip set differs from what the
+		// trusted writer wrote has a different digest.
+		var cnt [8]byte
+		binary.LittleEndian.PutUint64(cnt[:], uint64(read))
+		h.Write(cnt[:])
+		if !hmac.Equal([]byte(hex.EncodeToString(h.Sum(nil))), []byte(want)) {
+			return nil, nil, fmt.Errorf("%w: %s", ErrChecksumMismatch, name)
+		}
 	}
 	return t, rows, nil
 }
@@ -402,7 +495,10 @@ func PublishLookupCache(currentPath, previousPath string, artifact *Artifact, ba
 	if err := writeRowsZstd(tmp, artifact.rows); err != nil {
 		return Stats{}, err
 	}
-	candidate, err := LoadArtifact(tmp)
+	// Verified: the temp file must carry the checksum this writer just
+	// embedded and it must match what reads back — the round-trip proof that
+	// the digest is symmetric before the file is committed under its name.
+	candidate, err := LoadArtifactVerified(tmp)
 	if err != nil {
 		return Stats{}, fmt.Errorf("validate compressed lookup cache: %w", err)
 	}
@@ -476,6 +572,41 @@ func validateWithin(name string, got, want int64, delta float64) error {
 	return nil
 }
 
+// digestRow appends r's stored fields to h, length-prefixed so no field
+// boundary is ambiguous. The digest runs over the stored strings, not the
+// parsed/cleaned projection: the writer hashes artifact.rows and the reader
+// hashes the rows as read, and the two must agree byte for byte on anything
+// the trusted writer produced.
+func digestRow(h hash.Hash, r row) {
+	var lenbuf [4]byte
+	digestField(h, lenbuf[:], r.Prefix)
+	var asnb [4]byte
+	binary.LittleEndian.PutUint32(asnb[:], r.ASN)
+	h.Write(asnb[:])
+	digestField(h, lenbuf[:], r.NetworkOwner)
+}
+
+func digestField(h hash.Hash, lenbuf []byte, s string) {
+	binary.LittleEndian.PutUint32(lenbuf, uint32(len(s)))
+	h.Write(lenbuf)
+	io.WriteString(h, s) //nolint:errcheck // sha256 writes never fail
+}
+
+// digestRows is the write-side digest: the domain string, every row, and the
+// row count at the tail. The reader streams the same bytes, so both sides
+// converge on one value for the same rows.
+func digestRows(rows []row) string {
+	h := sha256.New()
+	h.Write([]byte(checksumDomain))
+	for _, r := range rows {
+		digestRow(h, r)
+	}
+	var cnt [8]byte
+	binary.LittleEndian.PutUint64(cnt[:], uint64(len(rows)))
+	h.Write(cnt[:])
+	return hex.EncodeToString(h.Sum(nil))
+}
+
 func writeRowsZstd(path string, rows []row) error {
 	f, err := os.Create(path)
 	if err != nil {
@@ -492,6 +623,12 @@ func writeRowsZstd(path string, rows []row) error {
 		return err
 	}
 	pw := parquet.NewGenericWriter[row](zw)
+	// #341: every artifact this writer produces carries its own digest in the
+	// Parquet footer, so a verified load can refuse anything else at the same
+	// name. Integrity, not authenticity: a writer that reads this code can
+	// recompute it — the Nix deploy's build-time lock remains the
+	// authenticity answer for what gets baked into an image.
+	pw.SetKeyValueMetadata(checksumKey, digestRows(rows))
 	// Both closes are joined onto the failure rather than discarded. The file is
 	// about to be abandoned either way, so this is not a truncation guard — the
 	// happy-path zw.Close below is already checked. It is so that a close error

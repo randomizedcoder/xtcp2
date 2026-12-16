@@ -48,6 +48,11 @@ let
     	if path == "" {
     		t.Fatal("XTCP2_IPMETA_ARTIFACT is empty")
     	}
+    	// The Nix-built bootstrap is the trusted writer's output: the verified
+    	// load (what the daemon's bootstrap candidate uses, #341) must accept it.
+    	if _, err := ipasn.LoadArtifactVerified(path); err != nil {
+    		t.Fatalf("verified load of the Nix-built bootstrap: %v", err)
+    	}
     	ix, err := ipasn.New(path)
     	if err != nil {
     		t.Fatalf("load fixture artifact: %v", err)
@@ -89,6 +94,11 @@ let
     	path := os.Getenv("XTCP2_IPMETA_ARTIFACT")
     	if path == "" {
     		t.Fatal("XTCP2_IPMETA_ARTIFACT is empty")
+    	}
+    	// The shipped snapshot is the trusted writer's output: the verified
+    	// load (the daemon's bootstrap candidate, #341) must accept it.
+    	if _, err := ipasn.LoadArtifactVerified(path); err != nil {
+    		t.Fatalf("verified load of the shipped snapshot: %v", err)
     	}
     	ix, err := ipasn.New(path)
     	if err != nil {

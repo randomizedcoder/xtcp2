@@ -82,6 +82,32 @@ xtcp2 runs the link monitor by default ([design](design-linkmonitor-in-xtcp2.md)
 
 xtcp2 never rewrites a file it couldn't read, so the bad file is kept for inspection.
 
+## ASN bootstrap and cache artifacts
+
+With `-enrichAsn`, the daemon tries `-ipmetaCachePath`'s current and previous
+cache, then `-ipmetaBootstrapPath`, then the live `-asnDbPath` at startup. The
+cache and bootstrap candidates are **ours** — written by the daemon's own cache
+publish or the `ipmeta-bootstrap` tool — so their load is verified: the Parquet
+footer must carry `xtcp2-ipmeta-checksum` and the digest must match the rows.
+Anything else is refused (`initAsnEnricher/bootstrap` error, the journal names
+`ASN bootstrap artifact rejected`). The live `-asnDbPath` keeps the plain load:
+the collector writes its own format.
+
+The check is **integrity, not authenticity** — a swap that recomputes the digest
+still loads. What actually pins the artifact is where it comes from: a Nix
+deploy builds it from `nix/ipmeta-bootstrap-lock.json` into a read-only store
+path; a file-based deploy should at minimum mount the bootstrap read-only.
+
+**To recover from a refused bootstrap/cache** (a file from before the checksum
+existed, an edited file, or a poison attempt): replace the file with an
+`ipmeta-bootstrap` output (`ipmeta-bootstrap -in <collector artifact.parquet>
+-out /var/lib/xtcp2/asn/bootstrap.lookup.parquet.zst`), then restart. A refused
+candidate is never loaded, so the daemon keeps collecting — enrichment answers
+miss until a valid artifact or the live path loads. `xtcp_gauges{function=
+"loadAsn",variable="source",type=…}` names the artifact in force
+(`current`/`previous`/`bootstrap`/`live`), and the `prefixes`/`loadedAt` gauges
+are published for every load, bootstrap-only included.
+
 ## Inspecting images
 
 [`dive`](https://github.com/wagoodman/dive) is handy for inspecting the layers of the built images:
