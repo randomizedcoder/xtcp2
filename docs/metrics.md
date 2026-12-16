@@ -178,7 +178,8 @@ All are in `xtcp_counts`.
 | `reconcile` | `start` | count | counts | reconcile runs |
 | `reconcile` | `complete` | counter | histograms | how long a reconcile took |
 | `mapReconciler` | `start`, `complete`, `tick` | count | counts | the background reconciler's lifecycle and ticks |
-| `mapReconciler` | `stores`, `dels` | count | counts | namespaces added and removed by reconcile |
+| `mapReconciler` | `stores`, `dels` | count | counts | namespaces added and removed by the background reconciler's runs — the startup reconcile and each ticker tick (the per-poll path counts under `prePollReconcile`) |
+| `prePollReconcile` | `stores`, `dels` | count | counts | namespaces added and removed by the pre-poll reconcile (the default discovery path, one per poll; `-reconcileBeforePoll=false` leaves it to `mapReconciler`) |
 | `add` | `store`, `duplicate` | counter | counts | namespaces added, and adds for one already tracked |
 | `delete` | `delete` | counter | counts | namespaces removed |
 | `delete` | `load`, `assert` | error | counts | a removal found no entry, or the wrong type |

@@ -139,8 +139,12 @@ B_INCOMPLETE="$(incomplete_total)"
 # the envelope-deserialization counter, ~60/s here — a run measured +14730 of
 # those and mislabeled them reconcile starts).
 B_RECONCILES="$(reconcile_starts)" # reconcile/start: one per poll
+# The #370 fix guard's baseline: the pre-poll reconcile's delta counters
+# (empty when absent — metric_count's guarded read, never a 0 from a dead scrape).
+B_PRESTORES="$(metric_count xtcp_counts 'function="prePollReconcile"' 'variable="stores"' 'type="count"' || true)"
+B_PREDELS="$(metric_count xtcp_counts 'function="prePollReconcile"' 'variable="dels"' 'type="count"' || true)"
 B_CPU="$(daemon_cpu_pct)"
-ok "baseline: FDs=$B_FDS goroutines=$B_GORO poll_sockets=$B_SOCK cpu=${B_CPU}% incomplete=$B_INCOMPLETE reconciles=$B_RECONCILES"
+ok "baseline: FDs=$B_FDS goroutines=$B_GORO poll_sockets=$B_SOCK cpu=${B_CPU}% incomplete=$B_INCOMPLETE reconciles=$B_RECONCILES prePollReconcile s/d=${B_PRESTORES:-∅}/${B_PREDELS:-∅}"
 
 # =============================================================================
 # the storm (host-side driver, bare nohup so the ssh session returns — the
@@ -280,15 +284,15 @@ else
   not_ok "poll_sockets stuck at $A_SOCK vs baseline $B_SOCK — residual sockets from dead namespaces; see evidence"
 fi
 
-# OBSERVABILITY FINDING (measured, informational): the row's core
-# mechanism — netns add/del under churn — is invisible in metrics in the
-# default shape. mapReconciler's stores/dels counters only fire on the 6h
-# background ticker; the per-poll reconcile (reconcile/start, one per poll
-# — the ACTUAL discovery path, reconcileBeforePoll) returns its deltas
-# uncounted (poller.go reconcileThenPoll logs them at debug>10 and drops
-# them). INFORMATIONAL, not a hard assert: a 24 h soak (RT_CHURN_SECS=86400)
-# DOES see the 6h ticker fire, and the day #370 lands the per-poll deltas
-# become counted — neither is a failure of this row.
+# OBSERVABILITY — #370 FIXED: the per-poll reconcile's deltas are counted.
+# prePollReconcile stores/dels (one per poll, the ACTUAL discovery path in
+# the default shape) used to be dropped — poller.go reconcileThenPoll
+# logged them at debug>10 and discarded; only the 6h ticker counted, so a
+# 240 s churn storm was invisible. Now every pre-poll reconcile counts
+# under its own function label (distinguishable from mapReconciler's
+# startup+ticker runs), and the storm's netns add/del is observable —
+# the fix guard below asserts it. mapReconciler stores/dels now also
+# carries the STARTUP reconcile (previously dropped too).
 A_STORES="$(metric_count xtcp_counts 'function="mapReconciler"' 'variable="stores"' 'type="count"' || true)"
 A_DELS="$(metric_count xtcp_counts 'function="mapReconciler"' 'variable="dels"' 'type="count"' || true)"
 # Both reads must have worked: a failed baseline read used to be 0 and
@@ -302,11 +306,35 @@ fi
 # 131 polls over the storm window), so half the window's expected polls is a
 # safe floor (a vanished series reads 0 -> negative delta -> fail).
 EXP_POLLS=$(( (RT_CHURN_SECS + 60) / 2 ))
-echo "rt-4-6: post-storm reconcile/start delta=$RECON_DELTA (expected ~$EXP_POLLS polls) mapReconciler stores=$A_STORES dels=$A_DELS"
-if num_cmp "$RECON_DELTA" -ge $((EXP_POLLS / 2)) && num_cmp "$A_STORES" -eq 0 && num_cmp "$A_DELS" -eq 0; then
-  ok "the poller ran through the storm (reconcile/start +$RECON_DELTA, ~1/poll) while netns add/del stayed UNCOUNTED in this window (mapReconciler stores/dels=0: the 6h ticker never ticked; the per-poll deltas are dropped) — observability gap, filed as #370"
+A_PRESTORES="$(metric_count xtcp_counts 'function="prePollReconcile"' 'variable="stores"' 'type="count"' || true)"
+A_PREDELS="$(metric_count xtcp_counts 'function="prePollReconcile"' 'variable="dels"' 'type="count"' || true)"
+# Churn floors are duration-agnostic: ~1 launch per RT_CHURN_CYCLE, and
+# the measured runs see ~62% of the nominal launches (149 of 240). stores
+# floor = a quarter of the nominal launches, dels floor = an eighth (the
+# last containers die after the storm's final launches — a couple of
+# reconcile cycles of trailing dels are always in flight). Each floor is
+# floored AT ONE: on a short run (fewer than four nominal launches) the
+# integer division would round both to zero and a missing series would
+# pass as a zero delta (#447 review).
+LAUNCHES=$(( RT_CHURN_SECS / RT_CHURN_CYCLE ))
+S_FLOOR=$(( LAUNCHES / 4 )); [ "$S_FLOOR" -ge 1 ] || S_FLOOR=1
+D_FLOOR=$(( LAUNCHES / 8 )); [ "$D_FLOOR" -ge 1 ] || D_FLOOR=1
+# The deltas need BOTH samples, before and after: a missing series is not
+# a zero delta (num_cmp exits 2 on a non-number, so an absent sample fails
+# the assert instead of passing it — the ${x:-0} form did the opposite).
+PRE_S_DELTA=""
+PRE_D_DELTA=""
+if num_cmp "${A_PRESTORES:-}" -ge 0 && num_cmp "${B_PRESTORES:-}" -ge 0; then
+  PRE_S_DELTA="$(awk -v a="$A_PRESTORES" -v b="$B_PRESTORES" 'BEGIN { print a - b }')"
+fi
+if num_cmp "${A_PREDELS:-}" -ge 0 && num_cmp "${B_PREDELS:-}" -ge 0; then
+  PRE_D_DELTA="$(awk -v a="$A_PREDELS" -v b="$B_PREDELS" 'BEGIN { print a - b }')"
+fi
+echo "rt-4-6: post-storm reconcile/start delta=$RECON_DELTA (expected ~$EXP_POLLS polls) prePollReconcile stores +${PRE_S_DELTA:-<absent>} (floor $S_FLOOR) dels +${PRE_D_DELTA:-<absent>} (floor $D_FLOOR) over ~$LAUNCHES nominal launches; mapReconciler stores=$A_STORES dels=$A_DELS (startup + any 6h ticker)"
+if num_cmp "$RECON_DELTA" -ge $((EXP_POLLS / 2)) && num_cmp "$PRE_S_DELTA" -ge "$S_FLOOR" && num_cmp "$PRE_D_DELTA" -ge "$D_FLOOR"; then
+  ok "the poller ran through the storm (reconcile/start +$RECON_DELTA, ~1/poll) and the churn is OBSERVED: prePollReconcile stores +$PRE_S_DELTA dels +$PRE_D_DELTA (floors $S_FLOOR/$D_FLOOR) over ~$LAUNCHES nominal launches (#370 fixed — the per-poll deltas are counted, per-path distinguishable from mapReconciler)"
 elif num_cmp "$RECON_DELTA" -ge $((EXP_POLLS / 2)); then
-  ok "the poller ran through the storm (reconcile/start +$RECON_DELTA) and mapReconciler counted stores=$A_STORES dels=$A_DELS (the 6h ticker fired — a $((RT_CHURN_SECS / 3600))h window sees it; the per-poll deltas remain #370)"
+  not_ok "the churn stayed UNCOUNTED (prePollReconcile stores +${PRE_S_DELTA:-<absent>} dels +${PRE_D_DELTA:-<absent>} vs floors $S_FLOOR/$D_FLOOR over ~$LAUNCHES launches) — #370 regressed: the per-poll reconcile's deltas are dropped again (or the series is missing)"
 else
   not_ok "reconcile/start delta=$RECON_DELTA vs ~$EXP_POLLS expected polls — the poller may have stalled under churn; see evidence"
 fi

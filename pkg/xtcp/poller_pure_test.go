@@ -9,6 +9,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	dto "github.com/prometheus/client_model/go"
 	"google.golang.org/protobuf/types/known/durationpb"
 
@@ -297,6 +298,14 @@ func TestReconcileThenPoll_reconcilesBeforePolling(t *testing.T) {
 	if n := lenSyncMap(x.nsMap); n != 0 {
 		t.Errorf("nsMap len = %d after pre-poll reconcile, want 0 (stale entries deleted)", n)
 	}
+	// #370: the pre-poll reconcile's deltas are counted (previously dropped —
+	// the rt-4-6 churn storm was invisible in the default shape).
+	if got := testutil.ToFloat64(x.pC.WithLabelValues("prePollReconcile", "dels", "count")); got != 2 {
+		t.Errorf("prePollReconcile dels = %v, want 2 (both stale namespaces counted)", got)
+	}
+	if got := testutil.ToFloat64(x.pC.WithLabelValues("prePollReconcile", "stores", "count")); got != 0 {
+		t.Errorf("prePollReconcile stores = %v, want 0", got)
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	if cancels != 2 {
@@ -324,6 +333,38 @@ func TestReconcileThenPoll_skipsReconcileWhenDisabled(t *testing.T) {
 	}
 	if canceled {
 		t.Error("cancel must not fire when pre-poll reconcile is disabled")
+	}
+	// The disabled path counts nothing (#370): no reconcile, no deltas.
+	if got := testutil.ToFloat64(x.pC.WithLabelValues("prePollReconcile", "dels", "count")); got != 0 {
+		t.Errorf("prePollReconcile dels = %v with reconcileBeforePoll=false, want 0", got)
+	}
+	if got := testutil.ToFloat64(x.pC.WithLabelValues("prePollReconcile", "stores", "count")); got != 0 {
+		t.Errorf("prePollReconcile stores = %v with reconcileBeforePoll=false, want 0", got)
+	}
+}
+
+// TestMapReconcilerCountsStartup pins #370's other half: the startup
+// reconcile's deltas count under mapReconciler stores/dels — previously
+// only the 6h ticker's did, so a fresh daemon's initial discovery was
+// uncounted too. Two stale nsMap entries reconcile away at startup.
+func TestMapReconcilerCountsStartup(t *testing.T) {
+	x := newPollerFixture(t)
+	for _, ino := range []uint64{4026531960, 4026531961} {
+		name := "gone"
+		x.nsMap.Store(ino, netNSitem{inode: ino, name: &name, cancel: func() {}, socketFD: -1})
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // the ticker branch returns immediately; the startup reconcile still ran
+	var wg sync.WaitGroup
+	wg.Add(1)
+	x.mapReconciler(ctx, &wg)
+	wg.Wait()
+
+	if got := testutil.ToFloat64(x.pC.WithLabelValues("mapReconciler", "dels", "count")); got != 2 {
+		t.Errorf("mapReconciler dels = %v, want 2 (the startup reconcile's deltas counted)", got)
+	}
+	if got := testutil.ToFloat64(x.pC.WithLabelValues("mapReconciler", "start", "count")); got != 1 {
+		t.Errorf("mapReconciler start = %v, want 1", got)
 	}
 }
 

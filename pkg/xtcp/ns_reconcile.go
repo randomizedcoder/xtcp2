@@ -24,6 +24,11 @@ func (x *XTCP) mapReconciler(ctx context.Context, wg *sync.WaitGroup) {
 	defer x.pC.WithLabelValues("mapReconciler", "complete", "count").Inc()
 
 	dels, stores := x.reconcile(ctx)
+	// The startup reconcile's deltas count under mapReconciler too (#370:
+	// they were dropped — only the ticker's were counted), so the label
+	// set reads the same for both of this reconciler's runs.
+	x.pC.WithLabelValues("mapReconciler", "dels", "count").Add(float64(dels))
+	x.pC.WithLabelValues("mapReconciler", "stores", "count").Add(float64(stores))
 	if x.debugLevel > 10 {
 		log.Printf("mapReconciler dels:%d, stores:%d", dels, stores)
 	}
