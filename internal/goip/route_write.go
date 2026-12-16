@@ -563,6 +563,9 @@ func (st *routeParseState) finish(resolve linkResolver) error {
 		if err := st.parseNexthops(resolve); err != nil {
 			return err
 		}
+		if err := st.multipathBound(); err != nil {
+			return err
+		}
 	}
 	if st.w.Family == unix.AF_UNSPEC {
 		st.w.Family = unix.AF_INET
@@ -577,6 +580,25 @@ func (st *routeParseState) finish(resolve linkResolver) error {
 	if !st.typeOK && st.w.Family == unix.AF_MPLS {
 		// A delete too: its type starts at RTN_UNSPEC.
 		st.w.Type = unix.RTN_UNICAST
+	}
+	return nil
+}
+
+// multipathBound is parse_nexthops' last step, addattr_l(n, 4096,
+// RTA_MULTIPATH, ...) (ip/iproute.c:1131): its bound is 4096 for the whole
+// request, headers included, where every other attribute's is sizeof(req).
+// Past it ip prints addattr_l's error and exits 1 having sent nothing: 508
+// bare hops, or 254 with a gateway each (W13's RT1 and RT2). RTA_METRICS is
+// before RTA_MULTIPATH, so it counts; a metrics error is left to the
+// builder, which refuses it (RT3).
+func (st *routeParseState) multipathBound() error {
+	n := routeReqHdrLenCst + routeAttrsLen(st.w.Attrs) + xtcpnl.RTAttrSizeCst + st.hopsLen
+	if mx, err := xtcpnl.EncodeRouteMetrics(st.w.Metrics, st.w.MetricLock); err == nil && len(mx) > 0 {
+		l := xtcpnl.RTAttrSizeCst + len(mx)
+		n += l + xtcpnl.FourByteAlignPadding(l)
+	}
+	if n > routeNhBufCst {
+		return fmt.Errorf("%w: addattr_l ERROR: message exceeded bound of %d", ErrInvalidArgument, routeNhBufCst)
 	}
 	return nil
 }
@@ -681,14 +703,14 @@ func (st *routeParseState) parseOneNh(h *xtcpnl.RouteNexthop, args []string, i i
 				if !ok {
 					return i, invargErr("\"realm\" value is invalid\n", args[i])
 				}
-				h.Attrs = append(h.Attrs, xtcpnl.RouteAttrU32(unix.RTA_FLOW, r))
+				err = st.hopAttr(h, xtcpnl.RouteAttrU32(unix.RTA_FLOW, r), rtaAddattr32Cst)
 			}
 		case w == tnlKeyEncap:
 			i, err = st.nhEncap(h, args, i, resolve)
 		case w == routeAsKeywordCst:
 			var a inetPrefix
 			if a, i, err = asAddr(args, i, st.w.Family); err == nil {
-				h.Attrs = append(h.Attrs, xtcpnl.RouteAttrBytes(unix.RTA_NEWDST, a.data))
+				err = st.hopAttr(h, xtcpnl.RouteAttrBytes(unix.RTA_NEWDST, a.data), rtaAddattrLCst)
 			}
 		default:
 			return i, nil
@@ -719,12 +741,32 @@ func (st *routeParseState) nhVia(h *xtcpnl.RouteNexthop, args []string, i int) (
 	}
 	st.adoptFamily(a.family)
 	if a.family == st.w.Family {
-		h.Attrs = append(h.Attrs, xtcpnl.RouteAttrBytes(unix.RTA_GATEWAY, a.data))
-		return i, nil
+		return i, st.hopAttr(h, xtcpnl.RouteAttrBytes(unix.RTA_GATEWAY, a.data), rtaAddattrLCst)
 	}
 	p := binary.LittleEndian.AppendUint16(nil, uint16(a.family))
-	h.Attrs = append(h.Attrs, xtcpnl.RouteAttrBytes(unix.RTA_VIA, append(p, a.data...)))
-	return i, nil
+	return i, st.hopAttr(h, xtcpnl.RouteAttrBytes(unix.RTA_VIA, append(p, a.data...)), rtaAddattrLCst)
+}
+
+// The rta_addattr helpers parse_one_nh adds a hop's attributes with,
+// named as their bound error names them.
+const (
+	rtaAddattrLCst  = "rta_addattr_l"
+	rtaAddattr32Cst = "rta_addattr32"
+)
+
+// hopAttr is parse_one_nh's rta_addattr_l or rta_addattr32 (fn) of one
+// attribute into parse_nexthops' 4096-byte buffer, after its rtattr, the
+// hops before this one, this hop's rtnexthop and its attributes so far.
+// Past the buffer fn prints its bound and parse_one_nh fails, which is
+// "Error: cannot parse nexthop" (W13's RT2: the 256th gateway hop).
+func (st *routeParseState) hopAttr(h *xtcpnl.RouteNexthop, a xtcpnl.RouteAttr, fn string) error {
+	used := xtcpnl.RTAttrSizeCst + st.hopsLen + rtnexthopLenCst + routeAttrsLen(h.Attrs)
+	if used+routeAttrsLen([]xtcpnl.RouteAttr{a}) > routeNhBufCst {
+		return fmt.Errorf("%w: %s: Error! max allowed bound %d exceeded\nError: cannot parse nexthop",
+			ErrInvalidArgument, fn, routeNhBufCst)
+	}
+	h.Attrs = append(h.Attrs, a)
+	return nil
 }
 
 // nhDev is a hop's ll_name_to_index, looked up as it is read; a miss is
