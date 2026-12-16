@@ -28,6 +28,7 @@ const (
 	promLabelVariable = "variable"
 	promLabelType     = "type"
 	promLabelNetns    = "netns"
+	promLabelNetnsIno = "netns_inode"
 )
 
 // promLabels is the canonical label set for the {Counter,Summary}Vec metrics
@@ -111,9 +112,9 @@ func (x *XTCP) InitPromethus(wg *sync.WaitGroup) {
 		prometheus.GaugeOpts{
 			Subsystem: promSubsystemXTCP,
 			Name:      "coverage_lag_seconds",
-			Help:      "Seconds since this namespace last completed a netlink dump (seeded at discovery; grows until the first dump). The label leaves with the tracked entry — cardinality is the tracked population, not netns churn.",
+			Help:      "Seconds since this namespace last completed a netlink dump (seeded at discovery; grows until the first dump). netns is the record-stamped name, netns_inode disambiguates same-named namespaces. The label set leaves with the tracked entry — cardinality is the tracked population, not netns churn.",
 		},
-		[]string{promLabelNetns},
+		[]string{promLabelNetns, promLabelNetnsIno},
 	)
 	x.pPollSockets = factory.NewGauge(
 		prometheus.GaugeOpts{

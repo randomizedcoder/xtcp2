@@ -11,26 +11,36 @@ import (
 // catcher-side victim_lag_s, rt-11-4/rt-11-8), so an operator could not
 // alert on a single degraded namespace hidden behind the fleet.
 //
-// The gauge answers it directly: xtcp_coverage_lag_seconds{netns=...} is
-// seconds since that namespace last completed a netlink dump, seeded at
-// discovery (a namespace that never dumps shows a lag growing from the
-// moment it was tracked, not an invisible absence), marked on every
-// netlinker-done, and republished on every poller loop iteration. The
-// label leaves with the entry: forgetCoverage (nsDelete) and the refresh's
-// nsMap-absence prune keep label cardinality bounded by the mapReconciler
-// population (~maxNetns), never by netns churn.
+// The gauge answers it directly: xtcp_coverage_lag_seconds{netns=…,
+// netns_inode=…} is seconds since that namespace last completed a netlink
+// dump, seeded at discovery (a namespace that never dumps shows a lag
+// growing from the moment it was tracked, not an invisible absence), marked
+// on every netlinker-done, and republished once per completed poll cycle
+// (poll_end and poll_timeout — never per loop iteration: a per-iteration
+// refresh is O(N²) metric updates over a poll of N namespaces). Both the
+// name and the inode label the series (#451 review): two namespaces with
+// the same display name are distinct series, and deleting either removes
+// only its own. The label set leaves with the entry: forgetCoverage
+// (nsDelete) and the refresh's nsMap-absence prune keep label cardinality
+// bounded by the mapReconciler population (~maxNetns), never by netns
+// churn.
 //
-// The label is the record-stamped best-effort name, the inode when there
-// is none — resolved once at seed time so a rename mid-life cannot fork
-// the series.
+// The netns label is the record-stamped best-effort name, the inode when
+// there is none — resolved once at seed time so a rename mid-life cannot
+// fork the series. The default namespace seeds at socket-open
+// (openDefaultNetLinkSocket bypasses nsAdd), discovered namespaces at
+// nsAdd's reservation; the earlier clock wins (seed is if-absent).
 type coverageEntry struct {
-	label    string
-	lastDone time.Time
+	label      string
+	inodeLabel string
+	lastDone   time.Time
 }
 
-// seedCoverage starts a tracked namespace's coverage clock at the moment
-// nsAdd reserves its slot. Called with the nsMap item's name; a no-op
-// until InitPromethus (embedded callers without a registry).
+// seedCoverage starts a tracked namespace's coverage clock. nsAdd calls it
+// with the discovery moment; createNetlinkersAndStore calls it at socket-open
+// so the default namespace (whose socket bypasses nsAdd) gets a series too.
+// If-absent: the discovery clock wins when both paths seed the same inode. A
+// no-op until InitPromethus (embedded callers without a registry).
 func (x *XTCP) seedCoverage(inode uint64, name *string, now time.Time) {
 	if x.pCoverageLag == nil {
 		return
@@ -38,7 +48,14 @@ func (x *XTCP) seedCoverage(inode uint64, name *string, now time.Time) {
 	x.coverageMu.Lock()
 	defer x.coverageMu.Unlock()
 	x.coverageInit()
-	x.coverageState[inode] = coverageEntry{label: coverageLabel(inode, name), lastDone: now}
+	if _, ok := x.coverageState[inode]; ok {
+		return
+	}
+	x.coverageState[inode] = coverageEntry{
+		label:      coverageLabel(inode, name),
+		inodeLabel: strconv.FormatUint(inode, 10),
+		lastDone:   now,
+	}
 }
 
 // markCoverageDone records fd's namespace as covered at t — the netlinker
@@ -75,11 +92,11 @@ func (x *XTCP) refreshCoverageLags(now time.Time) {
 	defer x.coverageMu.Unlock()
 	for inode, entry := range x.coverageState {
 		if _, ok := x.nsMap.Load(inode); !ok {
-			x.pCoverageLag.DeleteLabelValues(entry.label)
+			x.pCoverageLag.DeleteLabelValues(entry.label, entry.inodeLabel)
 			delete(x.coverageState, inode)
 			continue
 		}
-		x.pCoverageLag.WithLabelValues(entry.label).Set(now.Sub(entry.lastDone).Seconds())
+		x.pCoverageLag.WithLabelValues(entry.label, entry.inodeLabel).Set(now.Sub(entry.lastDone).Seconds())
 	}
 }
 
@@ -96,7 +113,7 @@ func (x *XTCP) forgetCoverage(inode uint64) {
 		return
 	}
 	if entry, ok := x.coverageState[inode]; ok {
-		x.pCoverageLag.DeleteLabelValues(entry.label)
+		x.pCoverageLag.DeleteLabelValues(entry.label, entry.inodeLabel)
 		delete(x.coverageState, inode)
 	}
 }
