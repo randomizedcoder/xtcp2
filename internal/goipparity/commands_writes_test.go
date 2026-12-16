@@ -26,8 +26,8 @@ import (
 // begin wr_, since runGwMatrix owns every gw_ slug of the link families.
 //
 // W12 (ws-breadth-status.md, W12, "neigh and nexthop writes") adds the
-// neighbour and nexthop write families under the same rules, slugs and
-// tests, less the neighbour rows that race the kernel's timers
+// neighbor and nexthop write families under the same rules, slugs and
+// tests, less the neighbor rows that race the kernel's timers
 // (wrTimerRace).
 
 // wrFamilies are the W11 and W12 families, each read from whichever
@@ -54,7 +54,7 @@ var wrVerbs = map[string]bool{
 var wrObjects = map[string]string{
 	"link": "link", "l": "link", "li": "link", "lin": "link",
 	"addr": "addr", "a": "addr", "ad": "addr", "address": "addr",
-	"neigh": "neigh", "neighbor": "neigh", "neighbour": "neigh",
+	"neigh": "neigh", "neighbor": "neigh",
 	"nexthop": "nexthop", "nex": "nexthop",
 }
 
@@ -66,7 +66,7 @@ var wrTimerStates = map[string]bool{
 	"delay": true, "probe": true, "incomplete": true, "use": true, "managed": true,
 }
 
-// wrTimerRace is whether a neighbour row changes, replaces or deletes an
+// wrTimerRace is whether a neighbor row changes, replaces or deletes an
 // entry its own setup made in a timer-driven state: the entry may have
 // moved on by the time each side's command runs, and ip_a's and ip_b's rc
 // could differ. The request bytes are the same either way, so a row that
@@ -383,7 +383,7 @@ func TestWrName(t *testing.T) {
 		{"corner: options only", "ip -4 -s", result{"", false}},
 		{"positive: a neigh add (W12)", "ip -4 neigh add 192.0.2.1 lladdr 02:00:00:00:00:01 dev d0",
 			result{"-4 neigh add 192.0.2.1 lladdr 02:00:00:00:00:01 dev d0", true}},
-		{"positive: neighbour respelled neigh", "ip neighbour del 192.0.2.1 dev d0", result{"neigh del 192.0.2.1 dev d0", true}},
+		{"positive: neighbor respelled neigh", "ip neighbor del 192.0.2.1 dev d0", result{"neigh del 192.0.2.1 dev d0", true}},
 		{"positive: a nexthop replace (W12)", "ip nexthop replace id 10 dev d0", result{"nexthop replace id 10 dev d0", true}},
 		{"corner: chg is neigh's change", "ip neigh chg 192.0.2.1 nud stale dev d0", result{"neigh chg 192.0.2.1 nud stale dev d0", true}},
 		{"negative: a neigh flush", "ip neigh flush dev d0", result{"", false}},
@@ -464,7 +464,7 @@ func TestWrSetup(t *testing.T) {
 	}
 }
 
-// TestWrTimerRace pins the W12 neighbour timer-race rule and wrNeighDst.
+// TestWrTimerRace pins the W12 neighbor timer-race rule and wrNeighDst.
 //
 // go test -tags goip_write ./internal/goipparity/ -run TestWrTimerRace
 func TestWrTimerRace(t *testing.T) {
@@ -483,7 +483,7 @@ func TestWrTimerRace(t *testing.T) {
 		{"negative: the add itself writes the timer state", "ip -4 neigh add 192.0.2.1 nud probe dev d0", nil, false},
 		{"negative: the setup's entry is permanent", "ip -4 neigh del 192.0.2.1 dev d0",
 			[]string{"ip -4 neigh add 192.0.2.1 lladdr 02:00:00:00:00:01 nud permanent dev d0"}, false},
-		{"negative: not a neighbour write", "ip nexthop del id 1", []string{"ip nexthop add id 1 dev d0"}, false},
+		{"negative: not a neighbor write", "ip nexthop del id 1", []string{"ip nexthop add id 1 dev d0"}, false},
 		{"boundary: the timer state is on another address", "ip -4 neigh del 192.0.2.2 dev d0",
 			[]string{"ip -4 neigh add 192.0.2.1 nud delay dev d0"}, false},
 		{"corner: an entry with only an lladdr and a protocol", "ip -4 neigh del 192.0.2.1 dev d0",

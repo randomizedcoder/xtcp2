@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// The neighbour and nexthop write forms the neigh4, neigh6, nh4, nh6 and
+// The neighbor and nexthop write forms the neigh4, neigh6, nh4, nh6 and
 // nhgrp spaces leave out (workbench breadth W12). A named family, as in
 // matrix_linkaddrx.go. Each row pins a lead of the W12 bug-class sweep,
 // written up in docs/netlink/upstream/iproute2-neigh-nexthop-write.md
@@ -16,7 +16,7 @@ import (
 // net/core/neighbour.c neigh_add and neigh_delete and net/ipv4/nexthop.c
 // rtm_to_nh_config and nh_check_attr_group.
 //
-// The neighbour fixture is neighSetup's veth pair; the nexthop one is
+// The neighbor fixture is neighSetup's veth pair; the nexthop one is
 // routeSetup's dummy d0. Rows about what the kernel kept write values
 // that differ from the defaults, so the readback tells applied from
 // dropped.
@@ -51,7 +51,7 @@ func nbnhxLLAddr(n int) string {
 	return strings.Join(parts, ":")
 }
 
-// nbnhxFamily: the W12 neighbour and nexthop write leads.
+// nbnhxFamily: the W12 neighbor and nexthop write leads.
 func nbnhxFamily() []row {
 	ok := expect{RC: intp(0), RefusedBy: refNone}
 	invarg := expIproute2Invarg

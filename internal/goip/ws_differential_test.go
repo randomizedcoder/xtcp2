@@ -49,7 +49,7 @@ const wsO5IP730Prefix = "ip730/"
 // neighbor and link matrices', then the kwlive keyword forms', then the
 // lwt encap forms', then the lwtx ones', then the netns and MPLS rows',
 // then NC3-T02's rows at 7.2.0 and at 7.3.0, then NC8's lwtenc and nhstats
-// rows, then W11's link and address write leads and W12's neighbour and
+// rows, then W11's link and address write leads and W12's neighbor and
 // nexthop ones.
 var wsO5Spaces = []string{"route4", "route6", "rule4", "rule6", "nh4", "nh6", "nhgrp", "fibt", "fibnh", "fibrule",
 	"addr4", "addr6", "neigh4", "neigh6", "linkset", "linkadd", "linkattr", "linkpd", "linkprop",

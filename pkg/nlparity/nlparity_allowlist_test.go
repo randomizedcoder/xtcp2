@@ -2890,7 +2890,7 @@ func TestAllowlistCommitted(t *testing.T) {
 		"link set dev d0 mtu 1400 txq 100 dynamic on gso_max_segs 65535 mode dormant",
 		"link set dev d0 down mtu 0 address 02:00:00:00:00:aa allmulticast on gso_max_size 32768 name d9",
 		"link set dev d0 down mtu 0 qlen 32767 addr 02:00:00:00:00:bb dynamic on gro_ipv4_max_size 32768 mode dormant name d9",
-		// W12's 357 neighbour and nexthop write rows (ws-breadth-status.md, W12;
+		// W12's 357 neighbor and nexthop write rows (ws-breadth-status.md, W12;
 		// internal/goipparity/commands_writes_test.go), one per goipcov
 		// signature the workbench neigh and nexthop writes had and no row did.
 		// Gated on two consecutive clean neigh,nexthop section runs: every row

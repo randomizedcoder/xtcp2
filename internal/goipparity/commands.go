@@ -8692,8 +8692,8 @@ var commands = withArgs([]Command{
 	{Name: "link set dev d0 down mtu 0 qlen 32767 addr 02:00:00:00:00:bb dynamic on gro_ipv4_max_size 32768 mode dormant name d9", Slug: "wr_linkset_rn1_040", Floor: 6, Implemented: true, Write: true, Setup: wrLinksetSetup},
 
 	// W12 (ws-breadth-status.md, "neigh and nexthop writes"): the same rule
-	// over the neighbour and nexthop write families (neigh4, neigh6, nh4,
-	// nh6, nhgrp, v730nh, nhstats and the nbnhx leads), less the neighbour
+	// over the neighbor and nexthop write families (neigh4, neigh6, nh4,
+	// nh6, nhgrp, v730nh, nhstats and the nbnhx leads), less the neighbor
 	// rows whose change, replace or delete meets an entry their own setup
 	// made in a timer-driven state (wrTimerRace). flush is not a W12 verb:
 	// the hand rows cover it. TestWritesMatrixRows pins these too.

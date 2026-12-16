@@ -14,7 +14,7 @@ import (
 // The nbnhx rows' oracle (workbench breadth W12,
 // tools/nlcapgen/matrix_nbnhx.go), shaped like the linkaddrx one: each
 // row's requests, in the order ip sent them, are pinned as text, and every
-// neighbour and nexthop reply must decode. The pins are the capture's side
+// neighbor and nexthop reply must decode. The pins are the capture's side
 // of the W12 leads in docs/netlink/upstream/iproute2-neigh-nexthop-write.md
 // and its kernel-*.md companions; where the lead is what the kernel kept,
 // the row's readback (dump.out) is pinned too.
