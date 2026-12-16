@@ -371,6 +371,9 @@ too (ng-008: `link help`).
   `Cannot send dump request: Bad file descriptor` and `exit(1)` (B63, brmonitor/ng-012). A missing file in
   `monitor file` exits -1, which ends a `-force` batch too (ng-014). See
   [iproute2-bridge-monitor.md](iproute2-bridge-monitor.md#b62b64-b69-b74-state-that-outlives-its-command).
+- **Extended in W12:** `ip neigh add`/`change`/`replace` end in `exit(2)` on a kernel error, so the EEXIST of one
+  line ends an `ip -force -batch` (NB4 in
+  [iproute2-neigh-nexthop-write.md](iproute2-neigh-nexthop-write.md#nb4-exit2-on-a-kernel-error-ends-a--force-batch)).
 
 ## B31. A missing continuation line ends the batch with exit 0
 

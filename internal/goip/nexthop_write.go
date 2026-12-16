@@ -173,7 +173,7 @@ func (w *nexthopWrite) dstPort(args []string, i int) (int, error) {
 	}
 	port, ok := getU16(args[i], 0)
 	if !ok {
-		return i, invargErr(`"dst_port" value is invalid`, args[i])
+		return i, invargErr(`"dst_port" value is invalid`+"\n", args[i])
 	}
 	return i, w.attrs.PutBytes(xtcpnl.NhaDstPort, binary.BigEndian.AppendUint16(nil, port))
 }
