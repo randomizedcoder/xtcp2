@@ -4,6 +4,8 @@
 
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
+- **Drafted (2026-12-15):** B110 as a one-patch `[PATCH iproute2]` fix on main `ee771593` —
+  [posting 30](next-postings/30-bridge-vni-list-overflow/), unsent.
 - **Settled against the corpus.** 26C (V116) captured 141 `ws/brlinkwrite` rows and settled every lead and kernel
   note: B77–B90 confirmed, K18–K22 confirmed, K23 and K24 corrected, and K25 and K26 new. 26P (V117) checked every
   accepted write against the kernel's own readback dump and found K27 and K28. 26B (DOC039) ran the

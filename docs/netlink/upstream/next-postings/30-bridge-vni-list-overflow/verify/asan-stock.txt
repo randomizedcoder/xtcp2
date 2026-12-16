@@ -1,0 +1,16 @@
+# sh repro.sh <stock-tree>  (iproute2 ee771593, ASan bridge+ip), 2026-12-15
+--- case 1: 91 vnis (B110: the write past req) ---
+rc=1 (1 = the ASan abort below; 134 without ASan)
+addattr errors: 9
+WRITE of size 2 at 0x75f7767f0598 thread T0
+SUMMARY: AddressSanitizer: stack-buffer-overflow /tmp/jw/gap/stock/lib/libnetlink.c:1440 in addattr_nest_end
+--- case 2: 84 vnis (B110: empty nests, kernel EINVAL) ---
+rc=255
+RTNETLINK answers: Invalid argument
+--- case 3: 91 vnis, no device (parse runs before the lookup) ---
+rc=1
+WRITE of size 2 at 0x773b959f0598 thread T0
+--- case 4: 10 vnis (must keep working) ---
+rc=0
+dev               vni                group/remote
+vx0               100-182            

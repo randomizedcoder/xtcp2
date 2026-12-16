@@ -249,6 +249,13 @@
 
   gotc refuses a request tc would truncate (W6's rule).
 
+  Replayed 2026-12-15 on an ASan build of `ee771593` (stock): ng-095 gives the recorded one
+  `addraw_l ERROR: message exceeded bound of 16384` and `RTNETLINK answers: Invalid argument`, rc 2 — no crash. The
+  same `addattr_nest` hazard B110 crashes on in `bridge/vni.c` is here in principle (`parse_tree` ignores the nest's
+  failure too, and a failed nest returns one past the message), but reaching it needs the tree to land exactly full
+  at a nest boundary; it was not demonstrated. Recorded in
+  [posting 30](next-postings/30-bridge-vni-list-overflow/)'s README as the same-hazard note.
+
 ## W152–W155. ipt and ipset
 
 - **W152.** `basic match 'ipt(-m mark --mark 1)' classid 1:1` aborts in em_ipt's parse with `free(): invalid size`,

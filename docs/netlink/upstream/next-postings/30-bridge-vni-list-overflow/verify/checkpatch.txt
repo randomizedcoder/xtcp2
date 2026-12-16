@@ -1,0 +1,6 @@
+# checkpatch.pl --no-signoff --no-tree --strict (no-summary, quiet) on the patch, 2026-12-15
+WARNING: Unknown commit id '45cd32f9f7d5', maybe rebased or not pulled?
+#30: 
+Fixes: 45cd32f9f7d5 ("bridge: vxlan device vnifilter support")
+
+# (empty above = clean)
