@@ -1,0 +1,8 @@
+== 0001-tc-flower-refuse-a-MAC-address-that-is-not-six-bytes.patch ==
+rc=0
+== 0002-tc-flower-bound-the-MAC-address-mask-prefix-length.patch ==
+rc=0
+== 0003-tc-flower-bound-the-enc-option-parsers-by-their-buff.patch ==
+rc=0
+== 0004-tc-flower-guard-the-gtp-option-token-against-a-missi.patch ==
+rc=0

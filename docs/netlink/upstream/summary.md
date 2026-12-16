@@ -160,7 +160,7 @@ Kernel K entries that merely document normal wire behaviour are evidence, not bu
 | [tc filter writes](iproute2-tc-filter-write.md) | W64-W122, K49-K55 | P1 | uninitialised request bytes, sticky/wrong selectors and silent truncation |
 | [tc ematch writes](iproute2-tc-ematch-write.md) | W123-W155, K56-K62 | **P0** | heap overwrite/use-after-free, infinite loop and invalid free; W123/W124/W127 drafted ([series 17](next-postings/series-17-tc-ematch-lexer/), 2026-12-15); W152-W154 moot (the ipt ematch was removed, `b80dcc4c`) |
 | [tc action writes](iproute2-tc-action-write.md) | W156-W320, K63-K89 | P1 | W189 leaks process environment; wrong actions/values and uninitialised data |
-| [tc flower writes](iproute2-tc-flower-write.md) | W321-W410, K90-K112 | **P0** | W383-W386 overflows/aborts; W370 leaks stack; silent wrong filters |
+| [tc flower writes](iproute2-tc-flower-write.md) | W321-W410, K90-K112 | **P0** | W383-W386 overflows/aborts; W370 leaks stack; silent wrong filters; W370/W372/W383-W387 drafted ([series 18](next-postings/series-18-tc-flower-parse/), 2026-12-16) |
 | [netshaper and xfrm leads](iproute2-netshaper-print-and-write.md) | N1-N7, X1-X2 | P2 | N6 silently drops/leaks leaves; N4 type decision made; X1-X2 found by the [xfrm sweep](iproute2-xfrm-print-paths.md) (its X11, X10) |
 | [xfrm print paths](iproute2-xfrm-print-paths.md) | X1-X22 | P1 | X1 crafted crash (alloca before any check), X2/X3/X5/X6/X7 over-reads, X12 nokeys leaks keys live, X13/X14 the iptfs age invisible, X21 ends a `-batch`; a 34-row crafted corpus checked into the repo; **X1-X3 sent 2026-12-08** ([series 6](next-postings/series-6-xfrm-reply-lengths/)), X12 drafted ([posting 23](next-postings/23-xfrm-monitor-nokeys/)) |
 | [xfrm state/policy objects](iproute2-xfrm-objects.md) | X23-X29 | P2 | X23 `seq` sent byte-swapped; X24 `output-mark 0 mask M` loses the mask; X27 GRE key filter compares 16 bits; X28 dropped |
@@ -193,7 +193,8 @@ review; and the K25 patch/test is **drafted and verified, held** (2026-12-14; th
 2. **P0 — memory corruption/hangs:** B110; W123-W124, W127 and W152; W383-W386; Q53/Q68, AC55 and FL11/FL12;
    W13 and Q71. Start with the directly reproducible parser bugs, then the crafted-reply printer bugs.
    (B110 is drafted as [posting 30](next-postings/30-bridge-vni-list-overflow/) and W123/W124/W127 as
-   [series 17](next-postings/series-17-tc-ematch-lexer/) on 2026-12-15; W152 is moot: the ipt ematch was
+   [series 17](next-postings/series-17-tc-ematch-lexer/) on 2026-12-15, and W383-W387 together with W370 and
+   W372 as [series 18](next-postings/series-18-tc-flower-parse/) on 2026-12-16; W152 is moot: the ipt ematch was
    removed from next.)
 3. **P1 — information disclosure and wrong packet/control-plane behaviour:** W189, W294 and W370; K62/K30/K27/K44;
    W136/W147/W179/W323/W342/W380-W382; bridge B77-B81/B86-B87/B91-B98/B102/B105-B108/B111/B114/B118;
@@ -268,23 +269,24 @@ Decisions still open for Dave, before the drafts they touch:
 | 1 | [5](next-postings/5-lwtunnel-hmac-key-id/) seg6 hmac key id | 1 | - | Mishin line |
 | 2 | [series 17](next-postings/series-17-tc-ematch-lexer/) tc ematch lexer fixes (replaces [18](next-postings/18-tc-ematch-last-word/), merged into its patch 3) | 3 | Jamal | - |
 | 3 | [30](next-postings/30-bridge-vni-list-overflow/) bridge vni list overflow (B110) | 1 | Roopa, Nikolay | - |
-| 4 | [26](next-postings/26-bridge-mst-show/) bridge mst show | 2 | Ido, Nikolay, bridge list | - |
-| 5 | [25](next-postings/25-vti-link-ifindex/) vti link ifindex | 2 | - | - |
-| 6 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor nokeys | 2 | - | tree and tag |
-| 7 | [series 7](next-postings/series-7-ip-sr-hmac-secret/) ip sr hmac secret | 3 | - | - |
-| 8 | [series 8](next-postings/series-8-ila-fou-parse-error/) ila/fou parse error | 3 | - | - |
-| 9 | [28](next-postings/28-ip-netkit-batch/) netkit batch | 2 | Daniel, Nikolay, bpf list | bpf list |
-| 10 | [27](next-postings/27-ip-link-afstats-exit/) afstats exit | 2 | - | - |
-| 11 | [series 10](next-postings/series-10-xfrm-gre-key-output-mark/) xfrm GRE key, output-mark | 3 | - | - |
-| 12 | [series 9](next-postings/series-9-ip-l2tp/) ip l2tp | 4 | - | patch 3 |
-| 13 | [series 13](next-postings/series-13-ip-json-single-object/) JSON single object | 4 | - | - |
-| 14 | [series 16](next-postings/series-16-tc-filter-block-get-pfcp/) tc block get, pfcp | 3 | Jamal | - |
-| 15 | [series 15](next-postings/series-15-tc-action-errors/) tc action errors | 3 | Jamal | - |
-| 16 | [series 3](next-postings/series-3-tc-range-checks/) tbf burst, red probability | 2 | Jamal | - |
-| 17 | [series 14](next-postings/series-14-tc-filter-pref-handle/) tc filter pref, handle | 3 | Jamal | patch 2 |
-| 18 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | 1 | - | after 5 |
-| 19 | [series 12](next-postings/series-12-bridge-vid-filter/) bridge vid filter | 3 | Ido, Nikolay, bridge list | patch 1 |
-| 20 | [series 11](next-postings/series-11-macsec-link-options/) macsec | 4 | - | patch 1 |
+| 4 | [series 18](next-postings/series-18-tc-flower-parse/) tc flower parse fixes (W370/W372/W383-W387) | 4 | Jamal | - |
+| 5 | [26](next-postings/26-bridge-mst-show/) bridge mst show | 2 | Ido, Nikolay, bridge list | - |
+| 6 | [25](next-postings/25-vti-link-ifindex/) vti link ifindex | 2 | - | - |
+| 7 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor nokeys | 2 | - | tree and tag |
+| 8 | [series 7](next-postings/series-7-ip-sr-hmac-secret/) ip sr hmac secret | 3 | - | - |
+| 9 | [series 8](next-postings/series-8-ila-fou-parse-error/) ila/fou parse error | 3 | - | - |
+| 10 | [28](next-postings/28-ip-netkit-batch/) netkit batch | 2 | Daniel, Nikolay, bpf list | bpf list |
+| 11 | [27](next-postings/27-ip-link-afstats-exit/) afstats exit | 2 | - | - |
+| 12 | [series 10](next-postings/series-10-xfrm-gre-key-output-mark/) xfrm GRE key, output-mark | 3 | - | - |
+| 13 | [series 9](next-postings/series-9-ip-l2tp/) ip l2tp | 4 | - | patch 3 |
+| 14 | [series 13](next-postings/series-13-ip-json-single-object/) JSON single object | 4 | - | - |
+| 15 | [series 16](next-postings/series-16-tc-filter-block-get-pfcp/) tc block get, pfcp | 3 | Jamal | - |
+| 16 | [series 15](next-postings/series-15-tc-action-errors/) tc action errors | 3 | Jamal | - |
+| 17 | [series 3](next-postings/series-3-tc-range-checks/) tbf burst, red probability | 2 | Jamal | - |
+| 18 | [series 14](next-postings/series-14-tc-filter-pref-handle/) tc filter pref, handle | 3 | Jamal | patch 2 |
+| 19 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | 1 | - | after 5 |
+| 20 | [series 12](next-postings/series-12-bridge-vid-filter/) bridge vid filter | 3 | Ido, Nikolay, bridge list | patch 1 |
+| 21 | [series 11](next-postings/series-11-macsec-link-options/) macsec | 4 | - | patch 1 |
 | - | [13](next-postings/13-ip-maddr-name-overflow/) maddr name | 1 | - | hold |
 | - | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session, `[PATCH net]` | 2 | net maintainers, James Chapman, Guillaume Nault; selftest also Shuah, kselftest | any time; other maintainers |
 
@@ -329,6 +331,25 @@ vnis now install instead of erroring), fail with a message. Target `[PATCH iprou
 `addattr_nest_end` so `lib/` must be instrumented), checkpatch clean, dry run. **Unsent.** The same
 `addattr_nest`-returns-the-tail hazard is recorded in tc's `parse_tree` (W151, ng-095 replays exactly — truncation
 and EINVAL, no crash demonstrated there); the libnetlink-wide fix stays out of scope.
+
+### Drafted 2026-12-16: series 18 (the flower parse fixes)
+
+The four parser bugs from the [flower write-up](iproute2-tc-flower-write.md)'s P0 rows: W370 (`flower_parse_eth_addr`
+ignores `ll_addr_a2n`'s length, so `dst_mac aa` sends `aa` plus five uninitialized stack bytes and `dst_mac 1.2.3.4`
+four bytes plus two — `src_mac`/`arp_sha`/`arp_tha` and the `dst`/`src` aliases share the parser), W372 (`/49`-`/64`
+build a mask that was not asked for; `/0` and `/65` shift outside the operand's width, x86 turning `/0` into a 32-bit
+mask and `/65` into 1 bit), W383-W386 (every enc option parser lets exactly `FLOWER_OPTS_MAX` bytes through before a
+`strcpy` that writes one more — the 4096-char geneve option aborts a fortified build, rc 134; the geneve padded mask
+checks `strlen` while writing an 8-byte prefix plus the tail from the last `:`; erspan's no-mask `memcpy` runs with a
+length taken from a `:` that may be missing, `erspan_opts 1` rc 134, and unbounded, the 5000-char option rc 134) and
+W387 (`flower_parse_gtp_opt`'s token can be NULL after a one-field option: `strlen(NULL)`, SIGSEGV rc 139, and
+`gtp_opts 1:2:3` silently drops the third field). Fixes: `30eb304ecd1d` (W370), `c2078f8dc48c` (W372), the four parser
+commits `93c8d5f72f8c`/`4e578c78fedf`/`28add1373825`/`976dca372e4c` (W383-W386) and `28add1373825` (W387). Target
+`[PATCH iproute2]` on main `ee771593`. Cc Jamal. Found by the goip capture port; corpus rows ec-066-069, ec-057-060,
+ng-072-074, ec-161/162, ng-070/071, ng-075/076 and ec-165. Verified 2026-12-16: stock and patched ASan tc's, seventeen
+cases ([verify/](next-postings/series-18-tc-flower-parse/verify/)) — the 4091-byte geneve and 4095-byte vxlan options
+keep stock's kernel answers (ERANGE rc 2 and rc 0), and small valid options still parse. checkpatch `--strict` clean,
+`send.sh` dry run. **Unsent.**
 
 The send queue above has 19 postings. To cut the number of threads, the small patches were also grouped by reviewer
 into four series. The queue above stays valid until Dave picks one of the two ways.

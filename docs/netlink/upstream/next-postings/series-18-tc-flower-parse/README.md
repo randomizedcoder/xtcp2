@@ -1,0 +1,77 @@
+# Series 18: tc: flower — four parse fixes
+
+Drafted 2026-12-16. **NOT SENT.** Found by the goip capture port of tc; the
+corpus rows are tcflowerwrite ec-066–ec-069 (W370), ec-057–ec-060 (W372),
+ng-072–ng-074 (W383), ec-161/ec-162 (W384), ng-070/ng-071 (W385/W386) and
+ng-075/ng-076 plus ec-165 (W387) in the recorded workbench. Write-up:
+[iproute2-tc-flower-write.md](../../iproute2-tc-flower-write.md), P0 rows.
+
+## The bugs
+
+1. **W370 — `0001-tc-flower-refuse-a-MAC-address-that-is-not-six-bytes.patch`.**
+   `flower_parse_eth_addr()` checked `ll_addr_a2n()`'s return only for an
+   error, so a short address was accepted and `addattr_l()` copied the full
+   six bytes of the stack buffer: `dst_mac aa` sent one parsed byte and five
+   uninitialized ones (`aa:3d:ff:7f:00:00` in the corpus, the tail differs
+   per run), and `dst_mac 1.2.3.4`, which `ll_addr_a2n()` reads as a dotted
+   quad, sent four parsed bytes and two uninitialized ones. The same parser
+   serves `src_mac`, `arp_sha`, `arp_tha` and the `dst`/`src` aliases.
+   Fixed: require exactly `ETH_ALEN`.
+2. **W372 — `0002-tc-flower-bound-the-MAC-address-mask-prefix-length.patch`.**
+   A prefix can only be 0–48 bits, but any unsigned value was accepted:
+   `/49`–`/64` built a mask that was not the one asked for, and `/0` and
+   `/65` shifted by an amount outside the width of the operand (undefined;
+   x86 sent `00:00:ff:ff:ff:ff` and `80:00:00:00:00:00`, i.e. `/0` became a
+   32-bit mask and `/65` a 1-bit one). Fixed: reject > 48 and build `/0`'s
+   empty mask without shifting by 64.
+3. **W383–W386 — `0003-tc-flower-bound-the-enc-option-parsers-by-their-buffers.patch`.**
+   Every enc option parser copies into a `key[4096]`/`mask[4096]` stack
+   buffer after a check that lets exactly 4096 bytes through, so the
+   `strcpy()`'s NUL wrote one byte past the buffer (the 4096-char geneve
+   option aborts a fortified build, rc 134 in the corpus; the same-shape
+   vxlan copy was a silent one-byte overflow). The geneve padded-mask branch
+   writes an 8-byte `ffff:ff:` prefix plus the option tail counted from the
+   last `:`, more than the `strlen(token)` it checked. The erspan parser,
+   when no mask was given, ran its `memcpy()` with a length taken from a
+   `:` that may not be there (`erspan_opts 1`: `NULL − str` as a length,
+   rc 134 in the corpus) and without bounding it by 4096 at all (the
+   5000-char option, also rc 134). Fixed: count the bytes each copy writes.
+4. **W387 — `0004-tc-flower-guard-the-gtp-option-token-against-a-missing-field.patch`.**
+   `flower_parse_gtp_opt()` read the next `:`-separated token at the end of
+   each iteration but never guarded it: a one-field option left the token
+   NULL and the second iteration called `strlen(NULL)` (`gtp_opts 1` and
+   `gtp_opts 1:2/ff`, SIGSEGV rc 139 in the corpus), while `gtp_opts 1:2:3`
+   exited with the third token unread and silently dropped it. Fixed: treat
+   a missing or empty token as an absent field and refuse leftover fields,
+   like the pfcp parser.
+
+## Status (2026-12-16, iproute2 `origin/main` `ee771593`)
+
+- [x] Based on `main` `ee771593` (the tip when drafted; `tc/f_flower.c`
+      unchanged since `ac547ad0`, which is in it).
+- [x] Target `[PATCH iproute2]`: user-visible bug fixes, and Stephen takes
+      fixes through iproute2, not -next (2026-12-14, the series 17 choice).
+- [x] Recipients: `netdev@vger.kernel.org`, Cc David Ahern, Stephen
+      Hemminger, Jamal Hadi Salim (tc).
+- [x] `Fixes:` tags: `30eb304ecd1d` (W370, 2015), `c2078f8dc48c` (W372,
+      2016), `93c8d5f72f8c`/`4e578c78fedf`/`28add1373825`/`976dca372e4c`
+      (the enc option parsers, 2020–2024) and `28add1373825` (gtp token).
+- [x] Stock vs fixed: [verify/asan-stock.txt](verify/asan-stock.txt),
+      [verify/asan-fixed.txt](verify/asan-fixed.txt) — seventeen cases
+      ([verify/repro.sh](verify/repro.sh)), both trees built with ASan:
+      stock shows the two stack-buffer-overflow sites (`:1275`, `:1341`,
+      `:1378`), the `strlen(NULL)` SEGV (`:1148`) and the wrong masks and
+      MAC tails; fixed refuses or corrects all of them, and the two
+      regression cases behave exactly as stock (geneve 4091 → kernel
+      ERANGE rc 2, vxlan 4095 → rc 0). Small valid options still parse
+      (`geneve_opts 0102:80:00010202`, `erspan_opts 1:2:3:4`, `gtp_opts
+      1:2`, `pfcp_opts 1:1234567890abcdef`).
+- [x] checkpatch `--strict`: clean on all four
+      ([verify/checkpatch.txt](verify/checkpatch.txt)).
+- [x] `git send-email --dry-run` ([verify/dry-run.txt](verify/dry-run.txt)).
+- [x] The geneve 4091-byte option is refused by the kernel exactly as
+      before (ERANGE, its DATA is 2041 bytes past the 127-byte limit), so
+      the new bound does not change that answer, only who says no first
+      for 4096.
+- **NOT SENT.** `send.sh` is a dry run by construction; sending is a
+  by-hand step for Dave.
