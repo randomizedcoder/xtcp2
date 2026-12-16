@@ -195,6 +195,12 @@ func (ix *Index) ReloadIfChanged(path string) (reloaded bool, err error) {
 // ReloadArtifact is Reload/ReloadIfChanged with the loaded artifact returned to
 // the caller. It exists for refresh paths that need to publish a validated
 // compressed cache copy after the trie has been swapped into service.
+func (ix *Index) ReloadArtifact(path string, force bool) (reloaded bool, artifact *Artifact, err error) {
+	ix.mu.Lock()
+	defer ix.mu.Unlock()
+	return ix.reloadLocked(path, force, false)
+}
+
 // ReloadArtifactVerified is ReloadArtifact with the ipmeta checksum required
 // (#341): the artifact must carry the footer digest and it must match its own
 // rows. The bootstrap and cache candidates — artifacts the trusted writer
@@ -204,12 +210,6 @@ func (ix *Index) ReloadArtifactVerified(path string, force bool) (reloaded bool,
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
 	return ix.reloadLocked(path, force, true)
-}
-
-func (ix *Index) ReloadArtifact(path string, force bool) (reloaded bool, artifact *Artifact, err error) {
-	ix.mu.Lock()
-	defer ix.mu.Unlock()
-	return ix.reloadLocked(path, force, false)
 }
 
 // Len reports how many prefixes the table in service holds (0 before the first
@@ -372,7 +372,7 @@ func buildFromReaderAt(name string, r io.ReaderAt, size int64, requireChecksum b
 	var h hash.Hash
 	if requireChecksum {
 		h = sha256.New()
-		h.Write([]byte(checksumDomain))
+		h.Write([]byte(checksumDomain)) //nolint:gosec // sha256 writes never fail
 	}
 	t := new(bart.Table[Attr])
 	rows := make([]row, 0, 1024)
@@ -418,7 +418,7 @@ func buildFromReaderAt(name string, r io.ReaderAt, size int64, requireChecksum b
 		// trusted writer wrote has a different digest.
 		var cnt [8]byte
 		binary.LittleEndian.PutUint64(cnt[:], uint64(read))
-		h.Write(cnt[:])
+		h.Write(cnt[:]) //nolint:gosec // sha256 writes never fail
 		if !hmac.Equal([]byte(hex.EncodeToString(h.Sum(nil))), []byte(want)) {
 			return nil, nil, fmt.Errorf("%w: %s", ErrChecksumMismatch, name)
 		}
@@ -582,13 +582,13 @@ func digestRow(h hash.Hash, r row) {
 	digestField(h, lenbuf[:], r.Prefix)
 	var asnb [4]byte
 	binary.LittleEndian.PutUint32(asnb[:], r.ASN)
-	h.Write(asnb[:])
+	h.Write(asnb[:]) //nolint:gosec // sha256 writes never fail
 	digestField(h, lenbuf[:], r.NetworkOwner)
 }
 
 func digestField(h hash.Hash, lenbuf []byte, s string) {
 	binary.LittleEndian.PutUint32(lenbuf, uint32(len(s)))
-	h.Write(lenbuf)
+	h.Write(lenbuf)      //nolint:gosec // sha256 writes never fail
 	io.WriteString(h, s) //nolint:errcheck // sha256 writes never fail
 }
 
@@ -597,13 +597,13 @@ func digestField(h hash.Hash, lenbuf []byte, s string) {
 // converge on one value for the same rows.
 func digestRows(rows []row) string {
 	h := sha256.New()
-	h.Write([]byte(checksumDomain))
+	h.Write([]byte(checksumDomain)) //nolint:gosec // sha256 writes never fail
 	for _, r := range rows {
 		digestRow(h, r)
 	}
 	var cnt [8]byte
 	binary.LittleEndian.PutUint64(cnt[:], uint64(len(rows)))
-	h.Write(cnt[:])
+	h.Write(cnt[:]) //nolint:gosec // sha256 writes never fail
 	return hex.EncodeToString(h.Sum(nil))
 }
 
