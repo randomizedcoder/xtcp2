@@ -31,7 +31,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W9 | regenerate the parity table (`nix run .#goip-coverage`) | | matrix rows with a ws capture 238 → 366 of 1495 (the 15 objects with none now have 3-17 each); ws rows 3919 → 4442; goip statement coverage 92.9 % → 93.2 % |
 | W10 | routegetx (19); 269 read matrix rows from 17 read families (`commands_reads_test.go`) | routegetx 8 / 11 / 0 (the 3 `connected` rows refused; the rest stderr) | [iproute2-route-get.md](upstream/iproute2-route-get.md): L1, L3, L5-L10 confirmed; L2, L11 leads; L4 dropped |
 | W11 | linkaddrx (46); 457 link and addr write matrix rows from 8 write families (`commands_writes_test.go`), live, gated ([below](#w11-the-write-rows)) | linkaddrx 42 / 4 / 0 (goip refuses `brd +` with no local, the two link-netns misses and the 100-MAC `macaddr set`) | [iproute2-link-addr-write.md](upstream/iproute2-link-addr-write.md): LW1-LW8, LW10, AW1-AW8 confirmed; LW9 lead (may be intentional). Kernel: [LW8](upstream/kernel-rtnl-linkprop-partial-apply.md), [LW10](upstream/kernel-vlan-changelink-ignores-id.md), [AW5](upstream/kernel-ipv4-newaddr-zero-local-success.md) (lead), [AW6](upstream/kernel-ipv4-addr-replace-ignores-scope-label.md), [AW7](upstream/kernel-ipv6-addr-drops-label-brd-anycast.md) |
-| W12 | nbnhx (53); the neigh and nexthop write matrix rows are in progress | nbnhx 42 / 5 / 0 (goip refuses the 21-byte lladdr and the four requests past 1048 bytes; 6 flush, list or batch rows are not writes) | [iproute2-neigh-nexthop-write.md](upstream/iproute2-neigh-nexthop-write.md): NB1-NB11, NH1-NH15 confirmed (NB5 fixed in 7.3.0; NB5 and NH6 under ASan). Kernel: [NB6](upstream/kernel-neigh-lladdr-long-truncated.md), [NB7](upstream/kernel-pneigh-ignores-flags-lladdr.md), [NB8](upstream/kernel-neigh-use-drops-update.md), [NB9, NB10](upstream/kernel-neigh-protocol-zero-ignored.md), [NH12, NH13](upstream/kernel-nexthop-single-accepts-group-attrs.md), [NH14](upstream/kernel-nexthop-zero-gateway.md) |
+| W12 | nbnhx (53); 357 neigh and nexthop write matrix rows from 8 families (`commands_writes_test.go`), live, gated ([below](#w12-the-neigh-and-nexthop-write-rows)) | nbnhx 42 / 5 / 0 (goip refuses the 21-byte lladdr and the four requests past 1048 bytes; 6 flush, list or batch rows are not writes) | [iproute2-neigh-nexthop-write.md](upstream/iproute2-neigh-nexthop-write.md): NB1-NB11, NH1-NH15 confirmed (NB5 fixed in 7.3.0; NB5 and NH6 under ASan). Kernel: [NB6](upstream/kernel-neigh-lladdr-long-truncated.md), [NB7](upstream/kernel-pneigh-ignores-flags-lladdr.md), [NB8](upstream/kernel-neigh-use-drops-update.md), [NB9, NB10](upstream/kernel-neigh-protocol-zero-ignored.md), [NH12, NH13](upstream/kernel-nexthop-single-accepts-group-attrs.md), [NH14](upstream/kernel-nexthop-zero-gateway.md) |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -57,9 +57,35 @@ Left out, with the reason:
 | the 25 linkattr `netns $$` rows, 7.3.1 `linkns` | the shell builds the words; the hand `link_netns_*` rows cover netns |
 | `linkattr/xdp-not-last` | ip refuses it too (rc 255); goip's reason text stays in the O5 golden |
 | bond and macsec writes | their own families and docs |
-| route, rule, neigh, nexthop and xfrm writes | later waves (W12+) |
+| route, rule, neigh, nexthop and xfrm writes | later waves (W12+; W12 took neigh and nexthop) |
 | NX7f, reading the name-table files | a separate increment |
 | per-row kernel-state readback in the VM | equal request bytes leave equal kernel state, and the offline O9 readbacks are clean |
+
+## W12: the neigh and nexthop write rows
+
+The same picker (`internal/goipparity/commands_writes_test.go`, same rules, same `wr_` slugs) now also reads the
+neigh4, neigh6, nh4, nh6, nhgrp, v730nh, nhstats and nbnhx captures, with `neigh` and `nexthop` as objects and
+ip neigh's `chg` as a verb. One rule is new, `wrTimerRace`: a neighbour row is dropped when it changes, replaces or
+deletes an entry that its own setup made in `nud delay`, `probe` or `incomplete`, or with `use` or `managed`. The
+kernel moves such an entry on by timer, so ip_a's and ip_b's rc could differ. A row that only writes such a state
+is kept, since its request bytes are fixed. That drops 40 rows (20 each in neigh4 and neigh6).
+
+The pick is nbnhx 23, neigh4 98, neigh6 100, nh4 45, nh6 46, nhgrp 43, nhstats 1 and v730nh 1: 357 rows, each
+`Write: true` with Floor equal to ip's capture record count, after W11's 457 in `commands.go`. Two clean `--section neigh,nexthop` runs passed all 421
+rows, the 357 included, with no missed floor, so the names are gated.
+
+Left out, with the reason:
+
+| rows | why |
+|---|---|
+| rows ip refuses before sending (rc 255), ack-then-fail (rc 1) | as in W11 |
+| nbnhx's 5 rows goip refuses (`nb5-lladdr-21`, `nh5-*-dropped`, `nh6-nest-1048`) | ip's bytes are stack data or silently truncated; goip refuses on purpose ([the write-up](upstream/iproute2-neigh-nexthop-write.md)) |
+| the 40 neighbour timer-race rows | `wrTimerRace`, above |
+| flush rows (`neigh flush`, `nexthop flush`, nbnhx's NH9-NH11) | a dump and a delete per entry; the hand `neigh_flush*` and `nexthop_flush` rows cover flush |
+| `nbnhx/nb4-force-batch` | a `-batch` row, and goip has no `-force` |
+| fibnh (452 rows) | its pre uses the list form `[cmd, [rcs]]` (a step whose failure is tolerated) and sysctl strings, which `rdSetup` refuses; admitting it means teaching `rdSetup` tolerated steps |
+| kwnh, lwtnh, lwtxnh, lwtencnh | already `gw_` rows (`runGwMatrix`) |
+| route, rule and xfrm writes; NX7f | later waves |
 
 ## How to rerun a wave
 
