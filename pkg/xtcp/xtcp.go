@@ -265,6 +265,16 @@ type XTCP struct {
 	// at -maxNetns. See caps.go. nil until InitPromethus.
 	pDumpDropped  *prometheus.CounterVec
 	pNetnsDropped *prometheus.CounterVec
+	// pCoverageLag is the per-namespace coverage gauge (#371): seconds
+	// since each tracked namespace last completed a netlink dump. Label
+	// cardinality is bounded by the tracked population — coverage.go seeds
+	// at nsAdd, marks on netlinker-done, refreshes on the poller loop, and
+	// forgets at nsDelete. nil until InitPromethus.
+	pCoverageLag *prometheus.GaugeVec
+	// coverageMu guards coverageState (per-namespace-inode label + last
+	// done), shared by the poller's done path and reconcile's teardowns.
+	coverageMu    sync.Mutex
+	coverageState map[uint64]coverageEntry
 	// The socket-count gate and reconcile limits (pollgate.go,
 	// ns_reconcile.go).
 	pPollSockets         prometheus.Gauge

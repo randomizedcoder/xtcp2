@@ -27,6 +27,7 @@ const (
 	promLabelFunction = "function"
 	promLabelVariable = "variable"
 	promLabelType     = "type"
+	promLabelNetns    = "netns"
 )
 
 // promLabels is the canonical label set for the {Counter,Summary}Vec metrics
@@ -105,6 +106,14 @@ func (x *XTCP) InitPromethus(wg *sync.WaitGroup) {
 			Help:      "Live namespaces a reconcile left untracked, counted per reconcile: reason=max_netns (-maxNetns reached), owner_quota (-maxNetnsPerOwner), add_rate (-maxNetnsAddsPerReconcile).",
 		},
 		[]string{promLabelReasonCst},
+	)
+	x.pCoverageLag = factory.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Subsystem: promSubsystemXTCP,
+			Name:      "coverage_lag_seconds",
+			Help:      "Seconds since this namespace last completed a netlink dump (seeded at discovery; grows until the first dump). The label leaves with the tracked entry — cardinality is the tracked population, not netns churn.",
+		},
+		[]string{promLabelNetns},
 	)
 	x.pPollSockets = factory.NewGauge(
 		prometheus.GaugeOpts{

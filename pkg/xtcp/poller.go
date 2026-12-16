@@ -123,6 +123,7 @@ func (x *XTCP) Poller(ctx context.Context, wg *sync.WaitGroup) {
 		}
 
 		x.recordPollerCycleDuration(pollingLoops)
+		x.refreshCoverageLags(time.Now())
 	}
 
 	x.pC.WithLabelValues("Poller", "complete", "count").Inc()
@@ -319,6 +320,7 @@ func computePollInterval(freq time.Duration, pct uint32, jitter func(time.Durati
 // namespace is done.
 func (x *XTCP) handleNetlinkerDone(d netlinkerDone, count int) int {
 	x.observeNetlinkerDone(d, count)
+	x.markCoverageDone(d.fd, d.t)
 	if next, ok := x.nextDump[d.fd]; ok {
 		delete(x.nextDump, d.fd)
 		binary.LittleEndian.PutUint32((*next.req)[8:12], next.seq)
