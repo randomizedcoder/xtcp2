@@ -1,9 +1,23 @@
 # q1: ipmr/ip6mr rules accept selectors they ignore (MU2) — a question
 
-**Status (2026-12-15): question drafted, held — no mail sent.** MU2 is
-[recorded](../../kernel-ipmr-rule-selectors-ignored.md) as a behaviour
-change, and the queue's decision (2026-12-10) is that MU2 and IL4 start
-as questions on the list, not patches: "a question, not a patch."
+**Status (2026-12-16): reviewed, question rewritten, ready as a question. Not sent.** Low priority: P3.
+
+## Critical review (2026-12-16)
+
+Verdict: **ready as a question, low priority.** A patch would refuse requests that succeed today for a rule type
+that has ignored these fields since it was added, so asking first is right.
+
+- Re-run on the host kernel 7.3.5 on 2026-12-16: same result. The code is unchanged in net-next `23a60e911818`.
+- Cc filled in from `get_maintainer.pl -f net/ipv4/ipmr.c -f net/ipv6/ip6mr.c`: David Ahern and Ido Schimmel.
+  (Dave to confirm.)
+- The mail is cut from 55 lines to 30: one run, one paragraph of code, one question. The old draft
+  ([old-v0/email-draft.txt](old-v0/email-draft.txt)) had a stray sentence ("GENL extack aside") and file:line
+  lists that go stale.
+- It now says what was run (tos) and what was only read (FRA_SRC, FRA_DST).
+- lore (`ipmr_rule`, `ip6mr_rule`, `mrule` since 2026-08): nothing.
+- Likely answer: "intended; a net-next patch with an extack is fine". Expect little interest.
+
+The sections below are the 2026-12-15 record.
 
 ## The question
 

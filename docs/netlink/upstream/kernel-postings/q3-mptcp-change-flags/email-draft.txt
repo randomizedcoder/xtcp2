@@ -1,67 +1,43 @@
-DRAFT ONLY - not ready to send
+DRAFT ONLY - not sent
 
-Subject: mptcp: pm: should "endpoint change ... nofullmesh" keep backup?
-To: netdev@vger.kernel.org
+Subject: mptcp: pm: "endpoint change id 1 nofullmesh" also clears backup - which side should change?
+To: mptcp@lists.linux.dev
 Cc: Matthieu Baerts <matttbe@kernel.org>,
     Mat Martineau <martineau@kernel.org>,
-    Geliang Tang <geliang@kernel.org>,
-    mptcp@lists.linux.dev
+    Geliang Tang <geliang@kernel.org>
 
-Question only - no patch. Any fix changes what succeeds today, so this
-starts as a question.
+Hi,
 
-Seen live (kernel 7.3.1, ip 7.2.0, a fresh network namespace; the code
-is unchanged on the current net and net-next tips and in iproute2):
+Clearing one of the two changeable endpoint flags clears the other:
 
   # ip mptcp endpoint add 10.0.0.1 id 1 subflow backup fullmesh
   # ip mptcp endpoint change id 1 nofullmesh
   # ip mptcp endpoint show
   10.0.0.1 id 1 subflow
 
-backup is gone as well, though only fullmesh was asked to go. The
-symmetric case works the same way: "change ... nobackup" clears
-fullmesh too.
+(kernel 7.3.5, iproute2 7.2.0; the code is the same in net-next at
+23a60e911818 and in iproute2 main.) "change id 1 nobackup" clears
+fullmesh in the same way.
 
-Why: iproute2 maps nobackup and nofullmesh to "no flag"
-(ip/ipmptcp.c:60-65) and sends MPTCP_PM_ADDR_ATTR_FLAGS 0, and the
-kernel's set-flags path applies the whole BACKUP|FULLMESH mask from
-the request:
+ip maps nobackup and nofullmesh to no flag and sends
+MPTCP_PM_ADDR_ATTR_FLAGS 0. mptcp_pm_nl_set_flags() then applies both
+bits from the request:
 
-    net/mptcp/pm_kernel.c, mptcp_pm_nl_set_flags():
     entry->flags = (entry->flags & ~mask) | (local->flags & mask);
 
-so the request reads as "neither", not "clear fullmesh only". The uapi
-gives a caller no way to say which flag to clear, and iproute2 does no
-read-modify-write (it would have to parse an "endpoint show" first).
+So the request means "neither flag", and nothing in the uAPI lets a
+caller clear one flag and keep the other. pm_nl_ctl in the selftests
+maps the two words the same way, and pm_netlink.sh only clears a flag
+on an endpoint that has just that flag.
 
-Which side should own the fix?
+Which side should change?
 
-- If the intended contract is that the caller sends the complete
-  backup+fullmesh state, iproute2 should merge the request with the
-  stored entry, or at least refuse a bare "no*" word on an entry that
-  still has the other flag set.
-- If one flag should be clearable alone, the uapi would need a mask
-  attribute, or separate "clear" bits, and iproute2 could stop mapping
-  the "no*" words to 0.
+1. ip: read the endpoint first and send the merged flags.
+2. the kernel: a mask attribute, so that a request says which flags it
+   is changing.
 
-Two smaller acceptances in the same paths, both iproute2-side (kernel
-7.3.1, ip 7.2.0):
+I can write either. I did not find this discussed on the list; if a
+GitHub issue is the better place, I will move it there.
 
-- "ip mptcp endpoint flush junk" flushes: mptcp_addr_flush() ignores
-  its arguments (ip/ipmptcp.c:351).
-- "ip mptcp limits set" with no keyword is acked as a no-op:
-  mptcp_parse_limit() returns whether anything was parsed but the
-  caller only checks for an error, so the empty MPTCP_PM_CMD_SET_LIMITS
-  is sent - and the kernel rewrites the current values when neither
-  MPTCP_PM_ATTR_RCV_ADD_ADDRS nor MPTCP_PM_ATTR_SUBFLOWS is present
-  (mptcp_pm_nl_set_limits_doit(), pm_kernel.c:1419-1443). Should the
-  empty set be refused instead?
-
-For reference, the flag mapping has behaved this way since
-2dbc6c90 ("mptcp: add fullmesh support for setting flags",
-2022-02-23). The kernel selftests map the "no*" words the same way
-- pm_nl_ctl.c's set_flags() accepts the tokens but sets no flag, so
-"nobackup" sends 0 like iproute2 does - and only ever clear a lone
-flag on an entry that has just it (pm_netlink.sh: backup, then
-nobackup; fullmesh, then nofullmesh), so the both-flags case is
-untested.
+Thanks,
+Dave

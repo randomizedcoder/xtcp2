@@ -1,11 +1,24 @@
 # q3: endpoint set-flags clears both toggles (MP8), empty SET_LIMITS acks (MP9) — a question
 
-**Status (2026-12-16): question drafted, held — no mail sent.** The
-queue's decision (2026-12-10, via the P2 row) is that MP8 starts as a
-question on the list, not a patch: the fix is either an iproute2
-read-modify-write or a kernel mask attribute, and which one is right is
-the maintainers' call. MP9's two acceptances ride along in the same
-mail.
+**Status (2026-12-16): reviewed, question rewritten, ready as a question. Not sent.**
+
+## Critical review (2026-12-16)
+
+Verdict: **ready as a question, after a rework.** This is the one question worth sending: a plain command changes
+a flag the user did not name.
+
+- Re-run on the host kernel 7.3.5 on 2026-12-16: same result. The kernel code is unchanged in net-next
+  `23a60e911818`, and `ip/ipmptcp.c` is unchanged on iproute2 main `fee3e27e`.
+- **To: is now `mptcp@lists.linux.dev`**, not netdev. MPTCP is developed on its own list and has a bug tracker
+  (`B:` in `MAINTAINERS`: the mptcp_net-next GitHub issues). The mail offers to move there. Filing an issue is a
+  separate public action for Dave to decide.
+- **One question.** The two MP9 items (`endpoint flush junk`, empty `limits set`) are taken out: both are
+  iproute2-side and need patches, not a question. They stay recorded in the finding.
+- The mail offers to write either fix, which the old draft did not.
+- lore (mptcp list and netdev, set-flags, nofullmesh since 2026-08): nothing.
+
+The old draft is in [old-v0/email-draft.txt](old-v0/email-draft.txt). The sections below are the 2026-12-16
+record of the first draft.
 
 ## The question
 

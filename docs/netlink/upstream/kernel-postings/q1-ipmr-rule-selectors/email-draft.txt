@@ -1,54 +1,36 @@
-DRAFT ONLY - not ready to send
+DRAFT ONLY - not sent
 
-Subject: ipmr and ip6mr rules accept tos and prefix selectors they ignore - intended?
+Subject: ipmr, ip6mr: rules accept a tos and prefixes they ignore - intended?
 To: netdev@vger.kernel.org
-Cc: <MAINTAINERS of net/ipv4/ipmr.c and net/ipv6/ip6mr.c - Dave to fill in>
+Cc: David Ahern <dsahern@kernel.org>,
+    Ido Schimmel <idosch@nvidia.com>
 
-Question only - no patch. Both the finding and the fix would change input
-that is accepted today, so this starts as a question.
+Hi,
 
-Seen live (kernel 7.3.5, ip 7.2.0, a fresh network namespace):
+A multicast routing rule accepts a tos and drops it:
 
   # ip mrule add tos 0x10 table 13 pref 400
-  # echo $?
-  0
   # ip mrule show
   400:	from all lookup 13
   # ip mrule add tos 0x08 table 13 pref 400
   RTNETLINK answers: File exists
 
-The rule is stored matching everything; the tos is dropped. Two rules
-that differ only in tos compare equal, so the second add is EEXIST, and
-a delete naming one deletes the other.
+(kernel 7.3.5; the code is the same in net-next at 23a60e911818.)
 
-The code (checked on net 4f5fcf28ef40 and net-next 078098e3d3c7):
+ipmr_rule_configure() returns 0 without reading the tos or the source
+and destination prefixes, ipmr_rule_match() and ipmr_rule_compare()
+return 1, and ipmr_rule_fill() reports them as 0. ip6mr is the same.
+So the rule matches everything, and two rules that differ only in these
+fields are one rule: the second add is EEXIST and a delete that names
+one removes the other. From the code, a request with FRA_SRC or FRA_DST
+is treated the same way; ip refuses from/to for mrule itself, so I
+have only run the tos case.
 
-- ipmr_rule_configure() (net/ipv4/ipmr.c:208-213) returns 0 without
-  looking at frh->src_len, frh->dst_len, frh->tos, FRA_SRC or FRA_DST.
-- ipmr_rule_match() (ipmr.c:202-206) returns 1, so the selectors would
-  play no part even if they were stored.
-- ipmr_rule_compare() (ipmr.c:215-219) returns 1, so fib_nl_newrule's
-  duplicate check and fib_nl_delrule's lookup treat every ipmr rule with
-  the same generic fields (pref, table, iif, oif, mark...) as the same
-  rule.
-- ipmr_rule_fill() (ipmr.c:221-227) reports the lengths and the tos as 0.
-- ip6mr is the same (net/ipv6/ip6mr.c:194-213 and its fill).
+Is it intended that a multicast rule only uses the generic fields
+(pref, table, iif, oif, fwmark)? If it is, would a patch for net-next
+be welcome that makes ipmr and ip6mr refuse the selectors they ignore,
+with an extack? That changes requests that succeed today, so I am
+asking first.
 
-The IPv4 and IPv6 unicast rule ops (fib4_rule_configure,
-fib6_rule_configure) store and match these fields, and refuse what they
-cannot honour.
-
-The question: is "a multicast rule matches everything" intended, i.e.
-only the generic fields are meant to matter? If so, should the multicast
-ops refuse the selectors they ignore, with an extack, the way the unicast
-ops refuse what they cannot honour? If it is not intended, storing and
-matching them is the real fix - a larger change, and it would be good to
-know before drafting it.
-
-Two notes:
-
-- ip itself refuses from/to for mrule before sending, so "ip mrule" can
-  only reach this through tos. A raw RTM_NEWRULE with FRA_SRC or FRA_DST
-  behaves the same by code; that was read, not run.
-- GENL extack aside, no Fixes: is proposed - the behaviour dates from
-  the original multicast rule support.
+Thanks,
+Dave

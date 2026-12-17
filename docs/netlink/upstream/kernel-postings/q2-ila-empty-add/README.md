@@ -1,9 +1,21 @@
 # q2: ILA_CMD_ADD requires no attribute (IL4) — a question
 
-**Status (2026-12-15): question drafted, held — no mail sent.** IL4 is
-[recorded](../../kernel-ila-add-requires-nothing.md) as a behaviour
-change, and the queue's decision (2026-12-10) is that MU2 and IL4 start
-as questions on the list, not patches.
+**Status (2026-12-16): reviewed, dropped. Not sent.**
+
+## Critical review (2026-12-16)
+
+Verdict: **drop.** Do not send this question.
+
+- The only way a user reached it was the `ip ila` parse-error bug, and that fix is applied (iproute2 main
+  `282a6080`, "ip: ila: do not send the request after a parse error"). What is left needs a hand-built netlink
+  request.
+- `net/ipv6/ila/` has no `MAINTAINERS` entry of its own (only the general networking maintainers); the list has
+  had no ILA patch or discussion since at least 2026-08. A question there is unlikely to get an answer, and an
+  all-zero mapping harms nobody.
+- If it is ever wanted, it is a one-line net-next patch (`GENL_REQ_ATTR_CHECK`), not a question.
+
+The old draft is in [old-v0/email-draft.txt](old-v0/email-draft.txt). The sections below are the 2026-12-15
+record.
 
 ## The question
 
