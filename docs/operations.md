@@ -82,6 +82,64 @@ xtcp2 runs the link monitor by default ([design](design-linkmonitor-in-xtcp2.md)
 
 xtcp2 never rewrites a file it couldn't read, so the bad file is kept for inspection.
 
+## ASN bootstrap and cache artifacts
+
+With `-enrichAsn`, the daemon tries `-ipmetaCachePath`'s current and previous
+cache, then `-ipmetaBootstrapPath`, then the live `-asnDbPath` at startup. The
+cache and bootstrap candidates are **ours** — written by the daemon's own cache
+publish or the `ipmeta-bootstrap` tool — so their load is verified: the Parquet
+footer must carry `xtcp2-ipmeta-checksum` and the digest must match the rows.
+Anything else is refused (`initAsnEnricher/bootstrap` error, the journal names
+`ASN bootstrap artifact rejected`). The live `-asnDbPath` keeps the plain load:
+the collector writes its own format.
+
+The check is **integrity, not authenticity** — a swap that recomputes the digest
+still loads. What actually pins the artifact is where it comes from: a Nix
+deploy builds it from `nix/ipmeta-bootstrap-lock.json` into a read-only store
+path; a file-based deploy should at minimum mount the bootstrap read-only.
+
+**Upgrading onto the checksum (the one-time refusal).** The first restart of this
+build rejects every ASN artifact written before the checksum existed: both
+cache generations (`current` and `previous`, written by an older daemon's
+publish) and a file-based bootstrap baked by the older `ipmeta-bootstrap` tool
+carry no `xtcp2-ipmeta-checksum`, so each is refused (`ASN <source> artifact
+rejected` in the journal, `initAsnEnricher/<source>` error count). This is a
+one-time, expected refusal, and what it costs depends on the live path: with
+`-asnDbPath` available, enrichment recovers at the first live load and the
+publish writes a fresh checksummed cache over the refused one; **without a
+live artifact (the file-based deploy shape), enrichment starts empty** — the
+trusted artifacts are exactly the thing that was refused.
+
+**Before restarting, stage a checksummed bootstrap** so the refusal never
+leaves the table empty:
+
+```sh
+# from the NEW build (the ipmeta-bootstrap that writes the checksum), on a
+# trusted input: the collector artifact the operator already trusts —
+# never the legacy cache file, and never the file being replaced
+ipmeta-bootstrap -in <trusted collector artifact.parquet> \
+  -out <ipmetaBootstrapPath>
+# then restart, and confirm the table in force:
+#   xtcp_gauges{function="loadAsn",variable="source",type="bootstrap"} 1
+#   xtcp_gauges{function="loadAsn",variable="prefixes"} > 0
+```
+
+A Nix deploy needs none of this: the image build bakes the checksummed
+bootstrap from `nix/ipmeta-bootstrap-lock.json` (a pinned input, a read-only
+store path). The refused legacy cache needs no action — the next successful
+live load replaces it — but the refused legacy bootstrap stays refused until
+replaced, because a file-based bootstrap never rewrites itself.
+
+**To recover from a refused bootstrap/cache** (a file from before the checksum
+existed, an edited file, or a poison attempt): replace the file with an
+`ipmeta-bootstrap` output (`ipmeta-bootstrap -in <collector artifact.parquet>
+-out /var/lib/xtcp2/asn/bootstrap.lookup.parquet.zst`), then restart. A refused
+candidate is never loaded, so the daemon keeps collecting — enrichment answers
+miss until a valid artifact or the live path loads. `xtcp_gauges{function=
+"loadAsn",variable="source",type=…}` names the artifact in force
+(`current`/`previous`/`bootstrap`/`live`), and the `prefixes`/`loadedAt` gauges
+are published for every load, bootstrap-only included.
+
 ## Inspecting images
 
 [`dive`](https://github.com/wagoodman/dive) is handy for inspecting the layers of the built images:

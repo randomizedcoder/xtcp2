@@ -269,9 +269,10 @@ counted — a wedged or unreachable sink stalls delivery, never polling.
 | `initEnrichers` | `nic` | collected | counts | NICs found |
 | `initEnrichers` | `lldp` | neighbors / error | counts | LLDP neighbors found, or the lookup failed |
 | `initEnrichers` | `uplinks` | none / physical_fallback | counts | how the uplink was chosen |
-| `initAsnEnricher` | `current`, `previous`, `bootstrap` | ok / error | counts | which ASN artifact loaded at startup |
+| `initAsnEnricher` | `current`, `previous`, `bootstrap` | ok / error | counts | which ASN artifact loaded at startup — the candidates are verified (the trusted writer's checksum; a swapped file is refused as an error) |
 | `loadAsn` | `cachePublish` | ok / error | counts | the loaded table was cached |
-| `loadAsn` | `prefixes`, `artifactBytes`, `decompressedBytes`, `loadedAt` | gauge | gauges | the loaded ASN table |
+| `loadAsn` | `prefixes`, `artifactBytes`, `decompressedBytes`, `loadedAt` | gauge | gauges | the loaded ASN table — including a bootstrap-only or cache-only load (#341: pre-fix the initial load published nothing) |
+| `loadAsn` | `source` | `current` / `previous` / `bootstrap` / `live` | gauges | which artifact is in force, 1 for exactly one source — the bootstrap table and the live table that replaced it are never both marked |
 | `loadAsn` | `build`, `error` | duration | histograms | how long a load took, and how long a failed one took |
 | `refreshAsn` | `reload` | ok / unchanged / error | counts | ASN reloads |
 | `refreshLocality` | `full`, `partial` | count / duration | counts / histograms | locality refreshes and how long they took |

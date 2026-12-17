@@ -48,6 +48,10 @@
   xtcp2ctl, # binaries.xtcp2ctl     (static, CGO_ENABLED=0)
   sockfill, # binaries.sockfill (static; holds N TCP pairs — rt-11-2/4/8)
   ipfeed-fixture, # binaries.ipfeed-fixture (static; crafts ASN artifacts — rt-7-1..3)
+  ipmeta-bootstrap, # binaries.ipmeta-bootstrap (static; the trusted writer —
+                    # rt-7-2's fix row builds the operator's bootstrap
+                    # through the production path: collector artifact in,
+                    # checksummed lookup artifact out)
   slowloris, # binaries.slowloris (static; partial-header drip — rt-4-2)
   grpcidle, # binaries.grpcidle (static; idle gRPC conns — rt-11-2)
   grpcstorm, # binaries.grpcstorm (static; FlatRecords stream storm/wedge — rt-4-3/4-4/11-3)
@@ -82,6 +86,7 @@ let
       xtcp2ctl
       sockfill
       ipfeed-fixture
+      ipmeta-bootstrap
       slowloris
       grpcidle
       grpcstorm

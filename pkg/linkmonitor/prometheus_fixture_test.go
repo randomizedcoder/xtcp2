@@ -117,6 +117,10 @@ func (f *PrometheusFixture) Exceptions(selectors ...string) {
 // RDMAEventsBackend sets the resolved backend the schedule would record.
 func (f *PrometheusFixture) RDMAEventsBackend(backend string) { f.r.rdmaEventsBackend = backend }
 
+// RDMAEventsUnsupported latches the refused subscription, as the schedule's
+// failed() does on a kernel without NLDEV monitor support (rdmaEventsUnavailable).
+func (f *PrometheusFixture) RDMAEventsUnsupported() { f.r.rdmaEventsUnsupported = true }
+
 // Publish freezes a complete inventory and a known baseline.
 func (f *PrometheusFixture) Publish(expected uint64) {
 	f.t.Helper()

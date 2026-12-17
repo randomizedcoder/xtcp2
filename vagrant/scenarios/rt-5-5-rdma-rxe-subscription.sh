@@ -43,6 +43,13 @@
 # every rdma_* collector stays "unknown" and the operator gets NO signal that
 # RDMA monitoring is a no-op while everything reads green.
 #
+# THE FIX (rt-5-5's S4, Phase 6.13): the latch is now SCRAPEABLE —
+# rdma_events_unsupported{backend="netlink"} 1 on the collection metrics
+# (published from the latched reducer flag; TODO-SOON §29's expected column
+# names it). The row keeps its BLOCKED verdict: the §29 handling contract
+# still holds, the collectors still never attempt (the no-op is the design on
+# a refusing kernel) — what changed is that the operator SEES it.
+#
 # EXPECT=BLOCKED (default row): the §29 handling contract holds on stock
 # 6.8 — EOPNOTSUPP latched once, no fd leak, no hot retry loop,
 # collection_healthy 1, baseline from polled state. CONFIRMED would be a
@@ -355,6 +362,36 @@ else
   not_ok "the rdma_events_backend_info gauge is missing"
 fi
 
+# THE FIX (rt-5-5's S4, Phase 6.13): the latched refusal is now SCRAPEABLE.
+# Pre-fix the only trace of the refused NLDEV monitor subscription was a
+# one-shot startup WARN (out of any steady-state window — the finding's log
+# tail missed it) and internal reducer state, because the collector_support
+# rows that were supposed to carry "unsupported" need a committed RDMA port
+# and none commits on a refusing kernel. The gauge puts the latch where the
+# operator scrapes. ONE validated scrape (the PR-411 round-2 pattern): the
+# count greps the body, never a fresh curl.
+RT55_UNSUP_SAMPLE="$(twin_fetch /metrics-all '^go_link_monitor_rdma_events_backend_info\{backend="netlink"\} 1' || true)"
+if [ -n "$RT55_UNSUP_SAMPLE" ]; then
+  RT55_UNSUP="$(grep -cE '^go_link_monitor_rdma_events_unsupported\{backend="netlink"\} 1$' <<<"$RT55_UNSUP_SAMPLE" || true)"
+  if [ "${RT55_UNSUP:-0}" = "1" ]; then
+    ok "THE FIX: rdma_events_unsupported{backend=\"netlink\"} 1 — the latched refusal is SCRAPEABLE (pre-fix: internal-only, zero signal while everything read green)"
+  else
+    not_ok "the rdma_events_unsupported gauge is missing or not 1 ($RT55_UNSUP) — the latch is still invisible"
+  fi
+else
+  not_ok "the FIX check is VACUOUS — no validated /metrics-all scrape (a timed-out scrape is never zero data)"
+fi
+# The startup WARN (the F3 contract: reported ONCE, not hot). This leg pins
+# the finding's precise shape: the log line EXISTS — the gap was never the
+# WARN's absence, it was that a one-shot startup line is not a signal an
+# operator can alert on, and the steady-state scrape carried nothing.
+RT55_WARN="$(vm_exec victim "sudo docker logs $RT55_TWIN 2>&1 | grep -c 'RDMA event coverage unavailable' || true")"
+if [ "${RT55_WARN:-0}" -ge 1 ] && [ "${RT55_WARN:-99}" -le 3 ]; then
+  ok "the refusal is reported once in the logs (RDMA event coverage unavailable: $RT55_WARN line) — pre-fix this one-shot startup line was the ONLY trace (not alertable, easy to miss; now scrapeable above)"
+else
+  not_ok "the RDMA event coverage WARN count is '$RT55_WARN' (want 1–3: once at startup, not hot) — the F3 reporting contract changed, re-verify"
+fi
+
 # THE FINDING: the silent no-op. Every rdma_* collector stays "unknown" —
 # never attempted, no port target — and the detail path serves no per-port
 # data, with ZERO errors and NO problem gauge. (Expected sample: the rows
@@ -373,7 +410,7 @@ if [ "$RT55_ALL_OK" = 1 ] && [ "$RT55_RDMA_OK" = 1 ]; then
   RT55_RDMA_ERRORS="$(grep -cE '^go_link_monitor_collector_errors_total\{collector="rdma_.*\} [1-9]' <<<"$RT55_ALL_SAMPLE" || true)"
   RT55_RDMA_BODY="$(grep -v '^#' <<<"$RT55_RDMA_SAMPLE" | grep -vc '^go_link_monitor_collection_healthy ' || true)"
   if [ "$RT55_UNKNOWN" -ge 4 ] && [ "$RT55_ATTEMPTED" -eq 0 ] && [ "$RT55_RDMA_ERRORS" -eq 0 ] && [ "$RT55_RDMA_BODY" -eq 0 ]; then
-    ok "THE FINDING: no rdma_* collector ever attempts ($RT55_UNKNOWN unknown rows, 0 attempted, 0 errors) and /metrics/rdma serves no per-port data — the §29 \"events reported unsupported once\" never surfaces: the latch is internal when no port commits, and NOTHING tells the operator RDMA monitoring is a no-op"
+    ok "THE FINDING (the behavior stands, post-fix): no rdma_* collector ever attempts ($RT55_UNKNOWN unknown rows, 0 attempted, 0 errors) and /metrics/rdma serves no per-port data — the no-op itself is the design on a refusing kernel (no committed port, no link event); the S4 gap — its INVISIBILITY — is closed by the gauge leg (rdma_events_unsupported 1)"
   else
     not_ok "the rdma collector rows are not the silent-unknown shape (unknown $RT55_UNKNOWN, attempted $RT55_ATTEMPTED, errors $RT55_RDMA_ERRORS, extra /metrics/rdma lines $RT55_RDMA_BODY) — re-verify the row's premise against this kernel"
   fi
@@ -449,6 +486,17 @@ if [ -n "$RT55_ROW_SAMPLE" ]; then
   else
     not_ok "the row daemon picked the rxe0 port up ($RT55_ROW_PICKUP rows) — the mid-run shape differs from the startup shape, re-verify"
   fi
+  # The fix from the mid-run side: the row daemon (started WITHOUT rxe0, the
+  # subscription refused at its own startup) latched the same refusal, and the
+  # mid-run add must not move the gauge — the latch is once, forever, exactly
+  # as the schedule promises (the invalidation path re-marks diagnostics but
+  # never re-reports). The row's RT55_ROW_SAMPLE body is already validated.
+  RT55_ROW_UNSUP="$(grep -cE '^go_link_monitor_rdma_events_unsupported\{backend="netlink"\} 1$' <<<"$RT55_ROW_SAMPLE" || true)"
+  if [ "${RT55_ROW_UNSUP:-0}" = "1" ]; then
+    ok "the row daemon also publishes rdma_events_unsupported{backend=\"netlink\"} 1 after the mid-run add — the latch is stable across the add, once and scrapeable on both shapes"
+  else
+    not_ok "the row daemon's rdma_events_unsupported is not 1 ($RT55_ROW_UNSUP) — the mid-run shape lost the latch"
+  fi
 else
   not_ok "the row-pickup check is VACUOUS — the row daemon's /metrics-all scrape failed (a validated scrape must answer 200 + the expected sample) — a failed scrape counts as zero attempted rows"
 fi
@@ -458,8 +506,10 @@ victim_still_reporting_tap
 
 # Verdict: BLOCKED when every assert held — the §29 handling contract
 # (EOPNOTSUPP latched once, no fd leak, no hot retry loop, collection_healthy
-# 1, baseline from polled state). Any failed assert is a daemon-side defect
-# shape: CONFIRMED (the finish FAILs on the failed count either way).
+# 1, baseline from polled state) now WITH the surfaced latch
+# (rdma_events_unsupported 1 on both the startup and mid-run shapes). Any
+# failed assert is a daemon-side defect shape: CONFIRMED (the finish FAILs
+# on the failed count either way).
 if [ "$RT_FAILED" -eq 0 ]; then
   actual=BLOCKED
 else
