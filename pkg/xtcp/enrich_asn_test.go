@@ -403,6 +403,10 @@ func TestLoadAsnMetrics(t *testing.T) {
 			if st := idx.Stats(); float64(st.Prefixes) != gauge("prefixes") {
 				t.Errorf("gauge %v disagrees with idx.Stats().Prefixes %d", gauge("prefixes"), st.Prefixes)
 			}
+			// The source marker tracks the live publishes (#341).
+			if got := testutil.ToFloat64(x.pGV.WithLabelValues("loadAsn", "source", "live")); (got == 1) != tc.wantLoadedAt {
+				t.Errorf("loadAsn/source{live} = %v, want 1 exactly when a table published", got)
+			}
 		})
 	}
 }
@@ -412,4 +416,116 @@ func ownerOrEmpty(owner string, ok bool) string {
 		return ""
 	}
 	return owner
+}
+
+// TestInitAsnEnricherBootstrapGauges pins #341's observability half: a
+// bootstrap-only load publishes the loadAsn gauges (pre-fix, loadInitialAsn
+// bypassed the publish, so the table in force was invisible in metrics until a
+// live load) and the source marker says which artifact is in service.
+func TestInitAsnEnricherBootstrapGauges(t *testing.T) {
+	x := newMetricsFixture(t, time.Minute)
+	dir := t.TempDir()
+	bootstrap := filepath.Join(dir, "bootstrap.lookup.parquet.zst")
+	writeLookupCacheArtifact(t, bootstrap, []model.Record{
+		{Prefix: "1.1.1.0/24", IPVersion: 4, ASN: 13335, NetworkOwner: "bootstrap-owner"},
+	})
+	x.config = &xtcp_config.XtcpConfig{
+		EnrichAsnEnable:     true,
+		IpmetaBootstrapPath: bootstrap,
+		AsnRefreshInterval:  durationpb.New(0),
+	}
+	x.initAsnEnricher(context.Background())
+
+	if asnIdx(x) == nil {
+		t.Fatal("ASN enricher was not installed")
+	}
+	if got := testutil.ToFloat64(x.pGV.WithLabelValues("loadAsn", "prefixes", "gauge")); got != 1 {
+		t.Errorf("loadAsn/prefixes gauge = %v, want 1 (the bootstrap table in force, published)", got)
+	}
+	if got := testutil.ToFloat64(x.pGV.WithLabelValues("loadAsn", "loadedAt", "gauge")); got <= 0 {
+		t.Errorf("loadAsn/loadedAt gauge = %v, want > 0", got)
+	}
+	if got := testutil.ToFloat64(x.pGV.WithLabelValues("loadAsn", "artifactBytes", "gauge")); got <= 0 {
+		t.Errorf("loadAsn/artifactBytes gauge = %v, want > 0", got)
+	}
+	if got := testutil.ToFloat64(x.pGV.WithLabelValues("loadAsn", "source", "bootstrap")); got != 1 {
+		t.Errorf("loadAsn/source{bootstrap} = %v, want 1 (the marker names the artifact in service)", got)
+	}
+}
+
+// TestInitAsnEnricherRefusesSwappedBootstrap pins #341's integrity half at the
+// daemon level: the bootstrap candidate must carry the trusted writer's
+// checksum, so a same-name swap written by anything else (the collector's raw
+// format, or a crafted artifact) is refused — counted, logged, and NOT loaded.
+// The live collector path (-asn_db_path) is unaffected: it keeps the plain
+// load.
+func TestInitAsnEnricherRefusesSwappedBootstrap(t *testing.T) {
+	x := newMetricsFixture(t, time.Minute)
+	dir := t.TempDir()
+	// The swap: rows the raw writer wrote — no footer checksum.
+	bootstrap := filepath.Join(dir, "bootstrap.lookup.parquet.zst")
+	writeAsnArtifact(t, bootstrap, []model.Record{
+		{Prefix: "1.1.1.1/32", IPVersion: 4, ASN: 64512, NetworkOwner: "ATTACKER-NET"},
+	})
+	// The live path: the collector's own format, still loads plain.
+	live := filepath.Join(dir, "feeds.parquet")
+	writeAsnArtifact(t, live, asnRowsA)
+	x.config = &xtcp_config.XtcpConfig{
+		EnrichAsnEnable:     true,
+		IpmetaBootstrapPath: bootstrap,
+		AsnDbPath:           live,
+		AsnRefreshInterval:  durationpb.New(0),
+	}
+	x.initAsnEnricher(context.Background())
+
+	if got := testutil.ToFloat64(x.pC.WithLabelValues("initAsnEnricher", "bootstrap", "error")); got != 1 {
+		t.Errorf("initAsnEnricher/bootstrap/error = %v, want 1 (the swap refused)", got)
+	}
+	if got := testutil.ToFloat64(x.pC.WithLabelValues("initAsnEnricher", "bootstrap", "ok")); got != 0 {
+		t.Errorf("initAsnEnricher/bootstrap/ok = %v, want 0 (the swap never loaded)", got)
+	}
+	if a, ok := asnIdx(x).Lookup(netip.MustParseAddr("1.1.1.1")); !ok || a.NetworkOwner == "ATTACKER-NET" {
+		t.Errorf("Lookup(1.1.1.1) = (%+v,%v) — the poisoned table must not be in service", a, ok)
+	}
+	if got := testutil.ToFloat64(x.pGV.WithLabelValues("loadAsn", "source", "bootstrap")); got != 0 {
+		t.Errorf("loadAsn/source{bootstrap} = %v, want 0 (never in force)", got)
+	}
+	// The live fallback carried the daemon: the collector's table is in force.
+	if got := testutil.ToFloat64(x.pGV.WithLabelValues("loadAsn", "source", "live")); got != 1 {
+		t.Errorf("loadAsn/source{live} = %v, want 1 (the live fallback, unaffected by the fix)", got)
+	}
+}
+
+// TestInitAsnEnricherSourceMarkerMoves pins the marker's one-in-force rule: the
+// live table that replaces the bootstrap table deletes the bootstrap marker,
+// so the two are never both 1.
+func TestInitAsnEnricherSourceMarkerMoves(t *testing.T) {
+	const tick = 20 * time.Millisecond
+	x := newMetricsFixture(t, time.Minute)
+	dir := t.TempDir()
+	bootstrap := filepath.Join(dir, "bootstrap.lookup.parquet.zst")
+	writeLookupCacheArtifact(t, bootstrap, []model.Record{
+		{Prefix: "1.1.1.0/24", IPVersion: 4, ASN: 1, NetworkOwner: "bootstrap-owner"},
+	})
+	live := filepath.Join(dir, "feeds.parquet")
+	writeAsnArtifact(t, live, asnRowsA)
+	x.config = &xtcp_config.XtcpConfig{
+		EnrichAsnEnable:     true,
+		IpmetaBootstrapPath: bootstrap,
+		AsnDbPath:           live,
+		AsnRefreshInterval:  durationpb.New(tick),
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	x.initAsnEnricher(ctx)
+
+	if got := testutil.ToFloat64(x.pGV.WithLabelValues("loadAsn", "source", "bootstrap")); got != 1 {
+		t.Fatalf("loadAsn/source{bootstrap} = %v, want 1 after init", got)
+	}
+	waitFor(t, "the live refresh to replace the bootstrap table", func() bool {
+		return testutil.ToFloat64(x.pGV.WithLabelValues("loadAsn", "source", "live")) == 1
+	})
+	if got := testutil.ToFloat64(x.pGV.WithLabelValues("loadAsn", "source", "bootstrap")); got != 0 {
+		t.Errorf("loadAsn/source{bootstrap} = %v, want 0 after the live table took over (one in force)", got)
+	}
 }

@@ -114,7 +114,17 @@ Consequences:
 
 - `initAsnEnricher` (`enrich_asn.go`), gated by `enrich_asn_enable`, tries the
   current cache, previous cache, bootstrap artifact, then live `asn_db_path`
-  at startup. With a configured live path and `asn_refresh_interval > 0`
+  at startup. The cache and bootstrap candidates are **verified**: they must
+  be artifacts the trusted writer (`PublishLookupCache` — the daemon's cache
+  publish and the `ipmeta-bootstrap` tool) produced, checked by the embedded
+  footer checksum; a same-name swap of a file-based deploy is refused at load
+  (`initAsnEnricher/bootstrap` error) rather than loaded as the table in
+  service. The live `asn_db_path` keeps the plain load — the collector
+  writes its own format. A checksum-aware swap (recomputed digest) still
+  loads: the check is integrity, not authenticity — a Nix deploy's
+  build-time lock remains the answer for what gets baked into an image, and
+  a file-based deploy should mount the bootstrap read-only anyway. With a
+  configured live path and `asn_refresh_interval > 0`
   (daemon default **1h**), a background goroutine retries/refreshes that file.
   Unchanged files are skipped; accepted updates replace the table atomically
   and publish a compact cache, rotating current to previous. A missing live
@@ -127,11 +137,16 @@ Consequences:
 - Metrics for the lookup table itself (`function="loadAsn"`, same
   `xtcp_gauges` / `xtcp_histograms` families as the rest of the daemon): gauges
   `prefixes` (entries in the trie in service), `artifactBytes` (size of the
-  Parquet file it was built from) and `loadedAt` (Unix seconds of the last
-  successful load); summaries `build` `duration` (read the artifact + build the
-  trie, one sample per successful load) and `error` `duration` (time spent in a
-  failed load attempt). A failed or skipped reload never moves the gauges, so
-  they always describe the table lookups are answered from. The collector side
+  Parquet file it was built from), `decompressedBytes` and `loadedAt` (Unix
+  seconds of the last successful load); summaries `build` `duration` (read
+  the artifact + build the trie, one sample per successful load) and `error`
+  `duration` (time spent in a failed load attempt). Every successful load
+  publishes them — the startup candidates included, so a bootstrap-only
+  table is observable (pre-#341 the initial load published nothing). The
+  gauge `variable="source"`, `type` = `current`/`previous`/`bootstrap`/`live`
+  marks which artifact is in force, exactly one at 1. A failed or skipped
+  reload never moves the gauges, so they always describe the table lookups
+  are answered from. The collector side
   (download and artifact-build timings, per-source and total entry counts) is
   exposed by `ipfeed-collector -daemon -http-addr` on `/metrics`; see
   `cmd/ipfeed-collector/DESIGN.md` § Telemetry.
@@ -163,7 +178,10 @@ group, direction, provenance, timestamps, and confidence when available;
 these are not additional socket-record fields.
 
 `ipmeta-bootstrap` creates compact `.lookup.parquet.zst` artifacts for startup
-and cache use. Bootstrap OCI images carry the checked-in
+and cache use; every artifact it writes carries a domain-separated SHA-256 of
+its rows in the Parquet footer (`xtcp2-ipmeta-checksum`), which the daemon
+verifies when loading a cache or bootstrap candidate. Bootstrap OCI images
+carry the checked-in
 `nix/ipmeta/bootstrap.lookup.parquet.zst` snapshot selected by
 `nix/ipmeta-bootstrap-lock.json`. Run `nix run .#update-ipmeta-bootstrap-lock`
 from the repository root to refresh and stage both files for review; see the

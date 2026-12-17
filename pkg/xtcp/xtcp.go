@@ -275,6 +275,12 @@ type XTCP struct {
 	// done), shared by the poller's done path and reconcile's teardowns.
 	coverageMu    sync.Mutex
 	coverageState map[uint64]coverageEntry
+	// asnSourceMu guards asnTableSource so exactly one loadAsn/source series
+	// is in force at a time — the initial candidate (bootstrap/current/
+	// previous) and the live table that replaces it must not both read 1
+	// (#341's observability half).
+	asnSourceMu    sync.Mutex
+	asnTableSource string
 	// The socket-count gate and reconcile limits (pollgate.go,
 	// ns_reconcile.go).
 	pPollSockets         prometheus.Gauge

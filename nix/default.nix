@@ -260,6 +260,7 @@ let
       xtcp2ctl
       sockfill
       ipfeed-fixture
+      ipmeta-bootstrap
       slowloris
       grpcidle
       grpcstorm
