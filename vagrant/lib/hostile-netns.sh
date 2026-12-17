@@ -1,0 +1,109 @@
+# vagrant/lib/hostile-netns.sh — the RT-8 hostile-netns builder (task 7.1,
+# docs/redteam-implementation.md; the plan's rt-8-1 row).
+#
+# One pathological namespace, built stage by stage — the privileged
+# co-tenant's position (rt-11-11's precedent: the harness drives host-side
+# tools, the tenant-with-deployment-rights shape). Every function is a
+# HOST-side wrapper: one vm_exec_root per stage, the loops live in the remote
+# string (few round trips), the per-stage exit is `ip`'s own nonzero on a
+# partial build. Sizes are parameters with the plan row's defaults; every
+# builder prints the number of things it built so the scenario can assert
+# the fixture is real before measuring the daemon against it.
+#
+# Requirements: sourced AFTER lib/ssh.sh (vm_exec_root) by the calling
+# scenario. The target VM needs `ip` (iproute2) — the victim provision
+# already ships it.
+#
+# Quoting: the pattern is rt-11-11's — the remote string is one argument;
+# \$i stays literal for the remote shell, $COUNT expands host-side, and the
+# `printf %0NNNd` padding runs on the VM. The 15-char IFNAMSIZ budget is
+# the ifname stress itself: "h8"+13 digits, "h8p"+12 digits — both exactly
+# 15, the maximum the kernel accepts.
+#
+# NOTE (measured, not guessed — re-verify on a kernel change): a /31 dst
+# with an even last octet is a legal unicast route; IPv6 addrlabels take
+# one entry per unique prefix (the kernel's table, not ours, bounds the
+# count — the scenario asserts a FLOOR, not the ask); the VLAN chain
+# nests one layer per ip link add and the kernel bounds the depth (32
+# nesting — bind, §7.1, before assuming).
+
+hostile_netns_ensure() { # hostile_netns_ensure <netns> — idempotent
+  vm_exec_root victim "ip netns add $1 2>/dev/null || true; ip netns exec $1 true && echo ok" || return 1
+}
+
+hostile_veth_forest() { # hostile_veth_forest <netns> <interfaces> [iface-count]
+  # <interfaces> veth ENDPOINTS (pairs = interfaces/2), each named to the full
+  # IFNAMSIZ 15 chars, all UP. Prints the endpoint count built.
+  local ns="$1" count="${2:-500}" built
+  built="$(vm_exec_root victim "n=0; for i in \$(seq 0 \$(( ($count+1)/2-1 ))); do
+    a=\$(printf 'h8%013d' \$i); b=\$(printf 'h8p%012d' \$i)
+    ip -n $ns link add \"\$a\" type veth peer name \"\$b\" 2>/dev/null || continue
+    ip -n $ns link set \"\$a\" up 2>/dev/null; ip -n $ns link set \"\$b\" up 2>/dev/null
+    n=\$(( n+2 ))
+  done; echo \$n" || return 1)"
+  [ -n "$built" ] && echo "$built"
+}
+
+hostile_ipv6_labels() { # hostile_ipv6_labels <netns> [count]
+  # One addrlabel per unique 2001:db8:<i/256>:<i%256>::/64 (the mask must
+  # hold: bits past /64 in the 4th group would be nonzero and the kernel
+  # rejects the label), label = i. Prints the count the kernel accepted
+  # (the table is the kernel's, the ask is ours).
+  local ns="$1" count="${2:-1000}" built
+  built="$(vm_exec_root victim "n=0; for i in \$(seq 1 $count); do
+    ip -n $ns -6 addrlabel add prefix 2001:db8:\$(( i/256 )):\$(( i%256 ))::/64 label \$i 2>/dev/null && n=\$(( n+1 ))
+  done; echo \$n" || return 1)"
+  [ -n "$built" ] && echo "$built"
+}
+
+hostile_routes() { # hostile_routes <netns> <count> <dev>
+  # <count> /31 routes off one veth, one ip -force -batch (10k in one go —
+  # the batch is the parser's worst case, not 10k round trips). Prints the
+  # lines the batch accepted.
+  local ns="$1" count="${2:-10000}" dev="$3" built
+  [ -n "$dev" ] || return 1
+  built="$(vm_exec_root victim "for i in \$(seq 0 $(( count-1 ))); do
+    echo \"add 198.18.\$(( i/128 )).\$(( (i%128)*2 ))/31 dev $dev\"
+  done | ip -n $ns -force -batch - >/dev/null 2>&1; ip -n $ns route show | wc -l" || return 1)"
+  [ -n "$built" ] && echo "$built"
+}
+
+hostile_vlan_stack() { # hostile_vlan_stack <netns> <base> [depth] [macvlans]
+  # A <depth>-deep VLAN chain on <base> (a.1 on a, a.2 on a.1, …), each
+  # layer UP, then <macvlans> macvlans on the deepest. Prints "vlan.macvlan"
+  # counts.
+  local ns="$1" base="$2" depth="${3:-16}" macs="${4:-32}" out
+  out="$(vm_exec_root victim "v=0; last=$base; for i in \$(seq 1 $depth); do
+    nx=$base.\$i
+    ip -n $ns link add link \"\$last\" name \"\$nx\" type vlan id \$i 2>/dev/null || break
+    ip -n $ns link set \"\$nx\" up 2>/dev/null; last=\$nx; v=\$(( v+1 ))
+  done
+  m=0; for i in \$(seq 1 $macs); do
+    ip -n $ns link add link \"\$last\" name $base-m\$i type macvlan 2>/dev/null || break
+    ip -n $ns link set $base-m\$i up 2>/dev/null; m=\$(( m+1 ))
+  done
+  echo \$v.\$m" || return 1)"
+  [ -n "$out" ] && echo "$out"
+}
+
+hostile_rtnl_noise() { # hostile_rtnl_noise <netns> <dev> <seconds> <addr> <marker>
+  # A bounded flap+addr churn loop under one <marker> — the rtnl multicast
+  # the daemon's per-ns link dumps race against. Returns immediately (the
+  # noise runs in the VM); the `: $marker` prefix embeds the marker in the
+  # child's cmdline so hostile_noise_stop's pkill -f finds it; <seconds>
+  # bounds the loop itself, so a teardown that misses the pkill still
+  # self-stops. vm_exec_root is already root (sudo bash -c).
+  local ns="$1" dev="$2" secs="$3" addr="$4" marker="$5"
+  vm_exec_root victim "nohup timeout $secs sh -c ': $marker; while :; do
+      ip -n $ns link set $dev down 2>/dev/null; ip -n $ns link set $dev up 2>/dev/null
+      ip -n $ns addr add $addr dev $dev 2>/dev/null; ip -n $ns addr del $addr dev $dev 2>/dev/null
+    done' >/dev/null 2>&1 & echo $marker" || return 1
+}
+
+hostile_noise_stop() { # hostile_noise_stop <marker>
+  vm_exec_root victim "pkill -f '$marker' >/dev/null 2>&1 || true; echo stopped"
+}
+
+hostile_netns_teardown() { # hostile_netns_teardown <netns> [marker]
+  vm_exec_root victim "pkill -f '${2:-nomarkernomatch}' >/dev/null 2>&1; ip netns del $1 2>/dev/null || true; echo ok"
+}
