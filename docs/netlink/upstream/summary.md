@@ -133,7 +133,7 @@ Kernel K entries that merely document normal wire behaviour are evidence, not bu
 | [devlink print widths](iproute2-devlink-print-widths.md) | 2 | P2 | u64 truncation |
 | [vdpa paths](iproute2-vdpa-vstats-and-print-paths.md) | 8 | P2 | wrong queue type/index; #3 duplicates P9 |
 | [fou paths](iproute2-ipfou-print-path.md) | 3 plus FO4-FO6 | P2 | missing option plus length/format faults; FO6 sends the request after a parse error (kernel refuses it; same class as IL3) |
-| [mptcp paths](iproute2-mptcp-show-paths.md) | 7 plus MP8-MP9 | P2 | wrong dispatch/width; #1 fixed elsewhere; MP8 `change nofullmesh` also clears backup |
+| [mptcp paths](iproute2-mptcp-show-paths.md) | 7 plus MP8-MP9 | P2 | wrong dispatch/width; #1 fixed elsewhere; MP8 `change nofullmesh` also clears backup — MP8/MP9 asked as [q3](kernel-postings/q3-mptcp-change-flags/) (2026-12-16, unsent) |
 | [tipc paths](iproute2-tipc-print-paths.md) | 16 plus the recorded `is_name()` lead | P1 | crashes, unbounded attr index and wrong results |
 | [tunnel/tuntap](iproute2-tunnel-tuntap.md) | T1-T25 | P1 | double close, uninitialised byte and wrong tunnel selection; T19 overflow fixed elsewhere |
 | [bridge print](iproute2-bridge-print-paths.md) | B1-B57, K1-K9 | P1 | B18-B20/B51 crashes; unchecked reads; remainder P2/P3 |
@@ -233,7 +233,7 @@ iproute2-next `06b62d17` and linux v7.4-rc4: all still present. No lore search f
 | 2 | L2-6 (kernel) l2tp | A second `add session` with the same id in one UDP tunnel is acked, makes a second device, and is hidden from the dump. | one check in `l2tp_session_collision_add()` | P1 |
 | 3 | IL3 (+FO6, kernel IL4) ila, fou | A typo in `ip ila add` prints an error, then installs a `0:0:0:0` mapping, rc 0. fou sends too, but the kernel refuses it. | check the parser's return (4 call sites) | P1 |
 | 4 | L2-2, L2-3, L2-7 `ip l2tp` | `show session` prints the previous session's cookie on a session with none (also in JSON). `del tunnel tunnel_id 1 session_id 2` deletes the session. L2-7 (confirmed 2026-12-11): `add tunnel session` exits 0 after the tunnel create fails. | small, one each | P1 (L2-2), P2 |
-| 5 | MP8 `ip mptcp endpoint change` | `nofullmesh` also clears backup, and `nobackup` clears fullmesh. | needs a read-modify-write or a kernel mask; ask the MPTCP maintainers first | P2 |
+| 5 | MP8 `ip mptcp endpoint change` | `nofullmesh` also clears backup, and `nobackup` clears fullmesh. | needs a read-modify-write or a kernel mask; question drafted ([q3](kernel-postings/q3-mptcp-change-flags/), 2026-12-16, unsent) | P2 |
 | 6 | X23, X24, X27 xfrm | `seq 1` is stored as 16777216; `output-mark 0 mask M` loses the mask; `list proto gre key K` matches on 16 bits. | small each; X23 changes what old scripts send | P2; X24, X27 **drafted 2026-12-11**, [series 10](next-postings/series-10-xfrm-gre-key-output-mark/) |
 | 7 | MS2, MS3 macsec | `address` without `port` is dropped; `replay off window N` drops the window; window 2^32-1 can't be set. | small | P2; MS2, MS3, MS4 **drafted 2026-12-11**, [series 11](next-postings/series-11-macsec-link-options/) |
 | 8 | RT5, MU2, IL4 (kernel) | Queue length wraps (root only); mrule `tos` accepted and dropped; empty ILA add stored. | RT5 a policy maximum; MU2/IL4 refuse with extack (behaviour change) | P2 |
@@ -441,6 +441,22 @@ kept. Verified with QEMU builds of both trees (stock: the three refusal tests fa
 rows recorded; patched: 6/6 pass with the extacks), checkpatch `--strict` clean, get_maintainer, lore walk.
 **Unsent.** Folder: [kernel-postings/4-vxlan-fdb-updates/](kernel-postings/4-vxlan-fdb-updates/); worktree
 `/tmp/jw/kvx` (`vxlan-fdb-fixes`, `6c8a1d77ac30`).
+
+### Drafted 2026-12-16: q3 (the mptcp set-flags question)
+
+MP8 as a question-first item, per the P2 row's "ask the MPTCP maintainers first": `ip mptcp endpoint change id 1
+nofullmesh` clears backup as well, because iproute2 maps the `no*` words to no flag (since `2dbc6c90`, 2022) and
+sends `FLAGS 0`, while the kernel's set-flags applies the whole `BACKUP|FULLMESH` mask from the request
+(`entry->flags = (entry->flags & ~mask) | (local->flags & mask)`) — the uapi has no way to clear one flag alone,
+and iproute2 does no read-modify-write. The question asks which side should own the fix. Notably, the kernel
+selftests' own `pm_nl_ctl` maps the `no*` words the same way (token accepted, no flag set) and only ever clears
+a lone flag, so the both-flags case is untested there. MP9 rides along: `endpoint flush junk` flushes
+(`mptcp_addr_flush` ignores its arguments) and an empty `limits set` is acked as a no-op (the kernel rewrites the
+current values when neither attribute is present) — should the empty set be refused? Both sides re-read on net
+`b6a9fa34ce41`, net-next `a53bed0517b2` and iproute2 main `ee771593`; the mptcp lore walk finds no discussion of
+the semantics; the 2026-12-09 workbench rows stand. Cc from the tree's MAINTAINERS (Matthieu Baerts, Mat
+Martineau, Geliang Tang, mptcp list) — Dave to confirm. **Unsent.** Folder:
+[kernel-postings/q3-mptcp-change-flags/](kernel-postings/q3-mptcp-change-flags/).
 
 The send queue above has 19 postings. To cut the number of threads, the small patches were also grouped by reviewer
 into four series. The queue above stays valid until Dave picks one of the two ways.

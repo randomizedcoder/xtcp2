@@ -1,0 +1,26 @@
+# Lore duplicate search (2026-12-16)
+
+NNTP walk of org.kernel.vger.netdev (nntp.lore.kernel.org), XHDR Subject
+1270000-1323486 — the last ~53 000 messages, back into October 2026.
+Keyword: mptcp (370 hits), then a pass over the subjects carrying
+endpoint / flags / limits / change / backup / fullmesh.
+
+No thread discusses the set-flags semantics: whether a caller must send
+the complete backup+fullmesh state, or how one flag could be cleared
+alone. The only threads that touch the same code are:
+
+- "mptcp: pm: in-kernel: fix C-flag endpoint accounting on family
+  mismatch" — a different path (fill_local_addresses_vec_c_flag).
+- "[PATCH iproute2-net] mptcp: limits: fix JSON support" (v2 applied as
+  e33f2e99, 2026-11-09) — the limits JSON output, already recorded as
+  fixed by someone else (summary.md).
+- "mptcp: pm: keep port-specific endpoints from becoming ID 0" and
+  "mptcp: pm: reset MPC endpoint ID after flush" — endpoint ID
+  handling, not flags.
+- The endpoint-listener RCU work and the WARNING report — listeners,
+  not set-flags.
+
+Nothing covers the iproute2-side acceptances either: no patch bounds
+the flush arguments or refuses the empty SET_LIMITS. The queue's rank-13
+trailing-junk family (which MP9a belongs to) stays a tree-wide cleanup,
+not a per-object patch.

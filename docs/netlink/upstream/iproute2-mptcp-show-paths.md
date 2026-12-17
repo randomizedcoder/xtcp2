@@ -2,6 +2,8 @@
 
 **Status (2026-11-22):**
 
+- **MP8/MP9 drafted 2026-12-16 as a question** — [q3](kernel-postings/q3-mptcp-change-flags/), unsent: which
+  side owns the fix (iproute2 read-modify-write or a kernel mask attribute) is the maintainers' call.
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in this directory. No patch, no PR, no sign-off.
 - **Source:** the local `~/Downloads/iproute2` checkout, `a3c19931` (`v7.3.0-27-ga3c19931`), and the Linux checkout `46fec1c3029b` (`net/mptcp/pm_netlink.c`, `pm_kernel.c`, `mptcp_pm_gen.c`). The mptcp corpus was captured against nixpkgs' `iproute2-7.2.0`. Both carry the `ip/ipmptcp.c` code below unchanged.
 - **How they were found:** in the genl-clones arc (increment 4), building the `mptcp` ws capture space (4C/V089) and holding `pkg/xtcpnl` (4P/V090) and goip's `ip mptcp` (4R/V091) to it. Then `ip/ipmptcp.c`'s show paths were audited against the kernel's `mptcp_nl_fill_addr` and the GET_LIMITS handler, with the captured corpus as the oracle.
