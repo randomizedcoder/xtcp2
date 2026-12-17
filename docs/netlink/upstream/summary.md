@@ -325,7 +325,7 @@ All the draft PRs (#452, #453, #455, #458, #459, #461-#465) merged into `main` o
 sections further down record each draft as first written; where one disagrees with the tables above, the tables
 are right.
 
-**Next actions, in order:** (1) Dave's go-ahead to send K3a, then K2; (2) critical review of I1, then I2, I3;
+**Still planning (Dave, 2026-12-16): nothing is being sent yet.** Open work, in order: (1) for each kernel row, the likely maintainer objections and whether a simpler or more general fix exists; (2) critical review of I1, then I2, I3;
 (3) the K25 siblings and the undrafted P1 kernel findings wait for question 1.
 
 ### Send queue (2026-12-13), superseded by the 2026-12-16 queue above
