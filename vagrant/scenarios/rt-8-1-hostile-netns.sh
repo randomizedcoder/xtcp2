@@ -114,9 +114,11 @@ victim_still_reporting_tap
 
 # --- the fixture: build the pathological namespace ----------------------------
 
-hostile_netns_ensure "$RT8_NS" &&
-  ok "the hostile netns $RT8_NS exists (the privileged co-tenant's /run/netns entry)" ||
+if hostile_netns_ensure "$RT8_NS"; then
+  ok "the hostile netns $RT8_NS exists (the privileged co-tenant's /run/netns entry)"
+else
   not_ok "could not create $RT8_NS — the fixture failed before the daemon was measured"
+fi
 
 RT8_BUILT="$(hostile_veth_forest "$RT8_NS" "$RT8_VETHS")" || RT8_BUILT=""
 if num_cmp "${RT8_BUILT:-}" -eq "$RT8_VETHS"; then
