@@ -280,7 +280,7 @@ end-of-year break; check before sending.
 | # | Item | Tree | Pri | State | Review |
 |---|---|---|---|---|---|
 | K1 | [K25 bridge port settings](kernel-postings/next-3/3-bridge-partial-apply/): a refused request has already changed the flags | net-next, no `Fixes:` | P2 (was P0: only an invalid request triggers it) | 2 patches on `0439aad66eaa`; stock 9/10 fail, patched 10/10 | **done 2026-12-16**, reworked |
-| K2 | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session (L2-6) | net | P1 | drafted 2026-12-10 on `d18d88d15a68` | not done |
+| K2 | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session (L2-6): since v6.11 a UDP tunnel accepts one session ID twice | net, `Fixes: d18d3f0a24fc` | P1 | 2 patches on `11c49aab6956`; stock 7/16 fail, patched 16/16 | **done 2026-12-16**, ready after a small rework |
 | K3a | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan source VNI (K69): since v6.16 an entry added with `src_vni` on a device without `external` cannot be found or deleted | net, `Fixes: 1f763fa808e9` | P0 | 2 patches on `11c49aab6956`; stock 2/6 fail, patched 6/6 | **done 2026-12-16**, reworked: a regression fix, not a new refusal |
 | K3b | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan replace of a nexthop entry with a remote (K63) | net-next, no `Fixes:` | P2 (was P0) | 1 patch on `23a60e911818`; send after K3a | **done 2026-12-16**, retargeted |
 | - | K63 append on a unicast vxlan entry | - | - | held: 13-year-old behaviour, ask first | **done 2026-12-16**, held |

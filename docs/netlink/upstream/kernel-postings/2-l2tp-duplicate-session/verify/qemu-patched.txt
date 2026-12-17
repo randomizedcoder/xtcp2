@@ -1,0 +1,39 @@
+c[?7l[2J=== uname: 7.4.0-rc6-g866e83be99eb run=run-l2.sh
+TEST: positive: one session                                         [ OK ]
+TEST: positive: two IDs in one tunnel                               [ OK ]
+TEST: positive: one ID in two UDP tunnels                           [ OK ]
+TEST: positive: one ID in three UDP tunnels                         [ OK ]
+TEST: negative: one ID twice in a UDP tunnel                        [ OK ]
+TEST: negative: twice in the first of two UDP tunnels               [ OK ]
+TEST: negative: twice in the second of two UDP tunnels              [ OK ]
+TEST: negative: twice in the third of three UDP tunnels             [ OK ]
+TEST: negative: twice in the first tunnel, after a delete           [ OK ]
+TEST: negative: one ID twice in an IP tunnel                        [ OK ]
+TEST: negative: ID of an IP tunnel in a UDP tunnel                  [ OK ]
+TEST: negative: ID of a UDP tunnel in an IP tunnel                  [ OK ]
+TEST: corner: refused add, then one delete removes the session      [ OK ]
+TEST: corner: refused add, then a second delete fails               [ OK ]
+TEST: corner: delete, then add the ID again                         [ OK ]
+TEST: corner: all sessions with one ID deleted, then added          [ OK ]
+l2tp_session_id-exit=0
+=== commands from the message
+add1 rc=0
+RTNETLINK answers: File exists
+add2 rc=2
+1
+1
+del1 rc=0
+RTNETLINK answers: No such device
+del2 rc=2
+=== delete then add in one batch, 300 times (failures counted)
+batch failures=0 of 300
+1
+=== l2tp.sh
+    TEST: IPv4 basic L2TP tunnel - with IPsec                           [FAIL]
+    TEST: IPv4 route through L2TP tunnel - with IPsec                   [FAIL]
+    TEST: IPv4 basic L2TP tunnel                                        [FAIL]
+    TEST: IPv4 route through L2TP tunnel                                [FAIL]
+Tests passed:  12
+Tests failed:   4
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+=== end

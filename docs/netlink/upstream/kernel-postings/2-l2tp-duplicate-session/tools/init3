@@ -1,0 +1,17 @@
+#!/bin/busybox sh
+/bin/busybox mkdir -p /proc /sys /dev /nix/store /scratch /tmp
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+/bin/busybox mount -t devtmpfs devtmpfs /dev
+/bin/busybox mount -t tmpfs tmpfs /tmp
+/bin/busybox mount -t 9p -o trans=virtio,version=9p2000.L,ro store /nix/store
+/bin/busybox mount -t 9p -o trans=virtio,version=9p2000.L,ro scratch /scratch
+/bin/busybox mkdir -p /var/run/netns
+export PATH=/nix/store/wc6ky2sqq8shrmaf14x7spbdpqi6ls9w-iproute2-7.2.0/sbin:/nix/store/nh0wly5a1h79bfjgw46sly70ljdy1xkl-jq-1.8.2-bin/bin:/nix/store/lfm00fnq66xfgbn099vqckabyl5jllz6-bash-interactive-5.3p20/bin:/nix/store/a50ml7za6h61m4mv4cdbvkl33c6sx5yn-coreutils-9.12/bin:/bin
+RUN=$(/bin/busybox sed 's/.*krun=\([^ ]*\).*/\1/' /proc/cmdline)
+echo "=== uname: $(/bin/busybox uname -r) run=$RUN"
+bash /scratch/$RUN 2>&1
+echo "=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)"
+/bin/busybox dmesg | /bin/busybox grep -iE 'WARNING|BUG|cut here|Call Trace|changes committed|RCU|lockdep'
+echo "=== end"
+/bin/busybox poweroff -f
