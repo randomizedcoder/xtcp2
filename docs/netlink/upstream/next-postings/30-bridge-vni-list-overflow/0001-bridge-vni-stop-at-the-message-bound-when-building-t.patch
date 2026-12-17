@@ -1,0 +1,78 @@
+From 1d851003a96d9bf99b0912b8e788317ed5c9f33d Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 15 Dec 2026 22:30:35 -0800
+Subject: [PATCH iproute2] bridge: vni: stop at the message bound when building
+ the vni list
+To: netdev@vger.kernel.org
+Cc: stephen@networkplumber.org,
+    dsahern@kernel.org,
+    roopa@nvidia.com,
+    razor@blackwall.org
+
+parse_vni_filter() appends one VXLAN_VNIFILTER_ENTRY nest per vni with
+the children bounded by a literal 1024 against the 1048-byte request,
+and ignores the addattr returns. A list longer than fits stops filling
+the entries but keeps appending empty nests until the message is full;
+the last nest then fails too, and addattr_nest_end() writes its 2-byte
+rta_len at req + 1048, past the request buffer on the stack. A plain
+build of
+
+  bridge vni add dev vx0 vni 100,101,...,190
+
+aborts with "*** stack smashing detected ***"; an ASan build reports
+the 2-byte stack write. With 84 to 90 vnis the command sends the
+truncated list with empty nests and the kernel refuses it with EINVAL.
+
+Check the addattr returns, bound the children by reqsize like the nest
+itself, and let vni_modify() fail with a message instead of sending or
+crashing.
+
+Fixes: 45cd32f9f7d5 ("bridge: vxlan device vnifilter support")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ bridge/vni.c | 22 +++++++++++++++-------
+ 1 file changed, 15 insertions(+), 7 deletions(-)
+
+diff --git a/bridge/vni.c b/bridge/vni.c
+index aeb62224..a144b93e 100644
+--- a/bridge/vni.c
++++ b/bridge/vni.c
+@@ -67,11 +67,16 @@ static int parse_vni_filter(const char *argv, struct nlmsghdr *n, int reqsize,
+ 		}
+ 		nlvlist_e = addattr_nest(n, reqsize, VXLAN_VNIFILTER_ENTRY |
+ 					 NLA_F_NESTED);
+-		addattr32(n, 1024, VXLAN_VNIFILTER_ENTRY_START, vni_start);
+-		if (vni_end)
+-			addattr32(n, 1024, VXLAN_VNIFILTER_ENTRY_END, vni_end);
+-		if (group)
+-			addattr_l(n, 1024, group_type, group->data, group->bytelen);
++		if (addattr32(n, reqsize, VXLAN_VNIFILTER_ENTRY_START,
++			      vni_start))
++			return -1;
++		if (vni_end &&
++		    addattr32(n, reqsize, VXLAN_VNIFILTER_ENTRY_END, vni_end))
++			return -1;
++		if (group &&
++		    addattr_l(n, reqsize, group_type, group->data,
++			      group->bytelen))
++			return -1;
+ 		addattr_nest_end(n, nlvlist_e);
+ 		vni = strtok(NULL, ",");
+ 	}
+@@ -131,8 +136,11 @@ static int vni_modify(int cmd, int argc, char **argv)
+ 		return -1;
+ 	}
+ 
+-	parse_vni_filter(vni, &req.n, sizeof(req),
+-			 (daddr_present ? &daddr : NULL));
++	if (parse_vni_filter(vni, &req.n, sizeof(req),
++			     (daddr_present ? &daddr : NULL))) {
++		fprintf(stderr, "Failed to build the vni list message.\n");
++		return -1;
++	}
+ 
+ 	req.tmsg.ifindex = ll_name_to_index(d);
+ 	if (req.tmsg.ifindex == 0) {
+-- 
+2.56.0
+

@@ -1,0 +1,15 @@
+# sh repro.sh <patched-tree> (ee771593 + the patch, ASan bridge+ip), 2026-12-15
+# Case 1 now fails cleanly (the one remaining addattr error is the failed
+# START, then "Failed to build the vni list message."), case 2's 84 vnis fit and
+# install, case 3 fails the same way without a device, case 4 unchanged.
+--- case 1: 91 vnis (B110: the write past req) ---
+rc=255 (1 = the ASan abort below; 134 without ASan)
+addattr errors: 1
+--- case 2: 84 vnis (B110: empty nests, kernel EINVAL) ---
+rc=0
+--- case 3: 91 vnis, no device (parse runs before the lookup) ---
+rc=255
+--- case 4: 10 vnis (must keep working) ---
+rc=0
+dev               vni                group/remote
+vx0               100-183            

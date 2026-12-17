@@ -1,0 +1,28 @@
+0001-bridge-vni-stop-at-the-message-bound-when-building-t.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: stephen@networkplumber.org, dsahern@kernel.org, roopa@nvidia.com, razor@blackwall.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: stephen@networkplumber.org, dsahern@kernel.org, roopa@nvidia.com, razor@blackwall.org'
+(mbox) Adding cc: roopa@nvidia.com from line 'Cc: stephen@networkplumber.org, dsahern@kernel.org, roopa@nvidia.com, razor@blackwall.org'
+(mbox) Adding cc: razor@blackwall.org from line 'Cc: stephen@networkplumber.org, dsahern@kernel.org, roopa@nvidia.com, razor@blackwall.org'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<roopa@nvidia.com>
+RCPT TO:<razor@blackwall.org>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: stephen@networkplumber.org,
+	dsahern@kernel.org,
+	roopa@nvidia.com,
+	razor@blackwall.org
+Subject: [PATCH iproute2] bridge: vni: stop at the message bound when building the vni list
+Date: Tue, 15 Dec 2026 22:47:54 -0800
+Message-ID: <20261216064754.3238186-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

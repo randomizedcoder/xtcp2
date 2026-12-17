@@ -29,6 +29,7 @@ stock-vs-patched reproduction.
 | 18 | [18-tc-ematch-last-word](18-tc-ematch-last-word/) | 50 | ematch as the last word is rejected | XS | superseded by [series 17](series-17-tc-ematch-lexer/) patch 3 (2026-12-15); do not send |
 | 19 | [19-tc-filter-show-pref-range](19-tc-filter-show-pref-range/) | 47 | `filter show pref 70000` shows pref 4464 | XS | - |
 | 20 | [20-tc-filter-handle-check](20-tc-filter-handle-check/) | 48 | basic/cgroup/matchall accept `handle foo` | XS | - |
+| 30 | [30-bridge-vni-list-overflow](30-bridge-vni-list-overflow/) | B110 | the vni list writes 2 bytes past `req` (plain build: stack smashing) | S | drafted 2026-12-15 on main `ee771593`, unsent |
 | 22 | [22-bridge-fdb-flush-ifindex](22-bridge-fdb-flush-ifindex/) | B115 | `fdb flush brport` hits the wrong ports above ifindex 32767 | XS | **sent 2026-12-08** to iproute2-next |
 | 23 | [23-xfrm-monitor-nokeys](23-xfrm-monitor-nokeys/) | X12 | `xfrm monitor nokeys` still prints SA keys | XS | - (drafted on `06b62d17` 2026-12-08; verified, unsent; held for a slot) |
 | s6 | [series-6-xfrm-reply-lengths](series-6-xfrm-reply-lengths/) | X1–X3 | the crafted-reply crash cluster: AEAD/auth-trunc `alloca`, ESN `bmp_len`, sec_ctx `ctx_len` | S | **sent 2026-12-08**; **merged 2026-12-11** `6dbff5fd` `872591e6` `6819f876` |
@@ -102,11 +103,14 @@ the new `is_name()` under-read in `tipc/misc.c:58`, which has no draft yet)
 instead of singly. Postings 2, 4, 5, 7, 9 and 10 carry a paste-able example;
 the others need ASan, valgrind or a crafted message to show anything.
 
-**Drafted 2026-12-15 (unsent): series 17**, the P0 ematch fixes — three patches
-from the ematch write-up (W123, W124, W127) on main `ee771593`, plus posting 18's
-F25 guard folded into patch 3. Target `[PATCH iproute2]` (fixes go through
-iproute2, not -next). Stock and patched ASan runs, checkpatch, dry run in the
-folder. Found by the goip capture port; see its README for the corpus rows.
+**Drafted 2026-12-15 (unsent): series 17 and posting 30.** Series 17 is the P0
+ematch fixes — three patches from the ematch write-up (W123, W124, W127) on
+main `ee771593`, plus posting 18's F25 guard folded into patch 3. Posting 30
+is B110 — `parse_vni_filter` writes 2 bytes past `req` once the vni list fills
+the message (plain build: stack smashing; 84-90 vnis: empty nests and EINVAL).
+Both target `[PATCH iproute2]` (fixes go through iproute2, not -next). Stock
+and patched ASan runs, checkpatch, dry runs in the folders. Found by the goip
+capture port; see each README for the corpus rows.
 
 **State (2026-11-23):** each folder holds one draft `format-patch` file
 (standalone subject, To/Cc, short message: symptom, cause, fix). Its README's

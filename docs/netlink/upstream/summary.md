@@ -138,7 +138,7 @@ Kernel K entries that merely document normal wire behaviour are evidence, not bu
 | [tunnel/tuntap](iproute2-tunnel-tuntap.md) | T1-T25 | P1 | double close, uninitialised byte and wrong tunnel selection; T19 overflow fixed elsewhere |
 | [bridge print](iproute2-bridge-print-paths.md) | B1-B57, K1-K9 | P1 | B18-B20/B51 crashes; unchecked reads; remainder P2/P3 |
 | [bridge monitor](iproute2-bridge-monitor.md) | B58-B76, K10-K17 | P2 | misses events, ignores selectors/JSON and leaks batch state; B71 dropped |
-| [bridge writes](iproute2-bridge-write.md) | B77-B127, K18-K69 | **P0** | B110 stack overwrite; B115 in review ([22](next-postings/22-bridge-fdb-flush-ifindex/), v3 sent 2026-12-09), B116-B117 held for the fail-closed follow-up series; many silent wrong writes |
+| [bridge writes](iproute2-bridge-write.md) | B77-B127, K18-K69 | **P0** | B110 stack overwrite, drafted ([posting 30](next-postings/30-bridge-vni-list-overflow/), 2026-12-15); B115 in review ([22](next-postings/22-bridge-fdb-flush-ifindex/), v3 sent 2026-12-09), B116-B117 held for the fail-closed follow-up series; many silent wrong writes |
 | [kernel bridge partial apply](kernel-bridge-setport-partial-apply.md) | K25/K31/K34/K36/K40/K42/K47/K54/K55/K61 | **P0** | refused operations already changed state |
 | [kernel learning_sync ignored](kernel-bridge-learning-sync-ignored.md) | K27 | P1 | ACKed no-op |
 | [kernel VLAN delete extack](kernel-bridge-dellink-drops-extack.md) | K29 | P3 | diagnostic lost |
@@ -193,8 +193,9 @@ review; and the K25 patch/test was **reworked for net-next on 2026-12-16 and is 
    open until reviewed and applied.
 2. **P0 — memory corruption/hangs:** B110; W123-W124, W127 and W152; W383-W386; Q53/Q68, AC55 and FL11/FL12;
    W13 and Q71. Start with the directly reproducible parser bugs, then the crafted-reply printer bugs.
-   (W123/W124/W127 are drafted as [series 17](next-postings/series-17-tc-ematch-lexer/) on 2026-12-15; W152 is moot:
-   the ipt ematch was removed from next.)
+   (B110 is drafted as [posting 30](next-postings/30-bridge-vni-list-overflow/) and W123/W124/W127 as
+   [series 17](next-postings/series-17-tc-ematch-lexer/) on 2026-12-15; W152 is moot: the ipt ematch was
+   removed from next.)
 3. **P1 — information disclosure and wrong packet/control-plane behaviour:** W189, W294 and W370; K62/K30/K27/K44;
    W136/W147/W179/W323/W342/W380-W382; bridge B77-B81/B86-B87/B91-B98/B102/B105-B108/B111/B114/B118;
    [xfrm](iproute2-xfrm-print-paths.md) X12 (nokeys leaks keys on SA events, live) and X20 (a mark filter silently
@@ -337,23 +338,24 @@ Decisions still open for Dave, before the drafts they touch:
 |---|---|---|---|---|
 | 1 | [5](next-postings/5-lwtunnel-hmac-key-id/) seg6 hmac key id | 1 | - | Mishin line |
 | 2 | [series 17](next-postings/series-17-tc-ematch-lexer/) tc ematch lexer fixes (replaces [18](next-postings/18-tc-ematch-last-word/), merged into its patch 3) | 3 | Jamal | - |
-| 3 | [26](next-postings/26-bridge-mst-show/) bridge mst show | 2 | Ido, Nikolay, bridge list | - |
-| 4 | [25](next-postings/25-vti-link-ifindex/) vti link ifindex | 2 | - | - |
-| 5 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor nokeys | 2 | - | tree and tag |
-| 6 | [series 7](next-postings/series-7-ip-sr-hmac-secret/) ip sr hmac secret | 3 | - | - |
-| 7 | [series 8](next-postings/series-8-ila-fou-parse-error/) ila/fou parse error | 3 | - | - |
-| 8 | [28](next-postings/28-ip-netkit-batch/) netkit batch | 2 | Daniel, Nikolay, bpf list | bpf list |
-| 9 | [27](next-postings/27-ip-link-afstats-exit/) afstats exit | 2 | - | - |
-| 10 | [series 10](next-postings/series-10-xfrm-gre-key-output-mark/) xfrm GRE key, output-mark | 3 | - | - |
-| 11 | [series 9](next-postings/series-9-ip-l2tp/) ip l2tp | 4 | - | patch 3 |
-| 12 | [series 13](next-postings/series-13-ip-json-single-object/) JSON single object | 4 | - | - |
-| 13 | [series 16](next-postings/series-16-tc-filter-block-get-pfcp/) tc block get, pfcp | 3 | Jamal | - |
-| 14 | [series 15](next-postings/series-15-tc-action-errors/) tc action errors | 3 | Jamal | - |
-| 15 | [series 3](next-postings/series-3-tc-range-checks/) tbf burst, red probability | 2 | Jamal | - |
-| 16 | [series 14](next-postings/series-14-tc-filter-pref-handle/) tc filter pref, handle | 3 | Jamal | patch 2 |
-| 17 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | 1 | - | after 5 |
-| 18 | [series 12](next-postings/series-12-bridge-vid-filter/) bridge vid filter | 3 | Ido, Nikolay, bridge list | patch 1 |
-| 19 | [series 11](next-postings/series-11-macsec-link-options/) macsec | 4 | - | patch 1 |
+| 3 | [30](next-postings/30-bridge-vni-list-overflow/) bridge vni list overflow (B110) | 1 | Roopa, Nikolay | - |
+| 4 | [26](next-postings/26-bridge-mst-show/) bridge mst show | 2 | Ido, Nikolay, bridge list | - |
+| 5 | [25](next-postings/25-vti-link-ifindex/) vti link ifindex | 2 | - | - |
+| 6 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor nokeys | 2 | - | tree and tag |
+| 7 | [series 7](next-postings/series-7-ip-sr-hmac-secret/) ip sr hmac secret | 3 | - | - |
+| 8 | [series 8](next-postings/series-8-ila-fou-parse-error/) ila/fou parse error | 3 | - | - |
+| 9 | [28](next-postings/28-ip-netkit-batch/) netkit batch | 2 | Daniel, Nikolay, bpf list | bpf list |
+| 10 | [27](next-postings/27-ip-link-afstats-exit/) afstats exit | 2 | - | - |
+| 11 | [series 10](next-postings/series-10-xfrm-gre-key-output-mark/) xfrm GRE key, output-mark | 3 | - | - |
+| 12 | [series 9](next-postings/series-9-ip-l2tp/) ip l2tp | 4 | - | patch 3 |
+| 13 | [series 13](next-postings/series-13-ip-json-single-object/) JSON single object | 4 | - | - |
+| 14 | [series 16](next-postings/series-16-tc-filter-block-get-pfcp/) tc block get, pfcp | 3 | Jamal | - |
+| 15 | [series 15](next-postings/series-15-tc-action-errors/) tc action errors | 3 | Jamal | - |
+| 16 | [series 3](next-postings/series-3-tc-range-checks/) tbf burst, red probability | 2 | Jamal | - |
+| 17 | [series 14](next-postings/series-14-tc-filter-pref-handle/) tc filter pref, handle | 3 | Jamal | patch 2 |
+| 18 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | 1 | - | after 5 |
+| 19 | [series 12](next-postings/series-12-bridge-vid-filter/) bridge vid filter | 3 | Ido, Nikolay, bridge list | patch 1 |
+| 20 | [series 11](next-postings/series-11-macsec-link-options/) macsec | 4 | - | patch 1 |
 | - | [13](next-postings/13-ip-maddr-name-overflow/) maddr name | 1 | - | hold |
 | - | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session, `[PATCH net]` | 2 | net maintainers, James Chapman, Guillaume Nault; selftest also Shuah, kselftest | any time; other maintainers |
 
@@ -384,6 +386,20 @@ added, so [18](next-postings/18-tc-ematch-last-word/) is superseded and drops ou
 Found by the goip capture port; corpus rows ec-102/103/104, ng-100, ec-105/106/126/144, ng-098/099/101 and
 ng-096/097. Verified 2026-12-15: stock and patched ASan tc's, five cases ([verify/](next-postings/series-17-tc-ematch-lexer/verify/)),
 checkpatch `--strict` (one deliberate `== NULL` CHECK), `send.sh` dry run. **Unsent.**
+
+### Drafted 2026-12-15: posting 30 (the bridge vni list overflow)
+
+B110 from the [bridge write-up](iproute2-bridge-write.md)'s P0 row: `parse_vni_filter()` appends one
+`VXLAN_VNIFILTER_ENTRY` nest per vni, bounds the children by a literal 1024 against the 1048-byte `req`, and ignores
+the `addattr` returns — 84-90 vnis go out with empty nests (kernel EINVAL, K47), and at 91 the failed nest returns
+one past `req` and `addattr_nest_end` writes 2 bytes past the stack buffer (plain build: `*** stack smashing
+detected ***`; ASan: WRITE of size 2 in `addattr_nest_end`; the parse runs before the device lookup, so a
+nonexistent device crashes too). Fix: check the returns, bound the children by `reqsize` (lists of 84-88 single
+vnis now install instead of erroring), fail with a message. Target `[PATCH iproute2]` on main `ee771593`,
+`Fixes: 45cd32f9f7d5` (2022). Cc Roopa, Nikolay. Verified: stock vs fixed ASan runs (four cases, the write is in
+`addattr_nest_end` so `lib/` must be instrumented), checkpatch clean, dry run. **Unsent.** The same
+`addattr_nest`-returns-the-tail hazard is recorded in tc's `parse_tree` (W151, ng-095 replays exactly — truncation
+and EINVAL, no crash demonstrated there); the libnetlink-wide fix stays out of scope.
 
 The send queue above has 19 postings. To cut the number of threads, the small patches were also grouped by reviewer
 into four series. The queue above stays valid until Dave picks one of the two ways.

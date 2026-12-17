@@ -1,0 +1,59 @@
+# Posting 30: bridge vni — the vni list writes past the request buffer
+
+Drafted 2026-12-15. **NOT SENT.** B110, P0, from the [bridge write-up](../../iproute2-bridge-write.md)
+(increment 28; corrected there: the overflow starts at item 91, not 90, and it
+crashes). Found by the goip capture port of `bridge`; the corpus rows are
+brvniwrite ec-044, ng-023, ng-024, ng-025 and ng-053 in the recorded workbench.
+
+## The bug
+
+`parse_vni_filter()` in `bridge/vni.c` appends one `VXLAN_VNIFILTER_ENTRY` nest
+per vni with the children bounded by a literal `1024` against the 1048-byte
+`req`, and ignores the `addattr` returns:
+
+- With 84-90 single vnis the entries past the 1024 bound go out as **empty
+  nests**; the kernel applies the first 83 and refuses the request with EINVAL
+  (K47). `bridge` reports `RTNETLINK answers: Invalid argument`, rc 255.
+- Once the message is full, the last nest's `addattr_l` fails too and
+  `addattr_nest` returns a pointer one past `req`; `addattr_nest_end()` then
+  writes its 2-byte `rta_len` at `req` + 1048, **past the stack buffer**. A
+  plain build of `bridge vni add dev vx0 vni 100,...,190` (91 vnis) aborts with
+  `*** stack smashing detected ***` (rc 134); an ASan build reports the
+  2-byte stack write in `addattr_nest_end`. The parse runs before the device
+  lookup, so `bridge vni add dev nosuch vni <91 vnis>` crashes too.
+
+## The fix
+
+`0001-bridge-vni-stop-at-the-message-bound-when-building-t.patch` (+15/-7):
+check every `addattr` return and stop, bound the children by `reqsize` like the
+nest itself (lists of 84-88 single vnis now install instead of being sent with
+empty nests), and let `vni_modify()` print
+`Failed to build the vni list message.` instead of sending garbage or crashing.
+
+Same hazard elsewhere, recorded not fixed here: `addattr_nest` returns the
+tail even when its `addattr_l` failed, so any caller that keeps appending
+nests at a full message can write past it. `tc`'s `parse_tree`
+(`tc/m_ematch.c`, W151) ignores those returns the same way; its recorded form
+(ng-095, a 400-rule canid list) truncates and gets EINVAL — replays exactly on
+the ASan build — but the nest-fails case was not demonstrated there. See the
+[ematch write-up](../../iproute2-tc-ematch-write.md), W151.
+
+## Status (2026-12-15, iproute2 `origin/main` `ee771593`)
+
+- [x] Based on `main` `ee771593` (the tip when drafted; the file is unchanged
+      in it).
+- [x] Target `[PATCH iproute2]` (bug fixes go through iproute2, not -next).
+- [x] Recipients: `netdev@vger.kernel.org`, Cc Stephen Hemminger, David
+      Ahern, Roopa Prabhu (the vnifilter author), Nikolay Aleksandrov.
+- [x] `Fixes: 45cd32f9f7d5 ("bridge: vxlan device vnifilter support")`
+      (2022, in main).
+- [x] Stock vs fixed: [verify/asan-stock.txt](verify/asan-stock.txt),
+      [verify/asan-fixed.txt](verify/asan-fixed.txt) — four cases
+      ([verify/repro.sh](verify/repro.sh)): the 91-vni write, the 84-vni
+      empty-nest request, the no-device crash, a short list. The write is in
+      `addattr_nest_end`, so the ASan build must instrument `lib/` too.
+- [x] checkpatch `--strict`: clean
+      ([verify/checkpatch.txt](verify/checkpatch.txt)).
+- [x] `git send-email --dry-run` ([verify/dry-run.txt](verify/dry-run.txt)).
+- **NOT SENT.** `send.sh` is a dry run by construction; sending is a by-hand
+  step for Dave.
