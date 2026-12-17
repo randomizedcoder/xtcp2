@@ -1,9 +1,37 @@
-# RT5 selftest under the PATCHED kernel (net-next tip 933099928a74 + the two patches, 027564cd0aee)
-# run: see tools/krun.sh; 2026-12-14, same initramfs, same userspace, same commands
-
-c[?7l[2J=== uname: 7.4.0-rc6-g027564cd0aee
-TEST: refuse the queue length that would wrap the byte limit        [ OK ]
-TEST: apply a normal queue length                                   [ OK ]
-TEST: apply queue length 0                                          [ OK ]
-selftest-exit=0
+c[?7l[2J=== uname: 7.4.0-rc6-g93ac2ad70480 run=run-rt5.sh
+TEST: queue length 0                                                [ OK ]
+TEST: queue length 101                                              [ OK ]
+TEST: largest queue length                                          [ OK ]
+TEST: largest queue length plus 1                                   [ OK ]
+TEST: queue length that is 2^32 bytes                               [ OK ]
+TEST: queue length 4294967295                                       [ OK ]
+ntable_queue-exit=0
+=== commands from the message
+# ip ntable change name arp_cache dev d0 queue 2055009
+Error: integer out of range.
+rc=2
+queue 101
+queue 64
+net.ipv4.neigh.d0.unres_qlen_bytes = 212992
+# ip ntable change name arp_cache dev d0 queue 4294967295
+Error: integer out of range.
+rc=2
+queue 101
+queue 64
+net.ipv4.neigh.d0.unres_qlen_bytes = 212992
+# ip ntable change name arp_cache dev d0 queue 1027504
+rc=0
+queue 1027504
+queue 64
+net.ipv4.neigh.d0.unres_qlen_bytes = 2147483360
+# ip ntable change name arp_cache dev d0 queue 1027505
+Error: integer out of range.
+rc=2
+queue 1027504
+queue 64
+net.ipv4.neigh.d0.unres_qlen_bytes = 2147483360
+# sysctl -w net.ipv4.neigh.d0.unres_qlen=1027505
+sysctl: write error: Invalid argument
+rc=1
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
 === end

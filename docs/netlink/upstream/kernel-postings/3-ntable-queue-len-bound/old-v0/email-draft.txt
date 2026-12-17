@@ -1,5 +1,7 @@
 DRAFT ONLY - not ready to send
 
+**Superseded 2026-12-16 by the critical review: see [../README.md](../README.md).**
+
 Subject: [PATCH net-next 0/2] net: neigh: bound NDTPA_QUEUE_LEN and NDTPA_QUEUE_LENBYTES
 To: netdev@vger.kernel.org
 Cc: Jakub Kicinski <kuba@kernel.org>,

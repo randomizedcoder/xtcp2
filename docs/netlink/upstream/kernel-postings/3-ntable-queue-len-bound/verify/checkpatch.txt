@@ -1,26 +1,5 @@
--------------------------------------------------------------------------------------------------------------------------------------------------------------------
-/home/das/Downloads/x3/xtcp2/docs/netlink/upstream/kernel-postings/3-ntable-queue-len-bound/patches/0001-net-neigh-bound-NDTPA_QUEUE_LEN-and-NDTPA_QUEUE_LENB.patch
--------------------------------------------------------------------------------------------------------------------------------------------------------------------
-total: 0 errors, 0 warnings, 0 checks, 22 lines checked
-
-/home/das/Downloads/x3/xtcp2/docs/netlink/upstream/kernel-postings/3-ntable-queue-len-bound/patches/0001-net-neigh-bound-NDTPA_QUEUE_LEN-and-NDTPA_QUEUE_LENB.patch has no obvious style problems and is ready for submission.
-------------------------------------------------------------------------------------------------------------------------------------------------------------
-/home/das/Downloads/x3/xtcp2/docs/netlink/upstream/kernel-postings/3-ntable-queue-len-bound/patches/0002-selftests-net-cover-the-NDTPA_QUEUE_LEN-bound.patch
-------------------------------------------------------------------------------------------------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/tmp/jw/rt5/scripts/spdxcheck.py", line 6, in <module>
-    from ply import lex, yacc
-ModuleNotFoundError: No module named 'ply'. Did you mean: 'pty'?
+== 0001-neighbour-refuse-an-NDTPA_QUEUE_LEN-that-does-not-fi.patch
+total: 0 errors, 0 warnings, 0 checks, 16 lines checked
+== 0002-selftests-net-add-a-neighbour-table-queue-length-tes.patch
 WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
-#37: 
-new file mode 100755
-
-total: 0 errors, 1 warnings, 0 checks, 89 lines checked
-
-NOTE: For some of the reported defects, checkpatch may be able to
-      mechanically convert to the typical style using --fix or --fix-inplace.
-
-/home/das/Downloads/x3/xtcp2/docs/netlink/upstream/kernel-postings/3-ntable-queue-len-bound/patches/0002-selftests-net-cover-the-NDTPA_QUEUE_LEN-bound.patch has style problems, please review.
-
-NOTE: If any of the errors are false positives, please report
-      them to the maintainer, see CHECKPATCH in MAINTAINERS.
+total: 0 errors, 1 warnings, 0 checks, 93 lines checked
