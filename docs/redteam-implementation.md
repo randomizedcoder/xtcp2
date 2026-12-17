@@ -359,6 +359,11 @@ cap matrix, and ship the runbook.
 
 ## Phase 6 — Remediation-first pivot
 
+**State: COMPLETE (2026-12-09 → 2026-12-17).** All 13 rows DONE and merged
+(6.1–6.13 below); every remediation issue closed. One Phase 6 DoD item
+remains — the 56-row matrix on the remediated head — and it is the gate to
+Phase 7.
+
 **Goal:** fix the CONFIRMED findings before spending wall clock on the long
 tail. The harness is stable, every finding is filed, and each fix verifies
 with a fast scenario re-run — hours of VM time buys a regression, not a
@@ -386,7 +391,7 @@ rt-11-5-fix / rt-4-7-fix convention).
 
 **Definition of done**
 
-- [ ] Every S2 finding MITIGATED (its scenario re-runs green with EXPECT
+- [x] Every S2 finding MITIGATED (its scenario re-runs green with EXPECT
       flipped) or explicitly deferred with a documented interim mitigation.
       (6.1 #386 done 2026-12-09 — both legs' `-fix` rows in findings.md;
        6.2 #337 done 2026-12-09 — rt-11-3-fix + rt-4-4-fix rows;
@@ -396,12 +401,34 @@ rt-11-5-fix / rt-4-7-fix convention).
        6.6 #343 done 2026-12-13 — rt-2-3-fix row, PR #434;
        6.7 #338 done 2026-12-14 — rt-2-2-fix row;
        6.8 #400 done 2026-12-14 — rt-6-2-fix row. The S2 set is complete;
-       the remaining rows are the S3 backlog 6.9–6.12 and 6.13's S4.)
-- [ ] Each fix has a `-fix` row in findings.md with the re-run evidence.
-- [ ] TODO-SOON §29's expected column amended where a fix changed the contract.
-- [ ] The 56-row matrix green on the remediated head before Phase 7 starts.
+       the remaining rows are the S3 backlog 6.9–6.12 and 6.13's S4:
+       6.9 #401 done 2026-12-15; 6.10 #370 done 2026-12-15; 6.11 #371 done
+       2026-12-16; 6.12 #341 done 2026-12-16; 6.13 rt-5-5's S4 done
+       2026-12-17 — PR #457. Every remediation issue is closed: #386 #337
+       #389 #340 #342 #343 #338 #400 #401 #370 #371 #341. The one open
+       follow-up is #435 — scoping the own-listener filter to the daemon's
+       own namespace/address, a post-#342 refinement, not a finding.)
+- [x] Each fix has a `-fix` row in findings.md with the re-run evidence
+      (every 6.x row above names its evidence ID; the two review rounds'
+      re-verifies — #440, #446, #447, #451, #457 — each re-ran its scenario
+      on the review-fixed head and the evidence is in the row).
+- [x] TODO-SOON §29's expected column amended where a fix changed the
+      contract (§29's rxe row now names the scrapeable latch,
+      `rdma_events_unsupported{backend="netlink"} 1` — 6.13).
+- [ ] The 56-row matrix green on the remediated head before Phase 7 starts
+      (the last open item: the remediated head is #457's merge `1356cde1`
+      or later; `nix run .#redteam-matrix` — 56 rows, sequential).
 
 ## Phase 7 — Parser, protocol attacks, and the long-running tail
+
+**State (2026-12-17): not started.** The gate is the Phase 6 matrix. The
+quick rows are 7.5 (rt-1-3, rt-1-4 — Phase 1 leftovers, one scenario each)
+and 7.6 (rt-9-2 the router shape, rt-9-4 the IPv6 link-local row); the
+engineering bulk is 7.1–7.4 (the hostile netns builder, the `/ip` argv
+fuzzer, the nightly fuzz campaigns, the gRPC malformed storm); the
+exclusive-VM item is 7.7 (the 24 h churn soak — it needs the victim VM to
+itself for a day, and its data lands on the remediated daemon either way,
+so it does not need to precede 7.1–7.6).
 
 **Goal:** hostile-input robustness beyond what fixtures cover — plus the
 deferred rows and the soak, measured against the REMEDIATED daemon (Phase 6)
