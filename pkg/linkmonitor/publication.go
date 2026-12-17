@@ -89,7 +89,7 @@ func (r *reducer) publish(m *Monitor, state publicationState) error {
 		host:                freezeCollector(&r.host), pages: make([]*devicePage, pageCount),
 		published:         state.now,
 		problems:          r.problems,
-		rdmaEventsBackend: r.rdmaEventsBackend,
+		rdmaEventsBackend: r.rdmaEventsBackend, rdmaEventsUnsupported: r.rdmaEventsUnsupported,
 	}
 	if previous != nil {
 		copy(next.pages, previous.pages)
