@@ -309,12 +309,22 @@ func wrUpDev(f []string) (string, bool) {
 	return f[2], len(f) == 4
 }
 
+// wrCmdMaxCst is the longest cmd a row can have. The parity driver types
+// each side's command line into the guest's serial console, wrapped in its
+// markers and the capture helper; W13's 253-hop multipath add (7753 bytes,
+// about 8 KB on the wire) never finished there and wedged the console for
+// every row after it. The next longest row is 1297 bytes.
+const wrCmdMaxCst = 4096
+
 // wrKeep is whether a row can be a W11, W12 or W13 row: ip rc 0 or 2,
 // netlink in its ip.pcap, a cmd the VM runs as it stands (not -batch,
-// nothing the shell expanded), replayed the same, no timer or expiry race,
-// with a Setup.
+// nothing the shell expanded, no longer than wrCmdMaxCst), replayed the
+// same, no timer or expiry race, with a Setup.
 func wrKeep(r *rdRow, notSame map[string]bool) bool {
 	if !slices.Contains(gwRcs[:], r.Result.RC) || r.floor < 1 || strings.Contains(r.Cmd, "$") || notSame[r.ID] {
+		return false
+	}
+	if len(r.Cmd) > wrCmdMaxCst {
 		return false
 	}
 	if slices.Contains(strings.Fields(r.Cmd), "-batch") || wrTimerRace(r) || wrRouteExpiryRace(r) {
@@ -823,6 +833,11 @@ func TestWrSelect(t *testing.T) {
 		}, map[string]string{}},
 		{"negative: a list-form pre (fibt's, W13)", []row{{"fibt/t-001", "ip route add 198.51.100.0/24 dev d0", 0, 4, rt,
 			[]string{`["ip route del 198.51.100.0/24", [0, 2]]`}}}, map[string]string{}},
+		{"negative: a cmd past the console bound (W13)", []row{{"rtx/rt2-via-253", "ip route add 198.51.100.0/24 " + strings.Repeat("x", wrCmdMaxCst), 0, 4, rt, nil}},
+			map[string]string{}},
+		{"boundary: a cmd at the console bound is kept (W13)", []row{{"rtx/rt1-nh-500",
+			"ip route add 198.51.100.0/24 dev d0 congctl " + strings.Repeat("c", wrCmdMaxCst-len("ip route add 198.51.100.0/24 dev d0 congctl ")), 0, 4, rt, nil}},
+			map[string]string{"route add 198.51.100.0/24 dev d0 congctl " + strings.Repeat("c", wrCmdMaxCst-len("ip route add 198.51.100.0/24 dev d0 congctl ")): "rtx/rt1-nh-500"}},
 		{"negative: a signature a gw_ route row has (W13)", []row{{"route4/ec-040", "ip route add 203.0.113.0/24 dev d0 metric 7", 0, 4, rt, nil}},
 			map[string]string{}},
 	}
@@ -911,9 +926,9 @@ func TestWritesMatrixRows(t *testing.T) {
 		// W12.
 		"nbnhx": 23, "neigh4": 98, "neigh6": 100, "nh4": 45, "nh6": 46, "nhgrp": 43, "nhstats": 1, "v730nh": 1,
 		// W13.
-		"route4": 164, "route6": 126, "rtx": 36, "kwroute6": 1, "ioam6route": 1, "rplroute": 1, "mpls": 1,
+		"route4": 164, "route6": 126, "rtx": 34, "kwroute6": 1, "ioam6route": 1, "rplroute": 1, "mpls": 1,
 	}
-	const total = 457 + 357 + 330
+	const total = 457 + 357 + 328
 	all := Commands()
 	var mine []Command
 	index := map[string]int{}
@@ -1003,6 +1018,8 @@ func TestWritesMatrixRows(t *testing.T) {
 			"neigh4/rn1-010",                 // W12: a delete of an entry the setup left in nud delay
 			"neigh6/rn1-018",                 // W12: a change of an entry the setup made managed
 			"rtx/rt1-nh-508",                 // W13: ack then fail, ip's parse_nexthops bound (rc 1)
+			"rtx/rt1-nh-507",                 // W13: a cmd past wrCmdMaxCst
+			"rtx/rt2-via-253",                // W13: a cmd past wrCmdMaxCst
 			"rtx/rt10-dev-missing",           // W13: the lookup's ENODEV (rc 1)
 			"rtx/rt3-mx-window-31",           // W13: goip refuses, ip drops metrics past mxbuf
 			"rtx/rt3-mx-congctl-long",        // W13: goip refuses, ip drops metrics past mxbuf
