@@ -47,6 +47,13 @@ type snapshotRoot struct {
 	baselineWriteAt model.Optional[model.Stamp]
 	// rdmaEventsBackend is netlink; empty without RDMA events.
 	rdmaEventsBackend string
+	// rdmaEventsUnsupported is the latched refusal: the kernel answered the
+	// NLDEV monitor subscription with EOPNOTSUPP (or there is no event
+	// source), so events will never arrive and health relies on polled RDMA
+	// state (rdmaEventsUnsupported on the reducer). rt-5-5: nothing else
+	// surfaces it when no RDMA port commits — the collector_support rows need
+	// a port — so the publication carries it for the gauge.
+	rdmaEventsUnsupported bool
 }
 
 // RDMAEventsBackend reports the backend RDMA events come from, always netlink
@@ -56,6 +63,18 @@ func (s Snapshot) RDMAEventsBackend() (string, bool) {
 		return "", false
 	}
 	return s.root.rdmaEventsBackend, true
+}
+
+// RDMAEventsUnsupported reports whether the kernel refused the RDMA events
+// subscription (rdmaEventsUnavailable), which the monitor latches once: the
+// source is never reopened, and health relies on polled RDMA state. It is the
+// scrapeable shape of the one-shot "RDMA event coverage unavailable" log —
+// the §29 contract's "events reported unsupported once" — because the
+// collector_support rows that were supposed to carry it need a committed
+// RDMA port, and on the refusing kernels none ever commits (rt-5-5). Meaningful
+// only when RDMAEventsBackend reports a backend.
+func (s Snapshot) RDMAEventsUnsupported() bool {
+	return s.root != nil && s.root.rdmaEventsUnsupported
 }
 
 // BaselineRecordedAt reports when the expected count in effect was recorded.

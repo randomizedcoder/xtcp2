@@ -36,6 +36,7 @@ var fixedLabels = map[string][]string{
 	"interface_last_flap_timestamp_seconds":    {interfaceLabel},
 	"interface_last_error_timestamp_seconds":   {interfaceLabel, "class"},
 	"rdma_events_backend_info":                 {"backend"},
+	"rdma_events_unsupported":                  {"backend"},
 }
 
 func fixedDescriptors() map[string]*client.Desc {
@@ -106,6 +107,11 @@ func (e emitter) policy(s linkmonitor.Snapshot, devices bool) {
 	})
 	if backend, ok := s.RDMAEventsBackend(); ok {
 		e.gauge("rdma_events_backend_info", 1, backend)
+		// rt-5-5: the refused subscription must be scrapeable, not a one-shot
+		// startup log — the collector_support rows that were supposed to
+		// carry "unsupported" need a committed RDMA port, and on the refusing
+		// kernels (stock Ubuntu 6.8 ib_core) none ever commits.
+		e.gauge("rdma_events_unsupported", boolean(s.RDMAEventsUnsupported()), backend)
 	}
 	e.diagnostics("", s.HostCollector())
 	if devices {
