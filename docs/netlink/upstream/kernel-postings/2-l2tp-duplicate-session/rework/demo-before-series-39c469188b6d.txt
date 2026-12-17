@@ -1,0 +1,15 @@
+=== uname: 6.10.0-rc4-00819-g39c469188b6d run=run-k2.sh
+PASS: a second session with the same ID in one tunnel is refused
+PASS: the same, when the ID is also used in another tunnel
+PASS: the same, in the tunnel that used the ID second
+PASS: one delete removes the session after a refused add
+PASS: control: two IDs in one tunnel
+PASS: control: one ID in two UDP tunnels
+PASS: control: delete, then add the ID again
+PASS: control: delete in one of two tunnels, then add it again
+PASS: control: the ID of an IP tunnel is refused in a UDP tunnel
+PASS: control: the ID of a UDP tunnel is refused in an IP tunnel
+rows: 10 pass: 10 fail: 0
+demo-exit=0
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+=== end

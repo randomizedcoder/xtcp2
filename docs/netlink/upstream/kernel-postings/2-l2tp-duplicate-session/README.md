@@ -3,6 +3,9 @@
 Write-up: [kernel-l2tp-duplicate-session-in-tunnel.md](../../kernel-l2tp-duplicate-session-in-tunnel.md). Rank 2 of
 the 2026-12-09 findings in [summary.md](../../summary.md).
 
+**Rework attempt (2026-12-16):** a walk of the tunnel list was tried and not adopted; the draft fix stays. Demo table,
+runs before and at `d18d3f0a24fc`, and an independent review are in [rework/](rework/README.md). Not sent.
+
 **Status (2026-12-16): reviewed, small rework, ready. Not sent, no review copy mailed.** The sections below the
 review are the 2026-12-10 and 2026-12-13 record; the patch files they describe are now in [old-v0/](old-v0/).
 

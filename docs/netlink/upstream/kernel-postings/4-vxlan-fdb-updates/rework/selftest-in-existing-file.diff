@@ -1,0 +1,49 @@
+diff --git a/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh b/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh
+index 8b414d0edada..86634e4b8335 100755
+--- a/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh
++++ b/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh
+@@ -4,6 +4,7 @@
+ ALL_TESTS="
+ 	test_set_remote
+ 	test_change_mc_remote
++	test_src_vni
+ "
+ source lib.sh
+ 
+@@ -107,6 +108,36 @@ test_change_mc_remote()
+ 	log_test "MC group report after changing VXLAN remote MC->UC"
+ }
+ 
++# Without "external" the device has one VNI. An entry added with another
++# source VNI is still found, replaced and deleted without one.
++test_src_vni()
++{
++	local mac=02:00:00:00:0b:01
++	local n
++
++	RET=0
++
++	adf_ip_link_add vx up type vxlan id 2000 dstport 4789
++	bridge fdb add $mac dev vx self dst 192.0.2.20 src_vni 3000
++	check_err $? "add with a source VNI failed"
++
++	bridge fdb get $mac dev vx self &> /dev/null
++	check_err $? "get did not find the entry"
++
++	bridge fdb add $mac dev vx self dst 192.0.2.30 &> /dev/null
++	check_fail $? "a second add of the same MAC was accepted"
++
++	bridge fdb replace $mac dev vx self dst 192.0.2.30
++	n=$(bridge fdb show dev vx | grep -c "^$mac ")
++	((n == 1))
++	check_err $? "expected 1 entry after replace, got $n"
++
++	bridge fdb del $mac dev vx self &> /dev/null
++	check_err $? "del did not find the entry"
++
++	log_test "FDB entry added with a source VNI"
++}
++
+ trap defer_scopes_cleanup EXIT
+ 
+ tests_run
