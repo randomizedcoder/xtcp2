@@ -10,7 +10,9 @@ export PATH=/nix/store/wc6ky2sqq8shrmaf14x7spbdpqi6ls9w-iproute2-7.2.0/sbin:/nix
 echo "=== uname: $(/bin/busybox uname -r)"
 cd /scratch/net || /bin/busybox poweroff -f
 bash bridge_port_setlink.sh
-bash /scratch/extack-demo.sh 2>&1
 echo "selftest-exit=$?"
+bash /scratch/extack-demo.sh 2>&1
+echo "=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)"
+/bin/busybox dmesg | /bin/busybox grep -iE 'WARNING|BUG|cut here|Call Trace|changes committed' 
 echo "=== end"
 /bin/busybox poweroff -f

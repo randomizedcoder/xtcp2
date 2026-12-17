@@ -1,43 +1,47 @@
-# K25 selftest + extack demo under the STOCK kernel (net tip 548a0565220f)
-# run: see tools/krun.sh; 2026-12-14, qemu -enable-kvm, defconfig + kvm_guest
-# + BRIDGE/IGMP_SNOOPING/DUMMY/NET_NS/USER_NS, iproute2 7.2.0 + jq 1.8.2 from the store
-
-Booting from ROM..c[?7l[2J=== uname: 7.4.0-rc6-g548a0565220f
-TEST: reject invalid cost before changing bridge port flags         [FAIL]
-	Rejected invalid cost update enabled hairpin
-TEST: reject invalid priority before changing bridge port flags     [FAIL]
-	Rejected invalid priority update enabled hairpin
-TEST: reject invalid state before changing bridge port flags        [FAIL]
-	Rejected invalid state update enabled hairpin
-TEST: reject kernel-managed state before changing bridge port flags   [FAIL]
-	Rejected kernel-managed state update enabled hairpin
-TEST: reject invalid multicast router type before changing bridge port flags   [FAIL]
-	Rejected invalid multicast router type update enabled hairpin
-TEST: reject invalid group forwarding mask before changing bridge port flags   [FAIL]
-	Rejected invalid group forwarding mask update enabled hairpin
-TEST: reject invalid backup port before changing bridge port flags   [FAIL]
-	Rejected invalid backup port update enabled hairpin
-TEST: apply a valid combined bridge port update                     [ OK ]
-+ ip netns add demo
-+ ip -n demo link add br0 type bridge
-+ ip -n demo link add p1 type dummy
-+ ip -n demo link set dev p1 up master br0
-+ ip -n demo link set dev p1 type bridge_slave hairpin on cost 70000
+# the same selftest + error demo under the STOCK kernel (net-next 0439aad66eaa)
+# 2026-12-16, tools/krun.sh, same initramfs and userspace
+=== uname: 7.4.0-rc6-g0439aad66eaa
+TEST: refused request changes nothing: cost above 65535             [FAIL]
+	cost above 65535: the refused request changed the port
+TEST: refused request changes nothing: cost of zero                 [FAIL]
+	cost of zero: the refused request changed the port
+TEST: refused request changes nothing: priority above 63            [FAIL]
+	priority above 63: the refused request changed the port
+TEST: refused request changes nothing: unknown state                [FAIL]
+	unknown state: the refused request changed the port
+TEST: refused request changes nothing: unknown multicast router type   [FAIL]
+	unknown multicast router type: the refused request changed the port
+TEST: refused request changes nothing: group_fwd_mask with the pause bit   [FAIL]
+	group_fwd_mask with the pause bit: the refused request changed the port
+TEST: refused request changes nothing: backup port outside the bridge   [FAIL]
+	backup port outside the bridge: the refused request changed the port
+TEST: refused request changes nothing: backup port is the port itself   [FAIL]
+	backup port is the port itself: the refused request changed the port
+TEST: refused request changes nothing: state under kernel STP       [FAIL]
+	state under kernel STP: the refused request changed the port
+TEST: valid combined request sets every setting                     [ OK ]
+selftest-exit=1
+$ ip link set dev p1 type bridge_slave hairpin on cost 70000
 RTNETLINK answers: Numerical result out of range
-+ echo cost-rc=2
-cost-rc=2
-+ ip -n demo -j -d link show dev p1
-+ jq -r '.[0].linkinfo.info_slave_data.hairpin'
-[0;39mtrue[0m
-+ ip -n demo link add p2 type dummy
-+ ip -n demo link set dev p2 up master br0
-+ ip -n demo link set dev p1 type bridge_slave hairpin on backup_port 99
-Error: argument "99" is wrong: Device does not exist
-
-+ echo backup-rc=255
-backup-rc=255
-+ ip -n demo -j -d link show dev p1
-+ jq -r '.[0].linkinfo.info_slave_data.hairpin'
-[0;39mtrue[0m
-selftest-exit=0
+rc=2 hairpin=true
+$ ip link set dev p1 type bridge_slave hairpin on priority 64
+RTNETLINK answers: Numerical result out of range
+rc=2 hairpin=true
+$ ip link set dev p1 type bridge_slave hairpin on state 5
+RTNETLINK answers: Invalid argument
+rc=2 hairpin=true
+$ ip link set dev p1 type bridge_slave hairpin on mcast_router 4
+RTNETLINK answers: Invalid argument
+rc=2 hairpin=true
+$ ip link set dev p1 type bridge_slave hairpin on group_fwd_mask 2
+RTNETLINK answers: Invalid argument
+rc=2 hairpin=true
+$ ip link set dev p1 type bridge_slave hairpin on backup_port p3
+RTNETLINK answers: No such file or directory
+rc=2 hairpin=true
+$ ip link set dev p1 type bridge_slave hairpin on backup_port p1
+RTNETLINK answers: Invalid argument
+rc=2 hairpin=true
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.163869] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
 === end

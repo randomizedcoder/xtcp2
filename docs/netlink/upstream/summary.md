@@ -94,7 +94,7 @@ How he works, observed rather than said:
 ## In review
 
 Mailbox last checked 2026-12-15. **Bundle A (`ip: small fixes`, 15 patches) was applied by Stephen to the iproute2
-main tree, not iproute2-next** (all 15 on 2026-12-13, code identical to what was sent, checked by patch-id; Hangbin's
+main tree, not iproute2-next** (all 15 on 2026-12-15, code identical to what was sent, checked by patch-id; Hangbin's
 Reviewed-by kept on patches 1 and 2). Stephen 2026-12-15 on the cover: "I tend to pull bug fixes through iproute2 tree
 and leave iproute2-next for new stuff." On Hangbin's suggested `Fixes:` tags (patches 1, 2, 3): "since iproute2 does
 not do maintenance releases for older versions, I have not bothered with Fixes: tags. If present I do keep them as
@@ -109,7 +109,8 @@ no new mail. The kernel patch `tcp_diag: reuse scratch arrays across hash bucket
 | iproute2-next `[PATCH iproute2-next v3 0/2]` bridge: fdb: do not truncate the brport ifindex on flush (v1 2026-12-08 17:00 PST, v2 2026-12-09 10:29 PST, v3 2026-12-09 16:42 PST, [22](next-postings/22-bridge-fdb-flush-ifindex/), B115) | Sent to netdev, Cc David, Stephen, Ido Schimmel, Nikolay Aleksandrov, `bridge@lists.linux.dev`. Message-ID `20261209010023.629652-1-…`. Sent to next with no `Fixes:` tag by Dave's choice (conservative after Stephen's reply). | Nikolay 2026-12-09: keep reverse xmas tree order. **v2 SENT 2026-12-09 10:29 PST** (declarations moved, thanks to Nikolay in the changelog; Message-ID `20261209182919.3045778-1-…`). Stephen 2026-12-09 12:04 PST, on the INT_MAX check: "Maybe better to fix ll_idx_n2a to validate the result" (the `ifN` parser is `ll_idx_a2n()` in `lib/ll_map.c`). **v3 SENT 2026-12-09 16:42 PST** (cover Message-ID `20261210004230.600248-1-…`, no `Suggested-by`), wait for review: 0/2 with a new patch 1 that parses `ifN` strictly in `ll_idx_a2n()` (also stops `if5x` meaning index 5), patch 2 is v2 without the INT_MAX test; review copies mailed to Dave. If asked for a tag: `bb9e453c1406`. **Applied to iproute2-next 2026-12-12** (`b9a0b9ad`, `db816e06`). Closed. |
 | iproute2 `[PATCH iproute2 0/3]` ip xfrm: check reply lengths before reading past them (2026-12-08 19:37 PST, [series 6](next-postings/series-6-xfrm-reply-lengths/), X1-X3) | Sent to netdev, Cc Stephen, David. Cover Message-ID `20261209033739.2472028-1-…`. | **Applied to iproute2-next by David Ahern 2026-12-11** (`6dbff5fdf6c1`, `872591e6a53c`, `6819f8761136`). Closed. |
 | net-next `[PATCH net-next]` tcp_diag: reuse scratch arrays across hash buckets (2026-12-13 14:20 PST, `kernel/inet-diag-all-netns/array-reuse-posting/`, not yet in the repo) | Sent to netdev, To Eric Dumazet, Neal Cardwell, Kuniyuki Iwashima; Cc David S. Miller, Jakub Kicinski, Paolo Abeni, Willem de Bruijn, Simon Horman. Message-ID `20261213222031.2060107-1-…`. Base net-next `a53bed0517b2`. One patch, with Signed-off-by; no `Fixes:` tag (a speed-up, not a bug). Checked before sending: applies on the tip, `tcp_diag.o` builds with `W=1` and `CONFIG_INIT_STACK_ALL_ZERO=y`, checkpatch `--strict` clean. | Wait for review; check lore and patchwork. The all-namespaces RFC (`kernel/inet-diag-all-netns/net-next-bounded/`) carries the same change as its patch 1: once this lands, rebase its patches 2-7 on the merged commit and regenerate as six patches. |
-| iproute2-next `[PATCH iproute2-next 00/15]` ip: small fixes (2026-12-13 15:05 PST, [bundle A](next-postings/bundle-A-ip-small-fixes/)) | Sent to netdev, Cc David Ahern, Stephen Hemminger. Cover Message-ID `20261213230529.2107201-1-…`. Hangbin Liu 2026-12-14: Reviewed-by on 1 and 2, suggested `Fixes:` tags for 1, 2, 3. **Applied by Stephen to iproute2 main 2026-12-13, all 15, unchanged** (`13e5c15b`..`d62a4da4`). Stephen: fixes go through iproute2, -next is for new stuff. | Closed. Next: the 7-patch test series (`tests/`) as `[PATCH iproute2]` on main (all 7 apply to main `ee771593`; rerun the tests there first). Rebase B, C, D onto main as `[PATCH iproute2]`. |
+| iproute2-next `[PATCH iproute2-next 00/15]` ip: small fixes (2026-12-13 15:05 PST, [bundle A](next-postings/bundle-A-ip-small-fixes/)) | Sent to netdev, Cc David Ahern, Stephen Hemminger. Cover Message-ID `20261213230529.2107201-1-…`. Hangbin Liu 2026-12-14: Reviewed-by on 1 and 2, suggested `Fixes:` tags for 1, 2, 3. **Applied by Stephen to iproute2 main 2026-12-15, all 15, unchanged** (`13e5c15b`..`d62a4da4`). Stephen: fixes go through iproute2, -next is for new stuff. | Closed. B, C and D were rebased onto main; B is sent. |
+| iproute2 `[PATCH iproute2 0/9]` tc: small fixes (2026-12-15, [bundle B](next-postings/bundle-B-tc-small-fixes/)) | Sent to netdev, Cc David Ahern, Stephen Hemminger, Jamal Hadi Salim. Cover Message-ID `20261215200559.1930298-1-…`. No reply yet (2026-12-16). | Wait. Its 1/9 is the ematch last-word fix, so series 17 must not carry it again. |
 | ethtool v2 0/2 "require a value for hds-thresh and the TDR parameters" (2026-11-02) | Andrew Lunn gave Reviewed-by on 2/2. No word from Michal Kubecek in 34 days. Not applied: `master` is still `bae2dbd` (checked 2026-12-06). | Send a one-line plain-text ping on the v2 thread. Postings 2-4 wait until it's applied. |
 
 ## Complete report coverage and highest urgency
@@ -164,9 +165,9 @@ Kernel K entries that merely document normal wire behaviour are evidence, not bu
 | [netshaper and xfrm leads](iproute2-netshaper-print-and-write.md) | N1-N7, X1-X2 | P2 | N6 silently drops/leaks leaves; N4 type decision made; X1-X2 found by the [xfrm sweep](iproute2-xfrm-print-paths.md) (its X11, X10) |
 | [xfrm print paths](iproute2-xfrm-print-paths.md) | X1-X22 | P1 | X1 crafted crash (alloca before any check), X2/X3/X5/X6/X7 over-reads, X12 nokeys leaks keys live, X13/X14 the iptfs age invisible, X21 ends a `-batch`; a 34-row crafted corpus checked into the repo; **X1-X3 sent 2026-12-08** ([series 6](next-postings/series-6-xfrm-reply-lengths/)), X12 drafted ([posting 23](next-postings/23-xfrm-monitor-nokeys/)) |
 | [xfrm state/policy objects](iproute2-xfrm-objects.md) | X23-X29 | P2 | X23 `seq` sent byte-swapped; X24 `output-mark 0 mask M` loses the mask; X27 GRE key filter compares 16 bits; X28 dropped |
-| [ila, sr, ioam](iproute2-ila-seg6-ioam6.md) | IL1-IL4, SR1-SR3, IO1-IO2 | P1 | SR1 a 256-character HMAC secret deletes the key, longer ones store a different secret; IL3 a parse error is printed and the request sent |
-| [l2tp](iproute2-l2tp.md) | L2-1 to L2-7 | P1 | L2-2 a cookie is shown on the next session; L2-3 `del tunnel ... session_id` deletes the session; L2-7 lead; L2-4 dropped |
-| [macsec](iproute2-macsec.md) | MS1-MS6 | P2 | MS2 `address` without `port` dropped; MS3 `replay off window N` drops the window; MS1 u8 read as u32 (lead) |
+| [ila, sr, ioam](iproute2-ila-seg6-ioam6.md) | IL1-IL4, SR1-SR3, IO1-IO2 | P1 | SR1 a 256-character HMAC secret deletes the key, longer ones store a different secret; IL3 a parse error is printed and the request sent; SR1 and IL3 fixed in bundle A (landed 2026-12-15) |
+| [l2tp](iproute2-l2tp.md) | L2-1 to L2-7 | P1 | L2-2 a cookie is shown on the next session; L2-3 `del tunnel ... session_id` deletes the session; L2-7 lead; L2-4 dropped; L2-2 and L2-3 fixed in bundle A (landed 2026-12-15) |
+| [macsec](iproute2-macsec.md) | MS1-MS6 | P2 | MS2 `address` without `port` dropped; MS3 `replay off window N` drops the window; MS1 u8 read as u32 (lead); MS2 and the replay window fixed in bundle A (landed 2026-12-15) |
 | [mroute, mrule](iproute2-mroute-mrule.md) | MR1-MR6, MU1-MU3 | P2 | MR2 crafted `rtnh_len` 0 loops (lead); MU1 `from`/`to` always refused as `???`; rest format/consistency |
 | [addrlabel, ntable, netconf, token](iproute2-rtnl-config-objects.md) | RA1-RA5, RT1/RT5, RN1-RN3, RK1-RK5 | P2 | RK2 token high bits dropped; RK3/RA1 `del` ignores the value; RN1 `-j` prints text; RN2 dropped |
 | [netns nsid](iproute2-netns-nsid.md) | RS1-RS6 | P2 | RS3 lead: strcpy of a 255-character name into `name[NAME_MAX]` (needs ASan); RS1 error names `(null)` |
@@ -184,7 +185,7 @@ fix queue, not a claim that local CLI memory bugs are remotely exploitable.
 
 Execution of the first three workstreams is recorded in [kernel-postings/next-3](kernel-postings/next-3/).
 K45/K52 was already fixed in net-next; the B115-B117 iproute2 series is locally ready; K60 closed after history
-review; and the K25 patch/test is **drafted and verified, held** (2026-12-14; the other K25-family siblings stay undrafted). Nothing in that directory has been sent.
+review; and the K25 patch/test was **reworked for net-next on 2026-12-16 and is verified, held** (no `Fixes:` tag; the 12-08 draft had a broken policy bound and is withdrawn; the other K25-family siblings stay undrafted). Nothing in that directory has been sent.
 
 1. **P0 — destructive or non-atomic state:** B115-B117; the K25 partial-apply family; K63 and K69. These can
    delete more FDB state than requested, report failure after changing state, report success without doing the
@@ -243,7 +244,77 @@ iproute2-next `06b62d17` and linux v7.4-rc4: all still present. No lore search f
 | 13 | Trailing or repeated words ignored: RA4, RN3, RK1, MS5, SR3, IO1, X26, MP9, RS4 | `junk` accepted, rc 0. | one class; a tree-wide cleanup, not per-object patches | P3 |
 | - | Do not send: exit-code notes (RS5, RA3, MV4, TM4), JSON key names (MR4, TM2: renaming breaks consumers), MR1/MR5/MR6, MU1/MU3, IO2, RT1, MV2/MV3, TM5, FO4/FO5, and the dropped rows (L2-4, RN2, X28). | - | - | note |
 
-### Send queue (2026-12-13), the one list to use
+### Send queue (2026-12-16), kernel first: the one list to use
+
+This replaces the 2026-12-13 queue below. Kernel fixes come ahead of iproute2 fixes (Dave, 2026-12-16). **Nothing
+here is sent without Dave's approval, and nothing is sent before its critical review is done.**
+
+#### Critical review before any send
+
+The 2026-12-16 review of K25 found a broken policy bound, three changed errnos, the wrong tree and a selftest that
+read back one flag, all in a draft marked "verified". Every draft below gets the same review, in queue order, one
+at a time. The "Review" column says where each stands. A review answers these, and its result goes in the
+draft's README under "Critical review (date)":
+
+1. **Is it a bug a maintainer will accept as one?** Look for documented or long-standing behaviour (K25: rtnetlink
+   never promised a failed request changes nothing). If not, it is next-tree work with no `Fixes:` tag, or a
+   question.
+2. **Tree and tag.** `net` and `iproute2` main only for what a real user sees (S1); otherwise `-next`, no tag.
+3. **What else does the patch change?** List every errno, message, exit status and accepted input that differs,
+   and say each one in the message, or take it out.
+4. **Is the patch one thing?** Split what a reviewer would ask to split; drop what the fix does not need.
+5. **Does the code do what the message says?** Read it against the tree it targets, including the macros and
+   helpers it uses (K25: `NLA_POLICY_RANGE` holds `s16`).
+6. **Does the test fail for the right reason?** Stock must fail the cases and patched pass them, with state
+   reset between cases; read back everything the request could change.
+7. **Was the run able to show a problem?** Compiler warnings kept, dmesg read (no `quiet` without a dmesg dump),
+   ASan or the plain build as the bug needs.
+8. **What is not covered?** Say it in the cover letter before a reviewer does.
+9. **Still current?** Rebase on today's tip, search lore for a duplicate, rerun get_maintainer.
+
+#### Kernel
+
+The two-at-a-time limit with Stephen does not apply here. `net-next` closes for the merge window and over the
+end-of-year break; check before sending.
+
+| # | Item | Tree | Pri | State | Review |
+|---|---|---|---|---|---|
+| K1 | [K25 bridge port settings](kernel-postings/next-3/3-bridge-partial-apply/): a refused request has already changed the flags | net-next, no `Fixes:` | P2 (was P0: only an invalid request triggers it) | 2 patches on `0439aad66eaa`; stock 9/10 fail, patched 10/10 | **done 2026-12-16**, reworked |
+| K2 | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session (L2-6) | net | P1 | drafted 2026-12-10 on `d18d88d15a68` | not done |
+| K3 | kernel 4 vxlan fdb update refusals (K63, K69), in PR #458 | net | P0 | 4 patches, drafted 2026-12-16; the K63 half-apply is in flight from others | not done |
+| K4 | [kernel 3](kernel-postings/3-ntable-queue-len-bound/) ntable queue length (RT5) | net-next | P2 | drafted 2026-12-14 on `933099928a74` | not done |
+| K5 | [q1](kernel-postings/q1-ipmr-rule-selectors/) ipmr rule selectors (MU2), [q2](kernel-postings/q2-ila-empty-add/) ila empty add (IL4), q3 mptcp set-flags (MP8/MP9, PR #459) | questions | P2 | drafted; Cc lines are for Dave to confirm | not done |
+| - | Not drafted: K30, K62, K27, K44 (P1); the K25 siblings K31-K61 | - | - | each needs the review's question 1 answered before a draft | - |
+| - | In review: `tcp_diag: reuse scratch arrays across hash buckets` (net-next, sent 2026-12-13) | net-next | - | no reply yet | - |
+
+K2 is ahead of K3 only because it is older and smaller; K3 is the higher priority and goes first if its review
+passes first.
+
+#### iproute2
+
+One thread is open with Stephen (bundle B), so one slot is free. Fixes a user can see go to `[PATCH iproute2]` on
+main (S1); new behaviour goes to iproute2-next.
+
+| # | Item | Tree | Pri | State | Review |
+|---|---|---|---|---|---|
+| I1 | posting 30 bridge vni list overflow (B110), PR #453: 91 vnis in a plain command write past the stack buffer | main | P0 | 1 patch, drafted 2026-12-15 | not done |
+| I2 | series 17 tc ematch lexer (W123, W124), PR #452: heap overwrite; wrong bytes sent | main | P0 | 3 patches; **patch 3 is the same change as bundle B 1/9, already on netdev: drop it** | not done |
+| I3 | series 18 tc flower parse (W370, W372, W383-W387), PR #455 | main | P0 | 4 patches, drafted 2026-12-16 | not done |
+| I4 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor `nokeys` still prints keys (X12) | main | P1 | drafted | not done |
+| I5 | [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc: plain commands end in SIGSEGV | main | P1 | drafted; stock and patched runs missing | not done |
+| I6 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) bridge small fixes | main | P2 | ready 2026-12-13 | not done |
+| I7 | [bundle D](next-postings/bundle-D-ip-json-show/) ip JSON show | main | P2/P3 | ready 2026-12-13 | not done |
+| I8 | [28](next-postings/28-ip-netkit-batch/) netkit batch | main | - | drafted; bpf list question open | not done |
+| I9 | [B116, B117 bridge fdb flush selectors](kernel-postings/next-3/2-fdb-flush-safety/) (the kernel side, K60, is closed: intended) | main | P0 | 3 patches ready locally, held | not done |
+| I10 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | iproute2-next | - | drafted; new behaviour | not done |
+| I11 | Crashes that need a crafted kernel reply: [11](next-postings/11-nexthop-group-stats-overflow/), [12](next-postings/12-lwtunnel-print-rpl-srh/), [8](next-postings/8-xfrm-deleteall-zero-requests/), [6](next-postings/6-lwtunnel-segs-too-long/) | iproute2-next | - | wait (decided 2026-12-08: "real users won't care") | not done |
+| - | Held or closed: [13](next-postings/13-ip-maddr-name-overflow/) held; [17](next-postings/17-ip6tunnel-encaplimit-check/) covered by Tereshchenko's series; [21](next-postings/21-tc-red-idle-damping-shifts/) and series 4 low priority | - | - | - | - |
+| - | In review: [bundle B](next-postings/bundle-B-tc-small-fixes/) `tc: small fixes` (sent 2026-12-15) | main | - | no reply yet | - |
+
+The stacked draft PRs (#452, #453, #455, #458, #459) each edit the 2026-12-13 table below. When they merge, move
+their rows' details here and leave that table alone.
+
+### Send queue (2026-12-13), superseded by the 2026-12-16 queue above
 
 Every draft below was checked on 2026-12-13 against iproute2-next `69369c5c` (net `d18d88d15a68` for kernel 2):
 `git am` clean, build with no new warnings, checkpatch as before, and a `send.sh` dry run, which contacts no server.
@@ -549,7 +620,7 @@ goes to iproute2 until one of them closes. Each send still needs Dave's approval
    `933099928a74`; stock fails the wrap case, patched 3/3). MU2 and IL4 change accepted
    input and start as questions, not patches — **question drafts ready 2026-12-15, held**
    ([q1](kernel-postings/q1-ipmr-rule-selectors/), [q2](kernel-postings/q2-ila-empty-add/); both verified on the current
-   net/net-next tips, no duplicate on lore; the `Cc:` lines are MAINTAINERS placeholders for Dave). The K25 work is drafted and verified (see above).
+   net/net-next tips, no duplicate on lore; the `Cc:` lines are MAINTAINERS placeholders for Dave). The K25 work is reworked for net-next and verified (see above).
 5. Before any draft: lore search for a duplicate, `git blame` for the tag decision, and the usual verify pass.
 
 ### Send order (2026-12-08)

@@ -172,7 +172,7 @@ func parseNeighWriteArgs(family uint8, args []string) (neighWrite, error) {
 			}
 			p, ok := rtnlNameA2N(routeProtoNames, args[i], math.MaxUint8)
 			if !ok {
-				return neighWrite{}, invargErr(`"protocol" value is invalid`, args[i])
+				return neighWrite{}, invargErr(`"protocol" value is invalid`+"\n", args[i])
 			}
 			// addattr8 of the u32: its low byte (ip/ipneigh.c:164).
 			w.proto = binary.LittleEndian.AppendUint32(nil, p)[:1]

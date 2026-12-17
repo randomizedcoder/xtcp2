@@ -44,6 +44,10 @@ func (x *XTCP) nsDelete(inode uint64) {
 	// pollTime is keyed by fd (poller.go x.pollTime.Store(fd, ...)). Without an
 	// explicit Delete, every namespace add/remove cycle leaves a stale entry.
 	x.pollTime.Delete(fd)
+	// The coverage gauge's label leaves with the entry (#371): without this,
+	// every add/remove cycle leaves a stale series and label cardinality
+	// rides netns churn instead of the tracked population.
+	x.forgetCoverage(inode)
 	x.incrementDeleteAndGenerationCounts()
 
 	x.pC.WithLabelValues("delete", "delete", "counter").Inc()

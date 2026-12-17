@@ -1,0 +1,26 @@
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+/home/das/Downloads/x3/xtcp2/docs/netlink/upstream/kernel-postings/next-3/3-bridge-partial-apply/patches/0001-net-bridge-validate-port-settings-before-changing-fl.patch
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+total: 0 errors, 0 warnings, 0 checks, 225 lines checked
+
+/home/das/Downloads/x3/xtcp2/docs/netlink/upstream/kernel-postings/next-3/3-bridge-partial-apply/patches/0001-net-bridge-validate-port-settings-before-changing-fl.patch has no obvious style problems and is ready for submission.
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+/home/das/Downloads/x3/xtcp2/docs/netlink/upstream/kernel-postings/next-3/3-bridge-partial-apply/patches/0002-selftests-net-verify-rejected-bridge-port-updates-ar.patch
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/jw/k25/scripts/spdxcheck.py", line 6, in <module>
+    from ply import lex, yacc
+ModuleNotFoundError: No module named 'ply'. Did you mean: 'pty'?
+WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+#36: 
+new file mode 100755
+
+total: 0 errors, 1 warnings, 0 checks, 164 lines checked
+
+NOTE: For some of the reported defects, checkpatch may be able to
+      mechanically convert to the typical style using --fix or --fix-inplace.
+
+/home/das/Downloads/x3/xtcp2/docs/netlink/upstream/kernel-postings/next-3/3-bridge-partial-apply/patches/0002-selftests-net-verify-rejected-bridge-port-updates-ar.patch has style problems, please review.
+
+NOTE: If any of the errors are false positives, please report
+      them to the maintainer, see CHECKPATCH in MAINTAINERS.

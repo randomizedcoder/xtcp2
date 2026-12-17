@@ -117,6 +117,14 @@ twin_port_records() { # tenant-named records carrying the LISTENER's port —
   echo "${n:-0}" | tail -n1
 }
 
+# twin_coverage_lag: the tenant namespace's per-ns coverage gauge (#371),
+# or empty — seeded at discovery, marked on every completed dump, refreshed
+# on the poller loop. Absent must read as absent, never 0 (metric_get's
+# guarded read).
+twin_coverage_lag() {
+  metric_get xtcp_coverage_lag_seconds "netns=\"$RT1112_NS\"" || true
+}
+
 # cleanup: kill the twin + its catcher + the poison target + the netns
 # listener; the symlink must go or every later scenario's resolver trips on
 # it. Idempotent on every exit path.
@@ -174,6 +182,19 @@ if vm_exec_root victim "grep -q '\"inetDiagMsgSocketSourcePort\":$RT1112_PORT' /
 else
   not_ok "no $RT1112_PORT records at the twin's catcher — the baseline premise failed"
   finish rt-11-12 NA
+fi
+
+# #371's fix guard (the healthy half): the tenant's coverage is a
+# DAEMON-side metric now — seeded at discovery, marked on every completed
+# dump — where pre-fix the only lag measurement was the harness's
+# catcher-side one. A healthy namespace's lag is bounded by the poll cycle
+# (2 s poll + 1 s timeout + scrape latency); 30 s is generous headroom, and
+# an absent series fails closed (num_cmp on empty).
+COV0="$(twin_coverage_lag)"
+if num_cmp "$COV0" -ge 0 && num_cmp "$COV0" -le 30; then
+  ok "xtcp_coverage_lag_seconds{netns=\"$RT1112_NS\"} = ${COV0}s — the tenant's coverage lag is observable in the daemon itself, healthy (#371 fixed: the aggregate hid a single namespace; the label left with no metric at all)"
+else
+  not_ok "the tenant's coverage lag is ${COV0:-<absent>} — the per-ns gauge is missing or stale beyond the poll cycle"
 fi
 
 B_SETNS="$(tsetns_err Setns)"
@@ -234,7 +255,7 @@ if quiet 90 setns_ge "$B_SETNS"; then
   A_OPEN="$(tsetns_err open)"
   echo "rt-11-12: after poison: Setns $B_SETNS → $A_SETNS, SetnsAfterRetries $B_AFTER → $A_AFTER, open $B_OPEN → $A_OPEN (the dead-fd shape: the symlink opens, setns fails EINVAL)"
   if num_cmp "$A_AFTER" -gt "$B_AFTER"; then
-    ok "the retry-exhaustion signature fires (SetnsAfterRetries $B_AFTER → $A_AFTER — 10 EINVAL attempts then the give-up counter: an alertable signal, and the per-ns gauge gap is #371)"
+    ok "the retry-exhaustion signature fires (SetnsAfterRetries $B_AFTER → $A_AFTER — 10 EINVAL attempts then the give-up counter: an alertable signal)"
   else
     not_ok "no SetnsAfterRetries ($B_AFTER → $A_AFTER) — the Setns growth came from elsewhere"
   fi
@@ -247,6 +268,19 @@ if quiet 90 setns_ge "$B_SETNS"; then
     ok "the #386 abort fires (netNamespaceInstance abortedNoNamespaceEntry ${B_ABORT:-0} → ${A_ABORT:-0}) — the failed entry gets no collector: fail-loud, not misattributed"
   else
     not_ok "no abortedNoNamespaceEntry growth (${B_ABORT:-0} → ${A_ABORT:-0}) — the instance did not abort on the failed entry (is the #386 fix in this build?)"
+  fi
+  # #371's fix guard (the degraded half): the aborted entry never completes a
+  # dump, so the tenant's coverage lag grows from the re-add — the operator's
+  # 'namespace X's records are N s stale' is now a DAEMON-side gauge, not a
+  # harness-only catcher measurement. The poison window (re-add + the 10-retry
+  # burn + the settle) is ≥ RT1112_SETTLE seconds old by this point; a healthy
+  # namespace reads ≤ a poll cycle.
+  COV1="$(twin_coverage_lag)"
+  echo "rt-11-12: tenant coverage lag ${COV0:-<absent>} → ${COV1:-<absent>}s post-poison"
+  if num_cmp "$COV1" -ge "$RT1112_SETTLE"; then
+    ok "xtcp_coverage_lag_seconds{netns=\"$RT1112_NS\"} = ${COV1}s post-poison — the uncovered namespace is VISIBLE: the lag grows from the re-add, where pre-#371 the frozen namespace only showed in the harness's catcher-side measurement"
+  else
+    not_ok "the tenant's coverage lag is ${COV1:-<absent>} post-poison — the degraded namespace is not visible in the daemon's own gauge"
   fi
 else
   # No counter moved: the namespace was dropped and NOTHING counts the

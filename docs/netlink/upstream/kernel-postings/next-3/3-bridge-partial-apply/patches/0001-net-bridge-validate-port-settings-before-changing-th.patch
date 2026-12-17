@@ -1,0 +1,290 @@
+From a5c370277c673a6b1a8e1595c3c8d9199871b805 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 17:44:26 -0800
+Subject: [PATCH net-next 1/2] net: bridge: validate port settings before
+ changing the port
+To: netdev@vger.kernel.org
+Cc: Nikolay Aleksandrov <razor@blackwall.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    "David S. Miller" <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Willem de Bruijn <willemb@google.com>,
+    Simon Horman <horms@kernel.org>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kernel@vger.kernel.org,
+    bridge@lists.linux.dev,
+    linux-kselftest@vger.kernel.org
+
+A bridge port request can carry flags together with cost, priority,
+state, multicast router type, group_fwd_mask and backup port.
+br_setport() applies the flags first and calls the setters afterwards,
+so when a setter refuses its value the request fails with the flags
+already changed:
+
+  # ip link set dev p1 type bridge_slave hairpin on cost 70000
+  RTNETLINK answers: Numerical result out of range
+  # ip -d link show dev p1 | grep -o 'hairpin [a-z]*'
+  hairpin on
+
+Run the checks of those setters before anything is changed, and say
+through extack which attribute was refused. The same errors are
+returned as before. The conditions checked depend on the request and on
+state which changes only under RTNL, so they still hold when the
+setters run.
+
+A request can still fail part way in two cases which are left alone: a
+driver refusing the flags after locked FDB entries were flushed for
+MAB, and IFLA_AF_SPEC failing after IFLA_PROTINFO was applied.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ net/bridge/br_if.c          |  24 +++++--
+ net/bridge/br_netlink.c     | 121 ++++++++++++++++++++++++++++++++++--
+ net/bridge/br_private.h     |   2 +
+ net/bridge/br_private_stp.h |   1 +
+ net/bridge/br_stp_if.c      |   2 -
+ 5 files changed, 139 insertions(+), 11 deletions(-)
+
+diff --git a/net/bridge/br_if.c b/net/bridge/br_if.c
+index fb25ce3e5e64..b4d8b3d51637 100644
+--- a/net/bridge/br_if.c
++++ b/net/bridge/br_if.c
+@@ -177,11 +177,10 @@ void br_manage_promisc(struct net_bridge *br)
+ 	}
+ }
+ 
+-int nbp_backup_change(struct net_bridge_port *p,
+-		      struct net_device *backup_dev)
++int nbp_backup_validate(const struct net_bridge_port *p,
++			const struct net_device *backup_dev)
+ {
+-	struct net_bridge_port *old_backup = rtnl_dereference(p->backup_port);
+-	struct net_bridge_port *backup_p = NULL;
++	const struct net_bridge_port *backup_p = NULL;
+ 
+ 	ASSERT_RTNL();
+ 
+@@ -197,6 +196,23 @@ int nbp_backup_change(struct net_bridge_port *p,
+ 	if (p == backup_p)
+ 		return -EINVAL;
+ 
++	return 0;
++}
++
++int nbp_backup_change(struct net_bridge_port *p,
++		      struct net_device *backup_dev)
++{
++	struct net_bridge_port *old_backup = rtnl_dereference(p->backup_port);
++	struct net_bridge_port *backup_p = NULL;
++	int err;
++
++	err = nbp_backup_validate(p, backup_dev);
++	if (err)
++		return err;
++
++	if (backup_dev)
++		backup_p = br_port_get_rtnl(backup_dev);
++
+ 	if (old_backup == backup_p)
+ 		return 0;
+ 
+diff --git a/net/bridge/br_netlink.c b/net/bridge/br_netlink.c
+index 0a1dd507bbff..c8b55fa34cec 100644
+--- a/net/bridge/br_netlink.c
++++ b/net/bridge/br_netlink.c
+@@ -911,22 +911,42 @@ static const struct nla_policy br_port_policy[IFLA_BRPORT_MAX + 1] = {
+ 	[IFLA_BRPORT_NEIGH_FORWARD_GRAT] = NLA_POLICY_MAX(NLA_U8, 1),
+ };
+ 
+-/* Change the state of the port and notify spanning tree */
+-static int br_set_port_state(struct net_bridge_port *p, u8 state)
++static int br_validate_port_state(const struct net_bridge_port *p,
++				  const struct nlattr *attr, u8 state,
++				  struct netlink_ext_ack *extack)
+ {
+-	if (state > BR_STATE_BLOCKING)
++	if (state > BR_STATE_BLOCKING) {
++		NL_SET_ERR_MSG_ATTR(extack, attr, "Invalid port state");
+ 		return -EINVAL;
++	}
+ 
+ 	/* if kernel STP is running, don't allow changes */
+-	if (p->br->stp_enabled == BR_KERNEL_STP)
++	if (p->br->stp_enabled == BR_KERNEL_STP) {
++		NL_SET_ERR_MSG_ATTR(extack, attr,
++				    "Port state is managed by kernel STP");
+ 		return -EBUSY;
++	}
+ 
+ 	/* if device is not up, change is not allowed
+ 	 * if link is not present, only allowable state is disabled
+ 	 */
+ 	if (!netif_running(p->dev) ||
+-	    (!netif_oper_up(p->dev) && state != BR_STATE_DISABLED))
++	    (!netif_oper_up(p->dev) && state != BR_STATE_DISABLED)) {
++		NL_SET_ERR_MSG_ATTR(extack, attr, "Port is down");
+ 		return -ENETDOWN;
++	}
++
++	return 0;
++}
++
++/* Change the state of the port and notify spanning tree */
++static int br_set_port_state(struct net_bridge_port *p, u8 state)
++{
++	int err;
++
++	err = br_validate_port_state(p, NULL, state, NULL);
++	if (err)
++		return err;
+ 
+ 	br_set_state(p, state);
+ 	br_port_state_selection(p->br);
+@@ -947,6 +967,92 @@ static void br_set_port_flag(unsigned long *set_flags,
+ 	}
+ }
+ 
++/* Refuse what the setters called by br_setport() would refuse, before
++ * anything is changed. Every condition checked here is stable under RTNL.
++ */
++static int br_setport_validate(const struct net_bridge_port *p,
++			       struct nlattr *tb[],
++			       struct netlink_ext_ack *extack)
++{
++	int err;
++
++	if (tb[IFLA_BRPORT_COST]) {
++		u32 cost = nla_get_u32(tb[IFLA_BRPORT_COST]);
++
++		if (cost < BR_MIN_PATH_COST || cost > BR_MAX_PATH_COST) {
++			NL_SET_ERR_MSG_ATTR(extack, tb[IFLA_BRPORT_COST],
++					    "Path cost is out of range");
++			return -ERANGE;
++		}
++	}
++
++	if (tb[IFLA_BRPORT_PRIORITY] &&
++	    nla_get_u16(tb[IFLA_BRPORT_PRIORITY]) > BR_MAX_PORT_PRIORITY) {
++		NL_SET_ERR_MSG_ATTR(extack, tb[IFLA_BRPORT_PRIORITY],
++				    "Port priority is out of range");
++		return -ERANGE;
++	}
++
++	if (tb[IFLA_BRPORT_STATE]) {
++		err = br_validate_port_state(p, tb[IFLA_BRPORT_STATE],
++					     nla_get_u8(tb[IFLA_BRPORT_STATE]),
++					     extack);
++		if (err)
++			return err;
++	}
++
++#ifdef CONFIG_BRIDGE_IGMP_SNOOPING
++	if (tb[IFLA_BRPORT_MULTICAST_ROUTER] &&
++	    nla_get_u8(tb[IFLA_BRPORT_MULTICAST_ROUTER]) > MDB_RTR_TYPE_TEMP) {
++		NL_SET_ERR_MSG_ATTR(extack, tb[IFLA_BRPORT_MULTICAST_ROUTER],
++				    "Invalid multicast router type");
++		return -EINVAL;
++	}
++
++	if (tb[IFLA_BRPORT_MCAST_EHT_HOSTS_LIMIT] &&
++	    !nla_get_u32(tb[IFLA_BRPORT_MCAST_EHT_HOSTS_LIMIT])) {
++		NL_SET_ERR_MSG_ATTR(extack,
++				    tb[IFLA_BRPORT_MCAST_EHT_HOSTS_LIMIT],
++				    "EHT hosts limit must be at least 1");
++		return -EINVAL;
++	}
++#endif
++
++	if (tb[IFLA_BRPORT_GROUP_FWD_MASK] &&
++	    nla_get_u16(tb[IFLA_BRPORT_GROUP_FWD_MASK]) &
++	    BR_GROUPFWD_MACPAUSE) {
++		NL_SET_ERR_MSG_ATTR(extack, tb[IFLA_BRPORT_GROUP_FWD_MASK],
++				    "Pause frames cannot be forwarded");
++		return -EINVAL;
++	}
++
++	if (tb[IFLA_BRPORT_BACKUP_PORT]) {
++		u32 ifindex = nla_get_u32(tb[IFLA_BRPORT_BACKUP_PORT]);
++		struct net_device *backup_dev = NULL;
++
++		if (ifindex) {
++			backup_dev = __dev_get_by_index(dev_net(p->dev),
++							ifindex);
++			if (!backup_dev) {
++				NL_SET_ERR_MSG_ATTR(extack,
++						    tb[IFLA_BRPORT_BACKUP_PORT],
++						    "Backup port does not exist");
++				return -ENOENT;
++			}
++		}
++
++		err = nbp_backup_validate(p, backup_dev);
++		if (err) {
++			NL_SET_ERR_MSG_ATTR(extack,
++					    tb[IFLA_BRPORT_BACKUP_PORT],
++					    "Backup port must be another port of the same bridge");
++			return err;
++		}
++	}
++
++	return 0;
++}
++
+ /* Process bridge protocol info on port */
+ static int br_setport(struct net_bridge_port *p, struct nlattr *tb[],
+ 		      struct netlink_ext_ack *extack)
+@@ -994,6 +1100,11 @@ static int br_setport(struct net_bridge_port *p, struct nlattr *tb[],
+ 		NL_SET_ERR_MSG(extack, "Bridge port must be locked and have learning enabled when MAB is enabled");
+ 		return -EINVAL;
+ 	}
++
++	err = br_setport_validate(p, tb, extack);
++	if (err)
++		return err;
++
+ 	if (!(flags & BR_PORT_MAB) && (old_flags & BR_PORT_MAB)) {
+ 		struct net_bridge_fdb_flush_desc desc = {
+ 			.flags = BIT(BR_FDB_LOCKED),
+diff --git a/net/bridge/br_private.h b/net/bridge/br_private.h
+index 4125289f7264..832f628e5643 100644
+--- a/net/bridge/br_private.h
++++ b/net/bridge/br_private.h
+@@ -1079,6 +1079,8 @@ netdev_features_t br_features_recompute(struct net_bridge *br,
+ void br_port_flags_change(struct net_bridge_port *port, unsigned long mask);
+ void br_manage_promisc(struct net_bridge *br);
+ int nbp_backup_change(struct net_bridge_port *p, struct net_device *backup_dev);
++int nbp_backup_validate(const struct net_bridge_port *p,
++			const struct net_device *backup_dev);
+ 
+ /* br_input.c */
+ int br_handle_frame_finish(struct net *net, struct sock *sk, struct sk_buff *skb);
+diff --git a/net/bridge/br_private_stp.h b/net/bridge/br_private_stp.h
+index 814cf1364cfb..a5f2c7932031 100644
+--- a/net/bridge/br_private_stp.h
++++ b/net/bridge/br_private_stp.h
+@@ -24,6 +24,7 @@
+ 
+ #define BR_MIN_PATH_COST	1
+ #define BR_MAX_PATH_COST	65535
++#define BR_MAX_PORT_PRIORITY	((u16)~0 >> BR_PORT_BITS)
+ 
+ struct br_config_bpdu {
+ 	unsigned int	topology_change:1;
+diff --git a/net/bridge/br_stp_if.c b/net/bridge/br_stp_if.c
+index 16da7ea47d05..2ecb44737347 100644
+--- a/net/bridge/br_stp_if.c
++++ b/net/bridge/br_stp_if.c
+@@ -27,8 +27,6 @@ static inline port_id br_make_port_id(__u8 priority, __u16 port_no)
+ 		| (port_no & ((1<<BR_PORT_BITS)-1));
+ }
+ 
+-#define BR_MAX_PORT_PRIORITY ((u16)~0 >> BR_PORT_BITS)
+-
+ /* called under bridge lock */
+ void br_init_port(struct net_bridge_port *p)
+ {
+-- 
+2.56.0
+

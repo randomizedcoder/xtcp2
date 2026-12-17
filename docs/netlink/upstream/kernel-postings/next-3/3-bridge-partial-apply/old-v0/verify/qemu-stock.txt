@@ -1,0 +1,43 @@
+# K25 selftest + extack demo under the STOCK kernel (net tip 548a0565220f)
+# run: see tools/krun.sh; 2026-12-14, qemu -enable-kvm, defconfig + kvm_guest
+# + BRIDGE/IGMP_SNOOPING/DUMMY/NET_NS/USER_NS, iproute2 7.2.0 + jq 1.8.2 from the store
+
+Booting from ROM..c[?7l[2J=== uname: 7.4.0-rc6-g548a0565220f
+TEST: reject invalid cost before changing bridge port flags         [FAIL]
+	Rejected invalid cost update enabled hairpin
+TEST: reject invalid priority before changing bridge port flags     [FAIL]
+	Rejected invalid priority update enabled hairpin
+TEST: reject invalid state before changing bridge port flags        [FAIL]
+	Rejected invalid state update enabled hairpin
+TEST: reject kernel-managed state before changing bridge port flags   [FAIL]
+	Rejected kernel-managed state update enabled hairpin
+TEST: reject invalid multicast router type before changing bridge port flags   [FAIL]
+	Rejected invalid multicast router type update enabled hairpin
+TEST: reject invalid group forwarding mask before changing bridge port flags   [FAIL]
+	Rejected invalid group forwarding mask update enabled hairpin
+TEST: reject invalid backup port before changing bridge port flags   [FAIL]
+	Rejected invalid backup port update enabled hairpin
+TEST: apply a valid combined bridge port update                     [ OK ]
++ ip netns add demo
++ ip -n demo link add br0 type bridge
++ ip -n demo link add p1 type dummy
++ ip -n demo link set dev p1 up master br0
++ ip -n demo link set dev p1 type bridge_slave hairpin on cost 70000
+RTNETLINK answers: Numerical result out of range
++ echo cost-rc=2
+cost-rc=2
++ ip -n demo -j -d link show dev p1
++ jq -r '.[0].linkinfo.info_slave_data.hairpin'
+[0;39mtrue[0m
++ ip -n demo link add p2 type dummy
++ ip -n demo link set dev p2 up master br0
++ ip -n demo link set dev p1 type bridge_slave hairpin on backup_port 99
+Error: argument "99" is wrong: Device does not exist
+
++ echo backup-rc=255
+backup-rc=255
++ ip -n demo -j -d link show dev p1
++ jq -r '.[0].linkinfo.info_slave_data.hairpin'
+[0;39mtrue[0m
+selftest-exit=0
+=== end

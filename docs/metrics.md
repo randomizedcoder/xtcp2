@@ -32,6 +32,7 @@ Almost everything goes into four vectors that `pkg/xtcp/prometheus.go` registers
 | `xtcp_histograms` | summary, despite the name | durations in seconds, quantiles 0.1, 0.5 and 0.99 (±0.05), 5-minute max age. `_count` is the number of observations |
 | `xtcp_gauge` | gauge, no labels | network namespaces currently tracked |
 | `xtcp_gauges` | gauge | point-in-time values (ASN table size, locality state, compiled-in enrichers) |
+| `xtcp_coverage_lag_seconds` | gauge, `netns` + `netns_inode` labels | seconds since that namespace last completed a netlink dump — seeded when a namespace is discovered and when the default namespace's socket opens (first seed wins; the inode label disambiguates duplicate names, which are invisible in `/proc`'s name space), marked on every netlinker-done, refreshed at poller cycle boundaries; the labels leave with the tracked entry, so cardinality is the tracked population, not netns churn (#371) |
 
 The two gRPC services register their own vectors with the same labels: `xtcp_record_grpc_counts` / `xtcp_record_grpc_histograms` and `xtcp_config_grpc_counts` / `xtcp_config_grpc_histograms`.
 
@@ -326,6 +327,7 @@ counted — a wedged or unreachable sink stalls delivery, never polling.
 |---|---|---|---|---|
 | `xtcp_counts` | `Run` | `start` | counter | the daemon started |
 | `xtcp_gauge` | | | | namespaces tracked, set by `mapCountReporter` |
+| `xtcp_coverage_lag_seconds` | | | `netns`, `netns_inode` | per-namespace coverage: seconds since the namespace last completed a dump (alert on `> poll frequency + timeout` for a stalled namespace) |
 | `xtcp_gauges` | `InitPromethus` | `compiledInEnrichers` | enricher name | 1 if the enricher is built into this binary, 0 if not |
 | `xtcp_gauges` | `checkNetnsPropagation` | `private` | netns dir | 1 if the dir is a private mount, so namespaces created after startup are invisible (mount it `rslave`); 0 if it receives them |
 

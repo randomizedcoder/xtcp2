@@ -31,6 +31,7 @@ Prior findings are cited as *doc #n*. These are the docs:
 | xfrm | [iproute2-xfrm-print-paths.md](iproute2-xfrm-print-paths.md) |
 | route get | [iproute2-route-get.md](iproute2-route-get.md) |
 | link/addr write | [iproute2-link-addr-write.md](iproute2-link-addr-write.md) |
+| neigh/nexthop write | [iproute2-neigh-nexthop-write.md](iproute2-neigh-nexthop-write.md) |
 
 The last eight are in the working tree, not committed yet.
 
