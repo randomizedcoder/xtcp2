@@ -1,0 +1,4 @@
+# compiler warnings, 2026-12-16 (gcc, x86-64): full bzImage builds and a W=1 build of net/bridge/ with patch 1
+build-patched.log: 0 warnings, 3032 objects compiled
+build-stock.log: 0 warnings, 35 objects compiled
+build-bridge-w1.log: 0 warnings, 24 objects compiled

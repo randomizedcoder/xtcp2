@@ -1,0 +1,69 @@
+From 4c4f90248a654d3954612cd8625007dab2e72b74 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 17:52:01 -0800
+Subject: [PATCH net-next 0/2] net: bridge: validate port settings before changing the port
+To: netdev@vger.kernel.org
+Cc: Nikolay Aleksandrov <razor@blackwall.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    "David S. Miller" <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Willem de Bruijn <willemb@google.com>,
+    Simon Horman <horms@kernel.org>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kernel@vger.kernel.org,
+    bridge@lists.linux.dev,
+    linux-kselftest@vger.kernel.org
+
+A bridge port request which sets flags and one more setting is applied
+in two steps: the flags first, the other setting after. When the kernel
+refuses the other setting the request fails, but the flags have already
+changed:
+
+  # ip link set dev p1 type bridge_slave hairpin on cost 70000
+  RTNETLINK answers: Numerical result out of range
+  # ip -d link show dev p1 | grep -o 'hairpin [a-z]*'
+  hairpin on
+
+Patch 1 runs the checks of the setters before br_setport() changes
+anything, and names the refused attribute through extack. No errno
+changes and no request which is accepted today is refused. Patch 2 is a
+selftest which compares all settings of the port before and after each
+refused request.
+
+I know rtnetlink does not promise that a failed request changes
+nothing. These checks depend only on the request and on state which is
+stable under RTNL, so they can run first at little cost. Two cases are
+left as they are and are named in patch 1: a driver refusing the flags
+after the MAB flush, and IFLA_AF_SPEC failing after IFLA_PROTINFO was
+applied.
+
+There is no Fixes tag: the order dates from 25c71c75ac87 ("bridge:
+bridge port parameters over netlink") and I do not think this needs to
+go to stable.
+
+Tested on x86-64 under QEMU, two builds of 0439aad66eaa: without patch
+1 the selftest fails 9 of 10 cases, with it none, and dmesg has no
+warning. Not tested with a switchdev driver.
+
+Dave Seddon (2):
+  net: bridge: validate port settings before changing the port
+  selftests: net: test that a refused bridge port request changes
+    nothing
+
+ net/bridge/br_if.c                            |  24 ++-
+ net/bridge/br_netlink.c                       | 121 +++++++++++++-
+ net/bridge/br_private.h                       |   2 +
+ net/bridge/br_private_stp.h                   |   1 +
+ net/bridge/br_stp_if.c                        |   2 -
+ tools/testing/selftests/net/Makefile          |   1 +
+ .../selftests/net/bridge_port_setlink.sh      | 155 ++++++++++++++++++
+ 7 files changed, 295 insertions(+), 11 deletions(-)
+ create mode 100755 tools/testing/selftests/net/bridge_port_setlink.sh
+
+
+base-commit: 0439aad66eaa55af3df6ae9e8cf9618e0b6839bf
+-- 
+2.56.0
+

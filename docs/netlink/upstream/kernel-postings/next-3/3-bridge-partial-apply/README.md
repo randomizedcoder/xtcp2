@@ -1,15 +1,34 @@
 # 3: stop refused bridge writes from partly applying (K25 family)
 
-**Status (2026-12-14): K25 drafted, verified, held — no mail sent.** The fix
-(prevalidate `br_setport`'s deterministic failures before any mutation) and a
-selftest pass as a two-patch series on the `net` tip `548a0565220f` (`git am`
-clean; the patched files are unchanged since v7.4-rc4). Two builds ran the
-selftest under QEMU: **stock 7/8 fail** (every refused update leaves the
-earlier flag applied), **patched 8/8 pass**, with the valid combined update
-passing on both, so nothing previously working is refused. checkpatch
-`--strict` 0/0 on 1/2, 0/1 (new-file MAINTAINERS) on 2/2; the lore and history
-checks in `verify/lore-search.txt` find no duplicate. The cover letter is
-`email-draft.txt`; nothing has been mailed.
+**Status (2026-12-16): K25 reworked for net-next, verified, held. No mail sent.**
+
+The series is two patches on net-next `0439aad66eaa` in [patches/](patches/): patch 1 runs the checks of the
+setters before `br_setport()` changes anything, patch 2 is the selftest.
+
+- **Result:** stock fails 9 of 10 selftest cases, patched fails none; dmesg has no warning
+  ([verify/qemu-stock.txt](verify/qemu-stock.txt), [verify/qemu-patched.txt](verify/qemu-patched.txt)).
+- **Build:** no compiler warning, including `W=1` on `net/bridge/` ([verify/build-warnings.txt](verify/build-warnings.txt)).
+- **checkpatch `--strict`:** clean on 1/2; the new-file MAINTAINERS note on 2/2
+  ([verify/checkpatch.txt](verify/checkpatch.txt)).
+- **Not tested:** a switchdev driver; `IFLA_BRPORT_MCAST_EHT_HOSTS_LIMIT` of 0 (iproute2 has no option for it).
+
+## Why the 2026-12-08 draft was replaced
+
+The first draft ([old-v0/](old-v0/)) must not be sent:
+
+- `NLA_POLICY_RANGE(NLA_U32, 1, 65535)` stores its bounds in `s16`, so the maximum became -1: no upper bound,
+  and a `WARN_ON_ONCE` in `nla_get_range_unsigned()` on the first cost attribute. The run booted with `quiet`
+  and did not read dmesg, so this was not seen.
+- The policy bounds changed three errnos from `EINVAL` to `ERANGE` (state, multicast router type, EHT hosts
+  limit) without saying so.
+- It was `[PATCH net]` with a `Fixes:` from 2012. rtnetlink does not promise that a failed request changes
+  nothing (`do_setlink()` warns about it), so this is net-next work with no `Fixes:` tag.
+- Its selftest read back only `hairpin`.
+
+What changed in the rework: no policy change and no errno change; the state check has its own extack messages;
+the selftest compares every port setting before and after and resets the flags before each case; the cover
+letter names the two cases left alone (a driver refusing the flags after the MAB flush, `IFLA_AF_SPEC` failing
+after `IFLA_PROTINFO`).
 
 Source report: [kernel-bridge-setport-partial-apply.md](../../../kernel-bridge-setport-partial-apply.md).
 
@@ -67,16 +86,18 @@ master/self semantics or observable notification order.
 - `patches/0002-...patch`: focused regression test, if separate.
 - `email-draft.txt`: concise K25 cover letter, finalized only after the code and tests exist.
 
-## Verification record (2026-12-14, `net` `548a0565220f`)
+## Verification record (2026-12-16, net-next `0439aad66eaa`)
 
-Gate by gate, as the section above lists them:
+- **Stock vs patched:** nine refusal cases (cost above and below range, priority, unknown state, state under
+  kernel STP, multicast router type, group_fwd_mask, two bad backup ports) fail on stock and pass patched; the
+  valid combined request passes on both.
+- **Every setting read back:** the selftest compares all of `info_slave_data` (timers left out) before and after.
+- **Error text:** [verify/qemu-patched.txt](verify/qemu-patched.txt) shows the extack message for each case.
+- **dmesg:** no WARNING, BUG or call trace in either run.
+- **Recipients:** [verify/get_maintainer.txt](verify/get_maintainer.txt); `git send-email --dry-run` passes.
+- **Not done:** a switchdev path; a notification check (a refused request sends none before or after the
+  patch, by reading `br_setlink()`).
 
-- **Stock vs patched for the reproducer and every moved path**: done — the selftest's seven refusal cases cover cost, priority, state, kernel-STP-managed state, multicast router, group forwarding mask and backup port, all read back through `ip -j -d link show` (`verify/qemu-{stock,patched}.txt`; stock 7/8 fail, patched 8/8 pass).
-- **Read back every attribute after a refused request**: done for hairpin (the flag that the bug lets through) in every refusal case, and for all five settings in the valid combined case. Refused cases assert the *unchanged* value of the flag set earlier in the same request, which is the observable of the bug.
-- **Valid combined requests**: pass on stock and patched (same commands both runs), so the policy bounds match the setters' bounds — checked in source too (`br_stp_set_path_cost`, `br_multicast_eht_set_hosts_limit`, the MCAST_ROUTER/STATE/PRIORITY setters all refuse exactly the values the new prevalidation refuses).
-- **switchdev-capable path**: not exercised — no hardware; the prevalidation precedes the switchdev callbacks, so a switchdev failure path is unchanged by the patch (the setters keep their runtime checks).
-- **Notifications**: not instrumented this round — the selftest reads the state back directly; a no-notification-on-refused-request probe can be added before the send if the maintainers ask.
-- **`Fixes:` and target tree**: `Fixes: 25c71c75ac87` (2012-11-14, the commit that introduced `br_setport`), authored under `stephen@vyatta.com`; target is `net` (a fix; the selftest has no dependency on -next).
-- **Cover letter scoped**: `email-draft.txt` lists the sibling families as follow-ups, not fixed.
+The 2026-12-14 record for the withdrawn draft is in [old-v0/verify/](old-v0/verify/).
 
-Still open before any send: nothing blocking; the format-patch files need regenerating with the `[PATCH net]` prefix and the recipient list from `verify/get_maintainer.txt` (note the `Fixes:` author's current address, `stephen@networkplumber.org`, per the 2026-11-27 feedback), then `git send-email --dry-run`. **Held: not sent; no review copy mailed.**
+Still open before any send: Dave's approval; check that net-next is open; rebase if `net/bridge` moved.

@@ -1,0 +1,212 @@
+From 4c4f90248a654d3954612cd8625007dab2e72b74 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 17:44:27 -0800
+Subject: [PATCH net-next 2/2] selftests: net: test that a refused bridge port
+ request changes nothing
+To: netdev@vger.kernel.org
+Cc: Nikolay Aleksandrov <razor@blackwall.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    "David S. Miller" <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Willem de Bruijn <willemb@google.com>,
+    Simon Horman <horms@kernel.org>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kernel@vger.kernel.org,
+    bridge@lists.linux.dev,
+    linux-kselftest@vger.kernel.org
+
+Send bridge port requests which set four flags and one setting the
+kernel refuses, and compare all settings of the port before and after.
+The refused settings are a cost and a priority out of range, an unknown
+state, a state while kernel STP runs, an unknown multicast router type,
+a group_fwd_mask with the pause bit, and a backup port which is not
+another port of the same bridge.
+
+Also check that a valid request carrying the same attributes sets every
+one of them.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tools/testing/selftests/net/Makefile          |   1 +
+ .../selftests/net/bridge_port_setlink.sh      | 155 ++++++++++++++++++
+ 2 files changed, 156 insertions(+)
+ create mode 100755 tools/testing/selftests/net/bridge_port_setlink.sh
+
+diff --git a/tools/testing/selftests/net/Makefile b/tools/testing/selftests/net/Makefile
+index 5c9bec88f8cd..2bfbf2eb508a 100644
+--- a/tools/testing/selftests/net/Makefile
++++ b/tools/testing/selftests/net/Makefile
+@@ -16,6 +16,7 @@ TEST_PROGS := \
+ 	big_tcp_tunnels.sh \
+ 	bind_bhash.sh \
+ 	bpf_offload.py \
++	bridge_port_setlink.sh \
+ 	bridge_stp_mode.sh \
+ 	bridge_vlan_dump.sh \
+ 	broadcast_ether_dst.sh \
+diff --git a/tools/testing/selftests/net/bridge_port_setlink.sh b/tools/testing/selftests/net/bridge_port_setlink.sh
+new file mode 100755
+index 000000000000..0fef9862706e
+--- /dev/null
++++ b/tools/testing/selftests/net/bridge_port_setlink.sh
+@@ -0,0 +1,155 @@
++#!/bin/bash
++# SPDX-License-Identifier: GPL-2.0
++# shellcheck disable=SC2034,SC2154,SC2317,SC2329
++#
++# A bridge port request which sets several flags and one setting the
++# kernel refuses must leave the port as it was. Each case below sends
++# such a request and compares all port settings before and after.
++
++source lib.sh
++
++require_command jq
++
++ALL_TESTS="
++	test_refused_requests
++	test_refused_state_kernel_stp
++	test_valid_combined_request
++"
++
++# Flags sent ahead of the refused setting, and their defaults.
++FLAGS="hairpin on guard on learning off flood off"
++FLAGS_DEFAULT="hairpin off guard off learning on flood on"
++
++# description;refused setting
++REFUSED="
++cost above 65535;cost 70000
++cost of zero;cost 0
++priority above 63;priority 64
++unknown state;state 5
++unknown multicast router type;mcast_router 4
++group_fwd_mask with the pause bit;group_fwd_mask 2
++backup port outside the bridge;backup_port p3
++backup port is the port itself;backup_port p1
++"
++
++port_settings()
++{
++	ip -n "$NS1" -j -d link show dev p1 | jq -c '
++		.[0].linkinfo.info_slave_data |
++		del(.message_age_timer, .forward_delay_timer, .hold_timer)'
++}
++
++port_attr()
++{
++	ip -n "$NS1" -j -d link show dev p1 |
++		jq -r ".[0].linkinfo.info_slave_data.$1"
++}
++
++# shellcheck disable=SC2086
++check_refused()
++{
++	local what=$1; shift
++	local setting=$1; shift
++	local before after
++
++	ip -n "$NS1" link set dev p1 type bridge_slave $FLAGS_DEFAULT
++	check_err $? "$what: failed to restore the default flags"
++
++	before=$(port_settings)
++
++	ip -n "$NS1" link set dev p1 type bridge_slave $FLAGS $setting \
++		2>/dev/null
++	check_fail $? "$what: the request was accepted"
++
++	after=$(port_settings)
++	[ "$before" = "$after" ]
++	check_err $? "$what: the refused request changed the port"
++}
++
++test_refused_requests()
++{
++	local what setting
++
++	while IFS=';' read -r what setting; do
++		[ -n "$what" ] || continue
++
++		RET=0
++		check_refused "$what" "$setting"
++		log_test "refused request changes nothing: $what"
++	done <<< "$REFUSED"
++}
++
++test_refused_state_kernel_stp()
++{
++	RET=0
++
++	ip -n "$NS1" link set dev br0 type bridge stp_state 1
++	check_err $? "Failed to enable STP"
++
++	check_refused "state under kernel STP" "state 3"
++
++	ip -n "$NS1" link set dev br0 type bridge stp_state 0
++	check_err $? "Failed to disable STP"
++
++	log_test "refused request changes nothing: state under kernel STP"
++}
++
++# shellcheck disable=SC2086
++test_valid_combined_request()
++{
++	RET=0
++
++	ip -n "$NS1" link set dev p1 type bridge_slave $FLAGS cost 100 \
++		priority 32 state 3 mcast_router 2 group_fwd_mask 8 \
++		backup_port p2
++	check_err $? "Valid combined request failed"
++
++	[ "$(port_attr hairpin)" = "true" ]
++	check_err $? "hairpin was not set"
++	[ "$(port_attr guard)" = "true" ]
++	check_err $? "guard was not set"
++	[ "$(port_attr learning)" = "false" ]
++	check_err $? "learning was not cleared"
++	[ "$(port_attr flood)" = "false" ]
++	check_err $? "flood was not cleared"
++	[ "$(port_attr cost)" = "100" ]
++	check_err $? "cost was not set"
++	[ "$(port_attr priority)" = "32" ]
++	check_err $? "priority was not set"
++	[ "$(port_attr state)" = "forwarding" ]
++	check_err $? "state was not set"
++	[ "$(port_attr multicast_router)" = "2" ]
++	check_err $? "multicast router type was not set"
++	[ "$(port_attr group_fwd_mask)" = "0x8" ]
++	check_err $? "group_fwd_mask was not set"
++	[ "$(port_attr backup_port)" = "p2" ]
++	check_err $? "backup port was not set"
++
++	log_test "valid combined request sets every setting"
++}
++
++setup_prepare()
++{
++	setup_ns NS1
++
++	ip -n "$NS1" link add br0 type bridge
++	ip -n "$NS1" link set dev br0 up
++
++	ip -n "$NS1" link add p1 type dummy
++	ip -n "$NS1" link add p2 type dummy
++	ip -n "$NS1" link add p3 type dummy
++	ip -n "$NS1" link set dev p1 up master br0
++	ip -n "$NS1" link set dev p2 up master br0
++}
++
++cleanup()
++{
++	cleanup_all_ns
++}
++
++trap cleanup EXIT
++
++setup_prepare
++tests_run
++
++exit "$EXIT_STATUS"
+-- 
+2.56.0
+
