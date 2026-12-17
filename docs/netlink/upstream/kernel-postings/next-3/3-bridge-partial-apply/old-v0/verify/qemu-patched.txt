@@ -1,0 +1,35 @@
+# K25 selftest + extack demo under the PATCHED kernel (net tip 548a0565220f + the two patches, e34925b312b0)
+# run: see tools/krun.sh; 2026-12-14, same initramfs, same userspace, same commands
+
+c[?7l[2J=== uname: 7.4.0-rc6-ge34925b312b0
+TEST: reject invalid cost before changing bridge port flags         [ OK ]
+TEST: reject invalid priority before changing bridge port flags     [ OK ]
+TEST: reject invalid state before changing bridge port flags        [ OK ]
+TEST: reject kernel-managed state before changing bridge port flags   [ OK ]
+TEST: reject invalid multicast router type before changing bridge port flags   [ OK ]
+TEST: reject invalid group forwarding mask before changing bridge port flags   [ OK ]
+TEST: reject invalid backup port before changing bridge port flags   [ OK ]
+TEST: apply a valid combined bridge port update                     [ OK ]
++ ip netns add demo
++ ip -n demo link add br0 type bridge
++ ip -n demo link add p1 type dummy
++ ip -n demo link set dev p1 up master br0
++ ip -n demo link set dev p1 type bridge_slave hairpin on cost 70000
+Error: Invalid bridge port cost.
++ echo cost-rc=2
+cost-rc=2
++ ip -n demo -j -d link show dev p1
++ jq -r '.[0].linkinfo.info_slave_data.hairpin'
+[0;39mfalse[0m
++ ip -n demo link add p2 type dummy
++ ip -n demo link set dev p2 up master br0
++ ip -n demo link set dev p1 type bridge_slave hairpin on backup_port 99
+Error: argument "99" is wrong: Device does not exist
+
++ echo backup-rc=255
+backup-rc=255
++ ip -n demo -j -d link show dev p1
++ jq -r '.[0].linkinfo.info_slave_data.hairpin'
+[0;39mfalse[0m
+selftest-exit=0
+=== end

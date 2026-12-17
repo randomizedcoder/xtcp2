@@ -184,7 +184,7 @@ fix queue, not a claim that local CLI memory bugs are remotely exploitable.
 
 Execution of the first three workstreams is recorded in [kernel-postings/next-3](kernel-postings/next-3/).
 K45/K52 was already fixed in net-next; the B115-B117 iproute2 series is locally ready; K60 closed after history
-review; and the K25 patch/test is **drafted and verified, held** (2026-12-14; the other K25-family siblings stay undrafted). Nothing in that directory has been sent.
+review; and the K25 patch/test was **reworked for net-next on 2026-12-16 and is verified, held** (no `Fixes:` tag; the 12-08 draft had a broken policy bound and is withdrawn; the other K25-family siblings stay undrafted). Nothing in that directory has been sent.
 
 1. **P0 — destructive or non-atomic state:** B115-B117; the K25 partial-apply family; K63 and K69. These can
    delete more FDB state than requested, report failure after changing state, report success without doing the
@@ -459,7 +459,7 @@ goes to iproute2 until one of them closes. Each send still needs Dave's approval
    `933099928a74`; stock fails the wrap case, patched 3/3). MU2 and IL4 change accepted
    input and start as questions, not patches — **question drafts ready 2026-12-15, held**
    ([q1](kernel-postings/q1-ipmr-rule-selectors/), [q2](kernel-postings/q2-ila-empty-add/); both verified on the current
-   net/net-next tips, no duplicate on lore; the `Cc:` lines are MAINTAINERS placeholders for Dave). The K25 work is drafted and verified (see above).
+   net/net-next tips, no duplicate on lore; the `Cc:` lines are MAINTAINERS placeholders for Dave). The K25 work is reworked for net-next and verified (see above).
 5. Before any draft: lore search for a duplicate, `git blame` for the tag decision, and the usual verify pass.
 
 ### Send order (2026-12-08)
