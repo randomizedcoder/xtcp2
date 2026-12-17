@@ -85,6 +85,12 @@ wait_for 120 "daemon answers on the victim VM" vm_exec victim \
   "curl -s -m 6 -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/metrics | grep -qE '^(200|401|403)\$'"
 
 metrics_target vm_exec 9088 RT_READ_TOKEN 15
+# RT_READ_TOKEN must be LOADED (matrix.sh's rt-11-10 lesson: metrics_target
+# only NAMES the variable — until xtcp2_victim_read_token runs it is EMPTY and
+# every guarded read 401s, which read as "the ns was never tracked" for a
+# whole 150 s wait in the third verification run). The deploy must be up
+# first (the secrets land with the victim provision).
+xtcp2_victim_read_token
 
 # daemon_up: the container state, EMPTY on a dead inspect (never "running").
 daemon_state() {

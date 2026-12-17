@@ -69,11 +69,14 @@ hostile_routes() { # hostile_routes <netns> <count> <dev>
 }
 
 hostile_vlan_stack() { # hostile_vlan_stack <netns> <base> [depth] [macvlans]
-  # A <depth>-deep VLAN chain on <base> (a.1 on a, a.2 on a.1, …), each
-  # layer UP, then <macvlans> macvlans on the deepest. Prints "vlan.macvlan"
-  # counts.
+  # A <depth>-deep VLAN chain on <base>, each layer UP, then <macvlans>
+  # macvlans on the deepest. Prints "vlan.macvlan" counts. THE CHAIN NAMES
+  # ARE SHORT (h8v.<i>, h8m<i>) — the 15-char IFNAMSIZ budget is already
+  # spent by <base> itself, and a name derived from it (base+"."+i = 17)
+  # is EINVAL: the first verification's 0.0 (the link UNDER the chain is
+  # the workhorse; the chain's own names are what the parser sees).
   local ns="$1" base="$2" depth="${3:-16}" macs="${4:-32}" out
-  out="$(vm_exec_root victim "v=0; last=$base; for i in \$(seq 1 $depth); do nx=$base.\$i; ip -n $ns link add link \"\$last\" name \"\$nx\" type vlan id \$i 2>/dev/null || break; ip -n $ns link set \"\$nx\" up 2>/dev/null; last=\$nx; v=\$(( v+1 )); done; m=0; for i in \$(seq 1 $macs); do ip -n $ns link add link \"\$last\" name $base-m\$i type macvlan 2>/dev/null || break; ip -n $ns link set $base-m\$i up 2>/dev/null; m=\$(( m+1 )); done; echo \$v.\$m" || return 1)"
+  out="$(vm_exec_root victim "v=0; last=$base; for i in \$(seq 1 $depth); do nx=h8v.\$i; ip -n $ns link add link \"\$last\" name \"\$nx\" type vlan id \$i 2>/dev/null || break; ip -n $ns link set \"\$nx\" up 2>/dev/null; last=\$nx; v=\$(( v+1 )); done; m=0; for i in \$(seq 1 $macs); do ip -n $ns link add link \"\$last\" name h8m\$i type macvlan 2>/dev/null || break; ip -n $ns link set h8m\$i up 2>/dev/null; m=\$(( m+1 )); done; echo \$v.\$m" || return 1)"
   [ -n "$out" ] && echo "$out"
 }
 
