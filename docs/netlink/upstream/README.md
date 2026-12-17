@@ -16,7 +16,7 @@ main 2026-12-15 as `13e5c15b`..`d62a4da4`; bundle B (9 `tc` fixes)
 to iproute2 main. No kernel draft is sent except `tcp_diag` (2026-12-13, no
 reply). The queue is kernel first, and every draft gets a critical review
 before it is sent: the kernel drafts (K25, l2tp, vxlan, ntable, the questions)
-have had theirs, the iproute2 drafts have not. All draft PRs are merged.
+have had theirs; of the iproute2 drafts I1-I3 have (2026-12-17), I4 onward have not. All draft PRs are merged.
 The one prioritised list is in
 [summary.md](summary.md#send-queue-2026-12-16-kernel-first-the-one-list-to-use).
 

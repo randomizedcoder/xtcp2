@@ -1,5 +1,37 @@
 # Series 18: tc: flower — four parse fixes
 
+**Not sent. Current draft (2026-12-17): `[PATCH iproute2 0/4]` in this folder, on main `fee3e27e`.** The 2026-12-16
+draft is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
+
+## Critical review (2026-12-17)
+
+The case against the old draft (Dave's review), and what was done:
+
+| Objection | Checked here | Result |
+|---|---|---|
+| Every patch refuses input that exits 0 today; the messages must show the wrong filter, not read as input policing | plain build: `dst_mac aa` installs `aa:6d:d2:7c:00:00`, then `aa:bf:3c:76:00:00` on the next run; `/0` installs the mask `00:00:ff:ff:ff:ff`; `/65` installs `/1`; `gtp_opts 1:2:3` installs `01:02` | each message now shows the installed filter before, and the refusal text and what is still accepted after |
+| The messages do not state the new error text | - | each has it (`Illegal "dst_mac"` and so on) |
+| `gtp_opts ::` still sends an empty option | confirmed: the kernel answers EINVAL before and after | one line in patch 4 |
+| Same file as bundle B 3/9 | not checked for conflicts here | rebase when B lands |
+| No cover letter | - | written |
+
+The code of the four patches is unchanged from old-v1. Two things the rerun on a plain build changed in the text:
+
+- A 4096-byte `geneve_opts` does **not** abort this plain build; the kernel refuses it with ERANGE before and
+  after. The one-byte writes of patch 3 are visible only with ASan. Patch 3 now leads with `erspan_opts 1`, which
+  aborts a fortified build with `*** buffer overflow detected ***`.
+- After patch 4 `gtp_opts 1` is sent with one field and the kernel answers EINVAL; `gtp_opts 1:2/ff`, which
+  crashes today, is installed. The message says both.
+
+Evidence ([verify/v2/](verify/v2/)), plain build with `-D_FORTIFY_SOURCE=2`, 20 rows: main `fee3e27e` 7 of 20 as
+expected, this draft 20 of 20. The ASan logs in [verify/](verify/) are from the same code on main `ee771593` and
+were not rerun.
+
+Not done: a re-derivation of the buffer arithmetic of patch 3 by me (Dave's review did one and found no error),
+a lore search.
+
+The sections below are the earlier record and describe the draft in old-v1.
+
 Drafted 2026-12-16. **NOT SENT.** Found by the goip capture port of tc; the
 corpus rows are tcflowerwrite ec-066–ec-069 (W370), ec-057–ec-060 (W372),
 ng-072–ng-074 (W383), ec-161/ec-162 (W384), ng-070/ng-071 (W385/W386) and

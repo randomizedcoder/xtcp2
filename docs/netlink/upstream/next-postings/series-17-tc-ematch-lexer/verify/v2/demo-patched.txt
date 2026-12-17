@@ -1,0 +1,7 @@
+PASS: control: one quoted string
+PASS: control: two unquoted strings
+PASS: two quoted strings keep their own bytes
+PASS: three quoted strings keep their own bytes
+PASS: a quoted string of 513 bytes (a plain build survives; ASan reports the write)
+PASS: 510 bytes, an escape, 40 bytes: no abort
+rows: 6 pass: 6 fail: 0

@@ -1,0 +1,25 @@
+PASS: control: 1 vni
+      stderr: 
+PASS: control: 83 vnis
+      stderr: 
+FAIL: 84 vnis: refused by bridge, or all installed
+      expected: refused, 0 installed
+      got:      refused, 83 installed
+      stderr: addattr_l ERROR: message exceeded bound of 1024|RTNETLINK answers: Invalid argument|
+FAIL: 90 vnis: refused by bridge, or all installed
+      expected: refused, 0 installed
+      got:      refused, 83 installed
+      stderr: addattr_l ERROR: message exceeded bound of 1024|RTNETLINK answers: Invalid argument|
+FAIL: 91 vnis: refused, no abort
+      expected: refused, 0 installed
+      got:      abort, 83 installed
+      stderr: addattr_l ERROR: message exceeded bound of 1024|addattr_l ERROR: message exceeded bound of 1048|RTNETLINK answers: Invalid argument|
+FAIL: 200 vnis: refused, no abort
+      expected: refused, 0 installed
+      got:      abort, 83 installed
+      stderr: addattr_l ERROR: message exceeded bound of 1024|addattr_l ERROR: message exceeded bound of 1048|RTNETLINK answers: Invalid argument|
+FAIL: 91 vnis on a device that does not exist: refused, no abort
+      expected: refused, 0 installed
+      got:      abort, 0 installed
+      stderr: addattr_l ERROR: message exceeded bound of 1024|addattr_l ERROR: message exceeded bound of 1048|Cannot find vxlan device "nosuch"|
+rows: 7 pass: 2 fail: 5

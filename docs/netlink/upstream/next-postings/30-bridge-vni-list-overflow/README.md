@@ -1,5 +1,35 @@
 # Posting 30: bridge vni — the vni list writes past the request buffer
 
+**Not sent. Held. Current draft (2026-12-17): one `[PATCH iproute2]` in this folder, on main `fee3e27e`.** The
+2026-12-15 draft is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
+
+## Critical review (2026-12-17)
+
+The case against the old draft (Dave's review), and what was done:
+
+| Objection | Checked here | Result |
+|---|---|---|
+| Stephen's `[PATCH iproute2-next 07/17] bridge: vni: validate VNI arguments` (2026-12-16, in review) rewrites the same function and adds the same call-site check | **not verified by me**: lore and patchwork refuse automated requests and the mail is not in the mailbox | **held** until his series lands; then rebase and send as a follow-up that names his patch |
+| Three changes in one patch (return checks, bound 1024 to reqsize, new error path); the bound change accepts 84-88 vnis that are refused today | confirmed: the old draft installs 84 vnis ([rework log](verify/v2/demo-patched-old-v1.txt)) | new draft keeps the 1024 bound and only checks the returns (+13/-7); no list is accepted that is refused today. The notes offer the larger bound as a second patch |
+| The message does not say what changes for 84-90 vnis | the demo showed more: on stock such a list is refused **and the first 83 vnis are installed** | the message now says both |
+| The error text does not say why | - | now `Error: the vni list does not fit in one message.` |
+
+Evidence ([verify/v2/](verify/v2/)), plain build with `-D_FORTIFY_SOURCE=2 -fstack-protector-strong`, seven rows:
+
+| Tree | Rows as expected | What fails |
+|---|---|---|
+| main `fee3e27e` | 2 of 7 | 84 and 90 vnis: error, 83 installed; 91 and 200: abort; 91 on a missing device: abort |
+| old-v1 draft | 6 of 7 | 84 vnis are installed (accepted input changed) |
+| this draft | 7 of 7 | - |
+
+The same seven rows pass on an ASan build of this draft with no report; ASan on main reports the 2-byte stack
+write in `addattr_nest_end()`. The one-line proof needs no root and no device:
+`bridge vni add dev nosuch vni $(seq -s, 100 2 280)` ends in `*** stack smashing detected ***`, exit 134.
+
+Not done: the rebase onto Stephen's patch (cannot be done until it is readable here or has landed), a lore search.
+
+The sections below are the earlier record and describe the draft in old-v1.
+
 Drafted 2026-12-15. **NOT SENT.** B110, P0, from the [bridge write-up](../../iproute2-bridge-write.md)
 (increment 28; corrected there: the overflow starts at item 91, not 90, and it
 crashes). Found by the goip capture port of `bridge`; the corpus rows are

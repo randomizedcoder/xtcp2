@@ -1,0 +1,17 @@
+PASS: control: 1 vni
+      stderr: 
+PASS: control: 83 vnis
+      stderr: 
+FAIL: 84 vnis: refused by bridge, or all installed
+      expected: refused, 0 installed
+      got:      ok, 84 installed
+      stderr: 
+PASS: 90 vnis: refused by bridge, or all installed
+      stderr: addattr_l ERROR: message exceeded bound of 1048|Failed to build the vni list message.|
+PASS: 91 vnis: refused, no abort
+      stderr: addattr_l ERROR: message exceeded bound of 1048|Failed to build the vni list message.|
+PASS: 200 vnis: refused, no abort
+      stderr: addattr_l ERROR: message exceeded bound of 1048|Failed to build the vni list message.|
+PASS: 91 vnis on a device that does not exist: refused, no abort
+      stderr: addattr_l ERROR: message exceeded bound of 1048|Failed to build the vni list message.|
+rows: 7 pass: 6 fail: 1

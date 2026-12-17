@@ -1,0 +1,47 @@
+From 803104c0c41d0bf9f80710f0fced155d927e15d3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 17 Dec 2026 08:48:02 -0800
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+Subject: [PATCH iproute2 0/4] tc: flower: MAC address and enc option parsing
+
+Four corrections to how tc flower parses MAC addresses and the enc
+options. Each was seen with a plain command, which is in the commit
+message.
+
+1. A MAC address shorter than six bytes is accepted, and bytes of the
+   stack that were not set are sent as the rest of it.
+2. A MAC prefix length of 0 or above 48 installs another mask.
+3. The enc option parsers do not count the bytes they copy;
+   "erspan_opts 1" aborts.
+4. "gtp_opts 1" crashes, and a third gtp field is dropped.
+
+Every patch refuses some input that exits with 0 today: a short MAC
+address, a prefix above 48, an option of exactly 4096 bytes, a third
+gtp field. For patches 1, 2 and 4 the filter that is installed today
+is not the one that was typed; the commit messages show it. Patch 4
+also makes "gtp_opts 1:2/ff" work, which crashes today.
+
+All were found with a tool that sends unusual requests; I have no
+report from a user.
+
+I ran one script of 20 cases on a plain build: 13 fail before these
+patches and none after. The 7 that pass on both are the controls (a
+full MAC address, /1 and /48, a 4095-byte vxlan option, four erspan
+fields, two gtp fields) and a 4096-byte geneve option, which the
+kernel already refuses. Tested on x86-64.
+
+Dave Seddon (4):
+  tc: flower: refuse a MAC address that is not six bytes
+  tc: flower: refuse a MAC address prefix longer than 48 bits
+  tc: flower: count the bytes the enc option parsers copy
+  tc: flower: do not read a gtp option field that is not there
+
+ tc/f_flower.c | 45 ++++++++++++++++++++++++++++-----------------
+ 1 file changed, 28 insertions(+), 17 deletions(-)
+
+-- 
+2.56.0
+

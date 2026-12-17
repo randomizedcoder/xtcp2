@@ -1,0 +1,56 @@
+From 2ea4d86a9c3f91c7a781f3050e97c161963b6737 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 17 Dec 2026 08:47:45 -0800
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+Subject: [PATCH iproute2 1/2] tc: ematch: enlarge the string buffer by the
+ length that is appended
+
+strbuf_append_charp() enlarges strbuf only while strbuf_index is at or
+past its end, and then copies the whole run. A run in a quoted string
+that is longer than the room left in the 512-byte buffer is written
+past the end of the heap block. With an escape in front of the run tc
+aborts:
+
+  $ tc filter add dev d0 ingress protocol ip basic \
+      match 'nbyte("<510 bytes>\x41<40 bytes>" at 0)' flowid 1:1
+  malloc(): invalid size (unsorted)
+  Aborted
+
+A quoted string of 513 bytes without an escape writes past the block
+too. A plain build shows nothing; an ASan build reports a write of
+513 bytes.
+
+Enlarge the buffer until the run fits. Strings of up to 512 bytes are
+handled as before.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/emp_ematch.l | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/tc/emp_ematch.l b/tc/emp_ematch.l
+index 2f4926d4..75855dc3 100644
+--- a/tc/emp_ematch.l
++++ b/tc/emp_ematch.l
+@@ -56,10 +56,12 @@
+ 
+  static void strbuf_append_charp(char *s)
+  {
+- 	while (strbuf_index >= strbuf_size)
++ 	size_t len = strlen(s);
++
++ 	while (strbuf_index + len > strbuf_size)
+  		strbuf_enlarge();
+- 	memcpy(strbuf + strbuf_index, s, strlen(s));
+- 	strbuf_index += strlen(s);
++ 	memcpy(strbuf + strbuf_index, s, len);
++ 	strbuf_index += len;
+  }
+ 
+ %}
+-- 
+2.56.0
+

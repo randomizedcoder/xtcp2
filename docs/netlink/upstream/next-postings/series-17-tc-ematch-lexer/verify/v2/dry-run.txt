@@ -1,0 +1,79 @@
+0000-cover-letter.patch
+0001-tc-ematch-enlarge-the-string-buffer-by-the-length-th.patch
+0002-tc-ematch-give-each-quoted-string-its-own-buffer.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 0/2] tc: ematch: quoted strings
+Date: Thu, 17 Dec 2026 08:48:02 -0800
+Message-ID: <20261217164804.2725960-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 1/2] tc: ematch: enlarge the string buffer by the length that is appended
+Date: Thu, 17 Dec 2026 08:48:03 -0800
+Message-ID: <20261217164804.2725960-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261217164804.2725960-1-dave.seddon.ca@gmail.com>
+References: <20261217164804.2725960-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 2/2] tc: ematch: give each quoted string its own buffer
+Date: Thu, 17 Dec 2026 08:48:04 -0800
+Message-ID: <20261217164804.2725960-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261217164804.2725960-1-dave.seddon.ca@gmail.com>
+References: <20261217164804.2725960-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

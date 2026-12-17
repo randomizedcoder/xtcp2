@@ -1,0 +1,72 @@
+From 803104c0c41d0bf9f80710f0fced155d927e15d3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 17 Dec 2026 08:47:46 -0800
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+Subject: [PATCH iproute2 4/4] tc: flower: do not read a gtp option field that
+ is not there
+
+flower_parse_gtp_opt() fetches the next field at the end of each round
+of its loop and then calls strlen() on it. With one field there is no
+next one:
+
+  $ tc filter add dev d0 ingress protocol ip flower gtp_opts 1
+  Segmentation fault
+
+"gtp_opts 1:2/ff", the form with a mask, crashes the same way. With
+three fields the loop ends before the third is read, so
+"gtp_opts 1:2:3" installs 01:02 and exits with 0.
+
+Treat a missing field as absent, and refuse an option with fields left
+over, as the pfcp parser does. After this:
+
+  gtp_opts 1        is sent with one field; the kernel answers EINVAL
+  gtp_opts 1:2/ff   is installed as 01:02/ff:ff
+  gtp_opts 1:2:3    Illegal "gtp_opts"
+
+"gtp_opts 1:2" is accepted as before. An option with empty fields,
+such as "gtp_opts ::", is still sent as an empty option and refused by
+the kernel; this patch does not change that.
+
+Fixes: 28add1373825 ("f_flower: Implement gtp options support")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index e33a63a6..c30f376f 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -1137,7 +1137,7 @@ static int flower_parse_gtp_opt(char *str, struct nlmsghdr *n)
+ 		{
+ 			__u8 pdu_type;
+ 
+-			if (!strlen(token))
++			if (!token || !strlen(token))
+ 				break;
+ 			err = get_u8(&pdu_type, token, 16);
+ 			if (err)
+@@ -1149,7 +1149,7 @@ static int flower_parse_gtp_opt(char *str, struct nlmsghdr *n)
+ 		{
+ 			__u8 qfi;
+ 
+-			if (!strlen(token))
++			if (!token || !strlen(token))
+ 				break;
+ 			err = get_u8(&qfi, token, 16);
+ 			if (err)
+@@ -1163,6 +1163,8 @@ static int flower_parse_gtp_opt(char *str, struct nlmsghdr *n)
+ 		}
+ 		token = strsep(&str, ":");
+ 	}
++	if (token && strlen(token))
++		return -1;
+ 	addattr_nest_end(n, nest);
+ 
+ 	return 0;
+-- 
+2.56.0
+

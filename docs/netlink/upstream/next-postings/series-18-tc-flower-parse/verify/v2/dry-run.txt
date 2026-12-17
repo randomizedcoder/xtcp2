@@ -1,0 +1,133 @@
+0000-cover-letter.patch
+0001-tc-flower-refuse-a-MAC-address-that-is-not-six-bytes.patch
+0002-tc-flower-refuse-a-MAC-address-prefix-longer-than-48.patch
+0003-tc-flower-count-the-bytes-the-enc-option-parsers-cop.patch
+0004-tc-flower-do-not-read-a-gtp-option-field-that-is-not.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 0/4] tc: flower: MAC address and enc option parsing
+Date: Thu, 17 Dec 2026 08:48:00 -0800
+Message-ID: <20261217164804.2725982-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 1/4] tc: flower: refuse a MAC address that is not six bytes
+Date: Thu, 17 Dec 2026 08:48:01 -0800
+Message-ID: <20261217164804.2725982-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261217164804.2725982-1-dave.seddon.ca@gmail.com>
+References: <20261217164804.2725982-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 2/4] tc: flower: refuse a MAC address prefix longer than 48 bits
+Date: Thu, 17 Dec 2026 08:48:02 -0800
+Message-ID: <20261217164804.2725982-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261217164804.2725982-1-dave.seddon.ca@gmail.com>
+References: <20261217164804.2725982-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 3/4] tc: flower: count the bytes the enc option parsers copy
+Date: Thu, 17 Dec 2026 08:48:03 -0800
+Message-ID: <20261217164804.2725982-4-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261217164804.2725982-1-dave.seddon.ca@gmail.com>
+References: <20261217164804.2725982-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 4/4] tc: flower: do not read a gtp option field that is not there
+Date: Thu, 17 Dec 2026 08:48:04 -0800
+Message-ID: <20261217164804.2725982-5-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261217164804.2725982-1-dave.seddon.ca@gmail.com>
+References: <20261217164804.2725982-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

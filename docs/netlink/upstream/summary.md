@@ -300,9 +300,9 @@ main (S1); new behaviour goes to iproute2-next.
 
 | # | Item | Tree | Pri | State | Review |
 |---|---|---|---|---|---|
-| I1 | [30](next-postings/30-bridge-vni-list-overflow/) bridge vni list overflow (B110): 91 vnis in a plain command write past the stack buffer | main | P0 | 1 patch, drafted 2026-12-15; checkpatch warns "unknown commit id" for the `Fixes:` tag (the hash is right in iproute2) | not done |
-| I2 | [series 17](next-postings/series-17-tc-ematch-lexer/) tc ematch lexer (W123, W124): heap overwrite; wrong bytes sent | main | P0 | 3 patches; **patch 3 is the same change as bundle B 1/9, already on netdev: drop it** | not done |
-| I3 | [series 18](next-postings/series-18-tc-flower-parse/) tc flower parse (W370, W372, W383-W387) | main | P0 | 4 patches, drafted 2026-12-16; no cover letter yet, six `Fixes:` tags to justify | not done |
+| I1 | [30](next-postings/30-bridge-vni-list-overflow/) bridge vni list overflow (B110): 91 vnis in a plain command write past the stack buffer | main | P0 | 1 patch (+13/-7) on `fee3e27e`: return checks only, the 1024 bound kept; demo 2/7 on main, 7/7 patched. On main 84-90 vnis are refused and 83 are installed | **done 2026-12-17**, reworked; **held** for Stephen's 07/17, which changes the same function (not verified by me), then rebase |
+| I2 | [series 17](next-postings/series-17-tc-ematch-lexer/) tc ematch lexer (W123, W124): heap overwrite; wrong bytes sent | main | P1 (was P0: the heap write needs a 513-byte quoted string) | 2 patches on `fee3e27e`, patch 3 dropped (same diff as bundle B 1/9); demo 3/6 on main, 6/6 patched | **done 2026-12-17**, messages and cover rewritten; not sent |
+| I3 | [series 18](next-postings/series-18-tc-flower-parse/) tc flower parse (W370, W372, W383-W387) | main | P1 (was P0: the visible cases are aborts on bad input and a wrong filter with exit 0) | 4 patches on `fee3e27e`, code unchanged; demo 7/20 on main, 20/20 patched | **done 2026-12-17**, messages and cover rewritten; not sent; rebase after bundle B 3/9 |
 | I4 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor `nokeys` still prints keys (X12) | main | P1 | drafted | not done |
 | I5 | [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc: plain commands end in SIGSEGV | main | P1 | drafted; stock and patched runs missing | not done |
 | I6 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) bridge small fixes | main | P2 | ready 2026-12-13 | not done |
@@ -319,7 +319,9 @@ Seen on 2026-12-16 while reviewing the kernel rows, to check first in the iprout
 - iproute2 main is now `fee3e27e` ("ip xfrm: do not send uninitialized stack in deleteall"): compare with posting
   8 (I11) before anything else is done with it.
 - Stephen posted `[PATCH iproute2-next 00/17]` on 2026-12-16 with bridge fdb and mdb argument checks ("bridge:
-  fdb: validate VLAN ID arguments", ...): compare with bundle C (I6) and B116/B117 (I9) for overlap.
+  fdb: validate VLAN ID arguments", ...): compare with bundle C (I6) and B116/B117 (I9) for overlap. Its 07/17
+  ("bridge: vni: validate VNI arguments") changes `parse_vni_filter()`, so I1 is held behind it (Dave,
+  2026-12-17). The series could not be read from here: lore and patchwork refuse automated requests.
 
 All the draft PRs (#452, #453, #455, #458, #459, #461-#465) merged into `main` on 2026-12-16. The "Drafted"
 sections further down record each draft as first written; where one disagrees with the tables above, the tables
