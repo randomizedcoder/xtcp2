@@ -1,0 +1,106 @@
+0001-tc-flower-refuse-a-MAC-address-that-is-not-six-bytes.patch
+0002-tc-flower-bound-the-MAC-address-mask-prefix-length.patch
+0003-tc-flower-bound-the-enc-option-parsers-by-their-buff.patch
+0004-tc-flower-guard-the-gtp-option-token-against-a-missi.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 1/4] tc: flower: refuse a MAC address that is not six bytes
+Date: Wed, 16 Dec 2026 00:19:42 -0800
+Message-ID: <20261216081945.3469435-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 2/4] tc: flower: bound the MAC address mask prefix length
+Date: Wed, 16 Dec 2026 00:19:43 -0800
+Message-ID: <20261216081945.3469435-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261216081945.3469435-1-dave.seddon.ca@gmail.com>
+References: <20261216081945.3469435-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 3/4] tc: flower: bound the enc option parsers by their buffers
+Date: Wed, 16 Dec 2026 00:19:44 -0800
+Message-ID: <20261216081945.3469435-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261216081945.3469435-1-dave.seddon.ca@gmail.com>
+References: <20261216081945.3469435-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 4/4] tc: flower: guard the gtp option token against a missing field
+Date: Wed, 16 Dec 2026 00:19:45 -0800
+Message-ID: <20261216081945.3469435-4-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261216081945.3469435-1-dave.seddon.ca@gmail.com>
+References: <20261216081945.3469435-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

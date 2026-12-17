@@ -34,6 +34,7 @@ stock-vs-patched reproduction.
 | 23 | [23-xfrm-monitor-nokeys](23-xfrm-monitor-nokeys/) | X12 | `xfrm monitor nokeys` still prints SA keys | XS | - (drafted on `06b62d17` 2026-12-08; verified, unsent; held for a slot) |
 | s6 | [series-6-xfrm-reply-lengths](series-6-xfrm-reply-lengths/) | X1–X3 | the crafted-reply crash cluster: AEAD/auth-trunc `alloca`, ESN `bmp_len`, sec_ctx `ctx_len` | S | **sent 2026-12-08**; **merged 2026-12-11** `6dbff5fd` `872591e6` `6819f876` |
 | s17 | [series-17-tc-ematch-lexer](series-17-tc-ematch-lexer/) | W123–W124, W127 (+F25) | lexer heap write past `strbuf`, quoted tokens sharing one buffer, the look-ahead undo loop; supersedes 18 | S | drafted 2026-12-15 on main `ee771593`, unsent |
+| s18 | [series-18-tc-flower-parse](series-18-tc-flower-parse/) | W370, W372, W383–W387 | short/dotted MAC accepted with uninitialized tail, `/0`/`/65`+ undefined and wrong prefix masks, enc option buffers one byte short (fortify aborts), gtp `strlen(NULL)` segfault and dropped third field | S | drafted 2026-12-16 on main `ee771593`, unsent |
 
 "Gated on" means a code dependency, checked with `git apply --check` against
 `87cb3f41` on 2026-11-23: 7 and 7b need 3, and 8 needs 7 and 7b. The other rows wait only for

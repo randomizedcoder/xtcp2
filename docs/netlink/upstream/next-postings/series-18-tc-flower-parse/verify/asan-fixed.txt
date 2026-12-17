@@ -1,0 +1,81 @@
+
+=== pref 11 (ip): dst_mac aa  ===
+Illegal "dst_mac"
+rc=1
+
+=== pref 12 (ip): dst_mac 1.2.3.4  ===
+Illegal "dst_mac"
+rc=1
+
+=== pref 13 (arp): arp_sha aa  ===
+Illegal "arp_sha"
+rc=1
+
+=== pref 14 (ip): dst 10.0.0.1  ===
+Illegal "dst_mac"
+rc=1
+
+=== pref 21 (ip): dst_mac 02:00:00:00:00:01/0  ===
+rc=0
+filter protocol ip pref 21 flower chain 0 
+filter protocol ip pref 21 flower chain 0 handle 0x1 
+  eth_type ipv4
+  not_in_hw
+
+=== pref 22 (ip): dst_mac 02:00:00:00:00:01/49  ===
+Illegal "dst_mac"
+rc=1
+
+=== pref 23 (ip): dst_mac 02:00:00:00:00:01/64  ===
+Illegal "dst_mac"
+rc=1
+
+=== pref 24 (ip): dst_mac 02:00:00:00:00:01/65  ===
+Illegal "dst_mac"
+rc=1
+
+=== pref 31 (ip): geneve_opts 0102:80:00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 ===
+RTNETLINK answers: Numerical result out of range
+We have an error talking to the kernel
+rc=2
+
+=== pref 32 (ip): geneve_opts 0102:80:00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 ===
+Illegal "geneve_opts"
+rc=1
+
+=== pref 41 (ip): vxlan_opts 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 ===
+rc=0
+filter protocol ip pref 41 flower chain 0 
+filter protocol ip pref 41 flower chain 0 handle 0x1 
+  eth_type ipv4
+  vxlan_opts 0/4784127
+  not_in_hw
+
+=== pref 42 (ip): vxlan_opts 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 ===
+Illegal "vxlan_opts"
+rc=1
+
+=== pref 51 (ip): erspan_opts 1  ===
+Illegal "erspan_opts"
+rc=1
+
+=== pref 52 (ip): erspan_opts 1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111 ===
+Illegal "erspan_opts"
+rc=1
+
+=== pref 61 (ip): gtp_opts 1  ===
+RTNETLINK answers: Invalid argument
+We have an error talking to the kernel
+rc=2
+
+=== pref 62 (ip): gtp_opts 1:2/ff  ===
+rc=0
+filter protocol ip pref 62 flower chain 0 
+filter protocol ip pref 62 flower chain 0 handle 0x1 
+  eth_type ipv4
+  gtp_opts 01:02/ff:ff
+  not_in_hw
+
+=== pref 63 (ip): gtp_opts 1:2:3  ===
+Illegal "gtp_opts"
+rc=1

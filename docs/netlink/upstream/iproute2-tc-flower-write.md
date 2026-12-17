@@ -2,6 +2,9 @@
 
 **Status (2026-12-02, increment 24: 24C captures, 24W gotc, 24B write-up, 24L live diff):**
 
+- **Drafted (2026-12-16):** W370, W372, W383-W386 and W387 as a four-patch `[PATCH iproute2]` series on main
+  `ee771593` — [series 18](next-postings/series-18-tc-flower-parse/), unsent. The same-family printer bugs
+  FL11/FL12 (the crafted-reply `enc_opts`/ct_label mask overreads) stay in the show path and are not in it.
 - **Not submitted to netdev.** Drafts for the user's review, recorded only here, like the rest of this directory.
 - **Scope:** the parse side of `tc/f_flower.c` (explain, the helpers from flower_parse_eth_addr to flower_parse_cfm,
   and flower_parse_opt, lines 1640-2333), with the parts of `lib/ll_addr.c`, `lib/utils.c` and `tc/tc_filter.c` it

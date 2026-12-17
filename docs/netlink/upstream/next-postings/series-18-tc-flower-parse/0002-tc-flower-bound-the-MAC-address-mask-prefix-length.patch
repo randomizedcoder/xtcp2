@@ -1,0 +1,49 @@
+From e3a9651ca894e82db086657d06c01d4c992e7665 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 00:13:42 -0800
+Subject: [PATCH iproute2 2/4] tc: flower: bound the MAC address mask prefix
+ length
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+
+A MAC address prefix can only be zero to 48 bits long, but the parser
+accepts any unsigned value.  A prefix of 49 through 64 bits builds a
+mask that is not the one asked for, and a prefix of 0 or 65 shifts by
+an amount outside the width of the operand, which is undefined: on
+x86 "dst_mac 02:00:00:00:00:01/0" lands as 00:00:ff:ff:ff:ff and /65
+as 80:00:00:00:00:00, a one-bit mask.
+
+Reject a prefix longer than the address and build the empty mask of /0
+without shifting by 64.
+
+Fixes: c2078f8dc48c ("tc: flower: Allow *_mac options to accept a mask")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 45865f82..706878eb 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -154,10 +154,14 @@ static int flower_parse_eth_addr(char *str, int addr_type, int mask_type,
+ 		if (!get_unsigned(&bits, slash + 1, 10)) {
+ 			uint64_t mask;
+ 
++			if (bits > 48)
++				goto err;
++
+ 			/* Extra 16 bit shift to push mac address into
+ 			 * high bits of uint64_t
+ 			 */
+-			mask = htonll(0xffffffffffffULL << (16 + 48 - bits));
++			mask = bits ? htonll(0xffffffffffffULL
++					     << (16 + 48 - bits)) : 0;
+ 			memcpy(addr, &mask, ETH_ALEN);
+ 		} else {
+ 			ret = ll_addr_a2n(addr, sizeof(addr), slash + 1);
+-- 
+2.56.0
+
