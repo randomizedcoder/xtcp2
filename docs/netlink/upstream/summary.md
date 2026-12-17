@@ -285,7 +285,9 @@ end-of-year break; check before sending.
 | K3b | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan replace of a nexthop entry with a remote (K63) | net-next, no `Fixes:` | P2 (was P0) | 1 patch on `23a60e911818`; send after K3a | **done 2026-12-16**, retargeted |
 | - | K63 append on a unicast vxlan entry | - | - | held: 13-year-old behaviour, ask first | **done 2026-12-16**, held |
 | K4 | [kernel 3](kernel-postings/3-ntable-queue-len-bound/) ntable queue length (RT5): a large `queue` is acked and stored truncated | net-next, no `Fixes:` | P2 | 2 patches on `23a60e911818`; stock 3/6 fail, patched 6/6 | **done 2026-12-16**, reworked: `NDTPA_QUEUE_LEN` only |
-| K5 | [q1](kernel-postings/q1-ipmr-rule-selectors/) ipmr rule selectors (MU2), [q2](kernel-postings/q2-ila-empty-add/) ila empty add (IL4), q3 mptcp set-flags (MP8/MP9, PR #459) | questions | P2 | drafted; Cc lines are for Dave to confirm | not done |
+| K5a | [q3](kernel-postings/q3-mptcp-change-flags/) mptcp `endpoint change ... nofullmesh` also clears backup (MP8) | question, to mptcp@lists.linux.dev | P2 | rewritten: one question, offers either fix | **done 2026-12-16**, ready as a question |
+| K5b | [q1](kernel-postings/q1-ipmr-rule-selectors/) ipmr rule selectors (MU2) | question, netdev | P3 | rewritten, Cc filled in (David Ahern, Ido Schimmel) | **done 2026-12-16**, ready as a question, low priority |
+| - | [q2](kernel-postings/q2-ila-empty-add/) ila empty add (IL4) | - | - | dropped: the `ip` path is fixed (`282a6080`), nobody maintains ILA | **done 2026-12-16**, dropped |
 | - | Not drafted: K30, K62, K27, K44 (P1); the K25 siblings K31-K61 | - | - | each needs the review's question 1 answered before a draft | - |
 | - | In review: `tcp_diag: reuse scratch arrays across hash buckets` (net-next, sent 2026-12-13) | net-next | - | no reply yet | - |
 
@@ -311,6 +313,13 @@ main (S1); new behaviour goes to iproute2-next.
 | I11 | Crashes that need a crafted kernel reply: [11](next-postings/11-nexthop-group-stats-overflow/), [12](next-postings/12-lwtunnel-print-rpl-srh/), [8](next-postings/8-xfrm-deleteall-zero-requests/), [6](next-postings/6-lwtunnel-segs-too-long/) | iproute2-next | - | wait (decided 2026-12-08: "real users won't care") | not done |
 | - | Held or closed: [13](next-postings/13-ip-maddr-name-overflow/) held; [17](next-postings/17-ip6tunnel-encaplimit-check/) covered by Tereshchenko's series; [21](next-postings/21-tc-red-idle-damping-shifts/) and series 4 low priority | - | - | - | - |
 | - | In review: [bundle B](next-postings/bundle-B-tc-small-fixes/) `tc: small fixes` (sent 2026-12-15) | main | - | no reply yet | - |
+
+Seen on 2026-12-16 while reviewing the kernel rows, to check first in the iproute2 reviews:
+
+- iproute2 main is now `fee3e27e` ("ip xfrm: do not send uninitialized stack in deleteall"): compare with posting
+  8 (I11) before anything else is done with it.
+- Stephen posted `[PATCH iproute2-next 00/17]` on 2026-12-16 with bridge fdb and mdb argument checks ("bridge:
+  fdb: validate VLAN ID arguments", ...): compare with bundle C (I6) and B116/B117 (I9) for overlap.
 
 The stacked draft PRs (#452, #453, #455, #458, #459) each edit the 2026-12-13 table below. When they merge, move
 their rows' details here and leave that table alone.
