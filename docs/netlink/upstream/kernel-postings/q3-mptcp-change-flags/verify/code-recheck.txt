@@ -1,0 +1,55 @@
+# Code recheck (2026-12-16)
+
+Both sides re-read from the current tips; no live rerun was needed
+(the recorded 2026-12-09 workbench rows stand, kernel 7.3.1, ip 7.2.0).
+
+## Kernel: net tip b6a9fa34ce41 (= v7.4-rc4)
+
+- net/mptcp/pm_kernel.c:1522-1577 mptcp_pm_nl_set_flags():
+    u8 changed, mask = MPTCP_PM_ADDR_FLAG_BACKUP |
+                       MPTCP_PM_ADDR_FLAG_FULLMESH;
+    ...
+    entry->flags = (entry->flags & ~mask) | (local->flags & mask);
+  The request's flags replace both toggles; an absent FLAGS attribute
+  parses to 0 (mptcp_pm_parse_entry() masks but does not require it,
+  pm_netlink.c:120-123).
+- net/mptcp/pm_kernel.c:1419-1443 mptcp_pm_nl_set_limits_doit(): reads
+  the current rcv_addrs/subflows into the locals, overwrites each only
+  if the attribute is present (parse_limit), and writes both back — an
+  empty SET_LIMITS succeeds as a no-op.
+- mptcp_pm_set_flags() (pm_netlink.c:261-278) requires
+  MPTCP_PM_ATTR_ADDR (GENL_REQ_ATTR_CHECK) — only the flags themselves
+  are unmasked in the kernel.
+
+## Kernel: net-next tip a53bed0517b2 (2026-12-06)
+
+- pm_kernel.c differs from the net tip only in
+  fill_local_addresses_vec_c_flag() (the C-flag endpoint accounting,
+  applied 2026-11-27); mptcp_pm_nl_set_flags() and
+  mptcp_pm_nl_set_limits_doit() are identical.
+
+## iproute2: main ee771593
+
+- ip/ipmptcp.c:50-65: MPTCP_PM_ADDR_FLAG_NONE 0x0 and the
+  mptcp_addr_flag_names[] table mapping "nobackup" and "nofullmesh" to
+  it — the mapping dates to 2dbc6c90 ("mptcp: add fullmesh support for
+  setting flags", 2022-02-23); ipmptcp.c is unchanged since e33f2e99
+  (2026-11-09, the limits JSON fix, in main).
+- ip/ipmptcp.c:351-358 mptcp_addr_flush(): takes argc/argv and ignores
+  them — "endpoint flush junk" flushes.
+- ip/ipmptcp.c:362-393 mptcp_parse_limit(): returns
+  set_rcv_add_addrs || set_subflows; the caller
+  (ip/ipmptcp.c:435-441, MPTCP_PM_CMD_SET_LIMITS) only checks ret < 0,
+  so the empty message is sent.
+
+## Selftests (checked for coverage of the "no*" toggles)
+
+- tools/testing/selftests/net/mptcp/pm_nl_ctl.c:1429-1440 set_flags():
+  "backup"/"fullmesh" OR their flag in; "nobackup"/"nofullmesh" are
+  accepted tokens that set no flag — the same no-flag mapping iproute2
+  has, so "change ... nobackup" from the helper also sends FLAGS 0.
+- pm_netlink.sh only clears a lone flag on an entry that has just it:
+  `backup` then `nobackup` (line 269-273, expects `subflow`), and
+  `fullmesh` then `nofullmesh` (expects `subflow`); the both-flags
+  case (backup+fullmesh, then nofullmesh) is not covered — that is the
+  case the workbench row shows losing backup.
