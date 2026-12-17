@@ -1,0 +1,71 @@
+DRAFT ONLY - not ready to send
+
+Subject: [PATCH net 0/4] vxlan: fdb: refuse what an update cannot apply
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Andrew Lunn <andrew+netdev@lunn.ch>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+
+Recipients: get_maintainer.pl on the vxlan and selftest patches at base
+b6a9fa34ce41 (verify/get_maintainer.txt); Shuah Khan and
+linux-kselftest are the 4/4 only. The four patch files in patches/
+already carry these headers.
+
+Three vxlan fdb updates today succeed while doing something other than
+what was asked, or while changing an entry they then refuse to update:
+
+- An append on a unicast MAC is a no-op: vxlan_fdb_update_existing()
+  runs vxlan_fdb_append() only for a multicast or all-zero address, and
+  nothing reports the skipped remote. "bridge fdb append
+  02:00:00:00:0d:30 dev vx0 dst 192.0.2.7" is acked while the entry
+  keeps its old remote (patch 1).
+
+- A replace of a nexthop fdb entry with a remote is an acknowledged
+  no-op: the entry has no remotes, so vxlan_fdb_replace() finds nothing
+  to replace and returns 0. "bridge fdb replace 02:00:00:00:0b:02 dev
+  vx0 dst 192.0.2.9" on a `nhid 10` entry succeeds and the entry keeps
+  its nexthop (patch 2).
+
+- On a non-external device the fdb lookup keys on the device's vni but
+  the insert keys on the request's NDA_SRC_VNI, so an add with another
+  src_vni is acked and stores an entry no lookup can reach: del gets
+  ENOENT (with or without the same src_vni), append and replace fall
+  through to create and collide with the stuck entry (EEXIST), an EXCL
+  add creates a second entry for the same MAC, and the dump cannot tell
+  the two apart, because NDA_SRC_VNI is reported only on external
+  devices. Only the bulk flush, which compares the stored key directly,
+  can remove such an entry (patch 3).
+
+All three are refused with an extack, before anything is written, in
+the same shape as the existing nexthop guards; patch 4 adds a selftest
+that also checks the working forms still apply (a unicast replace, an
+append on an all-zero entry, and a src_vni add on an external device).
+
+The move of the non-unicast NLM_F_REPLACE rejection before the entry
+state and flags are written (the same refuse-before-write class, and
+also reported by the K63 finding) is deliberately not included:
+bsdhenrymartin's pending "vxlan: reject adding a remote to a nexthop
+fdb entry" v5 (2026-10-28) already carries that move, as did 5/8 of
+the vnifilter memcg series, which was not applied.
+
+Tested (2026-12-16; verify/qemu-{stock,patched}.txt): two builds of
+the net tip b6a9fa34ce41 = v7.4-rc4 (defconfig + kvm_guest, VXLAN,
+BRIDGE, DUMMY, NET_NS, USER_NS on), the same initramfs, iproute2
+7.2.0 — stock: the three refusal tests fail (the append is acked and
+ignored, the nexthop replace is an acked no-op, the src_vni entry is
+stored and stuck); patched: 6/6 pass, the refusals leave the entries
+unchanged, and the three extacks are reported.
+
+checkpatch --strict: 0/0 on 1-4/4 except the new-file MAINTAINERS
+note on 4/4 (the selftest; MAINTAINERS has no per-file entry for
+selftests/net). LORE: no duplicate (verify/lore-search.txt).
+
+Base: net b6a9fa34ce41 (git am clean; the guards and the parse are
+unchanged in the net-next tip a53bed0517b2).
+
+TODO before any send (the user's decision): git send-email --dry-run
+from this folder with the four patch files and this cover as 0000.

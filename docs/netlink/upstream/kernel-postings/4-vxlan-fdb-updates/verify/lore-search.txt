@@ -1,0 +1,43 @@
+# Lore duplicate search (2026-12-16)
+
+NNTP walk of org.kernel.vger.netdev (nntp.lore.kernel.org), XHDR Subject
+1270000-1323486 — the last ~53 000 messages, back into October 2026,
+then a body fetch of all 107 original vxlan patches in that window.
+Keywords: vxlan (subjects); src_vni, NDA_SRC_VNI, vxlan_fdb_append,
+"Cannot append", "unicast ... append", nexthop+remote (bodies).
+
+## Overlapping patches in flight (checked 2026-12-16)
+
+1. "vxlan: reject adding a remote to a nexthop fdb entry" —
+   bsdhenrymartin@gmail.com, [PATCH net], v1 2026-10-10, **v5 2026-10-28**
+   (<20261028111626.3460759-1-bsdhenrymartin@gmail.com>). v5 1/2 adds a
+   guard for APPEND on a multicast/zero MAC of a nexthop-backed entry —
+   a different case than this series — but **also moves the non-unicast
+   NLM_F_REPLACE rejection before the state/flags write**, which is this
+   series' original K63 ordering fix. That fix is therefore dropped from
+   this series; see the K63 report. Not applied to net (v7.4-rc4
+   `b6a9fa34ce41` and net-next tip `a53bed0517b2` still have the old
+   order); review so far is the sashiko AI bot only (2026-11-01).
+2. "vxlan: leave FDB state and flags unchanged when an update fails" —
+   alishmery18@gmail.com, [PATCH net-next v5 5/8], 2026-11-14
+   (<20261114221412.255825-6-alishmery18@gmail.com>), in the vnifilter
+   memcg series. Same K63 ordering bug, fixed by writing the state and
+   flags after the failing steps instead. The patchwork bot's application
+   mail of 2026-11-21 lists **no matching commit** for 5/8 (only 1/8
+   `4d00df6019f8` and 4/8 `39508fb293a9` are in net-next), and the
+   net-next tip `a53bed0517b2` (2026-12-06) does not contain it.
+
+Neither series covers an append on a unicast (non-nexthop) entry, a
+replace of a nexthop entry with a remote (bsdhenrymartin's guard is
+APPEND-only), or NDA_SRC_VNI on a non-external device: no patch in the
+walk touches those.
+
+The only other close-family subjects are unrelated: the vnifilter
+bounds/memcg series, MAC-migration dst-cache resets, drop reasons,
+changelink reserved_bits, FDB notification portids, and the
+vXLAN-encapsulated nf_nat checksum work.
+
+History check: net tip `b6a9fa34ce41` (v7.4-rc4) and net-next
+`a53bed0517b2` both still accept an append on a unicast fdb entry,
+ack a replace of a nexthop entry with a remote, and accept src_vni on
+a non-external device (read from the trees 2026-12-16).

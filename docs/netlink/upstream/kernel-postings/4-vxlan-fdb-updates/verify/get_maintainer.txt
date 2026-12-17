@@ -1,0 +1,23 @@
+# 0001-vxlan-refuse-an-append-on-a-unicast-fdb-entry.patch
+Andrew Lunn <andrew+netdev@lunn.ch> (maintainer:NETWORKING DRIVERS)
+"David S. Miller" <davem@davemloft.net> (maintainer:NETWORKING DRIVERS,blamed_fixes:1/1=100%)
+Eric Dumazet <edumazet@kernel.org> (maintainer:NETWORKING DRIVERS,commit_signer:14/51=27%,authored:14/51=27%,added_lines:530/717=74%,removed_lines:365/527=69%)
+Jakub Kicinski <kuba@kernel.org> (maintainer:NETWORKING DRIVERS,commit_signer:40/51=78%)
+Paolo Abeni <pabeni@redhat.com> (maintainer:NETWORKING DRIVERS)
+Kuniyuki Iwashima <kuniyu@google.com> (commit_signer:19/51=37%,authored:13/51=25%,added_lines:56/717=8%,removed_lines:53/527=10%)
+Ido Schimmel <idosch@nvidia.com> (commit_signer:15/51=29%)
+Nikolay Aleksandrov <razor@blackwall.org> (commit_signer:7/51=14%)
+Dave Seddon <dave.seddon.ca@gmail.com> (authored:4/51=8%,added_lines:36/717=5%)
+Fernando Fernandez Mancera <fmancera@suse.de> (authored:3/51=6%)
+
+# 0001-selftests-net-cover-the-vxlan-fdb-update-refusals.patch
+"David S. Miller" <davem@davemloft.net> (maintainer:NETWORKING [GENERAL])
+Eric Dumazet <edumazet@kernel.org> (maintainer:NETWORKING [GENERAL])
+Jakub Kicinski <kuba@kernel.org> (maintainer:NETWORKING [GENERAL])
+Paolo Abeni <pabeni@redhat.com> (maintainer:NETWORKING [GENERAL])
+Simon Horman <horms@kernel.org> (reviewer:NETWORKING [GENERAL])
+Shuah Khan <shuah@kernel.org> (maintainer:KERNEL SELFTEST FRAMEWORK)
+linux-kernel@vger.kernel.org (open list)
+netdev@vger.kernel.org (open list:NETWORKING [GENERAL])
+linux-kselftest@vger.kernel.org (open list:KERNEL SELFTEST FRAMEWORK)
+

@@ -1,6 +1,7 @@
 # Kernel: a vxlan fdb entry added with `src_vni` on a non-metadata device can't be found again (K69)
 
-**Status:** recorded only. Not submitted to netdev.
+**Status:** **drafted 2026-12-16 as patch 3 of
+[kernel posting 4](kernel-postings/4-vxlan-fdb-updates/)** (unsent), the refusal form of the sketch below.
 
 **Found:** 2026-12-06, in the gobridge increment 29 capture (29C, `docs/netlink/gobridge-status.md` V133). The
 kernel notes for the `bridge fdb` writes, K54–K69, are in [iproute2-bridge-write.md](iproute2-bridge-write.md);
@@ -74,6 +75,7 @@ Two batches on one boot gave identical results.
 
 - Refuse `NDA_SRC_VNI` on a non-metadata device in `vxlan_fdb_parse`, with an extack, unless it equals
   `cfg->vni`. This is the smallest change, and it matches what the dump already assumes.
+  **Done** (posting 4, `Fixes: 3ad7a4b141eb`).
 - Or make `vxlan_fdb_alloc` use the same key rule as `vxlan_find_mac_rcu`, so the insert and the lookup can't
   disagree.
 
