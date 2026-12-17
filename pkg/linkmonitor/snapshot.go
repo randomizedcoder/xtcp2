@@ -71,7 +71,10 @@ func (s Snapshot) RDMAEventsBackend() (string, bool) {
 // scrapeable shape of the one-shot "RDMA event coverage unavailable" log —
 // the §29 contract's "events reported unsupported once" — because the
 // collector_support rows that were supposed to carry it need a committed
-// RDMA port, and on the refusing kernels none ever commits (rt-5-5). Meaningful
+// RDMA port, and on the refusing kernels none ever commits (rt-5-5). False
+// means no refusal is latched, not that the subscription succeeded: the
+// window before the first attempt settles, and retryable failures (permission,
+// event loss — never latched, always retried), also report false. Meaningful
 // only when RDMAEventsBackend reports a backend.
 func (s Snapshot) RDMAEventsUnsupported() bool {
 	return s.root != nil && s.root.rdmaEventsUnsupported
