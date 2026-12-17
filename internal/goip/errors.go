@@ -29,6 +29,12 @@ var ErrWriteNotApplied = errors.New("goip never applies a write; set " + writeOu
 // lladdr, an on/off word, nodev) exit 1, as ErrInvalidArgument does.
 var ErrLinkUsage = errors.New("link")
 
+// ErrRouteNexthops is a refusal from parse_nexthops or the parse_one_nh it
+// calls: each ends in exit(-1), 255 (ip/iproute.c:1117-1134). Its refusals
+// wrap ErrInvalidArgument for the message. The whole-request bound after
+// the loop is not one: addattr_l's -1 is returned and do_cmd makes it 1.
+var ErrRouteNexthops = errors.New("route nexthops")
+
 // ErrNeighFlushTerminated is a neighbor dump failing inside `ip neigh flush`:
 // `ip` prints "Flush terminated" and exits 1 (ip/ipneigh.c:621-623).
 var ErrNeighFlushTerminated = errors.New("flush terminated")

@@ -1,0 +1,1 @@
+unicast 192.0.2.0/24 dev d0 table main proto kernel scope link src 192.0.2.10 

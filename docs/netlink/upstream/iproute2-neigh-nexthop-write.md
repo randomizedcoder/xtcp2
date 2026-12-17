@@ -320,6 +320,10 @@ because 7.2.0 is still what nixpkgs ships.
   way) would also lift the limit.
 - **goip:** refuses with `attribute exceeds the builder's buffer` and sends nothing.
 
+- **Extended in W13:** `ip route`'s metrics have the same unchecked bound: past `mxbuf[256]` a metric and the
+  `lock` are dropped and ip exits 0 (RT3 in
+  [iproute2-route-write.md](iproute2-route-write.md#rt3-metrics-past-mxbuf256-are-dropped-and-ip-exits-0)).
+
 ## NH6. At exactly 1048 bytes, the resilient nest writes past `req`
 
 - **Where:** `parse_nh_group_type_res` (ipnexthop.c:951-1010) calls `nest = addattr_nest(n, maxlen,
