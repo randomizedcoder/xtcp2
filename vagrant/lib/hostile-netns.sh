@@ -64,7 +64,7 @@ hostile_routes() { # hostile_routes <netns> <count> <dev>
   # lines the batch accepted.
   local ns="$1" count="${2:-10000}" dev="$3" built
   [ -n "$dev" ] || return 1
-  built="$(vm_exec_root victim "for i in \$(seq 0 $(( count-1 ))); do echo \"add 198.18.\$(( i/128 )).\$(( (i%128)*2 ))/31 dev $dev\"; done | ip -n $ns -force -batch - >/dev/null 2>&1; ip -n $ns route show | wc -l" || return 1)"
+  built="$(vm_exec_root victim "for i in \$(seq 0 $(( count-1 ))); do echo \"route add 198.18.\$(( i/128 )).\$(( (i%128)*2 ))/31 dev $dev\"; done | ip -n $ns -force -batch - >/dev/null 2>&1; ip -n $ns route show | wc -l" || return 1)"
   [ -n "$built" ] && echo "$built"
 }
 
@@ -89,10 +89,16 @@ hostile_rtnl_noise() { # hostile_rtnl_noise <netns> <dev> <seconds> <addr> <mark
 }
 
 hostile_noise_stop() { # hostile_noise_stop <marker>
+  # The bracket trick is load-bearing: the remote `bash -c` wrapper carries
+  # the marker in its own cmdline, so a plain -f match kills the wrapper
+  # shell mid-command (ssh exits nonzero, set -e kills the scenario — the
+  # second verification run died exactly here). "[m]arker" matches the
+  # noise loop's cmdline but never the wrapper's own "[m]arker" text.
   local marker="$1"
-  vm_exec_root victim "pkill -f '$marker' >/dev/null 2>&1 || true; echo stopped"
+  vm_exec_root victim "pkill -f '[${marker%"${marker#?}"}]${marker#?}' >/dev/null 2>&1 || true; echo stopped" || return 0
 }
 
 hostile_netns_teardown() { # hostile_netns_teardown <netns> [marker]
-  vm_exec_root victim "pkill -f '${2:-nomarkernomatch}' >/dev/null 2>&1; ip netns del $1 2>/dev/null || true; echo ok"
+  local marker="${2:-nomarkernomatch}"
+  vm_exec_root victim "pkill -f '[${marker%"${marker#?}"}]${marker#?}' >/dev/null 2>&1 || true; ip netns del $1 2>/dev/null || true; echo ok" || return 0
 }
