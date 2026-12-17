@@ -1,0 +1,45 @@
+From c86ff69c3ea6ac81b425c2050b1f469c2fcaff27 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 19:25:13 -0800
+To: netdev@vger.kernel.org
+Cc: David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Andrew Lunn <andrew+netdev@lunn.ch>,
+    Simon Horman <horms@kernel.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    Petr Machata <petrm@nvidia.com>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+Subject: [PATCH net 0/2] vxlan: fix FDB entries added with a source VNI
+
+Since v6.16 an FDB entry added with a source VNI to a VXLAN device
+without "external" cannot be found: not by transmit, get, replace or
+delete. Before v6.16 the source VNI made no difference on such a
+device. Patch 1 has the commands and the cause.
+
+Patch 1 makes the add use the same key as the lookup. Patch 2 is a
+selftest; two of its six cases fail without patch 1.
+
+FRR sends NDA_SRC_VNI with every remote MAC it installs. On a device
+per VNI it sends the VNI of the device, which works before and after.
+
+Tested in QEMU on net at 11c49aab6956 with KASAN and lockdep, with and
+without patch 1. fdb_flush.sh and the FDB cases of fib_nexthops.sh
+give the same results on both kernels.
+
+Dave Seddon (2):
+  vxlan: fix FDB entries added with a source VNI
+  selftests: net: add a vxlan FDB source VNI test
+
+ drivers/net/vxlan/vxlan_core.c                |   7 +-
+ tools/testing/selftests/net/Makefile          |   1 +
+ .../selftests/net/test_vxlan_fdb_src_vni.sh   | 160 ++++++++++++++++++
+ 3 files changed, 166 insertions(+), 2 deletions(-)
+ create mode 100755 tools/testing/selftests/net/test_vxlan_fdb_src_vni.sh
+
+-- 
+2.56.0
+

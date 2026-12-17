@@ -1,0 +1,26 @@
+#!/bin/busybox sh
+/bin/busybox mkdir -p /proc /sys /dev /nix/store /scratch
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+/bin/busybox mount -t devtmpfs devtmpfs /dev
+/bin/busybox mount -t 9p -o trans=virtio,version=9p2000.L,ro store /nix/store
+/bin/busybox mount -t 9p -o trans=virtio,version=9p2000.L,ro scratch /scratch
+/bin/busybox mkdir -p /var/run/netns
+export PATH=/nix/store/wc6ky2sqq8shrmaf14x7spbdpqi6ls9w-iproute2-7.2.0/sbin:/nix/store/nh0wly5a1h79bfjgw46sly70ljdy1xkl-jq-1.8.2-bin/bin:/nix/store/lfm00fnq66xfgbn099vqckabyl5jllz6-bash-interactive-5.3p20/bin:/nix/store/a50ml7za6h61m4mv4cdbvkl33c6sx5yn-coreutils-9.12/bin:/bin
+echo "=== uname: $(/bin/busybox uname -r)"
+cd /scratch/net || /bin/busybox poweroff -f
+bash test_vxlan_fdb_update.sh
+echo "selftest-exit=$?"
+echo "=== extacks"
+ip link add vx0 type vxlan id 100 dstport 4789 nolearning
+bridge fdb add 02:00:00:00:0d:30 dev vx0 self dst 192.0.2.3
+bridge fdb append 02:00:00:00:0d:30 dev vx0 self dst 192.0.2.7
+bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.3 src_vni 300
+ip nexthop add id 1 via 192.0.2.254 fdb
+ip nexthop add id 10 group 1 fdb
+bridge fdb add 02:00:00:00:0b:02 dev vx0 self nhid 10
+bridge fdb replace 02:00:00:00:0b:02 dev vx0 self dst 192.0.2.9
+echo "=== fdb dump"
+bridge -d fdb show dev vx0
+echo "=== end"
+/bin/busybox poweroff -f

@@ -1,0 +1,106 @@
+From 6d365d0a4deacc03e09c849c6026e43adbd638ed Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 19:26:01 -0800
+To: netdev@vger.kernel.org
+Cc: David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Andrew Lunn <andrew+netdev@lunn.ch>,
+    Simon Horman <horms@kernel.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    Petr Machata <petrm@nvidia.com>,
+    David Ahern <dsahern@kernel.org>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+Subject: [PATCH net-next] vxlan: refuse to replace a nexthop FDB entry with a
+ remote
+
+A replace that names a remote for an FDB entry that points to a
+nexthop group is acked, and the entry keeps its nexthop group:
+
+  # bridge fdb add 02:00:00:00:0b:02 dev vx0 self nhid 10
+  # bridge fdb replace 02:00:00:00:0b:02 dev vx0 self dst 192.0.2.9
+  # bridge fdb show dev vx0
+  02:00:00:00:0b:02 nhid 10 self permanent
+
+Such an entry has no remotes, so vxlan_fdb_replace() finds nothing to
+replace and returns 0. Traffic to the MAC address keeps going to the
+nexthop group and the user is not told. The state and the flags of the
+request are written to the entry before that.
+
+The opposite request, a replace of an entry without a nexthop group by
+one with a nexthop group, is refused with "Cannot replace an existing
+non nexthop fdb with a nexthop". Refuse this one in the same place and
+the same way, before anything is written. User space has to delete the
+entry and add it again, as it does for the opposite change.
+
+vxlan_fdb_external_learn_add() also sends a replace without a nexthop
+ID. For a MAC address that has a nexthop FDB entry it now gets
+-EOPNOTSUPP where it got 0 and the entry kept its nexthop group.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ drivers/net/vxlan/vxlan_core.c              |  6 ++++++
+ tools/testing/selftests/net/fib_nexthops.sh | 20 ++++++++++++++++++++
+ 2 files changed, 26 insertions(+)
+
+diff --git a/drivers/net/vxlan/vxlan_core.c b/drivers/net/vxlan/vxlan_core.c
+index 33a5fabfe7bf..75d0fe48f374 100644
+--- a/drivers/net/vxlan/vxlan_core.c
++++ b/drivers/net/vxlan/vxlan_core.c
+@@ -1005,6 +1005,12 @@ static int vxlan_fdb_update_existing(struct vxlan_dev *vxlan,
+ 		return -EOPNOTSUPP;
+ 	}
+ 
++	if (!nhid && (flags & NLM_F_REPLACE) && rcu_access_pointer(f->nh)) {
++		NL_SET_ERR_MSG(extack,
++			       "Cannot replace an existing nexthop fdb with a non nexthop");
++		return -EOPNOTSUPP;
++	}
++
+ 	/* Do not allow an externally learned entry to take over an entry added
+ 	 * by the user.
+ 	 */
+diff --git a/tools/testing/selftests/net/fib_nexthops.sh b/tools/testing/selftests/net/fib_nexthops.sh
+index e042d6b935d4..d5beb8e7f423 100755
+--- a/tools/testing/selftests/net/fib_nexthops.sh
++++ b/tools/testing/selftests/net/fib_nexthops.sh
+@@ -537,6 +537,16 @@ ipv6_fdb_grp_fcnal()
+ 	run_cmd "$BRIDGE fdb add 02:02:00:00:00:13 dev vx10 nhid 102 self"
+ 	log_test $? 0 "Fdb mac add with nexthop group"
+ 
++	# fdb entry with a nexthop group cannot be replaced with a remote
++	run_cmd "$BRIDGE fdb replace 02:02:00:00:00:13 dev vx10 dst 2001:db8:91::11 self"
++	log_test $? 255 "Fdb mac replace of nexthop group with remote"
++
++	$BRIDGE fdb get to 02:02:00:00:00:13 dev vx10 self | grep -q "nhid 102 "
++	log_test $? 0 "Fdb mac with nexthop group after refused replace"
++
++	run_cmd "$BRIDGE fdb replace 02:02:00:00:00:13 dev vx10 nhid 102 self"
++	log_test $? 0 "Fdb mac replace of nexthop group with nexthop group"
++
+ 	## fdb nexthops can only reference nexthop groups and not nexthops
+ 	run_cmd "$BRIDGE fdb add 02:02:00:00:00:14 dev vx10 nhid 61 self"
+ 	log_test $? 255 "Fdb mac add with nexthop"
+@@ -692,6 +702,16 @@ ipv4_fdb_grp_fcnal()
+ 	run_cmd "$BRIDGE fdb add 02:02:00:00:00:13 dev vx10 nhid 102 self"
+ 	log_test $? 0 "Fdb mac add with nexthop group"
+ 
++	# fdb entry with a nexthop group cannot be replaced with a remote
++	run_cmd "$BRIDGE fdb replace 02:02:00:00:00:13 dev vx10 dst 10.0.0.3 self"
++	log_test $? 255 "Fdb mac replace of nexthop group with remote"
++
++	$BRIDGE fdb get to 02:02:00:00:00:13 dev vx10 self | grep -q "nhid 102 "
++	log_test $? 0 "Fdb mac with nexthop group after refused replace"
++
++	run_cmd "$BRIDGE fdb replace 02:02:00:00:00:13 dev vx10 nhid 102 self"
++	log_test $? 0 "Fdb mac replace of nexthop group with nexthop group"
++
+ 	# fdb nexthops can only reference nexthop groups and not nexthops
+ 	run_cmd "$BRIDGE fdb add 02:02:00:00:00:14 dev vx10 nhid 12 self"
+ 	log_test $? 255 "Fdb mac add with nexthop"
+-- 
+2.56.0
+

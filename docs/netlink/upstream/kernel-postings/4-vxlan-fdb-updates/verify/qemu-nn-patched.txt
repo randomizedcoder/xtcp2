@@ -1,0 +1,93 @@
+c[?7l[2J=== uname: 7.4.0-rc6-g78381716cd77 run=run-nn.sh
+
+IPv4 fdb groups functional
+--------------------------
+TEST: Fdb Nexthop group with multiple nexthops                      [ OK ]
+TEST: Get Fdb nexthop group by id                                   [ OK ]
+TEST: Fdb Nexthop group with non-fdb nexthops                       [ OK ]
+TEST: Non-Fdb Nexthop group with fdb nexthops                       [ OK ]
+TEST: Fdb Nexthop with blackhole                                    [ OK ]
+TEST: Fdb Nexthop with oif                                          [ OK ]
+TEST: Fdb Nexthop with onlink                                       [ OK ]
+TEST: Fdb Nexthop with encap                                        [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop                        [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop                        [ OK ]
+TEST: Replace FDB nexthop address while in a group                  [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop while in a group       [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop while in a group       [ OK ]
+TEST: Fdb mac add with nexthop group                                [ OK ]
+TEST: Fdb mac replace of nexthop group with remote                  [ OK ]
+TEST: Fdb mac with nexthop group after refused replace              [ OK ]
+TEST: Fdb mac replace of nexthop group with nexthop group           [ OK ]
+TEST: Fdb mac add with nexthop                                      [ OK ]
+TEST: Fdb mac add with nexthop group and static state               [ OK ]
+TEST: Fdb mac add with nexthop group and dynamic state              [ OK ]
+TEST: Fdb mac add with nexthop group and extern_learn               [ OK ]
+TEST: Fdb mac without nexthop group aged out                        [ OK ]
+TEST: Fdb mac with nexthop group not aged out                       [ OK ]
+TEST: Route add with fdb nexthop                                    [ OK ]
+TEST: Route add with fdb nexthop group                              [ OK ]
+TEST: Fdb entry after deleting a single nexthop                     [ OK ]
+TEST: Fdb nexthop delete                                            [ OK ]
+TEST: Fdb entry after deleting a nexthop group                      [ OK ]
+
+IPv6 fdb groups functional
+--------------------------
+TEST: Fdb Nexthop group with multiple nexthops                      [ OK ]
+TEST: Get Fdb nexthop group by id                                   [ OK ]
+TEST: Fdb Nexthop group with non-fdb nexthops                       [ OK ]
+TEST: Non-Fdb Nexthop group with fdb nexthops                       [ OK ]
+TEST: Fdb Nexthop with blackhole                                    [ OK ]
+TEST: Fdb Nexthop with oif                                          [ OK ]
+TEST: Fdb Nexthop with onlink                                       [ OK ]
+TEST: Fdb Nexthop with encap                                        [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop                        [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop                        [ OK ]
+TEST: Replace FDB nexthop address while in a group                  [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop while in a group       [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop while in a group       [ OK ]
+TEST: Fdb mac add with nexthop group                                [ OK ]
+TEST: Fdb mac replace of nexthop group with remote                  [ OK ]
+TEST: Fdb mac with nexthop group after refused replace              [ OK ]
+TEST: Fdb mac replace of nexthop group with nexthop group           [ OK ]
+TEST: Fdb mac add with nexthop                                      [ OK ]
+TEST: Fdb mac add with nexthop group and static state               [ OK ]
+TEST: Fdb mac add with nexthop group and dynamic state              [ OK ]
+TEST: Fdb mac add with nexthop group and extern_learn               [ OK ]
+TEST: Fdb mac without nexthop group aged out                        [ OK ]
+TEST: Fdb mac with nexthop group not aged out                       [ OK ]
+TEST: Route add with fdb nexthop                                    [ OK ]
+TEST: Route add with fdb nexthop group                              [ OK ]
+TEST: Fdb entry after deleting a single nexthop                     [ OK ]
+TEST: Fdb nexthop delete                                            [ OK ]
+TEST: Fdb entry after deleting a nexthop group                      [ OK ]
+
+Tests passed:  56
+Tests failed:   0
+Tests skipped:  0
+fib_nexthops-exit=0
+=== demo
++ bridge fdb add 02:00:00:00:0b:02 dev vx0 self nhid 10
++ bridge fdb replace 02:00:00:00:0b:02 dev vx0 self dst 192.0.2.9
+Error: Cannot replace an existing nexthop fdb with a non nexthop.
++ bridge fdb replace 02:00:00:00:0b:02 dev vx0 self static
+RTNETLINK answers: Invalid argument
++ bridge fdb show dev vx0
+02:00:00:00:0b:02 nhid 10 self permanent
++ bridge fdb add 02:00:00:00:0b:03 dev vx0 self dst 192.0.2.3
++ bridge fdb replace 02:00:00:00:0b:03 dev vx0 self nhid 10
+Error: Cannot replace an existing non nexthop fdb with a nexthop.
++ set +x
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+
+TEST: MC group report after VXLAN creation                          [FAIL]
+	Couldn't obtain group memberships
+
+TEST: MC group report after changing VXLAN remote MC->MC            [FAIL]
+	Couldn't obtain group memberships
+
+TEST: MC group report after changing VXLAN remote MC->UC            [FAIL]
+	Couldn't obtain group memberships
+changelink-exit=1
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+=== end

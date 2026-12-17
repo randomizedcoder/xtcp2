@@ -1,5 +1,7 @@
 # Kernel: updating an existing vxlan fdb entry ignores APPEND, half-applies a refused REPLACE, and no-ops REPLACE on a nexthop entry (K63)
 
+**Update 2026-12-16 (critical review):** see [kernel posting 4](kernel-postings/4-vxlan-fdb-updates/): nexthop replace is a net-next patch, the unicast append refusal is held, the half-apply is left to others.
+
 **Status:** append-on-unicast and replace-of-nexthop-entry **drafted 2026-12-16 as patches 1-2 of
 [kernel posting 4](kernel-postings/4-vxlan-fdb-updates/)** (K63 parts 1 and 3; unsent). The refused-replace
 half-apply (part 2) is **not drafted for sending**: it is in flight upstream — bsdhenrymartin's pending

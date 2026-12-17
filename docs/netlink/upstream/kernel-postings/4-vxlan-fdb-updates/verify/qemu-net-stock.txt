@@ -1,0 +1,48 @@
+Booting from ROM..c[?7l[2J=== uname: 7.4.0-rc6-g11c49aab6956 run=run-net.sh
+RTNETLINK answers: No such file or directory
+TEST: FDB entry with a source VNI other than the device VNI         [FAIL]
+	entry added with src_vni 300 not found
+TEST: FDB entry with the device VNI as the source VNI               [ OK ]
+TEST: FDB delete with a source VNI                                  [ OK ]
+TEST: FDB has one entry per MAC                                     [FAIL]
+	second add of the same MAC succeeded
+TEST: FDB replace with a source VNI                                 [ OK ]
+TEST: FDB entries per source VNI on an external device              [ OK ]
+src_vni-exit=1
+=== demo
++ bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.1 src_vni 300
++ bridge fdb get 02:00:00:00:0b:01 dev vx0 self
+Error: Fdb entry not found.
++ bridge fdb del 02:00:00:00:0b:01 dev vx0 self
+RTNETLINK answers: No such file or directory
++ bridge fdb del 02:00:00:00:0b:01 dev vx0 self src_vni 300
+RTNETLINK answers: No such file or directory
++ bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.2
++ bridge fdb show dev vx0
+02:00:00:00:0b:01 dst 192.0.2.2 self permanent
+02:00:00:00:0b:01 dst 192.0.2.1 self permanent
++ set +x
+=== other tests
+    TEST: vx10: Expected 5 FDB entries, got 5                           [ OK ]
+    TEST: Test entries with dst 192.0.2.1                               [ OK ]
+Cannot find device "br1"
+Cannot find device "br0"
+fdb_flush-exit=0
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+
+TEST: MC group report after VXLAN creation                          [FAIL]
+	Couldn't obtain group memberships
+
+TEST: MC group report after changing VXLAN remote MC->MC            [FAIL]
+	Couldn't obtain group memberships
+
+TEST: MC group report after changing VXLAN remote MC->UC            [FAIL]
+	Couldn't obtain group memberships
+changelink-exit=1
+TEST: Fdb entry after deleting a nexthop group                      [ OK ]
+
+Tests passed:  50
+Tests failed:   0
+Tests skipped:  0
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+=== end

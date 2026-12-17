@@ -1,0 +1,215 @@
+From c86ff69c3ea6ac81b425c2050b1f469c2fcaff27 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 19:25:13 -0800
+To: netdev@vger.kernel.org
+Cc: David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Andrew Lunn <andrew+netdev@lunn.ch>,
+    Simon Horman <horms@kernel.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    Petr Machata <petrm@nvidia.com>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+Subject: [PATCH net 2/2] selftests: net: add a vxlan FDB source VNI test
+
+Check that an FDB entry added with a source VNI on a VXLAN device
+without "external" is found by get, replace and delete, and that the
+MAC address has one entry whatever source VNI the requests carry. Check
+that an "external" device still has one entry per source VNI.
+
+Two of the six cases fail without the previous patch:
+
+  TEST: FDB entry with a source VNI other than the device VNI  [FAIL]
+  TEST: FDB has one entry per MAC                              [FAIL]
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tools/testing/selftests/net/Makefile          |   1 +
+ .../selftests/net/test_vxlan_fdb_src_vni.sh   | 160 ++++++++++++++++++
+ 2 files changed, 161 insertions(+)
+ create mode 100755 tools/testing/selftests/net/test_vxlan_fdb_src_vni.sh
+
+diff --git a/tools/testing/selftests/net/Makefile b/tools/testing/selftests/net/Makefile
+index 875ce0443814..25084cc3d81f 100644
+--- a/tools/testing/selftests/net/Makefile
++++ b/tools/testing/selftests/net/Makefile
+@@ -116,6 +116,7 @@ TEST_PROGS := \
+ 	test_neigh.sh \
+ 	test_so_rcv.sh \
+ 	test_vxlan_fdb_changelink.sh \
++	test_vxlan_fdb_src_vni.sh \
+ 	test_vxlan_mdb.sh \
+ 	test_vxlan_nh.sh \
+ 	test_vxlan_nolocalbypass.sh \
+diff --git a/tools/testing/selftests/net/test_vxlan_fdb_src_vni.sh b/tools/testing/selftests/net/test_vxlan_fdb_src_vni.sh
+new file mode 100755
+index 000000000000..2bf5cfbd693f
+--- /dev/null
++++ b/tools/testing/selftests/net/test_vxlan_fdb_src_vni.sh
+@@ -0,0 +1,160 @@
++#!/bin/bash
++# SPDX-License-Identifier: GPL-2.0
++#
++# Check that an FDB entry added with a source VNI can be looked up, replaced
++# and deleted. A VXLAN device without "external" has one VNI and its FDB is
++# keyed on that VNI, whatever source VNI the request carries. With "external"
++# the source VNI is part of the key.
++
++ALL_TESTS="
++	test_src_vni_other
++	test_src_vni_same
++	test_src_vni_del
++	test_src_vni_one_entry
++	test_src_vni_replace
++	test_src_vni_external
++"
++source lib.sh
++
++MAC=02:00:00:00:0b:01
++
++fdb_count()
++{
++	bridge fdb show dev vx | grep -c "^$MAC "
++}
++
++vx_add()
++{
++	adf_ip_link_add vx up type vxlan id 100 dstport 4789 nolearning
++}
++
++# An entry added with a source VNI other than the VNI of the device.
++test_src_vni_other()
++{
++	RET=0
++
++	vx_add
++	bridge fdb add $MAC dev vx self dst 192.0.2.1 src_vni 300
++	check_err $? "add with src_vni 300 failed"
++
++	bridge fdb get $MAC dev vx self &> /dev/null
++	check_err $? "entry added with src_vni 300 not found"
++
++	bridge fdb del $MAC dev vx self
++	check_err $? "entry added with src_vni 300 not deleted"
++
++	(( $(fdb_count) == 0 ))
++	check_err $? "entry still dumped after delete"
++
++	log_test "FDB entry with a source VNI other than the device VNI"
++}
++
++# An entry added with the VNI of the device as the source VNI.
++test_src_vni_same()
++{
++	RET=0
++
++	vx_add
++	bridge fdb add $MAC dev vx self dst 192.0.2.1 src_vni 100
++	check_err $? "add with src_vni 100 failed"
++
++	bridge fdb get $MAC dev vx self &> /dev/null
++	check_err $? "entry added with src_vni 100 not found"
++
++	bridge fdb del $MAC dev vx self src_vni 100
++	check_err $? "entry not deleted with src_vni 100"
++
++	log_test "FDB entry with the device VNI as the source VNI"
++}
++
++# A delete that carries a source VNI finds the entry of that MAC.
++test_src_vni_del()
++{
++	RET=0
++
++	vx_add
++	bridge fdb add $MAC dev vx self dst 192.0.2.1
++	check_err $? "add failed"
++
++	bridge fdb del $MAC dev vx self src_vni 300
++	check_err $? "entry not deleted with src_vni 300"
++
++	(( $(fdb_count) == 0 ))
++	check_err $? "entry still dumped after delete"
++
++	log_test "FDB delete with a source VNI"
++}
++
++# Two source VNIs do not give two entries for one MAC.
++test_src_vni_one_entry()
++{
++	RET=0
++
++	vx_add
++	bridge fdb add $MAC dev vx self dst 192.0.2.1 src_vni 300
++	check_err $? "add with src_vni 300 failed"
++
++	bridge fdb add $MAC dev vx self dst 192.0.2.2 &> /dev/null
++	check_fail $? "second add of the same MAC succeeded"
++
++	bridge fdb add $MAC dev vx self dst 192.0.2.2 src_vni 400 &> /dev/null
++	check_fail $? "add of the same MAC with src_vni 400 succeeded"
++
++	(( $(fdb_count) == 1 ))
++	check_err $? "expected 1 entry, got $(fdb_count)"
++
++	log_test "FDB has one entry per MAC"
++}
++
++# A replace that carries a source VNI changes the remote of the entry.
++test_src_vni_replace()
++{
++	RET=0
++
++	vx_add
++	bridge fdb add $MAC dev vx self dst 192.0.2.1
++	check_err $? "add failed"
++
++	bridge fdb replace $MAC dev vx self dst 192.0.2.2 src_vni 300
++	check_err $? "replace with src_vni 300 failed"
++
++	bridge fdb show dev vx | grep -q "^$MAC dst 192.0.2.2 "
++	check_err $? "remote not replaced"
++
++	(( $(fdb_count) == 1 ))
++	check_err $? "expected 1 entry, got $(fdb_count)"
++
++	log_test "FDB replace with a source VNI"
++}
++
++# With "external" each source VNI has its own entry.
++test_src_vni_external()
++{
++	RET=0
++
++	adf_ip_link_add vx up type vxlan dstport 4789 nolearning external
++	bridge fdb add $MAC dev vx self dst 192.0.2.1 src_vni 300
++	check_err $? "add with src_vni 300 failed"
++
++	bridge fdb add $MAC dev vx self dst 192.0.2.2 src_vni 400
++	check_err $? "add with src_vni 400 failed"
++
++	(( $(fdb_count) == 2 ))
++	check_err $? "expected 2 entries, got $(fdb_count)"
++
++	bridge fdb del $MAC dev vx self src_vni 300
++	check_err $? "entry with src_vni 300 not deleted"
++
++	bridge fdb show dev vx | grep -q "^$MAC dst 192.0.2.2 .*src_vni 400"
++	check_err $? "entry with src_vni 400 not kept"
++
++	log_test "FDB entries per source VNI on an external device"
++}
++
++require_command bridge
++
++trap defer_scopes_cleanup EXIT
++
++tests_run
++
++exit "$EXIT_STATUS"
+-- 
+2.56.0
+

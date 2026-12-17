@@ -1,12 +1,7 @@
-== 0001-vxlan-refuse-an-append-on-a-unicast-fdb-entry.patch ==
-rc=0
-== 0002-vxlan-refuse-a-replace-of-a-nexthop-fdb-entry-with-a.patch ==
-rc=0
-== 0003-vxlan-refuse-src_vni-on-a-non-external-device.patch ==
-rc=0
-== 0004-selftests-net-cover-the-vxlan-fdb-update-refusals.patch ==
+== 0001-vxlan-fix-FDB-entries-added-with-a-source-VNI.patch
+total: 0 errors, 0 warnings, 0 checks, 15 lines checked
+== 0002-selftests-net-add-a-vxlan-FDB-source-VNI-test.patch
 WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
-#39: 
-new file mode 100755
-
-rc=1
+total: 0 errors, 1 warnings, 0 checks, 167 lines checked
+== 0001-vxlan-refuse-to-replace-a-nexthop-FDB-entry-with-a-r.patch
+total: 0 errors, 0 warnings, 0 checks, 44 lines checked
