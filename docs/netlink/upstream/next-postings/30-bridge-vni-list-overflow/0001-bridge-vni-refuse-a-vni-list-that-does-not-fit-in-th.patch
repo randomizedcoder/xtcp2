@@ -1,4 +1,4 @@
-From 227c617317080b1dd36dce035114f4f996d4017d Mon Sep 17 00:00:00 2001
+From 873faa19050239aa38281f8192687c1677a0b5a6 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 17 Dec 2026 08:47:45 -0800
 To: netdev@vger.kernel.org
@@ -6,7 +6,7 @@ Cc: stephen@networkplumber.org,
     dsahern@kernel.org,
     roopa@nvidia.com,
     razor@blackwall.org
-Subject: [PATCH iproute2] bridge: vni: refuse a vni list that does not fit in
+Subject: [RFC PATCH iproute2] bridge: vni: refuse a vni list that does not fit in
  the message
 
 parse_vni_filter() does not check what addattr32() and addattr_l()
@@ -35,11 +35,11 @@ sent:
 A list of up to 83 single vnis is installed as before. A longer list
 installs nothing, where 84 to 90 vnis installed the first 83.
 
-Fixes: 45cd32f9f7d5 ("bridge: vxlan device vnifilter support")
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
-Found with a tool that sends unusual requests; I have no report from a
-user.
+Found with a tool that sends unusual requests. I have no report from a
+user, so there is no Fixes tag; the code came with 45cd32f9f7d5
+("bridge: vxlan device vnifilter support").
 
 I ran one script of seven cases on a plain build: lists of 84, 90, 91
 and 200 vnis, and 91 on a device that does not exist, fail before this
@@ -50,6 +50,18 @@ ASan.
 The bound of the entries stays at 1024 so that no list is accepted
 that is refused today. The request buffer has room for a few more; I
 can raise the bound in a second patch if that is wanted.
+
+What I may have wrong:
+- That refusing the whole list is the better result. Today 84 to 90
+  vnis install the first 83 and report an error, and a script could
+  depend on that.
+- That 1024 is the intended limit for the entries. It may have been
+  meant to be the size of the request.
+- I have not compared this with the other bridge/vni.c patches on the
+  list. If it overlaps one of them I will rebase or drop it.
+
+Question: is an error the right result for a list that does not fit,
+or should bridge send the list in more than one message?
 
  bridge/vni.c | 20 +++++++++++++-------
  1 file changed, 13 insertions(+), 7 deletions(-)

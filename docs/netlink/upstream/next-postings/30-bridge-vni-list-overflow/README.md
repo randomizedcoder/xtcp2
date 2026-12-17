@@ -1,7 +1,13 @@
 # Posting 30: bridge vni — the vni list writes past the request buffer
 
-**Not sent. Held. Current draft (2026-12-17): one `[PATCH iproute2]` in this folder, on main `fee3e27e`.** The
+**Not sent. Held. Current draft (2026-12-17): one `[RFC PATCH iproute2]` in this folder, on main `fee3e27e`.** The
 2026-12-15 draft is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
+
+**Claims lowered (Dave, 2026-12-17, later the same day).** The draft is now an RFC: the subject prefix is
+`[RFC PATCH iproute2]`, there is no `Fixes:` tag (the commit that added the code is named below the `---`
+line), and the text ends with a "What I may have wrong" list and one question. The code is the
+same; the patches were applied again on `fee3e27e` with `git am` and the dry run was repeated. The demo
+logs in `verify/v2/` are from the same code and were not rerun.
 
 ## Critical review (2026-12-17)
 

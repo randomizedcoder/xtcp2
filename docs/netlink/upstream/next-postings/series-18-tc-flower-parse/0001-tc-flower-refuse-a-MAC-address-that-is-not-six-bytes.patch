@@ -1,11 +1,11 @@
-From dd2b98674588518d14ed76140c65e05320801663 Mon Sep 17 00:00:00 2001
+From b683d7475292adf3f5a01940d5076312bfc6835d Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 17 Dec 2026 08:47:46 -0800
 To: netdev@vger.kernel.org
 Cc: dsahern@kernel.org,
     stephen@networkplumber.org,
     jhs@mojatatu.com
-Subject: [PATCH iproute2 1/4] tc: flower: refuse a MAC address that is not six
+Subject: [RFC PATCH iproute2 1/4] tc: flower: refuse a MAC address that is not six
  bytes
 
 flower_parse_eth_addr() checks only whether ll_addr_a2n() failed, not
@@ -31,9 +31,11 @@ Refuse an address that is not ETH_ALEN bytes long:
 
 An address of six bytes is accepted as before.
 
-Fixes: 30eb304ecd1d ("tc: add support for Flower classifier")
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
+No Fixes tag, as I have no report from a user. The code came with
+30eb304ecd1d ("tc: add support for Flower classifier").
+
  tc/f_flower.c | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 

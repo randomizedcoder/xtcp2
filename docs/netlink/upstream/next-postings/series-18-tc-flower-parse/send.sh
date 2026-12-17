@@ -1,5 +1,5 @@
 #!/bin/sh
-# [PATCH iproute2 0/4] tc: flower: MAC address and enc option parsing
+# [RFC PATCH iproute2 0/4] tc: flower: MAC address and enc option parsing
 # Draft of 2026-12-17, applies on iproute2 main fee3e27e. NOT SENT.
 #
 # This script only does a dry run: it prints the mails and recipients and

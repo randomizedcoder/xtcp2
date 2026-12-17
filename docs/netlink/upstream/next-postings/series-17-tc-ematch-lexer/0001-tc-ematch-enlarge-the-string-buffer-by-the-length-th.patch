@@ -5,7 +5,7 @@ To: netdev@vger.kernel.org
 Cc: dsahern@kernel.org,
     stephen@networkplumber.org,
     jhs@mojatatu.com
-Subject: [PATCH iproute2 1/2] tc: ematch: enlarge the string buffer by the
+Subject: [RFC PATCH iproute2 1/2] tc: ematch: enlarge the string buffer by the
  length that is appended
 
 strbuf_append_charp() enlarges strbuf only while strbuf_index is at or

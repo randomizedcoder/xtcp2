@@ -1,5 +1,5 @@
 #!/bin/sh
-# [PATCH iproute2] bridge: vni: refuse a vni list that does not fit in the message
+# [RFC PATCH iproute2] bridge: vni: refuse a vni list that does not fit in the message
 # Draft of 2026-12-17, applies on iproute2 main fee3e27e. NOT SENT.
 # HELD: Stephen's "bridge: vni: validate VNI arguments" (07/17) changes the same
 # function; rebase onto it after it lands.

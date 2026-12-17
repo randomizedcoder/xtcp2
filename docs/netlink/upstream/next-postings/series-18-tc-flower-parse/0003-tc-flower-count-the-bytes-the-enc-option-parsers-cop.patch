@@ -1,11 +1,11 @@
-From 5e4205d09cafc3f9450eaad34a097100da7660f8 Mon Sep 17 00:00:00 2001
+From dc7d96f4dd831a78edf22957651787262a8a8675 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 17 Dec 2026 08:47:46 -0800
 To: netdev@vger.kernel.org
 Cc: dsahern@kernel.org,
     stephen@networkplumber.org,
     jhs@mojatatu.com
-Subject: [PATCH iproute2 3/4] tc: flower: count the bytes the enc option
+Subject: [RFC PATCH iproute2 3/4] tc: flower: count the bytes the enc option
  parsers copy
 
 The parsers for geneve_opts, vxlan_opts, erspan_opts, gtp_opts and
@@ -37,12 +37,14 @@ from. An option that does not fit is refused:
 Options of up to 4095 bytes, and erspan_opts with its four fields, are
 accepted as before.
 
-Fixes: 93c8d5f72f8c ("tc: f_flower: add options support for vxlan")
-Fixes: 4e578c78fedf ("tc: f_flower: add options support for erspan")
-Fixes: 28add1373825 ("f_flower: Implement gtp options support")
-Fixes: 976dca372e4c ("f_flower: implement pfcp opts")
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
+No Fixes tags, as I have no report from a user. The parsers came with
+93c8d5f72f8c ("tc: f_flower: add options support for vxlan"),
+4e578c78fedf ("tc: f_flower: add options support for erspan"),
+28add1373825 ("f_flower: Implement gtp options support"),
+976dca372e4c ("f_flower: implement pfcp opts").
+
  tc/f_flower.c | 29 +++++++++++++++++------------
  1 file changed, 17 insertions(+), 12 deletions(-)
 

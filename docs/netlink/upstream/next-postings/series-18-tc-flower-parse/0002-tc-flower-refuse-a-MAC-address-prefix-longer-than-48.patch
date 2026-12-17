@@ -1,11 +1,11 @@
-From 9dbd11b39d99923f28aa8696616f2bb786257294 Mon Sep 17 00:00:00 2001
+From 762eebd8a96da8abf706e8a7e753906c89849de3 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 17 Dec 2026 08:47:46 -0800
 To: netdev@vger.kernel.org
 Cc: dsahern@kernel.org,
     stephen@networkplumber.org,
     jhs@mojatatu.com
-Subject: [PATCH iproute2 2/4] tc: flower: refuse a MAC address prefix longer
+Subject: [RFC PATCH iproute2 2/4] tc: flower: refuse a MAC address prefix longer
  than 48 bits
 
 The prefix length of a MAC address mask is not checked. A length of 49
@@ -31,9 +31,11 @@ Refuse a prefix longer than 48 with
 and build the mask of /0, which has no bits set, without the shift.
 /1 to /48 are accepted as before.
 
-Fixes: c2078f8dc48c ("tc: flower: Allow *_mac options to accept a mask")
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
+No Fixes tag, as I have no report from a user. The code came with
+c2078f8dc48c ("tc: flower: Allow *_mac options to accept a mask").
+
  tc/f_flower.c | 6 +++++-
  1 file changed, 5 insertions(+), 1 deletion(-)
 

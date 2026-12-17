@@ -5,7 +5,7 @@ To: netdev@vger.kernel.org
 Cc: dsahern@kernel.org,
     stephen@networkplumber.org,
     jhs@mojatatu.com
-Subject: [PATCH iproute2 2/2] tc: ematch: give each quoted string its own
+Subject: [RFC PATCH iproute2 2/2] tc: ematch: give each quoted string its own
  buffer
 
 bstr_new() keeps a pointer into strbuf, the one buffer of the lexer,

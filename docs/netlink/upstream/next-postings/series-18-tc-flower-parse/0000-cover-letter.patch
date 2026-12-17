@@ -1,13 +1,13 @@
-From 803104c0c41d0bf9f80710f0fced155d927e15d3 Mon Sep 17 00:00:00 2001
+From 2794cbb5db116150eab682295df7c6b70a41253d Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 17 Dec 2026 08:48:02 -0800
 To: netdev@vger.kernel.org
 Cc: dsahern@kernel.org,
     stephen@networkplumber.org,
     jhs@mojatatu.com
-Subject: [PATCH iproute2 0/4] tc: flower: MAC address and enc option parsing
+Subject: [RFC PATCH iproute2 0/4] tc: flower: MAC address and enc option parsing
 
-Four corrections to how tc flower parses MAC addresses and the enc
+Four changes to how tc flower parses MAC addresses and the enc
 options. Each was seen with a plain command, which is in the commit
 message.
 
@@ -24,14 +24,27 @@ gtp field. For patches 1, 2 and 4 the filter that is installed today
 is not the one that was typed; the commit messages show it. Patch 4
 also makes "gtp_opts 1:2/ff" work, which crashes today.
 
-All were found with a tool that sends unusual requests; I have no
-report from a user.
+All were found with a tool that sends unusual requests. I have no
+report from a user, so there are no Fixes tags; the commit that added
+each parser is named below the line in each patch.
 
 I ran one script of 20 cases on a plain build: 13 fail before these
 patches and none after. The 7 that pass on both are the controls (a
 full MAC address, /1 and /48, a 4095-byte vxlan option, four erspan
 fields, two gtp fields) and a 4096-byte geneve option, which the
 kernel already refuses. Tested on x86-64.
+
+What I may have wrong:
+- Someone may depend on an input that these refuse, such as
+  "dst_mac 1.2.3.4" or a prefix length above 48.
+- After patch 4 "gtp_opts 1" is sent and the kernel refuses it. It may
+  be better for tc to refuse it.
+- In patch 3 only the erspan case shows on a plain build. The other
+  bounds I checked by reading and with ASan, and I may have a count
+  wrong.
+
+Question: is it acceptable for tc to refuse these inputs, which exit
+with 0 today, or should any of them stay accepted?
 
 Dave Seddon (4):
   tc: flower: refuse a MAC address that is not six bytes
