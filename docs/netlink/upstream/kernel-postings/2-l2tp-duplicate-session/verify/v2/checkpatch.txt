@@ -1,0 +1,25 @@
+Traceback (most recent call last):
+  File "/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/kvx/scripts/spdxcheck.py", line 6, in <module>
+    from ply import lex, yacc
+ModuleNotFoundError: No module named 'ply'. Did you mean: 'pty'?
+WARNING: Unexpected content after email: '"David S. Miller" <davem@davemloft.net>,', should be: '"David S. Miller" <davem@davemloft.net>'
+#120: 
+Cc: "David S. Miller" <davem@davemloft.net>,
+
+WARNING: Duplicate signature
+#139: 
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+
+WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+#159: 
+new file mode 100755
+
+total: 0 errors, 3 warnings, 0 checks, 165 lines checked
+
+NOTE: For some of the reported defects, checkpatch may be able to
+      mechanically convert to the typical style using --fix or --fix-inplace.
+
+"[RFC PATCH net 2/2] selftests: net: add an l2tp session ID test" has style problems, please review.
+
+NOTE: If any of the errors are false positives, please report
+      them to the maintainer, see CHECKPATCH in MAINTAINERS.

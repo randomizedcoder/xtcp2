@@ -1,0 +1,41 @@
+=== uname: 7.4.0-rc6-00308-g14af5d87e2be run=run-v2vx.sh
+PASS: get finds an entry added with another src_vni
+PASS: del removes an entry added with another src_vni
+PASS: a second add of the same MAC is refused
+PASS: the MAC has one entry after the second add
+PASS: replace changes the entry added with another src_vni
+PASS: control: get finds an entry added with the device VNI as src_vni
+PASS: control: get finds an entry added without src_vni
+PASS: control: external device keeps one entry per src_vni
+PASS: control: external device finds the entry by its vni
+PASS: control: external device does not find it by another vni
+--- not a pass/fail row: which flush removes the entry
+flush src_vni 300 leaves 1 entry
+flush src_vni 100 leaves 0 entry
+rows: 10 pass: 10 fail: 0
+demo-exit=0
+=== test_vxlan_fdb_changelink.sh
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+TEST: MC group report after VXLAN creation                          [FAIL]
+	Couldn't obtain group memberships
+TEST: MC group report after changing VXLAN remote MC->MC            [FAIL]
+	Couldn't obtain group memberships
+TEST: MC group report after changing VXLAN remote MC->UC            [FAIL]
+	Couldn't obtain group memberships
+TEST: FDB entry added with a source VNI                             [ OK ]
+changelink done
+=== fdb_flush.sh
+    TEST: br1: Expected 10 FDB entries, got 0                           [FAIL]
+    TEST: Flush FDB by dev br0 - test br1 entries                       [FAIL]
+    TEST: br0: Expected 5 FDB entries, got 0                            [FAIL]
+    TEST: br0: Expected 5 FDB entries, got 0                            [FAIL]
+    TEST: Flush FDB by dev br0 and vlan 10                              [FAIL]
+    TEST: br0: Expected 5 FDB entries, got 0                            [FAIL]
+    TEST: Test entries with vlan 20                                     [FAIL]
+    TEST: vx10: Expected 5 FDB entries, got 0                           [FAIL]
+=== fib_nexthops.sh FDB cases
+Tests passed:  50
+Tests failed:   0
+Tests skipped:  0
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+=== end

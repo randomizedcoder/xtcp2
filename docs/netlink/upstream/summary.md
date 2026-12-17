@@ -187,7 +187,7 @@ Execution of the first three workstreams is recorded in [kernel-postings/next-3]
 K45/K52 was already fixed in net-next; the B115-B117 iproute2 series is locally ready; K60 closed after history
 review; and the K25 patch/test was **reworked for net-next on 2026-12-16 and is verified, held** (no `Fixes:` tag; the 12-08 draft had a broken policy bound and is withdrawn; the other K25-family siblings stay undrafted). Nothing in that directory has been sent.
 
-1. **P0 — destructive or non-atomic state:** B115-B117; the K25 partial-apply family; K63 and K69. These can
+1. **P0 — destructive or non-atomic state:** B115-B117; the K25 partial-apply family; K63 and K69 (the three kernel items were lowered to P2 on 2026-12-16; see the send queue). These can
    delete more FDB state than requested, report failure after changing state, report success without doing the
    requested update, or create an unreachable duplicate entry. K63 (except the half-apply) and K69 are drafted
    as [kernel posting 4](kernel-postings/4-vxlan-fdb-updates/) (2026-12-16, unsent); the K63 half-apply is in
@@ -279,9 +279,9 @@ end-of-year break; check before sending.
 
 | # | Item | Tree | Pri | State | Review |
 |---|---|---|---|---|---|
-| K1 | [K25 bridge port settings](kernel-postings/next-3/3-bridge-partial-apply/): a refused request has already changed the flags | net-next, no `Fixes:` | P2 (was P0: only an invalid request triggers it) | 2 patches on `0439aad66eaa`; stock 9/10 fail, patched 10/10 | **done 2026-12-16**, reworked |
-| K2 | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session (L2-6): since v6.11 a UDP tunnel accepts one session ID twice | net, `Fixes: d18d3f0a24fc` | P1 | 2 patches on `11c49aab6956`; stock 7/16 fail, patched 16/16 | **done 2026-12-16**, ready after a small rework |
-| K3a | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan source VNI (K69): since v6.16 an entry added with `src_vni` on a device without `external` cannot be found or deleted | net, `Fixes: 1f763fa808e9` | P0 | 2 patches on `11c49aab6956`; stock 2/6 fail, patched 6/6 | **done 2026-12-16**, reworked: a regression fix, not a new refusal |
+| K1 | [K25 bridge port settings](kernel-postings/next-3/3-bridge-partial-apply/): a refused request has already changed the flags | net-next, RFC, no `Fixes:` | P2 (was P0: only an invalid request triggers it) | 1 patch (+11/-5, three policy bounds) on `da33363d4e38`; demo 12/18 stock, 18/18 patched | **RFC draft 2026-12-17**, first small step; not sent |
+| K2 | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session (L2-6): since v6.11 a UDP tunnel accepts one session ID twice | net, RFC, no `Fixes:` or stable (`d18d3f0a24fc` named in the text) | P2 | 2 patches on `57f37cc793dc`; demo 6/10 stock, 10/10 patched; selftest 9/16 stock, 16/16 patched | **RFC draft 2026-12-17**, same fix, smaller claims; not sent |
+| K3a | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan source VNI (K69): since v6.16 an entry added with `src_vni` on a device without `external` cannot be found or deleted | net, RFC, no `Fixes:` or stable (`1f763fa808e9` named in the text) | P2 | 2 patches on `57f37cc793dc`; demo 5/10 stock, 10/10 patched | **RFC draft 2026-12-17**, same fix, smaller claims, test in an existing file; not sent |
 | K3b | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan replace of a nexthop entry with a remote (K63) | net-next, no `Fixes:` | P2 (was P0) | 1 patch on `23a60e911818`; send after K3a | **done 2026-12-16**, retargeted |
 | - | K63 append on a unicast vxlan entry | - | - | held: 13-year-old behaviour, ask first | **done 2026-12-16**, held |
 | K4 | [kernel 3](kernel-postings/3-ntable-queue-len-bound/) ntable queue length (RT5): a large `queue` is acked and stored truncated | net-next, no `Fixes:` | P2 | 2 patches on `23a60e911818`; stock 3/6 fail, patched 6/6 | **done 2026-12-16**, reworked: `NDTPA_QUEUE_LEN` only |
@@ -325,7 +325,7 @@ All the draft PRs (#452, #453, #455, #458, #459, #461-#465) merged into `main` o
 sections further down record each draft as first written; where one disagrees with the tables above, the tables
 are right.
 
-**Still planning (Dave, 2026-12-16): nothing is being sent yet.** Rework attempts for the vxlan source VNI and l2tp rows were tried on 2026-12-16 and not adopted: neither new fix is smaller than its draft ([vxlan](kernel-postings/4-vxlan-fdb-updates/rework/README.md), [l2tp](kernel-postings/2-l2tp-duplicate-session/rework/README.md)); both now have a demo table run before and after the commit named. The bridge port rework is smaller than its draft (+11/-5 against +139/-11) and covers three settings only ([bridge](kernel-postings/next-3/3-bridge-partial-apply/rework/README.md)); the vxlan nexthop replace is now a [question file](kernel-postings/4-vxlan-fdb-updates/net-next/question.txt); the ntable draft is parked. No kernel row is P0. Open work, in order: (1) for each kernel row, the likely maintainer objections and whether a simpler or more general fix exists; (2) critical review of I1, then I2, I3;
+**Still planning (Dave, 2026-12-16): nothing is being sent yet.** **2026-12-17:** the three kernel drafts were rewritten as RFCs with smaller claims (Dave: keep the old vxlan and l2tp fixes; the bridge policy bounds as a first small step). Each asks one question, has a "What I may have wrong" list, no `Fixes:` and no stable tag, and was run on stock and patched kernels built with KASAN and lockdep; the 2026-12-16 drafts are in each folder's `old-v1/`. Still open: the lore duplicate search (needs a browser) and Dave's read of the three drafts. Rework attempts for the vxlan source VNI and l2tp rows were tried on 2026-12-16 and not adopted: neither new fix is smaller than its draft ([vxlan](kernel-postings/4-vxlan-fdb-updates/rework/README.md), [l2tp](kernel-postings/2-l2tp-duplicate-session/rework/README.md)); both now have a demo table run before and after the commit named. The bridge port rework is smaller than its draft (+11/-5 against +139/-11) and covers three settings only ([bridge](kernel-postings/next-3/3-bridge-partial-apply/rework/README.md)); the vxlan nexthop replace is now a [question file](kernel-postings/4-vxlan-fdb-updates/net-next/question.txt); the ntable draft is parked. No kernel row is P0. Open work, in order: (1) for each kernel row, the likely maintainer objections and whether a simpler or more general fix exists; (2) critical review of I1, then I2, I3;
 (3) the K25 siblings and the undrafted P1 kernel findings wait for question 1.
 
 ### Send queue (2026-12-13), superseded by the 2026-12-16 queue above
@@ -375,8 +375,8 @@ Decisions still open for Dave, before the drafts they touch:
 | 20 | [series 12](next-postings/series-12-bridge-vid-filter/) bridge vid filter | 3 | Ido, Nikolay, bridge list | patch 1 |
 | 21 | [series 11](next-postings/series-11-macsec-link-options/) macsec | 4 | - | patch 1 |
 | - | [13](next-postings/13-ip-maddr-name-overflow/) maddr name | 1 | - | hold |
-| - | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session, `[PATCH net]` | 2 | net maintainers, James Chapman, Guillaume Nault; selftest also Shuah, kselftest | any time; other maintainers |
-| - | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan fdb update refusals, `[PATCH net]` | 4 | net maintainers, Andrew Lunn; selftest also Shuah, kselftest | - |
+| - | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session, `[RFC PATCH net]` | 2 | net maintainers, James Chapman, Guillaume Nault; selftest also Shuah, kselftest | any time; other maintainers |
+| - | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan source VNI, `[RFC PATCH net]` | 2 | net maintainers, Andrew Lunn; selftest also Shuah, kselftest | - |
 
 Patch counts exclude the cover letter; the last patch of each multi-patch draft except series 3 is the optional
 testsuite patch.

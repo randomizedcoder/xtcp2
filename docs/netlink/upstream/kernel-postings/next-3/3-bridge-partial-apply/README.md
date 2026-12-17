@@ -1,5 +1,38 @@
 # 3: stop refused bridge writes from partly applying (K25 family)
 
+**Not sent. Current draft (2026-12-17): one `[RFC PATCH net-next]` in [patches/](patches/), on net-next
+`da33363d4e38`.** A first small step (+11/-5): the bounds of path cost, port priority and `group_fwd_mask` move into
+`br_port_policy`, so a request with one of them out of range changes nothing. Error codes do not change. The
+2026-12-16 two-patch series (checks hoisted in front of `br_setport()`, +139/-11, and a 156-line selftest) is in
+[old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
+
+What changed from old-v1:
+
+- Three settings instead of all of them; the notes below the `---` say that the port state, multicast router
+  type, EHT hosts limit and backup port can still fail late.
+- No selftest patch; the 18-row [demo](rework/demo.sh) is offered as one if wanted.
+- The notes say how it was found, that it may only be a cleanup, and end with one question: would the same be
+  wanted for the state, multicast router type and EHT hosts limit, where `EINVAL` would become `ERANGE`?
+
+Checks on 2026-12-17, kernels built with KASAN and lockdep ([verify/v2/](verify/v2/)):
+
+| Check | Stock | Patched |
+|---|---|---|
+| demo, 18 rows, net-next `da33363d4e38` | 12 pass | 18 pass |
+| demo, 18 rows, net `57f37cc793dc` | 12 pass | 18 pass |
+| `rtnetlink.sh` bridge cases | promisc cases pass; "bridge setup" fails (VM kernel has no VLAN support); parent_id skipped | the same |
+| error text, `ip link` path | `RTNETLINK answers: Numerical result out of range` / `Invalid argument` | `Error: integer out of range.` / `Error: reserved bit set.` (errno unchanged) |
+| error text, `bridge link` path | `Numerical result out of range` | the same |
+| kernel log | no warning | no warning |
+| build, and `W=1` on `net/bridge/` | no warning | no warning |
+| `checkpatch --strict` | - | 0 errors, 0 warnings |
+
+Not tested: sysfs and ioctl paths beyond the two `rtnetlink.sh` promisc cases (the setters keep their checks).
+Not done: the lore search for a duplicate (lore refuses automated requests; it needs a browser), a run on real
+hardware or a switchdev driver, and any run outside QEMU on x86-64.
+
+The sections below are the earlier record and describe old-v1 and old-v0.
+
 **Status (2026-12-16): K25 reworked for net-next, verified, held. No mail sent.**
 
 **Rework attempt (2026-12-16):** three bounds in the port policy, +11/-5, demo 12 of 18 rows on stock and 18 of 18

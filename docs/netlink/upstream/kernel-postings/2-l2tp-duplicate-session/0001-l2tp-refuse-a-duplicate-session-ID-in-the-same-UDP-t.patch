@@ -1,8 +1,8 @@
-From 84879f8c2988df7b1e74aa2a1ede080c8f9a9c1d Mon Sep 17 00:00:00 2001
+From 8f16a4ce137c35225847c0881ae4e59ae146d8e2 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Wed, 16 Dec 2026 19:44:23 -0800
+Date: Thu, 17 Dec 2026 00:17:22 -0800
 To: netdev@vger.kernel.org
-Cc: David S. Miller <davem@davemloft.net>,
+Cc: "David S. Miller" <davem@davemloft.net>,
     Eric Dumazet <edumazet@kernel.org>,
     Jakub Kicinski <kuba@kernel.org>,
     Paolo Abeni <pabeni@redhat.com>,
@@ -13,39 +13,45 @@ Cc: David S. Miller <davem@davemloft.net>,
     Guillaume Nault <gnault@redhat.com>,
     Shuah Khan <shuah@kernel.org>,
     linux-kselftest@vger.kernel.org
-Subject: [PATCH net 1/2] l2tp: refuse a duplicate session ID in the same UDP
- tunnel
+Subject: [RFC PATCH net 1/2] l2tp: refuse a duplicate session ID in the same
+ UDP tunnel
 
-An L2TPv3 session ID only has to be unique per tunnel when the tunnels
-use UDP encapsulation, so l2tp_session_register() lets a new session
-share its ID with a session of another tunnel and links the two on a
-collision list. l2tp_session_collision_add() does not check that the
-other session is in a different tunnel, so a second session with the
-same ID in the same tunnel is accepted too:
+An L2TPv3 tunnel with UDP encapsulation accepts a second session with a
+session ID it already has:
 
-  ip l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 encap udp \
-      local 127.0.0.1 remote 127.0.0.1 udp_sport 5000 udp_dport 6000
-  ip l2tp add session tunnel_id 1 session_id 2 peer_session_id 2
-  ip l2tp add session tunnel_id 1 session_id 2 peer_session_id 2
+  # ip l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 encap udp \
+        local 127.0.0.1 remote 127.0.0.1 udp_sport 5000 udp_dport 6000
+  # ip l2tp add session tunnel_id 1 session_id 2 peer_session_id 2
+  # ip l2tp add session tunnel_id 1 session_id 2 peer_session_id 2
 
-Both adds succeed and there are two l2tpeth devices, but
-"ip l2tp show session" lists one session, and it takes two deletes to
-remove both.
+Both adds succeed and there are two l2tpeth devices. "ip l2tp show
+session" lists one session, and it takes two deletes to remove both.
+As far as I can read the code, the newer session hides the older one
+for receive, get, modify and delete; the older device can still send.
+I did not see a warning, a leak or a crash.
 
-Before commit d18d3f0a24fc ("l2tp: replace hlist with simple list for
-per-tunnel session list") the tunnel's own sessions were searched
-first, and the second add failed with EEXIST.
+A session ID only has to be unique per tunnel when the tunnels use UDP
+encapsulation, so l2tp_session_register() lets a new session share its
+ID with a session of another tunnel and links the two on a collision
+list. l2tp_session_collision_add() does not check that the other
+session is in a different tunnel.
 
-Return -EEXIST when the tunnel already has a session with this ID. The
-collision list is walked under l2tp_session_idr_lock, which every add
-to and delete from a collision list holds.
+On the kernel before the series that ends with commit d18d3f0a24fc
+("l2tp: replace hlist with simple list for per-tunnel session list")
+the second add fails with EEXIST. That commit removed the walk of the
+tunnel's own sessions that refused it.
 
-A session that is being deleted is not counted. It stays hashed until
-its work has run, and an add that directly follows the delete of the
-same ID is accepted today. That is left as it is.
+Return -EEXIST when the tunnel already has a session with this ID. Only
+the sessions that share the ID are looked at. The collision list is
+walked under l2tp_session_idr_lock, which every add to and delete from
+a collision list holds.
 
-Fixes: d18d3f0a24fc ("l2tp: replace hlist with simple list for per-tunnel session list")
-Cc: stable@vger.kernel.org
+This is not exactly the old check. A session that is being deleted is
+not counted: since delete became a work item it stays hashed until the
+work has run, and an add that directly follows the delete of the same
+ID is accepted today. That is left as it is. L2TPv2 and IP
+encapsulation are not changed.
+
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
  net/l2tp/l2tp_core.c | 22 ++++++++++++++++++++--
