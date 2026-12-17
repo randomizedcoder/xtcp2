@@ -10,10 +10,13 @@ resolved). What left the repo and what happened to it on the list is the
 [iproute2-bond-partner-state-width.md](iproute2-bond-partner-state-width.md):
 found by a capture, reproduced, fixed, tested, reviewed — and ready to send.
 
-**Current state (2026-12-15):** bundle A (15 `ip` fixes) applied to iproute2
+**Current state (2026-12-16):** bundle A (15 `ip` fixes) applied to iproute2
 main 2026-12-15 as `13e5c15b`..`d62a4da4`; bundle B (9 `tc` fixes)
 [sent 2026-12-15](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/)
-to iproute2 main; C and D next. The ordered queue is in [summary.md](summary.md).
+to iproute2 main. No kernel draft is sent except `tcp_diag` (2026-12-13, no
+reply). The queue is now kernel first, and every draft gets a critical review
+before it is sent; only K25 has had one. Both are in
+[summary.md](summary.md#send-queue-2026-12-16-kernel-first-the-one-list-to-use).
 
 ## The index
 
