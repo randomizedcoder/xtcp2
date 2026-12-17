@@ -1,0 +1,48 @@
+From 0be492c831a0345b0961c70ce45b5203a743060b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 15 Dec 2026 21:22:56 -0800
+Subject: [PATCH iproute2 1/3] tc: ematch: bound the run append by the run
+ length
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+
+strbuf_append_charp() enlarged strbuf only while strbuf_index was at or
+past the end, then copied the whole run with memcpy. A quoted run past
+the 512 bytes of the buffer wrote past the heap block, and after an
+escape sequence tc aborted with a malloc error:
+
+  $ tc filter add dev d0 ingress pref 1 protocol ip handle 1 basic \
+      match 'nbyte(\<510 bytes>\x41\<40 bytes> at 0)'
+  malloc(): invalid size (unsorted)
+  Aborted (core dumped)
+
+Enlarge the buffer until the whole run fits.
+---
+ tc/emp_ematch.l | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/tc/emp_ematch.l b/tc/emp_ematch.l
+index 2f4926d4..75855dc3 100644
+--- a/tc/emp_ematch.l
++++ b/tc/emp_ematch.l
+@@ -56,10 +56,12 @@
+ 
+  static void strbuf_append_charp(char *s)
+  {
+- 	while (strbuf_index >= strbuf_size)
++ 	size_t len = strlen(s);
++
++ 	while (strbuf_index + len > strbuf_size)
+  		strbuf_enlarge();
+- 	memcpy(strbuf + strbuf_index, s, strlen(s));
+- 	strbuf_index += strlen(s);
++ 	memcpy(strbuf + strbuf_index, s, len);
++ 	strbuf_index += len;
+  }
+ 
+ %}
+-- 
+2.56.0
+

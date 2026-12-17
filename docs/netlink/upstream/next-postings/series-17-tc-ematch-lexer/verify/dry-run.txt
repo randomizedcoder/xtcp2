@@ -1,0 +1,79 @@
+0001-tc-ematch-bound-the-run-append-by-the-run-length.patch
+0002-tc-ematch-give-each-quoted-token-its-own-buffer.patch
+0003-tc-ematch-undo-the-look-ahead-only-when-one-was-read.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 1/3] tc: ematch: bound the run append by the run length
+Date: Tue, 15 Dec 2026 22:10:39 -0800
+Message-ID: <20261216061041.3178573-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 2/3] tc: ematch: give each quoted token its own buffer
+Date: Tue, 15 Dec 2026 22:10:40 -0800
+Message-ID: <20261216061041.3178573-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261216061041.3178573-1-dave.seddon.ca@gmail.com>
+References: <20261216061041.3178573-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+(mbox) Adding cc: jhs@mojatatu.com from line 'Cc: dsahern@kernel.org, stephen@networkplumber.org, jhs@mojatatu.com'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<jhs@mojatatu.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+	stephen@networkplumber.org,
+	jhs@mojatatu.com
+Subject: [PATCH iproute2 3/3] tc: ematch: undo the look-ahead only when one was read
+Date: Tue, 15 Dec 2026 22:10:41 -0800
+Message-ID: <20261216061041.3178573-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261216061041.3178573-1-dave.seddon.ca@gmail.com>
+References: <20261216061041.3178573-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

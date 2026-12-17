@@ -1,0 +1,55 @@
+From a58bc1eefec50dcd7ec35e9f61cef235b6cb78f4 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 15 Dec 2026 21:23:09 -0800
+Subject: [PATCH iproute2 2/3] tc: ematch: give each quoted token its own
+ buffer
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+
+bstr_new() stored a pointer into the lexer's shared strbuf and the
+length, and every quoted token restarted that buffer at index 0. The
+next string therefore overwrote the previous token before the tree was
+built, and growing strbuf moved it under the tokens:
+
+  $ tc filter add dev d0 ingress pref 1 protocol ip handle 1 basic \
+      match 'nbyte("abc" at 0) or nbyte("xy" at 0)'
+  # the first needle sent to the kernel is "xyc"
+
+Copy the token into its own allocation instead. bstr_alloc(), the
+unquoted path, already worked this way.
+---
+ tc/m_ematch.h | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/tc/m_ematch.h b/tc/m_ematch.h
+index c4443ee2..f28bb60d 100644
+--- a/tc/m_ematch.h
++++ b/tc/m_ematch.h
+@@ -21,14 +21,20 @@ struct bstr {
+ 
+ struct bstr *bstr_alloc(const char *text);
+ 
+-static inline struct bstr *bstr_new(char *data, unsigned int len)
++static inline struct bstr *bstr_new(const char *data, unsigned int len)
+ {
+ 	struct bstr *b = calloc(1, sizeof(*b));
+ 
+ 	if (b == NULL)
+ 		return NULL;
+ 
+-	b->data = data;
++	b->data = calloc(1, len + 1);
++	if (b->data == NULL) {
++		free(b);
++		return NULL;
++	}
++
++	memcpy(b->data, data, len);
+ 	b->len = len;
+ 
+ 	return b;
+-- 
+2.56.0
+

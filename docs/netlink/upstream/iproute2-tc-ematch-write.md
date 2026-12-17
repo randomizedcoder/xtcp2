@@ -4,6 +4,9 @@
 
 - **Not submitted to netdev.** These are drafts for the user's review, recorded here only, like the other write-ups in
   this directory. No patch, no PR, no sign-off.
+- **Drafted (2026-12-15):** W123, W124 and W127 as a three-patch `[PATCH iproute2]` series on main `ee771593` —
+  [series 17](next-postings/series-17-tc-ematch-lexer/), unsent; its patch 3 supersedes posting 18 (F25). W152 is
+  moot: `tc: remove the ipt ematch` (`b80dcc4c`) is in iproute2-next, so W153-W154 leave the queue with it.
 - **Scope:**
   - tc's ematch grammar: `tc/emp_ematch.l` (flex) and `tc/emp_ematch.y` (bison), and the parse side of
     `tc/m_ematch.c` and `tc/m_ematch.h` (parse_ematch, flatten_tree, parse_tree, the map lookup, em_parse_error).

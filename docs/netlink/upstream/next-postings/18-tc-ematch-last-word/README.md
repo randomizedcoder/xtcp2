@@ -1,5 +1,11 @@
 # Posting 18: an ematch that ends the command line is rejected
 
+> **Superseded 2026-12-15** by [series 17](../series-17-tc-ematch-lexer/) patch 3: the same
+> `ematch_char > 0` guard (the diff is unchanged), merged with the nothing-consumed case the
+> guard alone does not cover (W127's endless loop), and retargeted `[PATCH iproute2]` on
+> main `ee771593` (fixes go through iproute2, per Stephen 2026-12-14). Do not send this
+> posting; send the series.
+
 Tier 2 row 50 in [summary.md](../../summary.md). Write-up:
 [iproute2-tc-filter.md](../../iproute2-tc-filter.md), F25.
 

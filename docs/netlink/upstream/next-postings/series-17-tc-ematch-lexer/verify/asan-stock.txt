@@ -1,0 +1,41 @@
+# sh repro.sh <stock-tree>   (iproute2 ee771593, ASan tc), 2026-12-15
+# ASan reports in cases 1-2 are the point; the needle lines are truncated to 200 characters.
+--- case 1: W123 ec-104 (a 513-byte quoted run) ---
+rc=1
+=================================================================
+==3091000==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x79b4a2be0500 at pc 0x7c64a4129984 bp 0x7ffccdb0bab0 sp 0x7ffccdb0b270
+WRITE of size 513 at 0x79b4a2be0500 thread T0
+    #0 0x7c64a4129983 in memcpy (/nix/store/myhwfdgqm39yms5clinafii9i1nmq43h-gcc-16.2.0-lib/lib/libasan.so.8+0x129983)
+    #1 0x5b31d9fa7550 in ematch_lex (/tmp/jw/gap/stock/tc/tc+0x1d550)
+    #2 0x5b31d9fa5a70 in ematch_parse (/tmp/jw/gap/stock/tc/tc+0x1ba70)
+    #3 0x5b31d9fa4e9a in parse_ematch (/tmp/jw/gap/stock/tc/tc+0x1ae9a)
+    #4 0x5b31d9fb641d in basic_parse_opt (/tmp/jw/gap/stock/tc/tc+0x2c41d)
+    #5 0x5b31d9f9ce25 in tc_filter_modify (/tmp/jw/gap/stock/tc/tc+0x12e25)
+    #6 0x5b31d9f98b2a in main (/tmp/jw/gap/stock/tc/tc+0xeb2a)
+    #7 0x7c64a3c2b390 in __libc_start_call_main (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+    #8 0x7c64a3c2b4a7 in __libc_start_main_impl (/nix/store/r3hvhzl5fxhrgn0rfy5g7rda17702pj4-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 133180439d230cb18be500acfbe7a8aec7d554d1)
+--- case 2: W123 ng-100 (escape then a run) ---
+rc=1
+=================================================================
+==3091017==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x71ede49e0500 at pc 0x749de5f29984 bp 0x7ffd89c6e400 sp 0x7ffd89c6dbc0
+WRITE of size 40 at 0x71ede49e0500 thread T0
+    #0 0x749de5f29983 in memcpy (/nix/store/myhwfdgqm39yms5clinafii9i1nmq43h-gcc-16.2.0-lib/lib/libasan.so.8+0x129983)
+    #1 0x5c26f9e0b550 in ematch_lex (/tmp/jw/gap/stock/tc/tc+0x1d550)
+    #2 0x5c26f9e09a70 in ematch_parse (/tmp/jw/gap/stock/tc/tc+0x1ba70)
+    #3 0x5c26f9e08e9a in parse_ematch (/tmp/jw/gap/stock/tc/tc+0x1ae9a)
+    #4 0x5c26f9e1a41d in basic_parse_opt (/tmp/jw/gap/stock/tc/tc+0x2c41d)
+--- case 3: W124 ec-105 (two quoted tokens) ---
+rc=0
+nbyte(78 79 63 "xyc" at 0 layer 1)
+nbyte(78 79 "xy" at 0 layer 1)
+--- case 4: W127 ng-096 (first word of 8200 bytes) ---
+rc=124 (124 = timed out in the endless loop)
+match argument too long.
+match argument too long.
+match argument too long.
+... too-long lines total: 2416151
+--- case 5: F25 (match ends the command line) ---
+rc=1
+What is "nbyte("abc" at 0)"?
+Usage: ... basic [ match EMATCH_TREE ]
+                 [ action ACTION_SPEC ] [ classid CLASSID ]

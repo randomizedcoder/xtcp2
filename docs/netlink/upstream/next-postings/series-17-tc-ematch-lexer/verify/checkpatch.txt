@@ -1,0 +1,13 @@
+# checkpatch.pl --no-signoff --no-tree --strict (no-summary, quiet) on the three patches, 2026-12-15
+# base iproute2 main ee771593; the 0002 CHECK is kept deliberately: the tree and
+# Stephen's applied commits use the '== NULL' form in this file's neighbourhood.
+
+=== 0001-tc-ematch-bound-the-run-append-by-the-run-length.patch
+
+=== 0002-tc-ematch-give-each-quoted-token-its-own-buffer.patch
+CHECK: Comparison to NULL could be written "!b->data"
+#44: FILE: tc/m_ematch.h:32:
++	if (b->data == NULL) {
+
+
+=== 0003-tc-ematch-undo-the-look-ahead-only-when-one-was-read.patch
