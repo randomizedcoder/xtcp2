@@ -89,6 +89,7 @@ hostile_rtnl_noise() { # hostile_rtnl_noise <netns> <dev> <seconds> <addr> <mark
 }
 
 hostile_noise_stop() { # hostile_noise_stop <marker>
+  local marker="$1"
   vm_exec_root victim "pkill -f '$marker' >/dev/null 2>&1 || true; echo stopped"
 }
 

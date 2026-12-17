@@ -113,6 +113,10 @@ hostile_lag_s() {
 victim_still_reporting_tap
 
 # --- the fixture: build the pathological namespace ----------------------------
+# Pre-clean (the rt-11-12 lesson, H16): a prior run's teardown may never
+# have run (the first verification run died mid-teardown itself) — a leftover
+# namespace makes every `ip link add` fail and the fixture reads short.
+vm_exec_root victim "ip netns del $RT8_NS 2>/dev/null || true; echo cleaned"
 
 if hostile_netns_ensure "$RT8_NS"; then
   ok "the hostile netns $RT8_NS exists (the privileged co-tenant's /run/netns entry)"
