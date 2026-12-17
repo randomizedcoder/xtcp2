@@ -8,6 +8,7 @@ Cc: David S. Miller <davem@davemloft.net>,
     Paolo Abeni <pabeni@redhat.com>,
     Andrew Lunn <andrew+netdev@lunn.ch>,
     Simon Horman <horms@kernel.org>,
+    Willem de Bruijn <willemb@google.com>,
     Ido Schimmel <idosch@nvidia.com>,
     Nikolay Aleksandrov <razor@blackwall.org>,
     Petr Machata <petrm@nvidia.com>,
@@ -50,6 +51,7 @@ src_vni" compared it. Such an entry now matches a flush by the VNI of
 the device.
 
 Fixes: 1f763fa808e9 ("vxlan: Convert FDB table to rhashtable")
+Cc: stable@vger.kernel.org
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
  drivers/net/vxlan/vxlan_core.c | 7 +++++--

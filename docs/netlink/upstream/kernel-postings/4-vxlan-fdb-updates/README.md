@@ -100,7 +100,7 @@ K25, a failed request that has changed something is known rtnetlink behaviour an
 | Build, 4 kernels (net and net-next, stock and patched), KASAN + PROVE_LOCKING | 0 warnings; `W=1 drivers/net/vxlan/` 0 warnings |
 | dmesg after each run | no WARNING, BUG or lockdep report |
 | `checkpatch.pl --strict` ([log](verify/checkpatch.txt)) | clean; new-file MAINTAINERS note on the selftest |
-| `get_maintainer.pl` ([log](verify/get_maintainer.txt)) | recipients are in the patch headers |
+| `get_maintainer.pl` ([log](verify/get_maintainer.txt)) | recipients are in the patch headers; `Cc: stable` on the `net` fix |
 | `git am` of the files here on the two tips | same trees as tested |
 | `git send-email --dry-run` ([net](verify/dry-run-net.txt), [net-next](verify/dry-run-net-next.txt)) | 3 mails and 1 mail, no server contacted |
 | lore (vxlan since 2026-12-01, `1f763fa808e9`, `src_vni`, nexthop fdb replace) | no duplicate |
