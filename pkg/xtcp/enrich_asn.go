@@ -126,12 +126,23 @@ func (x *XTCP) loadInitialAsn(idx *ipasn.Index) (string, error) {
 			}
 			continue
 		}
-		if _, _, err := idx.ReloadArtifact(candidate.path, true); err != nil {
+		// #341: the candidates are the trusted writer's artifacts (the
+		// daemon's own cache, the ipmeta-bootstrap tool's output), so the
+		// load is verified — a same-name swap that was not written by the
+		// trusted writer is refused here rather than loaded as the table in
+		// service. The live collector path (-asn_db_path) keeps the plain
+		// load: the collector writes its own format.
+		_, artifact, err := idx.ReloadArtifactVerified(candidate.path, true)
+		if err != nil {
 			lastErr = err
 			x.pC.WithLabelValues("initAsnEnricher", candidate.source, "error").Inc()
 			log.Printf("initAsnEnricher: ASN %s artifact rejected: %v", candidate.source, err)
 			continue
 		}
+		// #341's observability half: the initial load used to bypass loadAsn's
+		// gauge publish, so a bootstrap-only table was invisible in metrics
+		// until a live load — now the table in force publishes like any other.
+		x.publishAsnTable(artifact, candidate.source)
 		x.pC.WithLabelValues("initAsnEnricher", candidate.source, "ok").Inc()
 		return candidate.source, nil
 	}
@@ -166,20 +177,46 @@ func (x *XTCP) refreshAsn(ctx context.Context, idx *ipasn.Index, path string, in
 	}
 }
 
-// loadAsn runs one load attempt against idx — forced (start-up) or stat-gated
-// (refresh tick) — and publishes what an operator needs to see about the ASN
-// lookup table, all under function="loadAsn" so the start-up load and every
-// refresh land on the same series:
+// publishAsnTable publishes what an operator needs to see about the ASN
+// lookup table that just entered service, all under function="loadAsn" so the
+// start-up candidates and every live refresh land on the same series:
 //
 //   - gauges prefixes (entries in the trie in service), artifactBytes (size of
-//     the Parquet file it was built from) and loadedAt (unix seconds of the
-//     last successful load, so `time() - loadedAt` is the table's age);
-//   - summary build/duration — read + trie build of a successful load — and
-//     error/duration — how long a failed attempt took before giving up.
-//
-// A stat-gated attempt that finds the artifact unchanged publishes nothing: the
-// gauges already describe the table in service. The bool reports whether a
-// new table was swapped in.
+//     the Parquet file it was built from), decompressedBytes and loadedAt
+//     (unix seconds of the last successful load, so `time() - loadedAt` is the
+//     table's age);
+//   - summary build/duration — read + trie build of a successful load;
+//   - the source marker: variable="source", type=<source> at 1 — exactly one
+//     in force. loadInitialAsn passes "current"/"previous"/"bootstrap"; the
+//     live path passes "live" (#341: pre-fix, a bootstrap-only table published
+//     NOTHING, and nothing said which artifact the table came from).
+func (x *XTCP) publishAsnTable(artifact *ipasn.Artifact, source string) {
+	if artifact == nil {
+		return
+	}
+	st := artifact.Stats()
+	x.pGV.WithLabelValues("loadAsn", "prefixes", "gauge").Set(float64(st.Prefixes))
+	x.pGV.WithLabelValues("loadAsn", "artifactBytes", "gauge").Set(float64(st.ArtifactBytes))
+	x.pGV.WithLabelValues("loadAsn", "decompressedBytes", "gauge").Set(float64(st.DecompressedBytes))
+	x.pGV.WithLabelValues("loadAsn", "loadedAt", "gauge").Set(float64(st.LoadedAt.Unix()))
+	x.pH.WithLabelValues("loadAsn", "build", "duration").Observe(st.BuildDuration.Seconds())
+	x.asnSourceMu.Lock()
+	if x.asnTableSource != "" && x.asnTableSource != source {
+		// The live table replaced the bootstrap table: the old marker must
+		// not keep reading 1 beside the new one (exactly one in force).
+		x.pGV.DeleteLabelValues("loadAsn", "source", x.asnTableSource)
+	}
+	x.asnTableSource = source
+	x.pGV.WithLabelValues("loadAsn", "source", source).Set(1)
+	x.asnSourceMu.Unlock()
+}
+
+// loadAsn runs one load attempt against idx — forced (start-up) or stat-gated
+// (refresh tick). On a swap it publishes the table through publishAsnTable
+// (source="live"); a stat-gated attempt that finds the artifact unchanged
+// publishes nothing, because the gauges already describe the table in service.
+// error/duration observes how long a failed attempt took. The bool reports
+// whether a new table was swapped in.
 func (x *XTCP) loadAsn(idx *ipasn.Index, path string, force bool) (reloaded bool, err error) {
 	start := time.Now()
 	before := idx.Stats()
@@ -196,12 +233,7 @@ func (x *XTCP) loadAsn(idx *ipasn.Index, path string, force bool) (reloaded bool
 	if !reloaded {
 		return false, nil
 	}
-	st := idx.Stats()
-	x.pGV.WithLabelValues("loadAsn", "prefixes", "gauge").Set(float64(st.Prefixes))
-	x.pGV.WithLabelValues("loadAsn", "artifactBytes", "gauge").Set(float64(st.ArtifactBytes))
-	x.pGV.WithLabelValues("loadAsn", "decompressedBytes", "gauge").Set(float64(st.DecompressedBytes))
-	x.pGV.WithLabelValues("loadAsn", "loadedAt", "gauge").Set(float64(st.LoadedAt.Unix()))
-	x.pH.WithLabelValues("loadAsn", "build", "duration").Observe(st.BuildDuration.Seconds())
+	x.publishAsnTable(artifact, "live")
 	if cachePath := x.config.GetIpmetaCachePath(); cachePath != "" && artifact != nil {
 		if _, perr := ipasn.PublishLookupCache(cachePath, previousLookupPath(cachePath), artifact, before); perr != nil {
 			x.pC.WithLabelValues("loadAsn", "cachePublish", "error").Inc()

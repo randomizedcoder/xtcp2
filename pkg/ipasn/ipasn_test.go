@@ -1,6 +1,7 @@
 package ipasn
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -1206,5 +1207,132 @@ func TestLoadCleansOwner(t *testing.T) {
 				t.Errorf("%s: owner %q, expected %q", tc.description, a.NetworkOwner, tc.expected)
 			}
 		})
+	}
+}
+
+// ---- ipmeta checksum (#341) --------------------------------------------------
+//
+// The trusted writer (PublishLookupCache — the daemon's cache publish and the
+// ipmeta-bootstrap tool) embeds a domain-separated digest of the artifact's
+// rows in the Parquet footer; the verified load requires it. The bootstrap and
+// cache candidates load verified, so a same-name swap that was not written by
+// the trusted writer is refused at load instead of becoming the table in
+// service.
+
+// writeZstdArtifactKV is writeZstdArtifact with a chosen footer key/value: an
+// in-test stand-in for "the attacker writes the file" — rows of our choosing,
+// a checksum value of our choosing ("" writes none).
+func writeZstdArtifactKV(t testing.TB, rows []row, key, value string) string {
+	t.Helper()
+	var payload bytes.Buffer
+	w := parquet.NewGenericWriter[row](&payload)
+	if key != "" {
+		w.SetKeyValueMetadata(key, value)
+	}
+	if len(rows) > 0 {
+		if _, err := w.Write(rows); err != nil {
+			t.Fatalf("write rows: %v", err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatalf("close writer: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "crafted.parquet.zst")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	zw, err := zstd.NewWriter(f)
+	if err != nil {
+		t.Fatalf("zstd writer: %v", err)
+	}
+	if _, err := zw.Write(payload.Bytes()); err != nil {
+		t.Fatalf("zstd write: %v", err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("zstd close: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	return path
+}
+
+// go test ./pkg/ipasn/ -run TestArtifactChecksum
+func TestArtifactChecksum(t *testing.T) {
+	// The digest is over exactly these rows, domain-separated — pinned so an
+	// accidental change to the encoding (field order, the count tail, the
+	// domain) is a test failure, not a silent refusal of every artifact.
+	pinRows := []row{
+		{Prefix: "1.1.1.0/24", ASN: 13335, NetworkOwner: "cloudflare"},
+		{Prefix: "8.8.8.0/24", ASN: 15169, NetworkOwner: "google"},
+	}
+	const pinDigest = "560a193a26ddd5d1ff0bc8dc39dfcf4d6f4000abc0990aa26c0e34891a74d190"
+	if got := digestRows(pinRows); got != pinDigest {
+		t.Errorf("digestRows = %s, want the pinned %s", got, pinDigest)
+	}
+
+	// The trusted writer's output carries the digest and loads verified.
+	source, err := LoadArtifact(writeArtifact(t, pinRows))
+	if err != nil {
+		t.Fatalf("LoadArtifact(collector format): %v", err)
+	}
+	published := filepath.Join(t.TempDir(), "current.lookup.parquet.zst")
+	if _, err := PublishLookupCache(published, "", source, Stats{}); err != nil {
+		t.Fatalf("PublishLookupCache: %v", err)
+	}
+	verified, err := LoadArtifactVerified(published)
+	if err != nil {
+		t.Fatalf("verified load of the trusted writer's output: %v", err)
+	}
+	if verified.Stats().Prefixes != len(pinRows) {
+		t.Fatalf("verified load prefixes = %d, want %d", verified.Stats().Prefixes, len(pinRows))
+	}
+
+	// The same-name swap: rows the raw writer wrote (the collector's shape, or
+	// crafted) carry no footer digest — ErrNoChecksum, and the plain load
+	// (the live collector path) still takes them.
+	swap := writeZstdArtifactKV(t, pinRows, "", "")
+	if _, err := LoadArtifactVerified(swap); !errors.Is(err, ErrNoChecksum) {
+		t.Errorf("verified load of a checksum-less artifact: err = %v, want ErrNoChecksum", err)
+	}
+	if _, err := LoadArtifact(swap); err != nil {
+		t.Errorf("plain load of a checksum-less artifact (the live path): %v", err)
+	}
+
+	// A copied digest over different rows: the footer says one thing, the
+	// rows say another — ErrChecksumMismatch.
+	forged := writeZstdArtifactKV(t, []row{
+		{Prefix: "1.1.1.1/32", ASN: 64512, NetworkOwner: "ATTACKER-NET"},
+	}, checksumKey, digestRows(pinRows))
+	if _, err := LoadArtifactVerified(forged); !errors.Is(err, ErrChecksumMismatch) {
+		t.Errorf("verified load of a copied digest: err = %v, want ErrChecksumMismatch", err)
+	}
+
+	// The pinned corner: a self-consistent forgery — an attacker who reads
+	// the encoding and recomputes the digest — still loads. Integrity, not
+	// authenticity: the Nix deploy's build-time lock is the authenticity
+	// answer for what gets baked into an image.
+	selfForged := writeZstdArtifactKV(t, []row{
+		{Prefix: "1.1.1.1/32", ASN: 64512, NetworkOwner: "ATTACKER-NET"},
+	}, checksumKey, digestRows([]row{{Prefix: "1.1.1.1/32", ASN: 64512, NetworkOwner: "ATTACKER-NET"}}))
+	if _, err := LoadArtifactVerified(selfForged); err != nil {
+		t.Errorf("verified load of a self-consistent forgery: err = %v (integrity, not authenticity — the pinned corner)", err)
+	}
+
+	// Index-level: the verified reload swaps the table, and a refused one
+	// keeps the table already in service.
+	ix := &Index{}
+	if _, _, err := ix.ReloadArtifactVerified(published, true); err != nil {
+		t.Fatalf("ReloadArtifactVerified(trusted): %v", err)
+	}
+	if got := ix.Len(); got != len(pinRows) {
+		t.Fatalf("Len = %d, want %d", got, len(pinRows))
+	}
+	if _, _, err := ix.ReloadArtifactVerified(swap, true); !errors.Is(err, ErrNoChecksum) {
+		t.Errorf("ReloadArtifactVerified(swap): err = %v, want ErrNoChecksum", err)
+	}
+	if got := ix.Len(); got != len(pinRows) {
+		t.Fatalf("Len after refused reload = %d, want %d (the good table stays in service)", got, len(pinRows))
 	}
 }
