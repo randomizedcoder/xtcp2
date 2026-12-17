@@ -1,0 +1,17 @@
+c[?7l[2J=== uname: 7.4.0-rc4
+TEST: refuse an append on a unicast fdb entry                       [FAIL]
+	Append on a unicast fdb entry was not refused
+TEST: refuse a replace of a nexthop fdb entry with a remote         [FAIL]
+	Replace of a nexthop fdb entry with a remote was not refused
+TEST: refuse src_vni on a non-external device                       [FAIL]
+	src_vni on a non-external device was not refused
+TEST: replace a unicast fdb entry                                   [ OK ]
+TEST: append to an all-zero fdb entry                               [ OK ]
+TEST: add a src_vni fdb entry on an external device                 [ OK ]
+selftest-exit=1
+=== extacks
+=== fdb dump
+02:00:00:00:0b:02 nhid 10 self permanent
+02:00:00:00:0b:01 dst 192.0.2.3 self permanent
+02:00:00:00:0d:30 dst 192.0.2.3 self permanent
+=== end

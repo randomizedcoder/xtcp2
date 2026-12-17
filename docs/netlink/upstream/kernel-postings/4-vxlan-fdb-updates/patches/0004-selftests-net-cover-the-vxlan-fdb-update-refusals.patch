@@ -1,0 +1,196 @@
+From 6c8a1d77ac30d28f19d92adc3cdabbc8de58ceb9 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 14:41:34 -0800
+Subject: [PATCH net 4/4] selftests: net: cover the vxlan fdb update refusals
+To: netdev@vger.kernel.org
+Cc: davem@davemloft.net,
+    edumazet@kernel.org,
+    kuba@kernel.org,
+    pabeni@redhat.com,
+    andrew+netdev@lunn.ch,
+    shuah@kernel.org,
+    linux-kselftest@vger.kernel.org
+
+Check that a vxlan fdb update refuses what it cannot apply -- an
+append on a unicast entry, a replace of a nexthop entry with a
+remote, and src_vni on a non-external device -- without changing the
+entry, and that the working forms of update still apply.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tools/testing/selftests/net/Makefile          |   1 +
+ .../selftests/net/test_vxlan_fdb_update.sh    | 150 ++++++++++++++++++
+ 2 files changed, 151 insertions(+)
+ create mode 100755 tools/testing/selftests/net/test_vxlan_fdb_update.sh
+
+diff --git a/tools/testing/selftests/net/Makefile b/tools/testing/selftests/net/Makefile
+index baea3e7f0f8f..e4c1c1f3ee7e 100644
+--- a/tools/testing/selftests/net/Makefile
++++ b/tools/testing/selftests/net/Makefile
+@@ -115,6 +115,7 @@ TEST_PROGS := \
+ 	test_neigh.sh \
+ 	test_so_rcv.sh \
+ 	test_vxlan_fdb_changelink.sh \
++	test_vxlan_fdb_update.sh \
+ 	test_vxlan_mdb.sh \
+ 	test_vxlan_nh.sh \
+ 	test_vxlan_nolocalbypass.sh \
+diff --git a/tools/testing/selftests/net/test_vxlan_fdb_update.sh b/tools/testing/selftests/net/test_vxlan_fdb_update.sh
+new file mode 100755
+index 000000000000..0848472e0f9f
+--- /dev/null
++++ b/tools/testing/selftests/net/test_vxlan_fdb_update.sh
+@@ -0,0 +1,150 @@
++#!/bin/bash
++# SPDX-License-Identifier: GPL-2.0
++# shellcheck disable=SC1091,SC2034,SC2154,SC2317,SC2329
++#
++# Verify that a vxlan fdb update refuses what it cannot apply -- an
++# append on a unicast entry, a replace of a nexthop entry with a
++# remote, and src_vni on a non-external device -- without changing
++# the entry, and that the working forms of update still apply.
++
++source lib.sh
++
++ALL_TESTS="
++	test_unicast_append_refused
++	test_nexthop_replace_refused
++	test_src_vni_refused
++	test_unicast_replace
++	test_zero_append
++	test_src_vni_external
++"
++
++fdb_show()
++{
++	bridge -n "$NS1" fdb show dev vx0
++}
++
++test_unicast_append_refused()
++{
++	RET=0
++
++	bridge -n "$NS1" fdb add 02:00:00:00:0d:30 dev vx0 self dst 192.0.2.3
++	check_err $? "Failed to add a unicast fdb entry"
++
++	bridge -n "$NS1" fdb append 02:00:00:00:0d:30 dev vx0 self dst 192.0.2.7 2>/dev/null
++	check_fail $? "Append on a unicast fdb entry was not refused"
++
++	fdb_show | grep -q "02:00:00:00:0d:30 dst 192.0.2.3"
++	check_err $? "The unicast fdb entry lost its remote"
++
++	fdb_show | grep -q "192.0.2.7"
++	check_fail $? "The refused append still added its remote"
++
++	log_test "refuse an append on a unicast fdb entry"
++}
++
++test_nexthop_replace_refused()
++{
++	RET=0
++
++	ip -n "$NS1" nexthop add id 1 via 192.0.2.254 fdb
++	check_err $? "Failed to add an fdb nexthop"
++
++	ip -n "$NS1" nexthop add id 10 group 1 fdb
++	check_err $? "Failed to add an fdb nexthop group"
++
++	bridge -n "$NS1" fdb add 02:00:00:00:0b:02 dev vx0 self nhid 10
++	check_err $? "Failed to add a nexthop fdb entry"
++
++	bridge -n "$NS1" fdb replace 02:00:00:00:0b:02 dev vx0 self dst 192.0.2.9 2>/dev/null
++	check_fail $? "Replace of a nexthop fdb entry with a remote was not refused"
++
++	fdb_show | grep -q "02:00:00:00:0b:02 nhid 10"
++	check_err $? "The nexthop fdb entry lost its nexthop"
++
++	fdb_show | grep -q "02:00:00:00:0b:02 dst 192.0.2.9"
++	check_fail $? "The refused replace still added a remote"
++
++	log_test "refuse a replace of a nexthop fdb entry with a remote"
++}
++
++test_src_vni_refused()
++{
++	RET=0
++
++	bridge -n "$NS1" fdb add 02:00:00:00:0b:01 dev vx0 self \
++		dst 192.0.2.3 src_vni 300 2>/dev/null
++	check_fail $? "src_vni on a non-external device was not refused"
++
++	fdb_show | grep -q "02:00:00:00:0b:01"
++	check_fail $? "An entry no lookup can reach was added"
++
++	log_test "refuse src_vni on a non-external device"
++}
++
++test_unicast_replace()
++{
++	RET=0
++
++	bridge -n "$NS1" fdb add 02:00:00:00:0d:31 dev vx0 self dst 192.0.2.3
++	check_err $? "Failed to add a unicast fdb entry"
++
++	bridge -n "$NS1" fdb replace 02:00:00:00:0d:31 dev vx0 self dst 192.0.2.8
++	check_err $? "Failed to replace a unicast fdb entry"
++
++	fdb_show | grep -q "02:00:00:00:0d:31 dst 192.0.2.8"
++	check_err $? "The remote was not replaced"
++
++	log_test "replace a unicast fdb entry"
++}
++
++test_zero_append()
++{
++	RET=0
++
++	bridge -n "$NS1" fdb add 00:00:00:00:00:00 dev vx0 self dst 192.0.2.3
++	check_err $? "Failed to add an all-zero fdb entry"
++
++	bridge -n "$NS1" fdb append 00:00:00:00:00:00 dev vx0 self dst 192.0.2.7
++	check_err $? "Failed to append to an all-zero fdb entry"
++
++	local count=$(fdb_show | grep -c "00:00:00:00:00:00 dst")
++	[ "$count" -eq 2 ]
++	check_err $? "Expected 2 remotes on the all-zero entry, got $count"
++
++	log_test "append to an all-zero fdb entry"
++}
++
++test_src_vni_external()
++{
++	RET=0
++
++	bridge -n "$NS1" fdb add 02:00:00:00:0e:01 dev vx1 self dst 192.0.2.3 src_vni 300
++	check_err $? "Failed to add a src_vni fdb entry on an external device"
++
++	bridge -n "$NS1" -d fdb show dev vx1 | grep -q "02:00:00:00:0e:01.*src_vni 300"
++	check_err $? "The src_vni fdb entry was not added"
++
++	log_test "add a src_vni fdb entry on an external device"
++}
++
++setup_prepare()
++{
++	setup_ns NS1
++
++	ip -n "$NS1" link add vx0 type vxlan id 100 dstport 4789 nolearning
++	ip -n "$NS1" link add vx1 type vxlan external dstport 4790
++	ip -n "$NS1" link set dev vx0 up
++	ip -n "$NS1" link set dev vx1 up
++}
++
++cleanup()
++{
++	cleanup_all_ns
++}
++
++trap cleanup EXIT
++
++setup_prepare
++tests_run
++
++exit "$EXIT_STATUS"
+-- 
+2.56.0
+

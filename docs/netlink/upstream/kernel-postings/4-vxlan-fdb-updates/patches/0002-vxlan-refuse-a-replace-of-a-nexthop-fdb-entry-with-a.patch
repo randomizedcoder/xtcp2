@@ -1,0 +1,50 @@
+From aa748b6526693a9f40cb50e5a95953c2696221b1 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 14:38:06 -0800
+Subject: [PATCH net 2/4] vxlan: refuse a replace of a nexthop fdb entry with a
+ remote
+To: netdev@vger.kernel.org
+Cc: davem@davemloft.net,
+    edumazet@kernel.org,
+    kuba@kernel.org,
+    pabeni@redhat.com,
+    andrew+netdev@lunn.ch,
+    shuah@kernel.org,
+    linux-kselftest@vger.kernel.org
+
+An fdb entry that points at a nexthop has no remotes, so
+vxlan_fdb_replace() finds nothing to replace and returns 0: the request
+is acked and the entry keeps its nexthop. A `bridge fdb replace
+02:00:00:00:0b:02 dev vx0 dst 192.0.2.9` on a `nhid 10` entry succeeds
+without doing anything.
+
+Refuse it with an extack, as the replace of an entry without a
+nexthop by a request with one already is.
+
+Fixes: 1274e1cc4226 ("vxlan: ecmp support for mac fdb entries")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ drivers/net/vxlan/vxlan_core.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/net/vxlan/vxlan_core.c b/drivers/net/vxlan/vxlan_core.c
+index d41b2182568c..06f627d9972c 100644
+--- a/drivers/net/vxlan/vxlan_core.c
++++ b/drivers/net/vxlan/vxlan_core.c
+@@ -1013,6 +1013,13 @@ static int vxlan_fdb_update_existing(struct vxlan_dev *vxlan,
+ 		return -EOPNOTSUPP;
+ 	}
+ 
++	if ((flags & NLM_F_REPLACE) && !nhid &&
++	    rcu_access_pointer(f->nh)) {
++		NL_SET_ERR_MSG(extack,
++			       "Cannot replace a nexthop fdb entry with a remote");
++		return -EOPNOTSUPP;
++	}
++
+ 	/* Do not allow an externally learned entry to take over an entry added
+ 	 * by the user.
+ 	 */
+-- 
+2.56.0
+

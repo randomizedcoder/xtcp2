@@ -1,6 +1,12 @@
 # Kernel: updating an existing vxlan fdb entry ignores APPEND, half-applies a refused REPLACE, and no-ops REPLACE on a nexthop entry (K63)
 
-**Status:** recorded only. Not submitted to netdev.
+**Status:** append-on-unicast and replace-of-nexthop-entry **drafted 2026-12-16 as patches 1-2 of
+[kernel posting 4](kernel-postings/4-vxlan-fdb-updates/)** (K63 parts 1 and 3; unsent). The refused-replace
+half-apply (part 2) is **not drafted for sending**: it is in flight upstream — bsdhenrymartin's pending
+"vxlan: reject adding a remote to a nexthop fdb entry" v5 (2026-10-28) carries the same move of the
+non-unicast REPLACE rejection, and 5/8 of alishmery18's vnifilter memcg series ("vxlan: leave FDB state and
+flags unchanged when an update fails", 2026-11-14, not applied) fixes the same bug; neither is in net v7.4-rc4
+nor the net-next tip `a53bed0517b2` as of 2026-12-16 (posting 4's lore walk).
 
 **Found:** 2026-12-06, in the gobridge increment 29 capture (29C, `docs/netlink/gobridge-status.md` V133). The
 kernel notes for the `bridge fdb` writes, K54–K69, are in [iproute2-bridge-write.md](iproute2-bridge-write.md);
@@ -49,8 +55,12 @@ Two batches on one boot gave identical results.
 ## Fix sketch
 
 - Refuse APPEND on a unicast MAC with an extack, as REPLACE on a non-unicast one is refused.
+  **Done** (posting 4, `Fixes: 6681712d67ee` — the 2019 split `a76d1ca296a7` only moved the code).
 - Do the REPLACE eligibility check before touching `f->state` and `f->flags`.
+  **In flight upstream** (bsdhenrymartin v5 1/2, alishmery18 v5 5/8); drafted locally as `9a06ce97f7f7` and
+  dropped — see above.
 - Refuse REPLACE without `nhid` on a nexthop entry, or report that nothing changed.
+  **Done, the refusal** (posting 4, `Fixes: 1274e1cc4226`).
 
 ## Bug-class candidates (for the user; `bug-classes.md` is untouched)
 

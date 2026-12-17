@@ -1,0 +1,16 @@
+Booting from ROM..c[?7l[2J=== uname: 7.4.0-rc4-00004-g6c8a1d77ac30
+TEST: refuse an append on a unicast fdb entry                       [ OK ]
+TEST: refuse a replace of a nexthop fdb entry with a remote         [ OK ]
+TEST: refuse src_vni on a non-external device                       [ OK ]
+TEST: replace a unicast fdb entry                                   [ OK ]
+TEST: append to an all-zero fdb entry                               [ OK ]
+TEST: add a src_vni fdb entry on an external device                 [ OK ]
+selftest-exit=0
+=== extacks
+Error: Cannot append to a unicast fdb entry.
+Error: src_vni is only supported on external devices.
+Error: Cannot replace a nexthop fdb entry with a remote.
+=== fdb dump
+02:00:00:00:0b:02 nhid 10 self permanent
+02:00:00:00:0d:30 dst 192.0.2.3 self permanent
+=== end

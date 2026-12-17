@@ -144,10 +144,10 @@ Kernel K entries that merely document normal wire behaviour are evidence, not bu
 | [kernel missing VLAN delete ACK](kernel-bridge-vlan-del-missing-acked.md) | K30 | P1 | nonexistent delete reports success |
 | [kernel VLAN interval overflow](kernel-bridge-vlan-interval-readback-overflow.md) | K44 | P1 | stores/saturates and reads back a different value |
 | [kernel VNI bounds/loop](kernel-vxlan-vnifilter-vni-unbounded.md) | K45/K52 | closed | fixed independently by net-next `4d00df6019f8` |
-| [kernel unreachable src_vni FDB](kernel-vxlan-fdb-src-vni-unreachable.md) | K69 | **P0** | hidden, unusable and duplicable entry |
+| [kernel unreachable src_vni FDB](kernel-vxlan-fdb-src-vni-unreachable.md) | K69 | **P0** | hidden, unusable and duplicable entry; drafted ([kernel 4](kernel-postings/4-vxlan-fdb-updates/) patch 3, 2026-12-16, unsent) |
 | [kernel FDB bulk flush](kernel-fdb-bulk-flush-deletes-local.md) | K60 | closed | filterless all-entry flush is intentional and documented |
 | [kernel VXLAN delete no-match success](kernel-vxlan-fdb-delete-nomatch-success.md) | K62 | P1 | ACKed no-op |
-| [kernel VXLAN update existing](kernel-vxlan-fdb-update-existing.md) | K63 | **P0** | ACKed no-op and refused replace partly applies |
+| [kernel VXLAN update existing](kernel-vxlan-fdb-update-existing.md) | K63 | **P0** | ACKed no-op and refused replace partly applies; append-unicast and nexthop-replace drafted ([kernel 4](kernel-postings/4-vxlan-fdb-updates/) patches 1-2, 2026-12-16, unsent); the half-apply is in flight upstream (bsdhenrymartin v5, alishmery18 5/8) |
 | [tc qdisc/class show](iproute2-tc-qdisc-class.md) | Q1-Q36 | P1 | graph use-after-free/double-free; crafted reads; series 5 applied to `main` 2026-12-08 (`7a8b650408e8`, `a6af1156c9ae`) |
 | [tc filter/chain show](iproute2-tc-filter.md) | F1-F26, L1-L47, Q29, K1-K4 | P1 | unchecked reads and wrong/sticky selectors; some duplicates |
 | [tc flower show](iproute2-tc-flower.md) | FL1-FL23, K1-K5 | P1 | FL11/FL12 memory writes, NULL/uninitialised reads |
@@ -188,7 +188,9 @@ review; and the K25 patch/test is **drafted and verified, held** (2026-12-14; th
 
 1. **P0 — destructive or non-atomic state:** B115-B117; the K25 partial-apply family; K63 and K69. These can
    delete more FDB state than requested, report failure after changing state, report success without doing the
-   requested update, or create an unreachable duplicate entry. The B115-B117 fixes are locally ready but remain
+   requested update, or create an unreachable duplicate entry. K63 (except the half-apply) and K69 are drafted
+   as [kernel posting 4](kernel-postings/4-vxlan-fdb-updates/) (2026-12-16, unsent); the K63 half-apply is in
+   flight upstream (bsdhenrymartin v5, alishmery18 5/8). The B115-B117 fixes are locally ready but remain
    open until reviewed and applied.
 2. **P0 — memory corruption/hangs:** B110; W123-W124, W127 and W152; W383-W386; Q53/Q68, AC55 and FL11/FL12;
    W13 and Q71. Start with the directly reproducible parser bugs, then the crafted-reply printer bugs.
@@ -289,6 +291,7 @@ Decisions still open for Dave, before the drafts they touch:
 | 21 | [series 11](next-postings/series-11-macsec-link-options/) macsec | 4 | - | patch 1 |
 | - | [13](next-postings/13-ip-maddr-name-overflow/) maddr name | 1 | - | hold |
 | - | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session, `[PATCH net]` | 2 | net maintainers, James Chapman, Guillaume Nault; selftest also Shuah, kselftest | any time; other maintainers |
+| - | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan fdb update refusals, `[PATCH net]` | 4 | net maintainers, Andrew Lunn; selftest also Shuah, kselftest | - |
 
 Patch counts exclude the cover letter; the last patch of each multi-patch draft except series 3 is the optional
 testsuite patch.
@@ -350,6 +353,23 @@ ng-072-074, ec-161/162, ng-070/071, ng-075/076 and ec-165. Verified 2026-12-16: 
 cases ([verify/](next-postings/series-18-tc-flower-parse/verify/)) — the 4091-byte geneve and 4095-byte vxlan options
 keep stock's kernel answers (ERANGE rc 2 and rc 0), and small valid options still parse. checkpatch `--strict` clean,
 `send.sh` dry run. **Unsent.**
+
+### Drafted 2026-12-16: kernel posting 4 (the vxlan fdb update refusals)
+
+A four-patch `[PATCH net]` series on the net tip `b6a9fa34ce41` (v7.4-rc4), covering three of the four P0 kernel
+findings' parts: K63's append-on-unicast (acked, the new remote dropped; `Fixes: 6681712d67ee` 2013), K63's
+replace-of-a-nexthop-entry-with-a-remote (acked no-op, the entry keeps its `nhid`; `Fixes: 1274e1cc4226` 2020)
+and K69's src_vni on a non-external device (the insert and the lookup key disagree, so the entry is undeletable,
+duplicable and hidden by the dump; `Fixes: 3ad7a4b141eb` 2017) — each refused with an extack before anything is
+written, plus a `test_vxlan_fdb_update.sh` selftest. The K63 half-apply (a refused replace has already written
+state and flags) was drafted too but is **dropped from the branch**: the lore walk found it in flight twice —
+bsdhenrymartin's pending v5 of "vxlan: reject adding a remote to a nexthop fdb entry" (2026-10-28) carries the
+same rejection move, and 5/8 of alishmery18's vnifilter memcg series (2026-11-14, not applied) fixes the same
+bug; neither is in v7.4-rc4 nor the net-next tip `a53bed0517b2`. Nothing in the walk covers the three parts we
+kept. Verified with QEMU builds of both trees (stock: the three refusal tests fail exactly as the workbench
+rows recorded; patched: 6/6 pass with the extacks), checkpatch `--strict` clean, get_maintainer, lore walk.
+**Unsent.** Folder: [kernel-postings/4-vxlan-fdb-updates/](kernel-postings/4-vxlan-fdb-updates/); worktree
+`/tmp/jw/kvx` (`vxlan-fdb-fixes`, `6c8a1d77ac30`).
 
 The send queue above has 19 postings. To cut the number of threads, the small patches were also grouped by reviewer
 into four series. The queue above stays valid until Dave picks one of the two ways.

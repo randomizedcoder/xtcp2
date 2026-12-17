@@ -1,0 +1,55 @@
+From e8f5395a47f5c9f9cdd40351f4a1127542b3eeb3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 14:38:31 -0800
+Subject: [PATCH net 3/4] vxlan: refuse src_vni on a non-external device
+To: netdev@vger.kernel.org
+Cc: davem@davemloft.net,
+    edumazet@kernel.org,
+    kuba@kernel.org,
+    pabeni@redhat.com,
+    andrew+netdev@lunn.ch,
+    shuah@kernel.org,
+    linux-kselftest@vger.kernel.org
+
+On a device without VXLAN_F_COLLECT_METADATA the fdb is keyed on the
+device's vni: the lookups in vxlan_find_mac_rcu() always use cfg->vni,
+but vxlan_fdb_alloc() stores the request's NDA_SRC_VNI. An add with a
+src_vni other than the device's vni is acked and stores an entry under
+a key no lookup can reach: del gets ENOENT (with or without the same
+src_vni), append and replace fall through to create and collide with
+the stuck entry (EEXIST), an EXCL add creates a second entry for the
+same MAC, and TX never forwards to the entry. The dump cannot tell the
+two entries apart either, because NDA_SRC_VNI is reported only on
+external devices.
+
+Only the bulk flush, which compares f->key.vni directly, can remove
+such an entry. Refuse the request instead: on a non-external device
+accept NDA_SRC_VNI only when it equals the device's vni, where it
+changes nothing.
+
+Fixes: 3ad7a4b141eb ("vxlan: support fdb and learning in COLLECT_METADATA mode")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ drivers/net/vxlan/vxlan_core.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/net/vxlan/vxlan_core.c b/drivers/net/vxlan/vxlan_core.c
+index 06f627d9972c..f6495ca99042 100644
+--- a/drivers/net/vxlan/vxlan_core.c
++++ b/drivers/net/vxlan/vxlan_core.c
+@@ -1226,6 +1226,12 @@ static int vxlan_fdb_parse(struct nlattr *tb[], struct vxlan_dev *vxlan,
+ 			return -EINVAL;
+ 		}
+ 		*src_vni = cpu_to_be32(nla_get_u32(tb[NDA_SRC_VNI]));
++		if (!(cfg->flags & VXLAN_F_COLLECT_METADATA) &&
++		    *src_vni != cfg->vni) {
++			NL_SET_ERR_MSG(extack,
++				       "src_vni is only supported on external devices");
++			return -EINVAL;
++		}
+ 	} else {
+ 		*src_vni = cfg->vni;
+ 	}
+-- 
+2.56.0
+

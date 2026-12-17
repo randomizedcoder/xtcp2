@@ -1,0 +1,63 @@
+From 737302f095a87af0c0a2abedae5f3717110afbcc Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 14:37:47 -0800
+Subject: [PATCH net 1/4] vxlan: refuse an append on a unicast fdb entry
+To: netdev@vger.kernel.org
+Cc: davem@davemloft.net,
+    edumazet@kernel.org,
+    kuba@kernel.org,
+    pabeni@redhat.com,
+    andrew+netdev@lunn.ch,
+    shuah@kernel.org,
+    linux-kselftest@vger.kernel.org
+
+vxlan_fdb_update_existing() runs vxlan_fdb_append() only for a
+multicast or all-zero address, and nothing reports that the remote was
+skipped: the request is acked, the state and flags change, and the
+remote the user appended is dropped. A `bridge fdb append
+02:00:00:00:0d:30 dev vx0 dst 192.0.2.7` is acked while the entry
+keeps its old remote.
+
+Refuse it with an extack, as the replace of a non-unicast entry
+already is. The state and flags of the entry are not changed by the
+refused request either.
+
+Fixes: 6681712d67ee ("vxlan: generalize forwarding tables")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ drivers/net/vxlan/vxlan_core.c | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/net/vxlan/vxlan_core.c b/drivers/net/vxlan/vxlan_core.c
+index d11028b37472..d41b2182568c 100644
+--- a/drivers/net/vxlan/vxlan_core.c
++++ b/drivers/net/vxlan/vxlan_core.c
+@@ -1005,6 +1005,14 @@ static int vxlan_fdb_update_existing(struct vxlan_dev *vxlan,
+ 		return -EOPNOTSUPP;
+ 	}
+ 
++	if ((flags & NLM_F_APPEND) &&
++	    !(is_multicast_ether_addr(f->key.eth_addr) ||
++	      is_zero_ether_addr(f->key.eth_addr))) {
++		NL_SET_ERR_MSG(extack,
++			       "Cannot append to a unicast fdb entry");
++		return -EOPNOTSUPP;
++	}
++
+ 	/* Do not allow an externally learned entry to take over an entry added
+ 	 * by the user.
+ 	 */
+@@ -1038,9 +1046,7 @@ static int vxlan_fdb_update_existing(struct vxlan_dev *vxlan,
+ 			return -EOPNOTSUPP;
+ 		}
+ 	}
+-	if ((flags & NLM_F_APPEND) &&
+-	    (is_multicast_ether_addr(f->key.eth_addr) ||
+-	     is_zero_ether_addr(f->key.eth_addr))) {
++	if (flags & NLM_F_APPEND) {
+ 		rc = vxlan_fdb_append(f, ip, port, vni, ifindex, &rd);
+ 
+ 		if (rc < 0)
+-- 
+2.56.0
+
