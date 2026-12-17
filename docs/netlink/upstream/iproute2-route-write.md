@@ -173,8 +173,9 @@ So the cited lines after :101 move down by 1, and those after :803 by 8 more. `r
   depending on whether the hops carry an attribute, and a request 28 bytes under `sizeof(req)` is refused.
 - **Class:** C11 (the bound is the wrong size) and C8 (two exit codes for one failure).
 - **Fix sketch:** `addattr_l(n, sizeof(req), …)`, passed in from `iproute_modify`, plus RT1's check.
-- **goip:** fixed in this wave. `multipathBound` refuses past 4096 with ip's message, and `hopAttr` bounds a
-  hop's gateway, `via`, realms and `as` as `parse_one_nh` does.
+- **goip:** fixed in this wave. `multipathBound` refuses past 4096 with ip's message and exit 1, and `hopAttr`
+  bounds a hop's gateway, `via`, realms and `as` as `parse_one_nh` does, with exit 255 (`ErrRouteNexthops`).
+  `TestRouteWriteMultipathBound` asserts both statuses.
 
 ## RT3. Metrics past `mxbuf[256]` are dropped, and ip exits 0
 
@@ -289,8 +290,8 @@ So the cited lines after :101 move down by 1, and those after :803 by 8 more. `r
   - Both send only `getlink`, which the kernel answers ENODEV.
 - **Expected:** one exit code for one failure.
 - **Class:** C8.
-- **goip:** the same refusal and text. goip's route-write refusals exit 1 in both cases (its usual mapping),
-  so it matches the top-level code and not the hop's.
+- **goip:** the same refusal, text and exit code in both cases: 1 at the top level, and 255 in a hop, where
+  every `parse_nexthops` refusal is `ErrRouteNexthops` (`TestRouteWriteMultipathBound`).
 
 ## RT11. A repeated `dev` is last-wins; a repeated `via` is refused
 

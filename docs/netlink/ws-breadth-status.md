@@ -111,7 +111,7 @@ Left out, with the reason:
 
 | rows | why |
 |---|---|
-| rows ip refuses before sending (rc 255), ack-then-fail (rc 1, e.g. rtx's RT1 508-hop and RT10 missing-dev rows) | as in W11 |
+| rows ip refuses before sending a route write: rc 255 (`invarg`, a hop's refusal) and rc 1 (rtx's RT1 508-hop request bound, RT10's missing device; only `getlink` goes out) | goip exits non-zero, so the picker takes rc 0 and 2 only; O5 covers them |
 | rtx's two RT3 rows (`rt3-mx-window-31`, `rt3-mx-congctl-long`) | ip silently drops metrics past `mxbuf`; goip refuses on purpose ([the write-up](upstream/iproute2-route-write.md)) |
 | the 4 route6 expiry-race rows | `wrRouteExpiryRace`, above |
 | `rtx/rt2-via-253`, `rtx/rt1-nh-507` | `wrCmdMaxCst`, above |
@@ -121,8 +121,9 @@ Left out, with the reason:
 
 Known gaps, recorded and not fixed here:
 
-- goip exits 1 where ip exits 255 on a route-write `invarg` (it predates W13; those rows are rc 255, so none is
-  picked).
+- goip exits 1 where ip exits 255 on a top-level route-write `invarg` (it predates W13; those rows are rc 255,
+  so none is picked). A refusal inside `parse_nexthops` now exits 255 as ip's does (`ErrRouteNexthops`); the
+  whole-request bound after it stays 1.
 - K12: when the kernel can't dump an oversized multipath route, ip prints the routes before it and "Dump
   terminated", while goip's dump returns only the error. The O9 readback golden lists the two rows.
 

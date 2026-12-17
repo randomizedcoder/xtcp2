@@ -651,9 +651,20 @@ func (st *routeParseState) defaultScope() {
 }
 
 // parseNexthops is parse_nexthops (ip/iproute.c:1101): each `nexthop` and
-// the hop after it, until argv ends. Every error is exit(-1), and one from
-// parse_one_nh is followed by "Error: cannot parse nexthop".
+// the hop after it, until argv ends. Every refusal is exit(-1), 255
+// (ErrRouteNexthops), and one from parse_one_nh is followed by "Error:
+// cannot parse nexthop". A resolver failure that is not a refusal keeps
+// its own status.
 func (st *routeParseState) parseNexthops(resolve linkResolver) error {
+	err := st.parseNexthopsLoop(resolve)
+	if errors.Is(err, ErrInvalidArgument) {
+		return fmt.Errorf("%w: %w", ErrRouteNexthops, err)
+	}
+	return err
+}
+
+// parseNexthopsLoop is parse_nexthops' loop, for parseNexthops.
+func (st *routeParseState) parseNexthopsLoop(resolve linkResolver) error {
 	args := st.hops
 	for i := 0; i < len(args); {
 		if args[i] != objNexthopCst {
