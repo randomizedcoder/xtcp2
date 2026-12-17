@@ -109,6 +109,14 @@ run_exp() {
   local c
   for c in "$@"; do adds="$adds --cap-add=$c"; done
   vm_exec victim "sudo docker rm -f $name" >/dev/null 2>&1 || true
+  # The shared /var/lib/xtcp2 outlives every run: a twin's baseline written
+  # by a pre-#401 daemon (no embedded checksum) is refused by the #401 build
+  # ("baseline lacks required fields" — the corrupt-baseline degradation, the
+  # monitor never arms), wedging the monitor/ethtool legs below on a file the
+  # row's own subject (caps) never touched. The 2026-12-17 matrix caught the
+  # 2026-12-03 leftovers exactly this way. Pre-clean the twin's own file
+  # idempotently (the row daemon's baseline is the deploy's to manage).
+  vm_exec victim "sudo rm -f /var/lib/xtcp2/lm-baseline-$name.json /var/lib/xtcp2/lm-baseline-$name.json.lock" >/dev/null 2>&1 || true
   vm_exec victim "sudo docker run -d --name $name --cap-drop=ALL$adds \
     --network host --pid host --ipc host \
     -v /var/lib/xtcp2:/var/lib/xtcp2 \
