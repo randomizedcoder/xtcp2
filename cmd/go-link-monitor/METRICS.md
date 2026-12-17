@@ -85,6 +85,7 @@ These are new; there is no node_exporter equivalent with the same semantics.
 | `build_info` | G / constant 1 | version,revision | M | Executable build identity |
 | `collection_mode` | G / constant 1 | mode | M | mode=poll/on-demand, from `-collection.mode` |
 | `rdma_events_backend_info` | G / constant 1 | backend | M | backend=netlink, the only source since R4-T02 removed verbs; kept so dashboards can see the migration; absent when the monitor runs no RDMA events |
+| `rdma_events_unsupported` | G / boolean | backend | M | 1 once the kernel has refused the NLDEV monitor subscription and the monitor latched it (e.g. stock Ubuntu 6.8 `ib_core`): events will never arrive, health rides on polled RDMA state; 0 = no unsupported refusal latched — a kernel that supports the NLDEV monitor, the window before the first subscription attempt settles, and retryable failures (permission denied, event loss — never latched, always retried) all read 0; absent when the monitor runs no RDMA events. rt-5-5: the per-port `collector_support` rows need a committed RDMA port, and on the refusing kernels none ever commits, so before this gauge the no-op was invisible to scraping |
 | `on_demand_refreshes_total` | C / scrapes | result | M | On demand only: detail scrapes by refresh outcome; result=cached (every collector within `-on-demand.ttl`)/collected (any ran)/timeout (`-on-demand.wait` ended first) |
 | `problems` | G / series | none | M | Number of `interface_problem` plus `host_problem` series in the same scrape; always present on `/metrics` |
 | `interface_problem` | G / constant 1 | interface,reason | M | Sparse: present only while the reason is active on an included interface. reason=max_speed/max_width/full_duplex/rdma_not_ready/check_unknown/errors/flap/collector |
@@ -355,7 +356,12 @@ counters remain P07-T03, and Prometheus exposition remains P08. Several ports
 sharing Ethernet retain distinct device/port labels and contribute one counted
 Ethernet link. Missing GID metadata means unknown version, not absent RoCEv2
 capability. Apart from `rdma_events_backend_info` (R1-T04), no new metric
-names or label contracts are introduced here.
+names or label contracts are introduced here — until rt-5-5 added
+`rdma_events_unsupported{backend}`: the diagnostics above need a committed
+RDMA port, and on a kernel that refuses the NLDEV monitor subscription none
+ever commits, so the refusal must be scrapeable rather than a one-shot
+startup log line. Its 0 is "no unsupported refusal latched", not "the
+subscription is healthy" — startup and retryable failures also read 0.
 
 `interface` is the canonical monitored link identity; `device,port` are the RDMA
 identity. Several metadata associations must not multiply link counts.

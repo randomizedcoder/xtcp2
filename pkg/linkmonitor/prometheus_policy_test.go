@@ -307,3 +307,45 @@ func TestPrometheusRDMAEventsBackend(t *testing.T) {
 		})
 	}
 }
+
+// TestPrometheusRDMAEventsUnsupported is the rt-5-5 finding's fix: a kernel
+// that refuses the NLDEV monitor subscription (stock Ubuntu 6.8 ib_core,
+// EOPNOTSUPP) must be scrapeable, not a one-shot startup log line. The
+// collector_support rows that were supposed to carry "unsupported" need a
+// committed RDMA port, and on the refusing kernels none ever commits — so the
+// operator saw every rdma_* collector "unknown", zero errors, zero problems,
+// while rdma_events_backend_info claimed the netlink path.
+func TestPrometheusRDMAEventsUnsupported(t *testing.T) {
+	for _, tc := range []struct {
+		name, category, description, expected, backend string
+		refused                                        bool
+		value                                          float64
+	}{
+		{"refused", "positive", "the latched refusal, stock 6.8 shape", "one series, backend=netlink, value 1", "netlink", true, 1},
+		{"supported", "positive", "a kernel with NLDEV monitor support", "one series, value 0", "netlink", false, 0},
+		{"verbs", "corner", "the legacy verbs backend, refused", "the gauge follows the claimed backend", "verbs", true, 1},
+		{"none", "negative", "RDMA events not configured", "family absent", "", true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Logf("%s: %s; expected: %s", tc.category, tc.description, tc.expected)
+			f := linkmonitor.NewPrometheusFixture(t)
+			f.Device(1, "eth0", true)
+			f.RDMAEventsBackend(tc.backend)
+			if tc.refused {
+				f.RDMAEventsUnsupported()
+			}
+			f.Publish(1)
+			family := gathered(t, monitorRegistry(t, f.Monitor))["go_link_monitor_rdma_events_unsupported"]
+			if tc.backend == "" {
+				if family != nil {
+					t.Fatalf("%s: got %v", tc.expected, family)
+				}
+				return
+			}
+			if family == nil || len(family.Metric) != 1 || metricValue(family.Metric[0]) != tc.value ||
+				len(family.Metric[0].Label) != 1 || family.Metric[0].Label[0].GetValue() != tc.backend {
+				t.Fatalf("%s: got %v", tc.expected, family)
+			}
+		})
+	}
+}

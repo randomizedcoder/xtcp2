@@ -1,7 +1,6 @@
 0000-cover-letter.patch
 0001-l2tp-refuse-a-duplicate-session-ID-in-the-same-UDP-t.patch
 0002-selftests-net-add-an-l2tp-session-ID-test.patch
-(mbox) Adding cc: randomizedcoder <dave.seddon.ca@gmail.com> from line 'From: randomizedcoder <dave.seddon.ca@gmail.com>'
 (mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
 (mbox) Adding cc: "David S . Miller" <davem@davemloft.net> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, Willem de Bruijn <willemb@google.com>, James Chapman <jchapman@katalix.com>, Tom Parkin <tparkin@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
 (mbox) Adding cc: Eric Dumazet <edumazet@kernel.org> from line 'Cc: David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, Willem de Bruijn <willemb@google.com>, James Chapman <jchapman@katalix.com>, Tom Parkin <tparkin@katalix.com>, Guillaume Nault <gnault@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
@@ -18,7 +17,6 @@ Dry-OK. Log says:
 Server: smtp.gmail.com
 MAIL FROM:<dave.seddon.ca@gmail.com>
 RCPT TO:<netdev@vger.kernel.org>
-RCPT TO:<dave.seddon.ca@gmail.com>
 RCPT TO:<davem@davemloft.net>
 RCPT TO:<edumazet@kernel.org>
 RCPT TO:<kuba@kernel.org>
@@ -32,8 +30,7 @@ RCPT TO:<shuah@kernel.org>
 RCPT TO:<linux-kselftest@vger.kernel.org>
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 To: netdev@vger.kernel.org
-Cc: randomizedcoder <dave.seddon.ca@gmail.com>,
-	"David S . Miller" <davem@davemloft.net>,
+Cc: "David S . Miller" <davem@davemloft.net>,
 	Eric Dumazet <edumazet@kernel.org>,
 	Jakub Kicinski <kuba@kernel.org>,
 	Paolo Abeni <pabeni@redhat.com>,
@@ -45,8 +42,8 @@ Cc: randomizedcoder <dave.seddon.ca@gmail.com>,
 	Shuah Khan <shuah@kernel.org>,
 	linux-kselftest@vger.kernel.org
 Subject: [PATCH net 0/2] l2tp: refuse a duplicate session ID in the same UDP tunnel
-Date: Wed, 16 Dec 2026 19:44:52 -0800
-Message-ID: <20261217034454.3489412-1-dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 21:50:34 -0800
+Message-ID: <20261217055036.214896-1-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
@@ -96,11 +93,11 @@ Cc: "David S . Miller" <davem@davemloft.net>,
 	linux-kselftest@vger.kernel.org,
 	stable@vger.kernel.org
 Subject: [PATCH net 1/2] l2tp: refuse a duplicate session ID in the same UDP tunnel
-Date: Wed, 16 Dec 2026 19:44:53 -0800
-Message-ID: <20261217034454.3489412-2-dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 21:50:35 -0800
+Message-ID: <20261217055036.214896-2-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
-In-Reply-To: <20261217034454.3489412-1-dave.seddon.ca@gmail.com>
-References: <20261217034454.3489412-1-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261217055036.214896-1-dave.seddon.ca@gmail.com>
+References: <20261217055036.214896-1-dave.seddon.ca@gmail.com>
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
 
@@ -146,11 +143,11 @@ Cc: "David S . Miller" <davem@davemloft.net>,
 	Shuah Khan <shuah@kernel.org>,
 	linux-kselftest@vger.kernel.org
 Subject: [PATCH net 2/2] selftests: net: add an l2tp session ID test
-Date: Wed, 16 Dec 2026 19:44:54 -0800
-Message-ID: <20261217034454.3489412-3-dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 21:50:36 -0800
+Message-ID: <20261217055036.214896-3-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
-In-Reply-To: <20261217034454.3489412-1-dave.seddon.ca@gmail.com>
-References: <20261217034454.3489412-1-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261217055036.214896-1-dave.seddon.ca@gmail.com>
+References: <20261217055036.214896-1-dave.seddon.ca@gmail.com>
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
 

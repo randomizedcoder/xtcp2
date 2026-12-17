@@ -2457,7 +2457,7 @@ microVM ones (`nix run .#test-ubuntu-<name>`), libvirt provider so they run on
 | Box | Setup | Expected |
 |---|---|---|
 | Ubuntu 24.04, stock 6.8 | `modprobe bonding`, a bond over two virtio NICs | baseline written; `up_links` counts the bond's links |
-| Ubuntu 24.04, stock 6.8 | soft-RoCE (`rdma link add rxe0 type rxe netdev eth1`) | events reported unsupported once; baseline written on polled state; `collection_healthy 1` |
+| Ubuntu 24.04, stock 6.8 | soft-RoCE (`rdma link add rxe0 type rxe netdev eth1`) | events unsupported reported once (a `RDMA event coverage unavailable` WARN at startup) and scrapeable: `rdma_events_unsupported{backend="netlink"} 1` on the collection metrics (rt-5-5: the `collector_support` rows never appear — no RDMA port commits on a refusing kernel); baseline written on polled state; `collection_healthy 1` |
 | Ubuntu 24.04, stock 6.8 | rxe plus bonding | both of the above |
 | Ubuntu 24.04, stock 6.8 | rxe, then `ip link set eth1 down` | `up_links_delta -1` within a poll interval, back to 0 on up |
 | Ubuntu 22.04, 5.15 | rxe | same as the 24.04 rxe row (older `ib_core`) |
