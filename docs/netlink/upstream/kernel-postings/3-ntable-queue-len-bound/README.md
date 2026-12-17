@@ -1,39 +1,66 @@
-# 3: bound NDTPA_QUEUE_LEN and NDTPA_QUEUE_LENBYTES (RT5)
+# Kernel 3: NDTPA_QUEUE_LEN is stored truncated (RT5)
 
-**Status (2026-12-14): drafted, verified, held — no mail sent.** The
-bound ("a policy maximum, net-next", the 2026-12-10 decision) and a
-selftest pass as a two-patch series on the net-next tip `933099928a74`.
-Two QEMU builds ran the selftest: **stock fails the wrap case**
-(`queue 4294967295` accepted, readback `queue 1183684765`; the value
-and 0 cases pass), **patched 3/3 pass**, the refused change leaving the
-stored value unchanged. checkpatch `--strict` 0/0 (1/2) and 0/1
-(new-file MAINTAINERS, 2/2); the lore NNTP window back to November and
-the git history find no duplicate.
+**Status (2026-12-16): reviewed and reworked. Not sent, no review copy mailed.** The 2026-12-14 draft is in
+[old-v0/](old-v0/).
 
-Source finding: [kernel-neigh-queue-len-unbounded.md](../../kernel-neigh-queue-len-unbounded.md) (RT5), the
-workbench ntable capture family.
+`[PATCH net-next 0/2] neighbour: refuse an NDTPA_QUEUE_LEN that does not fit`, base net-next `23a60e911818`.
+Patch 1 gives `NDTPA_QUEUE_LEN` the maximum the `unres_qlen` sysctl already has (+7/-1 in `net/core/neighbour.c`).
+Patch 2 is a six-case selftest.
 
-## The fix
+Source finding: [kernel-neigh-queue-len-unbounded.md](../../kernel-neigh-queue-len-unbounded.md) (RT5).
 
-`NLA_POLICY_FULL_RANGE` on the two policy entries — the same bound the
-sysctl applies (`unres_qlen_max` = `INT_MAX / SKB_TRUESIZE(ETH_FRAME_LEN)`)
-and, for `NDTPA_QUEUE_LENBYTES`, `INT_MAX`, the value actually stored.
-The plain `NLA_POLICY_MAX` cannot hold either bound: its `.u.max` is an
-`s16`, so the file's own `struct netlink_range_validation` pattern (the
-`nl_ntbl_parm_ms_range` entries just above) is the one used.
+## Critical review (2026-12-16)
 
-## Verification
+Verdict: **rework, ready**. Tree (net-next) and no `Fixes:` tag stay. Priority stays P2: nobody sets a queue of a
+million packets by accident.
 
-- `verify/qemu-stock.txt`, `verify/qemu-patched.txt` — the selftest
-  (`tools/testing/selftests/net/ntable_queue.sh`, added by 2/2) under
-  both builds, with the refused/accepted readbacks printed.
-- `verify/checkpatch.txt`, `verify/get_maintainer.txt`,
-  `verify/lore-search.txt`.
-- `tools/` — `kbuild.sh` (both builds), `krun.sh` (the boot + run), and
-  `init` (the initramfs /init: mounts the store and scratch over 9p and
-  runs the selftest with iproute2 7.2.0 and jq 1.8.2).
+What was wrong with the old draft, most serious first:
 
-Still open before any send: nothing blocking; `git send-email --dry-run`
-with `email-draft.txt` as the cover, then the user's send decision. The
-`NDTPA_QUEUE_LENBYTES` bound itself is covered by source review only
-(iproute2 cannot send that attribute), as recorded in the finding.
+1. **Half of it refused a setting that works.** It also capped `NDTPA_QUEUE_LENBYTES` at `INT_MAX`. That value
+   is stored in an int but compared and reported as unsigned, so a 3 GB byte limit set over netlink works and
+   reads back correctly today (read from the code, not run). Capping it was a behaviour change justified by a claim that only holds for
+   `NDTPA_QUEUE_LEN`. Dropped: the patch now touches `NDTPA_QUEUE_LEN` only.
+2. **The message led with the weak consequence.** "The queue becomes effectively unbounded" invites "so what, it
+   needs CAP_NET_ADMIN and 2 GB is allowed anyway". The stronger case is the silent wrong value going small:
+   `queue 2055009` is acked and leaves room for less than one packet, and reads back as `queue 0`. The message
+   now shows both, with the sysctl readback.
+3. **The mechanism was described wrongly.** The multiply is done in 64 bits (`SKB_TRUESIZE()` is `size_t`); the
+   truncation is at the `int` parameter of `neigh_var_set()`. The message no longer says "multiplied in an int",
+   and says the example numbers are for a truesize of 2090.
+4. **No boundary cases in the test.** Now: 0, 101, the largest value, the largest plus 1, the first value whose
+   byte count needs 33 bits, and 4294967295. The packet size is read from the sysctl at run time.
+5. **Test nits:** wrong place in the Makefile (now after `nsh_gso.sh`), no `require_command jq`, state carried
+   from one case to the next (each row now sets 100 first).
+6. **Cc:** Kuniyuki Iwashima (last author of this policy table), Ido Schimmel, Simon Horman and Willem de Bruijn
+   were missing.
+7. **Not said:** user space now gets `-ERANGE` and the extack "integer out of range" (the sysctl gives `-EINVAL`).
+   Now in the message.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | A bug a maintainer accepts? | Probably, as a small one: an acked request stores a value that was not asked for. Precedent: `6d79b223ec44` bounded `NDTPA_INTERVAL_PROBE_TIME_MS` the same way |
+| 2 | Tree and tag | net-next, no `Fixes:` (no real user reaches these values) |
+| 3 | What else changes | Values above 1027504 (truesize 2090) fail with `-ERANGE`; said in the message. Nothing else |
+| 4 | One thing? | Yes, one attribute. Fix and test are separate patches |
+| 5 | Code does what the message says | Yes. The nested policy is parsed with the liberal validator, but range checks run in that mode too |
+| 6 | Test fails for the right reason | Stock 3/6 fail ([log](verify/qemu-stock.txt)), patched 6/6 ([log](verify/qemu-patched.txt)) |
+| 7 | Could the run show a problem | KASAN and lockdep on, `W=1 net/core/`: 0 warnings; dmesg clean |
+| 8 | Not covered | `NDTPA_QUEUE_LENBYTES` (left as it is, on purpose). The probe counts and `NDTPA_PROXY_QLEN` have the same u32-into-int store and no bound; said in the cover letter as a possible follow-up |
+| 9 | Still current | Rebased from `933099928a74` to `23a60e911818`; lore (NDTPA, neightbl_set, unres_qlen since 2026-09): no duplicate |
+
+The numbers in the message were run, not computed: stock `queue 2055009` gives `queue 0` and
+`unres_qlen_bytes = 1514`; `queue 4294967295` gives `queue 1183684765` and `unres_qlen_bytes = -2090`.
+
+## Checks
+
+| Check | Result |
+|---|---|
+| Build, stock and patched, KASAN + PROVE_LOCKING | 0 warnings; `W=1 net/core/` 0 warnings |
+| `checkpatch.pl --strict` ([log](verify/checkpatch.txt)) | clean; new-file MAINTAINERS note on the selftest |
+| `get_maintainer.pl` ([log](verify/get_maintainer.txt)) | recipients are in the patch headers |
+| `git am` of [patches/](patches/) on `23a60e911818` | same tree as tested |
+| `git send-email --dry-run` ([log](verify/dry-run.txt)) | 3 mails, no server contacted |
+| shellcheck on the selftest | clean |
+
+Tools: [tools/](tools/) (`kbuild-gen.sh`, `krun3.sh`, `init3`, `run-rt5.sh`); paths are session scratch paths.
+Kernel worktree: branch `k4-rt5` in `~/Downloads/linux`. net-next closes for the merge window soon (v7.4-rc6 now).
