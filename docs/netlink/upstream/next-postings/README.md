@@ -26,14 +26,14 @@ stock-vs-patched reproduction.
 | 15 | [15-tc-class-graph-batch-double-free](15-tc-class-graph-batch-double-free/) | 43 | `tc -g -batch` double free | XS | **landed 2026-12-08** in series 5 (`a6af1156c9ae`) |
 | 16 | [16-lib-read-prop-double-fclose](16-lib-read-prop-double-fclose/) | 44 | `read_prop` double `fclose` | XS | superseded by [29](29-read-prop-double-fclose/) (the same fix, re-drafted and verified 2026-12-14); do not send |
 | 17 | [17-ip6tunnel-encaplimit-check](17-ip6tunnel-encaplimit-check/) | 45 | invalid `encaplimit` accepted | XS | - |
-| 18 | [18-tc-ematch-last-word](18-tc-ematch-last-word/) | 50 | ematch as the last word is rejected | XS | superseded by [series 17](series-17-tc-ematch-lexer/) patch 3 (2026-12-15); do not send |
+| 18 | [18-tc-ematch-last-word](18-tc-ematch-last-word/) | 50 | ematch as the last word is rejected | XS | sent 2026-12-15 as bundle B 1/9; do not send again |
 | 19 | [19-tc-filter-show-pref-range](19-tc-filter-show-pref-range/) | 47 | `filter show pref 70000` shows pref 4464 | XS | - |
 | 20 | [20-tc-filter-handle-check](20-tc-filter-handle-check/) | 48 | basic/cgroup/matchall accept `handle foo` | XS | - |
 | 30 | [30-bridge-vni-list-overflow](30-bridge-vni-list-overflow/) | B110 | the vni list writes 2 bytes past `req` (plain build: stack smashing) | S | drafted 2026-12-15 on main `ee771593`, unsent |
 | 22 | [22-bridge-fdb-flush-ifindex](22-bridge-fdb-flush-ifindex/) | B115 | `fdb flush brport` hits the wrong ports above ifindex 32767 | XS | **sent 2026-12-08** to iproute2-next |
 | 23 | [23-xfrm-monitor-nokeys](23-xfrm-monitor-nokeys/) | X12 | `xfrm monitor nokeys` still prints SA keys | XS | - (drafted on `06b62d17` 2026-12-08; verified, unsent; held for a slot) |
 | s6 | [series-6-xfrm-reply-lengths](series-6-xfrm-reply-lengths/) | X1–X3 | the crafted-reply crash cluster: AEAD/auth-trunc `alloca`, ESN `bmp_len`, sec_ctx `ctx_len` | S | **sent 2026-12-08**; **merged 2026-12-11** `6dbff5fd` `872591e6` `6819f876` |
-| s17 | [series-17-tc-ematch-lexer](series-17-tc-ematch-lexer/) | W123–W124, W127 (+F25) | lexer heap write past `strbuf`, quoted tokens sharing one buffer, the look-ahead undo loop; supersedes 18 | S | drafted 2026-12-15 on main `ee771593`, unsent |
+| s17 | [series-17-tc-ematch-lexer](series-17-tc-ematch-lexer/) | W123–W124, W127 (+F25) | lexer heap write past `strbuf`, quoted tokens sharing one buffer, the look-ahead undo loop; patch 3 duplicates bundle B 1/9 (sent), to be dropped | S | drafted 2026-12-15 on main `ee771593`, unsent |
 | s18 | [series-18-tc-flower-parse](series-18-tc-flower-parse/) | W370, W372, W383–W387 | short/dotted MAC accepted with uninitialized tail, `/0`/`/65`+ undefined and wrong prefix masks, enc option buffers one byte short (fortify aborts), gtp `strlen(NULL)` segfault and dropped third field | S | drafted 2026-12-16 on main `ee771593`, unsent |
 
 "Gated on" means a code dependency, checked with `git apply --check` against

@@ -300,9 +300,9 @@ main (S1); new behaviour goes to iproute2-next.
 
 | # | Item | Tree | Pri | State | Review |
 |---|---|---|---|---|---|
-| I1 | posting 30 bridge vni list overflow (B110), PR #453: 91 vnis in a plain command write past the stack buffer | main | P0 | 1 patch, drafted 2026-12-15 | not done |
-| I2 | series 17 tc ematch lexer (W123, W124), PR #452: heap overwrite; wrong bytes sent | main | P0 | 3 patches; **patch 3 is the same change as bundle B 1/9, already on netdev: drop it** | not done |
-| I3 | series 18 tc flower parse (W370, W372, W383-W387), PR #455 | main | P0 | 4 patches, drafted 2026-12-16 | not done |
+| I1 | [30](next-postings/30-bridge-vni-list-overflow/) bridge vni list overflow (B110): 91 vnis in a plain command write past the stack buffer | main | P0 | 1 patch, drafted 2026-12-15; checkpatch warns "unknown commit id" for the `Fixes:` tag (the hash is right in iproute2) | not done |
+| I2 | [series 17](next-postings/series-17-tc-ematch-lexer/) tc ematch lexer (W123, W124): heap overwrite; wrong bytes sent | main | P0 | 3 patches; **patch 3 is the same change as bundle B 1/9, already on netdev: drop it** | not done |
+| I3 | [series 18](next-postings/series-18-tc-flower-parse/) tc flower parse (W370, W372, W383-W387) | main | P0 | 4 patches, drafted 2026-12-16; no cover letter yet, six `Fixes:` tags to justify | not done |
 | I4 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor `nokeys` still prints keys (X12) | main | P1 | drafted | not done |
 | I5 | [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc: plain commands end in SIGSEGV | main | P1 | drafted; stock and patched runs missing | not done |
 | I6 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) bridge small fixes | main | P2 | ready 2026-12-13 | not done |
@@ -321,8 +321,12 @@ Seen on 2026-12-16 while reviewing the kernel rows, to check first in the iprout
 - Stephen posted `[PATCH iproute2-next 00/17]` on 2026-12-16 with bridge fdb and mdb argument checks ("bridge:
   fdb: validate VLAN ID arguments", ...): compare with bundle C (I6) and B116/B117 (I9) for overlap.
 
-The stacked draft PRs (#452, #453, #455, #458, #459) each edit the 2026-12-13 table below. When they merge, move
-their rows' details here and leave that table alone.
+All the draft PRs (#452, #453, #455, #458, #459, #461-#465) merged into `main` on 2026-12-16. The "Drafted"
+sections further down record each draft as first written; where one disagrees with the tables above, the tables
+are right.
+
+**Next actions, in order:** (1) Dave's go-ahead to send K3a, then K2; (2) critical review of I1, then I2, I3;
+(3) the K25 siblings and the undrafted P1 kernel findings wait for question 1.
 
 ### Send queue (2026-12-13), superseded by the 2026-12-16 queue above
 
@@ -391,6 +395,9 @@ them. B sent 2026-12-15; **C is next.**
 
 ### Drafted 2026-12-15: series 17 (the ematch P0 fixes)
 
+**Changed 2026-12-16:** bundle B 1/9 (sent 2026-12-15) is the same change as patch 3 here, so patch 3 is to be
+dropped and series 17 becomes two patches (queue row I2).
+
 The three parser bugs from the [ematch write-up](iproute2-tc-ematch-write.md)'s P0 row: W123 (a quoted run past
 strbuf's 512 bytes writes past the heap block; ASan WRITE of 513 into 40, and after an escape a malloc abort),
 W124 (every quoted token points into the one shared strbuf, so `nbyte("abc" ...) or nbyte("xy" ...)` sends `xyc`),
@@ -437,6 +444,10 @@ keep stock's kernel answers (ERANGE rc 2 and rc 0), and small valid options stil
 
 ### Drafted 2026-12-16: kernel posting 4 (the vxlan fdb update refusals)
 
+**Superseded 2026-12-16** by the critical review: the four-patch draft described here is in `old-v0/`. The
+current drafts are queue rows K3a (`net`, 2 patches, the K69 regression) and K3b (`net-next`, 1 patch); the
+unicast append is held.
+
 A four-patch `[PATCH net]` series on the net tip `b6a9fa34ce41` (v7.4-rc4), covering three of the four P0 kernel
 findings' parts: K63's append-on-unicast (acked, the new remote dropped; `Fixes: 6681712d67ee` 2013), K63's
 replace-of-a-nexthop-entry-with-a-remote (acked no-op, the entry keeps its `nhid`; `Fixes: 1274e1cc4226` 2020)
@@ -453,6 +464,8 @@ rows recorded; patched: 6/6 pass with the extacks), checkpatch `--strict` clean,
 `/tmp/jw/kvx` (`vxlan-fdb-fixes`, `6c8a1d77ac30`).
 
 ### Drafted 2026-12-16: q3 (the mptcp set-flags question)
+
+**Rewritten 2026-12-16** in the critical review as one question (MP8 only); see queue row K5a and the folder.
 
 MP8 as a question-first item, per the P2 row's "ask the MPTCP maintainers first": `ip mptcp endpoint change id 1
 nofullmesh` clears backup as well, because iproute2 maps the `no*` words to no flag (since `2dbc6c90`, 2022) and
