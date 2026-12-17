@@ -1,17 +1,19 @@
-From 29f4d4086a7859d04421db2607ba638645d52081 Mon Sep 17 00:00:00 2001
+From 28d494d32728e11997f66860de5a1f47569ec7a8 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Thu, 10 Dec 2026 08:42:46 -0800
-Subject: [PATCH net 2/2] selftests: net: add an l2tp session ID test
+Date: Wed, 16 Dec 2026 19:44:23 -0800
 To: netdev@vger.kernel.org
 Cc: David S. Miller <davem@davemloft.net>,
     Eric Dumazet <edumazet@kernel.org>,
     Jakub Kicinski <kuba@kernel.org>,
     Paolo Abeni <pabeni@redhat.com>,
     Simon Horman <horms@kernel.org>,
+    Willem de Bruijn <willemb@google.com>,
     James Chapman <jchapman@katalix.com>,
+    Tom Parkin <tparkin@katalix.com>,
     Guillaume Nault <gnault@redhat.com>,
     Shuah Khan <shuah@kernel.org>,
     linux-kselftest@vger.kernel.org
+Subject: [PATCH net 2/2] selftests: net: add an l2tp session ID test
 
 Add and delete L2TPv3 sessions in three tunnels with UDP encapsulation
 and one with IP encapsulation, and check which session IDs are accepted.
@@ -21,13 +23,9 @@ else.
 
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
-This patch is only the test. Patch 1 does not depend on it.
-
-18 cases: 9 fail without patch 1, none with it.
-
  tools/testing/selftests/net/Makefile          |   1 +
- .../testing/selftests/net/l2tp_session_id.sh  | 116 ++++++++++++++++++
- 2 files changed, 117 insertions(+)
+ .../testing/selftests/net/l2tp_session_id.sh  | 112 ++++++++++++++++++
+ 2 files changed, 113 insertions(+)
  create mode 100755 tools/testing/selftests/net/l2tp_session_id.sh
 
 diff --git a/tools/testing/selftests/net/Makefile b/tools/testing/selftests/net/Makefile
@@ -44,10 +42,10 @@ index 875ce0443814..9e3cdcdc4950 100644
  	macvlan_mcast_shared_mac.sh \
 diff --git a/tools/testing/selftests/net/l2tp_session_id.sh b/tools/testing/selftests/net/l2tp_session_id.sh
 new file mode 100755
-index 000000000000..a00bb44e619a
+index 000000000000..f0246e7d5a13
 --- /dev/null
 +++ b/tools/testing/selftests/net/l2tp_session_id.sh
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,112 @@
 +#!/bin/bash
 +# SPDX-License-Identifier: GPL-2.0
 +#
@@ -149,10 +147,6 @@ index 000000000000..a00bb44e619a
 +	     "0,2, 1 sessions 1 devices"       add:9:2 add:1:2
 +session_test "negative: ID of a UDP tunnel in an IP tunnel" \
 +	     "0,2, 1 sessions 1 devices"       add:1:2 add:9:2
-+session_test "boundary: session ID 1 twice" \
-+	     "0,2, 1 sessions 1 devices"       add:1:1 add:1:1
-+session_test "boundary: session ID 4294967295 twice" \
-+	     "0,2, 1 sessions 1 devices"       add:1:4294967295 add:1:4294967295
 +session_test "corner: refused add, then one delete removes the session" \
 +	     "0,2,0, 0 sessions 0 devices"     add:1:2 add:1:2 del:1:2
 +session_test "corner: refused add, then a second delete fails" \

@@ -1,6 +1,6 @@
 #!/bin/sh
 # [PATCH net 0/2] l2tp: refuse a duplicate session ID in the same UDP tunnel
-# Prepared 2026-12-13, applies on net d18d88d15a68. NOT SENT.
+# Reworked 2026-12-16, applies on net 11c49aab6956. NOT SENT.
 #
 # This script only does a dry run: it prints the mails and recipients and
 # contacts no server. Recipients come from the To:/Cc: headers in the files.

@@ -3,10 +3,54 @@
 Write-up: [kernel-l2tp-duplicate-session-in-tunnel.md](../../kernel-l2tp-duplicate-session-in-tunnel.md). Rank 2 of
 the 2026-12-09 findings in [summary.md](../../summary.md).
 
-**Status (2026-12-10): drafted and tested. Not sent, no review copy mailed.**
+**Status (2026-12-16): reviewed, small rework, ready. Not sent, no review copy mailed.** The sections below the
+review are the 2026-12-10 and 2026-12-13 record; the patch files they describe are now in [old-v0/](old-v0/).
 
 `[PATCH net 0/2] l2tp: refuse a duplicate session ID in the same UDP tunnel`, base net `08d0d57c8b4e` (2026-12-10).
 Patch 1/2 is the fix, +13/-2 in `net/l2tp/l2tp_core.c`. Patch 2/2 is an optional selftest (see below).
+
+## Critical review (2026-12-16)
+
+Verdict: **ready after a small rework**. The cause, the tag, the tree and the fix all held up; this is the
+strongest kernel draft in the queue. Base is now net `11c49aab6956`.
+
+What changed:
+
+1. **A session that is being deleted is not counted as a duplicate.** `l2tp_session_delete()` only marks the
+   session dead and queues work (since v6.12); it stays hashed until the work runs. The first draft would return
+   `-EEXIST` for an add that directly follows a delete of the same ID, which works today. Not reproduced (300
+   delete-and-add batches, 0 failures with [the first draft](verify/qemu-patched-v0.txt)), but the selftest has
+   three delete-then-add cases and CI runs slow debug kernels. +6 lines; the first form is in `old-v0/` if a
+   reviewer prefers it.
+2. **Message:** says which lock protects the collision list walk, and that a dying session is not counted.
+3. **`Cc: stable@vger.kernel.org` added** (netdev wants it on `net` fixes; the l2tp fix before this one carried
+   it). The old README said netdev adds it; that is out of date.
+4. **Cc:** added Willem de Bruijn (now listed for NETWORKING [GENERAL]) and Tom Parkin (reviewer of the commit
+   being fixed).
+5. **Selftest:** the two "boundary" cases (ID 1 and 4294967295 twice) took the same path as the plain duplicate
+   case and are removed: 16 cases.
+6. **Cover letter:** the sentence "it is separate so that it can be left out" is removed; it invites dropping the
+   test.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | A bug a maintainer accepts? | Yes: v6.11 regression, plain commands, two devices for one listed session |
+| 2 | Tree and tag | net, `Fixes: d18d3f0a24fc`, `Cc: stable` |
+| 3 | What else changes | Nothing: L2TPv2, IP encap and the same ID in other UDP tunnels are unchanged; delete-then-add is unchanged |
+| 4 | One thing? | Yes; fix and test are separate patches |
+| 5 | Code does what the message says | Yes. `l2tp_nl_cmd_session_create()` has no earlier check, so plain commands reach it; `pppol2tp_connect()` checks first and needs a race. `a75facf4bb3e` (2026-10-29) changes the lookup only |
+| 6 | Test fails for the right reason | Stock 7/16 fail ([log](verify/qemu-stock.txt)), patched 16/16 ([log](verify/qemu-patched.txt)); every case starts in a new namespace |
+| 7 | Could the run show a problem | KASAN and lockdep on, `W=1 net/l2tp/`: 0 warnings; dmesg clean on all three kernels |
+| 8 | Not covered | No data-path test with colliding IDs; pppol2tp sessions not tested; the delete-then-add race is argued from the code, not reproduced |
+| 9 | Still current | Rebased from `08d0d57c8b4e` to `11c49aab6956`; lore (l2tp since 2026-11-25): no duplicate |
+
+`l2tp.sh` fails its four IPv4 cases on all three kernels in this guest, stock included (the guest config; the
+2026-12-10 run with ESP built in passed 16/16). The patched kernel's `uname` in the logs is an earlier commit of
+the same tree.
+
+Tools for this run: `tools/kbuild-gen.sh`, `tools/krun3.sh`, `tools/init3`, `tools/run-l2.sh`.
+[checkpatch](verify/checkpatch.txt), [get_maintainer](verify/get_maintainer.txt),
+[dry run](verify/dry-run.txt): 3 mails, no server contacted.
 
 ## Cause and tag
 
@@ -34,8 +78,8 @@ no L2TP entry in `MAINTAINERS`, and James's last commit is 2024-12, so his addre
 | Check | Result |
 |---|---|
 | Build, net `08d0d57c8b4e`, defconfig + kvm_guest + L2TP/KASAN/PROVE_LOCKING, stock and patched | no errors, no l2tp warnings |
-| [verify/probe.sh](verify/probe.sh), 16 add/delete sequences, QEMU, stock `ip` | stock 7 fail, patched 0 ([stock](verify/stock.txt), [patched](verify/patched.txt)) |
-| The commands in the message | stock: both adds rc 0, two devices, one session listed, two deletes needed ([log](verify/message-commands-stock.txt)). Patched: second add `File exists`, rc 2 ([log](verify/message-commands-patched.txt)) |
+| [verify/probe.sh](verify/probe.sh), 16 add/delete sequences, QEMU, stock `ip` | stock 7 fail, patched 0 ([stock](old-v0/verify/stock.txt), [patched](old-v0/verify/patched.txt)) |
+| The commands in the message | stock: both adds rc 0, two devices, one session listed, two deletes needed ([log](old-v0/verify/message-commands-stock.txt)). Patched: second add `File exists`, rc 2 ([log](old-v0/verify/message-commands-patched.txt)) |
 | KASAN / lockdep / WARN in dmesg after the run | none, stock or patched |
 | `checkpatch.pl --strict` | clean |
 | lore search (`l2tp session collision`, `l2tp_session_collision_add`, since 2026-06) | no duplicate |
@@ -69,8 +113,8 @@ string: the exit status of every add/del step, then the sessions and devices lef
 
 | Check | Result |
 |---|---|
-| `l2tp_session_id.sh`, QEMU, kernel with patch 1 | 18 pass ([log](verify/selftest-patched.txt)) |
-| Same, kernel without patch 1 | 9 of 18 fail ([log](verify/selftest-stock.txt)) |
+| `l2tp_session_id.sh`, QEMU, kernel with patch 1 | 18 pass ([log](old-v0/verify/selftest-patched.txt)) |
+| Same, kernel without patch 1 | 9 of 18 fail ([log](old-v0/verify/selftest-stock.txt)) |
 | Existing `l2tp.sh` (kernel rebuilt with VETH, INET_ESP, GCM) | 16 pass, with and without patch 1 (same logs) |
 | KASAN / lockdep / WARN in dmesg | none |
 | shellcheck | clean |
@@ -88,7 +132,7 @@ the three new tests and `l2tp.sh`).
 | `git am` on net `d18d88d15a68` | clean |
 | Build | not rebuilt (no change to net/l2tp since the tested base other than `83adde8bf05c`, `3bf0ed569563`) |
 | `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
-| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 3 mails: cover and selftest to netdev@vger.kernel.org davem@davemloft.net edumazet@kernel.org kuba@kernel.org pabeni@redhat.com horms@kernel.org jchapman@katalix.com gnault@redhat.com shuah@kernel.org linux-kselftest@vger.kernel.org; the fix to the same without Shuah and linux-kselftest |
+| [send.sh](send.sh) dry run, no server contacted ([log](old-v0/verify/dry-run.txt)) | 3 mails: cover and selftest to netdev@vger.kernel.org davem@davemloft.net edumazet@kernel.org kuba@kernel.org pabeni@redhat.com horms@kernel.org jchapman@katalix.com gnault@redhat.com shuah@kernel.org linux-kselftest@vger.kernel.org; the fix to the same without Shuah and linux-kselftest |
 
 To send after Dave approves: run the command in `send.sh` by hand without `--dry-run`.
 
