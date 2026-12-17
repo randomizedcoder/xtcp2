@@ -1,5 +1,7 @@
 # Kernel: a vxlan fdb entry added with `src_vni` on a non-metadata device can't be found again (K69)
 
+**Update 2026-12-16 (critical review):** this is a regression from `1f763fa808e9` (v6.16); before it the lookup on such a device compared the MAC only. The fix in [kernel posting 4](kernel-postings/4-vxlan-fdb-updates/) `net/` uses the device's VNI as the key and refuses nothing.
+
 **Status:** **drafted 2026-12-16 as patch 3 of
 [kernel posting 4](kernel-postings/4-vxlan-fdb-updates/)** (unsent), the refusal form of the sketch below.
 

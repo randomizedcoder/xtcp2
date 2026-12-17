@@ -1,0 +1,12 @@
+== 0001-vxlan-refuse-an-append-on-a-unicast-fdb-entry.patch ==
+rc=0
+== 0002-vxlan-refuse-a-replace-of-a-nexthop-fdb-entry-with-a.patch ==
+rc=0
+== 0003-vxlan-refuse-src_vni-on-a-non-external-device.patch ==
+rc=0
+== 0004-selftests-net-cover-the-vxlan-fdb-update-refusals.patch ==
+WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+#39: 
+new file mode 100755
+
+rc=1

@@ -1,67 +1,109 @@
-# 4: vxlan: fdb update refusals (K63 append/no-op, K69 src_vni)
+# Kernel 4: vxlan FDB updates (K63, K69)
 
-**Status (2026-12-16): drafted, verified, held — no mail sent.** A
-four-patch `[PATCH net]` series on the net tip `b6a9fa34ce41`
-(v7.4-rc4): three refusals with extacks and a selftest. Covers the
-append-on-unicast and replace-of-nexthop-entry parts of K63
-([kernel-vxlan-fdb-update-existing.md](../../kernel-vxlan-fdb-update-existing.md))
-and all of K69
-([kernel-vxlan-fdb-src-vni-unreachable.md](../../kernel-vxlan-fdb-src-vni-unreachable.md)).
+**Status (2026-12-16): reviewed and reworked. Not sent, no review copy mailed.**
 
-**The third K63 part — the refused replace that had already written the
-state and flags — is deliberately not in the series**: the lore walk
-found it in flight twice. bsdhenrymartin's pending "vxlan: reject
-adding a remote to a nexthop fdb entry" v5 (2026-10-28) carries the
-same move of the non-unicast REPLACE rejection, and 5/8 of
-alishmery18's vnifilter memcg series ("vxlan: leave FDB state and
-flags unchanged when an update fails", 2026-11-14) fixes the same bug;
-neither is in net v7.4-rc4 nor the net-next tip `a53bed0517b2`
-([verify/lore-search.txt](verify/lore-search.txt)). Drafted locally as
-`9a06ce97f7f7`, then dropped from the branch and recorded in the K63
-report; do not send it while either is pending.
+The 2026-12-16 draft was one `[PATCH net 0/4]` series of three refusals and a selftest. The critical review split
+it into three things with three different answers. The old draft is in [old-v0/](old-v0/).
 
-## The fixes
+| Part | Now | Tree | Verdict |
+|---|---|---|---|
+| K69 source VNI on a device without `external` | [net/](net/): fix + selftest, 2 patches | net, `Fixes: 1f763fa808e9` | **rework, ready** |
+| K63 replace of a nexthop entry with a remote | [net-next/](net-next/): 1 patch with its test | net-next, no `Fixes:` | **retarget, ready**; send after the `net` series |
+| K63 append on a unicast entry | no patch | - | **held, question first** |
+| K63 state and flags written before a refusal | no patch | - | **not ours**: two other series carried it, neither applied |
 
-1. **`0001` — append on a unicast entry** (K63, `Fixes:
-   6681712d67ee` 2013): refuse `NLM_F_APPEND` on a unicast MAC with
-   extack, as a replace of a non-unicast entry is refused; the bottom
-   `vxlan_fdb_append()` call no longer needs its own condition.
-2. **`0002` — replace of a nexthop entry with a remote** (K63,
-   `Fixes: 1274e1cc4226` 2020): refuse `NLM_F_REPLACE` without `nhid`
-   on an entry with `f->nh`, as the replace of an entry without a
-   nexthop by a request with one is refused. Complementary to
-   bsdhenrymartin's pending guard, which is APPEND-only.
-3. **`0003` — src_vni on a non-external device** (K69, `Fixes:
-   3ad7a4b141eb` 2017): in `vxlan_fdb_parse()`, accept `NDA_SRC_VNI`
-   on a non-`VXLAN_F_COLLECT_METADATA` device only when it equals the
-   device's vni, where it changes nothing; this keeps the insert and
-   the lookup key from disagreeing.
-4. **`0004` — selftest** `tools/testing/selftests/net/
-   test_vxlan_fdb_update.sh`: the three refusals (entry unchanged
-   after each) and the three working forms.
+Findings: [kernel-vxlan-fdb-update-existing.md](../../kernel-vxlan-fdb-update-existing.md) (K63),
+[kernel-vxlan-fdb-src-vni-unreachable.md](../../kernel-vxlan-fdb-src-vni-unreachable.md) (K69).
 
-## Verification
+## Critical review (2026-12-16)
 
-- `verify/qemu-stock.txt`, `verify/qemu-patched.txt` — two builds of
-  the net tip `b6a9fa34ce41` (patched = base + the four patches),
-  KVM boots running the selftest with iproute2 7.2.0. Stock: the
-  three refusal tests fail (append acked and ignored; nexthop replace
-  an acked no-op that keeps `nhid 10`; the src_vni 300 entry stored
-  and unreachable), the three regression tests pass. Patched: 6/6
-  pass, and the extacks are reported (`Cannot append to a unicast fdb
-  entry.`, `Cannot replace a nexthop fdb entry with a remote.`,
-  `src_vni is only supported on external devices.`).
-- `verify/checkpatch.txt` (`--strict`: clean, the new-file MAINTAINERS
-  note on 4/4 only), `verify/get_maintainer.txt`,
-  `verify/lore-search.txt` (including the in-flight overlaps).
-- `tools/` — `kbuild.sh` (both builds), `krun.sh` (the boot + run),
-  and `init` (the initramfs /init: mounts the store and scratch over
-  9p, runs the selftest, then replays the corpus commands to show the
-  extacks and the fdb dump).
+What was wrong with the old draft, most serious first:
 
-Worktree: `/tmp/jw/kvx` (branch `vxlan-fdb-fixes`, `6c8a1d77ac30`).
+1. **K69 had the wrong cause, the wrong tag and the wrong fix.** It blamed the 2017 commit that added `src_vni`
+   and added a new `-EINVAL`. The entry was reachable until v6.16: `1f763fa808e9` ("vxlan: Convert FDB table to
+   rhashtable", 2025-04) made the lookup key on the device's VNI while the add kept storing the request's
+   `src_vni`. Before it, `vxlan_find_mac_rcu()` on such a device compared the MAC only. This is a regression, so
+   the fix restores the old result (use the device's VNI as the key) and refuses nothing.
+2. **A new refusal there would have been one step from breaking FRR.** FRR sends `NDA_SRC_VNI` with every remote
+   MAC (`zebra/rt_netlink.c`, `netlink_neigh_update_msg_encode`), on per-VNI devices too, where it equals the
+   device's VNI. The old draft allowed that case; the new fix has no refusal at all.
+3. **The two K63 refusals are not `net` material.** Ido Schimmel said so twice on the sibling patch ("vxlan:
+   reject adding a remote to a nexthop fdb entry", 2026-10-21 and 2026-10-29): no crash or leak means net-next, and
+   the test belongs in `fib_nexthops.sh`. The old draft had `net`, `Fixes:` tags from 2013 and 2020, and a new
+   test file.
+4. **Refusals in this function have broken user space before.** `98fc57d16744` (reject dynamic nexthop entries,
+   2026-09) broke FRR EVPN multihoming and was undone by `7308ef8b4a67` (2026-10-30). Any new refusal needs the
+   FRR check done first.
+5. **The unicast append refusal changes 13-year-old behaviour.** `bridge fdb append <unicast MAC>` creates the
+   entry the first time and is acked without change after that. A script that runs it twice with the same remote
+   works today and would fail with `-EOPNOTSUPP`. Held; see below.
+6. **Cc list.** Ido Schimmel, Nikolay Aleksandrov, Petr Machata and Simon Horman were missing. There is no VXLAN
+   entry in `MAINTAINERS`; they are the reviewers of this code.
+7. **Message errors in the old K69 patch.** "Only the bulk flush can remove it" (deleting the device also does);
+   "append and replace collide" (only when no normal entry exists); the delete path shares the parse, so the old
+   patch also changed `fdb del ... src_vni X` from a delete to `-EINVAL` without saying so.
+8. **Old selftest.** No `require_command`, no cleanup between cases, one `grep` that depended on test order.
 
-Still open before any send: `git send-email --dry-run` with
-[email-draft.txt](email-draft.txt) as the cover, then the user's send
-decision — plus the two-open-postings rule (the tcp_diag patch and
-bundle B are in review upstream).
+The nine questions, for what is ready now:
+
+| # | Question | `net/` source VNI | `net-next/` nexthop replace |
+|---|---|---|---|
+| 1 | A bug a maintainer accepts? | Yes: v6.16 regression, plain commands, entry unusable | Likely: acked request that does nothing, and the opposite request is already refused |
+| 2 | Tree and tag | net, `Fixes: 1f763fa808e9` | net-next, no `Fixes:` (Ido's position on the sibling) |
+| 3 | What else changes | A flush by `src_vni` now matches the device's VNI for such entries; said in the message | `vxlan_fdb_external_learn_add()` gets `-EOPNOTSUPP` for a MAC with a nexthop entry; said in the message |
+| 4 | One thing? | Fix and test are separate patches | One patch with its test, as `98fc57d16744` did |
+| 5 | Code does what the message says | Yes; no other path stores a foreign VNI on such a device | Yes; a replace with neither `dst` nor `nhid` was already `-EINVAL` |
+| 6 | Test fails for the right reason | Stock 2/6 fail, patched 6/6; each case makes its own device | Stock 2 fail (IPv4, IPv6), patched 56/56 |
+| 7 | Could the run show a problem | KASAN and lockdep on, `W=1` on `drivers/net/vxlan`: 0 warnings, dmesg clean | same |
+| 8 | Not covered | Transmit is not tested with traffic (`fdb get` uses the same lookup); switchdev offload | mlxsw: the changed return of the external-learn path is not run |
+| 9 | Still current | net `11c49aab6956`, lore: no duplicate | net-next `23a60e911818`, lore: no duplicate |
+
+## net/: `[PATCH net 0/2] vxlan: fix FDB entries added with a source VNI`
+
+- `0001`: in `vxlan_fdb_parse()`, use the request's source VNI only in collect metadata mode. +5/-2.
+- `0002`: `tools/testing/selftests/net/test_vxlan_fdb_src_vni.sh`, six cases.
+- Stock ([log](verify/qemu-net-stock.txt)): the entry is not found by get or delete, and the MAC gets a second
+  entry. Patched ([log](verify/qemu-net-patched.txt)): 6/6.
+- `fdb_flush.sh` and the FDB cases of `fib_nexthops.sh` (50) give the same results on both kernels.
+  `test_vxlan_fdb_changelink.sh` fails its three multicast cases on both because the guest's busybox `netstat`
+  has no `--groups`; its FDB case passes.
+
+## net-next/: `[PATCH net-next] vxlan: refuse to replace a nexthop FDB entry with a remote`
+
+- One guard in `vxlan_fdb_update_existing()`, next to the two nexthop guards already there, and three cases in
+  each of `ipv4_fdb_grp_fcnal` and `ipv6_fdb_grp_fcnal`.
+- Stock ([log](verify/qemu-nn-stock.txt)): the replace is acked. Patched ([log](verify/qemu-nn-patched.txt)):
+  refused with an extack, entry unchanged.
+- FRR: zebra deletes the entry before it changes a MAC between a nexthop group and a single VTEP
+  (`zebra_evpn_mac.c`, `old_es_present != new_es_present`), so it does not send this request in normal use.
+- Do not send together with the `net` series; net-next closes for the merge window soon (v7.4-rc6 now).
+
+## Held: append on a unicast entry
+
+`vxlan_fdb_update_existing()` appends a remote only for a multicast or all-zero MAC, since 2013. For a unicast
+MAC the append is acked and the remote is dropped. A refusal is a behaviour change with no way to tell who relies
+on it. If it is ever sent, the softer form is: refuse only when the remote is not already the entry's remote, so
+a repeated identical append still succeeds. Ask the vxlan reviewers before writing it. FRR is not affected either
+way (it appends only to the all-zero MAC).
+
+## Not ours: state and flags written before a refusal
+
+"vxlan: reject adding a remote to a nexthop fdb entry" v5 (2026-10-28) was answered by Ido with a different
+approach and has had no v6. "vxlan: leave FDB state and flags unchanged when an update fails" (5/8 of the
+vnifilter memcg series, 2026-11-14) was not applied. Neither is in net or net-next today. Not drafted here: after
+K25, a failed request that has changed something is known rtnetlink behaviour and not a strong case alone.
+
+## Checks
+
+| Check | Result |
+|---|---|
+| Build, 4 kernels (net and net-next, stock and patched), KASAN + PROVE_LOCKING | 0 warnings; `W=1 drivers/net/vxlan/` 0 warnings |
+| dmesg after each run | no WARNING, BUG or lockdep report |
+| `checkpatch.pl --strict` ([log](verify/checkpatch.txt)) | clean; new-file MAINTAINERS note on the selftest |
+| `get_maintainer.pl` ([log](verify/get_maintainer.txt)) | recipients are in the patch headers; `Cc: stable` on the `net` fix |
+| `git am` of the files here on the two tips | same trees as tested |
+| `git send-email --dry-run` ([net](verify/dry-run-net.txt), [net-next](verify/dry-run-net-next.txt)) | 3 mails and 1 mail, no server contacted |
+| lore (vxlan since 2026-12-01, `1f763fa808e9`, `src_vni`, nexthop fdb replace) | no duplicate |
+
+Tools: [tools/](tools/) (`kbuild-k3.sh`, `krun3.sh`, `init`, `run-net.sh`, `run-nn.sh`); paths are session
+scratch paths. Kernel worktrees: branches `k3-srcvni` (net) and `k3-vxlan-nn` (net-next) in `~/Downloads/linux`.

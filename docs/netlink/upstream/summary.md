@@ -281,14 +281,15 @@ end-of-year break; check before sending.
 |---|---|---|---|---|---|
 | K1 | [K25 bridge port settings](kernel-postings/next-3/3-bridge-partial-apply/): a refused request has already changed the flags | net-next, no `Fixes:` | P2 (was P0: only an invalid request triggers it) | 2 patches on `0439aad66eaa`; stock 9/10 fail, patched 10/10 | **done 2026-12-16**, reworked |
 | K2 | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session (L2-6) | net | P1 | drafted 2026-12-10 on `d18d88d15a68` | not done |
-| K3 | kernel 4 vxlan fdb update refusals (K63, K69), in PR #458 | net | P0 | 4 patches, drafted 2026-12-16; the K63 half-apply is in flight from others | not done |
+| K3a | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan source VNI (K69): since v6.16 an entry added with `src_vni` on a device without `external` cannot be found or deleted | net, `Fixes: 1f763fa808e9` | P0 | 2 patches on `11c49aab6956`; stock 2/6 fail, patched 6/6 | **done 2026-12-16**, reworked: a regression fix, not a new refusal |
+| K3b | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan replace of a nexthop entry with a remote (K63) | net-next, no `Fixes:` | P2 (was P0) | 1 patch on `23a60e911818`; send after K3a | **done 2026-12-16**, retargeted |
+| - | K63 append on a unicast vxlan entry | - | - | held: 13-year-old behaviour, ask first | **done 2026-12-16**, held |
 | K4 | [kernel 3](kernel-postings/3-ntable-queue-len-bound/) ntable queue length (RT5) | net-next | P2 | drafted 2026-12-14 on `933099928a74` | not done |
 | K5 | [q1](kernel-postings/q1-ipmr-rule-selectors/) ipmr rule selectors (MU2), [q2](kernel-postings/q2-ila-empty-add/) ila empty add (IL4), q3 mptcp set-flags (MP8/MP9, PR #459) | questions | P2 | drafted; Cc lines are for Dave to confirm | not done |
 | - | Not drafted: K30, K62, K27, K44 (P1); the K25 siblings K31-K61 | - | - | each needs the review's question 1 answered before a draft | - |
 | - | In review: `tcp_diag: reuse scratch arrays across hash buckets` (net-next, sent 2026-12-13) | net-next | - | no reply yet | - |
 
-K2 is ahead of K3 only because it is older and smaller; K3 is the higher priority and goes first if its review
-passes first.
+K3a is the first kernel send: a regression a user hits with plain commands.
 
 #### iproute2
 
