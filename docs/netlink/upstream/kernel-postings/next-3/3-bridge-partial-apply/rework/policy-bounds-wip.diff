@@ -1,0 +1,60 @@
+diff --git a/net/bridge/br_netlink.c b/net/bridge/br_netlink.c
+index 79c4a54990e2..e93acc3dab74 100644
+--- a/net/bridge/br_netlink.c
++++ b/net/bridge/br_netlink.c
+@@ -878,12 +878,18 @@ static int br_afspec(struct net_bridge *br,
+ 	return err;
+ }
+ 
++static const struct netlink_range_validation br_port_cost_range = {
++	.min = BR_MIN_PATH_COST,
++	.max = BR_MAX_PATH_COST,
++};
++
+ static const struct nla_policy br_port_policy[IFLA_BRPORT_MAX + 1] = {
+ 	[IFLA_BRPORT_UNSPEC]	= { .strict_start_type =
+ 					IFLA_BRPORT_MCAST_EHT_HOSTS_LIMIT + 1 },
+ 	[IFLA_BRPORT_STATE]	= { .type = NLA_U8 },
+-	[IFLA_BRPORT_COST]	= { .type = NLA_U32 },
+-	[IFLA_BRPORT_PRIORITY]	= { .type = NLA_U16 },
++	[IFLA_BRPORT_COST]	= NLA_POLICY_FULL_RANGE(NLA_U32,
++						&br_port_cost_range),
++	[IFLA_BRPORT_PRIORITY]	= NLA_POLICY_MAX(NLA_U16, BR_MAX_PORT_PRIORITY),
+ 	[IFLA_BRPORT_MODE]	= { .type = NLA_U8 },
+ 	[IFLA_BRPORT_GUARD]	= { .type = NLA_U8 },
+ 	[IFLA_BRPORT_PROTECT]	= { .type = NLA_U8 },
+@@ -897,7 +903,8 @@ static const struct nla_policy br_port_policy[IFLA_BRPORT_MAX + 1] = {
+ 	[IFLA_BRPORT_MCAST_FLOOD] = { .type = NLA_U8 },
+ 	[IFLA_BRPORT_BCAST_FLOOD] = { .type = NLA_U8 },
+ 	[IFLA_BRPORT_VLAN_TUNNEL] = { .type = NLA_U8 },
+-	[IFLA_BRPORT_GROUP_FWD_MASK] = { .type = NLA_U16 },
++	[IFLA_BRPORT_GROUP_FWD_MASK] =
++		NLA_POLICY_MASK(NLA_U16, (u16)~BR_GROUPFWD_MACPAUSE),
+ 	[IFLA_BRPORT_NEIGH_SUPPRESS] = { .type = NLA_U8 },
+ 	[IFLA_BRPORT_ISOLATED]	= { .type = NLA_U8 },
+ 	[IFLA_BRPORT_LOCKED] = { .type = NLA_U8 },
+diff --git a/net/bridge/br_private_stp.h b/net/bridge/br_private_stp.h
+index 814cf1364cfb..a5f2c7932031 100644
+--- a/net/bridge/br_private_stp.h
++++ b/net/bridge/br_private_stp.h
+@@ -24,6 +24,7 @@
+ 
+ #define BR_MIN_PATH_COST	1
+ #define BR_MAX_PATH_COST	65535
++#define BR_MAX_PORT_PRIORITY	((u16)~0 >> BR_PORT_BITS)
+ 
+ struct br_config_bpdu {
+ 	unsigned int	topology_change:1;
+diff --git a/net/bridge/br_stp_if.c b/net/bridge/br_stp_if.c
+index 16da7ea47d05..2ecb44737347 100644
+--- a/net/bridge/br_stp_if.c
++++ b/net/bridge/br_stp_if.c
+@@ -27,8 +27,6 @@ static inline port_id br_make_port_id(__u8 priority, __u16 port_no)
+ 		| (port_no & ((1<<BR_PORT_BITS)-1));
+ }
+ 
+-#define BR_MAX_PORT_PRIORITY ((u16)~0 >> BR_PORT_BITS)
+-
+ /* called under bridge lock */
+ void br_init_port(struct net_bridge_port *p)
+ {

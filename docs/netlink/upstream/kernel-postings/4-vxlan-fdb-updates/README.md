@@ -5,6 +5,10 @@
 **Rework attempt (2026-12-16):** a shared key helper was tried and not adopted; the parse-only fix stays. Demo table,
 runs before and at `1f763fa808e9`, and an independent review are in [rework/](rework/README.md).
 
+**Nexthop replace (2026-12-16):** now a question, not a queued patch: [net-next/question.txt](net-next/question.txt).
+The six-line patch stays in [net-next/](net-next/) in case it is wanted. `98fc57d16744` added a refusal in this
+area and `7308ef8b4a67` removed it because FRR relied on the old result, so asking comes first. Not sent.
+
 The 2026-12-16 draft was one `[PATCH net 0/4]` series of three refusals and a selftest. The critical review split
 it into three things with three different answers. The old draft is in [old-v0/](old-v0/).
 

@@ -2,6 +2,9 @@
 
 **Status (2026-12-16): K25 reworked for net-next, verified, held. No mail sent.**
 
+**Rework attempt (2026-12-16):** three bounds in the port policy, +11/-5, demo 12 of 18 rows on stock and 18 of 18
+patched: [rework/](rework/README.md). It narrows the problem for three settings and does not remove it.
+
 The series is two patches on net-next `0439aad66eaa` in [patches/](patches/): patch 1 runs the checks of the
 setters before `br_setport()` changes anything, patch 2 is the selftest.
 

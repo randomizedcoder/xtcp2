@@ -1,0 +1,41 @@
+=== uname: 7.4.0-rc6-00306-g57f37cc793dc run=run-k1.sh
+FAIL: bridge link: hairpin on with cost 65536 changes nothing
+      expected: refused hairpin off
+      got:      refused hairpin on
+FAIL: bridge link: hairpin on with priority 64 changes nothing
+      expected: refused hairpin off
+      got:      refused hairpin on
+FAIL: ip link: hairpin on with cost 0 changes nothing
+      expected: refused hairpin off
+      got:      refused hairpin on
+FAIL: ip link: hairpin on with cost 65536 changes nothing
+      expected: refused hairpin off
+      got:      refused hairpin on
+FAIL: ip link: hairpin on with priority 64 changes nothing
+      expected: refused hairpin off
+      got:      refused hairpin on
+FAIL: ip link: hairpin on with group_fwd_mask 2 changes nothing
+      expected: refused hairpin off
+      got:      refused hairpin on
+PASS: control: bridge link: cost 65536 alone is refused
+PASS: control: bridge link: priority 64 alone is refused
+PASS: control: ip link: group_fwd_mask 2 alone is refused
+PASS: control: bridge link: hairpin on with cost 1
+PASS: control: bridge link: hairpin on with cost 65535
+PASS: control: bridge link: hairpin on with priority 0
+PASS: control: bridge link: hairpin on with priority 63
+PASS: control: ip link: hairpin on with cost 1
+PASS: control: ip link: hairpin on with cost 65535
+PASS: control: ip link: hairpin on with priority 63
+PASS: control: ip link: hairpin on with group_fwd_mask 0
+PASS: control: ip link: hairpin on with group_fwd_mask 0xfffd
+--- not a pass/fail row: the error text of each refusal
+bridge link set dev p0 cost 65536: RTNETLINK answers: Numerical result out of range 
+bridge link set dev p0 priority 64: RTNETLINK answers: Numerical result out of range 
+ip link set dev p0 type bridge_slave cost 0: RTNETLINK answers: Numerical result out of range 
+ip link set dev p0 type bridge_slave priority 64: RTNETLINK answers: Numerical result out of range 
+ip link set dev p0 type bridge_slave group_fwd_mask 2: RTNETLINK answers: Invalid argument 
+rows: 18 pass: 12 fail: 6
+demo-exit=1
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+=== end

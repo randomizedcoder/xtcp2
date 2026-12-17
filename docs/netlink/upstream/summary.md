@@ -139,16 +139,16 @@ Kernel K entries that merely document normal wire behaviour are evidence, not bu
 | [bridge print](iproute2-bridge-print-paths.md) | B1-B57, K1-K9 | P1 | B18-B20/B51 crashes; unchecked reads; remainder P2/P3 |
 | [bridge monitor](iproute2-bridge-monitor.md) | B58-B76, K10-K17 | P2 | misses events, ignores selectors/JSON and leaks batch state; B71 dropped |
 | [bridge writes](iproute2-bridge-write.md) | B77-B127, K18-K69 | **P0** | B110 stack overwrite, drafted ([posting 30](next-postings/30-bridge-vni-list-overflow/), 2026-12-15); B115 in review ([22](next-postings/22-bridge-fdb-flush-ifindex/), v3 sent 2026-12-09), B116-B117 held for the fail-closed follow-up series; many silent wrong writes |
-| [kernel bridge partial apply](kernel-bridge-setport-partial-apply.md) | K25/K31/K34/K36/K40/K42/K47/K54/K55/K61 | **P0** | refused operations already changed state |
+| [kernel bridge partial apply](kernel-bridge-setport-partial-apply.md) | K25/K31/K34/K36/K40/K42/K47/K54/K55/K61 | P2 | refused operations already changed state |
 | [kernel learning_sync ignored](kernel-bridge-learning-sync-ignored.md) | K27 | P1 | ACKed no-op |
 | [kernel VLAN delete extack](kernel-bridge-dellink-drops-extack.md) | K29 | P3 | diagnostic lost |
 | [kernel missing VLAN delete ACK](kernel-bridge-vlan-del-missing-acked.md) | K30 | P1 | nonexistent delete reports success |
 | [kernel VLAN interval overflow](kernel-bridge-vlan-interval-readback-overflow.md) | K44 | P1 | stores/saturates and reads back a different value |
 | [kernel VNI bounds/loop](kernel-vxlan-vnifilter-vni-unbounded.md) | K45/K52 | closed | fixed independently by net-next `4d00df6019f8` |
-| [kernel unreachable src_vni FDB](kernel-vxlan-fdb-src-vni-unreachable.md) | K69 | **P0** | hidden, unusable and duplicable entry; drafted ([kernel 4](kernel-postings/4-vxlan-fdb-updates/) patch 3, 2026-12-16, unsent) |
+| [kernel unreachable src_vni FDB](kernel-vxlan-fdb-src-vni-unreachable.md) | K69 | P2 | hidden, unusable and duplicable entry; drafted ([kernel 4](kernel-postings/4-vxlan-fdb-updates/) patch 3, 2026-12-16, unsent) |
 | [kernel FDB bulk flush](kernel-fdb-bulk-flush-deletes-local.md) | K60 | closed | filterless all-entry flush is intentional and documented |
 | [kernel VXLAN delete no-match success](kernel-vxlan-fdb-delete-nomatch-success.md) | K62 | P1 | ACKed no-op |
-| [kernel VXLAN update existing](kernel-vxlan-fdb-update-existing.md) | K63 | **P0** | ACKed no-op and refused replace partly applies; append-unicast and nexthop-replace drafted ([kernel 4](kernel-postings/4-vxlan-fdb-updates/) patches 1-2, 2026-12-16, unsent); the half-apply is in flight upstream (bsdhenrymartin v5, alishmery18 5/8) |
+| [kernel VXLAN update existing](kernel-vxlan-fdb-update-existing.md) | K63 | P2 | ACKed no-op and refused replace partly applies; append-unicast and nexthop-replace drafted ([kernel 4](kernel-postings/4-vxlan-fdb-updates/) patches 1-2, 2026-12-16, unsent); the half-apply is in flight upstream (bsdhenrymartin v5, alishmery18 5/8) |
 | [tc qdisc/class show](iproute2-tc-qdisc-class.md) | Q1-Q36 | P1 | graph use-after-free/double-free; crafted reads; series 5 applied to `main` 2026-12-08 (`7a8b650408e8`, `a6af1156c9ae`) |
 | [tc filter/chain show](iproute2-tc-filter.md) | F1-F26, L1-L47, Q29, K1-K4 | P1 | unchecked reads and wrong/sticky selectors; some duplicates |
 | [tc flower show](iproute2-tc-flower.md) | FL1-FL23, K1-K5 | P1 | FL11/FL12 memory writes, NULL/uninitialised reads |
@@ -325,7 +325,7 @@ All the draft PRs (#452, #453, #455, #458, #459, #461-#465) merged into `main` o
 sections further down record each draft as first written; where one disagrees with the tables above, the tables
 are right.
 
-**Still planning (Dave, 2026-12-16): nothing is being sent yet.** Rework attempts for the vxlan source VNI and l2tp rows were tried on 2026-12-16 and not adopted: neither new fix is smaller than its draft ([vxlan](kernel-postings/4-vxlan-fdb-updates/rework/README.md), [l2tp](kernel-postings/2-l2tp-duplicate-session/rework/README.md)); both now have a demo table run before and after the commit named. Open work, in order: (1) for each kernel row, the likely maintainer objections and whether a simpler or more general fix exists; (2) critical review of I1, then I2, I3;
+**Still planning (Dave, 2026-12-16): nothing is being sent yet.** Rework attempts for the vxlan source VNI and l2tp rows were tried on 2026-12-16 and not adopted: neither new fix is smaller than its draft ([vxlan](kernel-postings/4-vxlan-fdb-updates/rework/README.md), [l2tp](kernel-postings/2-l2tp-duplicate-session/rework/README.md)); both now have a demo table run before and after the commit named. The bridge port rework is smaller than its draft (+11/-5 against +139/-11) and covers three settings only ([bridge](kernel-postings/next-3/3-bridge-partial-apply/rework/README.md)); the vxlan nexthop replace is now a [question file](kernel-postings/4-vxlan-fdb-updates/net-next/question.txt); the ntable draft is parked. No kernel row is P0. Open work, in order: (1) for each kernel row, the likely maintainer objections and whether a simpler or more general fix exists; (2) critical review of I1, then I2, I3;
 (3) the K25 siblings and the undrafted P1 kernel findings wait for question 1.
 
 ### Send queue (2026-12-13), superseded by the 2026-12-16 queue above

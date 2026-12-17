@@ -1,0 +1,53 @@
+NOT SENT. A draft question, kept as a file. Nothing here was mailed.
+
+Subject: vxlan: is the ack intended when a replace names a remote for a
+ nexthop FDB entry?
+
+Hi Ido,
+
+A question, not a patch. I may be misreading this, so please correct me.
+
+On net-next, a replace that names a remote for an FDB entry that points
+to a nexthop group is acked and the entry does not change:
+
+  # ip link add vx0 type vxlan id 100 dstport 4789 nolearning
+  # ip nexthop add id 1 via 192.0.2.254 fdb
+  # ip nexthop add id 10 group 1 fdb
+  # bridge fdb add 02:00:00:00:0b:02 dev vx0 self nhid 10
+  # bridge fdb replace 02:00:00:00:0b:02 dev vx0 self dst 192.0.2.9
+  # echo $?
+  0
+  # bridge fdb show dev vx0
+  02:00:00:00:0b:02 nhid 10 self permanent
+
+The opposite change is refused:
+
+  # bridge fdb add 02:00:00:00:0b:03 dev vx0 self dst 192.0.2.3
+  # bridge fdb replace 02:00:00:00:0b:03 dev vx0 self nhid 10
+  Error: Cannot replace an existing non nexthop fdb with a nexthop.
+
+As far as I can read, vxlan_fdb_replace() finds no remote on the entry
+and returns 0.
+
+Is the ack intended, or would you want the first replace refused like
+the second?
+
+What I know and do not know:
+
+- I found this while testing with a tool. I have no report from a
+  production system.
+- FRR does not seem to depend on either answer for remote MACs: its
+  comment in zebra_evpn_mac.c says the dataplane cannot handle a replace
+  between an L2-NHG and a single VTEP, and it deletes the old entry
+  first. I did not trace every FRR path.
+- 98fc57d16744 added a refusal in this area and 7308ef8b4a67 had to
+  remove it because FRR relied on the old result. That is why I am
+  asking before sending anything.
+- vxlan_fdb_external_learn_add() also sends a replace without a nexthop
+  ID. I have not tested what a refusal would do to a switchdev driver.
+- I have a six-line change that refuses the first replace in the same
+  place and with the same kind of message as the second, if that is
+  wanted. I am equally happy to leave it alone.
+
+Thanks,
+Dave
