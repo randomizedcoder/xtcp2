@@ -6,7 +6,7 @@ The status board for everything mailed to netdev and its lists from this address
 
 | sent | thread | waiting |
 |---|---|---|
-| 12-13 14:20 | [net-next — tcp_diag: reuse scratch arrays across hash buckets](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) | first review; the all-netns RFC waits on it |
+| 12-13 14:20 | [net-next — tcp_diag: reuse scratch arrays across hash buckets](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) | first review, no reply (checked 2026-12-18); the all-netns RFC waits on it |
 | 12-15 12:05 | [bundle B — tc: small fixes (9)](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) | `Reviewed-by` from Mohsin Bashir on 3/9, 4/9, 5/9 and 6/9 (12-15 19:35 PST, no comments); nothing from Stephen or David yet, not applied (mailbox checked 2026-12-18) |
 
 ## The log
@@ -32,7 +32,7 @@ Ascending by send date. "landed" commits are named by the patchwork-bot mail and
 | 12-08 19:37 | [series 6 — ip xfrm: check reply lengths before reading past them (X1–X3)](https://lore.kernel.org/netdev/20261209033739.2472028-1-dave.seddon.ca@gmail.com/) | **landed in iproute2-next** (12-12, David Ahern) | pw-bot | [series-6-xfrm-reply-lengths](next-postings/series-6-xfrm-reply-lengths/) |
 | 12-09 10:29 | [posting 22 v2 — declaration order only](https://lore.kernel.org/netdev/20261209182919.3045778-1-dave.seddon.ca@gmail.com/) | revised as v3 (12-09 16:42) | Stephen 12-09: "maybe better to fix `ll_idx_n2a` to validate the result" | [22-bridge-fdb-flush-ifindex](next-postings/22-bridge-fdb-flush-ifindex/) |
 | 12-09 16:42 | [posting 22 v3 — ll_map strict ifN parsing + the fdb fix](https://lore.kernel.org/netdev/20261210004230.600248-1-dave.seddon.ca@gmail.com/) | **landed in iproute2-next** (12-12, David Ahern) | — | [22-bridge-fdb-flush-ifindex](next-postings/22-bridge-fdb-flush-ifindex/) |
-| 12-13 14:20 | [net-next — tcp_diag: reuse scratch arrays across hash buckets](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) | in review | none yet (12-15) | `kernel/inet-diag-all-netns/array-reuse-posting/` |
+| 12-13 14:20 | [net-next — tcp_diag: reuse scratch arrays across hash buckets](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) | in review | none yet (12-18) | `kernel/inet-diag-all-netns/array-reuse-posting/` |
 | 12-13 15:05 | [bundle A — ip: small fixes (15), sent as iproute2-next](https://lore.kernel.org/netdev/20261213230529.2107201-1-dave.seddon.ca@gmail.com/) | **landed 12-15**, all fifteen, on iproute2 `main` (sent as -next): `13e5c15b3bb6` … `d62a4da42249` (Stephen); pw-bot 12-15 | Hangbin 12-13: `Reviewed-by` on 1/15 and 2/15; `Fixes:` suggestions on 1-3/15. Stephen 12-14: bug fixes tend to go through the iproute2 tree; on 02/15, `Fixes:` tags not needed (no maintenance releases) but kept if present; Stephen 12-15: applied to main | [bundle-A-ip-small-fixes](next-postings/bundle-A-ip-small-fixes/) |
 | 12-15 12:05 | [bundle B — tc: small fixes (9)](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) | in review: `Reviewed-by` from Mohsin Bashir on 3/9, 4/9, 5/9 and 6/9 (12-15 19:35 PST, no comments); nothing from Stephen or David yet, not applied (mailbox checked 2026-12-18) | — | [bundle-B-tc-small-fixes](next-postings/bundle-B-tc-small-fixes/) |
 
