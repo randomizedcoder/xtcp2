@@ -65,9 +65,11 @@
 /ip/route/add/203.0.113.0/24/dev/lo
 # --- the 2026-12-18 fuzz campaign's crashers (kept here per the triage
 # flow; both fixed and pinned as TestFuzzIPHandlerRows rows — the corpus
-# carries them so every future campaign re-proves the fixes)
+# carries them so every future campaign re-proves the fixes). The third
+# line is the PR-review P2: the same refusal AFTER a dev filter.
 /i/nt/s/0
 /i/v/s/0/0
+/i/nt/s/dev/lo/0
 # --- unknown objects
 /ip/bogusobject
 /i/nosuch

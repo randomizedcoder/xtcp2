@@ -75,8 +75,23 @@ type ntableFilter struct {
 // and `name` by strcmp, each NEXT_ARG; any other word is invarg "unknown".
 // `dev` is ll_name_to_index over ll_init_map's cache, a link get by name on a
 // miss; 0 is invarg. A repeated keyword overwrites.
+//
+// The loop is TWO passes: syntax first (every word is `dev` or `name` with a
+// following value — no kernel data in any of those refusals), resolution
+// second. One pass in ip's order would let a malformed word AFTER a `dev`
+// filter pay that dev's link dump before the refusal — the review's P2 on
+// the lazy-fill fix (fuzz corpus f8f4157973211533 pinned the first shape,
+// `/i/nt/s/dev/lo/<junk>` the second): ip had already run ll_init_map
+// before its loop in every case, so no ip-observable ordering moves — the
+// refusals are simply free of netlink I/O at every position.
 func parseNTableShowArgs(args []string, index func(string) (int32, error)) (ntableFilter, error) {
 	var f ntableFilter
+	// Pass 1: syntax only.
+	type pair struct {
+		dev   bool
+		value string
+	}
+	pairs := make([]pair, 0, len(args)/2)
 	for i := 0; i < len(args); i++ {
 		key := args[i]
 		if key != devKeywordCst && key != ntableNameKeyCst {
@@ -86,20 +101,24 @@ func parseNTableShowArgs(args []string, index func(string) (int32, error)) (ntab
 		if i, err = nextArg(args, i); err != nil {
 			return f, ntableUsage(err)
 		}
-		if key == ntableNameKeyCst {
-			f.name = args[i]
+		pairs = append(pairs, pair{dev: key == devKeywordCst, value: args[i]})
+	}
+	// Pass 2: resolution — the only step that needs the kernel.
+	for _, p := range pairs {
+		if !p.dev {
+			f.name = p.value
 			continue
 		}
-		if args[i] == noneKeywordCst {
+		if p.value == noneKeywordCst {
 			f.index = ntableNoneDevCst
 			continue
 		}
-		idx, err := index(args[i])
+		idx, err := index(p.value)
 		if err != nil {
 			return f, err
 		}
 		if idx == 0 {
-			return f, ntableUsage(invargErr(`"DEV" is invalid`, args[i]))
+			return f, ntableUsage(invargErr(`"DEV" is invalid`, p.value))
 		}
 		f.index = idx
 	}
