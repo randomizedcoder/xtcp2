@@ -245,6 +245,33 @@ in
   };
 
   apps = scenarioApps // {
+    # The sustained fuzz campaign (rt-8-3, task 7.3): every Go fuzz target
+    # in the tree, the campaign time split across them (tools/fuzz-long.sh
+    # discovers the targets, so a new one joins the night it lands). The
+    # nightly GitHub Actions job (.github/workflows/fuzz-nightly.yml) runs
+    # this same script; `nix run .#fuzz-long` is the local/cron form
+    # (FUZZ_SECONDS/FUZZ_MIN_PER/FUZZ_PKGS tune it, FUZZ_DRY_RUN lists).
+    fuzz-long = {
+      type = "app";
+      program = "${
+        pkgs.writeShellApplication {
+          name = "fuzz-long";
+          runtimeInputs = [
+            pkgs.bash
+            pkgs.go
+            pkgs.git
+            pkgs.gnugrep
+          ];
+          text = ''
+            if [ ! -f flake.nix ]; then
+              echo "fuzz-long: must be run from the xtcp2 repo root" >&2
+              exit 2
+            fi
+            exec bash "$PWD/tools/fuzz-long.sh"
+          '';
+        }
+      }/bin/fuzz-long";
+    };
     # Phase sweep: every scenario at its default row, sequentially (one KVM
     # slot), one TAP stream per scenario. The Phase 1 DoD line: the whole
     # phase in one invocation.
