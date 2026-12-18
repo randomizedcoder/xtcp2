@@ -164,6 +164,7 @@ let
       ;
     xtcp2Package = binaries.xtcp2;
     xtcp2AllPackage = binaries.xtcp2-all;
+    inherit goipParityScope;
     ipfeedCollectorPackage = binaries."ipfeed-collector";
     ipmetaBootstrapTool = binaries.ipmeta-bootstrap;
     xtcp2CoverPackage = binaries.xtcp2-cover;
@@ -389,6 +390,14 @@ let
   # `nix run .#goip-coverage` from the repo root: internal/goip's unit-test
   # coverage by object, written into docs/netlink/coverage-status.md.
   goipCoverage = import ./goip-coverage.nix { inherit pkgs; };
+
+  # `nix run .#goip-parity-scope -- -base origin/main`: the goip-parity
+  # sections a change can affect (tools/parityscope). The parity runner's
+  # --changed-since runs the same binary.
+  goipParityScope = import ./goip-parity-scope.nix {
+    inherit pkgs;
+    inherit (versions) go;
+  };
 
   # Reproducible nlmon-based capture of real rtnetlink DUMP replies for the
   # pkg/xtcpnl testdata harness. Invoked via
@@ -1860,6 +1869,10 @@ in
     goip-coverage = {
       type = "app";
       program = "${goipCoverage}/bin/xtcp2-goip-coverage";
+    };
+    goip-parity-scope = {
+      type = "app";
+      program = "${goipParityScope}/bin/goip-parity-scope";
     };
     lint-fix-one = {
       type = "app";

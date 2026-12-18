@@ -16,6 +16,8 @@
   nixpkgs,
   xtcp2Package,
   xtcp2AllPackage,
+  # tools/parityscope, for the goip-parity runner's --changed-since.
+  goipParityScope,
   # The standalone ipfeed-collector. Passed separately because it is no
   # longer part of the xtcp2-all join (see nix/binaries.nix joinVariant):
   # it is a sidecar daemon, not one of the daemon's own tools. Only the
@@ -1228,6 +1230,7 @@ let
       inherit arch;
       vm = vmsGoipParity.${arch};
       saveBlobs = goipParitySaveBlobs;
+      scopeTool = goipParityScope;
     };
   });
 
