@@ -322,6 +322,8 @@
     canid) is under it.
   - The kernel accepts a filter that tc's own `filter show` can't list. Which side should give way (the kernel
     sizing the first dump skb from the object, or tc's first read) is open.
+  - **Extended in W13:** an IPv4 multipath route of more than about 460 hops is the same for `ip route show
+    table all` (K12 in [kernel-route-dump-oversized-multipath.md](kernel-route-dump-oversized-multipath.md)).
 
   gotc's read side prints the same for the same pcap.
 

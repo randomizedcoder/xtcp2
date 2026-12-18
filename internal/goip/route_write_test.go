@@ -79,6 +79,7 @@ type routeWriteExpected struct {
 	resolved []string
 	err      error
 	errMsg   string
+	code     int // the exit status of err when non-zero
 }
 
 // The attributes the rows use, as iproute_modify writes them.
@@ -421,6 +422,9 @@ func runRouteWriteRows(t *testing.T, rows []routeWriteRow) {
 			if tc.expected.err != nil {
 				if !errors.Is(err, tc.expected.err) || !strings.Contains(err.Error(), tc.expected.errMsg) {
 					t.Fatalf("err = %v, want %v containing %q", err, tc.expected.err, tc.expected.errMsg)
+				}
+				if c := exitCodeOf(err); tc.expected.code != 0 && c != tc.expected.code {
+					t.Errorf("exit %d, want %d (%v)", c, tc.expected.code, err)
 				}
 				return
 			}

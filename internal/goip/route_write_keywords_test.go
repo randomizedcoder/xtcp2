@@ -3,6 +3,9 @@
 package goip
 
 import (
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -338,5 +341,81 @@ func TestRouteWriteMultipath(t *testing.T) {
 				Table: unix.RT_TABLE_MAIN, Protocol: unix.RTPROT_BOOT, Scope: unix.RT_SCOPE_UNIVERSE, Type: unix.RTN_UNICAST,
 				Nexthops: []xtcpnl.RouteNexthop{hop(0, 0, 0, gw("2001:db8::1"))},
 			}}},
+	})
+}
+
+// TestRouteWriteMultipathBound is parse_nexthops' bounds (W13's RT1 and
+// RT2, docs/netlink/upstream/iproute2-route-write.md): a gateway hop's
+// rta_addattr_l against the 4096-byte buffer, and the last addattr_l's
+// 4096 against the whole request. ip writes past its buffer at the 512th
+// bare hop; goip refuses there with the request bound's message.
+//
+// go test ./internal/goip/ -run TestRouteWriteMultipathBound
+func TestRouteWriteMultipathBound(t *testing.T) {
+	const p24 = "198.51.100.0/24"
+	bare := func(n int) string { return strings.Repeat(" nexthop dev d0", n) }
+	via := func(n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, " nexthop via 192.0.2.%d dev d0", i%250+1)
+		}
+		return b.String()
+	}
+	devs := func(n int) []string { return slices.Repeat([]string{"d0"}, n) }
+	built := func(n int, gw bool) routeWriteExpected {
+		w := scopeUniverse(newRouteWrite(unix.NLM_F_CREATE|unix.NLM_F_EXCL, 24, rtaDst("198.51.100.0")))
+		for i := range n {
+			h := xtcpnl.RouteNexthop{Ifindex: 2}
+			if gw {
+				h.Attrs = []xtcpnl.RouteAttr{rtaAddr(unix.RTA_GATEWAY, fmt.Sprintf("192.0.2.%d", i%250+1))}
+			}
+			w.Nexthops = append(w.Nexthops, h)
+		}
+		return routeWriteExpected{write: w, resolved: devs(n)}
+	}
+	bound := func(n int) routeWriteExpected {
+		return routeWriteExpected{err: ErrInvalidArgument, errMsg: "addattr_l ERROR: message exceeded bound of 4096",
+			resolved: devs(n), code: ExitUsage}
+	}
+	runRouteWriteRows(t, []routeWriteRow{
+		{description: "positive: two bare hops", verb: "add", args: p24 + bare(2), expected: built(2, false)},
+		{description: "boundary: 507 bare hops are 4096 bytes (RT1)", verb: "add", args: p24 + bare(507),
+			expected: built(507, false)},
+		{description: "boundary: 508 bare hops pass the request bound (RT1)", verb: "add", args: p24 + bare(508),
+			expected: bound(508)},
+		{description: "corner: 512 bare hops, where ip writes past its buffer, are refused (RT1)", verb: "add",
+			args: p24 + bare(512), expected: bound(512)},
+		{description: "boundary: 253 gateway hops fit (RT2)", verb: "add", args: p24 + via(253), expected: built(253, true)},
+		{description: "boundary: 254 gateway hops pass the request bound (RT2)", verb: "add", args: p24 + via(254),
+			expected: bound(254)},
+		{description: "negative: the 256th gateway fails its hop's rta_addattr_l (RT2)", verb: "add", args: p24 + via(256),
+			expected: routeWriteExpected{err: ErrInvalidArgument,
+				errMsg: "rta_addattr_l: Error! max allowed bound 4096 exceeded\nError: cannot parse nexthop", resolved: devs(255),
+				code: ExitMinusOne}},
+		{description: "corner: realms on the 256th hop fails rta_addattr32 (RT2)", verb: "add",
+			args: p24 + via(255) + " nexthop realms 5",
+			expected: routeWriteExpected{err: ErrInvalidArgument,
+				errMsg: "rta_addattr32: Error! max allowed bound 4096 exceeded\nError: cannot parse nexthop", resolved: devs(255),
+				code: ExitMinusOne}},
+		{description: "negative: a metric counts toward the bound", verb: "add", args: p24 + " mtu 1400" + bare(506),
+			expected: bound(506)},
+		{description: "positive: a metric and 505 bare hops fit", verb: "add", args: p24 + " mtu 1400" + bare(505),
+			expected: routeWriteExpected{write: routeWith(built(505, false).write, func(w *xtcpnl.RouteWrite) {
+				w.Metrics = []xtcpnl.RouteMetric{{Type: unix.RTAX_MTU, U32: 1400}}
+			}), resolved: devs(505)}},
+		{description: "negative: a hop's missing device exits 255, not the top level's 1 (RT10)", verb: "add",
+			args: p24 + " nexthop dev nosuch",
+			expected: routeWriteExpected{err: ErrRouteNexthops, errMsg: "Cannot find device \"nosuch\"\nError: cannot parse nexthop",
+				resolved: []string{"nosuch"}, code: ExitMinusOne}},
+		{description: "negative: a word after the hops that is not nexthop exits 255", verb: "add",
+			args: p24 + " nexthop dev d0 bogus",
+			expected: routeWriteExpected{err: ErrRouteNexthops,
+				errMsg: `Error: "nexthop" or end of line is expected instead of "bogus"`, resolved: devs(1), code: ExitMinusOne}},
+		{description: "boundary: nexthop as the last word exits 255", verb: "add", args: p24 + bare(1) + " nexthop",
+			expected: routeWriteExpected{err: ErrRouteNexthops, errMsg: `Error: unexpected end of line after "nexthop"`,
+				resolved: devs(1), code: ExitMinusOne}},
+		{description: "corner: a resolver failure in a hop is not a refusal, so not 255", verb: "add",
+			args:     p24 + " nexthop dev boom",
+			expected: routeWriteExpected{err: errFakeResolve, resolved: []string{"boom"}, code: ExitFailure}},
 	})
 }

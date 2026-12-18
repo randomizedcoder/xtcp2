@@ -118,8 +118,12 @@ STORM_G="$(pprof_goroutines || true)"
 code="$(scrape_code)"
 echo "rt-4-3: leg C: goroutines=$BASE_G->$STORM_G scrape=${code:-000}"
 
-# goroutine cost is linear: ~1/stream (handlers) + ~5/conn (transport)
-goroutine_budget="$(num_add "$BASE_G" $((CONNS * STREAMS + CONNS * 6 + 16)) || true)"
+# goroutine cost is linear: ~2/stream — the stream handler PLUS the #337
+# decoupled fan-out's sender goroutine (the 6.2 fix, 946b57d39, landed AFTER
+# the 2026-12-08 matrix run this 1/stream pin measured; the remediated-head
+# matrix of 2026-12-17 measured 480 for 200 streams, ~2.1/stream, and the
+# no-leak leg still returned to base) + ~6/conn (transport).
+goroutine_budget="$(num_add "$BASE_G" $((CONNS * STREAMS * 2 + CONNS * 6 + 16)) || true)"
 rc=0
 num_cmp "$STORM_G" -le "$goroutine_budget" || rc=$?
 case "$rc" in

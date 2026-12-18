@@ -2915,6 +2915,10 @@ func TestRouteGetRowsGated(t *testing.T) {
 			case strings.HasPrefix(c.Slug, "mpls_route_"):
 				// platform_labels and d0's input (mplsRouteSetup).
 				expected = 2
+			case c.Slug == "wr_mpls_inet_encap":
+				// W13: the mpls family's pre sets the same two
+				// (wrMplsSetup).
+				expected = 2
 			case c.Slug == "monitor_route_autoconf", c.Slug == "monitor_prefix_route_ra":
 				// The RA rows' two: accept_ra and accept_ra_from_local on r0.
 				expected = 2

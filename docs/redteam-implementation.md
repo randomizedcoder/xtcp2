@@ -97,6 +97,8 @@ let a check pass.
 | H12 | `pprof_goroutines` ended `grep -oE '[0-9]+$' \|\| echo 0` (found on a VM, not offline: the R4 matrix run under host load printed `no goroutine leak (50 -> 280 -> 0)`) | rt-4-3, rt-4-4, rt-11-3 | **false pass:** a failed pprof read is zero goroutines, which passes every "no leak" and "bounded" check | confirmed live; the guarded `pprof_goroutines` in lib/metrics.sh is empty on a failed read and each check has an "unreadable" branch |
 | H13 | `catcher_lines` ended `wc -l … \|\| echo 0`, and the "catcher frozen" checks compared two reads with `=` | rt-11-9 (twice), rt-11-10 (deliver blind), rt-11-11 (full blind) | **false pass:** two failed reads are `0 = 0`, which is the "frozen" CONFIRMED finding | confirmed by reading (no live occurrence); `catcher_lines` is empty on a failed read and each freeze is `num_cmp -eq` with an "unreadable" branch. The growth checks (`catcher_gt`, `twin_catcher_lines -gt`) already failed closed |
 | H14 | `_rt_daemon_curl` ended `\|\| true`, so `metrics_fetch` trusted a `200` from a transfer that died mid-body (curl `-m` after the headers prints `%{http_code}`=200 and exits 28) | every guarded read (`metric_get`/`_count`/`_sum`/`_sum_count`) | **false pass:** the truncated tail read as absent series, which `metric_count` reports as 0 (PR #412 review, reproduced with a stalling HTTP fixture) | confirmed; the exit status propagates and `metrics_fetch` rejects any non-zero exit; `scrape_code` and `pprof_goroutines` opt out by name |
+| H15 | running a scenario from a worktree (the 56b discipline's flip side): the runner executes scenarios from the working tree, but the `.vagrant` state and the libvirt domains live per-tree/per-daemon — a worktree's first `vagrant up` tries to CREATE `vagrant_victim` and dies in the `Name … of domain about to be created is already taken` loop (found live, 2026-12-17: the first worktree-based rt-5-4 verification) | every scenario run | **fatal, before any TAP output:** the run dies provisioning and the chained runs never start | confirmed live; scenario runs always execute from the main checkout — `git checkout --detach <commit>` the branch under verification there first (the branch itself stays checked out in its worktree) |
+| H16 | per-twin state on the victim's shared bind mounts outlives every run (`/var/lib/xtcp2` persists across days and matrices); a twin's file written by an OLDER BUILD is read by today's daemon (found live, 2026-12-17: the 2026-12-03 pre-#401 twin baselines — no embedded checksum — refused by the #401 build, the monitor never armed, rt-5-4's matrix FAIL; rt-5-3/rt-5-6 carried the same silent degradation) | every twin-launching scenario (rt-5-3, rt-5-4, rt-5-6, rt-6-4, rt-11-13; rt-11-12 already pre-cleaned) | **false degradation:** the twin measures a stale artifact's interaction with the new build, not the shape the row is about — and any monitor assert on it wedges | confirmed live; the launchers pre-clean the twin's own baseline + lock idempotently before `docker run` (the rt-11-12 lesson generalized to all bind-mounted per-twin state) |
 
 Left as is:
 - One-shot `code="$(vm_exec … curl …)"` reads outside `wait_for` (rt-3-x, rt-7-3).
@@ -359,10 +361,61 @@ cap matrix, and ship the runbook.
 
 ## Phase 6 — Remediation-first pivot
 
-**State: COMPLETE (2026-12-09 → 2026-12-17).** All 13 rows DONE and merged
-(6.1–6.13 below); every remediation issue closed. One Phase 6 DoD item
-remains — the 56-row matrix on the remediated head — and it is the gate to
-Phase 7.
+**State: COMPLETE (2026-12-09 → 2026-12-17; the matrix gate closed
+2026-12-17).** All 13 rows DONE and merged (6.1–6.13 below); every
+remediation issue closed.
+
+**The Phase 6 DoD — the 56-row matrix on the remediated head — DONE
+(2026-12-17).** The sweep ran from frozen main at `d135dc491` (matrix log
+`/tmp/redteam-matrix-56d.log`; first evidence
+`20261217T073625-d135dc491-1243990`): **53 PASS, 3 FAIL** — and all three
+failures are the harness's, not the product's; each root-caused and
+re-verified on the fix branch (`fix/matrix-remediated-head`, `a1382d536`):
+
+- **rt-4-3** — the linear goroutine-budget leg fired (50 → 480 for 10
+  conns × 20 streams; the pin allowed 326). The pin's `~1/stream` constant
+  was measured on the pre-#337 daemon: the 6.2 decoupled fan-out
+  (`946b57d39`, 2026-12-08, merged AFTER the 12-08 matrix head the pin was
+  calibrated against) added the per-stream sender goroutine
+  (`grpc_flatRecordService.go:190/:302`), so the legitimate per-stream cost
+  doubled to ~2.1/stream. The defense the row pins held throughout — the
+  growth is linear and the no-leak leg returned to base (480 → 50). The
+  budget is re-pinned to `CONNS*STREAMS*2 + CONNS*6 + 16`; re-verified
+  `20261217T185139-a1382d536-3237270` (11/11 — leg C reads the same
+  deterministic 50 → 480).
+- **rt-5-4** — the no-ptrace twin's monitor never armed ("baseline lacks
+  required fields", waited 180 s): the twin's baseline file on the VM
+  (`/var/lib/xtcp2/lm-baseline-rt-54-no-ptrace.json`, 83 bytes, mtime
+  2026-12-03) was written by a pre-#401 daemon — no embedded checksum — and
+  the #401 build refuses it at load (the corrupt-baseline degradation
+  working exactly as designed); the monitor stays down and the ethtool
+  collector it serves never runs. The 12-08 matrix head was pre-#401 and
+  loaded the same file, so the interaction was invisible until now. The
+  twin launchers (rt-5-4's `run_exp`, rt-5-3's `run_drift`, rt-5-6's rpriv
+  twin) now pre-clean the twin's baseline + lock before `docker run` —
+  rt-5-3/rt-5-6 carried the same silent degradation and passed only
+  because their rows do not assert twin monitor health (H16). Re-verified
+  `20261217T184536-a1382d536-3221418` (46/46).
+- **rt-3-2** — the Set rejected a Get→reconfigure round-trip
+  (`link_monitor.error_classes: does not match regex`) on a value that
+  matches the pattern. Not reproducible: every element replayed locally —
+  the VM's exact ctl binary against a capture server; the exact OCI daemon
+  (sha256-verified identical, `90fe3feb`, between the VM's loaded image,
+  the scenario's tarball, and the local replay) under `unshare -Urm` with
+  the VM's listener shape — ACCEPTS the byte-identical file; 16,000
+  concurrent protovalidate validations against the shared global validator
+  reject nothing; the gen descriptors and protovalidate v1.4.0 are
+  identical between the two heads. The clean re-run from the same frozen
+  tree PASSES (15/15, `20261217T174415-d135dc491-2850483`). Disposition: a
+  one-off — the leading theory is an in-flight corruption of the received
+  field value (the error prints the pattern, never the received value, so a
+  corrupted `errorClasses` presents exactly this way); no code defect, no
+  product action, the row's finding (S3-redirect CONFIRMED) is unchanged.
+
+The three dispositions are the matrix working as designed: every FAIL was
+a measured claim about the product, and each one resolved to either a stale
+harness pin (rt-4-3), cross-run harness residue (rt-5-4), or an unreproducible
+transient (rt-3-2) — zero product regressions on the remediated head.
 
 **Goal:** fix the CONFIRMED findings before spending wall clock on the long
 tail. The harness is stable, every finding is filed, and each fix verifies

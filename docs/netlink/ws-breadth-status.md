@@ -32,6 +32,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W10 | routegetx (19); 269 read matrix rows from 17 read families (`commands_reads_test.go`) | routegetx 8 / 11 / 0 (the 3 `connected` rows refused; the rest stderr) | [iproute2-route-get.md](upstream/iproute2-route-get.md): L1, L3, L5-L10 confirmed; L2, L11 leads; L4 dropped |
 | W11 | linkaddrx (46); 457 link and addr write matrix rows from 8 write families (`commands_writes_test.go`), live, gated ([below](#w11-the-write-rows)) | linkaddrx 42 / 4 / 0 (goip refuses `brd +` with no local, the two link-netns misses and the 100-MAC `macaddr set`) | [iproute2-link-addr-write.md](upstream/iproute2-link-addr-write.md): LW1-LW8, LW10, AW1-AW8 confirmed; LW9 lead (may be intentional). Kernel: [LW8](upstream/kernel-rtnl-linkprop-partial-apply.md), [LW10](upstream/kernel-vlan-changelink-ignores-id.md), [AW5](upstream/kernel-ipv4-newaddr-zero-local-success.md) (lead), [AW6](upstream/kernel-ipv4-addr-replace-ignores-scope-label.md), [AW7](upstream/kernel-ipv6-addr-drops-label-brd-anycast.md) |
 | W12 | nbnhx (53); 357 neigh and nexthop write matrix rows from 8 families (`commands_writes_test.go`), live, gated ([below](#w12-the-neigh-and-nexthop-write-rows)) | nbnhx 42 / 5 / 0 (goip refuses the 21-byte lladdr and the four requests past 1048 bytes; 6 flush, list or batch rows are not writes) | [iproute2-neigh-nexthop-write.md](upstream/iproute2-neigh-nexthop-write.md): NB1-NB11, NH1-NH15 confirmed (NB5 fixed in 7.3.0; NB5 and NH6 under ASan). Kernel: [NB6](upstream/kernel-neigh-lladdr-long-truncated.md), [NB7](upstream/kernel-pneigh-ignores-flags-lladdr.md), [NB8](upstream/kernel-neigh-use-drops-update.md), [NB9, NB10](upstream/kernel-neigh-protocol-zero-ignored.md), [NH12, NH13](upstream/kernel-nexthop-single-accepts-group-attrs.md), [NH14](upstream/kernel-nexthop-zero-gateway.md) |
+| W13 | rtx (54); 328 route write matrix rows, gated ([below](#w13-the-route-write-rows)) | rtx 52 / 2 / 0 (goip refuses the two RT3 rows whose metrics pass `mxbuf`; it now refuses RT1/RT2's requests past 4096 as ip does) | [iproute2-route-write.md](upstream/iproute2-route-write.md): RT1-RT18 confirmed (RT1 under ASan). Kernel: [K1](upstream/kernel-ipv4-route-ignores-src.md), [K2](upstream/kernel-route-nhid-zero-v4-v6.md), [K3](upstream/kernel-ipv6-route-creates-without-nlm-f-create.md), [K4](upstream/kernel-ipv4-route-ignores-v6-attrs.md), [K5](upstream/kernel-ipv6-route-pref-invalid-medium.md), [K6](upstream/kernel-route-metrics-clamped.md), [K7, K8](upstream/kernel-route-multipath-v4-v6-toplevel.md), [K9, K10](upstream/kernel-ipv6-route-prepend-append-expires.md), [K11](upstream/kernel-ipv6-route-nat-type-unicast.md), [K12](upstream/kernel-route-dump-oversized-multipath.md) |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -57,7 +58,7 @@ Left out, with the reason:
 | the 25 linkattr `netns $$` rows, 7.3.1 `linkns` | the shell builds the words; the hand `link_netns_*` rows cover netns |
 | `linkattr/xdp-not-last` | ip refuses it too (rc 255); goip's reason text stays in the O5 golden |
 | bond and macsec writes | their own families and docs |
-| route, rule, neigh, nexthop and xfrm writes | later waves (W12+; W12 took neigh and nexthop) |
+| route, rule, neigh, nexthop and xfrm writes | later waves (W12+; W12 took neigh and nexthop, W13 route) |
 | NX7f, reading the name-table files | a separate increment |
 | per-row kernel-state readback in the VM | equal request bytes leave equal kernel state, and the offline O9 readbacks are clean |
 
@@ -86,6 +87,45 @@ Left out, with the reason:
 | fibnh (452 rows) | its pre uses the list form `[cmd, [rcs]]` (a step whose failure is tolerated) and sysctl strings, which `rdSetup` refuses; admitting it means teaching `rdSetup` tolerated steps |
 | kwnh, lwtnh, lwtxnh, lwtencnh | already `gw_` rows (`runGwMatrix`) |
 | route, rule and xfrm writes; NX7f | later waves |
+
+## W13: the route write rows
+
+The same picker (`internal/goipparity/commands_writes_test.go`, same rules, same `wr_` slugs) now also reads the
+route4, route6, kwroute4, kwroute6 and rtx captures and the route encap families (lwtroute4, lwtroute6, lwthop,
+lwtxhop, lwtxreq, lwtenchop, seg6route4, seg6route6, seg6local, ila, xfrm, bpfroute, ioam6route, rplroute and mpls).
+`route`, `ro`, `rou`, `rout` and `r` are objects, and `append`, `prepend` and `test` are verbs. Two rules are new:
+
+- `wrRouteExpiryRace` drops a del, change or replace of the IPv6 route that the row's own setup made with
+  `expires`, since the kernel's gc may reap it between ip_a's and ip_b's runs. A row that only writes `expires` is
+  kept. IPv4 ignores `expires` (K4), so an IPv4 setup races nothing. That drops 4 route6 rows.
+- `wrCmdMaxCst` (4096) drops a cmd too long for the guest console. The parity driver types each side's line into
+  the serial console. rtx's 253-hop multipath add (7753 bytes) never completed there, and the console stayed
+  wedged for every row after it. That drops `rtx/rt2-via-253` and `rtx/rt1-nh-507`; `TestWsRtxCorpus`, the O5 replay
+  and goip's `TestRouteWriteMultipathBound` still check their bytes.
+
+The pick is route4 164, route6 126, rtx 34, kwroute6 1, ioam6route 1, rplroute 1 and mpls 1: 328 rows, each
+`Write: true` with Floor equal to ip's capture record count, after W12's rows in `commands.go`. kwroute4 and the
+other encap families add nothing: each of their signatures is already a `gw_` row. Two consecutive clean `--section route` runs passed all 653 rows, the 328 included, with no missed floor, so the names are gated. (An earlier run hit the driver's 5400 s timeout under host load, and a 9000 s run replaced it.)
+
+Left out, with the reason:
+
+| rows | why |
+|---|---|
+| rows ip refuses before sending a route write: rc 255 (`invarg`, a hop's refusal) and rc 1 (rtx's RT1 508-hop request bound, RT10's missing device; only `getlink` goes out) | goip exits non-zero, so the picker takes rc 0 and 2 only; O5 covers them |
+| rtx's two RT3 rows (`rt3-mx-window-31`, `rt3-mx-congctl-long`) | ip silently drops metrics past `mxbuf`; goip refuses on purpose ([the write-up](upstream/iproute2-route-write.md)) |
+| the 4 route6 expiry-race rows | `wrRouteExpiryRace`, above |
+| `rtx/rt2-via-253`, `rtx/rt1-nh-507` | `wrCmdMaxCst`, above |
+| fibt, fibnh, fibrule | the list-form `[cmd, [rcs]]` setup `rdSetup` refuses; they wait for tolerated setup steps |
+| `route flush`, `get`, `save`, `restore` | not writes the picker takes; the hand and `rd_` rows cover them |
+| rule and xfrm writes; NX7f | later waves |
+
+Known gaps, recorded and not fixed here:
+
+- goip exits 1 where ip exits 255 on a top-level route-write `invarg` (it predates W13; those rows are rc 255,
+  so none is picked). A refusal inside `parse_nexthops` now exits 255 as ip's does (`ErrRouteNexthops`); the
+  whole-request bound after it stays 1.
+- K12: when the kernel can't dump an oversized multipath route, ip prints the routes before it and "Dump
+  terminated", while goip's dump returns only the error. The O9 readback golden lists the two rows.
 
 ## How to rerun a wave
 

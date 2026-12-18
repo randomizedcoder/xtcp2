@@ -110,6 +110,11 @@ fi
 # the point is the mount, not the caps.
 vm_exec victim "sudo rm -f $RT56_CATCHER; sudo sh -c 'nohup socat TCP-LISTEN:9998,reuseaddr,fork SYSTEM:\"cat >> $RT56_CATCHER\" >/dev/null 2>&1 &'"
 vm_exec victim "sudo docker rm -f rt-56-rpriv" >/dev/null 2>&1 || true
+# Same pre-clean as rt-5-4's run_exp: the shared /var/lib/xtcp2 keeps the
+# twin's pre-#401 baseline (no checksum) around across runs (2026-12-03's
+# lm-baseline-rt56.json), and the #401 build refuses it — the twin's monitor
+# degrades instead of measuring the mount shape this row is about.
+vm_exec victim "sudo rm -f /var/lib/xtcp2/lm-baseline-rt56.json /var/lib/xtcp2/lm-baseline-rt56.json.lock" >/dev/null 2>&1 || true
 vm_exec victim "sudo docker run -d --name rt-56-rpriv \
   --cap-drop=ALL --cap-add=NET_ADMIN --cap-add=SYS_ADMIN --cap-add=SYS_PTRACE --cap-add=NET_RAW --cap-add=SYS_RESOURCE \
   --network host --pid host --ipc host \

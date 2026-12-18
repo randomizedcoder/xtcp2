@@ -178,6 +178,8 @@ use the corrected text:
 - **Fix sketch:** pass `link_netns` (the saved name) to `invarg`.
 - **goip:** refuses both (link-netns is not implemented), listed in the O5 golden. Both tools exit non-zero.
 - **Status:** confirmed.
+- **Extended in W13:** `ip route add … features` as the last word reaches `invarg` with a NULL word the same
+  way (RT6 in [iproute2-route-write.md](iproute2-route-write.md#rt6-features-as-the-last-word-prints-null)).
 
 ### LW5: `macaddr set` past the 1024-byte bound sends a truncated list and exits 0
 
