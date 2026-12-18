@@ -174,6 +174,12 @@ run_drift() { # <name> <port> <cap-args...>
   local name="$1" port="$2"
   shift 2
   vm_exec victim "sudo docker rm -f $name" >/dev/null 2>&1 || true
+  # Same pre-clean as rt-5-4's run_exp: the shared /var/lib/xtcp2 keeps a
+  # twin's pre-#401 baseline (no checksum) around across runs, and the #401
+  # build refuses it — silently degrading the drift twins' monitor instead of
+  # measuring the cap shape this row is about. The 2026-12-03 leftovers
+  # (lm-baseline-rt-53-*.json) were caught by the 2026-12-17 matrix's rt-5-4.
+  vm_exec victim "sudo rm -f /var/lib/xtcp2/lm-baseline-$name.json /var/lib/xtcp2/lm-baseline-$name.json.lock" >/dev/null 2>&1 || true
   vm_exec victim "sudo docker run -d --name $name $* \
     --network host --pid host --ipc host \
     -v /var/lib/xtcp2:/var/lib/xtcp2 \
