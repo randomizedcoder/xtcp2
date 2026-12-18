@@ -54,7 +54,7 @@ Left out, with the reason:
 
 | rows | why |
 |---|---|
-| rows ip refuses before sending (rc 255, 1, 22) | goip exits non-zero there and `compareWriteNetlink` needs goip rc 0; the O5 replay covers them |
+| rows ip refuses before sending (rc 255, 1, 22) | goip exits non-zero there and `compareWriteNetlink` needs goip rc 0; the O5 replay checks only that goip writes no request either (two empty write traces count as same); their exit codes and messages are not compared |
 | ack-then-fail rows (addr4 16, addr6 19) | rc 1 is not in `gwRcs`; admitting them needs a new comparator rule |
 | the 25 linkattr `netns $$` rows, 7.3.1 `linkns` | the shell builds the words; the hand `link_netns_*` rows cover netns |
 | `linkattr/xdp-not-last` | ip refuses it too (rc 255); goip's reason text stays in the O5 golden |
@@ -112,7 +112,7 @@ Left out, with the reason:
 
 | rows | why |
 |---|---|
-| rows ip refuses before sending a route write: rc 255 (`invarg`, a hop's refusal) and rc 1 (rtx's RT1 508-hop request bound, RT10's missing device; only `getlink` goes out) | goip exits non-zero, so the picker takes rc 0 and 2 only; O5 covers them |
+| rows ip refuses before sending a route write: rc 255 (`invarg`, a hop's refusal) and rc 1 (rtx's RT1 508-hop request bound, RT10's missing device; only `getlink` goes out) | goip exits non-zero, so the picker takes rc 0 and 2 only; the O5 replay checks only that goip writes no request either (two empty write traces count as same); their exit codes and messages are not compared |
 | rtx's two RT3 rows (`rt3-mx-window-31`, `rt3-mx-congctl-long`) | ip silently drops metrics past `mxbuf`; goip refuses on purpose ([the write-up](upstream/iproute2-route-write.md)) |
 | the 4 route6 expiry-race rows | `wrRouteExpiryRace`, above |
 | `rtx/rt2-via-253`, `rtx/rt1-nh-507` | `wrCmdMaxCst`, above |
@@ -147,7 +147,7 @@ Left out, with the reason:
 
 | rows | why |
 |---|---|
-| rows ip refuses before or without a rule write: rc 255 (`invarg`, IR1's unknown type, IR2's `h`), rc 1 (the bare `rule add`, `rulex/ir4-to-v4-on-v6`'s `get_prefix` exit) and rc 22 (IR5's `l3mdev table main`) | goip exits non-zero, so the picker takes rc 0 and 2 only; O5 covers them |
+| rows ip refuses before or without a rule write: rc 255 (`invarg`, IR1's unknown type, IR2's `h`), rc 1 (the bare `rule add`, `rulex/ir4-to-v4-on-v6`'s `get_prefix` exit) and rc 22 (IR5's `l3mdev table main`) | goip exits non-zero, so the picker takes rc 0 and 2 only; the O5 replay checks only that goip writes no request either (two empty write traces count as same); their exit codes and messages are not compared |
 | signatures a hand `rule` or `gw_` row already has (kwrule's only row is `gw_kwrule_ec_001`) | that row covers them |
 | fibrule's list-form rows, fibt, fibnh | the list-form `[cmd, [rcs]]` setup `rdSetup` refuses; they wait for tolerated setup steps |
 | `rule flush`, `save`, `restore`, `show`, `mrule flush` | not writes the picker takes; the hand and `rd_` rows cover them |
