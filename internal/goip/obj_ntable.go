@@ -124,27 +124,53 @@ func (f *ntableFilter) keeps(ti *xtcpnl.NeighTblInfo) bool {
 	return f.index == ntableNoneDevCst
 }
 
-// ntableShow sends the two requests `ip ntable show` sends — ll_init_map's link
+// ntableShow sends the requests `ip ntable show` sends — ll_init_map's link
 // dump then the RTM_GETNEIGHTBL dump (ip/ipntable.c:685,668) — and renders the
 // replies print_ntable keeps. The link dump fills the index cache a
 // device-specific parameter set resolves its NDTPA_IFINDEX against, and that
-// `dev` is looked up in, so it goes ahead of the arguments; there is no family
-// substitution, so a bare show asks AF_UNSPEC and every reply is printed.
+// `dev` is looked up in; there is no family substitution, so a bare show
+// asks AF_UNSPEC and every reply is printed.
+//
+// The cache fills LAZILY (fuzz campaign 2026-12-18, FuzzIPHandler corpus
+// f8f4157973211533: `/i/nt/s/0` was a 400 that had already paid ll_init_map's
+// round trip — iproute2's own order, but the goiphttp contract holds
+// "rejections are cheap: a 400 sends nothing"): the argument parse runs
+// first with an index resolver that fills the cache only when a `dev NAME`
+// actually needs it, so the parse's own refusals (invarg "unknown", the
+// missarg shapes — no kernel data in them) fire before any message. A `dev`
+// lookup and every render still fill the cache, exactly as iproute2's
+// unconditional ll_init_map did, so the answers do not move.
 func ntableShow(c *runCtx, args []string) error {
 	svc := service.New(c.src, c.nextSeq)
 
-	links, err := svc.NeighTableLinks()
+	linksFilled := false
+	fillLinks := func() error {
+		if linksFilled {
+			return nil
+		}
+		linksFilled = true
+		links, err := svc.NeighTableLinks()
+		if err != nil {
+			return err
+		}
+		decoded := make([]xtcpnl.LinkInfo, len(links))
+		for i := range links {
+			decoded[i] = xtcpnl.LinkInfo(links[i])
+		}
+		c.lltab.Fill(decoded)
+		return nil
+	}
+
+	f, err := parseNTableShowArgs(args, func(name string) (int32, error) {
+		if err := fillLinks(); err != nil {
+			return 0, err
+		}
+		return llNameToIndex(c, name)
+	})
 	if err != nil {
 		return err
 	}
-	decoded := make([]xtcpnl.LinkInfo, len(links))
-	for i := range links {
-		decoded[i] = xtcpnl.LinkInfo(links[i])
-	}
-	c.lltab.Fill(decoded)
-
-	f, err := parseNTableShowArgs(args, func(name string) (int32, error) { return llNameToIndex(c, name) })
-	if err != nil {
+	if err := fillLinks(); err != nil {
 		return err
 	}
 

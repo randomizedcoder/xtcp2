@@ -382,7 +382,10 @@ var (
 // statusOf maps a show failure to its status. ErrNoSuchDevice is tested
 // before ErrNotImplemented because netconf's missing device carries both.
 // A refused write verb or option is the caller's request, so a 400, as is a
-// device name no kernel takes (ip's "not a valid ifname"); a vrf show NAME
+// device name no kernel takes (ip's "not a valid ifname") and one of ip's
+// usage refusals (goip.IsUsage — an argv a show cannot parse, the class the
+// CLI prints usage for; found by the fuzz campaign's `/i/v/s/0/0`, which
+// read 500 before the class was mapped); a vrf show NAME
 // that names no VRF (ip's "Invalid VRF") is a 404, like a missing device; a
 // read goip does not serve is a 501.
 func statusOf(err error) int {
@@ -396,7 +399,7 @@ func statusOf(err error) int {
 		return http.StatusNotFound
 	case errors.Is(err, goip.ErrNotImplemented):
 		return http.StatusNotImplemented
-	case errors.Is(err, goip.ErrInvalidArgument):
+	case errors.Is(err, goip.ErrInvalidArgument), goip.IsUsage(err):
 		return http.StatusBadRequest
 	case errors.Is(err, xtcpnl.ErrDumpInterrupted):
 		return http.StatusServiceUnavailable
