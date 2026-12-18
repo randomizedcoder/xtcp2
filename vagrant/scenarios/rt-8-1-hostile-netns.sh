@@ -55,7 +55,7 @@ RT8_MACVLANS="${RT8_MACVLANS:-32}"   # the macvlan fan on the deepest link
 RT8_NOISE_SECS="${RT8_NOISE_SECS:-60}" # the rtnl-noise window
 RT8_DEV="${RT8_DEV:-h80000000000000}" # the fixture's workhorse link: printf 'h8%013d' 0 — h8 + THIRTEEN zeros, 15 chars (a 14-char literal cost the first verification its routes, VLAN stack, and noise leg: "Cannot find device")
 RT8_LAG_CEIL_S="${RT8_LAG_CEIL_S:-60}" # the hostile ns's coverage-lag ceiling — healthy reads ~1-2s (the 6.11 leg); a netlinker wedged at DISCOVERY reads the whole discovery+window age (~75s) and FAILS this — the vacuous-pass guard
-RT8_RSS_CEIL_MB="${RT8_RSS_CEIL_MB:-1024}" # the RSS growth ceiling (first-run generous)
+RT8_RSS_CEIL_MB="${RT8_RSS_CEIL_MB:-512}" # the RSS growth ceiling — PINNED from the verified run (20261218T002802-9060e0b06-842101 measured 312 MiB growth over the window; 512 = 1.6x margin)
 
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/matrix.sh"
