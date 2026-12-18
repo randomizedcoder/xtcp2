@@ -1,10 +1,19 @@
 # Kernel 4: vxlan FDB updates (K63, K69)
 
-**Not sent. Current draft (2026-12-18): `[RFC PATCH net 0/2]` in [net/](net/), on net `57f37cc793dc`.** It is the
-2026-12-17 RFC with the fixes from an outside review (below). The C change is the same (+5/-2). The 2026-12-17 files
-are in [old-v2/](old-v2/), the 2026-12-16 ones in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
+**Not sent. Current draft (2026-12-18)** — [RFC PATCH net 0/2](net/0000-cover-letter.patch), based on net
+`57f37cc793dc`. [send.sh](send.sh) still does a dry run only. The C fix is the same as in the December 17 draft.
+The cover asks whether to ignore a different `src_vni` or reject the request. Patch 1 includes the commands,
+the discovery method and the test results. Patch 2 also checks the return value of `bridge fdb replace`.
 
-## Review of the 2026-12-17 draft (2026-12-18)
+The revised `test_vxlan_fdb_changelink.sh` passed 4 of 5 checks on stock net and all 5 with the fix in QEMU.
+Only the new test failed on stock net. Using net-tools `netstat` resolved the three earlier multicast failures.
+The new test also caught a simulated replace that did nothing and one that returned an error after the change.
+Both patches applied with `git am` and passed `checkpatch --strict`. All three messages passed the email dry run.
+
+## Earlier review of the 2026-12-17 draft (2026-12-18)
+
+The notes and logs below refer to the first revision on December 18, before the shorter cover and the extra
+return value check. The December 17 files are in [old-v2/](old-v2/) and the December 16 files in [old-v1/](old-v1/).
 
 Dave passed on a review of commit `f712569a0`. Each finding was checked here before it was taken; the runs are in
 [verify/v3/](verify/v3/) (four kernels: before and at `1f763fa808e9`, net stock, net patched with KASAN and lockdep).

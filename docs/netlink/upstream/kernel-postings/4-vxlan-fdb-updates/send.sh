@@ -1,5 +1,5 @@
 #!/bin/sh
-# [RFC PATCH net 0/2] vxlan: FDB entries added with a source VNI
+# [RFC PATCH net 0/2] vxlan: FDB entries with a different source VNI
 # RFC draft of 2026-12-18 (review fixes), applies on net 57f37cc793dc. NOT SENT.
 #
 # This script only does a dry run: it prints the mails and recipients and
