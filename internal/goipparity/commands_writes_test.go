@@ -34,14 +34,19 @@ import (
 // families with plain setups, less the IPv6 routes whose setup made them
 // with an expiry (wrRouteExpiryRace). fibt and fibnh, whose setups are
 // list-form steps, wait for the driver to tolerate a step's failure.
+//
+// W14 (ws-breadth-status.md, W14, "rule writes") adds the rule and mrule
+// write families: rule4, rule6, kwrule, rulex, mrule and fibrule's rows
+// with plain setups.
 
-// wrFamilies are the W11, W12 and W13 families, each read from whichever
-// corpus root holds it.
+// wrFamilies are the W11, W12, W13 and W14 families, each read from
+// whichever corpus root holds it.
 var wrFamilies = []string{
 	"linkset", "linkadd", "linkattr", "linkpd", "linkprop", "kwlink", "addr4", "addr6", "linkaddrx",
 	"neigh4", "neigh6", "nh4", "nh6", "nhgrp", "v730nh", "nhstats", "nbnhx",
 	"route4", "route6", "kwroute4", "kwroute6", "rtx", "lwtroute4", "lwtroute6", "lwthop", "lwtxhop", "lwtxreq",
 	"lwtenchop", "seg6route4", "seg6route6", "seg6local", "ila", "xfrm", "bpfroute", "ioam6route", "rplroute", "mpls",
+	"rule4", "rule6", "kwrule", "rulex", "mrule", "fibrule",
 }
 
 // wrSlugPrefixCst begins every W11 row's slug.
@@ -59,13 +64,16 @@ var wrVerbs = map[string]bool{
 
 // wrObjects are the object spellings a W11 row takes, and the section each
 // is respelled to, so a row runs under its section's name (ip's matches()
-// takes the same prefixes).
+// takes the same prefixes). ip.c's cmds[] has route before rule, so r, ro
+// and rou are route and only ru and rul are rule.
 var wrObjects = map[string]string{
 	"link": "link", "l": "link", "li": "link", "lin": "link",
 	"addr": "addr", "a": "addr", "ad": "addr", "address": "addr",
 	"neigh": "neigh", "neighbor": "neigh",
 	"nexthop": "nexthop", "nex": "nexthop",
 	"route": "route", "r": "route", "ro": "route", "rou": "route", "rout": "route",
+	"rule": "rule", "ru": "rule", "rul": "rule",
+	"mrule": "mrule",
 }
 
 // wrTimerStates are the nud words, and the flags, whose entry the kernel
@@ -470,7 +478,12 @@ func TestWrName(t *testing.T) {
 			result{"link property add dev d0 altname a1", true}},
 		{"negative: a read", "ip link show dev d0", result{"", false}},
 		{"negative: a flush", "ip -4 addr flush dev d0", result{"", false}},
-		{"negative: another object", "ip rule add from 192.0.2.0/24 table 10", result{"", false}},
+		{"negative: another object", "ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 1", result{"", false}},
+		{"positive: a rule add (W14)", "ip rule add from 192.0.2.0/24 table 10", result{"rule add from 192.0.2.0/24 table 10", true}},
+		{"corner: ru and rul are rule, r is route (W14)", "ip -6 ru del pref 100", result{"-6 rule del pref 100", true}},
+		{"positive: an mrule add (W14)", "ip mrule add table 10 pref 100", result{"mrule add table 10 pref 100", true}},
+		{"negative: mrule flush is no write verb (W14)", "ip mrule flush", result{"", false}},
+		{"negative: rule show is a read (W14)", "ip rule show", result{"", false}},
 		{"positive: a route add (W13)", "ip route add 192.0.2.0/24 dev d0", result{"route add 192.0.2.0/24 dev d0", true}},
 		{"corner: ro and r are route (W13)", "ip -6 ro del 2001:db8::/64 dev d0", result{"-6 route del 2001:db8::/64 dev d0", true}},
 		{"positive: append, prepend and test are route writes (W13)", "ip r test 198.51.100.0/24 dev d0",
@@ -736,6 +749,7 @@ func TestWrSelect(t *testing.T) {
 		rdSignature(strings.Fields("link set dev d0 gso_max_size 32768")):                      true,
 		rdSignature(strings.Fields("nexthop add id 100 group 21/22 type resilient buckets 8")): true,
 		rdSignature(strings.Fields("route add 203.0.113.0/24 dev d0 metric 9")):                true,
+		rdSignature(strings.Fields("rule add pref 200 from 198.51.100.0/24 table 8")):          true,
 	}
 	tests := []struct {
 		description string
@@ -840,6 +854,32 @@ func TestWrSelect(t *testing.T) {
 			map[string]string{"route add 198.51.100.0/24 dev d0 congctl " + strings.Repeat("c", wrCmdMaxCst-len("ip route add 198.51.100.0/24 dev d0 congctl ")): "rtx/rt1-nh-500"}},
 		{"negative: a signature a gw_ route row has (W13)", []row{{"route4/ec-040", "ip route add 203.0.113.0/24 dev d0 metric 7", 0, 4, rt, nil}},
 			map[string]string{}},
+		{"positive: an rc 0 IPv4 rule add (W14)", []row{{"rule4/pw-001", "ip -4 rule add from 198.51.100.0/24 pref 100 table 10", 0, 2, rt, nil}},
+			map[string]string{"-4 rule add from 198.51.100.0/24 pref 100 table 10": "rule4/pw-001"}},
+		{"positive: an IPv6 rule del (W14)", []row{{"rule6/rn1-001", "ip -6 rule del pref 100", 0, 2, rt,
+			[]string{"ip -6 rule add pref 100 table 10"}}},
+			map[string]string{"-6 rule del pref 100": "rule6/rn1-001"}},
+		{"positive: an EEXIST duplicate (rc 2, W14)", []row{{"rule4/dup-1", "ip -4 rule add pref 100 table 10", 2, 2, rt,
+			[]string{"ip -4 rule add pref 100 table 10"}}},
+			map[string]string{"-4 rule add pref 100 table 10": "rule4/dup-1"}},
+		{"positive: an mrule add, its own section (W14)", []row{{"mrule/add", "ip mrule add table 10 pref 100", 0, 2, "", nil}},
+			map[string]string{"mrule add table 10 pref 100": "mrule/add"}},
+		{"corner: ru is rule (W14)", []row{{"rule4/ec-090", "ip ru add pref 7 table 10", 0, 2, rt, nil}},
+			map[string]string{"rule add pref 7 table 10": "rule4/ec-090"}},
+		{"negative: ip's invarg (rc 255) and the bare add (rc 1, W14)", []row{
+			{"rule4/ng-001", "ip -4 rule add pref x", 255, 0, rt, nil},
+			{"rule4/ec-001", "ip -4 rule add", 1, 0, rt, nil},
+		}, map[string]string{}},
+		{"negative: l3mdev with a table is rc 22 (W14)", []row{{"rulex/ir5-l3mdev-table-main", "ip rule add pref 100 table main l3mdev", 22, 0, rt, nil}},
+			map[string]string{}},
+		{"negative: mrule flush and rule show are no writes (W14)", []row{
+			{"mrule/flush", "ip mrule flush", 0, 2, "", nil},
+			{"rule4/sh-001", "ip rule show", 0, 2, rt, nil},
+		}, map[string]string{}},
+		{"negative: a list-form fibrule pre (W14)", []row{{"fibrule/t-001", "ip rule add pref 100 table 10", 0, 2, rt,
+			[]string{`["ip rule del pref 100", [0, 2]]`}}}, map[string]string{}},
+		{"negative: a signature a hand rule row has (W14)", []row{{"rule4/ec-091", "ip rule add pref 300 from 192.0.2.0/24 table 9", 0, 2, rt, nil}},
+			map[string]string{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
@@ -912,8 +952,8 @@ func TestWrLoad(t *testing.T) {
 	})
 }
 
-// TestWritesMatrixRows pins the W11, W12 and W13 rows (ws-breadth-status.md,
-// W11-W13) to the corpus (U4): one row per wrSelect pick, on its corpus
+// TestWritesMatrixRows pins the W11, W12, W13 and W14 rows
+// (ws-breadth-status.md, W11-W14) to the corpus (U4): one row per wrSelect pick, on its corpus
 // row's setup at its ip.pcap's record count, gated, and none of the writes
 // those waves leave out.
 //
@@ -927,8 +967,10 @@ func TestWritesMatrixRows(t *testing.T) {
 		"nbnhx": 23, "neigh4": 98, "neigh6": 100, "nh4": 45, "nh6": 46, "nhgrp": 43, "nhstats": 1, "v730nh": 1,
 		// W13.
 		"route4": 164, "route6": 126, "rtx": 34, "kwroute6": 1, "ioam6route": 1, "rplroute": 1, "mpls": 1,
+		// W14: kwrule's one row is gw_kwrule_ec_001's already.
+		"rule4": 171, "rule6": 170, "rulex": 32, "fibrule": 9, "mrule": 6,
 	}
-	const total = 457 + 357 + 328
+	const total = 457 + 357 + 328 + 388
 	all := Commands()
 	var mine []Command
 	index := map[string]int{}
@@ -1026,6 +1068,12 @@ func TestWritesMatrixRows(t *testing.T) {
 			"rtx/rt6-features-last",          // W13: ip refuses before sending (rc 255)
 			"route6/rn1-016",                 // W13: a del of the route the setup made with expires
 			"fibt/fib6_gc_test-001",          // W13: a list-form setup
+			"rulex/ir1-type-bogus",           // W14: ip refuses before sending (rc 255)
+			"rulex/ir5-l3mdev-table-main",    // W14: ip's -EINVAL (rc 22)
+			"rulex/ir4-to-v4-on-v6",          // W14: get_prefix's exit(1)
+			"rulex/ir2-h",                    // W14: the usage (rc 255)
+			"mrule/flush",                    // W14: flush is no write verb
+			"kwrule/ec-001",                  // W14: gw_kwrule_ec_001 has its Name
 		} {
 			if _, ok := index[wrSlug(id)]; ok {
 				t.Errorf("%s: a row", id)
@@ -1073,10 +1121,11 @@ func TestWritesMatrixRows(t *testing.T) {
 			seen[c.Name] = c.Slug
 		}
 	})
-	t.Run("corner: each row's section is link, addr, neigh, nexthop or route", func(t *testing.T) {
+	t.Run("corner: each row's section is link, addr, neigh, nexthop, route, rule or mrule", func(t *testing.T) {
+		sections := []string{"link", "addr", "neigh", "nexthop", "route", "rule", "mrule"}
 		for i := range mine {
 			c := &mine[i]
-			if s := c.Section(); s != "link" && s != "addr" && s != "neigh" && s != "nexthop" && s != "route" {
+			if s := c.Section(); !slices.Contains(sections, s) {
 				t.Errorf("%s: section %q", c.Slug, s)
 			}
 		}
