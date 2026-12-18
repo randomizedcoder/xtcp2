@@ -136,3 +136,23 @@ nix run .#nlcap-ws -- batch nix/microvms/workbench/FAMILY.rows.jsonl
 go test ./pkg/xtcpnl/ -run 'TestWsCorpusRows|TestWs.*Corpus'
 go test -tags goip_write ./internal/goip/ -run 'TestWs.*Goip'   # -update-ws-* to regenerate a golden
 ```
+
+## How to check a wave in the parity VM
+
+A wave's rows are checked by the sections its change can reach, not by the
+full 3400-row run:
+
+```
+nix run .#goip-parity-scope -- -base origin/main            # preview: the sections, and why, path by path
+nix run .#microvm-x86_64-goip-parity -- --changed-since origin/main --timeout 18000 --out DIR
+```
+
+`goip-parity-scope` (`tools/parityscope`) reads the working tree against the
+merge base. Rows and allowlist entries count by their section, and a goip
+declaration by the sections whose object reaches it. Shared goip code, the
+comparator, the encoders, nix, `go.mod` and the flake mean every section, so
+`--changed-since` runs the full gate then. A change that reaches no section
+(docs, tests, other tools) runs nothing. Two clean `--changed-since` runs gate
+a wave's rows. The full run stays useful on a schedule, not on every push. On
+W14's branch the scope is `mrule,route,rule`: the rule write path, the rows
+and their gating.
