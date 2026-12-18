@@ -312,7 +312,7 @@ main (S1); new behaviour goes to iproute2-next.
 | I10 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | iproute2-next | - | drafted; new behaviour | not done |
 | I11 | Crashes that need a crafted kernel reply: [11](next-postings/11-nexthop-group-stats-overflow/), [12](next-postings/12-lwtunnel-print-rpl-srh/), [8](next-postings/8-xfrm-deleteall-zero-requests/), [6](next-postings/6-lwtunnel-segs-too-long/) | iproute2-next | - | wait (decided 2026-12-08: "real users won't care") | not done |
 | - | Held or closed: [13](next-postings/13-ip-maddr-name-overflow/) held; [17](next-postings/17-ip6tunnel-encaplimit-check/) covered by Tereshchenko's series; [21](next-postings/21-tc-red-idle-damping-shifts/) and series 4 low priority | - | - | - | - |
-| - | In review: [bundle B](next-postings/bundle-B-tc-small-fixes/) `tc: small fixes` (sent 2026-12-15) | main | - | no reply yet | - |
+| - | In review: [bundle B](next-postings/bundle-B-tc-small-fixes/) `tc: small fixes` (sent 2026-12-15) | main | - | `Reviewed-by` from Mohsin Bashir on 3/9, 4/9, 5/9 and 6/9 (12-15 19:35 PST, no comments); nothing from Stephen or David yet, not applied (mailbox checked 2026-12-18) | - |
 
 Seen on 2026-12-16 while reviewing the kernel rows, to check first in the iproute2 reviews:
 
