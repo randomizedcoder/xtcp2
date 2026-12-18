@@ -1,0 +1,61 @@
+=== uname: 6.15.0-rc2-00625-g1f763fa808e9 run=run-k3a3.sh
+=== example
+# ip link add vx0 type vxlan id 100 dstport 4789 nolearning
+# bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.1 src_vni 300
+# bridge fdb get 02:00:00:00:0b:01 dev vx0 self
+  Error: Fdb entry not found.
+# bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.2
+# bridge fdb show dev vx0 | grep 02:00:00:00:0b:01
+  02:00:00:00:0b:01 dst 192.0.2.2 self permanent
+  02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+# bridge fdb del 02:00:00:00:0b:01 dev vx0 self
+# bridge fdb show dev vx0 | grep 02:00:00:00:0b:01
+  02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+=== link down: all-zero MAC with another src_vni, dynamic and permanent
+add dynamic rc=0
+before down:
+  00:00:00:00:00:00 dst 192.0.2.9 self 
+after down:
+add permanent rc=0
+before down:
+  00:00:00:00:00:00 dst 192.0.2.9 self permanent
+after down:
+  00:00:00:00:00:00 dst 192.0.2.9 self permanent
+=== control: unicast MAC dynamic with another src_vni across link down
+after down: 0 entry
+=== test_vxlan_fdb_changelink.sh
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+TEST: MC group report after VXLAN creation                          [FAIL]
+TEST: MC group report after changing VXLAN remote MC->MC            [FAIL]
+TEST: MC group report after changing VXLAN remote MC->UC            [FAIL]
+TEST: FDB entry added with a source VNI                             [FAIL]
+	get did not find the entry
+=== mutant-new.sh
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+TEST: MC group report after VXLAN creation                          [FAIL]
+TEST: MC group report after changing VXLAN remote MC->MC            [FAIL]
+TEST: MC group report after changing VXLAN remote MC->UC            [FAIL]
+TEST: FDB entry added with a source VNI                             [FAIL]
+	get did not find the entry
+=== mutant-old.sh
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+TEST: MC group report after VXLAN creation                          [FAIL]
+TEST: MC group report after changing VXLAN remote MC->MC            [FAIL]
+TEST: MC group report after changing VXLAN remote MC->UC            [FAIL]
+TEST: FDB entry added with a source VNI                             [FAIL]
+	get did not find the entry
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.018353] rcu: Preemptible hierarchical RCU implementation.
+[    0.018353] rcu: 	RCU event tracing is enabled.
+[    0.018354] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=1.
+[    0.018355] 	Trampoline variant of Tasks RCU enabled.
+[    0.018355] 	Tracing variant of Tasks RCU enabled.
+[    0.018356] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.018357] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    0.018361] RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.018362] RCU Tasks Trace: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.021504] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.153867] rcu: Hierarchical SRCU implementation.
+[    0.153867] rcu: 	Max phase no-delay instances is 400.
+[    0.158118] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+=== end
