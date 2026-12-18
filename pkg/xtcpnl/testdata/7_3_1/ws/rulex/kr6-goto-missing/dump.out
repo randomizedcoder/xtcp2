@@ -1,0 +1,4 @@
+0:	from all lookup local proto kernel
+100:	from all goto 200 [unresolved] proto unspec
+32766:	from all lookup main proto kernel
+32767:	from all lookup default proto kernel

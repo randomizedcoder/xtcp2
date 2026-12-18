@@ -208,6 +208,7 @@ var namedFamilies = map[string]func() []row{
 	"linkaddrx":  linkaddrxFamily,
 	"nbnhx":      nbnhxFamily,
 	"rtx":        rtxFamily,
+	"rulex":      rulexFamily,
 }
 
 func runMatrix(args []string, stdout, stderr io.Writer) int {

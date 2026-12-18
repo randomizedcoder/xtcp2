@@ -58,11 +58,11 @@ var wsO5Spaces = []string{"route4", "route6", "rule4", "rule6", "nh4", "nh6", "n
 	"v730lladdr", "v730nh", "v730bond", "v730seg6", "v730ovpn", "v730maddr",
 	"ip730/v730lladdr", "ip730/v730nh", "ip730/v730bond", "ip730/v730seg6", "ip730/v730ovpn", "ip730/v730maddr",
 	"rplroute", "ioam6route", "bpfroute", "lwtencnh", "lwtenchop", "nhstats",
-	"linkaddrx", "nbnhx", "rtx"}
+	"linkaddrx", "nbnhx", "rtx", "rulex"}
 
 // wsO5Spaces731 are the spaces outside v730 that the 7.3.1 kernel ran.
 var wsO5Spaces731 = []string{"linkns", "mpls", "rplroute", "ioam6route", "bpfroute", "lwtencnh", "lwtenchop", "nhstats",
-	"linkaddrx", "nbnhx", "rtx"}
+	"linkaddrx", "nbnhx", "rtx", "rulex"}
 
 // wsO5SpacePath is the directory of a space's rows: 7.3.1's for those
 // captured there, at 7.3.0 for an ip730/ space, else 7.3.0's kernel.
