@@ -50,7 +50,7 @@ RT8_VETHS="${RT8_VETHS:-500}"   # veth endpoints (pairs = /2), all at 15-char na
 RT8_LABELS="${RT8_LABELS:-1000}" # IPv6 addrlabels asked (the kernel bounds it)
 RT8_LABEL_FLOOR="${RT8_LABEL_FLOOR:-100}" # the fixture-is-real floor
 RT8_ROUTES="${RT8_ROUTES:-10000}" # /31 routes off the first veth
-RT8_VLAN_DEPTH="${RT8_VLAN_DEPTH:-16}" # the nested VLAN chain
+RT8_VLAN_DEPTH="${RT8_VLAN_DEPTH:-7}" # the nested VLAN chain — the kernel caps netdev nesting at 8 devices (MEASURED: "Too many links" at the 8th layer); 7 on a veth is the max
 RT8_MACVLANS="${RT8_MACVLANS:-32}"   # the macvlan fan on the deepest link
 RT8_NOISE_SECS="${RT8_NOISE_SECS:-60}" # the rtnl-noise window
 RT8_DEV="${RT8_DEV:-h80000000000000}" # the fixture's workhorse link: printf 'h8%013d' 0 — h8 + THIRTEEN zeros, 15 chars (a 14-char literal cost the first verification its routes, VLAN stack, and noise leg: "Cannot find device")
@@ -154,7 +154,7 @@ fi
 
 RT8_VBUILT="$(hostile_vlan_stack "$RT8_NS" "$RT8_DEV" "$RT8_VLAN_DEPTH" "$RT8_MACVLANS")" || RT8_VBUILT=""
 if num_cmp "$(cut -d. -f1 <<<"${RT8_VBUILT:-0}")" -ge 1 && num_cmp "$(cut -d. -f2 <<<"${RT8_VBUILT:-0.0}")" -ge 1; then
-  ok "the nested stack: ${RT8_VBUILT} (VLAN chain ${RT8_VLAN_DEPTH} deep + a ${RT8_MACVLANS}-macvlan fan on the deepest link)"
+  ok "the nested stack: ${RT8_VBUILT} (a ${RT8_VLAN_DEPTH}-deep VLAN chain + a ${RT8_MACVLANS}-macvlan fan on the base — the kernel's 8-deep nesting cap leaves no headroom on the tip)"
 else
   not_ok "the nested stack failed to build (${RT8_VBUILT:-none}) — the fixture is not the planned shape"
 fi

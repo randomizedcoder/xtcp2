@@ -70,13 +70,19 @@ hostile_routes() { # hostile_routes <netns> <count> <dev>
 
 hostile_vlan_stack() { # hostile_vlan_stack <netns> <base> [depth] [macvlans]
   # A <depth>-deep VLAN chain on <base>, each layer UP, then <macvlans>
-  # macvlans on the deepest. Prints "vlan.macvlan" counts. THE CHAIN NAMES
-  # ARE SHORT (h8v.<i>, h8m<i>) — the 15-char IFNAMSIZ budget is already
-  # spent by <base> itself, and a name derived from it (base+"."+i = 17)
-  # is EINVAL: the first verification's 0.0 (the link UNDER the chain is
-  # the workhorse; the chain's own names are what the parser sees).
-  local ns="$1" base="$2" depth="${3:-16}" macs="${4:-32}" out
-  out="$(vm_exec_root victim "v=0; last=$base; for i in \$(seq 1 $depth); do nx=h8v.\$i; ip -n $ns link add link \"\$last\" name \"\$nx\" type vlan id \$i 2>/dev/null || break; ip -n $ns link set \"\$nx\" up 2>/dev/null; last=\$nx; v=\$(( v+1 )); done; m=0; for i in \$(seq 1 $macs); do ip -n $ns link add link \"\$last\" name h8m\$i type macvlan 2>/dev/null || break; ip -n $ns link set h8m\$i up 2>/dev/null; m=\$(( m+1 )); done; echo \$v.\$m" || return 1)"
+  # macvlans on <base> — NOT on the tip: the kernel's netdev nesting is
+  # capped at EIGHT devices deep (MEASURED: 'RTNETLINK answers: Too many
+  # links' at the 8th layer — the plan's original 16-deep ask is impossible
+  # on this kernel), so a 7-deep chain leaves no upper headroom on the
+  # deepest link; the base takes the fan (a lower may carry many uppers —
+  # the workhorse wears the chain's first link AND the fan). Prints
+  # "vlan.macvlan" counts. The chain's names are SHORT (h8v.<i>, h8m<i>):
+  # the 15-char IFNAMSIZ budget is spent by <base> itself, and a name
+  # derived from it (base+"."+i = 17) is EINVAL — the first verification's
+  # 0.0. The link UNDER the chain is the workhorse; the chain's own names
+  # are what the parser sees.
+  local ns="$1" base="$2" depth="${3:-7}" macs="${4:-32}" out
+  out="$(vm_exec_root victim "v=0; last=$base; for i in \$(seq 1 $depth); do nx=h8v.\$i; ip -n $ns link add link \"\$last\" name \"\$nx\" type vlan id \$i 2>/dev/null || break; ip -n $ns link set \"\$nx\" up 2>/dev/null; last=\$nx; v=\$(( v+1 )); done; m=0; for i in \$(seq 1 $macs); do ip -n $ns link add link $base name h8m\$i type macvlan 2>/dev/null || break; ip -n $ns link set h8m\$i up 2>/dev/null; m=\$(( m+1 )); done; echo \$v.\$m" || return 1)"
   [ -n "$out" ] && echo "$out"
 }
 
