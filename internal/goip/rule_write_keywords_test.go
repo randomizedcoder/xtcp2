@@ -44,7 +44,7 @@ func TestRuleWriteRealms(t *testing.T) {
 	for i := range tests {
 		tc := &tests[i]
 		t.Run(tc.description, func(t *testing.T) {
-			w, err := parseRuleWriteArgs(unix.AF_INET, unix.RTM_NEWRULE, strings.Fields(tc.args))
+			w, err := parseRuleWriteArgs(unix.AF_INET, unix.RTM_NEWRULE, strings.Fields(tc.args), nil)
 			if tc.errMsg != "" {
 				if !errors.Is(err, ErrInvalidArgument) || !strings.Contains(err.Error(), tc.errMsg) {
 					t.Fatalf("err = %v, want ErrInvalidArgument containing %q", err, tc.errMsg)

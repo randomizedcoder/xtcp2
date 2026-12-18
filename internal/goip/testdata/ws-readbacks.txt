@@ -57,6 +57,7 @@
 # linkaddrx: 46 same, 0 differ
 # nbnhx: 53 same, 0 differ
 # rtx: 53 same, 2 differ
+# rulex: 64 same, 0 differ
 # gap: 2 readbacks: refuses "goip: dump: xtcpnl: rtnetlink error"
 rtx/rt1-nh-507/dump refuses "goip: dump: xtcpnl: rtnetlink error" | ip -d route show table all
 rtx/rt2-via-253/dump refuses "goip: dump: xtcpnl: rtnetlink error" | ip -d route show table all

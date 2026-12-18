@@ -1,0 +1,4 @@
+0:	from all lookup local proto kernel
+100:	from all to 198.51.100.0/24 lookup 10 realms 5 proto unspec
+32766:	from all lookup main proto kernel
+32767:	from all lookup default proto kernel

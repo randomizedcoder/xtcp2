@@ -79,7 +79,7 @@ func TestRuleWriteTypedMatchesArgv(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			want, err := parseRuleWriteArgs(tc.family, tc.typed.MsgType, strings.Fields(tc.argv))
+			want, err := parseRuleWriteArgs(tc.family, tc.typed.MsgType, strings.Fields(tc.argv), nil)
 			if err != nil {
 				t.Fatalf("%s: argv: %v", tc.description, err)
 			}
