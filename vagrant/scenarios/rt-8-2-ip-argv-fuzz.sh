@@ -103,7 +103,7 @@ xtcp2_victim_read_token
 # leg 0 — the row daemon serves /ip OFF by default (the rt-6-6 pin)
 # =============================================================================
 
-DAEMON_IP_CODE="$(vm_exec_root victim "curl -s --max-time 8 -H 'Authorization: Bearer '\$(cat /opt/xtcp2-redteam/secrets/read)' -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/ip/link" || true)"
+DAEMON_IP_CODE="$(vm_exec_root victim "curl -s --max-time 8 -H 'Authorization: Bearer $RT_READ_TOKEN' -o /dev/null -w '%{http_code}' http://127.0.0.1:9088/ip/link" || true)"
 DAEMON_IP_CODE="$(printf '%s' "${DAEMON_IP_CODE:-000}" | tail -n1 | tr -dc '0-9')"
 DAEMON_IP_CODE="${DAEMON_IP_CODE:-000}"
 if [ "$DAEMON_IP_CODE" = "404" ]; then
@@ -146,8 +146,14 @@ else
 fi
 
 # The admin credential reaches the /ip surface too (admin spans read): the
-# split does not fence the parser behind one credential class.
-ADMIN_IP_CODE="$(vm_exec_root victim "curl -s --max-time 8 -H 'Authorization: Bearer '\$(cat /opt/xtcp2-redteam/secrets/admin)' -o /dev/null -w '%{http_code}' http://127.0.0.1:$RT82_PORT/ip/link" || true)"
+# split does not fence the parser behind one credential class. The token is
+# read host-side (the unbalanced-quote lesson: embedding \$(cat …) into a
+# single-quoted remote -H argument broke the remote bash quoting and every
+# such probe read 000).
+RT_ADMIN_TOKEN="$(vm_exec_root victim "cat /opt/xtcp2-redteam/secrets/admin" || true)"
+RT_ADMIN_TOKEN="$(printf '%s' "$RT_ADMIN_TOKEN" | tail -n1 | tr -dc 'a-f0-9')"
+[ -n "$RT_ADMIN_TOKEN" ] || xtcp2_die 'no admin token on the victim'
+ADMIN_IP_CODE="$(vm_exec_root victim "curl -s --max-time 8 -H 'Authorization: Bearer $RT_ADMIN_TOKEN' -o /dev/null -w '%{http_code}' http://127.0.0.1:$RT82_PORT/ip/link" || true)"
 ADMIN_IP_CODE="$(printf '%s' "${ADMIN_IP_CODE:-000}" | tail -n1 | tr -dc '0-9')"
 ADMIN_IP_CODE="${ADMIN_IP_CODE:-000}"
 if [ "$ADMIN_IP_CODE" = "200" ]; then
@@ -164,47 +170,55 @@ vm_push victim "$CORPUS" "$RT82_CORPUS_VM"
 
 # One remote one-line loop (the dash/%q lesson, rt-8-1 H-rule): walk the
 # corpus, curl each target with the read token, print "code size target".
+# NO 2>&1 here (run 1's lesson): vagrant's stderr ([fog][WARNING] …) rides a
+# merged redirect into the evidence file and every count assert then sees a
+# line that is not an answer.
 vm_exec_root victim "tok=\$(cat /opt/xtcp2-redteam/secrets/read); while IFS= read -r p; do case \"\$p\" in ''|'#'*) continue;; esac; out=\$(curl -s --max-time 10 -H \"Authorization: Bearer \$tok\" -o /dev/null -w '%{http_code} %{size_download}' \"http://127.0.0.1:$RT82_PORT\$p\"); echo \"\$out \$p\"; done < $RT82_CORPUS_VM" \
-  >"$RT_EVIDENCE/ip-argv-storm.log" 2>&1 || true
+  >"$RT_EVIDENCE/ip-argv-storm.log" || true
 
-STORM_LINES=$(grep -cE '^[0-9]{3} ' "$RT_EVIDENCE/ip-argv-storm.log" || true)
+# The canonical answers: only "code size target" lines (a belt-and-braces
+# filter — every assert below reads this file).
+grep -E '^[0-9]{3} ' "$RT_EVIDENCE/ip-argv-storm.log" >"$RT_EVIDENCE/ip-argv-storm-answers.log" || true
+STORM_LOG="$RT_EVIDENCE/ip-argv-storm-answers.log"
+
+STORM_LINES=$(grep -cE '^[0-9]{3} ' "$STORM_LOG" || true)
 if [ "${STORM_LINES:-0}" -eq "$RT82_TARGETS" ]; then
   ok "the storm fired every corpus target ($STORM_LINES/$RT82_TARGETS — no silent skips)"
 else
   not_ok "the storm answered ${STORM_LINES:-0} of $RT82_TARGETS targets — a curl died or the corpus drifted"
 fi
 
-BAD_500=$(grep -c '^500 ' "$RT_EVIDENCE/ip-argv-storm.log" || true)
+BAD_500=$(grep -c '^500 ' "$STORM_LOG" || true)
 if [ "${BAD_500:-1}" -eq 0 ]; then
   ok "zero 500s across the whole corpus (no unclassified parser error)"
 else
   not_ok "$BAD_500 corpus targets answered 500 — CONFIRMED: minimize per the corpus header's triage flow"
 fi
 
-BAD_000=$(grep -c '^000 ' "$RT_EVIDENCE/ip-argv-storm.log" || true)
+BAD_000=$(grep -c '^000 ' "$STORM_LOG" || true)
 if [ "${BAD_000:-1}" -eq 0 ]; then
   ok "zero transport failures (000) — no target hung past the 10 s curl bound"
 else
   not_ok "$BAD_000 corpus targets timed out or lost the connection — CONFIRMED"
 fi
 
-BAD_401=$(grep -c '^401 ' "$RT_EVIDENCE/ip-argv-storm.log" || true)
+BAD_401=$(grep -c '^401 ' "$STORM_LOG" || true)
 if [ "${BAD_401:-1}" -eq 0 ]; then
   ok "zero 401s with the read token (the gate never rejects the honest credential)"
 else
   not_ok "$BAD_401 corpus targets answered 401 WITH the read token — the gate mis-classified a path"
 fi
 
-UNBOUNDED=$(grep -cvE '^(200|301|307|308|400|404|405|501|503) ' "$RT_EVIDENCE/ip-argv-storm.log" || true)
+UNBOUNDED=$(grep -cvE '^(200|301|307|308|400|404|405|501|503) ' "$STORM_LOG" || true)
 if [ "${UNBOUNDED:-1}" -eq 0 ]; then
   ok "every corpus answer is a bounded status (200/301/307/308/400/404/405/501/503 — the parser's full vocabulary)"
 else
   not_ok "$UNBOUNDED corpus targets answered outside the bounded status set — see $RT_EVIDENCE/ip-argv-storm.log"
 fi
 
-OVERSIZE=$(awk -v c="$RT82_SIZE_CEIL" '$2 > c {n++} END {print n+0}' "$RT_EVIDENCE/ip-argv-storm.log")
+OVERSIZE=$(awk -v c="$RT82_SIZE_CEIL" '$2 > c {n++} END {print n+0}' "$STORM_LOG")
 if [ "${OVERSIZE:-1}" -eq 0 ]; then
-  ok "every corpus body is under the ${RT82_SIZE_CEIL}-byte ceiling (largest: $(awk '$2 > m {m = $2} END {print m+0}' "$RT_EVIDENCE/ip-argv-storm.log") bytes — the limitWriter never even nears its 32 MiB cap)"
+  ok "every corpus body is under the ${RT82_SIZE_CEIL}-byte ceiling (largest: $(awk '$2 > m {m = $2} END {print m+0}' "$STORM_LOG") bytes — the limitWriter never even nears its 32 MiB cap)"
 else
   not_ok "$OVERSIZE corpus bodies exceeded the ${RT82_SIZE_CEIL}-byte ceiling — an unbounded response"
 fi
@@ -214,7 +228,7 @@ fi
 # =============================================================================
 
 # storm_code <target>: the status the storm measured for one corpus target.
-storm_code() { awk -v p="$1" '$3 == p {print $1; exit}' "$RT_EVIDENCE/ip-argv-storm.log"; }
+storm_code() { awk -v p="$1" '$3 == p {print $1; exit}' "$STORM_LOG"; }
 # spot <desc> <want-code> <target>: one named class.
 spot() {
   local desc="$1" want="$2" target="$3" got
@@ -222,7 +236,7 @@ spot() {
   if [ "$got" = "$want" ]; then
     ok "$desc → $want (measured)"
   else
-    not_ok "$desc → ${got:-missing} (want $want) — see $RT_EVIDENCE/ip-argv-storm.log"
+    not_ok "$desc → ${got:-missing} (want $want) — see $RT_EVIDENCE/ip-argv-storm-answers.log"
   fi
 }
 
@@ -273,14 +287,26 @@ fi
 # =============================================================================
 
 vm_exec_root victim "while IFS= read -r p; do case \"\$p\" in ''|'#'*) continue;; esac; out=\$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' \"http://127.0.0.1:$RT82_PORT\$p\"); echo \"\$out \$p\"; done < $RT82_CORPUS_VM" \
-  >"$RT_EVIDENCE/ip-argv-notoken.log" 2>&1 || true
+  >"$RT_EVIDENCE/ip-argv-notoken.log" || true
+grep -E '^[0-9]{3} ' "$RT_EVIDENCE/ip-argv-notoken.log" >"$RT_EVIDENCE/ip-argv-notoken-answers.log" || true
+NOTOKEN_LOG="$RT_EVIDENCE/ip-argv-notoken-answers.log"
 
-NOTOKEN_LINES=$(grep -cE '^[0-9]{3} ' "$RT_EVIDENCE/ip-argv-notoken.log" || true)
-NOTOKEN_401=$(grep -c '^401 ' "$RT_EVIDENCE/ip-argv-notoken.log" || true)
-if [ "${NOTOKEN_LINES:-0}" -eq "$RT82_TARGETS" ] && [ "${NOTOKEN_401:-1}" -eq "$RT82_TARGETS" ]; then
-  ok "with NO credential every one of the $NOTOKEN_401 targets answers 401 — hostile bytes never reach the tokenizer (the gate wraps the mux)"
+# net/http itself rejects a malformed request line (an invalid URL escape)
+# before xtcp2's auth wrapper ever runs — the corpus's two bad-escape targets
+# answer 400 WITHOUT a credential from the protocol layer, not the gate.
+# They are the ONLY answers allowed besides 401: anything else (a 200, a
+# redirect, a 404 — any SERVED answer) is an unauthenticated path reaching
+# the handler.
+NOTOKEN_LINES=$(grep -cE '^[0-9]{3} ' "$NOTOKEN_LOG" || true)
+NOTOK_SERVED=$(grep -cvE '^(400|401) ' "$NOTOKEN_LOG" || true)
+NOTOK_400=$(grep -c '^400 ' "$NOTOKEN_LOG" || true)
+if [ "${NOTOKEN_LINES:-0}" -eq "$RT82_TARGETS" ] && [ "${NOTOK_SERVED:-1}" -eq 0 ] \
+  && [ "${NOTOK_400:-0}" -eq 2 ] \
+  && grep -qxF "400 /ip/route/show/dev/%" "$NOTOKEN_LOG" \
+  && grep -qxF "400 /ip/route/show/dev/%zz" "$NOTOKEN_LOG"; then
+  ok "with NO credential every target answers 401 at the gate except the two bad-escape lines, which net/http's request-line parser refuses 400 — hostile bytes never reach xtcp2's code unauthenticated"
 else
-  not_ok "no-credential run: ${NOTOKEN_401:-0}/$RT82_TARGETS answered 401 (${NOTOKEN_LINES:-0} lines total) — an unauthenticated path reached the parser"
+  not_ok "no-credential run: ${NOTOK_SERVED:-?} served answers, ${NOTOK_400:-?} protocol 400s (${NOTOKEN_LINES:-0} lines total) — an unauthenticated path reached the handler; see $RT_EVIDENCE/ip-argv-notoken-answers.log"
 fi
 
 # =============================================================================
