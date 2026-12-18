@@ -2441,6 +2441,9 @@ rec {
       # from this path into the capture directory, where the rows'
       # `< <slug>.save` resolves.
       saveBlobs,
+      # goip-parity-scope (tools/parityscope): --changed-since asks it which
+      # sections a change can affect.
+      scopeTool,
     }:
     let
       cfg = constants.architectures.${arch};
@@ -2490,6 +2493,7 @@ rec {
         KEEP_GOING=()
         NO_ALLOWLIST=()
         SECTION=()
+        CHANGED_SINCE=""
         while [ $# -gt 0 ]; do
           case "$1" in
             --timeout)   TIMEOUT_SEC="$2"; shift 2 ;;
@@ -2500,8 +2504,10 @@ rec {
             --no-allowlist) NO_ALLOWLIST=(--no-allowlist); shift ;;
             --section)   SECTION=(--section "$2"); shift 2 ;;
             --section=*) SECTION=(--section "''${1#--section=}"); shift ;;
+            --changed-since)   CHANGED_SINCE="$2"; shift 2 ;;
+            --changed-since=*) CHANGED_SINCE="''${1#--changed-since=}"; shift ;;
             -h|--help)
-              echo "usage: $0 [--timeout <sec>] [--out <dir>] [--keep-going] [--no-allowlist] [--section <list>]"
+              echo "usage: $0 [--timeout <sec>] [--out <dir>] [--keep-going] [--no-allowlist] [--section <list> | --changed-since <ref>]"
               echo "  Boots the goip-parity microvm and drives it over the serial"
               echo "  console with expect: builds the dummy-only topology in a"
               echo "  throwaway netns, captures an ip/goip/ip triple per command"
@@ -2524,6 +2530,13 @@ rec {
               echo "  fast iteration on one area. The report says how many rows"
               echo "  it left out; a run without it is the full gate."
               echo ""
+              echo "  --changed-since origin/main runs the sections the change"
+              echo "  since that ref can affect, as goip-parity-scope reads it"
+              echo "  from this checkout (rows, allowlist entries, the goip code"
+              echo "  each section's object reaches): all of them when shared"
+              echo "  code, nix or the module changed, and nothing (exit 0) when"
+              echo "  no change reaches the guest. Not with --section."
+              echo ""
               echo "  --out saves the capture triples + the in-guest report to a"
               echo "  directory. Optional: unlike the dump-capture runner these"
               echo "  are evidence, not fixtures, so nothing is written by"
@@ -2533,6 +2546,28 @@ rec {
             *) echo "unknown arg: $1" >&2; exit 1 ;;
           esac
         done
+
+        # --changed-since: the scope tool's answer becomes --section, or the
+        # full run, or no run. Its reasons (stderr) say why, path by path.
+        if [ -n "$CHANGED_SINCE" ]; then
+          if [ ''${#SECTION[@]} -gt 0 ]; then
+            echo "--changed-since and --section cannot be given together" >&2
+            exit 1
+          fi
+          if ! SCOPE=$(${scopeTool}/bin/goip-parity-scope -base "$CHANGED_SINCE"); then
+            echo "goip-parity-scope failed; run it alone to see why" >&2
+            exit 1
+          fi
+          echo "GOIP_PARITY_SCOPE $SCOPE (changed since $CHANGED_SINCE)"
+          case "$SCOPE" in
+            all) ;;
+            none)
+              echo "no change since $CHANGED_SINCE reaches the parity guest: nothing to run"
+              exit 0
+              ;;
+            *) SECTION=(--section "$SCOPE") ;;
+          esac
+        fi
 
         SERIAL_PORT=${toString cfg.serialPort}
         VIRTCON_PORT=${toString cfg.virtioPort}
