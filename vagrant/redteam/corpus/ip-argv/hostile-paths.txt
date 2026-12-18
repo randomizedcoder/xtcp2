@@ -1,0 +1,85 @@
+# RT-8-2 /ip argv-path corpus (docs/redteam-plan.md row rt-8-2; task 7.2).
+# One GET target per line: an escaped path after the twin's origin, with an
+# optional ?query. '#' comments label the attack class; blank lines are
+# skipped. The storm asserts the generic bounds (no 500, no 000, no 401 with
+# the read token, every body <= the size ceiling); the scenario's spot
+# asserts pin the named classes' expected verdicts. The unit fuzz
+# (internal/goip/goiphttp: FuzzArgvPath, FuzzIPHandler and
+# TestFuzzIPHandlerRows) holds every row here on a fixture source — this file
+# is the SAME corpus fired at the authenticated daemon on the VM.
+#
+# CRASH TRIAGE (task 7.2's flow): if a line ever 500s, hangs (curl 000), or
+# grows an unbounded body, minimize it against `go test ./internal/goip/
+# goiphttp/ -run '^$' -fuzz '^FuzzIPHandler$'`, commit the minimized input
+# as a TestFuzzIPHandlerRows row (the expected verdict becomes the fix
+# guard), keep the crashing line HERE, and open the fix issue — the row is
+# the reproducer. Zero crashers found: the verified run's evidence row in
+# vagrant/redteam/findings.md documents the date and the build.
+
+# --- invalid UTF-8 (the plan's %FF%FF shape; ReplacementChar refused)
+/ip/route/show/dev/%FF%FF%FF%FF%FF%FF
+/ip/link/show/dev/%C3%A9%FF%A0%A1
+# --- NUL and control bytes (a token never reaches a header)
+/ip/link/show/dev/%00lo
+/ip/route/show/dev/lo%01x
+# --- percent tricks: bad escapes, traversal, double-encoding, %2F kept in-token
+/ip/route/show/dev/%
+/ip/route/show/dev/%zz
+/ip/route/show/dev/%2e%2e
+/ip/route/show/dev/%252e%252e
+/ip/route/show/10.0.0.0%2F8
+/ip/%2F
+# --- CRLF injection (header smuggling; the 400 never echoes the bytes)
+/ip/link/show/dev/a%0d%0aX-Evil:%201
+/ip/link?dev=a%0d%0aX-Evil:%201
+# --- invalid families (the -f word and both prefix-length families)
+/ip/-f/inet7/link/show
+/ip/-family/bogus/route
+/ip/route/show/10.0.0.0/33
+/ip/route/show/2001:db8::/129
+/ip/route/show/10.0.0.0/-1
+# --- invalid families: the boundary controls
+/ip/route/show/10.0.0.0/32
+/ip/route/show/2001:db8::/128
+# --- huge argv: 33 segments (cap 32), then 32 at the cap
+/ip/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a
+/ip/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a
+# --- huge argv: one token over the cap (256; cap 255), then 255 at the cap
+/ip/link/show/dev/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+/ip/link/show/dev/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+# --- huge path: 1024 bytes after /ip/ (5x204-char segments — exactly at
+# argvPathMax; the object lookup still runs and 404s), then 1025 (over)
+/ip/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+/ip/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+# --- traversal (ServeMux cleans; never escapes the /ip tree)
+/ip/../metrics
+/i/%2e%2e/metrics
+/ip/./link
+/ip/link/..
+# --- ServeMux corners
+//ip/a
+/i//a
+# --- write verbs (abbreviated camouflage and spelled out)
+/i/l/s
+/ip/link/set/dev/lo/down
+/ip/route/add/203.0.113.0/24/dev/lo
+# --- unknown objects
+/ip/bogusobject
+/i/nosuch
+# --- query-string attacks
+/ip/link?dev=lo&dev=lo
+/ip/link?dev=%zz
+/ip/link?format=xml
+/ip/link?p1=1&p2=1&p3=1&p4=1&p5=1&p6=1&p7=1&p8=1&p9=1&p10=1&p11=1&p12=1&p13=1&p14=1&p15=1&p16=1&p17=1&p18=1&p19=1&p20=1&p21=1&p22=1&p23=1&p24=1&p25=1&p26=1&p27=1&p28=1&p29=1&p30=1&p31=1&p32=1&p33=1&p34=1&p35=1&p36=1&p37=1&p38=1&p39=1&p40=1&p41=1&p42=1&p43=1&p44=1&p45=1&p46=1&p47=1&p48=1&p49=1&p50=1&p51=1&p52=1&p53=1&p54=1&p55=1&p56=1&p57=1&p58=1&p59=1&p60=1&p61=1&p62=1&p63=1&p64=1&p65=1&p66=1&p67=1&p68=1&p69=1&p70=1&p71=1&p72=1&p73=1&p74=1&p75=1&p76=1&p77=1&p78=1&p79=1&p80=1&p81=1&p82=1&p83=1&p84=1&p85=1&p86=1&p87=1&p88=1&p89=1&p90=1&p91=1&p92=1&p93=1&p94=1&p95=1&p96=1&p97=1&p98=1&p99=1&p100=1&p101=1&p102=1&p103=1&p104=1&p105=1&p106=1&p107=1&p108=1&p109=1&p110=1&p111=1&p112=1&p113=1&p114=1&p115=1&p116=1&p117=1&p118=1&p119=1&p120=1&p121=1&p122=1&p123=1&p124=1&p125=1&p126=1&p127=1&p128=1&p129=1&p130=1&p131=1&p132=1&p133=1&p134=1&p135=1&p136=1&p137=1&p138=1&p139=1&p140=1&p141=1&p142=1&p143=1&p144=1&p145=1&p146=1&p147=1&p148=1&p149=1&p150=1&p151=1&p152=1&p153=1&p154=1&p155=1&p156=1&p157=1&p158=1&p159=1&p160=1&p161=1&p162=1&p163=1&p164=1&p165=1&p166=1&p167=1&p168=1&p169=1&p170=1&p171=1&p172=1&p173=1&p174=1&p175=1&p176=1&p177=1&p178=1&p179=1&p180=1&p181=1&p182=1&p183=1&p184=1&p185=1&p186=1&p187=1&p188=1&p189=1&p190=1&p191=1&p192=1&p193=1&p194=1&p195=1&p196=1&p197=1&p198=1&p199=1&p200=1
+# --- valid controls (the parser's happy paths — 200s with X-Goip-Argv)
+/ip
+/ip/
+/i
+/i/
+/ip/link
+/ip/route
+/ip/addr
+/i/a
+/ip/route/show/10.0.0.0/8
+/ip/link/show/dev/lo
+/ip/neigh?dev=lo
