@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -83,6 +84,51 @@ func TestRuleModifyMatchesIp(t *testing.T) {
 			}
 			if f := writes[0].Hdr.Flags; f != tc.expected {
 				t.Errorf("flags %#x, want %#x", f, tc.expected)
+			}
+		})
+	}
+}
+
+// TestRuleWriteNatMatchesIp replays W14's rulex/ir3-nat capture: `nat` is
+// ip's request byte for byte, with its deprecation warning on stderr and
+// exit 0 (IR3 in docs/netlink/upstream/iproute2-rule-write.md). The refusals
+// send nothing.
+//
+// go test -tags goip_write ./internal/goip/ -run TestRuleWriteNatMatchesIp
+func TestRuleWriteNatMatchesIp(t *testing.T) {
+	const pcap = "../../pkg/xtcpnl/testdata/7_3_1/ws/rulex/ir3-nat/ip.pcap"
+	tests := []struct {
+		description string
+		args        string
+		expected    string // rc|stderr|writes
+	}{
+		{"positive: nat is ip's request, warned", "add to 198.51.100.0/24 pref 100 nat 192.0.2.1",
+			"0|Warning: route NAT is deprecated\n|1"},
+		{"negative: a bad address warns, then exits 1 unsent", "add to 198.51.100.0/24 pref 100 nat bogus",
+			"1|Warning: route NAT is deprecated\n|0"},
+		{"negative: no value is the usage error, unwarned", "add nat", "255||0"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "write.bin")
+			t.Setenv(writeOutEnvCst, out)
+			rc, _, stderr := runRuleCtx(&runCtx{src: newLinkReplay(t, pcap)}, strings.Fields(tc.args))
+			if i := strings.IndexByte(stderr, '\n'); i >= 0 && rc != 0 {
+				stderr = stderr[:i+1] // the warning; the error text after it is goip's
+			}
+			if rc != 0 && !strings.HasPrefix(stderr, "Warning") {
+				stderr = ""
+			}
+			var writes int
+			if rc == 0 {
+				w := restoreWrites(t, out)
+				writes = len(w)
+				if got := wireBytesOf(w[0]); !bytes.Equal(got, captureRequests(t, pcap)[0]) {
+					t.Errorf("write:\n got %x\nwant %x", got, captureRequests(t, pcap)[0])
+				}
+			}
+			if got := fmt.Sprintf("%d|%s|%d", rc, stderr, writes); got != tc.expected {
+				t.Errorf("got %q, want %q", got, tc.expected)
 			}
 		})
 	}
@@ -168,7 +214,14 @@ func TestParseRuleWriteArgs(t *testing.T) {
 		{"negative: an unknown rule type", 0, unix.RTM_NEWRULE, "add bogus", result{err: ErrRuleUsage}},
 		{"negative: a keyword with no value", 0, unix.RTM_NEWRULE, "add pref", result{err: ErrRuleUsage}},
 		{"negative: l3mdev with a table", 0, unix.RTM_NEWRULE, "add l3mdev table 100", result{err: ErrRuleInval}},
-		{"negative: nat is not built", 0, unix.RTM_NEWRULE, "add nat 192.0.2.1", result{err: ErrNotImplemented}},
+		{"corner: nat is RTA_GATEWAY (5) and action RTN_NAT, with table main as table_ok stays unset", 0,
+			unix.RTM_NEWRULE, "add nat 192.0.2.1",
+			result{frh(unix.AF_INET, 0, 0, 0, unix.RT_TABLE_MAIN, unix.RTN_NAT, 0), cat(fraOf(unix.RTA_GATEWAY, 192, 0, 2, 1)), nil}},
+		{"corner: map is a prefix of map-to, the same as nat", 0, unix.RTM_NEWRULE, "add map 192.0.2.1",
+			result{frh(unix.AF_INET, 0, 0, 0, unix.RT_TABLE_MAIN, unix.RTN_NAT, 0), cat(fraOf(unix.RTA_GATEWAY, 192, 0, 2, 1)), nil}},
+		{"negative: nat with a word get_addr32 refuses is its exit(1)", 0, unix.RTM_NEWRULE, "add nat bogus",
+			result{err: ErrInvalidArgument}},
+		{"negative: nat with no value", 0, unix.RTM_NEWRULE, "add nat", result{err: ErrRuleUsage}},
 		{"negative: an ipproto name /etc/protocols lacks, iana-etc's 89 being ospfigp", 0, unix.RTM_NEWRULE,
 			"add ipproto ospf", result{err: ErrRuleUsage}},
 		{"positive: an ipproto alias, TCP", 0, unix.RTM_NEWRULE, "add ipproto TCP",
@@ -197,7 +250,7 @@ func TestParseRuleWriteArgs(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			w, err := parseRuleWriteArgs(tc.family, tc.msgType, strings.Fields(tc.args)[min(1, len(strings.Fields(tc.args))):])
+			w, err := parseRuleWriteArgs(tc.family, tc.msgType, strings.Fields(tc.args)[min(1, len(strings.Fields(tc.args))):], nil)
 			var got result
 			if err != nil {
 				// Most specific last: ErrRuleUsage wraps ErrInvalidArgument.

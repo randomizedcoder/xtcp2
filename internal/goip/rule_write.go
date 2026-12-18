@@ -5,6 +5,7 @@ package goip
 import (
 	"encoding/binary"
 	"fmt"
+	"io"
 	"math"
 	"strings"
 
@@ -47,6 +48,9 @@ type ruleWrite struct {
 	tid     uint32
 	tableOK bool
 	l3mdev  bool
+	// warn receives what iprule_modify prints to stderr as it reads the
+	// arguments: `nat`'s deprecation warning.
+	warn io.Writer
 }
 
 // frh is struct fib_rule_hdr: family, dst_len, src_len, tos, table, two
@@ -61,7 +65,7 @@ func (w *ruleWrite) frh() []byte {
 // ruleModify runs `ip rule add` or `ip rule delete`: the argument loop, the
 // checks after it, then the request to GOIP_WRITE_OUT.
 func ruleModify(c *runCtx, msgType uint16, args []string) error {
-	w, err := parseRuleWriteArgs(c.family, msgType, args)
+	w, err := parseRuleWriteArgs(c.family, msgType, args, c.errOut)
 	if err != nil {
 		return err
 	}
@@ -79,9 +83,9 @@ func ruleModify(c *runCtx, msgType uint16, args []string) error {
 // parseRuleWriteArgs is iprule_modify's argument loop and the checks after
 // it. family is preferred_family, which the header keeps whatever family an
 // address has, and which becomes AF_INET at the end if it is still unset.
-func parseRuleWriteArgs(family uint8, msgType uint16, args []string) (*ruleWrite, error) {
+func parseRuleWriteArgs(family uint8, msgType uint16, args []string, warn io.Writer) (*ruleWrite, error) {
 	var raw [ruleModifyBufCst]byte
-	w := &ruleWrite{family: family, action: unix.FR_ACT_UNSPEC, attrs: xtcpnl.NewAttrBuilder(raw[:])}
+	w := &ruleWrite{family: family, action: unix.FR_ACT_UNSPEC, attrs: xtcpnl.NewAttrBuilder(raw[:]), warn: warn}
 	verb := ruleDeleteVerbCst
 	if msgType == unix.RTM_NEWRULE {
 		verb = ruleAddVerbCst
@@ -151,7 +155,7 @@ func (w *ruleWrite) parseArg(args []string, i int) (int, error) {
 	case a == "uidrange":
 		return w.uidrange(args, i)
 	case a == "nat", matchesPrefix(a, "map-to"):
-		return i, fmt.Errorf("rule nat: route NAT is deprecated and goip does not build it: %w", ErrNotImplemented)
+		return w.nat(args, i)
 	}
 	return w.parseSelectorArg(args, i)
 }
@@ -207,6 +211,30 @@ func (w *ruleWrite) u32Attr(args []string, i int, typ uint16, msg string) (int, 
 		return i, ruleInvarg(msg, args[i])
 	}
 	return i, w.attrs.PutU32(typ, v)
+}
+
+// nat is the `nat`/`map-to` arm: the deprecation warning once the value is
+// there, get_addr32's address as RTA_GATEWAY (5, FRA_UNUSED2 in the rule's
+// attribute space), and action RTN_NAT. It doesn't set table_ok, so an add
+// still gets table main. The kernel stores the rule and drops what it
+// matches (W14's IR3 and KR1, docs/netlink/upstream/iproute2-rule-write.md).
+func (w *ruleWrite) nat(args []string, i int) (int, error) {
+	i, err := ruleNextArg(args, i)
+	if err != nil {
+		return i, err
+	}
+	if w.warn != nil {
+		if _, err := io.WriteString(w.warn, "Warning: route NAT is deprecated\n"); err != nil {
+			return i, err
+		}
+	}
+	a, err := tnlAddr32(args[i])
+	if err != nil {
+		return i, err
+	}
+	w.action = unix.RTN_NAT
+	b := a.As4()
+	return i, w.attrs.PutBytes(unix.RTA_GATEWAY, b[:])
 }
 
 // tosArg is rtnl_dsfield_a2n into the header's tos.

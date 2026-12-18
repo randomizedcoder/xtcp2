@@ -50,13 +50,13 @@ does to traffic first add `198.51.100.0/24 dev d0 table 10` (or `2001:db8:2::/64
 The ids IR1-IR12 and KR1-KR9 are this doc's own. They are also the ids the row ids (`irN-…`, `krN-…`) and
 descriptions use. KR6 and KR7 were dropped (see "Checked and dropped").
 
-**goip:** its O5 replay (`internal/goip/ws_differential_test.go`, `rulex` in `wsO5Spaces`) is "same" on 57 of
-the 58 rows: goip sends ip's exact bytes, or, where ip refuses before sending, refuses too with the same rc.
+**goip:** its O5 replay (`internal/goip/ws_differential_test.go`, `rulex` in `wsO5Spaces`) is "same" on all
+58 rows: goip sends ip's exact bytes, or, where ip refuses before sending, refuses too with the same rc.
 The bytes it matches include every request that carries a bug: IR1's route-type actions, IR2's `t` as
 `tun_id`, IR4's 16-byte FRA_SRC in an IPv4 rule, IR6's wrapped and junk-suffixed uid ranges, IR8's repeated
 table and priority, IR10's suppress_prefixlength 200, KR3's inverted duplicate and KR8's port 65535. The one
-row that differed was `ir3-nat`: goip refused `nat` as not implemented, where ip warns and sends it. See IR3
-for what W14 did about it. goip's readbacks (O9) match ip's on all 64 of the rulex readbacks, the six route
+row that differed in the first replay was `ir3-nat`: goip refused `nat` as not implemented, where ip warns and
+sends it. W14 built it as ip does, and O5 is now "same" on all 58 (see IR3). goip's readbacks (O9) match ip's on all 64 of the rulex readbacks, the six route
 lookups' errnos included.
 
 ## Still present in the latest code
@@ -164,9 +164,10 @@ HEAD.
 - **Class:** C9, C15 (KR1).
 - **Fix sketch:** make `nat`/`map-to` an error ("route NAT was removed in Linux 2.6.9"), and drop it from the
   man page.
-- **goip:** goip refused `nat` as not implemented. That is the one O5 difference; W14's task 2 decides
-  whether goip copies ip's bytes or keeps refusing (recorded in `internal/goip/testdata/ws-differential.txt`
-  and `docs/netlink/ws-breadth-status.md`).
+- **goip:** goip refused `nat` as not implemented before W14, the one O5 difference in the first replay. W14's
+  task 2 builds it as ip does (`ruleWrite.nat` in `internal/goip/rule_write.go`): the warning on stderr, then
+  the same bytes. `TestRuleWriteNatMatchesIp` replays `rulex/ir3-nat`. goip copies ip here rather than refusing,
+  since the request is well formed and its effect is the kernel's (KR1); the fix belongs in ip and the kernel.
 
 ## IR4. The family isn't taken from the address
 
