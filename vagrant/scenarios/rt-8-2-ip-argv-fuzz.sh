@@ -256,6 +256,8 @@ spot "spelled write verb refused" 400 "/ip/link/set/dev/lo/down"
 spot "route add refused" 400 "/ip/route/add/203.0.113.0/24/dev/lo"
 spot "unknown object 404s" 404 "/ip/bogusobject"
 spot "33-segment argv refused (cap 32)" 400 "$RT82_SEG33"
+spot "the campaign crasher /i/nt/s/0: a 400 that sends NOTHING (ntable's lazy ll_init_map)" 400 "/i/nt/s/0"
+spot "the campaign crasher /i/v/s/0/0: a usage refusal is a 400, never a 500" 400 "/i/v/s/0/0"
 
 # The two boundary lines: at-cap parses (404 — the object lookup runs on
 # 1024 escaped bytes), over-cap is refused by the length check.
