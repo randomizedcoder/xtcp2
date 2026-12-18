@@ -1,6 +1,8 @@
 package main
 
 import (
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -133,5 +135,36 @@ func TestRealGoipGraph(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestStdlibOnly keeps the tool buildable on its own: nix/goip-parity-scope.nix
+// compiles its non-test sources under a module of their own, with no
+// dependencies.
+func TestStdlibOnly(t *testing.T) {
+	ents, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	checked := 0
+	for _, e := range ents {
+		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), testSuffixCst) {
+			continue
+		}
+		f, err := parser.ParseFile(fset, e.Name(), nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checked++
+		for _, im := range f.Imports {
+			p := strings.Trim(im.Path.Value, `"`)
+			if first, _, _ := strings.Cut(p, "/"); strings.Contains(first, ".") {
+				t.Errorf("%s imports %s: the tool must build from the standard library alone", e.Name(), p)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Error("no sources read")
 	}
 }
