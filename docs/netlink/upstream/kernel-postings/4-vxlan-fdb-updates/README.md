@@ -1,9 +1,43 @@
 # Kernel 4: vxlan FDB updates (K63, K69)
 
-**Not sent. Current draft (2026-12-17): `[RFC PATCH net 0/2]` in [net/](net/), on net `57f37cc793dc`.** It is the
+**Not sent. Current draft (2026-12-18)** — [RFC PATCH net 0/2](net/0000-cover-letter.patch), based on net
+`57f37cc793dc`. [send.sh](send.sh) still does a dry run only. The C fix is the same as in the December 17 draft.
+The cover asks whether to ignore a different `src_vni` or reject the request. Patch 1 includes the commands,
+the discovery method and the test results. Patch 2 also checks the return value of `bridge fdb replace`.
+
+The revised `test_vxlan_fdb_changelink.sh` passed 4 of 5 checks on stock net and all 5 with the fix in QEMU.
+Only the new test failed on stock net. Using net-tools `netstat` resolved the three earlier multicast failures.
+The new test also caught a simulated replace that did nothing and one that returned an error after the change.
+Both patches applied with `git am` and passed `checkpatch --strict`. All three messages passed the email dry run.
+
+## Earlier review of the 2026-12-17 draft (2026-12-18)
+
+The notes and logs below refer to the first revision on December 18, before the shorter cover and the extra
+return value check. The December 17 files are in [old-v2/](old-v2/) and the December 16 files in [old-v1/](old-v1/).
+
+Dave passed on a review of commit `f712569a0`. Each finding was checked here before it was taken; the runs are in
+[verify/v3/](verify/v3/) (four kernels: before and at `1f763fa808e9`, net stock, net patched with KASAN and lockdep).
+
+| Finding | Checked | Done |
+|---|---|---|
+| Patch 1 example: the message said the second add fails with EEXIST, but the example ran it after a delete, where an add would succeed | True: reading the message | Example reordered (add, get, second add, show, del, show) and the output copied from the runs. On stock the del removes the second entry and leaves the first |
+| Patch 2: the test passes when replace does nothing | True: with the replace line changed to `true` the old test passes on the patched kernel (`mutant-old.sh`) | The test now checks that the remote changed and that no entry is left after the del; the same mutant fails (`mutant-new.sh`). +36 lines, was +31 |
+| Patch 1 claimed mlxsw "would now accept" the add | Not tested: no hardware | Now says only that the change reaches the mlxsw VNI check and that no driver was tested |
+| No `Fixes:` tag | The regression was run at `1f763fa808e9` (10/10 before, 5/10 at). `Documentation/process/coding-assistants.rst` and the netdev rules ask for the tag on a fix | `Fixes: 1f763fa808e9` added to patch 1. **This reverses Dave's 2026-12-17 rule (no `Fixes:` on tool-found drafts): Dave to confirm.** No stable tag |
+| Cover: drop "this may matter to nobody" and the FRR sentence | Agreed: neither is something we ran | Removed; the cover says there is no production report |
+| A dynamic all-zero MAC entry with another source VNI now survives link down | True: removed on link down before `1f763fa808e9` and on stock, kept with the patch; a permanent one is kept everywhere | Added to the list of differences in patch 1 |
+| AI assistance disclosure | `Documentation/process/generated-content.rst` on net-next asks for it in the cover or changelog; the `Assisted-by:` trailer is gone (`1e035297ffda`) | Two sentences in the cover, no trailer. **This reverses the "no LLM line" rule (which came from iproute2): Dave to confirm, and "I have read and run all of it" must be true before any send** |
+
+Checks on the 2026-12-18 files: `checkpatch --strict` 0 errors, 0 warnings on both patches; `git am` on
+`57f37cc793dc`; `git send-email --dry-run` ([verify/v3/dry-run.txt](verify/v3/dry-run.txt)). The demo, `fdb_flush.sh`
+and `fib_nexthops.sh` were not rerun: the C change is the same as on 2026-12-17.
+
+## The 2026-12-17 rewrite (now in old-v2/)
+
+**The draft then: `[RFC PATCH net 0/2]`, on net `57f37cc793dc`.** It is the
 parse-only fix of the 2026-12-16 draft (+5/-2) with a smaller message, plus one test added to the existing
 `test_vxlan_fdb_changelink.sh` (31 lines) instead of a new file. The 2026-12-16 `[PATCH net 0/2]` is in
-[old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
+[old-v1/](old-v1/).
 
 What changed from old-v1:
 
