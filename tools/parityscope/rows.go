@@ -78,11 +78,11 @@ func readRowTable(src []byte) (rowTable, error) {
 			rt.addOther(d, line)
 			continue
 		}
-		switch gd.Tok {
-		case token.IMPORT:
+		if gd.Tok == token.IMPORT {
 			rt.imports = append(rt.imports, span{from: line(gd.Pos()), to: line(gd.End())})
 			continue
-		case token.TYPE:
+		}
+		if gd.Tok == token.TYPE {
 			rt.addOther(gd, line)
 			continue
 		}
