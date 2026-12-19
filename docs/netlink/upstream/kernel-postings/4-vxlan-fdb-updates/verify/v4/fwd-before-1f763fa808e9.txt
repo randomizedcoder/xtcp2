@@ -1,0 +1,33 @@
+Booting from ROM..c[?7l[2J=== uname: 6.15.0-rc2-00624-gf13f3b4157dd run=run-k3a4.sh
+--- forwarding: 3 pings over VXLAN id 100; replies / outer packets to 192.0.2.1 / to 192.0.2.2
+PASS entry added with src_vni 300                                   expected: 3 replies              got: 3 replies
+       outer packets: to 192.0.2.1 3, to 192.0.2.2 0; vxa: tx packets 3 errors 0 dropped 0
+PASS same, plus a default entry to 192.0.2.2                        expected: 3 replies              got: 3 replies
+PASS same: nothing is flooded to 192.0.2.2                          expected: 0 packets              got: 0 packets
+       outer packets: to 192.0.2.1 3, to 192.0.2.2 0
+PASS control: entry added without src_vni                           expected: 3 replies              got: 3 replies
+PASS control: entry added with src_vni 100                          expected: 3 replies              got: 3 replies
+PASS control: no entry for the MAC                                  expected: 0 replies              got: 0 replies
+--- learning: a frame from the MAC arrives after the add with src_vni 300
+PASS learning on: entries for the MAC after traffic from it         expected: 1 entry                got: 1 entry
+       02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+--- not a pass/fail row: can the device VNI be changed?
+# ip link set vxa type vxlan id 200
+  Error: Cannot change VNI.
+  device now: vxlan id 100
+--- rows passed: 7, failed: 0
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.052692] rcu: Preemptible hierarchical RCU implementation.
+[    0.052692] rcu: 	RCU event tracing is enabled.
+[    0.052693] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=1.
+[    0.052694] 	Trampoline variant of Tasks RCU enabled.
+[    0.052694] 	Tracing variant of Tasks RCU enabled.
+[    0.052695] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.052696] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    0.052700] RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.052701] RCU Tasks Trace: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.056873] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.190430] rcu: Hierarchical SRCU implementation.
+[    0.190430] rcu: 	Max phase no-delay instances is 400.
+[    0.195728] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+=== end
