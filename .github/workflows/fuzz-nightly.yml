@@ -1,0 +1,88 @@
+# The nightly fuzz campaign (rt-8-3, task 7.3).
+#
+# tools/fuzz-long.sh discovers every Go fuzz target in the tree and splits
+# the campaign time across them; the seeds are the in-code corpora,
+# including the VM-captured netlink pcaps (pkg/xtcpnl/testdata/<kernel>/…).
+# This is a SUSTAINED campaign (1 h+ of fuzzing per night, default 2 h), so
+# it deliberately does NOT run in `nix flake check` or lint-baseline: a
+# fuzz target that hangs a runner would hold every PR's CI hostage. A
+# failing target lands its crasher in testdata/fuzz/<FuzzTarget>/ (commit it
+# as the reproducer, pin the regression) and this workflow opens ONE issue
+# (label fuzz-nightly) that every subsequent failure comments on until it
+# is closed — one open fuzz issue at a time, not one per night.
+#
+# Actions are pinned by commit SHA; the comment names the tag it was taken
+# from (the lint-baseline convention).
+name: fuzz-nightly
+
+on:
+  schedule:
+    # 03:30 UTC — the nightly window (cron picks the latest default branch).
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "total campaign seconds (default 7200)"
+        default: "7200"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: fuzz-nightly
+  cancel-in-progress: true
+
+jobs:
+  fuzz-nightly:
+    name: fuzz-nightly
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.0.0
+        with:
+          go-version-file: go.mod
+      - name: fuzz campaign
+        run: |
+          bash tools/fuzz-long.sh
+        env:
+          FUZZ_SECONDS: ${{ github.event.inputs.seconds || '7200' }}
+      - name: open or update the fuzz issue
+        if: failure()
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const body = [
+              `The nightly fuzz campaign failed: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+              '',
+              `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+              `Commit: ${context.sha}`,
+              '',
+              'Triage (tools/fuzz-long.sh header): the crasher is in',
+              '`testdata/fuzz/<FuzzTarget>/` of the failing package — commit it',
+              'as the reproducer, pin it as a regression row in the target',
+              "unit tests, and close this issue when the campaign is green again.",
+            ].join('\n');
+            const issues = await github.rest.issues.listForRepo({
+              ...context.repo,
+              state: 'open',
+              labels: 'fuzz-nightly',
+            });
+            if (issues.data.length > 0) {
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: issues.data[0].number,
+                body,
+              });
+              core.info(`commented on #${issues.data[0].number}`);
+              return;
+            }
+            await github.rest.issues.create({
+              ...context.repo,
+              title: 'fuzz-nightly: campaign failure',
+              labels: ['fuzz-nightly'],
+              body,
+            });

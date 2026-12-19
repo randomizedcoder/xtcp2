@@ -418,6 +418,12 @@ func TestFuzzIPHandlerRows(t *testing.T) {
 			method: "get", path: "/ip/link", expected: is(http.StatusMethodNotAllowed), noOpen: true},
 		{name: "vrf_show_not_a_vrf", category: "negative", description: "/i/v/s/0: a name that is no VRF is ip's Invalid VRF, a 404 not a 500",
 			method: http.MethodGet, path: "/i/v/s/0", expected: is(http.StatusNotFound)},
+		{name: "ntable_invarg_before_send", category: "negative", description: "/i/nt/s/0 is ip ntable show with an unknown word: a 400 that sends NOTHING (ll_init_map fills lazily — the 2026-12-18 fuzz campaign's crasher, corpus f8f4157973211533: pre-fix it paid the link dump's round trip before the refusal)",
+			method: http.MethodGet, path: "/i/nt/s/0", expected: is(http.StatusBadRequest), noOpen: true},
+		{name: "ntable_invarg_after_dev", category: "negative", description: "/i/nt/s/dev/lo/0 is the review's P2 on the lazy-fill fix: an unknown word AFTER a dev filter also refuses in the syntax pass, before any device resolution — a 400 that sends nothing at every argument position",
+			method: http.MethodGet, path: "/i/nt/s/dev/lo/0", expected: is(http.StatusBadRequest), noOpen: true},
+		{name: "vrf_usage_400", category: "negative", description: "/i/v/s/0/0 is ip vrf show with two names — one of ip's usage refusals, a 400 not a 500 (the 2026-12-18 campaign's second crasher, corpus 2e45df025f856e29: the Err*Usage family was unclassified and read 500; `/i/v/s/dev/lo` carried the same shape)",
+			method: http.MethodGet, path: "/i/v/s/0/0", expected: is(http.StatusBadRequest), noOpen: true},
 		{name: "write_verb", category: "negative", description: "/i/l/s is ip link set: a 400 before any open",
 			method: http.MethodGet, path: "/i/l/s", expected: is(http.StatusBadRequest), noOpen: true},
 	}

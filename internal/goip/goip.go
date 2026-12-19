@@ -223,6 +223,29 @@ func exitCodeOf(err error) int {
 	return ExitFailure
 }
 
+// IsUsage reports whether err is one of ip's usage refusals: the argv is
+// malformed — an unknown command word, a missing or repeated argument, a
+// word the object's loop does not know — the shape ip exits 255 printing
+// usage for. The dump, flush and monitor terminations that share that exit
+// code are deliberately excluded: they are the kernel's or the
+// environment's refusals, not the caller's. The HTTP surface maps this
+// class to 400 (goiphttp.statusOf), the way the CLI maps it to usage.
+func IsUsage(err error) bool {
+	switch {
+	case errors.Is(err, ErrAddrLabelUsage), errors.Is(err, ErrNtableUsage),
+		errors.Is(err, ErrNetconfUsage), errors.Is(err, ErrTokenUsage), errors.Is(err, ErrNetnsUsage),
+		errors.Is(err, ErrTCPMetricsUsage), errors.Is(err, ErrSrUsage), errors.Is(err, ErrIoamUsage),
+		errors.Is(err, ErrMptcpUsage), errors.Is(err, ErrFouUsage), errors.Is(err, ErrIlaUsage),
+		errors.Is(err, ErrL2tpUsage), errors.Is(err, ErrMacsecUsage), errors.Is(err, ErrXfrmUsage),
+		errors.Is(err, ErrVrfUsage), errors.Is(err, ErrMaddrUsage), errors.Is(err, ErrStatsUsage),
+		errors.Is(err, ErrTunnelUsage), errors.Is(err, ErrMrouteUsage), errors.Is(err, ErrRuleUsage),
+		errors.Is(err, ErrRouteGetUsage), errors.Is(err, ErrMruleFamily), errors.Is(err, ErrRouteNexthops),
+		errors.Is(err, ErrLinkUsage):
+		return true
+	}
+	return false
+}
+
 // openSource picks the live socket or, when GOIP_REPLAY names a pcap, the
 // replay source. The returned closer is always safe to call.
 //

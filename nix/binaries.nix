@@ -291,6 +291,11 @@ let
     # backpressure), conns×streams storm (rt-4-3), and the oversize
     # recv-cap probe. Rides the attacker-tools tar.
     "grpcstorm"
+    # grpcraw: raw-socket HTTP/2 and gRPC frame shapes — bad prefacing,
+    # oversized/oversized-count headers, protocol-violating frames, and
+    # valid-framed garbage protobuf (rt-8-4 malformed storm). Rides the
+    # attacker-tools tar.
+    "grpcraw"
     # arppoison: sends gratuitous ARP replies claiming the delivery
     # endpoint's IP for a poison MAC — the rt-11-5 L2 blackhole of the
     # daemon→sink path. Rides the attacker tools tar.
@@ -429,6 +434,7 @@ defaultBinaries
     slowloris
     grpcidle
     grpcstorm
+    grpcraw
     arppoison
     ;
 

@@ -15,3 +15,5 @@
 # Lines are sorted and unique; both are enforced at load time, so re-run -update
 # rather than hand-editing anything but a deletion.
 #
+tier1	pkg/xtcpnl/xtcpnl_capture_helpers_test.go | G703: Path traversal via taint analysis (gosec)
+tier2	pkg/xtcpnl/xtcpnl_capture_helpers_test.go | G703: Path traversal via taint analysis (gosec)
