@@ -121,7 +121,12 @@
     "frees": 0
   },
   {
-    "description": "genl/nlmsg writing helpers write into the skb they are handed; nothing is kept. borrows annotations go on declarations and call sites only -- never on defines (see ownership.py). This scope: nla_put_* (64 sites, fs/nfsd/nfsctl.c), genlmsg_put (8), nlmsg_put. Must come AFTER genlmsg_reply above: this row's genlmsg_\\w+ would otherwise borrow the reply skb that genlmsg_reply consumes.",
+    "description": "genlmsg_multicast_netns(family, net, skb, portid, group, flags) consumes the skb, parameter 2 -- net/netlink/genetlink.c. Unlike the genlmsg_unicast row (param 1), the netns variant takes the family pointer first, so the skb sits at parameter 2. 2 sites: net/sunrpc/cache.c:2005 (sunrpc_cache_notify), fs/nfsd/nfsctl.c:2882 (nfsd_cache_notify). Must come before the nla_/genlmsg_ borrows row below, which would otherwise claim the skb is only read and the notify senders' messages report as leaks. (kernel.json's single multicast row has param 1 -- the same wrong-parameter shape as its kvfree_call_rcu, flagged to that corpus.)",
+    "match": "genlmsg_multicast_netns",
+    "frees": 2
+  },
+  {
+    "description": "genl/nlmsg writing helpers write into the skb they are handed; nothing is kept. borrows annotations go on declarations and call sites only -- never on defines (see ownership.py). This scope: nla_put_* (64 sites, fs/nfsd/nfsctl.c), genlmsg_put (8), nlmsg_put. Must come AFTER genlmsg_reply and genlmsg_multicast_netns above: this row's genlmsg_\\w+ would otherwise borrow the reply skb genlmsg_reply consumes and the notify skb genlmsg_multicast_netns sends.",
     "match": "nla_\\w+|genlmsg_\\w+|nlmsg_\\w+",
     "borrows": "all"
   }

@@ -144,5 +144,10 @@
     "description": "the head (parameter 0) is not freed by kvfree_call_rcu",
     "function": "kvfree_rcu_head_alive",
     "expected": []
+  },
+  {
+    "description": "genlmsg_multicast_netns consumes the skb (param 2): no leak",
+    "function": "multicast_netns_ok",
+    "expected": []
   }
 ]

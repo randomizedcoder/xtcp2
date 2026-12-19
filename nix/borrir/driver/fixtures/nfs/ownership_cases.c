@@ -362,3 +362,17 @@ int kvfree_rcu_head_alive(void)
 	kvfree_call_rcu(&head, p);
 	return head.next != 0;
 }
+
+/* ---- genlmsg_multicast_netns consumes the skb, parameter 2 ---- */
+struct genl_family { int id; };
+extern int genlmsg_multicast_netns(const struct genl_family *family,
+				    struct net *net, struct sk_buff *skb,
+				    int portid, unsigned int group, unsigned int flags);
+int multicast_netns_ok(struct genl_family *family, struct net *net)
+{
+	struct sk_buff *skb = genlmsg_new(16, 0);
+
+	if (!skb)
+		return -1;
+	return genlmsg_multicast_netns(family, net, skb, 0, 1, 0);
+}
