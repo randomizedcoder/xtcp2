@@ -1,0 +1,33 @@
+<!-- Transient guest: boots KERNEL with the self-contained initramfs, gets both
+     ConnectX-4 Lx ports (41:00.0, 41:00.1) by PCI passthrough, runs
+     example.sh and fwd.sh, prints to the serial console and powers off.
+     managed='yes': libvirt detaches the ports from the host for the run and
+     reattaches them to mlx5_core afterwards. No disk, no network. -->
+<domain type='kvm'>
+  <name>k3a-nic</name>
+  <memory unit='GiB'>4</memory>
+  <vcpu>4</vcpu>
+  <os>
+    <type arch='x86_64' machine='q35'>hvm</type>
+    <kernel>/var/lib/libvirt/images/KERNEL</kernel>
+    <initrd>/var/lib/libvirt/images/k3a-nic-initrd.gz</initrd>
+    <cmdline>console=ttyS0 quiet panic=-1 rdinit=/init</cmdline>
+  </os>
+  <features><acpi/><apic/></features>
+  <cpu mode='host-passthrough'/>
+  <on_poweroff>destroy</on_poweroff>
+  <on_reboot>destroy</on_reboot>
+  <on_crash>destroy</on_crash>
+  <devices>
+    <emulator>/run/libvirt/nix-emulators/qemu-system-x86_64</emulator>
+    <serial type='pty'><target port='0'/></serial>
+    <console type='pty'><target type='serial' port='0'/></console>
+    <hostdev mode='subsystem' type='pci' managed='yes'>
+      <source><address domain='0x0000' bus='0x41' slot='0x00' function='0x0'/></source>
+    </hostdev>
+    <hostdev mode='subsystem' type='pci' managed='yes'>
+      <source><address domain='0x0000' bus='0x41' slot='0x00' function='0x1'/></source>
+    </hostdev>
+    <memballoon model='none'/>
+  </devices>
+</domain>
