@@ -53,6 +53,11 @@ func sectionsOf(cmds []Command) []string {
 // late setup waits for. spec is a comma-separated list; an empty spec keeps
 // every row. A repeated section is harmless. It refuses a section with no
 // rows and an empty item, naming the sections there are.
+//
+// An item ending in "_" is a slug prefix instead (wr_fibt_): it keeps the
+// rows whose Slug starts with it, whatever their section, so a wave's new
+// rows can be run without the rest of their sections. No section ends in
+// "_". A prefix that matches no row is refused like an unknown section.
 func SelectSections(cmds []Command, spec string) ([]Command, error) {
 	if spec == "" {
 		return cmds, nil
@@ -60,6 +65,12 @@ func SelectSections(cmds []Command, spec string) ([]Command, error) {
 	known := sectionsOf(cmds)
 	want := strings.Split(spec, ",")
 	for _, s := range want {
+		if strings.HasSuffix(s, slugPrefixMarkCst) {
+			if !slices.ContainsFunc(cmds, func(c Command) bool { return strings.HasPrefix(c.Slug, s) }) {
+				return nil, fmt.Errorf("%w: no row's slug starts with %q", ErrSection, s)
+			}
+			continue
+		}
 		if !slices.Contains(known, s) {
 			return nil, fmt.Errorf("%w: %q is not one of %s", ErrSection, s,
 				strings.Join(known, ","))
@@ -67,11 +78,29 @@ func SelectSections(cmds []Command, spec string) ([]Command, error) {
 	}
 	out := make([]Command, 0, len(cmds))
 	for i := range cmds {
-		if slices.Contains(want, cmds[i].Section()) {
+		if selected(cmds[i], want) {
 			out = append(out, cmds[i])
 		}
 	}
 	return out, nil
+}
+
+// slugPrefixMarkCst ends a -section item that is a slug prefix.
+const slugPrefixMarkCst = "_"
+
+// selected says whether one of want's items keeps c: its section, or a
+// prefix of its slug.
+func selected(c Command, want []string) bool {
+	for _, w := range want {
+		if strings.HasSuffix(w, slugPrefixMarkCst) {
+			if strings.HasPrefix(c.Slug, w) {
+				return true
+			}
+		} else if w == c.Section() {
+			return true
+		}
+	}
+	return false
 }
 
 // SectionLine is the report's note that a run was filtered: the sections and

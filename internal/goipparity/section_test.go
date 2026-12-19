@@ -80,6 +80,12 @@ func TestSelectSections(t *testing.T) {
 		{"negative: a lone comma", ",", nil, true},
 		{"negative: case matters", "Link", nil, true},
 		{"negative: spaces are not trimmed", "link, addr", nil, true},
+		{"positive: a slug prefix keeps its rows, whatever their section", "link_", []string{"link_show", "link_detail"}, false},
+		{"positive: a prefix and a section together, in table order", "macsec,addr_", []string{"addr_show", "macsec_show"}, false},
+		{"boundary: a whole slug with the mark is a prefix of itself only if it ends in _", "addr_show_", nil, true},
+		{"corner: a prefix overlapping a section keeps each row once", "link,link_", []string{"link_show", "link_detail"}, false},
+		{"corner: the mark alone is a prefix no slug starts with", "_", nil, true},
+		{"negative: a prefix no slug starts with", "route_", nil, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
@@ -88,7 +94,7 @@ func TestSelectSections(t *testing.T) {
 				if !errors.Is(err, ErrSection) {
 					t.Fatalf("SelectSections(%q) err = %v, want ErrSection", tt.spec, err)
 				}
-				if !strings.Contains(err.Error(), "addr,link,macsec") {
+				if !strings.Contains(err.Error(), "addr,link,macsec") && !strings.Contains(err.Error(), "no row's slug starts with") {
 					t.Errorf("error %q does not name the sections there are", err)
 				}
 				return
