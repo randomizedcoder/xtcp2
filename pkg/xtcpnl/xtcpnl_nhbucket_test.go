@@ -182,14 +182,14 @@ func TestParseNexthopBucketCorpus(t *testing.T) {
 		expected    string
 	}{
 		{
-			description: "positive: every bucket the kernel sent decodes complete, and the 1024-bucket dump names each index once",
+			description: "positive: every bucket the kernel sent decodes complete (fibx/kf1-buckets-1's one among them), and the 1024-bucket dump names each index once",
 			got:         tally(unix.RTM_NEWNEXTHOPBUCKET, false),
-			expected:    "1027 decoded, 0 errors, 1027 complete, 1024 distinct indexes",
+			expected:    "1028 decoded, 0 errors, 1028 complete, 1024 distinct indexes",
 		},
 		{
-			description: "corner: ip's nine requests decode, the four gets naming index 0 or 999 and the five dumps no bucket",
+			description: "corner: ip's ten requests decode, the four gets naming index 0 or 999 and the six dumps (fibx/kf1-buckets-1's among them) no bucket",
 			got:         tally(unix.RTM_GETNEXTHOPBUCKET, true),
-			expected:    "9 decoded, 0 errors, 0 complete, 2 distinct indexes",
+			expected:    "10 decoded, 0 errors, 0 complete, 2 distinct indexes",
 		},
 		{
 			description: "negative: ip sends no NEWNEXTHOPBUCKET",
