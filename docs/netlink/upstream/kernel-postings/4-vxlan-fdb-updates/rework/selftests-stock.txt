@@ -1,0 +1,87 @@
+=== uname: 7.4.0-rc6-00306-g57f37cc793dc run=run-k3a-st.sh
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+netstat: unrecognized option: groups
+BusyBox v1.37.0 () multi-call binary.
+
+Usage: netstat [-ral] [-tuwx] [-enWp]
+
+Display networking information
+
+	-r	Routing table
+	-a	All sockets
+	-l	Listening sockets
+		Else: connected sockets
+	-t	TCP sockets
+	-u	UDP sockets
+	-w	Raw sockets
+	-x	Unix sockets
+		Else: all socket types
+	-e	Other/more information
+	-n	Don't resolve names
+	-W	Wide display
+	-p	Show PID/program name for sockets
+TEST: MC group report after VXLAN creation                          [FAIL]
+	Couldn't obtain group memberships
+netstat: unrecognized option: groups
+BusyBox v1.37.0 () multi-call binary.
+
+Usage: netstat [-ral] [-tuwx] [-enWp]
+
+Display networking information
+
+	-r	Routing table
+	-a	All sockets
+	-l	Listening sockets
+		Else: connected sockets
+	-t	TCP sockets
+	-u	UDP sockets
+	-w	Raw sockets
+	-x	Unix sockets
+		Else: all socket types
+	-e	Other/more information
+	-n	Don't resolve names
+	-W	Wide display
+	-p	Show PID/program name for sockets
+TEST: MC group report after changing VXLAN remote MC->MC            [FAIL]
+	Couldn't obtain group memberships
+netstat: unrecognized option: groups
+BusyBox v1.37.0 () multi-call binary.
+
+Usage: netstat [-ral] [-tuwx] [-enWp]
+
+Display networking information
+
+	-r	Routing table
+	-a	All sockets
+	-l	Listening sockets
+		Else: connected sockets
+	-t	TCP sockets
+	-u	UDP sockets
+	-w	Raw sockets
+	-x	Unix sockets
+		Else: all socket types
+	-e	Other/more information
+	-n	Don't resolve names
+	-W	Wide display
+	-p	Show PID/program name for sockets
+TEST: MC group report after changing VXLAN remote MC->UC            [FAIL]
+	Couldn't obtain group memberships
+TEST: FDB entry added with a source VNI                             [FAIL]
+	get did not find the entry
+changelink-exit=1
+    TEST: br0: Expected 5 FDB entries, got 0                            [FAIL]
+    TEST: br0: Expected 5 FDB entries, got 0                            [FAIL]
+    TEST: Flush FDB by dev br0 and vlan 10                              [FAIL]
+    TEST: br0: Expected 5 FDB entries, got 0                            [FAIL]
+    TEST: Test entries with vlan 20                                     [FAIL]
+    TEST: vx10: Expected 5 FDB entries, got 0                           [FAIL]
+fdb_flush done
+TEST: mausezahn not installed                                       [SKIP]
+vxlan_nh done
+TEST: Fdb entry after deleting a nexthop group                      [ OK ]
+
+Tests passed:  50
+Tests failed:   0
+Tests skipped:  0
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+=== end

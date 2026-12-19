@@ -1,0 +1,42 @@
+diff --git a/net/l2tp/l2tp_core.c b/net/l2tp/l2tp_core.c
+index 0cd3e38bf662..916023b389d6 100644
+--- a/net/l2tp/l2tp_core.c
++++ b/net/l2tp/l2tp_core.c
+@@ -559,6 +559,23 @@ static void l2tp_session_collision_del(struct l2tp_net *pn,
+ 	}
+ }
+ 
++/* A deleted session stays on the list until its work runs: do not count it */
++static bool l2tp_tunnel_has_session(const struct l2tp_tunnel *tunnel,
++				    u32 session_id)
++{
++	const struct l2tp_session *session;
++
++	lockdep_assert_held(&tunnel->list_lock);
++
++	list_for_each_entry(session, &tunnel->session_list, list) {
++		if (session->session_id == session_id &&
++		    !test_bit(0, &session->dead))
++			return true;
++	}
++
++	return false;
++}
++
+ int l2tp_session_register(struct l2tp_session *session,
+ 			  struct l2tp_tunnel *tunnel)
+ {
+@@ -583,9 +600,11 @@ int l2tp_session_register(struct l2tp_session *session,
+ 		/* IP encap expects session IDs to be globally unique, while
+ 		 * UDP encap doesn't. This isn't per the RFC, which says that
+ 		 * sessions are identified only by the session ID, but is to
+-		 * support existing userspace which depends on it.
++		 * support existing userspace which depends on it. The ID
++		 * still has to be unique in the tunnel.
+ 		 */
+-		if (err == -ENOSPC && tunnel->encap == L2TP_ENCAPTYPE_UDP) {
++		if (err == -ENOSPC && tunnel->encap == L2TP_ENCAPTYPE_UDP &&
++		    !l2tp_tunnel_has_session(tunnel, session_key)) {
+ 			other_session = idr_find(&pn->l2tp_v3_session_idr,
+ 						 session_key);
+ 			err = l2tp_session_collision_add(pn, session,

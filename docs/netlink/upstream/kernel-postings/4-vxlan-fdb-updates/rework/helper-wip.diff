@@ -1,0 +1,78 @@
+diff --git a/drivers/net/vxlan/vxlan_core.c b/drivers/net/vxlan/vxlan_core.c
+index d11028b37472..9471a7f49f95 100644
+--- a/drivers/net/vxlan/vxlan_core.c
++++ b/drivers/net/vxlan/vxlan_core.c
+@@ -379,6 +379,19 @@ static void vxlan_fdb_miss(struct vxlan_dev *vxlan, const u8 eth_addr[ETH_ALEN])
+ 	vxlan_fdb_notify(vxlan, &f, &remote, RTM_GETNEIGH, true, NULL);
+ }
+ 
++/* Without collect metadata the FDB holds one VNI, the VNI of the device */
++static void vxlan_fdb_key_init(struct vxlan_fdb_key *key,
++			       const struct vxlan_config *cfg,
++			       const u8 *mac, __be32 vni)
++{
++	memset(key, 0, sizeof(*key));
++	memcpy(key->eth_addr, mac, sizeof(key->eth_addr));
++	if (!(cfg->flags & VXLAN_F_COLLECT_METADATA))
++		key->vni = cfg->vni;
++	else
++		key->vni = vni;
++}
++
+ /* Look up Ethernet address in forwarding table */
+ static struct vxlan_fdb *vxlan_find_mac_rcu(struct vxlan_dev *vxlan,
+ 					    const struct vxlan_config *cfg,
+@@ -386,12 +399,7 @@ static struct vxlan_fdb *vxlan_find_mac_rcu(struct vxlan_dev *vxlan,
+ {
+ 	struct vxlan_fdb_key key;
+ 
+-	memset(&key, 0, sizeof(key));
+-	memcpy(key.eth_addr, mac, sizeof(key.eth_addr));
+-	if (!(cfg->flags & VXLAN_F_COLLECT_METADATA))
+-		key.vni = cfg->vni;
+-	else
+-		key.vni = vni;
++	vxlan_fdb_key_init(&key, cfg, mac, vni);
+ 
+ 	return rhashtable_lookup(&vxlan->fdb_hash_tbl, &key,
+ 				 vxlan_fdb_rht_params);
+@@ -777,25 +785,24 @@ static int vxlan_gpe_gro_complete(struct sock *sk, struct sk_buff *skb, int nhof
+ 	return err;
+ }
+ 
+-static struct vxlan_fdb *vxlan_fdb_alloc(struct vxlan_dev *vxlan, const u8 *mac,
+-					 __u16 state, __be32 src_vni,
+-					 __u16 ndm_flags)
++static struct vxlan_fdb *vxlan_fdb_alloc(struct vxlan_dev *vxlan,
++					 const struct vxlan_config *cfg,
++					 const u8 *mac, __u16 state,
++					 __be32 src_vni, __u16 ndm_flags)
+ {
+ 	struct vxlan_fdb *f;
+ 
+ 	f = kmalloc_obj(*f, GFP_ATOMIC);
+ 	if (!f)
+ 		return NULL;
+-	memset(&f->key, 0, sizeof(f->key));
++	vxlan_fdb_key_init(&f->key, cfg, mac, src_vni);
+ 	f->state = state;
+ 	f->flags = ndm_flags;
+ 	f->updated = f->used = jiffies;
+-	f->key.vni = src_vni;
+ 	f->nh = NULL;
+ 	RCU_INIT_POINTER(f->vdev, vxlan);
+ 	INIT_LIST_HEAD(&f->nh_list);
+ 	INIT_LIST_HEAD(&f->remotes);
+-	memcpy(f->key.eth_addr, mac, ETH_ALEN);
+ 
+ 	return f;
+ }
+@@ -881,7 +888,7 @@ int vxlan_fdb_create(struct vxlan_dev *vxlan,
+ 		return -ENOSPC;
+ 
+ 	netdev_dbg(vxlan->dev, "add %pM -> %pIS\n", mac, ip);
+-	f = vxlan_fdb_alloc(vxlan, mac, state, src_vni, ndm_flags);
++	f = vxlan_fdb_alloc(vxlan, cfg, mac, state, src_vni, ndm_flags);
+ 	if (!f)
+ 		return -ENOMEM;
+ 

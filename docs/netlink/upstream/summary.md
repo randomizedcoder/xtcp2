@@ -325,7 +325,7 @@ All the draft PRs (#452, #453, #455, #458, #459, #461-#465) merged into `main` o
 sections further down record each draft as first written; where one disagrees with the tables above, the tables
 are right.
 
-**Still planning (Dave, 2026-12-16): nothing is being sent yet.** Open work, in order: (1) for each kernel row, the likely maintainer objections and whether a simpler or more general fix exists; (2) critical review of I1, then I2, I3;
+**Still planning (Dave, 2026-12-16): nothing is being sent yet.** Rework attempts for the vxlan source VNI and l2tp rows were tried on 2026-12-16 and not adopted: neither new fix is smaller than its draft ([vxlan](kernel-postings/4-vxlan-fdb-updates/rework/README.md), [l2tp](kernel-postings/2-l2tp-duplicate-session/rework/README.md)); both now have a demo table run before and after the commit named. Open work, in order: (1) for each kernel row, the likely maintainer objections and whether a simpler or more general fix exists; (2) critical review of I1, then I2, I3;
 (3) the K25 siblings and the undrafted P1 kernel findings wait for question 1.
 
 ### Send queue (2026-12-13), superseded by the 2026-12-16 queue above

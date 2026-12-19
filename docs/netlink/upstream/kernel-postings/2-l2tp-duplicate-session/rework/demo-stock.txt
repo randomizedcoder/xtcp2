@@ -1,0 +1,23 @@
+=== uname: 7.4.0-rc6-00306-g57f37cc793dc run=run-k2.sh
+FAIL: a second session with the same ID in one tunnel is refused
+      expected: ok refused 1 sessions 1 devices
+      got:      ok ok 1 sessions 2 devices
+FAIL: the same, when the ID is also used in another tunnel
+      expected: ok ok refused 2 sessions 2 devices
+      got:      ok ok ok 2 sessions 3 devices
+FAIL: the same, in the tunnel that used the ID second
+      expected: ok ok refused 2 sessions 2 devices
+      got:      ok ok ok 2 sessions 3 devices
+FAIL: one delete removes the session after a refused add
+      expected: ok refused ok refused 0 sessions 0 devices
+      got:      ok ok ok ok 0 sessions 0 devices
+PASS: control: two IDs in one tunnel
+PASS: control: one ID in two UDP tunnels
+PASS: control: delete, then add the ID again
+PASS: control: delete in one of two tunnels, then add it again
+PASS: control: the ID of an IP tunnel is refused in a UDP tunnel
+PASS: control: the ID of a UDP tunnel is refused in an IP tunnel
+rows: 10 pass: 6 fail: 4
+demo-exit=1
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+=== end
