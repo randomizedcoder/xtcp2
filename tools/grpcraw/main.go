@@ -36,6 +36,7 @@
 package main
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"flag"
@@ -420,7 +421,9 @@ func run(address, name string, cfg runCfg, wait time.Duration) bool {
 		fmt.Printf("GRPCRAW shape=%s outcome=UNKNOWN-NAME\n", name)
 		return false
 	}
-	conn, err := net.DialTimeout("tcp", address, 5*time.Second)
+	// noctx: a Dialer with Timeout, not net.DialTimeout.
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	conn, err := dialer.DialContext(context.Background(), "tcp", address)
 	if err != nil {
 		fmt.Printf("GRPCRAW shape=%s outcome=DIAL-ERR detail=%v\n", name, err)
 		return false
