@@ -6,7 +6,8 @@ and how the proposed change affects FDB flushing.
 **Not sent. Current draft (2026-12-19)** — [RFC PATCH net 0/2](net/0000-cover-letter.patch), based on net
 `3a45af2378af`. [send.sh](send.sh) still does a dry run only. The 2026-12-18 files are in [old-v3/](old-v3/).
 
-What changed from old-v3. The C change (+5/-2) and the selftest are the same.
+The C change (+5/-2) is unchanged from old-v3. Patch 2 now stops if it cannot create `vx` and checks
+both FDB dumps before using their output.
 
 - **One question.** The cover asks which is preferred: store the device VNI (patch 1), or reject a source VNI
   that differs from the device VNI. The flush change is named as the cost of the first, not as the question.
@@ -14,9 +15,24 @@ What changed from old-v3. The C change (+5/-2) and the selftest are the same.
   against `net-next`.
 - **Packets.** The cover and patch 1 now say what happens to a frame: three pings to the MAC get no reply.
 - **Testing.** The paragraph that excused 13 failures in `fdb_flush.sh` is gone; the new VM has bridge VLAN
-  filtering and the selftests pass on both kernels.
+  filtering. The existing tests pass on both kernels. Only the new `test_src_vni` fails on stock net.
 
-## Tests on 2026-12-19
+## Checks after PR #479
+
+The [QEMU rerun](verify/v4/review-rerun.txt) used the same stock and patched kernels with the revised
+selftest and forwarding script. Both guests preserved an existing `vx` entry on a name collision.
+With capture enabled, the forwarding test requires three packets to the intended remote and zero to
+the fallback. The learning check counts both received frames before checking the FDB. Stock passed
+3/7 and patched passed 7/7. The NIC logs below predate these extra checks.
+
+Run `TCPDUMP=$(command -v tcpdump) bash fwd.sh` as root from `verify/v4/` for all seven checks over
+veth. Omitting `TCPDUMP` skips the capture check. A failed row returns a nonzero status.
+For PCI passthrough on the original lab host, `sh nic-guest.sh TAG BZIMAGE INITRD` needs a
+self-contained initramfs with the guest init and current copies of `example.sh` and `fwd.sh`.
+The images are external inputs. The guest takes both PCI functions in [k3a-nic.xml](verify/v4/k3a-nic.xml)
+for the run. The helper validates both files before creating its temporary libvirt volumes.
+
+## Original tests on 2026-12-19
 
 Scripts and full logs are in [verify/v4/](verify/v4/). The forwarding test is [fwd.sh](verify/v4/fwd.sh): seven
 rows, each with a description and an expected value. The control-plane example is [example.sh](verify/v4/example.sh).
