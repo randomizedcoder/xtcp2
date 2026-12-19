@@ -163,6 +163,10 @@ set NSW     "goipw"
 set short_caps    {}
 set skipped       {}
 set write_skipped {}
+# try_rcs is each row's tolerated steps' exit codes, by slug and side
+# (setup_side); try_trace collects one side's while its Setup runs.
+set try_rcs       [dict create]
+set try_trace     {}
 
 ###############################################################################
 # helpers over vmlib
@@ -422,15 +426,7 @@ proc capture_monitor_triple {slug impl setup args tail} {
         ip_b "$ipdir"]
 
     foreach {side monbin} $plan {
-        vmlib::must "xtcp2-nlcap ns-add $NSW"
-        set refused 0
-        foreach step $steps {
-            if {[setup_step $NSW $step] != 0} {
-                set refused 1
-                break
-            }
-        }
-        if {$refused} {
+        if {[setup_side $slug $side $steps] != 0} {
             lappend write_skipped "$slug.$side"
             continue
         }
@@ -504,15 +500,7 @@ proc capture_monfile_triple {slug impl setup args knob golden} {
         ip_b "$ipdir/ip -d monitor file $file"]
 
     foreach {side command} $plan {
-        vmlib::must "xtcp2-nlcap ns-add $NSW"
-        set refused 0
-        foreach step $steps {
-            if {[setup_step $NSW $step] != 0} {
-                set refused 1
-                break
-            }
-        }
-        if {$refused} {
+        if {[setup_side $slug $side $steps] != 0} {
             lappend write_skipped "$slug.$side"
             continue
         }
@@ -560,10 +548,39 @@ proc capture_monfile_triple {slug impl setup args knob golden} {
 # "Attached to processes:"; with xns the holder makes its own tap DEV in a
 # namespace of its own (the corpus's tunXnsFix). `tunhold-stop` ends every
 # namespace's holders, since the /proc walk sees them all (tunHolderKill).
+#
+# `try STEP` is STEP tolerated: it runs, and whatever it exits with, the step
+# counts as applied. It is the kselftest rows' `[cmd, [1, 2, 255]]`, a step
+# whose failure the test allows (a delete of something that may be absent).
+# The exit code goes to try_trace, so the report can name a row whose sides
+# ran different setups (GOIP_PARITY_TRY_DIVERGED). An `ip` STEP runs through
+# xtcp2-nlcap topo directly, not nltopo::topo, so a tolerated failure is not
+# listed as a refused topology step. xtcp2-nlcap topo exits 1 for any ip
+# failure, so a try can't tell ip's 1, 2 and 255 apart and tolerates them
+# all; the divergence check is what catches a try that failed on one side
+# only. A try inside a try is refused.
 ###############################################################################
 
+# setup_keywords are setup_step's own step forms; any other first word is an
+# ip object. TestSetupStepForms (internal/goipparity) reads this list and
+# setup_step's arms and holds them and the Go side's forms in step.
+set setup_keywords {try sysctl netnsid peer tcp hmac modules tunhold tunhold-stop mrt smcroute}
+
 proc setup_step {ns step} {
-    global SUBDIR
+    global SUBDIR try_trace
+    if {[lindex $step 0] eq "try"} {
+        set inner [lrange $step 1 end]
+        if {[llength $inner] == 0 || [lindex $inner 0] eq "try"} {
+            vmlib::log "setup: a try step is {try STEP}, STEP not a try: $step"
+            return 1
+        }
+        set rc [setup_try $ns $inner]
+        lappend try_trace $rc
+        if {$rc != 0} {
+            vmlib::log "setup: tolerated rc $rc: $inner"
+        }
+        return 0
+    }
     if {[lindex $step 0] eq "sysctl"} {
         if {[llength $step] != 3} {
             vmlib::log "setup: a sysctl step is {sysctl KEY VALUE}: $step"
@@ -648,6 +665,39 @@ proc setup_step {ns step} {
     return [nltopo::topo $ns $SUBDIR {*}$step]
 }
 
+# setup_try <ns> <step> - a try's STEP: setup_step for a driver form, else
+# the ip step through xtcp2-nlcap topo, kept out of nltopo's refused list.
+proc setup_try {ns step} {
+    global SUBDIR setup_keywords
+    if {[lindex $step 0] in $setup_keywords} {
+        return [setup_step $ns $step]
+    }
+    lassign [vmlib::run_out "xtcp2-nlcap topo $ns $SUBDIR [join $step { }]"] rc out
+    return $rc
+}
+
+###############################################################################
+# setup_side <slug> <side> <steps> - one side's Setup in a new goipw.
+#
+# 0 when every step applied. The side's try exit codes go to try_rcs, so the
+# report can compare a row's sides.
+###############################################################################
+
+proc setup_side {slug side steps} {
+    global NSW try_rcs try_trace
+    vmlib::must "xtcp2-nlcap ns-add $NSW"
+    set try_trace {}
+    foreach step $steps {
+        if {[setup_step $NSW $step] != 0} {
+            return 1
+        }
+    }
+    if {[llength $try_trace] > 0} {
+        dict set try_rcs $slug $side $try_trace
+    }
+    return 0
+}
+
 ###############################################################################
 # setup_read_ns <slug> <setup> - a read row's own namespace.
 #
@@ -658,13 +708,10 @@ proc setup_step {ns step} {
 ###############################################################################
 
 proc setup_read_ns {slug setup} {
-    global NSW SUBDIR write_skipped
-    vmlib::must "xtcp2-nlcap ns-add $NSW"
-    foreach step [split $setup ";"] {
-        if {[setup_step $NSW $step] != 0} {
-            lappend write_skipped $slug
-            return ""
-        }
+    global NSW write_skipped
+    if {[setup_side $slug rd [split $setup ";"]] != 0} {
+        lappend write_skipped $slug
+        return ""
     }
     settle_links $NSW
     return $NSW
@@ -733,15 +780,7 @@ proc capture_write_triple {slug floor setup argv_str {proto route} {stdin -}} {
         ip_b "${pipe}${nosess}ip $argv_str" $floor]
 
     foreach {side cmd side_floor} $plan {
-        vmlib::must "xtcp2-nlcap ns-add $NSW"
-        set refused 0
-        foreach step $steps {
-            if {[setup_step $NSW $step] != 0} {
-                set refused 1
-                break
-            }
-        }
-        if {$refused} {
+        if {[setup_side $slug $side $steps] != 0} {
             lappend write_skipped "$slug.$side"
             continue
         }
@@ -969,6 +1008,37 @@ if {[llength $write_skipped] > 0} {
     }
     puts "  A refused precondition step skipped those sides (or, for a read"
     puts "  row, the whole row), so their rows are MISSING above."
+}
+
+# A row's sides that ran their try steps with different exit codes ran
+# different setups. Informational: the comparator still decides the row.
+set try_diverged {}
+set try_total 0
+set try_failed 0
+dict for {slug sides} $try_rcs {
+    dict for {side rcs} $sides {
+        incr try_total [llength $rcs]
+        foreach rc $rcs {
+            if {$rc != 0} {
+                incr try_failed
+            }
+        }
+    }
+    if {[llength [lsort -unique [dict values $sides]]] > 1} {
+        lappend try_diverged "$slug: $sides"
+    }
+}
+if {$try_total > 0} {
+    puts "GOIP_PARITY_TRY_STEPS $try_total run, $try_failed tolerated failures"
+}
+if {[llength $try_diverged] > 0} {
+    puts "GOIP_PARITY_TRY_DIVERGED [llength $try_diverged]"
+    foreach d $try_diverged {
+        puts "  $d"
+    }
+    puts "  Those rows' sides tolerated different try steps, so they ran"
+    puts "  different setups. Not a failure by itself: the comparison above"
+    puts "  decides the row."
 }
 
 if {[llength $short_caps] > 0} {

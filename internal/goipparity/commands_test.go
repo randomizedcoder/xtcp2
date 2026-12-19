@@ -1274,6 +1274,10 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	// held out by design.
 	expected := []string{
 		"addr show dynamic",
+		// W15's try-step rows, held until the W15 gate runs gate them
+		// (ws-breadth-status.md, W15).
+		"link add try0 type dummy",
+		"link add try1 type dummy",
 	}
 
 	tests := []struct {

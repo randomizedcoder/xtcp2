@@ -3250,6 +3250,24 @@ var commands = withArgs([]Command{
 		// The request and its ACK; add resolves no name.
 		Floor: 2, Implemented: true, Write: true,
 	},
+	// The driver's tolerated step (W15): `try STEP` runs STEP and counts it
+	// as applied whatever it exits with, as the kselftest rows' `[cmd, [1, 2,
+	// 255]]` allows. This row's tries fail and succeed on every side alike:
+	// it passes, and none of them is a refused topology step.
+	{
+		Name: "link add try0 type dummy", Slug: "try_ok",
+		Floor: 2, Implemented: true, Write: true,
+		Setup: []string{"try link del nope", "try sysctl net.ipv4.ip_forward 1", "try route del 198.51.100.0/24"},
+	},
+	// A try that fails on some sides only. `ip netns add trydiv` leaves
+	// /run/netns/trydiv behind, so ip_a's succeeds and goip's and ip_b's
+	// fail: GOIP_PARITY_TRY_DIVERGED lists this row on every run, which is
+	// the check working. The add itself still compares the same.
+	{
+		Name: "link add try1 type dummy", Slug: "try_div",
+		Floor: 2, Implemented: true, Write: true,
+		Setup: []string{"try netns add trydiv"},
+	},
 	{
 		Name: "link add v0 type veth peer name v1", Slug: "link_write_add_veth",
 		// The peer's own ifinfomsg inside VETH_INFO_PEER.

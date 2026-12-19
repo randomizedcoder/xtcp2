@@ -77,6 +77,10 @@ const (
 	// netnsSetSlugCst is G4-T04's netns set row, on the head of its
 	// capture under tdRtnl.
 	netnsSetSlugCst = "netns_set"
+	// The try-step rows (W15) add a dummy as link_write_add_dummy does, so a
+	// clean run of either is that row's corpus capture.
+	tryOKSlugCst  = "try_ok"
+	tryDivSlugCst = "try_div"
 	// tcpmSlugPrefixCst names G6-T01's tcp_metrics rows, each on the
 	// capture of its own slug under tdGenl; tcpmFlushPrefixSlugCst and
 	// tcpmFlushV6SlugCst are its flush rows that dump, and
@@ -292,6 +296,9 @@ func corpusWriteRow(t *testing.T, c Command) writeRowFiles {
 		f := corpusFlushRow(t, c, filepath.Join(tdRtnl, addrLabelFlushSlugCst))
 		f.pcaps[SideGoip] = keepBeforeRequest(t, f.pcaps[SideIPA], rtmDelAddrLabelCst)
 		return f
+	}
+	if c.Slug == tryOKSlugCst || c.Slug == tryDivSlugCst {
+		dir = filepath.Join(tdLinkWrite, "add_dummy")
 	}
 	if c.Slug == netnsSetSlugCst {
 		return corpusNetnsSetRow(t)
