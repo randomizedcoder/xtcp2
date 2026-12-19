@@ -98,6 +98,12 @@ let
       ;
     busybox = pkgs.pkgsStatic.busybox; # static musl build; argv[0] must be busybox
     socat = pkgs.pkgsStatic.socat; # static musl build; rt-11-13 docker-cp's it into the neighbor container (the fake-socket bind)
+    # rt-1-3's enumeration probe: nixpkgs' grpcurl is DYNAMIC (env.CGO_ENABLED
+    # defaults to go.CGO_ENABLED=1) and would die on the Ubuntu guests — the
+    # env override makes it static and rides the tar's static-ELF assertion.
+    grpcurl = pkgs.grpcurl.overrideAttrs (old: {
+      env = (old.env or { }) // { CGO_ENABLED = 0; };
+    });
   };
   attackerTools =
     pkgs.runCommand "xtcp2-redteam-attacker-tools.tar"
