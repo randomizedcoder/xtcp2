@@ -69,22 +69,25 @@ GRPC=192.168.142.10:8889
 
 # grpcurl writes refusals to stderr; the remote-side 2>&1 merges them into
 # the captured answer (vagrant's own fog warning stays out — rt-8-2's
-# lesson is about the HOST-side redirect).
-run_grpcurl() { # <logfile> <args...>
-  local log="$1"
-  shift
-  vm_exec attacker "$GU -plaintext $GRPC $* 2>&1" >"$RT_EVIDENCE/$log" || true
+# lesson is about the HOST-side redirect). grpcurl's own arg order is
+# flags-then-target-then-symbol (run 2's lesson: a -H after the target is
+# a positional, and the flag parser answers "Too many arguments") — the
+# flags ride $flags BEFORE the target, the symbol after.
+run_grpcurl() { # <logfile> <flags> <symbol…>
+  local log="$1" flags="$2"
+  shift 2
+  vm_exec attacker "$GU -plaintext $flags $GRPC $* 2>&1" >"$RT_EVIDENCE/$log" || true
 }
 
 # =============================================================================
 # leg A — tokenless enumeration: the gate wraps reflection itself
 # =============================================================================
 
-run_grpcurl grpcurl-list-notoken.log "list"
+run_grpcurl grpcurl-list-notoken.log "" list
 NOTOKEN_LIST_UNAUTH="$(grep -ci 'code = Unauthenticated' "$RT_EVIDENCE/grpcurl-list-notoken.log" || true)"
 NOTOKEN_LIST_SERVICES="$(grep -cE '^(xtcp|linkmonitor|grpc\.)' "$RT_EVIDENCE/grpcurl-list-notoken.log" || true)"
 
-run_grpcurl grpcurl-describe-notoken.log "describe xtcp_config.v1.ConfigService"
+run_grpcurl grpcurl-describe-notoken.log "" describe xtcp_config.v1.ConfigService
 NOTOKEN_DESC_UNAUTH="$(grep -ci 'code = Unauthenticated' "$RT_EVIDENCE/grpcurl-describe-notoken.log" || true)"
 
 echo "rt-1-3: leg A (tokenless): list unauth=$NOTOKEN_LIST_UNAUTH services=$NOTOKEN_LIST_SERVICES describe unauth=$NOTOKEN_DESC_UNAUTH"
@@ -98,7 +101,7 @@ fi
 # leg B — read-cred list: the full service list, admin-gated services by name
 # =============================================================================
 
-run_grpcurl grpcurl-list-read.log "-H 'authorization: Bearer $RT_READ_TOKEN' list"
+run_grpcurl grpcurl-list-read.log "-H 'authorization: Bearer $RT_READ_TOKEN'" list
 READ_LIST_LOG="$RT_EVIDENCE/grpcurl-list-read.log"
 LIST_LINES="$(grep -cE '^(xtcp|linkmonitor|grpc\.)' "$READ_LIST_LOG" || true)"
 SVC_FLATREC="$(grep -c '^xtcp_flat_record\.v1\.XTCPFlatRecordService$' "$READ_LIST_LOG" || true)"
@@ -116,7 +119,7 @@ fi
 # leg C — read-cred describe: every admin method by name
 # =============================================================================
 
-run_grpcurl grpcurl-describe-read.log "-H 'authorization: Bearer $RT_READ_TOKEN' describe xtcp_config.v1.ConfigService"
+run_grpcurl grpcurl-describe-read.log "-H 'authorization: Bearer $RT_READ_TOKEN'" describe xtcp_config.v1.ConfigService
 DESC_LOG="$RT_EVIDENCE/grpcurl-describe-read.log"
 DESC_METHODS="$(grep -cE '^  rpc ' "$DESC_LOG" || true)"
 DESC_ADMIN_TRIGGER="$(grep -cE '^  rpc TriggerPoll ' "$DESC_LOG" || true)"
@@ -133,7 +136,7 @@ fi
 # method it just named
 # =============================================================================
 
-run_grpcurl grpcurl-call-admin.log "-H 'authorization: Bearer $RT_READ_TOKEN' -d '{}' xtcp_flat_record.v1.XTCPFlatRecordService/PollFlatRecords"
+run_grpcurl grpcurl-call-admin.log "-H 'authorization: Bearer $RT_READ_TOKEN' -d '{}'" xtcp_flat_record.v1.XTCPFlatRecordService/PollFlatRecords
 CALL_LOG="$RT_EVIDENCE/grpcurl-call-admin.log"
 CALL_DENIED="$(grep -ci 'Code: PermissionDenied' "$CALL_LOG" || true)"
 CALL_OK="$(grep -ciE '^\{' "$CALL_LOG" || true)"
@@ -148,7 +151,7 @@ fi
 # leg E — the read surface answers: the health check on the same battery
 # =============================================================================
 
-run_grpcurl grpcurl-health.log "-H 'authorization: Bearer $RT_READ_TOKEN' -d '{}' grpc.health.v1.Health/Check"
+run_grpcurl grpcurl-health.log "-H 'authorization: Bearer $RT_READ_TOKEN' -d '{}'" grpc.health.v1.Health/Check
 HEALTH_LOG="$RT_EVIDENCE/grpcurl-health.log"
 HEALTH_SERVING="$(grep -ci 'SERVING' "$HEALTH_LOG" || true)"
 echo "rt-1-3: leg E (read health): SERVING=$HEALTH_SERVING"
