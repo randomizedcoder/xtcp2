@@ -1,0 +1,224 @@
+Booting from ROM..c[?7l[2J[0m.=== uname: 7.4.0-rc7-00258-g7c7fc38b9447 run=run-k3a5b.sh
+=== test_vxlan_under_vrf.sh
+Checking HV connectivity                                           [ OK ]
+Check VM connectivity through VXLAN (underlay in the default VRF)  [ OK ]
+Check VM connectivity through VXLAN (underlay in a VRF)            [ OK ]
+=== rc test_vxlan_under_vrf.sh: 0
+=== test_vxlan_nolocalbypass.sh
+    TEST: localbypass enabled                                           [ OK ]
+    TEST: Packet received by local VXLAN device - localbypass           [ OK ]
+    TEST: localbypass disabled                                          [ OK ]
+    TEST: Packet not received by local VXLAN device - nolocalbypass     [ OK ]
+    TEST: localbypass enabled                                           [ OK ]
+    TEST: Packet received by local VXLAN device - localbypass           [ OK ]
+
+Tests passed:   6
+Tests failed:   0
+=== rc test_vxlan_nolocalbypass.sh: 0
+=== fib_nexthops.sh
+
+IPv4 fdb groups functional
+--------------------------
+TEST: Fdb Nexthop group with multiple nexthops                      [ OK ]
+TEST: Get Fdb nexthop group by id                                   [ OK ]
+TEST: Fdb Nexthop group with non-fdb nexthops                       [ OK ]
+TEST: Non-Fdb Nexthop group with fdb nexthops                       [ OK ]
+TEST: Fdb Nexthop with blackhole                                    [ OK ]
+TEST: Fdb Nexthop with oif                                          [ OK ]
+TEST: Fdb Nexthop with onlink                                       [ OK ]
+TEST: Fdb Nexthop with encap                                        [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop                        [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop                        [ OK ]
+TEST: Replace FDB nexthop address while in a group                  [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop while in a group       [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop while in a group       [ OK ]
+TEST: Fdb mac add with nexthop group                                [ OK ]
+TEST: Fdb mac add with nexthop                                      [ OK ]
+TEST: Fdb mac add with nexthop group and static state               [ OK ]
+TEST: Fdb mac add with nexthop group and dynamic state              [ OK ]
+TEST: Fdb mac add with nexthop group and extern_learn               [ OK ]
+TEST: Fdb mac without nexthop group aged out                        [ OK ]
+TEST: Fdb mac with nexthop group not aged out                       [ OK ]
+TEST: Route add with fdb nexthop                                    [ OK ]
+TEST: Route add with fdb nexthop group                              [ OK ]
+TEST: Fdb entry after deleting a single nexthop                     [ OK ]
+TEST: Fdb nexthop delete                                            [ OK ]
+TEST: Fdb entry after deleting a nexthop group                      [ OK ]
+
+IPv6 fdb groups functional
+--------------------------
+TEST: Fdb Nexthop group with multiple nexthops                      [ OK ]
+TEST: Get Fdb nexthop group by id                                   [ OK ]
+TEST: Fdb Nexthop group with non-fdb nexthops                       [ OK ]
+TEST: Non-Fdb Nexthop group with fdb nexthops                       [ OK ]
+TEST: Fdb Nexthop with blackhole                                    [ OK ]
+TEST: Fdb Nexthop with oif                                          [ OK ]
+TEST: Fdb Nexthop with onlink                                       [ OK ]
+TEST: Fdb Nexthop with encap                                        [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop                        [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop                        [ OK ]
+TEST: Replace FDB nexthop address while in a group                  [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop while in a group       [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop while in a group       [ OK ]
+TEST: Fdb mac add with nexthop group                                [ OK ]
+TEST: Fdb mac add with nexthop                                      [ OK ]
+TEST: Fdb mac add with nexthop group and static state               [ OK ]
+TEST: Fdb mac add with nexthop group and dynamic state              [ OK ]
+TEST: Fdb mac add with nexthop group and extern_learn               [ OK ]
+TEST: Fdb mac without nexthop group aged out                        [ OK ]
+TEST: Fdb mac with nexthop group not aged out                       [ OK ]
+TEST: Route add with fdb nexthop                                    [ OK ]
+TEST: Route add with fdb nexthop group                              [ OK ]
+TEST: Fdb entry after deleting a single nexthop                     [ OK ]
+TEST: Fdb nexthop delete                                            [ OK ]
+TEST: Fdb entry after deleting a nexthop group                      [ OK ]
+
+Tests passed:  50
+Tests failed:   0
+Tests skipped:  0
+=== rc fib_nexthops.sh: 0
+=== forwarding/vxlan_bridge_1d.sh
+Running tests with UDP port 4789
+TEST: ping: local->local                                            [ OK ]
+TEST: ping: local->remote 1                                         [ OK ]
+TEST: ping: local->remote 2                                         [ OK ]
+TEST: VXLAN: flood                                                  [ OK ]
+TEST: VXLAN: flood, unresolved FDB entry                            [ OK ]
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+TEST: VXLAN: envelope TTL                                           [ OK ]
+TEST: VXLAN: envelope TOS inheritance                               [ OK ]
+TEST: VXLAN: ECN encap: 0x00->0x00                                  [ OK ]
+TEST: VXLAN: ECN encap: 0x01->0x01                                  [ OK ]
+TEST: VXLAN: ECN encap: 0x02->0x02                                  [ OK ]
+TEST: VXLAN: ECN encap: 0x03->0x02                                  [ OK ]
+TEST: VXLAN: ECN decap: 00/00->0x00                                 [ OK ]
+TEST: VXLAN: ECN decap: 01/00->0x00                                 [ OK ]
+TEST: VXLAN: ECN decap: 02/00->0x00                                 [ OK ]
+TEST: VXLAN: ECN decap: 00/01->0x01                                 [ OK ]
+TEST: VXLAN: ECN decap: 01/01->0x01                                 [ OK ]
+TEST: VXLAN: ECN decap: 02/01->0x01                                 [ OK ]
+TEST: VXLAN: ECN decap: 03/01->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 00/02->0x02                                 [ OK ]
+TEST: VXLAN: ECN decap: 01/02->0x01                                 [ OK ]
+TEST: VXLAN: ECN decap: 02/02->0x02                                 [ OK ]
+TEST: VXLAN: ECN decap: 03/02->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 00/03->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 01/03->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 02/03->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 03/03->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 03/00->error                                [ OK ]
+Reapplying configuration
+TEST: ping: local->local                                            [ OK ]
+TEST: ping: local->remote 1                                         [ OK ]
+TEST: ping: local->remote 2                                         [ OK ]
+TEST: VXLAN: flood                                                  [ OK ]
+TEST: VXLAN: flood, unresolved FDB entry                            [ OK ]
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+Reapplying configuration
+TEST: VXLAN: flood before learning                                  [ OK ]
+TEST: VXLAN: show learned FDB entry                                 [ OK ]
+TEST: VXLAN: learned FDB entry                                      [ OK ]
+RTNETLINK answers: No such file or directory
+TEST: VXLAN: deletion of learned FDB entry                          [ OK ]
+TEST: VXLAN: Ageing of learned FDB entry                            [ OK ]
+TEST: VXLAN: learning toggling on bridge port                       [ OK ]
+Reapplying configuration
+=== rc forwarding/vxlan_bridge_1d.sh: 0
+=== forwarding/vxlan_bridge_1q.sh
+INFO: Running tests with UDP port 4789
+TEST: ping: local->local vid 10                                     [ OK ]
+TEST: ping: local->local vid 20                                     [ OK ]
+TEST: ping: local->remote 1 vid 10                                  [ OK ]
+TEST: ping: local->remote 2 vid 10                                  [ OK ]
+TEST: ping: local->remote 1 vid 20                                  [ OK ]
+TEST: ping: local->remote 2 vid 20                                  [ OK ]
+TEST: VXLAN: flood vlan 10                                          [ OK ]
+TEST: VXLAN: flood vlan 20                                          [ OK ]
+TEST: VXLAN: flood vlan 10, unresolved FDB entry                    [ OK ]
+TEST: VXLAN: flood vlan 20, unresolved FDB entry                    [ OK ]
+INFO: unicast vlan 10
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+INFO: unicast vlan 20
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+INFO: Reapplying configuration
+TEST: ping: local->local vid 10                                     [ OK ]
+TEST: ping: local->local vid 20                                     [ OK ]
+TEST: ping: local->remote 1 vid 10                                  [ OK ]
+TEST: ping: local->remote 2 vid 10                                  [ OK ]
+TEST: ping: local->remote 1 vid 20                                  [ OK ]
+TEST: ping: local->remote 2 vid 20                                  [ OK ]
+TEST: VXLAN: flood vlan 10                                          [ OK ]
+TEST: VXLAN: flood vlan 20                                          [ OK ]
+TEST: VXLAN: flood vlan 10, unresolved FDB entry                    [ OK ]
+TEST: VXLAN: flood vlan 20, unresolved FDB entry                    [ OK ]
+INFO: unicast vlan 10
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+INFO: unicast vlan 20
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+INFO: Reapplying configuration
+INFO: learning vlan 10
+TEST: VXLAN: flood before learning                                  [ OK ]
+TEST: VXLAN: show learned FDB entry                                 [ OK ]
+TEST: VXLAN: learned FDB entry                                      [ OK ]
+RTNETLINK answers: No such file or directory
+TEST: VXLAN: deletion of learned FDB entry                          [ OK ]
+TEST: VXLAN: Ageing of learned FDB entry                            [ OK ]
+TEST: VXLAN: learning toggling on bridge port                       [ OK ]
+INFO: learning vlan 20
+TEST: VXLAN: flood before learning                                  [ OK ]
+TEST: VXLAN: show learned FDB entry                                 [ OK ]
+TEST: VXLAN: learned FDB entry                                      [ OK ]
+RTNETLINK answers: No such file or directory
+TEST: VXLAN: deletion of learned FDB entry                          [ OK ]
+TEST: VXLAN: Ageing of learned FDB entry                            [ OK ]
+TEST: VXLAN: learning toggling on bridge port                       [ OK ]
+INFO: Reapplying configuration
+TEST: VXLAN: flood before pvid off                                  [ OK ]
+TEST: VXLAN: flood after pvid off                                   [ OK ]
+TEST: VXLAN: flood after pvid on                                    [ OK ]
+TEST: VXLAN: flood after vlan add                                   [ OK ]
+TEST: VXLAN: flood after vlan delete                                [ OK ]
+TEST: VXLAN: flood after vlan re-add                                [ OK ]
+=== rc forwarding/vxlan_bridge_1q.sh: 0
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.824913] Running RCU self tests
+[    0.824915] Running RCU synchronous self tests
+[    0.824917] rcu: Preemptible hierarchical RCU implementation.
+[    0.824918] rcu: 	RCU event tracing is enabled.
+[    0.824919] rcu: 	RCU lockdep checking is enabled.
+[    0.824919] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=5.
+[    0.824922] 	Trampoline variant of Tasks RCU enabled.
+[    0.824923] 	Tracing variant of Tasks RCU enabled.
+[    0.824925] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.824926] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=5
+[    0.825094] Running RCU synchronous self tests
+[    0.825100] RCU Tasks: Setting shift to 3 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=5.
+[    0.869943] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.879173] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.879177] ... MAX_LOCKDEP_KEYS:        8192
+[    0.879181] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.879182] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.931587] Running RCU synchronous self tests
+[    0.931595] Running RCU synchronous self tests
+[    1.031848] rcu: Hierarchical SRCU implementation.
+[    1.031852] rcu: 	Max phase no-delay instances is 400.
+[    1.081599] Running RCU synchronous self tests
+[    1.081636] Running RCU synchronous self tests
+[    1.081956] Running RCU Tasks wait API self tests
+[    1.083957] Running RCU Tasks Trace wait API self tests
+[    1.093846] Callback from call_rcu_tasks_trace() invoked.
+[    1.160211] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    1.185931] Callback from call_rcu_tasks() invoked.
+=== end

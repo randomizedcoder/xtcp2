@@ -1,0 +1,50 @@
+=== uname: Linux 7.4.0-rc7-00256-g3a45af2378af #1 SMP PREEMPT_DYNAMIC Sat Dec 19 11:33:18 PST 2026 x86_64
+=== bridge: bridge utility, 7.2.0
+=== mlx5 ports in the guest:  eth0 eth1
+=== eth0: driver: mlx5_core version: 7.4.0-rc7-00256-g3a45af2378af firmware-version: 14.27.4000 (HP_2420110034) bus-info: 0000:02:00.0 
+=== eth1: driver: mlx5_core version: 7.4.0-rc7-00256-g3a45af2378af firmware-version: 14.27.4000 (HP_2420110034) bus-info: 0000:03:00.0 
+=== example
+# ip link add vx0 type vxlan id 100 dstport 4789 nolearning
+# bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.1 src_vni 300
+# bridge fdb get 02:00:00:00:0b:01 dev vx0 self
+  Error: Fdb entry not found.
+# bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.2
+# bridge fdb show dev vx0 | grep 02:00:00:00:0b:01
+  02:00:00:00:0b:01 dst 192.0.2.2 self permanent
+  02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+# bridge fdb del 02:00:00:00:0b:01 dev vx0 self
+# bridge fdb show dev vx0 | grep 02:00:00:00:0b:01
+  02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+=== link down: all-zero MAC with another src_vni, dynamic and permanent
+add dynamic rc=0
+before down:
+  00:00:00:00:00:00 dst 192.0.2.9 self 
+after down:
+add permanent rc=0
+before down:
+  00:00:00:00:00:00 dst 192.0.2.9 self permanent
+after down:
+  00:00:00:00:00:00 dst 192.0.2.9 self permanent
+=== control: unicast MAC dynamic with another src_vni across link down
+after down: 0 entry
+=== fwd.sh over eth0 <-> eth1
+--- forwarding: 3 pings over VXLAN id 100; replies / outer packets to 192.0.2.1 / to 192.0.2.2
+FAIL entry added with src_vni 300                                   expected: 3 replies              got: 0 replies
+       outer packets: to 192.0.2.1 0, to 192.0.2.2 0; vxa: tx packets 0 errors 0 dropped 3
+FAIL same, plus a default entry to 192.0.2.2                        expected: 3 replies              got: 0 replies
+FAIL same: nothing is flooded to 192.0.2.2                          expected: 0 packets              got: 3 packets
+       outer packets: to 192.0.2.1 0, to 192.0.2.2 3
+PASS control: entry added without src_vni                           expected: 3 replies              got: 3 replies
+PASS control: entry added with src_vni 100                          expected: 3 replies              got: 3 replies
+PASS control: no entry for the MAC                                  expected: 0 replies              got: 0 replies
+--- learning: a frame from the MAC arrives after the add with src_vni 300
+FAIL learning on: entries for the MAC after traffic from it         expected: 1 entry                got: 2 entry
+       02:00:00:00:0b:01 dst 192.0.2.1 self 
+       02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+--- not a pass/fail row: can the device VNI be changed?
+# ip link set vxa type vxlan id 200
+  Error: Cannot change VNI.
+  device now: vxlan id 100
+--- rows passed: 3, failed: 4
+=== dmesg: warnings, BUGs (empty = none)
+=== end
