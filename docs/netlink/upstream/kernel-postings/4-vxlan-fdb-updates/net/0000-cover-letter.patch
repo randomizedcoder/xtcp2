@@ -1,5 +1,5 @@
 From 5b3035f68efd504488ff46d074e7abed14470dbe Mon Sep 17 00:00:00 2001
-From: randomizedcoder <dave.seddon.ca@gmail.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 18 Dec 2026 18:11:53 -0800
 Subject: [RFC PATCH net 0/2] vxlan: FDB entries added with a source VNI
 To: netdev@vger.kernel.org
