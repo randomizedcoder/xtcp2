@@ -85,6 +85,51 @@ existed since 2017. The performance rationale is documented. The messages
 reviewed here give no reason to make an accepted entry unreachable. The
 statement about functional changes belongs to the first commit only.
 
+## What the list threads say
+
+We read the cited threads to the end on 2026-12-19 using the openwall
+archive. Lore refuses automated readers, so the lore searches at the end
+of this section are still to be run by hand.
+
+1. **Did anyone say what a single-VNI device should do with a different
+   source VNI?** Not found. The 2017 patch stored the value and looked up
+   by MAC alone, without comment. [Prabhu's cover letter][cover17] says
+   “No change to the normal default mode of one vxlan netdev per vni.”
+   The 2019 manual sentence above states the intended use only. We did
+   not read the 2017 v1 cover or every patch in that series.
+2. **Did the 2025 series or its review mention the two keys?** Not found
+   in the 22 messages. Patch 14 says “No functional changes intended.”
+   The change in lookup appears only in the diff of patch 15.
+3. **How did maintainers treat a new rejection in 2026?** Schimmel
+   [suggested rejecting][doubt26] dynamic entries with a nexthop ID and
+   wrote “I doubt anyone is relying on this behavior.” FRR did rely on
+   it. After Frey's report, Schimmel's [removal][undo-mail] says that
+   “traffic towards the corresponding MACs is flooded to all the remote
+   VTEPs.” Later patches that added rejections were asked “what are the
+   consequences of allowing it?” and [pointed to net-next][nn1]
+   ([second example][nn2]).
+4. **Has this been reported already?** We found no patch or report.
+   The openwall netdev indexes from September to 19 December 2026 and
+   `git log` on net since `1f763fa808e9` have nothing on this. Two
+   automated reviews ([first][bot1], [second][bot2]) of the nexthop
+   patches describe the same code. Neither raises the source VNI.
+5. **What does FRR send?** In FRR 10.7.1 the remote MAC and router MAC
+   paths take the source VNI from the VXLAN interface itself. On a
+   single-VNI device, those paths send the device VNI. We could not
+   establish the value on the flood entry path. We did not run FRR.
+
+Our reading of these answers is cautious. Nobody decided the single-VNI
+case, so either approach in the table below is open. The 2026 exchange
+shows that a new rejection carries a risk that is hard to see in advance.
+Rejecting the attribute outright would break FRR. Rejecting only a
+different value would not, as far as the code reads.
+
+Searches for lore that we could not run:
+
+- `vxlan src_vni` and `NDA_SRC_VNI` in netdev since 2025-04
+- `vxlan_fdb_parse` in netdev since 2025-04
+- `"fdb get" vxlan` in netdev since 2025-06
+
 ## What the tests show
 
 The [first report in this repository](../../kernel-vxlan-fdb-src-vni-unreachable.md)
@@ -175,11 +220,10 @@ The history supports using the device VNI for lookup. The question for
 maintainers is narrower. **Should a single-VNI device keep accepting this
 add and store its own VNI, even though that changes which flush matches?**
 
-Further research could change that recommendation. Check the remaining
-2017 and 2023 review threads for an explicit rule about mismatches. Look
-for requests from FRR, Open vSwitch and other clients that actually send
-a different source VNI or rely on flushing by it. If that use exists, test
-a separate stored value against the same four sets of results.
+Further research could change that recommendation. Look for requests
+from Open vSwitch and other clients that send a different source VNI or
+rely on flushing by it. If that use exists, test a separate stored value
+against the same four sets of results.
 
 [core]: https://git.kernel.org/pub/scm/linux/kernel/git/netdev/net.git/tree/drivers/net/vxlan/vxlan_core.c?id=57f37cc793dcbf3dc40dd35493c128e2577eadd2
 [mail17]: https://lists.openwall.net/netdev/2017/02/01/34
@@ -209,3 +253,10 @@ a separate stored value against the same four sets of results.
 [report]: https://lore.kernel.org/netdev/20261028142928.GA8406@techfak.de/
 [undo]: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=7308ef8b4a6779a39f68d053c19b53a5c584a663
 [review26]: https://lists.openwall.net/netdev/2026/10/31/34
+[cover17]: https://lists.openwall.net/netdev/2017/02/02/24
+[doubt26]: https://lists.openwall.net/netdev/2026/09/01/291
+[undo-mail]: https://lists.openwall.net/netdev/2026/10/30/264
+[nn1]: https://lists.openwall.net/netdev/2026/10/21/285
+[nn2]: https://lists.openwall.net/netdev/2026/10/29/123
+[bot1]: https://lists.openwall.net/netdev/2026/10/11/60
+[bot2]: https://lists.openwall.net/netdev/2026/10/22/87
