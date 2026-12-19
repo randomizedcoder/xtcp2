@@ -3,6 +3,9 @@
 **Status (2026-12-16): reviewed and reworked. Not sent, no review copy mailed.** The 2026-12-14 draft is in
 [old-v0/](old-v0/).
 
+**Parked (2026-12-16):** last in the kernel queue and low value. The kernel's own comment calls the attribute
+deprecated and no user of it is known. Left unchanged; if it is ever sent, as one small patch with no new test file.
+
 `[PATCH net-next 0/2] neighbour: refuse an NDTPA_QUEUE_LEN that does not fit`, base net-next `23a60e911818`.
 Patch 1 gives `NDTPA_QUEUE_LEN` the maximum the `unres_qlen` sysctl already has (+7/-1 in `net/core/neighbour.c`).
 Patch 2 is a six-case selftest.
