@@ -1,5 +1,38 @@
 # Kernel 2: l2tp accepts a duplicate session ID in the same UDP tunnel (L2-6)
 
+**Not sent. Current draft (2026-12-17): `[RFC PATCH net 0/2]` in this folder, on net `57f37cc793dc`.** The code is
+the 2026-12-16 fix unchanged (+20/-2, collision-list check that skips a dying session) and the same selftest; the
+messages are smaller. The 2026-12-16 `[PATCH net 0/2]` is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run
+only.
+
+What changed from old-v1:
+
+- RFC, no `Fixes:` and no `Cc: stable`: nobody reported this, and the effect seen is confusing state, nothing
+  worse. `d18d3f0a24fc` is named in the text.
+- The cover says how it was found, lists what may be wrong (that the removal was not intended, the place of the
+  check, the dying-session skip, tree and tags) and ends with one question: is a second session with the same ID
+  in one UDP tunnel meant to be refused, as before that series?
+- Evidence is the ten-row [demo](rework/demo.sh): 10/10 before the series (`39c469188b6d`), 6/10 at
+  `d18d3f0a24fc`, 6/10 on net, 10/10 patched ([rework/](rework/README.md)).
+
+Checks on 2026-12-17, stock and patched kernels built with KASAN and lockdep ([verify/v2/](verify/v2/)):
+
+| Check | Stock | Patched |
+|---|---|---|
+| demo, 10 rows | 6 pass | 10 pass |
+| `l2tp_session_id.sh`, 16 cases | 9 pass, 7 fail | 16 pass |
+| delete then add in one `ip -batch`, 300 rounds | 0 failures | 0 failures |
+| `l2tp.sh` | 12 pass, 4 IPv4 cases fail (cause in the VM not found) | the same |
+| kernel log | no warning | no warning |
+| build | no warning | no warning |
+| `checkpatch --strict` | - | 0 errors; MAINTAINERS note for the new test file |
+
+Not tested: the pppol2tp socket path (the independent review raised a possible race there for unprivileged
+users), L2TPv2. Not done: the lore search for a duplicate (lore refuses automated requests; it needs a browser), a run on real
+hardware or a switchdev driver, and any run outside QEMU on x86-64.
+
+The sections below are the earlier record and describe old-v1 and old-v0.
+
 Write-up: [kernel-l2tp-duplicate-session-in-tunnel.md](../../kernel-l2tp-duplicate-session-in-tunnel.md). Rank 2 of
 the 2026-12-09 findings in [summary.md](../../summary.md).
 

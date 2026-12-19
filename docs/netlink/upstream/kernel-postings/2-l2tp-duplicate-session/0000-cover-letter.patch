@@ -1,8 +1,8 @@
-From 28d494d32728e11997f66860de5a1f47569ec7a8 Mon Sep 17 00:00:00 2001
+From 6449385edb7adb4c350abd51dbd7270d6350053e Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Wed, 16 Dec 2026 19:44:54 -0800
+Date: Thu, 17 Dec 2026 00:47:37 -0800
 To: netdev@vger.kernel.org
-Cc: David S. Miller <davem@davemloft.net>,
+Cc: "David S. Miller" <davem@davemloft.net>,
     Eric Dumazet <edumazet@kernel.org>,
     Jakub Kicinski <kuba@kernel.org>,
     Paolo Abeni <pabeni@redhat.com>,
@@ -13,16 +13,62 @@ Cc: David S. Miller <davem@davemloft.net>,
     Guillaume Nault <gnault@redhat.com>,
     Shuah Khan <shuah@kernel.org>,
     linux-kselftest@vger.kernel.org
-Subject: [PATCH net 0/2] l2tp: refuse a duplicate session ID in the same UDP tunnel
+Subject: [RFC PATCH net 0/2] l2tp: a duplicate session ID in one UDP tunnel
 
-Since v6.11 a UDP encap L2TPv3 tunnel accepts a second session with an
-ID it already has. Both adds succeed and create a device, but only one
-session is listed. Patch 1 returns -EEXIST again. Patch 2 is a
-selftest; 7 of its 16 cases fail without patch 1.
+Hi,
 
-Tested in QEMU on net at 11c49aab6956 with KASAN and lockdep. The same
-ID in two or three UDP tunnels still works and the IP encap cases are
-unchanged.
+I would like to check that I understand this correctly before asking
+for anything to be applied.
+
+An L2TPv3 tunnel with UDP encapsulation accepts a second session with a
+session ID it already has. Both adds succeed and make a device, one
+session is listed, and two deletes are needed. Patch 1 has the
+commands.
+
+I ran one script of ten cases on four kernels:
+
+  39c469188b6d, before the l2tp series (6.10-rc4)   10 of 10 as expected
+  d18d3f0a24fc, the last patch of that series        6 of 10
+  net at 57f37cc793dc                                6 of 10
+  net with patch 1                                  10 of 10
+
+The four cases that differ are the duplicate add in one tunnel, alone
+and with the ID also used in a second tunnel. The six controls (two IDs
+in one tunnel, one ID in two UDP tunnels, delete then add, and IP
+encapsulation) give the same result everywhere.
+
+How I found it: with a tool that sends unusual requests. I have no
+report from a production system. The effect I can see is confusing
+state, nothing worse.
+
+Patch 1 refuses the second add with EEXIST. Patch 2 is a selftest; 7 of
+its 16 cases fail without patch 1.
+
+What I may have wrong:
+
+- That the removal of the per-tunnel check in d18d3f0a24fc was not
+  intended. Its message does not mention it.
+- The place of the check. Walking tunnel->session_list in
+  l2tp_session_register() also works; I chose the collision list
+  because it only holds the sessions that share the ID.
+- Not counting a session that is being deleted. It keeps "delete, then
+  add the same ID" working as it does today for UDP.
+- The tree and the tags. I left out Fixes and stable because nobody
+  reported this. Please say if you want them, or if this is net-next
+  material.
+
+Tested in QEMU only. Patch 1 was also built with KASAN and lockdep and run
+with the script above, the new test, l2tp.sh, and 300 rounds of "delete
+a session and add it again" in one ip -batch (none failed). The results
+are the same with and without it apart from the duplicate adds, and the
+kernel log has no warning. Four IPv4 cases of l2tp.sh fail in my VM
+with and without the patch; I have not found out why.
+
+Is a second session with the same ID in one UDP tunnel meant to be
+refused, as it was before that series?
+
+Thanks,
+Dave
 
 Dave Seddon (2):
   l2tp: refuse a duplicate session ID in the same UDP tunnel

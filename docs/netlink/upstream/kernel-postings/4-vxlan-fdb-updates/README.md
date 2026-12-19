@@ -1,5 +1,37 @@
 # Kernel 4: vxlan FDB updates (K63, K69)
 
+**Not sent. Current draft (2026-12-17): `[RFC PATCH net 0/2]` in [net/](net/), on net `57f37cc793dc`.** It is the
+parse-only fix of the 2026-12-16 draft (+5/-2) with a smaller message, plus one test added to the existing
+`test_vxlan_fdb_changelink.sh` (31 lines) instead of a new file. The 2026-12-16 `[PATCH net 0/2]` is in
+[old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
+
+What changed from old-v1:
+
+- RFC, no `Fixes:` and no `Cc: stable`: nobody reported this. `1f763fa808e9` is named in the text, and the cover
+  asks whether tags or net-next are wanted.
+- The cover says how it was found (a tool, no production report), that bridge(8) documents `src_vni` for external
+  mode only and that FRR is not affected, lists three ways the fix differs from the pre-v6.16 behaviour, and ends
+  with one question: ignore the source VNI, or refuse a value that differs from the device VNI?
+- Evidence is the ten-row [demo](rework/demo.sh): 10/10 before `1f763fa808e9`, 5/10 at it, 5/10 on net, 10/10
+  patched ([rework/](rework/README.md)).
+
+Checks on 2026-12-17, stock and patched kernels built with KASAN and lockdep ([verify/v2/](verify/v2/)):
+
+| Check | Stock | Patched |
+|---|---|---|
+| demo, 10 rows | 5 pass | 10 pass |
+| `test_vxlan_fdb_changelink.sh` | new case fails; 3 multicast cases fail (VM netstat cannot list groups) | new case passes; same 3 fail |
+| `fdb_flush.sh` | 154 pass, 13 fail (VM kernel has no VLAN support) | the same |
+| `fib_nexthops.sh` FDB cases | 50 pass | 50 pass |
+| kernel log | no warning | no warning |
+| build | no warning | no warning |
+| `checkpatch --strict` | - | 0 errors; warnings are from the wrapped Cc header and from piping two patches |
+
+Not done: the lore search for a duplicate (lore refuses automated requests; it needs a browser), a run on real
+hardware or a switchdev driver, and any run outside QEMU on x86-64.
+
+The sections below are the earlier record and describe old-v1 and old-v0.
+
 **Status (2026-12-16): reviewed and reworked. Not sent, no review copy mailed.**
 
 **Rework attempt (2026-12-16):** a shared key helper was tried and not adopted; the parse-only fix stays. Demo table,
