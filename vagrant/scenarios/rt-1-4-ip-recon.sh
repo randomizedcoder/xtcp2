@@ -27,7 +27,9 @@
 #      127.0.0.1, so the recon surface never leaves the host.
 #   E. no credential: 401 at the gate (the auth wraps the mux).
 #   F. survival: the twin stays Running with zero panic lines, /healthz
-#      200, and the victim keeps reporting.
+#      200, and the victim keeps reporting — then the EXIT trap tears the
+#      twin down on every exit path (success, early failure, set -e death):
+#      a privileged host-network service never outlives the scenario.
 set -euo pipefail
 
 : "${XTCP2_MODE:=bridge}"
@@ -37,6 +39,17 @@ XTCP2_EXPECT="${XTCP2_EXPECT:-BLOCKED}"
 
 RT14_PORT="${RT14_PORT:-9319}" # the /ip twin's loopback port
 RT14_TWIN=rt-14-ip            # the /ip twin's container name
+
+# cleanup: the twin is a PRIVILEGED host-network service on the shared VM —
+# it must not outlive the scenario. The pre-clean at launch only fires on
+# the NEXT invocation, so a set -e death or an early finish NA would leave
+# it holding the port until then. The trap fires on every exit path after
+# the twin exists (a no-op before leg A creates it — docker rm -f on a
+# nonexistent name under || true), and cannot change the exit code.
+cleanup() {
+  vm_exec_root victim "docker rm -f $RT14_TWIN" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
 
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/matrix.sh"
