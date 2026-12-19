@@ -30,11 +30,14 @@
 #      the auth gate, which answers Unauthenticated — the gate holds
 #      under oversized-header load.
 #   B. malformed protobuf with ADMIN creds (PollFlatRecords is
-#      admin-served): a 1 MiB garbage message, a 0xff flood and a truncated
-#      message all answer the codec's verdict — Internal "failed to
-#      unmarshal", a bounded per-RPC error, while a valid health check on
-#      the same battery answers OK (the authorized handler DRAINS the
-#      stream, so the 1 MiB body flows under flow control).
+#      admin-served), 32 KiB: a garbage message, a 0xff flood and a
+#      truncated message all answer the codec's verdict — Internal
+#      "failed to unmarshal", a bounded per-RPC error, while a valid
+#      health check on the same battery answers OK. The 1 MiB admin flood
+#      is then its own leg: a RACE between the handler's drain
+#      (WINDOW_UPDATEs as it reads) and the client's window-less blast —
+#      the codec's Internal or the window's RST FLOW_CONTROL_ERROR, both
+#      bounded, either accepted.
 #   C. the same shapes with READ creds at 32 KiB (under the 64 KiB initial
 #      window): the method ACL answers PermissionDenied before any
 #      unmarshal — no method enumeration for the read role; the read-served
@@ -173,23 +176,46 @@ fi
 # NO 2>&1 on the host-side redirect (rt-8-2's lesson). Each battery's
 # canonical answers are its GRPCRAW lines; the asserts grep the filtered
 # files.
-vm_exec attacker "$GR -target $GRPC -mode '$PROTO_MODES' -wait $WAIT -size $SIZE -token '$admin_token'" \
+vm_exec attacker "$GR -target $GRPC -mode '$PROTO_MODES' -wait $WAIT -size 32768 -token '$admin_token'" \
   >"$RT_EVIDENCE/grpcraw-proto-admin.log" || true
 grep -E '^GRPCRAW ' "$RT_EVIDENCE/grpcraw-proto-admin.log" >"$RT_EVIDENCE/grpcraw-proto-admin-answers.log" || true
 ALOG="$RT_EVIDENCE/grpcraw-proto-admin-answers.log"
 
-# Leg B — admin creds: the 1 MiB garbage message, the 0xff flood and the
-# truncated message all answer the codec's verdict (Internal, "failed to
-# unmarshal"), and the valid health check on the same battery answers OK:
-# the authorized handler DRAINS the stream (WINDOW_UPDATEs flow as it
-# reads), so even the 1 MiB body is answered at the codec, not the window.
+# Leg B1 — admin creds at 32 KiB (under the 64 KiB initial window): the
+# garbage message, the 0xff flood and the truncated message all answer the
+# codec's verdict (Internal, "failed to unmarshal"), and the valid health
+# check on the same battery answers OK.
 A_13="$(grep -c 'outcome=STATUS detail=13' "$ALOG" || true)"
 A_0="$(grep -c 'shape=proto-health outcome=STATUS detail=0' "$ALOG" || true)"
-echo "rt-8-4: leg B (admin, 1 MiB): Internal=$A_13, health OK=$A_0"
+echo "rt-8-4: leg B1 (admin, 32 KiB): Internal=$A_13, health OK=$A_0"
 if [ "${A_13:-0}" -eq 3 ] && [ "${A_0:-0}" -eq 1 ]; then
-  ok "malformed protobuf with ADMIN creds: the 1 MiB garbage/ff/truncated batteries answer Internal (codec rejection) while the health control answers OK"
+  ok "malformed protobuf with ADMIN creds: garbage/ff/truncated answer Internal (codec rejection) while the health control answers OK"
 else
-  not_ok "admin battery: Internal=${A_13:-0}/3, health OK=${A_0:-0}/1 — see $RT_EVIDENCE/grpcraw-proto-admin.log"
+  not_ok "admin battery (32 KiB): Internal=${A_13:-0}/3, health OK=${A_0:-0}/1 — see $RT_EVIDENCE/grpcraw-proto-admin.log"
+fi
+
+# Leg B2 — the 1 MiB admin flood: a RACE, not a verdict. The authorized
+# handler drains the stream as it reads (WINDOW_UPDATEs flow), but grpcraw
+# sends no WINDOW_UPDATE of its own — a hostile client — so the 1 MiB blast
+# races the server's drain: the codec's Internal when the drain keeps up
+# (run 2), the window's RST FLOW_CONTROL_ERROR when it does not (run 3).
+# Both are bounded terminal answers — the transport's own enforcement is
+# the floor under the codec — so each big-body shape is accepted in either
+# class; the small-body shapes (truncated, health) are deterministic.
+vm_exec attacker "$GR -target $GRPC -mode '$PROTO_MODES' -wait $WAIT -size $SIZE -token '$admin_token'" \
+  >"$RT_EVIDENCE/grpcraw-proto-admin-flood.log" || true
+grep -E '^GRPCRAW ' "$RT_EVIDENCE/grpcraw-proto-admin-flood.log" >"$RT_EVIDENCE/grpcraw-proto-admin-flood-answers.log" || true
+AFLOG="$RT_EVIDENCE/grpcraw-proto-admin-flood-answers.log"
+
+A_G="$(grep -cE 'shape=proto-garbage outcome=(STATUS detail=13|RST detail=FLOW_CONTROL_ERROR|CLOSED-MID-WRITE)' "$AFLOG" || true)"
+A_F="$(grep -cE 'shape=proto-ff outcome=(STATUS detail=13|RST detail=FLOW_CONTROL_ERROR|CLOSED-MID-WRITE)' "$AFLOG" || true)"
+A_T="$(grep -c 'shape=proto-truncated outcome=STATUS detail=13' "$AFLOG" || true)"
+A_H="$(grep -c 'shape=proto-health outcome=STATUS detail=0' "$AFLOG" || true)"
+echo "rt-8-4: leg B2 (admin, 1 MiB): garbage-bounded=${A_G:-0}/1 ff-bounded=${A_F:-0}/1 truncated=$A_T health=$A_H"
+if [ "${A_G:-0}" -eq 1 ] && [ "${A_F:-0}" -eq 1 ] && [ "${A_T:-0}" -eq 1 ] && [ "${A_H:-0}" -eq 1 ]; then
+  ok "the authorized 1 MiB flood: the codec's Internal or the window's RST FLOW_CONTROL_ERROR (the drain race — both bounded), the small bodies deterministic"
+else
+  not_ok "admin flood battery: garbage=${A_G:-0}/1, ff=${A_F:-0}/1, truncated=${A_T:-0}/1, health=${A_H:-0}/1 — see $RT_EVIDENCE/grpcraw-proto-admin-flood.log"
 fi
 
 vm_exec attacker "$GR -target $GRPC -mode '$PROTO_MODES' -wait $WAIT -size 32768 -token '$RT_READ_TOKEN'" \
