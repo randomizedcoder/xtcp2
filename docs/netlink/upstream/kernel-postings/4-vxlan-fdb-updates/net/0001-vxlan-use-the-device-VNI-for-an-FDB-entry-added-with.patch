@@ -1,0 +1,109 @@
+From 11b2d729ce84ff78dfbc86bc067b4e517c578e63 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 17 Dec 2026 00:17:21 -0800
+Subject: [RFC PATCH net 1/2] vxlan: use the device VNI for an FDB entry added
+ with a source VNI
+To: netdev@vger.kernel.org
+Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
+    "David S. Miller" <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Simon Horman <horms@kernel.org>,
+    Willem de Bruijn <willemb@google.com>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    Petr Machata <petrm@nvidia.com>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+
+On a VXLAN device without "external", vxlan_find_mac_rcu() looks up
+an FDB entry by MAC address and device VNI. vxlan_fdb_alloc() stores
+the source VNI from the request. If the two VNIs differ, the add
+succeeds but the lookup misses the entry.
+
+I found this while testing bridge commands with nlcapgen. I reproduced
+it with bridge 7.2.0 on unmodified net at 3a45af2378af.
+
+  # ip link add vx0 type vxlan id 100 dstport 4789 nolearning
+  # mac=02:00:00:00:0b:01
+  # bridge fdb add $mac dev vx0 self dst 192.0.2.1 src_vni 300
+  # bridge fdb get $mac dev vx0 self
+  Error: Fdb entry not found.
+  # bridge fdb add $mac dev vx0 self dst 192.0.2.2
+  # bridge fdb show dev vx0 | grep "$mac"
+  02:00:00:00:0b:01 dst 192.0.2.2 self permanent
+  02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+  # bridge fdb del $mac dev vx0 self
+  # bridge fdb show dev vx0 | grep "$mac"
+  02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+
+Transmit uses the same lookup. With the first entry in place, I sent
+three pings to an address behind that MAC. The device dropped all
+three. With a default all-zero entry to 192.0.2.2 as well, the three
+frames went to 192.0.2.2 and not to 192.0.2.1.
+
+Commit 3ad7a4b141eb ("vxlan: support fdb and learning in
+COLLECT_METADATA mode") added NDA_SRC_VNI to distinguish entries for
+the same MAC on different VNIs. For FDB adds, bridge(8) says src_vni
+is used only in external mode.
+
+Before commit 1f763fa808e9 ("vxlan: Convert FDB table to rhashtable"),
+lookup without "external" used the MAC alone. On the parent of that
+commit, get found the entry, the second add failed with EEXIST and
+the delete left no entry. I reproduced the problem at that commit.
+
+Use the device VNI in vxlan_fdb_parse() on devices without "external".
+This gives insertion and lookup the same key and keeps accepting
+requests that worked before the conversion. Keep the length check for
+NDA_SRC_VNI. Leave external mode and the remote VNI unchanged.
+
+A flush by source VNI compares the stored value directly. Even before
+the conversion, a flush with src_vni 300 removed the first entry.
+With this change, src_vni 100 removes it and src_vni 300 leaves it
+in place. An unfiltered flush still removes it.
+
+I also tested a dynamic entry with an all-zero MAC and src_vni 300.
+Bringing the device down removed the entry both before the rhashtable
+conversion and on unpatched net. With this change the entry stays in
+the FDB because vxlan_fdb_is_default_entry() now matches it.
+
+Switchdev notifications now carry the device VNI. This can affect
+the VNI check in mlxsw and which entries are replayed to the driver.
+I did not test switchdev hardware.
+
+I ran the commands above and the pings in QEMU with KASAN and lockdep,
+and with two cabled ConnectX-4 Lx ports (mlx5) carrying the VXLAN
+packets. With this change, get finds the entry, the second add fails
+with EEXIST, the delete leaves no entry and the three pings are
+answered through 192.0.2.1. The new selftest failed without this
+change and passed with it.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ drivers/net/vxlan/vxlan_core.c | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/net/vxlan/vxlan_core.c b/drivers/net/vxlan/vxlan_core.c
+index d11028b37472..21b45d59e927 100644
+--- a/drivers/net/vxlan/vxlan_core.c
++++ b/drivers/net/vxlan/vxlan_core.c
+@@ -1212,10 +1212,13 @@ static int vxlan_fdb_parse(struct nlattr *tb[], struct vxlan_dev *vxlan,
+ 			NL_SET_ERR_MSG(extack, "Invalid src vni");
+ 			return -EINVAL;
+ 		}
++	}
++
++	/* Without collect metadata the FDB is keyed on the device's VNI */
++	if (tb[NDA_SRC_VNI] && (cfg->flags & VXLAN_F_COLLECT_METADATA))
+ 		*src_vni = cpu_to_be32(nla_get_u32(tb[NDA_SRC_VNI]));
+-	} else {
++	else
+ 		*src_vni = cfg->vni;
+-	}
+ 
+ 	if (tb[NDA_IFINDEX]) {
+ 		struct net_device *tdev;
+-- 
+2.56.0
+

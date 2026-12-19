@@ -1,7 +1,7 @@
 # Why a VXLAN FDB entry can appear in a dump but fail a lookup
 
 Research for the [source VNI RFC](net/0000-cover-letter.patch) (K69), December 2026.
-The kernel source used for the draft is [net at `57f37cc793dc`][core].
+The kernel source read for this research is [net at `57f37cc793dc`][core].
 
 **The lookup changed in Linux 6.16.** We added a forwarding database (FDB)
 entry with `src_vni 300` on a VXLAN device with VNI 100 and no `external`
@@ -188,11 +188,20 @@ The remote VNI and external mode keep their existing rules.
 - **Hardware offload.** [VXLAN notifications and replay][core] use the
   stored VNI. [The mlxsw driver][mlxsw] checks both source and remote VNIs
   against the device VNI. Changing the stored value can affect those checks.
-  We did not test switch hardware or packet forwarding.
+  We did not test switch hardware.
 
-The [test notes](README.md) record the VM limitations. The same 13 checks
-in `fdb_flush.sh` failed with and without the change. The VM lacked bridge
-VLAN filtering. The source VNI results above come from the separate probes.
+## What happens to a packet
+
+The transmit path uses the same lookup, so we tested it on 2026-12-19.
+The [forwarding test](verify/v4/fwd.sh) sends three pings to the MAC over
+the VXLAN device. On the affected kernels the device dropped all three.
+With a default all-zero entry as well, the frames went to that entry's
+remote. Before the conversion and with the draft, all three were answered.
+
+We saw the same result with two cabled ConnectX-4 Lx ports carrying the
+VXLAN packets. That NIC uses the mlx5 driver, which takes no VXLAN FDB
+events, so this says nothing about offload. The [test notes](README.md)
+have the table of kernels and the selftest results.
 
 ## Compatibility and the remaining decision
 
@@ -245,7 +254,7 @@ against the same four sets of results.
 [key]: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=f13f3b4157dd9a05a5b651dfd15a4efa2df06f67
 [convert]: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=1f763fa808e92a67feea8364ef80ca3065d74702
 [patch]: net/0001-vxlan-use-the-device-VNI-for-an-FDB-entry-added-with.patch
-[test-patch]: net/0002-selftests-net-vxlan-test-an-FDB-entry-added-with-a-s.patch
+[test-patch]: net/0002-selftests-net-vxlan-test-src_vni-without-external-mo.patch
 [default]: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=77b613efcc81a66665370f2fd6c7538747db7130
 [mlxsw]: https://git.kernel.org/pub/scm/linux/kernel/git/netdev/net.git/tree/drivers/net/ethernet/mellanox/mlxsw/spectrum_switchdev.c?id=57f37cc793dcbf3dc40dd35493c128e2577eadd2#n3750
 [frr]: https://github.com/FRRouting/frr/blob/frr-10.7.1/zebra/rt_netlink.c#L4009-L4035
