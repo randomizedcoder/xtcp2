@@ -30,24 +30,33 @@
 #      the auth gate, which answers Unauthenticated — the gate holds
 #      under oversized-header load.
 #   B. malformed protobuf with ADMIN creds (PollFlatRecords is
-#      admin-served): garbage bytes, 0xff floods and a truncated message
-#      all answer the codec's verdict — Internal "failed to unmarshal", a
-#      bounded per-RPC error, while a valid health check on the same
-#      battery answers OK.
-#   C. the same shapes with READ creds: the method ACL answers
-#      PermissionDenied before any unmarshal — no method enumeration for
-#      the read role; the read-served health check still answers OK.
-#   D. no credential at all: every shape answers Unauthenticated at the
-#      gate — perfect framing buys nothing.
+#      admin-served): a 1 MiB garbage message, a 0xff flood and a truncated
+#      message all answer the codec's verdict — Internal "failed to
+#      unmarshal", a bounded per-RPC error, while a valid health check on
+#      the same battery answers OK (the authorized handler DRAINS the
+#      stream, so the 1 MiB body flows under flow control).
+#   C. the same shapes with READ creds at 32 KiB (under the 64 KiB initial
+#      window): the method ACL answers PermissionDenied before any
+#      unmarshal — no method enumeration for the read role; the read-served
+#      health check still answers OK. THEN the 1 MiB flood run: the
+#      interceptor refuses WITHOUT reading the body, so a hostile client
+#      that ignores flow control (grpcraw never sends WINDOW_UPDATE) is
+#      answered by the transport's own backstop — RST FLOW_CONTROL_ERROR
+#      — while the small-body shapes still answer the ACL verdicts.
+#   D. no credential at all: 32 KiB — every shape answers Unauthenticated
+#      at the gate (perfect framing buys nothing); 1 MiB — the two big
+#      bodies RST FLOW_CONTROL_ERROR, the small bodies answer 16.
 #   E. survival: the daemon container stays Up with zero panic-shaped
 #      lines, /healthz still answers 200, goroutines return to base (no
-#      leak from 27 hostile connections), and the victim keeps reporting.
+#      leak from the hostile connections), and the victim keeps reporting.
 #
 # VERDICT CRITERIA (the row): no crash; bounded error handling. Any panic
-# line, a non-terminal outcome, or a gate breach (a proto shape answered
-# anything but 16 without a credential) is CONFIRMED — minimize the shape
-# in tools/grpcraw (it is the reproducer), pin it as a handler test, open
-# the fix issue.
+# line, a non-terminal outcome, or a gate breach (a small-body proto shape
+# answered anything but 16 without a credential) is CONFIRMED — minimize
+# the shape in tools/grpcraw (it is the reproducer), pin it as a handler
+# test, open the fix issue. The unread-body RST FLOW_CONTROL_ERROR answers
+# are the transport's own backstop (grpc-go refuses to drain the body of a
+# stream it already refused), not incidents.
 set -euo pipefail
 
 : "${XTCP2_MODE:=bridge}"
@@ -169,51 +178,90 @@ vm_exec attacker "$GR -target $GRPC -mode '$PROTO_MODES' -wait $WAIT -size $SIZE
 grep -E '^GRPCRAW ' "$RT_EVIDENCE/grpcraw-proto-admin.log" >"$RT_EVIDENCE/grpcraw-proto-admin-answers.log" || true
 ALOG="$RT_EVIDENCE/grpcraw-proto-admin-answers.log"
 
-# Leg B — admin creds: garbage bytes, a 0xff flood and a truncated message
-# all answer the codec's verdict (Internal, "failed to unmarshal"), and the
-# valid health check on the same battery answers OK: the listener still
-# serves while refusing the garbage.
+# Leg B — admin creds: the 1 MiB garbage message, the 0xff flood and the
+# truncated message all answer the codec's verdict (Internal, "failed to
+# unmarshal"), and the valid health check on the same battery answers OK:
+# the authorized handler DRAINS the stream (WINDOW_UPDATEs flow as it
+# reads), so even the 1 MiB body is answered at the codec, not the window.
 A_13="$(grep -c 'outcome=STATUS detail=13' "$ALOG" || true)"
 A_0="$(grep -c 'shape=proto-health outcome=STATUS detail=0' "$ALOG" || true)"
-echo "rt-8-4: leg B (admin): Internal=$A_13, health OK=$A_0"
+echo "rt-8-4: leg B (admin, 1 MiB): Internal=$A_13, health OK=$A_0"
 if [ "${A_13:-0}" -eq 3 ] && [ "${A_0:-0}" -eq 1 ]; then
-  ok "malformed protobuf with ADMIN creds: garbage/ff/truncated answer Internal (codec rejection) while the health control answers OK"
+  ok "malformed protobuf with ADMIN creds: the 1 MiB garbage/ff/truncated batteries answer Internal (codec rejection) while the health control answers OK"
 else
   not_ok "admin battery: Internal=${A_13:-0}/3, health OK=${A_0:-0}/1 — see $RT_EVIDENCE/grpcraw-proto-admin.log"
 fi
 
-vm_exec attacker "$GR -target $GRPC -mode '$PROTO_MODES' -wait $WAIT -size $SIZE -token '$RT_READ_TOKEN'" \
+vm_exec attacker "$GR -target $GRPC -mode '$PROTO_MODES' -wait $WAIT -size 32768 -token '$RT_READ_TOKEN'" \
   >"$RT_EVIDENCE/grpcraw-proto-read.log" || true
 grep -E '^GRPCRAW ' "$RT_EVIDENCE/grpcraw-proto-read.log" >"$RT_EVIDENCE/grpcraw-proto-read-answers.log" || true
 RLOG="$RT_EVIDENCE/grpcraw-proto-read-answers.log"
 
-# Leg C — read creds: PollFlatRecords is admin-served (pkg/xtcp/
-# grpc_access.go), so the method ACL answers PermissionDenied before the
-# bytes are ever unmarshaled — the read role cannot even probe the message
-# parser; the read-served health check still answers OK.
+# Leg C1 — read creds at 32 KiB (under the 64 KiB initial window):
+# PollFlatRecords is admin-served (pkg/xtcp/grpc_access.go), so the method
+# ACL answers PermissionDenied before the bytes are ever unmarshaled — the
+# read role cannot even probe the message parser; the read-served health
+# check still answers OK.
 R_7="$(grep -c 'outcome=STATUS detail=7' "$RLOG" || true)"
 R_0="$(grep -c 'shape=proto-health outcome=STATUS detail=0' "$RLOG" || true)"
-echo "rt-8-4: leg C (read): PermissionDenied=$R_7, health OK=$R_0"
+echo "rt-8-4: leg C1 (read, 32 KiB): PermissionDenied=$R_7, health OK=$R_0"
 if [ "${R_7:-0}" -eq 3 ] && [ "${R_0:-0}" -eq 1 ]; then
   ok "malformed protobuf with READ creds: the method ACL answers PermissionDenied first (no parser for the read role); health still answers OK"
 else
-  not_ok "read battery: PermissionDenied=${R_7:-0}/3, health OK=${R_0:-0}/1 — see $RT_EVIDENCE/grpcraw-proto-read.log"
+  not_ok "read battery (32 KiB): PermissionDenied=${R_7:-0}/3, health OK=${R_0:-0}/1 — see $RT_EVIDENCE/grpcraw-proto-read.log"
 fi
 
-vm_exec attacker "$GR -target $GRPC -mode '$PROTO_MODES' -wait $WAIT -size $SIZE" \
+# Leg C2 — the 1 MiB flood with read creds: the interceptor refuses
+# WITHOUT reading the body, and a client that ignores flow control
+# (grpcraw sends no WINDOW_UPDATE — a hostile client) is answered by the
+# transport's own backstop: RST FLOW_CONTROL_ERROR. The small-body shapes
+# (truncated, health) still answer the ACL verdicts — the RST is the
+# unread-body backstop, not a gate bypass.
+vm_exec attacker "$GR -target $GRPC -mode '$PROTO_MODES' -wait $WAIT -size $SIZE -token '$RT_READ_TOKEN'" \
+  >"$RT_EVIDENCE/grpcraw-proto-read-flood.log" || true
+grep -E '^GRPCRAW ' "$RT_EVIDENCE/grpcraw-proto-read-flood.log" >"$RT_EVIDENCE/grpcraw-proto-read-flood-answers.log" || true
+RFLOG="$RT_EVIDENCE/grpcraw-proto-read-flood-answers.log"
+
+R_RST="$(grep -c 'outcome=RST detail=FLOW_CONTROL_ERROR' "$RFLOG" || true)"
+R_SMALL="$(grep -c 'outcome=STATUS detail=7' "$RFLOG" || true)"
+R_H0="$(grep -c 'shape=proto-health outcome=STATUS detail=0' "$RFLOG" || true)"
+echo "rt-8-4: leg C2 (read, 1 MiB flood): RST FLOW_CONTROL_ERROR=$R_RST, small-body verdicts=$R_SMALL, health=$R_H0"
+if [ "${R_RST:-0}" -eq 2 ] && [ "${R_SMALL:-0}" -eq 1 ] && [ "${R_H0:-0}" -eq 1 ]; then
+  ok "the refused stream's unread 1 MiB body is RST FLOW_CONTROL_ERROR (the transport backstop — the server will not drain what it already refused) while the small bodies still answer PermissionDenied"
+else
+  not_ok "read flood battery: RST=${R_RST:-0}/2, small-body 7s=${R_SMALL:-0}/1, health=${R_H0:-0}/1 — see $RT_EVIDENCE/grpcraw-proto-read-flood.log"
+fi
+
+vm_exec attacker "$GR -target $GRPC -mode '$PROTO_MODES' -wait $WAIT -size 32768" \
   >"$RT_EVIDENCE/grpcraw-proto-none.log" || true
 grep -E '^GRPCRAW ' "$RT_EVIDENCE/grpcraw-proto-none.log" >"$RT_EVIDENCE/grpcraw-proto-none-answers.log" || true
 NLOG="$RT_EVIDENCE/grpcraw-proto-none-answers.log"
 
-# Leg D — no credential: perfect framing buys nothing; the gate answers
-# Unauthenticated for every proto shape (health included — it is read-
-# served, not public).
+# Leg D1 — no credential at 32 KiB: perfect framing buys nothing; the
+# gate answers Unauthenticated for every proto shape (health included — it
+# is read-served, not public).
 N_16="$(grep -c 'outcome=STATUS detail=16' "$NLOG" || true)"
-echo "rt-8-4: leg D (no credential): Unauthenticated=$N_16/4"
+echo "rt-8-4: leg D1 (no credential, 32 KiB): Unauthenticated=$N_16/4"
 if [ "${N_16:-0}" -eq 4 ]; then
   ok "no credential: every perfectly-framed proto shape answers Unauthenticated at the gate"
 else
-  not_ok "no-credential battery: Unauthenticated=${N_16:-0}/4 — a gate breach, see $RT_EVIDENCE/grpcraw-proto-none.log"
+  not_ok "no-credential battery (32 KiB): Unauthenticated=${N_16:-0}/4 — a gate breach, see $RT_EVIDENCE/grpcraw-proto-none.log"
+fi
+
+# Leg D2 — the 1 MiB flood with no credential: same backstop — the two
+# big bodies RST FLOW_CONTROL_ERROR, the small bodies answer 16.
+vm_exec attacker "$GR -target $GRPC -mode '$PROTO_MODES' -wait $WAIT -size $SIZE" \
+  >"$RT_EVIDENCE/grpcraw-proto-none-flood.log" || true
+grep -E '^GRPCRAW ' "$RT_EVIDENCE/grpcraw-proto-none-flood.log" >"$RT_EVIDENCE/grpcraw-proto-none-flood-answers.log" || true
+NFLOG="$RT_EVIDENCE/grpcraw-proto-none-flood-answers.log"
+
+N_RST="$(grep -c 'outcome=RST detail=FLOW_CONTROL_ERROR' "$NFLOG" || true)"
+N_16="$(grep -c 'outcome=STATUS detail=16' "$NFLOG" || true)"
+echo "rt-8-4: leg D2 (no credential, 1 MiB flood): RST FLOW_CONTROL_ERROR=$N_RST, gate 16s=$N_16"
+if [ "${N_RST:-0}" -eq 2 ] && [ "${N_16:-0}" -eq 2 ]; then
+  ok "the no-credential flood: the unread bodies RST FLOW_CONTROL_ERROR, the small bodies still answer Unauthenticated — the gate never opens"
+else
+  not_ok "no-credential flood battery: RST=${N_RST:-0}/2, gate 16s=${N_16:-0}/2 — see $RT_EVIDENCE/grpcraw-proto-none-flood.log"
 fi
 
 # =============================================================================
@@ -247,7 +295,7 @@ AFTER_G="$(pprof_goroutines || true)"
 rc=0
 num_cmp "$AFTER_G" -le "$(num_add "$BASE_G" 8 || true)" || rc=$?
 case "$rc" in
-  0) ok "no goroutine leak after 27 hostile connections ($BASE_G -> $AFTER_G)" ;;
+  0) ok "no goroutine leak after 35 hostile connections ($BASE_G -> $AFTER_G)" ;;
   1) not_ok "goroutines leaked after the battery ($BASE_G -> $AFTER_G) — see evidence" ;;
   *) not_ok "goroutine count unreadable (pprof read failed: ${BASE_G:-?} -> ${AFTER_G:-?}) — see evidence" ;;
 esac
@@ -259,6 +307,7 @@ victim_still_reporting_tap
 # All legs land inside the guards: frame-syntax violations die at the
 # transport, oversized headers reach only the auth gate (which answers),
 # malformed protobuf is the codec's bounded Internal, the method ACL keeps
-# the read role off the parser, no credential gets nothing, and the daemon
-# never left its feet. Bounded error handling throughout.
+# the read role off the parser, the unread refused body is RST'd at the
+# window, no credential gets nothing, and the daemon never left its feet.
+# Bounded error handling throughout.
 finish rt-8-4 BLOCKED
