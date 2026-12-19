@@ -44,10 +44,30 @@ RT14_TWIN=rt-14-ip            # the /ip twin's container name
 # it must not outlive the scenario. The pre-clean at launch only fires on
 # the NEXT invocation, so a set -e death or an early finish NA would leave
 # it holding the port until then. The trap fires on every exit path after
-# the twin exists (a no-op before leg A creates it — docker rm -f on a
-# nonexistent name under || true), and cannot change the exit code.
+# the twin exists, and cannot change the exit code.
+#
+# A FAILED teardown must be loud (the review P3: a dead SSH or docker call
+# would otherwise leave the privileged container running with no warning)
+# — but a pre-twin exit (a death before leg A ever created it) must stay
+# silent too (this docker's rm -f even exits 0 on a missing name, but an
+# older CLI would not — the probe does not care). So a failed rm probes
+# what actually remains: the probe's remote command always exits 0 and
+# answers the state or MISSING, so the cases separate — rm succeeded,
+# never created/already gone, still on the victim, or the victim
+# unreachable (the warning then names the next run's pre-clean as the
+# backstop). Warnings ride stderr; the exit status is untouched.
 cleanup() {
-  vm_exec_root victim "docker rm -f $RT14_TWIN" >/dev/null 2>&1 || true
+  if vm_exec_root victim "docker rm -f $RT14_TWIN" >/dev/null 2>&1; then
+    return 0 # gone (or never created — the pre-twin exits)
+  fi
+  local probe
+  probe="$(vm_exec_root victim "docker inspect -f '{{.State.Status}}' $RT14_TWIN 2>/dev/null || echo MISSING" 2>/dev/null | tail -n1 || true)"
+  probe="$(printf '%s' "${probe:-}" | tr -d '[:space:]')"
+  case "$probe" in
+    "") echo "rt-1-4: WARNING: twin teardown UNVERIFIED — the victim is unreachable; $RT14_TWIN (privileged, host-network) may still be running; the next run's pre-clean is the backstop" >&2 ;;
+    MISSING) ;; # never created (a pre-twin exit) or already removed — not a failure
+    *) echo "rt-1-4: WARNING: twin teardown FAILED — $RT14_TWIN is still on the victim (state: $probe); remove it before the next run" >&2 ;;
+  esac
 }
 trap cleanup EXIT
 
