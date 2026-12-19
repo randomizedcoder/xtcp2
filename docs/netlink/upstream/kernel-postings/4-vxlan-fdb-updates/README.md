@@ -1,9 +1,17 @@
 # Kernel 4: vxlan FDB updates (K63, K69)
 
+See [the source VNI history and test results](history.md) for why lookup changed in Linux 6.16
+and how the proposed change affects FDB flushing.
+
 **Not sent. Current draft (2026-12-18)** — [RFC PATCH net 0/2](net/0000-cover-letter.patch), based on net
-`57f37cc793dc`. [send.sh](send.sh) still does a dry run only. The C fix is the same as in the December 17 draft.
-The cover asks whether to ignore a different `src_vni` or reject the request. Patch 1 includes the commands,
-the discovery method and the test results. Patch 2 also checks the return value of `bridge fdb replace`.
+`57f37cc793dc`. [send.sh](send.sh) still does a dry run only.
+
+The cover and patch 1 now explain why `src_vni` was added and how lookup changed in `1f763fa808e9`.
+The RFC proposes storing the device VNI on devices without `external`. It asks whether a flush should
+still match the source VNI supplied on add. The C code and selftest are unchanged from the review copy
+at `c26e034e0`. The checks below refer to that copy.
+
+## Earlier review copy (2026-12-18)
 
 The revised `test_vxlan_fdb_changelink.sh` passed 4 of 5 checks on stock net and all 5 with the fix in QEMU.
 Only the new test failed on stock net. Using net-tools `netstat` resolved the three earlier multicast failures.

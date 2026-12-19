@@ -1,4 +1,4 @@
-From df72133409029bdcd5000cfaaa30a95df6c17ae9 Mon Sep 17 00:00:00 2001
+From 1174f9c7ad3494378a61e626f22fd44b0bd1df89 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 17 Dec 2026 00:17:21 -0800
 Subject: [RFC PATCH net 1/2] vxlan: use the device VNI for an FDB entry added
@@ -38,18 +38,25 @@ it with bridge 7.2.0 on unmodified net at 57f37cc793dc.
   # bridge fdb show dev vx0 | grep "$mac"
   02:00:00:00:0b:01 dst 192.0.2.1 self permanent
 
+Commit 3ad7a4b141eb ("vxlan: support fdb and learning in
+COLLECT_METADATA mode") added NDA_SRC_VNI to distinguish entries for
+the same MAC on different VNIs. For FDB adds, bridge(8) says src_vni
+is used only in external mode.
+
 Before commit 1f763fa808e9 ("vxlan: Convert FDB table to rhashtable"),
-lookup on these devices used only the MAC address. On the parent of
-that commit, get found the entry, the second add failed with EEXIST
-and the delete left no entry. I reproduced the problem at that commit.
+lookup without "external" used the MAC alone. On the parent of that
+commit, get found the entry, the second add failed with EEXIST and
+the delete left no entry. I reproduced the problem at that commit.
 
-Use the device VNI when parsing the source VNI on a device without
-"external". Keep the length check for NDA_SRC_VNI. Leave the remote
-VNI and the handling of external devices unchanged.
+Use the device VNI in vxlan_fdb_parse() on devices without "external".
+This gives insertion and lookup the same key and keeps accepting
+requests that worked before the conversion. Keep the length check for
+NDA_SRC_VNI. Leave external mode and the remote VNI unchanged.
 
-This changes the stored VNI. After the first add, a flush with
-src_vni 100 now removes the entry. A flush with src_vni 300 leaves
-it in place. An unfiltered flush still removes it.
+A flush by source VNI compares the stored value directly. Even before
+the conversion, a flush with src_vni 300 removed the first entry.
+With this change, src_vni 100 removes it and src_vni 300 leaves it
+in place. An unfiltered flush still removes it.
 
 I also tested a dynamic entry with an all-zero MAC and src_vni 300.
 Bringing the device down removed the entry both before the rhashtable

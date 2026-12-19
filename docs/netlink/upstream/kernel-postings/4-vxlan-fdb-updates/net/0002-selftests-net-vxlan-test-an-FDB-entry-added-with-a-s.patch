@@ -1,4 +1,4 @@
-From 22574392cf4dba7dbcc201ad25af4534fa59b670 Mon Sep 17 00:00:00 2001
+From 6a8633118e88e5f64fa3fd6d317aa5876f501182 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 17 Dec 2026 00:17:22 -0800
 Subject: [RFC PATCH net 2/2] selftests: net: vxlan: test src_vni without

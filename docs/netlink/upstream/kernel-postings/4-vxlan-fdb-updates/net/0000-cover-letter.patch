@@ -1,6 +1,6 @@
-From 22574392cf4dba7dbcc201ad25af4534fa59b670 Mon Sep 17 00:00:00 2001
+From 6a8633118e88e5f64fa3fd6d317aa5876f501182 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Fri, 18 Dec 2026 18:21:09 -0800
+Date: Fri, 18 Dec 2026 22:28:43 -0800
 Subject: [RFC PATCH net 0/2] vxlan: FDB entries with a different source VNI
 To: netdev@vger.kernel.org
 Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
@@ -18,20 +18,28 @@ Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
 
 Hi,
 
-On a VXLAN device with VNI 100 and no "external" flag, I added an
-FDB entry with src_vni 300. The add succeeded, but "bridge fdb get"
-could not find the entry. Adding the same MAC again without src_vni
-created a second entry.
+I added an FDB entry with src_vni 300 on a VXLAN device with VNI 100
+and no "external" flag. "bridge fdb show" listed the entry, but
+"bridge fdb get" could not find it. Adding the same MAC without
+src_vni created a second entry.
 
-Should the kernel ignore a different src_vni on this type of device,
-or reject the request?
+Commit 3ad7a4b141eb added src_vni so that one FDB could hold the same
+MAC on several VNIs. For FDB adds, bridge(8) says src_vni is used
+only in external mode.
 
-For FDB adds, bridge(8) says src_vni is used only in external mode.
-Patch 1 stores the entry under the device VNI, which is what lookup
-uses. This restores the lookup result from before 1f763fa808e9.
-It also changes which src_vni matches a flush. A dynamic entry with
-an all-zero MAC and the same VNI mismatch now stays in the FDB when
-the link goes down.
+On devices without "external", lookup used to match the MAC alone.
+Since the switch to rhashtable in 1f763fa808e9, lookup also uses the
+device VNI. In this example the kernel stores 300 but looks for 100.
+
+I propose to store the device VNI in this case. That lets lookup
+find the entry again without rejecting a request that used to work.
+
+Even before the lookup change, "bridge fdb flush" with src_vni 300
+removed this entry. With patch 1, src_vni 100 removes it instead.
+Should a flush still match the src_vni supplied on add in this case?
+
+Patch 1 also changes what happens when the link goes down. A dynamic
+entry with an all-zero MAC and the same VNI mismatch stays in the FDB.
 
 I found this while testing bridge commands with nlcapgen. I have no
 report of this happening in production.
