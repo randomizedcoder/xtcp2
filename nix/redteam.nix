@@ -55,6 +55,8 @@
   slowloris, # binaries.slowloris (static; partial-header drip — rt-4-2)
   grpcidle, # binaries.grpcidle (static; idle gRPC conns — rt-11-2)
   grpcstorm, # binaries.grpcstorm (static; FlatRecords stream storm/wedge — rt-4-3/4-4/11-3)
+  grpcraw, # binaries.grpcraw (static; raw HTTP/2/gRPC frame shapes —
+            # rt-8-4 malformed storm)
   arppoison, # binaries.arppoison (static; gratuitous-ARP L2 blackhole — rt-11-5)
   goip, # binaries.goip (static, goip_write-tagged — rt-6-6 runs the write
         # verbs in the daemon's container: request files only, never applies)
@@ -90,6 +92,7 @@ let
       slowloris
       grpcidle
       grpcstorm
+      grpcraw
       arppoison
       goip
       ;
