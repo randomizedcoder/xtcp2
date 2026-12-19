@@ -1,0 +1,128 @@
+[
+  {
+    "description": "kmalloc family. kmalloc()/kzalloc()/kmalloc_array()/kvmalloc() are alloc_hooks macros over __always_inline wrappers, so at -O0 the call sites land on these external callees (or, when clang does not inline them, on internal defines that the same rule covers). The NFS trees also use the kmalloc_obj/kzalloc_obj type-allocating macros (223 sites), which expand to the same callees. Shared row, verbatim from rules/kernel.json.",
+    "match": "(__)?kmalloc\\w*|kzalloc\\w*|kvmalloc\\w*|kvzalloc\\w*|kvcalloc\\w*|kmalloc_trace|kmalloc_trace_noprof|kmem_cache_alloc\\w*|kmem_cache_zalloc\\w*",
+    "returns": "alloc"
+  },
+  {
+    "description": "kmemdup/kstrdup/kasprintf family: all return owned memory (kstrdup 32 sites, kmemdup_nul 9 in gss_rpc_upcall.c, kasprintf 5, kstrndup 1, kstrdup_const 1). Shared row from rules/kernel.json minus nla_strdup/nla_memdup (zero sites in this scope).",
+    "match": "kmemdup\\w*|kstrdup\\w*|kstrndup|kstrdup_const|kmemdup_nul|kasprintf",
+    "returns": "alloc"
+  },
+  {
+    "description": "vmalloc family (5 sites). Shared row, verbatim from rules/kernel.json.",
+    "match": "(__)?vmalloc\\w*|__vmalloc_node\\w*|vzalloc\\w*|vmap|__vmalloc_area\\w*",
+    "returns": "alloc"
+  },
+  {
+    "description": "kvfree_call_rcu(head, ptr) frees ptr, parameter 1: this is the callee every kfree_rcu(ptr, rhf) expands to (include/linux/rcupdate.h:1084 -> kvfree_rcu_arg_2, the 2-arg macro at :1117), 22 kfree_rcu sites in this scope (fs/nfs/dir.c:105, blocklayout/dev.c:121, net/sunrpc/xprt.c:1950 ...). MUST be listed before the kfree row: that row's kvfree\\w* alternative would otherwise claim the name with frees 0 -- the wrong parameter. (The same shadowing exists in rules/kernel.json; flagged to the netlink corpus.)",
+    "match": "kvfree_call_rcu",
+    "frees": 1
+  },
+  {
+    "description": "kfree and friends release parameter 0. kfree_skb/consume_skb are plain static inline wrappers (skbuff.h), so at -O0 they appear as internal defines: frees annotations are valid on defines (see ownership.py) and propagate to every caller. Shared row, verbatim from rules/kernel.json (consume_skb 3 sites in net/sunrpc, kfree_skb 1).",
+    "match": "kfree|kfree_sensitive|kfree_nolock|kvfree\\w*|kfree_skb\\w*|consume_skb|__kfree_skb|nlmsg_free|vfree|kmem_cache_destroy",
+    "frees": 0
+  },
+  {
+    "description": "krealloc hands the old pointer (parameter 0) over to the result (1 site, fs/nfsd/nfs4xdr.c). Shared row, verbatim from rules/kernel.json.",
+    "match": "krealloc\\w*|kvrealloc\\w*",
+    "returns": "alloc",
+    "frees": 0
+  },
+  {
+    "description": "kmem_cache_free(cachep, objp) releases objp, parameter 1 (24 sites). Shared row, verbatim from rules/kernel.json.",
+    "match": "kmem_cache_free",
+    "frees": 1
+  },
+  {
+    "description": "The genl reply buffer chain nfsd builds: genlmsg_new (static inline, include/net/genetlink.h:611) -> nlmsg_new -> alloc_skb -> __alloc_skb -- at -O0 every static inline in the chain is an internal define in the fs/nfsd/nfsctl.c TUs (8 genlmsg_new sites: nfsctl.c:1803, :1938, :2131 ...), so the whole chain is named. Plain alloc_skb sites are zero; the chain is how the scope allocates skbs. kernel.json's skb row trimmed to the names this scope actually calls.",
+    "match": "__alloc_skb|alloc_skb\\w*|nlmsg_new|genlmsg_new",
+    "returns": "alloc"
+  },
+  {
+    "description": "genlmsg_reply(skb, info) consumes its skb, parameter 0 -- a plain static inline wrapper (include/net/genetlink.h:563 -> genlmsg_unicast), so frees-on-define propagates to every caller. 6 sites, all fs/nfsd/nfsctl.c (:1847, :1995, :2442 ...): the doit handlers' reply send.",
+    "match": "genlmsg_reply",
+    "frees": 0
+  },
+  {
+    "description": "genlmsg_unicast(net, skb, portid) consumes skb, parameter 1 -- an external function (not inline), but its callers in this scope are the inlined genlmsg_reply bodies (6 sites). Shared row, verbatim from rules/kernel.json minus rtnl_unicast/nlmsg_unicast/multicast (no direct or inlined sites here).",
+    "match": "genlmsg_unicast",
+    "frees": 1
+  },
+  {
+    "description": "xprt_alloc (net/sunrpc/xprt.c:1911) kzallocs and returns a transport directly; xprt_free (xprt.c:1945) releases the direct parameter -- put_net_track, slot teardown, then kfree_rcu. 6 alloc sites (xprtsock.c, xprtrdma/transport.c, xprtmultipath.c) and 19 free sites, the transport constructors' error paths being the clean intra-procedural pair.",
+    "match": "xprt_alloc",
+    "returns": "alloc"
+  },
+  {
+    "description": "Releases the xprt_alloc reference: net/sunrpc/xprt.c:1945. Exact name only -- xprt_free_slot/xprt_free_allocation/xprt_free_bc_request are different (pool) operations and must not match.",
+    "match": "xprt_free",
+    "frees": 0
+  },
+  {
+    "description": "nfs_commitdata_alloc (fs/nfs/write.c:72) returns the commit-data object (kmem_cache_zalloc or the nfs_commit_mempool fallback); nfs_commit_free (write.c:86) mempool_frees the direct parameter. The write/commit path's cross-TU pair (4 alloc, 2 free sites).",
+    "match": "nfs_commitdata_alloc",
+    "returns": "alloc"
+  },
+  {
+    "description": "Releases nfs_commitdata_alloc's object: fs/nfs/write.c:86.",
+    "match": "nfs_commit_free",
+    "frees": 0
+  },
+  {
+    "description": "nfs_pgio_header_alloc (fs/nfs/pagelist.c:681) returns a read/write header (freshly allocated through ops->rw_alloc_header -- the indirection is inside the callee; the declaration's noalias summarises it for every caller); nfs_pgio_header_free (pagelist.c:713) releases it through ops->rw_free_header. 4 alloc, 3 free sites (pnfs.c, pagelist.c).",
+    "match": "nfs_pgio_header_alloc",
+    "returns": "alloc"
+  },
+  {
+    "description": "Releases nfs_pgio_header_alloc's object: fs/nfs/pagelist.c:713.",
+    "match": "nfs_pgio_header_free",
+    "frees": 0
+  },
+  {
+    "description": "nfs_alloc_fattr (fs/nfs/inode.c:1805) and nfs_alloc_fattr_with_label (inode.c:1818) return the attribute object (kmalloc_obj / plus a label). 27 alloc sites.",
+    "match": "nfs_alloc_fattr\\w*",
+    "returns": "alloc"
+  },
+  {
+    "description": "Releases the fattr: static inline in include/linux/nfs_fs.h:482 (frees the label first, then kfree(fattr)) -- a plain static inline wrapper, so frees-on-define propagates to every caller. 30 sites.",
+    "match": "nfs_free_fattr",
+    "frees": 0
+  },
+  {
+    "description": "nfs4_label_alloc (fs/nfs/inode.c:364) kzallocs the security label; the free side is static inline nfs4_label_free in include/linux/nfs_fs.h:472. 5 alloc, 5 free sites (nfs4proc.c:1463, :5273 ...).",
+    "match": "nfs4_label_alloc",
+    "returns": "alloc"
+  },
+  {
+    "description": "Releases nfs4_label_alloc's object: include/linux/nfs_fs.h:472, static inline (frees-on-define).",
+    "match": "nfs4_label_free",
+    "frees": 0
+  },
+  {
+    "description": "nfs_alloc_fhandle (fs/nfs/inode.c:1835) kmalloc_objs the filehandle; the free side is static inline nfs_free_fhandle in include/linux/nfs_fs.h:487. 9 alloc, 7 free sites.",
+    "match": "nfs_alloc_fhandle",
+    "returns": "alloc"
+  },
+  {
+    "description": "Releases nfs_alloc_fhandle's object: include/linux/nfs_fs.h:487, static inline (frees-on-define).",
+    "match": "nfs_free_fhandle",
+    "frees": 0
+  },
+  {
+    "description": "The RPC task currency of the NFS client. rpc_new_task (net/sunrpc/sched.c:1140) returns a fresh task; rpc_run_task (net/sunrpc/clnt.c:1314) returns it with a reference the caller must drop -- 32 call sites across fs/nfs (nfs3proc.c, nfs4proc.c, pnfs.c ...). Tasks allocated here and dropped in a callback (the async lifetime) will surface as E0007 hand-offs in the creator; that shape is the expected queue, not a rule defect.",
+    "match": "rpc_new_task|rpc_run_task",
+    "returns": "alloc"
+  },
+  {
+    "description": "Drops the rpc_new_task/rpc_run_task reference: net/sunrpc/sched.c:1227 and :1233 -- 35 call sites across fs/nfs. Exact names only: rpc_put_task_async is the workqueue variant, not a suffix match.",
+    "match": "rpc_put_task|rpc_put_task_async",
+    "frees": 0
+  },
+  {
+    "description": "genl/nlmsg writing helpers write into the skb they are handed; nothing is kept. borrows annotations go on declarations and call sites only -- never on defines (see ownership.py). This scope: nla_put_* (64 sites, fs/nfsd/nfsctl.c), genlmsg_put (8), nlmsg_put. Must come AFTER genlmsg_reply above: this row's genlmsg_\\w+ would otherwise borrow the reply skb that genlmsg_reply consumes.",
+    "match": "nla_\\w+|genlmsg_\\w+|nlmsg_\\w+",
+    "borrows": "all"
+  }
+]

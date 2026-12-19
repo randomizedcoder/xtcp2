@@ -1,0 +1,12 @@
+[
+  {
+    "description": "correlated guard frees under the same condition",
+    "function": "fp_correlated",
+    "expect": "fp"
+  },
+  {
+    "description": "real leak stays in review",
+    "function": "keep_leak",
+    "expect": "keep"
+  }
+]

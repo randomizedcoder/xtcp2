@@ -181,8 +181,9 @@ module, `nix/borrir/nfs.nix`, following kernel.nix's shape:
   [open questions](#open-questions)).
 - Cost: a second `LLVM=1` kernel build for the NFS scope (see
   [open questions](#open-questions) for sharing kernel.nix's database
-  instead). The five trees are ~176 files of C; measure the first run
-  and record the build time here.
+  instead). The five trees are ~176 files of C; the first run measured
+  49 s of buildPhase on 24 cores for 174 entries (recorded in the
+  [status ledger's N1 log](analysis-status.md#n1-log-compile-database)).
 
 ### Roots and generated sources
 
@@ -223,13 +224,19 @@ missing E0002):
 
 | pair / annotation | site (v7.4-rc4) | note |
 |---|---|---|
-| `rpc_malloc` → alloc, `rpc_free` → frees 0 | net/sunrpc/sched.c:1053, :1083 | task buffer pair; both called within one function in the scheduler paths |
+| `rpc_malloc` → alloc, `rpc_free` → frees 0 | net/sunrpc/sched.c:1053, :1083 | **disproven by N2-T01's tree read** — `rpc_malloc(struct rpc_task *task)` returns `int` and stores the buffer in `task->tk_rqstp->rq_buffer`; `rpc_free(struct rpc_task *task)` frees that field through the task. The hand-off goes through a struct field, invisible to borrIR's parameter/return model, and `frees: 0` would falsely mark the task itself freed. No rule. The verified replacement pairs are in the [status ledger's N2 log](analysis-status.md#n2-log-rules-fixtures-first-report) |
 | `xprt_alloc_bc_request`/`xprt_free_bc_request` | net/sunrpc/backchannel_rqst.c | backchannel requests; borrows from the transport's pool — likely a `borrows` rule, not alloc/free |
 | `gss_mech_get`/`gss_mech_put`, `svc_xprt_get`/`svc_xprt_put` | auth_gss, svc_xprt.c | refcount pairs: borrIR has no refcount model; `get` should be annotated **alloc** and `put` **frees** only if the tree's convention makes the last put the free — it does not. Leave unannotated and let the queue adjudicate; documenting this decision in the rules file's comment. |
 | `nfs_free_fattr` family | fs/nfs/client.c:1010 | free-side of `nfs_fattr_alloc` wrappers — needs the alloc side enumerated first |
 
-`kfree_rcu` (16 sites across the three trees) already has its rule and its
-fixture row; NFS's RCU-heavy lifetimes will lean on it.
+`kfree_rcu` (16 sites across the three trees — 22 in the five-tree
+scope as run) had no correct rule to inherit: every `kfree_rcu(p, rhf)`
+expands to `kvfree_call_rcu(&p->rhf, p)` — the freed pointer is
+parameter 1 — but kernel.json's kfree row (`kvfree\w*`) claims the name
+with `frees: 0`, the wrong parameter, so the netlink scan cannot see
+`kfree_rcu` frees at all. nfs.json adds the dedicated row (listed
+before the kfree family; rule order is first-match-wins) and flags the
+kernel.json shadowing to the netlink corpus.
 
 The honest expectation, stated now so it is not a surprise later: the NFS
 client's lifetime is *asynchronous* — allocations that outlive the function
@@ -249,10 +256,11 @@ row of the queue, not in a rule.
 [nix/borrir/driver/fixtures/nfs/](../../nix/borrir/driver/) mirrors the
 two-file design of the existing fixtures: `ownership_cases.c` (+
 `expected.json`) pins the raw borrIR codes for every new rule pair — one
-function per row, declarations mirroring the rules above (`rpc_malloc`,
-`rpc_free`, `kfree`) — and `fp_cases.c` (+ `fp_expected.json`) pins the
-post-filter classifications for every NFS FP shape the postfilter learns,
-including the shapes that must stay in review. `selftest_fp.py`'s
+function per row, declarations mirroring the rules above (`xprt_alloc`,
+`nfs_alloc_fattr`, `kvfree_call_rcu`) — and `fp_cases.c` (+
+`fp_expected.json`) pins the post-filter classifications for every NFS FP
+shape the postfilter learns, including the shapes that must stay in
+review. `selftest_fp.py`'s
 synthetic-IR rows extend for NFS shapes -O0 compilation does not
 reproduce. The selftest runs the whole pipeline (`clang -O0
 -gline-tables-only` → `opt sroa/mem2reg` → ownership annotate →
@@ -578,17 +586,11 @@ doc once N0 lands):
    reachable without one. Default: include in the DB assert list, exclude
    from the analysis roots until a capture (N5) exercises them; revisit
    after the first report.
-2. Does `nfs.nix` build its own compile database (a second `LLVM=1`
-   kernel build, the plan's default — kernel.nix's shape, one build per
-   scan) or share kernel.nix's database with the NFS directories appended
-   to it (one build serving two reports, at the cost of touching the
-   netlink target's cache key and mixing the two scopes' `failed.txt`
-   rows)? Decide in N1-T03; the default follows kernel.nix's
-   one-scan-one-module shape, and the same reasoning keeps the NFS scan
-   a separate module and target (`borrir-nfs`, not a wider
-   `borrir-kernel`) — its own generated-source exclusion, Kconfig
-   asserts, rules file and adjudication history, the same separation the
-   iproute2/kernel split has.
+2. **Answered by N1 (2026-12-19)** — `nfs.nix` builds its own compile
+   database (a second `LLVM=1` build of the same pin, 49 s buildPhase;
+   the shared alternative would have saved less than a minute and
+   coupled two corpora's cache keys), keeping kernel.nix byte-stable.
+   Recorded in the [decision log](analysis-status.md#decision-log).
 3. **Answered during N0-T02** — recorded in the status ledger's decision
    log and folded into [F1](#f1-syzkaller-over-the-syscall-surface):
    `fsopen`'s fs name is the `filesystem` string group containing `nfs`,
