@@ -8,16 +8,22 @@ userspace) and the kernel's netlink-facing code — are checked with
 LLVM-IR borrow checker, through the harness FRR built for their own tree
 (`nix/analysis/borrir` in the FRR checkout): the same driver design,
 generalized, with the FRR-specific adjudication tables dropped and the
-generic shapes kept.
+generic shapes kept. The third target, the NFS subsystem scan
+(`nix/borrir/nfs.nix`), reuses this harness unchanged and keeps its own
+rules and adjudication in `nix/borrir/driver/rules/nfs.json` and
+[docs/nfs/analysis-plan.md](../nfs/analysis-plan.md) — its corpus, trust
+model and review queue are recorded there, not here.
 
 ## What runs
 
 ```
 nix build .#borrir-iproute2     # report: <out>/review.txt is the queue
 nix build .#borrir-kernel       # report: <out>/review.txt is the queue
+nix build .#borrir-nfs          # report: <out>/review.txt is the queue
 nix build .#borrir-iproute2-compile-db   # the databases, for debugging units
 nix build .#borrir-kernel-compile-db
-nix flake check                 # the two selftests gate the rules files
+nix build .#borrir-nfs-compile-db
+nix flake check                 # the three selftests gate the rules files
 ```
 
 The reports are **packages, not checks**: findings are a review queue,
@@ -52,6 +58,16 @@ Deliberately **not** a whole-tree scan on either side:
   recompile sees, and each one drags in more tools), then only the
   scoped directory goals are built — `make net/sched/` and friends are
   single-target Kbuild goals, so no vmlinux is ever linked.
+* **nfs** (`nix/borrir/nfs.nix` `rootDirs`): `fs/nfs`, `fs/nfsd`,
+  `fs/nfs_common`, `fs/lockd`, `net/sunrpc` — the client and server
+  trees behind NFS's wire formats, from the same `linux-src` pin as the
+  kernel scan. Two additions the scope makes necessary: a Kconfig
+  assert pass (the five trees hang off explicit Kconfig families that
+  nothing else selects, so a Kconfig change could silently drop a root;
+  each symbol is asserted `=y`/`=m` before the build) and a
+  generated-source cut (`fs/nfsd/nfs{2,4}xdr_gen.c`,
+  `fs/lockd/nlm{3,4}xdr_gen.c` are xdrgen output — findings against
+  generated parsers file against code no human edits).
 
 Growing the scope means editing `rootDirs`/`rootFiles` only: the same
 lists drive the build targets, the compilation database and the report

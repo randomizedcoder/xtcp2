@@ -150,22 +150,25 @@
     };
 
     # borrIR (github:fzakaria/borrir), a borrow checker over LLVM IR,
-    # pinned by rev like rocm-ernic. Consumed by nix/borrir (the iproute2
-    # and kernel netlink scans). See docs/netlink/borrir-scope.md.
+    # pinned by rev like rocm-ernic. Consumed by nix/borrir (the iproute2,
+    # kernel netlink and NFS scans). See docs/netlink/borrir-scope.md.
     borrir = {
       url = "github:fzakaria/borrir/1790d74c7335ebb0fed9173d60cffad94fcecd02";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # The two C trees the borrir scan covers (nix/borrir): iproute2 as of
-    # v7.3.0-128-g69369c5c2f62 (the local checkout at ~/Downloads/iproute2,
-    # clean) and the kernel at v7.4-rc4 -- the same rev the inet-diag pin
-    # uses (nix/kernel/inet-diag-all-netns.nix sourceSpec). Iterating on a
-    # local tree, without repinning:
+    # The three C targets the borrir scan covers (nix/borrir): iproute2 as
+    # of v7.3.0-128-g69369c5c2f62 (the local checkout at
+    # ~/Downloads/iproute2, clean), the kernel at v7.4-rc4 -- the same rev
+    # the inet-diag pin uses (nix/kernel/inet-diag-all-netns.nix
+    # sourceSpec) -- as the netlink surface, and the same kernel rev as
+    # the NFS subsystem scan (nix/borrir/nfs.nix; docs/nfs/analysis-plan.md).
+    # Iterating on a local tree, without repinning:
     #   nix build .#borrir-iproute2 \
     #     --override-input iproute2-src 'git+file:///home/das/Downloads/iproute2?ref=<branch>&shallow=1'
     #   nix build .#borrir-kernel \
     #     --override-input linux-src 'git+file:///home/das/Downloads/linux?ref=<branch>&shallow=1'
+    #   nix build .#borrir-nfs --override-input linux-src 'git+file:///home/das/Downloads/linux?ref=<branch>&shallow=1'
     # (git+file, not path: a path input copies .git into the store, the
     # git fetcher does not. Commit locally and point ref at the branch.)
     # The iproute2 pin is ref=master + rev because kernel.org's cgit only

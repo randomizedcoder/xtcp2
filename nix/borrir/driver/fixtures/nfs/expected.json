@@ -1,0 +1,148 @@
+[
+  {
+    "description": "nfs_alloc_fattr + nfs_free_fattr (frees-on-define) through the null guard is clean",
+    "function": "fattr_ok",
+    "expected": []
+  },
+  {
+    "description": "nfs_alloc_fattr leaks on the error return",
+    "function": "fattr_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "nfs_free_fattr twice: the caller frees a consumed fattr",
+    "function": "fattr_double_free",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "nfs4_label_alloc + nfs4_label_free (frees-on-define) is clean",
+    "function": "label_ok",
+    "expected": []
+  },
+  {
+    "description": "nfs4_label_alloc leaks on the error return",
+    "function": "label_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "nfs_alloc_fhandle + nfs_free_fhandle (frees-on-define) is clean",
+    "function": "fhandle_ok",
+    "expected": []
+  },
+  {
+    "description": "nfs_alloc_fhandle leaks on the error return",
+    "function": "fhandle_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "nfs_free_fhandle twice",
+    "function": "fhandle_double_free",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "xprt_alloc (declared returns-alloc) + xprt_free is clean",
+    "function": "xprt_ok",
+    "expected": []
+  },
+  {
+    "description": "xprt_alloc leaks on the error return",
+    "function": "xprt_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "xprt_free twice",
+    "function": "xprt_double_free",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "nfs_commitdata_alloc + nfs_commit_free is clean",
+    "function": "commit_ok",
+    "expected": []
+  },
+  {
+    "description": "nfs_commitdata_alloc leaks on the error return",
+    "function": "commit_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "nfs_pgio_header_alloc + nfs_pgio_header_free is clean",
+    "function": "pgio_ok",
+    "expected": []
+  },
+  {
+    "description": "nfs_pgio_header_alloc leaks on the error return",
+    "function": "pgio_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "rpc_run_task + rpc_put_task is clean",
+    "function": "task_ok",
+    "expected": []
+  },
+  {
+    "description": "rpc_run_task leaks on the error return (the async hand-off shape)",
+    "function": "task_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "rpc_put_task twice",
+    "function": "task_double_put",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "genlmsg_new (alloc-on-define) then genlmsg_reply (frees-on-define) is clean",
+    "function": "reply_ok",
+    "expected": []
+  },
+  {
+    "description": "kfree after genlmsg_reply already consumed the skb",
+    "function": "reply_consume_then_kfree",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "nla_put_u32 (borrows) into the reply skb is clean",
+    "function": "reply_borrow_ok",
+    "expected": []
+  },
+  {
+    "description": "kvfree_call_rcu frees parameter 1",
+    "function": "kvfree_rcu_ok",
+    "expected": []
+  },
+  {
+    "description": "read after kvfree_call_rcu freed the pointer",
+    "function": "kvfree_rcu_use_after",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "the head (parameter 0) is not freed by kvfree_call_rcu",
+    "function": "kvfree_rcu_head_alive",
+    "expected": []
+  }
+]

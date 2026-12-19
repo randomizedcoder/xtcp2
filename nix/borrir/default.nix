@@ -8,7 +8,8 @@
 #
 #   nix build .#borrir-iproute2     ip/ lib/ tc/ bridge/ ... (all netlink dirs)
 #   nix build .#borrir-kernel       net/netlink net/sched net/bridge ... (scoped)
-#   nix flake check                 runs both selftests (checks.borrir-*)
+#   nix build .#borrir-nfs          fs/nfs fs/nfsd fs/nfs_common fs/lockd net/sunrpc
+#   nix flake check                 runs all three selftests (checks.borrir-*)
 #
 # Read the reports as: review.txt = the queue, fp.txt = classified
 # known-FP shapes, detail.txt = findings with borrIR's secondary spans.
@@ -48,6 +49,17 @@ let
       linuxSrc
       ;
   };
+
+  nfs = import ./nfs.nix {
+    inherit
+      pkgs
+      lib
+      llvm
+      driver
+      borrir
+      linuxSrc
+      ;
+  };
 in
 {
   packages = {
@@ -55,10 +67,13 @@ in
     borrir-kernel = kernel.report;
     borrir-iproute2-compile-db = iproute2.compileDb;
     borrir-kernel-compile-db = kernel.compileDb;
+    borrir-nfs = nfs.report;
+    borrir-nfs-compile-db = nfs.compileDb;
   };
 
   checks = {
     borrir-selftest-iproute2 = iproute2.selftest;
     borrir-selftest-kernel = kernel.selftest;
+    borrir-selftest-nfs = nfs.selftest;
   };
 }
