@@ -50,22 +50,29 @@ RT14_TWIN=rt-14-ip            # the /ip twin's container name
 # would otherwise leave the privileged container running with no warning)
 # — but a pre-twin exit (a death before leg A ever created it) must stay
 # silent too (this docker's rm -f even exits 0 on a missing name, but an
-# older CLI would not — the probe does not care). So a failed rm probes
-# what actually remains: the probe's remote command always exits 0 and
-# answers the state or MISSING, so the cases separate — rm succeeded,
-# never created/already gone, still on the victim, or the victim
-# unreachable (the warning then names the next run's pre-clean as the
-# backstop). Warnings ride stderr; the exit status is untouched.
+# older CLI would not — the probe does not care). So a failed rm asks
+# docker to CONFIRM the absence, and only "No such object" is a benign
+# no (the follow-up P3: the old `|| echo MISSING` masked every OTHER
+# inspect failure — a daemon error read as absence, the warning
+# suppressed). The probe's remote command always exits 0 and answers one
+# of: the container's state (STILL-THERE — warn, naming it), NOSUCH (the
+# benign no — silent; BOTH spellings match, measured: this docker 29
+# prints lowercase "error: no such object", older CLIs "Error: No such
+# object"), or INSPECT-ERR (docker cannot confirm — warn,
+# naming the next run's pre-clean as the backstop); an unreachable victim
+# leaves the probe empty (UNVERIFIED — warn). Warnings ride stderr; the
+# exit status is untouched.
 cleanup() {
   if vm_exec_root victim "docker rm -f $RT14_TWIN" >/dev/null 2>&1; then
     return 0 # gone (or never created — the pre-twin exits)
   fi
   local probe
-  probe="$(vm_exec_root victim "docker inspect -f '{{.State.Status}}' $RT14_TWIN 2>/dev/null || echo MISSING" 2>/dev/null | tail -n1 || true)"
+  probe="$(vm_exec_root victim "s=\$(docker inspect -f '{{.State.Status}}' $RT14_TWIN 2>&1) || { case \$s in *'No such object'*|*'no such object'*) echo NOSUCH;; *) echo INSPECT-ERR;; esac; exit 0; }; echo \$s" 2>/dev/null | tail -n1 || true)"
   probe="$(printf '%s' "${probe:-}" | tr -d '[:space:]')"
   case "$probe" in
     "") echo "rt-1-4: WARNING: twin teardown UNVERIFIED — the victim is unreachable; $RT14_TWIN (privileged, host-network) may still be running; the next run's pre-clean is the backstop" >&2 ;;
-    MISSING) ;; # never created (a pre-twin exit) or already removed — not a failure
+    NOSUCH) ;; # docker confirms absence — never created (a pre-twin exit) or already removed
+    INSPECT-ERR) echo "rt-1-4: WARNING: twin teardown UNCONFIRMED — docker inspect failed on the victim (not the benign no-such-object); $RT14_TWIN (privileged, host-network) may still be running; the next run's pre-clean is the backstop" >&2 ;;
     *) echo "rt-1-4: WARNING: twin teardown FAILED — $RT14_TWIN is still on the victim (state: $probe); remove it before the next run" >&2 ;;
   esac
 }
