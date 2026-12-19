@@ -1,8 +1,8 @@
-From 5b3035f68efd504488ff46d074e7abed14470dbe Mon Sep 17 00:00:00 2001
+From 22574392cf4dba7dbcc201ad25af4534fa59b670 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 17 Dec 2026 00:17:22 -0800
-Subject: [RFC PATCH net 2/2] selftests: net: vxlan: test an FDB entry added
- with a source VNI
+Subject: [RFC PATCH net 2/2] selftests: net: vxlan: test src_vni without
+ external mode
 To: netdev@vger.kernel.org
 Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
     "David S. Miller" <davem@davemloft.net>,
@@ -17,22 +17,22 @@ Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
     Shuah Khan <shuah@kernel.org>,
     linux-kselftest@vger.kernel.org
 
-Add one test to test_vxlan_fdb_changelink.sh. On a device without
-"external" it adds an FDB entry with a source VNI that is not the VNI
-of the device. Then, without a source VNI, it gets the entry, adds it
-again, replaces it and deletes it. It checks that the second add is
-refused, that the replace changed the remote and that the delete left
-no entry.
+Add an FDB entry with src_vni 3000 on a VXLAN device with VNI 2000
+and no "external" flag. Omit src_vni in the following commands.
 
-Without the previous patch the get fails.
+Check that get finds the entry and a second add fails. Verify that
+replace succeeds, changes the destination and leaves one entry for
+the MAC. Check that delete removes the entry.
+
+Without the previous patch, the first get fails.
 
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
- .../net/test_vxlan_fdb_changelink.sh          | 36 +++++++++++++++++++
- 1 file changed, 36 insertions(+)
+ .../net/test_vxlan_fdb_changelink.sh          | 37 +++++++++++++++++++
+ 1 file changed, 37 insertions(+)
 
 diff --git a/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh b/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh
-index 8b414d0edada..25ed7d710561 100755
+index 8b414d0edada..05e23959bb39 100755
 --- a/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh
 +++ b/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh
 @@ -4,6 +4,7 @@
@@ -43,7 +43,7 @@ index 8b414d0edada..25ed7d710561 100755
  "
  source lib.sh
  
-@@ -107,6 +108,41 @@ test_change_mc_remote()
+@@ -107,6 +108,42 @@ test_change_mc_remote()
  	log_test "MC group report after changing VXLAN remote MC->UC"
  }
  
@@ -67,10 +67,11 @@ index 8b414d0edada..25ed7d710561 100755
 +	check_fail $? "a second add of the same MAC was accepted"
 +
 +	bridge fdb replace $mac dev vx self dst 192.0.2.40
++	check_err $? "replace failed"
 +	n=$(bridge fdb show dev vx | grep -c "^$mac ")
 +	((n == 1))
 +	check_err $? "expected 1 entry after replace, got $n"
-+	bridge fdb show dev vx | grep -q "^$mac dst 192.0.2.40 "
++	bridge fdb show dev vx | grep -Fq "$mac dst 192.0.2.40 "
 +	check_err $? "replace did not change the remote"
 +
 +	bridge fdb del $mac dev vx self &> /dev/null

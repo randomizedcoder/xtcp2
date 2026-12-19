@@ -10,6 +10,19 @@ Only the new test failed on stock net. Using net-tools `netstat` resolved the th
 The new test also caught a simulated replace that did nothing and one that returned an error after the change.
 Both patches applied with `git am` and passed `checkpatch --strict`. All three messages passed the email dry run.
 
+**Dave's two decisions (2026-12-18), applied to this draft:** it is not called a fix (patch 1 is "vxlan: use the
+device VNI for an FDB entry added with a source VNI", no `Fixes:` tag, no "fix" in the text), and the cover has a
+single AI disclosure sentence naming both assistants. Nothing else in the three mails changed. Rechecked:
+`checkpatch --strict` clean, `git am` on `57f37cc793dc`, dry run, and the test in my QEMU VM (new test fails on stock
+net, passes with patch 1).
+
+**Correction:** commit `4befb84c0` (PR #478) overwrote the three files in `net/` with an older text by mistake. This
+commit puts the draft above back, with the two decisions applied.
+
+**Review copy, 2026-12-18:** the three mails were sent to Dave only, at his request, with the `To:` and `Cc:` headers
+removed (one recipient, checked in a dry run first). A first copy, sent a little earlier, was the older text and
+should be ignored. Nothing went to the list or to a maintainer.
+
 ## Earlier review of the 2026-12-17 draft (2026-12-18)
 
 The notes and logs below refer to the first revision on December 18, before the shorter cover and the extra
