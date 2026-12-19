@@ -1,8 +1,8 @@
-From 6b2c7bf9f7df39beb3a0f7295317307a4caf1089 Mon Sep 17 00:00:00 2001
+From 0b67362c39b82972b32c0910d64209aa51febde0 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 17 Dec 2026 00:17:21 -0800
-Subject: [RFC PATCH net 1/2] vxlan: fix FDB lookup after an add with a
- different src_vni
+Subject: [RFC PATCH net 1/2] vxlan: use the device VNI for an FDB entry added
+ with a source VNI
 To: netdev@vger.kernel.org
 Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
     "David S. Miller" <davem@davemloft.net>,
@@ -17,55 +17,51 @@ Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
     Shuah Khan <shuah@kernel.org>,
     linux-kselftest@vger.kernel.org
 
-On a VXLAN device without "external", vxlan_find_mac_rcu() looks up
-an FDB entry by MAC address and device VNI. vxlan_fdb_alloc() stores
-the source VNI from the request. If the two VNIs differ, the add
-succeeds but the lookup misses the entry.
-
-I found this while testing bridge commands with nlcapgen. I reproduced
-it with bridge 7.2.0 on unmodified net at 57f37cc793dc.
+A VXLAN device without collect metadata has one VNI. An FDB entry added
+to such a device with a different source VNI is acked, but get does not
+find it and a second add of the MAC address makes a second entry. A
+delete then removes the second entry and leaves the first:
 
   # ip link add vx0 type vxlan id 100 dstport 4789 nolearning
-  # mac=02:00:00:00:0b:01
-  # bridge fdb add $mac dev vx0 self dst 192.0.2.1 src_vni 300
-  # bridge fdb get $mac dev vx0 self
+  # bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.1 src_vni 300
+  # bridge fdb get 02:00:00:00:0b:01 dev vx0 self
   Error: Fdb entry not found.
-  # bridge fdb add $mac dev vx0 self dst 192.0.2.2
-  # bridge fdb show dev vx0 | grep "$mac"
+  # bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.2
+  # bridge fdb show dev vx0 | grep 02:00:00:00:0b:01
   02:00:00:00:0b:01 dst 192.0.2.2 self permanent
   02:00:00:00:0b:01 dst 192.0.2.1 self permanent
-  # bridge fdb del $mac dev vx0 self
-  # bridge fdb show dev vx0 | grep "$mac"
+  # bridge fdb del 02:00:00:00:0b:01 dev vx0 self
+  # bridge fdb show dev vx0 | grep 02:00:00:00:0b:01
   02:00:00:00:0b:01 dst 192.0.2.1 self permanent
 
-Before commit 1f763fa808e9 ("vxlan: Convert FDB table to rhashtable"),
-lookup on these devices used only the MAC address. On the parent of
-that commit, get found the entry, the second add failed with EEXIST
-and the delete left no entry. I reproduced the problem at that commit.
+The lookup key is the MAC address and the VNI of the device, but the
+add stores the entry under the source VNI of the request.
 
-Use the device VNI when parsing the source VNI on a device without
-"external". Keep the length check for NDA_SRC_VNI. Leave the remote
-VNI and the handling of external devices unchanged.
+On the parent of commit 1f763fa808e9 ("vxlan: Convert FDB table to
+rhashtable") the same commands give this: the get prints the entry, the
+second add fails with EEXIST, and the delete leaves no entry. There the
+FDB of such a device was searched by MAC address only.
 
-This changes the stored VNI. After the first add, a flush with
-src_vni 100 now removes the entry. A flush with src_vni 300 leaves
-it in place. An unfiltered flush still removes it.
+Use the VNI of the device as the key when the device is not in collect
+metadata mode, as the lookup does. The length of NDA_SRC_VNI is still
+checked. With this patch the commands above give the same output as on
+the parent of that commit.
 
-I also tested a dynamic entry with an all-zero MAC and src_vni 300.
-Bringing the device down removed the entry both before the rhashtable
-conversion and on unpatched net. With this change the entry stays in
-the FDB because vxlan_fdb_is_default_entry() now matches it.
+This is not exactly the old behaviour. The old code kept the source VNI
+of the request in the entry. I know of three differences:
 
-Switchdev notifications now carry the device VNI. This can affect
-the VNI check in mlxsw and which entries are replayed to the driver.
-I did not test switchdev hardware.
+- Flush. "bridge fdb flush dev vx0 self src_vni 300" removed the entry
+  above. Now a flush with src_vni 100, the VNI of the device, removes
+  it and one with src_vni 300 does not.
+- All-zero MAC address. Such an entry added with another source VNI is
+  now the default entry of the device. One result: if it was added
+  without "permanent", it was removed when the device went down, and
+  now it stays.
+- Switchdev. Notifications carried the source VNI of the request and
+  now carry the VNI of the device. mlxsw compares this VNI with the VNI
+  of the device, so the change reaches that check. I have no hardware
+  and tested no driver.
 
-I ran the commands above and test_vxlan_fdb_changelink.sh in QEMU
-with KASAN and lockdep. With this change, get finds the entry, the
-second add fails with EEXIST and the delete leaves no entry. The new
-selftest failed before the fix and passed with it.
-
-Fixes: 1f763fa808e9 ("vxlan: Convert FDB table to rhashtable")
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
  drivers/net/vxlan/vxlan_core.c | 7 +++++--

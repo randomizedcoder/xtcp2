@@ -48,8 +48,8 @@ Cc: randomizedcoder <dave.seddon.ca@gmail.com>,
 	Shuah Khan <shuah@kernel.org>,
 	linux-kselftest@vger.kernel.org
 Subject: [RFC PATCH net 0/2] vxlan: FDB entries added with a source VNI
-Date: Fri, 18 Dec 2026 13:17:26 -0800
-Message-ID: <20261218211728.363173-1-dave.seddon.ca@gmail.com>
+Date: Fri, 18 Dec 2026 18:11:52 -0800
+Message-ID: <20261219021154.2142784-1-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
@@ -99,11 +99,11 @@ Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
 	Shuah Khan <shuah@kernel.org>,
 	linux-kselftest@vger.kernel.org
 Subject: [RFC PATCH net 1/2] vxlan: use the device VNI for an FDB entry added with a source VNI
-Date: Fri, 18 Dec 2026 13:17:27 -0800
-Message-ID: <20261218211728.363173-2-dave.seddon.ca@gmail.com>
+Date: Fri, 18 Dec 2026 18:11:53 -0800
+Message-ID: <20261219021154.2142784-2-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
-In-Reply-To: <20261218211728.363173-1-dave.seddon.ca@gmail.com>
-References: <20261218211728.363173-1-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261219021154.2142784-1-dave.seddon.ca@gmail.com>
+References: <20261219021154.2142784-1-dave.seddon.ca@gmail.com>
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
 
@@ -152,11 +152,11 @@ Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
 	Shuah Khan <shuah@kernel.org>,
 	linux-kselftest@vger.kernel.org
 Subject: [RFC PATCH net 2/2] selftests: net: vxlan: test an FDB entry added with a source VNI
-Date: Fri, 18 Dec 2026 13:17:28 -0800
-Message-ID: <20261218211728.363173-3-dave.seddon.ca@gmail.com>
+Date: Fri, 18 Dec 2026 18:11:54 -0800
+Message-ID: <20261219021154.2142784-3-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
-In-Reply-To: <20261218211728.363173-1-dave.seddon.ca@gmail.com>
-References: <20261218211728.363173-1-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261219021154.2142784-1-dave.seddon.ca@gmail.com>
+References: <20261219021154.2142784-1-dave.seddon.ca@gmail.com>
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
 
