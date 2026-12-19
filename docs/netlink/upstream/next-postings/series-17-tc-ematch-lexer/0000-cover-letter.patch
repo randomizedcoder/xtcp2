@@ -1,0 +1,57 @@
+From 00d43070b8b4f2f8be5e9d48fb293fd364cf558a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 17 Dec 2026 08:48:02 -0800
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+Subject: [RFC PATCH iproute2 0/2] tc: ematch: quoted strings
+
+Two changes to the ematch lexer for quoted strings. Each was seen
+with a plain command, which is in the commit message.
+
+1. A run longer than the room left in the 512-byte string buffer is
+   written past the heap block.
+2. Two quoted strings in one expression share a buffer, so the filter
+   that is installed matches other bytes than the ones that were typed.
+
+Patch 2 is the one a user can meet: the command succeeds and the
+filter is wrong. Patch 1 needs a quoted string of more than 512 bytes,
+and I do not know of a real use of one.
+
+Both were found with a tool that sends unusual requests; I have no
+report from a user. There is no Fixes tag because the code came with
+the import of the tree in 2005.
+
+A third ematch correction, for a match that ends the command line, is
+patch 1 of the "tc: small fixes" series that is on the list. These two
+do not depend on it and touch other lines.
+
+I ran one script of six cases on a plain build: three fail before
+these patches (two quoted strings, three quoted strings, the abort of
+patch 1) and none after. The three controls are one quoted string, two
+strings without quotes, and a 513-byte string, which a plain build
+survives. Tested on x86-64.
+
+What I may have wrong:
+- Whether two quoted strings in one expression were meant to work.
+  The man page has an example with one, and I found none with two.
+- Patch 2 makes a copy that is not freed, as the path without quotes
+  does. If tc should free these strings this is the wrong shape.
+- Patch 1 may not be worth having: it needs a quoted string of more
+  than 512 bytes.
+
+Question: is a copy that is not freed acceptable in patch 2, or would
+you want the strings kept apart in another way?
+
+Dave Seddon (2):
+  tc: ematch: enlarge the string buffer by the length that is appended
+  tc: ematch: give each quoted string its own buffer
+
+ tc/emp_ematch.l |  8 +++++---
+ tc/m_ematch.h   | 10 ++++++++--
+ 2 files changed, 13 insertions(+), 5 deletions(-)
+
+-- 
+2.56.0
+

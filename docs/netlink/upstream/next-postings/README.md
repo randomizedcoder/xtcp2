@@ -29,12 +29,12 @@ stock-vs-patched reproduction.
 | 18 | [18-tc-ematch-last-word](18-tc-ematch-last-word/) | 50 | ematch as the last word is rejected | XS | sent 2026-12-15 as bundle B 1/9; do not send again |
 | 19 | [19-tc-filter-show-pref-range](19-tc-filter-show-pref-range/) | 47 | `filter show pref 70000` shows pref 4464 | XS | - |
 | 20 | [20-tc-filter-handle-check](20-tc-filter-handle-check/) | 48 | basic/cgroup/matchall accept `handle foo` | XS | - |
-| 30 | [30-bridge-vni-list-overflow](30-bridge-vni-list-overflow/) | B110 | the vni list writes 2 bytes past `req` (plain build: stack smashing) | S | drafted 2026-12-15 on main `ee771593`, unsent |
+| 30 | [30-bridge-vni-list-overflow](30-bridge-vni-list-overflow/) | B110 | a list of 91 vnis aborts `bridge`; 84-90 install the first 83 and report an error | S | reworked 2026-12-17 on main `fee3e27e` (return checks only), an RFC with no `Fixes:`, unsent, held behind Stephen's 07/17 |
 | 22 | [22-bridge-fdb-flush-ifindex](22-bridge-fdb-flush-ifindex/) | B115 | `fdb flush brport` hits the wrong ports above ifindex 32767 | XS | **sent 2026-12-08** to iproute2-next |
 | 23 | [23-xfrm-monitor-nokeys](23-xfrm-monitor-nokeys/) | X12 | `xfrm monitor nokeys` still prints SA keys | XS | - (drafted on `06b62d17` 2026-12-08; verified, unsent; held for a slot) |
 | s6 | [series-6-xfrm-reply-lengths](series-6-xfrm-reply-lengths/) | X1–X3 | the crafted-reply crash cluster: AEAD/auth-trunc `alloca`, ESN `bmp_len`, sec_ctx `ctx_len` | S | **sent 2026-12-08**; **merged 2026-12-11** `6dbff5fd` `872591e6` `6819f876` |
-| s17 | [series-17-tc-ematch-lexer](series-17-tc-ematch-lexer/) | W123–W124, W127 (+F25) | lexer heap write past `strbuf`, quoted tokens sharing one buffer, the look-ahead undo loop; patch 3 duplicates bundle B 1/9 (sent), to be dropped | S | drafted 2026-12-15 on main `ee771593`, unsent |
-| s18 | [series-18-tc-flower-parse](series-18-tc-flower-parse/) | W370, W372, W383–W387 | short/dotted MAC accepted with uninitialized tail, `/0`/`/65`+ undefined and wrong prefix masks, enc option buffers one byte short (fortify aborts), gtp `strlen(NULL)` segfault and dropped third field | S | drafted 2026-12-16 on main `ee771593`, unsent |
+| s17 | [series-17-tc-ematch-lexer](series-17-tc-ematch-lexer/) | W123–W124, W127 (+F25) | lexer heap write past `strbuf`, quoted tokens sharing one buffer, the look-ahead undo loop; patch 3 duplicates bundle B 1/9 (sent), to be dropped | S | reworked 2026-12-17 on main `fee3e27e`: 2 patches, patch 3 dropped, an RFC, unsent |
+| s18 | [series-18-tc-flower-parse](series-18-tc-flower-parse/) | W370, W372, W383–W387 | short/dotted MAC accepted with uninitialized tail, `/0`/`/65`+ undefined and wrong prefix masks, enc option buffers one byte short (seen with ASan only), `erspan_opts 1` aborts a fortified build, gtp `strlen(NULL)` segfault and dropped third field | S | messages rewritten 2026-12-17 on main `fee3e27e`, cover added, an RFC with no `Fixes:`, unsent |
 
 "Gated on" means a code dependency, checked with `git apply --check` against
 `87cb3f41` on 2026-11-23: 7 and 7b need 3, and 8 needs 7 and 7b. The other rows wait only for

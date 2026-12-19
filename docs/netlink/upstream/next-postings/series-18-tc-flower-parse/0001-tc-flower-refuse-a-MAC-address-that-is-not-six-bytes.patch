@@ -1,28 +1,41 @@
-From 50250eb2d702df225a7eb1b7113ab48ca24b641a Mon Sep 17 00:00:00 2001
+From b683d7475292adf3f5a01940d5076312bfc6835d Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Wed, 16 Dec 2026 00:13:22 -0800
-Subject: [PATCH iproute2 1/4] tc: flower: refuse a MAC address that is not six
- bytes
+Date: Thu, 17 Dec 2026 08:47:46 -0800
 To: netdev@vger.kernel.org
 Cc: dsahern@kernel.org,
     stephen@networkplumber.org,
     jhs@mojatatu.com
+Subject: [RFC PATCH iproute2 1/4] tc: flower: refuse a MAC address that is not six
+ bytes
 
-flower_parse_eth_addr() checks ll_addr_a2n()'s return value only for
-an error.  A short address is accepted, and addattr_l() then copies
-the full six bytes of the stack buffer, sending the uninitialized tail
-to the kernel: "dst_mac aa" sends one parsed byte and five
-uninitialized ones, and "dst_mac 1.2.3.4", which ll_addr_a2n() reads
-as a dotted quad, sends four parsed bytes and two uninitialized ones.
+flower_parse_eth_addr() checks only whether ll_addr_a2n() failed, not
+how many bytes it parsed. A shorter address is accepted and six bytes
+of the stack buffer are sent, of which only the first were set:
 
-The same parser serves src_mac, arp_sha, arp_tha and their aliases,
-so all of them accept these addresses today.
+  $ tc filter add dev d0 ingress protocol ip flower dst_mac aa
+  $ tc filter show dev d0 ingress
+  ...
+    dst_mac aa:6d:d2:7c:00:00
 
-Check that the address is exactly ETH_ALEN bytes long instead.
+Doing it again shows other bytes after the first (aa:bf:3c:76:00:00).
+"dst_mac 1.2.3.4" is read as a dotted quad and installs
+01:02:03:04:00:00.
 
-Fixes: 30eb304ecd1d ("tc: add support for Flower classifier")
+The command exits with 0 and the filter matches an address that was
+not asked for. src_mac, arp_sha and arp_tha use the same function.
+
+Refuse an address that is not ETH_ALEN bytes long:
+
+  $ tc filter add dev d0 ingress protocol ip flower dst_mac aa
+  Illegal "dst_mac"
+
+An address of six bytes is accepted as before.
+
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
+No Fixes tag, as I have no report from a user. The code came with
+30eb304ecd1d ("tc: add support for Flower classifier").
+
  tc/f_flower.c | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 

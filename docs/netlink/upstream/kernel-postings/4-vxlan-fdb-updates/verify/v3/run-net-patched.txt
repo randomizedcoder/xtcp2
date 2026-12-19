@@ -1,0 +1,74 @@
+=== uname: 7.4.0-rc6-00308-g14af5d87e2be run=run-k3a3.sh
+=== example
+# ip link add vx0 type vxlan id 100 dstport 4789 nolearning
+# bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.1 src_vni 300
+# bridge fdb get 02:00:00:00:0b:01 dev vx0 self
+  02:00:00:00:0b:01 dev vx0 dst 192.0.2.1 self permanent
+# bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.2
+  RTNETLINK answers: File exists
+# bridge fdb show dev vx0 | grep 02:00:00:00:0b:01
+  02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+# bridge fdb del 02:00:00:00:0b:01 dev vx0 self
+# bridge fdb show dev vx0 | grep 02:00:00:00:0b:01
+=== link down: all-zero MAC with another src_vni, dynamic and permanent
+add dynamic rc=0
+before down:
+  00:00:00:00:00:00 dst 192.0.2.9 self 
+after down:
+  00:00:00:00:00:00 dst 192.0.2.9 self 
+add permanent rc=0
+before down:
+  00:00:00:00:00:00 dst 192.0.2.9 self permanent
+after down:
+  00:00:00:00:00:00 dst 192.0.2.9 self permanent
+=== control: unicast MAC dynamic with another src_vni across link down
+after down: 0 entry
+=== test_vxlan_fdb_changelink.sh
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+TEST: MC group report after VXLAN creation                          [FAIL]
+TEST: MC group report after changing VXLAN remote MC->MC            [FAIL]
+TEST: MC group report after changing VXLAN remote MC->UC            [FAIL]
+TEST: FDB entry added with a source VNI                             [ OK ]
+=== mutant-new.sh
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+TEST: MC group report after VXLAN creation                          [FAIL]
+TEST: MC group report after changing VXLAN remote MC->MC            [FAIL]
+TEST: MC group report after changing VXLAN remote MC->UC            [FAIL]
+TEST: FDB entry added with a source VNI                             [FAIL]
+	replace did not change the remote
+=== mutant-old.sh
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+TEST: MC group report after VXLAN creation                          [FAIL]
+TEST: MC group report after changing VXLAN remote MC->MC            [FAIL]
+TEST: MC group report after changing VXLAN remote MC->UC            [FAIL]
+TEST: FDB entry added with a source VNI                             [ OK ]
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.143341] Running RCU self tests
+[    0.143344] Running RCU synchronous self tests
+[    0.143346] rcu: Preemptible hierarchical RCU implementation.
+[    0.143348] rcu: 	RCU event tracing is enabled.
+[    0.143349] rcu: 	RCU lockdep checking is enabled.
+[    0.143351] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=1.
+[    0.143354] 	Trampoline variant of Tasks RCU enabled.
+[    0.143356] 	Tracing variant of Tasks RCU enabled.
+[    0.143357] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.143359] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    0.143548] Running RCU synchronous self tests
+[    0.143557] RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.203362] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.212219] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.212225] ... MAX_LOCKDEP_KEYS:        8192
+[    0.212230] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.212233] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.254653] Running RCU synchronous self tests
+[    0.254659] Running RCU synchronous self tests
+[    0.357991] rcu: Hierarchical SRCU implementation.
+[    0.357994] rcu: 	Max phase no-delay instances is 400.
+[    0.366349] Running RCU synchronous self tests
+[    0.366368] Running RCU synchronous self tests
+[    0.366473] Running RCU Tasks wait API self tests
+[    0.366570] Running RCU Tasks Trace wait API self tests
+[    0.369779] Callback from call_rcu_tasks_trace() invoked.
+[    0.461164] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    0.471772] Callback from call_rcu_tasks() invoked.
+=== end

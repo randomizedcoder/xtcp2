@@ -1,0 +1,28 @@
+0001-bridge-vni-refuse-a-vni-list-that-does-not-fit-in-th.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: stephen@networkplumber.org from line 'Cc: stephen@networkplumber.org, dsahern@kernel.org, roopa@nvidia.com, razor@blackwall.org'
+(mbox) Adding cc: dsahern@kernel.org from line 'Cc: stephen@networkplumber.org, dsahern@kernel.org, roopa@nvidia.com, razor@blackwall.org'
+(mbox) Adding cc: roopa@nvidia.com from line 'Cc: stephen@networkplumber.org, dsahern@kernel.org, roopa@nvidia.com, razor@blackwall.org'
+(mbox) Adding cc: razor@blackwall.org from line 'Cc: stephen@networkplumber.org, dsahern@kernel.org, roopa@nvidia.com, razor@blackwall.org'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+RCPT TO:<roopa@nvidia.com>
+RCPT TO:<razor@blackwall.org>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: stephen@networkplumber.org,
+	dsahern@kernel.org,
+	roopa@nvidia.com,
+	razor@blackwall.org
+Subject: [RFC PATCH iproute2] bridge: vni: refuse a vni list that does not fit in the message
+Date: Thu, 17 Dec 2026 09:13:43 -0800
+Message-ID: <20261217171343.2788552-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

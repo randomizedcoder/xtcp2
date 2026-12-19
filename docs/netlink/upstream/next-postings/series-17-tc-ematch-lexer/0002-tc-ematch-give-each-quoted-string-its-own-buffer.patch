@@ -1,0 +1,69 @@
+From 00d43070b8b4f2f8be5e9d48fb293fd364cf558a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 17 Dec 2026 08:47:45 -0800
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+Subject: [RFC PATCH iproute2 2/2] tc: ematch: give each quoted string its own
+ buffer
+
+bstr_new() keeps a pointer into strbuf, the one buffer of the lexer,
+and every quoted string starts again at its first byte. When an
+expression has two quoted strings the second overwrites the first
+before the request is built:
+
+  $ tc filter add dev d0 ingress protocol ip basic \
+      match 'nbyte("abc" at 0) or nbyte("xy" at 0)' flowid 1:1
+  $ tc filter show dev d0 ingress
+  ...
+    nbyte(78 79 63 "xyc" at 0 layer 1)
+    OR nbyte(78 79 "xy" at 0 layer 1)
+
+The filter is installed and tc exits with 0, but the first match looks
+for "xyc" and not "abc".
+
+Copy the string into its own allocation, as bstr_alloc() does for a
+string without quotes. With this the filter above shows "abc" and
+"xy".
+
+The copy is not freed. tc does not free the strings of an ematch
+expression: bstr_alloc() has the same lifetime. In a batch of five
+such filters an ASan build counts 80 allocations that are not freed,
+the same number as for the five filters written without quotes.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/m_ematch.h | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/tc/m_ematch.h b/tc/m_ematch.h
+index c4443ee2..f28bb60d 100644
+--- a/tc/m_ematch.h
++++ b/tc/m_ematch.h
+@@ -21,14 +21,20 @@ struct bstr {
+ 
+ struct bstr *bstr_alloc(const char *text);
+ 
+-static inline struct bstr *bstr_new(char *data, unsigned int len)
++static inline struct bstr *bstr_new(const char *data, unsigned int len)
+ {
+ 	struct bstr *b = calloc(1, sizeof(*b));
+ 
+ 	if (b == NULL)
+ 		return NULL;
+ 
+-	b->data = data;
++	b->data = calloc(1, len + 1);
++	if (b->data == NULL) {
++		free(b);
++		return NULL;
++	}
++
++	memcpy(b->data, data, len);
+ 	b->len = len;
+ 
+ 	return b;
+-- 
+2.56.0
+

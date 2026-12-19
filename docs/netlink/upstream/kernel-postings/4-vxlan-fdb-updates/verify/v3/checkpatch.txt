@@ -1,0 +1,6 @@
+total: 0 errors, 0 warnings, 0 checks, 15 lines checked
+
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/k3a3-out/0001-vxlan-use-the-device-VNI-for-an-FDB-entry-added-with.patch has no obvious style problems and is ready for submission.
+total: 0 errors, 0 warnings, 0 checks, 48 lines checked
+
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/k3a3-out/0002-selftests-net-vxlan-test-an-FDB-entry-added-with-a-s.patch has no obvious style problems and is ready for submission.

@@ -1,15 +1,11 @@
 #!/bin/sh
-# [PATCH iproute2 0/4] tc: flower parse fixes
-# Prepared 2026-12-16, applies on iproute2 main ee771593. NOT SENT.
+# [RFC PATCH iproute2 0/4] tc: flower: MAC address and enc option parsing
+# Draft of 2026-12-17, applies on iproute2 main fee3e27e. NOT SENT.
 #
 # This script only does a dry run: it prints the mails and recipients and
 # contacts no server. Recipients come from the To:/Cc: headers in the files.
-# To send, after Dave approves, run the same command by hand without
-# --dry-run, from this folder.
+# Sending is a separate decision for Dave; nothing here sends.
 set -eu
 cd "$(dirname "$0")"
 git send-email --dry-run --suppress-cc=self --no-signed-off-by-cc \
-	0001-tc-flower-refuse-a-MAC-address-that-is-not-six-bytes.patch \
-	0002-tc-flower-bound-the-MAC-address-mask-prefix-length.patch \
-	0003-tc-flower-bound-the-enc-option-parsers-by-their-buff.patch \
-	0004-tc-flower-guard-the-gtp-option-token-against-a-missi.patch
+	0000-cover-letter.patch 0001-tc-flower-refuse-a-MAC-address-that-is-not-six-bytes.patch 0002-tc-flower-refuse-a-MAC-address-prefix-longer-than-48.patch 0003-tc-flower-count-the-bytes-the-enc-option-parsers-cop.patch 0004-tc-flower-do-not-read-a-gtp-option-field-that-is-not.patch

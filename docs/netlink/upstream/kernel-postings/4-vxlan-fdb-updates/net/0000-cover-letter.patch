@@ -1,6 +1,7 @@
-From 14af5d87e2be114a9e3cf8d2c71dea979244a161 Mon Sep 17 00:00:00 2001
+From 9c727c29c8a7683deb01bad6a17be3bc3dc16ed3 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Thu, 17 Dec 2026 00:47:37 -0800
+Date: Fri, 18 Dec 2026 14:39:14 -0800
+Subject: [RFC PATCH net 0/2] vxlan: FDB entries with a different source VNI
 To: netdev@vger.kernel.org
 Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
     "David S. Miller" <davem@davemloft.net>,
@@ -14,71 +15,45 @@ Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
     Petr Machata <petrm@nvidia.com>,
     Shuah Khan <shuah@kernel.org>,
     linux-kselftest@vger.kernel.org
-Subject: [RFC PATCH net 0/2] vxlan: FDB entries added with a source VNI
 
 Hi,
 
-I would like to check that I understand this correctly before asking
-for anything to be applied.
+On a VXLAN device with VNI 100 and no "external" flag, I added an
+FDB entry with src_vni 300. The add succeeded, but "bridge fdb get"
+could not find the entry. Adding the same MAC again without src_vni
+created a second entry.
 
-On a VXLAN device without "external", "bridge fdb add ... src_vni N"
-with N other than the VNI of the device is acked. After that, get and
-del do not find the entry, and a second add of the MAC address makes a
-second entry. Patch 1 has the commands and their output.
+Should the kernel ignore a different src_vni on this type of device,
+or reject the request?
 
-I ran one script of ten cases on three kernels:
+For FDB adds, bridge(8) says src_vni is used only in external mode.
+Patch 1 stores the entry under the device VNI, which is what lookup
+uses. This restores the lookup result from before 1f763fa808e9.
+It also changes which src_vni matches a flush. A dynamic entry with
+an all-zero MAC and the same VNI mismatch now stays in the FDB when
+the link goes down.
 
-  parent of 1f763fa808e9 (6.15-rc2)   10 of 10 as expected
-  1f763fa808e9                          5 of 10
-  net at 57f37cc793dc                   5 of 10
-  net with patch 1                     10 of 10
+I found this while testing bridge commands with nlcapgen. I have no
+report of this happening in production.
 
-The five cases that differ are get, del, a second add, the number of
-entries after it, and replace. The other five are controls (no source
-VNI, the VNI of the device as source VNI, and an "external" device) and
-give the same result everywhere.
+In QEMU, the test in patch 2 failed on net at 57f37cc793dc and passed
+with patch 1. The same 13 checks in fdb_flush.sh failed on both
+kernels. The VM lacked bridge VLAN filtering. I did not test hardware
+offload.
 
-How I found it: with a tool that sends unusual requests. I have no
-report from a production system. bridge(8) says src_vni is used only in
-external mode, and FRR sends the VNI of the device on a device per VNI,
-which works before and after. So this may matter to nobody.
-
-Patch 1 makes the add use the key that the lookup uses. Patch 2 adds
-one test to test_vxlan_fdb_changelink.sh; it fails without patch 1.
-
-What I may have wrong:
-
-- That the source VNI should be ignored here. The other choice is to
-  refuse a value that is not the VNI of the device. Kernels before
-  v6.16 accepted it, so I did not refuse it.
-- Patch 1 does not bring back the old behaviour exactly. Its message
-  lists three differences: flush by source VNI, the VNI that switchdev
-  drivers see, and the all-zero MAC entry.
-- The tree and the tags. I left out Fixes and stable because nobody
-  reported this. Please say if you want them, or if this is net-next
-  material.
-
-Tested in QEMU only. Patch 1 was also built with KASAN and lockdep and run
-with the script above, test_vxlan_fdb_changelink.sh, fdb_flush.sh and
-the FDB cases of fib_nexthops.sh. The results are the same with and
-without it apart from the new test, and the kernel log has no warning.
-My VM kernel has no VLAN support and its netstat cannot list groups, so
-13 cases of fdb_flush.sh and three of test_vxlan_fdb_changelink.sh fail
-with and without the patch.
-
-Was the source VNI meant to be ignored on a device without "external",
-or should a value that differs from the VNI of the device be refused?
+Claude helped find the cause and draft the patches and email. I used
+Codex to review them, rerun the tests and revise the text and selftest.
 
 Thanks,
 Dave
 
 Dave Seddon (2):
-  vxlan: use the device VNI for an FDB entry added with a source VNI
-  selftests: net: vxlan: test an FDB entry added with a source VNI
+  vxlan: fix FDB lookup after an add with a different src_vni
+  selftests: net: vxlan: test src_vni without external mode
 
- drivers/net/vxlan/vxlan_core.c                |  7 +++--
- .../net/test_vxlan_fdb_changelink.sh          | 31 +++++++++++++++++++
- 2 files changed, 36 insertions(+), 2 deletions(-)
+ drivers/net/vxlan/vxlan_core.c                |  7 +++-
+ .../net/test_vxlan_fdb_changelink.sh          | 37 +++++++++++++++++++
+ 2 files changed, 42 insertions(+), 2 deletions(-)
 
 -- 
 2.56.0

@@ -1,0 +1,165 @@
+From dc7d96f4dd831a78edf22957651787262a8a8675 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 17 Dec 2026 08:47:46 -0800
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+Subject: [RFC PATCH iproute2 3/4] tc: flower: count the bytes the enc option
+ parsers copy
+
+The parsers for geneve_opts, vxlan_opts, erspan_opts, gtp_opts and
+pfcp_opts copy the option into a buffer of FLOWER_OPTS_MAX bytes after
+checks that do not count what the copy writes.
+
+The case that is easy to see is erspan_opts without a mask. The length
+of the copy comes from the last ':' and is not bounded, so an option
+with one field aborts a fortified build:
+
+  $ tc filter add dev d0 ingress protocol ip flower erspan_opts 1
+  *** buffer overflow detected ***: terminated
+  Aborted
+
+The others are smaller. Every parser lets an option of exactly
+FLOWER_OPTS_MAX bytes through and strcpy() then writes its NUL one
+byte past the buffer; a 4096-byte vxlan_opts is accepted that way. The
+geneve parser counts strlen(token) where it writes the token and a
+separator, or an 8-byte "ffff:ff:" and the data. A plain build shows
+nothing for these; an ASan build reports each write.
+
+Count the NUL in the strcpy() bounds, bound the geneve mask by what is
+written, and require and bound the ':' that the erspan mask is built
+from. An option that does not fit is refused:
+
+  $ tc filter add dev d0 ingress protocol ip flower erspan_opts 1
+  Illegal "erspan_opts"
+
+Options of up to 4095 bytes, and erspan_opts with its four fields, are
+accepted as before.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+No Fixes tags, as I have no report from a user. The parsers came with
+93c8d5f72f8c ("tc: f_flower: add options support for vxlan"),
+4e578c78fedf ("tc: f_flower: add options support for erspan"),
+28add1373825 ("f_flower: Implement gtp options support"),
+976dca372e4c ("f_flower: implement pfcp opts").
+
+ tc/f_flower.c | 29 +++++++++++++++++------------
+ 1 file changed, 17 insertions(+), 12 deletions(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 706878eb..e33a63a6 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -1272,7 +1272,7 @@ static int flower_parse_enc_opts_geneve(char *str, struct nlmsghdr *n)
+ 		if (slash)
+ 			*slash = '\0';
+ 
+-		if ((key_len + strlen(token) > FLOWER_OPTS_MAX) ||
++		if ((key_len + strlen(token) + 1 > FLOWER_OPTS_MAX) ||
+ 		    flower_check_enc_opt_key(token))
+ 			return -1;
+ 
+@@ -1282,10 +1282,10 @@ static int flower_parse_enc_opts_geneve(char *str, struct nlmsghdr *n)
+ 
+ 		if (!slash) {
+ 			/* Pad out mask when not provided */
+-			if (mask_len + strlen(token) > FLOWER_OPTS_MAX)
++			data_len = strlen(rindex(token, ':'));
++			if (mask_len + data_len + 8 > FLOWER_OPTS_MAX)
+ 				return -1;
+ 
+-			data_len = strlen(rindex(token, ':'));
+ 			sprintf(&mask[mask_len], "ffff:ff:");
+ 			mask_len += 8;
+ 			memset(&mask[mask_len], 'f', data_len - 1);
+@@ -1295,7 +1295,7 @@ static int flower_parse_enc_opts_geneve(char *str, struct nlmsghdr *n)
+ 			continue;
+ 		}
+ 
+-		if (mask_len + strlen(slash + 1) > FLOWER_OPTS_MAX)
++		if (mask_len + strlen(slash + 1) + 1 > FLOWER_OPTS_MAX)
+ 			return -1;
+ 
+ 		strcpy(&mask[mask_len], slash + 1);
+@@ -1333,14 +1333,14 @@ static int flower_parse_enc_opts_vxlan(char *str, struct nlmsghdr *n)
+ 	slash = strchr(str, '/');
+ 	if (slash) {
+ 		*slash++ = '\0';
+-		if (strlen(slash) > FLOWER_OPTS_MAX)
++		if (strlen(slash) >= FLOWER_OPTS_MAX)
+ 			return -1;
+ 		strcpy(mask, slash);
+ 	} else {
+ 		strcpy(mask, "0xffffffff");
+ 	}
+ 
+-	if (strlen(str) > FLOWER_OPTS_MAX)
++	if (strlen(str) >= FLOWER_OPTS_MAX)
+ 		return -1;
+ 	strcpy(key, str);
+ 
+@@ -1371,19 +1371,24 @@ static int flower_parse_enc_opts_erspan(char *str, struct nlmsghdr *n)
+ 	slash = strchr(str, '/');
+ 	if (slash) {
+ 		*slash++ = '\0';
+-		if (strlen(slash) > FLOWER_OPTS_MAX)
++		if (strlen(slash) >= FLOWER_OPTS_MAX)
+ 			return -1;
+ 		strcpy(mask, slash);
+ 	} else {
+ 		int index;
+ 
+ 		slash = strchr(str, ':');
++		if (!slash)
++			return -1;
+ 		index = (int)(slash - str);
++		if (index + sizeof(":0xffffffff:0xff:0xff") >
++		    FLOWER_OPTS_MAX)
++			return -1;
+ 		memcpy(mask, str, index);
+ 		strcpy(mask + index, ":0xffffffff:0xff:0xff");
+ 	}
+ 
+-	if (strlen(str) > FLOWER_OPTS_MAX)
++	if (strlen(str) >= FLOWER_OPTS_MAX)
+ 		return -1;
+ 	strcpy(key, str);
+ 
+@@ -1413,13 +1418,13 @@ static int flower_parse_enc_opts_gtp(char *str, struct nlmsghdr *n)
+ 	slash = strchr(str, '/');
+ 	if (slash) {
+ 		*slash++ = '\0';
+-		if (strlen(slash) > FLOWER_OPTS_MAX)
++		if (strlen(slash) >= FLOWER_OPTS_MAX)
+ 			return -1;
+ 		strcpy(mask, slash);
+ 	} else
+ 		strcpy(mask, "ff:ff");
+ 
+-	if (strlen(str) > FLOWER_OPTS_MAX)
++	if (strlen(str) >= FLOWER_OPTS_MAX)
+ 		return -1;
+ 	strcpy(key, str);
+ 
+@@ -1449,14 +1454,14 @@ static int flower_parse_enc_opts_pfcp(char *str, struct nlmsghdr *n)
+ 	slash = strchr(str, '/');
+ 	if (slash) {
+ 		*slash++ = '\0';
+-		if (strlen(slash) > FLOWER_OPTS_MAX)
++		if (strlen(slash) >= FLOWER_OPTS_MAX)
+ 			return -1;
+ 		strcpy(mask, slash);
+ 	} else {
+ 		strcpy(mask, "ff:ffffffffffffffff");
+ 	}
+ 
+-	if (strlen(str) > FLOWER_OPTS_MAX)
++	if (strlen(str) >= FLOWER_OPTS_MAX)
+ 		return -1;
+ 	strcpy(key, str);
+ 
+-- 
+2.56.0
+

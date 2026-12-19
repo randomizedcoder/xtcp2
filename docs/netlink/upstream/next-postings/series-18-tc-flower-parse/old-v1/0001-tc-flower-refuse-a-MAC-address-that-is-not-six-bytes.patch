@@ -1,0 +1,53 @@
+From 50250eb2d702df225a7eb1b7113ab48ca24b641a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 00:13:22 -0800
+Subject: [PATCH iproute2 1/4] tc: flower: refuse a MAC address that is not six
+ bytes
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+
+flower_parse_eth_addr() checks ll_addr_a2n()'s return value only for
+an error.  A short address is accepted, and addattr_l() then copies
+the full six bytes of the stack buffer, sending the uninitialized tail
+to the kernel: "dst_mac aa" sends one parsed byte and five
+uninitialized ones, and "dst_mac 1.2.3.4", which ll_addr_a2n() reads
+as a dotted quad, sends four parsed bytes and two uninitialized ones.
+
+The same parser serves src_mac, arp_sha, arp_tha and their aliases,
+so all of them accept these addresses today.
+
+Check that the address is exactly ETH_ALEN bytes long instead.
+
+Fixes: 30eb304ecd1d ("tc: add support for Flower classifier")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tc/f_flower.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 6fc2c6a1..45865f82 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -144,7 +144,7 @@ static int flower_parse_eth_addr(char *str, int addr_type, int mask_type,
+ 		*slash = '\0';
+ 
+ 	ret = ll_addr_a2n(addr, sizeof(addr), str);
+-	if (ret < 0)
++	if (ret != ETH_ALEN)
+ 		goto err;
+ 	addattr_l(n, MAX_MSG, addr_type, addr, sizeof(addr));
+ 
+@@ -161,7 +161,7 @@ static int flower_parse_eth_addr(char *str, int addr_type, int mask_type,
+ 			memcpy(addr, &mask, ETH_ALEN);
+ 		} else {
+ 			ret = ll_addr_a2n(addr, sizeof(addr), slash + 1);
+-			if (ret < 0)
++			if (ret != ETH_ALEN)
+ 				goto err;
+ 		}
+ 	} else {
+-- 
+2.56.0
+

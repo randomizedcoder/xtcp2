@@ -1,0 +1,54 @@
+--- MAC address length
+FAIL: a one-byte MAC address is refused
+      expected: refused
+      got:      ok dst_mac aa:c7:fb:7d:00:00
+FAIL: a dotted quad as MAC address is refused
+      expected: refused
+      got:      ok dst_mac 01:02:03:04:00:00
+FAIL: a one-byte arp_sha is refused
+      expected: refused
+      got:      ok arp_sha aa:76:39:75:00:00
+PASS: control: a six-byte MAC address
+--- MAC mask prefix length
+FAIL: prefix /0 matches any address (no mask bits)
+      expected: ok
+      got:      ok dst_mac 02:00:00:00:00:01/00:00:ff:ff:ff:ff
+FAIL: prefix /49 is refused
+      expected: refused
+      got:      ok dst_mac 02:00:00:00:00:01/7f:ff:ff:ff:ff:ff
+FAIL: prefix /64 is refused
+      expected: refused
+      got:      ok dst_mac 02:00:00:00:00:01/00:00:ff:ff:ff:ff
+FAIL: prefix /65 is refused
+      expected: refused
+      got:      ok dst_mac 02:00:00:00:00:01/1
+PASS: control: prefix /1
+PASS: control: prefix /48
+--- enc option buffers
+FAIL: erspan_opts with one field is refused, no abort
+      expected: refused
+      got:      abort
+      stderr: *** buffer overflow detected ***: terminated
+FAIL: erspan_opts with a 5000-byte field is refused, no abort
+      expected: refused
+      got:      abort
+      stderr: *** buffer overflow detected ***: terminated
+FAIL: vxlan_opts of 4096 bytes is refused
+      expected: refused
+      got:      ok vxlan_opts 0/4784127
+PASS: geneve_opts of 4096 bytes is refused (the kernel refuses it too)
+      stderr: RTNETLINK answers: Numerical result out of range
+PASS: control: vxlan_opts of 4095 bytes
+PASS: control: erspan_opts with four fields
+--- gtp option fields
+FAIL: gtp_opts with one field is refused, no abort
+      expected: refused
+      got:      abort
+FAIL: gtp_opts with a mask is accepted, no abort
+      expected: ok gtp_opts 01:02/ff:ff
+      got:      abort
+FAIL: gtp_opts with a third field is refused
+      expected: refused
+      got:      ok gtp_opts 01:02/ff:ff
+PASS: control: gtp_opts with two fields
+rows: 20 pass: 7 fail: 13

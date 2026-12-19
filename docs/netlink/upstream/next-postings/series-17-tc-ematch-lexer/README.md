@@ -1,5 +1,38 @@
 # Series 17: tc: ematch — three lexer fixes
 
+**Not sent. Current draft (2026-12-17): `[RFC PATCH iproute2 0/2]` in this folder, on main `fee3e27e`.** The 2026-12-15
+three-patch draft is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
+
+**Claims lowered (Dave, 2026-12-17, later the same day).** The draft is now an RFC: the subject prefix is
+`[RFC PATCH iproute2]`, there is no `Fixes:` tag (there was none: the code came
+with the 2005 import), and the text ends with a "What I may have wrong" list and one question. The code is the
+same; the patches were applied again on `fee3e27e` with `git am` and the dry run was repeated. The demo
+logs in `verify/v2/` are from the same code and were not rerun.
+
+## Critical review (2026-12-17)
+
+The case against the old draft (Dave's review), and what was done:
+
+| Objection | Checked here | Result |
+|---|---|---|
+| Patch 3 is the same diff as bundle B 1/9, which is on netdev | confirmed: the hunks are identical apart from line offsets | dropped; the cover says the third ematch correction is already on the list |
+| Reachability: a quoted string above 512 bytes has no realistic use; two quoted strings in one expression is the real case | plain build: the 513-byte string shows nothing, only the escape form aborts; two quoted strings install `"xyc"` for `"abc"` with exit 0 | the cover says patch 2 is the one a user can meet and that I know no real use for patch 1 |
+| Patch 2 adds an allocation that is never freed and the old runs had leak detection off | measured with ASan, a batch of five filters: 72 unfreed allocations before, 80 after, and 80 for the same five filters written without quotes on both trees | the message states this |
+| No `Fixes:` and no word why | - | the cover says the code came with the 2005 import |
+
+The code of the two patches is unchanged from old-v1; the messages and the cover are new.
+
+Evidence ([verify/v2/](verify/v2/)), plain build, six rows: main `fee3e27e` 3 of 6 as expected (two quoted strings,
+three quoted strings, the abort), this draft 6 of 6. The old ASan logs in [verify/](verify/) are from the same code
+on main `ee771593`; rerun on `fee3e27e`: main reports the 513-byte heap write, the draft reports nothing.
+
+Seen on the way, not part of this series: `tc -j filter show` prints the ematch expression as plain text inside
+the JSON object. Not looked into.
+
+Not done: the optional reply on bundle B 1/9 (nothing is mailed), a lore search.
+
+The sections below are the earlier record and describe the draft in old-v1.
+
 Drafted 2026-12-15. **NOT SENT.** Found by the goip capture port of tc; the
 corpus rows are tcematch ec-102/ec-103/ec-104/ng-100 (W123), ec-105/ec-106/
 ec-126/ec-144/ng-098/ng-099/ng-101 (W124) and ng-096/ng-097 (W127) in the

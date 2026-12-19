@@ -1,0 +1,37 @@
+--- MAC address length
+PASS: a one-byte MAC address is refused
+      stderr: Illegal "dst_mac"
+PASS: a dotted quad as MAC address is refused
+      stderr: Illegal "dst_mac"
+PASS: a one-byte arp_sha is refused
+      stderr: Illegal "arp_sha"
+PASS: control: a six-byte MAC address
+--- MAC mask prefix length
+PASS: prefix /0 matches any address (no mask bits)
+PASS: prefix /49 is refused
+      stderr: Illegal "dst_mac"
+PASS: prefix /64 is refused
+      stderr: Illegal "dst_mac"
+PASS: prefix /65 is refused
+      stderr: Illegal "dst_mac"
+PASS: control: prefix /1
+PASS: control: prefix /48
+--- enc option buffers
+PASS: erspan_opts with one field is refused, no abort
+      stderr: Illegal "erspan_opts"
+PASS: erspan_opts with a 5000-byte field is refused, no abort
+      stderr: Illegal "erspan_opts"
+PASS: vxlan_opts of 4096 bytes is refused
+      stderr: Illegal "vxlan_opts"
+PASS: geneve_opts of 4096 bytes is refused (the kernel refuses it too)
+      stderr: Illegal "geneve_opts"
+PASS: control: vxlan_opts of 4095 bytes
+PASS: control: erspan_opts with four fields
+--- gtp option fields
+PASS: gtp_opts with one field is refused, no abort
+      stderr: RTNETLINK answers: Invalid argument
+PASS: gtp_opts with a mask is accepted, no abort
+PASS: gtp_opts with a third field is refused
+      stderr: Illegal "gtp_opts"
+PASS: control: gtp_opts with two fields
+rows: 20 pass: 20 fail: 0

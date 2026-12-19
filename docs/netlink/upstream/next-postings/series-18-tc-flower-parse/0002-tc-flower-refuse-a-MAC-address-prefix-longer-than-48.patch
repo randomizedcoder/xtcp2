@@ -1,0 +1,64 @@
+From 762eebd8a96da8abf706e8a7e753906c89849de3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 17 Dec 2026 08:47:46 -0800
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+Subject: [RFC PATCH iproute2 2/4] tc: flower: refuse a MAC address prefix longer
+ than 48 bits
+
+The prefix length of a MAC address mask is not checked. A length of 49
+or more installs a mask that was not asked for, and 0 shifts a 64-bit
+value by 64, which is undefined. On x86-64:
+
+  $ tc filter add dev d0 ingress protocol ip flower \
+      dst_mac 02:00:00:00:00:01/0
+  $ tc filter show dev d0 ingress
+  ...
+    dst_mac 02:00:00:00:00:01/00:00:ff:ff:ff:ff
+
+  /49 installs the mask 7f:ff:ff:ff:ff:ff
+  /64 installs the mask 00:00:ff:ff:ff:ff
+  /65 installs the mask of /1
+
+Each command exits with 0.
+
+Refuse a prefix longer than 48 with
+
+  Illegal "dst_mac"
+
+and build the mask of /0, which has no bits set, without the shift.
+/1 to /48 are accepted as before.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+No Fixes tag, as I have no report from a user. The code came with
+c2078f8dc48c ("tc: flower: Allow *_mac options to accept a mask").
+
+ tc/f_flower.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 45865f82..706878eb 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -154,10 +154,14 @@ static int flower_parse_eth_addr(char *str, int addr_type, int mask_type,
+ 		if (!get_unsigned(&bits, slash + 1, 10)) {
+ 			uint64_t mask;
+ 
++			if (bits > 48)
++				goto err;
++
+ 			/* Extra 16 bit shift to push mac address into
+ 			 * high bits of uint64_t
+ 			 */
+-			mask = htonll(0xffffffffffffULL << (16 + 48 - bits));
++			mask = bits ? htonll(0xffffffffffffULL
++					     << (16 + 48 - bits)) : 0;
+ 			memcpy(addr, &mask, ETH_ALEN);
+ 		} else {
+ 			ret = ll_addr_a2n(addr, sizeof(addr), slash + 1);
+-- 
+2.56.0
+
