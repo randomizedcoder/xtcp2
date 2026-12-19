@@ -1274,10 +1274,6 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	// held out by design.
 	expected := []string{
 		"addr show dynamic",
-		// W15's try-step rows, held until the W15 gate runs gate them
-		// (ws-breadth-status.md, W15).
-		"link add try0 type dummy",
-		"link add try1 type dummy",
 	}
 
 	tests := []struct {
@@ -2926,6 +2922,10 @@ func TestRouteGetRowsGated(t *testing.T) {
 			case strings.HasPrefix(c.Slug, "wr_fibrule_"):
 				// W14: the fib_rule_tests pre turns rp_filter off, all
 				// and default (wrFibruleSetup and its kin).
+				expected = 2
+			case strings.HasPrefix(c.Slug, "wr_fibt_"), strings.HasPrefix(c.Slug, "wr_fibnh_"):
+				// W15: the fib selftests' own pre sets two as well; the
+				// sysctls they tolerate are `try sysctl` steps, not counted.
 				expected = 2
 			case c.Slug == "monitor_route_autoconf", c.Slug == "monitor_prefix_route_ra":
 				// The RA rows' two: accept_ra and accept_ra_from_local on r0.
