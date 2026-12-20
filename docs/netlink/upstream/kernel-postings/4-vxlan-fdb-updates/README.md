@@ -15,6 +15,10 @@ both FDB dumps before using their output.
   and `net` against `net-next`.
 - **Cover revised 2026-12-20.** Only the FRR lines changed, after the [FRR run](frr.md). Patches 1 and 2 are
   unchanged. A second review copy with the new lines went to Dave only later that day.
+- **Tree, 2026-12-20.** Dave decided to ask: the last "What I may have wrong" line now ends "Should it go
+  to net-next instead?" in place of "It may be net-next material."
+- **Selftest guard, 2026-12-20.** Dave chose the stricter form, which is what patch 2 already has: it stops
+  with a failure if `vx` cannot be created. No change to patch 2.
 - **Cc added 2026-12-20.** Dave asked for one more Cc, `magomedov.murat@gmail.com`, on all three mails. It is
   not from `get_maintainer.pl`. The [dry run](verify/v4/dry-run.txt) lists it.
 - **References.** The cover ends with seven numbered links (lore for the list messages), so a reviewer or

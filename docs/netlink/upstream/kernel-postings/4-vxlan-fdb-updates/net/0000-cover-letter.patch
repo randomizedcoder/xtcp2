@@ -58,7 +58,7 @@ What I may have wrong:
   in this code refused entries that FRR installs [6] and was removed
   [7].
 - I based this on net because the lookup changed in v6.16. There is
-  no Fixes tag. It may be net-next material.
+  no Fixes tag. Should it go to net-next instead?
 
 Three pings to the MAC over the VXLAN device, with the entry above:
 

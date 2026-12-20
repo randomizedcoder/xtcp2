@@ -48,8 +48,8 @@ Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
 	linux-kselftest@vger.kernel.org,
 	magomedov.murat@gmail.com
 Subject: [RFC PATCH net 0/2] vxlan: FDB entries with a different source VNI
-Date: Sun, 20 Dec 2026 14:21:08 -0800
-Message-ID: <20261220222110.1987767-1-dave.seddon.ca@gmail.com>
+Date: Sun, 20 Dec 2026 14:32:26 -0800
+Message-ID: <20261220223228.2083625-1-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
@@ -102,11 +102,11 @@ Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
 	linux-kselftest@vger.kernel.org,
 	magomedov.murat@gmail.com
 Subject: [RFC PATCH net 1/2] vxlan: use the device VNI for an FDB entry added with a source VNI
-Date: Sun, 20 Dec 2026 14:21:09 -0800
-Message-ID: <20261220222110.1987767-2-dave.seddon.ca@gmail.com>
+Date: Sun, 20 Dec 2026 14:32:27 -0800
+Message-ID: <20261220223228.2083625-2-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
-In-Reply-To: <20261220222110.1987767-1-dave.seddon.ca@gmail.com>
-References: <20261220222110.1987767-1-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261220223228.2083625-1-dave.seddon.ca@gmail.com>
+References: <20261220223228.2083625-1-dave.seddon.ca@gmail.com>
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
 
@@ -158,11 +158,11 @@ Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
 	linux-kselftest@vger.kernel.org,
 	magomedov.murat@gmail.com
 Subject: [RFC PATCH net 2/2] selftests: net: vxlan: test src_vni without external mode
-Date: Sun, 20 Dec 2026 14:21:10 -0800
-Message-ID: <20261220222110.1987767-3-dave.seddon.ca@gmail.com>
+Date: Sun, 20 Dec 2026 14:32:28 -0800
+Message-ID: <20261220223228.2083625-3-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.0
-In-Reply-To: <20261220222110.1987767-1-dave.seddon.ca@gmail.com>
-References: <20261220222110.1987767-1-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261220223228.2083625-1-dave.seddon.ca@gmail.com>
+References: <20261220223228.2083625-1-dave.seddon.ca@gmail.com>
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
 
