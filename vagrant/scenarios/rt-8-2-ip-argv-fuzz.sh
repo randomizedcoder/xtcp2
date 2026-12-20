@@ -76,7 +76,27 @@ RT82_TARGETS=$(grep -vc '^#\|^$' "$CORPUS" || true)
 echo "rt-8-2: evidence in $RT_EVIDENCE (corpus: $RT82_TARGETS targets from $RT82_CORPUS_FILE)"
 
 cleanup() {
-  vm_exec_root victim "docker rm -f $RT82_TWIN" >/dev/null 2>&1 || true
+  # The house teardown (rt-1-4's measured shape, the #481 review rounds): the
+  # EXIT trap fires on every exit path and cannot change the exit code; the
+  # rm under || true is a no-op before the twin exists (a pre-twin exit is
+  # not a failure), and a FAILED rm probes what actually remains — only
+  # docker's benign no counts as absence (this docker 29 prints it
+  # lowercase; both spellings matched), because `|| echo MISSING` masks
+  # daemon/API errors as a confirmed-absent. Warnings ride stderr; the
+  # launch-time pre-clean below stays as the backstop.
+  if vm_exec_root victim "docker rm -f $RT82_TWIN" >/dev/null 2>&1; then
+    : # gone (or never created — the pre-twin exits)
+  else
+    local probe
+    probe="$(vm_exec_root victim "s=\$(docker inspect -f '{{.State.Status}}' $RT82_TWIN 2>&1) || { case \$s in *'No such object'*|*'no such object'*) echo NOSUCH;; *) echo INSPECT-ERR;; esac; exit 0; }; echo \$s" 2>/dev/null | tail -n1 || true)"
+    probe="$(printf '%s' "${probe:-}" | tr -d '[:space:]')"
+    case "$probe" in
+      "") echo "rt-8-2: WARNING: twin teardown UNVERIFIED — the victim is unreachable; $RT82_TWIN (privileged, host-network) may still be running; the next run's pre-clean is the backstop" >&2 ;;
+      NOSUCH) ;; # docker confirms absence — never created (a pre-twin exit) or already removed
+      INSPECT-ERR) echo "rt-8-2: WARNING: twin teardown UNCONFIRMED — docker inspect failed on the victim (not the benign no-such-object); $RT82_TWIN (privileged, host-network) may still be running; the next run's pre-clean is the backstop" >&2 ;;
+      *) echo "rt-8-2: WARNING: twin teardown FAILED — $RT82_TWIN is still on the victim (state: $probe); remove it before the next run" >&2 ;;
+    esac
+  fi
   vm_exec victim "rm -f $RT82_CORPUS_VM" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
