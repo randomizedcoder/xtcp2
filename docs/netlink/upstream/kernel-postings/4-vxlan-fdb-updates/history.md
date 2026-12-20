@@ -169,10 +169,14 @@ describes a stored VNI that differs from the lookup VNI:
 - [2026-11-01, 1/2][bot6] and [2/2][bot7]: nexthop entries. Unrelated.
 
 Limits: two searches were read on the first page only, and for the
-other hits we read subjects, not bodies. The lists also show a net-next
-series in review that changes the vxlan FDB calls ("net: Introduce
-struct ndo_fdb_parms", v3 of 2026-12-04). We did not check whether
-patch 1 would conflict with it.
+other hits we read subjects, not bodies.
+
+The lists also show a net-next series that changes the vxlan FDB calls,
+["net: Report requester's port ID in FDB notifications"][portid] (v3 of
+2026-12-04). It is in net-next (merge `7c05ce42a238`, 2026-12-11) and
+does not change `vxlan_fdb_parse()`. Both draft patches apply with
+`git am` on net-next `da33363d4e38` (2026-12-15). We did not build or
+test them there.
 
 ## What the tests show
 
@@ -318,6 +322,7 @@ against the same four sets of results.
 [bot5]: https://lists.openwall.net/netdev/2026/12/01/548
 [bot6]: https://lists.openwall.net/netdev/2026/11/01/56
 [bot7]: https://lists.openwall.net/netdev/2026/11/01/57
+[portid]: https://lists.openwall.net/netdev/2026/12/04/432
 [marc]: https://marc.info/?l=linux-netdev
 [marc-abeni]: https://marc.info/?l=linux-netdev&m=174531190710792&w=2
 [marc-ido]: https://marc.info/?l=linux-netdev&m=174541053210888&w=2
