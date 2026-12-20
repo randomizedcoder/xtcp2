@@ -1,0 +1,63 @@
+=== uname: 7.4.0-rc7-00256-g3a45af2378af-dirty run=run-frr.sh
+=== frr: zebra version 10.7.1
+# ip -d link show vxlan100 (pe1)
+vxlan id 100 local 10.0.0.1 srcport 0 0 dstport 4789 ttl auto ageing 300 reserve
+# "external" in the link details: 0
+Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
+10.0.0.2        4      65000         7         7        2    0    0 00:00:02            2        2 N/A
+PASS BGP EVPN session pe1-pe2 established                           expected: yes      got: yes
+FAIL pe1: flood entry (all-zero MAC) to 10.0.0.2 on vxlan100        expected: 1        got: 0
+FAIL pe2: flood entry (all-zero MAC) to 10.0.0.1 on vxlan100        expected: 1        got: 0
+FAIL pe2: remote MAC of h1 installed to 10.0.0.1                    expected: 1        got: 0
+FAIL pe1: remote MAC of h2 installed to 10.0.0.2                    expected: 1        got: 0
+FAIL pe2: bridge fdb get of that MAC on vxlan100                    expected: found    got: not found
+FAIL h1 pings h2 across the VXLAN, replies of 3                     expected: 3        got: 0
+# bridge fdb show dev vxlan100 (pe2)
+  02:00:00:00:01:01 vlan 1 extern_learn master br100 
+  02:00:00:00:01:01 extern_learn master br100 
+  72:b8:cb:d4:78:1f vlan 1 master br100 permanent
+  72:b8:cb:d4:78:1f master br100 permanent
+PASS pe2: remote MAC of h1 removed after h1's port is deleted       expected: 0        got: 0
+PASS pe1: flood entry removed after the BGP session drops           expected: 0        got: 0
+--- what zebra on pe1 says it sent for vxlan100 (its debug log)
+        1 Tx RTM_DELNEIGH family bridge IF vxlan100 MAC 02:00:00:00:02:02 dst 10.0.0.2 nhg 0 rem
+        2 Tx RTM_DELNEIGH family bridge IF vxlan100 VNI 100 MAC 00:00:00:00:00:00 VTEP 10.0.0.2 vid 2
+        1 Tx RTM_NEWNEIGH family bridge IF vxlan100 MAC 02:00:00:00:02:02 dst 10.0.0.2 nhg 0 rem
+        1 Tx RTM_NEWNEIGH family bridge IF vxlan100 VNI 100 MAC 00:00:00:00:00:00 VTEP 10.0.0.2 vid 2
+--- zebra log: vxlan lines and kernel errors (pe1)
+flood list lines for VNI 100: 3
+FAIL zebra logs: neighbour requests refused, except not-found on delete expected: 0        got: 20
+        4 [EC 4043309093] netlink-dp (NS 0) error: Invalid argument, type=RTM_NEWNEIGH(28), 
+       10 [EC 4043309108] Extended Error: src vni needs external mode
+        6 netlink-dp (NS 0) error: Invalid argument, type=RTM_DELNEIGH(29), 
+--- rows passed: 3, failed: 7
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.806473] Running RCU self tests
+[    0.806474] Running RCU synchronous self tests
+[    0.806477] rcu: Preemptible hierarchical RCU implementation.
+[    0.806478] rcu: 	RCU event tracing is enabled.
+[    0.806478] rcu: 	RCU lockdep checking is enabled.
+[    0.806479] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=5.
+[    0.806482] 	Trampoline variant of Tasks RCU enabled.
+[    0.806482] 	Tracing variant of Tasks RCU enabled.
+[    0.806484] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.806485] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=5
+[    0.806626] Running RCU synchronous self tests
+[    0.806631] RCU Tasks: Setting shift to 3 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=5.
+[    0.846440] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.854723] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.854727] ... MAX_LOCKDEP_KEYS:        8192
+[    0.854731] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.854732] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.904173] Running RCU synchronous self tests
+[    0.904179] Running RCU synchronous self tests
+[    1.008783] rcu: Hierarchical SRCU implementation.
+[    1.008786] rcu: 	Max phase no-delay instances is 400.
+[    1.036967] Running RCU synchronous self tests
+[    1.037016] Running RCU synchronous self tests
+[    1.037200] Running RCU Tasks wait API self tests
+[    1.037747] Running RCU Tasks Trace wait API self tests
+[    1.045490] Callback from call_rcu_tasks_trace() invoked.
+[    1.100194] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    1.145117] Callback from call_rcu_tasks() invoked.
+=== end

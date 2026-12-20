@@ -113,16 +113,17 @@ of this section are still to be run by hand.
    `git log` on net since `1f763fa808e9` have nothing on this. Two
    automated reviews ([first][bot1], [second][bot2]) of the nexthop
    patches describe the same code. Neither raises the source VNI.
-5. **What does FRR send?** In FRR 10.7.1 the remote MAC and router MAC
-   paths take the source VNI from the VXLAN interface itself. On a
-   single-VNI device, those paths send the device VNI. We could not
-   establish the value on the flood entry path. We did not run FRR.
+5. **What does FRR send?** In FRR 10.7.1 the remote MAC, router MAC
+   and flood entry paths all send the VXLAN interface's own VNI on a
+   single-VNI device. On 2026-12-20 we ran FRR 10.7.1 with one L2 VNI:
+   it behaved the same on stock, on the patched kernel and on a test
+   kernel that rejects a different source VNI. See [the FRR notes](frr.md).
 
 Our reading of these answers is cautious. Nobody decided the single-VNI
 case, so either approach in the table below is open. The 2026 exchange
 shows that a new rejection carries a risk that is hard to see in advance.
-Rejecting the attribute outright would break FRR. Rejecting only a
-different value would not, as far as the code reads.
+Rejecting the attribute outright broke FRR in our run. Rejecting only a
+different value did not, in the one setup we ran.
 
 On 2026-12-19 we also searched message bodies in the [marc.info netdev
 archive][marc], because lore refuses automated readers. No message from
@@ -224,8 +225,8 @@ have the table of kernels and the selftest results.
 
 [FRRouting 10.7.1][frr] sends `NDA_SRC_VNI` when it installs or deletes a
 MAC entry with a positive VNI. That shows why rejecting every use
-of the attribute could affect clients. It does not establish that FRR sends
-a different VNI on a single-VNI device.
+of the attribute could affect clients. On a single-VNI device the value we
+saw and read is the device VNI ([FRR notes](frr.md)).
 
 A separate case illustrates the risk of new errors. In September 2026,
 [Linux commit `98fc57d16744`][reject] restricted dynamic FDB entries with a
