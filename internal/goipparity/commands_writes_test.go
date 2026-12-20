@@ -52,9 +52,11 @@ var wrBaseFamilies = []string{
 
 // wrLaterWaves are the families each wave after W14 added, in wave order.
 // W15 added the kselftest fib families, whose list-form setups the driver
-// runs as try steps, and fibx.
+// runs as try steps, and fibx. W16 added the ip xfrm families, xfrmobj
+// and xfrmx; the base family xfrm is the route encap.
 var wrLaterWaves = [][]string{
 	{"fibt", "fibnh", "fibx"}, // W15
+	{"xfrmobj", "xfrmx"},      // W16
 }
 
 // wrFamilies are every write family: the base ones, then each later wave's.
@@ -132,6 +134,33 @@ var wrObjects = map[string]string{
 	"route": "route", "r": "route", "ro": "route", "rou": "route", "rout": "route",
 	"rule": "rule", "ru": "rule", "rul": "rule",
 	"mrule": "mrule",
+}
+
+// wrXfrmCst is the xfrm object (W16), the one object whose verb follows a
+// sub-object. It is its own section, under the name ip's xfrm rows already
+// use; its rows are NETLINK_XFRM (rdProto).
+const wrXfrmCst = "xfrm"
+
+// wrXfrmObjects are the sub-objects a W16 row writes: ip xfrm state (sa is
+// its alias, ip/ipxfrm.c do_xfrm) and ip xfrm policy. monitor is a read.
+var wrXfrmObjects = map[string]bool{"state": true, "sa": true, "policy": true}
+
+// wrXfrmVerbs are the xfrm writes W16 takes (ip/xfrm_state.c
+// do_xfrm_state, ip/xfrm_policy.c do_xfrm_policy). deleteall is a dump and
+// a delete per entry, as flush is for the rtnetlink objects, but each W16
+// deleteall row's setup leaves one entry, so it is one write. allocspi is
+// out (goip doesn't print the larval SA the kernel returns), and so are
+// flush, set and setdefault, whose hand rows cover them.
+var wrXfrmVerbs = map[string]bool{"add": true, "update": true, "delete": true, "deleteall": true}
+
+// wrProto is the Proto a W11-W16 row must carry: ProtoXfrmCst for an xfrm
+// row (W16), whose writes are NETLINK_XFRM, and "" (rtnetlink) for the
+// rest.
+func wrProto(c *Command) string {
+	if c.Section() == wrXfrmCst {
+		return ProtoXfrmCst
+	}
+	return ""
 }
 
 // wrTimerStates are the nud words, and the flags, whose entry the kernel
@@ -326,6 +355,13 @@ func wrName(cmd string) (string, bool) {
 		if strings.HasPrefix(w, "-") {
 			continue
 		}
+		if w == wrXfrmCst {
+			// xfrm's verb follows its sub-object (ip/ipxfrm.c do_xfrm).
+			if i+2 >= len(f) || !wrXfrmObjects[f[i+1]] || !wrXfrmVerbs[f[i+2]] {
+				return "", false
+			}
+			return strings.Join(f, " "), true
+		}
 		obj, ok := wrObjects[w]
 		if !ok || i+1 >= len(f) || !wrVerbs[f[i+1]] {
 			return "", false
@@ -475,8 +511,8 @@ func wrTaken() map[string]bool {
 
 // TestWrDump writes the W11 and W12 picks as commands.go rows and their
 // Setup variables to $WR_DUMP's files (W11_DUMP, its first name, still
-// works), for regenerating the block after a corpus change: NAME.rows and
-// NAME.vars.
+// works), for regenerating the block after a corpus change: NAME.rows,
+// NAME.xfrm (W16's NETLINK_XFRM rows) and NAME.vars.
 //
 // WR_DUMP=PATH go test -tags goip_write ./internal/goipparity/ -run TestWrDump
 func TestWrDump(t *testing.T) {
@@ -498,7 +534,10 @@ func TestWrDump(t *testing.T) {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	var varsOut, rowsOut strings.Builder
+	var varsOut strings.Builder
+	// The xfrm rows (W16) go to NAME.xfrm: they belong after the genl
+	// rows, at the table's end (TestGenlStandInRows).
+	rowsOut := map[string]*strings.Builder{"": {}, ProtoXfrmCst: {}}
 	vars := map[string]string{}
 	seen := map[string]int{}
 	for _, id := range ids {
@@ -523,11 +562,16 @@ func TestWrDump(t *testing.T) {
 				fmt.Fprintf(&varsOut, "\t}\n")
 			}
 		}
-		fmt.Fprintf(&rowsOut, "\t{Name: %q, Slug: %q, Floor: %d, Implemented: true, Write: true", name, wrSlug(id), r.floor)
-		if v != "" {
-			fmt.Fprintf(&rowsOut, ", Setup: %s", v)
+		proto := rdProto(name)
+		b := rowsOut[proto]
+		fmt.Fprintf(b, "\t{Name: %q, Slug: %q, Floor: %d, Implemented: true, Write: true", name, wrSlug(id), r.floor)
+		if proto == ProtoXfrmCst {
+			fmt.Fprintf(b, ", Proto: ProtoXfrmCst")
 		}
-		fmt.Fprintf(&rowsOut, "},\n")
+		if v != "" {
+			fmt.Fprintf(b, ", Setup: %s", v)
+		}
+		fmt.Fprintf(b, "},\n")
 	}
 	// The files go under $WR_DUMP's directory, opened as a root, so a
 	// stem holding ".." cannot write outside it.
@@ -537,8 +581,10 @@ func TestWrDump(t *testing.T) {
 	}
 	defer root.Close()
 	stem := filepath.Base(out)
-	if err := root.WriteFile(stem+".rows", []byte(rowsOut.String()), 0o600); err != nil {
-		t.Fatal(err)
+	for proto, ext := range map[string]string{"": ".rows", ProtoXfrmCst: ".xfrm"} {
+		if err := root.WriteFile(stem+ext, []byte(rowsOut[proto].String()), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := root.WriteFile(stem+".vars", []byte(varsOut.String()), 0o600); err != nil {
 		t.Fatal(err)
@@ -567,7 +613,26 @@ func TestWrName(t *testing.T) {
 			result{"link property add dev d0 altname a1", true}},
 		{"negative: a read", "ip link show dev d0", result{"", false}},
 		{"negative: a flush", "ip -4 addr flush dev d0", result{"", false}},
-		{"negative: another object", "ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 1", result{"", false}},
+		{"negative: another object (changed in W16: xfrm is one now)", "ip mroute add 1", result{"", false}},
+		{"positive: an xfrm state add (W16)", "ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 1",
+			result{"xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 1", true}},
+		{"positive: sa is state's alias (W16)", "ip xfrm sa update src 192.0.2.1 dst 192.0.2.2 proto esp spi 1",
+			result{"xfrm sa update src 192.0.2.1 dst 192.0.2.2 proto esp spi 1", true}},
+		{"positive: an xfrm policy update (W16)", "ip xfrm policy update src 10.0.0.0/24 dst 10.0.1.0/24 dir out",
+			result{"xfrm policy update src 10.0.0.0/24 dst 10.0.1.0/24 dir out", true}},
+		{"positive: deleteall (W16)", "ip xfrm state deleteall proto esp", result{"xfrm state deleteall proto esp", true}},
+		{"negative: xfrm monitor is a read (W16)", "ip xfrm monitor", result{"", false}},
+		{"negative: an xfrm list (W16)", "ip xfrm state list", result{"", false}},
+		{"negative: allocspi stays out (W16)", "ip xfrm state allocspi src 192.0.2.1 dst 192.0.2.2 proto esp min 1 max 2",
+			result{"", false}},
+		{"negative: an xfrm flush (W16)", "ip xfrm policy flush", result{"", false}},
+		{"negative: setdefault stays out (W16)", "ip xfrm policy setdefault in block", result{"", false}},
+		{"boundary: xfrm with no sub-object (W16)", "ip xfrm", result{"", false}},
+		{"boundary: a sub-object with no verb (W16)", "ip xfrm state", result{"", false}},
+		{"corner: an option before xfrm (W16)", "ip -6 xfrm state add src 2001:db8::1 dst 2001:db8::2 proto esp spi 1",
+			result{"-6 xfrm state add src 2001:db8::1 dst 2001:db8::2 proto esp spi 1", true}},
+		{"corner: an unknown sub-object (W16)", "ip xfrm frob add", result{"", false}},
+		{"corner: the verb is one word later than other objects' (W16)", "ip xfrm add state", result{"", false}},
 		{"positive: a rule add (W14)", "ip rule add from 192.0.2.0/24 table 10", result{"rule add from 192.0.2.0/24 table 10", true}},
 		{"corner: ru and rul are rule, r is route (W14)", "ip -6 ru del pref 100", result{"-6 rule del pref 100", true}},
 		{"positive: an mrule add (W14)", "ip mrule add table 10 pref 100", result{"mrule add table 10 pref 100", true}},
@@ -986,12 +1051,15 @@ func TestWrSelect(t *testing.T) {
 	const rt = "ip link add d0 type dummy && ip link set d0 addrgenmode none && ip link set d0 up && ip addr add 192.0.2.10/24 dev d0"
 	notSame := map[string]bool{"linkattr/xdp-not-last": true}
 	taken := map[string]bool{
-		"addr add 192.0.2.9/24 dev d0 label d0:hand":                                           true,
-		rdSignature(strings.Fields("link set dev d0 gso_max_size 32768")):                      true,
-		rdSignature(strings.Fields("nexthop add id 100 group 21/22 type resilient buckets 8")): true,
-		rdSignature(strings.Fields("route add 203.0.113.0/24 dev d0 metric 9")):                true,
-		rdSignature(strings.Fields("rule add pref 200 from 198.51.100.0/24 table 8")):          true,
+		"addr add 192.0.2.9/24 dev d0 label d0:hand":                                                     true,
+		rdSignature(strings.Fields("link set dev d0 gso_max_size 32768")):                                true,
+		rdSignature(strings.Fields("nexthop add id 100 group 21/22 type resilient buckets 8")):           true,
+		rdSignature(strings.Fields("route add 203.0.113.0/24 dev d0 metric 9")):                          true,
+		rdSignature(strings.Fields("rule add pref 200 from 198.51.100.0/24 table 8")):                    true,
+		rdSignature(strings.Fields("xfrm state delete src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100")): true,
 	}
+	const xfSA = `ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100 enc "cbc(aes)" 0x0123456789abcdef0123456789abcdef`
+	const xfPol = "ip xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out"
 	tests := []struct {
 		description string
 		rows        []row
@@ -1120,6 +1188,30 @@ func TestWrSelect(t *testing.T) {
 		{"negative: a list-form fibrule pre (W14)", []row{{"fibrule/t-001", "ip rule add pref 100 table 10", 0, 2, rt,
 			[]string{`["ip rule del pref 100", [0, 2]]`}}}, map[string]string{}},
 		{"negative: a signature a hand rule row has (W14)", []row{{"rule4/ec-091", "ip rule add pref 300 from 192.0.2.0/24 table 9", 0, 2, rt, nil}},
+			map[string]string{}}, {"positive: an xfrm state add with an aead; the Name keeps the quotes (W16)", []row{{"xfrmobj/state-add-aead",
+			`ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x101 aead "rfc4106(gcm(aes))" 0x0123456789abcdef0123456789abcdef01234567 128`, 0, 2, "", nil}},
+			map[string]string{`xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x101 aead "rfc4106(gcm(aes))" 0x0123456789abcdef0123456789abcdef01234567 128`: "xfrmobj/state-add-aead"}},
+		{"positive: a policy update on the policy its pre made (W16)", []row{{"xfrmobj/policy-update",
+			"ip xfrm policy update src 10.0.0.0/24 dst 10.0.1.0/24 dir out priority 7", 0, 2, xfPol, nil}},
+			map[string]string{"xfrm policy update src 10.0.0.0/24 dst 10.0.1.0/24 dir out priority 7": "xfrmobj/policy-update"}},
+		{"positive: a duplicate SA add, the kernel's EEXIST (rc 2, W16)", []row{{"xfrmobj/err-state-dup", xfSA, 2, 2, xfSA, nil}},
+			map[string]string{xfSA[len("ip "):]: "xfrmobj/err-state-dup"}},
+		{"positive: an xfrmx lead row (W16)", []row{{"xfrmx/xw2-seq-hi-no-esn",
+			`ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x140 replay-seq-hi 5 enc "cbc(aes)" 0x0123456789abcdef0123456789abcdef`, 0, 2, "", nil}},
+			map[string]string{`xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x140 replay-seq-hi 5 enc "cbc(aes)" 0x0123456789abcdef0123456789abcdef`: "xfrmx/xw2-seq-hi-no-esn"}},
+		{"negative: ip's refusal of an xfrm word (rc 255, W16)", []row{{"xfrmobj/err-flag",
+			`ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x112 flag bogus enc "cbc(aes)" 0x0123456789abcdef0123456789abcdef`, 255, 0, "", nil}},
+			map[string]string{}},
+		{"negative: a signature a hand xfrm row has (W16)", []row{{"xfrmobj/state-del",
+			"ip xfrm state delete src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100", 0, 2, xfSA, nil}},
+			map[string]string{}},
+		{"negative: allocspi and flush are no write verbs (W16)", []row{
+			{"xfrmx/xw4-allocspi-min-eq-max", "ip xfrm state allocspi src 192.0.2.1 dst 192.0.2.2 proto esp min 0x300 max 0x300", 0, 2, "", nil},
+			{"xfrmobj/flush", "ip xfrm state flush", 0, 2, xfSA, nil},
+		}, map[string]string{}},
+		{"boundary: deleteall is a write verb (W16)", []row{{"xfrmobj/deleteall", "ip xfrm state deleteall proto esp", 0, 6, xfSA, nil}},
+			map[string]string{"xfrm state deleteall proto esp": "xfrmobj/deleteall"}},
+		{"corner: an xfrm sub-object with no verb is no write (W16)", []row{{"xfrmobj/bare", "ip xfrm state", 0, 2, "", nil}},
 			map[string]string{}},
 	}
 	for _, tt := range tests {
@@ -1132,6 +1224,34 @@ func TestWrSelect(t *testing.T) {
 				if got[name] != id {
 					t.Errorf("wrSelect[%q] = %q; expected %q (all: %v)", name, got[name], id, got)
 				}
+			}
+		})
+	}
+}
+
+// TestWrProto pins wrProto, the Proto a write row must carry: XFRM for
+// the xfrm section (W16), none for the route family.
+//
+// go test -tags goip_write ./internal/goipparity/ -run TestWrProto
+func TestWrProto(t *testing.T) {
+	tests := []struct {
+		description string
+		name        string
+		expected    string
+	}{
+		{"positive: an xfrm state add is XFRM", "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100", ProtoXfrmCst},
+		{"positive: an xfrm policy update is XFRM", "xfrm policy update src 10.0.0.0/24 dst 10.0.1.0/24 dir out", ProtoXfrmCst},
+		{"negative: a route add carries none", "route add 198.51.100.0/24 dev d0", ""},
+		{"negative: a link set carries none", "link set dev d0 mtu 1400", ""},
+		{"boundary: deleteall with no filter is XFRM", "xfrm state deleteall", ProtoXfrmCst},
+		{"corner: an option before the object", "-6 xfrm state add src 2001:db8::1 dst 2001:db8::2 proto esp spi 0x1", ProtoXfrmCst},
+		{"corner: the route encap family's xfrm word is a route", "route add 198.51.100.0/24 encap xfrm if_id 1 dev d0", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			c := withArgs([]Command{{Name: tc.name}})[0]
+			if got := wrProto(&c); got != tc.expected {
+				t.Errorf("wrProto(%q) = %q (section %q); expected %q", tc.name, got, c.Section(), tc.expected)
 			}
 		})
 	}
@@ -1215,7 +1335,9 @@ func TestWritesMatrixRows(t *testing.T) {
 	// list-form rows among them, and the fibx leads (wrPick's second pass).
 	picks["fibrule"] += 8
 	picks["fibt"], picks["fibnh"], picks["fibx"] = 77, 46, 7
-	const total = 457 + 357 + 328 + 388 + 138
+	// W16: the xfrm writes, NETLINK_XFRM, after the genl rows.
+	picks["xfrmobj"], picks["xfrmx"] = 24, 11
+	const total = 457 + 357 + 328 + 388 + 138 + 35
 	all := Commands()
 	var mine []Command
 	index := map[string]int{}
@@ -1270,9 +1392,9 @@ func TestWritesMatrixRows(t *testing.T) {
 			if !ok || !slices.Equal(c.Setup, want) {
 				t.Errorf("%s: Setup %q; expected %q", c.Slug, c.Setup, want)
 			}
-			if !c.Implemented || !c.Write || c.Proto != "" {
-				t.Errorf("%s: Implemented %v, Write %v, Proto %q; expected an rtnetlink write goip runs", c.Slug,
-					c.Implemented, c.Write, c.Proto)
+			if !c.Implemented || !c.Write || c.Proto != wrProto(c) {
+				t.Errorf("%s: Implemented %v, Write %v, Proto %q; expected a write goip runs, Proto %q", c.Slug,
+					c.Implemented, c.Write, c.Proto, wrProto(c))
 			}
 		}
 	})
@@ -1371,8 +1493,8 @@ func TestWritesMatrixRows(t *testing.T) {
 			seen[c.Name] = c.Slug
 		}
 	})
-	t.Run("corner: each row's section is link, addr, neigh, nexthop, route, rule or mrule", func(t *testing.T) {
-		sections := []string{"link", "addr", "neigh", "nexthop", "route", "rule", "mrule"}
+	t.Run("corner: each row's section is link, addr, neigh, nexthop, route, rule, mrule or xfrm", func(t *testing.T) {
+		sections := []string{"link", "addr", "neigh", "nexthop", "route", "rule", "mrule", wrXfrmCst}
 		for i := range mine {
 			c := &mine[i]
 			if s := c.Section(); !slices.Contains(sections, s) {
