@@ -258,6 +258,45 @@ refuse) and X34 (a policy index of the wrong direction: the kernel refuses it wi
 old one; the kernel applies only encap, coaddr, sel, lifetimes, the output mark and if_id. The `dir`/`coa`
 duplicate messages are tc's W3, extended.
 
+**The picker** (`internal/goipparity/commands_writes_test.go`):
+- **The name:** `wrName` takes `xfrm` with a sub-object (`state`, `sa` or `policy`, `wrXfrmObjects`) and reads
+  the verb one word later. The xfrm verbs are `add`, `update`, `delete` and `deleteall` (`wrXfrmVerbs`).
+  `allocspi`, `flush`, `set`, `setdefault` and the reads stay out.
+- **The proto:** `wrProto` gives an xfrm row `Proto: ProtoXfrmCst`, and `TestWrDump` writes those rows to `.xfrm`
+  (`TestWrProto`).
+- **The corpus:** `corpusWriteRow` checks `wrMine` before its `Proto == xfrm` branch, so a `wr_xfrmobj_*` or
+  `wr_xfrmx_*` row reads its 7_3_1 ws capture, still parsed as NETLINK_XFRM. The hand `xfrm_*` rows still read
+  the 7.1.4 corpus (`TestCorpusWriteRowRouting`).
+
+The pick is xfrmobj 24 and xfrmx 11: 35 rows, each `Write: true` with Floor equal to ip's capture record count.
+They follow `rd_xfrmobj_state_list_json` in `commands.go`, in the XFRM tail.
+
+**Floor-1** (`--section wr_xfrmobj_,wr_xfrmx_ --keep-going`, 35 rows) passed every row, with CONTROL_CLEAN,
+DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
+
+**Gate:** `pkg/xtcpnl/xtcpnl_xfrm.go` (the bare ESN form) is in goip's Go closure, so the scope is `all`: two
+full `--changed-since origin/main` runs.
+- **Full run 1:** TO ADD.
+- **Full run 2:** TO ADD.
+
+**Mutants** (on the W16 rows, each under a 6G memory cap, the file restored after):
+- **A, goip sends `seq` little-endian** (`xfrm_state_write.go`, undoing X23's copy): FAIL on exactly
+  `wr_xfrmobj_seq_1`; the other 34 rows PASS.
+- **B, goip drops XFRMA_IF_ID:** FAIL on exactly `wr_xfrmx_xw3_if_id_dup`; the other 34 PASS.
+
+Left out, with the reason:
+
+| rows | why |
+|---|---|
+| `allocspi` (`xfrmx/xw4-allocspi-min-eq-max`) | goip doesn't print the larval SA the kernel returns, so stdout differs. The hand row `xfrm_state_allocspi_taken` (rc 2) stays |
+| `flush`, `policy set` | not picker verbs. The hand rows `xfrm_state_flush*`, `xfrm_policy_flush*` and `xfrm_policy_set_hthresh` cover them |
+| rc 1 and 255 rows (`xfrmx/xw1-*`, `xfrmx/xw3-coa-dup`, `xfrmx/xw4-allocspi-min-gt-max`, `xfrmobj/err-flag`, …) | goip exits non-zero, so the picker takes rc 0 and 2 only. The O5 replay checks only that goip writes no request either |
+| signatures another row already has (`xfrmx/state-deleteall`, state and policy delete) | that row covers them |
+| one signature twice (`xfrmx/xw5-index-wrong-dir`) | `xw5-index-right-dir`, the lower id, takes it; `TestWsXfrmxCorpus` pins the kernel's refusal |
+| the 7.3.0 `xfrm` route-encap family | already covered by `gw_xfrm_*` |
+
+Known gaps, recorded and not fixed here: none in goip. The next wave is TO ADD.
+
 ## How to rerun a wave
 
 ```
