@@ -103,6 +103,10 @@ commit puts the draft above back, with the two decisions applied.
 removed (one recipient, checked in a dry run first). A first copy, sent a little earlier, was the older text and
 should be ignored. Nothing went to the list or to a maintainer.
 
+**Review copy, 2026-12-20:** the three mails were sent with `git send-email` to Dave's own address only, with the
+`To:` and `Cc:` headers removed from the copies, so that he can read them in his mail client. No list and no
+maintainer received anything. The draft is still not sent.
+
 **Branch state, 2026-12-19:** the linux clone's `k3a-v5` still carried the December 17 selftest (37 lines, `45faeea12336`)
 while the mails above carry the 47-line version, whose commit (`9c3c1246`) lived only in the scratchpad worktree that
 a reboot clears. The branch was reset to `11b2d729ce84` (patch 1, already identical to the mail) and patch 2 was applied
