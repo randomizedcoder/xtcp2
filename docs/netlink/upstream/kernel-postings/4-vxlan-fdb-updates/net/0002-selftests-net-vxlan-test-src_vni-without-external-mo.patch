@@ -15,7 +15,8 @@ Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
     Nikolay Aleksandrov <razor@blackwall.org>,
     Petr Machata <petrm@nvidia.com>,
     Shuah Khan <shuah@kernel.org>,
-    linux-kselftest@vger.kernel.org
+    linux-kselftest@vger.kernel.org,
+    magomedov.murat@gmail.com
 
 Add an FDB entry with src_vni 3000 on a VXLAN device with VNI 2000
 and no "external" flag. Omit src_vni in the following commands.

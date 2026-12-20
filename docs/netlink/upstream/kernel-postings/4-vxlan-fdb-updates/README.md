@@ -14,7 +14,9 @@ both FDB dumps before using their output.
 - **What I may have wrong.** Three lines: no report from a real deployment, FRR run in one small setup only,
   and `net` against `net-next`.
 - **Cover revised 2026-12-20.** Only the FRR lines changed, after the [FRR run](frr.md). Patches 1 and 2 are
-  unchanged. The review copy mailed to Dave on 2026-12-20 has the earlier FRR lines.
+  unchanged. A second review copy with the new lines went to Dave only later that day.
+- **Cc added 2026-12-20.** Dave asked for one more Cc, `magomedov.murat@gmail.com`, on all three mails. It is
+  not from `get_maintainer.pl`. The [dry run](verify/v4/dry-run.txt) lists it.
 - **References.** The cover ends with seven numbered links (lore for the list messages), so a reviewer or
   a review tool can check the history. The lore links were built from Message-IDs read in git `Link:` tags and
   on marc.info, because lore refuses automated readers. Dave opened all seven in a browser on 2026-12-19:
