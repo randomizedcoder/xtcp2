@@ -103,6 +103,13 @@ commit puts the draft above back, with the two decisions applied.
 removed (one recipient, checked in a dry run first). A first copy, sent a little earlier, was the older text and
 should be ignored. Nothing went to the list or to a maintainer.
 
+**Branch state, 2026-12-19:** the linux clone's `k3a-v5` still carried the December 17 selftest (37 lines, `45faeea12336`)
+while the mails above carry the 47-line version, whose commit (`9c3c1246`) lived only in the scratchpad worktree that
+a reboot clears. The branch was reset to `11b2d729ce84` (patch 1, already identical to the mail) and patch 2 was applied
+with `git am`, preserving the author and date. The tip `9393696ff10a` now matches
+[net/0002](net/0002-selftests-net-vxlan-test-src_vni-without-external-mo.patch) line for line; regenerating the series
+would change only the `From` SHA lines in the mails.
+
 ## Earlier review of the 2026-12-17 draft (2026-12-18)
 
 The notes and logs below refer to the first revision on December 18, before the shorter cover and the extra
