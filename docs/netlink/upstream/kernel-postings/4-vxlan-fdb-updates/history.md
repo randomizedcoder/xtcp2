@@ -124,7 +124,24 @@ shows that a new rejection carries a risk that is hard to see in advance.
 Rejecting the attribute outright would break FRR. Rejecting only a
 different value would not, as far as the code reads.
 
-Searches for lore that we could not run:
+On 2026-12-19 we also searched message bodies in the [marc.info netdev
+archive][marc], because lore refuses automated readers. No message from
+April 2025 onward reports this.
+
+| Search (message body) | Read back to | Result |
+|---|---|---|
+| `src_vni` | February 2025 | no match |
+| `NDA_SRC_VNI` | the last page (2012) | no match |
+| `vxlan_fdb_parse` | November 2024 | no match |
+| `vxlan fdb get` | September 2026 (4 of 38 pages) | no match so far |
+
+The only replies we found to the 2025 series there are to patch 12, and
+they concern locking ([Abeni][marc-abeni], [Schimmel][marc-ido]). We
+found no reply to [patch 15][marc-15], the conversion itself.
+
+This is a second archive, not lore. The last search is incomplete, and
+a report worded without any of these terms would not be found. The same
+searches on lore remain to be done in a browser:
 
 - `vxlan src_vni` and `NDA_SRC_VNI` in netdev since 2025-04
 - `vxlan_fdb_parse` in netdev since 2025-04
@@ -269,3 +286,7 @@ against the same four sets of results.
 [nn2]: https://lists.openwall.net/netdev/2026/10/29/123
 [bot1]: https://lists.openwall.net/netdev/2026/10/11/60
 [bot2]: https://lists.openwall.net/netdev/2026/10/22/87
+[marc]: https://marc.info/?l=linux-netdev
+[marc-abeni]: https://marc.info/?l=linux-netdev&m=174531190710792&w=2
+[marc-ido]: https://marc.info/?l=linux-netdev&m=174541053210888&w=2
+[marc-15]: https://marc.info/?l=linux-netdev&m=174471890328717&w=2

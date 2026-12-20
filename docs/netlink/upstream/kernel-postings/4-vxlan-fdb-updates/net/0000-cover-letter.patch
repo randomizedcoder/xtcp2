@@ -23,13 +23,13 @@ and no "external" flag. "bridge fdb show" listed the entry, but
 "bridge fdb get" could not find it and frames to that MAC did not use
 it. Adding the same MAC without src_vni created a second entry.
 
-Commit 3ad7a4b141eb added src_vni so that one FDB could hold the same
-MAC on several VNIs. For FDB adds, bridge(8) says src_vni is used
-only in external mode.
+Commit 3ad7a4b141eb [1] added src_vni so that one FDB could hold the
+same MAC on several VNIs. For FDB adds, bridge(8) says src_vni is used
+only in external mode [2].
 
 On devices without "external", lookup used to match the MAC alone.
-Since the switch to rhashtable in 1f763fa808e9, lookup also uses the
-device VNI. In this example the kernel stores 300 but looks for 100.
+Since the switch to rhashtable in 1f763fa808e9 [3], lookup also uses
+the device VNI. In this example the kernel stores 300 but looks for 100.
 
 I see two ways to make the two agree:
 
@@ -40,7 +40,7 @@ Which would you prefer?
 
 Patch 1 does (a), because the request worked before that commit. It
 has a cost. Even before the lookup change, "bridge fdb flush" with
-src_vni 300 removed this entry. With patch 1, src_vni 100 removes it
+src_vni 300 [4] removed this entry. With patch 1, src_vni 100 removes it
 instead. Link down also changes: a dynamic entry with an all-zero MAC
 and the same mismatch now stays in the FDB.
 
@@ -49,9 +49,10 @@ What I may have wrong:
 - I have no report of this from a real deployment. I found it while
   testing bridge commands with nlcapgen. Perhaps nothing sends such a
   request.
-- As I read FRR 10.7.1, its MAC entries carry the VNI of the device
-  itself, so (b) might not affect it. I did not run FRR and did not
-  look at other senders.
+- As I read FRR 10.7.1 [5], its MAC entries carry the VNI of the
+  device itself, so (b) might not affect it. I did not run FRR and did
+  not look at other senders. I looked because an earlier rejection in
+  this code broke FRR [6] and was removed [7].
 - I based this on net because the lookup changed in v6.16. There is
   no Fixes tag. It may be net-next material.
 
@@ -72,6 +73,25 @@ passed with patch 1. fdb_flush.sh, test_vxlan_vnifiltering.sh,
 test_vxlan_mdb.sh, test_vxlan_under_vrf.sh, test_vxlan_nolocalbypass.sh,
 the FDB nexthop group tests in fib_nexthops.sh, and vxlan_bridge_1d.sh
 and vxlan_bridge_1q.sh passed on both kernels.
+
+References:
+
+[1] vxlan: support fdb and learning in COLLECT_METADATA mode (2017)
+    https://lore.kernel.org/netdev/1485932395-58422-3-git-send-email-roopa@cumulusnetworks.com/
+[2] bridge: fdb: add support for src_vni option (iproute2
+    c5b176e5ba1f, 2019)
+    https://lore.kernel.org/netdev/1551677192-6244-1-git-send-email-roopa@cumulusnetworks.com/
+[3] vxlan: Convert FDB table to rhashtable (2025)
+    https://lore.kernel.org/netdev/20250415121143.345227-16-idosch@nvidia.com/
+[4] vxlan: vxlan_core: Support FDB flushing by source VNI
+    (a0f89d5e68b6, 2023)
+    https://lore.kernel.org/netdev/20231009100618.2911374-6-amcohen@nvidia.com/
+[5] https://github.com/FRRouting/frr/blob/frr-10.7.1/zebra/rt_netlink.c#L4009-L4035
+[6] Report against 98fc57d16744 (2026)
+    https://lore.kernel.org/netdev/20261028142928.GA8406@techfak.de/
+[7] vxlan: Stop rejecting dynamic FDB entries with a nexthop ID
+    (7308ef8b4a67, 2026)
+    https://lore.kernel.org/netdev/20261030133750.28668-1-idosch@nvidia.com/
 
 AI coding assistants (Claude and Codex) helped to find the cause, to
 write and review the patches and this email, and to rerun the tests.
