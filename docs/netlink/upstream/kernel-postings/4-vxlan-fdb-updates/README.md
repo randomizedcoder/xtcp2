@@ -15,7 +15,8 @@ both FDB dumps before using their output.
   against `net-next`.
 - **References.** The cover ends with seven numbered links (lore for the list messages), so a reviewer or
   a review tool can check the history. The lore links were built from Message-IDs read in git `Link:` tags and
-  on marc.info; lore refuses automated readers, so **each link still has to be opened once in a browser**.
+  on marc.info, because lore refuses automated readers. Dave opened all seven in a browser on 2026-12-19:
+  each shows the message or code named.
 - **Packets.** The cover and patch 1 now say what happens to a frame: three pings to the MAC get no reply.
 - **Testing.** The paragraph that excused 13 failures in `fdb_flush.sh` is gone; the new VM has bridge VLAN
   filtering. The existing tests pass on both kernels. Only the new `test_src_vni` fails on stock net.
