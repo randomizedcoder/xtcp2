@@ -96,13 +96,17 @@ ttl_chain_clean() { # remove a stale chain (idempotent; also the teardown)
   vm_exec_root router "ip netns del t9r1 2>/dev/null; ip netns del t9r2 2>/dev/null; ip netns del t9r3 2>/dev/null; true"
 }
 
-ttl_chain_absent() { # true iff the router ANSWERED and no t9 netns remains
-  # (a dead ssh is NOT absence: the remote command always exits 0, so
-  # ssh's OWN status carries the transport answer — and an EMPTY netns
-  # list is the clean case, not an unreachable VM. Measured: rt-9-2's
-  # first run misread the clean-empty list as "did not answer".)
+ttl_chain_absent() { # true iff the netns LISTING SUCCEEDED and no t9
+  # netns remains. No trailing true (the PR #489 P2 review lesson:
+  # `… ; true` masked a FAILED listing's empty stdout as a confirmed
+  # clean teardown) — `ip netns list`'s own status propagates through
+  # ssh, so a dead transport (255), a dead sudo, or a failed listing
+  # all read as not-absent. The CLEAN case is empty stdout WITH exit 0
+  # (rt-9-2's first run misread that as "did not answer" before the
+  # transport signal was added — the two fixes together: absence needs
+  # a successful listing, and success needs the listing's own status).
   local out
-  out="$(vm_exec_root router "ip netns list; true" 2>/dev/null)" || return 1
+  out="$(vm_exec_root router "ip netns list" 2>/dev/null)" || return 1
   ! printf '%s\n' "$out" | grep -q '^t9r'
 }
 

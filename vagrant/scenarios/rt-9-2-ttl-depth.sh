@@ -107,21 +107,24 @@ fi
 cleanup() {
   ttl_attacker_route_down >/dev/null 2>&1 || true
   ttl_chain_clean >/dev/null 2>&1 || true
-  # Absence needs a POSITIVE transport confirmation: `ip netns list` on
-  # a CLEAN router prints NOTHING, so an empty probe is ambiguous (a
-  # dead ssh and a clean teardown look the same). The remote command
-  # always exits 0, so ssh's OWN status carries the answer — the mirror
-  # of rt-1-4's docker lesson (only the benign no counts as absence;
-  # here the benign no is silence AND a green ssh).
+  # Absence needs a positive confirmation, and the CLEAN case is EMPTY
+  # stdout WITH exit 0 — `ip netns list` on a clean router prints nothing.
+  # NO trailing true on the probe (the PR #489 P2 review lesson): the
+  # old `… ; true` masked a FAILED listing's empty stdout as a confirmed
+  # clean teardown; the listing's own status propagates through ssh, so
+  # a dead transport, a dead sudo, or a failed listing all read
+  # UNVERIFIED. (The mirror of rt-1-4's docker lesson — only the benign
+  # no counts as absence; here the benign no is silence AND a green
+  # listing.)
   local probe
-  if probe="$(vm_exec_root router "ip netns list; true" 2>/dev/null)"; then
+  if probe="$(vm_exec_root router "ip netns list" 2>/dev/null)"; then
     if printf '%s\n' "$probe" | grep -q '^t9r'; then
       echo "rt-9-2 WARNING: teardown incomplete — t9 netns remain on the router VM (the next run's pre-clean is the backstop):" >&2
       printf '%s\n' "$probe" | grep '^t9r' >&2 || true
     fi
-    # answered and nothing t9 remains: silent — the teardown is confirmed
+    # the listing succeeded and nothing t9 remains: silent — confirmed
   else
-    echo "rt-9-2 WARNING: teardown UNVERIFIED — the router VM did not answer; the next run's pre-clean is the backstop" >&2
+    echo "rt-9-2 WARNING: teardown UNVERIFIED — the router VM did not answer or the netns listing failed; the next run's pre-clean is the backstop" >&2
   fi
 }
 trap cleanup EXIT
@@ -244,9 +247,9 @@ probe_leg d4-four-routers "$T9_M3" 60 die
 ttl_attacker_route_down
 ttl_chain_clean
 if ttl_chain_absent; then
-  ok "teardown: the router answered — no t9 netns remains"
+  ok "teardown: the netns listing succeeded — no t9 netns remains"
 else
-  not_ok "teardown: t9 netns remain or the router did not answer (see the WARNING)"
+  not_ok "teardown: t9 netns remain, or the router/listing failed (see the WARNING)"
 fi
 
 PANICS="$(vm_exec_root victim "docker logs rt-xtcp2 2>&1 | grep -ci panic" || true)"
