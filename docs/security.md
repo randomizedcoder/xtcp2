@@ -311,6 +311,38 @@ the content, and the low TTL bounds where replies can go. The loopback row is
 the only shape an unauthenticated listener may take, and no other netns
 reaches it.
 
+### Red-team-verified TTL depth curve (2026-12-20)
+
+Measured in the Vagrant harness ([redteam-plan.md](redteam-plan.md) rt-9-2)
+with a dedicated forwarding VM: the daemon's reply packets leave with exactly
+the configured TTL, and the default 3 answers "at most two forwarding routers"
+ON THE WIRE — requests still ARRIVE at every depth (the TTL is not a
+firewall); only the daemon's own replies die, at exactly the third router:
+
+| Request path (routers crossed) | curl verdict | SYN arrival TTL | SYN-ACK on the wire | ICMP back at the host |
+|---|---|---|---|---|
+| 1 (same L2) | 401 (reachable) | 64 | ttl 3 | none |
+| 2 | 401 (reachable) | 62 | ttl 3 | none |
+| 3 | 000 (dead) | 61 | ttl 3 | time exceeded, quoted ttl 1 |
+| 4 | 000 (dead) | 60 | ttl 3 | time exceeded, quoted ttl 1 |
+
+The dying legs never complete a handshake — the quoted ttl 1 inside the
+router's ICMP is the reply's pre-decrement value, i.e. it crossed exactly two
+routers before the third refused it. Kernel defaults measured 64 on both
+VMs: the 3 is the socket option, not a sysctl.
+
+Deployment note (measured): a bridge-published (`-p`) listener loses ONE TTL
+to the host's docker forward — the daemon's reply leaves the container with
+3 and the host emits it with 2, so the effective reach is one router
+SHALLOWER than the socket option asks (replies die at the second router, not
+the third). `--network host` emits exactly the configured value.
+
+IPv6 (rt-9-4, same date): the wildcard `:9088`/`:8889` binds are dual-stack
+v6 sockets, and the link-local surface answers with the SAME policy as v4 —
+401/Unauthenticated without a credential, the read surface with the read
+credential, identical verdicts per family. There is no address-family
+bypass.
+
 ## Optional loopback inspection listener
 
 With the embedded monitor and `-linkMonitorIPPaths` enabled, a listener of its
