@@ -100,7 +100,7 @@ func TestIsKernelCitation_table(t *testing.T) {
 
 // TestIsQuotedCommandToken_table covers the second half of the argv exemption.
 // Quoting alone licenses nothing — the file still has to be in
-// argvExemptions — but inside those three files it is what separates the
+// argvExemptions — but inside those four files it is what separates the
 // command word a user types from prose about it.
 func TestIsQuotedCommandToken_table(t *testing.T) {
 	t.Parallel()
