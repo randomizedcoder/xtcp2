@@ -4,7 +4,7 @@
 #   bz-v5-rejall:  reject any src_vni on a device without external mode
 # Prototypes for testing only. The worktree is restored afterwards.
 set -e
-S=$S
+S=${S:?set S to the scratch directory}
 O=$S/kout-v5
 cd $S/kv2
 . $S/hostflags.env
