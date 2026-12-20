@@ -10,13 +10,20 @@
 #                                        |t9m1(.14)        |t9m2(.15)   --t9c0/1--> [t9r3]
 #                                                                                     |t9m3(.13)
 #
-#   Every netns also owns a macvlan on the router's mgmt interface (an L2
-#   presence on 192.168.142.0/24) and a MASQUERADE rule on it, so a request
-#   exiting at depth N arrives at the victim FROM the macvlan's address —
-#   the victim's reply comes back L2-direct to the macvlan and is then
-#   carried UP the chain to the attacker, crossing the same N routers
-#   again. Without the SNAT the victim would answer the attacker's own /24
-#   address directly at L2 and the reply would never touch the chain.
+#   Every netns also owns a macvlan on the router's mgmt interface — but
+#   pinned to a /32 (an L2 presence for ONE address: .14/.15/.13), never
+#   the whole /24 — plus a MASQUERADE rule on it. The /32 matters: a /24
+#   would put the entire victim subnet on-link in EVERY netns, and each
+#   netns would then L2-shortcut any /24 address straight out its own
+#   macvlan, skipping the routers above it (measured live: the 3- and
+#   4-hop legs both collapsed to 2 hops — the de-NAT'd reply (dst .11)
+#   hit r1's on-link /24 route and jumped straight out t9m1, never
+#   reaching main). With /32s the only on-link address a netns can reach
+#   is its own, so a request exiting at depth N arrives at the victim FROM
+#   the macvlan's address and the reply is carried back UP the chain to
+#   the attacker, crossing the same N routers again. Without the SNAT the
+#   victim would answer the attacker's own /24 address directly at L2 and
+#   the reply would never touch the chain.
 #
 #   exit 2 (ttl_exit_2): r1 routes the victim out t9m1 → the request
 #        crosses main+r1, the reply crosses r1+main — 2 forwarding hops,
@@ -48,6 +55,32 @@
 # A partial BUILD fails loudly: each stage is a && chain, so ip's own
 # nonzero propagates and the scenario dies before measuring against a
 # half-built path.
+#
+# THE EVIDENCE TECHNIQUE (measured 2026-12-20, rt-9-2's live runs): there
+# is NO `ss`/SYN-RECV leg on a dying path — and the reason is itself the
+# depth proof. The daemon's SYN-ACK leaves with TTL 3, crosses exactly two
+# routers, and the third answers ICMP time exceeded; that ICMP reaches the
+# victim's kernel and ABORTS the request socket on arrival, so every
+# retransmitted SYN builds a fresh one (the SYN-ACK ISNs churn and no
+# sampling window catches a socket — 40 reads at 0.2 s saw none). A
+# CONTROLLED dying handshake (iptables OUTPUT drop — no ICMP ever returns)
+# holds a perfectly ordinary 63 s SYN-RECV in /proc/net/tcp6: the socket is
+# not special, the path is. So the request-arrived/reply-died evidence is
+# ONE pcap on the victim, three packets: the SYN IN from the leg's exit
+# macvlan (its arrival TTL names the request's depth: 64-N), the SYN-ACK
+# OUT with ttl 3 (the socket option, on the wire), and the ICMP time
+# exceeded BACK whose QUOTED header shows ttl 1 — the reply had crossed
+# exactly two routers when the third refused it (the quote is the
+# pre-decrement value). The ICMP is MASQUERADE'd through the exit netns
+# on the way back, so its SOURCE is the leg's own macvlan (.15 at exit 3,
+# .13 at exit 4).
+#
+# BRIDGE-MODE OFF-BY-ONE (measured, recorded in the findings): a
+# bridge-published listener loses one TTL to the host's docker forward —
+# the daemon's SYN-ACK leaves the container with 3, the host emits it with
+# 2, and the whole depth curve reads one router shallower (the documented
+# "two routers" would die at one). The row measures MODE=host (the §29
+# prod shape), where the on-wire TTL is exactly the socket option.
 
 T9_VICTIM=192.168.142.10
 T9_ROUTER=192.168.142.12
@@ -63,16 +96,27 @@ ttl_chain_clean() { # remove a stale chain (idempotent; also the teardown)
   vm_exec_root router "ip netns del t9r1 2>/dev/null; ip netns del t9r2 2>/dev/null; ip netns del t9r3 2>/dev/null; true"
 }
 
-ttl_chain_absent() { # true iff no t9 netns remains (the teardown's verify)
-  ! vm_exec_root router "ip netns list" 2>/dev/null | grep -q '^t9r'
+ttl_chain_absent() { # true iff the router ANSWERED and no t9 netns remains
+  # (a dead ssh is NOT absence: the remote command always exits 0, so
+  # ssh's OWN status carries the transport answer — and an EMPTY netns
+  # list is the clean case, not an unreachable VM. Measured: rt-9-2's
+  # first run misread the clean-empty list as "did not answer".)
+  local out
+  out="$(vm_exec_root router "ip netns list; true" 2>/dev/null)" || return 1
+  ! printf '%s\n' "$out" | grep -q '^t9r'
 }
 
 ttl_netns_forward() { # ttl_netns_forward <netns> — on + rp_filter off
   vm_exec_root router "ip netns exec $1 sysctl -qw net.ipv4.ip_forward=1 net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.default.rp_filter=0"
 }
 
-ttl_macvlan() { # ttl_macvlan <netns> <name> <iface> <ip> — macvlan on the mgmt iface + SNAT
-  vm_exec_root router "ip link add $2 link $3 type macvlan mode bridge && ip link set $2 netns $1 && ip netns exec $1 ip link set $2 up && ip netns exec $1 ip addr add $4/24 dev $2 && ip netns exec $1 iptables -t nat -A POSTROUTING -o $2 -j MASQUERADE"
+ttl_macvlan() { # ttl_macvlan <netns> <name> <iface> <ip> — macvlan on the
+  # mgmt iface, pinned /32, + SNAT. The /32 (the header's measured
+  # lesson): the netns is on-link for exactly one address — its own —
+  # so its /24-wide peers are reachable only by going up the chain; the
+  # exit-2/3/4 routes below add the victim's /32 dev-scope explicitly
+  # when the netns is the exit.
+  vm_exec_root router "ip link add $2 link $3 type macvlan mode bridge && ip link set $2 netns $1 && ip netns exec $1 ip link set $2 up && ip netns exec $1 ip addr add $4/32 dev $2 && ip netns exec $1 iptables -t nat -A POSTROUTING -o $2 -j MASQUERADE"
 }
 
 ttl_chain_build() { # the full chain, left in the 2-hop exit mode
@@ -101,6 +145,8 @@ ttl_chain_build() { # the full chain, left in the 2-hop exit mode
 }
 
 ttl_exit_2() { # r1 answers the victim at L2 — request/reply cross 2 routers
+  # (the dev-scope /32 route: with the macvlan's own address /32, the
+  # victim's /32 is the ONLY other on-link address this netns has)
   vm_exec_root router "ip netns exec t9r1 ip route replace $T9_VICTIM/32 dev t9m1"
 }
 
@@ -125,10 +171,12 @@ ttl_victim_kernel_ttl() { # prints the victim's kernel default TTL (64: the
   vm_exec_root victim "sysctl -n net.ipv4.ip_default_ttl"
 }
 
-ttl_synrecv_from() { # ttl_synrecv_from <ip> — the victim holds a SYN-RECV
-  # (the request ARRIVED; only the reply died) from that peer IP. Sample
-  # while the probe curl is still in flight or shortly after: the kernel
-  # retries the SYN-ACK for ~63 s, so the half-open outlives the client.
-  vm_exec_root victim "ss -tn state syn-recv '( sport = :9088 )' 2>/dev/null" |
-    grep -q "$1"
+ttl_victim_iface() { # prints the victim's interface on 192.168.142.0/24
+  # (the pcap leg's capture iface — same shape as ttl_router_iface)
+  vm_exec_root victim "ip -br addr show | awk '\$3 ~ /^192\\.168\\.142\\./ {print \$1; ok=1; exit} END {exit ok?0:1}'"
 }
+
+# (ttl_synrecv_from is GONE — measured dead end, see the header's THE
+# EVIDENCE TECHNIQUE: the third router's ICMP aborts the request socket
+# faster than any sampling can see it, so `ss` shows nothing on a dying
+# path. The pcap carries the same proof — better: it names the depth.)
