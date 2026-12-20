@@ -88,7 +88,7 @@ statement about functional changes belongs to the first commit only.
 ## What the list threads say
 
 We read the cited threads to the end on 2026-12-19 using the openwall
-archive. Lore refuses automated readers, so the lore searches at the end
+archive. Lore refuses automated readers, so Dave ran the lore searches at the end
 of this section are still to be run by hand.
 
 1. **Did anyone say what a single-VNI device should do with a different
