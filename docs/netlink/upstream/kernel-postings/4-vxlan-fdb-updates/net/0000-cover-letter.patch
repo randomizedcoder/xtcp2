@@ -52,7 +52,7 @@ What I may have wrong:
 - As I read FRR 10.7.1 [5], its MAC entries carry the VNI of the
   device itself, so (b) might not affect it. I did not run FRR and did
   not look at other senders. I looked because an earlier rejection in
-  this code broke FRR [6] and was removed [7].
+  this code refused entries that FRR installs [6] and was removed [7].
 - I based this on net because the lookup changed in v6.16. There is
   no Fixes tag. It may be net-next material.
 
@@ -87,7 +87,8 @@ References:
     (a0f89d5e68b6, 2023)
     https://lore.kernel.org/netdev/20231009100618.2911374-6-amcohen@nvidia.com/
 [5] https://github.com/FRRouting/frr/blob/frr-10.7.1/zebra/rt_netlink.c#L4009-L4035
-[6] Report against 98fc57d16744 (2026)
+[6] [REGRESSION] vxlan: duplicate ICMP replies with nexthop FDB
+    entries after 3fa64d86fc64 (2026)
     https://lore.kernel.org/netdev/20261028142928.GA8406@techfak.de/
 [7] vxlan: Stop rejecting dynamic FDB entries with a nexthop ID
     (7308ef8b4a67, 2026)
