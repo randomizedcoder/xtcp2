@@ -93,8 +93,9 @@ patched kernel and on a test kernel that rejects a different source VNI; 3 of 10
 rejects any source VNI. The cover's FRR lines were
 rewritten from this on 2026-12-20.
 
-Not done: the lore searches listed in history.md (lore refuses automated readers) and any switchdev
-hardware.
+Dave ran the [lore searches](history.md#lore-searches-2026-12-20) on 2026-12-20: no duplicate by subject.
+
+Not done: any switchdev hardware.
 
 ## Earlier review copy (2026-12-18)
 

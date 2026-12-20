@@ -140,13 +140,39 @@ The only replies we found to the 2025 series there are to patch 12, and
 they concern locking ([Abeni][marc-abeni], [Schimmel][marc-ido]). We
 found no reply to [patch 15][marc-15], the conversion itself.
 
-This is a second archive, not lore. The last search is incomplete, and
-a report worded without any of these terms would not be found. The same
-searches on lore remain to be done in a browser:
+This is a second archive, not lore. A report worded without any of
+these terms would not be found.
 
-- `vxlan src_vni` and `NDA_SRC_VNI` in netdev since 2025-04
-- `vxlan_fdb_parse` in netdev since 2025-04
-- `"fdb get" vxlan` in netdev since 2025-06
+### Lore searches, 2026-12-20
+
+Dave ran four searches on lore netdev in a browser and sent screenshots
+of the result lists. We judged them by subject line, then read the
+automated reviews that matched most terms on openwall.
+
+| Search | Dates | Results seen | Duplicate by subject |
+|---|---|---|---|
+| `vxlan src_vni` | 2025-04-01 on | first 20 (back to 2026-09-22) | none |
+| `NDA_SRC_VNI` | 2025-04-01 on | all 14 | none |
+| `vxlan_fdb_parse` | 2025-04-01 on | first 20 (back to 2026-09-03) | none |
+| `"fdb get" vxlan` | 2025-06-01 on | all 6 | none |
+
+Five automated reviews in those lists mention the source VNI. None
+describes a stored VNI that differs from the lookup VNI:
+
+- [2026-09-30][bot3]: `NDA_VNI` and `NDA_SRC_VNI` are not checked
+  against the 24-bit range. Related, but about values of 2^24 and up.
+- [2026-09-09][bot4]: `vxlan_fdb_parse()` accepts any `NDA_SRC_VNI`
+  without consulting the VNI filter. Related, but about VNI filtering;
+  its example uses equal VNIs.
+- [2026-12-01][bot5]: the delneigh netlink spec lacks `src-vni`. The
+  author replied that he did not need it. Unrelated.
+- [2026-11-01, 1/2][bot6] and [2/2][bot7]: nexthop entries. Unrelated.
+
+Limits: two searches were read on the first page only, and for the
+other hits we read subjects, not bodies. The lists also show a net-next
+series in review that changes the vxlan FDB calls ("net: Introduce
+struct ndo_fdb_parms", v3 of 2026-12-04). We did not check whether
+patch 1 would conflict with it.
 
 ## What the tests show
 
@@ -287,6 +313,11 @@ against the same four sets of results.
 [nn2]: https://lists.openwall.net/netdev/2026/10/29/123
 [bot1]: https://lists.openwall.net/netdev/2026/10/11/60
 [bot2]: https://lists.openwall.net/netdev/2026/10/22/87
+[bot3]: https://lists.openwall.net/netdev/2026/09/30/136
+[bot4]: https://lists.openwall.net/netdev/2026/09/09/39
+[bot5]: https://lists.openwall.net/netdev/2026/12/01/548
+[bot6]: https://lists.openwall.net/netdev/2026/11/01/56
+[bot7]: https://lists.openwall.net/netdev/2026/11/01/57
 [marc]: https://marc.info/?l=linux-netdev
 [marc-abeni]: https://marc.info/?l=linux-netdev&m=174531190710792&w=2
 [marc-ido]: https://marc.info/?l=linux-netdev&m=174541053210888&w=2
