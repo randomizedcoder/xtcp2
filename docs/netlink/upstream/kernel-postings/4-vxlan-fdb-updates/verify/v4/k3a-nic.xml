@@ -1,16 +1,16 @@
-<!-- Transient guest: boots KERNEL with the self-contained initramfs, gets both
+<!-- Transient guest: boots the uploaded kernel with the self-contained initramfs, gets both
      ConnectX-4 Lx ports (41:00.0, 41:00.1) by PCI passthrough, runs
      example.sh and fwd.sh, prints to the serial console and powers off.
      managed='yes': libvirt detaches the ports from the host for the run and
      reattaches them to mlx5_core afterwards. No disk, no network. -->
 <domain type='kvm'>
-  <name>k3a-nic</name>
+  <name>@GUEST@</name>
   <memory unit='GiB'>4</memory>
   <vcpu>4</vcpu>
   <os>
     <type arch='x86_64' machine='q35'>hvm</type>
-    <kernel>/var/lib/libvirt/images/KERNEL</kernel>
-    <initrd>/var/lib/libvirt/images/k3a-nic-initrd.gz</initrd>
+    <kernel>/var/lib/libvirt/images/@GUEST@-bz</kernel>
+    <initrd>/var/lib/libvirt/images/@GUEST@-initrd.gz</initrd>
     <cmdline>console=ttyS0 quiet panic=-1 rdinit=/init</cmdline>
   </os>
   <features><acpi/><apic/></features>

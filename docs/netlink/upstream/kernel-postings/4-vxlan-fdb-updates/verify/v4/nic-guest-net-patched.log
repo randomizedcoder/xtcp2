@@ -29,16 +29,41 @@ after down:
 after down: 0 entry
 === fwd.sh over eth0 <-> eth1
 --- forwarding: 3 pings over VXLAN id 100; replies / outer packets to 192.0.2.1 / to 192.0.2.2
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+3 packets captured
+6 packets received by filter
+0 packets dropped by kernel
 PASS entry added with src_vni 300                                   expected: 3 replies              got: 3 replies
        outer packets: to 192.0.2.1 3, to 192.0.2.2 0; vxa: tx packets 3 errors 0 dropped 0
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+3 packets captured
+6 packets received by filter
+0 packets dropped by kernel
 PASS same, plus a default entry to 192.0.2.2                        expected: 3 replies              got: 3 replies
-PASS same: nothing is flooded to 192.0.2.2                          expected: 0 packets              got: 0 packets
+PASS outer packets to 192.0.2.1 / to 192.0.2.2                      expected: 3 / 0                  got: 3 / 0
        outer packets: to 192.0.2.1 3, to 192.0.2.2 0
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+3 packets captured
+6 packets received by filter
+0 packets dropped by kernel
 PASS control: entry added without src_vni                           expected: 3 replies              got: 3 replies
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+3 packets captured
+6 packets received by filter
+0 packets dropped by kernel
 PASS control: entry added with src_vni 100                          expected: 3 replies              got: 3 replies
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+0 packets captured
+0 packets received by filter
+0 packets dropped by kernel
 PASS control: no entry for the MAC                                  expected: 0 replies              got: 0 replies
 --- learning: a frame from the MAC arrives after the add with src_vni 300
-PASS learning on: entries for the MAC after traffic from it         expected: 1 entry                got: 1 entry
+PASS learning on: frames received / entries for the MAC             expected: 2 / 1                  got: 2 / 1
        02:00:00:00:0b:01 dst 192.0.2.1 self permanent
 --- not a pass/fail row: can the device VNI be changed?
 # ip link set vxa type vxlan id 200

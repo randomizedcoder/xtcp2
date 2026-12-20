@@ -1,4 +1,4 @@
-=== date: 2026-12-19T19:24Z
+=== date: 2026-12-20T00:23Z
 === uname: Linux 7.3.5 #1-NixOS SMP PREEMPT_DYNAMIC @1794910461 x86_64
 === bridge: bridge utility, 7.2.0
 === enp65s0f0np0: driver: mlx5_core version: 7.3.5 firmware-version: 14.27.4000 (HP_2420110034) bus-info: 0000:41:00.0 
@@ -30,16 +30,41 @@ after down:
 after down: 0 entry
 === fwd.sh over enp65s0f0np0 <-> enp65s0f1np1
 --- forwarding: 3 pings over VXLAN id 100; replies / outer packets to 192.0.2.1 / to 192.0.2.2
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on enp65s0f0np0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+0 packets captured
+0 packets received by filter
+0 packets dropped by kernel
 FAIL entry added with src_vni 300                                   expected: 3 replies              got: 0 replies
        outer packets: to 192.0.2.1 0, to 192.0.2.2 0; vxa: tx packets 0 errors 0 dropped 3
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on enp65s0f0np0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+3 packets captured
+3 packets received by filter
+0 packets dropped by kernel
 FAIL same, plus a default entry to 192.0.2.2                        expected: 3 replies              got: 0 replies
-FAIL same: nothing is flooded to 192.0.2.2                          expected: 0 packets              got: 3 packets
+FAIL outer packets to 192.0.2.1 / to 192.0.2.2                      expected: 3 / 0                  got: 0 / 3
        outer packets: to 192.0.2.1 0, to 192.0.2.2 3
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on enp65s0f0np0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+3 packets captured
+6 packets received by filter
+0 packets dropped by kernel
 PASS control: entry added without src_vni                           expected: 3 replies              got: 3 replies
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on enp65s0f0np0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+3 packets captured
+6 packets received by filter
+0 packets dropped by kernel
 PASS control: entry added with src_vni 100                          expected: 3 replies              got: 3 replies
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on enp65s0f0np0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+0 packets captured
+0 packets received by filter
+0 packets dropped by kernel
 PASS control: no entry for the MAC                                  expected: 0 replies              got: 0 replies
 --- learning: a frame from the MAC arrives after the add with src_vni 300
-FAIL learning on: entries for the MAC after traffic from it         expected: 1 entry                got: 2 entry
+FAIL learning on: frames received / entries for the MAC             expected: 2 / 1                  got: 2 / 2
        02:00:00:00:0b:01 dst 192.0.2.1 self 
        02:00:00:00:0b:01 dst 192.0.2.1 self permanent
 --- not a pass/fail row: can the device VNI be changed?

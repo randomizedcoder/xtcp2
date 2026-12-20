@@ -1,14 +1,14 @@
-checkpatch --strict, net at 3a45af2378af, 2026-12-19
+checkpatch --strict, net at 3a45af2378af, 2026-12-19 (after PR #484)
 == 0000-cover-letter.patch
-/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/v5out/0000-cover-letter.patch has style problems, please review.
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/wt-484/docs/netlink/upstream/kernel-postings/4-vxlan-fdb-updates/net/0000-cover-letter.patch has style problems, please review.
 
 NOTE: If any of the errors are false positives, please report
       them to the maintainer, see CHECKPATCH in MAINTAINERS.
 == 0001-vxlan-use-the-device-VNI-for-an-FDB-entry-added-with.patch
 total: 0 errors, 0 warnings, 0 checks, 15 lines checked
 
-/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/v5out/0001-vxlan-use-the-device-VNI-for-an-FDB-entry-added-with.patch has no obvious style problems and is ready for submission.
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/wt-484/docs/netlink/upstream/kernel-postings/4-vxlan-fdb-updates/net/0001-vxlan-use-the-device-VNI-for-an-FDB-entry-added-with.patch has no obvious style problems and is ready for submission.
 == 0002-selftests-net-vxlan-test-src_vni-without-external-mo.patch
-total: 0 errors, 0 warnings, 0 checks, 49 lines checked
+total: 0 errors, 0 warnings, 0 checks, 59 lines checked
 
-/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/v5out/0002-selftests-net-vxlan-test-src_vni-without-external-mo.patch has no obvious style problems and is ready for submission.
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/wt-484/docs/netlink/upstream/kernel-postings/4-vxlan-fdb-updates/net/0002-selftests-net-vxlan-test-src_vni-without-external-mo.patch has no obvious style problems and is ready for submission.

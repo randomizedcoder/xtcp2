@@ -1,4 +1,4 @@
-From 45faeea12336807a734064bc0515141f0e689ede Mon Sep 17 00:00:00 2001
+From 9c3c12466142962fb476f5d4966390651bf5d817 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 17 Dec 2026 00:17:22 -0800
 Subject: [RFC PATCH net 2/2] selftests: net: vxlan: test src_vni without
@@ -28,11 +28,11 @@ Without the previous patch, the first get fails.
 
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
- .../net/test_vxlan_fdb_changelink.sh          | 37 +++++++++++++++++++
- 1 file changed, 37 insertions(+)
+ .../net/test_vxlan_fdb_changelink.sh          | 47 +++++++++++++++++++
+ 1 file changed, 47 insertions(+)
 
 diff --git a/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh b/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh
-index 8b414d0edada..05e23959bb39 100755
+index 8b414d0edada..9bfcb73106fb 100755
 --- a/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh
 +++ b/tools/testing/selftests/net/test_vxlan_fdb_changelink.sh
 @@ -4,6 +4,7 @@
@@ -43,7 +43,7 @@ index 8b414d0edada..05e23959bb39 100755
  "
  source lib.sh
  
-@@ -107,6 +108,42 @@ test_change_mc_remote()
+@@ -107,6 +108,52 @@ test_change_mc_remote()
  	log_test "MC group report after changing VXLAN remote MC->UC"
  }
  
@@ -52,11 +52,17 @@ index 8b414d0edada..05e23959bb39 100755
 +test_src_vni()
 +{
 +	local mac=02:00:00:00:0b:01
-+	local n
++	local dump n
++	local what="FDB entry added with a source VNI"
 +
 +	RET=0
 +
-+	adf_ip_link_add vx up type vxlan id 2000 dstport 4789
++	if ! adf_ip_link_add vx up type vxlan id 2000 dstport 4789; then
++		check_err 1 "could not create vx"
++		log_test "$what"
++		return
++	fi
++
 +	bridge fdb add $mac dev vx self dst 192.0.2.20 src_vni 3000
 +	check_err $? "add with a source VNI failed"
 +
@@ -68,19 +74,23 @@ index 8b414d0edada..05e23959bb39 100755
 +
 +	bridge fdb replace $mac dev vx self dst 192.0.2.40
 +	check_err $? "replace failed"
-+	n=$(bridge fdb show dev vx | grep -c "^$mac ")
++	dump=$(bridge fdb show dev vx)
++	check_err $? "FDB dump after replace failed"
++	n=$(grep -c "^$mac " <<< "$dump")
 +	((n == 1))
 +	check_err $? "expected 1 entry after replace, got $n"
-+	bridge fdb show dev vx | grep -Fq "$mac dst 192.0.2.40 "
++	grep -Fq "$mac dst 192.0.2.40 " <<< "$dump"
 +	check_err $? "replace did not change the remote"
 +
 +	bridge fdb del $mac dev vx self &> /dev/null
 +	check_err $? "del did not find the entry"
-+	n=$(bridge fdb show dev vx | grep -c "^$mac ")
++	dump=$(bridge fdb show dev vx)
++	check_err $? "FDB dump after del failed"
++	n=$(grep -c "^$mac " <<< "$dump")
 +	((n == 0))
 +	check_err $? "expected no entry after del, got $n"
 +
-+	log_test "FDB entry added with a source VNI"
++	log_test "$what"
 +}
 +
  trap defer_scopes_cleanup EXIT

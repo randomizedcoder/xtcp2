@@ -1,4 +1,4 @@
-From 45faeea12336807a734064bc0515141f0e689ede Mon Sep 17 00:00:00 2001
+From 9c3c12466142962fb476f5d4966390651bf5d817 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Sat, 19 Dec 2026 12:56:39 -0800
 Subject: [RFC PATCH net 0/2] vxlan: FDB entries with a different source VNI
@@ -83,9 +83,9 @@ Dave Seddon (2):
   vxlan: use the device VNI for an FDB entry added with a source VNI
   selftests: net: vxlan: test src_vni without external mode
 
- drivers/net/vxlan/vxlan_core.c                |  7 +++-
- .../net/test_vxlan_fdb_changelink.sh          | 37 +++++++++++++++++++
- 2 files changed, 42 insertions(+), 2 deletions(-)
+ drivers/net/vxlan/vxlan_core.c                     |  7 +++-
+ .../selftests/net/test_vxlan_fdb_changelink.sh     | 47 ++++++++++++++++++++++
+ 2 files changed, 52 insertions(+), 2 deletions(-)
 
 -- 
 2.56.0
