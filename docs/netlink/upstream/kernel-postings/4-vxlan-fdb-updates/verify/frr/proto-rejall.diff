@@ -1,0 +1,15 @@
+diff --git a/drivers/net/vxlan/vxlan_core.c b/drivers/net/vxlan/vxlan_core.c
+index d11028b37472..2385aebd737c 100644
+--- a/drivers/net/vxlan/vxlan_core.c
++++ b/drivers/net/vxlan/vxlan_core.c
+@@ -1212,6 +1212,10 @@ static int vxlan_fdb_parse(struct nlattr *tb[], struct vxlan_dev *vxlan,
+ 			NL_SET_ERR_MSG(extack, "Invalid src vni");
+ 			return -EINVAL;
+ 		}
++		if (!(cfg->flags & VXLAN_F_COLLECT_METADATA)) {
++			NL_SET_ERR_MSG(extack, "src vni needs external mode");
++			return -EINVAL;
++		}
+ 		*src_vni = cpu_to_be32(nla_get_u32(tb[NDA_SRC_VNI]));
+ 	} else {
+ 		*src_vni = cfg->vni;

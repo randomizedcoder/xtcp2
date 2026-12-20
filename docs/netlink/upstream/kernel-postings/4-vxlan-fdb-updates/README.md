@@ -1,7 +1,7 @@
 # Kernel 4: vxlan FDB updates (K63, K69)
 
 See [the source VNI history and test results](history.md) for why lookup changed in Linux 6.16
-and how the proposed change affects FDB flushing.
+and how the proposed change affects FDB flushing, and [the FRR notes](frr.md) for what FRR sends.
 
 **Not sent. Current draft (2026-12-19)** — [RFC PATCH net 0/2](net/0000-cover-letter.patch), based on net
 `3a45af2378af`. [send.sh](send.sh) still does a dry run only. The 2026-12-18 files are in [old-v3/](old-v3/).
@@ -80,8 +80,12 @@ Other checks: [`checkpatch --strict`](verify/v4/checkpatch.txt) 0 errors, 0 warn
 `3a45af2378af` gives the tested tree; [dry run](verify/v4/dry-run.txt) of three mails, no server contacted.
 The [thread reading](history.md#what-the-list-threads-say) found no stated rule and no duplicate.
 
-Not done: the lore searches listed in history.md (lore refuses automated readers), a run of FRR, and any
-switchdev hardware.
+FRR 10.7.1 was run on 2026-12-20 with one L2 VNI ([notes](frr.md)): the same 10 of 10 on stock, on the
+patched kernel and on a test kernel that rejects a different source VNI; 3 of 10 on a test kernel that
+rejects any source VNI. The cover still says "I did not run FRR"; it is not yet updated.
+
+Not done: the lore searches listed in history.md (lore refuses automated readers) and any switchdev
+hardware.
 
 ## Earlier review copy (2026-12-18)
 
