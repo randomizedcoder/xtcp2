@@ -1,12 +1,19 @@
 # vagrant/Vagrantfile
 #
 # Red-team harness topology (docs/redteam-plan.md, docs/redteam-implementation.md,
-# docs/redteam-harness.md). Two Ubuntu 24.04 guests on a private libvirt network:
+# docs/redteam-harness.md). Three Ubuntu 24.04 guests on a private libvirt
+# network:
 #
 #   victim   the "prod host": dockerd + the xtcp2 daemon container (deployment
 #            matrix from XTCP2_* env), the RT-11 work population, the catcher,
 #            and the co-tenant attacker container
 #   attacker the host-side attacker: static repo client binaries + attack tooling
+#   router   the routed vantage (rt-9-2): no daemon, no docker — just
+#            ip_forward and iptables. The scenario builds a netns chain
+#            (r1/r2/r3) inside it so the attacker's path to the victim
+#            crosses 1–4 REAL forwarding hops; victim replies (TTL 3 from
+#            the daemon's listener socket option) survive exactly the
+#            documented two routers and die past them.
 #
 # The deployment matrix is read from the environment so one Vagrantfile serves
 # every scenario row; the scenario apps (nix/redteam.nix) set/validate it:
@@ -127,5 +134,30 @@ Vagrant.configure("2") do |config|
 
     attacker.vm.provision "shell", path: "provision/common.sh"
     attacker.vm.provision "shell", path: "provision/attacker.sh"
+  end
+
+  # rt-9-2's routed vantage. The chain itself is scenario-built (vagrant/lib/
+  # ttl.sh) so the depth stays a scenario parameter, not a provisioned fact;
+  # this VM only carries what the chain needs to forward: ip_forward on boot,
+  # rp_filter off (the chain's reply paths are symmetric, but Ubuntu's
+  # default is strict and a lab router has no spoofing exposure), and
+  # iptables for the per-netns SNAT that keeps victim replies on the chain
+  # (without it the victim would answer the attacker's own /24 address
+  # directly at L2 and never exercise the TTL). Static .12: same
+  # no-DHCP-required reason as the other two (the net's DHCP range is
+  # configured but idle — zero leases, all harness IPs are static).
+  config.vm.define "router" do |router|
+    router.vm.hostname = "rt-router"
+    router.vm.network :private_network,
+      :ip => "192.168.142.12",
+      :libvirt__network_name => "xtcp2-redteam-mgmt"
+
+    router.vm.provider :libvirt do |lv|
+      lv.memory = 512
+      lv.cpus = 1
+    end
+
+    # No common.sh: no docker, no catcher — a forwarding VM only.
+    router.vm.provision "shell", path: "provision/router.sh"
   end
 end
