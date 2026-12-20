@@ -23,7 +23,10 @@ The [QEMU rerun](verify/v4/review-rerun.txt) used the same stock and patched ker
 selftest and forwarding script. Both guests preserved an existing `vx` entry on a name collision.
 With capture enabled, the forwarding test requires three packets to the intended remote and zero to
 the fallback. The learning check counts both received frames before checking the FDB. Stock passed
-3/7 and patched passed 7/7. The NIC logs below predate these extra checks.
+3/7 and patched passed 7/7. The NIC logs below were rerun on 2026-12-19 with these checks: the host
+(7.3.5) and the stock net guest passed 3/7, with 0 packets to the intended remote and 3 to the fallback;
+the patched net guest passed 7/7. `checkpatch.txt` and `dry-run.txt` were regenerated from the revised
+patches.
 
 Run `TCPDUMP=$(command -v tcpdump) bash fwd.sh` as root from `verify/v4/` for all seven checks over
 veth. Omitting `TCPDUMP` skips the capture check. A failed row returns a nonzero status.
