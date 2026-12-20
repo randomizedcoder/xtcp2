@@ -49,10 +49,13 @@ What I may have wrong:
 - I have no report of this from a real deployment. I found it while
   testing bridge commands with nlcapgen. Perhaps nothing sends such a
   request.
-- As I read FRR 10.7.1 [5], its MAC entries carry the VNI of the
-  device itself, so (b) might not affect it. I did not run FRR and did
-  not look at other senders. I looked because an earlier rejection in
-  this code refused entries that FRR installs [6] and was removed [7].
+- I ran FRR 10.7.1 with one L2 VNI on a device without "external".
+  As I read its source [5], and in that run, it sends the device VNI
+  as the source VNI. It behaved the same on net, with patch 1, and
+  with a test change that does (b). I did not test L3 VNIs,
+  multihoming or other senders. I looked because an earlier rejection
+  in this code refused entries that FRR installs [6] and was removed
+  [7].
 - I based this on net because the lookup changed in v6.16. There is
   no Fixes tag. It may be net-next material.
 

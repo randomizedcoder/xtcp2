@@ -11,8 +11,10 @@ both FDB dumps before using their output.
 
 - **One question.** The cover asks which is preferred: store the device VNI (patch 1), or reject a source VNI
   that differs from the device VNI. The flush change is named as the cost of the first, not as the question.
-- **What I may have wrong.** Three lines: no report from a real deployment, FRR read but not run, and `net`
-  against `net-next`.
+- **What I may have wrong.** Three lines: no report from a real deployment, FRR run in one small setup only,
+  and `net` against `net-next`.
+- **Cover revised 2026-12-20.** Only the FRR lines changed, after the [FRR run](frr.md). Patches 1 and 2 are
+  unchanged. The review copy mailed to Dave on 2026-12-20 has the earlier FRR lines.
 - **References.** The cover ends with seven numbered links (lore for the list messages), so a reviewer or
   a review tool can check the history. The lore links were built from Message-IDs read in git `Link:` tags and
   on marc.info, because lore refuses automated readers. Dave opened all seven in a browser on 2026-12-19:
@@ -82,7 +84,8 @@ The [thread reading](history.md#what-the-list-threads-say) found no stated rule 
 
 FRR 10.7.1 was run on 2026-12-20 with one L2 VNI ([notes](frr.md)): the same 10 of 10 on stock, on the
 patched kernel and on a test kernel that rejects a different source VNI; 3 of 10 on a test kernel that
-rejects any source VNI. The cover still says "I did not run FRR"; it is not yet updated.
+rejects any source VNI. The cover's FRR lines were
+rewritten from this on 2026-12-20.
 
 Not done: the lore searches listed in history.md (lore refuses automated readers) and any switchdev
 hardware.
