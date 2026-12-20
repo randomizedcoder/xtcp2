@@ -27,7 +27,7 @@ line to move; the whole corpus is not.
 
 | artifact | the finding | affected | fixed upstream | evidence | sent |
 |---|---|---|---|---|---|
-| — none recorded yet; the first finding's row replaces this one — | | | | | |
+| [kernel-try-migration-fattr-leak](kernel-try-migration-fattr-leak/) | nfs4_try_migration kfree()s uninitialized memory and leaks the fattr on allocation failure (C1) | v7.4-rc4 pin `b6a9fa34ce41`; introduced by `c3ed222745d9` (2022), widened by `37ffe06537af` (2024) | no | the borrIR queue row fs/nfs/nfs4state.c:2168 [E0007], adjudicated 2026-12-19 | — |
 
 Columns follow the netlink index: *affected* names the kernel version
 observed live and the pin revision the code was read against; *evidence*

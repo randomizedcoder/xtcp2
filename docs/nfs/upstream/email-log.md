@@ -7,7 +7,10 @@ corpus's email-log shape ([the model](../../netlink/upstream/email-log.md)):
 one row per thread, one line per plain reply, "what happened to it on
 the list", checked against lore. The posting folders under this
 directory stay the source of truth for content and verification; this
-board answers what the list did with it.
+board answers what the list did with it. The first candidate thread
+(C1, recorded 2026-12-19) is drafted but not sent — see
+[kernel-try-migration-fattr-leak](kernel-try-migration-fattr-leak/); nothing is
+sent until the user decides.
 
 ## The log
 

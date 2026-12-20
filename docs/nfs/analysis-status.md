@@ -1,6 +1,6 @@
 # NFS subsystem analysis status
 
-Last updated: 2026-12-18.
+Last updated: 2026-12-19.
 
 The design and plan live in [analysis-plan.md](analysis-plan.md). This file
 records where each task stands, the evidence for what is done, and the
@@ -20,7 +20,7 @@ run, with the evidence ID recorded here.
 | N2-T01 rules enumeration | not started | | |
 | N2-T02 fixtures + expected.json | not started | | |
 | N2-T03 first full report | not started | | |
-| N3-T01..T03 adjudication | not started | | |
+| N3-T01..T03 adjudication | **done** | [the N3 log](#n3-log-adjudication), the postfilter + selftest diffs, [upstream/kernel-try-migration-fattr-leak](upstream/kernel-try-migration-fattr-leak/) | queue 73 → 11: 1 real finding (C1, the corpus's first), 10 documented-by-design rows; 13 proven FP shapes added to the shared postfilter + 1 rules fix, every shape pinned by a synthetic fixture row, all three corpora's selftests green |
 | N4-T01 fuzz kernel | not started | | |
 | N4-T02 crasher-collection loop | not started | | |
 | N5-T01..T03 capture corpus | not started | | |
@@ -156,6 +156,74 @@ are the stack-`calldata`-into-`rpc_task_setup` idiom, and the 5 E0002s
 include the lockd `*_find_lockowner` refcount shapes the plan said
 would land in review by design. The 73 review rows are N3's input.
 
+## N3 log (adjudication)
+
+Every row of the 73-row queue read against the tree (the local pin
+checkout at v7.4-rc4), sunrpc → nfsd → nfs, with the -O0 IR of every
+affected unit reproduced locally for the shapes that needed it. The
+outcome: **one real finding** — [C1, `nfs4_try_migration` kfree()s
+uninitialized memory and leaks the fattr on allocation failure](upstream/kernel-try-migration-fattr-leak/)
+(the queue's `nfs4state.c:2168` E0007 row) — and 62 rows classified as
+proven FP shapes, leaving **11 rows**: the finding plus the 10-row
+by-design residue below.
+
+The 62 rows landed in 14 new postfilter shapes plus one rules fix
+(each keyed on IR-observable features, each pinned by a synthetic
+fixture row in `selftest_fp.py` — 17 new rows; the shared selftests of
+all three corpora — iproute2, kernel, nfs — pass with 0 failures, so
+the netlink corpora inherit the engine changes without a single
+regression; several rows needed a *combination* of shapes, noted
+where it happens — the row totals come from coverage.txt, the
+authoritative count):
+
+| shape | refutes (rows) | the proof |
+|---|---|---|
+| `genlmsg_multicast_netns` `frees: 2` (rules/nfs.json, before the nla_/genlmsg_ borrows row) | sunrpc_cache_notify, nfsd_cache_notify (2) | the netns variant takes the family pointer first, so the skb is param 2; kernel.json's single multicast row has param 1 — the same wrong-parameter class as its `kvfree_call_rcu`, **flagged to the netlink corpus, not fixed here** |
+| IS_ERR error-range guard (E0007) | tls_probe, rpc_call_sync, rpc_call_async, rpc_ping_noreply, nfs4_run_open_task, _nfs4_proc_open_confirm, nfs4_do_close, _nfs4_proc_delegreturn, _nfs4_do_setlk, nfs41_free_stateid, nfs4_proc_layoutreturn, nfs4_call_sync_custom, nfs42_proc_layoutstats_generic, nfs42_proc_layouterror, nfs_initiate_commit, nfs_do_call_unlink (16) | the `uge (ptrtoint chainval), -4095` branch: on the error edge an alloc-rule callee returned an ERR_PTR — nothing was allocated |
+| ZERO_OR_NULL_PTR guard (E0007) | part of the svcauth_gss_legacy_init refute (the in_token failure edge) | the `ule ..., 16` branch: NULL and the zero-size sentinel band are not allocations either; combined with the same-module consumer below, the row's every path refutes |
+| same-module aggregate consumer (E0007) | svcauth_gss_legacy_init ×6, rsc_parse (7) | the callee (rsi_free; rsc_free → free_svc_cred, transitively) loads the slot's field and passes it to a frees rule on every path — the gep paths compared zero-stripped, because a chained `&a->b->c` spells one more leading 0 per hop than a flat gep |
+| re-tested-equality facts (E0007) | cache_do_upcall ×6 (together with the phi value-facts below) | `ret != -EAGAIN` then `ret == -EAGAIN` are the same comparison under different SSA names; only comparisons tested at 2+ branches carry facts, or the DFS state cap blows |
+| phi constant-incoming value facts (E0007) | cache_do_upcall ×6 (the else-arm's stored `-11` feeding the merged phi) | entering the phi's block on an edge, the phi's value is that edge's incoming constant, which decides the branch outright |
+| inline-asm xchg hand-off (E0007) | nfs_netns_identifier_store (1) | `xchg(&c->identifier, p)` is an asm at -O0; the value swaps into memory — the same hand-off as a store |
+| intrusive-list backlink (E0005) | the list.h:174 cluster: nfs4_laundromat, nfsd4_async_copy_reaper, __destroy_client, cache_clean_deferred, nfs4_state_shutdown_net, cache_revisit_request, pnfs_layout_collect_deviceid_refs_byserver, xprt_setup_bc (8) | `list_add(new, &stack_head)` writes the head's address into the added node's prev/next — keyed on the `__list_add_valid_or_report(new, prev, next)` debug call's arguments; the node leaves the list before either dies, the list discipline's own invariant |
+| container hand-off (E0005) | rpcb_register_call, nfsd, _nfs42_proc_fallocate ×2, _nfs42_proc_clone ×2, _nfs4_proc_symlink, nfs3_proc_symlink (8) | the stack address is stored into an aggregate (a caller parameter, a stack local, or a heap object such as nfs3's createdata) that the same function then hands to a callee — borrIR already grants direct call arguments this treatment (--escape-on-call); the shape extends it to addresses riding inside a passed container |
+| parent + embedded through a phi selector (E0003) | rpc_new_client (1) | `timeout = args->timeout ? : &clnt->cl_timeout_default` selects into the other argument's base on one edge; borrIR proved the alias on the reported path |
+| same const global twice (E0003) | xs_format_peer_addresses ×5 | `.str.N` and `.str.N` both alias `.str.N` — the same-pointer rule's @-global spelling, immutable globals verified against their definition |
+| same whole object through phis/loads (E0003) | nfs3_set_acl (1) | dfacl == acl through the retry/error phis — `setacls(inode, acl, acl)` is the deliberate same-pointer call |
+| memcpy self-assignment (E0006) | cache_wait_req (1) | COMPLETION_INITIALIZER_ONSTACK materialises as memcpy(&c, &c, sizeof(c)) after init_completion |
+| swap group (E0006) | sort_pacl_range (1) | the compiler-generated swap()'s array-for-array leg, between a fill and a drain through one stack temp |
+| `readnone` spelling (E0004) | kmap_local_folio (1) | the forwarded-readonly shape's regex only knew `readonly`; clang 22 spells kmap_local_folio's folio parameter `readnone` |
+
+The 10-row by-design residue (each re-read before accepting):
+
+| row | why it stays |
+|---|---|
+| clntproc.c:123, svclock.c:369 [E0002] | the lockowner publish-or-free idiom — the refcount borrIR cannot see; the plan's predicted residue, the `neigh_delete`/`nlmsg_notify` precedent |
+| inode.c:1184 [E0002] | nfs_get_lock_context — the same publish-or-free shape |
+| blocklayout.c:320, :440 [E0007] | `bl_submit_bio(bio)` returns its param or ERR_PTR and the callers discard it; the annotation grammar has no "returns its argument", and borrIR defaults unannotated pointer returns to owned allocations — recorded as a modeling boundary |
+| nfs4file.c:181, :184 [E0008+E0002] | the `goto retry` loop: the freed value flows around the back-edge as a phi input, but the re-allocation precedes every use; borrIR's slot tracking is not loop-carried |
+| nfs4xdr.c:3020 ×2, :3021 [E0008×2+E0002] | `krealloc` is modeled `frees: 0` + `returns: alloc`, but on failure krealloc leaves the original untouched — the null-check-and-reuse pattern reads as a double-free. The rule is kernel.json's verbatim (the same boundary is latent there); no annotation can express "frees param 0 only on success" |
+
+Two engine gaps were found and fixed on the way (found by the queue,
+fixed in the shared postfilter, pinned by fixtures): the E0007 DFS
+state cap blew on any function with a few dozen branches — facts are
+now carried only for re-tested conditions, a pure state bound, never a
+widening — and mixed fact keys needed a repr-stable sort. The
+iproute2/kernel selftests passing unchanged is the no-regression
+evidence for both.
+
+### N3 notes for the netlink corpus
+
+Two latent rule bugs in `rules/kernel.json` surfaced through the NFS
+adjudication and are **flagged there, deliberately not fixed here**
+(the netlink corpus's queue owns them): `kvfree_call_rcu` frees
+parameter 1, not 0 (its `kvfree\w*` row claims the name first — every
+`kfree_rcu` free is invisible to that scan), and
+`genlmsg_multicast_netns` consumes parameter 2, not 1. The NFS
+postfilter engine changes also mean the kernel and iproute2 reports
+will classify more on their next rebuild — an improvement, but their
+frozen queue numbers are pre-engine-change by construction.
+
 ## Decision log
 
 - **2026-12-19, N2-T01 — the plan's rpc_malloc/rpc_free candidate is
@@ -250,9 +318,13 @@ would land in review by design. The 73 review rows are N3's input.
 
 ## Next action
 
-N3-T01: adjudicate the sunrpc rows of the 73-row review queue (the
-E0002 lockowner refcount shapes and the E0005 stack-calldata escapes
-first — each read against the tree, extended postfilter shapes only
-per what is proven false, each new classification pinned by a fixture
-row). Open questions 1, 4 and 5 remain open; nothing in N3 depends on
-them.
+The user decides on C1 (recorded, not sent — the corpus's ground rule
+6): post it to linux-nfs@ as the first NFS-corpus series, or hold it.
+On the engineering side the next plan task is **N4-T01** (the
+KASAN+KCOV fuzz kernel that boots in a microVM) — nothing between N3
+and N4 remains open. Open questions 1, 4 and 5 are still open; the
+netlink corpus owes itself the two kernel.json rule fixes the N3 log
+flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`) plus the queued
+`kernel/inet-diag-all-netns` flake-check breakage on `main` (its
+`nix/tests/inet-diag-stock-reuse.nix` references a patch file that was
+never committed — see PR #482's notes).
