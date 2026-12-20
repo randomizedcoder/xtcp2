@@ -1,0 +1,78 @@
+From 8d99a14d75b3c60686df1a2d24e9df82eb26e1f4 Mon Sep 17 00:00:00 2001
+From: randomizedcoder <dave.seddon.ca@gmail.com>
+Date: Sat, 19 Dec 2026 15:10:00 -0800
+Subject: [PATCH 0/1] NFSv4: fix an uninitialized free and a fattr leak in
+ nfs4_try_migration()
+To: linux-nfs@vger.kernel.org
+Cc: Trond Myklebust <trondmy@kernel.org>,
+    Anna Schumaker <anna@kernel.org>,
+    Benjamin Coddington <bcodding@redhat.com>
+
+Hi,
+
+When one of the three allocations at the top of nfs4_try_migration()
+fails, the cleanup at the out: label does this:
+
+    locations = kmalloc_obj(struct nfs4_fs_locations);   /* not zeroed */
+    fattr = nfs_alloc_fattr();
+    if (page == NULL || locations == NULL || fattr == NULL) {
+            result = 0;
+            goto out;
+    }
+
+    locations->fattr = fattr;    /* stored only here */
+    ...
+out:
+    if (page != NULL)
+            __free_page(page);
+    if (locations != NULL)
+            kfree(locations->fattr);    /* may be uninitialized */
+
+The field is stored only after all three allocations have succeeded,
+and the locations object is never zeroed, so the kfree() frees
+whatever the slab page held. That is page == NULL or fattr == NULL
+with locations != NULL: memory pressure, exactly when a server
+migration recovery is most likely to be running. A successful fattr
+also leaks on the same paths.
+
+Patch 1 frees the fattr local directly; kfree() of NULL covers the
+failure paths and the success path with one line.
+
+How I found it: I ran an LLVM-IR borrow checker over the NFS trees
+and adjudicated its reports by hand. The leak it reported on the
+allocation-failure paths is what led me to read them, and the
+uninitialized free was on those same paths. I have not reproduced
+the uninitialized free at runtime: it needs an allocation to fail at
+the right moment (fault injection on the page allocator plus a
+migration trigger), and I have no report from a production system.
+
+How it was tested: the patch applies on v7.4-rc4 and the NFS trees
+compile in an LLVM=1 allmodconfig build; with the patch, the borrow
+checker's report for this function is empty (it found the leak
+because the paths reach the return without a free or a hand-off).
+No NFS test suite covers nfs4_try_migration() that I could find, so
+there is no test patch.
+
+What I may have wrong:
+
+- There are two Fixes: tags because the uninitialized free came in
+  with the out: label's kfree() (c3ed222745d9, 2022) while the store
+  stayed behind the check, and the leak of a successful fattr came in
+  with 37ffe06537af (2024), which moved the allocation above the
+  check. If one tag is preferred, it should be the older one.
+- I chose the minimal fix over restructuring the allocations. If a
+  kzalloc_obj() or an earlier store would be preferred, that covers
+  the same paths.
+
+An AI coding assistant (Claude) helped to find the cause and to write
+the patch and these messages.
+
+Dave Seddon (1):
+  NFSv4: Fix an uninitialized free and a fattr leak in nfs4_try_migration()
+
+ fs/nfs/nfs4state.c | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+--
+2.56.0
+

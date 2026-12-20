@@ -1,6 +1,9 @@
 # Kernel: nfs4_try_migration kfree()s uninitialized memory and leaks the fattr on allocation failure (C1)
 
-**Status:** recorded only. Not submitted to linux-nfs.
+**Status:** drafted as [kernel posting 1](../kernel-postings/1-try-migration-fattr-leak/)
+on 2026-12-19 — machine-verified (the fix makes this queue row vanish;
+the posting's verify/ has the evidence), **unsent**. Not submitted to
+linux-nfs; the posting's send-ready gate is the user's decision.
 
 **Found:** 2026-12-19, by the borrIR scan's N3 adjudication: the
 review queue's `fs/nfs/nfs4state.c:2168:2: error: owned allocation

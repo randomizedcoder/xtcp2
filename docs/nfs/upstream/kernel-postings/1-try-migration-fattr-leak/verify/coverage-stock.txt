@@ -1,0 +1,2 @@
+  files=170 checked=170 failed=0 functions=17597
+  findings=2468 review=11 fp-classified=2457

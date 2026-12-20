@@ -1,0 +1,51 @@
+From 4b79d66c6dad7eb02f9ee451a80d9b997ee4e942 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 19 Dec 2026 14:40:51 -0800
+Subject: [PATCH] NFSv4: Fix an uninitialized free and a fattr leak in
+ nfs4_try_migration()
+
+When one of the three allocations at the top of nfs4_try_migration()
+fails, the cleanup at the out: label frees locations->fattr. That
+field is stored only after all three allocations have succeeded, and
+the locations object is allocated with kmalloc_obj(), so the cleanup
+frees an uninitialized pointer: whatever the slab page happened to
+hold. The fattr that nfs_alloc_fattr() did return is leaked on the
+same paths.
+
+Free the fattr local directly. kfree() of a NULL fattr is a no-op, so
+one line covers the allocation-failure paths and the success path
+alike, and the field keeps the store that nfs4_proc_get_locations()
+still reads.
+
+The free of the uninitialized field came in with the out: label's
+kfree() in commit c3ed222745d9 ("NFSv4: Fix free of uninitialized
+nfs4_label on referral lookup."), while the store stayed behind the
+allocation check; the leak of a successful fattr came in with commit
+37ffe06537af ("NFSv4: Fixup smatch warning for ambiguous return"),
+which moved the allocation above the check.
+
+Fixes: c3ed222745d9 ("NFSv4: Fix free of uninitialized nfs4_label on referral lookup.")
+Fixes: 37ffe06537af ("NFSv4: Fixup smatch warning for ambiguous return")
+Cc: stable@vger.kernel.org
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ fs/nfs/nfs4state.c | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/fs/nfs/nfs4state.c b/fs/nfs/nfs4state.c
+index 8cd178f1da4c..cd9a3b8522ed 100644
+--- a/fs/nfs/nfs4state.c
++++ b/fs/nfs/nfs4state.c
+@@ -2157,8 +2157,7 @@ static int nfs4_try_migration(struct nfs_server *server, const struct cred *cred
+ out:
+ 	if (page != NULL)
+ 		__free_page(page);
+-	if (locations != NULL)
+-		kfree(locations->fattr);
++	kfree(fattr);
+ 	kfree(locations);
+ 	if (result) {
+ 		pr_err("NFS: migration recovery failed (server %s)\n",
+-- 
+2.56.0
+
