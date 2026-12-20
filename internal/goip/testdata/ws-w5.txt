@@ -1,4 +1,5 @@
 # xfrmobj: 87 same, 7 differ, 0 not replayed
+# xfrmx: 26 same, 5 differ, 0 not replayed
 xfrmobj/err-flag/ip stderr | ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x112 flag bogus enc "cbc(aes)" 0x0123456789abcdef0123456789abcdef
 xfrmobj/err-policy-nodir/ip stderr | ip xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 
 xfrmobj/err-proto/ip stderr | ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto frob spi 0x113 enc "cbc(aes)" 0x0123456789abcdef0123456789abcdef
@@ -6,3 +7,8 @@ xfrmobj/err-state-get/ip stderr | ip xfrm state get src 192.0.2.1 dst 192.0.2.2 
 xfrmobj/err-verb/ip stderr | ip xfrm state frob
 xfrmobj/help/ip stderr | ip xfrm state help
 xfrmobj/monitor-help/ip stderr | ip xfrm
+xfrmx/xw1-policy-dir-twice/ip stderr | ip xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out dir in
+xfrmx/xw1-policy-unknown-word/ip stderr | ip xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out frob
+xfrmx/xw3-coa-dup/ip stderr | ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x153 coa 10.0.0.1 coa 10.0.0.2 enc "cbc(aes)" 0x0123456789abcdef0123456789abcdef
+xfrmx/xw4-allocspi-min-eq-max/ip stdout lacks "src", writes 1/0 | ip xfrm state allocspi src 192.0.2.1 dst 192.0.2.2 proto esp min 0x300 max 0x300
+xfrmx/xw4-allocspi-min-gt-max/ip stderr | ip xfrm state allocspi src 192.0.2.1 dst 192.0.2.2 proto esp min 0x300 max 0x200

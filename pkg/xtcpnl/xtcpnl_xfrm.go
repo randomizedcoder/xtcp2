@@ -275,6 +275,9 @@ type XfrmReplayStateESN struct {
 	OSeq, Seq, OSeqHi, SeqHi uint32
 	ReplayWindow             uint32
 	Bmp                      []uint32
+	// BmpOmitted: the attribute was the header alone, and Bmp is the
+	// kernel's zero fill of bmp_len words.
+	BmpOmitted bool
 }
 
 // XfrmMark is a struct xfrm_mark: a value and its mask.
@@ -512,16 +515,24 @@ func xfrmSecCtx(d []byte) (*XfrmSecCtx, error) {
 }
 
 // xfrmReplayESN decodes an XFRMA_REPLAY_ESN_VAL: its header, then bmp_len
-// u32s of bitmap.
+// u32s of bitmap. The kernel also takes the header alone, whatever its
+// bmp_len (verify_replay, net/xfrm/xfrm_user.c:163-164), and zero-fills the
+// bitmap (xfrm_alloc_replay_state_esn, :816-817); ip sends that form for
+// `flag esn` (ip/xfrm_state.c xfrm_state_modify). The bitmap is then
+// bmp_len zero words, with BmpOmitted set.
 func xfrmReplayESN(d []byte) (*XfrmReplayStateESN, error) {
 	u := func(i int) uint32 { return binary.LittleEndian.Uint32(d[4*i:]) }
 	n := int(u(0))
-	if n > (len(d)-XfrmReplayESNSizeCst)/4 {
+	omitted := len(d) == XfrmReplayESNSizeCst && n > 0
+	if !omitted && n > (len(d)-XfrmReplayESNSizeCst)/4 {
 		return nil, fmt.Errorf("%w: %d holds %d bytes of bitmap, under %d words", ErrXfrmAttr, XfrmAttrReplayESNVal,
 			len(d)-XfrmReplayESNSizeCst, n)
 	}
 	r := &XfrmReplayStateESN{OSeq: u(1), Seq: u(2), OSeqHi: u(3), SeqHi: u(4), ReplayWindow: u(5),
-		Bmp: make([]uint32, n)}
+		Bmp: make([]uint32, n), BmpOmitted: omitted}
+	if omitted {
+		return r, nil
+	}
 	for i := range r.Bmp {
 		r.Bmp[i] = u(6 + i)
 	}

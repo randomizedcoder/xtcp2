@@ -35,6 +35,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W13 | rtx (54); 328 route write matrix rows, gated ([below](#w13-the-route-write-rows)) | rtx 52 / 2 / 0 (goip refuses the two RT3 rows whose metrics pass `mxbuf`; it now refuses RT1/RT2's requests past 4096 as ip does) | [iproute2-route-write.md](upstream/iproute2-route-write.md): RT1-RT18 confirmed (RT1 under ASan). Kernel: [K1](upstream/kernel-ipv4-route-ignores-src.md), [K2](upstream/kernel-route-nhid-zero-v4-v6.md), [K3](upstream/kernel-ipv6-route-creates-without-nlm-f-create.md), [K4](upstream/kernel-ipv4-route-ignores-v6-attrs.md), [K5](upstream/kernel-ipv6-route-pref-invalid-medium.md), [K6](upstream/kernel-route-metrics-clamped.md), [K7, K8](upstream/kernel-route-multipath-v4-v6-toplevel.md), [K9, K10](upstream/kernel-ipv6-route-prepend-append-expires.md), [K11](upstream/kernel-ipv6-route-nat-type-unicast.md), [K12](upstream/kernel-route-dump-oversized-multipath.md) |
 | W14 | rulex (58); 388 rule write matrix rows, gated ([below](#w14-the-rule-write-rows)) | rulex 58 / 0 / 0 (goip now builds `nat` as ip does, IR3) | [iproute2-rule-write.md](upstream/iproute2-rule-write.md): IR1-IR11 confirmed, IR12 dropped. Kernel: [KR1](upstream/kernel-fib-rule-action-unchecked.md), [KR2](upstream/kernel-fib-rule-addr-size-zero-len.md), [KR3](upstream/kernel-fib-rule-exists-ignores-invert.md), [KR4](upstream/kernel-fib-rule-suppress-prefixlen-range.md), [KR5](upstream/kernel-fib6-rule-ignores-realms.md), [KR8](upstream/kernel-fib-rule-port-65535.md), [KR9](upstream/kernel-fib-rule-fwmark-outside-mask.md); KR6, KR7 dropped |
 | W15 | fibx (29); 138 fibt, fibnh, fibrule and fibx write rows through tolerated setup steps, gated ([below](#w15-tolerated-setup-steps)) | fibx 29 / 0 / 0 (O5 now resolves abbreviated verbs, so `ip route t` is compared as `test`); readbacks 30 same | [iproute2-fib-selftest-write.md](upstream/iproute2-fib-selftest-write.md): FX1, FX4, FX6 confirmed; FX2, FX3, FX5, KF1-KF3 dropped. Kernel: [KF4](upstream/kernel-nexthop-res-timer-u32.md) (the resilient timers wrap at 2^32 jiffies) |
+| W16 | xfrmx (18); xfrmobj and xfrmx write rows ([below](#w16-xfrm-writes)) | xfrmx 26 / 5 / 0 (the four refusals' stderr and allocspi's stdout; no write differs in bytes) | [iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md): X30-X32 confirmed; X33, X34 dropped. Kernel: [KX1](upstream/kernel-xfrm-state-update-drops-fields.md) (UPDSA on a valid SA acks fields it doesn't apply). The xfrm duplicate checks name the keyword: tc [W3](upstream/next-postings/tc-write/W03-duplicate-handle-message/README.md), extended |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -236,8 +237,26 @@ Left out, with the reason:
 Known gaps, recorded and not fixed here: none in goip. O5 is fibx 29 same; the iproute2 and kernel leads are
 in the W15 row above.
 
-**Next wave (W16): xfrm writes** (~22 rows). The picker needs xfrm's sub-object naming (`xfrm state`,
-`xfrm policy`), the protocol in the dump, and corpus routing past `tdXfrm`.
+## W16: xfrm writes
+
+**The captures:** `xfrmx` (`tools/nlcapgen/matrix_xfrmx.go`) has 18 rows, one per lead of the W16 sweep plus the
+write shapes `xfrmobj` lacks (an update of an SA with a mark, a policy update to `block`, and deleteall with an
+entry present). Two fresh workbench boots gave the same rc, stderr, stdout and readbacks for every row.
+`TestWsXfrmxCorpus` pins the requests and replies. The O5-style replay (`TestWsW5Goip`, now over xfrmobj and
+xfrmx) is xfrmx 26 same and 5 differ: four ip refusals' stderr and allocspi's stdout, which goip doesn't print.
+No write differs in bytes, so goip needed no change.
+
+**The parser:** ip sends `flag esn`'s XFRMA_REPLAY_ESN_VAL as the bare 24-byte struct with `bmp_len` 2 and no
+bitmap words. The kernel takes that form and zero-fills the bitmap. `xtcpnl`'s parser had refused it, so it now
+takes it too, with `BmpOmitted` set (`TestParseXfrmState`'s boundary and corner rows).
+
+**The finds:** X30 (an unknown policy word reported as `duplicate "unknown"`), X31 (`replay-seq-hi` and
+`replay-oseq-hi` parsed and dropped without ESN) and X32 (no `duparg` on most state words) are confirmed in
+[iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md). X33 (allocspi min > max: both ip and the kernel
+refuse) and X34 (a policy index of the wrong direction: the kernel refuses it with an extack) are dropped.
+[KX1](upstream/kernel-xfrm-state-update-drops-fields.md): an UPDSA on a valid SA acks a new reqid and keeps the
+old one; the kernel applies only encap, coaddr, sel, lifetimes, the output mark and if_id. The `dir`/`coa`
+duplicate messages are tc's W3, extended.
 
 ## How to rerun a wave
 

@@ -111,7 +111,7 @@ func xfrmRAttrs(a *XfrmAttrs, family uint16) []string {
 			bmp = append(bmp, "0x"+strconv.FormatUint(uint64(v), 16))
 		}
 		return "esn=" + u32s(e.OSeq) + "/" + u32s(e.Seq) + "/" + u32s(e.OSeqHi) + "/" + u32s(e.SeqHi) + "/" +
-			u32s(e.ReplayWindow) + "[" + strings.Join(bmp, ",") + "]"
+			u32s(e.ReplayWindow) + "[" + strings.Join(bmp, ",") + "]" + map[bool]string{true: "omitted"}[e.BmpOmitted]
 	})
 	add(a.SrcAddr != nil, func() string { return "srcaddr=" + xfrmRAddr(*a.SrcAddr, family) })
 	add(a.CoAddr != nil, func() string { return "coaddr=" + xfrmRAddr(*a.CoAddr, family) })
@@ -532,6 +532,16 @@ func TestParseXfrmState(t *testing.T) {
 			expected: "type=16 " + infoText + " error: " + ErrXfrmAttr.Error() + ": 23 holds 4 bytes of bitmap, under 2 words",
 		},
 		{
+			description: "boundary: an ESN header alone is the kernel's zero-filled bitmap, as ip sends it",
+			h:           newsa, body: sa(rtattr(XfrmAttrReplayESNVal, cat(le32(2), make([]byte, 12), le32(5), le32(64)))),
+			expected: "type=16 " + infoText + " esn=0/0/0/5/64[0x0,0x0]omitted",
+		},
+		{
+			description: "corner: an ESN header alone with bmp_len 0 is the plain form",
+			h:           newsa, body: sa(rtattr(XfrmAttrReplayESNVal, cat(le32(0), make([]byte, 16), le32(32)))),
+			expected: "type=16 " + infoText + " esn=0/0/0/0/32[]",
+		},
+		{
 			description: "negative: a security context one byte short",
 			h:           newsa, body: sa(rtattr(XfrmAttrSecCtx, cat(le16(0), le16(0), []byte{0, 0}, le16(3), []byte("ab")))),
 			expected: "type=16 " + infoText + " error: " + ErrXfrmAttr.Error() + ": 8 holds 2 context bytes of 3",
@@ -600,13 +610,13 @@ func TestParseXfrmStateCorpus(t *testing.T) {
 		got         string
 		expected    string
 	}{
-		{description: "positive: ip's NEWSA and UPDSA requests decode", got: tally([]uint16{XfrmMsgNewSA, XfrmMsgUpdSA}, true), expected: "35 decoded, 0 errors, 35 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 34 with a cipher, 0 allocspi"},
-		{description: "positive: the kernel's NEWSA and UPDSA messages decode", got: tally([]uint16{XfrmMsgNewSA, XfrmMsgUpdSA}, false), expected: "45 decoded, 0 errors, 45 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 42 with a cipher, 0 allocspi"},
-		{description: "positive: ip's GETSA and DELSA requests decode, the dumps without an id", got: tally([]uint16{XfrmMsgGetSA, XfrmMsgDelSA}, true), expected: "57 decoded, 0 errors, 0 info, 12 id, 0 flush, 0 ae, 45 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
+		{description: "positive: ip's NEWSA and UPDSA requests decode", got: tally([]uint16{XfrmMsgNewSA, XfrmMsgUpdSA}, true), expected: "43 decoded, 0 errors, 43 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 42 with a cipher, 0 allocspi"},
+		{description: "positive: the kernel's NEWSA and UPDSA messages decode", got: tally([]uint16{XfrmMsgNewSA, XfrmMsgUpdSA}, false), expected: "56 decoded, 0 errors, 56 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 51 with a cipher, 0 allocspi"},
+		{description: "positive: ip's GETSA and DELSA requests decode, the dumps without an id", got: tally([]uint16{XfrmMsgGetSA, XfrmMsgDelSA}, true), expected: "70 decoded, 0 errors, 0 info, 13 id, 0 flush, 0 ae, 57 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
 		{description: "positive: the kernel's DELSA event decodes with its nested SA", got: tally([]uint16{XfrmMsgDelSA}, false), expected: "1 decoded, 0 errors, 0 info, 1 id, 0 flush, 0 ae, 0 dump, 1 nested sa, 1 with a cipher, 0 allocspi"},
 		{description: "positive: the FLUSHSA requests and event decode", got: tally([]uint16{XfrmMsgFlushSA}, true) + "|" + tally([]uint16{XfrmMsgFlushSA}, false), expected: "5 decoded, 0 errors, 0 info, 0 id, 5 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 0 allocspi|1 decoded, 0 errors, 0 info, 0 id, 1 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
 		{description: "positive: the kernel's NEWAE events decode", got: tally([]uint16{XfrmMsgNewAE}, false), expected: "2 decoded, 0 errors, 0 info, 0 id, 0 flush, 2 ae, 0 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
-		{description: "positive: ip's ALLOCSPI requests decode", got: tally([]uint16{XfrmMsgAllocSPI}, true), expected: "2 decoded, 0 errors, 0 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 2 allocspi"},
+		{description: "positive: ip's ALLOCSPI requests decode", got: tally([]uint16{XfrmMsgAllocSPI}, true), expected: "3 decoded, 0 errors, 0 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 3 allocspi"},
 		{description: "negative: the kernel sends no GETSA, no GETAE and no ALLOCSPI", got: tally([]uint16{XfrmMsgGetSA, XfrmMsgGetAE, XfrmMsgAllocSPI}, false), expected: "0 decoded, 0 errors, 0 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
 	}
 	for _, tt := range tests {

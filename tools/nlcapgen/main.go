@@ -213,6 +213,7 @@ var namedFamilies = map[string]func() []row{
 	"rtx":        rtxFamily,
 	"rulex":      rulexFamily,
 	"fibx":       fibxFamily,
+	"xfrmx":      xfrmxFamily,
 }
 
 // familyNames is every -family value, space and named families alike,
