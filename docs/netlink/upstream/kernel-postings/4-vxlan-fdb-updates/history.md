@@ -1,6 +1,6 @@
 # Why a VXLAN FDB entry can appear in a dump but fail a lookup
 
-Research for the [source VNI RFC](net/0000-cover-letter.patch) (K69), December 2026.
+Research for the [source VNI RFC](rfc-net-next/0000-cover-letter.patch) (K69), December 2026.
 The kernel source read for this research is [net at `57f37cc793dc`][core].
 
 **The lookup changed in Linux 6.16.** We added a forwarding database (FDB)
@@ -175,8 +175,9 @@ The lists also show a net-next series that changes the vxlan FDB calls,
 ["net: Report requester's port ID in FDB notifications"][portid] (v3 of
 2026-12-04). It is in net-next (merge `7c05ce42a238`, 2026-12-11) and
 does not change `vxlan_fdb_parse()`. Both draft patches apply with
-`git am` on net-next `da33363d4e38` (2026-12-15). We did not build or
-test them there.
+`git am` on net-next `da33363d4e38` (2026-12-15). Later on 2026-12-20
+the draft was moved to net-next `73726e7bf8e6`, which has that series,
+and built and tested there ([logs](verify/v6/)).
 
 ## What the tests show
 

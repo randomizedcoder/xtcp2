@@ -2,7 +2,7 @@
 
 **Not sent. Nothing here was mailed or pushed anywhere.**
 
-Plan item 1: replace the parse-only fix in [../net](../net) with one helper that builds the FDB key for both the
+Plan item 1: replace the parse-only fix in [../old-v1](../old-v1) with one helper that builds the FDB key for both the
 lookup and the insert. The helper works, but it is larger than the fix it would replace and changes the same things,
 so the rework stopped here (the plan's stop rule). The demo, the before/after runs and the review findings are kept.
 

@@ -3,11 +3,12 @@
 See [the source VNI history and test results](history.md) for why lookup changed in Linux 6.16
 and how the proposed change affects FDB flushing, and [the FRR notes](frr.md) for what FRR sends.
 
-**Not sent. Current draft (2026-12-19)** — [RFC PATCH net 0/2](net/0000-cover-letter.patch), based on net
-`3a45af2378af`. [send.sh](send.sh) still does a dry run only. The 2026-12-18 files are in [old-v3/](old-v3/).
+**Not sent. Current draft (2026-12-21)** — [RFC PATCH net-next 0/2](rfc-net-next/0000-cover-letter.patch),
+based on net-next `73726e7bf8e6`. [send.sh](send.sh) still does a dry run only. The 2026-12-19 `net` files are
+in [old-v4/](old-v4/) and the 2026-12-18 files in [old-v3/](old-v3/).
 
-The C change (+5/-2) is unchanged from old-v3. Patch 2 now stops if it cannot create `vx` and checks
-both FDB dumps before using their output.
+The C change (+5/-2) and the selftest are the same as in old-v4. See
+[Moved to net-next](#moved-to-net-next-2026-12-20) for what changed in the text and the runs on net-next.
 
 - **One question.** The cover asks which is preferred: store the device VNI (patch 1), or reject a source VNI
   that differs from the device VNI. The flush change is named as the cost of the first, not as the question.
@@ -16,11 +17,12 @@ both FDB dumps before using their output.
 - **Cover revised 2026-12-20.** Only the FRR lines changed, after the [FRR run](frr.md). Patches 1 and 2 are
   unchanged. A second review copy with the new lines went to Dave only later that day.
 - **Tree, 2026-12-20.** Dave decided to ask: the last "What I may have wrong" line now ends "Should it go
-  to net-next instead?" in place of "It may be net-next material."
+  to net-next instead?" in place of "It may be net-next material." Later that day Dave chose net-next as the
+  base, so the line now ends "Should it go to net instead?".
 - **Selftest guard, 2026-12-20.** Dave chose the stricter form, which is what patch 2 already has: it stops
   with a failure if `vx` cannot be created. No change to patch 2.
 - **Cc added 2026-12-20.** Dave asked for one more Cc, `magomedov.murat@gmail.com`, on all three mails. It is
-  not from `get_maintainer.pl`. The [dry run](verify/v4/dry-run.txt) lists it.
+  not from `get_maintainer.pl`. The [dry run](verify/v6/dry-run.txt) lists it.
 - **References.** The cover ends with seven numbered links (lore for the list messages), so a reviewer or
   a review tool can check the history. The lore links were built from Message-IDs read in git `Link:` tags and
   on marc.info, because lore refuses automated readers. Dave opened all seven in a browser on 2026-12-19:
@@ -28,6 +30,51 @@ both FDB dumps before using their output.
 - **Packets.** The cover and patch 1 now say what happens to a frame: three pings to the MAC get no reply.
 - **Testing.** The paragraph that excused 13 failures in `fdb_flush.sh` is gone; the new VM has bridge VLAN
   filtering. The existing tests pass on both kernels. Only the new `test_src_vni` fails on stock net.
+
+## Moved to net-next (2026-12-20)
+
+Dave chose net-next as the base on 2026-12-20: the draft is not called a fix, has no `Fixes:` tag and changes
+behaviour. The cover still asks, now the other way round ("Should it go to net instead?").
+
+Changed in the mails: the subject prefix; in the cover the ping table rows (net-next at `73726e7bf8e6`), the
+NIC sentence (now "Earlier, on net at 3a45af2378af"), the FRR line (the reject test kernel ran on net only),
+the tree line and the testing paragraph; in patch 1 the three places that named net. The diff of both patches
+is unchanged. The NIC runs were **not** repeated on net-next.
+
+Runs on net-next in QEMU with KASAN and lockdep, 2026-12-20 and 2026-12-21 ([verify/v6/](verify/v6/)):
+
+| Run | net-next `73726e7bf8e6` | net-next with the draft |
+|---|---|---|
+| Example: first get | [not found](verify/v6/example-nn-stock.txt) | [found](verify/v6/example-nn-patched.txt) |
+| Forwarding rows ([fwd.sh](verify/v4/fwd.sh)) | [3 of 7](verify/v6/fwd-nn-stock.txt) | [7 of 7](verify/v6/fwd-nn-patched.txt) |
+| FRR 10.7.1, 10 rows | [10 of 10](verify/v6/frr-nn-stock.log) | [10 of 10](verify/v6/frr-nn-patched.log) |
+| `test_vxlan_fdb_changelink.sh` | [4 pass, the new check fails](verify/v6/selftest-nn-stock.txt) | [5 pass](verify/v6/selftest-nn-patched.txt) |
+| `fdb_flush.sh` | 167 pass, same log | 167 pass, same log |
+| `test_vxlan_vnifiltering.sh` | 27 pass, same log | 27 pass, same log |
+| `test_vxlan_under_vrf.sh` | 3 pass, same log | 3 pass, same log |
+| `test_vxlan_nolocalbypass.sh` | 6 pass, same log | 6 pass, same log |
+| `fib_nexthops.sh`, two FDB group tests | 50 pass, same log | 50 pass, same log |
+| `forwarding/vxlan_bridge_1d.sh` | [44 pass](verify/v6/selftest-nn-stock-fwd.txt) | [44 pass](verify/v6/selftest-nn-patched-fwd.txt) |
+| `forwarding/vxlan_bridge_1q.sh` | 50 pass, same log | 50 pass, same log |
+| `test_vxlan_mdb.sh` | [650 pass](verify/v6/selftest-nn-stock-mdb.txt) | [650 pass](verify/v6/selftest-nn-patched-mdb.txt) |
+
+No log has a WARNING, BUG, KASAN or lockdep report. Both kernels built with no warnings. The patched image
+was built from `666981573353`, an earlier commit of the same tree as the mails (`dbafa0360f98`); only the
+commit messages differ, so `uname` in the patched logs shows that hash.
+
+**Runs that were discarded.** On 2026-12-20 the two forwarding scripts failed some unicast and learning checks
+on net-next, on the unmodified kernel (14 checks) and on the patched one (9). Those runs shared the host with
+a second test VM, and the host ran out of memory the next morning. Run one VM at a time on 2026-12-21, the same
+scripts pass 94 of 94 on net `3a45af2378af`
+([log](verify/v6/selftest-net-stock-fwd-control.txt)), on net-next and on patched net-next. An earlier
+`test_vxlan_mdb.sh` attempt stopped with "File exists" because it ran after the forwarding scripts in the same
+VM; alone it passes. Two other attempts skipped tests because the `mausezahn` store path had been
+garbage-collected.
+
+Other checks: [`checkpatch --strict`](verify/v6/checkpatch.txt) 0 errors, 0 warnings, 0 checks; `git am` of the
+files in `rfc-net-next/` on `73726e7bf8e6` gives the tested tree (rechecked 2026-12-21, net-next had not
+moved); [dry run](verify/v6/dry-run.txt) of three mails, no server contacted. Scripts:
+[kbuild-v6.sh](verify/v6/kbuild-v6.sh), [run-v6.sh](verify/v6/run-v6.sh).
 
 ## Checks after PR #479
 
@@ -125,7 +172,7 @@ maintainer received anything. The draft is still not sent.
 while the mails above carry the 47-line version, whose commit (`9c3c1246`) lived only in the scratchpad worktree that
 a reboot clears. The branch was reset to `11b2d729ce84` (patch 1, already identical to the mail) and patch 2 was applied
 with `git am`, preserving the author and date. The tip `9393696ff10a` now matches
-[net/0002](net/0002-selftests-net-vxlan-test-src_vni-without-external-mo.patch) line for line; regenerating the series
+[old-v4/0002](old-v4/0002-selftests-net-vxlan-test-src_vni-without-external-mo.patch) line for line; regenerating the series
 would change only the `From` SHA lines in the mails.
 
 ## Earlier review of the 2026-12-17 draft (2026-12-18)
@@ -198,7 +245,7 @@ it into three things with three different answers. The old draft is in [old-v0/]
 
 | Part | Now | Tree | Verdict |
 |---|---|---|---|
-| K69 source VNI on a device without `external` | [net/](net/): fix + selftest, 2 patches | net, `Fixes: 1f763fa808e9` | **rework, ready** |
+| K69 source VNI on a device without `external` | [old-v1/](old-v1/): fix + selftest, 2 patches | net, `Fixes: 1f763fa808e9` | **rework, ready** |
 | K63 replace of a nexthop entry with a remote | [net-next/](net-next/): 1 patch with its test | net-next, no `Fixes:` | **retarget, ready**; send after the `net` series |
 | K63 append on a unicast entry | no patch | - | **held, question first** |
 | K63 state and flags written before a refusal | no patch | - | **not ours**: two other series carried it, neither applied |
