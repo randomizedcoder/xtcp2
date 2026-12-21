@@ -3,8 +3,10 @@
 See [the source VNI history and test results](history.md) for why lookup changed in Linux 6.16
 and how the proposed change affects FDB flushing, and [the FRR notes](frr.md) for what FRR sends.
 
-**Not sent. Current draft (2026-12-21)** — [RFC PATCH net-next 0/2](rfc-net-next/0000-cover-letter.patch),
-based on net-next `73726e7bf8e6`. [send.sh](send.sh) still does a dry run only. The 2026-12-19 `net` files are
+**Sent to netdev 2026-12-21 14:25 PST** — [RFC PATCH net-next 0/2](rfc-net-next/0000-cover-letter.patch)
+([lore](https://lore.kernel.org/netdev/20261221222554.1077961-1-dave.seddon.ca@gmail.com/), link not yet checked), based on net-next `73726e7bf8e6`. Dave approved the send; net-next was
+closed until 2027-01-04, which still allows RFCs, so replies may be slow. The send log is
+[verify/v6/send.txt](verify/v6/send.txt). [send.sh](send.sh) does a dry run only. The 2026-12-19 `net` files are
 in [old-v4/](old-v4/) and the 2026-12-18 files in [old-v3/](old-v3/).
 
 The C change (+5/-2) and the selftest are the same as in old-v4. See
@@ -166,7 +168,7 @@ should be ignored. Nothing went to the list or to a maintainer.
 
 **Review copy, 2026-12-20:** the three mails were sent with `git send-email` to Dave's own address only, with the
 `To:` and `Cc:` headers removed from the copies, so that he can read them in his mail client. No list and no
-maintainer received anything. The draft is still not sent.
+maintainer received anything. The draft was not sent at that point.
 
 **Branch state, 2026-12-19:** the linux clone's `k3a-v5` still carried the December 17 selftest (37 lines, `45faeea12336`)
 while the mails above carry the 47-line version, whose commit (`9c3c1246`) lived only in the scratchpad worktree that
