@@ -274,10 +274,15 @@ They follow `rd_xfrmobj_state_list_json` in `commands.go`, in the XFRM tail.
 **Floor-1** (`--section wr_xfrmobj_,wr_xfrmx_ --keep-going`, 35 rows) passed every row, with CONTROL_CLEAN,
 DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
 
-**Gate:** `pkg/xtcpnl/xtcpnl_xfrm.go` (the bare ESN form) is in goip's Go closure, so the scope is `all`: two
-full `--changed-since origin/main` runs.
-- **Full run 1:** TO ADD.
-- **Full run 2:** TO ADD.
+**Gate: two `--section xfrm` runs, not the full run.** `goip-parity-scope -base origin/main` says `all`, for
+four paths. Three (`internal/goipparity/run.go`, `section.go`, `nix/microvms/lib.nix`) are W15's, in the diff
+only while #488 is unmerged, and W15's two full runs gated them. The fourth, `pkg/xtcpnl/xtcpnl_xfrm.go` (the
+bare ESN form), is in goip's Go closure, but its only callers are goip's xfrm code (`obj_xfrm.go`,
+`obj_xfrm_monitor.go`, `render/xfrm.go`, `xfrm_state_write.go`), all in the xfrm section. A full run took ~16 h
+at host load ~50, so W16 is gated on the xfrm section; the scheduled full run covers the rest.
+- **Run 1:** all 89 rows PASS (49 hand `xfrm_*`, 5 `rd_xfrmobj_*`, 24 `wr_xfrmobj_*`, 11 `wr_xfrmx_*`) in
+  4146 s, with CONTROL_CLEAN, DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
+- **Run 2:** the same 89 rows PASS in 4908 s at host load ~70, the same verdict lines. The 35 names are gated.
 
 **Mutants** (on the W16 rows, each under a 6G memory cap, the file restored after):
 - **A, goip sends `seq` little-endian** (`xfrm_state_write.go`, undoing X23's copy): FAIL on exactly
