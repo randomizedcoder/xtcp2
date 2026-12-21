@@ -286,6 +286,8 @@ at host load ~50, so W16 is gated on the xfrm section; the scheduled full run co
 - **Run 1:** all 89 rows PASS (49 hand `xfrm_*`, 5 `rd_xfrmobj_*`, 24 `wr_xfrmobj_*`, 11 `wr_xfrmx_*`) in
   4146 s, with CONTROL_CLEAN, DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
 - **Run 2:** the same 89 rows PASS in 4908 s at host load ~70, the same verdict lines. The 35 names are gated.
+- **Run 3**, after the parser took the bare ESN form in requests only (`66a92a640`): the same 89 rows PASS in
+  3105 s, the same verdict lines.
 
 **Mutants** (on the W16 rows, each under a 6G memory cap, the file restored after):
 - **A, goip sends `seq` little-endian** (`xfrm_state_write.go`, undoing X23's copy): FAIL on exactly
