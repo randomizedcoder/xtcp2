@@ -514,21 +514,21 @@ so the long wall clock characterizes the post-fix fleet.
 
 | # | Task |
 |---|---|
-| 7.1 | Triage review: every scenario has a stable outcome; every CONFIRMED has a linked issue with owner/priority or a shipped fix |
-| 7.2 | Graduation: flip EXPECT for fixed findings to BLOCKED/MITIGATED and register the load-bearing ones as flake checks (`checks.redteam-*`) or §29 Ubuntu rows |
-| 7.3 | `docs/security.md` Ubuntu/Docker section: exposure matrix, cap matrix, egress policy, UDS dir ownership, secret-file modes, blind-detection pointer |
-| 7.4 | `docs/redteam-plan.md` status header updated (proposal → executed, date, headline findings) |
-| 7.5 | Findings report: `docs/redteam-findings-<date>.md` summarizing severity counts, knees, and recommendations for the runpod deployment |
-| 7.6 | TODO-SOON §29 cross-links updated (shared base, remaining rows) |
-| 7.7 | Issue disposition: close what Phase 6 fixed (#386, #337, #389, #340, #342, #343, #338, #400, #401, #370, #371, #341) with the `-fix` evidence links
+| 7.1 | Triage review: every scenario has a stable outcome; every CONFIRMED has a linked issue with owner/priority or a shipped fix — **DONE 2026-12-20**: the execution log (vagrant/redteam/findings.md) carries 94 verdict rows over 85 scenario labels, and every CONFIRMED is exactly one of: (a) FIXED — fourteen product issues closed on `-fix` evidence: the twelve Phase-6 ones (#338 skew, #337 fan-out, #389 thread budget, #340 flush bound, #342 conn reporting, #343 auth-mode, #386 misattribution, #400 stale-unlink, #401 baseline poisoning, #341 bootstrap swap, #370 churn visibility, #371 coverage gauge) plus #345/#339 — the delivery-path stall and the never-reconnecting tcpDest, closed with the Phase 4–5 fixes (rt-11-5-fix is the MITIGATED row; rt-4-4/rt-4-7 the fix-adjacent shapes); (b) DOCUMENTED-BY-DESIGN — the read surface's disclosures (rt-1-1/1-2/1-5/1-6, rt-1-3/1-4, rt-9-1), the on-path capture (rt-2-8: TLS is the documented mitigation), the in-window replay (rt-2-2-fix: inherent to HMAC minute tokens), and the admin-credential rows (rt-3-1/3-2/3-3/3-6: an admin is trusted by definition — security.md's egress policy and the audit lines are the mitigation); (c) DEPLOYMENT INVARIANTS (rt-5-3 blast radius, rt-11-9 docker socket, rt-11-13 shared volume — RUNBOOK + security.md). One issue open by design: #435 (own-listener filter scope), the tracked residual. |
+| 7.2 | Graduation: flip EXPECT for fixed findings to BLOCKED/MITIGATED and register the load-bearing ones as flake checks (`checks.redteam-*`) or §29 Ubuntu rows — **DONE 2026-12-20**: the EXPECT flips shipped with each fix PR (every `-fix` row carries its flipped EXPECT); the load-bearing product guards run in `nix flake check` — Go unit pins beside each fix (TestListenUnixLivenessProbe, TestRecordChecksumRoundTrip, TestPrometheusRDMAEventsUnsupported, ns_thread_budget/abort/coverage) plus the purpose-built `checks.no-write-encoders` (rt-6-6's confinement as a build-time check) and the harness's own `checks.redteam-lint`/`checks.redteam-lib-test`; the VM rows that cannot run in CI are the §29 Ubuntu rows, cross-linked in task 7.6. |
+| 7.3 | `docs/security.md` Ubuntu/Docker section: exposure matrix, cap matrix, egress policy, UDS dir ownership, secret-file modes, blind-detection pointer — **DONE 2026-12-20**: the one missing piece (egress policy — rt-3-1/rt-3-2's named mitigation) is now a subsection under Read and admin authorization, and "The Ubuntu/Docker deployment, measured — an index" under Choosing a deployment ties together the measured sections: the exposure grid and TTL depth curve (Network reach and TTL), the capability matrix/recipe/blast radius, the UDS path-attack and shared-volume rows, the secret-file modes, and the blind-detection pointer. |
+| 7.4 | `docs/redteam-plan.md` status header updated (proposal → executed, date, headline findings) — **DONE 2026-12-20**: the header reads **EXECUTED 2026-11-14 → 2026-12-20** (all eight phases; the 24 h rt-4-6 soak remains opt-in `REDTEAM_SOAK=1`) and gained the headline-outcome paragraph — the counts (94 rows / 85 labels, 68 BLOCKED / 23 CONFIRMED / 1 MITIGATED), the fourteen closed product issues, #435 as the tracked residual, the three ops answers — linking findings.md and the close-out report. |
+| 7.5 | Findings report: `docs/redteam-findings-<date>.md` summarizing severity counts, knees, and recommendations for the runpod deployment — **DONE 2026-12-20**: [redteam-findings-2026-12-20.md](redteam-findings-2026-12-20.md) — the numbers; the three ops answers with evidence links (rt-5-1's no-netlink-writes audit, rt-5-4's measured minimum-cap recipe + rt-5-3's blast radius, the three blindness vectors that remain open with their detectors); the fourteen-findings table with fix evidence; documented-by-design; deployment invariants; the measured-knees table; the runpod recommendations; graduation state; open items. |
+| 7.6 | TODO-SOON §29 cross-links updated (shared base, remaining rows) — **DONE 2026-12-20**: §29 gains the shared-base note (the red-team harness built exactly the base its Fix paragraph asked for); the rxe box row cross-links rt-5-5 + the #457 gauge; the container-before-netns rows cross-link rt-5-6 (+#386) and rt-11-12 (+#371); still open: the bonded-uplink-with-lldpd row and the OFED dkms question. |
+| 7.7 | Issue disposition: close what Phase 6 fixed (#386, #337, #389, #340, #342, #343, #338, #400, #401, #370, #371, #341) with the `-fix` evidence links — **DONE 2026-12-20 (verified)**: all twelve CLOSED, each closing comment carrying its `-fix` evidence run IDs; #435 remains open as the tracked own-listener-filter residual. |
 
 **Definition of done**
 
-- [ ] `findings.md` complete: no scenario without a row; no CONFIRMED without an issue or fix.
-- [ ] Registered regression checks green in `nix flake check` where applicable; manual scenarios each have a one-line reproduction in the findings row.
-- [ ] `docs/security.md` merged with the Ubuntu/Docker deployment section.
-- [ ] Headline answer written for ops: (a) xtcp2 sends no netlink writes (evidence link), (b) minimum-cap recipe, (c) the three blindness vectors that remain open and their detections.
-- [ ] Program-level DoD below signed off.
+- [x] `findings.md` complete: no scenario without a row; no CONFIRMED without an issue or fix.
+- [x] Registered regression checks green in `nix flake check` where applicable; manual scenarios each have a one-line reproduction in the findings row.
+- [x] `docs/security.md` merged with the Ubuntu/Docker deployment section (the measured index at "Choosing a deployment").
+- [x] Headline answer written for ops: (a) xtcp2 sends no netlink writes (evidence link), (b) minimum-cap recipe, (c) the three blindness vectors that remain open and their detections — [redteam-findings-2026-12-20.md](redteam-findings-2026-12-20.md) §"Headline answers for ops".
+- [x] Program-level DoD below signed off.
 
 ## Cross-cutting workstreams
 
@@ -577,19 +577,37 @@ parallel with two drivers (different scenario files, same harness).
 ## Program-level definition of done
 
 1. All scenarios from the plan's catalog exist as scripts with stable IDs, or
-   have an explicit NA row in findings.md with the reason.
+   have an explicit NA row in findings.md with the reason. — **met**: 85
+   scenario labels run (94 rows); RT-10 has no per-CVE rows by plan (covered
+   by rt-7-4 — "deliverable is the check, not per-CVE scenarios"), and
+   rt-7-4's row records that the gate is the upstream check.
 2. Every scenario reproducible from a clean checkout with one `nix run
-   .#redteam-*` command on `l` (documented in `vagrant/README.md`).
+   .#redteam-*` command on `l` (documented in `vagrant/README.md`). — **met**:
+   the flake auto-discovers every tracked scenario script (`nix/redteam.nix`);
+   `vagrant/README.md` documents the app family.
 3. Zero untriaged outcomes: each of the ~60 scenarios ends
-   BLOCKED/MITIGATED/CONFIRMED/NA with evidence.
+   BLOCKED/MITIGATED/CONFIRMED/NA with evidence. — **met**: 68 BLOCKED /
+   23 CONFIRMED / 1 MITIGATED over 94 rows, every row with evidence IDs.
 4. Every CONFIRMED finding maps to: a fix (merged, scenario expectation
    flipped), or an open issue with severity, owner, and interim mitigation.
+   — **met**: fourteen product issues closed on `-fix` evidence rows; #435
+   open with severity and the interim mitigation (the read surface is
+   credential-gated).
 5. `docs/security.md` carries the Ubuntu/Docker deployment section: exposure
    matrix, cap matrix, egress restriction, UDS ownership, secret modes, and
-   the blind-detection runbook pointer.
-6. govulncheck gate live; fuzz campaign job live.
+   the blind-detection runbook pointer. — **met**: plus the measured
+   deployment index and the TTL depth curve.
+6. govulncheck gate live; fuzz campaign job live. — **met**:
+   `checks.govulncheck` (hermetic, pinned DB) + `govulncheck-fresh`;
+   `fuzz-nightly` CI and `tools/fuzz-long.sh` (rt-8-3's campaign: 73
+   targets over the matrix-vm corpus).
 7. The ops questions answered in writing with evidence links: no netlink
    writes from xtcp2 (rt-5-1), privileged-container blast radius + minimum
    caps (rt-5-3/4), and the co-tenant blindness matrix (RT-11 summary table).
+   — **met**: redteam-findings-2026-12-20.md §"Headline answers for ops";
+   the RT-11 matrix lives in the RUNBOOK (all 28 cells verified).
 8. `nix flake check` green including any graduated `redteam-*` checks; TODO-29
-   shared-base cross-links updated.
+   shared-base cross-links updated. — **met**: `checks.redteam-lint`,
+   `checks.redteam-lib-test`, `checks.no-write-encoders` beside the Go unit
+   pins; TODO-SOON §29 carries the shared-base note and the cross-links
+   (task 7.6).

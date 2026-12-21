@@ -144,6 +144,39 @@ synchronized; it reduces reuse of a captured token but does not encrypt data.
 Use different secrets for read and admin and avoid sharing one secret across
 unrelated hosts or security boundaries.
 
+### The Ubuntu/Docker deployment, measured — an index
+
+The red-team program that produced this guide's measured tables ran the
+released OCI image on Ubuntu 24.04 (kernel 6.8) under Docker the way
+TODO-SOON §29 prod does, in the
+[Vagrant harness](../vagrant/redteam/RUNBOOK.md). For that deployment shape,
+the load-bearing rows in one place:
+
+- **Listener exposure** — [Network reach and TTL](#network-reach-and-ttl):
+  the verified exposure grid (every wildcard vantage is reachable, gated by
+  auth) and the TTL depth curve (replies die past the second forwarding
+  router; a `-p`-published bridge listener loses one TTL to the docker
+  forward, host mode emits the configured value). IPv6: the wildcard binds
+  are dual-stack v6 sockets; the link-local surface answers with the same
+  policy as v4 (rt-9-4).
+- **Capabilities** — [Capabilities and container blast
+  radius](#capabilities-and-container-blast-radius): the capability ×
+  feature matrix, the minimum-capability recipe, and the measured blast
+  radius — a compromised daemon container is a host-trust domain in every
+  cap shape (rt-5-3).
+- **Egress** — the admin credential's output-redirect reach and its
+  mitigation, [the egress policy above](#egress-policy-the-admin-credentials-reach-past-the-host)
+  (rt-3-1/rt-3-2).
+- **UDS** — [Unix domain sockets](#unix-domain-sockets) plus the measured
+  path-attack rows (rt-6-1..3): the private parent directory — `0700`,
+  owned by the daemon's user — is the structural defense; the shared-volume
+  neighbor needs no exploit at all (rt-11-13).
+- **Secrets** — [Secret handling and rotation](#secret-handling-and-rotation):
+  a group/world-readable secret file is refused at startup (rt-6-5); the
+  requirement is `0400`.
+- **Blindness** — [Blind detection](#blind-detection): absence of metrics
+  must itself alert; the link-by-link matrix is the runbook.
+
 ## Capabilities and container blast radius
 
 Measured in the Vagrant harness on Ubuntu 24.04 (kernel 6.8, Docker with the
@@ -461,6 +494,23 @@ security audit trail: authentication failures rejected before the handler and
 invalid requests do not produce that control-operation record. Shared credentials
 also do not identify an individual operator. Retain service/proxy logs according
 to your operational policy without logging bearer values.
+
+### Egress policy (the admin credential's reach past the host)
+
+Measured red-team shapes (rt-3-1, rt-3-2): an admin-credentialed
+`ConfigService.Set` can rewrite the daemon's output destination to any
+reachable endpoint — records start arriving at the new TCP catcher within
+one poll, and an S3 destination inherits the daemon's own access/secret
+credentials when the credential fields are left empty ("empty means
+unchanged, not clear"). The audit log names the reconfiguration, but the
+data is already flowing: the admin credential is full control of the
+OUTPUT, not just the config.
+
+Network egress control is the structural mitigation: restrict the daemon
+container's egress to its intended sink (a Docker network policy, host
+firewall, or cloud security group). Pair it with the blind-detection
+arrival check at the sink — an unexpected destination shows up as records
+arriving somewhere new, which no daemon-side gauge flags.
 
 ## Secret handling and rotation
 
