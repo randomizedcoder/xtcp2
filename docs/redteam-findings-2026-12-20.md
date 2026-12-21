@@ -105,11 +105,19 @@ cover alone — the [RUNBOOK](../vagrant/redteam/RUNBOOK.md)'s first rule:
    `destTCP` Write/Dial errors, `xtcp_tcp_dropped_total`, queue-full — these
    must page.
 
-Filed residuals riding vector 3: the #386 AppArmor residual (the /proc-scan
-fallback is blind to unconfined host peers under docker-default regardless
-of CAP_SYS_PTRACE, so a namespace reachable only that way gets zero coverage
-— not wrong data; detector `abortedNoNamespaceEntry` + the open/Setns error
-counters), and #435 (own-listener filter scope).
+Filed residuals — both on the **discover** link, not the delivery link:
+
+- **The #386 AppArmor residual** (rt-5-6): the /proc-scan fallback is
+  blind to unconfined host peers under docker-default regardless of
+  CAP_SYS_PTRACE, so a namespace with no `/run/netns` entry and only that
+  fallback reachable gets zero coverage — not wrong data — and it is
+  *silent* daemon-side: `abortedNoNamespaceEntry` covers the
+  admitted-then-failed entry (the poisoned shape), while a namespace never
+  admitted fires no counter at all. The measured artifact is host-side
+  dmesg (`apparmor="DENIED" operation="ptrace" … comm="xtcp2"`); the
+  #371 per-namespace coverage gauge catches the gap only against an
+  inventory of what should exist.
+- **#435** — own-listener filter scope.
 
 ## The fourteen product findings, all fixed and closed
 
