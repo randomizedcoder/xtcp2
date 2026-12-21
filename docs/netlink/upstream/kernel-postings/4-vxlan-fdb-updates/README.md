@@ -4,7 +4,7 @@ See [the source VNI history and test results](history.md) for why lookup changed
 and how the proposed change affects FDB flushing, and [the FRR notes](frr.md) for what FRR sends.
 
 **Sent to netdev 2026-12-21 14:25 PST** — [RFC PATCH net-next 0/2](rfc-net-next/0000-cover-letter.patch)
-([lore](https://lore.kernel.org/netdev/20261221222554.1077961-1-dave.seddon.ca@gmail.com/), link not yet checked), based on net-next `73726e7bf8e6`. Dave approved the send; net-next was
+([lore](https://lore.kernel.org/netdev/20261221222554.1077961-1-dave.seddon.ca@gmail.com/), seen on lore by Dave 2026-12-21), based on net-next `73726e7bf8e6`. Dave approved the send; net-next was
 closed until 2027-01-04, which still allows RFCs, so replies may be slow. The send log is
 [verify/v6/send.txt](verify/v6/send.txt). [send.sh](send.sh) does a dry run only. The 2026-12-19 `net` files are
 in [old-v4/](old-v4/) and the 2026-12-18 files in [old-v3/](old-v3/).

@@ -8,7 +8,7 @@ The status board for everything mailed to netdev and its lists from this address
 |---|---|---|
 | 12-13 14:20 | [net-next — tcp_diag: reuse scratch arrays across hash buckets](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) | first review, no reply (checked 2026-12-18); the all-netns RFC waits on it |
 | 12-15 12:05 | [bundle B — tc: small fixes (9)](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) | `Reviewed-by` from Mohsin Bashir on 3/9, 4/9, 5/9 and 6/9 (12-15 19:35 PST, no comments); nothing from Stephen or David yet, not applied (mailbox checked 2026-12-18) |
-| 12-21 14:25 | [kernel 4 — RFC net-next: vxlan: FDB entries with a different source VNI (2)](https://lore.kernel.org/netdev/20261221222554.1077961-1-dave.seddon.ca@gmail.com/) | first reply; net-next closed until 2027-01-04, do not ping before the week after; lore link not yet checked |
+| 12-21 14:25 | [kernel 4 — RFC net-next: vxlan: FDB entries with a different source VNI (2)](https://lore.kernel.org/netdev/20261221222554.1077961-1-dave.seddon.ca@gmail.com/) | first reply; net-next closed until 2027-01-04, do not ping before the week after; on lore (Dave, 2026-12-21) |
 
 ## The log
 
