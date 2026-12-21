@@ -509,8 +509,13 @@ OUTPUT, not just the config.
 Network egress control is the structural mitigation: restrict the daemon
 container's egress to its intended sink (a Docker network policy, host
 firewall, or cloud security group). Pair it with the blind-detection
-arrival check at the sink — an unexpected destination shows up as records
-arriving somewhere new, which no daemon-side gauge flags.
+arrival check at the intended sink: a redirect blanks the original
+destination first (rt-3-1 — the victim's own catcher froze while the
+attacker's filled within one poll), so the check catches the **stop**, not
+the diversion. Where the records went instead is not visible at any sink —
+that answer is the config-change audit's (the `Set: reconfigure requested`
+log line and `xtcp_counts{function="Set"}`) or egress telemetry's; the
+restriction is what bounds the answer.
 
 ## Secret handling and rotation
 
