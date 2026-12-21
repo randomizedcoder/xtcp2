@@ -62,7 +62,7 @@ designed/asserted one until its scenario lands.
 
 | Link | Tier 1 (no creds) | Tier 2 (read token) | Tier 3 (privileged) | Tier 4 (admin) |
 |---|---|---|---|---|
-| **discover** | — | — | netns flood rt-11-11 **V — #389 FIXED 2026-12-09 (the thread-budget admission floor: at most (maxThreads − 500)/2 namespaces, 750 on the default; the overflow waits + counts in max_netns drops, tracked stays under the ceiling)** — pre-fix 4200 empty netns fatal-errored the daemon at ~937 (`fatal error: thread exhaustion`, exit 2, the catcher froze, /metrics dark — no daemon-side counter can exist; the external arrival check is the only detector and stays the backstop); netns-entry poisoning rt-11-12 **V** (`20261205T032136-ad321054a-3074828`: the symlink → /dev/null entry admits by readdir+Stat, `Setns` +10 and `SetnsAfterRetries` +1 at the re-add — the retry-exhaustion signature is the page; the measured shape is the #386 misattribution setns leg — host dumps under the tenant's name, 15 → 6679 records; no per-ns gauge yet, #371) | — |
+| **discover** | — | — | netns flood rt-11-11 **V — #389 FIXED 2026-12-09 (the thread-budget admission floor: at most (maxThreads − 500)/2 namespaces, 750 on the default; the overflow waits + counts in max_netns drops, tracked stays under the ceiling)** — pre-fix 4200 empty netns fatal-errored the daemon at ~937 (`fatal error: thread exhaustion`, exit 2, the catcher froze, /metrics dark — no daemon-side counter can exist; the external arrival check is the only detector and stays the backstop); netns-entry poisoning rt-11-12 **V** (`20261205T032136-ad321054a-3074828`: the symlink → /dev/null entry admits by readdir+Stat, `Setns` +10 and `SetnsAfterRetries` +1 at the re-add — the retry-exhaustion signature is the page; the measured shape is the #386 misattribution setns leg — host dumps under the tenant's name, 15 → 6679 records; no per-ns gauge yet — landed with #371 (FIXED 2026-12-16: the coverage/lag series carry per-namespace labels)) | — |
 | **dump** | poll-theft rt-11-4 **V** (the 1 s timeout valve holds: thief delays only itself; watch `Poller/PollTimeout` rate and pollToDone p99); parser corpus rt-11-7 **V** (no panic; a panic = no defense); self-churn rt-11-8 **V** | same vectors, same detectors | netns flood rt-11-11 **V — #389 FIXED** (admission now floors at the thread budget; a death is the regression the scenario asserts) | poll abuse rt-3-3 **V**: config-change audit — `SetPollFrequency` in logs; poll cadence counters (`poller/poll`, `ticker` vs `pollRequestCh` rates) |
 | **enrich** | procfs starvation rt-11-6 **V**: `discoverNamespaces` scan p99 (`xtcp_histograms{function="discoverNamespaces",variable="complete"}`), `skipped` counter rate | same | netns flood rt-11-11 **V — #389 FIXED** | — |
 | **batch** | FD/memory pressure rt-11-2 **V**: `process_open_fds` pinned at the RLIMIT (the API darks at exactly 4096/4096 while **the catcher keeps flowing** — the collection path opens zero new FDs per poll; the symptom is scrape 000 + `accept4: too many open files` in the daemon log, NOT missing records) | same | same | envelope extremes rt-3-4 **V** |
@@ -140,21 +140,29 @@ designed/asserted one until its scenario lands.
   that way gets ZERO coverage, not wrong data — and the resolver still
   admits the file-leg entry (one bounded 10-retry burn for a poisoned
   entry); the nsfs-fstat admission gate stays a follow-up hardening.
-- **#371**: no per-namespace coverage gauge — a single namespace's records
-  can silently stop (the rt-11-12 poisoning shape) with only aggregate
-  health looking fine. Until it lands, the catcher-side check must be
-  per-host, not per-fleet.
-- **#370**: netns add/del under churn is invisible (`mapReconciler`
-  stores/dels only fire on the 6 h ticker; the per-poll reconcile drops its
-  deltas) — a discover-link cut that races in and out between scrapes.
+- **#371 (S4, FIXED 2026-12-16 — the per-namespace coverage gauge)**: a
+  single namespace's records could silently stop (the rt-11-12 poisoning
+  shape) with only aggregate health looking fine. Since the fix the
+  coverage/lag series carry per-namespace labels (rt-11-12-coverage-fix
+  `20261216T051829-4d8877f94-2869817`, 14/14) — alert on a single
+  namespace's lag, not just fleet aggregates; the catcher-side check stays
+  as redundancy.
+- **#370 (S4, FIXED 2026-12-15 — the churn deltas are counted)**: netns
+  add/del under churn used to be invisible (`mapReconciler` stores/dels
+  fired only on the 6 h ticker; the per-poll reconcile dropped its
+  deltas) — a discover-link cut that raced in and out between scrapes.
+  Since the fix the per-poll deltas are exported (rt-4-6-fix
+  `20261215T074234-9e0dee0f0-372868`, 16/16) — a cut that races between
+  scrapes is visible in the counters.
 - **rt-11-12's open question, answered 2026-12-05** (`20261205T032136-ad321054a-3074828`):
   the poisoned entry increments the error counters — `Setns` +10 and
   `SetnsAfterRetries` +1 at the re-add (the retry-exhaustion signature)
   — so the failure IS counted. The measured shape is the #386
   misattribution setns leg: host dumps flow under the tenant's name
   (records keep arriving, listener-port records stop) — silent in the
-  catcher-side check unless the check is per-namespace. The per-ns gauge
-  (#371) is the missing piece.
+  catcher-side check unless the check is per-namespace. Since #371 the
+  per-namespace coverage/lag labels are the detector
+  (rt-11-12-coverage-fix `20261216T051829-4d8877f94-2869817`).
 
 ## Deployment invariants that prevent (rather than detect) blinds
 

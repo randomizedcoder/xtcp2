@@ -2470,6 +2470,30 @@ questions: whether the OFED dkms `ib_core` can be installed in a box to cover
 the supported-events path, and whether the boxes need nested virtualisation on
 `l`.
 
+**Shared base — built (2026-12-20).** The red-team program built exactly this
+harness (the `vagrant/` tree: victim/attacker/router VMs on the same
+libvirt net, the released OCI image under Docker on Ubuntu 24.04 / kernel
+6.8, every scenario a `nix run .#redteam-*` app — docs/redteam-plan.md),
+so the box rows above ride an existing, lint-gated base. Already measured
+by its runs, with evidence:
+
+- the **rxe row** is rt-5-5 (verified 2026-12-07, `20261207T192908-975c96ea6-2056225`;
+  the `rdma_events_unsupported` gauge the Expected column names is the
+  #457 fix, re-verified `20261217T004454-d1510e37d-1734417`) — the same box
+  shape this table asks for;
+- the **container-before-a-new-netns rows** (`ro` = gauge 1, netns missed;
+  `ro,rslave` = gauge 0, netns collected) are rt-5-6 (verified 2026-12-03,
+  `20261203T231843-b48e19d1e-3186309`; the #386 abort fix re-verified
+  `20261209T022914-c7cb1e54d-1108350`) and rt-11-12 (verified 2026-12-05,
+  `20261205T032136-ad321054a-3074828`; the #371 per-namespace gauge
+  re-verified `20261216T051829-4d8877f94-2869817`) — both mount shapes
+  measured against real containers started before the tenant netns;
+- the **Ubuntu 6.8 kernel floor** claim is the whole RT-5/RT-11 tier's
+  premise (host assurance on the current LTS kernel).
+
+Still open from this table: the **bonded uplink with lldpd** row, and the
+OFED dkms question above.
+
 ## 30. Prod v2.0.0 records: UPLINK2 `lo`, empty NIC/LLDP and container columns — PARTLY FIXED 2026-11-03
 
 **What.** The xtcp-status review of the first v2.0.0 data (2026-11-03) found

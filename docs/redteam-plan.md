@@ -1,12 +1,26 @@
 # Red-team plan: xtcp2 in a container on Ubuntu 24.04
 
-Status: proposal — not yet executed. This document defines an adversary
-simulation program for the deployed configuration xtcp2 actually runs in
+Status: **EXECUTED 2026-11-14 → 2026-12-20** (all eight phases; the 24 h
+rt-4-6 churn soak remains opt-in, `REDTEAM_SOAK=1`). This document defines an
+adversary simulation program for the deployed configuration xtcp2 actually
+runs in
 production: the OCI image under Docker on Ubuntu 22.04/24.04 hosts, with
 `/var/lib/xtcp2` bind-mounted and bearer auth for scraping (see TODO-SOON §29
 for the prod topology this mirrors). The attacker is assumed to have full
 knowledge of the open-source repository at
 https://github.com/randomizedcoder/xtcp2.
+
+**Headline outcome**: 94 verdict rows over 85 scenario labels — 68 BLOCKED,
+23 CONFIRMED (every one now fixed, documented-by-design, or a deployment
+invariant), 1 MITIGATED, 2 meta rows (a premise shift and a harness
+finding); fourteen product issues filed and closed on `-fix`
+evidence rows; one tracked residual stays open ([#435](https://github.com/randomizedcoder/xtcp2/issues/435),
+own-listener filter scope). The ops answers: xtcp2 sends no netlink writes
+(rt-5-1); the minimum-cap recipe is measured (rt-5-4); the blindness vectors
+that remain are external-detector territory
+([RUNBOOK](../vagrant/redteam/RUNBOOK.md)). The full log:
+[findings.md](../vagrant/redteam/findings.md); the close-out report:
+[redteam-findings-2026-12-20.md](redteam-findings-2026-12-20.md).
 
 The execution companion — harness architecture, per-phase tasks, and
 definition of done — is [redteam-implementation.md](redteam-implementation.md).
