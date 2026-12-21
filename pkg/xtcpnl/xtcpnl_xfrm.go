@@ -424,7 +424,7 @@ func xfrmAttrLen(id uint16, d []byte) error {
 }
 
 // set decodes one attribute into a, after checking its length.
-func (a *XfrmAttrs) set(id uint16, d []byte) error {
+func (a *XfrmAttrs) set(id uint16, d []byte, req bool) error {
 	if p := a.u32Field(id); p != nil {
 		if len(d) != 4 {
 			return fmt.Errorf("%w: %d needs 4 bytes, has %d", ErrXfrmAttr, id, len(d))
@@ -471,7 +471,7 @@ func (a *XfrmAttrs) set(id uint16, d []byte) error {
 		a.ReplayVal = &XfrmReplayState{binary.LittleEndian.Uint32(d), binary.LittleEndian.Uint32(d[4:]),
 			binary.LittleEndian.Uint32(d[8:])}
 	case XfrmAttrReplayESNVal:
-		a.ReplayESNVal, err = xfrmReplayESN(d)
+		a.ReplayESNVal, err = xfrmReplayESN(d, req)
 	case XfrmAttrSrcAddr:
 		v := xfrmAddress(d)
 		a.SrcAddr = &v
@@ -519,11 +519,14 @@ func xfrmSecCtx(d []byte) (*XfrmSecCtx, error) {
 // bmp_len (verify_replay, net/xfrm/xfrm_user.c:163-164), and zero-fills the
 // bitmap (xfrm_alloc_replay_state_esn, :816-817); ip sends that form for
 // `flag esn` (ip/xfrm_state.c xfrm_state_modify). The bitmap is then
-// bmp_len zero words, with BmpOmitted set.
-func xfrmReplayESN(d []byte) (*XfrmReplayStateESN, error) {
+// bmp_len zero words, with BmpOmitted set. Only a request (req) may take
+// that form: the kernel's own messages carry the whole bitmap
+// (copy_to_user_state_extra puts xfrm_replay_state_esn_len bytes,
+// net/xfrm/xfrm_user.c), so a short one from the kernel is malformed.
+func xfrmReplayESN(d []byte, req bool) (*XfrmReplayStateESN, error) {
 	u := func(i int) uint32 { return binary.LittleEndian.Uint32(d[4*i:]) }
 	n := int(u(0))
-	omitted := len(d) == XfrmReplayESNSizeCst && n > 0
+	omitted := req && len(d) == XfrmReplayESNSizeCst && n > 0
 	if !omitted && n > (len(d)-XfrmReplayESNSizeCst)/4 {
 		return nil, fmt.Errorf("%w: %d holds %d bytes of bitmap, under %d words", ErrXfrmAttr, XfrmAttrReplayESNVal,
 			len(d)-XfrmReplayESNSizeCst, n)
@@ -542,11 +545,12 @@ func xfrmReplayESN(d []byte) (*XfrmReplayStateESN, error) {
 // parseXfrmAttrs decodes the XFRMA_* attributes in b, which starts at the
 // NLMSG_ALIGN of the end of its message's struct, as nlmsg_parse reads
 // them. It stops at the first malformed attribute, keeping those before.
-func parseXfrmAttrs(b []byte, a *XfrmAttrs) error {
+// req says the message is a request (NLM_F_REQUEST), sent to the kernel.
+func parseXfrmAttrs(b []byte, a *XfrmAttrs, req bool) error {
 	var err error
 	walkErr := WalkRTAttrs(b, func(id uint16, d []byte) {
 		if err == nil {
-			err = a.set(id, d)
+			err = a.set(id, d, req)
 		}
 	})
 	if walkErr != nil {

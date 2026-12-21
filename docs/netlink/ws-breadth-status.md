@@ -248,7 +248,10 @@ No write differs in bytes, so goip needed no change.
 
 **The parser:** ip sends `flag esn`'s XFRMA_REPLAY_ESN_VAL as the bare 24-byte struct with `bmp_len` 2 and no
 bitmap words. The kernel takes that form and zero-fills the bitmap. `xtcpnl`'s parser had refused it, so it now
-takes it too, with `BmpOmitted` set (`TestParseXfrmState`'s boundary and corner rows).
+takes it too, with `BmpOmitted` set, but only in a request (`NLM_F_REQUEST`). The kernel's own messages always
+carry the bitmap (`copy_to_user_state_extra`), so a short one from the kernel is still malformed, and goip still
+refuses its crafted `esn-bmplen1000` monitor event (`TestXfrmMonitorCrafted`, which `goip-coverage` caught after
+the first cut took the short form everywhere). `TestParseXfrmState` has a row for each.
 
 **The finds:** X30 (an unknown policy word reported as `duplicate "unknown"`), X31 (`replay-seq-hi` and
 `replay-oseq-hi` parsed and dropped without ESN) and X32 (no `duparg` on most state words) are confirmed in

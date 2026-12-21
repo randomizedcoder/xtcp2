@@ -263,6 +263,7 @@ func TestParseXfrmState(t *testing.T) {
 		" lft=101,inf,103,104,105,106,107,108 cur=201B/202P/203/204 stats=301/302/303}"
 	sa := func(attrs ...[]byte) []byte { return cat(append([][]byte{info}, attrs...)...) }
 	newsa := NlMsgHdr{Type: XfrmMsgNewSA}
+	newsaReq := NlMsgHdr{Type: XfrmMsgNewSA, Flags: unix.NLM_F_REQUEST}
 	u32 := func(id uint16, v uint32) []byte { return rtattr(id, le32(v)) }
 	icv := uint32(96)
 	tests := []struct {
@@ -532,9 +533,14 @@ func TestParseXfrmState(t *testing.T) {
 			expected: "type=16 " + infoText + " error: " + ErrXfrmAttr.Error() + ": 23 holds 4 bytes of bitmap, under 2 words",
 		},
 		{
-			description: "boundary: an ESN header alone is the kernel's zero-filled bitmap, as ip sends it",
-			h:           newsa, body: sa(rtattr(XfrmAttrReplayESNVal, cat(le32(2), make([]byte, 12), le32(5), le32(64)))),
+			description: "boundary: an ESN header alone in a request is the kernel's zero-filled bitmap, as ip sends it",
+			h:           newsaReq, body: sa(rtattr(XfrmAttrReplayESNVal, cat(le32(2), make([]byte, 12), le32(5), le32(64)))),
 			expected: "type=16 " + infoText + " esn=0/0/0/5/64[0x0,0x0]omitted",
+		},
+		{
+			description: "negative: the same header alone from the kernel, which always sends the bitmap, is malformed",
+			h:           newsa, body: sa(rtattr(XfrmAttrReplayESNVal, cat(le32(2), make([]byte, 12), le32(5), le32(64)))),
+			expected: "type=16 " + infoText + " error: " + ErrXfrmAttr.Error() + ": 23 holds 0 bytes of bitmap, under 2 words",
 		},
 		{
 			description: "corner: an ESN header alone with bmp_len 0 is the plain form",

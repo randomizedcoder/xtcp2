@@ -166,7 +166,7 @@ func ParseXfrmState(h NlMsgHdr, body []byte) (XfrmState, error) {
 			binary.LittleEndian.Uint32(body[XfrmUsersaInfoSizeCst+4:])}
 	}
 	if off := nlmsgAlign(n); off < len(body) {
-		return s, parseXfrmAttrs(body[off:], &s.Attrs)
+		return s, parseXfrmAttrs(body[off:], &s.Attrs, h.Flags&unix.NLM_F_REQUEST != 0)
 	}
 	return s, nil
 }
