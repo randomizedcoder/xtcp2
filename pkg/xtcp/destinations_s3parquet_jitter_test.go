@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_config"
@@ -156,8 +158,25 @@ func TestS3ParquetDest_timeFlush(t *testing.T) {
 	if _, err := d.Send(context.Background(), buf); err != nil {
 		t.Fatalf("Send err: %v", err)
 	}
-	// Let the worker consume the item (append rows; no byte-cap finalize).
-	time.Sleep(30 * time.Millisecond)
+	// Wait for the worker to consume the item before firing the timer.
+	// A staleness flush of an empty builder is a no-op (finalize resets and
+	// returns), so a timer fired before the worker appended the rows uploads
+	// nothing and the item sits past every deadline — the §22 flake, which a
+	// fixed 30 ms sleep raced on a loaded host. The builder gauge
+	// (s3_buffered_bytes{stage="builder"}) is written after every processed
+	// envelope, so polling it makes consumption the sync point: > 0 means the
+	// rows are in the builder.
+	builderBytes := func() float64 {
+		return testutil.ToFloat64(d.metrics.buffered.WithLabelValues(s3StageBuilder))
+	}
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if builderBytes() > 0 {
+			break
+		}
+	}
+	if got := builderBytes(); got == 0 {
+		t.Fatalf("builder gauge = 0, want > 0 (the worker never consumed the item within 10 s)")
+	}
 	if got := len(upl.Calls()); got != 0 {
 		t.Fatalf("upload before timer fire = %d, want 0", got)
 	}

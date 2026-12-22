@@ -1817,9 +1817,9 @@ break decode of the older corpus.
 
 ---
 
-## 22. The s3parquet destination tests synchronize with `time.Sleep` — OPEN
+## 22. The s3parquet destination tests synchronize with `time.Sleep` — FIXED (2026-12-22, in three steps)
 
-Three tests assert on work done by a background goroutine after sleeping a
+Three tests asserted on work done by a background goroutine after sleeping a
 fixed interval rather than polling for the expected state with a deadline.
 Under host load the goroutine has not been scheduled yet and the assertion
 fires early, so they fail inside `nix flake check --keep-going` and pass in
@@ -1827,33 +1827,40 @@ isolation on the identical tree.
 
 | test | file | symptom | evidence it is a flake |
 |---|---|---|---|
-| `TestS3ParquetDest_timeFlush` | `pkg/xtcp/destinations_s3parquet_jitter_test.go:168` | "upload after timer fire = 0, want 1" | passed **10/10** with `-count=10` in 0.7 s (2026-09-24) |
-| `TestS3ParquetDest_corner_queueFull` | `pkg/xtcp/destinations_s3parquet_test.go:406` | "queueFull counter never ticked", 30 s deadline | failed the pre-bump `nix flake check`, then **passed** in the post-bump run on a tree differing only in the xdp2 pin, the allowlist and docs (2026-09-26). Also fails on a clean `main` worktree, 2 of 3 runs (2026-09-22) |
-| check 16, `NS_ANONYMOUS` | `nix/microvms/self-test.nix:1030-1062` | `XTCP2_SELF_TEST_NS_ANONYMOUS_FAIL (inst:3→4 del:3→3)` | re-ran standalone on the same tree: `NS_ANONYMOUS_PASS (inst:3→4 del:3→4)` |
+| `TestS3ParquetDest_timeFlush` | `pkg/xtcp/destinations_s3parquet_jitter_test.go` | "upload after timer fire = 0, want 1" | passed **10/10** with `-count=10` in 0.7 s (2026-09-24) |
+| `TestS3ParquetDest_corner_queueFull` | `pkg/xtcp/destinations_s3parquet_test.go` | "queueFull counter never ticked", 30 s deadline | failed the pre-bump `nix flake check`, then **passed** in the post-bump run on a tree differing only in the xdp2 pin, the allowlist and docs (2026-09-26). Also fails on a clean `main` worktree, 2 of 3 runs (2026-09-22) |
+| check 16, `NS_ANONYMOUS` | `nix/microvms/self-test.nix` | `XTCP2_SELF_TEST_NS_ANONYMOUS_FAIL (inst:3→4 del:3→3)` | re-ran standalone on the same tree: `NS_ANONYMOUS_PASS (inst:3→4 del:3→4)` |
 
-The third is in shell rather than Go but is the same defect, so fix them as one
-group. It `unshare -n`s a netns, `sleep 6`, asserts the instance counter rose,
-kills the holder, `sleep 6`, then asserts the *delete* counter rose. The
-`inst:3→4` half proves discovery works; only the teardown misses the fixed 6 s
-window (~2 reconcile cycles) on a loaded host.
+How each was fixed, in the order the fixes landed:
 
-`corner_queueFull` has a second, independent problem worth fixing at the same
-time: a design race in the test rather than in the timing. The parked worker
-takes the first send directly and never occupies the buffer, so capacity+1
-sends fit without blocking, and the test only observes a full queue if its
-sends beat the worker goroutine's start-up. Making it deadline-poll does not
-remove that — it needs the worker held off deterministically.
+- **check 16** (`self-test.nix`) — converted to `wait_metric_ge`
+  (`nix/microvms/self-test-wait-metric.nix`), the SECONDS-deadline poll the
+  netns checks share: it `unshare -n`s a netns, polls the instance counter to
+  the expected value, kills the holder, then polls the delete counter. A slow
+  host now costs wall-clock, not a red check. (This entry used to say `sleep 6`
+  twice; the header of `self-test-wait-metric.nix` keeps that history.)
+- **`corner_queueFull`** — fixed 2026-11-14 by `02aee76d1` (the bounded
+  queue rework): the test parks the worker on its first upload via the
+  `uploading` channel, so the queue fills deterministically behind it and
+  `depth+1` sends must tick `queueFull` — the old design race (the parked
+  worker taking the first send directly, so the buffer never filled unless
+  the test's sends beat the worker's start-up) went away with the queue the
+  rework introduced. No sleeps remain in the test.
+- **`timeFlush`** — fixed 2026-12-22 (this entry's own close): the fixed
+  30 ms sleep before firing the injected flush timer raced the worker's
+  consumption on a loaded host, and a staleness flush of an *empty* builder
+  is a no-op (`finalize` resets and returns on `fileRows == 0`), so a timer
+  fired before the rows landed uploaded nothing and the item sat past every
+  deadline — exactly the recorded symptom. The test now polls the builder
+  gauge (`s3_buffered_bytes{stage="builder"}`, written after every processed
+  envelope) to > 0 before firing the timer, making consumption the sync
+  point. Verified `-count=20` on a host at load ~7-11.
 
-Fix for all three: replace the sleep with a bounded poll for the expected
-counter or call count (`require.Eventually` in Go, a `for` loop with a deadline
-in the self-test), so a slow host costs wall-clock rather than a red check.
-Do **not** simply lengthen the sleeps; that trades one arbitrary constant for a
-larger one and slows the suite on a quiet host.
-
-These are pre-existing on `main` and unrelated to the netlink work — the 41-check
-tree was fully green (`all checks passed!`) on the quiet run at §21's final pin.
-Related: **§10**, which is the same class for `self-test.nix`'s eight fixed
-`timeout <N>s` calls.
+All three fixes follow the rule this section set: replace the sleep with a
+bounded poll, never lengthen it — a slow host pays wall-clock, not a red
+check. Related: **§10** (same class for `self-test.nix`'s fixed `timeout`
+calls — DONE) and **§3a** (the io_uring race that motivated the first of
+these).
 
 ---
 
