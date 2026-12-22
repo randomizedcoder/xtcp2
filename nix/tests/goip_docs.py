@@ -1,10 +1,13 @@
-"""docs/netlink documentation gates; standard library only.
+"""docs documentation gates; standard library only.
 
-The rules are goip-parity-events.md Tier UB0-T02: every markdown link under
-docs/netlink resolves (relative path and anchor), and the iproute2-findings
-record under docs/netlink/upstream is complete — the index lists every
-artifact, and every note is linked from a reader outside upstream/, so a
-note cannot rot unread.
+The rules are goip-parity-events.md Tier UB0-T02: every markdown link
+under docs/netlink resolves (relative path and anchor), and the
+iproute2-findings record under docs/netlink/upstream is complete — the
+index lists every artifact, and every note is linked from a reader
+outside upstream/, so a note cannot rot unread. The same gates run
+over docs/nfs (mode `nfs-docs`) for the NFS corpus's findings record,
+minus the committed-blob rule: its fixtures are pinned by the borrIR
+selftests, not by documents.
 """
 
 import re
@@ -102,11 +105,26 @@ def check_docs(root):
           f" all {notes} notes linked; {blobs} committed blob files named")
 
 
+def check_nfs_docs(root):
+    """The docs/nfs mirror of the netlink gate, without the blob rule."""
+    base = root / "docs" / "nfs"
+    paths = sorted(base.rglob("*.md"))
+    for path in paths:
+        check_links(path)
+    artifacts, notes = check_upstream(base)
+    print(f"PASS: {len(paths)} documents; links, anchors and whitespace;"
+          f" the upstream index lists all {artifacts} artifacts,"
+          f" all {notes} notes linked")
+
+
 if __name__ == "__main__":
     try:
         mode, target = sys.argv[1:]
-        if mode != "docs":
+        if mode == "docs":
+            check_docs(Path(target))
+        elif mode == "nfs-docs":
+            check_nfs_docs(Path(target))
+        else:
             raise ValueError(f"unknown check {mode}")
-        check_docs(Path(target))
     except (ValueError, OSError) as error:
         sys.exit(str(error))

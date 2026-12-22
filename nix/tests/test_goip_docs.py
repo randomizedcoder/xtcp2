@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 import unittest
 
-from goip_docs import check_docs, check_links, check_upstream
+from goip_docs import check_docs, check_links, check_upstream, check_nfs_docs
 
 
 def tree(tmp, files):
@@ -163,6 +163,87 @@ class DocsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,
                                       "broken link upstream/owed.md"):
                 check_docs(root)
+
+
+GOOD_NFS = {
+    "analysis-plan.md": (
+        "# plan\n"
+        "\n"
+        "See the [summary](upstream/summary.md) and"
+        " [the finding](upstream/note.md).\n"
+    ),
+    "upstream/README.md": (
+        "# upstream index\n"
+        "\n"
+        "- note.md, a finding\n"
+        "- summary.md, the inventory\n"
+    ),
+    "upstream/summary.md": "# summary\n\nOne finding: [note](note.md).\n",
+    "upstream/note.md": "# note\n\nA finding, recorded.\n",
+}
+
+
+def nfs_tree(tmp, files):
+    """Write {name: text} into tmp and return the docs/nfs base."""
+    base = tmp / "docs" / "nfs"
+    for name, text in files.items():
+        path = base / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    return base
+
+
+class NfsDocsTests(unittest.TestCase):
+    """Negative cases for the docs/nfs mirror of the gate."""
+
+    def test_good_record_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nfs_tree(root, GOOD_NFS)
+            check_nfs_docs(root)  # no exception
+
+    def test_missing_index_rejected(self):
+        files = {k: v for k, v in GOOD_NFS.items()
+                 if k != "upstream/README.md"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nfs_tree(root, files)
+            with self.assertRaisesRegex(ValueError, "index is missing"):
+                check_nfs_docs(root)
+
+    def test_unlisted_artifact_rejected(self):
+        files = dict(GOOD_NFS, **{"upstream/0000-cover.patch": "From: a <b>\n"})
+        files["upstream/README.md"] = (
+            "# upstream index\n\n- note.md, a finding\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nfs_tree(root, files)
+            with self.assertRaisesRegex(ValueError,
+                                      "does not list 0000-cover.patch"):
+                check_nfs_docs(root)
+
+    def test_orphan_note_rejected(self):
+        # A summary no reader outside upstream/ links cannot be found
+        # from the plan — the row the record lost.
+        files = dict(GOOD_NFS)
+        files["analysis-plan.md"] = "# plan\n\nNo links here.\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nfs_tree(root, files)
+            with self.assertRaisesRegex(ValueError,
+                                      "linked from nowhere"):
+                check_nfs_docs(root)
+
+    def test_dead_upstream_reference_rejected(self):
+        files = dict(GOOD_NFS)
+        files["analysis-plan.md"] = (
+            "# plan\n\nSee [the owed note](upstream/owed.md).\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nfs_tree(root, files)
+            with self.assertRaisesRegex(ValueError,
+                                      "broken link upstream/owed.md"):
+                check_nfs_docs(root)
 
 
 if __name__ == "__main__":

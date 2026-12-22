@@ -249,6 +249,21 @@ KVM; evidence run `20261222T114429Z`.
 
 ## Decision log
 
+- **2026-12-22, out of band — the findings record completed: summary.md
+  and the docs gate.** N3's adjudication made the scaffold's deferred
+  items due: [summary.md](upstream/summary.md) now exists (the
+  consolidated inventory — the one finding C1 with its posting state,
+  the ten by-design rows, the fuzz-kernel ACPI WARN lead, the
+  netlink-corpus debt, the report-number evolution), and the netlink
+  corpus's docs gate is mirrored over docs/nfs as `test-nfs-docs`
+  ([nix/checks/nfs-docs.nix](../../nix/checks/nfs-docs.nix)): every
+  markdown link under docs/nfs resolves, no trailing whitespace, the
+  index lists every artifact and every note is linked from a reader —
+  the negative cases ride in the same
+  [test_goip_docs.py](../../nix/tests/test_goip_docs.py). The README's
+  "Location decision" stands as written: the separate record, one line
+  to move if the netlink index is ever preferred.
+
 - **2026-12-22, N4-T01 — the last three traps between kernel7's first
   boot and a green check: two init-script kills and one QEMU wedge.
   The check now passes in the sandbox (5 sentinels, evidence run
