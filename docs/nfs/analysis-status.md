@@ -21,7 +21,7 @@ run, with the evidence ID recorded here.
 | N2-T02 fixtures + expected.json | not started | | |
 | N2-T03 first full report | not started | | |
 | N3-T01..T03 adjudication | **done** | [the N3 log](#n3-log-adjudication), the postfilter + selftest diffs, [upstream/kernel-try-migration-fattr-leak](upstream/kernel-try-migration-fattr-leak/) | queue 73 → 11: 1 real finding (C1, the corpus's first), 10 documented-by-design rows; 13 proven FP shapes added to the shared postfilter + 1 rules fix, every shape pinned by a synthetic fixture row, all three corpora's selftests green |
-| N4-T01 fuzz kernel | not started | | |
+| N4-T01 fuzz kernel | in progress | kernel7 building (KGDB/LSM-zoo/KALLSYMS_SELFTEST/CRYPTO tests off; 8 traps pinned in the decision log); bash init hangs solved as kgdbts' kernel_clone breakpoints | |
 | N4-T02 crasher-collection loop | not started | | |
 | N5-T01..T03 capture corpus | not started | | |
 | N6-T01..T04 F2 harnesses | not started | | |
@@ -223,8 +223,105 @@ parameter 1, not 0 (its `kvfree\w*` row claims the name first — every
 postfilter engine changes also mean the kernel and iproute2 reports
 will classify more on their next rebuild — an improvement, but their
 frozen queue numbers are pre-engine-change by construction.
-
 ## Decision log
+
+- **2026-12-21, N4-T01 — three more allmodconfig traps, the last one
+  explaining four days of boot mysteries at once.**
+  6. **`KGDB = n` (with `KGDB_TESTS` implicit)** — allmodconfig boots
+     KGDB's test suite, which single-steps the kernel 1000 times and
+     then installs **100 breakpoints on `kernel_clone`** (serial:
+     "kgdbts:RUN kernel_clone for 100 breakpoints"). Every fork in
+     the guest then lands in `kgdb_breakpoint()` waiting for a
+     debugger that is never attached. This one cost the most to
+     find, because its failure modes look like four unrelated bugs:
+     - the bash /init hung on its very first fork of busybox (PID 1
+       sat with an mm allocated and `comm="init"` for 20 minutes,
+       gdb+lx-ps showed it TASK_RUNNING, the serial silent);
+     - a static-C /init (no fork, no dynamic loader — the bisect
+       that found it) ran all the way to its last syscall;
+     - any later BUG/oops/die path spammed "KGDB: waiting... or
+       $3#33 for KDB" on every CPU until the run timeout (328k
+       lines in one log) — the KASAN-report die notifier is one of
+       those paths, so *every splat would have livelocked the
+       guest*;
+     - kgdbts also fights the QEMU gdbstub (the in-kernel kgdb
+       client and the stub deadlock the vCPUs when both attach).
+  7. **The allmodconfig LSM list boots the whole debug zoo with no
+     policy behind it.** `CONFIG_LSM` = "landlock,lockdown,yama,
+     loadpin,safesetid,selinux,smack,tomoyo,apparmor,ipe,bpf";
+     the module load in the static-init boot came back **EPERM with
+     no kernel-side reason printed** (MODULE_SIG off,
+     `modules_disabled=0`, PID 1 `cap_effective` full — verified via
+     QEMU gdbstub + lx-ps on the live guest). The zoo is now off
+     (`SECURITY_SELINUX/SMACK/TOMOYO/APPARMOR/IPE/LOADPIN/SAFESETID
+     = no`, `LSM = "landlock,lockdown,yama,integrity"`), matching
+     what the inet-diag guests boot. Symptom that found it:
+     `alg: self-tests for ccm(aes) ... failed (rc=-110)` — the
+     crypto alg lookups stall 60s per algorithm because the
+     allmodconfig crypto zoo is `=m` and the initramfs has no
+     modprobe; `CRYPTO_MANAGER_DISABLE_TESTS = y` silences it.
+  8. **`KALLSYMS_SELFTEST = n`** — the selftest walks all 385k
+     symbols with `kallsyms_lookup_name` (O(n²) strcmp grind):
+     1100s under KVM, 19 minutes of a *silent* serial line that
+     mimicked a dead console (this is what made boots look wedged
+     at ~40s when nothing was wrong).
+  The kernel7 rebuild carries all of 6-8 plus `LOG_BUF_SHIFT`
+  analysis: the 2MB-ring bump was abandoned (structuredExtraConfig
+  takes no int options — `freeform` only for strings) because with
+  KGDB off the 328k-line storm that overflowed the default ring is
+  itself gone; the module loader's CPA lines (~600, one pair per
+  module page) fit the default ring with the KASAN report intact.
+
+- **2026-12-20, N4-T01 — the fuzz kernel's allmodconfig base needed
+  three tristate takedowns to boot in the microVM.** Each is pinned by
+  a failed boot and fixed in `nix/kernel/nfs-fuzz.nix`:
+  1. **`SERIAL_8250 = m` (and `IKCONFIG = m`)** — allmodconfig makes the
+     8250 console a module, and a module console can never attach to
+     `console=ttyS0`: the first boot spent its whole 20m timeout with
+     the kernel up and the serial dead (the QEMU monitor showed RIP in
+     kernel text, RSP in the KASAN shadow). `IKCONFIG = m` would have
+     killed the boot evidence the same way (`/proc/config.gz` absent
+     for the init's `zcat`). Both forced `=y`, with
+     `SERIAL_8250_CONSOLE`.
+  2. **`FTRACE = n`** — with allmodconfig the tracer selftests run at
+     boot ("Testing tracer wakeup_dl: PASSED"), and after the last one
+     T1 livelocked in the ftrace trampoline region (monitor: RIP in
+     `module_alloc`'d ftrace-ops memory) — every function call through
+     the trampoline, KASAN_INLINE checks on each, hours of no progress.
+     Nothing the guest needs (KASAN reports, KCOV, the module markers)
+     touches ftrace; with `FTRACE = n` the whole tracer zoo disappears
+     from the config on its own (naming `STACK_TRACER = no` explicitly
+     would be an unused-option error — learned the hard way).
+  3. **`KCOV_SELFTEST = n`** — KCOV's boot selftest panics when the
+     timer tick's interrupt-entry code leaks coverage PCs (the log
+     pinned `sched_clock` and the `CONFIG_DEBUG_PI_LIST` plist checks):
+     "kcov: interrupt selftest detected spurious coverage", at 8.4s
+     every boot. The selftest is a kcov-developer aid, not a
+     correctness gate; KCOV itself stays `=y` (the N7 socket).
+  4. **`OF_UNITTEST`, `KFENCE`, `DEBUG_TEST_DRIVER_REMOVE` = n** — the
+     dt selftests' deliberate refcount underflow is *expected* to
+     WARN, but `BUG_ON_DATA_CORRUPTION` (also allmodconfig) turns it
+     into a BUG that oopses init at 150s; KFENCE's periodic
+     allocation-gate text-poke soft-locked CPU#1 for 999s waiting
+     for CPU#0's sync_core; and driver unbind/rebind of every
+     built-in driver is minutes of boot churn serving nothing.
+  5. **`BINFMT_SCRIPT = y`** — allmodconfig makes the script binary
+     format a MODULE, which cannot be loaded before userspace exists,
+     and /init is a bash script: every boot died at "Run /init as
+     init process" with ENOEXEC (error -8). The same tristate trap
+     class as SERIAL_8250/IKCONFIG, one level deeper in boot.
+- **2026-12-20, N4-T01 — the initrd cannot ship the reproducer
+  module's store path.** `makeInitrd` includes the closure of every
+  contents object, and the module's derivation output references the
+  kernel's whole 600MB build tree (`moduleBuildDependencies`): the
+  guest tried to unpack a 617MB → 1.5GB initramfs, spent 231s at it
+  under KASAN_INLINE, and silently lost files to unpack memory
+  pressure until /init's interpreter was gone. The module is now a
+  plain copy in the initrd (a 19KB .ko with
+  `unsafeDiscardReferences` — its DWARF line strings embed the
+  kernel `-dev` store path, so a plain copy still carried the
+  reference) at a fixed path, insmoded from `/nfs_fuzz_repro.ko`;
+  the initrd is back to busybox-sized (19MB).
 
 - **2026-12-19, N2-T01 — the plan's rpc_malloc/rpc_free candidate is
   not a rule.** The candidate table said "task buffer pair" — the tree
@@ -320,11 +417,18 @@ frozen queue numbers are pre-engine-change by construction.
 
 The user decides on C1 (recorded, not sent — the corpus's ground rule
 6): post it to linux-nfs@ as the first NFS-corpus series, or hold it.
-On the engineering side the next plan task is **N4-T01** (the
-KASAN+KCOV fuzz kernel that boots in a microVM) — nothing between N3
-and N4 remains open. Open questions 1, 4 and 5 are still open; the
-netlink corpus owes itself the two kernel.json rule fixes the N3 log
-flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`) plus the queued
-`kernel/inet-diag-all-netns` flake-check breakage on `main` (its
-`nix/tests/inet-diag-stock-reuse.nix` references a patch file that was
-never committed — see PR #482's notes).
+On the engineering side **N4-T01 is mid-flight**: kernel7 is building
+with the six evidence-pinned boot traps off (KGDB and its boot test
+suite, the allmodconfig LSM zoo, KALLSYMS_SELFTEST, the crypto test
+manager, plus the earlier five) while keeping KASAN/KCOV and the full
+NFS set. When it lands: rebuild the reproducer module against it,
+re-run the `vm-nfs-fuzz-boot` check until the sentinels pass
+(`NFS_FUZZ_BOOT`, `KernelAddressSanitizer initialized (generic)`,
+`BUG: KASAN: slab-use-after-free in nfs_fuzz_repro_init`,
+`NFS_FUZZ_REPRO_DONE/_PASS`), then mark N4-T01 done and move to
+N4-T02 (crash-collect/reboot loop). Open questions 1, 4 and 5 are
+still open; the netlink corpus owes itself the two kernel.json rule
+fixes the N3 log flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`)
+plus the queued `kernel/inet-diag-all-netns` flake-check breakage on
+`main` (its `nix/tests/inet-diag-stock-reuse.nix` references a patch
+file that was never committed — see PR #482's notes).
