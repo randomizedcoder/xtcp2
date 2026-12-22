@@ -165,13 +165,15 @@ let
       SECURITY_IPE = no;
       SECURITY_LOADPIN = no;
       SECURITY_SAFESETID = no;
-      # CRYPTO self-tests, off: allmodconfig makes most crypto
+      # Crypto self-tests, off: allmodconfig makes most crypto
       # algorithms modules, and with no modprobe in the initramfs the
-      # test threads spend 60s per algorithm timing out
-      # ("alg: self-tests for ccm(aes) ... failed (rc=-110)", then
-      # WARN at crypto/testmgr.c:5680). The algorithms the fuzzer
-      # needs are compiled in; the test manager is a developer aid.
-      CRYPTO_MANAGER_DISABLE_TESTS = yes;
+      # test threads spend 60s per algorithm timing out ("alg: self-
+      # tests for ccm(aes) ... failed (rc=-110)", then WARN at
+      # crypto/testmgr.c:5680). 7.4-rc4 reworked the old
+      # CRYPTO_MANAGER_DISABLE_TESTS into this CRYPTO_SELFTESTS bool;
+      # the algorithms the fuzzer needs are compiled in, the test
+      # manager is a developer aid.
+      CRYPTO_SELFTESTS = no;
       IKCONFIG = yes;
       IKCONFIG_PROC = yes;
       # the NFS Kconfig set, =y not =m (the N0-T02 verified list; the
@@ -241,7 +243,7 @@ let
           exec ${pkgs.qemu}/bin/qemu-system-x86_64 "''${qemu_args[@]}" \
             -nographic -no-reboot -m 4096 -smp 4 -nic none \
             -kernel ${fuzzKernel}/bzImage -initrd ${initrd}/initrd \
-            -append "console=ttyS0 rdinit=/init panic=-1 panic_on_warn=0"
+            -append "console=ttyS0 rdinit=/init ima_appraise=off panic=-1 panic_on_warn=0"
         '';
         sentinels = [
           "NFS_FUZZ_BOOT"
@@ -282,16 +284,26 @@ let
 
   init = pkgs.writeShellScript "nfs-fuzz-boot-init" ''
     set -eu
+    # Full bash trace on fd 2: the serial carries every command as it
+    # runs, so a silent exit-1 names the failing line itself.
+    set -x
+    # Step markers on fd 2 (PID 1's inherited /dev/console -- no
+    # /dev dependency, prints even before devtmpfs mounts). When a boot
+    # dies silently these say which command was the last to run.
+    s() { echo "init: $1" >&2; }
+    s start
     export PATH=${lib.makeBinPath [ pkgs.busybox ]}
-    mkdir -p /proc /sys /dev /run /tmp
+    s path
+    mkdir -p /proc /sys /dev /run /tmp /var
+    s mkdir
     ln -s /run /var/run
+    s ln
     mount -t proc proc /proc
+    s mount-proc
     mount -t sysfs sysfs /sys
+    s mount-sysfs
     mount -t devtmpfs devtmpfs /dev
-    # Step markers on the UART itself, not /dev/console: when a boot
-    # goes silent these say which command stopped printing.
-    m() { echo "init: $1" > /dev/ttyS0; }
-    m mounts-done
+    s mount-devtmpfs
     exec </dev/console >/dev/console 2>&1
     echo NFS_FUZZ_BOOT
     cat ${provenance}
@@ -299,12 +311,24 @@ let
     zcat /proc/config.gz | sha256sum
     uname -a
     # dmesg is the KASAN-armed evidence; the boot log carries it, this
-    # marker makes the read explicit
-    dmesg | grep -F 'KernelAddressSanitizer initialized'
+    # marker makes the read explicit. The grep must not kill the init:
+    # the ring has wrapped before /init runs (the early-boot
+    # KASAN-init line rotates out under the CPA flood), so a miss is
+    # expected on every boot -- the serial console keeps the line
+    # either way (the check's sentinel reads the serial, not dmesg).
+    dmesg | grep -F 'KernelAddressSanitizer initialized' \
+      || echo 'kasan-init line already wrapped out of the ring'
+    s pre-insmod
     ${pkgs.kmod}/bin/insmod /nfs_fuzz_repro.ko
+    s insmod-done
     sync
-    ${pkgs.busybox}/bin/poweroff -f
-    # PID 1 must not exit if poweroff fails.
+    # reboot -f, not poweroff -f: this kernel's ACPI S5 path wedges
+    # QEMU open after the guest is down (the poweroff task exits with
+    # irq disabled -- WARN at kernel/exit.c:906 -- and QEMU 11.1.2
+    # never notices), while the reboot path exits QEMU immediately
+    # via -no-reboot. The run's evidence is the serial log either way.
+    ${pkgs.busybox}/bin/reboot -f
+    # PID 1 must not exit if the reboot fails.
     exec sleep infinity
   '';
 

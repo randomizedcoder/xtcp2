@@ -21,7 +21,7 @@ run, with the evidence ID recorded here.
 | N2-T02 fixtures + expected.json | not started | | |
 | N2-T03 first full report | not started | | |
 | N3-T01..T03 adjudication | **done** | [the N3 log](#n3-log-adjudication), the postfilter + selftest diffs, [upstream/kernel-try-migration-fattr-leak](upstream/kernel-try-migration-fattr-leak/) | queue 73 → 11: 1 real finding (C1, the corpus's first), 10 documented-by-design rows; 13 proven FP shapes added to the shared postfilter + 1 rules fix, every shape pinned by a synthetic fixture row, all three corpora's selftests green |
-| N4-T01 fuzz kernel | in progress | kernel7 building (KGDB/LSM-zoo/KALLSYMS_SELFTEST/CRYPTO tests off; 8 traps pinned in the decision log); bash init hangs solved as kgdbts' kernel_clone breakpoints | |
+| N4-T01 fuzz kernel | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's trap entries 1-11, `nix/kernel/nfs-fuzz.nix` | kernel7 (torvalds v7.4-rc4, allmodconfig minus 11 evidence-pinned traps, KASAN/KCOV/full NFS on) boots in the microVM; the reproducer's splat is collected via serial; `vm-nfs-fuzz-boot` check green in the sandbox (5 sentinels; evidence run 20261222T114429Z) |
 | N4-T02 crasher-collection loop | not started | | |
 | N5-T01..T03 capture corpus | not started | | |
 | N6-T01..T04 F2 harnesses | not started | | |
@@ -223,7 +223,81 @@ parameter 1, not 0 (its `kvfree\w*` row claims the name first — every
 postfilter engine changes also mean the kernel and iproute2 reports
 will classify more on their next rebuild — an improvement, but their
 frozen queue numbers are pre-engine-change by construction.
+## N4 log (fuzz kernel)
+
+**N4-T01** — done 2026-12-22. Kernel7 = torvalds v7.4-rc4 `b6a9fa34ce41`
+built from allmodconfig with 11 evidence-pinned traps disabled (all
+in [the decision log](#decision-log); the deep dives are the
+2026-12-20 through 2026-12-22 entries): MODULE_SIG and its
+lockdown/IMA-modesig select-pin chain, SERIAL_8250=m's dead console,
+FTRACE's boot livelock, KCOV_SELFTEST's guest panic, OF_UNITTEST's
+boot BUG + KFENCE softlockup + DEBUG_TEST_DRIVER_REMOVE,
+BINFMT_SCRIPT=m's ENOEXEC /init, KGDB and its boot test suite (the
+kernel_clone breakpoint storm — four days of boot mysteries in one
+config line), the allmodconfig LSM zoo, KALLSYMS_SELFTEST's 19-min
+O(n²) grind, the crypto test manager's 60s-per-algorithm stalls.
+KASAN (generic, inline), KCOV, BTF/DWARF5 and the full NFS set
+(client+server+localio+krb5) stay on. The runtime fixes (not
+cconfig): initrd closure laundering of the `.ko` via
+`__structuredAttrs` + `unsafeDiscardReferences.out`, `ima_appraise=off`
+in `-append` (IMA appraisal was the EPERM that survived the LSM purge
+— `IMA_APPRAISE_REQUIRE_MODULE_SIGS`), a ring-wrap-tolerant dmesg
+grep in the init, and `reboot -f` instead of `poweroff -f` (this
+kernel's ACPI S5 path wedges QEMU 11.1.2 open past the check
+timeout). Check green in the sandbox: 5 sentinels, ~23s per boot under
+KVM; evidence run `20261222T114429Z`.
+
 ## Decision log
+
+- **2026-12-22, N4-T01 — the last three traps between kernel7's first
+  boot and a green check: two init-script kills and one QEMU wedge.
+  The check now passes in the sandbox (5 sentinels, evidence run
+  20261222T114429Z).**
+  9. **`dmesg` is not the serial console.** The init's own
+     `dmesg | grep -F 'KernelAddressSanitizer initialized'` under
+     `set -e` was the first of the two silent init deaths: the
+     module loader's CPA lines (~600, ~70KB) plus the boot log wrap
+     the default printk ring before /init runs, so the KASAN-init
+     line from 0.8s had *rotated out of the ring* (it is still on
+     the serial, which is what the check greps). `grep` exits 1,
+     `set -e` kills the script, PID 1 dies with exitcode 0x100 —
+     the panic printed mid-`uname -a` output was this all along.
+     Fix: `|| echo 'kasan-init line already wrapped out of the
+     ring'` — the sentinel reads the serial either way. The 2MB
+     ring bump (`LOG_BUF_SHIFT`) stays abandoned: a KASAN report
+     is ~2KB and nothing floods after the module loads, so it
+     cannot wrap out; a `LOG_BUF_SHIFT = freeform "21"` also
+     forces a full kernel rebuild for no check-visible gain.
+  10. **IMA appraisal was the EPERM that survived the LSM-zoo
+      purge.** The unsigned reproducer's insmod returned EPERM with
+      no kernel-side reason; the audit trail names it (`audit:
+      type=1800 ... op=appraise_data`): allmodconfig carries
+      `IMA_APPRAISE=y` with `IMA_APPRAISE_REQUIRE_MODULE_SIGS=y` —
+      my earlier `IMA_APPRAISE_MODSIG = no` only disabled the
+      *modsig* signing option, not the appraisal gate. Fix:
+      `ima_appraise=off` in `-append` (allmodconfig's
+      `IMA_APPRAISE_BOOTPARAM=y` makes it effective; IMA
+      measurement stays on). `IMA_APPRAISE = no` in the config rides
+      the next natural rebuild — adding it now would cost a 2.5h
+      kernel rebuild for a check that already passes.
+  11. **This kernel's ACPI S5 path wedges QEMU open.** After the
+      sentinels, `poweroff -f` put the guest cleanly into S5
+      ("reboot: Power down") but the poweroff task exits with IRQs
+      disabled (WARN at kernel/exit.c:906, `do_exit`) and QEMU
+      11.1.2 never exits — the check would hang until its 20m
+      timeout with a complete, passing serial log on disk (run
+      20261222T113026Z: splat + all markers, QEMU still alive 12+
+      minutes after the guest was down). Fix: `reboot -f` instead
+      of `poweroff -f` — the reboot path exits QEMU instantly via
+      `-no-reboot`, proven by every earlier panic boot.
+  With 9-11 the boot chain is: ~21s to the splat, ~23s total
+  wall-clock per run under KVM, all five sentinels in order
+  (`NFS_FUZZ_BOOT`, `KernelAddressSanitizer initialized (generic)`,
+  `BUG: KASAN: slab-use-after-free in nfs_fuzz_repro_init`,
+  `NFS_FUZZ_REPRO_DONE`, `NFS_FUZZ_REPRO_PASS`), repro verdict
+  `valid=5eed0f4d`, then reboot. The audit line (`op=appraise_data`)
+  still prints with appraisal off — harmless, it is the measurement
+  hook logging the module file.
 
 - **2026-12-21, N4-T01 — three more allmodconfig traps, the last one
   explaining four days of boot mysteries at once.**
@@ -417,16 +491,15 @@ frozen queue numbers are pre-engine-change by construction.
 
 The user decides on C1 (recorded, not sent — the corpus's ground rule
 6): post it to linux-nfs@ as the first NFS-corpus series, or hold it.
-On the engineering side **N4-T01 is mid-flight**: kernel7 is building
-with the six evidence-pinned boot traps off (KGDB and its boot test
-suite, the allmodconfig LSM zoo, KALLSYMS_SELFTEST, the crypto test
-manager, plus the earlier five) while keeping KASAN/KCOV and the full
-NFS set. When it lands: rebuild the reproducer module against it,
-re-run the `vm-nfs-fuzz-boot` check until the sentinels pass
-(`NFS_FUZZ_BOOT`, `KernelAddressSanitizer initialized (generic)`,
-`BUG: KASAN: slab-use-after-free in nfs_fuzz_repro_init`,
-`NFS_FUZZ_REPRO_DONE/_PASS`), then mark N4-T01 done and move to
-N4-T02 (crash-collect/reboot loop). Open questions 1, 4 and 5 are
+On the engineering side **N4-T01 is done**: kernel7 (allmodconfig
+minus 11 evidence-pinned traps, KASAN/KCOV and the full NFS set on)
+boots the microVM in ~23s and the `vm-nfs-fuzz-boot` check is green
+in the sandbox — all five sentinels land via the serial console
+(evidence run 20261222T114429Z). Next is **N4-T02**, the
+crasher-collection loop: wrap the same boot in a run-repeat loop
+that saves each run's serial + kernel.log evidence on fail and
+reboots on pass, so the corpus can consume a stream of splats
+instead of one hand-loaded module. Open questions 1, 4 and 5 are
 still open; the netlink corpus owes itself the two kernel.json rule
 fixes the N3 log flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`)
 plus the queued `kernel/inet-diag-all-netns` flake-check breakage on
