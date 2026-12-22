@@ -1,9 +1,10 @@
 #!/bin/sh
 # [RFC PATCH net-next 0/6] sock_diag: host-wide TCP socket dumps
-# Draft of 2026-12-21, applies on net-next 73726e7bf8e6. NOT SENT.
+# RFC of 2026-12-22, applies on net-next 73726e7bf8e6. SENT to netdev 2026-12-22.
 #
 # This script only does a dry run: it prints the mails and recipients and
 # contacts no server. Recipients come from the To:/Cc: headers in the files.
+# Kept as a record; do not send these files again.
 set -eu
 cd "$(dirname "$0")"/rfc-net-next
 git send-email --dry-run --suppress-cc=self --no-signed-off-by-cc \
