@@ -242,7 +242,7 @@ documented validation gaps, and the read-credential blindness tier.
 - [x] rt-9-3 reproduces the non-loopback peer close on Docker (Ubuntu row): HTTP 000 through route_localnet=1 + the kube-proxy-style DNAT, reject line logged.
 - [x] Read-cred blindness tier: rt-11-1 ran at its default read-cred tier (refuted mechanism, findings.md); rt-11-2/3 tier 2 → Phase 4.
 - [x] Two product findings filed in findings.md: the dead `DefaultSignedTokenSkewMinutes` (effective skew 0), the case-sensitive Bearer scheme (plan expectations were wrong on both).
-- [x] rt-2-6 timing-signal sampling: folded into rt-2-1's jitter measurement (the 20–200 ms failure jitter drowns any per-position signal at practical sample sizes); a dedicated scenario would add little — noted as deferred rather than dropped. (The fold is the disposition, recorded in three places: here, rt-2-1's findings row — measured 30–195 ms jitter over 25 wrong tokens — and the plan's rt-2-6 row, which reads "no measurable per-position timing signal at practical sample sizes".)
+- [x] rt-2-6 timing-signal sampling: folded into rt-2-1's jitter measurement — the fold is the scenario's disposition, not a deferral (the 20–200 ms failure jitter drowns any per-position signal at practical sample sizes; a dedicated scenario would add little). (Measured by rt-2-1's battery `20261123T065647` — 30–195 ms jitter over 25 wrong tokens; the plan's rt-2-6 row now carries the FOLDED marker with the same citation.)
 - [x] Phase green in one `redteam-matrix` run (13 scenarios, ~42 min warm, 0 failed); no VM state leaked between scenarios (each re-provisions its row; rt-2-3/rt-9-3 trap-restore their containers/sysctl/NAT).
 
 ## Phase 3 — Admin abuse and artifacts
@@ -471,14 +471,17 @@ rt-11-5-fix / rt-4-7-fix convention).
 - [x] The 56-row matrix green on the remediated head before Phase 7 starts
       (the last open item: the remediated head is #457's merge `1356cde1`
       or later; `nix run .#redteam-matrix` — 56 rows, sequential). (DONE
-      2026-12-17 — the sweep ran from frozen main at `d135dc491` (#457's
-      `1356cde1` lineage, one merge later): 53 PASS + 3 FAIL, all three
-      harness-side and each root-caused then re-verified solo — rt-4-3's
-      stale pin 11/11 `20261217T185139-a1382d536-3237270`, rt-5-4's
-      cross-run baseline residue 46/46 `20261217T184536-a1382d536-3221418`,
-      rt-3-2's unreproducible transient 15/15
-      `20261217T174415-d135dc491-2850483` — zero product regressions;
-      the dispositions paragraph opens the Phase 6 section.)
+      2026-12-17 — the sweep ran from frozen main at `d135dc491`, a
+      descendant of #457's `1356cde1`, satisfying the box's own "or later":
+      53 PASS + 3 FAIL — **green by disposition**, not a clean 56/56: all
+      three failures were harness-side, each root-caused then re-verified
+      solo, mostly on the fix branch `a1382d536` rather than the swept head
+      (rt-4-3's stale pin 11/11 `20261217T185139-a1382d536-3237270`,
+      rt-5-4's cross-run baseline residue 46/46
+      `20261217T184536-a1382d536-3221418`; rt-3-2's unreproducible transient
+      re-ran clean on the swept head itself, 15/15
+      `20261217T174415-d135dc491-2850483`) — zero product regressions; the
+      dispositions paragraph opens the Phase 6 section.)
 
 ## Phase 7 — Parser, protocol attacks, and the long-running tail
 
