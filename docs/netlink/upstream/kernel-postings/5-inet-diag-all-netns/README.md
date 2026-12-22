@@ -7,6 +7,19 @@ for the vxlan RFC does not cover this one.
 The kernel branch is `inet-diag-all-netns-bounded` in `~/Downloads/net-next-diag-bounded`. The working files,
 guest definitions and full logs are in `kernel/inet-diag-all-netns/` of the xtcp2 checkout (not yet in the repo).
 
+## Cover revision of 2026-12-22
+
+Text only, after a review of the 2026-12-21 copy. The six patches and every number are unchanged.
+
+- The empty-table cost item now names the 1.26 s request on the BPI-F3 and asks whether the walk should stop
+  on a pending signal. The walk calls `cond_resched()` and has no signal check.
+- The benefit table says how it was measured: netlink sockets opened beforehand, 32 requests on 16 sockets
+  against 2 requests on one.
+- The private-table sentence is corrected: 15 namespaces have a private 4,096-bucket table and the host keeps
+  its 1,048,576-bucket table.
+- The wake-up table reports the median and the 99th percentile, not the worst value.
+- Shorter: the patch list is gone (the shortlog has it), and the walk and testing lists are condensed.
+
 ## What changed from the 2026-12-10 draft
 
 | Item | Before | Now |
