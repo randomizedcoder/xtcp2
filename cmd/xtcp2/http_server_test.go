@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -82,6 +83,15 @@ func unixListener(dir, name string, auth *xtcp_config.ListenerAuth, classes ...x
 }
 
 var authOff = &xtcp_config.ListenerAuth{Mode: xtcp_config.ListenerAuthMode_LISTENER_AUTH_MODE_DISABLED}
+
+// endpointOf converts a bound TCP listener address to the endpoint form
+// startListeners returns (#435).
+func endpointOf(addr *net.TCPAddr) netip.AddrPort {
+	if ip, ok := netip.AddrFromSlice(addr.IP); ok {
+		return netip.AddrPortFrom(ip, uint16(addr.Port))
+	}
+	return netip.AddrPort{}
+}
 
 // TestStartListeners binds real listeners from a resolved config and checks
 // what each serves: a path of a class a listener does not serve is 404, an
@@ -250,13 +260,13 @@ func TestStartListeners(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			var wg sync.WaitGroup
-			grpcLns, tcpPorts, err := startListeners(ctx, &wg, specs, promPath)
+			grpcLns, tcpEndpoints, err := startListeners(ctx, &wg, specs, promPath)
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("%s: err = %v, want %q", tc.description, err, tc.wantErr)
 				}
-				if len(tcpPorts) != 0 {
-					t.Errorf("%s: ports returned after failed bind: %v", tc.description, tcpPorts)
+				if len(tcpEndpoints) != 0 {
+					t.Errorf("%s: endpoints returned after failed bind: %v", tc.description, tcpEndpoints)
 				}
 				waitReturns(t, &wg, time.Second)
 				if _, err := os.Lstat(filepath.Join(dir, "metrics.sock")); !os.IsNotExist(err) {
@@ -271,12 +281,12 @@ func TestStartListeners(t *testing.T) {
 			if len(grpcLns) != tc.grpc {
 				t.Errorf("%s: %d gRPC listeners returned, want %d", tc.description, len(grpcLns), tc.grpc)
 			}
-			if len(tcpPorts) != tc.tcpPorts || slices.Contains(tcpPorts, 0) {
-				t.Errorf("%s: TCP ports %v, want %d nonzero ports", tc.description, tcpPorts, tc.tcpPorts)
+			if len(tcpEndpoints) != tc.tcpPorts || slices.Contains(tcpEndpoints, netip.AddrPort{}) {
+				t.Errorf("%s: TCP endpoints %v, want %d nonzero endpoints", tc.description, tcpEndpoints, tc.tcpPorts)
 			}
 			for _, ln := range grpcLns {
-				if addr, ok := ln.Listener.Addr().(*net.TCPAddr); ok && !slices.Contains(tcpPorts, uint16(addr.Port)) {
-					t.Errorf("%s: gRPC port %d missing from %v", tc.description, addr.Port, tcpPorts)
+				if addr, ok := ln.Listener.Addr().(*net.TCPAddr); ok && !slices.Contains(tcpEndpoints, endpointOf(addr)) {
+					t.Errorf("%s: gRPC endpoint %v missing from %v", tc.description, addr, tcpEndpoints)
 				}
 			}
 			for _, r := range tc.requests {
