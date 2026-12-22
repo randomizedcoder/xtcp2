@@ -34,6 +34,8 @@ selftest versions.
 | KASAN | 38 cases, with the review fixes | 38 pass, no report |
 | arm64 on a Pi 5 (lockdep, DEBUG_NET) | 38 cases, with the review fixes | 38 pass, no warning |
 | riscv64, Banana Pi BPI-F3 itself, not a guest (lockdep, DEBUG_NET) | 38 cases, with the review fixes | 38 pass, no warning |
+| riscv64, BPI-F3 itself (KASAN) | 38 cases, with the review fixes | 38 pass, no report |
+| arm64, Raspberry Pi 5 itself, not a guest (lockdep, DEBUG_NET) | 38 cases, with the review fixes | 38 pass, no warning |
 | modular INET_DIAG | 37 cases | 37 pass |
 | stress | 37 cases | 37 pass |
 | no CONFIG_SYSCTL | mode check | pass: request refused, local dump has no cookie |
@@ -72,6 +74,37 @@ Benefit, Pi 5 guest: CPU ms of one IPv4 plus IPv6 poll over 16 namespaces, 512 s
 Ordinary dumps, Pi 5 guest: local dump of 100,003 sockets, CPU ms, median of ten, two boots each in alternating
 order. Unpatched base 83.69 and 83.67; with the series 80.60 and 84.70.
 
+Runs directly on the boards, 2026-12-22. The test kernels were started with kexec; the installed systems were
+not changed. On the BPI-F3 the kernel uses the board's own config with loaded drivers built in, and the board's
+own 7.2.0-rc1 kernel skips the selftest cleanly. One kexec from the test kernel back into 7.2.0-rc1 hung the
+board (illegal-instruction faults in userspace); every later cycle returned with a normal reboot.
+
+BPI-F3 timings, non-debug kernels, CPU ms:
+
+| Measurement | Unpatched (two boots) | With the series (two boots) |
+|---|---:|---:|
+| Ordinary dump, 100,008 sockets | 565.18, 565.33 | 568.67, 568.76 |
+| Ordinary dump, 1,006 sockets | 6.88, 6.88 | 7.03, 7.02 |
+
+| Empty private tables | One IPv4 host-wide request |
+|---|---:|
+| 16 x 65,536 | 11.20 |
+| 16 x 1M | 159.21 |
+| 1 x 16M | 158.95 |
+| 8 x 16M | 1263.97 |
+
+Wake-up delay with the 8 x 16M fixture (p50/p99/max): no reader 0.06/0.23/3.00 ms, reader polling
+1.96/1.98/2.09 ms.
+
+| Tables, 16 namespaces, 515 sockets reported | Per-namespace loop | One host-wide dump |
+|---|---:|---:|
+| shared, 65,536 buckets | 105.80 | 49.64 |
+| shared, 1,048,576 buckets | 409.01 | 68.65 |
+| private, 4,096 buckets each (host table 1,048,576) | 86.63 | 69.04 |
+
+The board had three established sockets of its own during the run, so the benefit benchmark there counts what
+exists before it starts; the diff is kept with the logs.
+
 The same timings on the x86-64 host on 2026-12-21 are not used: another kernel build was running there (load
 average 13 to 33), and the patched guest was also half as fast at plain connection setup.
 
@@ -81,9 +114,9 @@ patch 6; the [dry run](verify/dry-run.txt) lists seven mails.
 
 ## Not done
 
-- Ordinary dumps were compared on the Pi 5 guest only, at 100,003 sockets; the 500,013-socket run needs more memory than the Pi has.
 - Modular, stress and KCSAN guests were not run again with the 38-case selftest.
-- riscv64: only the selftest ran on the BPI-F3 (patched kernel started once with kexec; the installed system was not changed). No timings there. The board's own 7.2.0-rc1 kernel skips the test cleanly.
+- The Pi 5 direct run was the selftest only. The mainline kernel got the Pi's vendor device tree through kexec and did not find the SD card or Ethernet, so the log went to the NVMe and no timings were taken there.
+- No 500,013-socket ordinary dump anywhere on this base.
 - The cursor fixture and per-commit builds were not run on this base.
 - Lock hold times were not measured.
 

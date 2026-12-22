@@ -47,14 +47,19 @@ have.
 The loop also repeats work. When namespaces share the established
 table, every per-namespace dump walks all of it. CPU time of one
 IPv4 plus IPv6 poll, 16 namespaces sharing the table, 512 sockets
-reported, median of 21, KVM guest on a Raspberry Pi 5:
+reported (515 on the BPI-F3, which has three of its own), median of
+21:
 
     table buckets    per-namespace loop    one host-wide dump
+    KVM guest on a Raspberry Pi 5 (arm64)
        16,384              6.1 ms                4.5 ms
     1,048,576             52.4 ms                7.5 ms
+    Banana Pi BPI-F3 (riscv64), not a guest
+       65,536              106 ms                 50 ms
+    1,048,576              409 ms                 69 ms
 
 With a private table per namespace (4,096 buckets each) the two are
-close: 8.3 ms and 7.5 ms.
+closer: 8.3 and 7.5 ms on the Pi, 87 and 69 ms on the BPI-F3.
 
 This RFC adds a dump that covers all namespaces with one request per
 address family:
@@ -113,42 +118,50 @@ What I may have wrong:
 - Cost. An unprivileged user in its own user and network namespace
   can set tcp_child_ehash_entries up to 16M, and each empty private
   table still has to be walked. CPU time of one IPv4 request, median
-  of ten, 2 vCPU KVM guests:
+  of ten, on 2 vCPU KVM guests (x86-64, and arm64 on a Pi 5) and on
+  a BPI-F3 (riscv64) running the kernel directly:
 
-                                   x86-64    Pi 5 (arm64)
-    16 tables x 65,536 buckets     1.7 ms       1.9 ms
-    16 tables x 1M buckets          27 ms        22 ms
-     1 table  x 16M buckets         27 ms        22 ms
-     8 tables x 16M buckets        200 ms       172 ms
+                                   x86-64      arm64    riscv64
+    16 tables x 65,536 buckets     1.7 ms     1.9 ms      11 ms
+    16 tables x 1M buckets          27 ms      22 ms     159 ms
+     1 table  x 16M buckets         27 ms      22 ms     159 ms
+     8 tables x 16M buckets        200 ms     172 ms    1264 ms
 
   With the last fixture a 1 ms sleeper pinned to the reader's CPU
   woke late (PREEMPT_LAZY, HZ=250):
 
-                                   x86-64    Pi 5 (arm64)
-    reader running, median        0.40 ms       3.0 ms
-    reader running, worst         0.58 ms       4.1 ms
-    no reader, median             0.07 ms       0.06 ms
-    no reader, worst              0.32 ms       0.77 ms
+                                   x86-64      arm64    riscv64
+    reader running, median        0.40 ms     3.0 ms     2.0 ms
+    reader running, worst         0.58 ms     4.1 ms     2.1 ms
+    no reader, median             0.07 ms    0.06 ms    0.06 ms
+    no reader, worst              0.32 ms    0.77 ms     3.0 ms
 
-  The Pi figure looks like the sleeper waiting for the next tick. I
-  do not know why the x86 guest differs. I did not measure lock hold
+  I do not know why the three differ. I did not measure lock hold
   times, and an empty-table walk has no signal check.
-- Ordinary dumps. A local dump of 100,003 sockets took 83.7 ms and
-  83.7 ms of CPU on the unpatched base and 80.6 ms and 84.7 ms with
-  the series (Pi 5 guest, median of ten, two boots each). I see no
-  difference at that precision, but it is one workload.
-- Apart from one selftest run on a riscv64 board, all testing was in
-  KVM guests, x86-64 and arm64. Nothing ran on a big-endian kernel
-  or on a 32-bit kernel, apart from the 32-bit decoder check below.
+- Ordinary dumps may be slightly slower. CPU time of a local dump,
+  median of ten, two boots of each kernel:
+
+                                     unpatched       with the series
+    BPI-F3, 100,008 sockets       565.2, 565.3 ms    568.7, 568.8 ms
+    BPI-F3, 1,006 sockets          6.88, 6.88 ms      7.03, 7.02 ms
+    Pi 5 guest, 100,003 sockets    83.7, 83.7 ms      80.6, 84.7 ms
+
+  That is about 0.6% and 2% on the BPI-F3. I have not looked for the
+  cause, and it is one workload.
+- Testing was in x86-64 and arm64 KVM guests, and directly on a
+  Raspberry Pi 5 and a Banana Pi BPI-F3. Nothing ran on a big-endian
+  kernel or on a 32-bit kernel, apart from the 32-bit decoder check
+  below.
 
 Testing, on the base commit below plus this series:
 
-- The selftest, 38 cases: lockdep with DEBUG_NET on x86-64 and on
-  arm64, and KASAN on x86-64. Also with lockdep on a Banana Pi
-  BPI-F3 (riscv64), not in a guest. An earlier version with 37 cases (no
-  listns case, same kernel patches): INET_DIAG as modules, and a
-  longer stress run. rds_tcp is built in, so every namespace has a
-  kernel-owned listener.
+- The selftest, 38 cases, with lockdep and DEBUG_NET: x86-64 and
+  arm64 guests, and directly on the Pi 5 and the BPI-F3. With KASAN:
+  an x86-64 guest and the BPI-F3. rds_tcp is built in, so every
+  namespace has a kernel-owned listener.
+- An earlier version with 37 cases (no listns case, same kernel
+  patches), in x86-64 guests: INET_DIAG as modules, and a longer
+  stress run.
 - Without CONFIG_SYSCTL the request is refused. Without
   CONFIG_NET_NS it returns the same sockets as a local dump, each
   with the cookie. Local dumps carry no cookie in both.
