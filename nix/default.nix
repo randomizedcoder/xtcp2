@@ -447,6 +447,45 @@ let
     inherit pkgs vendoredSource;
   };
 
+  # The netns-cleanup half of cmd/nsTest's `make run` (TODO-SOON §9): delete
+  # every /run/netns entry whose name starts with "ns" — the churn
+  # harness's ns0..nsN. Absorbed from
+  # cmd/nsTest/delete_network_namespaces.bash, which was live only through the
+  # Makefile and reached by no lint; as a writeShellApplication its text is
+  # shellcheck'd at build time like every other script in the repo. The
+  # .bash's `$?` check (its one SC2181) is an `if ip netns del` now, and the
+  # self-elevation replaces the Makefile's `sudo` — `nix run
+  # .#ns-test-cleanup` works from anywhere.
+  nsTestCleanup = pkgs.writeShellApplication {
+    name = "ns-test-cleanup";
+    runtimeInputs = [ pkgs.iproute2 ];
+    text = ''
+      if [ "$(id -u)" -ne 0 ]; then
+        exec sudo "$0" "$@"
+      fi
+      netns_dir=/run/netns
+      if [ ! -d "$netns_dir" ]; then
+        echo "no network namespace directory at $netns_dir"
+        exit 0
+      fi
+      for ns in "$netns_dir"/*; do
+        [ -e "$ns" ] || continue
+        name=''${ns##*/}
+        case "$name" in
+          ns*)
+            echo "removing network namespace: $name"
+            if ip netns del "$name"; then
+              echo "removed: $name"
+            else
+              echo "failed to remove: $name" >&2
+            fi
+            ;;
+        esac
+      done
+      echo "all network namespaces removed."
+    '';
+  };
+
   lintFixOne = pkgs.writeShellApplication {
     name = "xtcp2-lint-fix-one";
     runtimeInputs = [ versions.golangci-lint ];
@@ -1159,6 +1198,9 @@ in
     // (removeAttrs lintTiers [ "all" ])
     // {
       regen-protos = protos.regenerate;
+      # Buildable form of the ns-test-cleanup app (TODO-SOON §9), so the
+      # shellcheck-during-build can be exercised without running the app.
+      ns-test-cleanup = nsTestCleanup;
       rdma-native-capture = rdmaNativeCapture;
       rdma-capture-manifest = rdmaCaptureManifest;
       capture-rdma-testdata = captureRdmaTestdata;
@@ -1448,6 +1490,11 @@ in
     regen-protos = {
       type = "app";
       program = "${protos.regenerate}/bin/regen-protos";
+    };
+    # The netns cleanup behind cmd/nsTest's `make run` (TODO-SOON §9).
+    ns-test-cleanup = {
+      type = "app";
+      program = "${nsTestCleanup}/bin/ns-test-cleanup";
     };
     # One poll of the production binary over a fixed workload in a microVM,
     # scrubbed into pkg/xtcp/testdata/golden/<guest kernel>/. Run from the

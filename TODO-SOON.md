@@ -1037,29 +1037,27 @@ the sharpest footgun in the conversion.
 
 ---
 
-## 9. Three `.bash` files on disk that nothing lints — OPEN
+## 9. Three `.bash` files on disk that nothing lints — FIXED (2026-12-22)
 
-~110 lines of bash that no gate reads and no build produces, so §8's
-`writeShellApplication` conversion does not reach them:
+~110 lines of bash that no gate read and no build produced, so §8's
+`writeShellApplication` conversion did not reach them:
 
-| file | lines | status |
-|---|---|---|
-| `cmd/nsTest/nsTest.bash` | 52 | unreferenced; superseded by the Go `cmd/nsTest`. Two **SC2181** (lines 12, 22). |
-| `cmd/nsTest/delete_network_namespaces.bash` | 33 | live — invoked by `cmd/nsTest/Makefile:26`. One **SC2181** (line 25). |
-| `proto/headers/gather_headers.bash` | 25 | unreferenced; network-dependent. shellcheck-clean. |
+| file | lines | status | disposition |
+|---|---|---|---|
+| `cmd/nsTest/nsTest.bash` | 52 | unreferenced; superseded by the Go `cmd/nsTest`. Two **SC2181** (lines 12, 22). | **deleted** — the Go program is the churn harness; the shell version was the pre-Go prototype |
+| `cmd/nsTest/delete_network_namespaces.bash` | 33 | live — invoked by `cmd/nsTest/Makefile:26`. One **SC2181** (line 25). | **absorbed into `nix run .#ns-test-cleanup`** (a `writeShellApplication` in `nix/default.nix`, `nsTestCleanup`) — shellcheck'd at build time like every other script; the `$?` check became `if ip netns del`; it self-elevates with sudo so the Makefile's `run:` is plain `nix run` |
+| `proto/headers/gather_headers.bash` | 25 | unreferenced; network-dependent. shellcheck-clean. | **deleted** — the wgets duplicated a line and the headers must stay verbatim kernel source anyway; the fetch commands live in git history if a refresh is ever wanted |
 
-Confirmed by running `shellcheck` over all three: three SC2181 findings
-("check exit code directly, not indirectly with `$?`"), nothing else.
-
-There is precedent for retiring these rather than linting them in place:
+Confirmed by running `shellcheck` over all three before the change: three
+SC2181 findings ("check exit code directly, not indirectly with `$?`"),
+nothing else. Precedent for absorbing rather than linting in place:
 `Makefile` records that `generate_protos.bash` and `check_protos.bash` were
-absorbed into `nix/protos/buf-generate.nix`.
+absorbed into `nix/protos/buf-generate.nix` (§8's follow-ups list).
 
-Suggested disposition: delete `nsTest.bash` (dead, and the Go program replaced
-it), convert `delete_network_namespaces.bash` into a `writeShellApplication`
-and point the Makefile at it, and decide whether
-`gather_headers.bash` is still wanted at all given that
-`proto/headers/sock.c` is verbatim kernel source that must stay verbatim.
+Two untracked `.bash` files appeared in this survey after §9 was written —
+`google/download_dependancies.bash` and `google/download_protos.bash` (both
+on disk, untracked since 2026-07-30) — they are user residue to triage, not
+tracked repo content, so they stay out of this fix.
 
 ---
 
