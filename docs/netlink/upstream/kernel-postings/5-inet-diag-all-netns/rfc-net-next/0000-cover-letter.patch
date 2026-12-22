@@ -1,4 +1,4 @@
-From 4a5e872006412ae77759091603102ecfe9e43aec Mon Sep 17 00:00:00 2001
+From 3085b269e203eb74dff3176c4ee17e397c1562ba Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Mon, 21 Dec 2026 18:00:00 -0800
 Subject: [RFC PATCH net-next 0/6] sock_diag: host-wide TCP socket dumps
@@ -11,6 +11,7 @@ Cc: "David S. Miller" <davem@davemloft.net>,
     Willem de Bruijn <willemb@google.com>,
     Kuniyuki Iwashima <kuniyu@google.com>,
     Neal Cardwell <ncardwell@google.com>,
+    Matt Mathis <matt.mathis@gmail.com>,
     Christian Brauner <brauner@kernel.org>,
     Paul Moore <paul@paul-moore.com>,
     Stephen Smalley <stephen.smalley.work@gmail.com>,
@@ -32,10 +33,36 @@ address family in each.
 
 That misses a namespace which has no process and no bind mount but
 still has sockets, for example after a socket was passed to another
-process and the namespace's last process exited. listns() does not
-list such a namespace either. The selftest in patch 6 shows this:
-after "ip netns del", with a TCP socket still open, the namespace is
-gone from listns(CLONE_NEWNET).
+process and the namespace's last process exited.
+
+listns() does not list such a namespace either. As I read
+kernel/nstree.c, it takes each entry with ns_get_unless_inactive(),
+so a namespace without an active reference is skipped, and a socket
+does not hold one. The selftest in patch 6 shows this: after
+"ip netns del", with a TCP socket still open, the namespace is gone
+from listns(CLONE_NEWNET). SIOCGSKNS can open the namespace of a
+socket, but it needs the socket's fd, which the collector does not
+have.
+
+The loop also repeats work. When namespaces share the established
+table, every per-namespace dump walks all of it. CPU time of one
+IPv4 plus IPv6 poll of the host and 15 more namespaces, 512 sockets
+reported (515 on the BPI-F3, which has three of its own), median of
+21. Both collectors open their netlink sockets beforehand, so
+entering namespaces is not timed: the loop is 32 requests on 16
+sockets, the host-wide dump 2 requests on one.
+
+    table buckets    per-namespace loop    one host-wide dump
+    KVM guest on a Raspberry Pi 5 (arm64)
+       16,384              6.1 ms                4.5 ms
+    1,048,576             52.4 ms                7.5 ms
+    Banana Pi BPI-F3 (riscv64), not a guest
+       65,536              106 ms                 50 ms
+    1,048,576              409 ms                 69 ms
+
+When the 15 namespaces each have a private table of 4,096 buckets,
+and only the host uses the 1,048,576-bucket table, the two are
+closer: 8.3 and 7.5 ms on the Pi, 87 and 69 ms on the BPI-F3.
 
 This RFC adds a dump that covers all namespaces with one request per
 address family:
@@ -54,32 +81,21 @@ My question: is a host-wide dump like this acceptable, or should a
 collector use listns() and per-namespace dumps, with the socket-only
 case solved somewhere else?
 
-Patches
-
-  1    nstree: let net core find the next namespace by ID
-  2-3  prepare the tcp_diag walk and the reply attribute
-  4    the command
-  5    the sysctl
-  6    selftest
-
 How the walk works
 
 - Tables shared between namespaces are walked once per request.
   Private established tables (tcp_child_ehash_entries) are walked
   one namespace at a time, found through the namespace tree under
-  RCU.
-- No namespace reference is held while the reader is away, so a
-  reader that stops reading does not delay namespace teardown.
-- The private pass stops at the largest namespace ID published when
-  the dump started.
-- A namespace that goes away during the dump loses its remaining
+  RCU, up to the largest namespace ID published when the dump
+  started.
+- No namespace reference is held while the reader is away. A
+  namespace that goes away during the dump loses its remaining
   records.
-- Bucket locking is as in the existing dump.
 
 What I may have wrong:
 
 - I have no report from anyone else. The need comes from my own
-  collector, and socket-only namespaces may be rare.
+  collector.
 - There may be an existing way that I missed. As I read the code,
   the BPF TCP iterator only shows sockets of the namespace it was
   created in (seq_sk_match()), and sock_diag has no target-netns
@@ -91,47 +107,64 @@ What I may have wrong:
   before the namespace is freed. For kernel sockets, which hold no
   namespace reference, the fill takes one and skips the socket if
   teardown has begun. I am not sure either is right or needed.
-- Cost. An unprivileged user in its own user and network namespace
-  can set tcp_child_ehash_entries up to 16M, and each empty private
-  table still has to be walked. CPU time of one IPv4 request, median
-  of ten, 2 vCPU x86-64 KVM guest:
+- Cost of empty private tables. An unprivileged user in its own user
+  and network namespace can set tcp_child_ehash_entries up to 16M,
+  and each empty table still has to be walked. On the BPI-F3 one
+  request then spent 1.26 s in the kernel. The walk calls
+  cond_resched() but does not check for a pending signal. Should it
+  stop on a signal, or is this cost not acceptable at all?
 
-    16 tables x 65,536 buckets     1.7 ms
-    16 tables x 1M buckets          27 ms
-     1 table  x 16M buckets         27 ms
-     8 tables x 16M buckets        200 ms
+  CPU time of one IPv4 request, median of ten, on 2 vCPU KVM guests
+  (x86-64, and arm64 on a Pi 5) and directly on the BPI-F3:
 
-  With the last fixture a 1 ms sleeper pinned to the reader's CPU
-  woke 0.40 ms late at the median and 0.58 ms at worst, against
-  0.07 ms and 0.32 ms without the reader (PREEMPT_LAZY, HZ=250).
-  I did not measure lock hold times, and an empty-table walk has no
-  signal check.
-- I did not measure ordinary per-namespace dumps before and after
-  patch 2 on this base.
-- All testing was in x86-64 KVM guests. I did not run it on real
-  hardware or on another architecture, apart from the 32-bit decoder
-  check below.
+                                   x86-64      arm64    riscv64
+    16 tables x 65,536 buckets     1.7 ms     1.9 ms      11 ms
+    16 tables x 1M buckets          27 ms      22 ms     159 ms
+     1 table  x 16M buckets         27 ms      22 ms     159 ms
+     8 tables x 16M buckets        200 ms     172 ms    1264 ms
 
-Testing, on net-next 73726e7bf8e6 plus this series:
+  With the last fixture, how late a 1 ms sleeper pinned to the
+  reader's CPU woke (PREEMPT_LAZY, HZ=250):
 
-- The selftest, 38 cases: lockdep with DEBUG_NET, and KASAN. An
-  earlier version with 37 cases (no listns case, same kernel
-  patches): INET_DIAG as modules, and a longer stress run. rds_tcp
-  is built in, so every namespace has a kernel-owned listener.
+                                   x86-64      arm64    riscv64
+    no reader, median             0.07 ms    0.06 ms    0.06 ms
+    no reader, 99th percentile    0.10 ms    0.07 ms    0.23 ms
+    reader running, median        0.40 ms     3.0 ms     2.0 ms
+    reader running, 99th pct.     0.41 ms     3.0 ms     2.0 ms
+
+  I did not measure lock hold times.
+- Ordinary dumps may be slightly slower. CPU time of a local dump,
+  median of ten, two boots of each kernel:
+
+                                     unpatched       with the series
+    BPI-F3, 100,008 sockets       565.2, 565.3 ms    568.7, 568.8 ms
+    BPI-F3, 1,006 sockets          6.88, 6.88 ms      7.03, 7.02 ms
+    Pi 5 guest, 100,003 sockets    83.7, 83.7 ms      80.6, 84.7 ms
+
+  I have not looked for the cause.
+- Nothing ran on a big-endian kernel or on a 32-bit kernel, apart
+  from the 32-bit decoder check below.
+
+Testing, on the base commit below plus this series:
+
+- The selftest, 38 cases, with lockdep and DEBUG_NET: x86-64 and
+  arm64 guests, and directly on the Pi 5 and the BPI-F3. With KASAN:
+  an x86-64 guest and the BPI-F3. rds_tcp is built in, so every
+  namespace has a kernel-owned listener.
+- An earlier selftest with 37 cases (no listns case, same kernel
+  patches), in x86-64 guests: INET_DIAG as modules, a longer stress
+  run, and KCSAN. KCSAN logged 7 data-race reports, in lockdep
+  against pipe_poll() and run_posix_cpu_timers(). None has a
+  function of this series in its stack.
 - Without CONFIG_SYSCTL the request is refused. Without
   CONFIG_NET_NS it returns the same sockets as a local dump, each
-  with the cookie. Local dumps carry no cookie in both.
-- SELinux: the type maps to nlmsg_read of netlink_tcpdiag_socket. A
-  policy with netlink_xperm that allows local dumps and denies type
-  22 does so.
+  with the cookie.
+- SELinux: a policy with netlink_xperm that allows local dumps and
+  denies type 22 does so.
 - The selftest's reply decoder, built and run as i686.
-- KCSAN, 37 cases pass. It logged 7 data-race reports, in lockdep
-  against pipe_poll() and run_posix_cpu_timers(). None has a
-  function of this series in its stack. An unpatched kernel logged
-  none, but it can only run 4 of the cases, so that is not a fair
-  comparison.
 
-Claude (an AI model) helped me write and test this series.
+Claude, Codex and GLM 5.3 (AI models) helped me write and test this
+series.
 
 Thanks,
 Dave
@@ -159,8 +192,8 @@ Dave Seddon (6):
  net/ipv4/tcp_diag.c                           | 159 +++-
  security/selinux/nlmsgtab.c                   |   1 +
  tools/testing/selftests/net/Makefile          |   1 +
- .../selftests/net/inet_diag_all_netns.py      | 851 ++++++++++++++++++
- 16 files changed, 1195 insertions(+), 35 deletions(-)
+ .../selftests/net/inet_diag_all_netns.py      | 859 ++++++++++++++++++
+ 16 files changed, 1203 insertions(+), 35 deletions(-)
  create mode 100755 tools/testing/selftests/net/inet_diag_all_netns.py
 
 
