@@ -1,0 +1,130 @@
+From c5cd2f85fb155d3c6b27c38e80d49a5256ca18ee Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 9 Dec 2026 15:13:29 -0800
+Subject: [RFC PATCH net-next 5/6] net: add a host sysctl for host-wide socket
+ diagnostics
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Simon Horman <horms@kernel.org>,
+    Willem de Bruijn <willemb@google.com>,
+    Kuniyuki Iwashima <kuniyu@google.com>,
+    Neal Cardwell <ncardwell@google.com>,
+    Christian Brauner <brauner@kernel.org>,
+    Paul Moore <paul@paul-moore.com>,
+    Stephen Smalley <stephen.smalley.work@gmail.com>,
+    Ondrej Mosnacek <omosnacek@gmail.com>,
+    Jonathan Corbet <corbet@lwn.net>,
+    Shuah Khan <skhan@linuxfoundation.org>,
+    selinux@vger.kernel.org,
+    linux-kselftest@vger.kernel.org,
+    linux-doc@vger.kernel.org,
+    linux-kernel@vger.kernel.org,
+    dave.seddon.ca@gmail.com
+
+Default host-wide TCP dumps to off. Check the host switch once at
+admission after the credential check. Disabling it blocks new requests
+and allows an admitted reader to finish. A kernel without CONFIG_SYSCTL
+keeps the switch off.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ Documentation/admin-guide/sysctl/net.rst | 14 ++++++++++++++
+ include/linux/sock_diag.h                |  2 ++
+ net/core/sock_diag.c                     |  7 +++++++
+ net/core/sysctl_net_core.c               | 10 ++++++++++
+ 4 files changed, 33 insertions(+)
+
+diff --git a/Documentation/admin-guide/sysctl/net.rst b/Documentation/admin-guide/sysctl/net.rst
+index fe43e8595958..24156feb0984 100644
+--- a/Documentation/admin-guide/sysctl/net.rst
++++ b/Documentation/admin-guide/sysctl/net.rst
+@@ -46,6 +46,20 @@ Table : Subdirectories in /proc/sys/net
+ 1. /proc/sys/net/core - Network core options
+ ============================================
+ 
++sock_diag_all_netns
++-------------------
++
++Allow host-wide TCP socket dumps with SOCK_DIAG_BY_FAMILY_ALL_NETNS.
++The switch exists only in the initial network namespace. A request also
++needs a NETLINK_SOCK_DIAG socket in that namespace and CAP_NET_ADMIN in the
++initial user namespace, so enabling the switch grants nothing to a
++container's network administrator. Ordinary per-namespace dumps are not
++affected.
++
++The switch is checked when a dump starts; a dump already running completes.
++
++Default: 0 (disabled)
++
+ bpf_jit_enable
+ --------------
+ 
+diff --git a/include/linux/sock_diag.h b/include/linux/sock_diag.h
+index fcb6f43417bb..599057eda548 100644
+--- a/include/linux/sock_diag.h
++++ b/include/linux/sock_diag.h
+@@ -22,6 +22,8 @@ struct sock_diag_handler {
+ 	int (*destroy)(struct sk_buff *skb, struct nlmsghdr *nlh);
+ };
+ 
++extern u8 sysctl_sock_diag_all_netns;
++
+ int sock_diag_register(const struct sock_diag_handler *h);
+ void sock_diag_unregister(const struct sock_diag_handler *h);
+ 
+diff --git a/net/core/sock_diag.c b/net/core/sock_diag.c
+index 3ab0266daf11..a23ada99f9e7 100644
+--- a/net/core/sock_diag.c
++++ b/net/core/sock_diag.c
+@@ -21,6 +21,8 @@ static const struct sock_diag_inet_compat __rcu *inet_rcv_compat;
+ 
+ static struct workqueue_struct *broadcast_wq;
+ 
++u8 sysctl_sock_diag_all_netns __read_mostly;
++
+ DEFINE_COOKIE(sock_cookie);
+ 
+ u64 __sock_gen_cookie(struct sock *sk)
+@@ -271,6 +273,11 @@ static int sock_diag_all_netns_check(struct sk_buff *skb,
+ 		return -EPERM;
+ 	}
+ 
++	if (!READ_ONCE(sysctl_sock_diag_all_netns)) {
++		NL_SET_ERR_MSG(extack, "Disabled by net.core.sock_diag_all_netns");
++		return -EACCES;
++	}
++
+ 	if (nlmsg_len(nlh) < sizeof(*req))
+ 		return -EINVAL;
+ 
+diff --git a/net/core/sysctl_net_core.c b/net/core/sysctl_net_core.c
+index 375af3bc208a..ead86fb273ec 100644
+--- a/net/core/sysctl_net_core.c
++++ b/net/core/sysctl_net_core.c
+@@ -11,6 +11,7 @@
+ #include <linux/sysctl.h>
+ #include <linux/module.h>
+ #include <linux/socket.h>
++#include <linux/sock_diag.h>
+ #include <linux/netdevice.h>
+ #include <linux/ratelimit.h>
+ #include <linux/vmalloc.h>
+@@ -436,6 +437,15 @@ proc_dolongvec_minmax_bpf_restricted(const struct ctl_table *table, int write,
+ #endif
+ 
+ static struct ctl_table net_core_table[] = {
++	{
++		.procname	= "sock_diag_all_netns",
++		.data		= &sysctl_sock_diag_all_netns,
++		.maxlen		= sizeof(sysctl_sock_diag_all_netns),
++		.mode		= 0644,
++		.proc_handler	= proc_dou8vec_minmax,
++		.extra1		= SYSCTL_ZERO,
++		.extra2		= SYSCTL_ONE,
++	},
+ 	{
+ 		.procname	= "mem_pcpu_rsv",
+ 		.data		= &net_hotdata.sysctl_mem_pcpu_rsv,

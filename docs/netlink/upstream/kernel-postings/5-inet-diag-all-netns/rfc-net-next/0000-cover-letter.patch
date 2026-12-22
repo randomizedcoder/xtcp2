@@ -1,0 +1,167 @@
+From 4a5e872006412ae77759091603102ecfe9e43aec Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 21 Dec 2026 18:00:00 -0800
+Subject: [RFC PATCH net-next 0/6] sock_diag: host-wide TCP socket dumps
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Simon Horman <horms@kernel.org>,
+    Willem de Bruijn <willemb@google.com>,
+    Kuniyuki Iwashima <kuniyu@google.com>,
+    Neal Cardwell <ncardwell@google.com>,
+    Christian Brauner <brauner@kernel.org>,
+    Paul Moore <paul@paul-moore.com>,
+    Stephen Smalley <stephen.smalley.work@gmail.com>,
+    Ondrej Mosnacek <omosnacek@gmail.com>,
+    Jonathan Corbet <corbet@lwn.net>,
+    Shuah Khan <skhan@linuxfoundation.org>,
+    selinux@vger.kernel.org,
+    linux-kselftest@vger.kernel.org,
+    linux-doc@vger.kernel.org,
+    linux-kernel@vger.kernel.org,
+    dave.seddon.ca@gmail.com
+
+Hi,
+
+I maintain a TCP monitor that reads inet_diag for every socket on a
+host. Today it finds network namespaces through /proc/<pid>/ns/net
+and /run/netns, enters each one, and sends one dump request per
+address family in each.
+
+That misses a namespace which has no process and no bind mount but
+still has sockets, for example after a socket was passed to another
+process and the namespace's last process exited. listns() does not
+list such a namespace either. The selftest in patch 6 shows this:
+after "ip netns del", with a TCP socket still open, the namespace is
+gone from listns(CLONE_NEWNET).
+
+This RFC adds a dump that covers all namespaces with one request per
+address family:
+
+- a new message type, SOCK_DIAG_BY_FAMILY_ALL_NETNS, so that an older
+  kernel rejects the request instead of answering with a local dump;
+- INET_DIAG_NETNS_COOKIE on every record;
+- TCP over IPv4 and IPv6 only;
+- allowed only on a socket in init_net, for a sender with
+  CAP_NET_ADMIN in the initial user namespace;
+- off by default. The feature has its own switch,
+  net.core.sock_diag_all_netns (patch 5), which exists only in
+  init_net.
+
+My question: is a host-wide dump like this acceptable, or should a
+collector use listns() and per-namespace dumps, with the socket-only
+case solved somewhere else?
+
+Patches
+
+  1    nstree: let net core find the next namespace by ID
+  2-3  prepare the tcp_diag walk and the reply attribute
+  4    the command
+  5    the sysctl
+  6    selftest
+
+How the walk works
+
+- Tables shared between namespaces are walked once per request.
+  Private established tables (tcp_child_ehash_entries) are walked
+  one namespace at a time, found through the namespace tree under
+  RCU.
+- No namespace reference is held while the reader is away, so a
+  reader that stops reading does not delay namespace teardown.
+- The private pass stops at the largest namespace ID published when
+  the dump started.
+- A namespace that goes away during the dump loses its remaining
+  records.
+- Bucket locking is as in the existing dump.
+
+What I may have wrong:
+
+- I have no report from anyone else. The need comes from my own
+  collector, and socket-only namespaces may be rare.
+- There may be an existing way that I missed. As I read the code,
+  the BPF TCP iterator only shows sockets of the namespace it was
+  created in (seq_sk_match()), and sock_diag has no target-netns
+  attribute.
+- Patch 1 exports ns_tree_lookup_after_rcu() and reads the netns
+  tree from net core. Christian may prefer a different interface.
+- Lifetimes. For timewait and request sockets the cookie is read
+  under the bucket lock, relying on tcp_sk_exit_batch() purging them
+  before the namespace is freed. For kernel sockets, which hold no
+  namespace reference, the fill takes one and skips the socket if
+  teardown has begun. I am not sure either is right or needed.
+- Cost. An unprivileged user in its own user and network namespace
+  can set tcp_child_ehash_entries up to 16M, and each empty private
+  table still has to be walked. CPU time of one IPv4 request, median
+  of ten, 2 vCPU x86-64 KVM guest:
+
+    16 tables x 65,536 buckets     1.7 ms
+    16 tables x 1M buckets          27 ms
+     1 table  x 16M buckets         27 ms
+     8 tables x 16M buckets        200 ms
+
+  With the last fixture a 1 ms sleeper pinned to the reader's CPU
+  woke 0.40 ms late at the median and 0.58 ms at worst, against
+  0.07 ms and 0.32 ms without the reader (PREEMPT_LAZY, HZ=250).
+  I did not measure lock hold times, and an empty-table walk has no
+  signal check.
+- I did not measure ordinary per-namespace dumps before and after
+  patch 2 on this base.
+- All testing was in x86-64 KVM guests. I did not run it on real
+  hardware or on another architecture, apart from the 32-bit decoder
+  check below.
+
+Testing, on net-next 73726e7bf8e6 plus this series:
+
+- The selftest, 38 cases: lockdep with DEBUG_NET, and KASAN. An
+  earlier version with 37 cases (no listns case, same kernel
+  patches): INET_DIAG as modules, and a longer stress run. rds_tcp
+  is built in, so every namespace has a kernel-owned listener.
+- Without CONFIG_SYSCTL the request is refused. Without
+  CONFIG_NET_NS it returns the same sockets as a local dump, each
+  with the cookie. Local dumps carry no cookie in both.
+- SELinux: the type maps to nlmsg_read of netlink_tcpdiag_socket. A
+  policy with netlink_xperm that allows local dumps and denies type
+  22 does so.
+- The selftest's reply decoder, built and run as i686.
+- KCSAN, 37 cases pass. It logged 7 data-race reports, in lockdep
+  against pipe_poll() and run_posix_cpu_timers(). None has a
+  function of this series in its stack. An unpatched kernel logged
+  none, but it can only run 4 of the cases, so that is not a fair
+  comparison.
+
+Claude (an AI model) helped me write and test this series.
+
+Thanks,
+Dave
+
+Dave Seddon (6):
+  net: add get_net_ns_after() to walk namespaces in cookie order
+  tcp_diag: factor the hash table walk into tcp_diag_dump_table()
+  inet_diag: add INET_DIAG_NETNS_COOKIE
+  sock_diag: add opt-in host-wide TCP dumps
+  net: add a host sysctl for host-wide socket diagnostics
+  selftests: net: test host-wide TCP socket dumps
+
+ Documentation/admin-guide/sysctl/net.rst      |  14 +
+ include/linux/inet_diag.h                     |  10 +
+ include/linux/nstree.h                        |   2 +
+ include/linux/sock_diag.h                     |   4 +
+ include/net/net_namespace.h                   |   1 +
+ include/uapi/linux/inet_diag.h                |   1 +
+ include/uapi/linux/sock_diag.h                |   2 +
+ kernel/nstree.c                               |  25 +-
+ net/core/net_namespace.c                      |  29 +
+ net/core/sock_diag.c                          |  50 +-
+ net/core/sysctl_net_core.c                    |  10 +
+ net/ipv4/inet_diag.c                          |  70 +-
+ net/ipv4/tcp_diag.c                           | 159 +++-
+ security/selinux/nlmsgtab.c                   |   1 +
+ tools/testing/selftests/net/Makefile          |   1 +
+ .../selftests/net/inet_diag_all_netns.py      | 851 ++++++++++++++++++
+ 16 files changed, 1195 insertions(+), 35 deletions(-)
+ create mode 100755 tools/testing/selftests/net/inet_diag_all_netns.py
+
+
+base-commit: 73726e7bf8e67ff0c71e4034a23d16afb6412304

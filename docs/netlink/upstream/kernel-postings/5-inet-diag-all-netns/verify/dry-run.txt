@@ -1,0 +1,35 @@
+Dry-OK. Log says:
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+Subject: [RFC PATCH net-next 0/6] sock_diag: host-wide TCP socket dumps
+Result: OK
+Dry-OK. Log says:
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+Subject: [RFC PATCH net-next 1/6] net: add get_net_ns_after() to walk namespaces in cookie order
+Result: OK
+Dry-OK. Log says:
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+Subject: [RFC PATCH net-next 2/6] tcp_diag: factor the hash table walk into tcp_diag_dump_table()
+Result: OK
+Dry-OK. Log says:
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+Subject: [RFC PATCH net-next 3/6] inet_diag: add INET_DIAG_NETNS_COOKIE
+Result: OK
+Dry-OK. Log says:
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+Subject: [RFC PATCH net-next 4/6] sock_diag: add opt-in host-wide TCP dumps
+Result: OK
+Dry-OK. Log says:
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+Subject: [RFC PATCH net-next 5/6] net: add a host sysctl for host-wide socket diagnostics
+Result: OK
+Dry-OK. Log says:
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+Subject: [RFC PATCH net-next 6/6] selftests: net: test host-wide TCP socket dumps
+Result: OK

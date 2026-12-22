@@ -1,0 +1,13 @@
+== rfc-net-next/0001-net-add-get_net_ns_after-to-walk-namespaces-in-cooki.patch
+total: 0 errors, 0 warnings, 0 checks, 88 lines checked
+== rfc-net-next/0002-tcp_diag-factor-the-hash-table-walk-into-tcp_diag_du.patch
+total: 0 errors, 0 warnings, 0 checks, 59 lines checked
+== rfc-net-next/0003-inet_diag-add-INET_DIAG_NETNS_COOKIE.patch
+total: 0 errors, 0 warnings, 0 checks, 73 lines checked
+== rfc-net-next/0004-sock_diag-add-opt-in-host-wide-TCP-dumps.patch
+total: 0 errors, 0 warnings, 0 checks, 422 lines checked
+== rfc-net-next/0005-net-add-a-host-sysctl-for-host-wide-socket-diagnosti.patch
+total: 0 errors, 0 warnings, 0 checks, 69 lines checked
+== rfc-net-next/0006-selftests-net-test-host-wide-TCP-socket-dumps.patch
+WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+total: 0 errors, 1 warnings, 0 checks, 858 lines checked

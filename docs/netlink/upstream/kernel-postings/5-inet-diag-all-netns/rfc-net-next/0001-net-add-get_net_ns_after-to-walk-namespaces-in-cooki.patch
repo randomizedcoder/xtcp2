@@ -1,0 +1,152 @@
+From 2ac9d0410701efaff9de66f59676d60f94b8ca5a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 9 Dec 2026 15:13:27 -0800
+Subject: [RFC PATCH net-next 1/6] net: add get_net_ns_after() to walk
+ namespaces in cookie order
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Simon Horman <horms@kernel.org>,
+    Willem de Bruijn <willemb@google.com>,
+    Kuniyuki Iwashima <kuniyu@google.com>,
+    Neal Cardwell <ncardwell@google.com>,
+    Christian Brauner <brauner@kernel.org>,
+    Paul Moore <paul@paul-moore.com>,
+    Stephen Smalley <stephen.smalley.work@gmail.com>,
+    Ondrej Mosnacek <omosnacek@gmail.com>,
+    Jonathan Corbet <corbet@lwn.net>,
+    Shuah Khan <skhan@linuxfoundation.org>,
+    selinux@vger.kernel.org,
+    linux-kselftest@vger.kernel.org,
+    linux-doc@vger.kernel.org,
+    linux-kernel@vger.kernel.org,
+    dave.seddon.ca@gmail.com
+
+A multipart dump can release its namespace reference before waiting for
+userspace and use the namespace ID to resume. Expose the existing nstree
+successor lookup and add a helper to read the last published ID. Bound
+the successor search by this ID and skip namespaces at refcount zero.
+
+The bound limits forward progress to a finite range of IDs. Allocation
+precedes publication, so a lower ID may still become visible during
+the walk. Without CONFIG_NET_NS the type-specific tree is empty.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ include/linux/nstree.h      |  2 ++
+ include/net/net_namespace.h |  1 +
+ kernel/nstree.c             | 25 +++++++++++++++++--------
+ net/core/net_namespace.c    | 29 +++++++++++++++++++++++++++++
+ 4 files changed, 49 insertions(+), 8 deletions(-)
+
+diff --git a/include/linux/nstree.h b/include/linux/nstree.h
+index eeed713804be..ef380970adbc 100644
+--- a/include/linux/nstree.h
++++ b/include/linux/nstree.h
+@@ -45,6 +45,8 @@ u64 __ns_tree_gen_id(struct ns_common *ns, u64 id);
+ void __ns_tree_add(struct ns_common *ns, struct ns_tree_root *ns_tree);
+ void __ns_tree_remove(struct ns_common *ns, struct ns_tree_root *ns_tree);
+ struct ns_common *ns_tree_lookup_rcu(u64 ns_id, int ns_type);
++u64 ns_tree_last_id(struct ns_tree_root *root);
++struct ns_common *ns_tree_lookup_after_rcu(u64 ns_id, int ns_type);
+ struct ns_common *__ns_tree_adjoined_rcu(struct ns_common *ns,
+ 					 struct ns_tree_root *ns_tree,
+ 					 bool previous);
+diff --git a/include/net/net_namespace.h b/include/net/net_namespace.h
+index 4a4d72080acd..1b0466672537 100644
+--- a/include/net/net_namespace.h
++++ b/include/net/net_namespace.h
+@@ -464,6 +464,7 @@ int peernet2id_alloc(struct net *net, struct net *peer, gfp_t gfp);
+ int peernet2id(const struct net *net, struct net *peer);
+ bool peernet_has_id(const struct net *net, struct net *peer);
+ struct net *get_net_ns_by_id(const struct net *net, int id);
++struct net *get_net_ns_after(u64 cookie, u64 limit);
+ 
+ struct pernet_operations {
+ 	struct list_head list;
+diff --git a/kernel/nstree.c b/kernel/nstree.c
+index 44e07d0fa8e5..1935ddec3011 100644
+--- a/kernel/nstree.c
++++ b/kernel/nstree.c
+@@ -610,14 +610,23 @@ static ssize_t do_listns_userns(struct klistns *kls)
+ 	return ret;
+ }
+ 
+-/*
+- * Lookup a namespace with id > ns_id in either the unified tree or a type-specific tree.
+- * Returns the namespace with the smallest id that is > ns_id.
+- *
+- * No reference is taken. The caller must hold rcu_read_lock() and may only
+- * use the result as the starting point of an RCU list walk.
++/* Last currently published ID in this type-specific tree. */
++u64 ns_tree_last_id(struct ns_tree_root *root)
++{
++	struct list_head *head = &root->ns_list_head;
++
++	guard(ns_tree_locked_reader)();
++	if (list_empty(head))
++		return 0;
++	return list_last_entry(head, struct ns_common,
++			       ns_tree_node.ns_list_entry)->ns_id;
++}
++EXPORT_SYMBOL_GPL(ns_tree_last_id);
++
++/* Return the first namespace after ns_id. The caller holds rcu_read_lock()
++ * and must acquire a reference before using the result outside RCU.
+  */
+-static struct ns_common *lookup_ns_id_after(u64 ns_id, int ns_type)
++struct ns_common *ns_tree_lookup_after_rcu(u64 ns_id, int ns_type)
+ {
+ 	struct ns_common *ret = NULL;
+ 	struct ns_tree_root *ns_tree = NULL;
+@@ -710,7 +719,7 @@ static ssize_t do_listns(struct klistns *kls)
+ 	rcu_read_lock();
+ 
+ 	if (kls->last_ns_id) {
+-		first_ns = lookup_ns_id_after(kls->last_ns_id, ns_type);
++		first_ns = ns_tree_lookup_after_rcu(kls->last_ns_id, ns_type);
+ 		if (!first_ns) {
+ 			rcu_read_unlock();
+ 			return -ENOENT;
+diff --git a/net/core/net_namespace.c b/net/core/net_namespace.c
+index 217021eeab13..e4439c9dca26 100644
+--- a/net/core/net_namespace.c
++++ b/net/core/net_namespace.c
+@@ -392,6 +392,35 @@ struct net *get_net_ns_by_id(const struct net *net, int id)
+ }
+ EXPORT_SYMBOL_GPL(get_net_ns_by_id);
+ 
++/**
++ * get_net_ns_after - get the next live netns in cookie order
++ * @cookie: return the netns with the smallest cookie greater than this
++ * @limit: highest cookie eligible for this walk
++ *
++ * Namespaces whose refcount already dropped to zero are skipped. The caller
++ * must put_net() the result. Returns NULL when there is none, which is always
++ * the case without CONFIG_NET_NS.
++ */
++struct net *get_net_ns_after(u64 cookie, u64 limit)
++{
++	struct ns_common *ns;
++	struct net *net = NULL;
++
++	rcu_read_lock();
++	while ((ns = ns_tree_lookup_after_rcu(cookie, CLONE_NEWNET))) {
++		if (ns->ns_id > limit)
++			break;
++		net = maybe_get_net(to_net_ns(ns));
++		if (net)
++			break;
++		cookie = ns->ns_id;
++	}
++	rcu_read_unlock();
++
++	return net;
++}
++EXPORT_SYMBOL_GPL(get_net_ns_after);
++
+ static __net_init void preinit_net_sysctl(struct net *net)
+ {
+ 	net->core.sysctl_somaxconn = SOMAXCONN;
