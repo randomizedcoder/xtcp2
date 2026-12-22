@@ -1,4 +1,4 @@
-From 4a5e872006412ae77759091603102ecfe9e43aec Mon Sep 17 00:00:00 2001
+From 3085b269e203eb74dff3176c4ee17e397c1562ba Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Wed, 9 Dec 2026 15:13:29 -0800
 Subject: [RFC PATCH net-next 6/6] selftests: net: test host-wide TCP socket
@@ -47,8 +47,8 @@ INET_DIAG_ALL_NETNS_STRESS=1 lengthens the last two.
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
  tools/testing/selftests/net/Makefile          |   1 +
- .../selftests/net/inet_diag_all_netns.py      | 851 ++++++++++++++++++
- 2 files changed, 852 insertions(+)
+ .../selftests/net/inet_diag_all_netns.py      | 859 ++++++++++++++++++
+ 2 files changed, 860 insertions(+)
  create mode 100755 tools/testing/selftests/net/inet_diag_all_netns.py
 
 diff --git a/tools/testing/selftests/net/Makefile b/tools/testing/selftests/net/Makefile
@@ -65,10 +65,10 @@ index 5c9bec88f8cd..f982e900d244 100644
  	ip6_gre_headroom.sh \
 diff --git a/tools/testing/selftests/net/inet_diag_all_netns.py b/tools/testing/selftests/net/inet_diag_all_netns.py
 new file mode 100755
-index 000000000000..d6156c463d56
+index 000000000000..d69af415cbc5
 --- /dev/null
 +++ b/tools/testing/selftests/net/inet_diag_all_netns.py
-@@ -0,0 +1,851 @@
+@@ -0,0 +1,859 @@
 +#!/usr/bin/env python3
 +# SPDX-License-Identifier: GPL-2.0
 +"""Host-wide TCP socket dumps: SOCK_DIAG_BY_FAMILY_ALL_NETNS."""
@@ -77,6 +77,7 @@ index 000000000000..d6156c463d56
 +import ctypes
 +import errno
 +import os
++import platform
 +import resource
 +import socket
 +import struct
@@ -94,12 +95,10 @@ index 000000000000..d6156c463d56
 +NLMSG_ERROR, NLMSG_DONE = 2, 3
 +NLM_F_DUMP_INTR = 0x10
 +DUMP = 0x301                    # NLM_F_REQUEST | NLM_F_DUMP
-+SO_NETNS_COOKIE = 71
 +TCP_MD5SIG = 14
 +ESTABLISHED, SYN_RECV, TIME_WAIT, LISTEN = 1, 3, 6, 10
 +CLONE_NEWUSER = 0x10000000
 +CLONE_NEWNET = 0x40000000
-+SYS_LISTNS = 470                # same number on every architecture but alpha
 +
 +SYSCTL = "/proc/sys/net/core/sock_diag_all_netns"
 +CHILD_EHASH = "/proc/sys/net/ipv4/tcp_child_ehash_entries"
@@ -107,6 +106,13 @@ index 000000000000..d6156c463d56
 +RDS_TCP_PORT = 16385            # rds_tcp listens here in every netns
 +LIBC = ctypes.CDLL(None, use_errno=True)
 +V4, V6 = socket.AF_INET, socket.AF_INET6
++
++# Two numbers that are not the same on every architecture.
++MACHINE = platform.machine()
++SO_NETNS_COOKIE = next((v for k, v in (("parisc", 0x4045), ("sparc", 0x50))
++                        if MACHINE.startswith(k)), 71)
++SYS_LISTNS = next((v for k, v in (("alpha", 580), ("mips", None))
++                   if MACHINE.startswith(k)), 470)
 +
 +
 +class Dump:
@@ -622,6 +628,8 @@ index 000000000000..d6156c463d56
 +
 +def listns_net():
 +    """IDs of the network namespaces listns() reports to host root."""
++    if SYS_LISTNS is None:
++        raise KsftSkipEx(f"listns() number not known on {MACHINE}")
 +    ids, last = [], 0
 +    while True:
 +        req = struct.pack("=IIQIIQ", 32, 0, last, CLONE_NEWNET, 0, 0)
@@ -769,7 +777,7 @@ index 000000000000..d6156c463d56
 +    enable()
 +    first = Namespace(private=True, conns=150, families=(V4,))
 +    second = Namespace(private=True, conns=60, families=(V4,))
-+    total = len(first.local(V4))
++    total = sum(1 for i in first.local(V4) if i[1] == ESTABLISHED)
 +    want = second.local(V4)
 +    with diag_socket() as sk:
 +        req = stalled_dump(sk, states=1 << ESTABLISHED)

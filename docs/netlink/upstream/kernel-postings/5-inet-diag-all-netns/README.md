@@ -15,20 +15,24 @@ guest definitions and full logs are in `kernel/inet-diag-all-netns/` of the xtcp
 | Patches | 7 | 6: the array-reuse patch landed 2026-12-18 as `7294d37c32bd` |
 | Sysctl `net.core.sock_diag_all_netns` | cover asked whether to keep it | kept as the feature's own switch (Dave, 2026-12-21) |
 | `listns()` claim | from reading the code | new selftest case `test_socket_only_netns` shows it |
-| Cover | four questions | one question, a "What I may have wrong" list, one AI sentence |
-| Cost table | with and without the array-reuse patch | plain numbers, measured again on the new base |
+| Cover | four questions | one question, a "What I may have wrong" list, one AI sentence naming Claude, Codex and GLM 5.3 (Dave, 2026-12-21) |
+| Cost table | with and without the array-reuse patch | plain numbers, measured again on the new base, x86-64 and arm64 |
+| Benefit | not in the cover | per-namespace loop against one host-wide dump, measured on a Pi 5 guest |
+| Selftest | 37 cases | 38 cases; a review on 2026-12-21 found `test_private_netns_dies_mid_walk` could pass wrongly and two constants were not portable, both fixed |
 | Sign-off | none | `Signed-off-by: Dave Seddon` added when formatting; Dave to confirm |
 | Recipients | netdev, Christian Brauner, containers list | `get_maintainer.pl` without git fallback, plus Christian Brauner for nstree |
 
 ## Results on net-next `73726e7bf8e6` plus the series
 
-x86-64 KVM guests, one at a time, 2026-12-21. Kernel patches 1 to 5 did not change between the two selftest
-versions.
+KVM guests, one at a time, 2026-12-21: x86-64 on the build host, arm64 on a Raspberry Pi 5 (cross-built kernel,
+run with QEMU on the Pi; the Pi's own system was not changed). Kernel patches 1 to 5 did not change between the
+selftest versions.
 
 | Guest | Selftest version | Result |
 |---|---|---|
-| default (lockdep, DEBUG_NET) | 38 cases | 38 pass |
-| KASAN | 38 cases | 38 pass, no report |
+| default (lockdep, DEBUG_NET) | 38 cases, with the review fixes | 38 pass |
+| KASAN | 38 cases, with the review fixes | 38 pass, no report |
+| arm64 on a Pi 5 (lockdep, DEBUG_NET) | 38 cases, with the review fixes | 38 pass, no warning |
 | modular INET_DIAG | 37 cases | 37 pass |
 | stress | 37 cases | 37 pass |
 | no CONFIG_SYSCTL | mode check | pass: request refused, local dump has no cookie |
@@ -40,27 +44,47 @@ versions.
 
 Cost of empty private tables, CPU time of one IPv4 request, median of ten:
 
-| Empty private tables | ms | MemAvailable drop |
-|---|---:|---:|
-| 16 x 65,536 | 1.67 | 12 MB |
-| 16 x 1M | 27.12 | 134 MB |
-| 1 x 16M | 27.15 | 131 MB |
-| 8 x 16M | 199.83 | 1.0 GB |
+| Empty private tables | x86-64 ms | Pi 5 ms | MemAvailable drop (x86-64) |
+|---|---:|---:|---:|
+| 16 x 65,536 | 1.67 | 1.93 | 12 MB |
+| 16 x 1M | 27.12 | 21.65 | 134 MB |
+| 1 x 16M | 27.15 | 21.62 | 131 MB |
+| 8 x 16M | 199.83 | 172.12 | 1.0 GB |
 
-Wake-up delay of a 1 ms sleeper on the reader's CPU, 8 x 16M fixture (p50/p99/max): no reader 0.07/0.10/0.32 ms,
-reader polling 0.40/0.41/0.58 ms.
+Wake-up delay of a 1 ms sleeper on the reader's CPU, 8 x 16M fixture (p50/p99/max):
+
+| | x86-64 | Pi 5 |
+|---|---|---|
+| no reader | 0.07/0.10/0.32 ms | 0.06/0.07/0.77 ms |
+| reader polling | 0.40/0.41/0.58 ms | 3.00/3.01/4.05 ms |
+
+The Pi figure is close to one 4 ms tick less the 1 ms sleep. Why the x86-64 guest differs is not known.
+
+Benefit, Pi 5 guest: CPU ms of one IPv4 plus IPv6 poll over 16 namespaces, 512 sockets reported, median of 21.
+
+| Tables | Per-namespace loop | One host-wide dump |
+|---|---:|---:|
+| shared, 16,384 buckets | 6.09 | 4.48 |
+| shared, 1,048,576 buckets | 52.36 | 7.50 |
+| private, 4,096 buckets each (host table 1,048,576) | 8.28 | 7.50 |
+
+Ordinary dumps, Pi 5 guest: local dump of 100,003 sockets, CPU ms, median of ten, two boots each in alternating
+order. Unpatched base 83.69 and 83.67; with the series 80.60 and 84.70.
+
+The same timings on the x86-64 host on 2026-12-21 are not used: another kernel build was running there (load
+average 13 to 33), and the patched guest was also half as fast at plain connection setup.
 
 Checks on the files in `rfc-net-next/`: `git am` on a clean `73726e7bf8e6` gives the same tree as the tested
-branch (`19dc83445c95`); [checkpatch --strict](verify/checkpatch.txt) reports only the MAINTAINERS advisory on
+branch (`21f9e04d52dd`); [checkpatch --strict](verify/checkpatch.txt) reports only the MAINTAINERS advisory on
 patch 6; the [dry run](verify/dry-run.txt) lists seven mails.
 
 ## Not done
 
-- Ordinary per-namespace dumps, series against stock, were not measured on this base.
+- Ordinary dumps were compared on the Pi 5 guest only, at 100,003 sockets; the 500,013-socket run needs more memory than the Pi has.
 - Modular, stress and KCSAN guests were not run again with the 38-case selftest.
+- riscv64: the BPI-F3 has no hypervisor extension, so it cannot run a KVM guest; nothing was run there.
 - The cursor fixture and per-commit builds were not run on this base.
 - Lock hold times were not measured.
-- No test outside x86-64 KVM guests.
 
 ## Open before a send
 
