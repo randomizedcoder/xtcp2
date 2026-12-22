@@ -281,7 +281,7 @@ end-of-year break; check before sending.
 |---|---|---|---|---|---|
 | K1 | [K25 bridge port settings](kernel-postings/next-3/3-bridge-partial-apply/): a refused request has already changed the flags | net-next, RFC, no `Fixes:` | P2 (was P0: only an invalid request triggers it) | 1 patch (+11/-5, three policy bounds) on `da33363d4e38`; demo 12/18 stock, 18/18 patched | **RFC draft 2026-12-17**, first small step; not sent |
 | K2 | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session (L2-6): since v6.11 a UDP tunnel accepts one session ID twice | net, RFC, no `Fixes:` or stable (`d18d3f0a24fc` named in the text) | P2 | 2 patches on `57f37cc793dc`; demo 6/10 stock, 10/10 patched; selftest 9/16 stock, 16/16 patched | **RFC draft 2026-12-17**, same fix, smaller claims; not sent |
-| K3a | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan source VNI (K69): since v6.16 a non-external device cannot look up or individually delete an entry added with a `src_vni` different from its own VNI | net, RFC, no `Fixes:` or stable (`1f763fa808e9` named in the text; Dave 2026-12-18: not called a fix) | P2 | 2 patches on `3a45af2378af`; forwarding test 3/7 stock, 7/7 patched, in QEMU and on a ConnectX-4 Lx | **RFC draft 2026-12-19**: asks store the device VNI or reject; packet result and real NIC run added; threads read, no duplicate found; existing tests pass on both kernels, new `test_src_vni` fails on stock and passes with patch 1; not sent |
+| K3a | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan source VNI (K69): since v6.16 a non-external device cannot look up or individually delete an entry added with a `src_vni` different from its own VNI | net-next, RFC, no `Fixes:` or stable (`1f763fa808e9` named in the text; Dave 2026-12-18: not called a fix; 2026-12-20: net-next, the cover asks if net is wanted) | P2 | 2 patches on net-next `73726e7bf8e6`; forwarding test 3/7 stock, 7/7 patched in QEMU; the ConnectX-4 Lx run was on net `3a45af2378af` | **RFC sent 2026-12-21**: asks store the device VNI or reject; moved to net-next and retested there (FRR 10/10 on both kernels; existing selftests pass on both, new `test_src_vni` fails on stock and passes with patch 1); threads read, no duplicate found; **[sent to netdev 2026-12-21](https://lore.kernel.org/netdev/20261221222554.1077961-1-dave.seddon.ca@gmail.com/)** while net-next was closed until 2027-01-04 (RFCs allowed); waiting for replies |
 | K3b | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan replace of a nexthop entry with a remote (K63) | net-next, no `Fixes:` | P2 (was P0) | 1 patch on `23a60e911818`; send after K3a | **done 2026-12-16**, retargeted |
 | - | K63 append on a unicast vxlan entry | - | - | held: 13-year-old behaviour, ask first | **done 2026-12-16**, held |
 | K4 | [kernel 3](kernel-postings/3-ntable-queue-len-bound/) ntable queue length (RT5): a large `queue` is acked and stored truncated | net-next, no `Fixes:` | P2 | 2 patches on `23a60e911818`; stock 3/6 fail, patched 6/6 | **done 2026-12-16**, reworked: `NDTPA_QUEUE_LEN` only |
@@ -289,7 +289,7 @@ end-of-year break; check before sending.
 | K5b | [q1](kernel-postings/q1-ipmr-rule-selectors/) ipmr rule selectors (MU2) | question, netdev | P3 | rewritten, Cc filled in (David Ahern, Ido Schimmel) | **done 2026-12-16**, ready as a question, low priority |
 | - | [q2](kernel-postings/q2-ila-empty-add/) ila empty add (IL4) | - | - | dropped: the `ip` path is fixed (`282a6080`), nobody maintains ILA | **done 2026-12-16**, dropped |
 | - | Not drafted: K30, K62, K27, K44 (P1); the K25 siblings K31-K61 | - | - | each needs the review's question 1 answered before a draft | - |
-| - | In review: [`tcp_diag: reuse scratch arrays across hash buckets`](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) (net-next, sent 2026-12-13) | net-next | - | no reply, not in net-next `db491aea7cb9`, still applies (lore and mailbox checked 2026-12-18) | - |
+| - | Landed: [`tcp_diag: reuse scratch arrays across hash buckets`](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) (net-next, sent 2026-12-13) | net-next | - | applied 2026-12-18 as `7294d37c32bd` (Willem; patchwork-bot mail and net-next `73726e7bf8e6` checked 2026-12-21). The all-namespaces RFC that waited on it is drafted as six patches on `73726e7bf8e6` in [kernel-postings/5-inet-diag-all-netns](kernel-postings/5-inet-diag-all-netns/), rebuilt and tested 2026-12-21, **not sent**. |
 
 K3a is the first kernel send: a regression a user hits with plain commands.
 
@@ -378,7 +378,7 @@ Decisions still open for Dave, before the drafts they touch:
 | 21 | [series 11](next-postings/series-11-macsec-link-options/) macsec | 4 | - | patch 1 |
 | - | [13](next-postings/13-ip-maddr-name-overflow/) maddr name | 1 | - | hold |
 | - | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session, `[RFC PATCH net]` | 2 | net maintainers, James Chapman, Guillaume Nault; selftest also Shuah, kselftest | any time; other maintainers |
-| - | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan source VNI, `[RFC PATCH net]` | 2 | net maintainers, Andrew Lunn; selftest also Shuah, kselftest | - |
+| - | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan source VNI, `[RFC PATCH net-next]`, sent 2026-12-21 | 2 | net maintainers, Andrew Lunn; selftest also Shuah, kselftest | - |
 
 Patch counts exclude the cover letter; the last patch of each multi-patch draft except series 3 is the optional
 testsuite patch.
@@ -447,7 +447,7 @@ keep stock's kernel answers (ERANGE rc 2 and rc 0), and small valid options stil
 ### Drafted 2026-12-16: kernel posting 4 (the vxlan fdb update refusals)
 
 **Superseded 2026-12-16** by the critical review: the four-patch draft described here is in `old-v0/`. The
-current drafts are queue rows K3a (`net`, 2 patches, the K69 regression) and K3b (`net-next`, 1 patch); the
+current drafts are queue rows K3a (`net-next` RFC, sent 2026-12-21, 2 patches, the K69 regression) and K3b (`net-next`, 1 patch); the
 unicast append is held.
 
 A four-patch `[PATCH net]` series on the net tip `b6a9fa34ce41` (v7.4-rc4), covering three of the four P0 kernel

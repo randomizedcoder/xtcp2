@@ -1,7 +1,7 @@
-From 9c3c12466142962fb476f5d4966390651bf5d817 Mon Sep 17 00:00:00 2001
+From fba03f20617b1ed7f40de29fd4e14c5957925172 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Thu, 17 Dec 2026 00:17:22 -0800
-Subject: [RFC PATCH net 2/2] selftests: net: vxlan: test src_vni without
+Subject: [RFC PATCH net-next 2/2] selftests: net: vxlan: test src_vni without
  external mode
 To: netdev@vger.kernel.org
 Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
@@ -15,7 +15,8 @@ Cc: Andrew Lunn <andrew+netdev@lunn.ch>,
     Nikolay Aleksandrov <razor@blackwall.org>,
     Petr Machata <petrm@nvidia.com>,
     Shuah Khan <shuah@kernel.org>,
-    linux-kselftest@vger.kernel.org
+    linux-kselftest@vger.kernel.org,
+    magomedov.murat@gmail.com
 
 Add an FDB entry with src_vni 3000 on a VXLAN device with VNI 2000
 and no "external" flag. Omit src_vni in the following commands.

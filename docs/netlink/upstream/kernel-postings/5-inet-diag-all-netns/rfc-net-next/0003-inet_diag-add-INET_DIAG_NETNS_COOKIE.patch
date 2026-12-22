@@ -1,0 +1,137 @@
+From 9f3ee443f88ed0dd1f734aa01c1f774b4610f039 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 7 Dec 2026 17:02:35 -0800
+Subject: [RFC PATCH net-next 3/6] inet_diag: add INET_DIAG_NETNS_COOKIE
+To: netdev@vger.kernel.org
+Cc: "David S. Miller" <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Simon Horman <horms@kernel.org>,
+    Willem de Bruijn <willemb@google.com>,
+    Kuniyuki Iwashima <kuniyu@google.com>,
+    Neal Cardwell <ncardwell@google.com>,
+    Christian Brauner <brauner@kernel.org>,
+    Paul Moore <paul@paul-moore.com>,
+    Stephen Smalley <stephen.smalley.work@gmail.com>,
+    Ondrej Mosnacek <omosnacek@gmail.com>,
+    Jonathan Corbet <corbet@lwn.net>,
+    Shuah Khan <skhan@linuxfoundation.org>,
+    selinux@vger.kernel.org,
+    linux-kselftest@vger.kernel.org,
+    linux-doc@vger.kernel.org,
+    linux-kernel@vger.kernel.org,
+    dave.seddon.ca@gmail.com
+
+Add an attribute carrying the network namespace cookie of the reported
+socket, and emit it from the full, timewait and request socket fill
+paths when the dump state asks for it.
+
+Nothing sets all_netns yet, so no reply changes. The value comes from
+the dump state rather than from the socket: a later patch reports
+sockets from namespaces the dump holds no reference on, and reads the
+cookie while the hash bucket lock still pins the socket in the table.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ include/linux/inet_diag.h      |  5 +++++
+ include/uapi/linux/inet_diag.h |  1 +
+ net/ipv4/inet_diag.c           | 19 +++++++++++++++++++
+ net/ipv4/tcp_diag.c            | 10 ++++++++++
+ 4 files changed, 35 insertions(+)
+
+diff --git a/include/linux/inet_diag.h b/include/linux/inet_diag.h
+index 704fd415c2b4..ce9acfa5a4a4 100644
+--- a/include/linux/inet_diag.h
++++ b/include/linux/inet_diag.h
+@@ -43,8 +43,13 @@ struct inet_diag_dump_data {
+ 	bool cgroup_needed;	/* INET_DIAG_BC_CGROUP_COND present. */
+ #endif
+ 	bool userlocks_needed;	/* INET_DIAG_BC_AUTO present. */
++	bool all_netns;		/* Dump spans network namespaces. */
++	u64 cur_cookie;		/* netns cookie of the socket being filled. */
+ };
+ 
++int inet_diag_put_netns_cookie(struct sk_buff *skb,
++			       const struct netlink_callback *cb);
++
+ struct inet_connection_sock;
+ int inet_sk_diag_fill(struct sock *sk, struct inet_connection_sock *icsk,
+ 		      struct sk_buff *skb, struct netlink_callback *cb,
+diff --git a/include/uapi/linux/inet_diag.h b/include/uapi/linux/inet_diag.h
+index 21f0d735fbae..0902e15bb363 100644
+--- a/include/uapi/linux/inet_diag.h
++++ b/include/uapi/linux/inet_diag.h
+@@ -170,6 +170,7 @@ enum {
+ 	INET_DIAG_SK_BPF_STORAGES,
+ 	INET_DIAG_CGROUP_ID,
+ 	INET_DIAG_SOCKOPT,
++	INET_DIAG_NETNS_COOKIE,	/* u64, in SOCK_DIAG_BY_FAMILY_ALL_NETNS replies */
+ 	__INET_DIAG_MAX,
+ };
+ 
+diff --git a/net/ipv4/inet_diag.c b/net/ipv4/inet_diag.c
+index 34b77aa87d0a..4119283480e5 100644
+--- a/net/ipv4/inet_diag.c
++++ b/net/ipv4/inet_diag.c
+@@ -206,6 +206,22 @@ static int inet_diag_get_protocol(const struct inet_diag_req_v2 *req,
+ 
+ #define MAX_DUMP_ALLOC_SIZE (KMALLOC_MAX_SIZE - SKB_DATA_ALIGN(sizeof(struct skb_shared_info)))
+ 
++/* The dump captured the cookie while it could still reach the socket's netns;
++ * the socket may have outlived it by the time the record is filled.
++ */
++int inet_diag_put_netns_cookie(struct sk_buff *skb,
++			       const struct netlink_callback *cb)
++{
++	const struct inet_diag_dump_data *cb_data = cb->data;
++
++	if (!cb_data->all_netns)
++		return 0;
++
++	return nla_put_u64_64bit(skb, INET_DIAG_NETNS_COOKIE,
++				 cb_data->cur_cookie, INET_DIAG_PAD);
++}
++EXPORT_SYMBOL_GPL(inet_diag_put_netns_cookie);
++
+ int inet_sk_diag_fill(struct sock *sk, struct inet_connection_sock *icsk,
+ 		      struct sk_buff *skb, struct netlink_callback *cb,
+ 		      const struct inet_diag_req_v2 *req,
+@@ -250,6 +266,9 @@ int inet_sk_diag_fill(struct sock *sk, struct inet_connection_sock *icsk,
+ 				     net_admin))
+ 		goto errout;
+ 
++	if (inet_diag_put_netns_cookie(skb, cb))
++		goto errout;
++
+ 	if (ext & (1 << (INET_DIAG_MEMINFO - 1))) {
+ 		struct inet_diag_meminfo minfo = {
+ 			.idiag_rmem = sk_rmem_alloc_get(sk),
+diff --git a/net/ipv4/tcp_diag.c b/net/ipv4/tcp_diag.c
+index 4aa2020b8262..a9317eded2e0 100644
+--- a/net/ipv4/tcp_diag.c
++++ b/net/ipv4/tcp_diag.c
+@@ -226,6 +226,11 @@ static int tcp_twsk_diag_fill(struct sock *sk,
+ 		return -EMSGSIZE;
+ 	}
+ 
++	if (inet_diag_put_netns_cookie(skb, cb)) {
++		nlmsg_cancel(skb, nlh);
++		return -EMSGSIZE;
++	}
++
+ 	nlmsg_end(skb, nlh);
+ 	return 0;
+ }
+@@ -266,6 +271,11 @@ static int tcp_req_diag_fill(struct sock *sk, struct sk_buff *skb,
+ 		return -EMSGSIZE;
+ 	}
+ 
++	if (inet_diag_put_netns_cookie(skb, cb)) {
++		nlmsg_cancel(skb, nlh);
++		return -EMSGSIZE;
++	}
++
+ 	nlmsg_end(skb, nlh);
+ 	return 0;
+ }

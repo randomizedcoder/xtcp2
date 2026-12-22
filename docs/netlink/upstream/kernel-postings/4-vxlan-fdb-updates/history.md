@@ -1,6 +1,6 @@
 # Why a VXLAN FDB entry can appear in a dump but fail a lookup
 
-Research for the [source VNI RFC](net/0000-cover-letter.patch) (K69), December 2026.
+Research for the [source VNI RFC](rfc-net-next/0000-cover-letter.patch) (K69), December 2026.
 The kernel source read for this research is [net at `57f37cc793dc`][core].
 
 **The lookup changed in Linux 6.16.** We added a forwarding database (FDB)
@@ -88,7 +88,7 @@ statement about functional changes belongs to the first commit only.
 ## What the list threads say
 
 We read the cited threads to the end on 2026-12-19 using the openwall
-archive. Lore refuses automated readers, so the lore searches at the end
+archive. Lore refuses automated readers, so Dave ran the lore searches at the end
 of this section are still to be run by hand.
 
 1. **Did anyone say what a single-VNI device should do with a different
@@ -140,13 +140,44 @@ The only replies we found to the 2025 series there are to patch 12, and
 they concern locking ([Abeni][marc-abeni], [Schimmel][marc-ido]). We
 found no reply to [patch 15][marc-15], the conversion itself.
 
-This is a second archive, not lore. The last search is incomplete, and
-a report worded without any of these terms would not be found. The same
-searches on lore remain to be done in a browser:
+This is a second archive, not lore. A report worded without any of
+these terms would not be found.
 
-- `vxlan src_vni` and `NDA_SRC_VNI` in netdev since 2025-04
-- `vxlan_fdb_parse` in netdev since 2025-04
-- `"fdb get" vxlan` in netdev since 2025-06
+### Lore searches, 2026-12-20
+
+Dave ran four searches on lore netdev in a browser and sent screenshots
+of the result lists. We judged them by subject line, then read the
+automated reviews that matched most terms on openwall.
+
+| Search | Dates | Results seen | Duplicate by subject |
+|---|---|---|---|
+| `vxlan src_vni` | 2025-04-01 on | first 20 (back to 2026-09-22) | none |
+| `NDA_SRC_VNI` | 2025-04-01 on | all 14 | none |
+| `vxlan_fdb_parse` | 2025-04-01 on | first 20 (back to 2026-09-03) | none |
+| `"fdb get" vxlan` | 2025-06-01 on | all 6 | none |
+
+Five automated reviews in those lists mention the source VNI. None
+describes a stored VNI that differs from the lookup VNI:
+
+- [2026-09-30][bot3]: `NDA_VNI` and `NDA_SRC_VNI` are not checked
+  against the 24-bit range. Related, but about values of 2^24 and up.
+- [2026-09-09][bot4]: `vxlan_fdb_parse()` accepts any `NDA_SRC_VNI`
+  without consulting the VNI filter. Related, but about VNI filtering;
+  its example uses equal VNIs.
+- [2026-12-01][bot5]: the delneigh netlink spec lacks `src-vni`. The
+  author replied that he did not need it. Unrelated.
+- [2026-11-01, 1/2][bot6] and [2/2][bot7]: nexthop entries. Unrelated.
+
+Limits: two searches were read on the first page only, and for the
+other hits we read subjects, not bodies.
+
+The lists also show a net-next series that changes the vxlan FDB calls,
+["net: Report requester's port ID in FDB notifications"][portid] (v3 of
+2026-12-04). It is in net-next (merge `7c05ce42a238`, 2026-12-11) and
+does not change `vxlan_fdb_parse()`. Both draft patches apply with
+`git am` on net-next `da33363d4e38` (2026-12-15). Later on 2026-12-20
+the draft was moved to net-next `73726e7bf8e6`, which has that series,
+and built and tested there ([logs](verify/v6/)).
 
 ## What the tests show
 
@@ -287,6 +318,12 @@ against the same four sets of results.
 [nn2]: https://lists.openwall.net/netdev/2026/10/29/123
 [bot1]: https://lists.openwall.net/netdev/2026/10/11/60
 [bot2]: https://lists.openwall.net/netdev/2026/10/22/87
+[bot3]: https://lists.openwall.net/netdev/2026/09/30/136
+[bot4]: https://lists.openwall.net/netdev/2026/09/09/39
+[bot5]: https://lists.openwall.net/netdev/2026/12/01/548
+[bot6]: https://lists.openwall.net/netdev/2026/11/01/56
+[bot7]: https://lists.openwall.net/netdev/2026/11/01/57
+[portid]: https://lists.openwall.net/netdev/2026/12/04/432
 [marc]: https://marc.info/?l=linux-netdev
 [marc-abeni]: https://marc.info/?l=linux-netdev&m=174531190710792&w=2
 [marc-ido]: https://marc.info/?l=linux-netdev&m=174541053210888&w=2

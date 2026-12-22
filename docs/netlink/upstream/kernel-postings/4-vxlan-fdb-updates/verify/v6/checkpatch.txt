@@ -1,0 +1,6 @@
+total: 0 errors, 0 warnings, 0 checks, 15 lines checked
+
+rfc-net-next/0001-vxlan-use-the-device-VNI-for-an-FDB-entry-added-with.patch has no obvious style problems and is ready for submission.
+total: 0 errors, 0 warnings, 0 checks, 59 lines checked
+
+rfc-net-next/0002-selftests-net-vxlan-test-src_vni-without-external-mo.patch has no obvious style problems and is ready for submission.
