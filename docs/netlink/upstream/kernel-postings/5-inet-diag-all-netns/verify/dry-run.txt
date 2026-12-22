@@ -1,35 +1,168 @@
 Dry-OK. Log says:
-To: netdev@vger.kernel.org
-Cc: "David S. Miller" <davem@davemloft.net>,
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<horms@kernel.org>
+RCPT TO:<willemb@google.com>
+RCPT TO:<kuniyu@google.com>
+RCPT TO:<ncardwell@google.com>
+RCPT TO:<matt.mathis@gmail.com>
+RCPT TO:<brauner@kernel.org>
+RCPT TO:<paul@paul-moore.com>
+RCPT TO:<stephen.smalley.work@gmail.com>
+RCPT TO:<omosnacek@gmail.com>
+RCPT TO:<corbet@lwn.net>
+RCPT TO:<skhan@linuxfoundation.org>
+RCPT TO:<selinux@vger.kernel.org>
+RCPT TO:<linux-kselftest@vger.kernel.org>
+RCPT TO:<linux-doc@vger.kernel.org>
+RCPT TO:<linux-kernel@vger.kernel.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
 Subject: [RFC PATCH net-next 0/6] sock_diag: host-wide TCP socket dumps
 Result: OK
 Dry-OK. Log says:
-To: netdev@vger.kernel.org
-Cc: "David S. Miller" <davem@davemloft.net>,
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<horms@kernel.org>
+RCPT TO:<willemb@google.com>
+RCPT TO:<kuniyu@google.com>
+RCPT TO:<ncardwell@google.com>
+RCPT TO:<matt.mathis@gmail.com>
+RCPT TO:<brauner@kernel.org>
+RCPT TO:<paul@paul-moore.com>
+RCPT TO:<stephen.smalley.work@gmail.com>
+RCPT TO:<omosnacek@gmail.com>
+RCPT TO:<corbet@lwn.net>
+RCPT TO:<skhan@linuxfoundation.org>
+RCPT TO:<selinux@vger.kernel.org>
+RCPT TO:<linux-kselftest@vger.kernel.org>
+RCPT TO:<linux-doc@vger.kernel.org>
+RCPT TO:<linux-kernel@vger.kernel.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
 Subject: [RFC PATCH net-next 1/6] net: add get_net_ns_after() to walk namespaces in cookie order
 Result: OK
 Dry-OK. Log says:
-To: netdev@vger.kernel.org
-Cc: "David S. Miller" <davem@davemloft.net>,
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<horms@kernel.org>
+RCPT TO:<willemb@google.com>
+RCPT TO:<kuniyu@google.com>
+RCPT TO:<ncardwell@google.com>
+RCPT TO:<matt.mathis@gmail.com>
+RCPT TO:<brauner@kernel.org>
+RCPT TO:<paul@paul-moore.com>
+RCPT TO:<stephen.smalley.work@gmail.com>
+RCPT TO:<omosnacek@gmail.com>
+RCPT TO:<corbet@lwn.net>
+RCPT TO:<skhan@linuxfoundation.org>
+RCPT TO:<selinux@vger.kernel.org>
+RCPT TO:<linux-kselftest@vger.kernel.org>
+RCPT TO:<linux-doc@vger.kernel.org>
+RCPT TO:<linux-kernel@vger.kernel.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
 Subject: [RFC PATCH net-next 2/6] tcp_diag: factor the hash table walk into tcp_diag_dump_table()
 Result: OK
 Dry-OK. Log says:
-To: netdev@vger.kernel.org
-Cc: "David S. Miller" <davem@davemloft.net>,
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<horms@kernel.org>
+RCPT TO:<willemb@google.com>
+RCPT TO:<kuniyu@google.com>
+RCPT TO:<ncardwell@google.com>
+RCPT TO:<matt.mathis@gmail.com>
+RCPT TO:<brauner@kernel.org>
+RCPT TO:<paul@paul-moore.com>
+RCPT TO:<stephen.smalley.work@gmail.com>
+RCPT TO:<omosnacek@gmail.com>
+RCPT TO:<corbet@lwn.net>
+RCPT TO:<skhan@linuxfoundation.org>
+RCPT TO:<selinux@vger.kernel.org>
+RCPT TO:<linux-kselftest@vger.kernel.org>
+RCPT TO:<linux-doc@vger.kernel.org>
+RCPT TO:<linux-kernel@vger.kernel.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
 Subject: [RFC PATCH net-next 3/6] inet_diag: add INET_DIAG_NETNS_COOKIE
 Result: OK
 Dry-OK. Log says:
-To: netdev@vger.kernel.org
-Cc: "David S. Miller" <davem@davemloft.net>,
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<horms@kernel.org>
+RCPT TO:<willemb@google.com>
+RCPT TO:<kuniyu@google.com>
+RCPT TO:<ncardwell@google.com>
+RCPT TO:<matt.mathis@gmail.com>
+RCPT TO:<brauner@kernel.org>
+RCPT TO:<paul@paul-moore.com>
+RCPT TO:<stephen.smalley.work@gmail.com>
+RCPT TO:<omosnacek@gmail.com>
+RCPT TO:<corbet@lwn.net>
+RCPT TO:<skhan@linuxfoundation.org>
+RCPT TO:<selinux@vger.kernel.org>
+RCPT TO:<linux-kselftest@vger.kernel.org>
+RCPT TO:<linux-doc@vger.kernel.org>
+RCPT TO:<linux-kernel@vger.kernel.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
 Subject: [RFC PATCH net-next 4/6] sock_diag: add opt-in host-wide TCP dumps
 Result: OK
 Dry-OK. Log says:
-To: netdev@vger.kernel.org
-Cc: "David S. Miller" <davem@davemloft.net>,
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<horms@kernel.org>
+RCPT TO:<willemb@google.com>
+RCPT TO:<kuniyu@google.com>
+RCPT TO:<ncardwell@google.com>
+RCPT TO:<matt.mathis@gmail.com>
+RCPT TO:<brauner@kernel.org>
+RCPT TO:<paul@paul-moore.com>
+RCPT TO:<stephen.smalley.work@gmail.com>
+RCPT TO:<omosnacek@gmail.com>
+RCPT TO:<corbet@lwn.net>
+RCPT TO:<skhan@linuxfoundation.org>
+RCPT TO:<selinux@vger.kernel.org>
+RCPT TO:<linux-kselftest@vger.kernel.org>
+RCPT TO:<linux-doc@vger.kernel.org>
+RCPT TO:<linux-kernel@vger.kernel.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
 Subject: [RFC PATCH net-next 5/6] net: add a host sysctl for host-wide socket diagnostics
 Result: OK
 Dry-OK. Log says:
-To: netdev@vger.kernel.org
-Cc: "David S. Miller" <davem@davemloft.net>,
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<horms@kernel.org>
+RCPT TO:<willemb@google.com>
+RCPT TO:<kuniyu@google.com>
+RCPT TO:<ncardwell@google.com>
+RCPT TO:<matt.mathis@gmail.com>
+RCPT TO:<brauner@kernel.org>
+RCPT TO:<paul@paul-moore.com>
+RCPT TO:<stephen.smalley.work@gmail.com>
+RCPT TO:<omosnacek@gmail.com>
+RCPT TO:<corbet@lwn.net>
+RCPT TO:<skhan@linuxfoundation.org>
+RCPT TO:<selinux@vger.kernel.org>
+RCPT TO:<linux-kselftest@vger.kernel.org>
+RCPT TO:<linux-doc@vger.kernel.org>
+RCPT TO:<linux-kernel@vger.kernel.org>
+RCPT TO:<dave.seddon.ca@gmail.com>
 Subject: [RFC PATCH net-next 6/6] selftests: net: test host-wide TCP socket dumps
 Result: OK

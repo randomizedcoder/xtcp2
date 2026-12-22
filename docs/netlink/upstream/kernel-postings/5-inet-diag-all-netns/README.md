@@ -64,5 +64,5 @@ patch 6; the [dry run](verify/dry-run.txt) lists seven mails.
 
 ## Open before a send
 
-- Dave reads the cover and confirms the sign-off and the recipient list (19 addresses and lists besides Dave; `get_maintainer.pl` also names Randy Dunlap and the bpf list, left out).
+- Dave reads the cover and confirms the sign-off and the recipient list (20 addresses and lists besides Dave, with Matt Mathis added at Dave's request on 2026-12-21; `get_maintainer.pl` also names Randy Dunlap and the bpf list, left out).
 - net-next is closed until 2027-01-04. RFCs are allowed, but the vxlan RFC already went out on 2026-12-21.
