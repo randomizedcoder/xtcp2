@@ -33,6 +33,7 @@ selftest versions.
 | default (lockdep, DEBUG_NET) | 38 cases, with the review fixes | 38 pass |
 | KASAN | 38 cases, with the review fixes | 38 pass, no report |
 | arm64 on a Pi 5 (lockdep, DEBUG_NET) | 38 cases, with the review fixes | 38 pass, no warning |
+| riscv64, Banana Pi BPI-F3 itself, not a guest (lockdep, DEBUG_NET) | 38 cases, with the review fixes | 38 pass, no warning |
 | modular INET_DIAG | 37 cases | 37 pass |
 | stress | 37 cases | 37 pass |
 | no CONFIG_SYSCTL | mode check | pass: request refused, local dump has no cookie |
@@ -82,7 +83,7 @@ patch 6; the [dry run](verify/dry-run.txt) lists seven mails.
 
 - Ordinary dumps were compared on the Pi 5 guest only, at 100,003 sockets; the 500,013-socket run needs more memory than the Pi has.
 - Modular, stress and KCSAN guests were not run again with the 38-case selftest.
-- riscv64: the BPI-F3 has no hypervisor extension, so it cannot run a KVM guest; nothing was run there.
+- riscv64: only the selftest ran on the BPI-F3 (patched kernel started once with kexec; the installed system was not changed). No timings there. The board's own 7.2.0-rc1 kernel skips the test cleanly.
 - The cursor fixture and per-commit builds were not run on this base.
 - Lock hold times were not measured.
 

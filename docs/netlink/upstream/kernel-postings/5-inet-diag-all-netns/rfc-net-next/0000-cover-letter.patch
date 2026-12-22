@@ -137,14 +137,15 @@ What I may have wrong:
   83.7 ms of CPU on the unpatched base and 80.6 ms and 84.7 ms with
   the series (Pi 5 guest, median of ten, two boots each). I see no
   difference at that precision, but it is one workload.
-- All testing was in KVM guests, x86-64 and arm64. Nothing ran on
-  bare metal, on a big-endian kernel or on a 32-bit kernel, apart
-  from the 32-bit decoder check below.
+- Apart from one selftest run on a riscv64 board, all testing was in
+  KVM guests, x86-64 and arm64. Nothing ran on a big-endian kernel
+  or on a 32-bit kernel, apart from the 32-bit decoder check below.
 
 Testing, on the base commit below plus this series:
 
 - The selftest, 38 cases: lockdep with DEBUG_NET on x86-64 and on
-  arm64, and KASAN on x86-64. An earlier version with 37 cases (no
+  arm64, and KASAN on x86-64. Also with lockdep on a Banana Pi
+  BPI-F3 (riscv64), not in a guest. An earlier version with 37 cases (no
   listns case, same kernel patches): INET_DIAG as modules, and a
   longer stress run. rds_tcp is built in, so every namespace has a
   kernel-owned listener.
