@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_config"
@@ -156,18 +158,19 @@ func TestS3ParquetDest_timeFlush(t *testing.T) {
 	if _, err := d.Send(context.Background(), buf); err != nil {
 		t.Fatalf("Send err: %v", err)
 	}
-	// Let the worker consume the item (append rows; no byte-cap finalize).
-	time.Sleep(30 * time.Millisecond)
+	// A staleness flush of an empty builder is a no-op, so wait until the
+	// worker has appended the rows (builder gauge > 0) before firing the timer.
+	waitFor(t, "builder gauge > 0", func() bool {
+		return testutil.ToFloat64(d.metrics.buffered.WithLabelValues(s3StageBuilder)) > 0
+	})
+
 	if got := len(upl.Calls()); got != 0 {
 		t.Fatalf("upload before timer fire = %d, want 0", got)
 	}
 
 	flushCh <- time.Now() // fire the staleness ceiling
-	// Poll: finalizing a Parquet object under -race takes well over a
-	// fixed short sleep.
-	for deadline := time.Now().Add(10 * time.Second); len(upl.Calls()) == 0 && time.Now().Before(deadline); {
-		time.Sleep(5 * time.Millisecond)
-	}
+	// Finalizing a Parquet object under -race takes well over a short sleep.
+	waitFor(t, "upload after timer fire", func() bool { return len(upl.Calls()) > 0 })
 	if got := len(upl.Calls()); got != 1 {
 		t.Fatalf("upload after timer fire = %d, want 1", got)
 	}
