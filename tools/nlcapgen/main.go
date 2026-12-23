@@ -35,7 +35,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
+	"strings"
 )
 
 func main() {
@@ -209,12 +212,21 @@ var namedFamilies = map[string]func() []row{
 	"nbnhx":      nbnhxFamily,
 	"rtx":        rtxFamily,
 	"rulex":      rulexFamily,
+	"fibx":       fibxFamily,
+}
+
+// familyNames is every -family value, space and named families alike,
+// sorted and comma-separated: the flag's help and its usage error.
+func familyNames() string {
+	names := slices.AppendSeq(slices.Collect(maps.Keys(families)), maps.Keys(namedFamilies))
+	slices.Sort(names)
+	return strings.Join(names, ", ")
 }
 
 func runMatrix(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("matrix", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	family := fs.String("family", "", "the family to generate: ev, route, rule, nexthop, addr, neigh, link, linkattr, routeget, fdb, mdb, ss, mpls, ethtool, devlink, vdpa, fou, mptcp, tipc, bridge, bridgex, bridgefdb, bridgemdb, brmonitor, brlinkwrite, brvlanwrite, brvniwrite, brfdbwrite, tunnel, tuntap, tcqdisc, tcclass, tcfilter, tcflower, tcaction, tcaction2, tcmonitor, tcsched, tcaqm, kwlive, lwt, lwtx, lwtenc, nhstats, v730, v730ip720, stats, addrlabel, ntable, netconf, token, nsid, mroute, mrule, macsec, vrf, l2tp, fouwrite, ilaobj, xfrmobj, sr, ioam, tcpm, mptcpwrite, routegetx, linkaddrx, nbnhx, rtx")
+	family := fs.String("family", "", "the family to generate: "+familyNames())
 	seed := fs.Uint64("seed", 1, "the random rows' seed, recorded in their ids")
 	random := fs.Int("random", 0, "random rows per space")
 	out := fs.String("out", "", "rows file to write")
@@ -226,7 +238,7 @@ func runMatrix(args []string, stdout, stderr io.Writer) int {
 		ok = true
 	}
 	if !ok || *out == "" || *random < 0 {
-		fmt.Fprintln(stderr, "nlcapgen matrix: -family (ev, route, rule, nexthop, addr, neigh, link, linkattr, routeget, fdb, mdb, ss, mpls, ethtool, devlink, vdpa, fou, mptcp, tipc, bridge, bridgex, bridgefdb, bridgemdb, brmonitor, brlinkwrite, brvlanwrite, brvniwrite, brfdbwrite, tunnel, tuntap, tcqdisc, tcclass, tcfilter, tcflower, tcaction, tcaction2, tcmonitor, tcsched, tcaqm, kwlive, lwt, lwtx, lwtenc, nhstats, v730, v730ip720, stats, addrlabel, ntable, netconf, token, nsid, mroute, mrule, macsec, vrf, l2tp, fouwrite, ilaobj, xfrmobj, sr, ioam, tcpm, mptcpwrite) and -out are required, -random must be >= 0")
+		fmt.Fprintf(stderr, "nlcapgen matrix: -family (%s) and -out are required, -random must be >= 0\n", familyNames())
 		return 2
 	}
 	var rows []row

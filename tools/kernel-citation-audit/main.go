@@ -72,7 +72,7 @@ const auditedWordCst = "neighbour"
 // license a British `neighbour` later in the same sentence.
 var kernelPathPrefixesCst = []string{"net/core/", "linux/"}
 
-// argvExemptions are the three files where `neighbour` is the command word a
+// argvExemptions are the four files where `neighbour` is the command word a
 // user types rather than prose, mapped to why.
 //
 // iproute2's object table carries both `neighbor` and `neighbour` (ip/ip.c),
@@ -90,6 +90,8 @@ var argvExemptions = map[string]string{
 	"internal/goip/dispatch.go":       "holds the iproute2 object-table alias itself",
 	"internal/goip/dispatch_test.go":  "names the neighbor/neighbour alias pair in the comment on the row asserting their order",
 	"internal/goip/obj_neigh_test.go": "runs `goip neighbour show` end to end, so the row's argv is the string a user types",
+	"internal/goipparity/setup_forms_test.go": "copies ip.c's object table, alias included, to resolve Setup steps' " +
+		"objects; goipparity's tests may not import internal/goip's",
 }
 
 // skippedDirs is the set of directory base-names auditTree skips, the same set

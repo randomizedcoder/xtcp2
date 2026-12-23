@@ -34,6 +34,9 @@ requests are pinned by `TestWsRtxCorpus`.
   route prepend 2001:db8:2::/64 via 2001:db8:1::2 dev d0` (`nf=0x400`). rc 0, readback one route with `nexthop via
   2001:db8:1::1 … nexthop via 2001:db8:1::2`: the prepended hop is last.
 - **`rtx/k9-prepend-v4`** (positive): the IPv4 form. rc 0, readback two routes, `via 192.0.2.2` first.
+  - **Extended in W15 (FX5):** `fibx/fx5-prepend-v4` repeats it. `fibx/fx5-prepend-v4-dup` prepends the existing
+    route itself and gets `File exists`, rc 2, the route unchanged
+    ([iproute2-fib-selftest-write.md](iproute2-fib-selftest-write.md#dropped-with-reasons)).
 - **`rtx/k10-append-dup-expires`** (corner): pre `ip -6 route add 2001:db8:2::/64 via 2001:db8:1::1 dev d0
   expires 300`; then `ip -6 route append 2001:db8:2::/64 via 2001:db8:1::1 dev d0` (`nf=0xc00`). `RTNETLINK
   answers: File exists`, rc 2, and the readback has no `expires`: the route is now permanent.

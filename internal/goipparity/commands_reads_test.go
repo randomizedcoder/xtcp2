@@ -3,6 +3,7 @@
 package goipparity
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -49,6 +50,10 @@ const (
 type rdRow struct {
 	gwWsRow
 	Modules []string `json:"modules"`
+	// strict refuses a list-form (tolerated) pre entry, as the picker did
+	// before W15: the earlier waves' pick runs strict, so W15's tolerated
+	// setups can't move a row already gated (wrPick).
+	strict bool
 }
 
 // rdWriteWords are the words that make a command a write (or no read at
@@ -87,6 +92,9 @@ var (
 	rdSysctlRE = regexp.MustCompile(`^sysctl -(?:qw|wq) ((?:\S+=\S+ ?)+)$`)
 	// rdEchoRE is a /proc/sys write.
 	rdEchoRE = regexp.MustCompile(`^echo (\S+) > /proc/sys/(\S+)$`)
+	// rdSysctlReadRE is a sysctl read, `sysctl -q KEY`: it changes nothing,
+	// so it is no Setup step (fibnh's nexthop_compat_mode check).
+	rdSysctlReadRE = regexp.MustCompile(`^sysctl -q [a-z0-9_.]+$`)
 	// rdTCPRE is matrix_tcpm.go's connections: one to each address, from
 	// the source the kernel picks on lo.
 	rdTCPRE = regexp.MustCompile(`^python3 -c 'import socket\nfor f,a in \(((?:\(socket\.AF_INET6?,"[0-9a-f.:]+"\),?)+)\):\n` +
@@ -167,30 +175,116 @@ func rdNotSame(t *testing.T) map[string]bool {
 }
 
 // rdSetup is a row's modules and pre as Setup: a `modules` step first,
-// then each pre entry's steps (rdEntry). ok is false when an entry has no
-// driver form, tolerates a failure, or leaves a step the driver would
-// split or mis-read (a ;, a quote or a $).
+// then each pre entry's steps (rdEntry). A list-form entry, `[cmd, rcs]`,
+// tolerates the exit codes rcs: its steps become the driver's `try` steps,
+// its reads dropped (rdTry); a strict row refuses one. ok is false when an
+// entry has no driver form,
+// has another shape, tolerates an exit code outside rdTolRcs, or leaves a
+// step the guest shell would split or mis-read (rdShellCharsCst).
 func rdSetup(r *rdRow) (setup []string, ok bool) {
 	if len(r.Modules) > 0 {
 		setup = append(setup, tunobjModulesCst+" "+strings.Join(r.Modules, " "))
 	}
 	for _, p := range r.Pre {
-		var s string
-		if json.Unmarshal(p, &s) != nil {
+		s, rcs, isList, ok := rdTolerated(p)
+		if !ok || (isList && r.strict) {
 			return nil, false
 		}
 		steps, ok := rdEntry(s)
 		if !ok {
 			return nil, false
 		}
+		if len(rcs) > 0 {
+			for _, rc := range rcs {
+				if !rdTolRcs[rc] {
+					return nil, false
+				}
+			}
+			steps = rdTry(steps)
+		}
 		setup = append(setup, steps...)
 	}
 	for _, s := range setup {
-		if strings.ContainsAny(s, ";\"'$") {
+		if strings.ContainsAny(s, rdShellCharsCst) {
 			return nil, false
 		}
 	}
 	return setup, true
+}
+
+// rdShellCharsCst are the characters no Setup step may hold. The driver
+// pastes each step into a guest shell command line (vmlib::run_out), so any
+// of them would split it, quote it, expand it, pipe it or redirect it.
+const rdShellCharsCst = ";\"'$`|&<>\\\n"
+
+// rdTryCst is the driver's tolerated step form (goip-parity.exp setup_step).
+const rdTryCst = "try "
+
+// rdTolRcs are the exit codes a tolerated entry may list: ip's own failure
+// (1), the kernel's refusal (2) and invarg's (255), the kselftest rows'
+// [1, 2, 255]. The driver's try can't tell them apart: xtcp2-nlcap topo
+// exits 1 for any ip failure.
+var rdTolRcs = map[int]bool{1: true, 2: true, 255: true}
+
+// rdTolerated is one pre entry: a plain string, or the list form [cmd, rcs]
+// (isList), whose cmd may exit with any of rcs. ok is false for any other
+// shape: null, an object, a list of another length, a cmd that is not a
+// non-empty string, or rcs that are not exit codes.
+func rdTolerated(raw json.RawMessage) (cmd string, rcs []int, isList, ok bool) {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return "", nil, false, false
+	}
+	if json.Unmarshal(raw, &cmd) == nil {
+		return cmd, nil, false, true
+	}
+	var l []json.RawMessage
+	if json.Unmarshal(raw, &l) != nil || len(l) != 2 {
+		return "", nil, false, false
+	}
+	if json.Unmarshal(l[0], &cmd) != nil || cmd == "" || json.Unmarshal(l[1], &rcs) != nil || rcs == nil {
+		return "", nil, false, false
+	}
+	for _, rc := range rcs {
+		if rc < 0 || rc > 255 {
+			return "", nil, false, false
+		}
+	}
+	return cmd, rcs, true, true
+}
+
+// rdReadVerbs are the verbs whose step a tolerated entry drops: a read
+// changes nothing, so running it costs a round trip for no state. A word
+// that is also a prefix of an rdWriteVerbs verb (`s`: set, save or show by
+// object) is kept: running a read is harmless, skipping a write is not.
+var (
+	rdReadVerbs  = []string{"show", "list", "lst", "get", "help", "bucket"}
+	rdWriteVerbs = []string{"add", "append", "change", "chg", "replace", "prepend", "delete", "del", "set",
+		"flush", "save", "restore", "test"}
+)
+
+// rdReadStep is whether an ip Setup step reads only: an object, then a verb
+// that is a prefix of a read verb and of no write verb.
+func rdReadStep(step string) bool {
+	f := strings.Fields(step)
+	f = f[ipObjectIndex(f):]
+	if len(f) < 2 || ipObject(f[0]) == "" {
+		return false
+	}
+	prefixOf := func(verbs []string) bool {
+		return slices.ContainsFunc(verbs, func(v string) bool { return strings.HasPrefix(v, f[1]) })
+	}
+	return prefixOf(rdReadVerbs) && !prefixOf(rdWriteVerbs)
+}
+
+// rdTry is a tolerated entry's steps as try steps, its reads dropped.
+func rdTry(steps []string) []string {
+	out := make([]string, 0, len(steps))
+	for _, s := range steps {
+		if !rdReadStep(s) {
+			out = append(out, rdTryCst+s)
+		}
+	}
+	return out
 }
 
 // rdEntry is one pre entry's Setup steps: the mroute holder as mrt, a seq
@@ -251,6 +345,9 @@ func rdStep(s string) ([]string, bool) {
 			out = append(out, rdSysctlCst+" "+k+" "+v)
 		}
 		return out, true
+	}
+	if rdSysctlReadRE.MatchString(s) {
+		return nil, true
 	}
 	if m := rdEchoRE.FindStringSubmatch(s); m != nil {
 		return []string{rdSysctlCst + " " + strings.ReplaceAll(m[2], "/", ".") + " " + m[1]}, true
@@ -597,15 +694,144 @@ func TestRdSetup(t *testing.T) {
 			}
 		})
 	}
-	t.Run("negative: a step tolerating failure", func(t *testing.T) {
-		r := rdRow{}
-		if err := json.Unmarshal([]byte(`[["ip link add d0 type dummy",[2]]]`), &r.Pre); err != nil {
-			t.Fatal(err)
-		}
-		if s, ok := rdSetup(&r); ok {
-			t.Errorf("rdSetup = %q, true; expected false", s)
-		}
-	})
+	// W15: the list-form (tolerated) entries, each pre entry raw JSON.
+	tolerated := []struct {
+		description string
+		pre         []string
+		strict      bool
+		expected    result
+	}{
+		{"positive: a tolerated ip step (it was refused before W15)", []string{`["ip li del veth1",[1,2,255]]`}, false,
+			result{[]string{"try li del veth1"}, true}},
+		{"positive: a tolerated kernel refusal alone", []string{`["ip link add d0 type dummy",[2]]`}, false,
+			result{[]string{"try link add d0 type dummy"}, true}},
+		{"positive: a tolerated sysctl", []string{`["sysctl -qw net.ipv4.ip_forward=1",[1,2,255]]`}, false,
+			result{[]string{"try sysctl net.ipv4.ip_forward 1"}, true}},
+		{"positive: a tolerated && chain", []string{`["ip a add 192.0.2.1/24 dev d0 && ip l set d0 up",[1]]`}, false,
+			result{[]string{"try a add 192.0.2.1/24 dev d0", "try l set d0 up"}, true}},
+		{"positive: plain and list form mixed", []string{`"ip link add d0 type dummy"`, `["ip li del v1",[1]]`}, false,
+			result{[]string{"link add d0 type dummy", "try li del v1"}, true}},
+		{"negative: rcs outside {1,2,255}", []string{`["ip li del v1",[3]]`}, false, result{nil, false}},
+		{"negative: rcs holding 0", []string{`["ip li del v1",[0,1]]`}, false, result{nil, false}},
+		{"negative: a one-element list", []string{`["ip li del v1"]`}, false, result{nil, false}},
+		{"negative: a command that isn't a string", []string{`[1,[1]]`}, false, result{nil, false}},
+		{"negative: an object entry", []string{`{"cmd":"ip li del v1"}`}, false, result{nil, false}},
+		{"negative: a tolerated step with no driver form", []string{`["echo x > /tmp/f",[1]]`}, false, result{nil, false}},
+		{"negative: a tolerated step with ;", []string{`["ip li del v1; ip li del v2",[1]]`}, false, result{nil, false}},
+		{"negative: a strict row (the earlier waves' pick) refuses the list form", []string{`["ip li del v1",[1,2,255]]`}, true,
+			result{nil, false}},
+		{"boundary: empty rcs is a plain step", []string{`["ip li del v1",[]]`}, false, result{[]string{"li del v1"}, true}},
+		{"boundary: rcs exactly {1,2,255}", []string{`["ip ro flush 198.51.100.0/24",[1,2,255]]`}, false,
+			result{[]string{"try ro flush 198.51.100.0/24"}, true}},
+		{"boundary: a strict row takes a plain entry", []string{`"ip link add d0 type dummy"`}, true,
+			result{[]string{"link add d0 type dummy"}, true}},
+		{"corner: a tolerated route get is dropped", []string{`["ip -6 route get 2001:db8:1::2 oif lo",[1,2,255]]`}, false,
+			result{nil, true}},
+		{"corner: a tolerated help is dropped", []string{`["ip nexthop help",[1,2,255]]`}, false, result{nil, true}},
+		{"corner: a tolerated show is dropped", []string{`["ip -6 ro show table 100",[1]]`}, false, result{nil, true}},
+		{"corner: a tolerated ls and a bucket list are dropped", []string{`["ip ro ls vrf red && ip nexthop bucket list id 111",[1]]`},
+			false, result{nil, true}},
+		{"corner: a tolerated s is kept: link's s is set", []string{`["ip li s v1 up",[1]]`}, false,
+			result{[]string{"try li s v1 up"}, true}},
+		{"corner: the bare sysctl read is dropped, plain", []string{`"sysctl -q net.ipv4.nexthop_compat_mode"`}, false,
+			result{nil, true}},
+		{"corner: the bare sysctl read is dropped, tolerated", []string{`["sysctl -q net.ipv4.nexthop_compat_mode",[1]]`}, false,
+			result{nil, true}},
+		{"corner: a tolerated seq loop", []string{`["for i in $(seq 1 2); do ip li del v$i || exit 1; done",[1]]`}, false,
+			result{[]string{"try li del v1", "try li del v2"}, true}},
+	}
+	for _, tt := range tolerated {
+		t.Run(tt.description, func(t *testing.T) {
+			r := rdRow{strict: tt.strict}
+			for _, p := range tt.pre {
+				r.Pre = append(r.Pre, json.RawMessage(p))
+			}
+			s, ok := rdSetup(&r)
+			if ok != tt.expected.ok || !slices.Equal(s, tt.expected.setup) {
+				t.Errorf("rdSetup = %q, %v; expected %q, %v", s, ok, tt.expected.setup, tt.expected.ok)
+			}
+		})
+	}
+}
+
+// TestRdSetupShellChars pins that rdSetup refuses a step holding any of
+// rdShellCharsCst, plain or tolerated, so no row can put shell syntax on
+// the guest's command line.
+//
+// go test -tags goip_write ./internal/goipparity/ -run TestRdSetupShellChars
+func TestRdSetupShellChars(t *testing.T) {
+	tests := []struct {
+		description string
+		pre         string // one pre entry, raw JSON
+		expected    bool   // rdSetup's ok
+	}{
+		{"positive: a plain step with none", `"ip link add d0 type dummy"`, true},
+		{"positive: a tolerated step with none", `["ip li del v1",[1]]`, true},
+		{"positive: an && chain is split before the check", `"ip link add d0 type dummy && ip link set d0 up"`, true},
+		{"negative: a semicolon", `"ip link add d0 type dummy; reboot"`, false},
+		{"negative: a double quote", `"ip link add d0 alias \"x\" type dummy"`, false},
+		{"negative: a single quote", `"ip link add d0 alias 'x' type dummy"`, false},
+		{"negative: a dollar", `"ip link add $DEV type dummy"`, false},
+		{"negative: a backquote", "\"ip link add `id -u` type dummy\"", false},
+		{"negative: a pipe", `"ip link show | sh"`, false},
+		{"negative: a background &", `"ip link add d0 type dummy & reboot"`, false},
+		{"negative: a redirect out", `"ip link add d0 type dummy > /etc/x"`, false},
+		{"negative: a redirect in", `"ip -batch < /etc/x"`, false},
+		{"negative: a backslash", `"ip link add d0\\ x type dummy"`, false},
+		{"negative: a tolerated backquote", "[\"ip li del `id -u`\",[1]]", false},
+		{"negative: a tolerated pipe", `["ip li del v1 | sh",[1,2,255]]`, false},
+		{"boundary: an empty step", `""`, false},
+		{"corner: || after a step is not an && chain", `"ip li del v1 || true"`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.description, func(t *testing.T) {
+			r := rdRow{Pre: []json.RawMessage{json.RawMessage(tt.pre)}}
+			if s, ok := rdSetup(&r); ok != tt.expected {
+				t.Errorf("rdSetup(%s) = %q, %v; expected ok %v", tt.pre, s, ok, tt.expected)
+			}
+		})
+	}
+}
+
+// TestRdTolerated pins rdTolerated: a pre entry's plain and list forms.
+//
+// go test -tags goip_write ./internal/goipparity/ -run TestRdTolerated
+func TestRdTolerated(t *testing.T) {
+	type result struct {
+		cmd    string
+		rcs    []int
+		isList bool
+		ok     bool
+	}
+	tests := []struct {
+		description string
+		raw         string
+		expected    result
+	}{
+		{"positive: a plain string", `"ip li add d0 type dummy"`, result{"ip li add d0 type dummy", nil, false, true}},
+		{"positive: the list form", `["ip li del v1",[1,2,255]]`, result{"ip li del v1", []int{1, 2, 255}, true, true}},
+		{"negative: three elements", `["ip x",[1],"y"]`, result{}},
+		{"negative: rcs not a list", `["ip x",1]`, result{}},
+		{"negative: an rc out of range", `["ip x",[256]]`, result{}},
+		{"negative: a negative rc", `["ip x",[-1]]`, result{}},
+		{"negative: an object", `{"cmd":"ip x"}`, result{}},
+		{"boundary: an empty list", `[]`, result{}},
+		{"boundary: rcs [1] only", `["ip x",[1]]`, result{"ip x", []int{1}, true, true}},
+		{"boundary: rcs [255], the largest", `["ip x",[255]]`, result{"ip x", []int{255}, true, true}},
+		{"corner: null", `null`, result{}},
+		{"corner: an empty command", `["",[1]]`, result{}},
+		{"corner: rcs null", `["ip x",null]`, result{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.description, func(t *testing.T) {
+			cmd, rcs, isList, ok := rdTolerated(json.RawMessage(tt.raw))
+			got := result{cmd, rcs, isList, ok}
+			if got.cmd != tt.expected.cmd || !slices.Equal(got.rcs, tt.expected.rcs) || got.isList != tt.expected.isList ||
+				got.ok != tt.expected.ok {
+				t.Errorf("rdTolerated(%s) = %+v, expected %+v", tt.raw, got, tt.expected)
+			}
+		})
+	}
 }
 
 // TestRdSelect pins rdSelect over synthetic rows.

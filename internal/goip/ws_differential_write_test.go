@@ -56,7 +56,7 @@ func TestWsGoipDifferential(t *testing.T) {
 			}
 			// A row whose command is not ip's, nhstats' ping, sends no
 			// request of ip's to compare.
-			if _, _, args, err := wsO5Argv(wsO5Subst(row.Cmd)); (err == nil && !wsO5Applies(args)) ||
+			if _, obj, args, err := wsO5Argv(wsO5Subst(row.Cmd)); (err == nil && !wsO5Applies(obj, args)) ||
 				!strings.HasPrefix(row.Cmd, "ip ") {
 				counts[sp]["n/a"]++
 				continue

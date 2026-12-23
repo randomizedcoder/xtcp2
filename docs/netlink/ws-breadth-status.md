@@ -34,6 +34,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W12 | nbnhx (53); 357 neigh and nexthop write matrix rows from 8 families (`commands_writes_test.go`), live, gated ([below](#w12-the-neigh-and-nexthop-write-rows)) | nbnhx 42 / 5 / 0 (goip refuses the 21-byte lladdr and the four requests past 1048 bytes; 6 flush, list or batch rows are not writes) | [iproute2-neigh-nexthop-write.md](upstream/iproute2-neigh-nexthop-write.md): NB1-NB11, NH1-NH15 confirmed (NB5 fixed in 7.3.0; NB5 and NH6 under ASan). Kernel: [NB6](upstream/kernel-neigh-lladdr-long-truncated.md), [NB7](upstream/kernel-pneigh-ignores-flags-lladdr.md), [NB8](upstream/kernel-neigh-use-drops-update.md), [NB9, NB10](upstream/kernel-neigh-protocol-zero-ignored.md), [NH12, NH13](upstream/kernel-nexthop-single-accepts-group-attrs.md), [NH14](upstream/kernel-nexthop-zero-gateway.md) |
 | W13 | rtx (54); 328 route write matrix rows, gated ([below](#w13-the-route-write-rows)) | rtx 52 / 2 / 0 (goip refuses the two RT3 rows whose metrics pass `mxbuf`; it now refuses RT1/RT2's requests past 4096 as ip does) | [iproute2-route-write.md](upstream/iproute2-route-write.md): RT1-RT18 confirmed (RT1 under ASan). Kernel: [K1](upstream/kernel-ipv4-route-ignores-src.md), [K2](upstream/kernel-route-nhid-zero-v4-v6.md), [K3](upstream/kernel-ipv6-route-creates-without-nlm-f-create.md), [K4](upstream/kernel-ipv4-route-ignores-v6-attrs.md), [K5](upstream/kernel-ipv6-route-pref-invalid-medium.md), [K6](upstream/kernel-route-metrics-clamped.md), [K7, K8](upstream/kernel-route-multipath-v4-v6-toplevel.md), [K9, K10](upstream/kernel-ipv6-route-prepend-append-expires.md), [K11](upstream/kernel-ipv6-route-nat-type-unicast.md), [K12](upstream/kernel-route-dump-oversized-multipath.md) |
 | W14 | rulex (58); 388 rule write matrix rows, gated ([below](#w14-the-rule-write-rows)) | rulex 58 / 0 / 0 (goip now builds `nat` as ip does, IR3) | [iproute2-rule-write.md](upstream/iproute2-rule-write.md): IR1-IR11 confirmed, IR12 dropped. Kernel: [KR1](upstream/kernel-fib-rule-action-unchecked.md), [KR2](upstream/kernel-fib-rule-addr-size-zero-len.md), [KR3](upstream/kernel-fib-rule-exists-ignores-invert.md), [KR4](upstream/kernel-fib-rule-suppress-prefixlen-range.md), [KR5](upstream/kernel-fib6-rule-ignores-realms.md), [KR8](upstream/kernel-fib-rule-port-65535.md), [KR9](upstream/kernel-fib-rule-fwmark-outside-mask.md); KR6, KR7 dropped |
+| W15 | fibx (29); 138 fibt, fibnh, fibrule and fibx write rows through tolerated setup steps, gated ([below](#w15-tolerated-setup-steps)) | fibx 29 / 0 / 0 (O5 now resolves abbreviated verbs, so `ip route t` is compared as `test`); readbacks 30 same | [iproute2-fib-selftest-write.md](upstream/iproute2-fib-selftest-write.md): FX1, FX4, FX6 confirmed; FX2, FX3, FX5, KF1-KF3 dropped. Kernel: [KF4](upstream/kernel-nexthop-res-timer-u32.md) (the resilient timers wrap at 2^32 jiffies) |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -85,7 +86,7 @@ Left out, with the reason:
 | the 40 neighbour timer-race rows | `wrTimerRace`, above |
 | flush rows (`neigh flush`, `nexthop flush`, nbnhx's NH9-NH11) | a dump and a delete per entry; the hand `neigh_flush*` and `nexthop_flush` rows cover flush |
 | `nbnhx/nb4-force-batch` | a `-batch` row, and goip has no `-force` |
-| fibnh (452 rows) | its pre uses the list form `[cmd, [rcs]]` (a step whose failure is tolerated) and sysctl strings, which `rdSetup` refuses; admitting it means teaching `rdSetup` tolerated steps |
+| fibnh (452 rows) | its pre uses the list form `[cmd, [rcs]]` (a step whose failure is tolerated), which `rdSetup` refused (its plain `sysctl -qw K=V` strings were already read); W15 took it through tolerated setup steps |
 | kwnh, lwtnh, lwtxnh, lwtencnh | already `gw_` rows (`runGwMatrix`) |
 | route, rule and xfrm writes | later waves (W13 took route, W14 rule) |
 
@@ -116,7 +117,7 @@ Left out, with the reason:
 | rtx's two RT3 rows (`rt3-mx-window-31`, `rt3-mx-congctl-long`) | ip silently drops metrics past `mxbuf`; goip refuses on purpose ([the write-up](upstream/iproute2-route-write.md)) |
 | the 4 route6 expiry-race rows | `wrRouteExpiryRace`, above |
 | `rtx/rt2-via-253`, `rtx/rt1-nh-507` | `wrCmdMaxCst`, above |
-| fibt, fibnh, fibrule (W14 took its plain-setup rows) | the list-form `[cmd, [rcs]]` setup `rdSetup` refuses; they wait for tolerated setup steps |
+| fibt, fibnh, fibrule (W14 took its plain-setup rows) | the list-form `[cmd, [rcs]]` setup `rdSetup` refused; W15 took them through tolerated setup steps |
 | `route flush`, `get`, `save`, `restore` | not writes the picker takes; the hand and `rd_` rows cover them |
 | rule and xfrm writes | later waves (W14 took rule; xfrm is still to come) |
 
@@ -149,13 +150,94 @@ Left out, with the reason:
 |---|---|
 | rows ip refuses before or without a rule write: rc 255 (`invarg`, IR1's unknown type, IR2's `h`), rc 1 (the bare `rule add`, `rulex/ir4-to-v4-on-v6`'s `get_prefix` exit) and rc 22 (IR5's `l3mdev table main`) | goip exits non-zero, so the picker takes rc 0 and 2 only; the O5 replay checks only that goip writes no request either (two empty write traces count as same); their exit codes and messages are not compared |
 | signatures a hand `rule` or `gw_` row already has (kwrule's only row is `gw_kwrule_ec_001`) | that row covers them |
-| fibrule's list-form rows, fibt, fibnh | the list-form `[cmd, [rcs]]` setup `rdSetup` refuses; they wait for tolerated setup steps |
+| fibrule's list-form rows, fibt, fibnh | the list-form `[cmd, [rcs]]` setup `rdSetup` refused; W15 took them |
 | `rule flush`, `save`, `restore`, `show`, `mrule flush` | not writes the picker takes; the hand and `rd_` rows cover them |
 | xfrm writes | a later wave |
 
 Known gaps, recorded and not fixed here: none in goip. The O5 replay is rulex 58 same after IR3's fix (goip now
 builds `nat` as ip does: the deprecation warning, `RTA_GATEWAY` and `RTN_NAT`). The iproute2 and kernel leads are
 in the W14 row above.
+
+## W15: tolerated setup steps
+
+The kselftest fib families mark a setup step whose failure is fine with the list form `[cmd, [rcs]]`. W15 runs
+those steps as `try STEP` in the parity driver, so the fibt, fibnh and fibrule list-form rows can be picked.
+
+- **The driver** (`nix/microvms/scripts/goip-parity.exp`): `try STEP` runs STEP through `setup_step`'s usual
+  dispatch and succeeds whatever STEP exits with, unless STEP reported no exit code at all (`run_out`'s -1, a
+  console timeout): that refuses the side like any refused step, since the step may still be running. An ip step runs `xtcp2-nlcap topo` directly, so a tolerated failure doesn't go
+  into `GOIP_PARITY_TOPO_REFUSED`. `xtcp2-nlcap topo` collapses the rc, so `try` tolerates any non-zero rc, not
+  only the listed ones. The guard is the side check: each side's `try` rcs are recorded, and a row whose sides
+  got different vectors is listed under `GOIP_PARITY_TRY_DIVERGED`. A divergence other than `try_div`'s, or
+  `try_div` not diverging, is listed under `GOIP_PARITY_TRY_UNEXPECTED` and fails the run (added in review: a
+  comparison could otherwise pass on two different setups). `GOIP_PARITY_TRY_STEPS` counts the steps run and the tolerated failures. Write, read and
+  monitor rows all set up through the one `setup_side`.
+- **Two hand rows** check the form live: `try_ok` (three tolerated steps, one failing) and `try_div` (a
+  `try netns add trydiv` that succeeds on the first side only, so it is listed under TRY_DIVERGED on every run,
+  by design). The driver deletes `trydiv` before the guest powers off, so a rerun in the same boot diverges again.
+- **The picker:** `rdSetup` admits a list-form entry whose rcs are a subset of {1, 2, 255}, prefixing its
+  steps `try `. It drops a tolerated read (`get`, `show`, `list`, `help`) and the bare `sysctl -q KEY` read.
+  `wrSetup` resolves `l`, `li` and `lin` to `link` (`wrLinkWord`, ip.c's object order: `l2` is l2tp), so
+  kselftest's `ip li` veths get `addrgenmode none` before `up`. `wrRouteExpiryRace` now drops any del, change or
+  replace of a prefix the setup made with `expires`, and an add or append only when it expires in under 60 s.
+  `TestSetupStepForms` holds every Setup step to a form the driver has, reading the driver's keyword list.
+- **`wrPick`:** the W11-W14 families are picked first, strict, as when they were gated. W15 then picks with
+  tolerated setups and takes only signatures no earlier pick has, so fibnh (sorting before nh6) and fibrule's
+  list-form rows can't take a gated row's signature.
+- **`-section` slug prefixes:** an item ending in `_` keeps the rows whose slug starts with it. The route,
+  nexthop and rule sections no longer fit in 14000 s on a loaded host, so Floor-1 used
+  `--section try_,wr_fibt_,wr_fibnh_,wr_fibrule_,wr_fibx_`.
+
+The pick is fibt 77, fibnh 46, fibrule 8 more (17 in all) and fibx 7: 138 rows, each `Write: true` with Floor
+equal to ip's capture record count, after W14's rows in `commands.go`. With the two hand rows, 140 names are
+gated.
+
+**Floor-1** (149 rows: the two hand rows, the 138, and W14's 9 fibrule rows) passed every row in 4978 s at
+host load ~40. `GOIP_PARITY_TRY_STEPS 7752 run, 1784 tolerated failures`; TRY_DIVERGED listed only `try_div`.
+Each side's setup and capture took a median 8 s, p90 15 s, max 89 s (one side of
+`wr_fibnh_ipv4_compat_mode_004`); the longest setup is `wr_fibt_ipv4_route_test_078`'s 114 steps. No setup cap
+was needed. `CONTROL_NOISY 16` is 8 vrf rows (`ip route add vrf red …`) × 2 values: ip resolves the vrf by
+name with a link get, and the reply carries the vrf device's random MAC and its `IFLA_INET6_CACHEINFO`
+timestamp, which differ between the sides' fresh devices. That is expected, not a kernel bug.
+
+**Gate:** the driver changed, so the scope is `all`: two full `--changed-since origin/main` runs.
+- **Full run 1** (rebased on `5a27ed12d`): all 3542 rows PASS in 31125 s at host load ~30, with DRIVER, HYGIENE
+  and OVERALL PASS and UNGATED_CLEAN. TRY_STEPS and TRY_DIVERGED (`try_div` only) match Floor-1's.
+  `CONTROL_NOISY 1387`: 1024 are `nexthop_bucket_show`'s bucket idle times, which count up between the sides by
+  design; the rest are link and tunnel rows' MACs, stats and cacheinfo, and W15's 8 vrf rows.
+- **The blob:** the run's `--out` blob didn't decode. The guest, starved by the host's load, printed an RCU
+  stall warning (`rcu_preempt detected stalls`) into the serial console in the middle of the base64. Stripping
+  the `[seconds.micros] …` printk text from those lines recovered it. The verdict is decided in the guest, so
+  it doesn't depend on the blob. The runner could strip printk text before decoding; not done here.
+- **Full run 2:** all 3542 rows PASS in 34448 s, the same verdict lines; `CONTROL_NOISY 1391`. Its host load
+  peaked near 105 (another session's build). The blob failed to decode the same way and was recovered the
+  same way. With two clean full runs, the 140 names are gated.
+
+**Mutants** (each under a 6G memory cap, the file restored after). The plan ran them on whole sections. They ran
+on slug prefixes instead, the W15 rows alone, which take minutes rather than hours:
+- **B, goip drops `NHA_RES_GROUP_UNBALANCED_TIMER`** (`--section wr_fibnh_,wr_fibx_`, 53 rows): FAIL on exactly
+  the three rows that set one: `wr_fibnh_basic_res_009`, `wr_fibx_fx1_res_unbal_dup` and `wr_fibx_fx2_unbal_max`.
+- **C, `try` returns the inner step's rc** (`--section try_,wr_fibnh_`, 48 rows): 40 rows MISSING, both hand rows
+  and 38 fibnh rows. The other 8 rows' tolerated steps all succeed on a fresh namespace.
+- **A, goip drops `NLM_F_APPEND`**, was not run. W15 changed no route code. The flag is pinned by
+  `route_write_test.go`, and by the O5 replay, which compares the request bytes of fibt's append commands
+  (`fibt: 230 same`). Five `wr_fibt_` rows are appends.
+
+Left out, with the reason:
+
+| rows | why |
+|---|---|
+| rc 1, 22 and 255 rows (`fibnh/ipv4_fcnal_runtime-024`, `fibx/fx2-idle-over`, `fibx/kf3-idle-on-mpath`, …) | goip exits non-zero, so the picker takes rc 0 and 2 only; the O5 replay checks only that goip writes no request either |
+| `nexthop flush`, bucket lists, `route get`/`show` (`fibnh/basic-026`, `fibnh/basic_res-021`) | not writes the picker takes |
+| signatures an earlier row has (`fibx/fx3-res-buckets-only`) | that row covers them |
+| a list-form step tolerating 0 or an rc outside {1, 2, 255}, or a step with no driver form | refused by `rdSetup` |
+| xfrm writes | W16 |
+
+Known gaps, recorded and not fixed here: none in goip. O5 is fibx 29 same; the iproute2 and kernel leads are
+in the W15 row above.
+
+**Next wave (W16): xfrm writes** (~22 rows). The picker needs xfrm's sub-object naming (`xfrm state`,
+`xfrm policy`), the protocol in the dump, and corpus routing past `tdXfrm`.
 
 ## How to rerun a wave
 
@@ -183,6 +265,9 @@ declaration by the sections whose object reaches it. Shared goip code, the
 comparator, the encoders, nix, `go.mod` and the flake mean every section, so
 `--changed-since` runs the full gate then. A change that reaches no section
 (docs, tests, other tools) runs nothing. Two clean `--changed-since` runs gate
-a wave's rows. The full run stays useful on a schedule, not on every push. On
+a wave's rows, so a wave that changes the driver or nix needs two full runs
+(W15). For a wave's first capture, `--section` also takes row-slug prefixes
+(`--section wr_fibt_,wr_fibnh_`), which runs the new rows without the rest
+of their sections. The full run stays useful on a schedule, not on every push. On
 W14's branch the scope is `mrule,route,rule`: the rule write path, the rows
 and their gating.
