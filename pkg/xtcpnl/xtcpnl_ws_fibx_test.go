@@ -88,6 +88,16 @@ func TestWsFibxCorpus(t *testing.T) {
 			"198.51.100.0/24 via 192.0.2.2 dev d0 \n198.51.100.0/24 via 192.0.2.1 dev d0"},
 	}
 	root := filepath.Join("testdata", "7_3_1", "ws", "fibx")
+	// The tree is opened as a root, so a row id cannot reach outside it.
+	tree, err := os.OpenRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := tree.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if os.Getenv("FIBX_DUMP") != "" {
 		dirs, _ := filepath.Glob(filepath.Join(root, "*"))
 		for _, d := range dirs {
@@ -123,7 +133,7 @@ func TestWsFibxCorpus(t *testing.T) {
 			if tc.readback == "" {
 				return
 			}
-			dump, err := os.ReadFile(filepath.Join(root, tc.row, "dump.out"))
+			dump, err := tree.ReadFile(filepath.Join(tc.row, "dump.out"))
 			if err != nil {
 				t.Fatal(err)
 			}

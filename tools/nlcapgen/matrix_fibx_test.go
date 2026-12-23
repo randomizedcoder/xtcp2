@@ -1,7 +1,7 @@
 package main
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -26,7 +26,7 @@ func TestFibxFamily(t *testing.T) {
 		if r.Expect.RC == nil {
 			return "-"
 		}
-		return fmt.Sprint(*r.Expect.RC)
+		return strconv.Itoa(*r.Expect.RC)
 	}
 	tests := []struct {
 		description string
