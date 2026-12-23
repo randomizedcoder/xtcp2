@@ -4,13 +4,13 @@ Consolidated 2026-12-22 — the first summary this corpus owes (the
 scaffold's decision: one is owed when N3's first adjudicated findings
 exist, and C1 was adjudicated 2026-12-19). Upstream-state claims use
 the pin (torvalds v7.4-rc4 `b6a9fa34ce41`) and each report's recorded
-HEAD checks; the lore duplicate search for C1 is outstanding (lore's bot
-check refuses scripted queries — a browser task before sending, recorded
-in [posting 1](kernel-postings/1-try-migration-fattr-leak/)).
+HEAD checks; the lore duplicate search for C1 was done by hand in a
+browser on 2026-12-22 and found no duplicate (recorded in
+[posting 1](kernel-postings/1-try-migration-fattr-leak/)).
 
-**Inventory (2026-12-22):** one real finding — [C1](kernel-try-migration-fattr-leak/), drafted as
-[kernel posting 1](kernel-postings/1-try-migration-fattr-leak/) and
-unsent; ten by-design rows (closed, the corpus's tolerance evidence);
+**Inventory (2026-12-22):** one real finding — [C1](kernel-try-migration-fattr-leak/), sent as
+[kernel posting 1](kernel-postings/1-try-migration-fattr-leak/) on
+2026-12-22; ten by-design rows (closed, the corpus's tolerance evidence);
 one non-NFS side lead from the fuzz-kernel work. The first scan's queue
 settled at 2,468 findings, 11 review rows, 2,457 proven false
 positives. Everything unsent stays unsent until the user says so.
@@ -19,16 +19,16 @@ positives. Everything unsent stays unsent until the user says so.
 
 | finding | state | next step |
 |---|---|---|
-| [C1 — nfs4_try_migration kfree()s uninitialized memory and leaks the fattr on allocation failure](kernel-try-migration-fattr-leak/) ([posting 1](kernel-postings/1-try-migration-fattr-leak/), `[PATCH 0/1]`) | drafted and machine-verified 2026-12-19, unsent; no review copy mailed | the user decides (the two-open-postings rule counts across both corpora); before sending, the lore search in a browser, then `send.sh` by hand without `--dry-run` |
+| [C1 — fattr cleanup on allocation failure in nfs4_try_migration()](kernel-try-migration-fattr-leak/) | [Posting 1](kernel-postings/1-try-migration-fattr-leak/) is a single `[PATCH]`. **Sent to linux-nfs 2026-12-22 15:40 PST** ([thread](https://lore.kernel.org/linux-nfs/20261222234024.3373473-1-dave.seddon.ca@gmail.com/)). | Watch for replies. Expect little before January; no ping before the week after 2027-01-04. |
 
-C1 is the corpus's first real finding: the one row of 73 that survived
-the N3 adjudication, found by a borrIR E0007 leak that led the read to
-a wild `kfree()` borrIR itself cannot model (the freed value is an
-uninitialized load, so no E0002/E0008 fires for it). The fix is one
-line (`kfree(locations->fattr)` → `kfree(fattr)` at the `out:` label);
-the posting carries two `Fixes:` tags (2022 and 2024) and
-`Cc: stable@vger.kernel.org`, and claims no runtime reproduction — the
-fuzz kernel below is the vehicle for that, when one is wanted.
+The borrIR scan flagged an fattr leak. Inspection showed that cleanup
+also reads an uninitialized field on some allocation failures. Freeing
+the local `fattr` handles both cases. The patched scan drops the E0007
+leak diagnostic. Neither failure has been reproduced in a running kernel.
+
+The patch names both introducing commits in `Fixes:` trailers and omits
+stable Cc. Trees without `37ffe06537af` lack the local variable and need
+an adjusted backport.
 
 ## Closed, not actionable (the by-design residue)
 

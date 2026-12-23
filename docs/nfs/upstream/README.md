@@ -1,7 +1,7 @@
 # The NFS findings record
 
-Status: one finding recorded — C1, adjudicated 2026-12-19, drafted
-and unsent. This directory is the place the [NFS analysis plan](../analysis-plan.md)
+Status: one finding recorded — C1, adjudicated 2026-12-19, sent to
+linux-nfs on 2026-12-22. This directory is the place the [NFS analysis plan](../analysis-plan.md)
 files its findings in; the conventions were written down once, before
 the first one landed, instead of improvised per finding. The model is
 the netlink corpus
@@ -28,7 +28,7 @@ and every claim cited.
 
 | artifact | the finding | affected | fixed upstream | evidence | sent |
 |---|---|---|---|---|---|
-| [kernel-try-migration-fattr-leak](kernel-try-migration-fattr-leak/) | nfs4_try_migration kfree()s uninitialized memory and leaks the fattr on allocation failure (C1) | v7.4-rc4 pin `b6a9fa34ce41`; introduced by `c3ed222745d9` (2022), widened by `37ffe06537af` (2024) | no | the borrIR queue row fs/nfs/nfs4state.c:2168 [E0007], adjudicated 2026-12-19 | drafted 2026-12-19 as [kernel posting 1](kernel-postings/1-try-migration-fattr-leak/); verified on the C1-patched tree 2026-12-21 (2,468/11/2,457 → 2,467/10/2,457, the queue diff exactly this row), unsent |
+| [kernel-try-migration-fattr-leak](kernel-try-migration-fattr-leak/) | `nfs4_try_migration()` mishandles fattr cleanup on allocation failure (C1) | v7.4-rc4 pin `b6a9fa34ce41`; introduced by `c3ed222745d9` (2022), widened by `37ffe06537af` (2024) | no | the borrIR queue row fs/nfs/nfs4state.c:2168 [E0007], adjudicated 2026-12-19 | drafted 2026-12-19 as [kernel posting 1](kernel-postings/1-try-migration-fattr-leak/); verified on the C1-patched tree 2026-12-21 (2,468/11/2,457 → 2,467/10/2,457, the queue diff exactly this row); 2026-12-22 lore search found no duplicate. The [single-patch dry run](kernel-postings/1-try-migration-fattr-leak/verify/dry-run.txt) passed. **Sent 2026-12-22 15:40 PST** ([thread](https://lore.kernel.org/linux-nfs/20261222234024.3373473-1-dave.seddon.ca@gmail.com/)); no reply yet. |
 
 Columns follow the netlink index: *affected* names the kernel version
 observed live and the pin revision the code was read against; *evidence*
@@ -86,7 +86,7 @@ Same discipline as [next-postings](../../netlink/upstream/next-postings/README.m
 a folder per posting with the patches, a README (status, decisions for
 the reviewers, the checks table, test rows), a `send.sh` that dry-runs by
 default and contacts no server, and a `verify/` of logs. LLM use is
-disclosed in the cover letter, the bond series' shape.
+disclosed in the cover letter, or below the `---` line of a single patch.
 
 - **List:** `linux-nfs@vger.kernel.org` (both families' MAINTAINERS
   entries carry it). nfsv4@lists.linux-nfs.com is the legacy v4 list; not

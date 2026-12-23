@@ -1,68 +1,64 @@
-# Kernel posting 1: the uninitialized free and fattr leak in nfs4_try_migration() (C1)
+# Kernel posting 1 — NFSv4 migration cleanup (C1)
 
-Write-up: [the C1 finding record](../../kernel-try-migration-fattr-leak/). The first NFS-corpus kernel posting.
+**Sent 2026-12-22 15:40 PST** to linux-nfs and the five Cc recipients
+([thread](https://lore.kernel.org/linux-nfs/20261222234024.3373473-1-dave.seddon.ca@gmail.com/), [send log](verify/send-log.txt)). The [single patch](0001-NFSv4-Fix-fattr-cleanup-on-allocation-failure-in-nfs.patch)
+passed the local checks below. A review copy went to Dave's own address only on
+2026-12-22, with the To and Cc headers stripped. Dave reviewed it and
+approved the send. It counts against the two-open-postings limit across
+NFS and netlink; Dave accepted that because linux-nfs is a different team.
 
-**Status (2026-12-19): drafted and machine-verified. Not sent, no review copy mailed.**
-The user decides when a slot opens (the two-open-postings rule counts across
-both corpora; the netlink queue currently holds threads too).
+**Subject** `[PATCH] NFSv4: Fix fattr cleanup on allocation failure in nfs4_try_migration()`
 
-`[PATCH 0/1] NFSv4: fix an uninitialized free and a fattr leak in
-nfs4_try_migration()`, base the pin (torvalds v7.4-rc4 `b6a9fa34ce41`).
-To linux-nfs, Cc Trond Myklebust, Anna Schumaker, Benjamin Coddington
-(the MAINTAINERS "NFS, SUNRPC, AND LOCKD CLIENTS" entry plus the author
-of both defect-introducing commits).
+The [C1 finding](../../kernel-try-migration-fattr-leak/) covers two problems
+in `fs/nfs/nfs4state.c`. Freeing the local `fattr` at `out:` releases the
+allocation even if the page or locations allocation failed. It also avoids
+reading `locations->fattr` before the assignment.
 
-| Patch | Finding | Change |
-|---|---|---|
-| 1/1 `NFSv4: Fix an uninitialized free and a fattr leak in nfs4_try_migration()` | [C1](../../kernel-try-migration-fattr-leak/) | `kfree(locations->fattr)` → `kfree(fattr)` at the `out:` label; +1/-2 in `fs/nfs/nfs4state.c` |
+## Recipients
 
-## Decisions for Dave
+To `linux-nfs@vger.kernel.org`, with Trond Myklebust, Anna Schumaker,
+Benjamin Coddington, Chuck Lever and Dan Carpenter on Cc. This matches the
+people and list from `scripts/get_maintainer.pl --no-keywords` on v7.4-rc4.
+Benjamin's address is `bcodding@hammerspace.com`, as listed in the
+[linux-next NFS client entry](https://www.kernel.org/doc/html/next/process/maintainers.html#nfs-sunrpc-and-lockd-clients).
+The older commits use his Red Hat address.
 
-- **Two `Fixes:` tags**, one per defect: the uninitialized free came in with
-  `c3ed222745d9` (2022, which added the `out:` kfree while the store stayed
-  behind the check), the leak of a successful fattr with `37ffe06537af`
-  (2024, which moved the allocation above the check). The cover letter offers
-  to drop the second if one is preferred; if only one is kept, the older
-  (the free) is the one `Cc: stable` should ride on.
-- **`Cc: stable@vger.kernel.org`** is in the commit body (the free is memory
-  corruption, and both commits are deep in stable ranges). It is not in the
-  mail's Cc header; the stable team picks the tag up.
-- **The minimal fix over restructuring**: the alternatives (kzalloc_obj, or
-  storing before the check) cover the same paths with more lines; the cover
-  letter names them as an option for the reviewers.
-- **No test patch**: no NFS selftest covers `nfs4_try_migration()` that we
-  could find; writing one means fault-injecting the page allocator under a
-  migration trigger, which is the fuzz VM's job (the plan's N4/N5), not a
-  selftest. The cover letter says so.
-- **A live reproduction is deliberately absent**: the wild free needs an
-  allocation failure at the right moment. The cover letter states this
-  plainly, the corpus's discipline: what is not reproduced is not claimed.
+## Decisions on 2026-12-22
 
-## Checks (2026-12-19)
+- Use one regular patch. The changelog names borrIR with its URL and
+  describes the allocation outcomes. Dave asked later on 2026-12-22 for one
+  cautious paragraph on reachability: the locations structure is 91,904
+  bytes, so it is the allocation most likely to fail, and that path only
+  leaks; the uninitialized `kfree()` is not expected outside fault
+  injection. The changelog also says which commit added which problem and
+  carries a `Link:` to the Smatch discussion. Testing,
+  the backport note and the roles of Claude and Codex follow `---`.
+- Include both `Fixes:` trailers. Commit `c3ed222745d9` introduced the
+  uninitialized read on page allocation failure. Commit `37ffe06537af`
+  introduced the local variable and the leak. A backport to the earlier
+  code needs adjustment even though the hunk applies cleanly. There is no
+  stable Cc or request for a backport.
+- Keep `kfree(fattr)`. The allocator sets the label to NULL and the
+  migration decoder leaves it alone. Allocation failure still returns
+  zero, as explained in `37ffe06537af` and the
+  [Smatch discussion](https://lore.kernel.org/linux-nfs/4f6f3f08-3d46-42ae-ad8d-175e3ae4b4af@moroto.mountain/).
+
+## Checks
+
+The patch is based on torvalds/linux v7.4-rc4 (`b6a9fa34ce41`). The mail
+is exported from `c1-fix` (`041b4590a967`), so the branch and the patch
+file carry the same subject and message; only the notes after `---` are
+added to the file by hand. The diff is unchanged from the build and
+scan of `4b79d66c6dad`.
 
 | Check | Result |
 |---|---|
-| `git apply --check` on the pin `b6a9fa34` | clean |
-| `git am` on a fresh `b6a9fa34` worktree | the tree the verification below ran on (`4b79d66c6dad`) |
-| `checkpatch.pl --no-tree --strict` (the pin's own) | 0 errors, 0 warnings ([log](verify/checkpatch.txt)) |
-| The NFS trees compile, patched | yes — the LLVM=1 allmodconfig build of the five trees ran to completion with the patch applied |
-| The borrIR scan on the patched tree | 170/170, `failed=0`, **the C1 row is gone**: review 11 → 10, findings 2,468 → 2,467, and the diff of the two queues is exactly the one row ([the diff](verify/review-diff.txt), [stock](verify/review-stock.txt) vs [patched](verify/review-patched.txt) queues, [stock](verify/coverage-stock.txt) vs [patched](verify/coverage-patched.txt) coverage) |
-| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 2 mails, to linux-nfs@, Cc Trond, Anna, Benjamin |
-| `git.kernel.org` log walk for `fs/nfs/nfs4state.c` on torvalds master | the newest commit touching the file's history past the pin are unrelated (state-owner pinning, lease period); no fix of this has landed; `Fixes:` target `37ffe06537af` is the newest change to this function |
-| lore search (`nfs4_try_migration`, `locations->fattr`) | **blocked for this session** (lore's bot check refuses scripted queries). Repeat in a browser before sending; the git log walk above is the code-side duplicate check |
-
-## Not covered
-
-- A runtime reproduction of the uninitialized free (fault injection on the
-  page allocator under an NFSv4 migration trigger): the fuzz kernel (N4-T01)
-  is the vehicle; noted as the follow-up, not a sending gate.
-- The fattr leak on the `locations == NULL` path is covered by the same line
-  (`kfree(NULL)`), but only the report's queue row (the page-NULL path's
-  leak) is machine-checked; the `locations == NULL` path's leak is by
-  reading.
-
-## Send-ready check. Not sent
-
-Everything in the table above holds. Before sending: repeat the lore search
-in a browser, then run the command in `send.sh` by hand without
-`--dry-run`.
+| `git apply --check` and `git am` on the pin, 2026-12-22 | Both passed. Applying the revised mail produced the same Git tree as both kernel commits (`77394e31c90e`). |
+| `scripts/checkpatch.pl --no-tree --strict` from the kernel checkout, 2026-12-22 | [0 errors, 0 warnings, 0 checks](verify/checkpatch.txt) |
+| Patched NFS build, 2026-12-19 | The five trees compiled with LLVM=1 allmodconfig. |
+| borrIR | Both scans checked 170/170 files with zero failures. The [queue diff](verify/review-diff.txt) removes just the E0007 leak diagnostic. The full reports retain an unrelated informational W0001. Compare [stock](verify/review-stock.txt) and [patched](verify/review-patched.txt) queues and [stock](verify/coverage-stock.txt) and [patched](verify/coverage-patched.txt) coverage. |
+| Local userspace check, 2026-12-22 | The patched function passed all seven combinations with at least one allocation failure and six outcomes after successful allocation with mocked helpers. Neither failure has been reproduced in a running kernel. |
+| [send.sh](send.sh), 2026-12-22 | [Dry run passed](verify/dry-run.txt) for one mail to linux-nfs and five Cc recipients. Rerun just before the send. The script always uses `--dry-run` and contacts no mail server. |
+| `git.kernel.org` log walk for `fs/nfs/nfs4state.c` on torvalds master | The 2026-12-22 check found no matching fix. The state-owner and lease-period changes did not affect this cleanup. |
+| linux-next `fs/nfs/nfs4state.c` (2026-12-22) | byte-identical to the pin; the patch applies clean |
+| lore search, by hand in a browser (2026-12-22) | **no duplicate.** Searched `nfs4_try_migration` (all, +leak, +uninitialized), `"kfree(locations->fattr)"`, the `37ffe06537af` subject, and `dfn:fs/nfs/nfs4state.c` since 2025. Read: Dan Carpenter's 2024-04-15 smatch `[bug report]` thread (about `result = 0`, judged intentional by Ben; nobody raised the free, though Dan's quote shows the path); Li kunyu 2022-09-06 "Clear pointer locations initialize assignment" (an initialiser cleanup, never landed); Cheng Yongkang "NFS: pin the superblock across migration recovery" v2 + Trond's 2026-11-29 review (edits the caller `nfs4_handle_migration()`, no hunk overlap) |

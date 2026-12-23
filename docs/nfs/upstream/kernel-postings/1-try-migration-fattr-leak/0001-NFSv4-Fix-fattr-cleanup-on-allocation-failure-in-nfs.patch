@@ -1,0 +1,77 @@
+From 041b4590a967dce46139e3ff93c25b8804027c9f Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sat, 19 Dec 2026 14:40:51 -0800
+Subject: [PATCH] NFSv4: Fix fattr cleanup on allocation failure in
+ nfs4_try_migration()
+To: linux-nfs@vger.kernel.org
+Cc: Trond Myklebust <trondmy@kernel.org>,
+    Anna Schumaker <anna@kernel.org>,
+    Benjamin Coddington <bcodding@hammerspace.com>,
+    Chuck Lever <cel@kernel.org>,
+    Dan Carpenter <error27@gmail.com>
+
+nfs4_try_migration() allocates a page, locations and fattr before
+checking whether any of the allocations failed. It only assigns
+locations->fattr after all three allocations succeed.
+
+If the page or locations allocation fails, a successfully allocated
+fattr is leaked. If locations was allocated but either of the other
+allocations failed, the cleanup path also passes an uninitialized
+locations->fattr to kfree().
+
+The locations structure is about 90 KB, so its allocation is the most
+likely of the three to fail, and in that case only the fattr leaks.
+The uninitialized kfree() needs the page or fattr allocation to fail
+while the larger one succeeds, which I do not expect outside fault
+injection.
+
+The free through locations->fattr came in with commit c3ed222745d9
+("NFSv4: Fix free of uninitialized nfs4_label on referral lookup.").
+The leak came in with commit 37ffe06537af ("NFSv4: Fixup smatch
+warning for ambiguous return"), which moved the fattr allocation
+above the check.
+
+Free fattr directly. The local variable is assigned before every
+jump to out, and kfree(NULL) is a no-op.
+
+This leaves the return value on allocation failure unchanged.
+Returning 0 there is intended, as the thread linked below explains.
+
+Found with borrIR (https://github.com/fzakaria/borrir) and confirmed
+by code inspection.
+
+Fixes: c3ed222745d9 ("NFSv4: Fix free of uninitialized nfs4_label on referral lookup.")
+Fixes: 37ffe06537af ("NFSv4: Fixup smatch warning for ambiguous return")
+Link: https://lore.kernel.org/linux-nfs/4f6f3f08-3d46-42ae-ad8d-175e3ae4b4af@moroto.mountain/
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Built fs/nfs with LLVM=1 allmodconfig on v7.4-rc4. The borrIR
+allocation leak diagnostic in nfs4_try_migration() disappears with
+this change. Neither failure path has been reproduced at runtime.
+
+Backports to trees without 37ffe06537af will need adjustment as
+that commit introduced the local fattr variable.
+
+Claude assisted with finding the issue and drafting the patch.
+Codex assisted with review and the commit message.
+
+ fs/nfs/nfs4state.c | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/fs/nfs/nfs4state.c b/fs/nfs/nfs4state.c
+index 8cd178f1da4c..cd9a3b8522ed 100644
+--- a/fs/nfs/nfs4state.c
++++ b/fs/nfs/nfs4state.c
+@@ -2157,8 +2157,7 @@ static int nfs4_try_migration(struct nfs_server *server, const struct cred *cred
+ out:
+ 	if (page != NULL)
+ 		__free_page(page);
+-	if (locations != NULL)
+-		kfree(locations->fattr);
++	kfree(fattr);
+ 	kfree(locations);
+ 	if (result) {
+ 		pr_err("NFS: migration recovery failed (server %s)\n",
+-- 
+2.56.0
+

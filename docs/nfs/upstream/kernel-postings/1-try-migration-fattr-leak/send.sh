@@ -1,11 +1,13 @@
 #!/bin/sh
-# [PATCH 0/1] NFSv4: fix an uninitialized free and a fattr leak in nfs4_try_migration()
-# Draft of 2026-12-19, applies on the pin (torvalds v7.4-rc4 b6a9fa34). NOT SENT.
+# [PATCH] NFSv4: Fix fattr cleanup on allocation failure in nfs4_try_migration()
+# Draft of 2026-12-22, applies on the pin (torvalds v7.4-rc4 b6a9fa34).
+# SENT 2026-12-22 15:40 PST with a separate git send-email run that Dave
+# approved; do not resend.
 #
-# This script only does a dry run: it prints the mails and recipients and
-# contacts no server. Recipients come from the To:/Cc: headers in the files.
+# This script only does a dry run: it prints the mail and recipients and
+# contacts no server. Recipients come from the To:/Cc: headers in the file.
 # Sending is a separate decision for Dave; nothing here sends.
 set -eu
 cd "$(dirname "$0")"
 git send-email --dry-run --suppress-cc=self --no-signed-off-by-cc \
-	0000-cover-letter.patch 0001-NFSv4-Fix-an-uninitialized-free-and-a-fattr-leak-in-.patch
+	0001-NFSv4-Fix-fattr-cleanup-on-allocation-failure-in-nfs.patch
