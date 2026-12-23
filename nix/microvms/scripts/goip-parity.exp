@@ -962,6 +962,9 @@ if {$pack_rc != 0} {
 }
 
 vmlib::run "xtcp2-nlcap ns-del $NS"
+# try_div's netns add succeeds on its first side only (commands.go); the
+# netns outlives the row, so remove it before the guest powers off.
+vmlib::run "ip netns del trydiv 2>/dev/null"
 vmlib::poweroff
 
 ###############################################################################
@@ -1016,10 +1019,6 @@ if {[llength $write_skipped] > 0} {
     puts "  A refused precondition step skipped those sides (or, for a read"
     puts "  row, the whole row), so their rows are MISSING above."
 }
-
-# try_div's netns add succeeds on its first side only (commands.go); the
-# netns outlives the row, so remove it before the report.
-vmlib::run "ip netns del trydiv 2>/dev/null"
 
 # A row's sides that ran their try steps with different exit codes ran
 # different setups, which fails the run: the comparison could pass on two

@@ -3263,7 +3263,7 @@ var commands = withArgs([]Command{
 	// /run/netns/trydiv behind, so ip_a's succeeds and goip's and ip_b's
 	// fail: GOIP_PARITY_TRY_DIVERGED lists this row on every run, which is
 	// the check working, and the driver fails the run if it does not
-	// (try_expect_diverge). The driver deletes trydiv before its report.
+	// (try_expect_diverge). The driver deletes trydiv before power-off.
 	// The add itself still compares the same.
 	{
 		Name: "link add try1 type dummy", Slug: "try_div",

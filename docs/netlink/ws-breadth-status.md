@@ -174,7 +174,7 @@ those steps as `try STEP` in the parity driver, so the fibt, fibnh and fibrule l
   monitor rows all set up through the one `setup_side`.
 - **Two hand rows** check the form live: `try_ok` (three tolerated steps, one failing) and `try_div` (a
   `try netns add trydiv` that succeeds on the first side only, so it is listed under TRY_DIVERGED on every run,
-  by design). The driver deletes `trydiv` before the report, so a rerun in the same boot diverges again.
+  by design). The driver deletes `trydiv` before the guest powers off, so a rerun in the same boot diverges again.
 - **The picker:** `rdSetup` admits a list-form entry whose rcs are a subset of {1, 2, 255}, prefixing its
   steps `try `. It drops a tolerated read (`get`, `show`, `list`, `help`) and the bare `sysctl -q KEY` read.
   `wrSetup` resolves `l`, `li` and `lin` to `link` (`wrLinkWord`, ip.c's object order: `l2` is l2tp), so
