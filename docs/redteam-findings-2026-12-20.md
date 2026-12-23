@@ -26,9 +26,10 @@ untriaged outcomes. Every CONFIRMED row is exactly one of:
    rt-11-9, rt-11-13).
 
 Severity over the fourteen filed findings: 3 × S2, 9 × S3, 2 × S4; plus one
-documented S1 guidance (rt-5-3, below). One issue remains open by design:
-[#435](https://github.com/randomizedcoder/xtcp2/issues/435) (own-listener
-filter scope) — the tracked residual.
+documented S1 guidance (rt-5-3, below). At close-out one issue remained
+open by design: [#435](https://github.com/randomizedcoder/xtcp2/issues/435)
+(own-listener filter scope) — the tracked residual, since closed by the
+endpoint-scoped filter (2026-12-22).
 
 ## Headline answers for ops
 
@@ -117,7 +118,8 @@ Filed residuals — both on the **discover** link, not the delivery link:
   dmesg (`apparmor="DENIED" operation="ptrace" … comm="xtcp2"`); the
   #371 per-namespace coverage gauge catches the gap only against an
   inventory of what should exist.
-- **#435** — own-listener filter scope.
+- **#435** — own-listener filter scope (since closed: the endpoint-scoped
+  filter, 2026-12-22).
 
 ## The fourteen product findings, all fixed and closed
 
@@ -241,7 +243,8 @@ gauge (PR #457, `20261217T004454-d1510e37d-1734417`).
 
 ## Open items
 
-- **#435** — own-listener filter scope (tracked residual).
+- **#435** — own-listener filter scope (tracked residual; closed
+  2026-12-22 by the endpoint-scoped filter).
 - **rt-5-6/#386 residual** — the AppArmor /proc-scan blindness and the
   nsfs-fstat admission gate (security.md documents the shape; the abort
   makes it fail-loud).

@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/netip"
 	"os"
 	"os/exec"
 	"runtime/pprof"
@@ -192,7 +193,7 @@ func runReexecChild(mode string) error {
 	testArgs, testFlags := os.Args, flag.CommandLine
 	os.Args = args
 	flag.CommandLine = flag.NewFlagSet(args[0], flag.ContinueOnError)
-	listenersStarter = func(context.Context, *sync.WaitGroup, []listeners.Spec, string) ([]xtcp.GRPCListener, []uint16, error) {
+	listenersStarter = func(context.Context, *sync.WaitGroup, []listeners.Spec, string) ([]xtcp.GRPCListener, []netip.AddrPort, error) {
 		return nil, nil, nil
 	}
 	if err := os.Setenv("LISTENER_AUTH_MODE", "disabled"); err != nil {

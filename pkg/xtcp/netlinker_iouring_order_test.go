@@ -54,7 +54,7 @@ func TestIoUringReceiveOrder(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			packetCh := make(chan dumpPacket, 4)
 			nsName := "test-ns"
-			go x.netlinkerIoUring(ctx, &nsName, readFD, packetCh)
+			go x.netlinkerIoUring(ctx, &nsName, readFD, packetCh, 0)
 			t.Cleanup(func() {
 				cancel()
 				for p := range packetCh {

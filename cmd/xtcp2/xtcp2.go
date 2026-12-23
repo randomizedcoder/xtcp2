@@ -1350,13 +1350,15 @@ func runMain(ctx context.Context) int {
 	var httpWG sync.WaitGroup
 	defer httpWG.Wait()
 	defer cancel()
-	grpcLns, tcpPorts, err := listenersStarter(runCtx, &httpWG, specs, *f.promPath)
+	grpcLns, tcpEndpoints, err := listenersStarter(runCtx, &httpWG, specs, *f.promPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "xtcp2:", err)
 		return exitCodeFor(err)
 	}
-	// Publish the actual bound ports before the first poll can decode records.
-	xtcp.SetSelfListenerPorts(tcpPorts...)
+	// Publish the actual bound endpoints before the first poll can decode
+	// records (#435: endpoints, so same-port unrelated traffic is not
+	// dropped — see SetSelfListenerEndpoints).
+	xtcp.SetSelfListenerEndpoints(tcpEndpoints...)
 
 	// c.Location, not the flag: LOCATION from the environment counts too.
 	stopTreatments, err := startTreatments(runCtx, *f.treatmentConfig, *f.treatmentAttribution, c.Location)

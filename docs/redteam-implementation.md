@@ -458,9 +458,10 @@ rt-11-5-fix / rt-4-7-fix convention).
        6.9 #401 done 2026-12-15; 6.10 #370 done 2026-12-15; 6.11 #371 done
        2026-12-16; 6.12 #341 done 2026-12-16; 6.13 rt-5-5's S4 done
        2026-12-17 — PR #457. Every remediation issue is closed: #386 #337
-       #389 #340 #342 #343 #338 #400 #401 #370 #371 #341. The one open
-       follow-up is #435 — scoping the own-listener filter to the daemon's
-       own namespace/address, a post-#342 refinement, not a finding.)
+       #389 #340 #342 #343 #338 #400 #401 #370 #371 #341. The one follow-up
+       was #435 — scoping the own-listener filter to the daemon's own
+       namespace/address, a post-#342 refinement, not a finding — open at
+       Phase 6 close and closed 2026-12-22 by the endpoint-scoped filter.)
 - [x] Each fix has a `-fix` row in findings.md with the re-run evidence
       (every 6.x row above names its evidence ID; the two review rounds'
       re-verifies — #440, #446, #447, #451, #457 — each re-ran its scenario
@@ -603,7 +604,8 @@ parallel with two drivers (different scenario files, same harness).
    flipped), or an open issue with severity, owner, and interim mitigation.
    — **met**: fourteen product issues closed on `-fix` evidence rows; #435
    open with severity and the interim mitigation (the read surface is
-   credential-gated).
+   credential-gated); since closed 2026-12-22 by the endpoint-scoped
+   filter.
 5. `docs/security.md` carries the Ubuntu/Docker deployment section: exposure
    matrix, cap matrix, egress restriction, UDS ownership, secret modes, and
    the blind-detection runbook pointer. — **met**: plus the measured
