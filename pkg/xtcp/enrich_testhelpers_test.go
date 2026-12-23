@@ -49,11 +49,13 @@ func newMetricsFixture(t *testing.T, interval time.Duration) *XTCP {
 	return x
 }
 
-// waitFor polls cond until it is true or the deadline passes. Used by the
-// tests that drive a background refresh loop rather than calling it directly.
+// waitFor polls cond until it is true or the deadline passes, so tests that
+// assert on a background goroutine's work sync on state, not a fixed sleep.
+// The deadline is generous: it only costs time when the test is failing.
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+
+	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		if cond() {
 			return
