@@ -1,8 +1,10 @@
 # Kernel 5: host-wide TCP socket dumps (all network namespaces)
 
-**Not sent.** Draft of 2026-12-21: [RFC PATCH net-next 0/6](rfc-net-next/0000-cover-letter.patch), based on
-net-next `73726e7bf8e6`. [send.sh](send.sh) does a dry run only. Sending needs Dave's explicit word; the approval
-for the vxlan RFC does not cover this one.
+**Sent to netdev 2026-12-22 12:01 PST** — [RFC PATCH net-next 0/6](rfc-net-next/0000-cover-letter.patch)
+([lore](https://lore.kernel.org/netdev/20261222200147.131735-1-dave.seddon.ca@gmail.com/), seen on lore by Dave 2026-12-22), based on net-next `73726e7bf8e6`. Dave approved the send
+("Send now", 2026-12-22). Seven mails, each accepted for 21 addresses; the record is
+[verify/send-log.txt](verify/send-log.txt). net-next was closed until 2027-01-04, which still allows RFCs, so
+replies may be slow. [send.sh](send.sh) does a dry run only and is kept as a record; do not send these files again.
 
 The kernel branch is `inet-diag-all-netns-bounded` in `~/Downloads/net-next-diag-bounded`. The working files,
 guest definitions and full logs are in `kernel/inet-diag-all-netns/` of the xtcp2 checkout (not yet in the repo).

@@ -2,12 +2,14 @@
 
 The status board for everything mailed to netdev and its lists from this address — one row per thread, one line per plain reply. Checked against lore on **2026-12-10**; rows from 12-13 on added from the mailbox and send logs **2026-12-15** (the method is recorded in [How this is checked](#how-this-is-checked)). The posting folders under [next-postings](next-postings/) and [kernel-postings](kernel-postings/) stay the source of truth for content and verification; this board answers "what happened to it on the list". Dates and times are PST, the local records' convention; a Message-ID timestamp is UTC. The queue rules and the held drafts live in the [posting queue](next-postings/README.md).
 
-## Open now (2026-12-21)
+## Open now (2026-12-22)
 
 | sent | thread | waiting |
 |---|---|---|
 | 12-15 12:05 | [bundle B — tc: small fixes (9)](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) | `Reviewed-by` from Mohsin Bashir on 3/9, 4/9, 5/9 and 6/9 (12-15 19:35 PST, no comments); nothing from Stephen or David yet, not applied (mailbox checked 2026-12-18) |
 | 12-21 14:25 | [kernel 4 — RFC net-next: vxlan: FDB entries with a different source VNI (2)](https://lore.kernel.org/netdev/20261221222554.1077961-1-dave.seddon.ca@gmail.com/) | first reply; net-next closed until 2027-01-04, do not ping before the week after; on lore (Dave, 2026-12-21) |
+| 12-22 12:01 | [kernel 5 — RFC net-next: sock_diag: host-wide TCP socket dumps (6)](https://lore.kernel.org/netdev/20261222200147.131735-1-dave.seddon.ca@gmail.com/) | first reply; net-next closed until 2027-01-04, do not ping before the week after; on lore (Dave, 2026-12-22) |
+| 12-22 15:40 | [linux-nfs — NFSv4: Fix fattr cleanup on allocation failure in nfs4_try_migration() (1)](https://lore.kernel.org/linux-nfs/20261222234024.3373473-1-dave.seddon.ca@gmail.com/) | first reply from the NFS maintainers; on lore (Dave, 2026-12-22) |
 
 ## The log
 
@@ -36,6 +38,8 @@ Ascending by send date. "landed" commits are named by the patchwork-bot mail and
 | 12-13 15:05 | [bundle A — ip: small fixes (15), sent as iproute2-next](https://lore.kernel.org/netdev/20261213230529.2107201-1-dave.seddon.ca@gmail.com/) | **landed 12-15**, all fifteen, on iproute2 `main` (sent as -next): `13e5c15b3bb6` … `d62a4da42249` (Stephen); pw-bot 12-15 | Hangbin 12-13: `Reviewed-by` on 1/15 and 2/15; `Fixes:` suggestions on 1-3/15. Stephen 12-14: bug fixes tend to go through the iproute2 tree; on 02/15, `Fixes:` tags not needed (no maintenance releases) but kept if present; Stephen 12-15: applied to main | [bundle-A-ip-small-fixes](next-postings/bundle-A-ip-small-fixes/) |
 | 12-15 12:05 | [bundle B — tc: small fixes (9)](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) | in review: `Reviewed-by` from Mohsin Bashir on 3/9, 4/9, 5/9 and 6/9 (12-15 19:35 PST, no comments); nothing from Stephen or David yet, not applied (mailbox checked 2026-12-18) | — | [bundle-B-tc-small-fixes](next-postings/bundle-B-tc-small-fixes/) |
 | 12-21 14:25 | [kernel 4 — RFC net-next: vxlan: FDB entries with a different source VNI (2)](https://lore.kernel.org/netdev/20261221222554.1077961-1-dave.seddon.ca@gmail.com/) | in review (RFC; net-next closed until 2027-01-04) | none yet | [4-vxlan-fdb-updates](kernel-postings/4-vxlan-fdb-updates/) |
+| 12-22 12:01 | [kernel 5 — RFC net-next: sock_diag: host-wide TCP socket dumps (6)](https://lore.kernel.org/netdev/20261222200147.131735-1-dave.seddon.ca@gmail.com/) | in review (RFC; net-next closed until 2027-01-04) | none yet | [5-inet-diag-all-netns](kernel-postings/5-inet-diag-all-netns/) |
+| 12-22 15:40 | [linux-nfs — NFSv4: Fix fattr cleanup on allocation failure in nfs4_try_migration() (1)](https://lore.kernel.org/linux-nfs/20261222234024.3373473-1-dave.seddon.ca@gmail.com/) | in review | none yet | finding C1 in [the NFS analysis status](../../nfs/analysis-status.md); not part of the netlink work |
 
 ## Plain replies (no thread of their own)
 
