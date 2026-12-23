@@ -9,6 +9,7 @@
 #   nix build .#borrir-iproute2     ip/ lib/ tc/ bridge/ ... (all netlink dirs)
 #   nix build .#borrir-kernel       net/netlink net/sched net/bridge ... (scoped)
 #   nix build .#borrir-nfs          fs/nfs fs/nfsd fs/nfs_common fs/lockd net/sunrpc
+#   nix build .#borrir-inet         net/ipv4 net/ipv6 (IPv4, IPv6, TCP)
 #   nix flake check                 runs all three selftests (checks.borrir-*)
 #
 # Read the reports as: review.txt = the queue, fp.txt = classified
@@ -60,6 +61,17 @@ let
       linuxSrc
       ;
   };
+
+  inet = import ./inet.nix {
+    inherit
+      pkgs
+      lib
+      llvm
+      driver
+      borrir
+      linuxSrc
+      ;
+  };
 in
 {
   packages = {
@@ -69,6 +81,8 @@ in
     borrir-kernel-compile-db = kernel.compileDb;
     borrir-nfs = nfs.report;
     borrir-nfs-compile-db = nfs.compileDb;
+    borrir-inet = inet.report;
+    borrir-inet-compile-db = inet.compileDb;
   };
 
   checks = {
