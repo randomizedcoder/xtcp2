@@ -29,7 +29,8 @@ Severity over the fourteen filed findings: 3 × S2, 9 × S3, 2 × S4; plus one
 documented S1 guidance (rt-5-3, below). At close-out one issue remained
 open by design: [#435](https://github.com/randomizedcoder/xtcp2/issues/435)
 (own-listener filter scope) — the tracked residual, since closed by the
-endpoint-scoped filter (2026-12-22).
+endpoint-scoped filter (PR [#498](https://github.com/randomizedcoder/xtcp2/pull/498),
+merged `38727998e` on 2026-12-22; the issue auto-closed at merge).
 
 ## Headline answers for ops
 
@@ -119,7 +120,7 @@ Filed residuals — both on the **discover** link, not the delivery link:
   #371 per-namespace coverage gauge catches the gap only against an
   inventory of what should exist.
 - **#435** — own-listener filter scope (since closed: the endpoint-scoped
-  filter, 2026-12-22).
+  filter, 2026-12-22 — PR #498, merged `38727998e`).
 
 ## The fourteen product findings, all fixed and closed
 
@@ -244,7 +245,12 @@ gauge (PR #457, `20261217T004454-d1510e37d-1734417`).
 ## Open items
 
 - **#435** — own-listener filter scope (tracked residual; closed
-  2026-12-22 by the endpoint-scoped filter).
+  2026-12-22 by the endpoint-scoped filter — PR #498, merged `38727998e`).
+  The scenario-level re-verification of rt-4-1 on the merged build is still
+  pending: the first re-run attempt timed out during the VM image rebuild
+  under a contended host and is deferred; the PR's unit rows carry the
+  compatibility story — rt-4-1's sockfill shape is filtered under both
+  filter generations, so the re-run is confirmatory, not blocking.
 - **rt-5-6/#386 residual** — the AppArmor /proc-scan blindness and the
   nsfs-fstat admission gate (security.md documents the shape; the abort
   makes it fail-loud).

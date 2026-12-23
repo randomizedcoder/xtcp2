@@ -16,7 +16,7 @@ invariant), 1 MITIGATED, 2 meta rows (a premise shift and a harness
 finding); fourteen product issues filed and closed on `-fix`
 evidence rows; the one tracked residual ([#435](https://github.com/randomizedcoder/xtcp2/issues/435),
 own-listener filter scope) stayed open at close-out and was closed by
-the endpoint-scoped filter on 2026-12-22). The ops answers: xtcp2 sends no netlink writes
+the endpoint-scoped filter on 2026-12-22 — PR #498, merged `38727998e`). The ops answers: xtcp2 sends no netlink writes
 (rt-5-1); the minimum-cap recipe is measured (rt-5-4); the blindness vectors
 that remain are external-detector territory
 ([RUNBOOK](../vagrant/redteam/RUNBOOK.md)). The full log:
