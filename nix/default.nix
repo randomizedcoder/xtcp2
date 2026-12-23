@@ -212,6 +212,18 @@ let
   # The NFS fuzz kernel and its boot guest (nix/kernel/nfs-fuzz.nix,
   # docs/nfs/analysis-plan.md N4): the same pin, allmodconfig plus
   # KASAN/KCOV and the NFS set =y, the crasher-collection loop's base.
+  # Runtime checks for the BN1/BN2 notes (nix/kernel/net-leak.nix).
+  netLeak =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/net-leak.nix {
+        inherit pkgs lib linuxSrc;
+      }
+    else
+      {
+        packages = { };
+        checks = { };
+      };
+
   nfsFuzz =
     if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
       import ./kernel/nfs-fuzz.nix {
@@ -1190,6 +1202,7 @@ in
     # borrIR reports + compilation databases (nix/borrir/default.nix).
     // borrirAnalysis.packages
     // nfsFuzz.packages
+    // netLeak.packages
     // {
       # IA4-T01 of cmd/go-link-monitor/IP-ARGV-PATHS-IMPLEMENTATION-PLAN.md:
       # `nix run .#test-goip-argv-paths-vm`, which needs /dev/kvm or TCG.
@@ -1359,6 +1372,7 @@ in
     checks
     // borrirAnalysis.checks
     // nfsFuzz.checks
+    // netLeak.checks
     // {
       # Microvm lifecycle per arch shows up alongside the rest of the checks.
       microvm-lifecycle-x86_64 = microvms.checks.x86_64;

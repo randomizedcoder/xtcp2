@@ -1,0 +1,135 @@
+From c972033a4865b6f714c63722769a8d2df00c1397 Mon Sep 17 00:00:00 2001
+From: randomizedcoder <dave.seddon.ca@gmail.com>
+Date: Tue, 22 Dec 2026 19:34:45 -0800
+Subject: [PATCH] DEBUG ONLY: test knobs for the BN1 and BN2 notes
+
+Not for upstream. Adds module parameters to force the early exits in
+mesh_path_move_to_queue() and the !skb->sk exit in x25_accept(), and
+prints what was left behind.
+---
+ net/mac80211/mesh_pathtbl.c | 34 +++++++++++++++++++++++++++++++++-
+ net/x25/af_x25.c            | 13 +++++++++++++
+ 2 files changed, 46 insertions(+), 1 deletion(-)
+
+diff --git a/net/mac80211/mesh_pathtbl.c b/net/mac80211/mesh_pathtbl.c
+index dcb0a58e0fa9..b74cb7ecb777 100644
+--- a/net/mac80211/mesh_pathtbl.c
++++ b/net/mac80211/mesh_pathtbl.c
+@@ -7,6 +7,7 @@
+ 
+ #include <linux/etherdevice.h>
+ #include <linux/list.h>
++#include <linux/moduleparam.h>
+ #include <linux/random.h>
+ #include <linux/slab.h>
+ #include <linux/spinlock.h>
+@@ -188,6 +189,14 @@ static void prepare_for_gate(struct sk_buff *skb, char *dst_addr,
+  *
+  * The gate mpath must be an active mpath with a valid mpath->next_hop.
+  */
++/* Test-only knobs for the BN1 note; not for upstream. */
++static int bn1_prefill_gate;
++module_param(bn1_prefill_gate, int, 0644);
++static int bn1_fail_move_at;
++module_param(bn1_fail_move_at, int, 0644);
++static int bn1_fail_copy_at;
++module_param(bn1_fail_copy_at, int, 0644);
++
+ static void mesh_path_move_to_queue(struct mesh_path *gate_mpath,
+ 				    struct mesh_path *from_mpath,
+ 				    bool copy)
+@@ -195,6 +204,7 @@ static void mesh_path_move_to_queue(struct mesh_path *gate_mpath,
+ 	struct sk_buff *skb, *fskb, *tmp;
+ 	struct sk_buff_head failq;
+ 	unsigned long flags;
++	int bn1_n = 0, bn1_k;
+ 
+ 	if (WARN_ON(gate_mpath == from_mpath))
+ 		return;
+@@ -207,6 +217,17 @@ static void mesh_path_move_to_queue(struct mesh_path *gate_mpath,
+ 	skb_queue_splice_init(&from_mpath->frame_queue, &failq);
+ 	spin_unlock_irqrestore(&from_mpath->frame_queue.lock, flags);
+ 
++	pr_info("bn1: enter copy=%d n=%d k=%d\n", copy, skb_queue_len(&failq),
++		skb_queue_len(&gate_mpath->frame_queue));
++	fskb = skb_peek(&failq);
++	for (bn1_k = copy ? 0 : READ_ONCE(bn1_prefill_gate); fskb && bn1_k > 0; bn1_k--) {
++		skb = skb_copy(fskb, GFP_ATOMIC);
++		if (!skb)
++			break;
++		prepare_for_gate(skb, gate_mpath->dst, gate_mpath);
++		skb_queue_tail(&gate_mpath->frame_queue, skb);
++	}
++
+ 	skb_queue_walk_safe(&failq, fskb, tmp) {
+ 		if (skb_queue_len(&gate_mpath->frame_queue) >=
+ 				  MESH_FRAME_QUEUE_LEN) {
+@@ -215,6 +236,10 @@ static void mesh_path_move_to_queue(struct mesh_path *gate_mpath,
+ 		}
+ 
+ 		skb = skb_copy(fskb, GFP_ATOMIC);
++		if (++bn1_n == READ_ONCE(*(copy ? &bn1_fail_copy_at : &bn1_fail_move_at))) {
++			kfree_skb(skb);
++			skb = NULL;
++		}
+ 		if (WARN_ON(!skb))
+ 			break;
+ 
+@@ -231,8 +256,13 @@ static void mesh_path_move_to_queue(struct mesh_path *gate_mpath,
+ 	mpath_dbg(gate_mpath->sdata, "Mpath queue for gate %pM has %d frames\n",
+ 		  gate_mpath->dst, skb_queue_len(&gate_mpath->frame_queue));
+ 
+-	if (!copy)
++	pr_info("bn1: exit copy=%d left=%d gate_qlen=%d\n", copy,
++		skb_queue_len(&failq), skb_queue_len(&gate_mpath->frame_queue));
++
++	if (!copy) {
++		pr_info("bn1: stranded=%d\n", skb_queue_len(&failq));
+ 		return;
++	}
+ 
+ 	spin_lock_irqsave(&from_mpath->frame_queue.lock, flags);
+ 	skb_queue_splice(&failq, &from_mpath->frame_queue);
+@@ -1012,6 +1042,8 @@ int mesh_path_send_to_gates(struct mesh_path *mpath)
+ 	}
+ 	rcu_read_unlock();
+ 
++	pr_info("bn1: send_to_gates ret=%d\n",
++		(from_mpath == mpath) ? -EHOSTUNREACH : 0);
+ 	return (from_mpath == mpath) ? -EHOSTUNREACH : 0;
+ }
+ 
+diff --git a/net/x25/af_x25.c b/net/x25/af_x25.c
+index f45c9ec7d2c6..c42abc5446f0 100644
+--- a/net/x25/af_x25.c
++++ b/net/x25/af_x25.c
+@@ -864,6 +864,14 @@ static int x25_wait_for_data(struct sock *sk, long timeout)
+ 	return rc;
+ }
+ 
++/* Test-only knobs for the BN2 note; not for upstream. */
++static int bn2_force_null_sk;
++module_param(bn2_force_null_sk, int, 0644);
++static int bn2_dequeued;
++module_param(bn2_dequeued, int, 0444);
++static int bn2_null_seen;
++module_param(bn2_null_seen, int, 0444);
++
+ static int x25_accept(struct socket *sock, struct socket *newsock,
+ 		      struct proto_accept_arg *arg)
+ {
+@@ -888,6 +896,11 @@ static int x25_accept(struct socket *sock, struct socket *newsock,
+ 	if (rc)
+ 		goto out2;
+ 	skb = skb_dequeue(&sk->sk_receive_queue);
++	bn2_dequeued++;
++	if (READ_ONCE(bn2_force_null_sk))
++		skb->sk = NULL;
++	if (!skb->sk)
++		bn2_null_seen++;
+ 	rc = -EINVAL;
+ 	if (!skb->sk)
+ 		goto out2;
+-- 
+2.56.0
+

@@ -15,23 +15,24 @@
   driver,
   borrir,
   linuxSrc,
-}:
-
-let
-  rootDirs = [
+  # The scope; net.nix reuses this file for the whole of net/.
+  name ? "inet",
+  rootDirs ? [
     "net/ipv4"
     "net/ipv6"
-  ];
-
+  ],
   # Asserted =y/=m before the build so the scope cannot shrink silently.
-  configSymbols = [
+  configSymbols ? [
     "INET"
     "IPV6"
     "TCP_MD5SIG"
     "TCP_AO"
     "MPTCP"
     "NETFILTER"
-  ];
+  ],
+}:
+
+let
 
   targets = map (d: d + "/") rootDirs;
   genDirs = rootDirs;
@@ -64,7 +65,7 @@ let
   compileDb =
     llvm.stdenv.mkDerivation
       {
-        name = "xtcp2-linux-borrir-compile-db-inet";
+        name = "xtcp2-linux-borrir-compile-db-${name}";
         src = linuxSrc;
 
         nativeBuildInputs = with pkgs; [
@@ -115,7 +116,7 @@ let
           for sym in ${lib.concatStringsSep " " configSymbols}; do
             case "$(grep "^CONFIG_$sym=" .config)" in
               "CONFIG_$sym=y"|"CONFIG_$sym=m") ;;
-              *) echo "inet scope assert failed: $sym is not y/m" >&2; exit 1 ;;
+              *) echo "${name} scope assert failed: $sym is not y/m" >&2; exit 1 ;;
             esac
           done
 
@@ -165,7 +166,7 @@ let
         '';
       };
 
-  report = mkRun "borrir-inet" ''
+  report = mkRun "borrir-${name}" ''
     python3 ${driver}/check.py ${compileDb} $out \
       ${lib.escapeShellArg rootsRegex} ${lib.escapeShellArg generatedRegex} \
       ${driver}/rules/kernel.json
