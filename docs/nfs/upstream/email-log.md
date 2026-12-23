@@ -13,4 +13,4 @@ out on 2026-12-22. Times are PST.
 
 | sent | thread | status | review | local record |
 |---|---|---|---|---|
-| 12-22 15:40 | [kernel posting 1 — NFSv4: Fix fattr cleanup on allocation failure in nfs4_try_migration()](https://lore.kernel.org/linux-nfs/20261222234024.3373473-1-dave.seddon.ca@gmail.com/) | in review; no reply yet (sent 2026-12-22, lore not yet checked) | none yet | [1-try-migration-fattr-leak](kernel-postings/1-try-migration-fattr-leak/) |
+| 12-22 15:40 | [kernel posting 1 — NFSv4: Fix fattr cleanup on allocation failure in nfs4_try_migration()](https://lore.kernel.org/linux-nfs/20261222234024.3373473-1-dave.seddon.ca@gmail.com/) | in review; on lore (checked 2026-12-22), no reply yet | none yet | [1-try-migration-fattr-leak](kernel-postings/1-try-migration-fattr-leak/) |
