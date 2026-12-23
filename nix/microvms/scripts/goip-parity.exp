@@ -558,7 +558,10 @@ proc capture_monfile_triple {slug impl setup args knob golden} {
 # listed as a refused topology step. xtcp2-nlcap topo exits 1 for any ip
 # failure, so a try can't tell ip's 1, 2 and 255 apart and tolerates them
 # all; the divergence check is what catches a try that failed on one side
-# only. A try inside a try is refused.
+# only. A try inside a try is refused. A try whose STEP never reported an
+# exit code (run_out's -1: the console timed out) is refused, not
+# tolerated: the step may still be running, and the steps after it would
+# read its output.
 ###############################################################################
 
 # setup_keywords are setup_step's own step forms; any other first word is an
@@ -575,6 +578,10 @@ proc setup_step {ns step} {
             return 1
         }
         set rc [setup_try $ns $inner]
+        if {$rc < 0} {
+            vmlib::log "setup: a try step reported no exit code: $inner"
+            return 1
+        }
         lappend try_trace $rc
         if {$rc != 0} {
             vmlib::log "setup: tolerated rc $rc: $inner"
@@ -1010,9 +1017,17 @@ if {[llength $write_skipped] > 0} {
     puts "  row, the whole row), so their rows are MISSING above."
 }
 
+# try_div's netns add succeeds on its first side only (commands.go); the
+# netns outlives the row, so remove it before the report.
+vmlib::run "ip netns del trydiv 2>/dev/null"
+
 # A row's sides that ran their try steps with different exit codes ran
-# different setups. Informational: the comparator still decides the row.
+# different setups, which fails the run: the comparison could pass on two
+# setups that differ. try_div is the exception, and the run fails when it
+# ran and did not diverge, since then the check itself is broken.
+set try_expect_diverge {try_div}
 set try_diverged {}
+set try_unexpected {}
 set try_total 0
 set try_failed 0
 dict for {slug sides} $try_rcs {
@@ -1024,8 +1039,12 @@ dict for {slug sides} $try_rcs {
             }
         }
     }
-    if {[llength [lsort -unique [dict values $sides]]] > 1} {
+    set diverged [expr {[llength [lsort -unique [dict values $sides]]] > 1}]
+    if {$diverged} {
         lappend try_diverged "$slug: $sides"
+    }
+    if {$diverged != ($slug in $try_expect_diverge)} {
+        lappend try_unexpected $slug
     }
 }
 if {$try_total > 0} {
@@ -1037,8 +1056,15 @@ if {[llength $try_diverged] > 0} {
         puts "  $d"
     }
     puts "  Those rows' sides tolerated different try steps, so they ran"
-    puts "  different setups. Not a failure by itself: the comparison above"
-    puts "  decides the row."
+    puts "  different setups. Only $try_expect_diverge should."
+}
+if {[llength $try_unexpected] > 0} {
+    puts "GOIP_PARITY_TRY_UNEXPECTED [llength $try_unexpected]"
+    foreach u $try_unexpected {
+        puts "  $u"
+    }
+    puts "  A row diverged that should not have, or an expected divergence"
+    puts "  did not happen."
 }
 
 if {[llength $short_caps] > 0} {
@@ -1052,7 +1078,7 @@ if {[llength $short_caps] > 0} {
     puts "  truncated capture."
 }
 
-if {$cmp_rc != 0} {
+if {$cmp_rc != 0 || [llength $try_unexpected] > 0} {
     puts "GOIP_PARITY_DRIVER_FAIL"
     exit 1
 }

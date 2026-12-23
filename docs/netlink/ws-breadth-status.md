@@ -164,15 +164,17 @@ The kselftest fib families mark a setup step whose failure is fine with the list
 those steps as `try STEP` in the parity driver, so the fibt, fibnh and fibrule list-form rows can be picked.
 
 - **The driver** (`nix/microvms/scripts/goip-parity.exp`): `try STEP` runs STEP through `setup_step`'s usual
-  dispatch and always succeeds. An ip step runs `xtcp2-nlcap topo` directly, so a tolerated failure doesn't go
+  dispatch and succeeds whatever STEP exits with, unless STEP reported no exit code at all (`run_out`'s -1, a
+  console timeout): that refuses the side like any refused step, since the step may still be running. An ip step runs `xtcp2-nlcap topo` directly, so a tolerated failure doesn't go
   into `GOIP_PARITY_TOPO_REFUSED`. `xtcp2-nlcap topo` collapses the rc, so `try` tolerates any non-zero rc, not
   only the listed ones. The guard is the side check: each side's `try` rcs are recorded, and a row whose sides
-  got different vectors is listed under the informational `GOIP_PARITY_TRY_DIVERGED` (the comparator still
-  decides the row). `GOIP_PARITY_TRY_STEPS` counts the steps run and the tolerated failures. Write, read and
+  got different vectors is listed under `GOIP_PARITY_TRY_DIVERGED`. A divergence other than `try_div`'s, or
+  `try_div` not diverging, is listed under `GOIP_PARITY_TRY_UNEXPECTED` and fails the run (added in review: a
+  comparison could otherwise pass on two different setups). `GOIP_PARITY_TRY_STEPS` counts the steps run and the tolerated failures. Write, read and
   monitor rows all set up through the one `setup_side`.
 - **Two hand rows** check the form live: `try_ok` (three tolerated steps, one failing) and `try_div` (a
   `try netns add trydiv` that succeeds on the first side only, so it is listed under TRY_DIVERGED on every run,
-  by design).
+  by design). The driver deletes `trydiv` before the report, so a rerun in the same boot diverges again.
 - **The picker:** `rdSetup` admits a list-form entry whose rcs are a subset of {1, 2, 255}, prefixing its
   steps `try `. It drops a tolerated read (`get`, `show`, `list`, `help`) and the bare `sysctl -q KEY` read.
   `wrSetup` resolves `l`, `li` and `lin` to `link` (`wrLinkWord`, ip.c's object order: `l2` is l2tp), so
