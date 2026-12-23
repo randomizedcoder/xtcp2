@@ -1,0 +1,86 @@
+From 201ba77873d4559bb3e5a5dbf3003ad671169203 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 23 Dec 2026 13:31:39 -0800
+Subject: [PATCH net-next] net/x25: free the skb on the no-socket exit in
+ x25_accept()
+To: netdev@vger.kernel.org
+Cc: Martin Schiller <ms@dev.tdt.de>,
+    David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Simon Horman <horms@kernel.org>,
+    linux-x25@vger.kernel.org,
+    Mikhail Lobanov <m.lobanov@rosalinux.ru>,
+    Farid Zakaria <farid.m.zakaria@gmail.com>
+
+x25_accept() takes an skb off the listening socket's receive queue
+and returns -EINVAL if skb->sk is NULL. That exit only unlocks the
+socket, so the skb would be leaked.
+
+I do not think the exit can be taken today. x25_rx_call_request()
+sets skb->sk before it queues a call on the listener, both data paths
+set the owner before they queue, and since commit f2b0b5210f67
+("net/x25: Fix to not accept on connected socket") a connected socket
+cannot listen. A debug kernel that counts the NULL case saw none in
+the accept tests listed below.
+
+Free the skb there anyway, so the exit is complete if the check ever
+fires. This is a cleanup, not a fix for something a user can hit.
+
+Found with borrIR (https://github.com/fzakaria/borrir) and confirmed
+by code inspection.
+
+Link: https://lore.kernel.org/linux-x25/20240313132214.48716-1-m.lobanov@rosalinux.ru/
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Tested on v7.4-rc4 in a KVM guest: lapbether on a veth pair, one X.25
+route, kmemleak. Eleven accept cases (one call, 100 call/accept
+cycles, backlog 0 and 1, a receive timeout, a signal, a listener
+closed with calls pending, accept without listen, listen on a
+connected socket, and a 20 s run with callers, acceptors and a
+listener that reopens). A debug counter for skb->sk == NULL at this
+point stayed at 0 in all of them.
+With a debug knob that clears skb->sk after the dequeue, kmemleak
+reports the skb without this change and nothing with it.
+
+The Link above is a 2024 patch on the same line that added a NULL
+check on skb itself and was not applied. Eric's reply:
+https://lore.kernel.org/linux-x25/CANn89iLfExAa7T+0bjyBHdbwrF-77SF+QaMHpy-tg7dYEp0YKQ@mail.gmail.com/
+This patch adds no check. It only frees on the exit that is already
+there.
+
+What I may have wrong:
+- I only looked for writers of sk_receive_queue inside net/x25.
+- The exit also skips sk_acceptq_removed(). I left that alone because
+  I cannot tell what an skb without a socket on this queue would be.
+
+Would you rather drop the check instead? If skb->sk cannot be NULL
+here, removing the two lines is the smaller change, and I am happy to
+send that instead, or to drop this if it is not worth the churn.
+
+An AI coding assistant (Claude) helped to find this and to write the
+patch, the tests and this message.
+
+ net/x25/af_x25.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/net/x25/af_x25.c b/net/x25/af_x25.c
+index b15046beb6c6..27a348286f7a 100644
+--- a/net/x25/af_x25.c
++++ b/net/x25/af_x25.c
+@@ -972,8 +972,10 @@ static int x25_accept(struct socket *sock, struct socket *newsock,
+ 		goto out2;
+ 	skb = skb_dequeue(&sk->sk_receive_queue);
+ 	rc = -EINVAL;
+-	if (!skb->sk)
++	if (!skb->sk) {
++		kfree_skb(skb);
+ 		goto out2;
++	}
+ 	newsk		 = skb->sk;
+ 	sock_graft(newsk, newsock);
+ 
+-- 
+2.56.0
+

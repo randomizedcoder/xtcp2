@@ -1,0 +1,13 @@
+id	kind	layer	description	gates	n	prefill	fail_move	fail_copy	failslab	expected_stock	expected_fixed
+M11	corner	1	no gate known: frames are flushed, the function is not called	0	5	0	0	0	0	ret=none calls=0 stranded=0 warn=0 leak=0 qlen=0	ret=none calls=0 stranded=0 warn=0 leak=0 qlen=0
+M01	negative	1	one gate, no injection, n=5, empty gate queue	1	5	0	0	0	0	ret=0 calls=1 stranded=0 warn=0 leak=0 qlen=0	ret=0 calls=1 stranded=0 warn=0 leak=0 qlen=0
+M02	positive	1	failslab fails the first skb_copy, n=5 (no kernel change needed)	1	5	0	0	0	1	ret=0 calls=1 stranded=5 warn=1 leak=1 qlen=0	ret=0 calls=1 stranded=0 warn=1 leak=0 qlen=5
+M03	positive	2	third skb_copy fails, n=5	1	5	0	3	0	0	ret=0 calls=1 stranded=3 warn=1 leak=1 qlen=0	ret=0 calls=1 stranded=0 warn=1 leak=0 qlen=3
+M04	boundary	2	smallest case: the only frame fails to copy, n=1	1	1	0	1	0	0	ret=0 calls=1 stranded=1 warn=1 leak=1 qlen=0	ret=0 calls=1 stranded=0 warn=1 leak=0 qlen=1
+M05	boundary	2	last frame of a full queue fails to copy, n=10	1	10	0	10	0	0	ret=0 calls=1 stranded=1 warn=1 leak=1 qlen=0	ret=0 calls=1 stranded=0 warn=1 leak=0 qlen=1
+M06	boundary	2	gate queue reaches the limit exactly: k=5, n=5	1	5	5	0	0	0	ret=0 calls=1 stranded=0 warn=0 leak=0 qlen=0	ret=0 calls=1 stranded=0 warn=0 leak=0 qlen=0
+M07	boundary	2	one frame over the limit: k=6, n=5	1	5	6	0	0	0	ret=0 calls=1 stranded=1 warn=0 leak=1 qlen=0	ret=0 calls=1 stranded=0 warn=0 leak=0 qlen=1
+M08	boundary	2	gate queue already full: k=10, n=10	1	10	10	0	0	0	ret=0 calls=1 stranded=10 warn=0 leak=1 qlen=0	ret=0 calls=1 stranded=0 warn=0 leak=0 qlen=10
+M12	corner	1	15 frames sent, queue cap keeps 10, no injection	1	15	0	0	0	0	ret=0 calls=1 stranded=0 warn=0 leak=0 qlen=0	ret=0 calls=1 stranded=0 warn=0 leak=0 qlen=0
+M09	corner	2	two gates, the copy to the second gate fails: frames go back	2	5	0	0	1	0	ret=0 calls=2 stranded=0 warn=1 leak=0 qlen=0	ret=0 calls=2 stranded=0 warn=1 leak=0 qlen=0
+M10	corner	1	gates known but none active: nothing moved, frames stay queued	9	5	0	0	0	0	ret=-113 calls=0 stranded=0 warn=0 leak=0 qlen=5	ret=-113 calls=0 stranded=0 warn=0 leak=0 qlen=5

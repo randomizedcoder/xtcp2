@@ -1,0 +1,30 @@
+[    0.000000] Linux version 7.4.0-rc4 (nixbld@localhost) (gcc (GCC) 16.2.0, GNU ld (GNU Binutils) 2.46) #1-NixOS SMP PREEMPT @315532800
+NETLEAK_BOOT suite=natural kernel=debug
+kernel_config_sha256=2d732996e746219df7b168bb4ca57df199c5494a44bc48b1f0d9818d8ae56b02  -
+NATURAL_PROGRESS t=60 moves=718 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=120 moves=1438 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=180 moves=2113 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=240 moves=2876 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=300 moves=3587 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=360 moves=4235 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=420 moves=4934 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=480 moves=5545 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS[  556.843831] bn1: send_to_gates ret=0
+NATURAL_PROGRESS t=600 moves=6868 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=660 moves=7551 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=720 moves=8236 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=780 moves=8890 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=840 moves=9586 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=900 moves=10231 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=960 moves=10864 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=1020 moves=11520 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=1080 moves=12180 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=1140 moves=12806 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=1200 moves=13438 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=1260 moves=14101 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=1320 moves=14763 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=1380 moves=15399 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=1440 moves=16031 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_PROGRESS t=1500 moves=16688 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0
+NATURAL_RESULT secs=1500 debug=1 moves=16688 queue_full=0 stranded_events=0 stranded_frames=0 kmemleak=0 from_rawsend=0
+NETLEAK_DONE

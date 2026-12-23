@@ -1,0 +1,7 @@
+  16667  copy=0 left=0 gate_qlen=10
+      8  copy=0 left=0 gate_qlen=1
+      8  copy=0 left=0 gate_qlen=0
+      7  copy=0 left=0 gate_qlen=4
+      6  copy=0 left=0 gate_qlen=2
+      5  copy=0 left=0 gate_qlen=3
+      4  copy=0 left=0 gate_qlen=5
