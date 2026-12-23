@@ -40,22 +40,25 @@ import (
 // write families: rule4, rule6, kwrule, rulex, mrule and fibrule's rows
 // with plain setups.
 
-// wrFamilies are the W11, W12, W13, W14 and W15 families, each read from
-// whichever corpus root holds it. W15 added the kselftest fib families,
-// whose list-form setups the driver runs as try steps, and fibx.
-var wrFamilies = []string{
+// wrBaseFamilies are the W11, W12, W13 and W14 families, each read from
+// whichever corpus root holds it; wrPick picks them strict.
+var wrBaseFamilies = []string{
 	"linkset", "linkadd", "linkattr", "linkpd", "linkprop", "kwlink", "addr4", "addr6", "linkaddrx",
 	"neigh4", "neigh6", "nh4", "nh6", "nhgrp", "v730nh", "nhstats", "nbnhx",
 	"route4", "route6", "kwroute4", "kwroute6", "rtx", "lwtroute4", "lwtroute6", "lwthop", "lwtxhop", "lwtxreq",
 	"lwtenchop", "seg6route4", "seg6route6", "seg6local", "ila", "xfrm", "bpfroute", "ioam6route", "rplroute", "mpls",
 	"rule4", "rule6", "kwrule", "rulex", "mrule", "fibrule",
-	"fibt", "fibnh", "fibx",
 }
 
 // wrLaterWaves are the families each wave after W14 added, in wave order.
+// W15 added the kselftest fib families, whose list-form setups the driver
+// runs as try steps, and fibx.
 var wrLaterWaves = [][]string{
 	{"fibt", "fibnh", "fibx"}, // W15
 }
+
+// wrFamilies are every write family: the base ones, then each later wave's.
+var wrFamilies = append(slices.Clone(wrBaseFamilies), slices.Concat(wrLaterWaves...)...)
 
 // wrPick is the write rows, wave by wave. The W11-W14 families are picked
 // first, strict (rdRow.strict), as they were when their rows were gated.
@@ -171,8 +174,9 @@ func wrTimerRace(r *rdRow) bool {
 	return false
 }
 
-// wrRouteRaceVerbs are the route verbs that act on a route already there.
-var wrRouteRaceVerbs = map[string]bool{"del": true, "delete": true, "change": true, "replace": true}
+// wrRouteRaceVerbs are the route verbs that act on a route already there,
+// as wrName admits them (wrVerbs): del and chg as well as the full words.
+var wrRouteRaceVerbs = map[string]bool{"del": true, "delete": true, "change": true, "chg": true, "replace": true}
 
 // wrRouteExpirySoonCst is the expiry, in seconds, under which an add-like
 // write races too: fibt's fib6_gc_test sets 5 s, while the 300 s of W13's
@@ -193,16 +197,16 @@ func wrRouteExpiryRace(r *rdRow) bool {
 		return false
 	}
 	f := strings.Fields(name)
-	i := slices.Index(f, "route")
-	if i < 0 || i+2 >= len(f) {
+	i := ipObjectIndex(f)
+	if i+2 >= len(f) || wrObjects[f[i]] != "route" {
 		return false
 	}
 	dst := wrRouteDst(f[i+2:])
 	steps, _ := rdSetup(r)
 	for _, st := range steps {
 		w := strings.Fields(strings.TrimPrefix(st, rdTryCst))
-		j := slices.IndexFunc(w, func(x string) bool { return !strings.HasPrefix(x, "-") })
-		if j < 0 || j+2 >= len(w) || wrObjects[w[j]] != "route" || wrRouteDst(w[j+2:]) != dst {
+		j := ipObjectIndex(w)
+		if j+2 >= len(w) || wrObjects[w[j]] != "route" || wrRouteDst(w[j+2:]) != dst {
 			continue
 		}
 		v6 := slices.Contains(w[:j], "-6") || strings.Contains(dst, ":")
@@ -754,7 +758,7 @@ func TestWrPickW15(t *testing.T) {
 			var got result
 			if name, ok := picked[tt.id]; ok {
 				got.picked = true
-				for _, w := range strings.Fields(name) {
+				for w := range strings.FieldsSeq(name) {
 					if !strings.HasPrefix(w, "-") {
 						got.section = w
 						break
@@ -899,6 +903,12 @@ func TestWrRouteExpiryRace(t *testing.T) {
 		{"corner: the gc_interval sysctl alone, with no expiring route (W15)", "ip -6 route add 2001:db8:1::/64 dev d0",
 			[]string{"sysctl -qw net.ipv6.route.gc_interval=5"}, false},
 		{"corner: ro, and -6 before the object", "ip -6 ro del 2001:db8:1::/64 dev d0", []string{made}, true},
+		{"positive: chg is change, which races whatever the expiry", "ip -6 route chg 2001:db8:1::/64 dev d0 mtu 1400",
+			[]string{"ip -6 route add 2001:db8:1::/64 dev d0 expires 300"}, true},
+		{"negative: an abbreviated verb is no write row (wrName)", "ip -6 route d 2001:db8:1::/64 dev d0",
+			[]string{"ip -6 route add 2001:db8:1::/64 dev d0 expires 300"}, false},
+		{"corner: -f inet6 and its value before the setup's object", "ip -6 route del 2001:db8:1::/64 dev d0",
+			[]string{"ip -f inet6 route add 2001:db8:1::/64 dev d0 expires 300"}, true},
 		{"corner: expires as the setup's last word has no value", "ip -6 route del 2001:db8:1::/64 dev d0",
 			[]string{"ip -6 route add 2001:db8:1::/64 dev d0 expires"}, false},
 		{"corner: the expiring route is one step of a chain", "ip -6 route del to unreachable 2001:db8:1::/64",

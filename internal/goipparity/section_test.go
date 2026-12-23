@@ -63,39 +63,46 @@ func TestSelectSections(t *testing.T) {
 		{Slug: "link_detail", Args: []string{"-d", "link", "show"}},
 		{Slug: "macsec_show", Args: []string{"macsec", "show"}},
 	}
+	// The two refusals: an unknown section names the sections there are; a
+	// slug prefix no row has names the prefix.
+	const (
+		unknownErr = "is not one of addr,link,macsec"
+		prefixErr  = "no row's slug starts with"
+	)
 	tests := []struct {
 		description string
 		spec        string
 		expected    []string
-		wantErr     bool
+		expectedErr string // a substring of the error, "" for none
 	}{
-		{"positive: one section keeps its rows in table order", "link", []string{"link_show", "link_detail"}, false},
-		{"positive: two sections keep table order, not spec order", "macsec,link", []string{"link_show", "link_detail", "macsec_show"}, false},
-		{"positive: an empty spec keeps every row", "", []string{"link_show", "addr_show", "link_detail", "macsec_show"}, false},
-		{"boundary: every section is every row", "addr,link,macsec", []string{"link_show", "addr_show", "link_detail", "macsec_show"}, false},
-		{"corner: a repeated section is harmless", "addr,addr", []string{"addr_show"}, false},
-		{"negative: an unknown section", "route", nil, true},
-		{"negative: an abbreviation is not its section", "l", nil, true},
-		{"negative: an empty item", "link,", nil, true},
-		{"negative: a lone comma", ",", nil, true},
-		{"negative: case matters", "Link", nil, true},
-		{"negative: spaces are not trimmed", "link, addr", nil, true},
-		{"positive: a slug prefix keeps its rows, whatever their section", "link_", []string{"link_show", "link_detail"}, false},
-		{"positive: a prefix and a section together, in table order", "macsec,addr_", []string{"addr_show", "macsec_show"}, false},
-		{"boundary: a whole slug with the mark is a prefix of itself only if it ends in _", "addr_show_", nil, true},
-		{"corner: a prefix overlapping a section keeps each row once", "link,link_", []string{"link_show", "link_detail"}, false},
-		{"corner: the mark alone is a prefix no slug starts with", "_", nil, true},
-		{"negative: a prefix no slug starts with", "route_", nil, true},
+		{"positive: one section keeps its rows in table order", "link", []string{"link_show", "link_detail"}, ""},
+		{"positive: two sections keep table order, not spec order", "macsec,link", []string{"link_show", "link_detail", "macsec_show"}, ""},
+		{"positive: an empty spec keeps every row", "", []string{"link_show", "addr_show", "link_detail", "macsec_show"}, ""},
+		{"boundary: every section is every row", "addr,link,macsec", []string{"link_show", "addr_show", "link_detail", "macsec_show"}, ""},
+		{"corner: a repeated section is harmless", "addr,addr", []string{"addr_show"}, ""},
+		{"negative: an unknown section", "route", nil, unknownErr},
+		{"negative: an abbreviation is not its section", "l", nil, unknownErr},
+		{"negative: an empty item", "link,", nil, unknownErr},
+		{"negative: a lone comma", ",", nil, unknownErr},
+		{"negative: case matters", "Link", nil, unknownErr},
+		{"negative: spaces are not trimmed", "link, addr", nil, unknownErr},
+		{"positive: a slug prefix keeps its rows, whatever their section", "link_", []string{"link_show", "link_detail"}, ""},
+		{"positive: a prefix and a section together, in table order", "macsec,addr_", []string{"addr_show", "macsec_show"}, ""},
+		{"boundary: a whole slug plus the mark matches no row, since no slug ends in _", "addr_show_", nil, prefixErr},
+		{"negative: a good prefix does not excuse an unknown section", "link_,route", nil, unknownErr},
+		{"corner: a prefix overlapping a section keeps each row once", "link,link_", []string{"link_show", "link_detail"}, ""},
+		{"corner: the mark alone is a prefix no slug starts with", "_", nil, prefixErr},
+		{"negative: a prefix no slug starts with", "route_", nil, prefixErr},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
 			got, err := SelectSections(rows, tt.spec)
-			if tt.wantErr {
+			if tt.expectedErr != "" {
 				if !errors.Is(err, ErrSection) {
 					t.Fatalf("SelectSections(%q) err = %v, want ErrSection", tt.spec, err)
 				}
-				if !strings.Contains(err.Error(), "addr,link,macsec") && !strings.Contains(err.Error(), "no row's slug starts with") {
-					t.Errorf("error %q does not name the sections there are", err)
+				if !strings.Contains(err.Error(), tt.expectedErr) {
+					t.Errorf("SelectSections(%q) err = %q, expected it to contain %q", tt.spec, err, tt.expectedErr)
 				}
 				return
 			}
@@ -110,6 +117,17 @@ func TestSelectSections(t *testing.T) {
 				t.Errorf("SelectSections(%q) = %v, want %v", tt.spec, slugs, tt.expected)
 			}
 		})
+	}
+}
+
+// TestNoSectionEndsInSlugMark pins what SelectSections relies on: no
+// section of the real table ends in the slug-prefix mark, so an item ending
+// in it is always a prefix.
+func TestNoSectionEndsInSlugMark(t *testing.T) {
+	for _, s := range sectionsOf(Commands()) {
+		if strings.HasSuffix(s, slugPrefixMarkCst) {
+			t.Errorf("section %q ends in %q, so -section would read it as a slug prefix", s, slugPrefixMarkCst)
+		}
 	}
 }
 

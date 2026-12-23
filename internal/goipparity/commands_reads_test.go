@@ -180,7 +180,7 @@ func rdNotSame(t *testing.T) map[string]bool {
 // its reads dropped (rdTry); a strict row refuses one. ok is false when an
 // entry has no driver form,
 // has another shape, tolerates an exit code outside rdTolRcs, or leaves a
-// step the driver would split or mis-read (a ;, a quote or a $).
+// step the guest shell would split or mis-read (rdShellCharsCst).
 func rdSetup(r *rdRow) (setup []string, ok bool) {
 	if len(r.Modules) > 0 {
 		setup = append(setup, tunobjModulesCst+" "+strings.Join(r.Modules, " "))
@@ -205,12 +205,17 @@ func rdSetup(r *rdRow) (setup []string, ok bool) {
 		setup = append(setup, steps...)
 	}
 	for _, s := range setup {
-		if strings.ContainsAny(s, ";\"'$") {
+		if strings.ContainsAny(s, rdShellCharsCst) {
 			return nil, false
 		}
 	}
 	return setup, true
 }
+
+// rdShellCharsCst are the characters no Setup step may hold. The driver
+// pastes each step into a guest shell command line (vmlib::run_out), so any
+// of them would split it, quote it, expand it, pipe it or redirect it.
+const rdShellCharsCst = ";\"'$`|&<>\\\n"
 
 // rdTryCst is the driver's tolerated step form (goip-parity.exp setup_step).
 const rdTryCst = "try "
@@ -261,12 +266,7 @@ var (
 // that is a prefix of a read verb and of no write verb.
 func rdReadStep(step string) bool {
 	f := strings.Fields(step)
-	for len(f) > 1 && strings.HasPrefix(f[0], "-") {
-		if (f[0] == "-f" || f[0] == "-family") && len(f) > 2 {
-			f = f[1:]
-		}
-		f = f[1:]
-	}
+	f = f[ipObjectIndex(f):]
 	if len(f) < 2 || ipObject(f[0]) == "" {
 		return false
 	}
@@ -749,6 +749,45 @@ func TestRdSetup(t *testing.T) {
 			s, ok := rdSetup(&r)
 			if ok != tt.expected.ok || !slices.Equal(s, tt.expected.setup) {
 				t.Errorf("rdSetup = %q, %v; expected %q, %v", s, ok, tt.expected.setup, tt.expected.ok)
+			}
+		})
+	}
+}
+
+// TestRdSetupShellChars pins that rdSetup refuses a step holding any of
+// rdShellCharsCst, plain or tolerated, so no row can put shell syntax on
+// the guest's command line.
+//
+// go test -tags goip_write ./internal/goipparity/ -run TestRdSetupShellChars
+func TestRdSetupShellChars(t *testing.T) {
+	tests := []struct {
+		description string
+		pre         string // one pre entry, raw JSON
+		expected    bool   // rdSetup's ok
+	}{
+		{"positive: a plain step with none", `"ip link add d0 type dummy"`, true},
+		{"positive: a tolerated step with none", `["ip li del v1",[1]]`, true},
+		{"positive: an && chain is split before the check", `"ip link add d0 type dummy && ip link set d0 up"`, true},
+		{"negative: a semicolon", `"ip link add d0 type dummy; reboot"`, false},
+		{"negative: a double quote", `"ip link add d0 alias \"x\" type dummy"`, false},
+		{"negative: a single quote", `"ip link add d0 alias 'x' type dummy"`, false},
+		{"negative: a dollar", `"ip link add $DEV type dummy"`, false},
+		{"negative: a backquote", "\"ip link add `id -u` type dummy\"", false},
+		{"negative: a pipe", `"ip link show | sh"`, false},
+		{"negative: a background &", `"ip link add d0 type dummy & reboot"`, false},
+		{"negative: a redirect out", `"ip link add d0 type dummy > /etc/x"`, false},
+		{"negative: a redirect in", `"ip -batch < /etc/x"`, false},
+		{"negative: a backslash", `"ip link add d0\\ x type dummy"`, false},
+		{"negative: a tolerated backquote", "[\"ip li del `id -u`\",[1]]", false},
+		{"negative: a tolerated pipe", `["ip li del v1 | sh",[1,2,255]]`, false},
+		{"boundary: an empty step", `""`, false},
+		{"corner: || after a step is not an && chain", `"ip li del v1 || true"`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.description, func(t *testing.T) {
+			r := rdRow{Pre: []json.RawMessage{json.RawMessage(tt.pre)}}
+			if s, ok := rdSetup(&r); ok != tt.expected {
+				t.Errorf("rdSetup(%s) = %q, %v; expected ok %v", tt.pre, s, ok, tt.expected)
 			}
 		})
 	}
