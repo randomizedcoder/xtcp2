@@ -47,18 +47,30 @@ const (
 var selfListenerEndpoints atomic.Pointer[selfListenerSet]
 
 // selfListenerSet is what a set of bound endpoints compiles to: specific
-// v4/v6 binds as exact address+port maps, and wildcard binds as a
-// port-only set. v4-mapped v6 binds (netip's Is4In6) normalize to v4.
-// The maps' key bytes are the same bytes inet_diag carries — v4 in the
-// first 4 bytes of idiag_src/idiag_dst, v6 all 16 — so matching is a
-// slice copy and a lookup, no per-record address parsing.
+// binds as an exact address+port set, wildcard binds as a port-only set.
+// Addresses are normalized the same way on both sides — v4-mapped v6
+// (::ffff:a.b.c.d) to v4, zone dropped — at registration here and per
+// record in wireAddr, so a dual-stack listener's mapped sockets match
+// their v4 bind with no special case.
 type selfListenerSet struct {
-	v4 map[[4]byte]map[uint16]struct{}
-	v6 map[[16]byte]map[uint16]struct{}
+	endpoints map[selfEndpoint]struct{}
+	// endpointPorts is endpoints' ports alone: a record whose port no
+	// specific bind uses (nearly all) skips the address decode and the
+	// netip-keyed lookup, which hashes far slower than a uint32.
+	endpointPorts map[uint32]struct{}
 	// wildcardPorts matches any address, either family, either side: a
 	// bound 0.0.0.0 or :: port (dual-stack, and NAT makes the peer
-	// address unreliable — see the package comment above).
-	wildcardPorts map[uint16]struct{}
+	// address unreliable — see the package comment above). uint32 keys,
+	// not uint16: Go's map fast path covers only 32/64-bit and string
+	// keys, and this lookup runs per record (BenchmarkPacketRecordIsOwn).
+	wildcardPorts map[uint32]struct{}
+}
+
+// selfEndpoint keys a specific bind. The port is uint32, the width the
+// record carries, so a lookup needs no narrowing conversion.
+type selfEndpoint struct {
+	addr netip.Addr
+	port uint32
 }
 
 // SetSelfListenerEndpoints records the TCP endpoints xtcp2's own listeners
@@ -76,38 +88,22 @@ func SetSelfListenerEndpoints(eps ...netip.AddrPort) {
 }
 
 // newSelfListenerSet compiles bound endpoints into the match structure.
+// The address is unmapped before the wildcard test, so ::ffff:0.0.0.0 is
+// a wildcard like 0.0.0.0 and ::.
 func newSelfListenerSet(eps ...netip.AddrPort) *selfListenerSet {
-	s := &selfListenerSet{wildcardPorts: map[uint16]struct{}{}}
+	s := &selfListenerSet{
+		endpoints:     make(map[selfEndpoint]struct{}, len(eps)),
+		endpointPorts: make(map[uint32]struct{}, len(eps)),
+		wildcardPorts: make(map[uint32]struct{}, len(eps)),
+	}
 	for _, ep := range eps {
-		port := ep.Port()
-		addr := ep.Addr()
-		if addr.IsUnspecified() { // 0.0.0.0 or :: — port-only match
-			s.wildcardPorts[port] = struct{}{}
+		addr := ep.Addr().Unmap().WithZone("")
+		if addr.IsUnspecified() {
+			s.wildcardPorts[uint32(ep.Port())] = struct{}{}
 			continue
 		}
-		if a := addr.Unmap(); a.Is4() { // ::ffff:a.b.c.d normalizes to v4
-			var k [4]byte
-			b4 := a.As4()
-			copy(k[:], b4[:])
-			if s.v4[k] == nil {
-				if s.v4 == nil {
-					s.v4 = map[[4]byte]map[uint16]struct{}{}
-				}
-				s.v4[k] = map[uint16]struct{}{}
-			}
-			s.v4[k][port] = struct{}{}
-			continue
-		}
-		var k [16]byte
-		b16 := addr.As16()
-		copy(k[:], b16[:])
-		if s.v6[k] == nil {
-			if s.v6 == nil {
-				s.v6 = map[[16]byte]map[uint16]struct{}{}
-			}
-			s.v6[k] = map[uint16]struct{}{}
-		}
-		s.v6[k][port] = struct{}{}
+		s.endpoints[selfEndpoint{addr: addr, port: uint32(ep.Port())}] = struct{}{}
+		s.endpointPorts[uint32(ep.Port())] = struct{}{}
 	}
 	return s
 }
@@ -120,7 +116,9 @@ func newSelfListenerSet(eps ...netip.AddrPort) *selfListenerSet {
 //     equals a bound listener (the listener itself, or a socket it
 //     accepted — an accepted socket's local endpoint IS the listener's), or
 //   - its remote endpoint equals a bound listener, in any namespace (the
-//     client-side mirror of a connection to a published listener).
+//     client-side mirror of a connection to a published listener) —
+//     except a loopback bind, which only the own namespace can reach:
+//     127.0.0.1:p in a container is that container's own service.
 //
 // src/dst are inet_diag's raw address bytes (16 each; v4 in the first 4,
 // per family), sport/dport host order. selfInode is xtcp2's own netns
@@ -130,67 +128,42 @@ func recordIsOwnListener(own *selfListenerSet, selfInode, netnsInode uint64, fam
 	if own == nil {
 		return false
 	}
-	if netnsInode == selfInode && own.matchEndpoint(family, src, sport) {
+	ownNs := netnsInode == selfInode
+	if ownNs && own.matchEndpoint(family, src, sport, true) {
 		return true
 	}
-	return own.matchEndpoint(family, dst, dport)
+	return own.matchEndpoint(family, dst, dport, ownNs)
 }
 
-// matchEndpoint reports whether (addr, port) equals a bound endpoint in the
-// record's family: a wildcard port first (any address), then the specific
-// binds. A v6 address that is v4-mapped also tries the v4 map — a
-// dual-stack listener's v4 connections present as family v6 with a mapped
-// remote address.
-func (s *selfListenerSet) matchEndpoint(family uint32, addr []byte, port uint32) bool {
-	if s == nil {
+// matchEndpoint reports whether (addr, port) equals a bound endpoint: a
+// wildcard port first (any address, any family), then the specific binds.
+// ownNs false skips loopback binds, which are per-namespace.
+func (s *selfListenerSet) matchEndpoint(family uint32, raw []byte, port uint32, ownNs bool) bool {
+	if _, ok := s.wildcardPorts[port]; ok {
+		return true
+	}
+	if _, ok := s.endpointPorts[port]; !ok {
 		return false
 	}
-	if _, ok := s.wildcardPorts[uint16(port)]; ok {
-		return true
+	addr, ok := wireAddr(family, raw)
+	if !ok || (!ownNs && addr.IsLoopback()) {
+		return false
 	}
-	switch family {
-	case afInet:
-		if len(addr) >= 4 && s.v4 != nil {
-			var k [4]byte
-			copy(k[:], addr[:4])
-			if ports, ok := s.v4[k]; ok {
-				_, ok := ports[uint16(port)]
-				return ok
-			}
-		}
-	case afInet6:
-		if len(addr) >= 16 && s.v6 != nil {
-			var k [16]byte
-			copy(k[:], addr[:16])
-			if ports, ok := s.v6[k]; ok {
-				_, ok := ports[uint16(port)]
-				return ok
-			}
-		}
-		// A v4-mapped v6 address (::ffff:a.b.c.d) is the wire form of a
-		// v4 socket on a dual-stack listener; the bytes after the
-		// 12-byte prefix are the v4 address the daemon bound.
-		if len(addr) >= 16 && isV4Mapped(addr) && s.v4 != nil {
-			var k [4]byte
-			copy(k[:], addr[12:16])
-			if ports, ok := s.v4[k]; ok {
-				_, ok := ports[uint16(port)]
-				return ok
-			}
-		}
-	}
-	return false
+	_, ok = s.endpoints[selfEndpoint{addr: addr, port: port}]
+	return ok
 }
 
-// isV4Mapped reports whether addr is the ::ffff:a.b.c.d form: 10 zero
-// bytes, 0xff 0xff, then the 4 v4 bytes.
-func isV4Mapped(addr []byte) bool {
-	for i := 0; i < 10; i++ {
-		if addr[i] != 0 {
-			return false
-		}
+// wireAddr reads an inet_diag address array in the record's family: v4 is
+// the first 4 bytes, v6 all 16, unmapped so a dual-stack listener's v4
+// socket (family v6, ::ffff:a.b.c.d) compares equal to its v4 bind.
+func wireAddr(family uint32, raw []byte) (netip.Addr, bool) {
+	switch {
+	case family == afInet && len(raw) >= 4:
+		return netip.AddrFrom4([4]byte(raw[:4])), true
+	case family == afInet6 && len(raw) >= 16:
+		return netip.AddrFrom16([16]byte(raw[:16])).Unmap(), true
 	}
-	return addr[10] == 0xff && addr[11] == 0xff
+	return netip.Addr{}, false
 }
 
 // dropOwnListenerRecord reports whether rec is self-observation, per

@@ -146,62 +146,80 @@ func TestDeserializeOwnListenerEndpoints(t *testing.T) {
 		netip.MustParseAddrPort("10.1.2.3:443"),
 		netip.MustParseAddrPort("[2001:db8::1]:9443"),
 		netip.MustParseAddrPort("0.0.0.0:9088"),
+		netip.MustParseAddrPort("127.0.0.1:9090"),
 	)
 	v4 := netip.MustParseAddr("10.1.2.3")
 	v4other := netip.MustParseAddr("10.9.9.9")
 	v6 := netip.MustParseAddr("2001:db8::1")
 	v6other := netip.MustParseAddr("2001:db8::2")
 	mapped := netip.MustParseAddr("::ffff:10.1.2.3")
+	mappedOther := netip.MustParseAddr("::ffff:10.9.9.9")
 	any4 := netip.MustParseAddr("0.0.0.0")
+	any6 := netip.MustParseAddr("::")
+	lo := netip.MustParseAddr("127.0.0.1")
 
 	tests := []struct {
-		description string
-		selfInode   uint64
-		family      uint8
-		src         netip.Addr
-		sport       uint16
-		dst         netip.Addr
-		dport       uint16
-		optIn       bool
-		wantDropped bool
+		description   string
+		selfInode     uint64
+		family        uint8
+		src           netip.Addr
+		sport         uint16
+		dst           netip.Addr
+		dport         uint16
+		optIn         bool
+		expectedRows  int
+		expectedDrops float64
 	}{
 		// Server side, own namespace: the listener row itself.
-		{"own ns, the bound listener row (src = the bind)", 0, 2, v4, 443, any4, 0, false, true},
-		{"own ns, a socket the listener accepted (src = the bind)", 0, 2, v4, 443, v4other, 49152, false, true},
+		{"own ns, the bound listener row (src = the bind)", 0, 2, v4, 443, any4, 0, false, 0, 1},
+		{"own ns, a socket the listener accepted (src = the bind)", 0, 2, v4, 443, v4other, 49152, false, 0, 1},
 		// Server side, own namespace, but a different address: a same-port
 		// server on another local address is NOT the daemon's.
-		{"own ns, same-port server on another address: reported", 0, 2, v4other, 443, any4, 0, false, false},
+		{"own ns, same-port server on another address: reported", 0, 2, v4other, 443, any4, 0, false, 1, 0},
 		// Server side in another namespace: the #435 headline — a
 		// same-port server in a container is unrelated traffic.
-		{"other ns, same-port server (the old false positive): reported", 7, 2, v4, 443, any4, 0, false, false},
-		{"other ns, same-port server on another address: reported", 7, 2, v4other, 443, any4, 0, false, false},
+		{"other ns, same-port server (the old false positive): reported", 7, 2, v4, 443, any4, 0, false, 1, 0},
+		{"other ns, same-port server on another address: reported", 7, 2, v4other, 443, any4, 0, false, 1, 0},
 		// Client side, any namespace: the remote endpoint is a bound
 		// listener — the #431 amplifier's other half stays filtered.
-		{"other ns, client to the published listener (the amplifier): dropped", 7, 2, v4other, 40200, v4, 443, false, true},
-		{"own ns, client to the published listener: dropped", 0, 2, v4other, 40200, v4, 443, false, true},
+		{"other ns, client to the published listener (the amplifier): dropped", 7, 2, v4other, 40200, v4, 443, false, 0, 1},
+		{"own ns, client to the published listener: dropped", 0, 2, v4other, 40200, v4, 443, false, 0, 1},
 		// Client side to an unrelated same-port server: the own-namespace
 		// outbound-HTTPS false positive, fixed for specific binds.
-		{"own ns, outbound to an unrelated same-port server: reported", 0, 2, v4other, 52000, v4other, 443, false, false},
-		{"other ns, client to an unrelated same-port server: reported", 7, 2, v4other, 52000, v6, 443, false, false},
+		{"own ns, outbound to an unrelated same-port server: reported", 0, 2, v4other, 52000, v4other, 443, false, 1, 0},
+		{"other ns, client to an unrelated same-port server: reported", 7, 2, v4other, 52000, v6, 443, false, 1, 0},
 		// A loopback client to a specific bind is a different endpoint —
 		// the documented specific-bind residual (#435's requirement is
 		// endpoint equality).
-		{"own ns, loopback client to a specific bind: reported (documented)", 0, 2, netip.MustParseAddr("127.0.0.1"), 52000, netip.MustParseAddr("127.0.0.1"), 443, false, false},
+		{"own ns, loopback client to a specific bind: reported (documented)", 0, 2, netip.MustParseAddr("127.0.0.1"), 52000, netip.MustParseAddr("127.0.0.1"), 443, false, 1, 0},
 		// Wildcard bind: port-only, either side, any address — NAT makes
 		// the peer address unreliable, so the amplifier shape stays
 		// filtered everywhere (documented in SetSelfListenerEndpoints).
-		{"other ns, client to the wildcard port: dropped", 7, 2, v4other, 40200, v4other, 9088, false, true},
-		{"own ns, outbound to an unrelated same wildcard port: dropped (documented)", 0, 2, v4other, 52000, v4other, 9088, false, true},
-		{"other ns, same-port server on the wildcard port: reported", 7, 2, v4other, 9088, any4, 0, false, false},
+		{"other ns, client to the wildcard port: dropped", 7, 2, v4other, 40200, v4other, 9088, false, 0, 1},
+		{"own ns, outbound to an unrelated same wildcard port: dropped (documented)", 0, 2, v4other, 52000, v4other, 9088, false, 0, 1},
+		{"other ns, same-port server on the wildcard port: reported", 7, 2, v4other, 9088, any4, 0, false, 1, 0},
 		// v6 specifics.
-		{"other ns, v6 client to the v6 bind: dropped", 7, 10, v6other, 40200, v6, 9443, false, true},
-		{"other ns, v6 client to a same-port other v6 server: reported", 7, 10, v6other, 40200, v6other, 9443, false, false},
+		{"other ns, v6 client to the v6 bind: dropped", 7, 10, v6other, 40200, v6, 9443, false, 0, 1},
+		{"other ns, v6 client to a same-port other v6 server: reported", 7, 10, v6other, 40200, v6other, 9443, false, 1, 0},
 		// A v4-mapped v6 record against the v4 bind: a dual-stack
 		// listener's v4 sockets present as family v6 with a mapped
 		// remote address.
-		{"other ns, v4-mapped v6 client to the v4 bind: dropped", 7, 10, v6other, 40200, mapped, 443, false, true},
+		{"other ns, v4-mapped v6 client to the v4 bind: dropped", 7, 10, v6other, 40200, mapped, 443, false, 0, 1},
+		// v6 and v4-mapped on the server side, and a v6 record on a
+		// wildcard port (the wildcard is family-blind).
+		{"own ns, the v6 bound listener row: dropped", 0, 10, v6, 9443, any6, 0, false, 0, 1},
+		{"own ns, v4-mapped source on the v4 bind (a dual-stack accepted socket): dropped", 0, 10, mapped, 443, mappedOther, 40200, false, 0, 1},
+		{"other ns, v6 client to the wildcard port: dropped", 7, 10, v6other, 40200, v6other, 9088, false, 0, 1},
+		// A loopback bind is reachable from the own namespace only:
+		// 127.0.0.1:9090 in a container is that container's own service.
+		{"own ns, the loopback listener row: dropped", 0, 2, lo, 9090, any4, 0, false, 0, 1},
+		{"own ns, client to the loopback bind: dropped", 0, 2, lo, 52000, lo, 9090, false, 0, 1},
+		{"other ns, client to its own loopback :9090: reported", 7, 2, lo, 52000, lo, 9090, false, 1, 0},
+		{"other ns, v4-mapped client to its own loopback :9090: reported", 7, 10, mappedOther, 52000, netip.MustParseAddr("::ffff:127.0.0.1"), 9090, false, 1, 0},
+		// Boundary: the bound port one off, on the bound address.
+		{"own ns, the bound address one port up: reported", 0, 2, v4, 444, any4, 0, false, 1, 0},
 		// The opt-in stays.
-		{"the catch: report_own_listener_sockets opts back in", 0, 2, v4, 443, any4, 0, true, false},
+		{"the catch: report_own_listener_sockets opts back in", 0, 2, v4, 443, any4, 0, true, 1, 0},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -216,21 +234,11 @@ func TestDeserializeOwnListenerEndpoints(t *testing.T) {
 			if n != 1 {
 				t.Fatalf("n = %d, want 1", n)
 			}
-			rows := rec.EnvelopeRows()
-			if tc.wantDropped {
-				if rows != 0 {
-					t.Fatalf("record appended to the envelope (rows=%d), want dropped", rows)
-				}
-				if got := ownListenerDropCount(x); got != 1 {
-					t.Fatalf("ownListenerDrop = %v, want 1", got)
-				}
-			} else {
-				if rows != 1 {
-					t.Fatalf("envelope rows = %d, want 1", rows)
-				}
-				if got := ownListenerDropCount(x); got != 0 {
-					t.Fatalf("ownListenerDrop = %v, want 0", got)
-				}
+			if rows := rec.EnvelopeRows(); rows != tc.expectedRows {
+				t.Errorf("envelope rows = %d, expected %d", rows, tc.expectedRows)
+			}
+			if got := ownListenerDropCount(x); got != tc.expectedDrops {
+				t.Errorf("ownListenerDrop = %v, expected %v", got, tc.expectedDrops)
 			}
 		})
 	}
@@ -374,8 +382,9 @@ func TestPacketScanOwnListener(t *testing.T) {
 	binary.LittleEndian.PutUint32(short[0:4], uint32(len(short)))
 	// Ports present but the buffer ends inside the body: the decoder keeps
 	// such a message as truncated, so the cap counts it too.
-	midBody := mkInetDiagRecord(9088, 49152)[:xtcpnl.NlMsgHdrSizeCst+40]
-	binary.LittleEndian.PutUint32(midBody[0:4], uint32(len(midBody)))
+	const midBodyLen = xtcpnl.NlMsgHdrSizeCst + 40
+	midBody := mkInetDiagRecord(9088, 49152)[:midBodyLen]
+	binary.LittleEndian.PutUint32(midBody[0:4], midBodyLen)
 
 	tests := []struct {
 		description     string
@@ -533,4 +542,74 @@ func TestSetSelfListenerEndpointsConcurrent(t *testing.T) {
 		}
 	}
 	<-done
+}
+
+// TestNewSelfListenerSet: registration normalizes a bind the same way
+// wireAddr normalizes a record — unmapped, zone dropped — and a wildcard
+// is recognized after unmapping.
+func TestNewSelfListenerSet(t *testing.T) {
+	tests := []struct {
+		description       string
+		bind              string
+		expectedWildcards int
+		expectedSpecific  int
+	}{
+		{"positive: 0.0.0.0 is a wildcard", "0.0.0.0:9088", 1, 0},
+		{"positive: :: is a wildcard", "[::]:9088", 1, 0},
+		{"corner: ::ffff:0.0.0.0 is a wildcard, not a bind on 0.0.0.0", "[::ffff:0.0.0.0]:9088", 1, 0},
+		{"positive: a v4 address is a specific bind", "10.1.2.3:443", 0, 1},
+		{"corner: a v4-mapped address is the v4 bind", "[::ffff:10.1.2.3]:443", 0, 1},
+		{"corner: a zoned link-local bind drops the zone", "[fe80::1%eth0]:443", 0, 1},
+		{"boundary: port 0 still registers", "10.1.2.3:0", 0, 1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			s := newSelfListenerSet(netip.MustParseAddrPort(tc.bind))
+			if got := len(s.wildcardPorts); got != tc.expectedWildcards {
+				t.Errorf("wildcard ports = %d, expected %d", got, tc.expectedWildcards)
+			}
+			if got := len(s.endpoints); got != tc.expectedSpecific {
+				t.Errorf("specific endpoints = %d, expected %d", got, tc.expectedSpecific)
+			}
+			for ep := range s.endpoints {
+				if ep.addr.Is4In6() || ep.addr.Zone() != "" {
+					t.Errorf("endpoint %v not normalized", ep.addr)
+				}
+			}
+		})
+	}
+}
+
+// BenchmarkPacketRecordIsOwn is the cap-side predicate per record, under a
+// wildcard bind (the common deploy) and specific binds, over a mix of
+// matching and non-matching v4/v6 records. It must not allocate.
+//
+// go test -run '^$' -bench PacketRecordIsOwn -benchmem ./pkg/xtcp/
+func BenchmarkPacketRecordIsOwn(b *testing.B) {
+	v4 := netip.MustParseAddr("10.1.2.3")
+	v6 := netip.MustParseAddr("2001:db8::1")
+	other := netip.MustParseAddr("10.9.9.9")
+	recs := [][]byte{
+		mkInetDiagRecordEndpoint(afInet, v4, 9088, other, 40000),
+		mkInetDiagRecordEndpoint(afInet, other, 40000, v4, 443),
+		mkInetDiagRecordEndpoint(afInet, other, 52000, other, 80),
+		mkInetDiagRecordEndpoint(afInet6, v6, 52000, netip.MustParseAddr("2001:db8::2"), 9443),
+	}
+	for _, bc := range []struct {
+		name string
+		eps  []netip.AddrPort
+	}{
+		{"wildcard", wildcard(9088, 8889, 443)},
+		{"specific", []netip.AddrPort{
+			netip.AddrPortFrom(v4, 9088), netip.AddrPortFrom(v4, 443), netip.AddrPortFrom(v6, 9443),
+		}},
+	} {
+		b.Run(bc.name, func(b *testing.B) {
+			own := newSelfListenerSet(bc.eps...)
+			b.ReportAllocs()
+			for i := 0; b.Loop(); i++ {
+				packetRecordIsOwn(recs[i%len(recs)], own, 0, 1)
+			}
+		})
+	}
 }

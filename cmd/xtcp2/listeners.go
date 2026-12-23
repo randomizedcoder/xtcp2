@@ -252,10 +252,8 @@ func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.S
 	tcpEndpoints := make([]netip.AddrPort, 0, len(all))
 	for i := range all {
 		b := &all[i]
-		if addr, ok := b.ln.Addr().(*net.TCPAddr); ok {
-			if ip, ok := netip.AddrFromSlice(addr.IP); ok {
-				tcpEndpoints = append(tcpEndpoints, netip.AddrPortFrom(ip, uint16(addr.Port)))
-			}
+		if ep, ok := tcpEndpoint(b.ln); ok {
+			tcpEndpoints = append(tcpEndpoints, ep)
 		}
 		for _, cl := range b.spec.Classes {
 			listenerActive.WithLabelValues(b.spec.Name, b.spec.Endpoint.Network, listeners.ClassName(cl)).Set(1)
@@ -269,6 +267,17 @@ func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.S
 		go serveHTTP(ctx, wg, "listener "+b.spec.Name, newHTTPServer(b.handler), b.ln, httpShutdownGrace, httpServeFailed(b.spec))
 	}
 	return grpcLns, tcpEndpoints, nil
+}
+
+// tcpEndpoint is the address and port a TCP listener bound, for the
+// own-listener filter; a Unix listener has none.
+func tcpEndpoint(ln net.Listener) (netip.AddrPort, bool) {
+	addr, ok := ln.Addr().(*net.TCPAddr)
+	if !ok {
+		return netip.AddrPort{}, false
+	}
+	ep := addr.AddrPort()
+	return ep, ep.IsValid()
 }
 
 // httpServeFailed is what a listener's serve failure does. Losing health or

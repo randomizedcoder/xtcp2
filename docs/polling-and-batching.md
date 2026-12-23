@@ -69,7 +69,9 @@ Since #435 the filter matches **endpoints, not port numbers**:
 - **Client side** — the record's remote endpoint equals a bound listener, in
   any namespace. The client-side mirror of a connection to a published
   listener — sitting in the connecting container's namespace — is the
-  other half of the amplifier and stays filtered.
+  other half of the amplifier and stays filtered. A **loopback bind**
+  (`127.0.0.1`, `::1`) is the exception: loopback is per-namespace, so a
+  container's client to its own `127.0.0.1:p` is unrelated and reported.
 - A **specific bind** matches its address exactly: an own-namespace socket
   on the same port but a different address is reported. A **wildcard
   bind** (`0.0.0.0`, `::`) matches on the port alone, either side, either

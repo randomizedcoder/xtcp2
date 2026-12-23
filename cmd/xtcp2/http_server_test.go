@@ -84,15 +84,6 @@ func unixListener(dir, name string, auth *xtcp_config.ListenerAuth, classes ...x
 
 var authOff = &xtcp_config.ListenerAuth{Mode: xtcp_config.ListenerAuthMode_LISTENER_AUTH_MODE_DISABLED}
 
-// endpointOf converts a bound TCP listener address to the endpoint form
-// startListeners returns (#435).
-func endpointOf(addr *net.TCPAddr) netip.AddrPort {
-	if ip, ok := netip.AddrFromSlice(addr.IP); ok {
-		return netip.AddrPortFrom(ip, uint16(addr.Port))
-	}
-	return netip.AddrPort{}
-}
-
 // TestStartListeners binds real listeners from a resolved config and checks
 // what each serves: a path of a class a listener does not serve is 404, an
 // unauthenticated request to an authenticated one is 401, and a bind
@@ -285,7 +276,7 @@ func TestStartListeners(t *testing.T) {
 				t.Errorf("%s: TCP endpoints %v, want %d nonzero endpoints", tc.description, tcpEndpoints, tc.tcpPorts)
 			}
 			for _, ln := range grpcLns {
-				if addr, ok := ln.Listener.Addr().(*net.TCPAddr); ok && !slices.Contains(tcpEndpoints, endpointOf(addr)) {
+				if addr, ok := ln.Listener.Addr().(*net.TCPAddr); ok && !slices.Contains(tcpEndpoints, addr.AddrPort()) {
 					t.Errorf("%s: gRPC endpoint %v missing from %v", tc.description, addr, tcpEndpoints)
 				}
 			}
