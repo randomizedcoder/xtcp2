@@ -448,41 +448,40 @@ let
   };
 
   # The netns-cleanup half of cmd/nsTest's `make run` (TODO-SOON §9): delete
-  # every /run/netns entry whose name starts with "ns" — the churn
-  # harness's ns0..nsN. Absorbed from
+  # the churn harness's namespaces, exactly ns<N> (cmd/nsTest/nsTest.go
+  # namespaceName), and nothing else in /run/netns. Absorbed from
   # cmd/nsTest/delete_network_namespaces.bash, which was live only through the
   # Makefile and reached by no lint; as a writeShellApplication its text is
-  # shellcheck'd at build time like every other script in the repo. The
-  # .bash's `$?` check (its one SC2181) is an `if ip netns del` now, and the
-  # self-elevation replaces the Makefile's `sudo` — `nix run
-  # .#ns-test-cleanup` works from anywhere.
+  # shellcheck'd at build time. It self-elevates (EUID is a bash builtin, so
+  # the check needs nothing on PATH) and exits 1 if any delete failed, so
+  # `make run` stops instead of starting nsTest over stale namespaces.
   nsTestCleanup = pkgs.writeShellApplication {
     name = "ns-test-cleanup";
     runtimeInputs = [ pkgs.iproute2 ];
     text = ''
-      if [ "$(id -u)" -ne 0 ]; then
+      if [[ ''${EUID} -ne 0 ]]; then
         exec sudo "$0" "$@"
       fi
       netns_dir=/run/netns
-      if [ ! -d "$netns_dir" ]; then
-        echo "no network namespace directory at $netns_dir"
+      if [[ ! -d ''${netns_dir} ]]; then
+        echo "no network namespace directory at ''${netns_dir}"
         exit 0
       fi
-      for ns in "$netns_dir"/*; do
-        [ -e "$ns" ] || continue
+      removed=0
+      failed=0
+      for ns in "''${netns_dir}"/*; do
         name=''${ns##*/}
-        case "$name" in
-          ns*)
-            echo "removing network namespace: $name"
-            if ip netns del "$name"; then
-              echo "removed: $name"
-            else
-              echo "failed to remove: $name" >&2
-            fi
-            ;;
-        esac
+        [[ -e ''${ns} && ''${name} =~ ^ns[0-9]+$ ]] || continue
+        if ip netns del "''${name}"; then
+          echo "removed: ''${name}"
+          removed=$((removed + 1))
+        else
+          echo "failed to remove: ''${name}" >&2
+          failed=$((failed + 1))
+        fi
       done
-      echo "all network namespaces removed."
+      echo "ns-test-cleanup: removed ''${removed}, failed ''${failed}"
+      [[ ''${failed} -eq 0 ]]
     '';
   };
 

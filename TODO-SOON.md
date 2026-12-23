@@ -1045,7 +1045,7 @@ the sharpest footgun in the conversion.
 | file | lines | status | disposition |
 |---|---|---|---|
 | `cmd/nsTest/nsTest.bash` | 52 | unreferenced; superseded by the Go `cmd/nsTest`. Two **SC2181** (lines 12, 22). | **deleted** — the Go program is the churn harness; the shell version was the pre-Go prototype |
-| `cmd/nsTest/delete_network_namespaces.bash` | 33 | live — invoked by `cmd/nsTest/Makefile:26`. One **SC2181** (line 25). | **absorbed into `nix run .#ns-test-cleanup`** (a `writeShellApplication` in `nix/default.nix`, `nsTestCleanup`) — shellcheck'd at build time like every other script; the `$?` check became `if ip netns del`; it self-elevates with sudo so the Makefile's `run:` is plain `nix run` |
+| `cmd/nsTest/delete_network_namespaces.bash` | 33 | live — invoked by `cmd/nsTest/Makefile:26`. One **SC2181** (line 25). | **absorbed into `nix run .#ns-test-cleanup`** (a `writeShellApplication` in `nix/default.nix`, `nsTestCleanup`) — shellcheck'd at build time like every other script; the `$?` check became `if ip netns del`; it self-elevates with sudo so the Makefile's `run:` is plain `nix run`; it deletes only the harness's `ns<N>` names and exits 1 if any delete fails |
 | `proto/headers/gather_headers.bash` | 25 | unreferenced; network-dependent. shellcheck-clean. | **deleted** — the wgets duplicated a line and the headers must stay verbatim kernel source anyway; the fetch commands live in git history if a refresh is ever wanted |
 
 Confirmed by running `shellcheck` over all three before the change: three
