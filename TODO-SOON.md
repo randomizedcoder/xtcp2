@@ -1432,10 +1432,14 @@ The builder was usable before any of this, which was the point — the listener'
 
 ---
 
-## 18. rtnetlink attribute coverage is thinner than its consumers need — PARTIAL
+## 18. rtnetlink attribute coverage is thinner than its consumers need — DONE (2026-12-22)
 
-**Items 1 and 2 have landed; item 3 is all but closed — two of its three
-attributes decode and render, leaving only the standalone `RTA_EXPIRES`.**
+**All three items have landed.** Item 3's last piece, the standalone
+`RTA_EXPIRES`, turned out to have landed already with the mroute show work
+(`7e643d3ee`, G4-T01) — the text below said "nothing decodes it and no
+committed fixture carries one" for longer than that was true, which is the
+same staleness this file's §22 and §9 entries were closed against: the claim
+was true when written and never revisited.
 `IFA_FLAGS`,
 `IFA_CACHEINFO`, `IFA_BROADCAST` and `IFA_PROTO` are decoded, as are
 `IFLA_ADDRESS`, `IFLA_BROADCAST`, `IFLA_QDISC`, `IFLA_TXQLEN`,
@@ -1451,8 +1455,7 @@ Three qualifications on that:
   the request sets `RTEXT_FILTER_SKIP_STATS`; they come back only under `ip -s`.
   Adding them means changing the request, which is a separate decision from
   decoding an attribute the kernel already sends.
-- **Item 3 (`RTA_EXPIRES`, `RTA_CACHEINFO`, `RTA_METRICS`) — two of the three
-  are done; only the standalone `RTA_EXPIRES` attribute is still open.** The
+- **Item 3 (`RTA_EXPIRES`, `RTA_CACHEINFO`, `RTA_METRICS`) — all three done.** The
   fixture blocker is gone: `2895600` built the gated capture topology
   (`nix/microvms/scripts/netlink-topology.exp`) with an `mtu 1400 advmss 1300`
   route, an ECMP pair and an RFC-5549 `via inet6` route, and `e2a47aa` decoded
@@ -1474,10 +1477,37 @@ Three qualifications on that:
   `print_route`'s two arms, and `RouteView.Text` prints `expires %dsec` — which
   is how it reached the `-6 route show` parity comparison.
 
-  What remains is the **standalone `RTA_EXPIRES` attribute (type 23)**, which
-  is a different thing from `rta_cacheinfo.rta_expires` and appears in the tree
-  only as a name-table entry at `pkg/nlparity/nlparity_names.go:172`. Nothing
-  decodes it and no committed fixture carries one.
+  **The standalone `RTA_EXPIRES` attribute (type 23) is done — and had been
+  for a while before this entry said so.** It is a different thing from
+  `rta_cacheinfo.rta_expires`: the standalone attribute is carried by
+  multicast routes (`mr_fill_mroute`, net/ipv4/ipmr_base.c, as a `u64` of
+  USER_HZ ticks — `jiffies_to_clock_t(lastuse)`), and it decodes in
+  `setRouteMcastAttr` (`pkg/xtcpnl/xtcpnl_rta_mfc_stats.go:77-83`) into
+  `RouteInfo.Expires` with `HasExpires`, the same u64 width the kernel's only
+  reply-side producer writes. The committed fixture carries it: the smcrouted
+  (192.0.2.10, 239.1.1.1) entry of
+  `pkg/xtcpnl/testdata/7_1_4/dumps/reads/netlink_route_getroute_mroute.pcap`
+  decodes `expires 50/true` (TestParseNewRouteMcastCorpus — 50 USER_HZ ticks,
+  which `ip -s mroute` prints as `Age 0.50` and `obj_mroute_test` asserts as
+  `"expires":0.5` in `-s -j`; the mroute6 capture is the empty boundary —
+  NLMSG_DONE only, no rows) and W2's 43 workbench mroute replies decode
+  through the same arm — mr_fill_mroute adds the attribute to every resolved
+  entry and to none of an unresolved one, which this repo's own
+  `xtcpnl_rta_mfc_stats.go` header cites from net/ipv4/ipmr_base.c:216-284.
+  `internal/goip/render/mroute.go:98-102` prints it as `ipmroute.c:199` does
+  — the entry's age in seconds under `-s`, named `expires` in `-s -j` (MR4,
+  hand-built `u64 150` → `"expires":1.5`).
+
+  Unicast show paths never read it — `print_route` does not, which
+  `docs/netlink/coverage-status.md` item 2 records; an IPv6 route's lifetime
+  arrives as the `rta_expires` member of `RTA_CACHEINFO` and renders through
+  `applyRouteCacheinfo` (`internal/goip/render/route.go:840`). The u32 form
+  is the REQUEST side — `ip route add … expires N` — where it is
+  width-checked (`routeAttrWidths`, `pkg/xtcpnl/xtcpnl_ws_route_test.go`),
+  driven by GW1-T02's 94 `same` rows
+  (`docs/netlink/goip-write-keywords-status.md`), and K4 records that IPv4
+  acks and drops it
+  (`docs/netlink/upstream/kernel-ipv4-route-ignores-v6-attrs.md`).
 - **The `RTA_MULTIPATH` note below is superseded twice over.** §12 has its
   first real caller (`IFLA_LINKINFO`), so the "land them together" coupling no
   longer applies — and the nested `rtnexthop` list **is** walked now, by
@@ -1506,9 +1536,8 @@ but three items have a consumer today that is working with less than it should:
    address and no per-interface counters. Wanted for enrichment and for
    correlating socket telemetry against interface-level drops.
 3. **`RTA_EXPIRES`, `RTA_CACHEINFO`, `RTA_METRICS`** (`xtcpnl_rtmsg.go`) —
-   route age and per-route metrics are invisible. *(Superseded: `RTA_METRICS`
-   and `RTA_CACHEINFO` both decode and render now; see the qualification
-   above. Only the standalone `RTA_EXPIRES` attribute is left.)*
+   route age and per-route metrics are invisible. *(Superseded: all three decode and render now; see the
+   qualification above.)*
 
 **`RTA_MULTIPATH` is deliberately excluded from this list.** It is decoded as a
 presence bool (`HasMultipath`) and the nested `rtnexthop` list is never walked,
