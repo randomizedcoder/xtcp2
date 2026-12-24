@@ -1,3 +1,3 @@
 total: 0 errors, 0 warnings, 0 checks, 11 lines checked
 
-/home/das/Downloads/xtcp2/docs/netlink/upstream/kernel-postings/7-x25-accept-free-skb/0001-net-x25-free-the-skb-on-the-no-socket-exit-in-x25_ac.patch has no obvious style problems and is ready for submission.
+0001-net-x25-free-the-skb-on-the-no-socket-exit-in-x25_ac.patch has no obvious style problems and is ready for submission.

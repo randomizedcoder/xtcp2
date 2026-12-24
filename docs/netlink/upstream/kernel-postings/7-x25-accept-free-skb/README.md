@@ -1,11 +1,26 @@
 # Kernel posting 7 — x25_accept() exit that does not free the skb (BN2)
 
-**Closed 2026-12-23: not a bug, not sending** (Dave's decision). The exit
-cannot be reached, so there is nothing to fix. The draft and its checks are
-kept as a record in case borrIR or another tool reports this line again.
+**Not sent. Reopened 2026-12-24 and held until net-next reopens** (Dave's
+decision). It is still not a bug: the exit looks unreachable. Dave wants the
+cleanup ready anyway, with the mail saying at the top that the exit is not
+thought reachable. net-next is closed until 2027-01-04; sending needs Dave's
+explicit word then.
 
-Drafted 2026-12-23, never sent. One [patch](0001-net-x25-free-the-skb-on-the-no-socket-exit-in-x25_ac.patch)
+Drafted 2026-12-23, changelog revised 2026-12-24. One [patch](0001-net-x25-free-the-skb-on-the-no-socket-exit-in-x25_ac.patch)
 for net-next. [send.sh](send.sh) only does a dry run.
+
+## Revision of 2026-12-24
+
+The C change is the same. Only the changelog changed:
+
+- It now opens with "I do not think this exit can be reached today. This is
+  a cleanup, not a fix for something a user can hit."
+- "so the exit is complete" is gone. The exit still skips
+  `sk_acceptq_removed()`, and the changelog now says the backlog count is
+  left as it is.
+- It gives the reason to bother: static analysers report this line. borrIR
+  reported the missing free; the 2024 SVACE patch was on the same line but
+  for a NULL `skb`, a different worry.
 
 **Subject** `[PATCH net-next] net/x25: free the skb on the no-socket exit in x25_accept()`
 
@@ -33,7 +48,9 @@ borrIR).
   patch, and the mail offers it.
 - borrIR is named with its URL. One disclosure sentence under `---`.
 
-## Why it was closed
+## Why it was closed on 2026-12-23
+
+These points still hold and are why the mail claims so little.
 
 - The second review on 2026-12-23 says hold this one: no reachable bug
   shown, and the accept-backlog accounting on that exit is unresolved. I
@@ -46,7 +63,8 @@ borrIR).
 ## Checks
 
 Based on net-next `52ea7895c537` (2026-12-22). Exported from local branch
-`bn2-free` (`201ba77873d4`). `x25_accept()` is byte-identical in v7.4-rc4,
+`bn2-free-v2` (`279f4f071556`) in `~/Downloads/linux`; `bn2-free` (`201ba77873d4`) is the 2026-12-23 text with the same diff.
+Before sending, rebase on the net-next tip of that day and repeat the checks. `x25_accept()` is byte-identical in v7.4-rc4,
 net-next and wireless-next.
 
 | Check | Result |

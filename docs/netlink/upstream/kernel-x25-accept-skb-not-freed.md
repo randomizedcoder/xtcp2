@@ -2,7 +2,7 @@
 
 **Status:** closed 2026-12-23 as **not a bug** (Dave's decision). The leaking exit cannot be reached. Kept as
 a record in case borrIR reports `x25_accept()` again; the E0007 row is a true reading of the four lines but
-the condition never holds. A cleanup was drafted and not sent: [kernel-postings/7-x25-accept-free-skb](kernel-postings/7-x25-accept-free-skb/).
+the condition never holds. A cleanup is drafted: [kernel-postings/7-x25-accept-free-skb](kernel-postings/7-x25-accept-free-skb/). On 2026-12-24 Dave reopened it; it is unsent and held until net-next reopens.
 Runtime check on 2026-12-22: the branch was never taken in 11 test
 rows; it leaks one skb when forced by a debug patch. Still looks unreachable; cleanup only.
 

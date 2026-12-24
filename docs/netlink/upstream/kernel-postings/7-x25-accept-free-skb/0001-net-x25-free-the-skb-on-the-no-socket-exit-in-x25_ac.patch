@@ -1,4 +1,4 @@
-From 201ba77873d4559bb3e5a5dbf3003ad671169203 Mon Sep 17 00:00:00 2001
+From 279f4f0715567dca739c7570af083f757109f6fe Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Wed, 23 Dec 2026 13:31:39 -0800
 Subject: [PATCH net-next] net/x25: free the skb on the no-socket exit in
@@ -14,22 +14,29 @@ Cc: Martin Schiller <ms@dev.tdt.de>,
     Mikhail Lobanov <m.lobanov@rosalinux.ru>,
     Farid Zakaria <farid.m.zakaria@gmail.com>
 
+I do not think this exit can be reached today. This is a cleanup, not
+a fix for something a user can hit.
+
 x25_accept() takes an skb off the listening socket's receive queue
 and returns -EINVAL if skb->sk is NULL. That exit only unlocks the
-socket, so the skb would be leaked.
+socket, so if it were ever taken the skb would be leaked.
 
-I do not think the exit can be taken today. x25_rx_call_request()
-sets skb->sk before it queues a call on the listener, both data paths
-set the owner before they queue, and since commit f2b0b5210f67
-("net/x25: Fix to not accept on connected socket") a connected socket
-cannot listen. A debug kernel that counts the NULL case saw none in
-the accept tests listed below.
+Why I think it cannot be taken: x25_rx_call_request() sets skb->sk
+before it queues a call on the listener, both data paths set the
+owner before they queue, and since commit f2b0b5210f67 ("net/x25: Fix
+to not accept on connected socket") a connected socket cannot listen.
+A debug kernel that counts the NULL case saw none in the accept tests
+listed below.
 
-Free the skb there anyway, so the exit is complete if the check ever
-fires. This is a cleanup, not a fix for something a user can hit.
+Free the skb on that exit anyway, so that it does not leak if the
+check ever fires. The accept backlog count on that exit is left as it
+is.
 
-Found with borrIR (https://github.com/fzakaria/borrir) and confirmed
-by code inspection.
+The reason to bother is that static analysers report this line.
+borrIR (https://github.com/fzakaria/borrir) reported the missing
+free, which I confirmed by reading the code. In 2024 SVACE led to a
+patch on the same line for a different worry, a NULL skb (the Link
+below).
 
 Link: https://lore.kernel.org/linux-x25/20240313132214.48716-1-m.lobanov@rosalinux.ru/
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
@@ -44,8 +51,8 @@ point stayed at 0 in all of them.
 With a debug knob that clears skb->sk after the dequeue, kmemleak
 reports the skb without this change and nothing with it.
 
-The Link above is a 2024 patch on the same line that added a NULL
-check on skb itself and was not applied. Eric's reply:
+The 2024 patch in the Link above added a NULL check on skb itself and
+was not applied. Eric's reply:
 https://lore.kernel.org/linux-x25/CANn89iLfExAa7T+0bjyBHdbwrF-77SF+QaMHpy-tg7dYEp0YKQ@mail.gmail.com/
 This patch adds no check. It only frees on the exit that is already
 there.
@@ -82,5 +89,5 @@ index b15046beb6c6..27a348286f7a 100644
  	sock_graft(newsk, newsock);
  
 -- 
-2.56.0
+2.56.1
 
