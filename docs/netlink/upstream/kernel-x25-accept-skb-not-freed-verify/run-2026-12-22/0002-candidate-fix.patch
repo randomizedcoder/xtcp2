@@ -1,0 +1,48 @@
+From 891254afaca2092013b38f4bf9bbab7e72715ed8 Mon Sep 17 00:00:00 2001
+From: randomizedcoder <dave.seddon.ca@gmail.com>
+Date: Tue, 22 Dec 2026 19:34:45 -0800
+Subject: [PATCH] CANDIDATE, local test only: free what the two early exits
+ leave behind
+
+mesh_path_move_to_queue(): purge the local list in the move case.
+x25_accept(): free the skb on the !skb->sk exit.
+---
+ net/mac80211/mesh_pathtbl.c | 4 +++-
+ net/x25/af_x25.c            | 4 +++-
+ 2 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/net/mac80211/mesh_pathtbl.c b/net/mac80211/mesh_pathtbl.c
+index dcb0a58e0fa9..c7c0169509b4 100644
+--- a/net/mac80211/mesh_pathtbl.c
++++ b/net/mac80211/mesh_pathtbl.c
+@@ -231,8 +231,10 @@ static void mesh_path_move_to_queue(struct mesh_path *gate_mpath,
+ 	mpath_dbg(gate_mpath->sdata, "Mpath queue for gate %pM has %d frames\n",
+ 		  gate_mpath->dst, skb_queue_len(&gate_mpath->frame_queue));
+ 
+-	if (!copy)
++	if (!copy) {
++		__skb_queue_purge(&failq);
+ 		return;
++	}
+ 
+ 	spin_lock_irqsave(&from_mpath->frame_queue.lock, flags);
+ 	skb_queue_splice(&failq, &from_mpath->frame_queue);
+diff --git a/net/x25/af_x25.c b/net/x25/af_x25.c
+index f45c9ec7d2c6..c2216e5d2b57 100644
+--- a/net/x25/af_x25.c
++++ b/net/x25/af_x25.c
+@@ -889,8 +889,10 @@ static int x25_accept(struct socket *sock, struct socket *newsock,
+ 		goto out2;
+ 	skb = skb_dequeue(&sk->sk_receive_queue);
+ 	rc = -EINVAL;
+-	if (!skb->sk)
++	if (!skb->sk) {
++		kfree_skb(skb);
+ 		goto out2;
++	}
+ 	newsk		 = skb->sk;
+ 	sock_graft(newsk, newsock);
+ 
+-- 
+2.56.0
+

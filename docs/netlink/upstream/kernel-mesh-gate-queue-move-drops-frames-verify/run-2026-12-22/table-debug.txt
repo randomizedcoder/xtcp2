@@ -1,0 +1,15 @@
+NETLEAK_BOOT suite=mesh kernel=debug
+PASS M11 corner: no gate known: frames are flushed, the function is not called: expected [ret=none calls=0 stranded=0 warn=0 leak=0], got [ret=none calls=0 stranded=0 warn=0 leak=0] (kmemleak objects=0, from rawsend=0)
+PASS M01 negative: one gate, no injection, n=5, empty gate queue: expected [ret=0 calls=1 stranded=0 warn=0 leak=0], got [ret=0 calls=1 stranded=0 warn=0 leak=0] (kmemleak objects=0, from rawsend=0)
+PASS M02 positive: failslab fails the first skb_copy, n=5 (no kernel change needed): expected [ret=0 calls=1 stranded=5 warn=1 leak=1], got [ret=0 calls=1 stranded=5 warn=1 leak=1] (kmemleak objects=12, from rawsend=12)
+PASS M03 positive: third skb_copy fails, n=5: expected [ret=0 calls=1 stranded=3 warn=1 leak=1], got [ret=0 calls=1 stranded=3 warn=1 leak=1] (kmemleak objects=3, from rawsend=3)
+PASS M04 boundary: smallest case: the only frame fails to copy, n=1: expected [ret=0 calls=1 stranded=1 warn=1 leak=1], got [ret=0 calls=1 stranded=1 warn=1 leak=1] (kmemleak objects=3, from rawsend=3)
+PASS M05 boundary: last frame of a full queue fails to copy, n=10: expected [ret=0 calls=1 stranded=1 warn=1 leak=1], got [ret=0 calls=1 stranded=1 warn=1 leak=1] (kmemleak objects=2, from rawsend=2)
+PASS M06 boundary: gate queue reaches the limit exactly: k=5, n=5: expected [ret=0 calls=1 stranded=0 warn=0 leak=0], got [ret=0 calls=1 stranded=0 warn=0 leak=0] (kmemleak objects=0, from rawsend=0)
+PASS M07 boundary: one frame over the limit: k=6, n=5: expected [ret=0 calls=1 stranded=1 warn=0 leak=1], got [ret=0 calls=1 stranded=1 warn=0 leak=1] (kmemleak objects=2, from rawsend=2)
+PASS M08 boundary: gate queue already full: k=10, n=10: expected [ret=0 calls=1 stranded=10 warn=0 leak=1], got [ret=0 calls=1 stranded=10 warn=0 leak=1] (kmemleak objects=11, from rawsend=11)
+PASS M12 corner: 15 frames sent, queue cap keeps 10, no injection: expected [ret=0 calls=1 stranded=0 warn=0 leak=0], got [ret=0 calls=1 stranded=0 warn=0 leak=0] (kmemleak objects=0, from rawsend=0)
+PASS M09 corner: two gates, the copy to the second gate fails: frames go back: expected [ret=0 calls=2 stranded=0 warn=1 leak=0], got [ret=0 calls=2 stranded=0 warn=1 leak=0] (kmemleak objects=0, from rawsend=0)
+PASS M10 corner: gates known but none active: nothing moved, frames stay queued: expected [ret=-113 calls=0 stranded=0 warn=0 leak=0], got [ret=-113 calls=0 stranded=0 warn=0 leak=0] (kmemleak objects=0, from rawsend=0)
+NETLEAK_MESH_SUMMARY kind=stock debug=1 pass=12 fail=0 skip=0
+NETLEAK_DONE

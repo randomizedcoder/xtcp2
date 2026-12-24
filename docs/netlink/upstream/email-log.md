@@ -2,13 +2,14 @@
 
 The status board for everything mailed to netdev and its lists from this address — one row per thread, one line per plain reply. Checked against lore on **2026-12-10**; rows from 12-13 on added from the mailbox and send logs **2026-12-15** (the method is recorded in [How this is checked](#how-this-is-checked)). The posting folders under [next-postings](next-postings/) and [kernel-postings](kernel-postings/) stay the source of truth for content and verification; this board answers "what happened to it on the list". Dates and times are PST, the local records' convention; a Message-ID timestamp is UTC. The queue rules and the held drafts live in the [posting queue](next-postings/README.md).
 
-## Open now (2026-12-22)
+## Open now (2026-12-23)
 
 | sent | thread | waiting |
 |---|---|---|
 | 12-15 12:05 | [bundle B — tc: small fixes (9)](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) | `Reviewed-by` from Mohsin Bashir on 3/9, 4/9, 5/9 and 6/9 (12-15 19:35 PST, no comments); nothing from Stephen or David yet, not applied (mailbox checked 2026-12-18) |
 | 12-21 14:25 | [kernel 4 — RFC net-next: vxlan: FDB entries with a different source VNI (2)](https://lore.kernel.org/netdev/20261221222554.1077961-1-dave.seddon.ca@gmail.com/) | first reply; net-next closed until 2027-01-04, do not ping before the week after; on lore (Dave, 2026-12-21) |
 | 12-22 12:01 | [kernel 5 — RFC net-next: sock_diag: host-wide TCP socket dumps (6)](https://lore.kernel.org/netdev/20261222200147.131735-1-dave.seddon.ca@gmail.com/) | first reply; net-next closed until 2027-01-04, do not ping before the week after; on lore (Dave, 2026-12-22) |
+| 12-23 15:29 | [kernel 6 — RFC wireless-next: mac80211: mesh: keep frames that could not be moved to a gate](https://lore.kernel.org/linux-wireless/20261223232907.2808990-1-dave.seddon.ca@gmail.com/) | first reply; the question is keep or drop the frames; lore link not yet checked |
 | 12-22 15:40 | [linux-nfs — NFSv4: Fix fattr cleanup on allocation failure in nfs4_try_migration() (1)](https://lore.kernel.org/linux-nfs/20261222234024.3373473-1-dave.seddon.ca@gmail.com/) | first reply from the NFS maintainers; on lore (Dave, 2026-12-22) |
 
 ## The log
@@ -39,6 +40,7 @@ Ascending by send date. "landed" commits are named by the patchwork-bot mail and
 | 12-15 12:05 | [bundle B — tc: small fixes (9)](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) | in review: `Reviewed-by` from Mohsin Bashir on 3/9, 4/9, 5/9 and 6/9 (12-15 19:35 PST, no comments); nothing from Stephen or David yet, not applied (mailbox checked 2026-12-18) | — | [bundle-B-tc-small-fixes](next-postings/bundle-B-tc-small-fixes/) |
 | 12-21 14:25 | [kernel 4 — RFC net-next: vxlan: FDB entries with a different source VNI (2)](https://lore.kernel.org/netdev/20261221222554.1077961-1-dave.seddon.ca@gmail.com/) | in review (RFC; net-next closed until 2027-01-04) | none yet | [4-vxlan-fdb-updates](kernel-postings/4-vxlan-fdb-updates/) |
 | 12-22 12:01 | [kernel 5 — RFC net-next: sock_diag: host-wide TCP socket dumps (6)](https://lore.kernel.org/netdev/20261222200147.131735-1-dave.seddon.ca@gmail.com/) | in review (RFC; net-next closed until 2027-01-04) | none yet | [5-inet-diag-all-netns](kernel-postings/5-inet-diag-all-netns/) |
+| 12-23 15:29 | [kernel 6 — RFC wireless-next: mac80211: mesh: keep frames that could not be moved to a gate](https://lore.kernel.org/linux-wireless/20261223232907.2808990-1-dave.seddon.ca@gmail.com/) | in review (RFC, to Johannes Berg and linux-wireless) | none yet (12-23) | [6-mesh-gate-queue-requeue](kernel-postings/6-mesh-gate-queue-requeue/) |
 | 12-22 15:40 | [linux-nfs — NFSv4: Fix fattr cleanup on allocation failure in nfs4_try_migration() (1)](https://lore.kernel.org/linux-nfs/20261222234024.3373473-1-dave.seddon.ca@gmail.com/) | in review | none yet | finding C1 in [the NFS analysis status](../../nfs/analysis-status.md); not part of the netlink work |
 
 ## Plain replies (no thread of their own)

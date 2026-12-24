@@ -1,0 +1,43 @@
+0001-net-x25-free-the-skb-on-the-no-socket-exit-in-x25_ac.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Martin Schiller <ms@dev.tdt.de> from line 'Cc: Martin Schiller <ms@dev.tdt.de>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, linux-x25@vger.kernel.org, Mikhail Lobanov <m.lobanov@rosalinux.ru>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+(mbox) Adding cc: "David S . Miller" <davem@davemloft.net> from line 'Cc: Martin Schiller <ms@dev.tdt.de>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, linux-x25@vger.kernel.org, Mikhail Lobanov <m.lobanov@rosalinux.ru>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+(mbox) Adding cc: Eric Dumazet <edumazet@kernel.org> from line 'Cc: Martin Schiller <ms@dev.tdt.de>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, linux-x25@vger.kernel.org, Mikhail Lobanov <m.lobanov@rosalinux.ru>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+(mbox) Adding cc: Jakub Kicinski <kuba@kernel.org> from line 'Cc: Martin Schiller <ms@dev.tdt.de>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, linux-x25@vger.kernel.org, Mikhail Lobanov <m.lobanov@rosalinux.ru>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+(mbox) Adding cc: Paolo Abeni <pabeni@redhat.com> from line 'Cc: Martin Schiller <ms@dev.tdt.de>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, linux-x25@vger.kernel.org, Mikhail Lobanov <m.lobanov@rosalinux.ru>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+(mbox) Adding cc: Simon Horman <horms@kernel.org> from line 'Cc: Martin Schiller <ms@dev.tdt.de>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, linux-x25@vger.kernel.org, Mikhail Lobanov <m.lobanov@rosalinux.ru>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+(mbox) Adding cc: linux-x25@vger.kernel.org from line 'Cc: Martin Schiller <ms@dev.tdt.de>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, linux-x25@vger.kernel.org, Mikhail Lobanov <m.lobanov@rosalinux.ru>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+(mbox) Adding cc: Mikhail Lobanov <m.lobanov@rosalinux.ru> from line 'Cc: Martin Schiller <ms@dev.tdt.de>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, linux-x25@vger.kernel.org, Mikhail Lobanov <m.lobanov@rosalinux.ru>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+(mbox) Adding cc: Farid Zakaria <farid.m.zakaria@gmail.com> from line 'Cc: Martin Schiller <ms@dev.tdt.de>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Jakub Kicinski <kuba@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Simon Horman <horms@kernel.org>, linux-x25@vger.kernel.org, Mikhail Lobanov <m.lobanov@rosalinux.ru>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<ms@dev.tdt.de>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<horms@kernel.org>
+RCPT TO:<linux-x25@vger.kernel.org>
+RCPT TO:<m.lobanov@rosalinux.ru>
+RCPT TO:<farid.m.zakaria@gmail.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Martin Schiller <ms@dev.tdt.de>,
+	"David S . Miller" <davem@davemloft.net>,
+	Eric Dumazet <edumazet@kernel.org>,
+	Jakub Kicinski <kuba@kernel.org>,
+	Paolo Abeni <pabeni@redhat.com>,
+	Simon Horman <horms@kernel.org>,
+	linux-x25@vger.kernel.org,
+	Mikhail Lobanov <m.lobanov@rosalinux.ru>,
+	Farid Zakaria <farid.m.zakaria@gmail.com>
+Subject: [PATCH net-next] net/x25: free the skb on the no-socket exit in x25_accept()
+Date: Wed, 23 Dec 2026 13:48:47 -0800
+Message-ID: <20261223214847.2218804-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
