@@ -246,11 +246,16 @@ gauge (PR #457, `20261217T004454-d1510e37d-1734417`).
 
 - **#435** — own-listener filter scope (tracked residual; closed
   2026-12-22 by the endpoint-scoped filter — PR #498, merged `38727998e`).
-  The scenario-level re-verification of rt-4-1 on the merged build is still
-  pending: the first re-run attempt timed out during the VM image rebuild
-  under a contended host and is deferred; the PR's unit rows carry the
-  compatibility story — rt-4-1's sockfill shape is filtered under both
-  filter generations, so the re-run is confirmatory, not blocking.
+  Re-verified on the merged build: rt-4-1
+  `20261223T230754-a4ae11c40-2472655` — BLOCKED as expected, 9/9; the
+  amplifier assert holds (4224 idle conns, record volume 15x over baseline,
+  the endpoint-scoped filter dropping the attack's sockets at decode) with
+  ownListenerDrop +1,563,509 records in the window, FDs pinned at 4096 and
+  scrape 200 through every ladder step, cleanup back at the 52-FD baseline.
+  (The first re-run attempt had timed out during the VM image rebuild under
+  a contended host; until this run the compatibility story stood on the
+  PR's unit rows — the sockfill shape is filtered under both filter
+  generations.)
 - **rt-5-6/#386 residual** — the AppArmor /proc-scan blindness and the
   nsfs-fstat admission gate (security.md documents the shape; the abort
   makes it fail-loud).
