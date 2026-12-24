@@ -179,7 +179,7 @@ Kernel K entries that merely document normal wire behaviour are evidence, not bu
 | [kernel ILA empty add](kernel-ila-add-requires-nothing.md) | IL4 | P2 | an add with no attributes stores an all-zero mapping |
 | [kernel ipmr rule selectors](kernel-ipmr-rule-selectors-ignored.md) | MU2 | P2 | tos/source/destination accepted and dropped |
 | [kernel mesh gate queue move](kernel-mesh-gate-queue-move-drops-frames.md) | BN1 | P3 | frames left on the local list are not freed when the move stops early; reproduced with failslab in a VM (2026-12-22), not seen without injection; narrow; [RFC sent to linux-wireless 2026-12-23](kernel-postings/6-mesh-gate-queue-requeue/) |
-| [kernel x25 accept](kernel-x25-accept-skb-not-freed.md) | BN2 | P3 | skb not freed on the `!skb->sk` exit; the branch looks unreachable and was never taken in the VM table (2026-12-22); **closed 2026-12-23: not a bug**; [unsent cleanup draft kept](kernel-postings/7-x25-accept-free-skb/) |
+| [kernel x25 accept](kernel-x25-accept-skb-not-freed.md) | BN2 | P3 | skb not freed on the `!skb->sk` exit; the branch looks unreachable and was never taken in the VM table (2026-12-22); **not a bug** (2026-12-23); [cleanup draft](kernel-postings/7-x25-accept-free-skb/) reopened 2026-12-24, unsent, held until net-next reopens after 2027-01-04 |
 
 ## Current urgency ranking (2026-12-08)
 
