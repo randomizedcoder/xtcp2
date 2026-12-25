@@ -341,13 +341,10 @@ func linkShowDev(c *runCtx, name string, sel *linkShowSelectors) error {
 // # Why this refuses rather than printing a short line
 //
 // print_linktype emits the kind and then, on the SAME line, the whole output
-// of that kind's print_opt (ip/ipaddress.c:230-244). Forty of those exist and
-// only vrf's, bond's and bridge's are implemented here (renderableInfoData,
-// renderableSlaveInfoData) — see the header of render/link_detail.go for why
-// that boundary is where it is. The consequence is that a link with per-kind
-// data has no partially-correct render: a line reading `    ipip ` where
-// `ip`'s reads `    ipip any remote any local any …` is not shorter, it is a
-// different line.
+// of that kind's print_opt (ip/ipaddress.c:230-244). goip implements the ones
+// renderableInfoData and renderableSlaveInfoData list. For any other kind, a
+// link with per-kind data has no partially-correct render: the kind token
+// alone is not a shorter line than `ip`'s, it is a different line.
 //
 // So this follows the `-s -s` precedent rather than the usual omitempty one.
 // An explicit error names the missing feature at the point it was asked for;

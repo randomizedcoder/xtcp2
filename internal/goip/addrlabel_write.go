@@ -78,7 +78,7 @@ func addrLabelModify(c *runCtx, msgType uint16, args []string) error {
 	if err != nil {
 		return fmt.Errorf("goip: build addrlabel request: %w", err)
 	}
-	return writeAddrOut(b)
+	return c.writeRequests(b)
 }
 
 // parseAddrLabelWriteArgs is ipaddrlabel_modify's loop and the checks after
@@ -189,7 +189,7 @@ func addrLabelFlush(c *runCtx, args []string) error {
 			if len(out) > 0 {
 				// The copies ahead of it were sent before flush_addrlabel
 				// stopped the dump.
-				if werr := writeAddrOut(out); werr != nil {
+				if werr := c.writeRequests(out); werr != nil {
 					return werr
 				}
 			}
@@ -200,7 +200,7 @@ func addrLabelFlush(c *runCtx, args []string) error {
 		}
 	}
 	if len(out) > 0 {
-		return writeAddrOut(out)
+		return c.writeRequests(out)
 	}
 	return nil
 }

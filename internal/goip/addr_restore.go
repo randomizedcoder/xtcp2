@@ -5,7 +5,6 @@ package goip
 import (
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -56,7 +55,7 @@ func addrRestore(c *runCtx, _ []string) error {
 		return err
 	}
 	if len(out) > 0 {
-		if werr := writeAddrOut(out); werr != nil {
+		if werr := c.writeRequests(out); werr != nil {
 			return werr
 		}
 	}
@@ -78,7 +77,7 @@ func restoreRecord(c *runCtx, svc *service.Service, h xtcpnl.NlMsgHdr, body []by
 		return nil, fmt.Errorf("address restore of a %d-byte record: %w", len(body), ErrNotImplemented)
 	}
 	if first {
-		if path, ok := os.LookupEnv(writeOutEnvCst); !ok || path == "" {
+		if !c.canWriteRequests() {
 			return nil, ErrWriteNotApplied
 		}
 		if err := svc.RestoreLinks(); err != nil {

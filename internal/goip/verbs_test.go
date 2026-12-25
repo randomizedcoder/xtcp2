@@ -65,6 +65,8 @@ var iproute2Verbs = map[string][]string{
 	"ioam": {"help=", "namespace=", "schema=", "monitor="},
 	// ip/ipmonitor.c's do_ipmonitor reads object words, not verbs.
 	"monitor": {},
+	// ip/ip.c's do_help reads nothing.
+	"help": {},
 	// ip/iptunnel.c:570-588 (v7.2.0)
 	"tunnel": {"add", "change", "delete", "show", "lst", "list", "prl", "6rd", "help"},
 	// ip/iptuntap.c:453-466 (v7.2.0)
@@ -86,6 +88,7 @@ var listingVerbs = map[string][]string{
 	"mptcp":   nil,
 	"ioam":    nil,
 	"monitor": nil,
+	"help":    nil,
 	"xfrm":    nil,
 }
 

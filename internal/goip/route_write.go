@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 
@@ -904,14 +903,7 @@ func routeWrite(c *runCtx, verb *routeWriteVerb, args []string) error {
 	if err != nil {
 		return fmt.Errorf("goip: build route write: %w", err)
 	}
-	path, ok := os.LookupEnv(writeOutEnvCst)
-	if !ok || path == "" {
-		return ErrWriteNotApplied
-	}
-	if err := os.WriteFile(path, b, 0o600); err != nil {
-		return fmt.Errorf("goip: %s: %w", writeOutEnvCst, err)
-	}
-	return nil
+	return c.writeRequests(b)
 }
 
 ///////////////////////////////////////////////////////////////////////////////

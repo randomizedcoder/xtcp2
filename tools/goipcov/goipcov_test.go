@@ -285,22 +285,27 @@ func countGated(cmds []goipparity.Command, al *nlparity.Allowlist) int {
 
 func TestCheckDoc(t *testing.T) {
 	want := "\nfresh\n"
+	second := surfaceBeginCst + want + surfaceEndCst
+	blocks := []block{{beginCst, endCst, want}, {surfaceBeginCst, surfaceEndCst, want}}
 	tests := []struct {
 		description string
 		doc         string
 		expected    int
 	}{
-		{"positive: the block is fresh", "a\n" + beginCst + want + endCst + "\nz", 0},
-		{"negative: a count drifted", "a\n" + beginCst + "\nstale\n" + endCst + "\nz", 1},
+		{"positive: the block is fresh", "a\n" + beginCst + want + endCst + second + "\nz", 0},
+		{"negative: a count drifted", "a\n" + beginCst + "\nstale\n" + endCst + second + "\nz", 1},
+		{"negative: only the second block drifted", beginCst + want + endCst + surfaceBeginCst + surfaceEndCst, 1},
+		{"negative: the second block's markers are missing", beginCst + want + endCst, 2},
 		{"negative: missing markers", "a\nz", 2},
-		{"negative: markers out of order", endCst + want + beginCst, 2},
+		{"negative: markers out of order", endCst + want + beginCst + second, 2},
 		{"boundary: the coverage block is not compared",
-			beginCst + want + endCst + "\n" + coverBeginCst + "\nanything\n" + coverEndCst, 0},
+			beginCst + want + endCst + "\n" + coverBeginCst + "\nanything\n" + coverEndCst + second, 0},
+		{"corner: the blocks in the other order", second + beginCst + want + endCst, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
 			var out, errb bytes.Buffer
-			if rc := checkDoc(tt.doc, want, &out, &errb); rc != tt.expected {
+			if rc := checkDoc(tt.doc, blocks, &out, &errb); rc != tt.expected {
 				t.Errorf("rc = %d, expected %d (stderr %q)", rc, tt.expected, errb.String())
 			}
 		})

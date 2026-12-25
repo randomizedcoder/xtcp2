@@ -216,7 +216,7 @@ func xfrmStateModify(c *runCtx, msgType uint16, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // algoOrID is the loop's last branch: an algorithm type, or the ID, once.
@@ -954,7 +954,7 @@ func xfrmStateAllocspi(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // xfrmAllocspiID is allocspi's ID, once; an SPI in it is refused.
@@ -1003,7 +1003,7 @@ func xfrmStateFlush(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // xfrmDeleteall is deleteall's state across its rounds: the DELSAs copied,
@@ -1054,7 +1054,7 @@ func xfrmStateDeleteall(c *runCtx, args []string) error {
 	if len(d.out) == 0 {
 		return nil
 	}
-	return writeAddrOut(d.out)
+	return c.writeRequests(d.out)
 }
 
 // round is one dump's answers through xfrm_state_keep: the copies' count.
@@ -1173,5 +1173,5 @@ func xfrmStateDelete(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }

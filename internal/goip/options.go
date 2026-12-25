@@ -73,7 +73,7 @@ func (p *ipOption) matches(a string) bool {
 	return matchesPrefix(a, p.name)
 }
 
-// ipOptions is ip's option chain in ip/ip.c's order (7.1.0, :200-293),
+// ipOptions is ip's option chain in ip/ip.c's order (7.3.0's main),
 // including the options goip does not implement. As with objects, the order
 // is the interface: `-b` is -batch and not -brief because ip tests -batch
 // first, and `-f` is -family, not -force. Dropping a row goip does not
@@ -102,7 +102,6 @@ var ipOptions = []ipOption{
 	{name: "-0", exact: true, set: func(o *options, _ string) { o.family = unix.AF_PACKET }},
 	{name: "-M", exact: true, set: func(o *options, _ string) { o.family = unix.AF_MPLS }},
 	{name: "-B", exact: true},
-	{name: "-human"},
 	{name: "-human-readable"},
 	{name: "-iec"},
 	// `ip` INCREMENTS show_stats (ip/ip.c:232-234) rather than setting it,
@@ -189,6 +188,14 @@ func (e *optionError) Error() string {
 	return fmt.Sprintf("option %s: %v", e.row.name, ErrNotImplemented)
 }
 
+// Unwrap makes an option goip knows but does not serve an ErrNotImplemented.
+func (e *optionError) Unwrap() error {
+	if e.row == nil || e.missing {
+		return nil
+	}
+	return ErrNotImplemented
+}
+
 // parseOptions is ip's option loop: it consumes the leading options of args
 // and returns the rest, which starts at the object. It stops at -help, as
 // ip's usage() exits there.
@@ -250,8 +257,8 @@ func parseOptions(args []string) (options, []string, error) {
 
 // lookupOption is the first option a matches, in ip's order, or nil.
 //
-// `-h` is goip's one departure: ip reads it as -human, the first option it
-// prefixes, but goip has no -human and has always printed its usage for
+// `-h` is goip's one departure: ip reads it as -human-readable, the first
+// option it prefixes, but goip has no such render and has always printed its usage for
 // `-h`, which is what anyone typing it wants.
 func lookupOption(a string) *ipOption {
 	if a == "-h" {

@@ -194,7 +194,7 @@ func xfrmPolicyModify(c *runCtx, msgType uint16, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // selector is the loop's last branch: the selector, once, a second one
@@ -357,7 +357,7 @@ func xfrmPolicyDelete(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // xfrmPolicyFlush is xfrm_policy_flush: ptype, once, else "unknown", then
@@ -387,7 +387,7 @@ func xfrmPolicyFlush(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // xfrmAttr is one attribute, its rta_len unpadded and its data padded to
@@ -449,7 +449,7 @@ func xfrmPolicySet(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // xfrmDefaultDirs are xfrm_spd_setdefault's words, each its byte in
@@ -488,7 +488,7 @@ func xfrmPolicySetDefault(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // xfrmPolicyDeleteall is deleteall's state across its rounds: the filter,
@@ -539,7 +539,7 @@ func xfrmPolicyDeleteallRun(c *runCtx, args []string) error {
 	if len(d.out) == 0 {
 		return nil
 	}
-	return writeAddrOut(d.out)
+	return c.writeRequests(d.out)
 }
 
 // round is one dump's answers through xfrm_policy_keep: the copies' count.

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -100,7 +99,7 @@ func addrFlush(c *runCtx, args []string) error {
 		return err
 	}
 	if len(r.datagrams) > 0 {
-		if werr := writeAddrOut(joinDatagrams(r.datagrams)); werr != nil {
+		if werr := c.writeRequests(joinDatagrams(r.datagrams)); werr != nil {
 			return werr
 		}
 	}
@@ -135,7 +134,7 @@ func runAddrFlush(c *runCtx, args []string) (addrFlushResult, error) {
 	if err != nil {
 		return r, err
 	}
-	if path, ok := os.LookupEnv(writeOutEnvCst); !ok || path == "" {
+	if !c.canWriteRequests() {
 		return r, ErrWriteNotApplied
 	}
 	var ifindex uint32

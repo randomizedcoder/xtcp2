@@ -29,7 +29,11 @@ const (
 )
 
 const usage = `Usage: goip [ OPTIONS ] OBJECT { COMMAND | help }
-where  OBJECT := { link | address | route | rule | neigh }
+where  OBJECT := { address | addrlabel | fou | help | ila | ioam | l2tp | link |
+                   macsec | maddress | monitor | mptcp | mroute | mrule |
+                   neighbor | netconf | netns | nexthop | ntable | ntbl |
+                   route | rule | sr | stats | tap | tcpmetrics |
+                   token | tunnel | tuntap | vrf | xfrm }
        OPTIONS := { -l[oops] COUNT | -4 | -6 | -0 | -j[son] | -s[tats] |
                     -d[etails] | -br[ief] | -o[neline] }
 
@@ -79,44 +83,18 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, usage)
 		return ExitOK
 	}
-	c.family = o.family
-	c.json, c.brief, c.oneline = o.json, o.brief, o.oneline
-	c.showStats, c.showDetails = o.showStats, o.showDetails
-	c.flushLoops, c.haveFlushLoops = o.flushLoops, o.haveFlushLoops
-	c.timestamp, c.timestampShort = o.timestamp, o.timestampShort
+	c.apply(&o)
 
-	if msg := statsCountMsg(c.showStats); msg != "" && !wideStatsObject(args) {
-		fmt.Fprintf(stderr, "goip: %s\n", msg)
-		return ExitUsage
-	}
-
-	if len(args) == 0 {
+	obj, err := resolveInvocation(c, args)
+	switch {
+	case errors.Is(err, ErrNoObject):
 		fmt.Fprint(stderr, usage)
 		return ExitUsage
-	}
-
-	obj, err := lookupObject(args[0])
-	if err != nil {
-		switch {
-		case errors.Is(err, ErrUnknownObject):
-			fmt.Fprintf(stderr, "Object %q is unknown, try \"goip -help\".\n", args[0])
-		default:
-			fmt.Fprintf(stderr, "goip: %v\n", err)
-		}
+	case errors.Is(err, ErrUnknownObject):
+		fmt.Fprintf(stderr, "Object %q is unknown, try \"goip -help\".\n", args[0])
 		return ExitUsage
-	}
-
-	// ip ignores -brief and -oneline for an object that has no such render,
-	// and renders them for several that goip does not claim to (link, route,
-	// neigh). Refusing here, by name, keeps a dropped flag from showing up in
-	// the parity report as a full-render divergence. address is the one
-	// object that reads them (object.outputModes); see addrShow.
-	if msg := familyMsg(c.family, &obj); msg != "" {
-		fmt.Fprintf(stderr, "goip: %s\n", msg)
-		return ExitUsage
-	}
-	if msg := outputModeMsg(c, &obj); msg != "" {
-		fmt.Fprintf(stderr, "goip: %s\n", msg)
+	case err != nil:
+		fmt.Fprintf(stderr, "goip: %v\n", err)
 		return ExitUsage
 	}
 
@@ -137,7 +115,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return ExitFailure
 	}
 
-	if err := obj.run(c, args[1:]); err != nil {
+	if err := obj.run(c, args[1:]); errors.Is(err, errHelpShown) {
+		return ExitMinusOne
+	} else if err != nil {
 		fmt.Fprintf(stderr, "goip: %v\n", err)
 		return exitCodeOf(err)
 	}

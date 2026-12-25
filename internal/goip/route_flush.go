@@ -5,7 +5,6 @@ package goip
 import (
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/model"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
@@ -60,7 +59,7 @@ func routeFlush(c *runCtx, args []string) error {
 		return err
 	}
 	if len(r.datagrams) > 0 {
-		return writeAddrOut(joinDatagrams(r.datagrams))
+		return c.writeRequests(joinDatagrams(r.datagrams))
 	}
 	return nil
 }
@@ -106,7 +105,7 @@ func runRouteFlush(c *runCtx, args []string) (routeFlushResult, error) {
 			return r, routeFlushDone(c.out, c.stats(), round)
 		}
 		if round == 0 {
-			if path, ok := os.LookupEnv(writeOutEnvCst); !ok || path == "" {
+			if !c.canWriteRequests() {
 				return routeFlushResult{}, ErrWriteNotApplied
 			}
 		}

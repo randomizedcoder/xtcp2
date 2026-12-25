@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"os"
 	"strings"
 	"syscall"
 
@@ -1232,14 +1231,7 @@ func linkWrite(c *runCtx, verb *linkWriteVerb, args []string) error {
 	if err != nil {
 		return fmt.Errorf("goip: build link write: %w", err)
 	}
-	path, ok := os.LookupEnv(writeOutEnvCst)
-	if !ok || path == "" {
-		return ErrWriteNotApplied
-	}
-	if err := os.WriteFile(path, b, 0o600); err != nil {
-		return fmt.Errorf("goip: %s: %w", writeOutEnvCst, err)
-	}
-	return nil
+	return c.writeRequests(b)
 }
 
 // newLinkNameResolver is ll_name_to_index over one command (lib/ll_map.c:

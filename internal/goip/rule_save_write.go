@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -59,7 +58,7 @@ func ruleFlush(c *runCtx, args []string) error {
 		}
 	}
 	if len(out) > 0 {
-		return writeAddrOut(out)
+		return c.writeRequests(out)
 	}
 	return nil
 }
@@ -128,7 +127,7 @@ func ruleRestore(c *runCtx, _ []string) error {
 		out = append(out, msg...)
 	}
 	if len(out) > 0 {
-		if werr := writeAddrOut(out); werr != nil {
+		if werr := c.writeRequests(out); werr != nil {
 			return werr
 		}
 	}
@@ -140,7 +139,7 @@ func ruleRestore(c *runCtx, _ []string) error {
 // sends it at the next seq.
 func ruleRestoreMsg(c *runCtx, svc *service.Service, r *routeRestoreRecord, first bool) ([]byte, error) {
 	if first {
-		if path, ok := os.LookupEnv(writeOutEnvCst); !ok || path == "" {
+		if !c.canWriteRequests() {
 			return nil, ErrWriteNotApplied
 		}
 		if err := svc.RestoreLinks(); err != nil {

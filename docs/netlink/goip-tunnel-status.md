@@ -1,5 +1,7 @@
 # goip tunnel, tunl6 and tuntap: implementation status
 
+**Closed.** The live tracker is [coverage-status.md](coverage-status.md#remaining), with the waves in [ws-breadth-status.md](ws-breadth-status.md).
+
 **Last updated:** 2026-12-11
 
 **Summary:**
