@@ -724,14 +724,11 @@ func TestRunNeighArgs(t *testing.T) {
 			wantStdoutPrefix: "192.0.2.50 lladdr ",
 		},
 		{
-			// Resolution is from ll_init_map's cache, so a name absent from
-			// the link dump fails locally. ExitFailure and not ExitUsage: the
-			// selector IS implemented, so this is a bad command line rather
-			// than a missing feature.
+			// nodev() is exit 1 in ip too.
 			description:      "negative: a device not in the link dump is an error, not an empty listing",
 			args:             []string{"neigh", "show", "dev", "nosuch0"},
-			wantCode:         ExitFailure,
-			wantStderrSubstr: `cannot find device "nosuch0"`,
+			wantCode:         ExitUsage,
+			wantStderrSubstr: `Cannot find device "nosuch0"`,
 		},
 		{
 			// The empty name is a real command line, and it must reach the
@@ -739,8 +736,8 @@ func TestRunNeighArgs(t *testing.T) {
 			// distinction routeSelectors.DevSet exists for.
 			description:      "corner: `dev \"\"` resolves nothing and fails, rather than listing everything",
 			args:             []string{"neigh", "show", "dev", ""},
-			wantCode:         ExitFailure,
-			wantStderrSubstr: `cannot find device ""`,
+			wantCode:         ExitUsage,
+			wantStderrSubstr: `Cannot find device ""`,
 		},
 		{
 			// duparg (ip/ipneigh.c:526-527). This is where neigh parts company
@@ -891,6 +888,7 @@ func TestNeighShowDevTransactionShape(t *testing.T) {
 	tests := []struct {
 		description string
 		args        []string
+		wantGets    int
 		wantDumps   int
 		wantErr     bool
 		// wantEmpty asserts the output is exactly empty, which no substring
@@ -931,13 +929,11 @@ func TestNeighShowDevTransactionShape(t *testing.T) {
 			wantEmpty:   true,
 		},
 		{
-			// Resolution is from the cache, so failure is local and costs
-			// only the link dump. `ip` would send ll_link_get here and pay a
-			// third transaction; goip stops, which is the position routeShow
-			// takes for the same reason.
-			description: "negative: an unresolvable device fails after the link dump, with no second dump",
+			// The cache misses, so the kernel is asked by name, as ip does.
+			description: "negative: an unresolvable device fails after the link dump and one get by name, with no second dump",
 			args:        []string{"show", "dev", "nosuch0"},
 			wantDumps:   1,
+			wantGets:    1,
 			wantErr:     true,
 		},
 	}
@@ -956,8 +952,8 @@ func TestNeighShowDevTransactionShape(t *testing.T) {
 			if src.dumps != tc.wantDumps {
 				t.Errorf("dumps = %d, want %d", src.dumps, tc.wantDumps)
 			}
-			if len(src.gets) != 0 {
-				t.Errorf("single-gets = %v, want none: ll_init_map already filled the cache", src.gets)
+			if len(src.gets) != tc.wantGets {
+				t.Errorf("single-gets = %v, want %d", src.gets, tc.wantGets)
 			}
 			if tc.wantEmpty && got != "" {
 				t.Errorf("stdout = %q, want empty", got)

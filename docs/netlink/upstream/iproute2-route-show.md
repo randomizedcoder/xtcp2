@@ -7,7 +7,7 @@
 **Code checked:** iproute2 v7.3.0-88-gee771593 and origin/main fetched 2026-12-24 (ip/iproute.c); Linux 7.4-rc4.
 **Seen live:** ip 7.3.0 in `unshare -rn` on a 7.3.5 host.
 
-### RS1: `ip route flush` and `restore` fail on a route that uses a nexthop object
+### RSH1: `ip route flush` and `restore` fail on a route that uses a nexthop object
 
 - **Site:** `print_route`'s flush arm copies the dump reply into the RTM_DELROUTE whole, and `restore_handler` sends the
   saved reply. With `net.ipv4.nexthop_compat_mode` at its default of 1, the kernel's reply has RTA_NH_ID and also the
@@ -31,7 +31,7 @@
 - **goip:** its dry-run flush writes the same copy as `ip`, so the kernel would refuse it too.
 - **Status:** confirmed. The worst of the four: a common setup, and flush stops part way.
 
-### RS2: `ip route show type N` with N of 32 or more picks another type
+### RSH2: `ip route show type N` with N of 32 or more picks another type
 
 - **Site:** `iproute_list_flush_or_save`: `filter.typemask = (1<<type)`. `rtnl_rtntype_a2n` accepts 0 to 255, `1` is an int,
   and a shift of 32 or more is undefined; on x86 it is taken modulo 32.
@@ -41,7 +41,7 @@
 - **goip:** shifts modulo 32.
 - **Status:** confirmed. Only an odd argument reaches it.
 
-### RS3: `ip route show via X` leaves out multipath routes
+### RSH3: `ip route show via X` leaves out multipath routes
 
 - **Site:** `filter_nlmsg` compares `filter.rvia` with the main RTA_GATEWAY or RTA_VIA. It does not walk RTA_MULTIPATH, as
   `filter_multipath` does for `dev`.
@@ -52,7 +52,7 @@
 - **goip:** leaves it out too.
 - **Status:** confirmed for show and flush. It may be meant: ask before calling it a bug.
 
-### RS4: `ip route show mark X` can't match
+### RSH4: `ip route show mark X` can't match
 
 - **Site:** `filter_nlmsg` tests RTA_MARK. The kernel puts it in the reply to a lookup only (`rt_fill_info`,
   net/ipv4/route.c), never in a FIB dump, and IPv6 does not send it at all.

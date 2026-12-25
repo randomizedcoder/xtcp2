@@ -1,0 +1,5 @@
+id 1 via 10.0.0.1 dev d0 scope link proto static 
+id 2 via 10.0.1.1 dev d1 scope link 
+id 3 via 10.2.0.1 dev d2 scope link 
+id 11 group 1/2 type resilient buckets 4 idle_timer 1000 unbalanced_timer 0 unbalanced_time 0 
+id 12 group 3 type resilient buckets 2 idle_timer 1000 unbalanced_timer 0 unbalanced_time 0 

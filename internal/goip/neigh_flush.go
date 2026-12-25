@@ -83,8 +83,8 @@ func runNeighFlush(c *runCtx, args []string) (neighFlushResult, error) {
 	c.lltab.Fill(decoded)
 	var index int32
 	if sel.DevSet {
-		if index = c.lltab.NameToIndex(sel.Dev); index == 0 {
-			return r, noSuchDevice(nodevErr(sel.Dev))
+		if index, err = neighDevIndex(c, sel.Dev); err != nil {
+			return r, err
 		}
 	}
 

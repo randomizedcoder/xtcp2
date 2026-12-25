@@ -288,12 +288,9 @@ func neighModify(c *runCtx, verb *neighWriteVerb, args []string) error {
 			decoded[i] = xtcpnl.LinkInfo(links[i])
 		}
 		c.lltab.Fill(decoded)
-		// ll_name_to_index out of the cache, as neighShow resolves it.
-		idx := c.lltab.NameToIndex(w.dev)
-		if idx == 0 {
-			return noSuchDevice(nodevErr(w.dev))
+		if w.ifindex, err = neighDevIndex(c, w.dev); err != nil {
+			return err
 		}
-		w.ifindex = idx
 	}
 
 	b, err := xtcpnl.BuildWriteRequest(verb.msgType, verb.flags|unix.NLM_F_ACK, c.nextSeq(), w.ndmsg(), attrs)

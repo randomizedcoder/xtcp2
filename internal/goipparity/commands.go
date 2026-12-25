@@ -236,6 +236,73 @@ const (
 // Sides in capture order.
 func Sides() []string { return []string{SideIPA, SideGoip, SideIPB} }
 
+// The W17 rows' fixtures (tools/nlcapgen/matrix_selx.go): links, then
+// addresses on them, then one object's entries.
+var (
+	selxLinksSetup = []string{
+		"modules vrf",
+		"link set lo up",
+		"link add red address 02:00:00:00:00:09 type vrf table 10",
+		"link set red up",
+		"link add d0 address 02:00:00:00:00:01 type dummy",
+		"link add d1 address 02:00:00:00:00:02 type dummy",
+		"link add d2 address 02:00:00:00:00:03 type dummy",
+		"link add d3 address 02:00:00:00:00:04 group 7 type dummy",
+		"link set red addrgenmode none",
+		"link set d0 addrgenmode none",
+		"link set d1 addrgenmode none",
+		"link set d2 addrgenmode none",
+		"link set d3 addrgenmode none",
+		"link set d2 master red",
+		"link set d0 up",
+		"link set d1 up",
+		"link set d2 up",
+	}
+	selxAddrsSetup = slices.Concat(selxLinksSetup, []string{
+		"addr add 10.0.0.2/24 dev d0",
+		"addr add 10.0.1.2/24 dev d1",
+		"addr add 10.2.0.2/24 dev d2",
+		"addr add 2001:db8::2/64 dev d0 nodad",
+	})
+	selxNeighsSetup = slices.Concat(selxAddrsSetup, []string{
+		"neigh add 10.0.0.5 lladdr 02:00:00:00:01:05 dev d0 nud permanent",
+		"neigh add 10.0.0.6 lladdr 02:00:00:00:01:06 dev d0 nud permanent protocol static",
+		"neigh add 10.0.1.5 lladdr 02:00:00:00:01:15 dev d1 nud permanent",
+		"neigh add 10.2.0.5 lladdr 02:00:00:00:01:25 dev d2 nud permanent",
+		"neigh add 2001:db8::5 lladdr 02:00:00:00:01:35 dev d0 nud permanent",
+	})
+	selxRulesSetup = slices.Concat(selxAddrsSetup, []string{
+		"rule add pref 100 from 10.0.0.0/24 lookup 10",
+		"rule add pref 101 to 10.9.0.0/16 lookup 11",
+		"rule add pref 102 fwmark 0x10/0xff lookup 12",
+		"rule add pref 103 iif d0 lookup 13",
+		"rule add pref 104 oif d1 lookup 13",
+		"rule add pref 105 ipproto tcp dport 80 lookup 14",
+		"rule add pref 106 tos 0x10 lookup 15",
+		"rule add pref 107 lookup 16 protocol static",
+		"rule add pref 108 from 10.0.0.0/24 blackhole",
+	})
+	selxRoutesSetup = slices.Concat(selxAddrsSetup, []string{
+		"route add 10.10.0.0/16 via 10.0.0.1",
+		"route add 10.11.0.0/16 via 10.0.1.1 metric 50 proto static",
+		"route add 10.12.0.0/16 dev d0 scope link src 10.0.0.2",
+		"route add blackhole 10.13.0.0/16",
+		"route add 10.14.0.0/16 nexthop via 10.0.0.1 nexthop via 10.0.1.1",
+		"route add 10.15.0.0/16 tos 0x10 via 10.0.0.1",
+		"route add 10.16.0.0/16 via 10.0.0.1 realm 5",
+		"route add 10.17.0.0/16 via 10.2.0.1 table 10",
+		"-6 route add 2001:db8:a::/48 via 2001:db8::1",
+	})
+	selxNexthopsSetup = slices.Concat(selxAddrsSetup, []string{
+		"nexthop add id 1 via 10.0.0.1 dev d0 proto static",
+		"nexthop add id 2 via 10.0.1.1 dev d1",
+		"nexthop add id 3 via 10.2.0.1 dev d2",
+		"nexthop add id 5 via 10.0.0.9 fdb",
+		"nexthop add id 11 group 1/2 type resilient buckets 4 idle_timer 1000",
+		"nexthop add id 12 group 3 type resilient buckets 2 idle_timer 1000",
+	})
+)
+
 // commands is the table.
 //
 // The names match pkg/nlparity/goip-parity-allowlist.json's `command` field
@@ -7977,6 +8044,63 @@ var commands = withArgs([]Command{
 	{Name: "-j -o -d tuntap show", Slug: "gw_tuntap_pw_016", Floor: 4, Implemented: true, Setup: tunobjProcSetup},
 	{Name: "-j -d tuntap", Slug: "gw_tuntap_pw_017", Floor: 4, Implemented: true, Setup: tunobjProcSetup},
 
+	// W17 (ws-breadth-status.md): the show and flush selectors, the selx
+	// family's rows that exit 0, each on its corpus row's own fixture.
+	// TestSelxMatrixRows pins them to the corpus.
+	{Name: "link show up", Slug: "selx_link_up", Floor: 4, Implemented: true, Setup: selxLinksSetup},
+	{Name: "link show master red", Slug: "selx_link_master", Floor: 5, Implemented: true, Setup: selxLinksSetup},
+	{Name: "link show vrf red", Slug: "selx_link_vrf", Floor: 7, Implemented: true, Setup: selxLinksSetup},
+	{Name: "link show nomaster", Slug: "selx_link_nomaster", Floor: 4, Implemented: true, Setup: selxLinksSetup},
+	{Name: "link show group 7", Slug: "selx_link_group", Floor: 4, Implemented: true, Setup: selxLinksSetup},
+	{Name: "link show type vrf", Slug: "selx_link_type", Floor: 3, Implemented: true, Setup: selxLinksSetup},
+	{Name: "link show group default", Slug: "selx_link_group_0", Floor: 4, Implemented: true, Setup: selxLinksSetup},
+	{Name: "-j link show up type dummy", Slug: "selx_link_json_up", Floor: 5, Implemented: true, Setup: selxLinksSetup},
+	{Name: "neigh show master red", Slug: "selx_neigh_master", Floor: 7, Implemented: true, Setup: selxNeighsSetup},
+	{Name: "neigh show vrf red", Slug: "selx_neigh_vrf", Floor: 9, Implemented: true, Setup: selxNeighsSetup},
+	{Name: "neigh show nomaster", Slug: "selx_neigh_nomaster", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
+	{Name: "neigh show protocol static", Slug: "selx_neigh_proto", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
+	{Name: "neigh show to 10.0.0.0/24", Slug: "selx_neigh_to", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
+	{Name: "neigh show 10.0.0.5", Slug: "selx_neigh_to_32", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
+	{Name: "neigh show unused", Slug: "selx_neigh_unused", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
+	{Name: "neigh flush to 10.0.0.0/24 nud permanent", Slug: "selx_neigh_flush_to", Floor: 6, Implemented: true, Write: true, Writes: 2, Setup: selxNeighsSetup},
+	{Name: "neigh flush vrf red nud permanent", Slug: "selx_neigh_flush_vrf", Floor: 10, Implemented: true, Write: true, Writes: 1, Setup: selxNeighsSetup},
+	{Name: "rule show from 10.0.0.0/24", Slug: "selx_rule_from", Floor: 2, Implemented: true, Setup: selxRulesSetup},
+	{Name: "rule show to 10.9.0.0/16", Slug: "selx_rule_to", Floor: 2, Implemented: true, Setup: selxRulesSetup},
+	{Name: "rule show fwmark 0x10/0xff", Slug: "selx_rule_fwmark", Floor: 2, Implemented: true, Setup: selxRulesSetup},
+	{Name: "rule show iif d0", Slug: "selx_rule_iif", Floor: 2, Implemented: true, Setup: selxRulesSetup},
+	{Name: "rule show ipproto tcp dport 80", Slug: "selx_rule_dport", Floor: 2, Implemented: true, Setup: selxRulesSetup},
+	{Name: "rule show pref 0", Slug: "selx_rule_pref_0", Floor: 2, Implemented: true, Setup: selxRulesSetup},
+	{Name: "rule show fwmark 0", Slug: "selx_rule_fwmark_0", Floor: 2, Implemented: true, Setup: selxRulesSetup},
+	{Name: "rule show protocol static", Slug: "selx_rule_proto", Floor: 2, Implemented: true, Setup: selxRulesSetup},
+	{Name: "rule flush iif d0", Slug: "selx_rule_flush_iif", Floor: 4, Implemented: true, Write: true, Writes: 1, Setup: selxRulesSetup},
+	{Name: "rule flush protocol static", Slug: "selx_rule_flush_proto", Floor: 4, Implemented: true, Write: true, Writes: 1, Setup: selxRulesSetup},
+	{Name: "route show via 10.0.0.1", Slug: "selx_route_via", Floor: 5, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "route show src 10.0.0.2", Slug: "selx_route_src", Floor: 5, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "route show scope link", Slug: "selx_route_scope", Floor: 7, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "route show type blackhole", Slug: "selx_route_type", Floor: 3, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "route show tos 0x10", Slug: "selx_route_tos", Floor: 5, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "route show metric 50", Slug: "selx_route_metric", Floor: 5, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "route show realms 5", Slug: "selx_route_realms", Floor: 5, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "route show vrf red", Slug: "selx_route_vrf", Floor: 7, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "-6 route show via 2001:db8::1", Slug: "selx_route_via_6", Floor: 5, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "route show metric 0", Slug: "selx_route_metric_0", Floor: 7, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "route show type 33", Slug: "selx_route_type_33", Floor: 7, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "route show mark 1", Slug: "selx_route_mark", Floor: 3, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "-6 route show cached", Slug: "selx_route_cached_6", Floor: 2, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "route flush via 10.0.0.1", Slug: "selx_route_flush_via", Floor: 6, Implemented: true, Write: true, Writes: 3, Setup: selxRoutesSetup},
+	{Name: "route flush metric 50", Slug: "selx_route_flush_metric", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxRoutesSetup},
+	{Name: "nexthop show dev d0", Slug: "selx_nh_dev", Floor: 4, Implemented: true, Setup: selxNexthopsSetup},
+	{Name: "nexthop show protocol 4", Slug: "selx_nh_proto", Floor: 4, Implemented: true, Setup: selxNexthopsSetup},
+	{Name: "nexthop show fdb", Slug: "selx_nh_fdb", Floor: 8, Implemented: true, Setup: selxNexthopsSetup},
+	{Name: "nexthop bucket show dev d1", Slug: "selx_nh_bucket_dev", Floor: 4, Implemented: true, Setup: selxNexthopsSetup},
+	{Name: "nexthop bucket show master red", Slug: "selx_nh_bucket_master", Floor: 4, Implemented: true, Setup: selxNexthopsSetup},
+	{Name: "nexthop bucket show vrf red", Slug: "selx_nh_bucket_vrf", Floor: 6, Implemented: true, Setup: selxNexthopsSetup},
+	{Name: "nexthop flush dev d2", Slug: "selx_nh_flush_dev", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxNexthopsSetup},
+	{Name: "nexthop flush protocol 4", Slug: "selx_nh_flush_proto", Floor: 4, Implemented: true, Write: true, Writes: 1, Setup: selxNexthopsSetup},
+	{Name: "nexthop flush protocol 77", Slug: "selx_nh_flush_none", Floor: 2, Implemented: true, Setup: selxNexthopsSetup},
+	{Name: "nexthop flush id 5", Slug: "selx_nh_flush_id", Floor: 2, Implemented: true, Write: true, Writes: 1, Setup: selxNexthopsSetup},
+	{Name: "-4 vrf show", Slug: "selx_vrf_4", Floor: 5, Implemented: true, Setup: selxLinksSetup},
+	{Name: "-6 vrf show", Slug: "selx_vrf_6", Floor: 3, Implemented: true, Setup: selxLinksSetup},
 	// W10 (ws-breadth-status.md, "reads first"): the reads of the workbench
 	// corpus's read families (commands_reads_test.go's rdFamilies), one per
 	// signature no other row has (goipcov's: the options as a set, the

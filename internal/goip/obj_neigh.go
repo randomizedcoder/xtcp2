@@ -370,12 +370,9 @@ func neighShow(c *runCtx, args []string) error {
 
 	var index uint32
 	if sel.DevSet {
-		// ll_name_to_index, answered from the cache (lib/ll_map.c:354-359).
-		// A miss would send ll_link_get in `ip`; goip reports the failure
-		// instead, the same position routeShow takes and for the same reason.
-		idx := c.lltab.NameToIndex(sel.Dev)
-		if idx == 0 {
-			return noSuchDevice(fmt.Errorf("neigh show: cannot find device %q", sel.Dev))
+		idx, err := neighDevIndex(c, sel.Dev)
+		if err != nil {
+			return err
 		}
 		index = uint32(idx)
 	}
@@ -405,6 +402,23 @@ func neighShow(c *runCtx, args []string) error {
 		}
 	}
 	return nil
+}
+
+// neighDevIndex is ll_name_to_index for `dev NAME`, once ll_init_map has
+// filled the cache: the cache, a get by name, then `if%u`.
+func neighDevIndex(c *runCtx, name string) (int32, error) {
+	// ip asks the kernel for "" too, which refuses it.
+	if name == "" {
+		return 0, noSuchDevice(nodevErr(name))
+	}
+	idx, err := genlNameToIndex(c, name)
+	if err != nil {
+		return 0, err
+	}
+	if idx == 0 {
+		return 0, noSuchDevice(nodevErr(name))
+	}
+	return idx, nil
 }
 
 // neighShowStateMaskCst is filter.state's default for `show`, set at

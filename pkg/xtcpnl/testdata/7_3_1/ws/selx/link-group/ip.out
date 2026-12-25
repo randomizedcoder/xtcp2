@@ -1,0 +1,2 @@
+7: d3: <BROADCAST,NOARP> mtu 1500 qdisc noop state DOWN mode DEFAULT group 7 qlen 1000
+    link/ether 02:00:00:00:00:04 brd ff:ff:ff:ff:ff:ff

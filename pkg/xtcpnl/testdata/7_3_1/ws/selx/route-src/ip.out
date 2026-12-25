@@ -1,0 +1,2 @@
+10.0.0.0/24 dev d0 proto kernel scope link 
+10.12.0.0/16 dev d0 scope link 

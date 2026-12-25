@@ -203,7 +203,7 @@ func (p *routeSelectParse) scope(v string) error {
 }
 
 // typ is `filter.typemask = (1<<type)`, an int shift, which x86 and arm64
-// both do modulo 32: `type 33` is unicast (RS2 in
+// both do modulo 32: `type 33` is unicast (RSH2 in
 // docs/netlink/upstream/iproute2-route-show.md).
 func (p *routeSelectParse) typ(v string) error {
 	t, ok := rtnlRtntypeA2N(v)
@@ -302,7 +302,7 @@ func (sel *routeSelectors) keep(r *model.Route) bool {
 }
 
 // keepVia is the rvia arm: the main next hop, RTA_VIA over RTA_GATEWAY. The
-// hops of a multipath route are not looked at, so it never matches (RS3).
+// hops of a multipath route are not looked at, so it never matches (RSH3).
 func (sel *routeSelectors) keepVia(r *model.Route) bool {
 	if sel.Via.Family == unix.AF_UNSPEC {
 		return true

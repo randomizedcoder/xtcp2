@@ -1,0 +1,10 @@
+10.0.0.0/24 dev d0 proto kernel scope link src 10.0.0.2 
+10.0.1.0/24 dev d1 proto kernel scope link src 10.0.1.2 
+10.10.0.0/16 via 10.0.0.1 dev d0 
+10.11.0.0/16 via 10.0.1.1 dev d1 proto static metric 50 
+10.12.0.0/16 dev d0 scope link src 10.0.0.2 
+10.14.0.0/16 
+	nexthop via 10.0.0.1 dev d0 weight 1 
+	nexthop via 10.0.1.1 dev d1 weight 1 
+10.15.0.0/16 tos 0x10 via 10.0.0.1 dev d0 
+10.16.0.0/16 via 10.0.0.1 dev d0 realm 5 

@@ -1,0 +1,2 @@
+100:	from 10.0.0.0/24 lookup 10
+108:	from 10.0.0.0/24 blackhole

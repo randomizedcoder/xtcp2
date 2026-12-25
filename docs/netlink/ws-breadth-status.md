@@ -36,6 +36,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W14 | rulex (58); 388 rule write matrix rows, gated ([below](#w14-the-rule-write-rows)) | rulex 58 / 0 / 0 (goip now builds `nat` as ip does, IR3) | [iproute2-rule-write.md](upstream/iproute2-rule-write.md): IR1-IR11 confirmed, IR12 dropped. Kernel: [KR1](upstream/kernel-fib-rule-action-unchecked.md), [KR2](upstream/kernel-fib-rule-addr-size-zero-len.md), [KR3](upstream/kernel-fib-rule-exists-ignores-invert.md), [KR4](upstream/kernel-fib-rule-suppress-prefixlen-range.md), [KR5](upstream/kernel-fib6-rule-ignores-realms.md), [KR8](upstream/kernel-fib-rule-port-65535.md), [KR9](upstream/kernel-fib-rule-fwmark-outside-mask.md); KR6, KR7 dropped |
 | W15 | fibx (29); 138 fibt, fibnh, fibrule and fibx write rows through tolerated setup steps, gated ([below](#w15-tolerated-setup-steps)) | fibx 29 / 0 / 0 (O5 now resolves abbreviated verbs, so `ip route t` is compared as `test`); readbacks 30 same | [iproute2-fib-selftest-write.md](upstream/iproute2-fib-selftest-write.md): FX1, FX4, FX6 confirmed; FX2, FX3, FX5, KF1-KF3 dropped. Kernel: [KF4](upstream/kernel-nexthop-res-timer-u32.md) (the resilient timers wrap at 2^32 jiffies) |
 | W16 | xfrmx (18); xfrmobj and xfrmx write rows ([below](#w16-xfrm-writes)) | xfrmx 26 / 5 / 0 (the four refusals' stderr and allocspi's stdout; no write differs in bytes) | [iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md): X30-X32 confirmed; X33, X34 dropped. Kernel: [KX1](upstream/kernel-xfrm-state-update-drops-fields.md) (UPDSA on a valid SA acks fields it doesn't apply). The xfrm duplicate checks name the keyword: tc [W3](upstream/next-postings/tc-write/W03-duplicate-handle-message/README.md), extended |
+| W17 | selx (63); 57 matrix rows: 54 selx and the 3 `route get … connected` ([below](#w17-show-and-flush-selectors)) | selx 63 / 0 / 0 (requests, stdout, stderr and rc) | [route show](upstream/iproute2-route-show.md) RSH1-RSH4, [rule show](upstream/iproute2-rule-show.md) RL1, RL2, [JSON](upstream/iproute2-json-save.md) JS3, [vrf](upstream/iproute2-vrf.md) MV5: all confirmed. Kernel: [NH16](upstream/kernel-nexthop-fdb-dump-filter.md) (the nexthop dump ignores `NHA_FDB`) |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -309,6 +310,22 @@ Left out, with the reason:
 
 Known gaps, recorded and not fixed here: none in goip. The next waves are the [read forms](#next-waves-the-read-forms).
 
+## W17: show and flush selectors
+
+**The captures:** `selx` (`tools/nlcapgen/matrix_selx.go`) has 63 rows over link, neigh, rule, route, nexthop and
+vrf: 54 that exit 0, 9 of them flushes that delete something, and 9 that ip refuses.
+Two fresh workbench boots met every expected rc and differed only in neighbour hash order and one bucket's
+`idle_time`. `TestWsSelxCorpus` pins the requests.
+
+**The replay:** `TestWsSelx` answers goip only when it sends ip's exact request, so a missing, extra or changed
+request fails the row. All 63 match in requests, stdout, stderr and rc (neighbour lines sorted, for the hash
+order). It found two goip bugs, both fixed: `neigh show` on a missing device exited 2 where ip exits 1, and
+`nexthop show protocol` looked up the devices of nexthops it then left out.
+
+**The matrix:** the 54 rows that exit 0, 9 of them flushes (`TestSelxMatrixRows` pins names and fixtures to the
+corpus), and the three `route get … connected` rows W10 had held back. They stay ungated until two clean VM runs.
+The 9 rows that exit 1 or 255 are held by the replay alone.
+
 ## Next waves: the read forms
 
 Every object runs, so what is left to read is display options and show selectors. Each wave is one PR and follows
@@ -330,7 +347,7 @@ Points to get right:
   the selectors, checked against what `ip` deletes. `rule` has two traps goip copies, in
   [iproute2-rule-show.md](upstream/iproute2-rule-show.md): `show` ignores `protocol`, and a zero `fwmark` filters nothing.
 - **`route` (W17):** `show`, `flush` and `save` share one loop, and `flush` takes every selector but the IPv4 cache, a
-  sysctl write. [iproute2-route-show.md](upstream/iproute2-route-show.md) has four findings; RS1, where `ip route flush`
+  sysctl write. [iproute2-route-show.md](upstream/iproute2-route-show.md) has four findings; RSH1, where `ip route flush`
   fails on a route that uses a nexthop object, matters to a captured or live flush.
 - **`nexthop` (W17):** `show` and `flush` share one loop. `ip nexthop flush fdb` deletes every nexthop, because the
   kernel ignores the filter: [kernel-nexthop-fdb-dump-filter.md](upstream/kernel-nexthop-fdb-dump-filter.md). Never use

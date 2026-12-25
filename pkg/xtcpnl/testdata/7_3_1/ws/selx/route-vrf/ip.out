@@ -1,0 +1,2 @@
+10.2.0.0/24 dev d2 proto kernel scope link src 10.2.0.2 
+10.17.0.0/16 via 10.2.0.1 dev d2 

@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
+	"github.com/randomizedcoder/xtcp2/internal/goip/model"
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/pkg/cint"
@@ -197,8 +199,7 @@ func nexthopShowID(c *runCtx, id uint32) error {
 //
 // The names in the filter are resolved by then: ipnexthop.c has no
 // ll_init_map, so there is no link dump. protocol is a client-side filter over
-// the reply, so it sends the bare dump and drops non-matching entries after
-// render resolution.
+// the reply, so it sends the bare dump.
 func nexthopShow(c *runCtx, svc *service.Service, sel nexthopSelectors) error {
 	// ipnh_get_op_flags: -s and -s -s ask for the group stats, last in the
 	// dump's attributes.
@@ -209,6 +210,12 @@ func nexthopShow(c *runCtx, svc *service.Service, sel nexthopSelectors) error {
 	if err != nil {
 		return err
 	}
+
+	// The protocol filter runs before any name lookup, so a nexthop it leaves
+	// out sends nothing.
+	if sel.proto != 0 {
+		nhs = slices.DeleteFunc(nhs, func(n model.Nexthop) bool { return uint32(n.Protocol) != sel.proto })
+	}
 	for i := range nhs {
 		resolveEncapName(c, svc, nhs[i].Encap)
 		resolveIndexName(c, svc, nhs[i].OIF)
@@ -216,12 +223,6 @@ func nexthopShow(c *runCtx, svc *service.Service, sel nexthopSelectors) error {
 
 	var views []render.NexthopView
 	for i := range nhs {
-		// Client-side protocol filter (print_cache_nexthop, ip/ipnexthop.c:815):
-		// proto 0 is unspec and disables the filter, matching `if (filter.proto &&
-		// ...)`.
-		if sel.proto != 0 && uint32(nhs[i].Protocol) != sel.proto {
-			continue
-		}
 		if c.json {
 			view, verr := render.NexthopViewOf(xtcpnl.NexthopInfo(nhs[i]), c.detailed(), c.showStats, c.lltab)
 			if verr != nil {

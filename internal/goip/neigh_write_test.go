@@ -297,7 +297,7 @@ func TestNeighModify(t *testing.T) {
 				got.rc, _, stderr = runNeighCtx(&runCtx{src: src}, strings.Fields(tc.args))
 				got.dumps = src.requests
 			} else {
-				src := &restoreReplay{linkReplay: newLinkReplay(t, routeRtnlDir+"neigh_add/ip.pcap")}
+				src := &restoreReplay{linkReplay: newLinkReplay(t, routeRtnlDir+"neigh_add/ip.pcap"), noLink: true}
 				got.rc, _, stderr = runNeighCtx(&runCtx{src: src}, strings.Fields(tc.args))
 				got.dumps = len(src.dumpReqs)
 			}
@@ -430,7 +430,7 @@ func TestNeighFlush(t *testing.T) {
 			} else {
 				t.Setenv(writeOutEnvCst, out)
 			}
-			rr := &restoreReplay{linkReplay: newLinkReplay(t, routeRtnlDir+tc.slug+"/ip.pcap")}
+			rr := &restoreReplay{linkReplay: newLinkReplay(t, routeRtnlDir+tc.slug+"/ip.pcap"), noLink: true}
 			var src Source = rr
 			if tc.failDump {
 				src = &failNeighDump{rr}

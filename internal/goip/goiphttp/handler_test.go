@@ -218,7 +218,7 @@ func handlerTests(tb testing.TB) []handlerTest {
 			wantStatus: 504, wantOpens: 1},
 		{name: "text_error", description: "corner: format=text errors are plain text",
 			open: errOpener(&errSource{}), method: "GET", target: "/ip/neigh/nosuch0?format=text",
-			wantStatus: 404, wantType: "text/plain; charset=utf-8", wantInBody: "cannot find device", wantOpens: 1},
+			wantStatus: 404, wantType: "text/plain; charset=utf-8", wantInBody: "Cannot find device", wantOpens: 1},
 		{name: "dotdot_path", description: "corner: /ip/addr/.. is cleaned by the mux, never a dev",
 			open: replayOpener(linkPcap), method: "GET", target: "/ip/addr/..", wantStatus: 307, wantOpens: 0},
 

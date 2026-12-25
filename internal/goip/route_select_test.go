@@ -67,7 +67,7 @@ func TestRouteSelectParse(t *testing.T) {
 		{"boundary: tos 256", "tos 256", 0, bad("TOS value is invalid")},
 		{"boundary: type 31 is the last bit", "type 31", 0, main(func(s *routeSelectors) { s.TypeMask = 1 << 31 })},
 		{"boundary: type 256", "type 256", 0, bad("node type value is invalid")},
-		{"corner: type 33 is unicast (RS2)", "type 33", 0, main(func(s *routeSelectors) { s.TypeMask = 1 << unix.RTN_UNICAST })},
+		{"corner: type 33 is unicast (RSH2)", "type 33", 0, main(func(s *routeSelectors) { s.TypeMask = 1 << unix.RTN_UNICAST })},
 		{"corner: `v` is vrf, not via", "v red", 0, want{sel: routeSelectors{Table: 10, TypeMask: notLocal}}},
 		{"corner: `c` is cached and takes no value", "c dev d0", 0,
 			main(func(s *routeSelectors) { s.Cloned, s.Dev, s.DevSet = true, "d0", true })},
@@ -158,7 +158,7 @@ func TestRouteSelectKeep(t *testing.T) {
 		{"corner: a lone realm compares TO only", "realms 4", full, true},
 		{"corner: `realms 3/` compares FROM only", "realms 3/", full, true},
 		{"corner: `via default` filters nothing", "via default", full, true},
-		{"corner: via does not look at multipath hops (RS3)", "via 10.0.0.1", multipath, false},
+		{"corner: via does not look at multipath hops (RSH3)", "via 10.0.0.1", multipath, false},
 	}
 	index := map[string]uint32{"lo": ifLo, "d0": ifD0}
 	for _, tc := range tests {
