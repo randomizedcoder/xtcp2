@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
@@ -215,13 +214,5 @@ func nexthopBucketGet(c *runCtx, args []string) error {
 // writeNexthopBuckets prints bucket lines, or under -j the array new_json_obj
 // opens around them, for the get's one object too.
 func writeNexthopBuckets(c *runCtx, views []render.NexthopBucketView) error {
-	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
-	}
-	for _, v := range views {
-		if _, err := fmt.Fprint(c.out, v.Text()); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeViews(c, views)
 }

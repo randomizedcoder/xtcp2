@@ -88,7 +88,30 @@ type LinkView struct {
 	ProtoDown       bool     `json:"proto_down,omitempty"`
 	ProtoDownReason []string `json:"proto_down_reason,omitempty"`
 
-	AltNames []string `json:"altnames,omitempty"`
+	// LinkDetailView is the `-d` token run, and nil means "do not print one".
+	//
+	// EMBEDDED, and anonymously, because iproute2 puts every one of these keys
+	// at the TOP level of the link object — print_uint(PRINT_ANY,
+	// "promiscuity", …) opens no JSON object around itself. A named field
+	// would nest them one level down and diverge on every key at once.
+	// encoding/json promotes an embedded struct pointer's fields and skips
+	// them entirely when it is nil, which is exactly the two behaviors wanted.
+	//
+	// Nil-guarded rather than gated on a flag reaching the renderer, for the
+	// same reason LinkView.Stats is — except that here the two conditions come
+	// apart in the opposite direction. A reply carries these attributes
+	// whether or not -d was asked for, always, because show_details never
+	// reaches the request (see xtcpnl.LinkDetail). So the reply half of the
+	// condition is satisfied by every link in the corpus and the caller's half
+	// is the whole of it: only WithDetail sets this, and only the -d path
+	// calls WithDetail.
+	*LinkDetailView
+
+	// IfAlias is IFLA_IFALIAS's `alias %s` continuation line
+	// (ip/ipaddress.c:1273-1279), printed under `do_link || show_details`
+	// after the detail run. Only WithAlias sets it. The kernel dumps the
+	// attribute only when the alias is set, so empty is absent.
+	IfAlias string `json:"ifalias,omitempty"`
 
 	// Stats is the `-s` counter block, and nil means "do not print one".
 	//
@@ -132,30 +155,8 @@ type LinkView struct {
 	JSONStats64 *LinkStatsJSON `json:"stats64,omitempty"`
 	JSONStats   *LinkStatsJSON `json:"stats,omitempty"`
 
-	// LinkDetailView is the `-d` token run, and nil means "do not print one".
-	//
-	// EMBEDDED, and anonymously, because iproute2 puts every one of these keys
-	// at the TOP level of the link object — print_uint(PRINT_ANY,
-	// "promiscuity", …) opens no JSON object around itself. A named field
-	// would nest them one level down and diverge on every key at once.
-	// encoding/json promotes an embedded struct pointer's fields and skips
-	// them entirely when it is nil, which is exactly the two behaviors wanted.
-	//
-	// Nil-guarded rather than gated on a flag reaching the renderer, for the
-	// same reason LinkView.Stats is — except that here the two conditions come
-	// apart in the opposite direction. A reply carries these attributes
-	// whether or not -d was asked for, always, because show_details never
-	// reaches the request (see xtcpnl.LinkDetail). So the reply half of the
-	// condition is satisfied by every link in the corpus and the caller's half
-	// is the whole of it: only WithDetail sets this, and only the -d path
-	// calls WithDetail.
-	*LinkDetailView
-
-	// IfAlias is IFLA_IFALIAS's `alias %s` continuation line
-	// (ip/ipaddress.c:1273-1279), printed under `do_link || show_details`
-	// after the detail run. Only WithAlias sets it. The kernel dumps the
-	// attribute only when the alias is set, so empty is absent.
-	IfAlias string `json:"ifalias,omitempty"`
+	// AltNames come after the detail run and the counters, as in ip.
+	AltNames []string `json:"altnames,omitempty"`
 
 	// nameSuffix is the "@peer" or "@if2" part of the first line. It is not a
 	// JSON field: iproute2 puts the bare ifname in JSON and only concatenates

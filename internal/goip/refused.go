@@ -37,12 +37,7 @@ func resolveInvocation(c *runCtx, args []string) (object, error) {
 	if err != nil {
 		return object{}, err
 	}
-	// ip renders -brief and -oneline for objects goip does not. Refusing by
-	// name keeps a dropped flag from looking like a render divergence.
 	if msg := familyMsg(c.family, &obj); msg != "" {
-		return object{}, &refusedError{msg}
-	}
-	if msg := outputModeMsg(c, &obj); msg != "" {
 		return object{}, &refusedError{msg}
 	}
 	return obj, nil

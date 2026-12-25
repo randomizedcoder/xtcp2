@@ -43,7 +43,7 @@ type ShowRequest struct {
 	// Family is AF_UNSPEC, AF_INET, AF_INET6 or AF_PACKET — Run's -4/-6/-0.
 	Family uint8
 	// JSON and Details are -j and -d; Brief and Oneline are -br and -o,
-	// which only address renders (Show refuses them elsewhere, as Run does).
+	// which an object that has no such form ignores, as `ip` does.
 	JSON, Details, Brief, Oneline bool
 	// Stats counts -s, as ip's show_stats does. goip renders a count of 0 or
 	// 1 and refuses more, as Run refuses `-s -s`.
@@ -154,9 +154,6 @@ func Show(src Source, r ShowRequest, out io.Writer) error {
 		c.showDetails = 1
 	}
 	c.brief, c.oneline = r.Brief, r.Oneline
-	if msg := outputModeMsg(c, &obj); msg != "" {
-		return fmt.Errorf("%w: %s", ErrInvalidArgument, msg)
-	}
 
 	args := append([]string{showVerbOf(r.Object)}, r.Selectors...)
 	if err := obj.run(c, args); err != nil {

@@ -198,6 +198,9 @@ func macsecPrint(c *runCtx, ifindex int32, body []byte, arr *[]byte) error {
 		genlJSONAppend(arr, obj)
 		return nil
 	}
+	if c.oneline {
+		text = render.MacsecOneline(text)
+	}
 	_, err = io.WriteString(c.out, text)
 	return err
 }

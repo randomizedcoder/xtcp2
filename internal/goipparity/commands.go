@@ -303,6 +303,56 @@ var (
 	})
 )
 
+// The W18 rows' fixtures (tools/nlcapgen/matrix_outm.go) that W17's and the
+// earlier waves' do not already hold.
+var (
+	outmLinksSetup = slices.Concat(selxAddrsSetup, []string{
+		"link set d0 alias uplink",
+		"link property add dev d1 altname alt-one",
+		"link add link d0 name vlan-15-chars-x type vlan id 5",
+		"addr add 10.0.1.3/24 dev d1 label d1:x",
+	})
+	outmNeighsSetup = slices.Concat(selxNeighsSetup, []string{
+		"neigh add proxy 10.0.0.77 dev d0",
+	})
+	outmMPTCPSetup = slices.Concat(selxAddrsSetup[1:], []string{
+		"mptcp endpoint add 10.0.0.2 id 1 subflow dev d0",
+		"mptcp endpoint add 10.0.1.2 id 2 signal",
+	})
+	outmILASetup = []string{
+		"modules ila",
+		"link add d0 type dummy",
+		"link set d0 up",
+		"ila add loc_match 2001:db8:1:2 loc 2001:db8:3:4 dev d0",
+	}
+	outmIOAMSetup = []string{
+		"ioam namespace add 1 data 0xdeadbeef",
+		"ioam namespace add 2",
+		"ioam schema add 7 abcd",
+	}
+	outmL2TPSetup = []string{
+		"modules l2tp_core l2tp_netlink l2tp_eth l2tp_ip l2tp_ip6",
+		"l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 encap udp local 127.0.0.1 remote 127.0.0.1 udp_sport 5000 udp_dport 5000",
+		"l2tp add session tunnel_id 1 session_id 1 peer_session_id 1 cookie 0102030405060708 peer_cookie 11121314",
+		"l2tp add session tunnel_id 1 session_id 2 peer_session_id 2",
+		"l2tp add tunnel tunnel_id 2 peer_tunnel_id 2 encap ip local 127.0.0.1 remote 127.0.0.1",
+	}
+	outmMacsecSetup = []string{
+		"modules macsec",
+		"link add d0 address 02:00:00:00:00:10 type dummy",
+		"link set d0 addrgenmode none",
+		"link set d0 up",
+		"link add link d0 ms0 type macsec port 1 encrypt on",
+		"macsec add ms0 tx sa 0 pn 1 on key 01 81818181818181818181818181818181",
+		"macsec add ms0 rx port 1 address 02:00:00:00:00:01",
+	}
+	outmXfrmSetup = []string{
+		"modules xfrm_user esp4 esp6 ah4 ah6",
+		"xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100 reqid 1 mode tunnel enc aes 0x0123456789abcdef0123456789abcdef",
+		"xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out tmpl src 192.0.2.1 dst 192.0.2.2 proto esp reqid 1 mode tunnel",
+	}
+)
+
 // commands is the table.
 //
 // The names match pkg/nlparity/goip-parity-allowlist.json's `command` field
@@ -8044,6 +8094,56 @@ var commands = withArgs([]Command{
 	{Name: "-j -o -d tuntap show", Slug: "gw_tuntap_pw_016", Floor: 4, Implemented: true, Setup: tunobjProcSetup},
 	{Name: "-j -d tuntap", Slug: "gw_tuntap_pw_017", Floor: 4, Implemented: true, Setup: tunobjProcSetup},
 
+	// W18 (ws-breadth-status.md): -br and -o, the outm family's rows that exit
+	// 0. TestOutmMatrixRows pins them to the corpus.
+	{Name: "-br -0 addr show", Slug: "outm_br_addr_0", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br -d addr show dev d0", Slug: "outm_br_addr_detail", Floor: 7, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br addr show dev d0", Slug: "outm_br_addr_dev", Floor: 7, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br addr show label d1:*", Slug: "outm_br_addr_label", Floor: 7, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br -o addr show dev d0", Slug: "outm_br_addr_o", Floor: 7, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br addr show up", Slug: "outm_br_addr_up", Floor: 7, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br link show", Slug: "outm_br_link", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br link show dev vlan-15-chars-x", Slug: "outm_br_link_dev", Floor: 6, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br -j link show", Slug: "outm_br_link_json", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br link show group 77", Slug: "outm_br_link_none", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br link show up", Slug: "outm_br_link_up", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br neigh show dev d0", Slug: "outm_br_neigh", Floor: 5, Implemented: true, Setup: outmNeighsSetup},
+	{Name: "-br neigh get 10.0.0.5 dev d0", Slug: "outm_br_neigh_get", Floor: 4, Implemented: true, Setup: outmNeighsSetup},
+	{Name: "-br -j neigh show dev d1", Slug: "outm_br_neigh_json", Floor: 5, Implemented: true, Setup: outmNeighsSetup},
+	{Name: "-br neigh show to 10.77.0.0/16", Slug: "outm_br_neigh_none", Floor: 5, Implemented: true, Setup: outmNeighsSetup},
+	{Name: "-br neigh show proxy", Slug: "outm_br_neigh_proxy", Floor: 5, Implemented: true, Setup: outmNeighsSetup},
+	{Name: "-br -o link show", Slug: "outm_br_o_link", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-br route show", Slug: "outm_br_route", Floor: 7, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "-br rule show", Slug: "outm_br_rule", Floor: 2, Implemented: true, Setup: selxRulesSetup},
+	{Name: "-br vrf show", Slug: "outm_br_vrf", Floor: 3, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-d -j link show dev d1", Slug: "outm_d_link_json", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-j -0 addr show dev d0", Slug: "outm_json_addr_0", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o -0 addr show", Slug: "outm_o_addr_0", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o -0 -s addr show group 7", Slug: "outm_o_addr_0_stats", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o -d addr show dev d0", Slug: "outm_o_addr_detail", Floor: 7, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o addr show dev d0", Slug: "outm_o_addr_dev", Floor: 7, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o -j addr show dev d0", Slug: "outm_o_addr_json", Floor: 7, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o addr show type vrf_slave", Slug: "outm_o_addr_slave", Floor: 7, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o addr show up", Slug: "outm_o_addr_up", Floor: 7, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o addrlabel show", Slug: "outm_o_addrlabel", Floor: 2, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o link show", Slug: "outm_o_link", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o -d link show", Slug: "outm_o_link_detail", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o -j link show dev d0", Slug: "outm_o_link_json", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o -s link show dev d3", Slug: "outm_o_link_stats", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o maddress show dev d0", Slug: "outm_o_maddr", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o -j maddress show dev d0", Slug: "outm_o_maddr_json", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o mroute show", Slug: "outm_o_mroute", Floor: 6, Implemented: true, Setup: rdMrouteSetup},
+	{Name: "-o -s mroute show", Slug: "outm_o_mroute_stats", Floor: 6, Implemented: true, Setup: rdMrouteSetup},
+	{Name: "-o neigh show dev d0", Slug: "outm_o_neigh", Floor: 5, Implemented: true, Setup: outmNeighsSetup},
+	{Name: "-o netconf show dev d0", Slug: "outm_o_netconf", Floor: 8, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o nexthop show", Slug: "outm_o_nexthop", Floor: 8, Implemented: true, Setup: selxNexthopsSetup},
+	{Name: "-o ntable show dev d0 name ndisc_cache", Slug: "outm_o_ntable", Floor: 6, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o route show", Slug: "outm_o_route", Floor: 7, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "-o route get 10.10.0.1", Slug: "outm_o_route_get", Floor: 4, Implemented: true, Setup: selxRoutesSetup},
+	{Name: "-o rule show", Slug: "outm_o_rule", Floor: 2, Implemented: true, Setup: selxRulesSetup},
+	{Name: "-o stats show dev d3 group link", Slug: "outm_o_stats", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o vrf show", Slug: "outm_o_vrf", Floor: 3, Implemented: true, Setup: outmLinksSetup},
+
 	// W17 (ws-breadth-status.md): the show and flush selectors, the selx
 	// family's rows that exit 0, each on its corpus row's own fixture.
 	// TestSelxMatrixRows pins them to the corpus. -4 vrf show has Floor 4: goip's
@@ -10526,6 +10626,15 @@ var commands = withArgs([]Command{
 	{Name: "tcp_metrics show 10.0.0.0/8", Slug: "rd_tcpm_prefix_miss", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: rdTcpmSetup},
 	{Name: "-j tcp_metrics show", Slug: "rd_tcpm_show_json", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: rdTcpmSetup},
 	{Name: "tcp_metrics show src 127.0.0.1", Slug: "rd_tcpm_source", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: rdTcpmSetup},
+	// W18's genl rows (the route rows' W18 note).
+	{Name: "-o ila list", Slug: "outm_o_ila", Floor: 5, Implemented: true, Proto: ProtoGenericCst, Setup: outmILASetup},
+	{Name: "-o ioam namespace show", Slug: "outm_o_ioam_ns", Floor: 5, Implemented: true, Proto: ProtoGenericCst, Setup: outmIOAMSetup},
+	{Name: "-o ioam schema show", Slug: "outm_o_ioam_schema", Floor: 5, Implemented: true, Proto: ProtoGenericCst, Setup: outmIOAMSetup},
+	{Name: "-o l2tp show session", Slug: "outm_o_l2tp_session", Floor: 5, Implemented: true, Proto: ProtoGenericCst, Setup: outmL2TPSetup},
+	{Name: "-o l2tp show tunnel", Slug: "outm_o_l2tp_tunnel", Floor: 5, Implemented: true, Proto: ProtoGenericCst, Setup: outmL2TPSetup},
+	{Name: "-o macsec show", Slug: "outm_o_macsec", Floor: 5, Implemented: true, Proto: ProtoGenericCst, Setup: outmMacsecSetup},
+	{Name: "-o mptcp endpoint show", Slug: "outm_o_mptcp_endpoint", Floor: 5, Implemented: true, Proto: ProtoGenericCst, Setup: outmMPTCPSetup},
+	{Name: "-o mptcp limits show", Slug: "outm_o_mptcp_limits", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: outmMPTCPSetup},
 	// G7-T01: the XFRM state reads, the C3 corpus's nine state_list*,
 	// state_get* and state_count* rows on their preconditions
 	// (xfrm-write-corpus.exp), each slug the corpus's with xfrm_ ahead of
@@ -10663,6 +10772,10 @@ var commands = withArgs([]Command{
 	{Name: "-j xfrm policy list", Slug: "rd_xfrmobj_policy_list_json", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: rdXfrmobjSetup3},
 	{Name: "xfrm state list spi 0x100", Slug: "rd_xfrmobj_state_list_filter", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: rdXfrmobjSetup4},
 	{Name: "-j xfrm state list", Slug: "rd_xfrmobj_state_list_json", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: rdXfrmobjSetup4},
+	// W18's XFRM rows (the route rows' W18 note).
+	{Name: "-o xfrm state count", Slug: "outm_o_xfrm_count", Floor: 2, Implemented: true, Proto: ProtoXfrmCst, Setup: outmXfrmSetup},
+	{Name: "-o xfrm policy", Slug: "outm_o_xfrm_policy", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: outmXfrmSetup},
+	{Name: "-o xfrm state", Slug: "outm_o_xfrm_state", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: outmXfrmSetup},
 	// W16: the xfrmobj and xfrmx write rows (NETLINK_XFRM), picked by
 	// wrSelect from the 7.3.1 workbench corpus as TestWrDump writes them
 	// (NAME.xfrm). They read their captures from 7_3_1/ws, not tdXfrm

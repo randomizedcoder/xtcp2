@@ -29,7 +29,7 @@ type RtnlHwStats64 struct {
 // when extended (show_stats > 1); in text linkStatsText's block.
 func IPStats64(p *Printer, s xtcpnl.RtnlLinkStats64, extended bool) {
 	if !p.JSON() {
-		p.FPf("%s", linkStatsText(s, extended))
+		p.FPf("%s", p.sl(linkStatsText(s, extended)))
 		return
 	}
 	p.OpenObject("rx")
@@ -132,9 +132,9 @@ func writePadded(b *strings.Builder, width int, s string) {
 // is as wide as "overrun".
 func IPHwStats64(p *Printer, s RtnlHwStats64) {
 	if !p.JSON() {
-		p.FPf("%s", fiveColsText("    ", "mcast", len("overrun"),
+		p.FPf("%s", p.sl(fiveColsText("    ", "mcast", len("overrun"),
 			[5]uint64{s.RxBytes, s.RxPackets, s.RxErrors, s.RxDropped, s.Multicast},
-			[4]uint64{s.TxBytes, s.TxPackets, s.TxErrors, s.TxDropped}))
+			[4]uint64{s.TxBytes, s.TxPackets, s.TxErrors, s.TxDropped})))
 		return
 	}
 	p.OpenObject("rx")
@@ -155,9 +155,9 @@ func IPHwStats64(p *Printer, s RtnlHwStats64) {
 // IPMplsLinkStats is print_mpls_link_stats (ip/iplink.c:1529) with indent.
 func IPMplsLinkStats(p *Printer, s xtcpnl.MplsLinkStats, indent string) {
 	if !p.JSON() {
-		p.FPf("%s", fiveColsText(indent, "noroute", len("noroute"),
+		p.FPf("%s", p.sl(fiveColsText(indent, "noroute", len("noroute"),
 			[5]uint64{s.RxBytes, s.RxPackets, s.RxErrors, s.RxDropped, s.RxNoroute},
-			[4]uint64{s.TxBytes, s.TxPackets, s.TxErrors, s.TxDropped}))
+			[4]uint64{s.TxBytes, s.TxPackets, s.TxErrors, s.TxDropped})))
 		return
 	}
 	p.OpenObject("rx")

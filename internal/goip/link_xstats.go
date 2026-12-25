@@ -154,7 +154,7 @@ func linkXstats(c *runCtx, args []string) error {
 	if strings.Contains(a.id, "_slave") {
 		r = req.StatsShowXstatsSlaveDump(c.nextSeq())
 	}
-	p := render.NewPrinter(c.json)
+	p := c.newPrinter()
 	p.NewObj()
 	bodies, err := c.src.Dump(r, uint16(unix.RTM_NEWSTATS))
 	if err == nil {
@@ -267,7 +267,7 @@ func linkAfstats(c *runCtx, args []string) error {
 			return err
 		}
 	}
-	p := render.NewPrinter(c.json)
+	p := c.newPrinter()
 	p.NewObj()
 	bodies, err := c.src.Dump(req.LinkAfstatsDump(c.nextSeq()), uint16(unix.RTM_NEWSTATS))
 	if err != nil {

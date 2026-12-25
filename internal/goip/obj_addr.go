@@ -3,6 +3,7 @@ package goip
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
@@ -101,9 +102,6 @@ func runAddress(c *runCtx, args []string) error {
 // and the address dump is sent with filter.family. Those are c.family and
 // f.family, and `to PREFIX` is what makes them differ.
 func addrShow(c *runCtx, args []string) error {
-	if err := outputModeRefusal(c, args); err != nil {
-		return err
-	}
 	svc := service.New(c.src, c.nextSeq)
 	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc, c.family))
 	if err != nil {
@@ -131,38 +129,6 @@ func addrShow(c *runCtx, args []string) error {
 		}
 	}
 	return renderAddrGroups(c, svc, &f, links, addrs)
-}
-
-// outputModeRefusal refuses, before any request, the -br and -o forms no
-// committed capture shows: either one with a selector or `dev`, with -s, -d
-// or -0, the two together, and -o with -j (which adds "index" and "dev"
-// members). The rendered forms are plain `addr show` with -br, -br -j or -o,
-// optionally under -4 or -6, which is what every addr-show state's sidecars
-// pin. Like `-s -s`, a form goip cannot print is refused rather than printed
-// wrong.
-func outputModeRefusal(c *runCtx, args []string) error {
-	opt := c.outputMode()
-	if opt == "" {
-		return nil
-	}
-	var with string
-	switch {
-	case c.brief && c.oneline:
-		with = "-oneline"
-	case c.oneline && c.json:
-		with = "-json"
-	case c.stats():
-		with = "-stats"
-	case c.detailed():
-		with = "-details"
-	case c.family == unix.AF_PACKET:
-		with = "-0"
-	case len(args) > 0:
-		with = "a selector"
-	default:
-		return nil
-	}
-	return fmt.Errorf("address show: %s with %s render not implemented: %w", opt, with, ErrNotImplemented)
 }
 
 // addrShowLookups is the parser's I/O: ll_name_to_index for `master`, `vrf`
@@ -283,6 +249,12 @@ func addrShowDev(c *runCtx, svc *service.Service, f *addrFilter) error {
 // went out AF_UNSPEC.
 func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xtcpnl.LinkInfo, addrs []xtcpnl.AddrInfo) error {
 	links = f.keepLinks(links, addrs, c.lltab.IndexToName, f.family != unix.AF_PACKET)
+	switch {
+	case c.brief:
+		return renderAddrBrief(c, svc, f, links, addrs)
+	case c.addrOneline(f.family):
+		return renderAddrOneline(c, f, links, addrs)
+	}
 
 	// Both of these loops range by index rather than by value. Both resource
 	// structs are large, and an AF_UNSPEC `addr show` runs the inner loop
@@ -293,7 +265,8 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 	printed := make([]xtcpnl.LinkInfo, 0, len(links))
 	for i := range links {
 		mode := f.linkMode(&links[i])
-		if mode == addrLinkSkip {
+		packet := f.family == unix.AF_PACKET
+		if mode == addrLinkSkip || (packet && mode == addrLinkHeaderless) {
 			objects = append(objects, struct{}{})
 			continue
 		}
@@ -306,15 +279,10 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 			AddrInfo:   []render.AddrView{},
 			Headerless: mode == addrLinkHeaderless,
 		}
-		if mode == addrLinkPrint && (c.brief || c.oneline) {
-			// -o sets no_link (ip/ipaddress.c:2311), so print_linkinfo and
-			// its side-gets never run; -br runs only print_name_and_link,
-			// which resolves IFLA_LINK and not the master.
-			if c.brief {
-				resolveLinkTarget(c, svc, links[i])
-			}
-			printed = append(printed, links[i])
-		} else if mode == addrLinkPrint {
+		if packet {
+			g.AddrInfo = nil // -0 skips print_selected_addrinfo
+		}
+		if mode == addrLinkPrint {
 			// print_linkinfo's side-gets, so a link it skips, or one `label`
 			// leaves headerless, sends none. After every dump, in link
 			// order, as `ip` prints. Nothing is sent when the link dump was
@@ -340,16 +308,7 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 			g.LinkView = lv
 			printed = append(printed, links[i])
 		}
-		for j := range addrs {
-			if !f.matchAddr(&addrs[j], &links[i], c.lltab.IndexToName) {
-				// 7.3.0 opens the object before the filter; 87cb3f41 fixes it.
-				if c.json && f.opensAddrObject(&addrs[j], &links[i]) {
-					g.AddrInfo = append(g.AddrInfo, render.AddrView{Filtered: true})
-				}
-				continue
-			}
-			g.AddrInfo = append(g.AddrInfo, render.AddrViewOf(addrs[j]))
-		}
+		g.AddrInfo = append(g.AddrInfo, linkAddrs(c, f, &links[i], addrs)...)
 		// After the addresses, never through LinkView.WithStats: `ip` calls
 		// print_link_stats at ip/ipaddress.c:2333, one line BELOW
 		// print_selected_addrinfo at :2332, so the block sits under the
@@ -367,16 +326,15 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 		return err
 	}
 
-	switch {
-	case c.brief:
-		return renderAddrBrief(c, groups, printed)
-	case c.oneline:
-		return renderAddrOneline(c, groups, printed)
-	case c.json:
+	if c.json {
 		return json.NewEncoder(c.out).Encode(objects)
 	}
 	for i := range groups {
-		if _, werr := fmt.Fprint(c.out, groups[i].Text()); werr != nil {
+		text := groups[i].Text()
+		if c.oneline {
+			text = groups[i].OnelineText()
+		}
+		if _, werr := io.WriteString(c.out, text); werr != nil {
 			return werr
 		}
 	}
@@ -389,51 +347,4 @@ func resolveLinkTarget(c *runCtx, svc *service.Service, li xtcpnl.LinkInfo) {
 	if li.Link != 0 && !li.HasLinkNetnsID {
 		resolveIndexName(c, svc, li.Link)
 	}
-}
-
-// renderAddrBrief writes `-br addr show` and `-br -j addr show`: one line, or
-// one object, per printed link (ip/ipaddress.c:2323-2336 with brief set).
-// outputModeRefusal has already refused `label`, the one filter that leaves a
-// group headerless, so groups and printed pair one to one.
-func renderAddrBrief(c *runCtx, groups []render.AddrGroupView, printed []xtcpnl.LinkInfo) error {
-	if len(groups) != len(printed) {
-		return fmt.Errorf("address show: -brief: %d groups for %d links: %w", len(groups), len(printed), ErrNotImplemented)
-	}
-	views := make([]render.AddrBriefView, len(groups))
-	for i := range groups {
-		views[i].LinkBriefView = render.LinkBriefViewOf(printed[i], c.lltab)
-		views[i].AddrInfo = make([]render.AddrBriefEntry, len(groups[i].AddrInfo))
-		for j := range groups[i].AddrInfo {
-			views[i].AddrInfo[j] = render.AddrBriefEntryOf(groups[i].AddrInfo[j])
-		}
-	}
-	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
-	}
-	for i := range views {
-		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// renderAddrOneline writes `-o addr show`: the address lines alone, each
-// prefixed with its ifa_index and ll_index_to_name of it, with no link line,
-// so a link with no address prints nothing. Every address in a group belongs
-// to the group's link, so its ifa_index is that link's index, and the name is
-// the dump's, already cached.
-func renderAddrOneline(c *runCtx, groups []render.AddrGroupView, printed []xtcpnl.LinkInfo) error {
-	if len(groups) != len(printed) {
-		return fmt.Errorf("address show: -oneline: %d groups for %d links: %w", len(groups), len(printed), ErrNotImplemented)
-	}
-	for i := range groups {
-		dev := c.lltab.IndexToName(printed[i].Index)
-		for j := range groups[i].AddrInfo {
-			if _, err := fmt.Fprint(c.out, groups[i].AddrInfo[j].OnelineText(printed[i].Index, dev)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }

@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -287,15 +286,7 @@ func tcpmShow(c *runCtx, id uint16, f *tcpmFilter) error {
 			views = append(views, render.TCPMetricsViewOf(&m))
 		}
 	}
-	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
-	}
-	for i := range views {
-		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeViews(c, views)
 }
 
 // tcpmKeep is process_msg's decode and filter. A reply of another command

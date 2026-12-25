@@ -419,7 +419,7 @@ func TestMaddrList(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := render.MaddrText(list); got != tc.expected {
+			if got := render.MaddrText(list, false); got != tc.expected {
 				t.Errorf("text\n got  %q\n want %q", got, tc.expected)
 			}
 			if !slices.Equal(src.asked, tc.asked) {

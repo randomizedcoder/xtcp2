@@ -185,10 +185,7 @@ func nexthopShowID(c *runCtx, id uint32) error {
 	if rerr != nil {
 		return fmt.Errorf("nexthop id %d: %v: %w", nh.ID, rerr, ErrNotImplemented)
 	}
-	if _, werr := fmt.Fprintln(c.out, line); werr != nil {
-		return werr
-	}
-	return nil
+	return c.writeLine(line + "\n")
 }
 
 // nexthopShow is ipnh_list_flush's dump-and-print: the RTM_GETNEXTHOP dump, then
@@ -235,7 +232,7 @@ func nexthopShow(c *runCtx, svc *service.Service, sel nexthopSelectors) error {
 		if rerr != nil {
 			return fmt.Errorf("nexthop id %d: %v: %w", nhs[i].ID, rerr, ErrNotImplemented)
 		}
-		if _, werr := fmt.Fprintln(c.out, line); werr != nil {
+		if werr := c.writeLine(line + "\n"); werr != nil {
 			return werr
 		}
 	}

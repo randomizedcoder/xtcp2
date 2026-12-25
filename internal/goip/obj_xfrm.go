@@ -544,8 +544,7 @@ func xfrmStatePrint(c *runCtx, f *xfrmFilter, nokeys bool, m xfrmMsg) error {
 	if m.typ == xtcpnl.XfrmMsgExpire {
 		out += fmt.Sprintf("\thard %d\n", hard)
 	}
-	_, err = io.WriteString(c.out, out)
-	return err
+	return c.writeXfrm(out)
 }
 
 // xfrmStateParse is the SA message's struct and attributes: a NEWSA's or

@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -172,13 +171,5 @@ func tokenRenderable(c *runCtx, lt *xtcpnl.LinkToken) error {
 
 // tokenRender prints the lines, or one JSON array of them.
 func tokenRender(c *runCtx, views []render.TokenView) error {
-	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
-	}
-	for i := range views {
-		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeViews(c, views)
 }

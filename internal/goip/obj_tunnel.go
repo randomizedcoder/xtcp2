@@ -718,7 +718,7 @@ func tnlArphrdOK(family int, t uint16) bool {
 // with no stats under -s, end the dump: "Dump terminated", rc 1.
 func tunnelsList(c *runCtx, family int, p1name string,
 	each func(*render.Printer, *xtcpnl.LinkInfo) (bool, error)) error {
-	pr := render.NewPrinter(c.json)
+	pr := c.newPrinter()
 	pr.NewObj()
 	err := tunnelsWalk(c, pr, family, p1name, each)
 	pr.DeleteObj()

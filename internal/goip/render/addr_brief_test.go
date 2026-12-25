@@ -207,7 +207,7 @@ func TestAddrOnelineText(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			if got := AddrViewOf(tc.addr).OnelineText(tc.index, tc.dev); got != tc.expected {
+			if got := Oneline(AddrViewOf(tc.addr).WithDevice(tc.index, tc.dev).Text()); got != tc.expected {
 				t.Errorf("got  %q\nwant %q", got, tc.expected)
 			}
 		})

@@ -307,13 +307,13 @@ func readIgmp6(dev string) []render.MaddrEntry {
 // maddrPrint is print_mlist.
 func maddrPrint(c *runCtx, list []render.MaddrEntry) error {
 	if c.json {
-		b, err := render.MaddrJSON(list)
+		b, err := render.MaddrJSON(list, c.oneline)
 		if err != nil {
 			return err
 		}
 		_, err = c.out.Write(b)
 		return err
 	}
-	_, err := io.WriteString(c.out, render.MaddrText(list))
+	_, err := io.WriteString(c.out, render.MaddrText(list, c.oneline))
 	return err
 }

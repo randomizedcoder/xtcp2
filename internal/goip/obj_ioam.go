@@ -338,8 +338,7 @@ func ioamShowOne(c *runCtx, m *xtcpnl.IOAM6, arr *[]byte) error {
 		genlJSONAppend(arr, obj)
 		return nil
 	}
-	_, err := io.WriteString(c.out, text)
-	return err
+	return c.writeOpen(text)
 }
 
 // ioamMonitor is the monitor: genl_add_mcast_grp, then rtnl_listen with

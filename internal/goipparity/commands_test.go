@@ -3891,6 +3891,8 @@ func TestGenlStandInRows(t *testing.T) {
 	const w10GenlRows, w10XfrmRows = 15, 5
 	// w16XfrmRows are W16's xfrm writes (TestWritesMatrixRows), after them.
 	const w16XfrmRows = 35
+	// w18GenlRows and w18XfrmRows are W18's -o rows (TestOutmMatrixRows).
+	const w18GenlRows, w18XfrmRows = 8, 3
 
 	cmds := Commands()
 	first := len(cmds)
@@ -3934,7 +3936,7 @@ func TestGenlStandInRows(t *testing.T) {
 				}
 				if n := tcpmRows + srRows + ioamRows + mptcpRows + fouRows + ilaRows + l2tpRows + macsecRows +
 					xfrmStateRows + xfrmStateWriteRows + xfrmPolicyRows + xfrmPolicyWriteRows + w10GenlRows +
-					w10XfrmRows + w16XfrmRows; len(cmds)-first != n {
+					w10XfrmRows + w16XfrmRows + w18GenlRows + w18XfrmRows; len(cmds)-first != n {
 					t.Errorf("%d rows from the first genl one, want %d", len(cmds)-first, n)
 				}
 			},

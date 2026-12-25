@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"fmt"
 	"math"
 
@@ -393,15 +392,20 @@ func neighShow(c *runCtx, args []string) error {
 		}
 		views = append(views, render.NeighViewOf(n, c.lltab, f))
 	}
-	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
-	}
-	for i := range views {
-		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
-			return err
+	return writeNeighs(c, views)
+}
+
+// writeNeighs prints neighbors as print_neigh does, or print_neigh_brief
+// under -br. Neither has a line break inside, so -o changes nothing.
+func writeNeighs(c *runCtx, views []render.NeighView) error {
+	if c.brief {
+		brief := make([]render.NeighBriefView, len(views))
+		for i := range views {
+			brief[i] = render.NeighBriefViewOf(&views[i])
 		}
+		return writeViews(c, brief)
 	}
-	return nil
+	return writeViews(c, views)
 }
 
 // neighDevIndex is ll_name_to_index for `dev NAME`, once ll_init_map has

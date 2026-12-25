@@ -210,6 +210,12 @@ type AddrView struct {
 	// Filtered is an address a selector dropped: `{}` under -j in 7.3.0.
 	Filtered bool
 
+	// index and dev lead the line under -o, and are "index" and "dev" under
+	// -o -j. withDevice is set when they print; see WithDevice.
+	index      int32
+	dev        string
+	withDevice bool
+
 	// Family and FamilyIndex are mutually exclusive, and which one is set
 	// changes the JSON key as well as the text: print_addrinfo emits
 	// "family" for a family it can name and "family_index" for one it
@@ -371,6 +377,10 @@ func (v AddrView) MarshalJSON() ([]byte, error) {
 		return []byte("{}"), nil
 	}
 	w := jsonObject{}
+	if v.withDevice {
+		w.member("index", v.index)
+		w.member("dev", v.dev)
+	}
 	if v.Family != "" {
 		w.member("family", v.Family)
 	} else if v.FamilyIndex != nil {
@@ -542,6 +552,9 @@ func addrString(b []byte, family uint8) string {
 func (v AddrView) Text() string {
 	var b strings.Builder
 
+	if v.withDevice {
+		fmt.Fprintf(&b, "%d: %s", uint32(v.index), v.dev)
+	}
 	switch {
 	case v.Family != "":
 		fmt.Fprintf(&b, "    %s ", v.Family)
@@ -593,6 +606,13 @@ func (v AddrView) Text() string {
 	return b.String()
 }
 
+// WithDevice is v led by its index and device, which print_addrinfo adds
+// under filter.oneline. A Filtered address prints neither.
+func (v AddrView) WithDevice(index int32, dev string) AddrView {
+	v.index, v.dev, v.withDevice = index, dev, true
+	return v
+}
+
 // lifetime is the valid_lft/preferred_lft value: "forever" for
 // INFINITY_LIFE_TIME, else the seconds with a "sec" suffix. signed selects
 // `%dsec` over `%usec`, which print_addrinfo does for the preferred lifetime
@@ -617,7 +637,9 @@ func lifetime(v uint32, signed bool) string {
 // with an addr_info array inside it.
 type AddrGroupView struct {
 	LinkView
-	AddrInfo []AddrView `json:"addr_info"`
+
+	// AddrInfo is nil only under -0, which opens no addr_info array.
+	AddrInfo []AddrView `json:"addr_info,omitzero"`
 
 	// Headerless is print_linkinfo returning 0, which only `ip address show
 	// label PATTERN` does (ip/ipaddress.c:1002-1003): it returns before

@@ -3,6 +3,7 @@ package goip
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/model"
@@ -136,6 +137,9 @@ func linkShowFetch(c *runCtx, svc *service.Service, f *addrFilter) ([]xtcpnl.Lin
 // `{}` for each dropped one under -j, and the side-gets of the printed ones.
 // `label` returns before the header, so it drops every link here.
 func linkShowPrint(c *runCtx, svc *service.Service, f *addrFilter, links []xtcpnl.LinkInfo) error {
+	if c.brief {
+		return renderAddrBrief(c, svc, f, links, nil)
+	}
 	kept := make([]xtcpnl.LinkInfo, 0, len(links))
 	for i := range links {
 		if f.linkMode(&links[i]) == addrLinkPrint {
@@ -177,7 +181,11 @@ func writeLinkShow(c *runCtx, out []any) error {
 	}
 	for i := range out {
 		if v, ok := out[i].(render.LinkView); ok {
-			if _, err := fmt.Fprint(c.out, v.Text()); err != nil {
+			text := v.Text()
+			if c.oneline {
+				text = v.OnelineText()
+			}
+			if _, err := io.WriteString(c.out, text); err != nil {
 				return err
 			}
 		}

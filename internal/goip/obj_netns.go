@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -298,15 +297,7 @@ func netnsViews(svc *service.Service, m netnsMap, nis []xtcpnl.NsidInfo) ([]rend
 
 // netnsRender prints the lines, or one JSON array of them.
 func netnsRender(c *runCtx, views []render.NsidView) error {
-	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
-	}
-	for i := range views {
-		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeViews(c, views)
 }
 
 // netnsOpen opens a namespace file read-only, a variable so the tests can

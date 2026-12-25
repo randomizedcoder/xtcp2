@@ -15,8 +15,7 @@ import (
 
 // LinkBriefView is print_linkinfo_brief's link half (ip/ipaddress.c:851-861):
 // the name column from print_name_and_link and the operstate. It is the part
-// `-br link show` shares, which is why it is a type of its own; the AF_PACKET
-// tail (address and flags) is not here, because `-br -0` is refused.
+// `-br link show` shares; LinkBriefPacketView adds the tail AF_PACKET prints.
 type LinkBriefView struct {
 	// Link and LinkIndex are print_name_and_link's two JSON arms, set exactly
 	// as LinkViewOf sets them, and emitted before "ifname" as it emits them.
@@ -93,6 +92,41 @@ func (v LinkBriefView) members(w *jsonObject) {
 	}
 }
 
+// LinkBriefPacketView is print_linkinfo_brief under AF_PACKET, which is
+// `-br link show` and `-br -0 address show`: the address, the flags and the
+// line's end. No other family prints them.
+type LinkBriefPacketView struct {
+	LinkBriefView
+	address string
+	flags   []string
+}
+
+// WithPacket adds li's address and flags.
+func (v LinkBriefView) WithPacket(li xtcpnl.LinkInfo, names NameTab) LinkBriefPacketView {
+	lv := LinkViewOf(li, names)
+	return LinkBriefPacketView{LinkBriefView: v, address: lv.Address, flags: lv.Flags}
+}
+
+// Text is the whole line, newline included.
+func (v LinkBriefPacketView) Text() string {
+	s := v.LinkBriefView.Text()
+	if v.address != "" {
+		s += v.address + " "
+	}
+	return s + joinFlags(v.flags) + "\n"
+}
+
+// MarshalJSON is the link members, then "address" and "flags".
+func (v LinkBriefPacketView) MarshalJSON() ([]byte, error) {
+	w := jsonObject{}
+	v.members(&w)
+	if v.address != "" {
+		w.member("address", v.address)
+	}
+	w.member("flags", v.flags)
+	return w.bytes()
+}
+
 // AddrBriefEntry is one address under -br: print_addrinfo up to its
 // `goto brief_exit` (ip/ipaddress.c:1602-1630), which is the local block
 // alone — local, the peer when it differs, the prefix length and the metric.
@@ -157,12 +191,17 @@ func (e AddrBriefEntry) MarshalJSON() ([]byte, error) {
 type AddrBriefView struct {
 	LinkBriefView
 	AddrInfo []AddrBriefEntry
+	// Headerless is a link whose name `label` kept print_linkinfo from
+	// printing; its addresses still print.
+	Headerless bool
 }
 
 // Text is the whole line, newline included.
 func (g AddrBriefView) Text() string {
 	var b strings.Builder
-	b.WriteString(g.LinkBriefView.Text())
+	if !g.Headerless {
+		b.WriteString(g.LinkBriefView.Text())
+	}
 	for i := range g.AddrInfo {
 		b.WriteString(g.AddrInfo[i].Text())
 	}
@@ -174,7 +213,9 @@ func (g AddrBriefView) Text() string {
 // when it stays empty.
 func (g AddrBriefView) MarshalJSON() ([]byte, error) {
 	w := jsonObject{}
-	g.members(&w)
+	if !g.Headerless {
+		g.members(&w)
+	}
 	addrs := g.AddrInfo
 	if addrs == nil {
 		addrs = []AddrBriefEntry{}
@@ -183,11 +224,48 @@ func (g AddrBriefView) MarshalJSON() ([]byte, error) {
 	return w.bytes()
 }
 
-// OnelineText is the `-o` address line (ip/ipaddress.c:1583-1594): the
-// `"%u: %s"` prefix print_addrinfo writes under filter.oneline, then the
-// ordinary line with _SL_ = "\\" (ip/ip.c:301), so the lifetime break becomes
-// a backslash and only the final newline stays.
-func (v AddrView) OnelineText(index int32, dev string) string {
-	body := strings.TrimSuffix(v.Text(), "\n")
-	return fmt.Sprintf("%d: %s", index, dev) + strings.ReplaceAll(body, "\n", `\`) + "\n"
+// AddrDumpRecord is one record of `address showdump`: "if%d:", then the
+// address, or nothing for a record that is not one (Addr nil).
+type AddrDumpRecord struct {
+	Index int32
+	Addr  *AddrView
+	Brief bool
+}
+
+// Text ends "if%d:" with print_nl. A brief address ends no line, as only
+// print_selected_addrinfo does that.
+func (r AddrDumpRecord) Text(oneline bool) string {
+	head := fmt.Sprintf("if%d:\n", r.Index)
+	if oneline {
+		head = OnelineAll(head)
+	}
+	switch {
+	case r.Addr == nil:
+		return head
+	case r.Brief:
+		return head + AddrBriefEntryOf(*r.Addr).Text()
+	case oneline:
+		return head + Oneline(r.Addr.Text())
+	}
+	return head + r.Addr.Text()
+}
+
+// MarshalJSON is "index" and the address's own members in one object.
+func (r AddrDumpRecord) MarshalJSON() ([]byte, error) {
+	w := jsonObject{}
+	w.member("index", r.Index)
+	head, err := w.bytes()
+	if err != nil || r.Addr == nil {
+		return head, err
+	}
+	var body []byte
+	if r.Brief {
+		body, err = AddrBriefEntryOf(*r.Addr).MarshalJSON()
+	} else {
+		body, err = r.Addr.MarshalJSON()
+	}
+	if err != nil || string(body) == "{}" {
+		return head, err
+	}
+	return append(append(head[:len(head)-1], ','), body[1:]...), nil
 }

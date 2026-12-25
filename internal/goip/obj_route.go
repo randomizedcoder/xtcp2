@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -314,15 +313,7 @@ func renderRoutes(c *runCtx, svc *service.Service, routes []model.Route, sel *ro
 			return err
 		}
 	}
-	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
-	}
-	for i := range views {
-		if _, werr := fmt.Fprint(c.out, views[i].Text()); werr != nil {
-			return werr
-		}
-	}
-	return nil
+	return writeViews(c, views)
 }
 
 // resolveRouteNexthops is print_cache_nexthop_id (ip/iproute.c:1002): under -d,

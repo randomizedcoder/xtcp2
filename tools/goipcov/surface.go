@@ -19,6 +19,9 @@ const (
 	deliberateCst = "deliberate"
 )
 
+// noStdinCst is what `showdump` says of an empty stdin, as ip does.
+const noStdinCst = "Magic mismatch"
+
 // optionsObjCst is the object column of a form that names no object.
 const optionsObjCst = "(options)"
 
@@ -80,6 +83,8 @@ func stateMismatch(state string, err error) string {
 		return fmt.Sprintf("goip does not refuse it (%v)", err)
 	case state == doneCst && refused:
 		return fmt.Sprintf("goip refuses it (%v)", err)
+	case state == doneCst && err != nil && strings.Contains(err.Error(), noStdinCst):
+		return "" // showdump runs, and the probe gives it no dump to read
 	case state == doneCst && err != nil && !errors.Is(err, goip.ErrNoReplay):
 		return fmt.Sprintf("goip failed before completing the probe (%v)", err)
 	}
