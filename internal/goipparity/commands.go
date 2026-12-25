@@ -8046,7 +8046,8 @@ var commands = withArgs([]Command{
 
 	// W17 (ws-breadth-status.md): the show and flush selectors, the selx
 	// family's rows that exit 0, each on its corpus row's own fixture.
-	// TestSelxMatrixRows pins them to the corpus.
+	// TestSelxMatrixRows pins them to the corpus. -4 vrf show has Floor 4: goip's
+	// larger read buffer takes the dump in one datagram fewer than ip.
 	{Name: "link show up", Slug: "selx_link_up", Floor: 4, Implemented: true, Setup: selxLinksSetup},
 	{Name: "link show master red", Slug: "selx_link_master", Floor: 5, Implemented: true, Setup: selxLinksSetup},
 	{Name: "link show vrf red", Slug: "selx_link_vrf", Floor: 7, Implemented: true, Setup: selxLinksSetup},
@@ -8062,7 +8063,7 @@ var commands = withArgs([]Command{
 	{Name: "neigh show to 10.0.0.0/24", Slug: "selx_neigh_to", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
 	{Name: "neigh show 10.0.0.5", Slug: "selx_neigh_to_32", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
 	{Name: "neigh show unused", Slug: "selx_neigh_unused", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
-	{Name: "neigh flush to 10.0.0.0/24 nud permanent", Slug: "selx_neigh_flush_to", Floor: 6, Implemented: true, Write: true, Writes: 2, Setup: selxNeighsSetup},
+	{Name: "neigh flush to 10.0.1.0/24 nud permanent", Slug: "selx_neigh_flush_to", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxNeighsSetup},
 	{Name: "neigh flush vrf red nud permanent", Slug: "selx_neigh_flush_vrf", Floor: 10, Implemented: true, Write: true, Writes: 1, Setup: selxNeighsSetup},
 	{Name: "rule show from 10.0.0.0/24", Slug: "selx_rule_from", Floor: 2, Implemented: true, Setup: selxRulesSetup},
 	{Name: "rule show to 10.9.0.0/16", Slug: "selx_rule_to", Floor: 2, Implemented: true, Setup: selxRulesSetup},
@@ -8099,7 +8100,7 @@ var commands = withArgs([]Command{
 	{Name: "nexthop flush protocol 4", Slug: "selx_nh_flush_proto", Floor: 4, Implemented: true, Write: true, Writes: 1, Setup: selxNexthopsSetup},
 	{Name: "nexthop flush protocol 77", Slug: "selx_nh_flush_none", Floor: 2, Implemented: true, Setup: selxNexthopsSetup},
 	{Name: "nexthop flush id 5", Slug: "selx_nh_flush_id", Floor: 2, Implemented: true, Write: true, Writes: 1, Setup: selxNexthopsSetup},
-	{Name: "-4 vrf show", Slug: "selx_vrf_4", Floor: 5, Implemented: true, Setup: selxLinksSetup},
+	{Name: "-4 vrf show", Slug: "selx_vrf_4", Floor: 4, Implemented: true, Setup: selxLinksSetup},
 	{Name: "-6 vrf show", Slug: "selx_vrf_6", Floor: 3, Implemented: true, Setup: selxLinksSetup},
 	// W10 (ws-breadth-status.md, "reads first"): the reads of the workbench
 	// corpus's read families (commands_reads_test.go's rdFamilies), one per

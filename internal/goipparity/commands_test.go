@@ -5064,7 +5064,7 @@ func TestVrfFamilyFormRowsGated(t *testing.T) {
 		{"positive: -6, the AF_INET6 twin", "-6 vrf show goipvrf", gated},
 		{"corner: -0, the AF_PACKET byte no other vrf request carries", "-0 vrf show goipvrf", gated},
 		{"boundary: the plain NAME row stays gated beside them", "vrf show goipvrf", want{implemented: true, gated: true, floor: 2}},
-		{"corner: the dump form's family twin is a W17 row, on its own Setup", "-4 vrf show", want{implemented: true, setup: true, floor: 5}},
+		{"corner: the dump form's family twin is a W17 row, on its own Setup", "-4 vrf show", want{implemented: true, setup: true, floor: 4}},
 		{"negative: a family no vrf row dumps with is not in the matrix", "-0 vrf show", want{}},
 	}
 	for _, r := range rows {

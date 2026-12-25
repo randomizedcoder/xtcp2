@@ -1,6 +1,6 @@
 {
- "cmd": "ip neigh flush to 10.0.0.0/24 nud permanent",
- "desc": "positive: flush by prefix deletes what show lists",
+ "cmd": "ip neigh flush to 10.0.1.0/24 nud permanent",
+ "desc": "positive: flush by prefix deletes its one match; two would go in hash order",
  "env": {
   "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
   "kconfig": [

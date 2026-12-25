@@ -84,7 +84,7 @@ func selxFamily() []row {
 		neigh("neigh-to-32", "boundary: a /32 keeps one", "ip neigh show 10.0.0.5", ok),
 		neigh("neigh-unused", "corner: unused keeps the entries with no reference", "ip neigh show unused", ok),
 		neigh("neigh-nosuch", "negative: a missing device", "ip neigh show dev nosuch", noDev),
-		neighF("neigh-flush-to", "positive: flush by prefix deletes what show lists", "ip neigh flush to 10.0.0.0/24 nud permanent", ok),
+		neighF("neigh-flush-to", "positive: flush by prefix deletes its one match; two would go in hash order", "ip neigh flush to 10.0.1.0/24 nud permanent", ok),
 		neighF("neigh-flush-vrf", "corner: flush in a VRF", "ip neigh flush vrf red nud permanent", ok),
 		// rule
 		rule("rule-from", "positive: from", "ip rule show from 10.0.0.0/24", ok),
