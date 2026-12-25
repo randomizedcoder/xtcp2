@@ -259,7 +259,17 @@ gauge (PR #457, `20261217T004454-d1510e37d-1734417`).
 - **rt-5-6/#386 residual** — the AppArmor /proc-scan blindness and the
   nsfs-fstat admission gate (security.md documents the shape; the abort
   makes it fail-loud).
-- **The 24 h rt-4-6 churn soak** — opt-in `REDTEAM_SOAK=1`; the 4-minute
-  matrix run and the convergence measurements are in the row.
+- **The 24 h rt-4-6 churn soak** — env-gated (`RT_CHURN_SECS=86400 nix run
+  .#redteam-rt-4-6`; the earlier `REDTEAM_SOAK=1` in this entry was the
+  wrong env name — the scenario's own gate is what runs). **Attempted
+  2026-12-24 on the l2 lab (`20261224T001631-a4ae11c40-29246`): the daemon
+  survived the window — FDs 43/44, threads 27, RSS 60 MiB, delivery healed
+  ~20 s after the full sink was freed (the #339 reconnect) — but the run
+  did not complete clean: the catcher's 15G of record volume filled the
+  victim's 19G disk, the churn driver slowed past its deadline, and the
+  post-storm asserts never ran.** The harness fixes (40G victim disk,
+  duration-scaled deadline, a mid-storm disk assert) are in review; the
+  clean-overnight evidence is the re-run's to give. The 4-minute matrix run
+  and the convergence measurements are in the row.
 - **TODO-SOON §29** — the bonded-uplink-with-lldpd row and the OFED dkms
   question remain the fleet's own follow-ups.

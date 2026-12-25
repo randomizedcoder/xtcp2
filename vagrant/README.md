@@ -53,6 +53,13 @@ The deployment matrix (`XTCP2_MODE`, `XTCP2_AUTH`, `XTCP2_CAPS`,
 re-validated in [provision/victim.sh](provision/victim.sh) — one `vagrant
 provision` re-applies a row change.
 
+The daemon and Docker health check share the `LISTENERS` environment
+variable. The check probes `/readyz` on TCP port 9088 with the health
+listener's configured authentication. With `XTCP2_AUTH=off`, health and
+gRPC remain on loopback without authentication. Enabling
+`XTCP2_PPROF=1` in that mode gives the loopback debug listener its own
+root-only token because debug always requires authentication.
+
 ## Box pin
 
 `cloud-image/ubuntu-24.04` at `20260926.0.0` — the official Ubuntu

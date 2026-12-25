@@ -152,6 +152,13 @@ if [ "$AUTH" != off ] && [ ! -f /opt/xtcp2-redteam/secrets/read ]; then
   chmod 0400 /opt/xtcp2-redteam/secrets/read /opt/xtcp2-redteam/secrets/admin
 fi
 
+# Debug always requires a credential, including on loopback. In off mode
+# give it a separate token so health and gRPC can stay unauthenticated.
+if [ "$AUTH" = off ] && [ "$PPROF" = 1 ] && [ ! -f /opt/xtcp2-redteam/debug-token ]; then
+  (umask 077; openssl rand -hex 32 >/opt/xtcp2-redteam/debug-token)
+  chmod 0400 /opt/xtcp2-redteam/debug-token
+fi
+
 # --- in-VM Garage S3 (DEST=s3 only) ---------------------------------------
 # The victim's "legit" telemetry sink: a single-node Garage on the host, the
 # same shape nix/modules/garage-bucket-bootstrap.nix runs inside the xtcp2
@@ -259,10 +266,11 @@ case "$CAPS" in
     ;;
 esac
 
-# Listener specs — the -listener flag shape nix/tests/xtcp2-scrape-auth.nix
-# uses. The current daemon (the listener-security-hardening program, PRs
-# #291/#300) refuses to start on an unauthenticated non-loopback TCP
-# listener, so the matrix's AUTH rows are:
+# The image runs xtcp2 -healthcheck as a separate process without the
+# daemon's command line. Share the complete LISTENERS setting so both use
+# the same endpoint and credential files.
+# The daemon (PRs #291/#300) refuses unauthenticated non-loopback TCP
+# listeners, so the matrix's AUTH rows are:
 #
 #   off  — the one legal unauthenticated shape (docs/security.md "listeners"):
 #          loopback TCP with auth=disabled. The red-team point of the row: a
@@ -272,26 +280,26 @@ esac
 #          read/admin token files (an unset mode with a tokenFile is raw).
 #          No token → 401 (BLOCKED); a stolen read token → 200 (the
 #          read-cred tier's CONFIRMED exposure).
-LISTENER_ARGS=()
+LISTENER_SPECS=()
 SECRET_MOUNTS=()
 case "$AUTH" in
   off)
-    LISTENER_ARGS=(
-      -listener "name=prometheus,serves=health+metrics+metrics-detail,address=127.0.0.1:9088,network=tcp,auth=disabled"
-      -listener "name=grpc,serves=grpc-read,address=127.0.0.1:8889,network=tcp,auth=disabled"
+    LISTENER_SPECS=(
+      "name=prometheus,serves=health+metrics+metrics-detail,address=127.0.0.1:9088,network=tcp,auth=disabled"
+      "name=grpc,serves=grpc-read,address=127.0.0.1:8889,network=tcp,auth=disabled"
     )
     ;;
   raw)
-    LISTENER_ARGS=(
-      -listener "name=prometheus,serves=health+metrics+metrics-detail,address=:9088,network=tcp,tokenFile=/run/secrets/read,adminTokenFile=/run/secrets/admin"
-      -listener "name=grpc,serves=grpc-read+grpc-admin,address=:8889,network=tcp,tokenFile=/run/secrets/read,adminTokenFile=/run/secrets/admin"
+    LISTENER_SPECS=(
+      "name=prometheus,serves=health+metrics+metrics-detail,address=:9088,network=tcp,tokenFile=/run/secrets/read,adminTokenFile=/run/secrets/admin"
+      "name=grpc,serves=grpc-read+grpc-admin,address=:8889,network=tcp,tokenFile=/run/secrets/read,adminTokenFile=/run/secrets/admin"
     )
     SECRET_MOUNTS=(-v /opt/xtcp2-redteam/secrets:/run/secrets:ro)
     ;;
   hmac)
-    LISTENER_ARGS=(
-      -listener "name=prometheus,serves=health+metrics+metrics-detail,address=:9088,network=tcp,hmacKeyFile=/run/secrets/read,adminHmacKeyFile=/run/secrets/admin"
-      -listener "name=grpc,serves=grpc-read+grpc-admin,address=:8889,network=tcp,hmacKeyFile=/run/secrets/read,adminHmacKeyFile=/run/secrets/admin"
+    LISTENER_SPECS=(
+      "name=prometheus,serves=health+metrics+metrics-detail,address=:9088,network=tcp,hmacKeyFile=/run/secrets/read,adminHmacKeyFile=/run/secrets/admin"
+      "name=grpc,serves=grpc-read+grpc-admin,address=:8889,network=tcp,hmacKeyFile=/run/secrets/read,adminHmacKeyFile=/run/secrets/admin"
     )
     SECRET_MOUNTS=(-v /opt/xtcp2-redteam/secrets:/run/secrets:ro)
     ;;
@@ -372,23 +380,25 @@ fi
 # behind the read token in raw/hmac modes — an observability axis, not a
 # surface change: host mode binds the VM's loopback directly, bridge mode
 # publishes 127.0.0.1 only.
-PPROF_ARGS=()
 PPROF_PUBLISH=()
 if [ "$PPROF" = 1 ]; then
   case "$AUTH" in
     off)
-      PPROF_ARGS=(-listener "name=debug,serves=debug,address=127.0.0.1:9090,network=tcp,auth=disabled")
+      LISTENER_SPECS+=("name=debug,serves=debug,address=127.0.0.1:9090,network=tcp,tokenFile=/run/secrets/debug")
+      SECRET_MOUNTS=(-v /opt/xtcp2-redteam/debug-token:/run/secrets/debug:ro)
       ;;
     raw)
-      PPROF_ARGS=(-listener "name=debug,serves=debug,address=:9090,network=tcp,tokenFile=/run/secrets/read")
+      LISTENER_SPECS+=("name=debug,serves=debug,address=:9090,network=tcp,tokenFile=/run/secrets/read")
       PPROF_PUBLISH=(-p 127.0.0.1:9090:9090)
       ;;
     hmac)
-      PPROF_ARGS=(-listener "name=debug,serves=debug,address=:9090,network=tcp,hmacKeyFile=/run/secrets/read")
+      LISTENER_SPECS+=("name=debug,serves=debug,address=:9090,network=tcp,hmacKeyFile=/run/secrets/read")
       PPROF_PUBLISH=(-p 127.0.0.1:9090:9090)
       ;;
   esac
 fi
+
+LISTENERS=$(IFS=';'; printf '%s' "${LISTENER_SPECS[*]}")
 
 # MAX_RECORDS: 0 = the daemon's own -maxRecordsPerPoll default (1M); an
 # integer pins a walkable record budget — rt-11-4's degradation-valve half
@@ -423,6 +433,7 @@ docker run -d --name rt-xtcp2 \
   "${PPROF_PUBLISH[@]}" \
   "${CAP_ARGS[@]}" \
   "${SECRET_MOUNTS[@]}" \
+  -e "LISTENERS=$LISTENERS" \
   "${ENRICH_MOUNTS[@]}" \
   "${LIMIT_ARGS[@]}" \
   -v /var/lib/xtcp2:/var/lib/xtcp2 \
@@ -431,8 +442,6 @@ docker run -d --name rt-xtcp2 \
   --cgroupns=host \
   -v /sys/fs/cgroup:/sys/fs/cgroup:ro \
   "$DAEMON_IMAGE" \
-  "${LISTENER_ARGS[@]}" \
-  "${PPROF_ARGS[@]}" \
   "${DEST_ARGS[@]}" \
   "${ENRICH_ARGS[@]}" \
   -frequency 2s \
