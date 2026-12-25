@@ -364,7 +364,12 @@ two `maddress` rows are left out: the workbench's ip 7.2.0 reads `/proc`, where 
 
 **The matrix:** 58 of the 59 rows that exit 0 (`TestOutmMatrixRows` pins them to the corpus); `-o -6 address show` was
 a gated row already (`addr_show_oneline_v6`). The matrix says `addr` for `address`, so `--section addr` takes them.
-**Not gated yet: two clean VM runs and the mutants are still to do.**
+All 58 are gated.
+
+**Gate: two `--section outm_` runs**, 58 rows each, all PASS, with DRIVER, HYGIENE and OVERALL PASS and
+UNGATED_CLEAN. Two earlier runs had failed on one row, `-o -0 -s addr show group 7`: its floor was ip's datagram
+count, and goip's larger read buffer takes the dump in one read fewer (13,888 bytes, where ip takes 3,276 and
+10,612), as on W17's `-4 vrf show`. The floor is now 4.
 
 ## Next waves: the read forms
 

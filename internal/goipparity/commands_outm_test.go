@@ -81,7 +81,7 @@ func TestOutmMatrixRows(t *testing.T) {
 	if len(dirs) != 61 || refused != 2 || len(mine) != 58 {
 		t.Errorf("corner: %d corpus rows, %d refused, %d matrix rows; expected 61, 2, 58", len(dirs), refused, len(mine))
 	}
-	if gated != 0 && gated != len(mine) {
-		t.Errorf("corner: %d of %d rows gated, expected none or all", gated, len(mine))
+	if gated != len(mine) {
+		t.Errorf("corner: %d of %d rows gated, expected all", gated, len(mine))
 	}
 }

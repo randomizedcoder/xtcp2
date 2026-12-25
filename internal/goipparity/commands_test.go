@@ -1273,6 +1273,8 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	// TestGenlStandInRows pins that none remains.
 	//
 	// Nor did W17's 57 selector and connected rows — see TestSelxMatrixRows.
+	//
+	// Nor did W18's 58 -br and -o rows — see TestOutmMatrixRows.
 	expected := []string{
 		"addr show dynamic",
 	}
