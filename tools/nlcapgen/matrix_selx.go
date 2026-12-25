@@ -69,7 +69,7 @@ func selxFamily() []row {
 		link("link-master", "positive: master goes in the dump as IFLA_MASTER", "ip link show master red", ok),
 		link("link-vrf", "positive: vrf checks the name, then is master", "ip link show vrf red", ok),
 		link("link-nomaster", "positive: nomaster is client-side", "ip link show nomaster", ok),
-		link("link-group", "positive: group goes in the dump", "ip link show group 7", ok),
+		link("link-group", "positive: ip filters the group itself, not in the dump", "ip link show group 7", ok),
 		link("link-type", "positive: type goes in the dump as IFLA_LINKINFO", "ip link show type vrf", ok),
 		link("link-group-0", "boundary: group 0 is default", "ip link show group default", ok),
 		link("link-vrf-notvrf", "negative: a device that is not a VRF", "ip link show vrf d0", notVRF),

@@ -1,6 +1,6 @@
 {
  "cmd": "ip link show group 7",
- "desc": "positive: group goes in the dump",
+ "desc": "positive: ip filters the group itself, not in the dump",
  "env": {
   "iproute2": "ip utility, iproute2-7.2.0, libbpf 1.8.0",
   "kconfig": [
