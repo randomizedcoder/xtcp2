@@ -8095,7 +8095,8 @@ var commands = withArgs([]Command{
 	{Name: "-j -d tuntap", Slug: "gw_tuntap_pw_017", Floor: 4, Implemented: true, Setup: tunobjProcSetup},
 
 	// W18 (ws-breadth-status.md): -br and -o, the outm family's rows that exit
-	// 0. TestOutmMatrixRows pins them to the corpus.
+	// 0. TestOutmMatrixRows pins them to the corpus. outm_o_addr_0_stats has Floor
+	// 4: goip takes the dump in one read fewer than ip, as on -4 vrf show.
 	{Name: "-br -0 addr show", Slug: "outm_br_addr_0", Floor: 4, Implemented: true, Setup: outmLinksSetup},
 	{Name: "-br -d addr show dev d0", Slug: "outm_br_addr_detail", Floor: 7, Implemented: true, Setup: outmLinksSetup},
 	{Name: "-br addr show dev d0", Slug: "outm_br_addr_dev", Floor: 7, Implemented: true, Setup: outmLinksSetup},
@@ -8119,7 +8120,7 @@ var commands = withArgs([]Command{
 	{Name: "-d -j link show dev d1", Slug: "outm_d_link_json", Floor: 4, Implemented: true, Setup: outmLinksSetup},
 	{Name: "-j -0 addr show dev d0", Slug: "outm_json_addr_0", Floor: 4, Implemented: true, Setup: outmLinksSetup},
 	{Name: "-o -0 addr show", Slug: "outm_o_addr_0", Floor: 4, Implemented: true, Setup: outmLinksSetup},
-	{Name: "-o -0 -s addr show group 7", Slug: "outm_o_addr_0_stats", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-o -0 -s addr show group 7", Slug: "outm_o_addr_0_stats", Floor: 4, Implemented: true, Setup: outmLinksSetup},
 	{Name: "-o -d addr show dev d0", Slug: "outm_o_addr_detail", Floor: 7, Implemented: true, Setup: outmLinksSetup},
 	{Name: "-o addr show dev d0", Slug: "outm_o_addr_dev", Floor: 7, Implemented: true, Setup: outmLinksSetup},
 	{Name: "-o -j addr show dev d0", Slug: "outm_o_addr_json", Floor: 7, Implemented: true, Setup: outmLinksSetup},
