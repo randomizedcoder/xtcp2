@@ -113,5 +113,17 @@
    "E0007",
    "E0008"
   ]
+ },
+ {
+  "description": "percpu allocation freed with free_percpu",
+  "function": "percpu_freed",
+  "expected": []
+ },
+ {
+  "description": "percpu allocation leaked (no free): the free_percpu rule must not publish",
+  "function": "percpu_leak",
+  "expected": [
+   "E0007"
+  ]
  }
 ]

@@ -150,3 +150,34 @@ long postfree_stale_alias(void **slot, int empty)
  * is borrir's own fixture suite's job. */
 void *w0001_never_dereferenced(unsigned long x) { return (void *)(x | 1); }
 long w0001_loaded_through(unsigned long x) { return *(long *)(x + 0xffff888000000000UL); }
+
+/* free_percpu: the alloc side needs no rule — the real kernel callee
+ * (pcpu_alloc_noprof) returns noalias, which the checker infers as an
+ * allocation, so the fixture declares the alloc with (malloc) for the same
+ * attribute and only the free side is a rule. */
+extern __attribute__((malloc)) void *alloc_percpu(size_t, size_t, unsigned int);
+extern void free_percpu(const void *);
+
+/* percpu allocation, freed on the exit path: frees parameter 0 */
+int percpu_freed(void)
+{
+    void *p = alloc_percpu(4, 4, 0);
+    int r;
+
+    if (!p)
+        return -12;
+    r = *(int *)p;
+    free_percpu(p);
+    return r;
+}
+
+/* the same allocation with no free_percpu: the leak row stays, so the rule
+ * frees without publishing */
+int percpu_leak(void)
+{
+    void *p = alloc_percpu(4, 4, 0);
+
+    if (!p)
+        return -12;
+    return *(int *)p;
+}

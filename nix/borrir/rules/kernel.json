@@ -9,5 +9,6 @@
   {"description": "netlink message buffers", "match": "nlmsg_new|__nlmsg_new|netlink_alloc_skb|alloc_skb|__alloc_skb|napi_alloc_skb|netdev_alloc_skb", "returns": "alloc"},
   {"description": "kfree_skb family releases parameter 0", "match": "(?:__)?kfree_skb(_reason)?|consume_skb|nlmsg_free", "frees": 0},
   {"description": "net devices", "match": "alloc_netdev_mqs", "returns": "alloc"},
-  {"description": "free_netdev releases parameter 0", "match": "free_netdev", "frees": 0}
+  {"description": "free_netdev releases parameter 0", "match": "free_netdev", "frees": 0},
+  {"description": "free_percpu releases the percpu allocation in parameter 0 (alloc side: alloc_percpu's callee pcpu_alloc_noprof returns noalias, so the checker infers the allocation without a row); __free_percpu is the same function", "match": "(?:__)?free_percpu", "frees": 0}
 ]
