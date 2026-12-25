@@ -220,7 +220,8 @@ proc read_command_table {} {
     if {$section ne ""} {
         append cmd " -section $section"
     }
-    lassign [vmlib::run_out $cmd] rc out
+    # The full table is over 1 MB on the console: more than 60 s on a loaded host.
+    lassign [vmlib::run_out $cmd 600] rc out
     if {$rc != 0} {
         vmlib::log "FATAL: `goip-parity commands` exited $rc"
         vmlib::log $out
