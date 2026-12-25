@@ -286,6 +286,10 @@ only callers are goip's xfrm code (`obj_xfrm.go`, `obj_xfrm_monitor.go`, `render
 - **Run 2:** the same 89 rows PASS in 4908 s at host load ~70, the same verdict lines. The 35 names are gated.
 - **Run 3**, after the parser took the bare ESN form in requests only (`66a92a640`): the same 89 rows PASS in
   3105 s, the same verdict lines.
+- **Full run** (`a4959bd04`, the refused-forms ledger's commit on top of this wave): all 3577 rows PASS in 7.5
+  hours, with DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN. `CONTROL_NOISY 1385` is in the range of W15's
+  full runs. The capture blob did not decode: a guest RCU stall warning landed in it on the console, after the
+  verdicts, so only the offline copy of the captures was lost.
 
 **Mutants** (on the W16 rows, each under a 6G memory cap, the file restored after):
 - **A, goip sends `seq` little-endian** (`xfrm_state_write.go`, undoing X23's copy): FAIL on exactly
