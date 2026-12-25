@@ -371,6 +371,20 @@ UNGATED_CLEAN. Two earlier runs had failed on one row, `-o -0 -s addr show group
 count, and goip's larger read buffer takes the dump in one read fewer (13,888 bytes, where ip takes 3,276 and
 10,612), as on W17's `-4 vrf show`. The floor is now 4.
 
+**Mutants: three.** The replay kills all three; the VM kills two, on the same rows:
+
+| mutant | replay | VM (`--section outm_`) |
+|---|---|---|
+| `-o -0 -s address` keeps the newlines of the counter block | `o-addr-0-stats` | 57 of 58 pass; the same row differs (run before gating) |
+| `-br` with `-0`, which `-br link` uses too, leaves out the MAC and flags | `br-addr-0`, `br-link`, `br-link-dev`, `br-link-json`, `br-link-up`, `br-o-link` | 52 of 58 pass; the same six fail |
+| `-o` on xfrm leaves out each message's last newline | `o-xfrm-policy`, `o-xfrm-state` | **survives**, 58 of 58 pass |
+
+The survivor is a limit of the VM comparison, not of these rows: it compares structure, and `splitLines`
+(`internal/goipparity/stdout.go`) reads output with and without a last newline as the same lines. Only the replay,
+which compares bytes, holds that newline.
+
+**Not run yet:** the full matrix. It runs once W17 and W18 are both on main.
+
 ## Next waves: the read forms
 
 Every object runs, so what is left to read is display options and show selectors. Each wave is one PR and follows
