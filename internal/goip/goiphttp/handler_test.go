@@ -337,8 +337,8 @@ func handlerTests(tb testing.TB) []handlerTest {
 			open: errOpener(&errSource{errs: []error{unix.ENODEV}}), method: "GET", target: "/ip/link/show/nosuch0", wantStatus: 404, wantArgv: "ip link show nosuch0", wantOpens: 1},
 		{name: "link_bare_device_short", description: "positive: the same through /i",
 			open: errOpener(&errSource{errs: []error{unix.ENODEV}}), method: "GET", target: "/i/l/sh/nosuch0", wantStatus: 404, wantArgv: "ip link show nosuch0", wantOpens: 1},
-		{name: "link_bare_keyword", description: "negative: up is a keyword of the same loop, still a 501",
-			open: errOpener(&errSource{}), method: "GET", target: "/ip/link/show/up", wantStatus: 501, wantInBody: `link show "up"`, wantOpens: 0},
+		{name: "link_help", description: "negative: help is a word of the same loop, still a 501",
+			open: errOpener(&errSource{}), method: "GET", target: "/ip/link/show/help", wantStatus: 501, wantInBody: "help is not implemented", wantOpens: 0},
 		{name: "neigh_bad_nud", description: "negative: a bad nud state is a 400 before any socket",
 			open: errOpener(&errSource{}), method: "GET", target: "/i/n/s/nud/sleepy", wantStatus: 400, wantInBody: "nud state is bad", wantOpens: 0},
 		{name: "neigh_trailing_nud", description: "boundary: nud with no state is a 400 before any socket",
@@ -974,7 +974,8 @@ func TestRefusedBeforeSource(t *testing.T) {
 		{"selector_gap", "negative", "scope is refused by name before any message", route("scope", "link"), `route show "scope"`},
 		{"bad_prefix", "negative", "get_prefix's error before any message", route("10.0.0.0/33"), `any valid prefix is expected rather than "10.0.0.0/33"`},
 		{"bad_table", "negative", "a table that is no id", route("table", "nosuchtable"), "table"},
-		{"link_keyword", "boundary", "up is a keyword of link show's loop, not a device", goip.ShowRequest{Object: "link", Selectors: []string{"up"}}, `link show "up"`},
+		{"link_keyword", "boundary", "up is a filter of link show's loop, not a refusal", goip.ShowRequest{Object: "link", Selectors: []string{"up"}}, ""},
+		{"link_help", "negative", "help is refused by name", goip.ShowRequest{Object: "link", Selectors: []string{"help"}}, "help is not implemented"},
 	} {
 		t.Run(tc.category+"/"+tc.name, func(t *testing.T) {
 			err := refusedBeforeSource(tc.req)

@@ -11365,7 +11365,7 @@ The list is seeded by hand. It proves the forms on it, not that no other form is
 
 | state | where | what | forms |
 |---|---|---|---:|
-| gap | W17 | Show, flush and get selectors | 67 |
+| gap | W17 | Show, flush and get selectors | 56 |
 | gap | W18 | -br and -o, and showdump under each output option | 31 |
 | gap | W19 | -s -s, and what flush prints | 11 |
 | gap | W20 | -N, -p and the counter units | 6 |
@@ -11377,23 +11377,12 @@ The list is seeded by hand. It proves the forms on it, not that no other form is
 | deliberate | no parity value | Host DNS, color, version, and families ip only passes through | 9 |
 | deliberate | iproute2 bug | Forms where ip itself misbehaves | 4 |
 | later | not studied | Refused until ip's behavior is captured | 1 |
-| done | served | Read forms close to a gap that goip already serves | 26 |
+| done | served | Read forms close to a gap that goip already serves | 36 |
 
-<details><summary>gap, W17: Show, flush and get selectors (67)</summary>
+<details><summary>gap, W17: Show, flush and get selectors (56)</summary>
 
 | object | form | iproute2 |
 |---|---|---|
-| `link` | `ip link show up` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
-| `link` | `ip link show down` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
-| `link` | `ip link show label x` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
-| `link` | `ip link show group 0` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
-| `link` | `ip link show master br0` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
-| `link` | `ip link show vrf red` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
-| `link` | `ip link show nomaster` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
-| `link` | `ip link show novf` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
-| `link` | `ip link show scope link` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
-| `link` | `ip link show to 10.0.0.0/8` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
-| `link` | `ip link show proto 3` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
 | `neighbor` | `ip neigh show master br0` | `ip/ipneigh.c do_show_or_flush` |
 | `neighbor` | `ip neigh show vrf red` | `ip/ipneigh.c do_show_or_flush` |
 | `neighbor` | `ip neigh show nomaster` | `ip/ipneigh.c do_show_or_flush` |
@@ -11642,12 +11631,22 @@ The list is seeded by hand. It proves the forms on it, not that no other form is
 
 </details>
 
-<details><summary>done, served: Read forms close to a gap that goip already serves (26)</summary>
+<details><summary>done, served: Read forms close to a gap that goip already serves (36)</summary>
 
 | object | form | iproute2 |
 |---|---|---|
 | `link` | `ip link show dev lo` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
 | `link` | `ip link show type veth` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
+| `link` | `ip link show up` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
+| `link` | `ip link show down` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
+| `link` | `ip link show label x` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
+| `link` | `ip link show group 0` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
+| `link` | `ip link show master br0` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
+| `link` | `ip link show vrf red` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
+| `link` | `ip link show nomaster` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
+| `link` | `ip link show novf` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
+| `link` | `ip link show scope link` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
+| `link` | `ip link show proto 3` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
 | `address` | `ip address show up` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
 | `address` | `ip address show master br0` | `ip/ipaddress.c ipaddr_list_flush_or_save` |
 | `address` | `ip -br address show` | `ip/ipaddress.c ipaddr_list_flush_or_save` |

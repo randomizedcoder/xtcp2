@@ -56,7 +56,8 @@ import (
 // `label ""` matches nothing, and no label matches everything.
 type addrFilter struct {
 	family uint8
-	// ifindex is the device's, resolved after the loop; 0 for none.
+	// dev is filter_dev, and ifindex its index, resolved after the loop; 0 for none.
+	dev     string
 	ifindex int32
 	pfx     inetPrefix
 	havePfx bool
@@ -155,7 +156,8 @@ func lookupAddrShowKeyword(arg string) *addrShowKeyword {
 }
 
 // parseAddrShowArgs is the keyword loop of ipaddr_list_flush_or_save, for
-// the args after `show`. family is the global -4/-6/-0 choice.
+// the args after `show`. family is the global -4/-6/-0 choice, or AF_PACKET
+// for `ip link show`, which shares the loop (ipaddr_list_link).
 func parseAddrShowArgs(args []string, family uint8, lk addrLookups) (addrFilter, error) {
 	f := addrFilter{family: family, group: -1, vfinfo: true}
 	dev := ""
@@ -205,7 +207,7 @@ func parseAddrShowArgs(args []string, family uint8, lk addrLookups) (addrFilter,
 		if idx <= 0 {
 			return addrFilter{}, addrNoDevErr(dev)
 		}
-		f.ifindex = idx
+		f.dev, f.ifindex = dev, idx
 	}
 	return f, nil
 }
@@ -469,6 +471,12 @@ func (f *addrFilter) matchAddr(ai *xtcpnl.AddrInfo, li *xtcpnl.LinkInfo, devName
 		return false
 	}
 	return !f.haveProto || !ai.HasProto || ai.Proto == f.proto
+}
+
+// opensAddrObject is print_selected_addrinfo's own test in 7.3.0: an address
+// of this link and family gets a JSON object, whatever print_addrinfo does.
+func (f *addrFilter) opensAddrObject(ai *xtcpnl.AddrInfo, li *xtcpnl.LinkInfo) bool {
+	return cint.Int(ai.Index) == li.Index && (f.family == unix.AF_UNSPEC || f.family == ai.Family)
 }
 
 // matchCommon is the test ipaddr_filter and print_addrinfo share: family,

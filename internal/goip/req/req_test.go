@@ -2572,13 +2572,13 @@ func TestTierAAddrRestoreLinkDump(t *testing.T) {
 	}
 }
 
-// TestLinkShowDumpKind pins `ip link show type KIND`'s dump byte for byte:
+// TestLinkShowDumpFilter pins `ip link show [master DEV] [type KIND]`'s dump byte for byte:
 // LinkShowDump's 40 bytes with nlmsg_len grown, then iplink_filter_req's
 // IFLA_LINKINFO{IFLA_INFO_KIND} nest (ip/ipaddress.c:2049-2058), the kind
 // written by addattr_l with strlen, so with no NUL.
 //
-// go test ./internal/goip/req/ -run TestLinkShowDumpKind
-func TestLinkShowDumpKind(t *testing.T) {
+// go test ./internal/goip/req/ -run TestLinkShowDumpFilter
+func TestLinkShowDumpFilter(t *testing.T) {
 	// head is the nlmsghdr and ifinfomsg for a given nlmsg_len, seq 12345:
 	// RTM_GETLINK, NLM_F_REQUEST|NLM_F_DUMP, AF_PACKET.
 	head := func(n byte) []byte {
@@ -2593,42 +2593,67 @@ func TestLinkShowDumpKind(t *testing.T) {
 	tests := []struct {
 		name, category, description string
 		extMask                     uint32
-		kind                        string
+		filter                      AddrShowLinkFilter
 		expected                    []byte
 	}{
 		{
 			name: "vxlan", category: "positive",
 			description: "a five-byte kind: rta_len 9 padded to 12, inside a 16-byte nest",
-			extMask:     ExtMaskShow, kind: "vxlan",
+			extMask:     ExtMaskShow, filter: AddrShowLinkFilter{Kind: "vxlan", HasKind: true},
 			expected: cat(head(56), extMask(0x09),
 				[]byte{0x10, 0x00, 0x12, 0x00, 0x09, 0x00, 0x01, 0x00, 'v', 'x', 'l', 'a', 'n', 0, 0, 0}),
 		},
 		{
 			name: "stats_mask", category: "positive",
 			description: "`-s` moves only the mask byte, as for LinkShowDump",
-			extMask:     ExtMaskStats, kind: "veth",
+			extMask:     ExtMaskStats, filter: AddrShowLinkFilter{Kind: "veth", HasKind: true},
 			expected: cat(head(52), extMask(0x01),
 				[]byte{0x0c, 0x00, 0x12, 0x00, 0x08, 0x00, 0x01, 0x00, 'v', 'e', 't', 'h'}),
 		},
 		{
 			name: "empty_kind", category: "boundary",
 			description: "`type \"\"` sends an empty IFLA_INFO_KIND, because iproute2 tests the pointer",
-			extMask:     ExtMaskShow, kind: "",
+			extMask:     ExtMaskShow, filter: AddrShowLinkFilter{Kind: "", HasKind: true},
 			expected: cat(head(48), extMask(0x09), []byte{0x08, 0x00, 0x12, 0x00, 0x04, 0x00, 0x01, 0x00}),
 		},
 		{
 			name: "aligned_kind", category: "corner",
 			description: "an eight-byte kind needs no padding: rta_len 12, nest 16",
-			extMask:     ExtMaskShow, kind: "bareudp0",
+			extMask:     ExtMaskShow, filter: AddrShowLinkFilter{Kind: "bareudp0", HasKind: true},
 			expected: cat(head(56), extMask(0x09),
 				[]byte{0x10, 0x00, 0x12, 0x00, 0x0c, 0x00, 0x01, 0x00, 'b', 'a', 'r', 'e', 'u', 'd', 'p', '0'}),
+		},
+		{
+			name: "master", category: "positive",
+			description: "`master DEV` is IFLA_MASTER after the mask",
+			extMask:     ExtMaskShow, filter: AddrShowLinkFilter{Master: 5},
+			expected: cat(head(48), extMask(0x09), []byte{0x08, 0x00, 0x0a, 0x00, 5, 0, 0, 0}),
+		},
+		{
+			name: "nomaster", category: "boundary",
+			description: "`nomaster` is filter.master -1, sent as 0xffffffff",
+			extMask:     ExtMaskShow, filter: AddrShowLinkFilter{Master: 0xffffffff},
+			expected: cat(head(48), extMask(0x09), []byte{0x08, 0x00, 0x0a, 0x00, 0xff, 0xff, 0xff, 0xff}),
+		},
+		{
+			name: "master_and_kind", category: "corner",
+			description: "the master comes before the kind nest, whatever order the words had",
+			extMask:     ExtMaskShow, filter: AddrShowLinkFilter{Master: 5, Kind: "veth", HasKind: true},
+			expected: cat(head(60), extMask(0x09), []byte{0x08, 0x00, 0x0a, 0x00, 5, 0, 0, 0},
+				[]byte{0x0c, 0x00, 0x12, 0x00, 0x08, 0x00, 0x01, 0x00, 'v', 'e', 't', 'h'}),
+		},
+		{
+			name: "no_filter", category: "negative",
+			description: "no selector is LinkShowDump's 40 bytes",
+			extMask:     ExtMaskShow,
+			expected:    cat(head(40), extMask(0x09)),
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.category+"/"+tc.name, func(t *testing.T) {
-			got, err := LinkShowDumpKind(tc.extMask, tc.kind, 12345)
+			got, err := LinkShowDumpFilter(tc.extMask, tc.filter, 12345)
 			if err != nil {
-				t.Fatalf("%s: LinkShowDumpKind: %v", tc.description, err)
+				t.Fatalf("%s: LinkShowDumpFilter: %v", tc.description, err)
 			}
 			if !bytes.Equal(got, tc.expected) {
 				t.Errorf("%s:\n got  %x\n want %x", tc.description, got, tc.expected)

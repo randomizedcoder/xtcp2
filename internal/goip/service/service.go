@@ -79,12 +79,12 @@ func (s *Service) Links(extMask uint32) ([]model.Link, error) {
 	return s.links(r)
 }
 
-// LinksKind is Links for `ip link show type KIND`: the same dump carrying
-// the kind (req.LinkShowDumpKind). A kernel that knows the kind returns only
-// its links; one that does not returns them all. Either way the caller
-// filters the replies again, as print_linkinfo does.
-func (s *Service) LinksKind(extMask uint32, kind string) ([]model.Link, error) {
-	r, err := req.LinkShowDumpKind(extMask, kind, s.nextSeq())
+// LinksFiltered is Links with `ip link show`'s selectors: the same dump
+// carrying the master and kind (req.LinkShowDumpFilter). A kernel that knows
+// the kind returns only its links; one that does not returns them all. Either
+// way the caller filters the replies again, as print_linkinfo does.
+func (s *Service) LinksFiltered(extMask uint32, lf req.AddrShowLinkFilter) ([]model.Link, error) {
+	r, err := req.LinkShowDumpFilter(extMask, lf, s.nextSeq())
 	if err != nil {
 		return nil, fmt.Errorf("goip: build link dump request: %w", err)
 	}

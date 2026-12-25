@@ -284,7 +284,7 @@ func TestLinkShowDevKeywordIsExact(t *testing.T) {
 // TestLinkShowBareDevice covers the final arm of ipaddr_list_flush_or_save
 // (ip/ipaddress.c): `ip link show goip0` is `ip link show dev goip0`, unless
 // the word is one of the loop's keywords, a flag filter or an abbreviation of
-// help, none of which goip's link show implements.
+// help.
 //
 // go test ./internal/goip/ -run TestLinkShowBareDevice
 func TestLinkShowBareDevice(t *testing.T) {
@@ -302,8 +302,8 @@ func TestLinkShowBareDevice(t *testing.T) {
 	}{
 		{"bare_name", "positive", "a bare name is the device", []string{"link", "show", "goip0"}, "dev"},
 		{"bare_name_json", "positive", "and under -j", []string{"-j", "link", "show", "goip0"}, ""},
-		{"keyword_up", "negative", "`up` is a keyword, not a device", []string{"link", "show", "up"}, "not implemented"},
-		{"flag_filter", "negative", "`dynamic` is a flag filter", []string{"link", "show", "dynamic"}, "not implemented"},
+		{"keyword_up", "positive", "`up` is a filter goip0 passes, not a device", []string{"link", "show", "goip0", "up"}, "dev"},
+		{"flag_filter", "corner", "`dynamic` is an address flag filter, which link show ignores", []string{"link", "show", "goip0", "dynamic"}, "dev"},
 		{"help_abbrev", "corner", "`he` abbreviates help", []string{"link", "show", "he"}, "not implemented"},
 		{"dev_alone", "boundary", "`dev` with no name is not a device named dev", []string{"link", "show", "dev"}, "Command line is not complete"},
 		{"two_bare", "negative", "a second name is ip's duparg2", []string{"link", "show", "goip0", "goip0"}, `either "dev" is duplicate, or "goip0" is garbage`},

@@ -80,7 +80,7 @@ func addrSave(c *runCtx, args []string) error {
 		return fmt.Errorf("address save on a source without whole replies: %w", ErrNotImplemented)
 	}
 	svc := service.New(c.src, c.nextSeq)
-	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc))
+	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc, c.family))
 	if err != nil {
 		return err
 	}
