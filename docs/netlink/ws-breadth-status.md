@@ -35,6 +35,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W13 | rtx (54); 328 route write matrix rows, gated ([below](#w13-the-route-write-rows)) | rtx 52 / 2 / 0 (goip refuses the two RT3 rows whose metrics pass `mxbuf`; it now refuses RT1/RT2's requests past 4096 as ip does) | [iproute2-route-write.md](upstream/iproute2-route-write.md): RT1-RT18 confirmed (RT1 under ASan). Kernel: [K1](upstream/kernel-ipv4-route-ignores-src.md), [K2](upstream/kernel-route-nhid-zero-v4-v6.md), [K3](upstream/kernel-ipv6-route-creates-without-nlm-f-create.md), [K4](upstream/kernel-ipv4-route-ignores-v6-attrs.md), [K5](upstream/kernel-ipv6-route-pref-invalid-medium.md), [K6](upstream/kernel-route-metrics-clamped.md), [K7, K8](upstream/kernel-route-multipath-v4-v6-toplevel.md), [K9, K10](upstream/kernel-ipv6-route-prepend-append-expires.md), [K11](upstream/kernel-ipv6-route-nat-type-unicast.md), [K12](upstream/kernel-route-dump-oversized-multipath.md) |
 | W14 | rulex (58); 388 rule write matrix rows, gated ([below](#w14-the-rule-write-rows)) | rulex 58 / 0 / 0 (goip now builds `nat` as ip does, IR3) | [iproute2-rule-write.md](upstream/iproute2-rule-write.md): IR1-IR11 confirmed, IR12 dropped. Kernel: [KR1](upstream/kernel-fib-rule-action-unchecked.md), [KR2](upstream/kernel-fib-rule-addr-size-zero-len.md), [KR3](upstream/kernel-fib-rule-exists-ignores-invert.md), [KR4](upstream/kernel-fib-rule-suppress-prefixlen-range.md), [KR5](upstream/kernel-fib6-rule-ignores-realms.md), [KR8](upstream/kernel-fib-rule-port-65535.md), [KR9](upstream/kernel-fib-rule-fwmark-outside-mask.md); KR6, KR7 dropped |
 | W15 | fibx (29); 138 fibt, fibnh, fibrule and fibx write rows through tolerated setup steps, gated ([below](#w15-tolerated-setup-steps)) | fibx 29 / 0 / 0 (O5 now resolves abbreviated verbs, so `ip route t` is compared as `test`); readbacks 30 same | [iproute2-fib-selftest-write.md](upstream/iproute2-fib-selftest-write.md): FX1, FX4, FX6 confirmed; FX2, FX3, FX5, KF1-KF3 dropped. Kernel: [KF4](upstream/kernel-nexthop-res-timer-u32.md) (the resilient timers wrap at 2^32 jiffies) |
+| W16 | xfrmx (18); xfrmobj and xfrmx write rows ([below](#w16-xfrm-writes)) | xfrmx 26 / 5 / 0 (the four refusals' stderr and allocspi's stdout; no write differs in bytes) | [iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md): X30-X32 confirmed; X33, X34 dropped. Kernel: [KX1](upstream/kernel-xfrm-state-update-drops-fields.md) (UPDSA on a valid SA acks fields it doesn't apply). The xfrm duplicate checks name the keyword: tc [W3](upstream/next-postings/tc-write/W03-duplicate-handle-message/README.md), extended |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -236,8 +237,105 @@ Left out, with the reason:
 Known gaps, recorded and not fixed here: none in goip. O5 is fibx 29 same; the iproute2 and kernel leads are
 in the W15 row above.
 
-**Next wave (W16): xfrm writes** (~22 rows). The picker needs xfrm's sub-object naming (`xfrm state`,
-`xfrm policy`), the protocol in the dump, and corpus routing past `tdXfrm`.
+## W16: xfrm writes
+
+**The captures:** `xfrmx` (`tools/nlcapgen/matrix_xfrmx.go`) has 18 rows, one per lead of the W16 sweep plus the
+write shapes `xfrmobj` lacks (an update of an SA with a mark, a policy update to `block`, and deleteall with an
+entry present). Two fresh workbench boots gave the same rc, stderr, stdout and readbacks for every row.
+`TestWsXfrmxCorpus` pins the requests and replies. The O5-style replay (`TestWsW5Goip`, now over xfrmobj and
+xfrmx) is xfrmx 26 same and 5 differ: four ip refusals' stderr and allocspi's stdout, which goip doesn't print.
+No write differs in bytes, so goip needed no change.
+
+**The parser:** ip sends `flag esn`'s XFRMA_REPLAY_ESN_VAL as the bare 24-byte struct with `bmp_len` 2 and no
+bitmap words. The kernel takes that form and zero-fills the bitmap. `xtcpnl`'s parser had refused it, so it now
+takes it too, with `BmpOmitted` set, but only in a request (`NLM_F_REQUEST`). The kernel's own messages always
+carry the bitmap (`copy_to_user_state_extra`), so a short one from the kernel is still malformed, and goip still
+refuses its crafted `esn-bmplen1000` monitor event (`TestXfrmMonitorCrafted`, which `goip-coverage` caught after
+the first cut took the short form everywhere). `TestParseXfrmState` has a row for each.
+
+**The finds:** X30 (an unknown policy word reported as `duplicate "unknown"`), X31 (`replay-seq-hi` and
+`replay-oseq-hi` parsed and dropped without ESN) and X32 (no `duparg` on most state words) are confirmed in
+[iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md). X33 (allocspi min > max: both ip and the kernel
+refuse) and X34 (a policy index of the wrong direction: the kernel refuses it with an extack) are dropped.
+[KX1](upstream/kernel-xfrm-state-update-drops-fields.md): an UPDSA on a valid SA acks a new reqid and keeps the
+old one; the kernel applies only encap, coaddr, sel, lifetimes, the output mark and if_id. The `dir`/`coa`
+duplicate messages are tc's W3, extended.
+
+**The picker** (`internal/goipparity/commands_writes_test.go`):
+- **The name:** `wrName` takes `xfrm` with a sub-object (`state`, `sa` or `policy`, `wrXfrmObjects`) and reads
+  the verb one word later. The xfrm verbs are `add`, `update`, `delete` and `deleteall` (`wrXfrmVerbs`).
+  `allocspi`, `flush`, `set`, `setdefault` and the reads stay out.
+- **The proto:** `wrProto` gives an xfrm row `Proto: ProtoXfrmCst`, and `TestWrDump` writes those rows to `.xfrm`
+  (`TestWrProto`).
+- **The corpus:** `corpusWriteRow` checks `wrMine` before its `Proto == xfrm` branch, so a `wr_xfrmobj_*` or
+  `wr_xfrmx_*` row reads its 7_3_1 ws capture, still parsed as NETLINK_XFRM. The hand `xfrm_*` rows still read
+  the 7.1.4 corpus (`TestCorpusWriteRowRouting`).
+
+The pick is xfrmobj 24 and xfrmx 11: 35 rows, each `Write: true` with Floor equal to ip's capture record count.
+They follow `rd_xfrmobj_state_list_json` in `commands.go`, in the XFRM tail.
+
+**Floor-1** (`--section wr_xfrmobj_,wr_xfrmx_ --keep-going`, 35 rows) passed every row, with CONTROL_CLEAN,
+DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
+
+**Gate: two `--section xfrm` runs.** `goip-parity-scope -base origin/main` says `all`, because the bare ESN form
+is in `pkg/xtcpnl` (`xtcpnl_xfrm.go`, `_event.go`, `_policy.go`, `_state.go`), which is in goip's Go closure. Its
+only callers are goip's xfrm code (`obj_xfrm.go`, `obj_xfrm_monitor.go`, `render/xfrm.go`,
+`xfrm_state_write.go`), all in the xfrm section, so W16's rows are gated on that section.
+- **Run 1:** all 89 rows PASS (49 hand `xfrm_*`, 5 `rd_xfrmobj_*`, 24 `wr_xfrmobj_*`, 11 `wr_xfrmx_*`) in
+  4146 s, with CONTROL_CLEAN, DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
+- **Run 2:** the same 89 rows PASS in 4908 s at host load ~70, the same verdict lines. The 35 names are gated.
+- **Run 3**, after the parser took the bare ESN form in requests only (`66a92a640`): the same 89 rows PASS in
+  3105 s, the same verdict lines.
+- **Full run** (`a4959bd04`, the refused-forms ledger's commit on top of this wave): all 3577 rows PASS in 7.5
+  hours, with DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN. `CONTROL_NOISY 1385` is in the range of W15's
+  full runs. The capture blob did not decode: a guest RCU stall warning landed in it on the console, after the
+  verdicts, so only the offline copy of the captures was lost.
+
+**Mutants** (on the W16 rows, each under a 6G memory cap, the file restored after):
+- **A, goip sends `seq` little-endian** (`xfrm_state_write.go`, undoing X23's copy): FAIL on exactly
+  `wr_xfrmobj_seq_1`; the other 34 rows PASS.
+- **B, goip drops XFRMA_IF_ID:** FAIL on exactly `wr_xfrmx_xw3_if_id_dup`; the other 34 PASS.
+
+Left out, with the reason:
+
+| rows | why |
+|---|---|
+| `allocspi` (`xfrmx/xw4-allocspi-min-eq-max`) | goip doesn't print the larval SA the kernel returns, so stdout differs. The hand row `xfrm_state_allocspi_taken` (rc 2) stays |
+| `flush`, `policy set` | not picker verbs. The hand rows `xfrm_state_flush*`, `xfrm_policy_flush*` and `xfrm_policy_set_hthresh` cover them |
+| rc 1 and 255 rows (`xfrmx/xw1-*`, `xfrmx/xw3-coa-dup`, `xfrmx/xw4-allocspi-min-gt-max`, `xfrmobj/err-flag`, …) | goip exits non-zero, so the picker takes rc 0 and 2 only. The O5 replay checks only that goip writes no request either |
+| signatures another row already has (`xfrmx/state-deleteall`, state and policy delete) | that row covers them |
+| one signature twice (`xfrmx/xw5-index-wrong-dir`) | `xw5-index-right-dir`, the lower id, takes it; `TestWsXfrmxCorpus` pins the kernel's refusal |
+| the 7.3.0 `xfrm` route-encap family | already covered by `gw_xfrm_*` |
+
+Known gaps, recorded and not fixed here: none in goip. The next waves are the [read forms](#next-waves-the-read-forms).
+
+## Next waves: the read forms
+
+Every object runs, so what is left to read is display options and show selectors. Each wave is one PR and follows
+the steps above: a family, captures on two boots, the oracle, the replay golden, picker rows, upstream findings,
+two clean VM runs and at least two mutants. A form goip does not do yet returns `ErrNotImplemented`.
+
+| wave | forms |
+|---|---|
+| W17 | selectors: `link show` (up, master, nomaster, vrf, group and the rest of the shared loop), `neigh show` and `flush`, `rule show`, `route show`, `nexthop flush` and `bucket show` |
+| W18 | `-br` and `-o` on the objects that still refuse them, and the `address` combinations |
+| W19 | `-s -s`, and what `flush` prints under it |
+| W20 | `-N` through every name table, `-p` with `-j`, and the `-h` and `-iec` counters |
+
+Points to get right:
+- **Keyword matching:** copy `strcmp` or `matches()` per keyword and keep the chain's order.
+- **Kernel or client filter:** send the selectors `ip` sends and filter the rest afterwards. The request bytes are
+  compared too.
+- **Shared parsers (W17):** `neigh show` and `neigh flush` share one, so a new selector must not change what flush
+  deletes: port it to both, or keep flush refusing it.
+- **Errors (W17):** `parseRouteShowArgs` and `parseRouteShowDst` return `ErrNotImplemented` for a missing argument;
+  `ip` prints a usage error.
+- **`-br -0` (W18):** `print_linkinfo_brief` adds the address and flags when the family is `AF_PACKET`.
+- **`-h` (W20):** goip prints usage; `ip.c` matches `-human-readable` first.
+
+Later, not in these waves: the forms that run a process or enter a namespace (`-batch`, `-n`, `ip netns`,
+`vrf exec`), the ioctl writes (tunnel, tuntap, maddress), the remaining link write words, `help` text, and live
+apply, which needs its own design document.
 
 ## How to rerun a wave
 

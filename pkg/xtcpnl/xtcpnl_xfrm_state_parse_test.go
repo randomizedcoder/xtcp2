@@ -3,6 +3,7 @@ package xtcpnl
 import (
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -111,7 +112,7 @@ func xfrmRAttrs(a *XfrmAttrs, family uint16) []string {
 			bmp = append(bmp, "0x"+strconv.FormatUint(uint64(v), 16))
 		}
 		return "esn=" + u32s(e.OSeq) + "/" + u32s(e.Seq) + "/" + u32s(e.OSeqHi) + "/" + u32s(e.SeqHi) + "/" +
-			u32s(e.ReplayWindow) + "[" + strings.Join(bmp, ",") + "]"
+			u32s(e.ReplayWindow) + "[" + strings.Join(bmp, ",") + "]" + map[bool]string{true: "omitted"}[e.BmpOmitted]
 	})
 	add(a.SrcAddr != nil, func() string { return "srcaddr=" + xfrmRAddr(*a.SrcAddr, family) })
 	add(a.CoAddr != nil, func() string { return "coaddr=" + xfrmRAddr(*a.CoAddr, family) })
@@ -263,6 +264,7 @@ func TestParseXfrmState(t *testing.T) {
 		" lft=101,inf,103,104,105,106,107,108 cur=201B/202P/203/204 stats=301/302/303}"
 	sa := func(attrs ...[]byte) []byte { return cat(append([][]byte{info}, attrs...)...) }
 	newsa := NlMsgHdr{Type: XfrmMsgNewSA}
+	newsaReq := NlMsgHdr{Type: XfrmMsgNewSA, Flags: unix.NLM_F_REQUEST}
 	u32 := func(id uint16, v uint32) []byte { return rtattr(id, le32(v)) }
 	icv := uint32(96)
 	tests := []struct {
@@ -532,6 +534,21 @@ func TestParseXfrmState(t *testing.T) {
 			expected: "type=16 " + infoText + " error: " + ErrXfrmAttr.Error() + ": 23 holds 4 bytes of bitmap, under 2 words",
 		},
 		{
+			description: "boundary: an ESN header alone in a request is the kernel's zero-filled bitmap, as ip sends it",
+			h:           newsaReq, body: sa(rtattr(XfrmAttrReplayESNVal, cat(le32(2), make([]byte, 12), le32(5), le32(64)))),
+			expected: "type=16 " + infoText + " esn=0/0/0/5/64[0x0,0x0]omitted",
+		},
+		{
+			description: "negative: the same header alone from the kernel, which always sends the bitmap, is malformed",
+			h:           newsa, body: sa(rtattr(XfrmAttrReplayESNVal, cat(le32(2), make([]byte, 12), le32(5), le32(64)))),
+			expected: "type=16 " + infoText + " error: " + ErrXfrmAttr.Error() + ": 23 holds 0 bytes of bitmap, under 2 words",
+		},
+		{
+			description: "corner: an ESN header alone with bmp_len 0 is the plain form",
+			h:           newsa, body: sa(rtattr(XfrmAttrReplayESNVal, cat(le32(0), make([]byte, 16), le32(32)))),
+			expected: "type=16 " + infoText + " esn=0/0/0/0/32[]",
+		},
+		{
 			description: "negative: a security context one byte short",
 			h:           newsa, body: sa(rtattr(XfrmAttrSecCtx, cat(le16(0), le16(0), []byte{0, 0}, le16(3), []byte("ab")))),
 			expected: "type=16 " + infoText + " error: " + ErrXfrmAttr.Error() + ": 8 holds 2 context bytes of 3",
@@ -600,19 +617,57 @@ func TestParseXfrmStateCorpus(t *testing.T) {
 		got         string
 		expected    string
 	}{
-		{description: "positive: ip's NEWSA and UPDSA requests decode", got: tally([]uint16{XfrmMsgNewSA, XfrmMsgUpdSA}, true), expected: "35 decoded, 0 errors, 35 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 34 with a cipher, 0 allocspi"},
-		{description: "positive: the kernel's NEWSA and UPDSA messages decode", got: tally([]uint16{XfrmMsgNewSA, XfrmMsgUpdSA}, false), expected: "45 decoded, 0 errors, 45 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 42 with a cipher, 0 allocspi"},
-		{description: "positive: ip's GETSA and DELSA requests decode, the dumps without an id", got: tally([]uint16{XfrmMsgGetSA, XfrmMsgDelSA}, true), expected: "57 decoded, 0 errors, 0 info, 12 id, 0 flush, 0 ae, 45 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
+		{description: "positive: ip's NEWSA and UPDSA requests decode", got: tally([]uint16{XfrmMsgNewSA, XfrmMsgUpdSA}, true), expected: "43 decoded, 0 errors, 43 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 42 with a cipher, 0 allocspi"},
+		{description: "positive: the kernel's NEWSA and UPDSA messages decode", got: tally([]uint16{XfrmMsgNewSA, XfrmMsgUpdSA}, false), expected: "56 decoded, 0 errors, 56 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 51 with a cipher, 0 allocspi"},
+		{description: "positive: ip's GETSA and DELSA requests decode, the dumps without an id", got: tally([]uint16{XfrmMsgGetSA, XfrmMsgDelSA}, true), expected: "70 decoded, 0 errors, 0 info, 13 id, 0 flush, 0 ae, 57 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
 		{description: "positive: the kernel's DELSA event decodes with its nested SA", got: tally([]uint16{XfrmMsgDelSA}, false), expected: "1 decoded, 0 errors, 0 info, 1 id, 0 flush, 0 ae, 0 dump, 1 nested sa, 1 with a cipher, 0 allocspi"},
 		{description: "positive: the FLUSHSA requests and event decode", got: tally([]uint16{XfrmMsgFlushSA}, true) + "|" + tally([]uint16{XfrmMsgFlushSA}, false), expected: "5 decoded, 0 errors, 0 info, 0 id, 5 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 0 allocspi|1 decoded, 0 errors, 0 info, 0 id, 1 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
 		{description: "positive: the kernel's NEWAE events decode", got: tally([]uint16{XfrmMsgNewAE}, false), expected: "2 decoded, 0 errors, 0 info, 0 id, 0 flush, 2 ae, 0 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
-		{description: "positive: ip's ALLOCSPI requests decode", got: tally([]uint16{XfrmMsgAllocSPI}, true), expected: "2 decoded, 0 errors, 0 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 2 allocspi"},
+		{description: "positive: ip's ALLOCSPI requests decode", got: tally([]uint16{XfrmMsgAllocSPI}, true), expected: "3 decoded, 0 errors, 0 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 3 allocspi"},
 		{description: "negative: the kernel sends no GETSA, no GETAE and no ALLOCSPI", got: tally([]uint16{XfrmMsgGetSA, XfrmMsgGetAE, XfrmMsgAllocSPI}, false), expected: "0 decoded, 0 errors, 0 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
 			if tt.got != tt.expected {
 				t.Errorf("got %q, expected %q", tt.got, tt.expected)
+			}
+		})
+	}
+}
+
+// TestXfrmReplayESNBounds checks the kernel limit before bitmap allocation.
+func TestXfrmReplayESNBounds(t *testing.T) {
+	for _, tt := range []struct {
+		name           string
+		words          uint32
+		supplied       int
+		request, valid bool
+	}{
+		{"empty", 0, 0, true, true},
+		{"one omitted", 1, 0, true, true},
+		{"maximum omitted", 128, 0, true, true},
+		{"maximum supplied", 128, 128, false, true},
+		{"over maximum omitted", 129, 0, true, false},
+		{"over maximum supplied", 129, 129, true, false},
+		{"maximum uint32", ^uint32(0), 0, true, false},
+		{"partial request", 2, 1, true, false},
+		{"short reply", 1, 0, false, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := make([]byte, XfrmReplayESNSizeCst+4*tt.supplied)
+			binary.LittleEndian.PutUint32(d, tt.words)
+			got, err := xfrmReplayESN(d, tt.request)
+			if !tt.valid {
+				if !errors.Is(err, ErrXfrmAttr) {
+					t.Fatalf("expected ErrXfrmAttr, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Bmp) != int(tt.words) || got.BmpOmitted != (tt.supplied == 0 && tt.words > 0) {
+				t.Fatalf("unexpected bitmap: %+v", got)
 			}
 		})
 	}

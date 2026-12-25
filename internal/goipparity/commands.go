@@ -10536,6 +10536,46 @@ var commands = withArgs([]Command{
 	{Name: "-j xfrm policy list", Slug: "rd_xfrmobj_policy_list_json", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: rdXfrmobjSetup3},
 	{Name: "xfrm state list spi 0x100", Slug: "rd_xfrmobj_state_list_filter", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: rdXfrmobjSetup4},
 	{Name: "-j xfrm state list", Slug: "rd_xfrmobj_state_list_json", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: rdXfrmobjSetup4},
+	// W16: the xfrmobj and xfrmx write rows (NETLINK_XFRM), picked by
+	// wrSelect from the 7.3.1 workbench corpus as TestWrDump writes them
+	// (NAME.xfrm). They read their captures from 7_3_1/ws, not tdXfrm
+	// (xfrmCorpusDir); xfrmx's are the W16 leads (X30-X34, KX1 in
+	// docs/netlink/upstream).
+	{Name: "xfrm state deleteall proto esp", Slug: "wr_xfrmobj_deleteall", Floor: 6, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x132 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef encap espinudp 4500 4501 0.0.0.0", Slug: "wr_xfrmobj_encap_pad", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x133 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef encap espinudp-nonike 4500 4501 0.0.0.0", Slug: "wr_xfrmobj_err_encap_nonike", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out tmpl src 192.0.2.1 dst 192.0.2.2 proto esp reqid 1 mode tunnel", Slug: "wr_xfrmobj_err_policy_dup", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup3},
+	{Name: "xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out ptype sub", Slug: "wr_xfrmobj_err_policy_sub", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x111 enc \"frob\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmobj_err_state_algo", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100 reqid 1 mode tunnel enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef auth \"hmac(sha1)\" 0x0123456789abcdef0123456789abcdef01234567", Slug: "wr_xfrmobj_err_state_dup", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x110 enc \"cbc(aes)\" 0x0123", Slug: "wr_xfrmobj_err_state_key", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x131 output-mark 0 mask 0xff enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmobj_output_mark_0", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir fwd priority 10", Slug: "wr_xfrmobj_policy_add_fwd", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir in action block", Slug: "wr_xfrmobj_policy_add_in", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out mark 5 mask 0xf", Slug: "wr_xfrmobj_policy_add_mark", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm policy update src 10.0.0.0/24 dst 10.0.1.0/24 dir out priority 7", Slug: "wr_xfrmobj_policy_update", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup3},
+	{Name: "xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out priority 4294967295", Slug: "wr_xfrmobj_prio_max", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x120 replay-window 0 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmobj_replay_0", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm policy add src 0.0.0.0/0 dst 0.0.0.0/0 dir out", Slug: "wr_xfrmobj_sel_0", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x130 seq 1 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmobj_seq_1", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x101 aead \"rfc4106(gcm(aes))\" 0x0123456789abcdef0123456789abcdef01234567 128", Slug: "wr_xfrmobj_state_add_aead", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto ah spi 0x102 auth \"hmac(sha256)\" 0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", Slug: "wr_xfrmobj_state_add_ah", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x105 replay-window 32 flag noecn enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmobj_state_add_flags", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x107 mark 7 mask 0xff output-mark 9 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmobj_state_add_mark", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x108 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef sel src 10.0.0.0/24 dst 10.0.1.0/24", Slug: "wr_xfrmobj_state_add_sel", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x103 mode transport enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmobj_state_add_transport", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state update src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100 reqid 2 mode tunnel enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef auth \"hmac(sha1)\" 0x0123456789abcdef0123456789abcdef01234567", Slug: "wr_xfrmobj_state_update", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup},
+	{Name: "xfrm policy deleteall dir out", Slug: "wr_xfrmx_policy_deleteall_dir", Floor: 6, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup3},
+	{Name: "xfrm policy update src 10.0.0.0/24 dst 10.0.1.0/24 dir out action block", Slug: "wr_xfrmx_policy_update_block", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup3},
+	{Name: "xfrm state update src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100 reqid 2 mode tunnel mark 7 mask 0xff enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmx_state_update_mark", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmxSetup},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x141 replay-oseq-hi 5 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmx_xw2_oseq_hi_no_esn", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x142 flag esn replay-window 64 replay-seq-hi 5 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmx_xw2_seq_hi_esn", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x140 replay-seq-hi 5 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmx_xw2_seq_hi_no_esn", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x143 replay-seq 5 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmx_xw2_seq_no_esn", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x150 if_id 1 if_id 2 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmx_xw3_if_id_dup", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x152 reqid 1 reqid 2 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmx_xw3_reqid_dup", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x151 mode tunnel tfcpad 16 tfcpad 32 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmx_xw3_tfcpad_dup", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
+	{Name: "xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out index 9", Slug: "wr_xfrmx_xw5_index_right_dir", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
 })
 
 // tcpmAddrsSetup is genl-write-corpus.exp's PRE_ADDRS: d0, up, with an IPv4
@@ -18991,5 +19031,20 @@ var (
 		"-6 addr add 2001:db8:1::10/64 dev d0 nodad",
 		"nexthop add id 1 via 192.0.2.1 dev d0",
 		"nexthop add id 2 via 192.0.2.2 dev d0",
+	}
+	wrXfrmobjSetup = []string{
+		"modules xfrm_user esp4 esp6 ah4 ah6",
+		"xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100 reqid 1 mode tunnel enc aes 0x0123456789abcdef0123456789abcdef auth sha1 0x0123456789abcdef0123456789abcdef01234567",
+	}
+	wrXfrmobjSetup2 = []string{
+		"modules xfrm_user esp4 esp6 ah4 ah6",
+	}
+	wrXfrmobjSetup3 = []string{
+		"modules xfrm_user esp4 esp6 ah4 ah6",
+		"xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out tmpl src 192.0.2.1 dst 192.0.2.2 proto esp reqid 1 mode tunnel",
+	}
+	wrXfrmxSetup = []string{
+		"modules xfrm_user esp4 esp6 ah4 ah6",
+		"xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100 reqid 1 mode tunnel mark 7 mask 0xff enc aes 0x0123456789abcdef0123456789abcdef",
 	}
 )
