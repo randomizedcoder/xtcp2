@@ -59,7 +59,7 @@ func TestParseNexthopGetArgs(t *testing.T) {
 }
 
 // TestParseNexthopBucketListArgs is ipnh_bucket_list's loop: the `id` and
-// `nhid` filters, the name selectors goip refuses, and invarg for the rest.
+// `nhid` filters, the name selectors, and invarg for the rest.
 //
 // go test ./internal/goip/ -run TestParseNexthopBucketListArgs
 func TestParseNexthopBucketListArgs(t *testing.T) {
@@ -76,9 +76,17 @@ func TestParseNexthopBucketListArgs(t *testing.T) {
 			expected: xtcpnl.NexthopBucketDumpFilter{ID: 20, NhID: 2}},
 		{description: "boundary: no arguments is the unfiltered dump", args: ""},
 		{description: "boundary: `id 0` is no filter, which ip allows on a listing", args: "id 0"},
-		{description: "negative: `dev` is refused, not implemented", args: "dev d0", wantErr: ErrNotImplemented},
-		{description: "negative: `m`, master by matches(), is refused", args: "m br0", wantErr: ErrNotImplemented},
-		{description: "negative: `vrf` is refused", args: "vrf red", wantErr: ErrNotImplemented},
+		{description: "positive: `dev` is NHA_OIF", args: "dev d0", expected: xtcpnl.NexthopBucketDumpFilter{OIF: 3}},
+		{description: "positive: `vrf` is NHA_MASTER", args: "vrf red", expected: xtcpnl.NexthopBucketDumpFilter{Master: 9}},
+		{description: "positive: every selector together", args: "dev d0 master red id 20 nhid 2",
+			expected: xtcpnl.NexthopBucketDumpFilter{OIF: 3, Master: 9, ID: 20, NhID: 2}},
+		{description: "negative: no such device", args: "dev nosuch", wantErr: ErrNoSuchDevice},
+		{description: "negative: a device that is not a VRF", args: "vrf d0", wantErr: ErrInvalidArgument},
+		{description: "negative: `groups` is not a bucket selector", args: "groups", wantErr: ErrInvalidArgument},
+		{description: "boundary: `dev` with no value", args: "dev", wantErr: ErrInvalidArgument},
+		{description: "corner: `m` is master, by matches()", args: "m d0", expected: xtcpnl.NexthopBucketDumpFilter{Master: 3}},
+		{description: "corner: vrf and master set one field, the last wins", args: "vrf red master d0",
+			expected: xtcpnl.NexthopBucketDumpFilter{Master: 3}},
 		{description: "negative: an unknown word is invarg", args: "bogus", wantErr: ErrInvalidArgument},
 		{description: "negative: a bad id is invarg", args: "id x", wantErr: ErrInvalidArgument},
 		{description: "corner: `h` is help, which is usage", args: "h", wantErr: ErrNotImplemented},
@@ -86,7 +94,7 @@ func TestParseNexthopBucketListArgs(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			got, err := parseNexthopBucketListArgs(strings.Fields(tc.args))
+			got, err := parseNexthopBucketListArgs(strings.Fields(tc.args), nexthopTestLookups)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tc.wantErr)
 			}
@@ -236,8 +244,8 @@ func TestRunNexthopBucketDispatch(t *testing.T) {
 			args: "bucket bogus", wantErr: ErrInvalidArgument},
 		{description: "corner: `bucket help` is usage", slug: "nexthop_bucket_show", args: "bucket help",
 			wantErr: ErrNotImplemented},
-		{description: "corner: `flush id` is a selector goip refuses", slug: "nexthop_get", args: "flush id 1",
-			wantErr: ErrNotImplemented},
+		{description: "corner: `flush id` is a delete, which needs the hook", slug: "nexthop_get", args: "flush id 1",
+			wantErr: ErrWriteNotApplied},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -251,6 +259,84 @@ func TestRunNexthopBucketDispatch(t *testing.T) {
 			}
 			if err == nil && !strings.HasPrefix(out.String(), tc.wantPrefix) {
 				t.Errorf("stdout = %q, want prefix %q", firstLines(out.String(), 3), tc.wantPrefix)
+			}
+		})
+	}
+}
+
+// nexthopTestLookups knows d0 (3) and red (9), of which red is a VRF.
+var nexthopTestLookups = addrLookups{
+	index: func(name string) (int32, error) {
+		switch name {
+		case "d0":
+			return 3, nil
+		case "red":
+			return 9, nil
+		case "broken":
+			return 0, errFailSource
+		}
+		return 0, nil
+	},
+	isVRF: func(name string) (bool, error) { return name == "red", nil },
+}
+
+// TestParseNexthopShowArgs is ipnh_list_flush's loop, which show and flush
+// share.
+//
+// go test ./internal/goip/ -run TestParseNexthopShowArgs
+func TestParseNexthopShowArgs(t *testing.T) {
+	type filter = xtcpnl.NexthopDumpFilter
+	tests := []struct {
+		description string
+		args        string
+		expected    nexthopSelectors
+		wantErr     error
+		wantErrText string
+	}{
+		{description: "positive: dev", args: "dev d0", expected: nexthopSelectors{dump: filter{OIF: 3}}},
+		{description: "positive: vrf", args: "vrf red", expected: nexthopSelectors{dump: filter{Master: 9}}},
+		{description: "positive: every filter together", args: "groups fdb dev d0 master red protocol 4",
+			expected: nexthopSelectors{dump: filter{OIF: 3, Master: 9, Groups: true, Fdb: true}, proto: 4}},
+		{description: "positive: id", args: "id 7", expected: nexthopSelectors{id: 7, idSet: true}},
+		{description: "boundary: no arguments", args: ""},
+		{description: "boundary: protocol takes 32 bits", args: "protocol 4294967295",
+			expected: nexthopSelectors{proto: 4294967295}},
+		{description: "boundary: protocol past 32 bits", args: "protocol 4294967296",
+			wantErr: ErrInvalidArgument, wantErrText: `argument "4294967296" is wrong: invalid protocol value`},
+		{description: "boundary: `dev` with no value", args: "dev",
+			wantErr: ErrInvalidArgument, wantErrText: "Command line is not complete"},
+		{description: "negative: a protocol name", args: "protocol static",
+			wantErr: ErrInvalidArgument, wantErrText: `argument "static" is wrong: invalid protocol value`},
+		{description: "negative: no such device", args: "dev nosuch",
+			wantErr: ErrNoSuchDevice, wantErrText: `argument "nosuch" is wrong: Device does not exist`},
+		{description: "negative: a device that is not a VRF", args: "vrf d0",
+			wantErr: ErrInvalidArgument, wantErrText: `argument "d0" is wrong: Invalid VRF`},
+		{description: "negative: a failed lookup is returned as it is", args: "dev broken", wantErr: errFailSource},
+		{description: "negative: a bad id", args: "id x",
+			wantErr: ErrInvalidArgument, wantErrText: `argument "x" is wrong: invalid id value`},
+		{description: "negative: an unknown word", args: "wombat",
+			wantErr: ErrInvalidArgument, wantErrText: `argument "wombat" is wrong: `},
+		{description: "corner: `i` is not `id`, which is strcmp", args: "i 7", wantErr: ErrInvalidArgument},
+		{description: "corner: one letter each, by matches()", args: "g f d d0 m red p 0x4",
+			expected: nexthopSelectors{dump: filter{OIF: 3, Master: 9, Groups: true, Fdb: true}, proto: 4}},
+		{description: "corner: `id` ends the loop, so junk after it is not read", args: "id 7 junk",
+			expected: nexthopSelectors{id: 7, idSet: true}},
+		{description: "corner: `h` is help", args: "h", wantErr: ErrNotImplemented},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			got, err := parseNexthopShowArgs(strings.Fields(tc.args), nexthopTestLookups)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("err = %v, want %v", err, tc.wantErr)
+			}
+			if err != nil {
+				if !strings.Contains(err.Error(), tc.wantErrText) {
+					t.Errorf("err = %q, want %q in it", err, tc.wantErrText)
+				}
+				return
+			}
+			if got != tc.expected {
+				t.Errorf("got %+v, want %+v", got, tc.expected)
 			}
 		})
 	}

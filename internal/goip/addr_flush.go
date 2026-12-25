@@ -130,7 +130,7 @@ func runAddrFlush(c *runCtx, args []string) (addrFlushResult, error) {
 		return r, fmt.Errorf("%w: Cannot flush link addresses", ErrInvalidArgument)
 	}
 	svc := service.New(c.src, c.nextSeq)
-	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc))
+	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc, c.family))
 	if err != nil {
 		return r, err
 	}

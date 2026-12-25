@@ -4,146 +4,180 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/req"
+	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
+	"golang.org/x/sys/unix"
 )
 
-// TestParseLinkShowArgs pins `ip link show`'s selector loop for the two arms
-// goip implements, `type` and `[dev] NAME` (ip/ipaddress.c:2170-2253).
+// linkShowTestLookups knows br0 (5), a bridge, red (6), a vrf, and lo (1).
+func linkShowTestLookups(calls *[]string) addrLookups {
+	return addrLookups{
+		index: func(name string) (int32, error) {
+			*calls = append(*calls, name)
+			return map[string]int32{"lo": 1, "br0": 5, "red": 6}[name], nil
+		},
+		isVRF: func(name string) (bool, error) { return name == "red", nil },
+	}
+}
+
+// TestParseLinkShowArgs pins the shared selector loop under AF_PACKET, as
+// ipaddr_list_link enters it (ip/ipaddress.c).
 //
 // go test ./internal/goip/ -run TestParseLinkShowArgs
 func TestParseLinkShowArgs(t *testing.T) {
+	// base is the filter with nothing set.
+	base := func(edit func(f *addrFilter)) addrFilter {
+		f := addrFilter{family: unix.AF_PACKET, group: -1, vfinfo: true}
+		edit(&f)
+		return f
+	}
 	type want struct {
-		dev                     string
-		haveDev                 bool
-		kind, slaveKind         string
-		haveKind, haveSlaveKind bool
+		filter addrFilter
+		calls  string // the names looked up, in order
+		err    error
+		errHas string
 	}
 	tests := []struct {
-		name, category, description string
-		args                        []string
-		expected                    want
-		wantErr                     error
-		wantInErr                   string
+		description string
+		args        []string
+		expected    want
 	}{
-		{
-			name: "type", category: "positive", description: "`type vxlan` is the kind",
-			args: []string{"type", "vxlan"}, expected: want{kind: "vxlan", haveKind: true},
-		},
-		{
-			name: "slave", category: "positive", description: "`type bond_slave` is the slave kind bond",
-			args: []string{"type", "bond_slave"}, expected: want{slaveKind: "bond", haveSlaveKind: true},
-		},
-		{
-			name: "dev_and_type", category: "positive", description: "`dev lo type veth` sets both, in either order",
-			args: []string{"type", "veth", "dev", "lo"}, expected: want{dev: "lo", haveDev: true, kind: "veth", haveKind: true},
-		},
-		{
-			name: "bare_and_type", category: "positive", description: "a bare name after `type T` is the device",
-			args: []string{"type", "veth", "lo"}, expected: want{dev: "lo", haveDev: true, kind: "veth", haveKind: true},
-		},
-		{
-			name: "type_twice", category: "corner", description: "no duparg: a second kind overwrites the first",
-			args: []string{"type", "veth", "type", "dummy"}, expected: want{kind: "dummy", haveKind: true},
-		},
-		{
-			name: "kind_and_slave", category: "corner", description: "a `_slave` word leaves filter.kind alone, so both hold",
-			args:     []string{"type", "veth", "type", "bridge_slave"},
-			expected: want{kind: "veth", haveKind: true, slaveKind: "bridge", haveSlaveKind: true},
-		},
-		{
-			name: "suffix_only", category: "boundary", description: "`type _slave` is an empty slave kind (soff 0)",
-			args: []string{"type", "_slave"}, expected: want{slaveKind: "", haveSlaveKind: true},
-		},
-		{
-			name: "short_word", category: "boundary", description: "a word shorter than `_slave` is a kind",
-			args: []string{"type", "slave"}, expected: want{kind: "slave", haveKind: true},
-		},
-		{
-			name: "empty_kind", category: "boundary", description: "`type \"\"` is an empty kind, still set",
-			args: []string{"type", ""}, expected: want{kind: "", haveKind: true},
-		},
-		{
-			name: "type_missing", category: "negative", description: "`type` with no value is NEXT_ARG's error",
-			args: []string{"type"}, wantErr: ErrInvalidArgument, wantInErr: "Command line is not complete",
-		},
-		{
-			name: "type_abbrev", category: "negative", description: "`typ` is strcmp'd, so it is a device and `vxlan` a second one",
-			args: []string{"typ", "vxlan"}, wantErr: ErrInvalidArgument, wantInErr: `"dev" is duplicate, or "vxlan"`,
-		},
-		{
-			name: "other_keyword", category: "negative", description: "`up` is ip's filter, which goip's link show refuses",
-			args: []string{"type", "veth", "up"}, wantErr: ErrNotImplemented, wantInErr: `"up"`,
-		},
-		{
-			name: "help", category: "negative", description: "`he` abbreviates help",
-			args: []string{"he"}, wantErr: ErrNotImplemented, wantInErr: `"he"`,
-		},
-		{
-			name: "dev_missing", category: "negative", description: "`dev` with no name is NEXT_ARG's error",
-			args: []string{"type", "veth", "dev"}, wantErr: ErrInvalidArgument, wantInErr: "Command line is not complete",
-		},
+		{"positive: no words", nil, want{filter: base(func(*addrFilter) {})}},
+		{"positive: `type vxlan` is the kind", []string{"type", "vxlan"},
+			want{filter: base(func(f *addrFilter) { f.kind, f.haveKind = "vxlan", true })}},
+		{"positive: `type bond_slave` is the slave kind bond", []string{"type", "bond_slave"},
+			want{filter: base(func(f *addrFilter) { f.slaveKind, f.haveSlaveKind = "bond", true })}},
+		{"positive: a bare name is the device, looked up last", []string{"lo", "master", "br0"},
+			want{filter: base(func(f *addrFilter) { f.dev, f.ifindex, f.master = "lo", 1, 5 }), calls: "br0 lo"}},
+		{"positive: up", []string{"up"}, want{filter: base(func(f *addrFilter) { f.up = true })}},
+		{"positive: vrf is a master", []string{"vrf", "red"},
+			want{filter: base(func(f *addrFilter) { f.master = 6 }), calls: "red"}},
+		{"positive: novf", []string{"novf"}, want{filter: base(func(f *addrFilter) { f.vfinfo = false })}},
+		{"boundary: `type _slave` is an empty slave kind", []string{"type", "_slave"},
+			want{filter: base(func(f *addrFilter) { f.haveSlaveKind = true })}},
+		{"boundary: a word shorter than `_slave` is a kind", []string{"type", "slave"},
+			want{filter: base(func(f *addrFilter) { f.kind, f.haveKind = "slave", true })}},
+		{"boundary: group 0 is a filter, not none", []string{"group", "0"},
+			want{filter: base(func(f *addrFilter) { f.group = 0 })}},
+		{"boundary: the largest group", []string{"group", "2147483647"},
+			want{filter: base(func(f *addrFilter) { f.group = 2147483647 })}},
+		{"boundary: a negative group", []string{"group", "-1"},
+			want{err: ErrInvalidArgument, errHas: `Invalid "group" value`}},
+		{"corner: up and down both hold, so nothing matches", []string{"up", "down"},
+			want{filter: base(func(f *addrFilter) { f.up, f.down = true, true })}},
+		{"corner: a second kind overwrites the first", []string{"type", "veth", "type", "dummy"},
+			want{filter: base(func(f *addrFilter) { f.kind, f.haveKind = "dummy", true })}},
+		{"corner: `_slave` leaves the kind alone", []string{"type", "veth", "type", "bridge_slave"},
+			want{filter: base(func(f *addrFilter) {
+				f.kind, f.haveKind, f.slaveKind, f.haveSlaveKind = "veth", true, "bridge", true
+			})}},
+		{"corner: nomaster after master wins, and the lookup is still made", []string{"master", "br0", "nomaster"},
+			want{filter: base(func(f *addrFilter) { f.master = -1 }), calls: "br0"}},
+		{"corner: `dev up` is a device named up, which is missing", []string{"dev", "up"},
+			want{calls: "up", err: ErrInvalidArgument, errHas: `"up" does not exist`}},
+		{"corner: `type up` is the kind up", []string{"type", "up"},
+			want{filter: base(func(f *addrFilter) { f.kind, f.haveKind = "up", true })}},
+		{"negative: `type` with no value", []string{"type"}, want{err: ErrInvalidArgument, errHas: "Command line is not complete"}},
+		{"negative: `dev` with no value", []string{"dev"}, want{err: ErrInvalidArgument, errHas: "Command line is not complete"}},
+		{"negative: `typ` is no abbreviation, so vxlan is a second device", []string{"typ", "vxlan"},
+			want{err: ErrInvalidArgument, errHas: `"dev" is duplicate, or "vxlan"`}},
+		{"negative: a missing master", []string{"master", "nope"},
+			want{calls: "nope", err: ErrInvalidArgument, errHas: "Device does not exist"}},
+		{"negative: a bridge is no vrf", []string{"vrf", "br0"},
+			want{calls: "br0", err: ErrInvalidArgument, errHas: "Not a valid VRF name"}},
+		{"negative: AF_PACKET allows no prefix", []string{"to", "10.0.0.0/8"},
+			want{err: ErrInvalidArgument, errHas: "not allowed in this context"}},
+		{"negative: `he` is help, which goip does not print", []string{"he"}, want{err: ErrNotImplemented, errHas: "help"}},
 	}
 	for _, tc := range tests {
-		t.Run(tc.category+"/"+tc.name, func(t *testing.T) {
-			s, err := parseLinkShowArgs(tc.args)
-			if tc.wantErr != nil {
-				if !errors.Is(err, tc.wantErr) || !strings.Contains(err.Error(), tc.wantInErr) {
-					t.Fatalf("%s: err = %v, want %v containing %q", tc.description, err, tc.wantErr, tc.wantInErr)
+		t.Run(tc.description, func(t *testing.T) {
+			var calls []string
+			f, err := parseAddrShowArgs(tc.args, unix.AF_PACKET, linkShowTestLookups(&calls))
+			if got := strings.Join(calls, " "); got != tc.expected.calls {
+				t.Errorf("looked up %q, expected %q", got, tc.expected.calls)
+			}
+			if tc.expected.err != nil {
+				if !errors.Is(err, tc.expected.err) || !strings.Contains(err.Error(), tc.expected.errHas) {
+					t.Fatalf("err = %v, expected %v containing %q", err, tc.expected.err, tc.expected.errHas)
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("%s: %v", tc.description, err)
+				t.Fatal(err)
 			}
-			got := want{
-				dev: s.dev, haveDev: s.haveDev,
-				kind: s.filter.kind, haveKind: s.filter.haveKind,
-				slaveKind: s.filter.slaveKind, haveSlaveKind: s.filter.haveSlaveKind,
-			}
-			if got != tc.expected {
-				t.Errorf("%s: got %+v, want %+v", tc.description, got, tc.expected)
+			if !reflect.DeepEqual(f, tc.expected.filter) {
+				t.Errorf("got %+v, expected %+v", f, tc.expected.filter)
 			}
 		})
 	}
 }
 
-// TestLinkShowKindFiltered is print_linkinfo's two kind tests over hand-built
-// links (ip/ipaddress.c:221-227, :1020-1024).
+// TestLinkShowSelectors runs the selectors goip's link show gained in W17 over
+// the 7_1_8 dump: which links print, and how many leave a `{}` under -j.
 //
-// go test ./internal/goip/ -run TestLinkShowKindFiltered
-func TestLinkShowKindFiltered(t *testing.T) {
-	veth := xtcpnl.LinkInfo{HasLinkInfo: true, Kind: "veth"}
-	port := xtcpnl.LinkInfo{HasLinkInfo: true, Kind: "veth", SlaveKind: "bridge"}
-	bare := xtcpnl.LinkInfo{}
-	nest := xtcpnl.LinkInfo{HasLinkInfo: true}
+// go test ./internal/goip/ -run TestLinkShowSelectors
+func TestLinkShowSelectors(t *testing.T) {
+	dump, err := service.New(openReplay(t, linkDumpPcap), func() uint32 { return 0 }).Links(req.ExtMaskShow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := func(keep func(li xtcpnl.LinkInfo) bool) []string {
+		var out []string
+		for i := range dump {
+			if keep(xtcpnl.LinkInfo(dump[i])) {
+				out = append(out, dump[i].Name)
+			}
+		}
+		return out
+	}
+	isUp := func(li xtcpnl.LinkInfo) bool { return li.Flags&unix.IFF_UP != 0 }
+	bridged := func(li xtcpnl.LinkInfo) bool { return li.SlaveKind == "bridge" }
+	all := func(xtcpnl.LinkInfo) bool { return true }
+	none := func(xtcpnl.LinkInfo) bool { return false }
+
 	tests := []struct {
-		name, category, description string
-		args                        []string
-		link                        xtcpnl.LinkInfo
-		expected                    bool // filtered
+		description string
+		args        []string
+		keep        func(li xtcpnl.LinkInfo) bool
+		expected    int // objects under -j, `{}` included
 	}{
-		{"kind_match", "positive", "a veth is kept by `type veth`", []string{"type", "veth"}, veth, false},
-		{"slave_match", "positive", "a bridge port is kept by `type bridge_slave`", []string{"type", "bridge_slave"}, port, false},
-		{"both_match", "positive", "both tests hold", []string{"type", "veth", "type", "bridge_slave"}, port, false},
-		{"kind_miss", "negative", "a veth is dropped by `type dummy`", []string{"type", "dummy"}, veth, true},
-		{"slave_miss", "negative", "a veth with no master is dropped by `type bridge_slave`", []string{"type", "bridge_slave"}, veth, true},
-		{"one_of_two", "negative", "the kind holds and the slave kind does not", []string{"type", "veth", "type", "bond_slave"}, port, true},
-		{"no_linkinfo", "boundary", "a link with no IFLA_LINKINFO never matches, even an empty kind", []string{"type", ""}, bare, true},
-		{"empty_nest", "corner", "a nest with no kind compares as \"\", so `type \"\"` keeps it", []string{"type", ""}, nest, false},
-		{"no_filter", "corner", "no `type` filters nothing", nil, bare, false},
+		{"positive: up", []string{"up"}, isUp, wantLinkStanzas},
+		{"positive: down", []string{"down"}, func(li xtcpnl.LinkInfo) bool { return !isUp(li) }, wantLinkStanzas},
+		{"positive: master", []string{"master", "br-3a5828b2963a"}, bridged, wantLinkStanzas},
+		{"boundary: group 0 keeps the default group", []string{"group", "0"}, all, wantLinkStanzas},
+		{"negative: a group no link has leaves no object", []string{"group", "7"}, none, 0},
+		{"negative: label returns before the header, a match or not", []string{"label", "*"}, none, wantLinkStanzas},
+		{"corner: up and down", []string{"up", "down"}, none, wantLinkStanzas},
+		{"corner: nomaster is the kernel's filter alone, which a replay lacks", []string{"nomaster"}, all, wantLinkStanzas},
+		{"corner: scope and proto test addresses, which link show has none of", []string{"scope", "link", "proto", "3"}, all, wantLinkStanzas},
 	}
 	for _, tc := range tests {
-		t.Run(tc.category+"/"+tc.name, func(t *testing.T) {
-			s, err := parseLinkShowArgs(tc.args)
-			if err != nil {
-				t.Fatalf("%s: %v", tc.description, err)
+		t.Run(tc.description, func(t *testing.T) {
+			var out bytes.Buffer
+			c := &runCtx{src: openReplay(t, linkDumpPcap), lltab: NewLLTab(), out: &out, errOut: &bytes.Buffer{}, json: true}
+			if err := linkShow(c, tc.args); err != nil {
+				t.Fatal(err)
 			}
-			if got := s.kindFiltered(&tc.link); got != tc.expected {
-				t.Errorf("%s: filtered = %v, want %v", tc.description, got, tc.expected)
+			var arr []map[string]any
+			if err := json.Unmarshal(out.Bytes(), &arr); err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, o := range arr {
+				if n, ok := o["ifname"].(string); ok {
+					got = append(got, n)
+				}
+			}
+			if want := names(tc.keep); !reflect.DeepEqual(got, want) {
+				t.Errorf("printed %q, expected %q", got, want)
+			}
+			if len(arr) != tc.expected {
+				t.Errorf("%d objects, expected %d", len(arr), tc.expected)
 			}
 		})
 	}
@@ -205,8 +239,8 @@ func TestLinkShowType(t *testing.T) {
 				t.Fatalf("%s: %d requests, want 1", tc.description, len(src.requests))
 			}
 			wantReq, err := req.LinkShowDump(req.ExtMaskShow, 0)
-			if s, _ := parseLinkShowArgs(tc.args); s.filter.haveKind {
-				wantReq, err = req.LinkShowDumpKind(req.ExtMaskShow, s.filter.kind, 0)
+			if f, _ := parseAddrShowArgs(tc.args, unix.AF_PACKET, addrLookups{}); f.haveKind {
+				wantReq, err = req.LinkShowDumpFilter(req.ExtMaskShow, f.linkFilter(), 0)
 			}
 			if err != nil {
 				t.Fatal(err)

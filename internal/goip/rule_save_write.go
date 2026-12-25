@@ -26,14 +26,14 @@ var ruleDumpFormat = dumpFileFormat{
 // written, and no hook needed: a flush with nothing to delete sends what `ip`
 // sends, the dump alone.
 //
-// The selectors are refused, as `rule show`'s are: filter_nlmsg applies them
-// to the replies and they change no request byte goip could be compared on.
-// With none given, filter_nlmsg checks only the family, and only when one was
-// asked for: `ip -6 rule flush` dumps AF_INET6 and keeps every reply, while a
-// bare flush dumps AF_INET and checks nothing.
+// The selectors are `rule show`'s (rule_select.go), plus the protocol, which
+// only flush applies. With none given, filter_nlmsg checks only the family, and
+// only when one was asked for: `ip -6 rule flush` dumps AF_INET6 and keeps every
+// reply, while a bare flush dumps AF_INET and checks nothing.
 func ruleFlush(c *runCtx, args []string) error {
-	if len(args) > 0 {
-		return fmt.Errorf("rule flush %q: %w", args[0], ErrNotImplemented)
+	f, err := parseRuleFilter(args, c.family, ruleDumpFamily(c))
+	if err != nil {
+		return err
 	}
 	// new_json_obj prints `[]` around a flush that prints nothing else; no
 	// capture shows it.
@@ -49,7 +49,7 @@ func ruleFlush(c *runCtx, args []string) error {
 	}
 	var out []byte
 	for _, m := range msgs {
-		del, ok, cerr := ruleFlushCopy(c.family, m)
+		del, ok, cerr := ruleFlushCopy(f, m)
 		if cerr != nil {
 			return cerr
 		}
@@ -66,22 +66,17 @@ func ruleFlush(c *runCtx, args []string) error {
 // ruleFlushCopy is flush_rule on one reply: the message itself, its type and
 // flags rewritten and everything else kept, its seq the dump's and its port
 // id the reply's, as `ip` sends it. ok is false for a reply it leaves.
-func ruleFlushCopy(family uint8, m []byte) (del []byte, ok bool, err error) {
+func ruleFlushCopy(f *ruleFilter, m []byte) (del []byte, ok bool, err error) {
 	body := m[xtcpnl.NlMsgHdrSizeCst:]
 	// flush_rule's `len < 0` returns -1, which ends the dump.
 	if len(body) < xtcpnl.FibRuleHdrSizeCst {
 		return nil, false, fmt.Errorf("%w: Dump terminated: a %d-byte rule", ErrRuleDumpTerminated, len(body))
 	}
-	if family != unix.AF_UNSPEC && body[0] != family {
-		return nil, false, nil
+	ri, perr := xtcpnl.ParseRule(body)
+	if perr != nil {
+		return nil, false, fmt.Errorf("rule flush of an undecodable reply: %w: %w", ErrNotImplemented, perr)
 	}
-	var prio bool
-	if werr := xtcpnl.WalkRTAttrs(body[xtcpnl.FibRuleHdrSizeCst:], func(atype uint16, _ []byte) {
-		prio = prio || atype == unix.FRA_PRIORITY
-	}); werr != nil {
-		return nil, false, fmt.Errorf("rule flush of an undecodable reply: %w: %w", ErrNotImplemented, werr)
-	}
-	if !prio {
+	if !f.flushKeep(&ri) || !ri.HasPriority {
 		return nil, false, nil
 	}
 	del = append([]byte(nil), m...)

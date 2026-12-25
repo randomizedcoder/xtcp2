@@ -1270,8 +1270,9 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	//
 	// The genl rows G5-T03 added, ungated by construction because `ip`
 	// stood in for goip on them (IPStandIn), are all replaced;
-	// TestGenlStandInRows pins that none remains. That leaves the one row
-	// held out by design.
+	// TestGenlStandInRows pins that none remains.
+	//
+	// Nor did W17's 57 selector and connected rows — see TestSelxMatrixRows.
 	expected := []string{
 		"addr show dynamic",
 	}
@@ -5031,8 +5032,8 @@ func TestVrfShowNameRowsGated(t *testing.T) {
 // Setup (the NAME form resolves nothing up front), each floor 2 — the one
 // RTM_GETLINK get by name, family byte and all, and its answer — and gated
 // with no allowlist entry after the runs. The plain NAME row they sit beside
-// stays gated beside them, and a family form of the dump twin is not in the
-// matrix at all.
+// stays gated beside them, and the dump twin's -4 form is one of W17's
+// (TestSelxMatrixRows).
 //
 // go test ./internal/goipparity/ -run TestVrfFamilyFormRowsGated
 func TestVrfFamilyFormRowsGated(t *testing.T) {
@@ -5054,7 +5055,8 @@ func TestVrfFamilyFormRowsGated(t *testing.T) {
 		{"positive: -6, the AF_INET6 twin", "-6 vrf show goipvrf", gated},
 		{"corner: -0, the AF_PACKET byte no other vrf request carries", "-0 vrf show goipvrf", gated},
 		{"boundary: the plain NAME row stays gated beside them", "vrf show goipvrf", want{implemented: true, gated: true, floor: 2}},
-		{"negative: the dump form's family twin is not in the matrix", "-4 vrf show", want{}},
+		{"corner: the dump form's family twin is a W17 row, on its own Setup", "-4 vrf show", want{implemented: true, gated: true, setup: true, floor: 4}},
+		{"negative: a family no vrf row dumps with is not in the matrix", "-0 vrf show", want{}},
 	}
 	for _, r := range rows {
 		t.Run(r.description, func(t *testing.T) {

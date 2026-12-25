@@ -1,0 +1,4 @@
+10.0.0.6 dev d0 lladdr 02:00:00:00:01:06 PERMANENT proto static 
+10.0.0.5 dev d0 lladdr 02:00:00:00:01:05 PERMANENT 
+10.2.0.5 dev d2 lladdr 02:00:00:00:01:25 PERMANENT 
+2001:db8::5 dev d0 lladdr 02:00:00:00:01:35 PERMANENT 

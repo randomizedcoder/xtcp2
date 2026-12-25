@@ -3,6 +3,7 @@ package goip
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"os"
 	"strings"
@@ -318,10 +319,10 @@ func TestRunVrfArgs(t *testing.T) {
 			wantStderrSubstr: "Invalid VRF",
 		},
 		{
-			description:      "negative: `-6 vrf show` changes the dump shape, refused",
-			args:             []string{"-6", "vrf", "show"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			description:      "positive: `-4 vrf show` lists",
+			args:             []string{"-4", "vrf", "show"},
+			wantCode:         ExitOK,
+			wantStdoutPrefix: "Name",
 		},
 		{
 			description:      "negative: `vrf identify` is not a netlink query, refused",
@@ -850,5 +851,36 @@ func TestVrfFamilyFormsRequestIsTheNameGet(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestVrfShowDumpFamily pins the dump per family: the kind filter goes out
+// only under AF_UNSPEC and AF_PACKET.
+//
+// go test ./internal/goip/ -run TestVrfShowDumpFamily
+func TestVrfShowDumpFamily(t *testing.T) {
+	const kindVrf = "0c001200" + "07000100" + "76726600"
+	header := func(family string) string { return family + strings.Repeat("00", xtcpnl.IfInfomsgSizeCst-1) }
+	tests := []struct {
+		description string
+		family      uint8
+		expected    string // the body after the nlmsghdr
+	}{
+		{"positive: no family sends the filter", unix.AF_UNSPEC, header("00") + kindVrf},
+		{"positive: -4 sends the bare header", unix.AF_INET, header("02")},
+		{"negative: -6 sends no filter either, so its replies have no kind (MV5)", unix.AF_INET6, header("0a")},
+		{"corner: -0 is a family that keeps the filter", unix.AF_PACKET, header("11") + kindVrf},
+		{"boundary: the highest family is bare", 255, header("ff")},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			b, err := req.VrfShowDump(tc.family, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := hex.EncodeToString(b[unix.NLMSG_HDRLEN:]); got != tc.expected {
+				t.Errorf("body = %s, want %s", got, tc.expected)
+			}
+		})
 	}
 }

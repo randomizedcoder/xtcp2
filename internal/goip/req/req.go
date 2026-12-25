@@ -138,26 +138,29 @@ func LinkShowDump(extMask, seq uint32) ([]byte, error) {
 	return xtcpnl.BuildDumpLinkRequestExt(unix.AF_PACKET, extMask, seq)
 }
 
-// LinkShowDumpKind is LinkShowDump with `type KIND`: iplink_filter_req
+// LinkShowDumpFilter is LinkShowDump with `master` and `type KIND`: iplink_filter_req
 // (ip/ipaddress.c:2030-2060) appends IFLA_LINKINFO{IFLA_INFO_KIND = kind}
 // after the mask, with no NUL. The family stays AF_PACKET, so the filter
 // always runs, and the mask is the same as LinkShowDump's, so with no kind
 // this builds LinkShowDump's 40 bytes. iproute2 tests the pointer, so
 // `type ""` sends an empty kind; `type X_slave` sends nothing here, because
 // filter.slave_kind is applied client-side only.
-func LinkShowDumpKind(extMask uint32, kind string, seq uint32) ([]byte, error) {
-	return xtcpnl.BuildDumpLinkRequestFilter(unix.AF_PACKET, extMask, 0, kind, true, seq)
+func LinkShowDumpFilter(extMask uint32, lf AddrShowLinkFilter, seq uint32) ([]byte, error) {
+	return AddrShowLinkDumpFilter(unix.AF_PACKET, extMask, lf, seq)
 }
 
 // VrfShowDump is `ip vrf show`'s only request, ip_link_list with the
 // ipvrf_filter_req filter (ip/ipvrf.c:580-602): an AF_UNSPEC RTM_GETLINK dump
 // carrying no IFLA_EXT_MASK but an IFLA_LINKINFO nest holding IFLA_INFO_KIND =
-// "vrf". The family is AF_UNSPEC because `ip vrf show` leaves preferred_family
-// unset; -4/-6 would change the dump shape and are refused in obj_vrf.go. The
+// "vrf". Under -4 or -6 rtnl_linkdump_req_filter_fn sends the bare ifinfomsg
+// instead, filter and all left out. The
 // kernel does not honor the kind filter, so the reply is a full link dump and the
 // kind == "vrf" filter is applied client-side (see obj_vrf.go).
-func VrfShowDump(seq uint32) ([]byte, error) {
-	return xtcpnl.BuildDumpLinkRequestKind(unix.AF_UNSPEC, "vrf", seq)
+func VrfShowDump(family uint8, seq uint32) ([]byte, error) {
+	if family != unix.AF_UNSPEC && family != unix.AF_PACKET {
+		return xtcpnl.BuildDumpLinkRequestFamily(family, seq), nil
+	}
+	return xtcpnl.BuildDumpLinkRequestKind(family, "vrf", seq)
 }
 
 // AddrShowLinkDump builds the FIRST of the two requests `ip addr show` sends:
@@ -384,7 +387,12 @@ func AddrShowLinkGet(family uint8, index int32, extMask, seq uint32) ([]byte, er
 // filter.protocol is a u32 in C, but rtnl_rtprot_a2n accepts at most 255
 // (lib/rt_names.c:296) and the field is a byte, so nothing is lost.
 func RouteShowDump(family, protocol uint8, table, oif, seq uint32) ([]byte, error) {
-	return xtcpnl.BuildDumpRouteRequestFilterProto(family, protocol, table, oif, seq)
+	return RouteShowDumpFilter(family, xtcpnl.RouteDumpFilter{Protocol: protocol, Table: table, Oif: oif}, seq)
+}
+
+// RouteShowDumpFilter is RouteShowDump with `cached`'s RTM_F_CLONED.
+func RouteShowDumpFilter(family uint8, f xtcpnl.RouteDumpFilter, seq uint32) ([]byte, error) {
+	return xtcpnl.BuildDumpRouteRequestSelect(family, f, seq)
 }
 
 // RouteGet is the RTM_GETROUTE single get behind `ip route get`
@@ -442,7 +450,12 @@ func RouteGet(g xtcpnl.RouteGet, seq uint32) ([]byte, error) {
 // via ll_idx_a2n) asks the kernel anything, so adopting them would make goip
 // answer where `ip` sent a request the capture records.
 func NeighShowDump(family, ndmFlags uint8, ifindex, seq uint32) ([]byte, error) {
-	return xtcpnl.BuildDumpNeighRequestFilter(family, ndmFlags, ifindex, seq)
+	return NeighShowDumpFilter(family, xtcpnl.NeighDumpFilter{Flags: ndmFlags, Ifindex: ifindex}, seq)
+}
+
+// NeighShowDumpFilter is NeighShowDump with `master`, `vrf` and `nomaster`.
+func NeighShowDumpFilter(family uint8, f xtcpnl.NeighDumpFilter, seq uint32) ([]byte, error) {
+	return xtcpnl.BuildDumpNeighRequestSelect(family, f, seq)
 }
 
 // NeighGet delegates to the RTM_GETNEIGH single-get builder `ip neigh get`

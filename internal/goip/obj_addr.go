@@ -105,7 +105,7 @@ func addrShow(c *runCtx, args []string) error {
 		return err
 	}
 	svc := service.New(c.src, c.nextSeq)
-	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc))
+	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc, c.family))
 	if err != nil {
 		return err
 	}
@@ -167,12 +167,12 @@ func outputModeRefusal(c *runCtx, args []string) error {
 
 // addrShowLookups is the parser's I/O: ll_name_to_index for `master`, `vrf`
 // and the device, and name_is_vrf, which carries preferred_family.
-func addrShowLookups(c *runCtx, svc *service.Service) addrLookups {
+func addrShowLookups(c *runCtx, svc *service.Service, family uint8) addrLookups {
 	return addrLookups{
 		index: newLinkNameResolverRemember(svc, func(li xtcpnl.LinkInfo) {
 			c.lltab.Fill([]xtcpnl.LinkInfo{li})
 		}),
-		isVRF: func(name string) (bool, error) { return svc.IsVRF(c.family, name) },
+		isVRF: func(name string) (bool, error) { return svc.IsVRF(family, name) },
 	}
 }
 
@@ -289,10 +289,12 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 	// len(links) x len(addrs) times — so the value form copies both structs
 	// on every one of those iterations to read a few fields off each.
 	groups := make([]render.AddrGroupView, 0, len(links))
+	objects := make([]any, 0, len(links)) // -j: a `{}` for each skipped link
 	printed := make([]xtcpnl.LinkInfo, 0, len(links))
 	for i := range links {
 		mode := f.linkMode(&links[i])
 		if mode == addrLinkSkip {
+			objects = append(objects, struct{}{})
 			continue
 		}
 		g := render.AddrGroupView{
@@ -340,6 +342,10 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 		}
 		for j := range addrs {
 			if !f.matchAddr(&addrs[j], &links[i], c.lltab.IndexToName) {
+				// 7.3.0 opens the object before the filter; 87cb3f41 fixes it.
+				if c.json && f.opensAddrObject(&addrs[j], &links[i]) {
+					g.AddrInfo = append(g.AddrInfo, render.AddrView{Filtered: true})
+				}
 				continue
 			}
 			g.AddrInfo = append(g.AddrInfo, render.AddrViewOf(addrs[j]))
@@ -354,6 +360,7 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 			g = g.WithStats(links[i])
 		}
 		groups = append(groups, g)
+		objects = append(objects, g)
 	}
 	// Only a printed header can carry the -d detail goip refuses.
 	if err := checkDetailSupported(c, printed); err != nil {
@@ -366,7 +373,7 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 	case c.oneline:
 		return renderAddrOneline(c, groups, printed)
 	case c.json:
-		return json.NewEncoder(c.out).Encode(groups)
+		return json.NewEncoder(c.out).Encode(objects)
 	}
 	for i := range groups {
 		if _, werr := fmt.Fprint(c.out, groups[i].Text()); werr != nil {

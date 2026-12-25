@@ -571,8 +571,8 @@ func TestNewLinkNameResolver(t *testing.T) {
 			expected: result{indexes: []int32{0, 0}, talks: []string{"nosuch", "nosuch"}}},
 		{description: "negative: a failure that is not an errno is returned", lookups: []string{"broken"},
 			expected: result{talks: []string{"broken"}, err: ErrNoReplay}},
-		{description: "negative: a name that needs IFLA_ALT_IFNAME sends nothing", lookups: []string{strings.Repeat("y", 16)},
-			expected: result{err: ErrNotImplemented}},
+		{description: "boundary: 16 characters is past IFNAMSIZ, so it is asked for as an altname", lookups: []string{strings.Repeat("y", 16)},
+			expected: result{indexes: []int32{0}, talks: []string{strings.Repeat("y", 16)}}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

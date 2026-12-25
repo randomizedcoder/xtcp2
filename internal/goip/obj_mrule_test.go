@@ -173,8 +173,9 @@ func TestRunMrule(t *testing.T) {
 			result{family: -1, err: ErrRuleUsage, errText: `Command "foo" is unknown, try "ip rule help"`}},
 		{"corner: `sa` is save, not show", unix.AF_UNSPEC, &mruleFake{}, "sa",
 			result{family: -1, err: ErrNotImplemented}},
-		{"negative: a selector is refused, as rule show refuses one", unix.AF_UNSPEC, &mruleFake{},
-			"show pref 32767", result{family: -1, err: ErrNotImplemented}},
+		{"positive: pref keeps the one rule", unix.AF_UNSPEC, &mruleFake{rules: [][]byte{
+			mruleBody(128, 10, 100), mruleBody(128, unix.RT_TABLE_DEFAULT, 32767)}}, "show pref 100",
+			result{family: 128, stdout: "100:\tfrom all lookup 10\n"}},
 		{"positive: list table 10 keeps table 10's rules", unix.AF_UNSPEC, &mruleFake{rules: [][]byte{
 			mruleBody(128, 10, 100), mruleBody(128, unix.RT_TABLE_DEFAULT, 32767)}}, "list table 10",
 			result{family: 128, stdout: "100:\tfrom all lookup 10\n"}},
@@ -186,8 +187,8 @@ func TestRunMrule(t *testing.T) {
 			result{family: -1, err: ErrRuleUsage, errText: `Error: argument "bogus" is wrong: table id value is invalid`}},
 		{"negative: table with no value is incomplete, exit 255", unix.AF_UNSPEC, &mruleFake{}, "show table",
 			result{family: -1, err: ErrRuleUsage, errText: "Command line is not complete"}},
-		{"corner: `t` is tun_id, not table", unix.AF_UNSPEC, &mruleFake{}, "show t 10",
-			result{family: -1, err: ErrNotImplemented}},
+		{"corner: `t` is tun_id, not table", unix.AF_UNSPEC, &mruleFake{rules: [][]byte{mruleBody(128, 10, 100)}},
+			"show t 10", result{family: 128}},
 		{"negative: a failed dump is an error", unix.AF_UNSPEC, &mruleFake{fail: true}, "show",
 			result{family: 128, err: unix.EINVAL}},
 	}

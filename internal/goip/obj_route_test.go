@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -1197,22 +1196,19 @@ func TestRunRouteArgs(t *testing.T) {
 			wantStdoutPrefix: "192.0.2.0/24 proto kernel scope link src 192.0.2.1 \n",
 		},
 		{
-			// strcmp, not matches() (ip/iproute.c:1911): `d` is not an
-			// abbreviation of `dev`, it is an unrecognized token that `ip`
-			// reads as a destination prefix. Accepting it would have goip
-			// answering a question `ip` refuses.
+			// strcmp, not matches(): `d` is dsfield.
 			description:      "negative: `route show d goip0` is not an abbreviation of dev",
 			pcap:             routeDumpPcap,
 			args:             []string{"route", "show", "d", "goip0"},
 			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantStderrSubstr: "TOS value is invalid",
 		},
 		{
 			description:      "negative: `route show dev` with no name is a usage error",
 			pcap:             routeDumpPcap,
 			args:             []string{"route", "show", "dev"},
 			wantCode:         ExitUsage,
-			wantStderrSubstr: "argument expected",
+			wantStderrSubstr: "Command line is not complete",
 		},
 		{
 			// The name must resolve. `ip` exits 1 with `Cannot find device`;
@@ -1263,7 +1259,7 @@ func TestRunRouteArgs(t *testing.T) {
 			pcap:             routeDumpPcap,
 			args:             []string{"route", "show", "proto"},
 			wantCode:         ExitUsage,
-			wantStderrSubstr: "argument expected",
+			wantStderrSubstr: "Command line is not complete",
 		},
 		{
 			// A selector with no verb is an error in `ip` too: do_iproute
@@ -1281,7 +1277,7 @@ func TestRunRouteArgs(t *testing.T) {
 			pcap:             routeDumpPcap,
 			args:             []string{"route", "show", "table"},
 			wantCode:         ExitUsage,
-			wantStderrSubstr: "argument expected",
+			wantStderrSubstr: "Command line is not complete",
 		},
 		{
 			// Options precede the object in iproute2, so "-4" reaches the
@@ -1329,9 +1325,7 @@ func TestParseRouteShowArgs(t *testing.T) {
 		wantErr bool
 		// wantErrIs, when set, is the sentinel errors.Is must find. Asserting
 		// only that "an error happened" would let a refused keyword and a
-		// malformed id collapse into one another, and they are different
-		// mistakes: routeTableID wraps strconv's ErrSyntax and ErrRange
-		// precisely so a caller can tell `table wombat` from `table 2^32`.
+		// malformed id collapse into one another.
 		wantErrIs error
 	}{
 		{
@@ -1410,16 +1404,12 @@ func TestParseRouteShowArgs(t *testing.T) {
 			description: "negative: `table` with no id is a usage error",
 			args:        []string{"table"},
 			wantErr:     true,
-			wantErrIs:   ErrNotImplemented,
+			wantErrIs:   ErrInvalidArgument,
 		},
 		{
-			// `route show cache` is a real iproute2 form that lists cloned
-			// routes. goip has none, so it is refused by name rather than being
-			// read as a malformed id.
-			description: "negative: `table cache` is refused by name, not misread as an id",
+			description: "corner: `table cache` is `cached`, over the main table",
 			args:        []string{"table", "cache"},
-			wantErr:     true,
-			wantErrIs:   ErrNotImplemented,
+			want:        routeSelectors{Table: unix.RT_TABLE_MAIN, Cloned: true},
 		},
 		{
 			description: "negative: `table help` is refused by name",
@@ -1431,27 +1421,13 @@ func TestParseRouteShowArgs(t *testing.T) {
 			description: "negative: a table name with no built-in entry is an error, since no rt_tables file is read",
 			args:        []string{"table", "mgmt"},
 			wantErr:     true,
-			wantErrIs:   strconv.ErrSyntax,
+			wantErrIs:   ErrInvalidArgument,
 		},
 		{
 			description: "negative: an id past 32 bits does not fit rtm_table or RTA_TABLE",
 			args:        []string{"table", "4294967296"},
 			wantErr:     true,
-			wantErrIs:   strconv.ErrRange,
-		},
-		{
-			// The same error is also ip's invarg, so a caller mapping errors
-			// to statuses (goiphttp) sees a 400, not a failed read.
-			description: "negative: a bad table id is ErrInvalidArgument as well as strconv's",
-			args:        []string{"table", "wombat"},
-			wantErr:     true,
 			wantErrIs:   ErrInvalidArgument,
-		},
-		{
-			description: "negative: an unimplemented selector is refused rather than skipped",
-			args:        []string{"via", "192.0.2.254"},
-			wantErr:     true,
-			wantErrIs:   ErrNotImplemented,
 		},
 		{
 			// `tab`, `tabl` and `t` all reach "table" through matches().
@@ -1492,14 +1468,12 @@ func TestParseRouteShowArgs(t *testing.T) {
 			want:        routeSelectors{Table: unix.RT_TABLE_MAIN, Dev: "lo", DevSet: true},
 		},
 		{
-			// strcmp, not matches() (ip/iproute.c:1911). An abbreviation
-			// falls through to the else-arm at :2158 and is read as a
-			// DESTINATION PREFIX, so accepting it here would make goip answer
-			// a question `ip` refuses.
+			// strcmp, not matches() (ip/iproute.c:1911). `d` is
+			// dsfield, whose value this is not.
 			description: "negative: `dev` does not abbreviate, unlike `table`",
 			args:        []string{"d", "goip0"},
 			wantErr:     true,
-			wantErrIs:   ErrNotImplemented,
+			wantErrIs:   ErrInvalidArgument,
 		},
 		{
 			// `o` matches no keyword (`oif` is strcmp), so the else-arm
@@ -1514,13 +1488,13 @@ func TestParseRouteShowArgs(t *testing.T) {
 			description: "negative: `dev` with no name is a usage error",
 			args:        []string{"dev"},
 			wantErr:     true,
-			wantErrIs:   ErrNotImplemented,
+			wantErrIs:   ErrInvalidArgument,
 		},
 		{
 			description: "negative: `oif` with no name is a usage error",
 			args:        []string{"oif"},
 			wantErr:     true,
-			wantErrIs:   ErrNotImplemented,
+			wantErrIs:   ErrInvalidArgument,
 		},
 		{
 			// The keyword consumes the next token unconditionally, so a
@@ -1620,28 +1594,26 @@ func TestParseRouteShowArgs(t *testing.T) {
 				Root: v4Dst(10, 0, 8, true), Match: v4Dst(10, 0, 8, true)},
 		},
 		{
-			description: "negative: `m` is metric, refused by name rather than read as a prefix",
+			description: "negative: `m` is metric, whose value this is not",
 			args:        []string{"m", "10/8"},
 			wantErr:     true,
-			wantErrIs:   ErrNotImplemented,
+			wantErrIs:   ErrInvalidArgument,
 		},
 		{
-			description: "negative: `r` is realms, not root",
+			description: "corner: `r` is realms, not root",
 			args:        []string{"r", "10/8"},
-			wantErr:     true,
-			wantErrIs:   ErrNotImplemented,
+			want:        routeSelectors{Table: unix.RT_TABLE_MAIN, Realms: 10<<16 | 8, RealmsMask: 0xFFFFFFFF},
 		},
 		{
-			description: "negative: `from` is a source selector goip does not implement",
+			description: "positive: `from` is the source, exact",
 			args:        []string{"from", "10/8"},
-			wantErr:     true,
-			wantErrIs:   ErrNotImplemented,
+			want:        routeSelectors{Table: unix.RT_TABLE_MAIN, SrcRoot: v4Dst(10, 0, 8, true), SrcMatch: v4Dst(10, 0, 8, true)},
 		},
 		{
 			description: "negative: `to` with nothing after it is a usage error",
 			args:        []string{"to"},
 			wantErr:     true,
-			wantErrIs:   ErrNotImplemented,
+			wantErrIs:   ErrInvalidArgument,
 		},
 		{
 			description: "negative: a length past the family's width",
@@ -1742,7 +1714,7 @@ func TestParseRouteShowArgs(t *testing.T) {
 			description: "negative: `proto` with no value",
 			args:        []string{"proto"},
 			wantErr:     true,
-			wantErrIs:   ErrNotImplemented,
+			wantErrIs:   ErrInvalidArgument,
 		},
 		{
 			// One loop with no exclusion, so proto composes with the rest.
@@ -1758,7 +1730,7 @@ func TestParseRouteShowArgs(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			got, err := parseRouteShowArgs(tc.args, tc.family)
+			got, err := parseRouteShowArgs(tc.args, tc.family, nil)
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("parseRouteShowArgs(%q) = %+v, want an error", tc.args, got)
@@ -1838,7 +1810,7 @@ func TestRouteMatchesDst(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.category+"/"+tt.name, func(t *testing.T) {
-			sel, err := parseRouteShowArgs(tt.args, tt.family)
+			sel, err := parseRouteShowArgs(tt.args, tt.family, nil)
 			if err != nil {
 				t.Fatalf("parseRouteShowArgs(%q): %v", tt.args, err)
 			}

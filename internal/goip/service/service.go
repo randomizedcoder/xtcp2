@@ -79,12 +79,12 @@ func (s *Service) Links(extMask uint32) ([]model.Link, error) {
 	return s.links(r)
 }
 
-// LinksKind is Links for `ip link show type KIND`: the same dump carrying
-// the kind (req.LinkShowDumpKind). A kernel that knows the kind returns only
-// its links; one that does not returns them all. Either way the caller
-// filters the replies again, as print_linkinfo does.
-func (s *Service) LinksKind(extMask uint32, kind string) ([]model.Link, error) {
-	r, err := req.LinkShowDumpKind(extMask, kind, s.nextSeq())
+// LinksFiltered is Links with `ip link show`'s selectors: the same dump
+// carrying the master and kind (req.LinkShowDumpFilter). A kernel that knows
+// the kind returns only its links; one that does not returns them all. Either
+// way the caller filters the replies again, as print_linkinfo does.
+func (s *Service) LinksFiltered(extMask uint32, lf req.AddrShowLinkFilter) ([]model.Link, error) {
+	r, err := req.LinkShowDumpFilter(extMask, lf, s.nextSeq())
 	if err != nil {
 		return nil, fmt.Errorf("goip: build link dump request: %w", err)
 	}
@@ -111,8 +111,8 @@ func (s *Service) links(r []byte) ([]model.Link, error) {
 // The kernel ignores the kind filter and answers with the full link list, so this
 // returns every decoded link in dump order; the caller selects the VRF devices
 // (Kind == "vrf"), exactly as ipvrf_print filters client-side.
-func (s *Service) Vrfs() ([]model.Link, error) {
-	r, err := req.VrfShowDump(s.nextSeq())
+func (s *Service) Vrfs(family uint8) ([]model.Link, error) {
+	r, err := req.VrfShowDump(family, s.nextSeq())
 	if err != nil {
 		return nil, fmt.Errorf("goip: build vrf dump request: %w", err)
 	}
@@ -553,8 +553,8 @@ func (s *Service) AddrLinkGet(family uint8, index int32, extMask uint32) (model.
 // for none) and oif (0 for none), and its rtm_protocol (0 for none).
 // req.RouteShowDump has the derivation, including why `iif` is deliberately
 // absent from this signature.
-func (s *Service) Routes(family, protocol uint8, table, oif uint32) ([]model.Route, error) {
-	r, err := req.RouteShowDump(family, protocol, table, oif, s.nextSeq())
+func (s *Service) Routes(family uint8, f xtcpnl.RouteDumpFilter) ([]model.Route, error) {
+	r, err := req.RouteShowDumpFilter(family, f, s.nextSeq())
 	if err != nil {
 		return nil, err
 	}
@@ -584,8 +584,8 @@ func (s *Service) Routes(family, protocol uint8, table, oif uint32) ([]model.Rou
 // RouteBodies is Routes undecoded: `ip route flush` copies each reply it
 // matches whole into its RTM_DELROUTE (ip/iproute.c:803-818), so it needs
 // every byte the kernel sent. Each round sends the request Routes does.
-func (s *Service) RouteBodies(family, protocol uint8, table, oif uint32) ([][]byte, error) {
-	r, err := req.RouteShowDump(family, protocol, table, oif, s.nextSeq())
+func (s *Service) RouteBodies(family uint8, f xtcpnl.RouteDumpFilter) ([][]byte, error) {
+	r, err := req.RouteShowDumpFilter(family, f, s.nextSeq())
 	if err != nil {
 		return nil, err
 	}
@@ -596,12 +596,12 @@ func (s *Service) RouteBodies(family, protocol uint8, table, oif uint32) ([][]by
 // `ip route save` writes the replies its filter keeps verbatim
 // (ip/iproute.c:1675-1697). The request is Routes'. A source without
 // DumpMsgs is refused before anything is sent.
-func (s *Service) RouteMsgs(family, protocol uint8, table, oif uint32) ([][]byte, error) {
+func (s *Service) RouteMsgs(family uint8, f xtcpnl.RouteDumpFilter) ([][]byte, error) {
 	src, ok := s.src.(MsgDumpSource)
 	if !ok {
 		return nil, ErrNoMsgDump
 	}
-	r, err := req.RouteShowDump(family, protocol, table, oif, s.nextSeq())
+	r, err := req.RouteShowDumpFilter(family, f, s.nextSeq())
 	if err != nil {
 		return nil, err
 	}
@@ -793,14 +793,14 @@ func (s *Service) NexthopsFiltered(family uint8, f xtcpnl.NexthopDumpFilter) ([]
 // Neighbors is the RTM_GETNEIGH dump, optionally filtered to one interface and
 // optionally asking for the proxy table instead of the neighbor table.
 //
-// ifindex 0 is the unfiltered form; see req.NeighShowDump for why the index
+// f.Ifindex 0 is the unfiltered form; see req.NeighShowDump for why the index
 // travels as an NDA_IFINDEX attribute rather than in ndm_ifindex.
 //
-// ndmFlags is NTF_PROXY or zero. It is not a filter over these replies — it
+// f.Flags is NTF_PROXY or zero. It is not a filter over these replies — it
 // picks which table the kernel walks — so a caller cannot get the same answer
 // by passing zero and discarding rows afterwards.
-func (s *Service) Neighbors(family, ndmFlags uint8, ifindex uint32) ([]model.Neighbor, error) {
-	r, err := req.NeighShowDump(family, ndmFlags, ifindex, s.nextSeq())
+func (s *Service) Neighbors(family uint8, f xtcpnl.NeighDumpFilter) ([]model.Neighbor, error) {
+	r, err := req.NeighShowDumpFilter(family, f, s.nextSeq())
 	if err != nil {
 		return nil, fmt.Errorf("goip: build neighbor dump request: %w", err)
 	}
@@ -819,8 +819,8 @@ func (s *Service) Neighbors(family, ndmFlags uint8, ifindex uint32) ([]model.Nei
 // NeighborBodies is Neighbors with the replies undecoded and in the
 // kernel's order: `ip neigh flush` copies each reply it keeps whole into an
 // RTM_DELNEIGH (ip/ipneigh.c:369-382). The request is Neighbors'.
-func (s *Service) NeighborBodies(family, ndmFlags uint8, ifindex uint32) ([][]byte, error) {
-	r, err := req.NeighShowDump(family, ndmFlags, ifindex, s.nextSeq())
+func (s *Service) NeighborBodies(family uint8, f xtcpnl.NeighDumpFilter) ([][]byte, error) {
+	r, err := req.NeighShowDumpFilter(family, f, s.nextSeq())
 	if err != nil {
 		return nil, fmt.Errorf("goip: build neighbor dump request: %w", err)
 	}

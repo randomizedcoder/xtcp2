@@ -191,12 +191,12 @@ func TestParseAddrShowArgs(t *testing.T) {
 		{
 			description: "positive: dev d0",
 			args:        []string{"dev", "d0"},
-			expected:    withLookups(unspec, []string{"index d0"}, func(f *addrFilter) { f.ifindex = 3 }),
+			expected:    withLookups(unspec, []string{"index d0"}, func(f *addrFilter) { f.dev, f.ifindex = "d0", 3 }),
 		},
 		{
 			description: "positive: a bare word is the device",
 			args:        []string{"d0"},
-			expected:    withLookups(unspec, []string{"index d0"}, func(f *addrFilter) { f.ifindex = 3 }),
+			expected:    withLookups(unspec, []string{"index d0"}, func(f *addrFilter) { f.dev, f.ifindex = "d0", 3 }),
 		},
 
 		// boundary
@@ -388,7 +388,7 @@ func TestParseAddrShowArgs(t *testing.T) {
 		{
 			description: "corner: a lone - fails the flag lookup and is a device",
 			args:        []string{"-"},
-			expected:    withLookups(unspec, []string{"index -"}, func(f *addrFilter) { f.ifindex = 8 }),
+			expected:    withLookups(unspec, []string{"index -"}, func(f *addrFilter) { f.dev, f.ifindex = "-", 8 }),
 		},
 		{
 			description: "corner: type _slave leaves an empty, but set, slave kind",

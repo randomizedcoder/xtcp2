@@ -139,15 +139,10 @@ func vrfTableForFailure(name string, errno unix.Errno) uint32 {
 // link list and the kind == "vrf" selection is done here, exactly as ipvrf_print
 // filters client-side (ip/ipvrf.c:553-569).
 func vrfShow(c *runCtx) error {
-	// `ip vrf show` leaves preferred_family unset; -4/-6 would change the dump to
-	// a minimal inet6 link dump whose replies carry no IFLA_LINKINFO, a shape
-	// goip does not ground.
-	if c.family != unix.AF_UNSPEC {
-		return fmt.Errorf("vrf show with -4/-6: family selection changes the dump shape: %w", ErrNotImplemented)
-	}
-
+	// -6 dumps the IPv6 devices, whose replies have no IFLA_LINKINFO, so it
+	// lists none (MV5 in docs/netlink/upstream/iproute2-vrf.md).
 	svc := service.New(c.src, c.nextSeq)
-	links, err := svc.Vrfs()
+	links, err := svc.Vrfs(c.family)
 	if err != nil {
 		return err
 	}

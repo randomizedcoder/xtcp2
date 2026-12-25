@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"strconv"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/model"
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
@@ -70,11 +69,12 @@ func runRoute(c *runCtx, args []string) error {
 		}
 		args = rest
 	}
-	sel, err := parseRouteShowArgs(args, c.family)
+	svc := service.New(c.src, c.nextSeq)
+	sel, err := parseRouteShowArgs(args, c.family, routeVrfTable(c, svc))
 	if err != nil {
 		return err
 	}
-	return routeShow(c, sel)
+	return routeShow(c, svc, sel)
 }
 
 // routeMplsUnserved refuses a route verb goip does not run in AF_MPLS: all
@@ -84,7 +84,7 @@ func routeMplsUnserved(verb string) error {
 }
 
 // routeSelectors is the subset of iproute2's `struct filter` that
-// `ip route show` fills from argv and that goip implements.
+// `ip route show`, `flush` and `save` fill from argv.
 //
 // Dev is the device NAME, not an index, because that is as far as the parser
 // can get: resolving it costs a netlink round trip (ll_name_to_index →
@@ -119,6 +119,47 @@ type routeSelectors struct {
 	// only ever 0 or -1.
 	Protocol  uint8
 	ProtoMask bool
+
+	// Cloned is filter.cloned: `cached`, `cloned` or `table cache`.
+	Cloned bool
+
+	// TypeMask is filter.typemask, a bit per RTN_* value; 0 filters nothing.
+	// `type` sets one bit and `vrf` all but local and broadcast.
+	TypeMask uint64
+
+	Tos       uint8
+	TosMask   bool
+	Scope     uint8
+	ScopeMask bool // `scope all` clears it
+
+	// Iif and IifSet are the pending `iif` name, as Dev and DevSet are;
+	// iif is its index, which routeDumpScope fills in.
+	Iif    string
+	IifSet bool
+	iif    uint32
+
+	Mark, Metric         uint32
+	MarkMask, MetricMask bool
+
+	// Realms and RealmsMask are filter.realm and its mask, whose halves are
+	// cleared for a side `realms` leaves out.
+	Realms, RealmsMask uint32
+
+	// Via and PrefSrc are filter.rvia and filter.rprefsrc, which filter by
+	// family alone when there is no length (`default`).
+	Via, PrefSrc dstPrefix
+
+	// SrcRoot and SrcMatch are filter.rsrc and filter.msrc, `from`'s.
+	SrcRoot, SrcMatch dstPrefix
+}
+
+// dumpFilter is iproute_dump_filter: the selectors the kernel applies too.
+func (sel *routeSelectors) dumpFilter(oif uint32) xtcpnl.RouteDumpFilter {
+	f := xtcpnl.RouteDumpFilter{Protocol: sel.Protocol, Table: sel.Table, Oif: oif}
+	if sel.Cloned {
+		f.Flags = unix.RTM_F_CLONED
+	}
+	return f
 }
 
 // dstPrefix is the part of an inet_prefix filter_nlmsg reads for a
@@ -153,225 +194,10 @@ func routeShowDstPrefix(arg string, family uint8) (dstPrefix, error) {
 	return d, nil
 }
 
-// routeShowRefused are the keywords of ip/iproute.c's argument chain that
-// goip does not implement, each with the comparison `ip` uses for it
-// (matches() abbreviates, strcmp does not), so a token that `ip` would read
-// as one of them is refused by name rather than read as a prefix: `m` is
-// `metric`, `ma` is `match`.
-var routeShowRefused = []struct {
-	name   string
-	abbrev bool
-}{
-	{vrfKeywordCst, true}, {"cached", true}, {"cloned", true}, {tosKeywordCst, false},
-	{dsfieldKeywordCst, true}, {addrScopeKeywordCst, true}, {linkTypeKeywordCst, true},
-	{iifKeywordCst, false}, {"mark", false}, {routeMetricKeywordCst, true}, {routePriorityKeywordCst, true},
-	{routePreferenceKeywordCst, false}, {"via", false}, {"src", false}, {"realms", true},
-	{fromKeywordCst, true},
-}
-
-// routeShowRefusedKeyword reports the refused keyword arg names, if any.
-func routeShowRefusedKeyword(arg string) (string, bool) {
-	for _, k := range routeShowRefused {
-		if arg == k.name || (k.abbrev && matchesPrefix(arg, k.name)) {
-			return k.name, true
-		}
-	}
-	return "", false
-}
-
 // routeTableMainCst is filter.tb's default, set at ip/iproute.c:1835 before
 // any argument is read. It is why `ip route show` shows one table and why no
 // line of ip_route_main carries a `table` token.
 const routeTableMainCst uint32 = unix.RT_TABLE_MAIN
-
-// parseRouteShowArgs walks the selectors after the verb.
-//
-// `table`, `proto`, the `dev`/`oif` pair and the destination prefix (`[to]
-// [root|match|exact] PREFIX`, the chain's final else-arm) are implemented.
-// The others — via, scope, type, src, from, metric, vrf, cached, iif,
-// mark — are rejected rather than ignored: the harness drives
-// `ip` and `goip` with the same argv, so a silently dropped filter would have
-// the two tools answering different questions while the comparator reported a
-// stdout divergence it could not explain.
-//
-// # Two keyword-matching rules in one loop, and the difference is observable
-//
-// `table` is matched with matches(), so every non-empty prefix of it works —
-// `t`, `ta`, `tab` (ip/iproute.c:1844). `dev` and `oif` are matched with
-// strcmp (:1911-1913), so they do not abbreviate at all. That is not a
-// cosmetic difference: an unrecognized token falls through to the else-arm at
-// :2158, which reads it as a destination prefix, so `ip route show d eth0` is
-// a malformed ADDRESS and not a device filter. goip reproduces the split —
-// matchesPrefix for `table`, == for the other two — and refuses the abbreviated
-// forms rather than accepting a spelling `ip` would reject.
-//
-// # Repetition, and which of the two is last-wins
-//
-// Both are. iproute2's loop simply assigns filter.tb (:1843-1858) or `od`
-// (:1911-1914) again, with no accumulation and no error, so
-// `route show table all table main` is one table filter and
-// `route show dev a dev b` is one device filter. Worth pinning rather than
-// leaving unspecified.
-//
-// `dev` and `oif` are exact synonyms in the same else-if, so mixing them
-// (`dev a oif b`) is also last-wins — they are not two independent filters.
-func parseRouteShowArgs(args []string, family uint8) (routeSelectors, error) {
-	sel := routeSelectors{Table: routeTableMainCst}
-	for i := 0; i < len(args); i++ {
-		switch {
-		case matchesPrefix(args[i], "table"):
-			// NEXT_ARG() (include/utils.h), which exits with a usage error
-			// when the keyword is the last argument.
-			if i+1 >= len(args) {
-				return routeSelectors{}, fmt.Errorf("route show table: argument expected: %w", ErrNotImplemented)
-			}
-			i++
-			id, err := routeTableID(args[i])
-			if err != nil {
-				return routeSelectors{}, err
-			}
-			sel.Table = id
-		case matchesPrefix(args[i], "protocol"):
-			// matches() at :1880, after table, vrf, cached/cloned and
-			// tos/dsfield in the chain and before scope, metric, priority
-			// and preference, so `p` and `pr` are protocol, as in `ip`.
-			if i+1 >= len(args) {
-				return routeSelectors{}, fmt.Errorf("route show protocol: argument expected: %w", ErrNotImplemented)
-			}
-			i++
-			proto, mask, err := routeShowProtocol(args[i])
-			if err != nil {
-				return routeSelectors{}, err
-			}
-			sel.Protocol, sel.ProtoMask = proto, mask
-		case args[i] == devKeywordCst, args[i] == oifKeywordCst:
-			kw := args[i]
-			if i+1 >= len(args) {
-				return routeSelectors{}, fmt.Errorf("route show %s: argument expected: %w", kw, ErrNotImplemented)
-			}
-			i++
-			sel.Dev, sel.DevSet = args[i], true
-		default:
-			if kw, ok := routeShowRefusedKeyword(args[i]); ok {
-				return routeSelectors{}, fmt.Errorf("route show %q (%s): %w", args[i], kw, ErrNotImplemented)
-			}
-			next, err := parseRouteShowDst(args, i, family, &sel)
-			if err != nil {
-				return routeSelectors{}, err
-			}
-			i = next
-		}
-	}
-	return sel, nil
-}
-
-// parseRouteShowDst is the chain's else-arm (ip/iproute.c:1977-1993) from
-// args[i]: an optional `to`, then `root PREFIX` (filter.rdst), `match
-// PREFIX` (filter.mdst), or `[exact] PREFIX`, which sets both. Each keyword
-// abbreviates; each is last-wins, and `root` then `match` leaves both set.
-// It returns the index of the last token it read.
-func parseRouteShowDst(args []string, i int, family uint8, sel *routeSelectors) (int, error) {
-	next := func(kw string) error {
-		if i+1 >= len(args) {
-			return fmt.Errorf("route show %s: argument expected: %w", kw, ErrNotImplemented)
-		}
-		i++
-		return nil
-	}
-	if matchesPrefix(args[i], "to") {
-		if err := next("to"); err != nil {
-			return i, err
-		}
-	}
-	var target *dstPrefix
-	switch {
-	case matchesPrefix(args[i], "root"):
-		if err := next("root"); err != nil {
-			return i, err
-		}
-		target = &sel.Root
-	case matchesPrefix(args[i], "match"):
-		if err := next("match"); err != nil {
-			return i, err
-		}
-		target = &sel.Match
-	case matchesPrefix(args[i], "exact"):
-		if err := next("exact"); err != nil {
-			return i, err
-		}
-	}
-	p, err := routeShowDstPrefix(args[i], family)
-	if err != nil {
-		return i, err
-	}
-	if target != nil {
-		*target = p
-	} else {
-		sel.Root, sel.Match = p, p
-	}
-	return i, nil
-}
-
-// routeShowProtocol is the `proto` arm (ip/iproute.c:1880-1891):
-// rtnl_rtprot_a2n (lib/rt_names.c:267-301) and then the `all` fallback,
-// which is tried only after the lookup fails and so is strcmp-exact.
-//
-// The names are route_write.go's routeProtoNames, the ones `ip route add
-// proto` takes: the built-in table plus the shipped rt_protos file (`ovn`,
-// `openr`), and not a host's own rt_protos or rt_protos.d entries, so show
-// and add agree on what a name means. A number is strtoul base 0 over the
-// whole argument, at most 255.
-func routeShowProtocol(arg string) (proto uint8, mask bool, err error) {
-	if v, ok := rtnlNameA2N(routeProtoNames, arg, math.MaxUint8); ok {
-		return uint8(v), true, nil
-	}
-	if arg == addrNameAllCst {
-		return 0, false, nil
-	}
-	return 0, false, fmt.Errorf("%w: Error: argument %q is wrong: invalid \"protocol\"", ErrInvalidArgument, arg)
-}
-
-// routeTableLocalCst is RT_TABLE_LOCAL's name. route_write.go's
-// routeTableNames spells it as a literal so the row reads like its siblings.
-const routeTableLocalCst = "local"
-
-// routeTableID is rtnl_rttable_a2n (lib/rt_names.c:552-597) plus the three
-// spellings iproute2 handles only after it fails (ip/iproute.c:1848-1856).
-//
-// "all" and "0" both mean no filter and reach the same place by different
-// routes: "0" parses as a table id, "all" does not and is caught by the
-// fallback. "cache" and "help" are the other two fallbacks; goip has neither,
-// so they are refused by name rather than being silently read as a bad id.
-//
-// The upper bound is RT_TABLE_MAX = 0xFFFFFFFF, so every uint32 is a legal
-// table. Only the low byte fits rtm_table, which is exactly why the request
-// carries RTA_TABLE; see xtcpnl.BuildDumpRouteRequestTable.
-func routeTableID(arg string) (uint32, error) {
-	switch arg {
-	case "default":
-		return unix.RT_TABLE_DEFAULT, nil
-	case "main":
-		return unix.RT_TABLE_MAIN, nil
-	case routeTableLocalCst:
-		return unix.RT_TABLE_LOCAL, nil
-	case addrNameAllCst:
-		return unix.RT_TABLE_UNSPEC, nil
-	case "cache", addrHelpKeywordCst:
-		return 0, fmt.Errorf("route show table %q: %w", arg, ErrNotImplemented)
-	}
-	// strtoul(arg, &end, 0): base 0, so 0x-prefixed and 0-prefixed forms are
-	// accepted as well as decimal.
-	id, err := strconv.ParseUint(arg, 0, 32)
-	if err != nil {
-		// Wrapped, not swallowed: strconv distinguishes ErrSyntax from
-		// ErrRange, and "table 4294967296" is a different user mistake from
-		// "table wombat". Both are ip's invarg (ip/iproute.c:1856), so
-		// ErrInvalidArgument, with its words: a caller's typo, never a
-		// failure of the read.
-		return 0, fmt.Errorf("%w: Error: argument %q is wrong: table id value is invalid: %w", ErrInvalidArgument, arg, err)
-	}
-	return uint32(id), nil
-}
 
 // routeShow resolves the device selector if there is one, runs the dump,
 // resolves the device names the replies reference, and renders.
@@ -406,13 +232,12 @@ func routeTableID(arg string) (uint32, error) {
 // does not exploit that — resolveRouteNames skips the OIF index for a
 // different reason, below — but a `dev NAME` route whose RTA_IIF happened to
 // be the same interface would be answered from the cache in both tools.
-func routeShow(c *runCtx, sel routeSelectors) error {
-	svc := service.New(c.src, c.nextSeq)
-	dumpFamily, oif, err := routeDumpScope(c, svc, sel)
+func routeShow(c *runCtx, svc *service.Service, sel routeSelectors) error {
+	dumpFamily, oif, err := routeDumpScope(c, svc, &sel)
 	if err != nil {
 		return err
 	}
-	routes, err := svc.Routes(dumpFamily, sel.Protocol, sel.Table, oif)
+	routes, err := svc.Routes(dumpFamily, sel.dumpFilter(oif))
 	if err != nil && !mainTableAbsent(err, sel.Table) {
 		return err
 	}
@@ -430,25 +255,32 @@ func mainTableAbsent(err error, table uint32) bool {
 
 // routeDumpScope is what iproute_list_flush_or_save works out between the
 // argument loop and the dump, for show and save alike: the dump family, with
-// the promotion above, and the `dev` selector's index, resolved first.
-func routeDumpScope(c *runCtx, svc *service.Service, sel routeSelectors) (dumpFamily uint8, oif uint32, err error) {
+// the promotion above, and the devices' indexes, resolved first: `iif`'s, into
+// sel.iif, and then `dev`'s.
+func routeDumpScope(c *runCtx, svc *service.Service, sel *routeSelectors) (dumpFamily uint8, oif uint32, err error) {
 	dumpFamily = c.family
 	if dumpFamily == unix.AF_UNSPEC && sel.Table != unix.RT_TABLE_UNSPEC {
 		dumpFamily = unix.AF_INET
 	}
-	if sel.DevSet {
-		// ll_name_to_index (lib/ll_map.c:354-372). `ip` falls back to
-		// if_nametoindex and then to the `if%u` spelling when the get fails;
-		// goip has neither fallback and reports the error, because both
-		// fallbacks resolve a name without asking the kernel and so would make
-		// goip answer where `ip` would have sent a request the capture
-		// records.
-		resolved, rerr := svc.LinkByName(sel.Dev)
-		if rerr != nil {
-			return 0, 0, rerr
+	resolve := newLinkNameResolverRemember(svc, func(li xtcpnl.LinkInfo) {
+		c.lltab.Fill([]xtcpnl.LinkInfo{li})
+	})
+	index := func(name string) (uint32, error) {
+		idx, rerr := resolve(name)
+		if rerr == nil && idx == 0 {
+			rerr = noSuchDeviceError{err: nodevErr(name)}
 		}
-		c.lltab.Fill([]xtcpnl.LinkInfo{xtcpnl.LinkInfo(resolved)})
-		oif = uint32(resolved.Index)
+		return uint32(idx), rerr
+	}
+	if sel.IifSet {
+		if sel.iif, err = index(sel.Iif); err != nil {
+			return 0, 0, err
+		}
+	}
+	if sel.DevSet {
+		if oif, err = index(sel.Dev); err != nil {
+			return 0, 0, err
+		}
 	}
 	return dumpFamily, oif, nil
 }
@@ -458,15 +290,20 @@ func routeDumpScope(c *runCtx, svc *service.Service, sel routeSelectors) (dumpFa
 // sel.ProtoMask and oif are filter.tb, filter.protocolmask and filter.oif,
 // which decide the `table`, `proto` and `dev` tokens.
 func renderRoutes(c *runCtx, svc *service.Service, routes []model.Route, sel *routeSelectors, oif uint32) error {
-	resolveRouteNames(c, svc, routes, oif != 0)
+	resolveRouteNames(c, svc, routes, oif != 0, sel.IifSet)
 
 	f := render.RouteShowFilter{
 		Table:     sel.Table,
 		OifMask:   oif != 0,
 		ProtoMask: sel.ProtoMask,
-		Details:   c.detailed(),
-		Stats:     c.stats(),
-		Realms:    new(render.Realms),
+
+		TosMask: sel.TosMask, ScopeMask: sel.ScopeMask, MetricMask: sel.MetricMask, IifMask: sel.IifSet,
+		RealmsMask: sel.RealmsMask == math.MaxUint32,
+		ViaBitlen:  sel.Via.Bitlen, PrefSrcBitlen: sel.PrefSrc.Bitlen,
+
+		Details: c.detailed(),
+		Stats:   c.stats(),
+		Realms:  new(render.Realms),
 	}
 	views := make([]render.RouteView, 0, len(routes))
 	for i := range routes {
@@ -551,9 +388,8 @@ func resolveRouteNexthops(c *runCtx, svc *service.Service, routes []model.Route,
 //     CONFIG_IPV6_MULTIPLE_TABLES the v6 tables do not exist, so `ip` emulates
 //     `table local` and `table main` by route type and refuses every other
 //     table outright.
-//   - a cloned route is dropped, which is the inverse of `route show cache`.
-//     `filter.cloned == !(rtm_flags & RTM_F_CLONED)` reads backwards: with
-//     filter.cloned zero it is true exactly when the route IS cloned.
+//   - a cloned route is dropped, unless `cached` was given, which drops every
+//     other. `filter.cloned == !(rtm_flags & RTM_F_CLONED)` reads backwards.
 //   - protocol, when `proto` was given: `(filter.protocol ^ rtm_protocol) &
 //     filter.protocolmask` (:212), right after the table block. The kernel
 //     filters a nonzero rtm_protocol on the dump side as well; this is the
@@ -584,7 +420,7 @@ func routeKeep(in []model.Route, preferredFamily uint8, table, oif uint32, dst *
 		if r.Family == unix.AF_INET6 && r.Table != unix.RT_TABLE_MAIN {
 			ip6MultipleTables = true
 		}
-		if r.Flags&unix.RTM_F_CLONED != 0 {
+		if dst.Cloned != (r.Flags&unix.RTM_F_CLONED != 0) {
 			continue
 		}
 		if r.Family == unix.AF_INET6 && !ip6MultipleTables {
@@ -605,10 +441,7 @@ func routeKeep(in []model.Route, preferredFamily uint8, table, oif uint32, dst *
 		} else if table != unix.RT_TABLE_UNSPEC && table != r.Table {
 			continue
 		}
-		if dst.ProtoMask && r.Protocol != dst.Protocol {
-			continue
-		}
-		if !routeMatchesDst(r, &dst.Root, &dst.Match) {
+		if !dst.keep(r) {
 			continue
 		}
 		// After the table block, not before it: the oif test sits at
@@ -633,36 +466,23 @@ func routeKeep(in []model.Route, preferredFamily uint8, table, oif uint32, dst *
 // filter_nlmsg copies it; a family-less filter (`default` without -4/-6)
 // compares lengths and bits without a family test.
 func routeMatchesDst(r *model.Route, root, match *dstPrefix) bool {
-	if root.active() {
-		if root.Family != unix.AF_UNSPEC && r.Family != root.Family {
-			return false
-		}
-		if root.Bitlen > int(r.DstLen) {
-			return false
-		}
-	}
-	if match.active() {
-		if match.Family != unix.AF_UNSPEC && r.Family != match.Family {
-			return false
-		}
-		if match.Bitlen >= 0 && match.Bitlen < int(r.DstLen) {
-			return false
-		}
-	}
-	if !root.active() && !match.active() {
-		return true
-	}
-	var dst [16]byte
-	if r.Dst != nil {
-		copy(dst[:], r.Dst[:min(len(r.Dst), (int(r.DstLen)+7)/8)])
-	}
-	if root.active() && !inetAddrMatch(&dst, &root.Data, root.Bitlen) {
+	return routePrefixKeeps(r.Family, r.Dst, r.DstLen, root, match)
+}
+
+// routePrefixKeeps is routeMatchesDst on either prefix of a route: the
+// destination, or for `from` the source.
+func routePrefixKeeps(family uint8, addr []byte, plen uint8, root, match *dstPrefix) bool {
+	if root.active() && (root.Family != unix.AF_UNSPEC && family != root.Family || root.Bitlen > int(plen)) {
 		return false
 	}
-	if match.active() && !inetAddrMatch(&dst, &match.Data, int(r.DstLen)) {
+	if match.active() && (match.Family != unix.AF_UNSPEC && family != match.Family ||
+		match.Bitlen >= 0 && match.Bitlen < int(plen)) {
 		return false
 	}
-	return true
+	var a [16]byte
+	copy(a[:], addr[:min(len(addr), (int(plen)+7)/8)])
+	return (!root.active() || inetAddrMatch(&a, &root.Data, root.Bitlen)) &&
+		(!match.active() || inetAddrMatch(&a, &match.Data, int(plen)))
 }
 
 // inetAddrMatch is inet_addr_match == 0 (lib/utils.c:938-964): the first
@@ -781,22 +601,23 @@ func routeMatchesOif(r *model.Route, oif uint32) bool {
 //
 //   - RTA_IIF has the mirror-image guard at :984 keyed on filter.iifmask, not
 //     oifmask, so a `dev NAME` route that also carries RTA_IIF still resolves
-//     it. goip has no `iif` selector, so iifmask is always 0 here and the
-//     walk always runs.
+//     it, unless `iif` was given too.
 //   - the multipath nexthops at :743 and :751 call ll_index_to_name with no
 //     guard at all. A multipath route surviving an oif filter prints — and
 //     resolves — every one of its nexthop devices, including the one named on
 //     the command line. The gated topology has exactly one such route, and
 //     the committed ip_route_dev sidecar shows the result: `dev goip0` on
 //     none of the main lines and on both nexthops of 203.0.113.0/24.
-func resolveRouteNames(c *runCtx, svc *service.Service, routes []model.Route, oifMask bool) {
+func resolveRouteNames(c *runCtx, svc *service.Service, routes []model.Route, oifMask, iifMask bool) {
 	for i := range routes {
 		r := &routes[i]
 		resolveEncapName(c, svc, r.Encap)
 		if !oifMask {
 			resolveIndexName(c, svc, int32(r.Oif))
 		}
-		resolveIndexName(c, svc, int32(r.Iif))
+		if !iifMask {
+			resolveIndexName(c, svc, int32(r.Iif))
+		}
 		for j := range r.Multipath {
 			resolveEncapName(c, svc, r.Multipath[j].Encap)
 			resolveIndexName(c, svc, r.Multipath[j].Ifindex)

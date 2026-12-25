@@ -1,0 +1,28 @@
+10.2.0.0/24 dev d2 table 10 proto kernel scope link src 10.2.0.2 
+local 10.2.0.2 dev d2 table 10 proto kernel scope host src 10.2.0.2 
+broadcast 10.2.0.255 dev d2 table 10 proto kernel scope link src 10.2.0.2 
+10.17.0.0/16 via 10.2.0.1 dev d2 table 10 
+10.0.0.0/24 dev d0 proto kernel scope link src 10.0.0.2 
+10.0.1.0/24 dev d1 proto kernel scope link src 10.0.1.2 
+10.10.0.0/16 via 10.0.0.1 dev d0 
+10.12.0.0/16 dev d0 scope link src 10.0.0.2 
+blackhole 10.13.0.0/16 
+10.14.0.0/16 
+	nexthop via 10.0.0.1 dev d0 weight 1 
+	nexthop via 10.0.1.1 dev d1 weight 1 
+10.15.0.0/16 tos 0x10 via 10.0.0.1 dev d0 
+10.16.0.0/16 via 10.0.0.1 dev d0 realm 5 
+local 10.0.0.2 dev d0 table local proto kernel scope host src 10.0.0.2 
+broadcast 10.0.0.255 dev d0 table local proto kernel scope link src 10.0.0.2 
+local 10.0.1.2 dev d1 table local proto kernel scope host src 10.0.1.2 
+broadcast 10.0.1.255 dev d1 table local proto kernel scope link src 10.0.1.2 
+local 127.0.0.0/8 dev lo table local proto kernel scope host src 127.0.0.1 
+local 127.0.0.1 dev lo table local proto kernel scope host src 127.0.0.1 
+broadcast 127.255.255.255 dev lo table local proto kernel scope link src 127.0.0.1 
+multicast ff00::/8 dev d2 table 10 proto kernel metric 256 pref medium
+2001:db8::/64 dev d0 proto kernel metric 256 pref medium
+2001:db8:a::/48 via 2001:db8::1 dev d0 metric 1024 pref medium
+local ::1 dev lo table local proto kernel metric 0 pref medium
+local 2001:db8::2 dev d0 table local proto kernel metric 0 pref medium
+multicast ff00::/8 dev d0 table local proto kernel metric 256 pref medium
+multicast ff00::/8 dev d1 table local proto kernel metric 256 pref medium

@@ -4,32 +4,26 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
+	"slices"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/model"
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
+	"github.com/randomizedcoder/xtcp2/pkg/cint"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
 )
 
-// nexthopSelectors is the subset of ipnh_list_flush's filter (ip/ipnexthop.c:1203)
-// goip grounds: the wire-filter selectors dev/master/vrf/groups/fdb and the
-// client-side protocol filter. `id` is a point GET handled before this.
+// nexthopSelectors is what ipnh_list_flush's loop leaves in filter
+// (ip/ipnexthop.c), for show and flush.
 type nexthopSelectors struct {
-	// names holds the dev/master/vrf selectors in argv order. ipnh_list_flush
-	// resolves each name as it parses it, so the gets go out in that order,
-	// and a later master or vrf replaces an earlier one's filter.master.
-	names       []nexthopName
-	groups, fdb bool
-	proto       uint8
-	protoSet    bool
-}
-
-// nexthopName is one dev, master or vrf selector and its name.
-type nexthopName struct {
-	keyword string // "dev", "master" or vrfKeywordCst
-	name    string
+	dump xtcpnl.NexthopDumpFilter
+	// proto is filter.proto, a 32-bit number: 0 filters nothing, and one past
+	// 255 no nexthop has.
+	proto uint32
+	// id and idSet are `id N`, which ends the loop.
+	id    uint32
+	idSet bool
 }
 
 // runNexthop is do_ipnh restricted to the listing path (ip/ipnexthop.c:1437).
@@ -40,11 +34,7 @@ type nexthopName struct {
 // matches them; `get` and `bucket` are nexthopGet and runNexthopBucket, and
 // `flush` between them is nexthopFlush.
 //
-// `id N` is a point GET (:1227), handled before the dump selectors. The rest of
-// the SELECTOR grammar (dev/master/vrf/groups/fdb and the client-side protocol
-// filter, :1207-1244) is parsed by parseNexthopShowArgs and grounded by the
-// per-selector captures; an unknown selector is refused rather than answered
-// with an unfiltered dump.
+// `id N` is a point GET (:1227); the selectors are parseNexthopShowArgs'.
 func runNexthop(c *runCtx, args []string) error {
 	if len(args) > 0 {
 		v, ok := resolveVerb(nexthopVerbs, args[0])
@@ -67,76 +57,107 @@ func runNexthop(c *runCtx, args []string) error {
 		}
 		args = args[1:]
 	}
-	if len(args) > 0 && args[0] == "id" {
-		if len(args) < 2 {
-			return fmt.Errorf("nexthop show id: missing id value: %w", ErrNotImplemented)
-		}
-		id, perr := strconv.ParseUint(args[1], 0, 32)
-		if perr != nil {
-			return fmt.Errorf("nexthop show id %q: invalid id: %w", args[1], ErrNotImplemented)
-		}
-		if len(args) > 2 {
-			return fmt.Errorf("nexthop show id %q: %w", args[2], ErrNotImplemented)
-		}
-		return nexthopShowID(c, uint32(id))
-	}
-	sel, err := parseNexthopShowArgs(args)
+	svc := service.New(c.src, c.nextSeq)
+	sel, err := parseNexthopShowArgs(args, nexthopLookups(c, svc))
 	if err != nil {
 		return err
 	}
-	return nexthopShow(c, sel)
+	if sel.idSet {
+		return nexthopShowID(c, sel.id)
+	}
+	return nexthopShow(c, svc, sel)
 }
 
-// parseNexthopShowArgs is the ipnh_list_flush selector loop (ip/ipnexthop.c:1207),
-// each keyword matched with matches() as iproute2 does. dev/master/vrf take a
-// name; groups/fdb are flags; protocol takes a NUMBER (get_unsigned at :1234, not
-// a proto name, so `protocol static` is an error and `protocol 4` is RTPROT_STATIC).
-func parseNexthopShowArgs(args []string) (nexthopSelectors, error) {
+// nexthopLookups is the loop's I/O: ll_name_to_index and name_is_vrf.
+//
+// name_is_vrf (ip/iplink_vrf.c:170) is not LinkByName: that is ll_link_get,
+// whose 7.2.0 mask carries RTEXT_FILTER_NAME_ONLY, which a Linux 7.2+ kernel
+// answers without IFLA_LINKINFO, so every VRF would read as not one.
+func nexthopLookups(c *runCtx, svc *service.Service) addrLookups {
+	return addrLookups{
+		index: func(name string) (int32, error) { return nexthopNameToIndex(c, svc, name) },
+		isVRF: func(name string) (bool, error) { return svc.IsVRF(c.family, name) },
+	}
+}
+
+// parseNexthopShowArgs is ipnh_list_flush's selector loop, matches() but for
+// `id`. A name is resolved as it is read, so the gets go out in argv order and
+// ahead of a later argument's error. protocol takes a number, not a name.
+func parseNexthopShowArgs(args []string, lk addrLookups) (nexthopSelectors, error) {
 	var sel nexthopSelectors
-	takeName := func(i *int) (string, error) {
-		if *i+1 >= len(args) {
-			return "", fmt.Errorf("nexthop show: argument %q is missing its value", args[*i])
-		}
-		*i++
-		return args[*i], nil
-	}
-	addName := func(i *int, keyword string) error {
-		name, err := takeName(i)
-		if err == nil {
-			sel.names = append(sel.names, nexthopName{keyword: keyword, name: name})
-		}
-		return err
-	}
 	for i := 0; i < len(args); i++ {
-		var err error
-		switch {
-		case matchesPrefix(args[i], devKeywordCst):
-			err = addName(&i, devKeywordCst)
-		case matchesPrefix(args[i], "groups"):
-			sel.groups = true
-		case matchesPrefix(args[i], "master"):
-			err = addName(&i, "master")
-		case matchesPrefix(args[i], vrfKeywordCst):
-			err = addName(&i, vrfKeywordCst)
-		case matchesPrefix(args[i], "protocol"):
-			var v string
-			if v, err = takeName(&i); err == nil {
-				p, perr := strconv.ParseUint(v, 0, 8)
-				if perr != nil {
-					return sel, fmt.Errorf("nexthop show protocol %q: invalid protocol value", v)
-				}
-				sel.proto, sel.protoSet = uint8(p), true
-			}
-		case matchesPrefix(args[i], "fdb"):
-			sel.fdb = true
-		default:
-			return sel, fmt.Errorf("nexthop show %q: %w", args[i], ErrNotImplemented)
-		}
+		next, ok, err := nexthopDevArg(args, i, lk, &sel.dump.OIF, &sel.dump.Master)
 		if err != nil {
 			return sel, err
 		}
+		if ok {
+			i = next
+			continue
+		}
+		switch a := args[i]; {
+		case matchesPrefix(a, "groups"):
+			sel.dump.Groups = true
+		case a == nhIDKeywordCst:
+			if i, err = nextArg(args, i); err != nil {
+				return sel, err
+			}
+			sel.id, err = parseNhID(args[i])
+			sel.idSet = true
+			return sel, err
+		case matchesPrefix(a, protoKeywordCst):
+			if i, err = nextArg(args, i); err != nil {
+				return sel, err
+			}
+			if sel.proto, ok = getU32(args[i], 0); !ok {
+				return sel, invargErr("invalid protocol value", args[i])
+			}
+		case matchesPrefix(a, "fdb"):
+			sel.dump.Fdb = true
+		case matchesPrefix(a, routeHelpKeywordCst):
+			return sel, nexthopUsageErr()
+		default:
+			return sel, invargErr("", a)
+		}
 	}
 	return sel, nil
+}
+
+// nexthopDevArg is the `dev`, `master` and `vrf` arms, which the nexthop and
+// bucket loops share. ok is false when args[i] is none of them.
+func nexthopDevArg(args []string, i int, lk addrLookups, oif, master *uint32) (next int, ok bool, err error) {
+	a := args[i]
+	target, missing := master, "Device does not exist\n"
+	vrf := false
+	switch {
+	case matchesPrefix(a, devKeywordCst):
+		target = oif
+	case matchesPrefix(a, "master"):
+	case matchesPrefix(a, vrfKeywordCst):
+		vrf, missing = true, "VRF does not exist\n"
+	default:
+		return i, false, nil
+	}
+	if i, err = nextArg(args, i); err != nil {
+		return i, true, err
+	}
+	if vrf {
+		is, verr := lk.isVRF(args[i])
+		if verr != nil {
+			return i, true, verr
+		}
+		if !is {
+			return i, true, invargErr("Invalid VRF\n", args[i])
+		}
+	}
+	idx, err := lk.index(args[i])
+	if err != nil {
+		return i, true, err
+	}
+	if idx == 0 {
+		return i, true, noSuchDevice(invargErr(missing, args[i]))
+	}
+	*target = uint32(idx)
+	return i, true, nil
 }
 
 // nexthopShowID is `ip nexthop show id N` (ip/ipnexthop.c:1227 -> __ipnh_get_id):
@@ -176,56 +197,24 @@ func nexthopShowID(c *runCtx, id uint32) error {
 // cache miss (ip/iproute.c:443) during the render, so it follows the dump just as
 // it does on the wire.
 //
-// dev/master/vrf append an NHA_OIF/NHA_MASTER wire filter, so each name is
-// resolved first, in argv order, by nexthopNameToIndex. ipnexthop.c has no
-// ll_init_map, so there is no link dump. vrf validates the name is a VRF
-// beforehand (name_is_vrf). groups/fdb append a flag and take no name.
-// protocol is a client-side filter over the reply, so it sends the bare dump
-// and drops non-matching entries after render resolution.
-func nexthopShow(c *runCtx, sel nexthopSelectors) error {
-	svc := service.New(c.src, c.nextSeq)
-
-	var filter xtcpnl.NexthopDumpFilter
-	for _, n := range sel.names {
-		if n.keyword == vrfKeywordCst {
-			// name_is_vrf (ip/iplink_vrf.c:170): a link single-get by name, with
-			// no ext mask, whose IFLA_INFO_KIND must be "vrf". It is not
-			// LinkByName: that is ll_link_get, whose 7.2.0 mask carries
-			// RTEXT_FILTER_NAME_ONLY, and a Linux 7.2+ kernel answers it
-			// without IFLA_LINKINFO, so every VRF would read as not one.
-			isVRF, lerr := svc.IsVRF(c.family, n.name)
-			if lerr != nil {
-				return fmt.Errorf("nexthop show vrf %q: %w", n.name, lerr)
-			}
-			if !isVRF {
-				return fmt.Errorf("nexthop show: %q is not a VRF", n.name)
-			}
-		}
-		idx, err := nexthopNameToIndex(c, svc, n.name)
-		if err != nil {
-			return err
-		}
-		if n.keyword == devKeywordCst {
-			filter.OIF = idx
-		} else {
-			filter.Master = idx
-		}
-	}
-	filter.Groups = sel.groups
-	filter.Fdb = sel.fdb
+// The names in the filter are resolved by then: ipnexthop.c has no
+// ll_init_map, so there is no link dump. protocol is a client-side filter over
+// the reply, so it sends the bare dump.
+func nexthopShow(c *runCtx, svc *service.Service, sel nexthopSelectors) error {
 	// ipnh_get_op_flags: -s and -s -s ask for the group stats, last in the
 	// dump's attributes.
+	filter := sel.dump
 	filter.OpFlags = xtcpnl.NexthopOpFlags(c.showStats)
 
-	var nhs []model.Nexthop
-	var err error
-	if len(sel.names) > 0 || sel.groups || sel.fdb || filter.OpFlags != 0 {
-		nhs, err = svc.NexthopsFiltered(c.family, filter)
-	} else {
-		nhs, err = svc.Nexthops(c.family)
-	}
+	nhs, err := svc.NexthopsFiltered(c.family, filter)
 	if err != nil {
 		return err
+	}
+
+	// The protocol filter runs before any name lookup, so a nexthop it leaves
+	// out sends nothing.
+	if sel.proto != 0 {
+		nhs = slices.DeleteFunc(nhs, func(n model.Nexthop) bool { return uint32(n.Protocol) != sel.proto })
 	}
 	for i := range nhs {
 		resolveEncapName(c, svc, nhs[i].Encap)
@@ -234,12 +223,6 @@ func nexthopShow(c *runCtx, sel nexthopSelectors) error {
 
 	var views []render.NexthopView
 	for i := range nhs {
-		// Client-side protocol filter (print_cache_nexthop, ip/ipnexthop.c:815):
-		// proto 0 is unspec and disables the filter, matching `if (filter.proto &&
-		// ...)`.
-		if sel.proto != 0 && nhs[i].Protocol != sel.proto {
-			continue
-		}
 		if c.json {
 			view, verr := render.NexthopViewOf(xtcpnl.NexthopInfo(nhs[i]), c.detailed(), c.showStats, c.lltab)
 			if verr != nil {
@@ -268,21 +251,19 @@ func nexthopShow(c *runCtx, sel nexthopSelectors) error {
 // nexthopNameToIndex is ll_name_to_index (lib/ll_map.c:354-372). A name the
 // cache already holds as a primary name sends nothing, as ll_get_by_name
 // matches only im->name; any other name sends ll_link_get, whose reply fills
-// the cache. goip has neither of `ip`'s fallbacks after a failed get,
-// if_nametoindex or the `if%u` spelling, because both answer without asking
-// the kernel.
-func nexthopNameToIndex(c *runCtx, svc *service.Service, name string) (uint32, error) {
+// the cache. A name the kernel does not have is 0, but for ip's `if%u`.
+func nexthopNameToIndex(c *runCtx, svc *service.Service, name string) (int32, error) {
 	if idx := c.lltab.NameToIndex(name); idx != 0 && c.lltab.IndexToName(idx) == name {
-		return uint32(idx), nil
+		return idx, nil
 	}
 	resolved, err := svc.LinkByName(name)
 	if err != nil {
 		var errno unix.Errno
 		if errors.As(err, &errno) {
-			return 0, noSuchDevice(fmt.Errorf("nexthop show: cannot find device %q", name))
+			return cint.Int(llIdxA2N(name)), nil
 		}
 		return 0, fmt.Errorf("nexthop show: %w", err)
 	}
 	c.lltab.Fill([]xtcpnl.LinkInfo{xtcpnl.LinkInfo(resolved)})
-	return uint32(resolved.Index), nil
+	return resolved.Index, nil
 }

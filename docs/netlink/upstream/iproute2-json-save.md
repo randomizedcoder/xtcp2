@@ -1,4 +1,4 @@
-# iproute2: `ip -j` on the save and flush paths (JS)
+# iproute2: `ip -j` on the save and flush paths, and empty objects (JS)
 
 **Status:** recorded only. Nothing here has been sent anywhere.
 
@@ -33,6 +33,20 @@
 - **goip:** refuses `-j rule flush`.
 - **Status:** confirmed on 7.3.0; the code is unchanged at ee771593.
 
+### JS3: a filtered link leaves an empty object in the array
+
+- **Site:** `ipaddr_list_flush_or_save` and `iplink_get` (ip/ipaddress.c, ip/iplink.c) open a JSON object, call
+  `print_linkinfo`, and close it, though `print_linkinfo` returns before printing for a link that `up`, `down`,
+  `master`, `type` or `label` leaves out.
+- **Trigger:** `ip -j link show up`; `ip -j link show type dummy`; `ip -j link show dev lo down`.
+- **Expected:** only the links that match, `[]` for none.
+- **Outcome:** a `{}` for each link left out: `[{}]` for the last form. A reader that takes `ifname` from every
+  element fails. `group` is not affected: `group_filter` runs before the loop.
+- **Related:** `87cb3f41` (2026-11-16, after 7.3.0) fixes the same thing for the addresses in `addr_info`, not for
+  the links.
+- **goip:** prints the `{}` of both, as 7.3.0 does.
+- **Status:** confirmed on 7.3.0; the link half is unchanged at ee771593.
+
 ## Reproducer
 
 Run with `unshare -rn sh`:
@@ -46,4 +60,5 @@ done
 ip route flush dev d0; ip route restore < /tmp/js.route.j; echo "rc=$?"
 ip route showdump < /tmp/js.route.j; echo "rc=$?"
 ip rule add pref 100 table 100; ip -j rule flush
+ip -j link show dev lo down
 ```

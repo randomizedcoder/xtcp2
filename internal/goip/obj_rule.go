@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
@@ -97,16 +96,12 @@ func ruleNextArg(args []string, i int) (int, error) {
 func runRule(c *runCtx, args []string) error {
 	// A bare `ip rule` is a list (ip/iprule.c:1238-1239), like `ip route`.
 	if len(args) == 0 {
-		return ruleShow(c, ruleFilter{})
+		return ruleShow(c, nil)
 	}
 	verb, rest := args[0], args[1:]
 	switch {
 	case matchesAny(verb, ruleShowVerbs):
-		f, err := parseRuleShowArgs(rest)
-		if err != nil {
-			return err
-		}
-		return ruleShow(c, f)
+		return ruleShow(c, rest)
 	case matchesPrefix(verb, routeSaveVerbCst):
 		return ruleSave(c, rest)
 	case matchesPrefix(verb, routeRestoreVerbCst):
@@ -124,71 +119,8 @@ func runRule(c *runCtx, args []string) error {
 	return fmt.Errorf("%w: Command %q is unknown, try \"ip rule help\"", ErrRuleUsage, verb)
 }
 
-// ruleFilter is the part of iprule_list_flush_or_save's `filter` goip
-// reads: the table, frh_get_table's id, 0 for none.
-type ruleFilter struct {
-	tb uint32
-}
-
-// keep is filter_nlmsg's table test (ip/iprule.c:272-274), the only one a
-// ruleFilter holds.
-func (f ruleFilter) keep(ri *xtcpnl.RuleInfo) bool {
-	return f.tb == 0 || f.tb == ri.Table
-}
-
-// parseRuleShowArgs is iprule_list_flush_or_save's argument loop for the
-// one selector goip implements, `table` (or `lookup`), and rejects the
-// rest.
-//
-// The selectors are not request bytes: the loop parses them into `filter`
-// and filter_nlmsg applies them to REPLIES (ip/iprule.c:98-276), while the
-// dump request stays the same 28 bytes — the kernel will not even accept an
-// attribute on it (net/core/fib_rules.c:1278-1281). `table` is implemented
-// because it is the one an mrule capture asks for (mrule/list-table) and
-// the kernel's ipmr rules carry no other selector worth filtering on
-// (ipmr_rule_fill, net/ipv4/ipmr.c).
-//
-// The others are rejected rather than ignored, which is the policy every
-// object in goip follows and matters more here than elsewhere: answering
-// `ip rule show pref 100` with all twenty rules is a wrong answer that LOOKS
-// like a superset, and the parity harness compares stdout, so it would be
-// reported as a rendering divergence on nineteen lines rather than as a
-// missing selector.
-//
-// The loop's order decides the abbreviations: the preference group and
-// tun_id come first by matches(), so `t` is tun_id (refused) and `ta`,
-// `l` and `lo` are table and lookup.
-func parseRuleShowArgs(args []string) (ruleFilter, error) {
-	var f ruleFilter
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case matchesPrefix(a, "preference"), matchesPrefix(a, "order"), matchesPrefix(a, "priority"),
-			matchesPrefix(a, "tun_id"):
-			return f, fmt.Errorf("rule show %q: %w", a, ErrNotImplemented)
-		case a == "l3mdev":
-			// strcmp, and ahead of lookup's matches(), so `l3mdev` is
-			// not a table.
-			return f, fmt.Errorf("rule show %q: %w", a, ErrNotImplemented)
-		case matchesPrefix(a, "lookup"), matchesPrefix(a, ruleTableKeyCst):
-			var err error
-			if i, err = ruleNextArg(args, i); err != nil {
-				return f, err
-			}
-			tid, ok := rtnlNameA2N(routeTableNames, args[i], math.MaxUint32)
-			if !ok {
-				return f, ruleInvarg("table id value is invalid\n", args[i])
-			}
-			f.tb = tid
-		default:
-			return f, fmt.Errorf("rule show %q: %w", a, ErrNotImplemented)
-		}
-	}
-	return f, nil
-}
-
 // ruleShow sends the one request `ip rule show` sends and renders the
-// replies f keeps.
+// replies the selectors keep (rule_select.go).
 //
 // # The family substitution, which is the only interesting byte
 //
@@ -221,10 +153,11 @@ func parseRuleShowArgs(args []string) (ruleFilter, error) {
 // AF_PACKET rules_ops, so fib_nl_dumprule finds no ops and the dump comes
 // back empty rather than erroring. goip reproduces that by passing the family
 // through, which costs nothing: there is no branch to write.
-func ruleShow(c *runCtx, f ruleFilter) error {
-	family := c.family
-	if family == unix.AF_UNSPEC {
-		family = unix.AF_INET
+func ruleShow(c *runCtx, args []string) error {
+	family := ruleDumpFamily(c)
+	f, err := parseRuleFilter(args, c.family, family)
+	if err != nil {
+		return err
 	}
 
 	svc := service.New(c.src, c.nextSeq)

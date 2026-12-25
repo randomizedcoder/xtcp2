@@ -1971,7 +1971,7 @@ func selectorOf(request []byte) getShape {
 		g.firstAttr = binary.LittleEndian.Uint16(attrs[2:4])
 	}
 	_ = xtcpnl.WalkRTAttrs(attrs, func(atype uint16, val []byte) {
-		if atype == uint16(unix.IFLA_IFNAME) {
+		if atype == uint16(unix.IFLA_IFNAME) || atype == uint16(unix.IFLA_ALT_IFNAME) {
 			g.name = strings.TrimRight(string(val), "\x00")
 		}
 	})

@@ -979,7 +979,7 @@ func TestRoutes(t *testing.T) {
 				bodies: map[uint16][][]byte{uint16(unix.RTM_NEWROUTE): tc.bodies},
 				err:    tc.srcErr,
 			}
-			routes, err := newService(f).Routes(unix.AF_UNSPEC, 0, unix.RT_TABLE_UNSPEC, 0)
+			routes, err := newService(f).Routes(unix.AF_UNSPEC, xtcpnl.RouteDumpFilter{})
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("Routes = %#v, want error", routes)
@@ -1097,7 +1097,7 @@ func TestNeighborDumps(t *testing.T) {
 				// Only reached when the link dump succeeded, which is what
 				// makes the "stops after the link dump" row assert a real
 				// ordering rather than an accident of the fake.
-				neighbors, err = svc.Neighbors(unix.AF_INET, 0, tc.devIndex)
+				neighbors, err = svc.Neighbors(unix.AF_INET, xtcpnl.NeighDumpFilter{Ifindex: tc.devIndex})
 			}
 
 			if !reflect.DeepEqual(f.types, tc.wantTypes) {

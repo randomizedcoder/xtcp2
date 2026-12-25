@@ -154,7 +154,7 @@ func (w *nexthopWrite) parseArg(args []string, i int) (int, error) {
 		return w.group(args, i)
 	case a == linkXstatsTypeCst:
 		return w.groupType(args, i)
-	case matchesPrefix(a, "protocol"):
+	case matchesPrefix(a, protoKeywordCst):
 		return w.protocolArg(args, i)
 	case a == addrHelpKeywordCst:
 		return i, fmt.Errorf("nexthop help: %w", ErrNotImplemented)
@@ -417,24 +417,35 @@ func (w *nexthopWrite) protocolArg(args []string, i int) (int, error) {
 	return i, nil
 }
 
-// nexthopFlush is ipnh_flush with no arguments, then `Flushed N nexthops` or
-// `Nothing to flush`, which `ip` prints even when a dump fails. goip counts
-// the deletes it writes, each of which `ip` would see acked.
+// nexthopFlush is `ip nexthop flush`: `id N` is one delete and no message;
+// anything else is ipnh_flush, then `Flushed N nexthops` or `Nothing to flush`,
+// which `ip` prints even when a dump fails. goip counts the deletes it writes;
+// `ip` counts the acked ones, fewer when a group goes with its last member.
 //
-// The selectors, `id` among them, and -s, which adds NHA_OP_FLAGS to the
-// dumps, are refused: no capture shows them.
+// -s, which adds NHA_OP_FLAGS to the dumps, is refused: no capture shows it.
 func nexthopFlush(c *runCtx, args []string) error {
-	if len(args) > 0 {
-		return fmt.Errorf("nexthop flush %q: %w", args[0], ErrNotImplemented)
-	}
 	if c.showStats > 0 {
 		return fmt.Errorf("-s nexthop flush: %w", ErrNotImplemented)
 	}
 	svc := service.New(c.src, c.nextSeq)
+	sel, err := parseNexthopShowArgs(args, nexthopLookups(c, svc))
+	if err != nil {
+		return err
+	}
+	if sel.idSet {
+		del, derr := nexthopDelRequest(c, sel.id)
+		if derr != nil {
+			return derr
+		}
+		return c.writeRequests(del)
+	}
 	copied := map[uint32]bool{}
 	var ids []uint32
 	keep := func(nhs []model.Nexthop, err error) error {
 		for i := range nhs {
+			if sel.proto != 0 && uint32(nhs[i].Protocol) != sel.proto {
+				continue
+			}
 			if id := nhs[i].ID; id != 0 && !copied[id] {
 				copied[id] = true
 				ids = append(ids, id)
@@ -442,9 +453,13 @@ func nexthopFlush(c *runCtx, args []string) error {
 		}
 		return err
 	}
-	dumpErr := keep(svc.NexthopsFiltered(c.family, xtcpnl.NexthopDumpFilter{Groups: true}))
+	// With no selector the groups go first, so no member goes under one.
+	var dumpErr error
+	if len(args) == 0 {
+		dumpErr = keep(svc.NexthopsFiltered(c.family, xtcpnl.NexthopDumpFilter{Groups: true}))
+	}
 	if dumpErr == nil {
-		dumpErr = keep(svc.Nexthops(c.family))
+		dumpErr = keep(svc.NexthopsFiltered(c.family, sel.dump))
 	}
 	var out []byte
 	for _, id := range ids {

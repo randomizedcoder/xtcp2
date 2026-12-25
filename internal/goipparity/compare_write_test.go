@@ -270,6 +270,9 @@ func corpusWriteRow(t *testing.T, c Command) writeRowFiles {
 	if strings.HasPrefix(c.Slug, neighWriteSlugPrefixCst) {
 		dir = filepath.Join(tdRtnl, c.Slug)
 	}
+	if selxFlush(c.Slug) {
+		return corpusSelxFlushRow(t, c)
+	}
 	if c.Slug == ruleFlushSlugCst {
 		// Each DEL is acked, so goip's capture is ip's cut at the first.
 		f := corpusFlushRow(t, c, filepath.Join(tdRtnl, ruleFlushSlugCst))

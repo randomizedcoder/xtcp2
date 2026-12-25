@@ -218,7 +218,7 @@ func handlerTests(tb testing.TB) []handlerTest {
 			wantStatus: 504, wantOpens: 1},
 		{name: "text_error", description: "corner: format=text errors are plain text",
 			open: errOpener(&errSource{}), method: "GET", target: "/ip/neigh/nosuch0?format=text",
-			wantStatus: 404, wantType: "text/plain; charset=utf-8", wantInBody: "cannot find device", wantOpens: 1},
+			wantStatus: 404, wantType: "text/plain; charset=utf-8", wantInBody: "Cannot find device", wantOpens: 1},
 		{name: "dotdot_path", description: "corner: /ip/addr/.. is cleaned by the mux, never a dev",
 			open: replayOpener(linkPcap), method: "GET", target: "/ip/addr/..", wantStatus: 307, wantOpens: 0},
 
@@ -249,9 +249,9 @@ func handlerTests(tb testing.TB) []handlerTest {
 			wantStatus: 200, wantType: textPlain,
 			wantBody: want(tb, routePcap, goip.ShowRequest{Object: "route", Family: unix.AF_INET, Selectors: []string{"table", "all"}}),
 			wantArgv: "ip -4 route show table all", wantLocation: "/ip/-4/route/show/table/all", wantOpens: 1},
-		{name: "selector_gap", description: "negative: scope reaches goip's route parser, which does not implement it: 501 with the argv",
-			open: replayOpener(routePcap), method: "GET", target: "/ip/-4/route/show/table/all/scope/link",
-			wantStatus: 501, wantType: textPlain, wantInBody: `route show "scope"`, wantArgv: "ip -4 route show table all scope link", wantOpens: 0},
+		{name: "selector_gap", description: "negative: table help reaches goip's route parser, which does not implement it: 501 with the argv",
+			open: replayOpener(routePcap), method: "GET", target: "/ip/-4/route/show/table/help",
+			wantStatus: 501, wantType: textPlain, wantInBody: `route show table help`, wantArgv: "ip -4 route show table help", wantOpens: 0},
 		{name: "route_proto", description: "positive: proto is parsed by goip's route show and served",
 			open: replayOpener(routePcap), method: "GET", target: "/ip/-4/route/show/table/all/proto/bgp",
 			wantStatus: 200, wantType: textPlain, wantArgv: "ip -4 route show table all proto bgp", wantOpens: 1},
@@ -337,8 +337,8 @@ func handlerTests(tb testing.TB) []handlerTest {
 			open: errOpener(&errSource{errs: []error{unix.ENODEV}}), method: "GET", target: "/ip/link/show/nosuch0", wantStatus: 404, wantArgv: "ip link show nosuch0", wantOpens: 1},
 		{name: "link_bare_device_short", description: "positive: the same through /i",
 			open: errOpener(&errSource{errs: []error{unix.ENODEV}}), method: "GET", target: "/i/l/sh/nosuch0", wantStatus: 404, wantArgv: "ip link show nosuch0", wantOpens: 1},
-		{name: "link_bare_keyword", description: "negative: up is a keyword of the same loop, still a 501",
-			open: errOpener(&errSource{}), method: "GET", target: "/ip/link/show/up", wantStatus: 501, wantInBody: `link show "up"`, wantOpens: 0},
+		{name: "link_help", description: "negative: help is a word of the same loop, still a 501",
+			open: errOpener(&errSource{}), method: "GET", target: "/ip/link/show/help", wantStatus: 501, wantInBody: "help is not implemented", wantOpens: 0},
 		{name: "neigh_bad_nud", description: "negative: a bad nud state is a 400 before any socket",
 			open: errOpener(&errSource{}), method: "GET", target: "/i/n/s/nud/sleepy", wantStatus: 400, wantInBody: "nud state is bad", wantOpens: 0},
 		{name: "neigh_trailing_nud", description: "boundary: nud with no state is a 400 before any socket",
@@ -855,7 +855,7 @@ func TestRejectAllocs(t *testing.T) {
 		{"argv_refused_option", "negative", "-netns is refused", "/ip/-netns/x/link/show", 40},
 		{"argv_bad_token", "negative", "a %00 is refused by the tokenizer", "/ip/link/show/dev/a%00", 40},
 		{"argv_query_on_command", "corner", "a command line with a query string", "/ip/link/show?dev=lo", 40},
-		{"argv_selector_gap", "negative", "a selector goip does not parse, refused by the dry run", "/ip/route/show/scope/link", 40},
+		{"argv_selector_gap", "negative", "a selector goip does not parse, refused by the dry run", "/ip/route/show/table/help", 40},
 		{"argv_bad_prefix", "negative", "a /33 behind %2F, ip's get_prefix error from the dry run", "/ip/route/show/10.0.0.0%2F33", 45},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -971,10 +971,12 @@ func TestRefusedBeforeSource(t *testing.T) {
 		{"no_selectors", "positive", "nothing to refuse, so no dry run", route(), ""},
 		{"accepted_selector", "positive", "a valid prefix reaches the source, so the real run decides", route("10.0.0.0/8"), ""},
 		{"needs_kernel", "corner", "dev NAME is a lookup, which the probe answers and the real run repeats", goip.ShowRequest{Object: "address", Selectors: []string{"dev", "eth0"}}, ""},
-		{"selector_gap", "negative", "scope is refused by name before any message", route("scope", "link"), `route show "scope"`},
+		{"selector_gap", "negative", "table help is refused by name before any message", route("table", "help"), `route show table help`},
+		{"vrf_lookup", "corner", "vrf is a lookup inside the parser, which the probe answers", route("vrf", "red"), ""},
 		{"bad_prefix", "negative", "get_prefix's error before any message", route("10.0.0.0/33"), `any valid prefix is expected rather than "10.0.0.0/33"`},
 		{"bad_table", "negative", "a table that is no id", route("table", "nosuchtable"), "table"},
-		{"link_keyword", "boundary", "up is a keyword of link show's loop, not a device", goip.ShowRequest{Object: "link", Selectors: []string{"up"}}, `link show "up"`},
+		{"link_keyword", "boundary", "up is a filter of link show's loop, not a refusal", goip.ShowRequest{Object: "link", Selectors: []string{"up"}}, ""},
+		{"link_help", "negative", "help is refused by name", goip.ShowRequest{Object: "link", Selectors: []string{"help"}}, "help is not implemented"},
 	} {
 		t.Run(tc.category+"/"+tc.name, func(t *testing.T) {
 			err := refusedBeforeSource(tc.req)

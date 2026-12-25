@@ -2,7 +2,6 @@ package goip
 
 import (
 	"errors"
-	"fmt"
 	"syscall"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
@@ -23,11 +22,6 @@ func newLinkNameResolverRemember(svc *service.Service, remember func(xtcpnl.Link
 	return func(name string) (int32, error) {
 		if idx, ok := cache[name]; ok {
 			return idx, nil
-		}
-		if !checkIfname(name) {
-			// ll_link_get would send IFLA_ALT_IFNAME; req.LinkShowByName
-			// has no captured example to build it from.
-			return 0, fmt.Errorf("resolving %q by IFLA_ALT_IFNAME: %w", name, ErrNotImplemented)
 		}
 		l, err := svc.LinkByName(name)
 		var errno syscall.Errno

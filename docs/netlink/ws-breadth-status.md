@@ -29,13 +29,14 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W7 | tcpm (22), mptcpwrite (24) | 60 / 10 / 0 | [iproute2-tcp-metrics.md](upstream/iproute2-tcp-metrics.md): TM1, TM4 confirmed; TM2, TM3 leads. [iproute2-mptcp-show-paths.md](upstream/iproute2-mptcp-show-paths.md): MP8, MP9 confirmed |
 | W8 | tunnel (82), tuntap (26) matrix rows | 108 / 0 / 0 live, gated | no new finding; the rows, the `tnllines` facet and the `tunhold` step are in [goip-tunnel-status.md](goip-tunnel-status.md) V008 |
 | W9 | regenerate the parity table (`nix run .#goip-coverage`) | | matrix rows with a ws capture 238 → 366 of 1495 (the 15 objects with none now have 3-17 each); ws rows 3919 → 4442; goip statement coverage 92.9 % → 93.2 % |
-| W10 | routegetx (19); 269 read matrix rows from 17 read families (`commands_reads_test.go`) | routegetx 8 / 11 / 0 (the 3 `connected` rows refused; the rest stderr) | [iproute2-route-get.md](upstream/iproute2-route-get.md): L1, L3, L5-L10 confirmed; L2, L11 leads; L4 dropped |
+| W10 | routegetx (19); 269 read matrix rows from 17 read families (`commands_reads_test.go`) | routegetx 8 / 11 / 0 (the 3 `connected` rows refused until W17, which makes it 11 / 8; the rest stderr) | [iproute2-route-get.md](upstream/iproute2-route-get.md): L1, L3, L5-L10 confirmed; L2, L11 leads; L4 dropped |
 | W11 | linkaddrx (46); 457 link and addr write matrix rows from 8 write families (`commands_writes_test.go`), live, gated ([below](#w11-the-write-rows)) | linkaddrx 42 / 4 / 0 (goip refuses `brd +` with no local, the two link-netns misses and the 100-MAC `macaddr set`) | [iproute2-link-addr-write.md](upstream/iproute2-link-addr-write.md): LW1-LW8, LW10, AW1-AW8 confirmed; LW9 lead (may be intentional). Kernel: [LW8](upstream/kernel-rtnl-linkprop-partial-apply.md), [LW10](upstream/kernel-vlan-changelink-ignores-id.md), [AW5](upstream/kernel-ipv4-newaddr-zero-local-success.md) (lead), [AW6](upstream/kernel-ipv4-addr-replace-ignores-scope-label.md), [AW7](upstream/kernel-ipv6-addr-drops-label-brd-anycast.md) |
 | W12 | nbnhx (53); 357 neigh and nexthop write matrix rows from 8 families (`commands_writes_test.go`), live, gated ([below](#w12-the-neigh-and-nexthop-write-rows)) | nbnhx 42 / 5 / 0 (goip refuses the 21-byte lladdr and the four requests past 1048 bytes; 6 flush, list or batch rows are not writes) | [iproute2-neigh-nexthop-write.md](upstream/iproute2-neigh-nexthop-write.md): NB1-NB11, NH1-NH15 confirmed (NB5 fixed in 7.3.0; NB5 and NH6 under ASan). Kernel: [NB6](upstream/kernel-neigh-lladdr-long-truncated.md), [NB7](upstream/kernel-pneigh-ignores-flags-lladdr.md), [NB8](upstream/kernel-neigh-use-drops-update.md), [NB9, NB10](upstream/kernel-neigh-protocol-zero-ignored.md), [NH12, NH13](upstream/kernel-nexthop-single-accepts-group-attrs.md), [NH14](upstream/kernel-nexthop-zero-gateway.md) |
 | W13 | rtx (54); 328 route write matrix rows, gated ([below](#w13-the-route-write-rows)) | rtx 52 / 2 / 0 (goip refuses the two RT3 rows whose metrics pass `mxbuf`; it now refuses RT1/RT2's requests past 4096 as ip does) | [iproute2-route-write.md](upstream/iproute2-route-write.md): RT1-RT18 confirmed (RT1 under ASan). Kernel: [K1](upstream/kernel-ipv4-route-ignores-src.md), [K2](upstream/kernel-route-nhid-zero-v4-v6.md), [K3](upstream/kernel-ipv6-route-creates-without-nlm-f-create.md), [K4](upstream/kernel-ipv4-route-ignores-v6-attrs.md), [K5](upstream/kernel-ipv6-route-pref-invalid-medium.md), [K6](upstream/kernel-route-metrics-clamped.md), [K7, K8](upstream/kernel-route-multipath-v4-v6-toplevel.md), [K9, K10](upstream/kernel-ipv6-route-prepend-append-expires.md), [K11](upstream/kernel-ipv6-route-nat-type-unicast.md), [K12](upstream/kernel-route-dump-oversized-multipath.md) |
 | W14 | rulex (58); 388 rule write matrix rows, gated ([below](#w14-the-rule-write-rows)) | rulex 58 / 0 / 0 (goip now builds `nat` as ip does, IR3) | [iproute2-rule-write.md](upstream/iproute2-rule-write.md): IR1-IR11 confirmed, IR12 dropped. Kernel: [KR1](upstream/kernel-fib-rule-action-unchecked.md), [KR2](upstream/kernel-fib-rule-addr-size-zero-len.md), [KR3](upstream/kernel-fib-rule-exists-ignores-invert.md), [KR4](upstream/kernel-fib-rule-suppress-prefixlen-range.md), [KR5](upstream/kernel-fib6-rule-ignores-realms.md), [KR8](upstream/kernel-fib-rule-port-65535.md), [KR9](upstream/kernel-fib-rule-fwmark-outside-mask.md); KR6, KR7 dropped |
 | W15 | fibx (29); 138 fibt, fibnh, fibrule and fibx write rows through tolerated setup steps, gated ([below](#w15-tolerated-setup-steps)) | fibx 29 / 0 / 0 (O5 now resolves abbreviated verbs, so `ip route t` is compared as `test`); readbacks 30 same | [iproute2-fib-selftest-write.md](upstream/iproute2-fib-selftest-write.md): FX1, FX4, FX6 confirmed; FX2, FX3, FX5, KF1-KF3 dropped. Kernel: [KF4](upstream/kernel-nexthop-res-timer-u32.md) (the resilient timers wrap at 2^32 jiffies) |
 | W16 | xfrmx (18); xfrmobj and xfrmx write rows ([below](#w16-xfrm-writes)) | xfrmx 26 / 5 / 0 (the four refusals' stderr and allocspi's stdout; no write differs in bytes) | [iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md): X30-X32 confirmed; X33, X34 dropped. Kernel: [KX1](upstream/kernel-xfrm-state-update-drops-fields.md) (UPDSA on a valid SA acks fields it doesn't apply). The xfrm duplicate checks name the keyword: tc [W3](upstream/next-postings/tc-write/W03-duplicate-handle-message/README.md), extended |
+| W17 | selx (63); 57 matrix rows: 54 selx and the 3 `route get … connected` ([below](#w17-show-and-flush-selectors)) | selx 63 / 0 / 0 (requests, stdout, stderr and rc) | [route show](upstream/iproute2-route-show.md) RSH1-RSH4, [rule show](upstream/iproute2-rule-show.md) RL1, RL2, [JSON](upstream/iproute2-json-save.md) JS3, [vrf](upstream/iproute2-vrf.md) MV5: all confirmed. Kernel: [NH16](upstream/kernel-nexthop-fdb-dump-filter.md) (the nexthop dump ignores `NHA_FDB`) |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -309,6 +310,34 @@ Left out, with the reason:
 
 Known gaps, recorded and not fixed here: none in goip. The next waves are the [read forms](#next-waves-the-read-forms).
 
+## W17: show and flush selectors
+
+**The captures:** `selx` (`tools/nlcapgen/matrix_selx.go`) has 63 rows over link, neigh, rule, route, nexthop and
+vrf: 54 that exit 0, 9 of them flushes that delete something, and 9 that ip refuses.
+Two fresh workbench boots met every expected rc and differed only in neighbour hash order and one bucket's
+`idle_time`. `TestWsSelxCorpus` pins the requests.
+
+**The replay:** `TestWsSelx` answers goip only when it sends ip's exact request, so a missing, extra or changed
+request fails the row. All 63 match in requests, stdout, stderr and rc (neighbour lines sorted, for the hash
+order). It found two goip bugs, both fixed: `neigh show` on a missing device exited 2 where ip exits 1, and
+`nexthop show protocol` looked up the devices of nexthops it then left out.
+
+**The matrix:** the 54 rows that exit 0, 9 of them flushes (`TestSelxMatrixRows` pins names and fixtures to the
+corpus), and the three `route get … connected` rows W10 had held back. All 57 are gated.
+The 9 rows that exit 1 or 255 are held by the replay alone.
+
+**Gate: two `--section selx_,rd_routegetx_` runs**, 65 rows each (the 57 and routegetx's 8 earlier ones), all PASS,
+with DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN. An earlier run had found two rows that could not repeat:
+`neigh flush to` deleted two neighbours in hash order, so it now flushes a prefix with one, and `-4 vrf show` had
+ip's datagram count as its floor, one more than goip's larger read buffer needs.
+
+**Mutants: two, both killed**, each in the replay and in a `--section selx_` run, by exactly the rows predicted:
+
+| mutant | replay | VM |
+|---|---|---|
+| `route show metric 0` filters nothing | `route-metric-0` | 53 of 54 pass; `selx_route_metric_0` fails |
+| the neighbour dump drops `NDA_MASTER` | `neigh-master`, `neigh-vrf`, `neigh-nomaster`, `neigh-flush-vrf` | 50 of 54 pass; the same four fail |
+
 ## Next waves: the read forms
 
 Every object runs, so what is left to read is display options and show selectors. Each wave is one PR and follows
@@ -326,10 +355,16 @@ Points to get right:
 - **Keyword matching:** copy `strcmp` or `matches()` per keyword and keep the chain's order.
 - **Kernel or client filter:** send the selectors `ip` sends and filter the rest afterwards. The request bytes are
   compared too.
-- **Shared parsers (W17):** `neigh show` and `neigh flush` share one, so a new selector must not change what flush
-  deletes: port it to both, or keep flush refusing it.
-- **Errors (W17):** `parseRouteShowArgs` and `parseRouteShowDst` return `ErrNotImplemented` for a missing argument;
-  `ip` prints a usage error.
+- **Shared parsers (W17):** `neigh show` and `flush` share one, and so do `rule show` and `flush`. Both flushes take
+  the selectors, checked against what `ip` deletes. `rule` has two traps goip copies, in
+  [iproute2-rule-show.md](upstream/iproute2-rule-show.md): `show` ignores `protocol`, and a zero `fwmark` filters nothing.
+- **`route` (W17):** `show`, `flush` and `save` share one loop, and `flush` takes every selector but the IPv4 cache, a
+  sysctl write. [iproute2-route-show.md](upstream/iproute2-route-show.md) has four findings; RSH1, where `ip route flush`
+  fails on a route that uses a nexthop object, matters to a captured or live flush.
+- **`nexthop` (W17):** `show` and `flush` share one loop. `ip nexthop flush fdb` deletes every nexthop, because the
+  kernel ignores the filter: [kernel-nexthop-fdb-dump-filter.md](upstream/kernel-nexthop-fdb-dump-filter.md). Never use
+  it on a live host.
+- **`-6 vrf show` (W17):** lists no VRF, which goip copies (MV5 in [iproute2-vrf.md](upstream/iproute2-vrf.md)).
 - **`-br -0` (W18):** `print_linkinfo_brief` adds the address and flags when the family is `AF_PACKET`.
 - **`-h` (W20):** goip prints usage; `ip.c` matches `-human-readable` first.
 

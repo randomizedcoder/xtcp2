@@ -207,6 +207,9 @@ func IfaFlagTokens(flags uint32, family uint8) (names []string, ifaFlags string)
 // "<key>", …) call sites. Those are taken from the source rather than from
 // sample output, so a key that `ip` emits only in JSON is still right.
 type AddrView struct {
+	// Filtered is an address a selector dropped: `{}` under -j in 7.3.0.
+	Filtered bool
+
 	// Family and FamilyIndex are mutually exclusive, and which one is set
 	// changes the JSON key as well as the text: print_addrinfo emits
 	// "family" for a family it can name and "family_index" for one it
@@ -364,6 +367,9 @@ func AddrViewOf(ai xtcpnl.AddrInfo) AddrView {
 // captured `ip -j addr show` (TestAddrShowReadbackGoldens), and that holds
 // only if the order is `ip`'s.
 func (v AddrView) MarshalJSON() ([]byte, error) {
+	if v.Filtered {
+		return []byte("{}"), nil
+	}
 	w := jsonObject{}
 	if v.Family != "" {
 		w.member("family", v.Family)
