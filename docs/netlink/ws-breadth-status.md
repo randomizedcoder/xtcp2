@@ -323,8 +323,13 @@ order). It found two goip bugs, both fixed: `neigh show` on a missing device exi
 `nexthop show protocol` looked up the devices of nexthops it then left out.
 
 **The matrix:** the 54 rows that exit 0, 9 of them flushes (`TestSelxMatrixRows` pins names and fixtures to the
-corpus), and the three `route get … connected` rows W10 had held back. They stay ungated until two clean VM runs.
+corpus), and the three `route get … connected` rows W10 had held back. All 57 are gated.
 The 9 rows that exit 1 or 255 are held by the replay alone.
+
+**Gate: two `--section selx_,rd_routegetx_` runs**, 65 rows each (the 57 and routegetx's 8 earlier ones), all PASS,
+with DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN. An earlier run had found two rows that could not repeat:
+`neigh flush to` deleted two neighbours in hash order, so it now flushes a prefix with one, and `-4 vrf show` had
+ip's datagram count as its floor, one more than goip's larger read buffer needs.
 
 ## Next waves: the read forms
 

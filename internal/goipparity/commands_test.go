@@ -1272,18 +1272,9 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	// stood in for goip on them (IPStandIn), are all replaced;
 	// TestGenlStandInRows pins that none remains.
 	//
-	// The three `route get … connected` rows are W17's, and gate on its two
-	// clean runs with the selx rows, which TestSelxMatrixRows names.
+	// Nor did W17's 57 selector and connected rows — see TestSelxMatrixRows.
 	expected := []string{
 		"addr show dynamic",
-		"route get 192.0.2.5 connected",
-		"route get 192.0.2.5 from 192.0.2.10 connected",
-		"-j route get 192.0.2.5 connected",
-	}
-	for _, c := range Commands() {
-		if strings.HasPrefix(c.Slug, selxSlugPrefixCst) {
-			expected = append(expected, c.Name)
-		}
 	}
 
 	tests := []struct {
@@ -5064,7 +5055,7 @@ func TestVrfFamilyFormRowsGated(t *testing.T) {
 		{"positive: -6, the AF_INET6 twin", "-6 vrf show goipvrf", gated},
 		{"corner: -0, the AF_PACKET byte no other vrf request carries", "-0 vrf show goipvrf", gated},
 		{"boundary: the plain NAME row stays gated beside them", "vrf show goipvrf", want{implemented: true, gated: true, floor: 2}},
-		{"corner: the dump form's family twin is a W17 row, on its own Setup", "-4 vrf show", want{implemented: true, setup: true, floor: 4}},
+		{"corner: the dump form's family twin is a W17 row, on its own Setup", "-4 vrf show", want{implemented: true, gated: true, setup: true, floor: 4}},
 		{"negative: a family no vrf row dumps with is not in the matrix", "-0 vrf show", want{}},
 	}
 	for _, r := range rows {

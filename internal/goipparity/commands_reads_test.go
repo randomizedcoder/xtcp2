@@ -972,15 +972,15 @@ func TestReadsMatrixRows(t *testing.T) {
 			}
 		}
 	})
-	t.Run("positive: every row gated, but W17's three until their two runs", func(t *testing.T) {
+	t.Run("positive: every row gated", func(t *testing.T) {
 		al, err := nlparity.EmbeddedAllowlist()
 		if err != nil {
 			t.Fatal(err)
 		}
 		for i := range mine {
 			c := &mine[i]
-			if w17 := slices.Contains(c.Args, "connected"); al.IsGated(c.Name) == w17 {
-				t.Errorf("%s (%s): gated %v; expected %v", c.Slug, c.Name, w17, !w17)
+			if !al.IsGated(c.Name) {
+				t.Errorf("%s (%s): not gated", c.Slug, c.Name)
 			}
 		}
 	})

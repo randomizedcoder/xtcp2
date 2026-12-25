@@ -86,8 +86,8 @@ func TestSelxMatrixRows(t *testing.T) {
 		if !c.Implemented || c.Write != flush || (c.Writes > 0) != flush || c.Floor < 2 {
 			t.Errorf("boundary: %s: Implemented %v, Write %v, Writes %d, Floor %d", slug, c.Implemented, c.Write, c.Writes, c.Floor)
 		}
-		if al.IsGated(c.Name) {
-			t.Errorf("corner: %s: gated before its two clean runs", slug)
+		if !al.IsGated(c.Name) {
+			t.Errorf("corner: %s: not gated, after its two clean runs", slug)
 		}
 	}
 	if len(dirs) != 63 || refused != 9 || len(mine) != 54 || flushes != 9 {
