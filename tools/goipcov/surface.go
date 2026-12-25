@@ -80,8 +80,8 @@ func stateMismatch(state string, err error) string {
 		return fmt.Sprintf("goip does not refuse it (%v)", err)
 	case state == doneCst && refused:
 		return fmt.Sprintf("goip refuses it (%v)", err)
-	case state == doneCst && (errors.Is(err, goip.ErrInvalidArgument) || goip.IsUsage(err)):
-		return fmt.Sprintf("goip rejects its arguments (%v)", err)
+	case state == doneCst && err != nil && !errors.Is(err, goip.ErrNoReplay):
+		return fmt.Sprintf("goip failed before completing the probe (%v)", err)
 	}
 	return ""
 }

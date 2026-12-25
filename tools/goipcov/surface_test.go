@@ -31,9 +31,11 @@ func TestVerifySurface(t *testing.T) {
 		{"positive: a later form goip refuses", one(laterCst, "ioctl"), refused, nil},
 		{"positive: a deliberate refusal", one(deliberateCst, "no value"), refused, nil},
 		{"positive: a done form that asks for a reply", one(doneCst, "served"), goip.ErrNoReplay, nil},
+		{"positive: a wrapped replay stop", one(doneCst, "served"), fmt.Errorf("dump: %w", goip.ErrNoReplay), nil},
+		{"negative: an unexpected error", one(doneCst, "served"), errors.New("device missing"), []string{"device missing"}},
 		{"negative: a gap goip has closed", one(gapCst, "W17"), goip.ErrNoReplay, []string{"does not refuse"}},
 		{"negative: a done form goip refuses", one(doneCst, "served"), refused, []string{"goip refuses it"}},
-		{"negative: a done form with bad arguments", one(doneCst, "served"), goip.ErrInvalidArgument, []string{"rejects its arguments"}},
+		{"negative: a done form with bad arguments", one(doneCst, "served"), goip.ErrInvalidArgument, []string{"failed before completing"}},
 		{"negative: an unknown state", one("maybe", "W17"), refused, []string{"unknown state"}},
 		{"negative: a gap with no wave", one(gapCst, "soon"), refused, []string{"needs a wave"}},
 		{"negative: a source with no function",
@@ -130,6 +132,18 @@ func TestRenderSurface(t *testing.T) {
 		t.Run(tt.description, func(t *testing.T) {
 			if got := renderSurface(tt.groups); strings.Contains(got, tt.expected) == tt.absent {
 				t.Errorf("contains %q = %v in:\n%s", tt.expected, !strings.Contains(got, tt.expected) == tt.absent, got)
+			}
+		})
+	}
+}
+
+// TestDoneRequiresValidCommand covers parser errors returned by real probes.
+func TestDoneRequiresValidCommand(t *testing.T) {
+	for _, args := range []string{"", "frob show", "-badflag link show", "-loops"} {
+		t.Run(args, func(t *testing.T) {
+			g := surfaceGroup{doneCst, "served", "invalid command", []surfaceForm{{args, "ip.c main"}}}
+			if bad := verifySurface([]surfaceGroup{g}, goip.Probe); len(bad) != 1 || !strings.Contains(bad[0], "failed before completing") {
+				t.Fatalf("verifySurface(%q) = %v", args, bad)
 			}
 		})
 	}
