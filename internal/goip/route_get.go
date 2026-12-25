@@ -97,10 +97,10 @@ var routeGetKeywords = []routeGetKeyword{
 	{keyword: "uid", prefix: true, arm: routeGetArmUID},
 	{keyword: "fibmatch", prefix: true, arm: routeGetArmFibmatch},
 	{keyword: routeAsKeywordCst, arm: routeGetArmAs},
-	{keyword: "sport", prefix: true, arm: routeGetArmSport},
-	{keyword: "dport", prefix: true, arm: routeGetArmDport},
-	{keyword: "ipproto", prefix: true, arm: routeGetArmIPProto},
-	{keyword: "flowlabel", arm: routeGetArmFlowlabel},
+	{keyword: xfrmSportCst, prefix: true, arm: routeGetArmSport},
+	{keyword: xfrmDportCst, prefix: true, arm: routeGetArmDport},
+	{keyword: fouIPProtoCst, prefix: true, arm: routeGetArmIPProto},
+	{keyword: gre6Flowlabel, arm: routeGetArmFlowlabel},
 }
 
 // lookupRouteGetKeyword is the chain's first match, or nil for the final else,

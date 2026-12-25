@@ -671,22 +671,37 @@ func BuildDumpNeighRequest(family uint8, seq uint32) []byte {
 //  2. NDA_MASTER (:497-501), AFTER NDA_IFINDEX, for `master`/`vrf`. Same rule:
 //     it goes here, second, or the byte order stops matching.
 func BuildDumpNeighRequestFilter(family, ndmFlags uint8, ifindex, seq uint32) ([]byte, error) {
-	hdr := make([]byte, NdMsgSizeCst)
-	hdr[0] = family // ndm_family; ndm_ifindex deliberately stays 0, see above
-	// ndm_flags, offset 10. Written unconditionally, exactly as :490 does:
-	// zero is the value the bare command sends, not the absence of a value.
-	hdr[NdMsgFlagsOffCst] = ndmFlags
+	return BuildDumpNeighRequestSelect(family, NeighDumpFilter{Flags: ndmFlags, Ifindex: ifindex}, seq)
+}
 
-	var attrs []byte
-	if ifindex != 0 {
-		var raw [reqAttrBufCst]byte
-		ab := NewAttrBuilder(raw[:])
-		if err := ab.PutU32(uint16(unix.NDA_IFINDEX), ifindex); err != nil {
+// NeighDumpFilter is what ipneigh_dump_filter puts on the neighbor dump.
+type NeighDumpFilter struct {
+	Flags   uint8  // ndm_flags: NTF_PROXY for the proxy table
+	Ifindex uint32 // NDA_IFINDEX; 0 sends none
+	Master  uint32 // NDA_MASTER; 0 sends none, 0xffffffff is `nomaster`
+}
+
+// BuildDumpNeighRequestSelect is BuildDumpNeighRequestFilter with NDA_MASTER,
+// which ipneigh_dump_filter puts after NDA_IFINDEX.
+func BuildDumpNeighRequestSelect(family uint8, f NeighDumpFilter, seq uint32) ([]byte, error) {
+	hdr := make([]byte, NdMsgSizeCst)
+	hdr[0] = family // ndm_family; ndm_ifindex stays 0, see above
+	// Written unconditionally, as ipneigh_dump_filter does.
+	hdr[NdMsgFlagsOffCst] = f.Flags
+
+	var raw [reqAttrBufCst]byte
+	ab := NewAttrBuilder(raw[:])
+	if f.Ifindex != 0 {
+		if err := ab.PutU32(uint16(unix.NDA_IFINDEX), f.Ifindex); err != nil {
 			return nil, err
 		}
-		attrs = ab.Bytes()
 	}
-	return BuildRequest(uint16(unix.RTM_GETNEIGH), uint16(unix.NLM_F_DUMP), seq, hdr, attrs)
+	if f.Master != 0 {
+		if err := ab.PutU32(uint16(unix.NDA_MASTER), f.Master); err != nil {
+			return nil, err
+		}
+	}
+	return BuildRequest(uint16(unix.RTM_GETNEIGH), uint16(unix.NLM_F_DUMP), seq, hdr, ab.Bytes())
 }
 
 // NeighGet is the request `ip neigh get` builds (ipneigh_get,

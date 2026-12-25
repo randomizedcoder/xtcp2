@@ -326,8 +326,9 @@ Points to get right:
 - **Keyword matching:** copy `strcmp` or `matches()` per keyword and keep the chain's order.
 - **Kernel or client filter:** send the selectors `ip` sends and filter the rest afterwards. The request bytes are
   compared too.
-- **Shared parsers (W17):** `neigh show` and `neigh flush` share one, so a new selector must not change what flush
-  deletes: port it to both, or keep flush refusing it.
+- **Shared parsers (W17):** `neigh show` and `flush` share one, and so do `rule show` and `flush`. Both flushes take
+  the selectors, checked against what `ip` deletes. `rule` has two traps goip copies, in
+  [iproute2-rule-show.md](upstream/iproute2-rule-show.md): `show` ignores `protocol`, and a zero `fwmark` filters nothing.
 - **Errors (W17):** `parseRouteShowArgs` and `parseRouteShowDst` return `ErrNotImplemented` for a missing argument;
   `ip` prints a usage error.
 - **`-br -0` (W18):** `print_linkinfo_brief` adds the address and flags when the family is `AF_PACKET`.

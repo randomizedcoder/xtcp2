@@ -793,7 +793,7 @@ func TestRunNeighArgs(t *testing.T) {
 			description:      "negative: `prox` does not abbreviate `proxy`",
 			args:             []string{"neigh", "show", "prox"},
 			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantStderrSubstr: `prefix is expected rather than "prox"`,
 		},
 		{
 			// strcmp, not matches(): `d` is not an abbreviation of `dev`
@@ -803,7 +803,7 @@ func TestRunNeighArgs(t *testing.T) {
 			description:      "negative: `d` does not abbreviate `dev`",
 			args:             []string{"neigh", "show", "d", "goip0"},
 			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantStderrSubstr: `prefix is expected rather than "d"`,
 		},
 		{
 			description:      "boundary: a bare `neigh` lists rather than erroring",
@@ -814,8 +814,8 @@ func TestRunNeighArgs(t *testing.T) {
 		{
 			// runNeigh rejects args[1] before it sends anything, so a second
 			// argument fails even when the first one is a valid verb.
-			description:      "boundary: one extra argument after a valid verb is refused",
-			args:             []string{"neigh", "show", "unused"},
+			description:      "boundary: help is refused, whatever follows it",
+			args:             []string{"neigh", "show", "help"},
 			wantCode:         ExitUsage,
 			wantStderrSubstr: "not implemented",
 		},
@@ -825,7 +825,7 @@ func TestRunNeighArgs(t *testing.T) {
 			description:      "corner: an option after the object is not an option",
 			args:             []string{"neigh", "show", "-4"},
 			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantStderrSubstr: `prefix is expected rather than "-4"`,
 		},
 	}
 

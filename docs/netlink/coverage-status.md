@@ -11365,7 +11365,7 @@ The list is seeded by hand. It proves the forms on it, not that no other form is
 
 | state | where | what | forms |
 |---|---|---|---:|
-| gap | W17 | Show, flush and get selectors | 56 |
+| gap | W17 | Show, flush and get selectors | 27 |
 | gap | W18 | -br and -o, and showdump under each output option | 31 |
 | gap | W19 | -s -s, and what flush prints | 11 |
 | gap | W20 | -N, -p and the counter units | 6 |
@@ -11377,41 +11377,12 @@ The list is seeded by hand. It proves the forms on it, not that no other form is
 | deliberate | no parity value | Host DNS, color, version, and families ip only passes through | 9 |
 | deliberate | iproute2 bug | Forms where ip itself misbehaves | 4 |
 | later | not studied | Refused until ip's behavior is captured | 1 |
-| done | served | Read forms close to a gap that goip already serves | 36 |
+| done | served | Read forms close to a gap that goip already serves | 65 |
 
-<details><summary>gap, W17: Show, flush and get selectors (56)</summary>
+<details><summary>gap, W17: Show, flush and get selectors (27)</summary>
 
 | object | form | iproute2 |
 |---|---|---|
-| `neighbor` | `ip neigh show master br0` | `ip/ipneigh.c do_show_or_flush` |
-| `neighbor` | `ip neigh show vrf red` | `ip/ipneigh.c do_show_or_flush` |
-| `neighbor` | `ip neigh show nomaster` | `ip/ipneigh.c do_show_or_flush` |
-| `neighbor` | `ip neigh show unused` | `ip/ipneigh.c do_show_or_flush` |
-| `neighbor` | `ip neigh show protocol 3` | `ip/ipneigh.c do_show_or_flush` |
-| `neighbor` | `ip neigh show to 10.0.0.0/8` | `ip/ipneigh.c do_show_or_flush` |
-| `neighbor` | `ip neigh show 10.0.0.0/8` | `ip/ipneigh.c do_show_or_flush` |
-| `neighbor` | `ip neigh flush dev lo nud stale` | `ip/ipneigh.c do_show_or_flush` |
-| `neighbor` | `ip neigh flush all` | `ip/ipneigh.c do_show_or_flush` |
-| `neighbor` | `ip neigh flush to 10.0.0.0/8` | `ip/ipneigh.c do_show_or_flush` |
-| `neighbor` | `ip neigh flush proto 3` | `ip/ipneigh.c do_show_or_flush` |
-| `rule` | `ip rule show pref 100` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show from 10.0.0.0/8` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show to 10.0.0.0/8` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show not` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show tos 4` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show fwmark 1` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show iif lo` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show oif lo` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show l3mdev` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show uidrange 0-1` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show tun_id 1` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show ipproto tcp` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show sport 1` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show dport 1` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show dscp 1` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show flowlabel 1` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule show protocol 3` | `ip/iprule.c iprule_list_flush_or_save` |
-| `rule` | `ip rule flush table 5` | `ip/iprule.c iprule_list_flush_or_save` |
 | `route` | `ip route show vrf red` | `ip/iproute.c iproute_list_flush_or_save` |
 | `route` | `ip route show cached` | `ip/iproute.c iproute_list_flush_or_save` |
 | `route` | `ip route show cloned` | `ip/iproute.c iproute_list_flush_or_save` |
@@ -11631,7 +11602,7 @@ The list is seeded by hand. It proves the forms on it, not that no other form is
 
 </details>
 
-<details><summary>done, served: Read forms close to a gap that goip already serves (36)</summary>
+<details><summary>done, served: Read forms close to a gap that goip already serves (65)</summary>
 
 | object | form | iproute2 |
 |---|---|---|
@@ -11655,6 +11626,35 @@ The list is seeded by hand. It proves the forms on it, not that no other form is
 | `neighbor` | `ip neigh show proxy` | `ip/ipneigh.c do_show_or_flush` |
 | `neighbor` | `ip neigh show nud stale` | `ip/ipneigh.c do_show_or_flush` |
 | `rule` | `ip rule show table main` | `ip/iprule.c iprule_list_flush_or_save` |
+| `neighbor` | `ip neigh show master br0` | `ip/ipneigh.c do_show_or_flush` |
+| `neighbor` | `ip neigh show vrf red` | `ip/ipneigh.c do_show_or_flush` |
+| `neighbor` | `ip neigh show nomaster` | `ip/ipneigh.c do_show_or_flush` |
+| `neighbor` | `ip neigh show unused` | `ip/ipneigh.c do_show_or_flush` |
+| `neighbor` | `ip neigh show protocol 3` | `ip/ipneigh.c do_show_or_flush` |
+| `neighbor` | `ip neigh show to 10.0.0.0/8` | `ip/ipneigh.c do_show_or_flush` |
+| `neighbor` | `ip neigh show 10.0.0.0/8` | `ip/ipneigh.c do_show_or_flush` |
+| `neighbor` | `ip neigh flush dev lo nud stale` | `ip/ipneigh.c do_show_or_flush` |
+| `neighbor` | `ip neigh flush all` | `ip/ipneigh.c do_show_or_flush` |
+| `neighbor` | `ip neigh flush to 10.0.0.0/8` | `ip/ipneigh.c do_show_or_flush` |
+| `neighbor` | `ip neigh flush proto 3` | `ip/ipneigh.c do_show_or_flush` |
+| `rule` | `ip rule show pref 100` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show from 10.0.0.0/8` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show to 10.0.0.0/8` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show not` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show tos 4` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show fwmark 1` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show iif lo` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show oif lo` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show l3mdev` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show uidrange 0-1` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show tun_id 1` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show ipproto tcp` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show sport 1` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show dport 1` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show dscp 1` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show flowlabel 1` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule show protocol 3` | `ip/iprule.c iprule_list_flush_or_save` |
+| `rule` | `ip rule flush table 5` | `ip/iprule.c iprule_list_flush_or_save` |
 | `route` | `ip route show 10.0.0.0/8` | `ip/iproute.c iproute_list_flush_or_save` |
 | `route` | `ip route show proto static` | `ip/iproute.c iproute_list_flush_or_save` |
 | `route` | `ip route flush table 5` | `ip/iproute.c iproute_list_flush_or_save` |

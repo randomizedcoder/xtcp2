@@ -14,7 +14,6 @@ import (
 
 const (
 	fouPortCst     = "port"
-	fouIPProtoCst  = "ipproto"
 	fouGueCst      = "gue"
 	fouV6Cst       = "-6"
 	fouLocalCst    = "local"

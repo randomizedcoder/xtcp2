@@ -3,9 +3,11 @@ package goip
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
+	"github.com/randomizedcoder/xtcp2/pkg/cint"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
 )
@@ -24,6 +26,13 @@ const nudKeywordCst = "nud"
 // nudAllCst is the one state word nud_state_a2n does not know: do_show_or_flush
 // tests for it with strcmp only after nud_state_a2n has failed (:561-562, :564).
 const nudAllCst = "all"
+
+// The other strcmp words of the loop.
+const (
+	masterKeywordCst   = "master"
+	nomasterKeywordCst = "nomaster"
+	unusedKeywordCst   = "unused"
+)
 
 // nudNoneSentinelCst is the bit `nud none` (or `nud 0`) adds to filter.state
 // (:568-570). NUD_NONE is 0, which an or cannot record, so iproute2 borrows the
@@ -59,6 +68,38 @@ type neighSelectors struct {
 	// StateGiven is do_show_or_flush's local state_given (:509): whether a
 	// `nud` has replaced the default yet.
 	StateGiven bool
+
+	// Family is filter.family: preferred_family, until a prefix sets it.
+	Family uint8
+	// Master is filter.master: an ifindex, 0 for none, -1 for `nomaster`.
+	Master int32
+	// Unused is filter.unused_only.
+	Unused bool
+	// Protocol is filter.protocol, 0 for none, which `protocol 0` and
+	// `protocol all` mean too.
+	Protocol uint32
+	// Pfx is filter.pfx, family AF_UNSPEC for none.
+	Pfx inetPrefix
+}
+
+// dumpFilter is ipneigh_dump_filter: what goes on the dump request.
+func (s *neighSelectors) dumpFilter(ifindex uint32) xtcpnl.NeighDumpFilter {
+	return xtcpnl.NeighDumpFilter{Flags: s.NdmFlags, Ifindex: ifindex, Master: cint.Bits(s.Master)}
+}
+
+// keeps is print_neigh's tests, in its order. The master is the kernel's test
+// alone: print_neigh only warns when the kernel didn't filter.
+func (s *neighSelectors) keeps(n *xtcpnl.NeighInfo, ifindex uint32) bool {
+	switch {
+	case s.Family != unix.AF_UNSPEC && s.Family != n.Family,
+		ifindex != 0 && cint.Bits(n.Ifindex) != ifindex,
+		neighStateFiltered(*n, s.State),
+		!inetPrefixMatch(&s.Pfx, n.Dst),
+		s.Protocol != 0 && s.Protocol != uint32(n.Protocol),
+		s.Unused && n.HasCacheInfo && n.CacheInfo.Refcnt != 0:
+		return false
+	}
+	return true
 }
 
 // parseNeighShowArgs walks the selectors after the verb, show's or flush's,
@@ -101,12 +142,19 @@ type neighSelectors struct {
 // which goip wraps in ErrInvalidArgument (ExitUsage, an HTTP 400), as it
 // does a bad `dev`.
 //
-// The remaining selectors — master, vrf, nomaster, unused, protocol, and
-// the bare `to PREFIX` else-arm — are rejected rather than ignored, the policy
-// every other object in goip follows: answering a filtered query with an
-// unfiltered dump is a wrong answer, not a missing feature.
-func parseNeighShowArgs(verb string, args []string) (neighSelectors, error) {
-	sel := neighSelectors{State: neighShowStateMaskCst}
+// # The rest of the loop
+//
+// `master`, `vrf`, `nomaster` and `unused` are strcmp; `protocol` is matches(),
+// after `proxy`, so `pro` is protocol. master and vrf look their name up as
+// they are parsed, before ll_init_map's dump. Anything else, or the word after
+// `to`, is a prefix, unless matches() takes it for help. A prefix sets the
+// family for the dump and for a later prefix.
+func parseNeighShowArgs(verb string, args []string, family uint8, lk addrLookups) (neighSelectors, error) {
+	sel := neighSelectors{State: neighShowStateMaskCst, Family: family}
+	flush := verb == routeFlushVerbCst
+	if flush {
+		sel.State = neighFlushStateMaskCst
+	}
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case nudKeywordCst:
@@ -123,6 +171,9 @@ func parseNeighShowArgs(verb string, args []string) (neighSelectors, error) {
 					return sel, fmt.Errorf("%w: neigh %s: argument %q is wrong: nud state is bad", ErrInvalidArgument, verb, args[i])
 				}
 				state = ^uint32(0)
+				if flush {
+					state &^= unix.NUD_NOARP
+				}
 			}
 			if state == 0 {
 				state = nudNoneSentinelCst
@@ -151,11 +202,63 @@ func parseNeighShowArgs(verb string, args []string) (neighSelectors, error) {
 			}
 			i++
 			sel.Dev, sel.DevSet = args[i], true
+		case nomasterKeywordCst:
+			sel.Master = -1
+		case unusedKeywordCst:
+			sel.Unused = true
 		default:
-			return sel, fmt.Errorf("neigh %s %q: %w", verb, args[i], ErrNotImplemented)
+			var err error
+			if i, err = sel.valued(verb, args, i, lk); err != nil {
+				return sel, err
+			}
 		}
 	}
 	return sel, nil
+}
+
+// valued is the arms that take a value: master, vrf, protocol and the prefix.
+// It returns the index of the last word it used.
+func (s *neighSelectors) valued(verb string, args []string, i int, lk addrLookups) (int, error) {
+	word := args[i]
+	master, vrf := word == masterKeywordCst, word == vrfKeywordCst
+	protocol := !master && !vrf && matchesPrefix(word, "protocol")
+	if master || vrf || protocol || word == routeToKeywordCst {
+		if i+1 >= len(args) {
+			return i, incompleteErr()
+		}
+		i++
+	}
+	v := args[i]
+	switch {
+	case master, vrf:
+		apply := addrFilterMaster
+		if vrf {
+			apply = addrFilterVRF
+		}
+		var f addrFilter
+		if err := apply(&f, v, lk); err != nil {
+			return i, err
+		}
+		s.Master = f.master
+	case protocol:
+		p, ok := rtnlNameA2N(routeProtoNames, v, math.MaxUint8)
+		if !ok && v != addrNameAllCst {
+			return i, invargErr(`invalid "protocol"`, v)
+		}
+		s.Protocol = p
+	case matchesPrefix(v, routeHelpKeywordCst):
+		return i, fmt.Errorf("neigh %s %q: help is not implemented by goip: %w", verb, v, ErrNotImplemented)
+	default:
+		p, err := routeGetPrefix(v, s.Family)
+		if err != nil {
+			return i, err
+		}
+		s.Pfx = p
+		if s.Family == unix.AF_UNSPEC {
+			s.Family = p.family
+		}
+	}
+	return i, nil
 }
 
 func runNeigh(c *runCtx, args []string) error {
@@ -180,11 +283,7 @@ func runNeigh(c *runCtx, args []string) error {
 		}
 		args = args[1:]
 	}
-	sel, err := parseNeighShowArgs(showVerbCst, args)
-	if err != nil {
-		return err
-	}
-	return neighShow(c, sel)
+	return neighShow(c, args)
 }
 
 // neighShow sends the two transactions `ip neigh show` sends, in iproute2's
@@ -250,8 +349,12 @@ func runNeigh(c *runCtx, args []string) error {
 // command and different output for the other three. See
 // TestNeighShowIgnoresDetails, which asserts the equality against the same
 // invocation that proves -d is wired up at all.
-func neighShow(c *runCtx, sel neighSelectors) error {
+func neighShow(c *runCtx, args []string) error {
 	svc := service.New(c.src, c.nextSeq)
+	sel, err := parseNeighShowArgs(showVerbCst, args, c.family, addrShowLookups(c, svc, c.family))
+	if err != nil {
+		return err
+	}
 
 	// Transaction one: ll_init_map. Its replies are the index cache, and for
 	// `dev NAME` they are also the name resolution.
@@ -279,7 +382,7 @@ func neighShow(c *runCtx, sel neighSelectors) error {
 
 	// Transaction two: the dump. The device narrows it kernel-side; ndm_flags
 	// chooses which table the kernel walks in the first place.
-	neighbors, err := svc.Neighbors(c.family, sel.NdmFlags, index)
+	neighbors, err := svc.Neighbors(sel.Family, sel.dumpFilter(index))
 	if err != nil {
 		return err
 	}
@@ -288,10 +391,7 @@ func neighShow(c *runCtx, sel neighSelectors) error {
 	views := make([]render.NeighView, 0, len(neighbors))
 	for i := range neighbors {
 		n := xtcpnl.NeighInfo(neighbors[i])
-		if neighStateFiltered(n, sel.State) {
-			continue
-		}
-		if index != 0 && uint32(n.Ifindex) != index {
+		if !sel.keeps(&n, index) {
 			continue
 		}
 		views = append(views, render.NeighViewOf(n, c.lltab, f))
@@ -311,6 +411,10 @@ func neighShow(c *runCtx, sel neighSelectors) error {
 // ip/ipneigh.c:523 as `0xFF & ~NUD_NOARP`. The first `nud STATE` replaces it
 // (:557-560); see parseNeighShowArgs.
 const neighShowStateMaskCst = 0xFF &^ uint32(unix.NUD_NOARP)
+
+// neighFlushStateMaskCst is flush's default, the int ~(NUD_PERMANENT|NUD_NOARP):
+// every other bit, nudNoneSentinelCst too.
+const neighFlushStateMaskCst = ^uint32(unix.NUD_PERMANENT | unix.NUD_NOARP)
 
 // nudStateA2n is nud_state_a2n (ip/ipneigh.c:61-88), returning false where it
 // returns -1. The order matters for the three matches() words: `p` is

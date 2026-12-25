@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"strings"
 
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
@@ -21,17 +20,8 @@ import (
 
 const (
 	// ruleModifyBufCst is iprule_modify's `char buf[1024]` after the header.
-	ruleModifyBufCst = 1024
-	// rulePortMaxMaskCst and ruleDscpMaxMaskCst are PORT_MAX_MASK and
-	// DSCP_MAX_MASK: a mask equal to them is not sent.
-	rulePortMaxMaskCst = 0xFFFF
-	ruleDscpMaxMaskCst = 0x3F
-	// ruleLabelMaxMaskCst is LABEL_MAX_MASK, the flowlabel's 20 bits.
-	ruleLabelMaxMaskCst = 0xFFFFF
-	ruleNotKeywordCst   = "not"
+	ruleModifyBufCst    = 1024
 	ruleTableKeywordCst = "table"
-	ruleFromKeywordCst  = "from"
-	ruleTosKeywordCst   = "tos"
 )
 
 // ruleWrite is iprule_modify's request: the fib_rule_hdr and the attributes
@@ -164,15 +154,15 @@ func (w *ruleWrite) parseArg(args []string, i int) (int, error) {
 // then the type arm.
 func (w *ruleWrite) parseSelectorArg(args []string, i int) (int, error) {
 	switch args[i] {
-	case "ipproto":
+	case fouIPProtoCst:
 		return w.ipproto(args, i)
-	case "sport":
+	case xfrmSportCst:
 		return w.portRange(args, i, unix.FRA_SPORT_RANGE, xtcpnl.FraSportMask)
-	case "dport":
+	case xfrmDportCst:
 		return w.portRange(args, i, unix.FRA_DPORT_RANGE, xtcpnl.FraDportMask)
 	case "dscp":
 		return w.dscp(args, i)
-	case "flowlabel":
+	case gre6Flowlabel:
 		return w.flowlabel(args, i)
 	}
 	return w.ruleType(args, i)
@@ -257,17 +247,12 @@ func (w *ruleWrite) fwmark(args []string, i int) (int, error) {
 	if err != nil {
 		return i, err
 	}
-	mark, mask, slash := strings.Cut(args[i], "/")
-	v, ok := getU32(mark, 0)
-	if !ok {
-		return i, ruleInvarg("fwmark value is invalid\n", mark)
-	}
-	if err = w.attrs.PutU32(unix.FRA_FWMARK, v); err != nil || !slash {
+	v, m, hasMask, err := parseRuleFwmark(args[i])
+	if err != nil {
 		return i, err
 	}
-	m, ok := getU32(mask, 0)
-	if !ok {
-		return i, ruleInvarg("fwmask value is invalid\n", mask)
+	if err = w.attrs.PutU32(unix.FRA_FWMARK, v); err != nil || !hasMask {
+		return i, err
 	}
 	return i, w.attrs.PutU32(unix.FRA_FWMASK, m)
 }
@@ -390,11 +375,9 @@ func (w *ruleWrite) ipproto(args []string, i int) (int, error) {
 	if err != nil {
 		return i, err
 	}
-	p, ok := getU8(args[i], 10)
+	p, ok := inetProtoA2N(args[i])
 	if !ok {
-		if p, ok = protoByName(args[i]); !ok {
-			return i, ruleInvarg("Invalid \"ipproto\" value\n", args[i])
-		}
+		return i, ruleInvarg("Invalid \"ipproto\" value\n", args[i])
 	}
 	return i, w.attrs.PutU8(unix.FRA_IP_PROTO, p)
 }
@@ -418,33 +401,6 @@ func (w *ruleWrite) portRange(args []string, i int, typ, maskTyp uint16) (int, e
 	return i, w.attrs.PutBytes(maskTyp, binary.LittleEndian.AppendUint16(nil, mask))
 }
 
-// parsePortRange is iprule_port_parse's three forms. A range takes no mask.
-func parsePortRange(arg string) (start, end, mask uint16, err error) {
-	mask = rulePortMaxMaskCst
-	if lo, hi, ok := strings.Cut(arg, "-"); ok {
-		var good bool
-		if start, good = getU16(lo, 0); !good {
-			return 0, 0, 0, ruleInvarg("invalid port range start", lo)
-		}
-		if end, good = getU16(hi, 0); !good {
-			return 0, 0, 0, ruleInvarg("invalid port range end", hi)
-		}
-		return start, end, mask, nil
-	}
-	port, m, slash := strings.Cut(arg, "/")
-	if slash {
-		var good bool
-		if mask, good = getU16(m, 0); !good {
-			return 0, 0, 0, ruleInvarg("invalid mask", m)
-		}
-	}
-	start, good := getU16(port, 0)
-	if !good {
-		return 0, 0, 0, ruleInvarg("invalid port", port)
-	}
-	return start, start, mask, nil
-}
-
 // dscp is iprule_dscp_parse: rtnl_dscp_a2n, then a get_u32 mask after a
 // slash, FRA_DSCP and, unless it is DSCP_MAX_MASK, FRA_DSCP_MASK, each u8.
 func (w *ruleWrite) dscp(args []string, i int) (int, error) {
@@ -452,16 +408,9 @@ func (w *ruleWrite) dscp(args []string, i int) (int, error) {
 	if err != nil {
 		return i, err
 	}
-	val, m, slash := strings.Cut(args[i], "/")
-	d, ok := rtnlDscpA2N(val)
-	if !ok {
-		return i, ruleInvarg("invalid dscp", val)
-	}
-	mask := uint32(ruleDscpMaxMaskCst)
-	if slash {
-		if mask, ok = getU32(m, 0); !ok {
-			return i, ruleInvarg("invalid dscp mask", m)
-		}
+	d, mask, err := parseRuleDscp(args[i])
+	if err != nil {
+		return i, err
 	}
 	// addattr8 of each u32: its low byte.
 	if err = w.attrs.PutBytes(xtcpnl.FraDscp, binary.LittleEndian.AppendUint32(nil, d)[:1]); err != nil ||
@@ -478,16 +427,9 @@ func (w *ruleWrite) flowlabel(args []string, i int) (int, error) {
 	if err != nil {
 		return i, err
 	}
-	val, m, slash := strings.Cut(args[i], "/")
-	label, ok := getU32(val, 0)
-	if !ok {
-		return i, ruleInvarg("invalid flowlabel", val)
-	}
-	mask := uint32(ruleLabelMaxMaskCst)
-	if slash {
-		if mask, ok = getU32(m, 0); !ok {
-			return i, ruleInvarg("invalid flowlabel mask", m)
-		}
+	label, mask, err := parseRuleFlowlabel(args[i])
+	if err != nil {
+		return i, err
 	}
 	if err = w.attrs.PutBytes(xtcpnl.FraFlowlabel, binary.BigEndian.AppendUint32(nil, label)); err != nil {
 		return i, err
@@ -525,35 +467,4 @@ func (w *ruleWrite) ruleType(args []string, i int) (int, error) {
 	}
 	w.tableOK = true
 	return i, nil
-}
-
-// rtnlDscpA2N is rtnl_dscp_a2n: get_u32 base 0, or a DS field name or hex
-// value shifted down to its DSCP.
-func rtnlDscpA2N(arg string) (uint32, bool) {
-	if v, ok := getU32(arg, 0); ok {
-		return v, true
-	}
-	ds, ok := rtnlDsfieldA2N(arg)
-	return uint32(ds) >> 2, ok
-}
-
-// scanUintPair is sscanf(arg, "%u-%u", ...) == 2: each %u is strtoul base
-// 10 after any leading space, a negative value wrapped to 32 bits, and
-// anything after the second number is ignored.
-func scanUintPair(arg string) (a, b uint32, ok bool) {
-	r := cStrtoul(arg, 10)
-	if r.end == 0 || r.end >= len(arg) || arg[r.end] != '-' {
-		return 0, 0, false
-	}
-	r2 := cStrtoul(arg[r.end+1:], 10)
-	if r2.end == 0 {
-		return 0, 0, false
-	}
-	return lowU32(r.val), lowU32(r2.val), true
-}
-
-// lowU32 is a 64-bit strtoul result stored into an unsigned int: its low 32
-// bits.
-func lowU32(v uint64) uint32 {
-	return binary.LittleEndian.Uint32(binary.LittleEndian.AppendUint64(nil, v))
 }

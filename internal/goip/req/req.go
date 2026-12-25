@@ -442,7 +442,12 @@ func RouteGet(g xtcpnl.RouteGet, seq uint32) ([]byte, error) {
 // via ll_idx_a2n) asks the kernel anything, so adopting them would make goip
 // answer where `ip` sent a request the capture records.
 func NeighShowDump(family, ndmFlags uint8, ifindex, seq uint32) ([]byte, error) {
-	return xtcpnl.BuildDumpNeighRequestFilter(family, ndmFlags, ifindex, seq)
+	return NeighShowDumpFilter(family, xtcpnl.NeighDumpFilter{Flags: ndmFlags, Ifindex: ifindex}, seq)
+}
+
+// NeighShowDumpFilter is NeighShowDump with `master`, `vrf` and `nomaster`.
+func NeighShowDumpFilter(family uint8, f xtcpnl.NeighDumpFilter, seq uint32) ([]byte, error) {
+	return xtcpnl.BuildDumpNeighRequestSelect(family, f, seq)
 }
 
 // NeighGet delegates to the RTM_GETNEIGH single-get builder `ip neigh get`
