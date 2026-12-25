@@ -102,6 +102,49 @@ void asm_cmpxchg_maybe(void **slot, int go)
     }
 }
 
+/* K5 mechanism 1: the post-free publish (netdev_rx_queue_set_rps_mask).
+ * The empty-map arm frees the fresh allocation and nulls the local, and
+ * the merge's phi is then published into the container's field: the freed
+ * path feeds the phi NULL, so the hand-off is judged through the phi's
+ * entry and the null test is a not-freed guard — nothing leaks. */
+void postfree_publish(void **slot, int empty)
+{
+    void *map = kzalloc(64, 0);
+
+    if (!map)
+        return;
+    if (empty) {
+        kfree(map);
+        map = NULL;
+    }
+    if (!map)
+        return;
+    *slot = map;        /* rcu_assign_pointer(queue->rps_map, map) */
+}
+
+struct pmap { int len; };
+
+/* The same publish with the root's own register used after it: the stale
+ * alias is freed memory on the empty arm, so the hand-off through the phi
+ * must not speak for the root — the use stays a use of possibly-freed
+ * memory and the allocation stays live at return. */
+long postfree_stale_alias(void **slot, int empty)
+{
+    struct pmap *map = kzalloc(64, 0);
+    struct pmap *q = map;
+    long r;
+
+    if (!map)
+        return -12;
+    if (empty) {
+        kfree(map);
+        map = NULL;
+    }
+    *slot = map;        /* publish (NULL on the empty arm) */
+    r = q->len;         /* stale alias: freed on the empty arm */
+    return r;
+}
+
 /* K4's gate: both inttoptr sites keep their W0001 (a borrir bump must not
  * drop or reclassify either); the warning/note severity split between them
  * is borrir's own fixture suite's job. */
