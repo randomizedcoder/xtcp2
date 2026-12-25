@@ -167,7 +167,7 @@ func TestParseNewRouteMcastCorpus(t *testing.T) {
 		expected    string
 	}{
 		{"positive: exactly one multicast route outside the breadth captures", fmt.Sprint(len(got)), "1"},
-		{"boundary: W2's mroute rows, every reply decoded", fmt.Sprint(ws), "43"},
+		{"boundary: W2's mroute rows, every reply decoded", fmt.Sprint(ws), "47"},
 		{"positive: the smcrouted entry, every field ip mroute prints",
 			fmt.Sprint(got),
 			"[fam 128 table 253 type 5 src [192 0 2 10] dst [239 1 1 1] iif 11 oif 13 hops 1 flags 0" +

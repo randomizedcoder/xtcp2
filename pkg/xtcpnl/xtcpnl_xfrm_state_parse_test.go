@@ -618,8 +618,8 @@ func TestParseXfrmStateCorpus(t *testing.T) {
 		expected    string
 	}{
 		{description: "positive: ip's NEWSA and UPDSA requests decode", got: tally([]uint16{XfrmMsgNewSA, XfrmMsgUpdSA}, true), expected: "43 decoded, 0 errors, 43 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 42 with a cipher, 0 allocspi"},
-		{description: "positive: the kernel's NEWSA and UPDSA messages decode", got: tally([]uint16{XfrmMsgNewSA, XfrmMsgUpdSA}, false), expected: "56 decoded, 0 errors, 56 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 51 with a cipher, 0 allocspi"},
-		{description: "positive: ip's GETSA and DELSA requests decode, the dumps without an id", got: tally([]uint16{XfrmMsgGetSA, XfrmMsgDelSA}, true), expected: "70 decoded, 0 errors, 0 info, 13 id, 0 flush, 0 ae, 57 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
+		{description: "positive: the kernel's NEWSA and UPDSA messages decode", got: tally([]uint16{XfrmMsgNewSA, XfrmMsgUpdSA}, false), expected: "57 decoded, 0 errors, 57 info, 0 id, 0 flush, 0 ae, 0 dump, 0 nested sa, 52 with a cipher, 0 allocspi"},
+		{description: "positive: ip's GETSA and DELSA requests decode, the dumps without an id", got: tally([]uint16{XfrmMsgGetSA, XfrmMsgDelSA}, true), expected: "71 decoded, 0 errors, 0 info, 13 id, 0 flush, 0 ae, 58 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
 		{description: "positive: the kernel's DELSA event decodes with its nested SA", got: tally([]uint16{XfrmMsgDelSA}, false), expected: "1 decoded, 0 errors, 0 info, 1 id, 0 flush, 0 ae, 0 dump, 1 nested sa, 1 with a cipher, 0 allocspi"},
 		{description: "positive: the FLUSHSA requests and event decode", got: tally([]uint16{XfrmMsgFlushSA}, true) + "|" + tally([]uint16{XfrmMsgFlushSA}, false), expected: "5 decoded, 0 errors, 0 info, 0 id, 5 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 0 allocspi|1 decoded, 0 errors, 0 info, 0 id, 1 flush, 0 ae, 0 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},
 		{description: "positive: the kernel's NEWAE events decode", got: tally([]uint16{XfrmMsgNewAE}, false), expected: "2 decoded, 0 errors, 0 info, 0 id, 0 flush, 2 ae, 0 dump, 0 nested sa, 0 with a cipher, 0 allocspi"},

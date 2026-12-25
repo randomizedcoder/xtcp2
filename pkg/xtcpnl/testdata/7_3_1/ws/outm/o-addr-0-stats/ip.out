@@ -1,0 +1,2 @@
+7: d3: <BROADCAST,NOARP> mtu 1500 qdisc noop state DOWN group 7 qlen 1000\    link/ether 02:00:00:00:00:04 brd ff:ff:ff:ff:ff:ff
+    RX:  bytes packets errors dropped  missed   mcast           \             0       0      0       0       0       0 \    TX:  bytes packets errors dropped carrier collsns           \             0       0      0       0       0       0 \

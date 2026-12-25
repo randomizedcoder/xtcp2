@@ -1,0 +1,6 @@
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+nlmon0           UNKNOWN        <NOARP,UP,LOWER_UP> 
+red              UP             02:00:00:00:00:09 <NOARP,MASTER,UP,LOWER_UP> 
+d0               UNKNOWN        02:00:00:00:00:01 <BROADCAST,NOARP,UP,LOWER_UP> 
+d1               UNKNOWN        02:00:00:00:00:02 <BROADCAST,NOARP,UP,LOWER_UP> 
+d2               UNKNOWN        02:00:00:00:00:03 <BROADCAST,NOARP,UP,LOWER_UP> 

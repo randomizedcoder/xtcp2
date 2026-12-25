@@ -208,8 +208,8 @@ func TestParseILACorpus(t *testing.T) {
 	}{
 		{description: "positive: ip's ADD requests decode, all but IL3's bare ones and the one with no locator carrying both", got: tally(ILACmdAdd, true), expected: "21 decoded, 0 errors, 15 loc, 15 match, 4 ifindex, 5 csum"},
 		{description: "positive: ip's DEL requests decode, each with a match", got: tally(ILACmdDel, true), expected: "7 decoded, 0 errors, 1 loc, 7 match, 2 ifindex, 0 csum"},
-		{description: "positive: ip's GET requests decode, every one a dump of the genl header alone", got: tally(ILACmdGet, true), expected: "31 decoded, 0 errors, 0 loc, 0 match, 0 ifindex, 0 csum"},
-		{description: "positive: every mapping the kernel answered decodes with both locators, an ifindex and a checksum mode", got: tally(ILACmdGet, false), expected: "28 decoded, 0 errors, 28 loc, 28 match, 28 ifindex, 28 csum"},
+		{description: "positive: ip's GET requests decode, every one a dump of the genl header alone", got: tally(ILACmdGet, true), expected: "32 decoded, 0 errors, 0 loc, 0 match, 0 ifindex, 0 csum"},
+		{description: "positive: every mapping the kernel answered decodes with both locators, an ifindex and a checksum mode", got: tally(ILACmdGet, false), expected: "29 decoded, 0 errors, 29 loc, 29 match, 29 ifindex, 29 csum"},
 		{description: "negative: the kernel answers no ADD or DEL, and ip sends no FLUSH", got: tally(ILACmdAdd, false) + "|" + tally(ILACmdDel, false) + "|" + tally(ILACmdFlush, true), expected: "0 decoded, 0 errors, 0 loc, 0 match, 0 ifindex, 0 csum|0 decoded, 0 errors, 0 loc, 0 match, 0 ifindex, 0 csum|0 decoded, 0 errors, 0 loc, 0 match, 0 ifindex, 0 csum"},
 	}
 	for _, tt := range tests {

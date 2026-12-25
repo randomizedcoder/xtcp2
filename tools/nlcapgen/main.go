@@ -209,6 +209,7 @@ var namedFamilies = map[string]func() []row{
 	"mptcpwrite": mptcpwriteFamily,
 	"routegetx":  routegetxFamily,
 	"selx":       selxFamily,
+	"outm":       outmFamily,
 	"linkaddrx":  linkaddrxFamily,
 	"nbnhx":      nbnhxFamily,
 	"rtx":        rtxFamily,

@@ -1,0 +1,1 @@
+[{"addr_info":[{"index":4,"dev":"d0","family":"inet","local":"10.0.0.2","prefixlen":24,"scope":"global","label":"d0","valid_life_time":4294967295,"preferred_life_time":4294967295},{"index":4,"dev":"d0","family":"inet6","local":"2001:db8::2","prefixlen":64,"scope":"global","nodad":true,"valid_life_time":4294967295,"preferred_life_time":4294967295}]}]
