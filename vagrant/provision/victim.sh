@@ -274,6 +274,14 @@ esac
 #          read-cred tier's CONFIRMED exposure).
 LISTENER_ARGS=()
 SECRET_MOUNTS=()
+# HEALTHCHECK_ENV lets the container's `xtcp2 -healthcheck` exec (built into
+# the image, nix/containers/default.nix) authenticate to the same listener
+# the daemon serves. Without it the lab is FLAG-CONFIGURED (tokenFile in the
+# listener args) while the healthcheck builds its client from env, finds no
+# token, and refuses — every rt-xtcp2 has reported unhealthy since the lab
+# began (found by the 24 h soak, streak 2,970 × 30 s; a permanently-red
+# healthcheck would mask a real daemon death).
+HEALTHCHECK_ENV=()
 case "$AUTH" in
   off)
     LISTENER_ARGS=(
@@ -287,6 +295,7 @@ case "$AUTH" in
       -listener "name=grpc,serves=grpc-read+grpc-admin,address=:8889,network=tcp,tokenFile=/run/secrets/read,adminTokenFile=/run/secrets/admin"
     )
     SECRET_MOUNTS=(-v /opt/xtcp2-redteam/secrets:/run/secrets:ro)
+    HEALTHCHECK_ENV=(-e LISTENER_RAW_TOKEN_FILE=/run/secrets/read)
     ;;
   hmac)
     LISTENER_ARGS=(
@@ -294,6 +303,7 @@ case "$AUTH" in
       -listener "name=grpc,serves=grpc-read+grpc-admin,address=:8889,network=tcp,hmacKeyFile=/run/secrets/read,adminHmacKeyFile=/run/secrets/admin"
     )
     SECRET_MOUNTS=(-v /opt/xtcp2-redteam/secrets:/run/secrets:ro)
+    HEALTHCHECK_ENV=(-e LISTENER_AUTH_MODE=hmac-utc-minute -e LISTENER_HMAC_SHARED_KEY_FILE=/run/secrets/read)
     ;;
 esac
 
@@ -423,6 +433,7 @@ docker run -d --name rt-xtcp2 \
   "${PPROF_PUBLISH[@]}" \
   "${CAP_ARGS[@]}" \
   "${SECRET_MOUNTS[@]}" \
+  "${HEALTHCHECK_ENV[@]}" \
   "${ENRICH_MOUNTS[@]}" \
   "${LIMIT_ARGS[@]}" \
   -v /var/lib/xtcp2:/var/lib/xtcp2 \

@@ -215,11 +215,29 @@ else
   not_ok "daemon CPU ${CPU1}%/${CPU2}% mid-storm — unbounded; see evidence"
 fi
 
+# The 24 h variant's own failure mode, named rather than cascaded: the first
+# soak attempt (20261224T001631-a4ae11c40-29246) filled the victim's 19G
+# disk with 15G of catcher records — the storm's own telemetry volume —
+# which slowed the churn driver past its deadline before any assert could
+# say why. The Vagrantfile now sizes the disk for the window (40G); this
+# row keeps the mode visible if it ever recurs.
+DISK_USED="$(vm_exec_root victim "df --output=pcent / | tail -1 | tr -dc 0-9" | tr -d '[:space:]')"
+if num_cmp "${DISK_USED:-100}" -le 90; then
+  ok "victim disk headroom mid-storm (${DISK_USED}% used)"
+else
+  not_ok "victim disk ${DISK_USED:-?}% used mid-storm — the sink is filling the VM (the first soak's failure mode); see evidence"
+fi
+
 # =============================================================================
 # wait out the storm, then the leak asserts
 # =============================================================================
 
-wait_for $((RT_CHURN_SECS + 120)) "the churn driver finishes" vm_exec_root victim \
+# Scaled, not fixed: the old SECS+120 was calibrated on the 4-minute cadence
+# (1.6-2.4 s/cycle). The 24 h attempt (20261224T001631-a4ae11c40-29246)
+# measured the driver at ~28 s/cycle once the sink filled the victim disk —
+# docker rm -f / run -d crawl under ENOSPC — so the grace must grow with
+# the window. 10% + 10 min: 864 s at 240 s, 95,640 s at 86,400.
+wait_for $((RT_CHURN_SECS + RT_CHURN_SECS / 10 + 600)) "the churn driver finishes" vm_exec_root victim \
   "grep -q CHURN-DONE /tmp/rt-4-6-churn.log"
 
 CYCLES="$(vm_exec_root victim "grep -c '^cycle=' /tmp/rt-4-6-churn.log || true")"
@@ -231,6 +249,10 @@ if [ "$CYCLES" -ge $((RT_CHURN_SECS / RT_CHURN_CYCLE / 3)) ] 2>/dev/null; then
   # 2500 dials), so 240 s yields 101-149 cycles — a /2 bound (120) failed
   # a healthy run (run 3, 101 cycles: a driver-speed gate, not a product
   # verdict — the storm itself was real and every product assert held).
+  # The cadence is NOT duration-stable: the 24 h attempt measured ~28 s
+  # per cycle (3,079 of a 28,800 floor) once the sink filled the disk —
+  # the 40G disk and the disk-headroom assert above keep the cadence in
+  # the calibrated range for the window.
   ok "the churn ran at scale: $CYCLES netns add+del cycles"
 else
   not_ok "only $CYCLES churn cycles — the driver under-ran; see evidence"
