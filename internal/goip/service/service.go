@@ -553,8 +553,8 @@ func (s *Service) AddrLinkGet(family uint8, index int32, extMask uint32) (model.
 // for none) and oif (0 for none), and its rtm_protocol (0 for none).
 // req.RouteShowDump has the derivation, including why `iif` is deliberately
 // absent from this signature.
-func (s *Service) Routes(family, protocol uint8, table, oif uint32) ([]model.Route, error) {
-	r, err := req.RouteShowDump(family, protocol, table, oif, s.nextSeq())
+func (s *Service) Routes(family uint8, f xtcpnl.RouteDumpFilter) ([]model.Route, error) {
+	r, err := req.RouteShowDumpFilter(family, f, s.nextSeq())
 	if err != nil {
 		return nil, err
 	}
@@ -584,8 +584,8 @@ func (s *Service) Routes(family, protocol uint8, table, oif uint32) ([]model.Rou
 // RouteBodies is Routes undecoded: `ip route flush` copies each reply it
 // matches whole into its RTM_DELROUTE (ip/iproute.c:803-818), so it needs
 // every byte the kernel sent. Each round sends the request Routes does.
-func (s *Service) RouteBodies(family, protocol uint8, table, oif uint32) ([][]byte, error) {
-	r, err := req.RouteShowDump(family, protocol, table, oif, s.nextSeq())
+func (s *Service) RouteBodies(family uint8, f xtcpnl.RouteDumpFilter) ([][]byte, error) {
+	r, err := req.RouteShowDumpFilter(family, f, s.nextSeq())
 	if err != nil {
 		return nil, err
 	}
@@ -596,12 +596,12 @@ func (s *Service) RouteBodies(family, protocol uint8, table, oif uint32) ([][]by
 // `ip route save` writes the replies its filter keeps verbatim
 // (ip/iproute.c:1675-1697). The request is Routes'. A source without
 // DumpMsgs is refused before anything is sent.
-func (s *Service) RouteMsgs(family, protocol uint8, table, oif uint32) ([][]byte, error) {
+func (s *Service) RouteMsgs(family uint8, f xtcpnl.RouteDumpFilter) ([][]byte, error) {
 	src, ok := s.src.(MsgDumpSource)
 	if !ok {
 		return nil, ErrNoMsgDump
 	}
-	r, err := req.RouteShowDump(family, protocol, table, oif, s.nextSeq())
+	r, err := req.RouteShowDumpFilter(family, f, s.nextSeq())
 	if err != nil {
 		return nil, err
 	}

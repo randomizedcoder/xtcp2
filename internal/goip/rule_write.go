@@ -125,7 +125,7 @@ func (w *ruleWrite) parseArg(args []string, i int) (int, error) {
 		return w.fwmark(args, i)
 	case matchesPrefix(a, "realms"):
 		return w.realms(args, i)
-	case matchesPrefix(a, "protocol"):
+	case matchesPrefix(a, protoKeywordCst):
 		return w.protocol(args, i)
 	case matchesPrefix(a, "tun_id"):
 		return w.tunID(args, i)

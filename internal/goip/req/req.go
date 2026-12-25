@@ -384,7 +384,12 @@ func AddrShowLinkGet(family uint8, index int32, extMask, seq uint32) ([]byte, er
 // filter.protocol is a u32 in C, but rtnl_rtprot_a2n accepts at most 255
 // (lib/rt_names.c:296) and the field is a byte, so nothing is lost.
 func RouteShowDump(family, protocol uint8, table, oif, seq uint32) ([]byte, error) {
-	return xtcpnl.BuildDumpRouteRequestFilterProto(family, protocol, table, oif, seq)
+	return RouteShowDumpFilter(family, xtcpnl.RouteDumpFilter{Protocol: protocol, Table: table, Oif: oif}, seq)
+}
+
+// RouteShowDumpFilter is RouteShowDump with `cached`'s RTM_F_CLONED.
+func RouteShowDumpFilter(family uint8, f xtcpnl.RouteDumpFilter, seq uint32) ([]byte, error) {
+	return xtcpnl.BuildDumpRouteRequestSelect(family, f, seq)
 }
 
 // RouteGet is the RTM_GETROUTE single get behind `ip route get`

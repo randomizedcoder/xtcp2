@@ -166,7 +166,7 @@ func parseNeighWriteArgs(family uint8, args []string) (neighWrite, error) {
 				return neighWrite{}, err
 			}
 			w.dev, w.devSet, w.devOK = args[i], true, true
-		case matchesPrefix(a, "protocol"):
+		case matchesPrefix(a, protoKeywordCst):
 			if i, err = nextArg(args, i); err != nil {
 				return neighWrite{}, err
 			}

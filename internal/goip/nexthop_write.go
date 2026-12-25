@@ -154,7 +154,7 @@ func (w *nexthopWrite) parseArg(args []string, i int) (int, error) {
 		return w.group(args, i)
 	case a == linkXstatsTypeCst:
 		return w.groupType(args, i)
-	case matchesPrefix(a, "protocol"):
+	case matchesPrefix(a, protoKeywordCst):
 		return w.protocolArg(args, i)
 	case a == addrHelpKeywordCst:
 		return i, fmt.Errorf("nexthop help: %w", ErrNotImplemented)

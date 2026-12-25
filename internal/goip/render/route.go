@@ -602,6 +602,14 @@ type RouteShowFilter struct {
 	// the same reasoning as OifMask — the value is on the command line.
 	ProtoMask bool
 
+	// The other selectors hide their token the same way: `tos`, `scope`,
+	// `metric` and `iif` when given, `realms` when both realms were.
+	TosMask, ScopeMask, MetricMask, IifMask, RealmsMask bool
+
+	// ViaBitlen and PrefSrcBitlen are filter.rvia and filter.rprefsrc's
+	// bitlen: a whole address hides the main line's `via` or `src`.
+	ViaBitlen, PrefSrcBitlen int
+
 	// Details is show_details, and it is the odd one out here: the two fields
 	// above come from the command's arguments and this one from a global
 	// option. It lives in the same struct because it does the same job —
@@ -813,6 +821,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	// (ip/iproute.c:794), so a multicast route out of the v4 multicast FIB
 	// compares its dst_len against 0 and always prints a prefix.
 	hostLen := afBitLen(ri.Family)
+	f.hide(&ri, hostLen)
 
 	v := RouteView{
 		Dst:   routePrefix(ri.Dst, ri.DstLen, hostLen, family),
@@ -877,12 +886,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	// iproute2's shape exactly (:905-919): a cloned route prints neither token
 	// however many -d's are given.
 	if ri.Flags&unix.RTM_F_CLONED == 0 {
-		if (ri.Protocol != unix.RTPROT_BOOT || f.Details) && !f.ProtoMask {
-			v.Protocol = routeProtoName(ri.Protocol)
-		}
-		if ri.Scope != unix.RT_SCOPE_UNIVERSE || f.Details {
-			v.Scope = scopeName(ri.Scope)
-		}
+		v.setProtoScope(&ri, &f)
 	}
 	if ri.PrefSrc != nil {
 		v.PrefSrc = addrString(ri.PrefSrc, ri.Family)
@@ -924,6 +928,35 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 		v.NextHops = append(v.NextHops, nextHopView(ri.Multipath[i], ri.Family, tab, f.Stats, realms))
 	}
 	return v
+}
+
+// hide drops from ri the attributes a selector already gave, whose tokens
+// print_route leaves out. The scope has a -d rule too: setProtoScope.
+func (f *RouteShowFilter) hide(ri *xtcpnl.RouteInfo, hostLen int) {
+	if f.TosMask {
+		ri.Tos = 0
+	}
+	if f.ViaBitlen == hostLen {
+		ri.Gateway = nil
+	}
+	if f.PrefSrcBitlen == hostLen {
+		ri.PrefSrc = nil
+	}
+	if f.IifMask {
+		ri.Iif = 0
+	}
+	ri.HasPriority = ri.HasPriority && !f.MetricMask
+	ri.HasFlow = ri.HasFlow && !f.RealmsMask
+}
+
+// setProtoScope is the `proto` and `scope` tokens.
+func (v *RouteView) setProtoScope(ri *xtcpnl.RouteInfo, f *RouteShowFilter) {
+	if (ri.Protocol != unix.RTPROT_BOOT || f.Details) && !f.ProtoMask {
+		v.Protocol = routeProtoName(ri.Protocol)
+	}
+	if (ri.Scope != unix.RT_SCOPE_UNIVERSE || f.Details) && !f.ScopeMask {
+		v.Scope = scopeName(ri.Scope)
+	}
 }
 
 // applyRouteCacheinfo fills RouteView's RTA_CACHEINFO tokens, reproducing

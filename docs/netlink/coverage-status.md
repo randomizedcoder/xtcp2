@@ -11365,7 +11365,7 @@ The list is seeded by hand. It proves the forms on it, not that no other form is
 
 | state | where | what | forms |
 |---|---|---|---:|
-| gap | W17 | Show, flush and get selectors | 27 |
+| gap | W17 | Show, flush and get selectors | 8 |
 | gap | W18 | -br and -o, and showdump under each output option | 31 |
 | gap | W19 | -s -s, and what flush prints | 11 |
 | gap | W20 | -N, -p and the counter units | 6 |
@@ -11377,31 +11377,12 @@ The list is seeded by hand. It proves the forms on it, not that no other form is
 | deliberate | no parity value | Host DNS, color, version, and families ip only passes through | 9 |
 | deliberate | iproute2 bug | Forms where ip itself misbehaves | 4 |
 | later | not studied | Refused until ip's behavior is captured | 1 |
-| done | served | Read forms close to a gap that goip already serves | 65 |
+| done | served | Read forms close to a gap that goip already serves | 84 |
 
-<details><summary>gap, W17: Show, flush and get selectors (27)</summary>
+<details><summary>gap, W17: Show, flush and get selectors (8)</summary>
 
 | object | form | iproute2 |
 |---|---|---|
-| `route` | `ip route show vrf red` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show cached` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show cloned` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show tos 4` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show dsfield 4` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show scope link` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show type unicast` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show iif lo` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show mark 1` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show metric 1` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show priority 1` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show preference 1` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show via 10.0.0.1` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show src 10.0.0.1` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show realms 1` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show from 10.0.0.0/8` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show from root 10.0.0.0/8` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route show from match 10.0.0.0/8` | `ip/iproute.c iproute_list_flush_or_save` |
-| `route` | `ip route flush via 10.0.0.1` | `ip/iproute.c iproute_list_flush_or_save` |
 | `route` | `ip route get 10.0.0.1 connected` | `ip/iproute.c iproute_get` |
 | `nexthop` | `ip nexthop flush dev lo` | `ip/ipnexthop.c ipnh_list_flush` |
 | `nexthop` | `ip nexthop flush proto 3` | `ip/ipnexthop.c ipnh_list_flush` |
@@ -11602,7 +11583,7 @@ The list is seeded by hand. It proves the forms on it, not that no other form is
 
 </details>
 
-<details><summary>done, served: Read forms close to a gap that goip already serves (65)</summary>
+<details><summary>done, served: Read forms close to a gap that goip already serves (84)</summary>
 
 | object | form | iproute2 |
 |---|---|---|
@@ -11658,6 +11639,25 @@ The list is seeded by hand. It proves the forms on it, not that no other form is
 | `route` | `ip route show 10.0.0.0/8` | `ip/iproute.c iproute_list_flush_or_save` |
 | `route` | `ip route show proto static` | `ip/iproute.c iproute_list_flush_or_save` |
 | `route` | `ip route flush table 5` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show vrf red` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show cached` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show cloned` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show tos 4` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show dsfield 4` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show scope link` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show type unicast` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show iif lo` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show mark 1` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show metric 1` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show priority 1` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show preference 1` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show via 10.0.0.1` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show src 10.0.0.1` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show realms 1` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show from 10.0.0.0/8` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show from root 10.0.0.0/8` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route show from match 10.0.0.0/8` | `ip/iproute.c iproute_list_flush_or_save` |
+| `route` | `ip route flush via 10.0.0.1` | `ip/iproute.c iproute_list_flush_or_save` |
 | `nexthop` | `ip nexthop show dev lo` | `ip/ipnexthop.c ipnh_list_flush` |
 | `nexthop` | `ip nexthop show groups` | `ip/ipnexthop.c ipnh_list_flush` |
 | `nexthop` | `ip nexthop show master br0` | `ip/ipnexthop.c ipnh_list_flush` |

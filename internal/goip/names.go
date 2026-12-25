@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/randomizedcoder/xtcp2/pkg/cint"
+	"golang.org/x/sys/unix"
 )
 
 // llIdxA2N is ll_idx_a2n: sscanf(name, "if%u"), so "if3" is ifindex 3 and
@@ -62,4 +63,78 @@ func rtnlNameA2N8(names map[string]uint32, arg string) (uint8, bool) {
 		return 0, false
 	}
 	return cint.U8From64(uint64(v))
+}
+
+// vrfTabler is ipvrf_get_table: a VRF device's table, or 0.
+type vrfTabler func(name string) (uint32, error)
+
+// routeRealmNames is iproute2 7.2.0's stock etc/iproute2/rt_realms: one
+// name, the rest of the file commented out.
+var routeRealmNames = map[string]uint32{"cosmos": 0}
+
+// getRtRealmsOrRaw is get_rt_realms_or_raw (ip/rtm_map.c:118): [FROM/]TO,
+// each half a stock rt_realms name or 0 to 255 in base 0, FROM in the high
+// 16 bits; else get_unsigned in base 0 over the whole argument.
+func getRtRealmsOrRaw(arg string) (uint32, bool) {
+	if r, ok := getRtRealms(arg); ok {
+		return r, true
+	}
+	v, ok := cGetUnsigned(arg, 0, math.MaxUint32)
+	if !ok {
+		return 0, false
+	}
+	return cint.U32From64(v)
+}
+
+func getRtRealms(arg string) (uint32, bool) {
+	var realms uint32
+	if from, to, ok := strings.Cut(arg, "/"); ok {
+		f, ok := rtnlNameA2N(routeRealmNames, from, math.MaxUint8)
+		if !ok {
+			return 0, false
+		}
+		realms, arg = f<<16, to
+	}
+	if arg == "" {
+		return realms, true
+	}
+	r, ok := rtnlNameA2N(routeRealmNames, arg, math.MaxUint8)
+	if !ok {
+		return 0, false
+	}
+	return realms | r, true
+}
+
+// rtnlRtntypeA2N is rtnl_rtntype_a2n (ip/rtm_map.c:59-93), in its order:
+// `b` is broadcast and `u` unreachable, not unicast.
+func rtnlRtntypeA2N(arg string) (uint8, bool) {
+	switch {
+	case arg == "local":
+		return unix.RTN_LOCAL, true
+	case arg == "nat":
+		return unix.RTN_NAT, true
+	case matchesPrefix(arg, "broadcast"), arg == "brd":
+		return unix.RTN_BROADCAST, true
+	case matchesPrefix(arg, "anycast"):
+		return unix.RTN_ANYCAST, true
+	case matchesPrefix(arg, "multicast"):
+		return unix.RTN_MULTICAST, true
+	case matchesPrefix(arg, "prohibit"):
+		return unix.RTN_PROHIBIT, true
+	case matchesPrefix(arg, "unreachable"):
+		return unix.RTN_UNREACHABLE, true
+	case matchesPrefix(arg, "blackhole"):
+		return unix.RTN_BLACKHOLE, true
+	case matchesPrefix(arg, "xresolve"):
+		return unix.RTN_XRESOLVE, true
+	case matchesPrefix(arg, "unicast"):
+		return unix.RTN_UNICAST, true
+	case arg == "throw":
+		return unix.RTN_THROW, true
+	}
+	r := cStrtoul(arg, 0)
+	if r.end == 0 || r.end != len(arg) || r.val > math.MaxUint8 {
+		return 0, false
+	}
+	return uint8(r.val), true
 }

@@ -46,6 +46,7 @@ const (
 	kindIP6GreCst   = "ip6gre"
 	lwtKeyCsum      = "csum"
 	fouIPProtoCst   = "ipproto"
+	protoKeywordCst = "protocol"
 )
 
 // groupKeywordCst is the `group` keyword, which vxlan and nexthop share

@@ -221,7 +221,7 @@ func parseNeighShowArgs(verb string, args []string, family uint8, lk addrLookups
 func (s *neighSelectors) valued(verb string, args []string, i int, lk addrLookups) (int, error) {
 	word := args[i]
 	master, vrf := word == masterKeywordCst, word == vrfKeywordCst
-	protocol := !master && !vrf && matchesPrefix(word, "protocol")
+	protocol := !master && !vrf && matchesPrefix(word, protoKeywordCst)
 	if master || vrf || protocol || word == routeToKeywordCst {
 		if i+1 >= len(args) {
 			return i, incompleteErr()

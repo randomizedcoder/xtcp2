@@ -413,9 +413,25 @@ func BuildDumpRouteRequestFilter(family uint8, table, oif, seq uint32) ([]byte, 
 // nonzero value as a dump-side filter (ip_valid_fib_dump_req's
 // filter->protocol). The attributes are unchanged.
 func BuildDumpRouteRequestFilterProto(family, protocol uint8, table, oif, seq uint32) ([]byte, error) {
+	return BuildDumpRouteRequestSelect(family, RouteDumpFilter{Protocol: protocol, Table: table, Oif: oif}, seq)
+}
+
+// RouteDumpFilter is what iproute_dump_filter puts on the route dump.
+type RouteDumpFilter struct {
+	Flags    uint32 // rtm_flags: RTM_F_CLONED for `cached`
+	Protocol uint8  // rtm_protocol; 0 for any
+	Table    uint32 // RTA_TABLE; 0 sends none
+	Oif      uint32 // RTA_OIF; 0 sends none
+}
+
+// BuildDumpRouteRequestSelect is BuildDumpRouteRequestFilterProto with
+// rtm_flags, which iproute_dump_filter sets for `cached` and `cloned`.
+func BuildDumpRouteRequestSelect(family uint8, f RouteDumpFilter, seq uint32) ([]byte, error) {
 	hdr := make([]byte, RtMsgSizeCst)
-	hdr[0] = family   // rtm_family
-	hdr[5] = protocol // rtm_protocol
+	hdr[0] = family     // rtm_family
+	hdr[5] = f.Protocol // rtm_protocol
+	binary.NativeEndian.PutUint32(hdr[8:12], f.Flags)
+	table, oif := f.Table, f.Oif
 
 	var attrs []byte
 	if table != uint32(unix.RT_TABLE_UNSPEC) || oif != 0 {

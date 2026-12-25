@@ -193,7 +193,7 @@ func (f *ruleFilter) setter(a string) func(f *ruleFilter, v string, af uint8) er
 		return (*ruleFilter).setTable
 	case matchesPrefix(a, ruleFromKeywordCst), matchesPrefix(a, "src"):
 		return (*ruleFilter).setSrc
-	case matchesPrefix(a, "protocol"):
+	case matchesPrefix(a, protoKeywordCst):
 		return (*ruleFilter).setProtocol
 	case a == fouIPProtoCst:
 		return (*ruleFilter).setIPProto

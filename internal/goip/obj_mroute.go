@@ -197,7 +197,7 @@ func mrouteShow(c *runCtx, args []string) error {
 		}
 		iif = uint32(idx)
 	}
-	routes, err := svc.Routes(f.af, 0, f.table, 0)
+	routes, err := svc.Routes(f.af, xtcpnl.RouteDumpFilter{Table: f.table})
 	if err != nil {
 		return fmt.Errorf("%w: Dump terminated: %w", ErrDumpTerminated, err)
 	}

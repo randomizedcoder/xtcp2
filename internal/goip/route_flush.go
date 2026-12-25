@@ -79,20 +79,24 @@ func runRouteFlush(c *runCtx, args []string) (routeFlushResult, error) {
 	if c.showStats > 1 {
 		return r, fmt.Errorf("-s -s route flush: %w", ErrNotImplemented)
 	}
-	sel, err := parseRouteShowArgs(args, c.family)
+	svc := service.New(c.src, c.nextSeq)
+	sel, err := parseRouteShowArgs(args, c.family, routeVrfTable(c, svc))
 	if err != nil {
 		return r, err
 	}
-	svc := service.New(c.src, c.nextSeq)
-	dumpFamily, oif, err := routeDumpScope(c, svc, sel)
+	dumpFamily, oif, err := routeDumpScope(c, svc, &sel)
 	if err != nil {
 		return r, err
+	}
+	// iproute_flush_cache writes a sysctl for every family but AF_INET6.
+	if sel.Cloned && dumpFamily != unix.AF_INET6 {
+		return r, fmt.Errorf("route flush of the IPv4 cache: %w", ErrNotImplemented)
 	}
 
 	copied := map[routeFlushKey]bool{}
 	var buf flushBuf
 	for round := 0; ; {
-		bodies, derr := svc.RouteBodies(dumpFamily, sel.Protocol, sel.Table, oif)
+		bodies, derr := svc.RouteBodies(dumpFamily, sel.dumpFilter(oif))
 		if derr != nil {
 			return r, fmt.Errorf("goip: Flush terminated: %w", derr)
 		}

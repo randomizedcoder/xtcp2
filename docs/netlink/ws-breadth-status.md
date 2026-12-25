@@ -329,8 +329,9 @@ Points to get right:
 - **Shared parsers (W17):** `neigh show` and `flush` share one, and so do `rule show` and `flush`. Both flushes take
   the selectors, checked against what `ip` deletes. `rule` has two traps goip copies, in
   [iproute2-rule-show.md](upstream/iproute2-rule-show.md): `show` ignores `protocol`, and a zero `fwmark` filters nothing.
-- **Errors (W17):** `parseRouteShowArgs` and `parseRouteShowDst` return `ErrNotImplemented` for a missing argument;
-  `ip` prints a usage error.
+- **`route` (W17):** `show`, `flush` and `save` share one loop, and `flush` takes every selector but the IPv4 cache, a
+  sysctl write. [iproute2-route-show.md](upstream/iproute2-route-show.md) has four findings; RS1, where `ip route flush`
+  fails on a route that uses a nexthop object, matters to a captured or live flush.
 - **`-br -0` (W18):** `print_linkinfo_brief` adds the address and flags when the family is `AF_PACKET`.
 - **`-h` (W20):** goip prints usage; `ip.c` matches `-human-readable` first.
 

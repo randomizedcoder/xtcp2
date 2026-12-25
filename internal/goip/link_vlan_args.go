@@ -39,7 +39,7 @@ var vlanParseChain = vlanChain()
 
 func vlanChain() []vlanArm {
 	chain := []vlanArm{
-		{keyword: "protocol", option: xtcpnl.VlanOptionProtocol},
+		{keyword: protoKeywordCst, option: xtcpnl.VlanOptionProtocol},
 		{keyword: "id", option: xtcpnl.VlanOptionID},
 	}
 	for _, f := range xtcpnl.VlanFlags {

@@ -118,7 +118,7 @@ func parseNexthopShowArgs(args []string) (nexthopSelectors, error) {
 			err = addName(&i, "master")
 		case matchesPrefix(args[i], vrfKeywordCst):
 			err = addName(&i, vrfKeywordCst)
-		case matchesPrefix(args[i], "protocol"):
+		case matchesPrefix(args[i], protoKeywordCst):
 			var v string
 			if v, err = takeName(&i); err == nil {
 				p, perr := strconv.ParseUint(v, 0, 8)

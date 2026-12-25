@@ -389,7 +389,7 @@ func routeGet(c *runCtx, args []string) error {
 		return nil
 	}
 	routes := []model.Route{r}
-	resolveRouteNames(c, svc, routes, false)
+	resolveRouteNames(c, svc, routes, false, false)
 
 	f := render.RouteShowFilter{Details: c.detailed(), Stats: c.stats()}
 	view := render.RouteViewOf(xtcpnl.RouteInfo(r), c.lltab, f)
