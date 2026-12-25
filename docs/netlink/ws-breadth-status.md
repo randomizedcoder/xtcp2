@@ -331,6 +331,13 @@ with DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN. An earlier run had foun
 `neigh flush to` deleted two neighbours in hash order, so it now flushes a prefix with one, and `-4 vrf show` had
 ip's datagram count as its floor, one more than goip's larger read buffer needs.
 
+**Mutants: two, both killed**, each in the replay and in a `--section selx_` run, by exactly the rows predicted:
+
+| mutant | replay | VM |
+|---|---|---|
+| `route show metric 0` filters nothing | `route-metric-0` | 53 of 54 pass; `selx_route_metric_0` fails |
+| the neighbour dump drops `NDA_MASTER` | `neigh-master`, `neigh-vrf`, `neigh-nomaster`, `neigh-flush-vrf` | 50 of 54 pass; the same four fail |
+
 ## Next waves: the read forms
 
 Every object runs, so what is left to read is display options and show selectors. Each wave is one PR and follows
