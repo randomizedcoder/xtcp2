@@ -64,23 +64,17 @@ const (
 
 // objects is the object table in iproute2's order, which is load-bearing.
 //
-// # Why the full table is here, including the objects goip will never do
-//
-// Because matching is by unanchored prefix and first-match-wins, so an
-// object's position decides what a short abbreviation means. Deleting the
-// unimplemented rows would silently change the meaning of `r`, `n` and `l`:
+// Matching is by unanchored prefix and first-match-wins, so an object's
+// position decides what a short abbreviation means:
 //
 //	r    -> route, because route precedes rule
 //	n    -> neigh, because neigh precedes netns, netconf and nexthop
 //	net  -> netns, because netns precedes netconf
 //	l    -> link, because link precedes l2tp
 //
-// Drop `rule` from the table and `r` still resolves to route — by luck. Drop
-// `route` and `r` becomes `rule`, which is a different command silently
-// accepted. The abbreviations are part of the interface the harness drives, so
-// the table has to be complete even where the implementations are not.
-//
-// Order transcribed from ip/ip.c's cmds[].
+// The abbreviations are part of the interface the harness drives, so the
+// table holds every row of ip/ip.c's cmds[] (7.3.0), in its order.
+// TestObjectAbbreviations checks each prefix.
 var objects = []object{
 	{name: addressObjectCst, run: runAddress, outputModes: true, verbs: addressVerbs},
 	{name: "addrlabel", run: runAddrLabel, verbs: addrLabelVerbs},
@@ -98,11 +92,13 @@ var objects = []object{
 	{name: "macsec", run: runMacsec, verbs: macsecVerbs, noShow: true},
 	{name: objTunnelCst, run: runTunnel, verbs: tunnelVerbs, outputModes: true, wideStats: true, noShow: true},
 	{name: "tunl", run: runTunnel, verbs: tunnelVerbs, outputModes: true, wideStats: true, aliasOf: objTunnelCst, noShow: true},
-	{name: "tcp_metrics", run: runTCPMetrics, verbs: tcpMetricsVerbs},
-	{name: "tcpmetrics", run: runTCPMetrics, verbs: tcpMetricsVerbs, aliasOf: "tcp_metrics"},
-	{name: "token", run: runToken, verbs: tokenVerbs},
 	{name: "tuntap", run: runTuntap, verbs: tuntapVerbs, outputModes: true, wideStats: true, noShow: true},
 	{name: "tap", run: runTuntap, verbs: tuntapVerbs, outputModes: true, wideStats: true, aliasOf: "tuntap", noShow: true},
+	{name: "token", run: runToken, verbs: tokenVerbs},
+	{name: "tcpmetrics", run: runTCPMetrics, verbs: tcpMetricsVerbs, aliasOf: "tcp_metrics"},
+	{name: "tcp_metrics", run: runTCPMetrics, verbs: tcpMetricsVerbs},
+	{name: monitorVerbCst, run: runMonitor, noShow: true},
+	{name: "xfrm", run: runXfrm, verbs: xfrmVerbs, noShow: true, wideStats: true},
 	{name: "mroute", run: runMroute, verbs: mrouteVerbs},
 	{name: "mrule", run: runMrule, verbs: ruleVerbs},
 	{name: "netns", run: runNetns, verbs: netnsVerbs, showVerb: netnsListIDVerbCst},
@@ -112,9 +108,8 @@ var objects = []object{
 	{name: objNexthopCst, run: runNexthop, verbs: nexthopVerbs, wideStats: true},
 	{name: "mptcp", run: runMptcp, verbs: mptcpVerbs, noShow: true},
 	{name: "ioam", run: runIoam, verbs: ioamVerbs, noShow: true},
+	{name: routeHelpKeywordCst, run: runHelp, noShow: true},
 	{name: "stats", run: runStats, verbs: statsVerbs},
-	{name: monitorVerbCst, run: runMonitor, noShow: true},
-	{name: "xfrm", run: runXfrm, verbs: xfrmVerbs, noShow: true, wideStats: true},
 }
 
 // matchesPrefix reimplements iproute2's matches() (lib/utils.c:909-919) as a

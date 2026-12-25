@@ -131,6 +131,9 @@ The bond series' artifacts, all against `e11870d5`:
 | [kernel-nexthop-res-timer-u32.md](kernel-nexthop-res-timer-u32.md) | a resilient group's idle and unbalanced timers are stored as u32 jiffies; past 2^32 jiffies they wrap silently, acked (KF4) | kernel 7.3.1 observed; 7.4-rc4 checked | no | `fibx/fx2-idle-max`, `fibx/fx2-unbal-max` | not yet; recorded only |
 | [kernel-xfrm-state-update-drops-fields.md](kernel-xfrm-state-update-drops-fields.md) | XFRM_MSG_UPDSA on a valid SA acks reqid, mode, keys, replay, flags and tfcpad and applies none of them (KX1); may be intended | kernel 7.3.1 observed; 7.4-rc4 checked | no | `xfrmx/state-update-mark` | not yet; recorded only |
 | [kernel-fib-rule-fwmark-outside-mask.md](kernel-fib-rule-fwmark-outside-mask.md) | FRA_FWMARK with bits outside FRA_FWMASK accepted, unlike the port, DSCP and flow label masks (KR9) | kernel 7.3.1 observed; 7.4-rc4 checked | no | `rulex/ir7-mark-outside-mask` | not yet; recorded only |
+| [iproute2-json-save.md](iproute2-json-save.md) | `ip -j route save` and `ip -j rule save` append `[]` to the binary dump, so `restore` and `showdump` end in `truncated message` (JS1); `ip -j rule flush` prints `[]` (JS2) | 7.3.0, ≤ HEAD | no | `unshare -rn` script in the note | not yet; recorded only |
+| [iproute2-link-sit-6rd-reset.md](iproute2-link-sit-6rd-reset.md) | `ip link add\|set … type sit 6rd-reset` segfaults: `get_prefix` writes into a string literal (S6-1) | 7.2.0, 7.3.0, ≤ HEAD | no | KC5-T03 (V046); `unshare -rn` | not yet; recorded only |
+| [kernel-getnsid-einval-under-netns-churn.md](kernel-getnsid-einval-under-netns-churn.md) | `RTM_GETNSID` for an assigned self-nsid answers EINVAL at random while other jobs add and delete namespaces (NS1, lead: mechanism unproven) | kernel 7.3.1 observed; 7.4-rc4 checked | no | the 8-row `ev` batch (V380) | not yet; lead |
 
 ## The November batch (indexed 2026-12-10)
 

@@ -1,5 +1,7 @@
 # goip ↔ `ip` `seg6`, `seg6local` and the other encap types: implementation status
 
+**Closed.** The live tracker is [coverage-status.md](coverage-status.md#remaining), with the waves in [ws-breadth-status.md](ws-breadth-status.md).
+
 **Last updated:** 2026-11-07
 
 **Summary:**
