@@ -3,6 +3,7 @@ package xtcpnl
 import (
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -629,6 +630,44 @@ func TestParseXfrmStateCorpus(t *testing.T) {
 		t.Run(tt.description, func(t *testing.T) {
 			if tt.got != tt.expected {
 				t.Errorf("got %q, expected %q", tt.got, tt.expected)
+			}
+		})
+	}
+}
+
+// TestXfrmReplayESNBounds checks the kernel limit before bitmap allocation.
+func TestXfrmReplayESNBounds(t *testing.T) {
+	for _, tt := range []struct {
+		name           string
+		words          uint32
+		supplied       int
+		request, valid bool
+	}{
+		{"empty", 0, 0, true, true},
+		{"one omitted", 1, 0, true, true},
+		{"maximum omitted", 128, 0, true, true},
+		{"maximum supplied", 128, 128, false, true},
+		{"over maximum omitted", 129, 0, true, false},
+		{"over maximum supplied", 129, 129, true, false},
+		{"maximum uint32", ^uint32(0), 0, true, false},
+		{"partial request", 2, 1, true, false},
+		{"short reply", 1, 0, false, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := make([]byte, XfrmReplayESNSizeCst+4*tt.supplied)
+			binary.LittleEndian.PutUint32(d, tt.words)
+			got, err := xfrmReplayESN(d, tt.request)
+			if !tt.valid {
+				if !errors.Is(err, ErrXfrmAttr) {
+					t.Fatalf("expected ErrXfrmAttr, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Bmp) != int(tt.words) || got.BmpOmitted != (tt.supplied == 0 && tt.words > 0) {
+				t.Fatalf("unexpected bitmap: %+v", got)
 			}
 		})
 	}
