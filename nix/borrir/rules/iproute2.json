@@ -1,0 +1,4 @@
+[
+  {"description": "stdio streams are owned until fclose (borrIR knows fclose)", "match": "fopen|fmemopen|open_memstream|fdopen|tmpfile", "returns": "alloc"},
+  {"description": "printing keeps nothing (the FRR harness's read-only sink rule; read/write/send take a buffer they may write, so they stay unannotated)", "match": "v?a?s?n?printf|fprintf|vfprintf|dprintf|vdprintf|puts|fputs", "borrows": "all"}
+]

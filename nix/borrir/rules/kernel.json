@@ -1,0 +1,13 @@
+[
+  {"description": "slab/vmalloc allocations return owned memory", "match": "k(malloc|zalloc|calloc|malloc_array|malloc_node|zalloc_node|memdup|memdup_nul|memdup_array|strdup|strdup_const|strndup|asprintf|vasprintf|vmalloc|vzalloc|vcalloc)", "returns": "alloc"},
+  {"description": "kvmalloc family returns owned memory", "match": "kv(malloc|zalloc|calloc)(_node|_array)?", "returns": "alloc"},
+  {"description": "kfree family releases parameter 0 (kfree_rcu is deferred, but a same-function use after it is a bug window)", "match": "(?:__)?k(free|free_sensitive|free_rcu|vfree|vfree_sensitive)", "frees": 0},
+  {"description": "krealloc frees the old pointer", "match": "krealloc(_array)?|kvrealloc", "returns": "alloc", "frees": 0},
+  {"description": "named slab caches return owned memory", "match": "kmem_cache_(alloc(_trace|_node)?|zalloc)", "returns": "alloc"},
+  {"description": "kmem_cache_free frees the object, not the cache", "match": "kmem_cache_free", "frees": 1},
+  {"description": "devm allocations return owned memory (released with the device)", "match": "devm_k(malloc|zalloc|calloc|strdup|memdup)\\w*", "returns": "alloc"},
+  {"description": "netlink message buffers", "match": "nlmsg_new|__nlmsg_new|netlink_alloc_skb|alloc_skb|__alloc_skb|napi_alloc_skb|netdev_alloc_skb", "returns": "alloc"},
+  {"description": "kfree_skb family releases parameter 0", "match": "(?:__)?kfree_skb(_reason)?|consume_skb|nlmsg_free", "frees": 0},
+  {"description": "net devices", "match": "alloc_netdev_mqs", "returns": "alloc"},
+  {"description": "free_netdev releases parameter 0", "match": "free_netdev", "frees": 0}
+]

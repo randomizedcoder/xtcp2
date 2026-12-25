@@ -1,0 +1,14 @@
+[
+  {"description": "malloc, read after free", "function": "malloc_read_after_free", "expected": ["E0002"]},
+  {"description": "malloc, freed twice", "function": "malloc_double_free", "expected": ["E0002"]},
+  {"description": "calloc leaks on the error return", "function": "calloc_leak_on_error", "expected": ["E0007"]},
+  {"description": "strdup, freed, no finding", "function": "strdup_then_free", "expected": []},
+  {"description": "strdup returning NULL owns nothing", "function": "strdup_null_guard", "expected": []},
+  {"description": "old pointer read after realloc", "function": "realloc_old_read", "expected": ["E0002"]},
+  {"description": "malloc stored into the caller's struct", "function": "handoff_into_caller", "expected": []},
+  {"description": "strdup only passed to a variadic printf leaks", "function": "printed_leak", "expected": ["E0007"]},
+  {"description": "address of a local returned", "function": "stack_escape", "expected": ["E0005"]},
+  {"description": "open_memstream closed on both paths", "function": "stream_safe", "expected": []},
+  {"description": "open_memstream leaks on the error return", "function": "stream_leak", "expected": ["E0007"]},
+  {"description": "open_memstream closed twice", "function": "stream_close_twice", "expected": ["E0002"]}
+]

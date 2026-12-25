@@ -1,0 +1,109 @@
+/* One function per row of expected.json. Declarations mirror the kernel
+ * allocator family (rules/kernel.json); borrIR knows none of them natively,
+ * so every row proves a rule does what it claims. Simplified signatures: the
+ * real kfree_rcu takes an rcu-head offset too, and nlmsg_put is variadic,
+ * but the annotation only keys on the callee name. */
+#include <stddef.h>
+#include <stdint.h>
+
+struct sk_buff;
+struct nlmsghdr;
+struct net_device;
+
+extern void *kmalloc(size_t, unsigned int);
+extern void *kzalloc(size_t, unsigned int);
+extern void *kmemdup(const void *, size_t, unsigned int);
+extern char *kstrdup(const char *, unsigned int);
+extern void *krealloc(void *, size_t, unsigned int);
+extern void kfree(const void *);
+extern void kfree_rcu(void *);
+extern struct sk_buff *nlmsg_new(size_t, unsigned int);
+extern void kfree_skb(struct sk_buff *);
+extern struct nlmsghdr *nlmsg_put(struct sk_buff *, uint32_t, uint32_t, int, int, int);
+extern struct net_device *alloc_netdev_mqs(int, const char *, unsigned char,
+                                           int (*)(struct net_device *),
+                                           int, int);
+extern void free_netdev(struct net_device *);
+struct ctl_table { const char *name; void *data; int maxlen; };
+extern void tcp_get_available_ulp(void *, int);
+extern int proc_dostring(struct ctl_table *, int, void *, size_t, int *);
+
+int kmalloc_read_after_free(void) { int *p = kmalloc(4, 0); kfree(p); return *p; }
+void kzalloc_double_free(void) { int *p = kzalloc(4, 0); kfree(p); kfree(p); }
+void kmemdup_leak(int bad) { void *p = kmemdup("x", 1, 0); if (bad) return; kfree(p); }
+void kstrdup_then_kfree(const char *s) { char *d = kstrdup(s, 0); kfree(d); }
+int krealloc_old_read(void) { int *p = kmalloc(4, 0); int *q = krealloc(p, 8, 0); int r = *p; kfree(q); return r; }
+int kfree_rcu_then_read(void) { int *p = kmalloc(4, 0); kfree_rcu(p); return *p; }
+void nlmsg_leak(int bad) { struct sk_buff *skb = nlmsg_new(64, 0); if (bad) return; kfree_skb(skb); }
+void nlmsg_build_safe(void) { struct sk_buff *skb = nlmsg_new(64, 0); nlmsg_put(skb, 0, 0, 20, 40, 0); kfree_skb(skb); }
+void netdev_safe(struct net_device * (*ctor)(void)) { struct net_device *dev = ctor(); free_netdev(dev); }
+int *stack_escape(void) { int x = 0; return &x; }
+
+/* K5's stack-struct field slots: the sysctl handlers' shape — the buffer
+ * goes into tbl.data through one getelementptr and comes back through a
+ * fresh one per statement, with the table handed to a proc_do* callee in
+ * between (which is what keeps the compiler from forwarding the store
+ * into the loads). The hand-off row needs the fill call reading tbl.data
+ * before proc_dostring: borrir only hands ownership to a capturing call,
+ * and the kfree reload itself sits after proc_dostring, which may have
+ * written the field. The leak row keeps the same shape minus the free. */
+int sysctl_table_handoff(int write)
+{
+    struct ctl_table tbl = {0};
+    int pos = 0;
+
+    tbl.maxlen = 64;
+    tbl.data = kmalloc(64, 0);
+    if (!tbl.data)
+        return -12;
+    tcp_get_available_ulp(tbl.data, tbl.maxlen);
+    proc_dostring(&tbl, write, 0, 0, &pos);
+    kfree(tbl.data);
+    return 0;
+}
+
+int sysctl_table_leak(int write)
+{
+    struct ctl_table tbl = {0};
+
+    tbl.maxlen = 64;
+    tbl.data = kmalloc(64, 0);
+    if (!tbl.data)
+        return -12;
+    proc_dostring(&tbl, write, 0, 0, 0);
+    return 0;
+}
+
+/* K5 mechanism 4's publish: the kernel's xchg() lowers to an asm whose
+ * operand list carries elementtype, and the argument list must reach the
+ * checker for --escape-on-call to see the hand-off. The cmpxchg sibling
+ * runs under a NULL guard, so its skip edge joins the publish edge and
+ * the allocation still leaks; the severity of that maybe is borrir's
+ * own fixture suite's shape. */
+void asm_xchg_publish(void **slot)
+{
+    void *p = kmalloc(64, 0);
+    asm volatile("xchgq %0, %1"
+                 : "+r"(p), "+m"(*slot)
+                 :
+                 : "memory");
+}
+
+void asm_cmpxchg_maybe(void **slot, int go)
+{
+    void *old;
+    void *p = kmalloc(64, 0);
+
+    if (p && go) {
+        asm volatile("lock cmpxchgq %2, %1"
+                     : "+a"(old), "+m"(*slot)
+                     : "r"(p)
+                     : "memory");
+    }
+}
+
+/* K4's gate: both inttoptr sites keep their W0001 (a borrir bump must not
+ * drop or reclassify either); the warning/note severity split between them
+ * is borrir's own fixture suite's job. */
+void *w0001_never_dereferenced(unsigned long x) { return (void *)(x | 1); }
+long w0001_loaded_through(unsigned long x) { return *(long *)(x + 0xffff888000000000UL); }
