@@ -107,7 +107,7 @@ func nexthopModify(c *runCtx, verb *nexthopWriteVerb, args []string) error {
 	if err != nil {
 		return fmt.Errorf("goip: build nexthop request: %w", err)
 	}
-	return writeAddrOut(b)
+	return c.writeRequests(b)
 }
 
 // parseNexthopWriteArgs is ipnh_modify's argument loop. family is
@@ -455,7 +455,7 @@ func nexthopFlush(c *runCtx, args []string) error {
 		out = append(out, del...)
 	}
 	if len(out) > 0 {
-		if err := writeAddrOut(out); err != nil {
+		if err := c.writeRequests(out); err != nil {
 			return err
 		}
 	}

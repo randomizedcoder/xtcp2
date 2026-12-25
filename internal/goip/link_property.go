@@ -71,7 +71,7 @@ func linkProperty(c *runCtx, args []string) error {
 	if err != nil {
 		return fmt.Errorf("goip: build link property request: %w", err)
 	}
-	return writeAddrOut(b)
+	return c.writeRequests(b)
 }
 
 // parseLinkPropArgs is iplink_prop_mod's loop and its check for a device.

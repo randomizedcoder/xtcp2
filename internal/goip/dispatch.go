@@ -255,7 +255,9 @@ type runCtx struct {
 	in     io.Reader
 	out    io.Writer
 	errOut io.Writer
-	json   bool
+	// capture overrides GOIP_WRITE_OUT for offline probes.
+	capture io.Writer
+	json    bool
 	// family is the -4 / -6 / default selection, as an AF_*. Note that
 	// `link show` overrides it to AF_PACKET regardless; see req.LinkShowDump.
 	family uint8

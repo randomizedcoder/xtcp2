@@ -129,5 +129,5 @@ func statsSet(c *runCtx, args []string) error {
 	if err != nil {
 		return fmt.Errorf("goip: build stats request: %w", err)
 	}
-	return writeAddrOut(b)
+	return c.writeRequests(b)
 }

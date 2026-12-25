@@ -59,13 +59,12 @@ func runHelp(c *runCtx, _ []string) error {
 	return errHelpShown
 }
 
-// Probe runs args as Run does, against a source that holds nothing, and
-// returns the error Run would report. ErrNotImplemented means goip refuses
-// the form; ErrNoReplay means it got as far as asking for a reply.
+// Probe runs args against an empty replay source. ErrNotImplemented means
+// goip refuses the form. ErrNoReplay means it asked for a reply, so the
+// probe cannot see any refusal that depends on the reply.
 //
-// It opens no socket and prints nothing. A refusal goip makes only after
-// reading a reply is not seen. Forms that read a file or /proc (maddress
-// show, netns list) still do.
+// Probe opens no socket and discards output, ignoring GOIP_WRITE_OUT.
+// Forms that read a file or /proc (maddress show, netns list) still do.
 func Probe(args []string) error {
 	o, rest, err := parseOptions(args)
 	if err != nil {
@@ -80,6 +79,7 @@ func Probe(args []string) error {
 	if err != nil {
 		return err
 	}
+	c.capture = io.Discard
 	c.src, c.sys = &ReplaySource{}, &tnlsys.Snapshot{}
 	return obj.run(c, rest[1:])
 }

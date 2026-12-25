@@ -42,7 +42,7 @@ func fouModify(c *runCtx, id uint16, cmd uint8, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // fouOpt is fou_parse_opt's state; local and peer are their arguments,

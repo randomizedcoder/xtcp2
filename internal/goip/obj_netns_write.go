@@ -55,5 +55,5 @@ func netnsSet(c *runCtx, args []string) error {
 	if err != nil {
 		return fmt.Errorf("goip: build netns set request: %w", err)
 	}
-	return writeAddrOut(b)
+	return c.writeRequests(b)
 }

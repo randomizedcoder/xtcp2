@@ -4,7 +4,6 @@ package goip
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -53,7 +52,7 @@ func neighFlush(c *runCtx, args []string) error {
 		return err
 	}
 	if len(r.datagrams) > 0 {
-		return writeAddrOut(joinDatagrams(r.datagrams))
+		return c.writeRequests(joinDatagrams(r.datagrams))
 	}
 	return nil
 }
@@ -117,7 +116,7 @@ func runNeighFlush(c *runCtx, args []string) (neighFlushResult, error) {
 			return r, routeFlushDone(c.out, c.stats(), round)
 		}
 		if round == 0 {
-			if path, ok := os.LookupEnv(writeOutEnvCst); !ok || path == "" {
+			if !c.canWriteRequests() {
 				return neighFlushResult{}, ErrWriteNotApplied
 			}
 		}

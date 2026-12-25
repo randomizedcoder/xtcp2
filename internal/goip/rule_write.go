@@ -77,7 +77,7 @@ func ruleModify(c *runCtx, msgType uint16, args []string) error {
 	if err != nil {
 		return fmt.Errorf("goip: build rule request: %w", err)
 	}
-	return writeAddrOut(b)
+	return c.writeRequests(b)
 }
 
 // parseRuleWriteArgs is iprule_modify's argument loop and the checks after

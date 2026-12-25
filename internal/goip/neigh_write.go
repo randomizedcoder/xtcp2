@@ -300,5 +300,5 @@ func neighModify(c *runCtx, verb *neighWriteVerb, args []string) error {
 	if err != nil {
 		return fmt.Errorf("goip: build neigh %s: %w", verb.name, err)
 	}
-	return writeAddrOut(b)
+	return c.writeRequests(b)
 }

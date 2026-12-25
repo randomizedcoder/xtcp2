@@ -42,7 +42,7 @@ func l2tpAdd(c *runCtx, id uint16, args []string) error {
 			return err
 		}
 	}
-	return writeAddrOut(out)
+	return c.writeRequests(out)
 }
 
 // addMissarg is do_add's checks: tunnel or session, the tunnel id, a
@@ -204,5 +204,5 @@ func l2tpDel(c *runCtx, id uint16, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(out)
+	return c.writeRequests(out)
 }
