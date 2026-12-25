@@ -277,12 +277,10 @@ They follow `rd_xfrmobj_state_list_json` in `commands.go`, in the XFRM tail.
 **Floor-1** (`--section wr_xfrmobj_,wr_xfrmx_ --keep-going`, 35 rows) passed every row, with CONTROL_CLEAN,
 DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
 
-**Gate: two `--section xfrm` runs, not the full run.** `goip-parity-scope -base origin/main` says `all`, for
-four paths. Three (`internal/goipparity/run.go`, `section.go`, `nix/microvms/lib.nix`) are W15's, in the diff
-only while #488 is unmerged, and W15's two full runs gated them. The fourth, `pkg/xtcpnl/xtcpnl_xfrm.go` (the
-bare ESN form), is in goip's Go closure, but its only callers are goip's xfrm code (`obj_xfrm.go`,
-`obj_xfrm_monitor.go`, `render/xfrm.go`, `xfrm_state_write.go`), all in the xfrm section. A full run took ~16 h
-at host load ~50, so W16 is gated on the xfrm section; the scheduled full run covers the rest.
+**Gate: two `--section xfrm` runs.** `goip-parity-scope -base origin/main` says `all`, because the bare ESN form
+is in `pkg/xtcpnl` (`xtcpnl_xfrm.go`, `_event.go`, `_policy.go`, `_state.go`), which is in goip's Go closure. Its
+only callers are goip's xfrm code (`obj_xfrm.go`, `obj_xfrm_monitor.go`, `render/xfrm.go`,
+`xfrm_state_write.go`), all in the xfrm section, so W16's rows are gated on that section.
 - **Run 1:** all 89 rows PASS (49 hand `xfrm_*`, 5 `rd_xfrmobj_*`, 24 `wr_xfrmobj_*`, 11 `wr_xfrmx_*`) in
   4146 s, with CONTROL_CLEAN, DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
 - **Run 2:** the same 89 rows PASS in 4908 s at host load ~70, the same verdict lines. The 35 names are gated.
@@ -305,7 +303,35 @@ Left out, with the reason:
 | one signature twice (`xfrmx/xw5-index-wrong-dir`) | `xw5-index-right-dir`, the lower id, takes it; `TestWsXfrmxCorpus` pins the kernel's refusal |
 | the 7.3.0 `xfrm` route-encap family | already covered by `gw_xfrm_*` |
 
-Known gaps, recorded and not fixed here: none in goip. The next wave is TO ADD.
+Known gaps, recorded and not fixed here: none in goip. The next waves are the [read forms](#next-waves-the-read-forms).
+
+## Next waves: the read forms
+
+Every object runs, so what is left to read is display options and show selectors. Each wave is one PR and follows
+the steps above: a family, captures on two boots, the oracle, the replay golden, picker rows, upstream findings,
+two clean VM runs and at least two mutants. A form goip does not do yet returns `ErrNotImplemented`.
+
+| wave | forms |
+|---|---|
+| W17 | selectors: `link show` (up, master, nomaster, vrf, group and the rest of the shared loop), `neigh show` and `flush`, `rule show`, `route show`, `nexthop flush` and `bucket show` |
+| W18 | `-br` and `-o` on the objects that still refuse them, and the `address` combinations |
+| W19 | `-s -s`, and what `flush` prints under it |
+| W20 | `-N` through every name table, `-p` with `-j`, and the `-h` and `-iec` counters |
+
+Points to get right:
+- **Keyword matching:** copy `strcmp` or `matches()` per keyword and keep the chain's order.
+- **Kernel or client filter:** send the selectors `ip` sends and filter the rest afterwards. The request bytes are
+  compared too.
+- **Shared parsers (W17):** `neigh show` and `neigh flush` share one, so a new selector must not change what flush
+  deletes: port it to both, or keep flush refusing it.
+- **Errors (W17):** `parseRouteShowArgs` and `parseRouteShowDst` return `ErrNotImplemented` for a missing argument;
+  `ip` prints a usage error.
+- **`-br -0` (W18):** `print_linkinfo_brief` adds the address and flags when the family is `AF_PACKET`.
+- **`-h` (W20):** goip prints usage; `ip.c` matches `-human-readable` first.
+
+Later, not in these waves: the forms that run a process or enter a namespace (`-batch`, `-n`, `ip netns`,
+`vrf exec`), the ioctl writes (tunnel, tuntap, maddress), the remaining link write words, `help` text, and live
+apply, which needs its own design document.
 
 ## How to rerun a wave
 
