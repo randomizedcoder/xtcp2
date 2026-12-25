@@ -5,16 +5,6 @@ package main
 // surface is the hand-seeded list of ip forms, in the order the doc prints
 // it. verifySurface checks every row against goip.
 var surface = []surfaceGroup{
-	{gapCst, "W17", "Show, flush and get selectors", []surfaceForm{
-		{"route get 10.0.0.1 connected", "iproute.c iproute_get"},
-		{"nexthop flush dev lo", "ipnexthop.c ipnh_list_flush"},
-		{"nexthop flush proto 3", "ipnexthop.c ipnh_list_flush"},
-		{"nexthop bucket show dev lo", "ipnexthop.c ipnh_bucket_list"},
-		{"nexthop bucket show master br0", "ipnexthop.c ipnh_bucket_list"},
-		{"nexthop bucket show vrf red", "ipnexthop.c ipnh_bucket_list"},
-		{"-4 vrf show", "ipvrf.c ipvrf_show"},
-		{"-6 vrf show", "ipvrf.c ipvrf_show"},
-	}},
 	{gapCst, "W18", "-br and -o, and showdump under each output option", []surfaceForm{
 		{"-br link show", "ipaddress.c print_linkinfo_brief"},
 		{"-br -0 address show", "ipaddress.c print_linkinfo_brief"},
@@ -229,6 +219,14 @@ var surface = []surfaceGroup{
 		{"nexthop show protocol 3", "ipnexthop.c ipnh_list_flush"},
 		{"-s -s nexthop show", "ipnexthop.c ipnh_list_flush"},
 		{"nexthop bucket show id 1", "ipnexthop.c ipnh_bucket_list"},
+		{"route get 10.0.0.1 connected", "iproute.c iproute_get"},
+		{"nexthop flush dev lo", "ipnexthop.c ipnh_list_flush"},
+		{"nexthop flush proto 3", "ipnexthop.c ipnh_list_flush"},
+		{"nexthop bucket show dev lo", "ipnexthop.c ipnh_bucket_list"},
+		{"nexthop bucket show master br0", "ipnexthop.c ipnh_bucket_list"},
+		{"nexthop bucket show vrf red", "ipnexthop.c ipnh_bucket_list"},
+		{"-4 vrf show", "ipvrf.c ipvrf_show"},
+		{"-6 vrf show", "ipvrf.c ipvrf_show"},
 		{"mptcp monitor", "ipmptcp.c mptcp_monitor"},
 		{"ioam monitor", "ipioam6.c do_ioam6"},
 		{"netns list-id", "ipnetns.c netns_list_id"},

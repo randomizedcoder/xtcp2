@@ -375,61 +375,40 @@ func TestNexthopShowJSONMatchesCapturedSidecars(t *testing.T) {
 	}
 }
 
-// TestNexthopShowRefusals pins the shapes goip declines rather than guesses: the
-// write and single-get verbs and a selector goip does not implement. Each is
-// ErrNotImplemented, so Run exits ExitUsage and prints nothing to stdout. The
-// implemented selectors (dev/master/vrf/groups/fdb/protocol) have moved to
-// TestNexthopShowMatchesCapturedSidecars, and `-json` to
-// TestNexthopShowJSONMatchesCapturedSidecars now that it is grounded; their
-// MALFORMED forms are in TestNexthopShowSelectorErrors (a bad command line,
-// ExitFailure, not a missing feature).
+// TestNexthopShowRefusals pins the bad command lines that send nothing, each
+// with ip's words. `help` is the one form goip refuses.
 //
 // go test ./internal/goip/ -run TestNexthopShowRefusals
 func TestNexthopShowRefusals(t *testing.T) {
 	tests := []struct {
 		description string
 		args        []string
+		expected    int
+		wantErr     string
 	}{
-		{
-			description: "negative: `nexthop get` is a single-get verb with no captured shape",
-			args:        []string{"nexthop", "get"},
-		},
-		{
-			description: "negative: `nexthop flush dev` is a flush selector goip does not implement",
-			args:        []string{"nexthop", "flush", "dev", "d0"},
-		},
-		{
-			description: "negative: `nexthop show nomaster` is a selector goip does not implement",
-			args:        []string{"nexthop", "show", "nomaster"},
-		},
-		{
-			description: "boundary: `nexthop show id` with no value is a usage error",
-			args:        []string{"nexthop", "show", "id"},
-		},
-		{
-			description: "corner: `nexthop show id notanumber` fails to parse the id",
-			args:        []string{"nexthop", "show", "id", "notanumber"},
-		},
-		{
-			description: "corner: `nexthop show id 1 extra` rejects the trailing argument",
-			args:        []string{"nexthop", "show", "id", "1", "extra"},
-		},
+		{"negative: `nexthop get` with no id is the usage", []string{"nexthop", "get"}, ExitUsage, "not implemented"},
+		{"negative: `nexthop show nomaster` is no selector", []string{"nexthop", "show", "nomaster"}, ExitUsage,
+			`argument "nomaster" is wrong: `},
+		{"boundary: `nexthop show id` with no value", []string{"nexthop", "show", "id"}, ExitUsage,
+			"Command line is not complete"},
+		{"corner: `nexthop show id notanumber`", []string{"nexthop", "show", "id", "notanumber"}, ExitUsage,
+			`argument "notanumber" is wrong: invalid id value`},
+		{"corner: `nexthop show help`", []string{"nexthop", "show", "help"}, ExitUsage, "not implemented"},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			t.Setenv("GOIP_REPLAY", nexthopDumpPcap)
 			var stdout, stderr bytes.Buffer
 			code := Run(tc.args, &stdout, &stderr)
 			skipIfNotCompiledText(t, stderr.String())
-			if code != ExitUsage {
-				t.Fatalf("Run(%q) = %d, want ExitUsage (%d); stderr=%s", tc.args, code, ExitUsage, stderr.String())
+			if code != tc.expected {
+				t.Fatalf("Run(%q) = %d, want %d; stderr=%s", tc.args, code, tc.expected, stderr.String())
 			}
 			if stdout.Len() != 0 {
 				t.Errorf("Run(%q) printed to stdout: %q", tc.args, stdout.String())
 			}
-			if !strings.Contains(stderr.String(), "not implemented") {
-				t.Errorf("Run(%q) stderr = %q, want an ErrNotImplemented message", tc.args, stderr.String())
+			if !strings.Contains(stderr.String(), tc.wantErr) {
+				t.Errorf("Run(%q) stderr = %q, want %q", tc.args, stderr.String(), tc.wantErr)
 			}
 		})
 	}
@@ -438,7 +417,7 @@ func TestNexthopShowRefusals(t *testing.T) {
 // TestNexthopShowSelectorErrors pins the MALFORMED forms of the implemented
 // selectors. Unlike a refusal these are bad command lines, not missing features:
 // goip implements dev/vrf/protocol, so a missing value, a non-numeric protocol, or
-// a non-VRF name is a plain failure (ExitFailure) with no "not implemented", the
+// a non-VRF name is a plain failure (ExitUsage) with no "not implemented", the
 // same split neigh draws for a malformed `dev`.
 //
 // go test ./internal/goip/ -run TestNexthopShowSelectorErrors
@@ -453,7 +432,7 @@ func TestNexthopShowSelectorErrors(t *testing.T) {
 			description: "boundary: `nexthop show dev` with no value is a malformed command line",
 			args:        []string{"nexthop", "show", "dev"},
 			pcap:        nexthopDumpPcap,
-			wantErr:     "missing its value",
+			wantErr:     "Command line is not complete",
 		},
 		{
 			description: "corner: `nexthop show protocol kernel` wants a number, not a proto name (get_unsigned)",
@@ -465,7 +444,7 @@ func TestNexthopShowSelectorErrors(t *testing.T) {
 			description: "negative: `nexthop show vrf goip0` is rejected because goip0 is not a VRF",
 			args:        []string{"nexthop", "show", "vrf", "goip0"},
 			pcap:        nexthopDevPcap,
-			wantErr:     "is not a VRF",
+			wantErr:     "Invalid VRF",
 		},
 	}
 
@@ -474,8 +453,8 @@ func TestNexthopShowSelectorErrors(t *testing.T) {
 			t.Setenv("GOIP_REPLAY", tc.pcap)
 			var stdout, stderr bytes.Buffer
 			code := Run(tc.args, &stdout, &stderr)
-			if code != ExitFailure {
-				t.Fatalf("Run(%q) = %d, want ExitFailure (%d); stderr=%s", tc.args, code, ExitFailure, stderr.String())
+			if code != ExitUsage {
+				t.Fatalf("Run(%q) = %d, want ExitUsage (%d); stderr=%s", tc.args, code, ExitUsage, stderr.String())
 			}
 			if stdout.Len() != 0 {
 				t.Errorf("Run(%q) printed to stdout: %q", tc.args, stdout.String())
@@ -493,7 +472,7 @@ func TestNexthopShowSelectorErrors(t *testing.T) {
 // TestNexthopShowIDAbsent pins the by-id GET for an id the capture never recorded.
 // This is not a refusal: the request is well-formed and goip issues it, but the
 // replayed pcap holds only id 10, so NexthopByID finds no match and returns a
-// plain failure (ExitFailure, not ExitUsage). The message names the missing id so
+// plain failure (ExitUsage, not ExitUsage). The message names the missing id so
 // a real kernel miss reads the same way.
 //
 // go test ./internal/goip/ -run TestNexthopShowIDAbsent
@@ -589,8 +568,8 @@ func TestNexthopShowVrfCheckIsNameIsVrf(t *testing.T) {
 	}{
 		{"vrf_7_2", "positive", "under the 7.2.0 default, a VRF passes on a 7.2 kernel", true, "vrf", ""},
 		{"vrf_7_1", "boundary", "the 7.1.0 knob changes nothing: name_is_vrf never had a mask", false, "vrf", ""},
-		{"not_vrf", "negative", "a link of another kind is refused", true, "dummy", "is not a VRF"},
-		{"no_kind", "corner", "a link with no IFLA_LINKINFO at all is refused", true, "", "is not a VRF"},
+		{"not_vrf", "negative", "a link of another kind is refused", true, "dummy", "Invalid VRF"},
+		{"no_kind", "corner", "a link with no IFLA_LINKINFO at all is refused", true, "", "Invalid VRF"},
 	}
 	defer func(prev bool) { req.LLMapNameOnly = prev }(req.LLMapNameOnly)
 	for _, tc := range tests {

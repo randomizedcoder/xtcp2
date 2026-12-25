@@ -152,12 +152,15 @@ func LinkShowDumpFilter(extMask uint32, lf AddrShowLinkFilter, seq uint32) ([]by
 // VrfShowDump is `ip vrf show`'s only request, ip_link_list with the
 // ipvrf_filter_req filter (ip/ipvrf.c:580-602): an AF_UNSPEC RTM_GETLINK dump
 // carrying no IFLA_EXT_MASK but an IFLA_LINKINFO nest holding IFLA_INFO_KIND =
-// "vrf". The family is AF_UNSPEC because `ip vrf show` leaves preferred_family
-// unset; -4/-6 would change the dump shape and are refused in obj_vrf.go. The
+// "vrf". Under -4 or -6 rtnl_linkdump_req_filter_fn sends the bare ifinfomsg
+// instead, filter and all left out. The
 // kernel does not honor the kind filter, so the reply is a full link dump and the
 // kind == "vrf" filter is applied client-side (see obj_vrf.go).
-func VrfShowDump(seq uint32) ([]byte, error) {
-	return xtcpnl.BuildDumpLinkRequestKind(unix.AF_UNSPEC, "vrf", seq)
+func VrfShowDump(family uint8, seq uint32) ([]byte, error) {
+	if family != unix.AF_UNSPEC && family != unix.AF_PACKET {
+		return xtcpnl.BuildDumpLinkRequestFamily(family, seq), nil
+	}
+	return xtcpnl.BuildDumpLinkRequestKind(family, "vrf", seq)
 }
 
 // AddrShowLinkDump builds the FIRST of the two requests `ip addr show` sends:

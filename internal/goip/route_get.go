@@ -42,6 +42,8 @@ type routeGetState struct {
 	mark         uint32
 	fibMatch     bool
 	addressFound bool
+	connected    bool
+	fromOK       bool // `from` was given, which turns connected off
 }
 
 // routeGetArm is one arm of iproute_get's keyword chain.
@@ -49,7 +51,7 @@ type routeGetArm int
 
 const (
 	routeGetArmAddress routeGetArm = iota
-	routeGetArmUnsupported
+	routeGetArmConnected
 	routeGetArmFrom
 	routeGetArmIif
 	routeGetArmMark
@@ -77,12 +79,6 @@ type routeGetKeyword struct {
 // routeGetKeywords is iproute_get's else-if chain (ip/iproute.c:2068-2189), in
 // its order, which decides what an abbreviation means: `d` is dsfield and not
 // dport, `i` is iif and not ipproto, `f` is from and not fibmatch.
-//
-// The one arm goip does not implement, connected, is refused by name rather
-// than read as a destination, which is where an unknown word goes. ip's
-// connected prints the first reply and then sends the same request again
-// (docs/netlink/upstream/iproute2-route-get.md, L1), so there is no second
-// lookup to copy.
 var routeGetKeywords = []routeGetKeyword{
 	{keyword: tosKeywordCst, arm: routeGetArmTos},
 	{keyword: dsfieldKeywordCst, prefix: true, arm: routeGetArmTos},
@@ -92,7 +88,7 @@ var routeGetKeywords = []routeGetKeyword{
 	{keyword: oifKeywordCst, prefix: true, arm: routeGetArmOif},
 	{keyword: devKeywordCst, arm: routeGetArmOif},
 	{keyword: "notify", prefix: true, arm: routeGetArmNotify},
-	{keyword: "connected", prefix: true, arm: routeGetArmUnsupported},
+	{keyword: "connected", prefix: true, arm: routeGetArmConnected},
 	{keyword: vrfKeywordCst, prefix: true, arm: routeGetArmVrf},
 	{keyword: "uid", prefix: true, arm: routeGetArmUID},
 	{keyword: "fibmatch", prefix: true, arm: routeGetArmFibmatch},
@@ -143,8 +139,9 @@ func parseRouteGetArgs(family uint8, args []string, warn func(string), isVRF rou
 
 func (st *routeGetState) keyword(kw *routeGetKeyword, args []string, i int, isVRF routeGetVRFChecker) (int, error) {
 	switch kw.arm {
-	case routeGetArmUnsupported:
-		return i, fmt.Errorf("route get %q: %w", kw.keyword, ErrNotImplemented)
+	case routeGetArmConnected:
+		st.connected = true
+		return i, nil
 	case routeGetArmNotify:
 		st.g.RtmFlags |= unix.RTM_F_NOTIFY
 		return i, nil
@@ -170,6 +167,7 @@ func (st *routeGetState) keyword(kw *routeGetKeyword, args []string, i int, isVR
 	v := args[i]
 	switch kw.arm {
 	case routeGetArmFrom:
+		st.fromOK = true
 		return i, st.from(v)
 	case routeGetArmIif:
 		st.idev, st.idevSet = v, true
@@ -385,17 +383,42 @@ func routeGet(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	if c.family != unix.AF_UNSPEC && r.Family != c.family {
-		return nil
+	realms := new(render.Realms)
+	if !st.connected || st.fromOK {
+		return routeGetPrint(c, svc, r, realms, c.json)
 	}
-	routes := []model.Route{r}
-	resolveRouteNames(c, svc, routes, false, false)
+	if err = routeGetPrint(c, svc, r, realms, c.json); err != nil {
+		return err
+	}
+	if r.PrefSrc == nil && r.Src == nil {
+		return fmt.Errorf("%w: Failed to connect the route", ErrInvalidArgument)
+	}
+	// ip edits the reply it is about to free and sends the first request
+	// again, so the second line repeats the first (L1 in
+	// docs/netlink/upstream/iproute2-route-get.md). The JSON array is closed by
+	// then, so under -j the second is text.
+	if r, err = svc.RouteGet(st.g); err != nil {
+		return err
+	}
+	return routeGetPrint(c, svc, r, realms, false)
+}
 
-	f := render.RouteShowFilter{Details: c.detailed(), Stats: c.stats()}
-	view := render.RouteViewOf(xtcpnl.RouteInfo(r), c.lltab, f)
-	if c.json {
-		return json.NewEncoder(c.out).Encode([]render.RouteView{view})
+// routeGetPrint is print_route over one reply. A reply in a family other than a
+// set preferred_family prints nothing, which leaves the JSON array empty.
+func routeGetPrint(c *runCtx, svc *service.Service, r model.Route, realms *render.Realms, asJSON bool) error {
+	views := []render.RouteView{}
+	if c.family == unix.AF_UNSPEC || r.Family == c.family {
+		resolveRouteNames(c, svc, []model.Route{r}, false, false)
+		f := render.RouteShowFilter{Details: c.detailed(), Stats: c.stats(), Realms: realms}
+		views = append(views, render.RouteViewOf(xtcpnl.RouteInfo(r), c.lltab, f))
 	}
-	_, werr := fmt.Fprint(c.out, view.Text())
-	return werr
+	if asJSON {
+		return json.NewEncoder(c.out).Encode(views)
+	}
+	for i := range views {
+		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -908,10 +908,10 @@ func TestReadsMatrixRows(t *testing.T) {
 	// picks are the rows per family.
 	picks := map[string]int{
 		"addrlabel": 2, "l2tp": 2, "linkprop": 5, "mptcp": 6, "mroute": 12, "mrule": 2, "netconf": 13,
-		"ntable": 11, "routeget4": 73, "routeget6": 70, "routegetx": 8, "sr": 3, "stats": 48, "tcpm": 4,
+		"ntable": 11, "routeget4": 73, "routeget6": 70, "routegetx": 11, "sr": 3, "stats": 48, "tcpm": 4,
 		"token": 3, "vrf": 2, "xfrmobj": 5,
 	}
-	const total = 269
+	const total = 272
 	all := Commands()
 	var mine []Command
 	index := map[string]int{}
@@ -972,21 +972,20 @@ func TestReadsMatrixRows(t *testing.T) {
 			}
 		}
 	})
-	t.Run("positive: every row gated", func(t *testing.T) {
+	t.Run("positive: every row gated, but W17's three until their two runs", func(t *testing.T) {
 		al, err := nlparity.EmbeddedAllowlist()
 		if err != nil {
 			t.Fatal(err)
 		}
 		for i := range mine {
 			c := &mine[i]
-			if !al.IsGated(c.Name) {
-				t.Errorf("%s (%s): not in gated_commands", c.Slug, c.Name)
+			if w17 := slices.Contains(c.Args, "connected"); al.IsGated(c.Name) == w17 {
+				t.Errorf("%s (%s): gated %v; expected %v", c.Slug, c.Name, w17, !w17)
 			}
 		}
 	})
 	t.Run("negative: the reads W10 leaves out have no row", func(t *testing.T) {
 		for _, id := range []string{
-			"routegetx/connected", "routegetx/connected-json", "routegetx/connected-from", // L1, refused
 			"vrf/pids",                                                           // a cgroup walk
 			"nsid/list-target", "nsid/json-list-target", "nsid/list-target-nsid", // a peer's nsid
 			"xfrmobj/setdefault", // a write
@@ -997,7 +996,7 @@ func TestReadsMatrixRows(t *testing.T) {
 		}
 		for i := range mine {
 			c := &mine[i]
-			if slices.Contains(c.Args, "-p") || slices.Contains(c.Args, "-batch") || slices.Contains(c.Args, "connected") {
+			if slices.Contains(c.Args, "-p") || slices.Contains(c.Args, "-batch") {
 				t.Errorf("%s: %q", c.Slug, c.Name)
 			}
 		}

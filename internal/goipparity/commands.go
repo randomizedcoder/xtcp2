@@ -7988,8 +7988,7 @@ var commands = withArgs([]Command{
 	// netconf fixtures load mpls_router, which gives `link afstats` and
 	// `netconf show` an MPLS part. The route get rows are goip's W10 arms (tos, dsfield, sport,
 	// dport, ipproto, flowlabel, vrf) on the routeget and routegetx
-	// fixtures; `route get … connected` stays refused (iproute2-route-get.md,
-	// L1). Its genl and XFRM rows close those blocks. TestReadsMatrixRows
+	// fixtures. Its genl and XFRM rows close those blocks. TestReadsMatrixRows
 	// pins the rows to the corpus.
 	{Name: "addrlabel", Slug: "rd_addrlabel_bare", Floor: 2, Implemented: true},
 	{Name: "-s -d addrlabel list", Slug: "rd_addrlabel_list_stats", Floor: 2, Implemented: true},
@@ -8179,6 +8178,9 @@ var commands = withArgs([]Command{
 	{Name: "-6 route get 2001:db8:9::7 oif d0 mark 0x10 uid 1000 sport 1234 dport 443 flowlabel 0x12345 fibmatch", Slug: "rd_routeget6_rn1_038", Floor: 4, Implemented: true, Setup: rdRoutegetSetup},
 	{Name: "-6 route get to 2001:db8:9::9 from 2001:db8:1::10 oif d0 mark 0x10 ipproto udp sport 1234 fibmatch", Slug: "rd_routeget6_rn1_039", Floor: 4, Implemented: true, Setup: rdRoutegetSetup},
 	{Name: "-6 route get 2001:db8:1::1 from 2001:db8:1::10 oif d0 mark 0 uid 1000 ipproto udp dport 80", Slug: "rd_routeget6_rn1_040", Floor: 4, Implemented: true, Setup: rdRoutegetSetup},
+	{Name: "route get 192.0.2.5 connected", Slug: "rd_routegetx_connected", Floor: 6, Implemented: true, Setup: rdRoutegetxSetup},
+	{Name: "route get 192.0.2.5 from 192.0.2.10 connected", Slug: "rd_routegetx_connected_from", Floor: 4, Implemented: true, Setup: rdRoutegetxSetup},
+	{Name: "-j route get 192.0.2.5 connected", Slug: "rd_routegetx_connected_json", Floor: 6, Implemented: true, Setup: rdRoutegetxSetup},
 	{Name: "route get 192.0.2.1 dsfield CS1", Slug: "rd_routegetx_dsfield_name", Floor: 4, Implemented: true, Setup: rdRoutegetxSetup},
 	{Name: "route get 192.0.2.1 ipproto udp sport 0", Slug: "rd_routegetx_sport_0", Floor: 4, Implemented: true, Setup: rdRoutegetxSetup},
 	{Name: "route get 192.0.2.1 tos 0xff", Slug: "rd_routegetx_tos_ff", Floor: 4, Implemented: true, Setup: rdRoutegetxSetup},

@@ -111,8 +111,8 @@ func (s *Service) links(r []byte) ([]model.Link, error) {
 // The kernel ignores the kind filter and answers with the full link list, so this
 // returns every decoded link in dump order; the caller selects the VRF devices
 // (Kind == "vrf"), exactly as ipvrf_print filters client-side.
-func (s *Service) Vrfs() ([]model.Link, error) {
-	r, err := req.VrfShowDump(s.nextSeq())
+func (s *Service) Vrfs(family uint8) ([]model.Link, error) {
+	r, err := req.VrfShowDump(family, s.nextSeq())
 	if err != nil {
 		return nil, fmt.Errorf("goip: build vrf dump request: %w", err)
 	}

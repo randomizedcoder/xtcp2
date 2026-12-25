@@ -1270,10 +1270,15 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	//
 	// The genl rows G5-T03 added, ungated by construction because `ip`
 	// stood in for goip on them (IPStandIn), are all replaced;
-	// TestGenlStandInRows pins that none remains. That leaves the one row
-	// held out by design.
+	// TestGenlStandInRows pins that none remains.
+	//
+	// The three `route get … connected` rows are W17's, and gate on its two
+	// clean runs.
 	expected := []string{
 		"addr show dynamic",
+		"route get 192.0.2.5 connected",
+		"route get 192.0.2.5 from 192.0.2.10 connected",
+		"-j route get 192.0.2.5 connected",
 	}
 
 	tests := []struct {
