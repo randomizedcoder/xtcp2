@@ -9,6 +9,23 @@ closed until 2027-01-04, which still allows RFCs, so replies may be slow. The se
 [verify/v6/send.txt](verify/v6/send.txt). [send.sh](send.sh) does a dry run only. The 2026-12-19 `net` files are
 in [old-v4/](old-v4/) and the 2026-12-18 files in [old-v3/](old-v3/).
 
+## Reply of 2026-12-25
+
+Ido Schimmel (vxlan maintainer, author of the rhashtable conversion) answered the cover's question on
+2026-12-25 05:49 PST, read from Dave's mailbox the same day:
+
+> c) do nothing, unless there is a real use case for configuring a src_vni
+> that differs from the device's VNI when the device is not in external
+> mode. Such entries only used to work because the driver ignored the
+> bogus src_vni during lookup, so I don't consider this a regression worth
+> fixing unless someone is actually affected by it.
+
+So neither (a) nor (b) is wanted. This matches the first line of "What I may have wrong" in the cover: we have
+no report from a real deployment. No reply from the other recipients so far. Nothing has been sent in answer.
+
+**Closed 2026-12-25.** Dave decided to do nothing: no reply and no v2. Reopen only if a real user of a different
+`src_vni` on a device without "external" turns up.
+
 The C change (+5/-2) and the selftest are the same as in old-v4. See
 [Moved to net-next](#moved-to-net-next-2026-12-20) for what changed in the text and the runs on net-next.
 
