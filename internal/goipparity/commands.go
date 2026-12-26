@@ -271,6 +271,11 @@ var (
 		"neigh add 10.2.0.5 lladdr 02:00:00:00:01:25 dev d2 nud permanent",
 		"neigh add 2001:db8::5 lladdr 02:00:00:00:01:35 dev d0 nud permanent",
 	})
+	// selxOneNeighSetup is for a flush that dumps every device: arp_hashfn mixes
+	// in the device's address, so two neighbours come in either order.
+	selxOneNeighSetup = slices.Concat(selxAddrsSetup, []string{
+		"neigh add 10.0.1.5 lladdr 02:00:00:00:01:15 dev d1 nud permanent",
+	})
 	selxRulesSetup = slices.Concat(selxAddrsSetup, []string{
 		"rule add pref 100 from 10.0.0.0/24 lookup 10",
 		"rule add pref 101 to 10.9.0.0/16 lookup 11",
@@ -8191,7 +8196,7 @@ var commands = withArgs([]Command{
 	{Name: "-s -s neigh flush dev d1 nud permanent", Slug: "statsx_neigh_flush", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxNeighsSetup},
 	{Name: "-s -s -br neigh flush dev d1 nud permanent", Slug: "statsx_neigh_flush_br", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxNeighsSetup},
 	{Name: "-s -s neigh flush dev d3", Slug: "statsx_neigh_flush_none", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
-	{Name: "-s -s neigh flush to 10.0.1.0/24 nud permanent", Slug: "statsx_neigh_flush_to", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxNeighsSetup},
+	{Name: "-s -s neigh flush to 10.0.1.0/24 nud permanent", Slug: "statsx_neigh_flush_to", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxOneNeighSetup},
 	{Name: "-s nexthop flush dev d1", Slug: "statsx_nh_flush_dev", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: statsxNexthopsSetup},
 	{Name: "-s nexthop flush id 2", Slug: "statsx_nh_flush_id", Floor: 2, Implemented: true, Write: true, Writes: 1, Setup: statsxNexthopsSetup},
 	{Name: "-s nexthop flush dev d2", Slug: "statsx_nh_flush_none", Floor: 4, Implemented: true, Setup: statsxNexthopsSetup},
@@ -8225,7 +8230,7 @@ var commands = withArgs([]Command{
 	{Name: "neigh show to 10.0.0.0/24", Slug: "selx_neigh_to", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
 	{Name: "neigh show 10.0.0.5", Slug: "selx_neigh_to_32", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
 	{Name: "neigh show unused", Slug: "selx_neigh_unused", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
-	{Name: "neigh flush to 10.0.1.0/24 nud permanent", Slug: "selx_neigh_flush_to", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxNeighsSetup},
+	{Name: "neigh flush to 10.0.1.0/24 nud permanent", Slug: "selx_neigh_flush_to", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxOneNeighSetup},
 	{Name: "neigh flush vrf red nud permanent", Slug: "selx_neigh_flush_vrf", Floor: 10, Implemented: true, Write: true, Writes: 1, Setup: selxNeighsSetup},
 	{Name: "rule show from 10.0.0.0/24", Slug: "selx_rule_from", Floor: 2, Implemented: true, Setup: selxRulesSetup},
 	{Name: "rule show to 10.9.0.0/16", Slug: "selx_rule_to", Floor: 2, Implemented: true, Setup: selxRulesSetup},

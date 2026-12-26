@@ -37,6 +37,42 @@ func corpusSelxFlushRow(t *testing.T, c Command) writeRowFiles {
 	return f
 }
 
+// oneNeighSetup is the fixture a row has in the matrix: `neigh flush to`
+// leaves out the corpus's neighbours but the one it deletes.
+func oneNeighSetup(slug string, setup []string) []string {
+	if slug != "neigh_flush_to" {
+		return setup
+	}
+	return slices.DeleteFunc(slices.Clone(setup), func(step string) bool {
+		return strings.HasPrefix(step, "neigh add ") && !strings.HasPrefix(step, "neigh add 10.0.1.5 ")
+	})
+}
+
+// TestOneNeighSetup: only the row that dumps every device loses steps.
+//
+// go test -tags goip_write ./internal/goipparity/ -run TestOneNeighSetup
+func TestOneNeighSetup(t *testing.T) {
+	one := []string{"link set d1 up", "neigh add 10.0.1.5 dev d1"}
+	tests := []struct {
+		description string
+		slug        string
+		setup       []string
+		expected    []string
+	}{
+		{"positive: the other neighbours go", "neigh_flush_to", []string{"link set d1 up", "neigh add 10.0.0.5 dev d0", "neigh add 10.0.1.5 dev d1"}, one},
+		{"negative: another row keeps its steps", "neigh_to", []string{"neigh add 10.0.0.5 dev d0"}, []string{"neigh add 10.0.0.5 dev d0"}},
+		{"boundary: nothing to leave out", "neigh_flush_to", one, one},
+		{"corner: 10.0.1.50 is not 10.0.1.5", "neigh_flush_to", []string{"neigh add 10.0.1.50 dev d1"}, []string{}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			if got := oneNeighSetup(tc.slug, tc.setup); !slices.Equal(got, tc.expected) {
+				t.Errorf("%q, want %q", got, tc.expected)
+			}
+		})
+	}
+}
+
 // TestSelxMatrixRows pins the W17 rows to the corpus: each selx row that
 // exits 0 is a matrix row with its command and its fixture.
 //
@@ -75,6 +111,7 @@ func TestSelxMatrixRows(t *testing.T) {
 			continue
 		}
 		setup, sok := rdSetup(&rdRow{gwWsRow: row.gwWsRow, Modules: row.Modules})
+		setup = oneNeighSetup(slug, setup)
 		if !ok || !sok || "ip "+c.Name != row.Cmd || !slices.Equal(c.Setup, setup) {
 			t.Errorf("positive: %s: row %q on %q; expected %q on %q", slug, c.Name, c.Setup, row.Cmd, setup)
 			continue

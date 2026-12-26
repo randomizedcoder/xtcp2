@@ -109,6 +109,7 @@ func TestStatsxMatrixRows(t *testing.T) {
 			continue
 		}
 		setup, sok := rdSetup(&rdRow{gwWsRow: row.gwWsRow, Modules: row.Modules})
+		setup = oneNeighSetup(slug, setup)
 		if !ok || !sok || c.Name != name || !slices.Equal(c.Setup, setup) || c.Proto != protos[row.Proto] {
 			t.Errorf("positive: %s: row %q proto %q on %q; expected %q proto %q on %q",
 				slug, c.Name, c.Proto, c.Setup, name, protos[row.Proto], setup)
