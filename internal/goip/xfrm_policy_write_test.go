@@ -293,8 +293,7 @@ func TestXfrmPolicyWritesArgs(t *testing.T) {
 		{description: "corner: a template's ID is parsed with preferred_family cleared, IPv4 after an IPv6 selector",
 			args: "policy add src 2001:db8::1 dir out tmpl src 192.0.2.1 dst 192.0.2.2 proto esp",
 			typ:  xtcpnl.XfrmMsgNewPolicy, hex: "0200 0000 c0000201"},
-		{description: "corner: -s -s is refused for a write", args: "policy flush", exit: ExitUsage,
-			expected: "-s -s xfrm policy flush", hex: "-"},
+		{description: "corner: -s -s sends the same flush", args: "policy flush", typ: xtcpnl.XfrmMsgFlushPolicy},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

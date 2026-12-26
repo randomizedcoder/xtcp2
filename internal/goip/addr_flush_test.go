@@ -128,8 +128,11 @@ func TestRunAddressFlush(t *testing.T) {
 		{description: "negative: without GOIP_WRITE_OUT",
 			slug: "flush_dev", args: "addr flush dev d0", noHook: true,
 			expected: result{code: ExitUsage, stderr: "never applies a write", dels: -1}},
-		{description: "negative: -s -s is refused, as everywhere",
-			slug: "flush_stats", args: "-s -s addr flush dev d0", expected: result{code: ExitUsage, stderr: "-s -s", dels: -1}},
+		{description: "positive: -s -s prints each address too",
+			slug: "flush_stats", args: "-s -s addr flush dev d0", expected: result{code: ExitOK, dels: 2,
+				stdout: "3: d0    inet 192.0.2.1/24 scope global d0\n       valid_lft forever preferred_lft forever\n" +
+					"3: d0    inet 198.51.100.1/24 scope global d0\n       valid_lft forever preferred_lft forever\n" +
+					"\n*** Round 1, deleting 2 addresses ***\n*** Flush is complete after 1 round ***\n"}},
 		{description: "corner: -loops 1 stops before round 2, writes what it copied, and exits 255",
 			slug: "flush_dev", args: "-loops 1 addr flush dev d0",
 			expected: result{code: ExitMinusOne, stderr: "*** Flush remains incomplete after 1 rounds. ***", dels: 4}},

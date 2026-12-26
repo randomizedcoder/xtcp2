@@ -1003,7 +1003,20 @@ func xfrmStateFlush(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := c.xfrmTrace("Flush state with XFRM-PROTO value \"%s\"\n", render.XfrmProtoName(proto)); err != nil {
+		return err
+	}
 	return c.writeRequests(req)
+}
+
+// xfrmTrace writes what xfrm_state.c and xfrm_policy.c print on stderr when
+// show_stats is above one.
+func (c *runCtx) xfrmTrace(format string, args ...any) error {
+	if c.showStats < 2 {
+		return nil
+	}
+	_, err := fmt.Fprintf(c.errOut, format, args...)
+	return err
 }
 
 // xfrmDeleteall is deleteall's state across its rounds: the DELSAs copied,
@@ -1031,7 +1044,10 @@ func xfrmStateDeleteall(c *runCtx, args []string) error {
 		return err
 	}
 	d := &xfrmDeleteall{c: c, f: &f, copied: map[string]bool{}}
-	for {
+	for i := 0; ; i++ {
+		if err := c.xfrmTrace("Delete-all round = %d\n", i); err != nil {
+			return err
+		}
 		req, err := xtcpnl.BuildXfrmRequest(xtcpnl.XfrmMsgGetSA, unix.NLM_F_DUMP, c.nextSeq(), nil, nil)
 		if err != nil {
 			return err
@@ -1048,7 +1064,13 @@ func xfrmStateDeleteall(c *runCtx, args []string) error {
 			return fmt.Errorf("%w: Delete-all terminated: %w", ErrXfrmDumpTerminated, err)
 		}
 		if n == 0 {
+			if err := c.xfrmTrace("Delete-all completed\n"); err != nil {
+				return err
+			}
 			break
+		}
+		if err := c.xfrmTrace("Delete-all nlmsg count = %d\n", n); err != nil {
+			return err
 		}
 	}
 	if len(d.out) == 0 {

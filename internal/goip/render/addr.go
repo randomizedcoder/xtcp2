@@ -679,6 +679,8 @@ type AddrGroupView struct {
 	// depth. Different names make `g.LinkStats` and `g.LinkView.Stats` two
 	// visibly different expressions, which is what they are.
 	LinkStats *xtcpnl.RtnlLinkStats64 `json:"-"`
+	// linkStatsText is the block's text, which `-s -s` makes longer.
+	linkStatsText string
 
 	JSONLinkStats64 *LinkStatsJSON `json:"stats64,omitempty"`
 	JSONLinkStats   *LinkStatsJSON `json:"stats,omitempty"`
@@ -697,13 +699,16 @@ type AddrGroupView struct {
 // All three fields move together because they are one fact in three shapes;
 // a view with the text source set and the JSON pair clear would print
 // counters under `ip -s addr show` and emit none under `ip -s -j addr show`.
-func (g AddrGroupView) WithStats(li xtcpnl.LinkInfo) AddrGroupView {
+//
+// count is show_stats, as in LinkView.WithStats.
+func (g AddrGroupView) WithStats(li xtcpnl.LinkInfo, count int) AddrGroupView {
 	if li.Stats == nil {
 		return g
 	}
 	g.LinkStats = li.Stats
+	g.linkStatsText = linkStatsBlock(li, count)
 
-	s := linkStatsJSONOf(*li.Stats)
+	s := linkStatsJSONFor(li, count)
 	if li.StatsIs64 {
 		g.JSONLinkStats64 = &s
 	} else {
@@ -731,7 +736,7 @@ func (g AddrGroupView) Text() string {
 		b.WriteString(g.AddrInfo[i].Text())
 	}
 	if g.LinkStats != nil && !g.Headerless {
-		b.WriteString(LinkStatsText(*g.LinkStats))
+		b.WriteString(g.linkStatsText)
 		b.WriteString("\n")
 	}
 	return b.String()

@@ -91,9 +91,8 @@ func TestXfrmPolicyMatchesIp(t *testing.T) {
 	}
 }
 
-// TestXfrmWideStats drives Run, its option loop and its `-s -s` refusal
-// included, over the C3 policy captures: xfrm is the object that refuses
-// show_stats > 1 itself, and policy count the one verb that renders it.
+// TestXfrmWideStats drives Run over the C3 policy captures: count is the one
+// verb whose output a second -s changes, and list and get print as with one.
 //
 // go test ./internal/goip/ -run TestXfrmWideStats
 func TestXfrmWideStats(t *testing.T) {
@@ -104,23 +103,14 @@ func TestXfrmWideStats(t *testing.T) {
 		expected    int
 		stderr      string // in stderr; stdout is ip's when the exit is 0
 	}{
-		{description: "positive: -s -s xfrm policy count, past Run's refusal", row: "policy_count_stats",
+		{description: "positive: -s -s xfrm policy count, the buckets and thresholds", row: "policy_count_stats",
 			args: "-s -s xfrm policy count", expected: ExitOK},
 		{description: "positive: -s -s with c, count by prefix", row: "policy_count_stats",
 			args: "-s -s xfrm policy c", expected: ExitOK},
 		{description: "boundary: -s -s -s is show_stats > 1 too, ip's same render", row: "policy_count_stats",
 			args: "-s -s -s xfrm policy count", expected: ExitOK},
-		{description: "negative: -s -s xfrm policy list, a render goip does not have", row: "policy_list",
-			args: "-s -s xfrm policy list", expected: ExitUsage, stderr: "-s -s xfrm policy list"},
-		{description: "negative: -s -s xfrm policy get", row: "policy_get",
-			args: "-s -s xfrm policy get src 192.0.2.1/32 dst 192.0.2.2/32 dir out", expected: ExitUsage,
-			stderr: "-s -s xfrm policy get"},
-		{description: "negative: -s -s xfrm state count, whose buckets goip does not render", row: "policy_count",
-			args: "-s -s xfrm state count", expected: ExitUsage, stderr: "-s -s xfrm state"},
-		{description: "negative: -s -s link show, still Run's refusal", row: "policy_count",
-			args: "-s -s link show", expected: ExitUsage, stderr: "show_stats = 2"},
-		{description: "corner: -s -s xfrm policy with no verb is list, refused", row: "policy_list",
-			args: "-s -s xfrm policy", expected: ExitUsage, stderr: "-s -s xfrm policy list"},
+		{description: "negative: -s -s with an unknown policy verb", row: "policy_count",
+			args: "-s -s xfrm policy bogus", expected: ExitMinusOne, stderr: "bogus"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -137,34 +127,6 @@ func TestXfrmWideStats(t *testing.T) {
 			}
 			if want := mustReadFile(t, filepath.Join(tdXfrm, tc.row, "ip.out")); stdout.String() != want {
 				t.Errorf("stdout\n got %q\nwant %q", stdout.String(), want)
-			}
-		})
-	}
-}
-
-// TestWideStatsObject checks which argv's object refuses show_stats > 1
-// itself.
-//
-// go test ./internal/goip/ -run TestWideStatsObject
-func TestWideStatsObject(t *testing.T) {
-	tests := []struct {
-		description string
-		args        []string
-		expected    bool
-	}{
-		{"positive: xfrm", []string{"xfrm", "policy", "count"}, true},
-		{"positive: xf, xfrm by prefix", []string{"xf"}, true},
-		{"positive: nexthop, whose show prints packets_hw under -s -s", []string{"nexthop", "show"}, true},
-		{"positive: nex, nexthop by prefix", []string{"nex"}, true},
-		{"negative: link", []string{"link", "show"}, false},
-		{"negative: an unknown object", []string{"bogus"}, false},
-		{"boundary: no object", nil, false},
-		{"corner: xfrmx, longer than xfrm, no object", []string{"xfrmx"}, false},
-	}
-	for _, tc := range tests {
-		t.Run(tc.description, func(t *testing.T) {
-			if got := wideStatsObject(tc.args); got != tc.expected {
-				t.Errorf("wideStatsObject(%q) = %v, want %v", tc.args, got, tc.expected)
 			}
 		})
 	}

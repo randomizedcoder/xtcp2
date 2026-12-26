@@ -74,11 +74,6 @@ func runRouteFlush(c *runCtx, args []string) (routeFlushResult, error) {
 	if len(args) == 0 {
 		return r, fmt.Errorf("%w: \"ip route flush\" requires arguments", ErrInvalidArgument)
 	}
-	// print_route prints each route it copies under -s -s, without the
-	// `table` token filter.tb hides; no capture shows it.
-	if c.showStats > 1 {
-		return r, fmt.Errorf("-s -s route flush: %w", ErrNotImplemented)
-	}
 	svc := service.New(c.src, c.nextSeq)
 	sel, err := parseRouteShowArgs(args, c.family, routeVrfTable(c, svc))
 	if err != nil {
@@ -101,7 +96,7 @@ func runRouteFlush(c *runCtx, args []string) (routeFlushResult, error) {
 			return r, fmt.Errorf("goip: Flush terminated: %w", derr)
 		}
 		r.dumps++
-		flushed, cerr := routeFlushRound(c, bodies, &sel, oif, copied, &buf)
+		flushed, cerr := routeFlushRound(c, svc, bodies, &sel, oif, copied, &buf)
 		if cerr != nil {
 			return r, cerr
 		}
@@ -127,7 +122,7 @@ func runRouteFlush(c *runCtx, args []string) (routeFlushResult, error) {
 // routeFlushRound copies one dump's matching replies into buf and returns how
 // many it copied. A route copied in an earlier round is skipped: `ip`'s kernel
 // has deleted it, and goip's has not.
-func routeFlushRound(c *runCtx, bodies [][]byte, sel *routeSelectors, oif uint32, copied map[routeFlushKey]bool,
+func routeFlushRound(c *runCtx, svc *service.Service, bodies [][]byte, sel *routeSelectors, oif uint32, copied map[routeFlushKey]bool,
 	buf *flushBuf) (int, error) {
 	routes := make([]model.Route, len(bodies))
 	for i, body := range bodies {
@@ -140,6 +135,7 @@ func routeFlushRound(c *runCtx, bodies [][]byte, sel *routeSelectors, oif uint32
 	keep := routeKeep(routes, c.family, sel.Table, oif, sel)
 	seen := map[routeFlushKey]bool{}
 	n := 0
+	var printed []model.Route
 	for i, body := range bodies {
 		k := routeFlushKeyOf(&routes[i])
 		if !keep[i] || copied[k] {
@@ -155,11 +151,17 @@ func routeFlushRound(c *runCtx, bodies [][]byte, sel *routeSelectors, oif uint32
 		buf.add(msg)
 		seen[k] = true
 		n++
+		if c.printsFlushed() {
+			printed = append(printed, routes[i])
+		}
 	}
 	for k := range seen {
 		copied[k] = true
 	}
-	return n, nil
+	if len(printed) == 0 {
+		return n, nil
+	}
+	return n, c.asText(func() error { return renderRoutes(c, svc, printed, sel, oif) })
 }
 
 // routeFlushDone is iproute_flush's end: under -s, the closing line. The

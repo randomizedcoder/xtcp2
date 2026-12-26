@@ -395,8 +395,8 @@ func TestNexthopFlush(t *testing.T) {
 			args: "flush id 7", expected: result{ExitUsage, 0, "", ""}},
 		{description: "corner: `id` ends the loop, so what follows is not read", slug: "nexthop_flush",
 			args: "flush id 7 junk", expected: result{ExitOK, 0, "7", ""}},
-		{description: "negative: -s is refused before any request", slug: "nexthop_flush", stats: 1,
-			args: "flush", expected: result{ExitUsage, 0, "", ""}},
+		{description: "positive: -s prints no more", slug: "nexthop_flush", stats: 1,
+			args: "flush", expected: result{ExitOK, 2, "20 1 2", "Flushed 3 nexthops\n"}},
 		{description: "corner: a failed full dump still deletes the group, exit 2", slug: "nexthop_flush",
 			failDump: 2, args: "flush", expected: result{ExitFailure, 2, "20", "Flushed 1 nexthops\n"}},
 	}

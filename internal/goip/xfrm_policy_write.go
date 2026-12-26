@@ -387,6 +387,9 @@ func xfrmPolicyFlush(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := c.xfrmTrace("Flush policy\n"); err != nil {
+		return err
+	}
 	return c.writeRequests(req)
 }
 
@@ -516,7 +519,10 @@ func xfrmPolicyDeleteallRun(c *runCtx, args []string) error {
 		return err
 	}
 	d := &xfrmPolicyDeleteall{c: c, f: &f, copied: map[string]bool{}}
-	for {
+	for i := 0; ; i++ {
+		if err := c.xfrmTrace("Delete-all round = %d\n", i); err != nil {
+			return err
+		}
 		req, err := xtcpnl.BuildXfrmRequest(xtcpnl.XfrmMsgGetPolicy, unix.NLM_F_DUMP, c.nextSeq(), nil, nil)
 		if err != nil {
 			return err
@@ -533,7 +539,13 @@ func xfrmPolicyDeleteallRun(c *runCtx, args []string) error {
 			return fmt.Errorf("%w: Delete-all terminated: %w", ErrXfrmDumpTerminated, err)
 		}
 		if n == 0 {
+			if err := c.xfrmTrace("Delete-all completed\n"); err != nil {
+				return err
+			}
 			break
+		}
+		if err := c.xfrmTrace("Delete-all nlmsg count = %d\n", n); err != nil {
+			return err
 		}
 	}
 	if len(d.out) == 0 {

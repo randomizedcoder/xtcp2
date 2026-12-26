@@ -129,6 +129,8 @@ type LinkView struct {
 	// flat struct: it is a nested rx/tx object, under one of two key names,
 	// and with one counter swapped. JSONStats64 and JSONStats carry that.
 	Stats *xtcpnl.RtnlLinkStats64 `json:"-"`
+	// statsText is the block's text, which `-s -s` makes longer.
+	statsText string
 
 	// JSONStats64 and JSONStats are the same counters in `ip -j`'s shape,
 	// under the two names iproute2 chooses between. At most one is ever set.
@@ -418,13 +420,16 @@ func LinkViewForAddr(li xtcpnl.LinkInfo, names NameTab, family uint8, details bo
 // It sets all three stats fields together because they are one fact in three
 // shapes, and a view with the text source set and the JSON pair clear would
 // print counters and emit none.
-func (v LinkView) WithStats(li xtcpnl.LinkInfo) LinkView {
+//
+// count is show_stats: above one, the block has the error counters too.
+func (v LinkView) WithStats(li xtcpnl.LinkInfo, count int) LinkView {
 	if li.Stats == nil {
 		return v
 	}
 	v.Stats = li.Stats
+	v.statsText = linkStatsBlock(li, count)
 
-	s := linkStatsJSONOf(*li.Stats)
+	s := linkStatsJSONFor(li, count)
 	if li.StatsIs64 {
 		v.JSONStats64 = &s
 	} else {
@@ -546,7 +551,7 @@ func (v LinkView) Text() string {
 	// the eleven links in the 7_1_8 dump.
 	if v.Stats != nil {
 		b.WriteString("\n")
-		b.WriteString(LinkStatsText(*v.Stats))
+		b.WriteString(v.statsText)
 	}
 
 	for _, alt := range v.AltNames {

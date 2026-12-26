@@ -165,7 +165,7 @@ func linkShowPrint(c *runCtx, svc *service.Service, f *addrFilter, links []xtcpn
 func linkView(c *runCtx, li xtcpnl.LinkInfo) render.LinkView {
 	v := render.LinkViewOf(li, c.lltab).WithAlias(li)
 	if c.showStats > 0 {
-		v = v.WithStats(li)
+		v = v.WithStats(li, c.showStats)
 	}
 	if c.detailed() {
 		v = v.WithDetail(li, true, c.lltab, c.showDetails)

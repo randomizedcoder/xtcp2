@@ -105,12 +105,7 @@ var ipOptions = []ipOption{
 	{name: "-human-readable"},
 	{name: "-iec"},
 	// `ip` INCREMENTS show_stats (ip/ip.c:232-234) rather than setting it,
-	// and `-s -s` selects a second, wider render with extra error-counter
-	// lines. goip implements show_stats == 1 only, so it counts too — and
-	// then refuses a count above one (statsCountMsg) rather than quietly
-	// rendering the narrow form. Accepting `-s -s` and printing the `-s`
-	// output would be a stdout divergence the parity harness reports as goip
-	// getting `-s` wrong, with nothing to say a flag had been dropped.
+	// and a count above one selects wider renders, so goip counts too.
 	{name: optStatsCst, set: countStats},
 	{name: "-statistics", set: countStats},
 	// `ip` increments show_details too (ip/ip.c:235-236). One site reads a
@@ -281,15 +276,4 @@ func detailsCountMsg(n int) string {
 	}
 	return fmt.Sprintf("`-d -d` shows vxlan's bools at their defaults, which a typed show "+
 		"request does not carry (show_details = %d); use a single -d.", n)
-}
-
-// statsCountMsg is the refusal for a -s count goip does not render, or ""
-// for one it does. Run prints it and Show and ResolveShow return it, so the
-// three refuse `-s -s` in the same words.
-func statsCountMsg(n int) string {
-	if n <= 1 {
-		return ""
-	}
-	return fmt.Sprintf("`-s -s` selects the wider statistics render, which is not implemented "+
-		"(show_stats = %d); use a single -s.", n)
 }

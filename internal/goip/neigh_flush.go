@@ -5,6 +5,7 @@ package goip
 import (
 	"fmt"
 
+	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
@@ -60,11 +61,6 @@ func runNeighFlush(c *runCtx, args []string) (neighFlushResult, error) {
 	// iproute2 ends the line with a period; Go error strings do not.
 	if len(args) == 0 {
 		return r, fmt.Errorf("%w: Flush requires arguments", ErrInvalidArgument)
-	}
-	// print_neigh prints each entry it copies under -s -s; no capture shows
-	// it.
-	if c.showStats > 1 {
-		return r, fmt.Errorf("-s -s neigh flush: %w", ErrNotImplemented)
 	}
 	svc := service.New(c.src, c.nextSeq)
 	sel, err := parseNeighShowArgs(routeFlushVerbCst, args, c.family, addrShowLookups(c, svc, c.family))
@@ -126,6 +122,8 @@ func neighFlushRound(c *runCtx, bodies [][]byte, sel *neighSelectors, index uint
 	buf *flushBuf) (int, error) {
 	seen := map[neighFlushKey]bool{}
 	n := 0
+	var views []render.NeighView
+	f := render.NeighShowFilter{IndexSet: index != 0, Stats: c.stats()}
 	for _, body := range bodies {
 		ni, err := xtcpnl.ParseNeigh(body)
 		if err != nil {
@@ -148,9 +146,12 @@ func neighFlushRound(c *runCtx, bodies [][]byte, sel *neighSelectors, index uint
 		buf.add(msg)
 		seen[k] = true
 		n++
+		if c.printsFlushed() {
+			views = append(views, render.NeighViewOf(ni, c.lltab, f))
+		}
 	}
 	for k := range seen {
 		copied[k] = true
 	}
-	return n, nil
+	return n, c.asText(func() error { return writeNeighs(c, views) })
 }

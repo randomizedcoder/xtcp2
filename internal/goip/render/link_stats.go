@@ -14,14 +14,13 @@ import (
 // is that form. The extended form (`show_stats > 1`) adds an "RX errors:" and a
 // "TX errors:" line (:763-784,:805-822) and is reached by `ip -s stats show`
 // (the `show` verb bumps show_stats to 2); `linkStatsText(s, true)` renders it.
-// `ip -s -s link` would reach the same extended form but goip rejects `-s -s` at
-// the option loop, so the link/addr callers only ever produce the short form.
+// `ip -s -s link` and `ip -s -s addr` reach it too, through LinkStatsExtText.
 // The human-readable (`-h`) and IEC (`-iec`) variants of print_num are out of
 // scope: goip does not accept the options that reach them.
 //
 // `ip stats` calls print_stats64 with carrier_changes NULL (ip/ipstats.c:167),
-// so the extended TX "transns" column is always absent here — the one extended
-// field that depends on a separate link attribute.
+// so its extended TX block has no "transns" column — the one extended field that
+// depends on a separate link attribute, which link and addr pass.
 //
 // # Column widths are DATA-dependent, and that is the whole difficulty
 //
@@ -104,21 +103,27 @@ func (c *statsCols) size(vals ...uint64) {
 // print_linkinfo's `print_nl(); __print_link_stats(...)` at
 // ip/ipaddress.c:1297-1300.
 func LinkStatsText(s xtcpnl.RtnlLinkStats64) string {
-	return linkStatsText(s, false)
+	return linkStatsText(s, false, xtcpnl.U32Attr{})
+}
+
+// LinkStatsExtText is the block under `-s -s`: each direction's error counters
+// too, and IFLA_CARRIER_CHANGES as `transns` when the reply has it.
+func LinkStatsExtText(s xtcpnl.RtnlLinkStats64, carrier xtcpnl.U32Attr) string {
+	return linkStatsText(s, true, carrier)
 }
 
 // linkStatsText is print_stats64's text branch (ip/ipaddress.c:718-823). extended
 // is `show_stats > 1`: it widens every column over the error counters too and
 // appends the "RX errors:"/"TX errors:" lines. The block carries no leading or
 // trailing newline; the caller supplies the one that opens it.
-func linkStatsText(s xtcpnl.RtnlLinkStats64, extended bool) string {
+func linkStatsText(s xtcpnl.RtnlLinkStats64, extended bool, carrier xtcpnl.U32Attr) string {
 	cols := initialStatsCols()
 
 	// All size_columns calls, in iproute2's order, before anything is printed —
 	// the RX header cannot be laid out until the TX values have been measured.
 	// The trailing zero64 is upstream's. Under extended the two error rows widen
-	// the shared columns too (:725-743); carrier_changes is NULL for stats, so
-	// its sizing value is 0.
+	// the shared columns too (:725-743). ip sizes carrier_changes into cols[6]
+	// and prints it in cols[5], as it does each TX error (OL9).
 	cols.size(s.RxBytes, s.RxPackets, s.RxErrors, s.RxDropped,
 		s.RxMissedErrors, s.Multicast, s.RxCompressed, 0)
 	if extended {
@@ -129,7 +134,7 @@ func linkStatsText(s xtcpnl.RtnlLinkStats64, extended bool) string {
 		s.TxCarrierErrors, s.Collisions, s.TxCompressed, 0)
 	if extended {
 		cols.size(0, 0, s.TxAbortedErrors, s.TxFifoErrors,
-			s.TxWindowErrors, s.TxHeartbeatErrors, 0, 0)
+			s.TxWindowErrors, s.TxHeartbeatErrors, uint64(carrier.Value), 0)
 	}
 
 	var b strings.Builder
@@ -154,8 +159,11 @@ func linkStatsText(s xtcpnl.RtnlLinkStats64, extended bool) string {
 		s.TxCompressed, s.TxCompressed != 0)
 	if extended {
 		b.WriteString("\n")
-		writeTxErrorsHeader(&b, cols)
+		writeTxErrorsHeader(&b, cols, carrier.Present)
 		writeTxErrorsValues(&b, cols, s)
+		if carrier.Present {
+			printNum(&b, cols[5], uint64(carrier.Value))
+		}
 	}
 
 	return b.String()
@@ -203,16 +211,19 @@ func writeRxErrorsValues(b *strings.Builder, cols statsCols, s xtcpnl.RtnlLinkSt
 }
 
 // writeTxErrorsHeader writes the `    TX errors: …` line (ip/ipaddress.c:807-812).
-// carrier_changes is NULL for `ip stats`, so the transns column header is an
-// empty cols[5]-wide field and no transns value follows.
-func writeTxErrorsHeader(b *strings.Builder, cols statsCols) {
+// Without carrier_changes the transns header is an empty cols[5]-wide field.
+func writeTxErrorsHeader(b *strings.Builder, cols statsCols, carrier bool) {
+	transns := ""
+	if carrier {
+		transns = "transns"
+	}
 	fmt.Fprintf(b, "    TX errors:%*s %*s %*s %*s %*s %*s\n",
 		cols[0]-10, "",
 		cols[1], "aborted",
 		cols[2], "fifo",
 		cols[3], "window",
 		cols[4], "heartbt",
-		cols[5], "")
+		cols[5], transns)
 }
 
 // writeTxErrorsValues writes the TX error counters (ip/ipaddress.c:814-821),
@@ -313,6 +324,18 @@ type LinkStatsRxJSON struct {
 	// uint64 that guard and omitempty are the same predicate exactly, so
 	// this is a transcription and not the usual reflexive omitempty.
 	Compressed uint64 `json:"compressed,omitempty"`
+	*LinkStatsRxErrorsJSON
+}
+
+// LinkStatsRxErrorsJSON is what `-s -s` adds to rx (ip/ipaddress.c:656-679).
+type LinkStatsRxErrorsJSON struct {
+	LengthErrors uint64 `json:"length_errors"`
+	CrcErrors    uint64 `json:"crc_errors"`
+	FrameErrors  uint64 `json:"frame_errors"`
+	FifoErrors   uint64 `json:"fifo_errors"`
+	MissedErrors uint64 `json:"missed_errors"`
+	Nohandler    uint64 `json:"nohandler,omitempty"`
+	Otherhost    uint64 `json:"otherhost,omitempty"`
 }
 
 // LinkStatsTxJSON is the "tx" object (ip/ipaddress.c:682-691).
@@ -325,6 +348,47 @@ type LinkStatsTxJSON struct {
 	Collisions    uint64 `json:"collisions"`
 	// Compressed: as on RX, the guard is `if (s->tx_compressed)` (:691).
 	Compressed uint64 `json:"compressed,omitempty"`
+	*LinkStatsTxErrorsJSON
+}
+
+// LinkStatsTxErrorsJSON is what `-s -s` adds to tx (ip/ipaddress.c:697-713).
+// CarrierChanges is there, zero included, when the reply has the attribute.
+type LinkStatsTxErrorsJSON struct {
+	AbortedErrors   uint64  `json:"aborted_errors"`
+	FifoErrors      uint64  `json:"fifo_errors"`
+	WindowErrors    uint64  `json:"window_errors"`
+	HeartbeatErrors uint64  `json:"heartbeat_errors"`
+	CarrierChanges  *uint32 `json:"carrier_changes,omitempty"`
+}
+
+// linkStatsJSONFor is li's counters under count `-s` options.
+func linkStatsJSONFor(li xtcpnl.LinkInfo, count int) LinkStatsJSON {
+	s := *li.Stats
+	v := linkStatsJSONOf(s)
+	if count < 2 {
+		return v
+	}
+	v.RX.LinkStatsRxErrorsJSON = &LinkStatsRxErrorsJSON{
+		LengthErrors: s.RxLengthErrors, CrcErrors: s.RxCrcErrors, FrameErrors: s.RxFrameErrors,
+		FifoErrors: s.RxFifoErrors, MissedErrors: s.RxMissedErrors,
+		Nohandler: s.RxNohandler, Otherhost: s.RxOtherhostDropped,
+	}
+	v.TX.LinkStatsTxErrorsJSON = &LinkStatsTxErrorsJSON{
+		AbortedErrors: s.TxAbortedErrors, FifoErrors: s.TxFifoErrors,
+		WindowErrors: s.TxWindowErrors, HeartbeatErrors: s.TxHeartbeatErrors,
+	}
+	if li.CarrierChanges.Present {
+		v.TX.CarrierChanges = &li.CarrierChanges.Value
+	}
+	return v
+}
+
+// linkStatsBlock is li's text block under count `-s` options.
+func linkStatsBlock(li xtcpnl.LinkInfo, count int) string {
+	if count < 2 {
+		return LinkStatsText(*li.Stats)
+	}
+	return LinkStatsExtText(*li.Stats, li.CarrierChanges)
 }
 
 // linkStatsJSONOf projects the decoded counters onto the JSON shape.

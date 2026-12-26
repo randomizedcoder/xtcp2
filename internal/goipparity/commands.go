@@ -353,6 +353,26 @@ var (
 	}
 )
 
+// The W19 rows' fixtures (tools/nlcapgen/matrix_statsx.go) that earlier
+// waves' do not already hold.
+var (
+	statsxRoutesSetup = slices.Concat(selxAddrsSetup, []string{
+		"route add 10.10.0.0/16 via 10.0.0.1 table 5",
+		"route add 10.12.0.0/16 dev d1 scope link table 5",
+		"route add blackhole 10.13.0.0/16 table 5",
+		"route add 10.14.0.0/16 table 5 nexthop via 10.0.0.1 nexthop via 10.0.1.1",
+		"-6 route add 2001:db8:a::/48 via 2001:db8::1 table 5",
+	})
+	statsxNexthopsSetup = slices.Concat(selxAddrsSetup, []string{
+		"nexthop add id 1 via 10.0.0.1 dev d0 proto static",
+		"nexthop add id 2 via 10.0.1.1 dev d1",
+		"nexthop add id 10 group 1/2",
+	})
+	statsxXfrmSetup = slices.Concat(outmXfrmSetup, []string{
+		"xfrm state add src 192.0.2.3 dst 192.0.2.4 proto ah spi 0x200 auth sha1 0x0123456789012345678901234567890123456789",
+	})
+)
+
 // commands is the table.
 //
 // The names match pkg/nlparity/goip-parity-allowlist.json's `command` field
@@ -8145,6 +8165,47 @@ var commands = withArgs([]Command{
 	{Name: "-o stats show dev d3 group link", Slug: "outm_o_stats", Floor: 4, Implemented: true, Setup: outmLinksSetup},
 	{Name: "-o vrf show", Slug: "outm_o_vrf", Floor: 3, Implemented: true, Setup: outmLinksSetup},
 
+	// W19 (ws-breadth-status.md): -s -s and what flush prints, the statsx rows
+	// that exit 0. TestStatsxMatrixRows pins them to the corpus.
+	// -s nexthop flush has none: a group's delete falls between its two dumps,
+	// which nlparity.SplitWrites refuses, so TestWsStatsx alone covers it.
+	{Name: "-s -s -0 addr show dev d3", Slug: "statsx_addr_0", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s -6 addr show", Slug: "statsx_addr_6", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s addr show dev d1", Slug: "statsx_addr_dev", Floor: 7, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s addr flush dev d1", Slug: "statsx_addr_flush", Floor: 7, Implemented: true, Write: true, Writes: 2, Setup: outmLinksSetup},
+	{Name: "-s addr flush dev d1", Slug: "statsx_addr_flush_1", Floor: 7, Implemented: true, Write: true, Writes: 2, Setup: outmLinksSetup},
+	{Name: "-s -s -6 addr flush dev d0", Slug: "statsx_addr_flush_6", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: outmLinksSetup},
+	{Name: "-s -s -br addr flush dev d1", Slug: "statsx_addr_flush_br", Floor: 7, Implemented: true, Write: true, Writes: 2, Setup: outmLinksSetup},
+	{Name: "-s -s -j addr flush dev d1", Slug: "statsx_addr_flush_json", Floor: 7, Implemented: true, Write: true, Writes: 2, Setup: outmLinksSetup},
+	{Name: "-s -s addr flush dev d3", Slug: "statsx_addr_flush_none", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s -o addr flush dev d1", Slug: "statsx_addr_flush_o", Floor: 7, Implemented: true, Write: true, Writes: 2, Setup: outmLinksSetup},
+	{Name: "-s -s -j addr show dev d3", Slug: "statsx_addr_json", Floor: 6, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s link show", Slug: "statsx_link", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s -br link show dev d3", Slug: "statsx_link_br", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s link show dev d3", Slug: "statsx_link_dev", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s -j link show dev d3", Slug: "statsx_link_json", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s link show group 77", Slug: "statsx_link_none", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s -o link show dev d3", Slug: "statsx_link_o", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s -s link show dev d3", Slug: "statsx_link_three", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-s -s neigh show dev d1", Slug: "statsx_neigh", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
+	{Name: "-s -s neigh flush dev d1 nud permanent", Slug: "statsx_neigh_flush", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxNeighsSetup},
+	{Name: "-s -s -br neigh flush dev d1 nud permanent", Slug: "statsx_neigh_flush_br", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxNeighsSetup},
+	{Name: "-s -s neigh flush dev d3", Slug: "statsx_neigh_flush_none", Floor: 5, Implemented: true, Setup: selxNeighsSetup},
+	{Name: "-s -s neigh flush to 10.0.1.0/24 nud permanent", Slug: "statsx_neigh_flush_to", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: selxNeighsSetup},
+	{Name: "-s nexthop flush dev d1", Slug: "statsx_nh_flush_dev", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: statsxNexthopsSetup},
+	{Name: "-s nexthop flush id 2", Slug: "statsx_nh_flush_id", Floor: 2, Implemented: true, Write: true, Writes: 1, Setup: statsxNexthopsSetup},
+	{Name: "-s nexthop flush dev d2", Slug: "statsx_nh_flush_none", Floor: 4, Implemented: true, Setup: statsxNexthopsSetup},
+	{Name: "-s -s route show table 5", Slug: "statsx_route", Floor: 7, Implemented: true, Setup: statsxRoutesSetup},
+	{Name: "-s -s route flush table 5", Slug: "statsx_route_flush", Floor: 9, Implemented: true, Write: true, Writes: 4, Setup: statsxRoutesSetup},
+	{Name: "-s route flush table 5", Slug: "statsx_route_flush_1", Floor: 5, Implemented: true, Write: true, Writes: 4, Setup: statsxRoutesSetup},
+	{Name: "-s -s -6 route flush table 5", Slug: "statsx_route_flush_6", Floor: 7, Implemented: true, Write: true, Writes: 1, Setup: statsxRoutesSetup},
+	{Name: "-s -s route flush table all type blackhole", Slug: "statsx_route_flush_all", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: statsxRoutesSetup},
+	{Name: "-s -s -d route flush table 5", Slug: "statsx_route_flush_detail", Floor: 9, Implemented: true, Write: true, Writes: 4, Setup: statsxRoutesSetup},
+	{Name: "-s -s -j route flush table 5", Slug: "statsx_route_flush_json", Floor: 9, Implemented: true, Write: true, Writes: 4, Setup: statsxRoutesSetup},
+	{Name: "-s -s route flush table 5 type prohibit", Slug: "statsx_route_flush_none", Floor: 3, Implemented: true, Setup: statsxRoutesSetup},
+	{Name: "-s -s -o route flush table 5", Slug: "statsx_route_flush_o", Floor: 9, Implemented: true, Write: true, Writes: 4, Setup: statsxRoutesSetup},
+	{Name: "-s -s route flush table 5 root 10.12.0.0/14", Slug: "statsx_route_flush_root", Floor: 10, Implemented: true, Write: true, Writes: 3, Setup: statsxRoutesSetup},
+
 	// W17 (ws-breadth-status.md): the show and flush selectors, the selx
 	// family's rows that exit 0, each on its corpus row's own fixture.
 	// TestSelxMatrixRows pins them to the corpus. -4 vrf show has Floor 4: goip's
@@ -10636,6 +10697,11 @@ var commands = withArgs([]Command{
 	{Name: "-o macsec show", Slug: "outm_o_macsec", Floor: 5, Implemented: true, Proto: ProtoGenericCst, Setup: outmMacsecSetup},
 	{Name: "-o mptcp endpoint show", Slug: "outm_o_mptcp_endpoint", Floor: 5, Implemented: true, Proto: ProtoGenericCst, Setup: outmMPTCPSetup},
 	{Name: "-o mptcp limits show", Slug: "outm_o_mptcp_limits", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: outmMPTCPSetup},
+	// W19's genl rows (the route rows' W19 note).
+	{Name: "-s -s tcp_metrics show 127.0.0.2", Slug: "statsx_tcpm", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: rdTcpmSetup},
+	{Name: "-s -s tcp_metrics flush", Slug: "statsx_tcpm_flush", Floor: 4, Implemented: true, Write: true, Writes: 1, Proto: ProtoGenericCst, Setup: rdTcpmSetup},
+	{Name: "-s -s tcp_metrics flush 10.0.0.0/8", Slug: "statsx_tcpm_flush_none", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: rdTcpmSetup},
+	{Name: "-s -s tcp_metrics flush 127.0.0.2/31", Slug: "statsx_tcpm_flush_prefix", Floor: 6, Implemented: true, Write: true, Writes: 2, Proto: ProtoGenericCst, Setup: rdTcpmSetup},
 	// G7-T01: the XFRM state reads, the C3 corpus's nine state_list*,
 	// state_get* and state_count* rows on their preconditions
 	// (xfrm-write-corpus.exp), each slug the corpus's with xfrm_ ahead of
@@ -10777,6 +10843,18 @@ var commands = withArgs([]Command{
 	{Name: "-o xfrm state count", Slug: "outm_o_xfrm_count", Floor: 2, Implemented: true, Proto: ProtoXfrmCst, Setup: outmXfrmSetup},
 	{Name: "-o xfrm policy", Slug: "outm_o_xfrm_policy", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: outmXfrmSetup},
 	{Name: "-o xfrm state", Slug: "outm_o_xfrm_state", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: outmXfrmSetup},
+	// W19's XFRM rows (the route rows' W19 note).
+	{Name: "-s -s xfrm policy", Slug: "statsx_xfrm_policy", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
+	{Name: "-s -s xfrm policy deleteall", Slug: "statsx_xfrm_policy_deleteall", Floor: 5, Implemented: true, Write: true, Writes: 1, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
+	{Name: "-s -s xfrm policy flush", Slug: "statsx_xfrm_policy_flush", Floor: 2, Implemented: true, Write: true, Writes: 1, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
+	{Name: "-s -s xfrm policy get src 10.0.0.0/24 dst 10.0.1.0/24 dir out", Slug: "statsx_xfrm_policy_get", Floor: 2, Implemented: true, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
+	{Name: "-s -s xfrm state", Slug: "statsx_xfrm_state", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
+	{Name: "-s -s xfrm state count", Slug: "statsx_xfrm_state_count", Floor: 2, Implemented: true, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
+	{Name: "-s -s xfrm state deleteall", Slug: "statsx_xfrm_state_deleteall", Floor: 5, Implemented: true, Write: true, Writes: 2, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
+	{Name: "-s xfrm state deleteall", Slug: "statsx_xfrm_state_deleteall_1", Floor: 5, Implemented: true, Write: true, Writes: 2, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
+	{Name: "-s -s xfrm state deleteall proto comp", Slug: "statsx_xfrm_state_deleteall_none", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
+	{Name: "-s -s xfrm state flush", Slug: "statsx_xfrm_state_flush", Floor: 2, Implemented: true, Write: true, Writes: 1, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
+	{Name: "-s -s xfrm state flush proto ah", Slug: "statsx_xfrm_state_flush_proto", Floor: 2, Implemented: true, Write: true, Writes: 1, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
 	// W16: the xfrmobj and xfrmx write rows (NETLINK_XFRM), picked by
 	// wrSelect from the 7.3.1 workbench corpus as TestWrDump writes them
 	// (NAME.xfrm). They read their captures from 7_3_1/ws, not tdXfrm

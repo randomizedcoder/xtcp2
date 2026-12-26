@@ -179,9 +179,8 @@ func TestShow(t *testing.T) {
 			pcap: guestDumpsDir + "netlink_route_getroute.pcap", req: ShowRequest{Object: "route", Oneline: true},
 		},
 		{
-			name: "stats_two", description: "boundary: Stats 2 is refused with Run(-s -s link show)'s message",
+			name: "stats_two", description: "boundary: Stats 2 equals Run(-s -s link show)",
 			pcap: guestDumpsDir + "netlink_route_getlink_stats.pcap", req: ShowRequest{Object: "link", Stats: 2},
-			wantErr: ErrInvalidArgument, wantMsg: "`-s -s` selects the wider statistics render",
 		},
 		{
 			name: "stats_negative", description: "boundary: a negative count is no command line at all",
@@ -267,7 +266,7 @@ func TestShowRequestArgv(t *testing.T) {
 		},
 		{
 			name: "stats_two", category: "boundary",
-			description: "Stats 2 emits two, so Run refuses the same request Show does",
+			description: "Stats 2 emits two",
 			req:         ShowRequest{Object: "link", Stats: 2}, expected: "-s -s link show",
 		},
 		{

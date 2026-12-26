@@ -103,8 +103,9 @@ func TestRouteFlush(t *testing.T) {
 			slug: "route_flush", noHook: true, args: "flush table 100", expected: result{rc: 1, dumps: 1}},
 		{description: "negative: no arguments, before any request",
 			slug: "route_flush", args: "flush", expected: result{rc: 1, stderrs: `"ip route flush" requires arguments`}},
-		{description: "negative: -s -s, which prints each route, is not implemented",
-			slug: "route_flush", stats: 2, args: "flush table 100", expected: result{rc: 1, stderrs: "not implemented"}},
+		{description: "positive: -s -s prints each route too",
+			slug: "route_flush", stats: 2, args: "flush table 100", expected: result{dumps: 2, writes: 2, stdout: "198.51.100.0/24 via 192.0.2.2 dev if3 \n" +
+				"203.0.113.0/24 dev if3 scope link \n" + roundText}},
 		{description: "corner: a scope none of them has keeps none",
 			slug: "route_flush", args: "flush table 100 scope host", expected: result{dumps: 1}},
 		{description: "negative: a bad selector is refused before any request",
@@ -162,20 +163,23 @@ func TestRouteTableAbsent(t *testing.T) {
 	tests := []struct {
 		description string
 		args        string
+		json        bool
 		rc          int
 		stdout      string
 	}{
-		{"positive: `route show` of main is empty", "show", 0, ""},
-		{"positive: `route save` of main is the magic alone", "save", 0, "\x24\x12\x31\x45"},
-		{"negative: `route show table 100` is the error", "show table 100", 2, ""},
-		{"negative: `route save table 100` is the error after the magic", "save table 100", 2, "\x24\x12\x31\x45"},
-		{"corner: `route flush table main` fails, no handler", "flush table main", 2, ""},
-		{"corner: `route show table all` is the error, table all not being main", "show table all", 2, ""},
+		{"positive: `route show` of main is empty", "show", false, 0, ""},
+		{"positive: `route save` of main is the magic alone", "save", false, 0, "\x24\x12\x31\x45"},
+		{"negative: `route show table 100` is the error", "show table 100", false, 2, ""},
+		{"negative: `route save table 100` is the error after the magic", "save table 100", false, 2, "\x24\x12\x31\x45"},
+		{"corner: `route flush table main` fails, no handler", "flush table main", false, 2, ""},
+		{"corner: `route show table all` is the error, table all not being main", "show table all", false, 2, ""},
+		{"positive: -j on main is an empty array", "show", true, 0, "[]\n"},
+		{"negative: -j closes the array after the error", "show table 100", true, 2, "[]\n"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			src := &enoentSource{}
-			rc, stdout, stderr := runRouteCtx(&runCtx{src: src}, strings.Fields(tc.args))
+			rc, stdout, stderr := runRouteCtx(&runCtx{src: src, json: tc.json}, strings.Fields(tc.args))
 			if rc != tc.rc || stdout != tc.stdout || src.dumps != 1 {
 				t.Errorf("rc %d, stdout %q, %d dumps; want %d, %q, 1; stderr %q", rc, stdout, src.dumps, tc.rc, tc.stdout, stderr)
 			}

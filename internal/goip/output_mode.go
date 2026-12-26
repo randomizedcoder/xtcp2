@@ -44,6 +44,18 @@ func (c *runCtx) writeXfrm(text string) error {
 	return err
 }
 
+// printsFlushed reports whether a flush prints what it copies: its printers
+// return after the copy unless show_stats is above one.
+func (c *runCtx) printsFlushed() bool { return c.showStats > 1 }
+
+// asText runs write with -j off: a flush opens no JSON, so prints text.
+func (c *runCtx) asText(write func() error) error {
+	was := c.json
+	c.json = false
+	defer func() { c.json = was }()
+	return write()
+}
+
 // texter is a pointer to a view that prints as one message.
 type texter[V any] interface {
 	*V

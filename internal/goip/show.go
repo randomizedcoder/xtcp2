@@ -45,8 +45,7 @@ type ShowRequest struct {
 	// JSON and Details are -j and -d; Brief and Oneline are -br and -o,
 	// which an object that has no such form ignores, as `ip` does.
 	JSON, Details, Brief, Oneline bool
-	// Stats counts -s, as ip's show_stats does. goip renders a count of 0 or
-	// 1 and refuses more, as Run refuses `-s -s`.
+	// Stats counts -s, as ip's show_stats does: two select the wider render.
 	Stats int
 	// Selectors are the arguments after `show`, exactly as `ip` would get
 	// them (`dev eth0`, `table all`). The caller builds them; Show passes
@@ -133,9 +132,6 @@ func Show(src Source, r ShowRequest, out io.Writer) error {
 	case unix.AF_UNSPEC, unix.AF_INET, unix.AF_INET6, unix.AF_PACKET:
 	default:
 		return fmt.Errorf("%w: family %d", ErrInvalidArgument, r.Family)
-	}
-	if msg := statsCountMsg(r.Stats); msg != "" {
-		return fmt.Errorf("%w: %s", ErrInvalidArgument, msg)
 	}
 	if r.Stats < 0 {
 		return fmt.Errorf("%w: stats count %d", ErrInvalidArgument, r.Stats)

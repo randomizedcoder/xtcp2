@@ -133,13 +133,8 @@ var xfrmStateWrites = []struct {
 	{"delall", func(c *runCtx, a []string) error { return writeOps.xfrmStateDeleteall(c, a) }},
 }
 
-// xfrmState is do_xfrm_state. goip renders none of its show_stats > 1
-// forms (count's buckets, flush's "Flush state" line), so `-s -s` is
-// refused.
+// xfrmState is do_xfrm_state.
 func xfrmState(c *runCtx, args []string) error {
-	if c.showStats > 1 {
-		return fmt.Errorf("-s -s xfrm state: %w", ErrNotImplemented)
-	}
 	if len(args) == 0 {
 		return xfrmStateList(c, nil)
 	}

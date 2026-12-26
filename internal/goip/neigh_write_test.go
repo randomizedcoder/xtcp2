@@ -417,8 +417,9 @@ func TestNeighFlush(t *testing.T) {
 			slug: "neigh_flush", args: "flush", expected: result{rc: 1, stderrs: "Flush requires arguments"}},
 		{description: "negative: a device the link dump does not hold",
 			slug: "neigh_flush", args: "flush dev nosuch", expected: result{rc: 1, dumps: 1, stderrs: `Cannot find device "nosuch"`}},
-		{description: "negative: -s -s, which prints each entry, is not implemented",
-			slug: "neigh_flush", stats: 2, args: "flush dev d0", expected: result{rc: 1, stderrs: "not implemented"}},
+		{description: "positive: -s -s prints each entry too",
+			slug: "neigh_flush", stats: 2, args: "flush dev d0", expected: result{dumps: 3, writes: 2, stdout: "192.0.2.4 lladdr 02:00:00:00:00:04  used 0/60/0probes 0 STALE \n" +
+				"192.0.2.5 lladdr 02:00:00:00:00:05  used 0/60/0probes 0 STALE \n" + roundText}},
 		{description: "negative: a bad selector is refused before any request",
 			slug: "neigh_flush", args: "flush nud bogus", expected: result{rc: 1, stderrs: "nud state is bad"}},
 	}

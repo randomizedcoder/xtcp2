@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
@@ -207,11 +208,35 @@ func flushRound(c *runCtx, f *addrFilter, bodies [][]byte, copied map[flushKey]b
 		buf.add(msg)
 		seen[k] = true
 		n++
+		if c.printsFlushed() {
+			if err := printFlushedAddr(c, &ai, devName); err != nil {
+				return 0, err
+			}
+		}
 	}
 	for k := range seen {
 		copied[k] = true
 	}
 	return n, nil
+}
+
+// printFlushedAddr is the rest of print_addrinfo, which a flush under -s -s
+// goes on to: the index and device lead, but -br prints the address alone and
+// ends no line (OL8 in docs/netlink/upstream/iproute2-oneline.md).
+func printFlushedAddr(c *runCtx, ai *xtcpnl.AddrInfo, devName func(int32) string) error {
+	v := render.AddrViewOf(*ai)
+	var text string
+	if c.brief {
+		text = render.AddrBriefEntryOf(v).Text()
+	} else {
+		idx := int32(ai.Index)
+		v = v.WithDevice(idx, devName(idx))
+		if text = v.Text(); c.oneline {
+			text = v.OnelineText()
+		}
+	}
+	_, err := io.WriteString(c.out, text)
+	return err
 }
 
 // flushDone is ipaddr_flush's flush_done label: under -s, the closing line.

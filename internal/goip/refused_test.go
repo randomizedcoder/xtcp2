@@ -134,10 +134,10 @@ func TestProbe(t *testing.T) {
 		{description: "negative: an unknown object", args: "frob show", expected: ErrUnknownObject},
 		{description: "boundary: no arguments", args: "", expected: ErrNoObject},
 		{description: "boundary: one -s is served", args: "-s link show", expected: ErrNoReplay},
-		{description: "boundary: two are not", args: "-s -s link show", expected: ErrNotImplemented},
+		{description: "boundary: so are two", args: "-s -s link show", expected: ErrNoReplay},
 		{description: "corner: an option missing its value is not a refusal", args: "-loops", served: true},
 		{description: "corner: a family no object serves", args: "-B link show", expected: ErrNotImplemented},
-		{description: "corner: an object that takes -s -s itself", args: "-s -s tunnel show", served: true},
+		{description: "corner: a second -s where ip reads one", args: "-s -s tunnel show", served: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {

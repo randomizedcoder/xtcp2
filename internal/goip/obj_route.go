@@ -238,6 +238,10 @@ func routeShow(c *runCtx, svc *service.Service, sel routeSelectors) error {
 	}
 	routes, err := svc.Routes(dumpFamily, sel.dumpFilter(oif))
 	if err != nil && !mainTableAbsent(err, sel.Table) {
+		if c.json && errors.Is(err, unix.ENOENT) {
+			// ip closes its JSON array on a failed dump too.
+			return errors.Join(err, writeViews(c, []render.RouteView{}))
+		}
 		return err
 	}
 	routes = routeFilter(routes, c.family, sel.Table, oif, &sel)

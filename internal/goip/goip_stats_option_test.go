@@ -84,29 +84,21 @@ func TestRunStatsOption(t *testing.T) {
 			wantAccepted: true,
 		},
 		{
-			// The decision this feature had to make, asserted rather than
-			// left to discovery. `ip -s -s` is a real command with a wider
-			// render; goip implements show_stats == 1 and says so.
-			description:  "negative: -s -s is refused by name rather than silently rendering the narrow form",
+			description:  "positive: -s -s is accepted",
 			args:         []string{"-s", "-s"},
 			wantCode:     ExitUsage,
-			wantStderr:   "not implemented",
 			wantAccepted: true,
 		},
 		{
-			description:  "negative: three -s are refused too, and the count is reported",
+			description:  "boundary: and three",
 			args:         []string{"-s", "-s", "-s"},
 			wantCode:     ExitUsage,
-			wantStderr:   "show_stats = 3",
 			wantAccepted: true,
 		},
 		{
-			// The mixed-spelling form, which a count-by-flag-string
-			// implementation would get wrong.
-			description:  "corner: -s and -stats together are two increments, not one option seen twice",
+			description:  "corner: -s and -stats together are accepted",
 			args:         []string{"-s", "-stats"},
 			wantCode:     ExitUsage,
-			wantStderr:   "show_stats = 2",
 			wantAccepted: true,
 		},
 		{

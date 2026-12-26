@@ -38,6 +38,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W16 | xfrmx (18); xfrmobj and xfrmx write rows ([below](#w16-xfrm-writes)) | xfrmx 26 / 5 / 0 (the four refusals' stderr and allocspi's stdout; no write differs in bytes) | [iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md): X30-X32 confirmed; X33, X34 dropped. Kernel: [KX1](upstream/kernel-xfrm-state-update-drops-fields.md) (UPDSA on a valid SA acks fields it doesn't apply). The xfrm duplicate checks name the keyword: tc [W3](upstream/next-postings/tc-write/W03-duplicate-handle-message/README.md), extended |
 | W17 | selx (63); 57 matrix rows: 54 selx and the 3 `route get … connected` ([below](#w17-show-and-flush-selectors)) | selx 63 / 0 / 0 (requests, stdout, stderr and rc) | [route show](upstream/iproute2-route-show.md) RSH1-RSH4, [rule show](upstream/iproute2-rule-show.md) RL1, RL2, [JSON](upstream/iproute2-json-save.md) JS3, [vrf](upstream/iproute2-vrf.md) MV5: all confirmed. Kernel: [NH16](upstream/kernel-nexthop-fdb-dump-filter.md) (the nexthop dump ignores `NHA_FDB`) |
 | W18 | outm (61); 58 matrix rows ([below](#w18--br-and--o)) | outm 59 / 0 / 0; the 2 `maddress` rows are not replayed | [oneline](upstream/iproute2-oneline.md): AG1, OL1-OL6 confirmed, OL7 confirmed but for its xfrm monitor part |
+| W19 | statsx (58); 51 matrix rows ([below](#w19--s--s-and-what-flush-prints)) | statsx 58 / 0 / 0 (requests, stdout, stderr and rc) | [oneline](upstream/iproute2-oneline.md): OL8 confirmed, OL9 a lead from the source |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -385,6 +386,37 @@ which compares bytes, holds that newline.
 
 **Not run yet:** the full matrix. It runs once W17 and W18 are both on main.
 
+## W19: `-s -s`, and what flush prints
+
+No object refuses `-s -s` now, and a third `-s` changes nothing, as in ip.
+
+- **link and address** print the RX and TX error counters and, on links, the carrier changes, as text and JSON.
+- **`-s -s … flush`** prints what it deletes: each address, neighbour, route, and tcp_metrics entry under a prefix.
+  `-j` prints that as text too, as ip does.
+- **`nexthop flush`** asks its dumps for the group counters under `-s`, and for the hardware ones under `-s -s`.
+- **xfrm** `deleteall` and `flush` print their rounds and the `Flush` line on stderr.
+- Every other object reads `-s -s` as `-s`.
+
+**Against ip itself:** ip 7.3.0 and goip ran 3660 show commands side by side in one `unshare -Urnm` namespace: `-s`,
+`-s -s` and `-s -s -s` with `-j`, `-o`, `-br`, `-d`, the families and selectors, after traffic that gave lo and a veth
+wide counters. 3575 matched. Of the 85 that differed, 30 are forms where ip hangs (AG1), 43 were bridge and bucket
+timers that moved between the two commands (all match with the timers masked), and 12 were an older goip bug, now
+fixed: `-j route show` of a table that does not exist prints `[]` after the error, and goip printed nothing. The
+flushes are not in this run, as goip only writes dry runs; the replay holds them.
+
+**The captures:** `statsx` (`tools/nlcapgen/matrix_statsx.go`) has 58 rows, 55 of which exit 0. Two fresh workbench
+boots met every expected rc and differed only in neigh, tcp_metrics and xfrm outputs (ages and times).
+`TestWsStatsxCorpus` pins the requests.
+
+**The replay:** `TestWsStatsx` compares requests, stdout, stderr and rc on all 58 rows. One line is left out: where a
+dump ends in an errno, goip prints the errno and ip the kernel's text.
+
+**The matrix:** 51 of the 55 rows that exit 0 (`TestStatsxMatrixRows` pins them to the corpus). `-s nexthop show` and
+`-s -s nexthop show` were rows already. `-s nexthop flush` and `-s -s nexthop flush` stay with the replay: the
+group's delete falls between two dumps, and `nlparity.SplitWrites` takes only one run of writes.
+
+**Not run yet:** the two gate runs of `--section statsx_`, the mutants, and the full matrix.
+
 ## Next waves: the read forms
 
 Every object runs, so what is left to read is display options and show selectors. Each wave is one PR and follows
@@ -415,6 +447,8 @@ Points to get right:
 - **`-br -0` (W18):** `print_linkinfo_brief` adds the address and flags when the family is `AF_PACKET`.
 - **`-6 address show group` (W18):** ip never returns (AG1 in [iproute2-oneline.md](upstream/iproute2-oneline.md)), so it
   can't be a capture or matrix row.
+- **`-br -s -s address flush` (W19):** ends no line after an address (OL8 in
+  [iproute2-oneline.md](upstream/iproute2-oneline.md)).
 - **`-h` (W20):** goip prints usage; `ip.c` matches `-human-readable` first.
 
 Later, not in these waves: the forms that run a process or enter a namespace (`-batch`, `-n`, `ip netns`,
