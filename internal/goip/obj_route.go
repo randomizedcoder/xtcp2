@@ -361,7 +361,7 @@ func resolveRouteNexthops(c *runCtx, svc *service.Service, routes []model.Route,
 			}
 			resolveIndexName(c, svc, nh.OIF)
 			text, err = render.NexthopInfoText(xtcpnl.NexthopInfo(nh), c.showStats, c.lltab)
-			if err != nil && !(mode == routeRenderFlush && errors.Is(err, render.ErrNexthopGroup)) {
+			if err != nil && (mode != routeRenderFlush || !errors.Is(err, render.ErrNexthopGroup)) {
 				return fmt.Errorf("-d on a route with nhid %d: %v: %w", id, err, ErrNotImplemented)
 			}
 			seen[id] = text
