@@ -146,20 +146,43 @@ systemctl daemon-reload
 # contents; socat's append fd (O_APPEND) survives truncation and keeps
 # writing at the new end. The growth invariant's shrink-aware retry
 # (vagrant/lib/invariant.sh) covers a trim landing inside a 6s sample.
+#
+# The trim loop lives in a standalone script, NOT an inline ExecStart:
+# systemd itself expands % and $ in ExecStart lines — attempt 3
+# (20261226T052502-6639abe3f-10994) proved it, `stat -c%s` arrived as
+# `stat -c/usr/bin/bash` (the %s specifier is the user's shell), stat then
+# printed its format string literally, and the size test compared
+# "/usr/bin/bash" — the unit ran "active" for 40 minutes past the 4G
+# threshold without ever firing. A script file is parsed by bash alone.
+cat >/usr/local/bin/xtcp2-catcher-trim.sh <<'EOF'
+#!/bin/bash
+while sleep 300; do
+  s=$(stat -c%s /var/lib/xtcp2-catcher/records.jsonl 2>/dev/null || echo 0)
+  if [ "$s" -gt 4294967296 ]; then
+    truncate -s 0 /var/lib/xtcp2-catcher/records.jsonl
+    logger -t xtcp2-catcher-trim "trimmed ${s} bytes"
+  fi
+done
+EOF
+chmod 0755 /usr/local/bin/xtcp2-catcher-trim.sh
 cat >/etc/systemd/system/xtcp2-catcher-trim.service <<'EOF'
 [Unit]
 Description=xtcp2 redteam catcher trimmer (caps records.jsonl at 4G)
 After=xtcp2-catcher.service
 
 [Service]
-ExecStart=/bin/bash -c 'while sleep 300; do s=$(stat -c%s /var/lib/xtcp2-catcher/records.jsonl 2>/dev/null || echo 0); if [ "$s" -gt 4294967296 ]; then truncate -s 0 /var/lib/xtcp2-catcher/records.jsonl; logger -t xtcp2-catcher-trim "trimmed ${s} bytes"; fi; done'
+ExecStart=/usr/local/bin/xtcp2-catcher-trim.sh
 Restart=always
 
 [Install]
 WantedBy=multi-user.target
 EOF
-systemctl enable --now xtcp2-catcher xtcp2-catcher-trim
-systemctl restart xtcp2-catcher
+# enable, then RESTART: `enable --now` is a no-op on an already-active unit,
+# so a rewritten unit/script never takes effect on a re-provision — the l1
+# branch test caught exactly that (the service ran the old inline loop while
+# the corrected script file sat beside it; no trim until a manual restart).
+systemctl enable xtcp2-catcher xtcp2-catcher-trim
+systemctl restart xtcp2-catcher xtcp2-catcher-trim
 
 # --- secrets (auth rows) ----------------------------------------------------
 mkdir -p /opt/xtcp2-redteam/secrets

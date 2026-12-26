@@ -274,8 +274,12 @@ gauge (PR #457, `20261217T004454-d1510e37d-1734417`).
   the 15G/24 h sizing extrapolation was itself disk-truncated: the real
   window volume is ~34G / 40M lines. The second round caps the sink
   instead (`xtcp2-catcher-trim`, 4G in place) and makes the growth
-  invariant shrink-aware; the clean-overnight evidence is attempt 3's to
-  give. The 4-minute matrix run
+  invariant shrink-aware — and attempt 3
+  (`20261226T052502-6639abe3f-10994`) found the trimmer itself broken:
+  systemd expands `%`/`$` in ExecStart, so `stat -c%s` arrived as
+  `stat -c/usr/bin/bash` and the size test compared the shell's path.
+  The loop is now a standalone script; the clean-overnight evidence is
+  attempt 4's to give. The 4-minute matrix run
   and the convergence measurements are in the row.
 - **TODO-SOON §29** — the bonded-uplink-with-lldpd row and the OFED dkms
   question remain the fleet's own follow-ups.
