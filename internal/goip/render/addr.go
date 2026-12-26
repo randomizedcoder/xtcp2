@@ -678,9 +678,9 @@ type AddrGroupView struct {
 	// silently mean one of two things depending on how the reader counts
 	// depth. Different names make `g.LinkStats` and `g.LinkView.Stats` two
 	// visibly different expressions, which is what they are.
-	LinkStats *xtcpnl.RtnlLinkStats64 `json:"-"`
-	// linkStatsText is the block's text, which `-s -s` makes longer.
-	linkStatsText string
+	LinkStats         *xtcpnl.RtnlLinkStats64 `json:"-"`
+	linkStatsExtended bool
+	linkStatsCarrier  xtcpnl.U32Attr
 
 	JSONLinkStats64 *LinkStatsJSON `json:"stats64,omitempty"`
 	JSONLinkStats   *LinkStatsJSON `json:"stats,omitempty"`
@@ -706,7 +706,8 @@ func (g AddrGroupView) WithStats(li xtcpnl.LinkInfo, count int) AddrGroupView {
 		return g
 	}
 	g.LinkStats = li.Stats
-	g.linkStatsText = linkStatsBlock(li, count)
+	g.linkStatsExtended = count > 1
+	g.linkStatsCarrier = li.CarrierChanges
 
 	s := linkStatsJSONFor(li, count)
 	if li.StatsIs64 {
@@ -736,7 +737,7 @@ func (g AddrGroupView) Text() string {
 		b.WriteString(g.AddrInfo[i].Text())
 	}
 	if g.LinkStats != nil && !g.Headerless {
-		b.WriteString(g.linkStatsText)
+		b.WriteString(linkStatsBlock(*g.LinkStats, g.linkStatsExtended, g.linkStatsCarrier))
 		b.WriteString("\n")
 	}
 	return b.String()

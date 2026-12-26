@@ -950,7 +950,7 @@ func TestResolveRouteNexthops(t *testing.T) {
 			svc := service.New(c.src, c.nextSeq)
 			routes := []model.Route{{NhID: 1, Oif: 3}}
 			views := []render.RouteView{{}}
-			err := resolveRouteNexthops(c, svc, routes, views)
+			err := resolveRouteNexthops(c, svc, routes, views, routeRenderStrict)
 
 			if tc.wantErr {
 				if err == nil {

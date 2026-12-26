@@ -245,7 +245,7 @@ func routeShow(c *runCtx, svc *service.Service, sel routeSelectors) error {
 		return err
 	}
 	routes = routeFilter(routes, c.family, sel.Table, oif, &sel)
-	return renderRoutes(c, svc, routes, &sel, oif)
+	return renderRoutes(c, svc, routes, &sel, oif, routeRenderStrict)
 }
 
 // mainTableAbsent is save_route_errhndlr (ip/iproute.c:1807-1817), which
@@ -288,11 +288,18 @@ func routeDumpScope(c *runCtx, svc *service.Service, sel *routeSelectors) (dumpF
 	return dumpFamily, oif, nil
 }
 
+type routeRenderMode uint8
+
+const (
+	routeRenderStrict routeRenderMode = iota
+	routeRenderFlush
+)
+
 // renderRoutes is print_route over routes that passed the filter: the device
 // names resolved, then each route's line, under -j the array. sel.Table,
 // sel.ProtoMask and oif are filter.tb, filter.protocolmask and filter.oif,
 // which decide the `table`, `proto` and `dev` tokens.
-func renderRoutes(c *runCtx, svc *service.Service, routes []model.Route, sel *routeSelectors, oif uint32) error {
+func renderRoutes(c *runCtx, svc *service.Service, routes []model.Route, sel *routeSelectors, oif uint32, mode routeRenderMode) error {
 	resolveRouteNames(c, svc, routes, oif != 0, sel.IifSet)
 
 	f := render.RouteShowFilter{
@@ -313,7 +320,7 @@ func renderRoutes(c *runCtx, svc *service.Service, routes []model.Route, sel *ro
 		views = append(views, render.RouteViewOf(xtcpnl.RouteInfo(routes[i]), c.lltab, f))
 	}
 	if c.detailed() {
-		if err := resolveRouteNexthops(c, svc, routes, views); err != nil {
+		if err := resolveRouteNexthops(c, svc, routes, views, mode); err != nil {
 			return err
 		}
 	}
@@ -336,13 +343,10 @@ func renderRoutes(c *runCtx, svc *service.Service, routes []model.Route, sel *ro
 // nexthop's own NHA_OIF is resolved before it is named — a fresh index there
 // costs its own link get, exactly as print_nexthop's ll_index_to_name would.
 //
-// # A group nexthop is still refused
-//
-// render.NexthopInfoText declines a nexthop group: it references other ids `ip`
-// fetches and renders recursively, and no topology the harness builds creates
-// one, so there is no captured output to reproduce. That refusal surfaces here
-// as ErrNotImplemented, the same exit the per-kind IFLA_INFO_DATA refusal uses.
-func resolveRouteNexthops(c *runCtx, svc *service.Service, routes []model.Route, views []render.RouteView) error {
+// render.NexthopInfoText declines a nexthop group because ip recursively
+// expands its members. Show returns ErrNotImplemented. A flush preview keeps
+// the raw nhid so unsupported detail cannot discard the delete batch.
+func resolveRouteNexthops(c *runCtx, svc *service.Service, routes []model.Route, views []render.RouteView, mode routeRenderMode) error {
 	seen := map[uint32]string{}
 	for i := range routes {
 		id := routes[i].NhID
@@ -357,7 +361,7 @@ func resolveRouteNexthops(c *runCtx, svc *service.Service, routes []model.Route,
 			}
 			resolveIndexName(c, svc, nh.OIF)
 			text, err = render.NexthopInfoText(xtcpnl.NexthopInfo(nh), c.showStats, c.lltab)
-			if err != nil {
+			if err != nil && !(mode == routeRenderFlush && errors.Is(err, render.ErrNexthopGroup)) {
 				return fmt.Errorf("-d on a route with nhid %d: %v: %w", id, err, ErrNotImplemented)
 			}
 			seen[id] = text

@@ -155,7 +155,7 @@ func runAddrFlush(c *runCtx, args []string) (addrFlushResult, error) {
 			return r, derr
 		}
 		r.dumps++
-		flushed, cerr := flushRound(c, &f, bodies, copied, &buf, devName)
+		flushed, preview, cerr := flushRound(c, &f, bodies, copied, &buf, devName)
 		if cerr != nil {
 			return r, cerr
 		}
@@ -164,6 +164,11 @@ func runAddrFlush(c *runCtx, args []string) (addrFlushResult, error) {
 		}
 		if round == 0 && !c.canWriteRequests() {
 			return addrFlushResult{}, ErrWriteNotApplied
+		}
+		for i := range preview {
+			if err := printFlushedAddr(c, &preview[i], devName); err != nil {
+				return r, err
+			}
 		}
 		round++
 		buf.end()
@@ -183,16 +188,17 @@ func runAddrFlush(c *runCtx, args []string) (addrFlushResult, error) {
 }
 
 // flushRound copies one dump's matching replies into buf and returns how
-// many it copied. An address copied in an earlier round is skipped: `ip`'s
+// many it copied and any entries to preview. An address copied in an earlier round is skipped: `ip`'s
 // kernel has deleted it, and goip's has not.
 func flushRound(c *runCtx, f *addrFilter, bodies [][]byte, copied map[flushKey]bool,
-	buf *flushBuf, devName func(int32) string) (int, error) {
+	buf *flushBuf, devName func(int32) string) (int, []xtcpnl.AddrInfo, error) {
 	seen := map[flushKey]bool{}
 	n := 0
+	var preview []xtcpnl.AddrInfo
 	for _, body := range bodies {
 		ai, err := xtcpnl.ParseNewAddr(body)
 		if err != nil {
-			return 0, fmt.Errorf("goip: decode RTM_NEWADDR: %w", err)
+			return 0, nil, fmt.Errorf("goip: decode RTM_NEWADDR: %w", err)
 		}
 		k := flushKeyOf(&ai)
 		if copied[k] || !f.matchFlush(&ai, devName) {
@@ -203,21 +209,19 @@ func flushRound(c *runCtx, f *addrFilter, bodies [][]byte, copied map[flushKey]b
 		msg, err := xtcpnl.BuildWriteRequest(unix.RTM_DELADDR, 0, c.nextSeq(),
 			body[:xtcpnl.FamilyHdrLen(unix.RTM_DELADDR)], body[xtcpnl.FamilyHdrLen(unix.RTM_DELADDR):])
 		if err != nil {
-			return 0, fmt.Errorf("goip: build address flush: %w", err)
+			return 0, nil, fmt.Errorf("goip: build address flush: %w", err)
 		}
 		buf.add(msg)
 		seen[k] = true
 		n++
 		if c.printsFlushed() {
-			if err := printFlushedAddr(c, &ai, devName); err != nil {
-				return 0, err
-			}
+			preview = append(preview, ai)
 		}
 	}
 	for k := range seen {
 		copied[k] = true
 	}
-	return n, nil
+	return n, preview, nil
 }
 
 // printFlushedAddr is the rest of print_addrinfo, which a flush under -s -s

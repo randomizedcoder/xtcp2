@@ -131,6 +131,12 @@ func TestRunAddressFlush(t *testing.T) {
 		{description: "negative: without GOIP_WRITE_OUT",
 			slug: "flush_dev", args: "addr flush dev d0", noHook: true,
 			expected: result{code: ExitUsage, stderr: "never applies a write", dels: -1}},
+		{description: "verbose flush without GOIP_WRITE_OUT prints no entries",
+			slug: "flush_stats", args: "-s -s addr flush dev d0", noHook: true,
+			expected: result{code: ExitUsage, stderr: "never applies a write", dels: -1}},
+		{description: "verbose empty flush needs no GOIP_WRITE_OUT",
+			slug: "flush_nothing", args: "-s -s addr flush dev d0", noHook: true,
+			expected: result{code: ExitOK, stdout: "Nothing to flush.\n", dels: -1}},
 		{description: "positive: -s -s prints each address too",
 			slug: "flush_stats", args: "-s -s addr flush dev d0", expected: result{code: ExitOK, dels: 2,
 				stdout: "3: d0    inet 192.0.2.1/24 scope global d0\n       valid_lft forever preferred_lft forever\n" +

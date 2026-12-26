@@ -14,7 +14,7 @@ import (
 // is that form. The extended form (`show_stats > 1`) adds an "RX errors:" and a
 // "TX errors:" line (:763-784,:805-822) and is reached by `ip -s stats show`
 // (the `show` verb bumps show_stats to 2); `linkStatsText(s, true)` renders it.
-// `ip -s -s link` and `ip -s -s addr` reach it too, through LinkStatsExtText.
+// `ip -s -s link` and `ip -s -s addr` reach it too, with carrier data.
 // The human-readable (`-h`) and IEC (`-iec`) variants of print_num are out of
 // scope: goip does not accept the options that reach them.
 //
@@ -110,6 +110,13 @@ func LinkStatsText(s xtcpnl.RtnlLinkStats64) string {
 // too, and IFLA_CARRIER_CHANGES as `transns` when the reply has it.
 func LinkStatsExtText(s xtcpnl.RtnlLinkStats64, carrier xtcpnl.U32Attr) string {
 	return linkStatsText(s, true, carrier)
+}
+
+func linkStatsBlock(s xtcpnl.RtnlLinkStats64, extended bool, carrier xtcpnl.U32Attr) string {
+	if extended {
+		return LinkStatsExtText(s, carrier)
+	}
+	return LinkStatsText(s)
 }
 
 // linkStatsText is print_stats64's text branch (ip/ipaddress.c:718-823). extended
@@ -381,14 +388,6 @@ func linkStatsJSONFor(li xtcpnl.LinkInfo, count int) LinkStatsJSON {
 		v.TX.CarrierChanges = &li.CarrierChanges.Value
 	}
 	return v
-}
-
-// linkStatsBlock is li's text block under count `-s` options.
-func linkStatsBlock(li xtcpnl.LinkInfo, count int) string {
-	if count < 2 {
-		return LinkStatsText(*li.Stats)
-	}
-	return LinkStatsExtText(*li.Stats, li.CarrierChanges)
 }
 
 // linkStatsJSONOf projects the decoded counters onto the JSON shape.

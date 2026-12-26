@@ -49,7 +49,7 @@ func (g AddrGroupView) OnelineText() string {
 	}
 	text := g.LinkView.OnelineText()
 	if g.LinkStats != nil {
-		text += OnelineAll(g.linkStatsText + "\n")
+		text += OnelineAll(linkStatsBlock(*g.LinkStats, g.linkStatsExtended, g.linkStatsCarrier) + "\n")
 	}
 	return text
 }

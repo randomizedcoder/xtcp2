@@ -103,6 +103,12 @@ func TestRouteFlush(t *testing.T) {
 			slug: "route_flush", noHook: true, args: "flush table 100", expected: result{rc: 1, dumps: 1}},
 		{description: "negative: no arguments, before any request",
 			slug: "route_flush", args: "flush", expected: result{rc: 1, stderrs: `"ip route flush" requires arguments`}},
+		{description: "verbose flush without GOIP_WRITE_OUT prints no routes",
+			slug: "route_flush", stats: 2, noHook: true, args: "flush table 100",
+			expected: result{rc: ExitUsage, dumps: 1, stderrs: "never applies a write"}},
+		{description: "verbose empty flush needs no GOIP_WRITE_OUT",
+			slug: "route_flush_empty", stats: 2, noHook: true, args: "flush table 100",
+			expected: result{dumps: 1, stdout: "Nothing to flush.\n"}},
 		{description: "positive: -s -s prints each route too",
 			slug: "route_flush", stats: 2, args: "flush table 100", expected: result{dumps: 2, writes: 2, stdout: "198.51.100.0/24 via 192.0.2.2 dev if3 \n" +
 				"203.0.113.0/24 dev if3 scope link \n" + roundText}},
@@ -135,6 +141,71 @@ func TestRouteFlush(t *testing.T) {
 				t.Errorf("got %+v\nwant %+v; stderr %q", got, tc.expected, stderr)
 			}
 		})
+	}
+}
+
+type routeGroupReplay struct {
+	nexthopReplay
+	routes    [][]byte
+	groupGets int
+}
+
+func (s *routeGroupReplay) Dump(request []byte, msgType uint16) ([][]byte, error) {
+	if msgType == unix.RTM_NEWROUTE {
+		return s.routes, nil
+	}
+	if msgType == unix.RTM_NEWNEXTHOP {
+		s.groupGets++
+	}
+	return s.nexthopReplay.Dump(request, msgType)
+}
+
+func TestRouteFlushNexthopGroup(t *testing.T) {
+	// Two IPv4 /24 routes in table 100 share nexthop group 1.
+	routes := [][]byte{
+		mustDecodeHex(t, "02180000640400010000000008000100c633640008001e0001000000"),
+		mustDecodeHex(t, "02180000640400010000000008000100cb00710008001e0001000000"),
+	}
+	group := mustDecodeHex(t, "020000000000000008000100010000001400020002000000000000000300000000000000")
+	const roundText = "\n*** Round 1, deleting 2 entries ***\n*** Flush is complete after 1 round ***\n"
+	run := func(stats int) ([][]byte, string, int) {
+		t.Helper()
+		src := &routeGroupReplay{nexthopReplay: nexthopReplay{bodies: [][]byte{group}}, routes: routes}
+		out := filepath.Join(t.TempDir(), "write.bin")
+		t.Setenv(writeOutEnvCst, out)
+
+		c := &runCtx{src: src, showStats: stats, showDetails: 1}
+		rc, stdout, stderr := runRouteCtx(c, []string{"flush", "table", "100"})
+		if rc != ExitOK || stderr != "" {
+			t.Fatalf("stats=%d: rc %d, stdout %q, stderr %q", stats, rc, stdout, stderr)
+		}
+		writes := restoreWrites(t, out)
+		if len(writes) != len(routes) {
+			t.Fatalf("stats=%d: got %d deletes, want %d", stats, len(writes), len(routes))
+		}
+		payloads := make([][]byte, len(writes))
+		for i, w := range writes {
+			if w.Hdr.Type != unix.RTM_DELROUTE {
+				t.Errorf("stats=%d: message %d has type %d, want RTM_DELROUTE", stats, i, w.Hdr.Type)
+			}
+			payloads[i] = wireBytesOf(w)
+		}
+		return payloads, stdout, src.groupGets
+	}
+
+	baseline, stdout, gets := run(1)
+	if stdout != roundText || gets != 0 {
+		t.Errorf("stats=1: stdout %q, group lookups %d", stdout, gets)
+	}
+	verbose, stdout, gets := run(2)
+	if gets != 1 || strings.Count(stdout, "nhid 1 ") != len(routes) ||
+		strings.Contains(stdout, "nh_info") || !strings.HasSuffix(stdout, roundText) {
+		t.Errorf("stats=2: stdout %q, group lookups %d", stdout, gets)
+	}
+	for i, w := range verbose {
+		if !bytes.Equal(w, baseline[i]) {
+			t.Errorf("delete %d differs from the single -s capture", i)
+		}
 	}
 }
 

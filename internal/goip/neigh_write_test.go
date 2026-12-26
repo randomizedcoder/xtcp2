@@ -417,6 +417,12 @@ func TestNeighFlush(t *testing.T) {
 			slug: "neigh_flush", args: "flush", expected: result{rc: 1, stderrs: "Flush requires arguments"}},
 		{description: "negative: a device the link dump does not hold",
 			slug: "neigh_flush", args: "flush dev nosuch", expected: result{rc: 1, dumps: 1, stderrs: `Cannot find device "nosuch"`}},
+		{description: "verbose flush without GOIP_WRITE_OUT prints no entries",
+			slug: "neigh_flush", stats: 2, noHook: true, args: "flush dev d0",
+			expected: result{rc: ExitUsage, dumps: 2, stderrs: "never applies a write"}},
+		{description: "verbose empty flush needs no GOIP_WRITE_OUT",
+			slug: "neigh_flush_empty", stats: 2, noHook: true, args: "flush dev d0",
+			expected: result{dumps: 2, stdout: "Nothing to flush.\n"}},
 		{description: "positive: -s -s prints each entry too",
 			slug: "neigh_flush", stats: 2, args: "flush dev d0", expected: result{dumps: 3, writes: 2, stdout: "192.0.2.4 lladdr 02:00:00:00:00:04  used 0/60/0probes 0 STALE \n" +
 				"192.0.2.5 lladdr 02:00:00:00:00:05  used 0/60/0probes 0 STALE \n" + roundText}},
@@ -495,7 +501,7 @@ func TestNeighFlushRoundSkipsCopied(t *testing.T) {
 			}
 			c := &runCtx{}
 			var buf flushBuf
-			n, err := neighFlushRound(c, tc.bodies, &all, 0, copied, &buf)
+			n, _, err := neighFlushRound(c, tc.bodies, &all, 0, copied, &buf)
 			if err != nil || n != tc.expected {
 				t.Errorf("copied %d, err %v; want %d", n, err, tc.expected)
 			}
@@ -504,14 +510,14 @@ func TestNeighFlushRoundSkipsCopied(t *testing.T) {
 
 	t.Run("corner: with dev, a reply on another device is left, as print_neigh filters it", func(t *testing.T) {
 		var buf flushBuf
-		n, err := neighFlushRound(&runCtx{}, [][]byte{stale(4, 3), stale(5, 4)}, &all, 4, map[neighFlushKey]bool{}, &buf)
+		n, _, err := neighFlushRound(&runCtx{}, [][]byte{stale(4, 3), stale(5, 4)}, &all, 4, map[neighFlushKey]bool{}, &buf)
 		if err != nil || n != 1 {
 			t.Errorf("copied %d, err %v; want 1", n, err)
 		}
 	})
 	t.Run("negative: a body shorter than struct ndmsg is refused", func(t *testing.T) {
 		var buf flushBuf
-		if _, err := neighFlushRound(&runCtx{}, [][]byte{{2, 0, 0}}, &all, 0, map[neighFlushKey]bool{}, &buf); err == nil {
+		if _, _, err := neighFlushRound(&runCtx{}, [][]byte{{2, 0, 0}}, &all, 0, map[neighFlushKey]bool{}, &buf); err == nil {
 			t.Error("want an error")
 		}
 	})
