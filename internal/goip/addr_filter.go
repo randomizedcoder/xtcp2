@@ -511,16 +511,15 @@ func (f *addrFilter) matchCommon(ai *xtcpnl.AddrInfo, devName func(int32) string
 // test, so a link with only IPv6 addresses is not rescued under `-4`. The
 // caller skips this under AF_PACKET, where `ip` skips it too.
 //
-// group_filter then drops a link whose IFLA_GROUP differs. A link with no
-// IFLA_GROUP would spin group_filter forever in 7.1.0 (it never advances past
-// one); the kernel always sends the attribute, so here it is kept.
+// A group selector needs a matching IFLA_GROUP. addrShow requests a
+// full link dump for this case because the IPv6 dump omits the attribute.
 func (f *addrFilter) keepLinks(links []xtcpnl.LinkInfo, addrs []xtcpnl.AddrInfo, devName func(int32) string, filterAddrs bool) []xtcpnl.LinkInfo {
 	out := make([]xtcpnl.LinkInfo, 0, len(links))
 	for i := range links {
 		if filterAddrs && !f.linkHasAddr(&links[i], addrs, devName) {
 			continue
 		}
-		if f.group != -1 && links[i].HasGroup && cint.Int(links[i].Group) != f.group {
+		if f.group != -1 && (!links[i].HasGroup || cint.Int(links[i].Group) != f.group) {
 			continue
 		}
 		out = append(out, links[i])

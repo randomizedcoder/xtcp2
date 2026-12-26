@@ -384,8 +384,7 @@ func xfrmPolicyPrint(c *runCtx, f *xfrmPolicyFilter, m xfrmMsg) error {
 	if p.Expire != nil {
 		out += fmt.Sprintf("\thard %d\n", p.Expire.Hard)
 	}
-	_, err = io.WriteString(c.out, out)
-	return err
+	return c.writeXfrm(out)
 }
 
 // xfrmPolicyIDRequest is xfrm_policy_get_or_delete's loop and request:
@@ -561,8 +560,7 @@ func xfrmPolicyCount(c *runCtx) error {
 	if err != nil {
 		return fmt.Errorf("%w: SPDinfo: %w", ErrXfrmRefused, err)
 	}
-	_, err = io.WriteString(c.out, render.XfrmSPDInfo(&info, c.showStats))
-	return err
+	return c.writeXfrm(render.XfrmSPDInfo(&info, c.showStats))
 }
 
 // xfrmPolicyGetDefault is xfrm_spd_getdefault: one GETDEFAULT, its struct

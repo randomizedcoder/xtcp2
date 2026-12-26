@@ -29,7 +29,9 @@ const (
 // formats are Go's, transcribed from the C ones.
 type Printer struct {
 	json bool
-	b    bytes.Buffer
+	// oneline is -o, under which NL writes a backslash.
+	oneline bool
+	b       bytes.Buffer
 	// first is, per open container, whether nothing has been written in
 	// it yet, which is json_writer's sep.
 	first []bool
@@ -37,6 +39,9 @@ type Printer struct {
 
 // NewPrinter is a printer for -j when json is true.
 func NewPrinter(json bool) *Printer { return &Printer{json: json} }
+
+// SetOneline is -o.
+func (p *Printer) SetOneline(on bool) { p.oneline = on }
 
 // JSON is is_json_context.
 func (p *Printer) JSON() bool { return p.json }
@@ -60,11 +65,19 @@ func (p *Printer) DeleteObj() {
 	}
 }
 
-// NL is print_nl: a newline in text, nothing in JSON.
+// NL is print_nl: _SL_ in text, nothing in JSON.
 func (p *Printer) NL() {
 	if !p.json {
-		p.b.WriteByte('\n')
+		p.b.WriteString(p.sl("\n"))
 	}
+}
+
+// sl is text whose every newline is _SL_.
+func (p *Printer) sl(text string) string {
+	if p.oneline {
+		return OnelineAll(text)
+	}
+	return text
 }
 
 // OpenObject is open_json_object: a member named name, or an array

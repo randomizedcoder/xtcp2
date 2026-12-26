@@ -315,12 +315,12 @@ func TestParseL2TPCorpus(t *testing.T) {
 	}{
 		{description: "positive: ip's TUNNEL_CREATE requests decode, each with its ends", got: tally(L2TPCmdTunnelCreate, true), expected: "11 decoded, 0 errors, 11 conn, 0 session, 11 saddr, 0 ifname, 0 stats"},
 		{description: "positive: ip's TUNNEL_DELETE requests decode", got: tally(L2TPCmdTunnelDelete, true), expected: "5 decoded, 0 errors, 5 conn, 0 session, 0 saddr, 0 ifname, 0 stats"},
-		{description: "positive: ip's TUNNEL_GET requests decode, dumps and one get by id", got: tally(L2TPCmdTunnelGet, true), expected: "19 decoded, 0 errors, 1 conn, 0 session, 0 saddr, 0 ifname, 0 stats"},
-		{description: "positive: every tunnel the kernel answered decodes with its ends and every counter", got: tally(L2TPCmdTunnelGet, false), expected: "17 decoded, 0 errors, 17 conn, 0 session, 17 saddr, 0 ifname, 17 stats"},
+		{description: "positive: ip's TUNNEL_GET requests decode, dumps and one get by id", got: tally(L2TPCmdTunnelGet, true), expected: "20 decoded, 0 errors, 1 conn, 0 session, 0 saddr, 0 ifname, 0 stats"},
+		{description: "positive: every tunnel the kernel answered decodes with its ends and every counter", got: tally(L2TPCmdTunnelGet, false), expected: "19 decoded, 0 errors, 19 conn, 0 session, 19 saddr, 0 ifname, 19 stats"},
 		{description: "positive: ip's SESSION_CREATE requests decode, two naming their device", got: tally(L2TPCmdSessionCreate, true), expected: "15 decoded, 0 errors, 15 conn, 15 session, 0 saddr, 2 ifname, 0 stats"},
 		{description: "positive: ip's SESSION_DELETE requests decode", got: tally(L2TPCmdSessionDelete, true), expected: "4 decoded, 0 errors, 4 conn, 4 session, 0 saddr, 0 ifname, 0 stats"},
-		{description: "positive: ip's SESSION_GET requests decode, two of them carrying both ids", got: tally(L2TPCmdSessionGet, true), expected: "25 decoded, 0 errors, 2 conn, 2 session, 0 saddr, 0 ifname, 0 stats"},
-		{description: "positive: every session the kernel answered decodes with its device and every counter", got: tally(L2TPCmdSessionGet, false), expected: "28 decoded, 0 errors, 28 conn, 28 session, 0 saddr, 28 ifname, 28 stats"},
+		{description: "positive: ip's SESSION_GET requests decode, two of them carrying both ids", got: tally(L2TPCmdSessionGet, true), expected: "26 decoded, 0 errors, 2 conn, 2 session, 0 saddr, 0 ifname, 0 stats"},
+		{description: "positive: every session the kernel answered decodes with its device and every counter", got: tally(L2TPCmdSessionGet, false), expected: "30 decoded, 0 errors, 30 conn, 30 session, 0 saddr, 30 ifname, 30 stats"},
 		{description: "negative: ip sends no TUNNEL_MODIFY or SESSION_MODIFY", got: tally(L2TPCmdTunnelModify, true) + "|" + tally(L2TPCmdSessionModify, true), expected: "0 decoded, 0 errors, 0 conn, 0 session, 0 saddr, 0 ifname, 0 stats|0 decoded, 0 errors, 0 conn, 0 session, 0 saddr, 0 ifname, 0 stats"},
 	}
 	for _, tt := range tests {

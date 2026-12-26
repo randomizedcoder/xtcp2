@@ -415,10 +415,5 @@ func routeGetPrint(c *runCtx, svc *service.Service, r model.Route, realms *rende
 	if asJSON {
 		return json.NewEncoder(c.out).Encode(views)
 	}
-	for i := range views {
-		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeTexts(c, views)
 }

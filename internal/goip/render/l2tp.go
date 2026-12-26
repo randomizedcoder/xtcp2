@@ -107,6 +107,9 @@ func l2tpCsum6(tx, rx bool) string {
 	return "disabled"
 }
 
+// l2tpOffsetsCst is print_session's fixed offsets line.
+const l2tpOffsetsCst = "  offset 0, peer offset 0\n"
+
 // L2tpSession is print_session's lines and object: the ids, the
 // interface, the text's fixed offsets, then the cookies and the reorder
 // timeout run together on one line, the sequence numbering on the next,
@@ -123,7 +126,7 @@ func L2tpSession(p *L2tpParm) (string, []byte) {
 	if p.Ifname != nil {
 		o.str("interface", "  interface name: "+*p.Ifname+"\n", *p.Ifname)
 	}
-	o.text.WriteString("  offset 0, peer offset 0\n")
+	o.text.WriteString(l2tpOffsetsCst)
 	if p.CookieLen > 0 {
 		c := l2tpCookie(p.Cookie, p.CookieLen)
 		o.str("cookie", "  cookie "+c, c)

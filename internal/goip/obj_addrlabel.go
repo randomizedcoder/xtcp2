@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -111,15 +110,7 @@ func addrLabelShow(c *runCtx) error {
 		views = append(views, v)
 	}
 
-	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
-	}
-	for i := range views {
-		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeViews(c, views)
 }
 
 // addrLabelFamily is the listing's and the flush's `af`: preferred_family,

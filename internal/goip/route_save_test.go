@@ -255,11 +255,21 @@ func TestRouteShowdump(t *testing.T) {
 			t.Errorf("rc %d, %d reads, stderr %q", rc, in.reads, stderr)
 		}
 	})
-	t.Run("negative: -j is not implemented, stdin unread", func(t *testing.T) {
-		in := &countingReader{r: bytes.NewReader(save)}
-		rc, _, stderr := runRouteCtx(&runCtx{src: &failSource{}, in: in, json: true}, []string{"showdump"})
-		if rc != ExitUsage || in.reads != 0 || !strings.Contains(stderr, "not implemented") {
-			t.Errorf("rc %d, %d reads, stderr %q", rc, in.reads, stderr)
-		}
-	})
+	for _, tc := range []struct {
+		description string
+		set         func(c *runCtx)
+		expected    string
+	}{
+		{"corner: -j prints the text form, as no JSON object is open", func(c *runCtx) { c.json = true }, viaLine + linkLine},
+		{"corner: -br is ignored", func(c *runCtx) { c.brief = true }, viaLine + linkLine},
+		{"boundary: -o changes nothing in a one-line route", func(c *runCtx) { c.oneline = true }, viaLine + linkLine},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			c := &runCtx{src: routeGetReplay{newStatsReplay(t, routeRtnlDir+"route_get/ip.pcap")}, in: bytes.NewReader(cat(magic, via, link))}
+			tc.set(c)
+			if rc, stdout, stderr := runRouteCtx(c, []string{"showdump"}); rc != ExitOK || stdout != tc.expected {
+				t.Errorf("rc %d, stdout %q, stderr %q; want %q", rc, stdout, stderr, tc.expected)
+			}
+		})
+	}
 }

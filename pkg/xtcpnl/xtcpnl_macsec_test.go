@@ -430,8 +430,8 @@ func TestParseMacsecCorpus(t *testing.T) {
 		got         string
 		expected    string
 	}{
-		{description: "positive: ip's GET_TXSC requests decode, every one a dump of the genl header alone", got: tally(MacsecCmdGetTxsc, true), expected: "62 decoded, 0 errors, 0 ifindex, 0 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
-		{description: "positive: every SecY the kernel dumped decodes, with its counters", got: tally(MacsecCmdGetTxsc, false), expected: "63 decoded, 0 errors, 63 ifindex, 0 rxsc, 0 sa, 63 secy, 22 txsas, 17 rxscs, 63 stats"},
+		{description: "positive: ip's GET_TXSC requests decode, every one a dump of the genl header alone", got: tally(MacsecCmdGetTxsc, true), expected: "63 decoded, 0 errors, 0 ifindex, 0 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
+		{description: "positive: every SecY the kernel dumped decodes, with its counters", got: tally(MacsecCmdGetTxsc, false), expected: "64 decoded, 0 errors, 64 ifindex, 0 rxsc, 0 sa, 64 secy, 23 txsas, 18 rxscs, 64 stats"},
 		{description: "positive: ip's ADD_TXSA requests decode, each with its SA", got: tally(MacsecCmdAddTxsa, true), expected: "17 decoded, 0 errors, 17 ifindex, 0 rxsc, 17 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
 		{description: "positive: ip's UPD_TXSA and DEL_TXSA requests decode", got: tally(MacsecCmdUpdTxsa, true) + "|" + tally(MacsecCmdDelTxsa, true), expected: "2 decoded, 0 errors, 2 ifindex, 0 rxsc, 2 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|7 decoded, 0 errors, 7 ifindex, 0 rxsc, 7 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},
 		{description: "positive: ip's ADD_RXSC, UPD_RXSC and DEL_RXSC requests decode, each with its channel", got: tally(MacsecCmdAddRxsc, true) + "|" + tally(MacsecCmdUpdRxsc, true) + "|" + tally(MacsecCmdDelRxsc, true), expected: "5 decoded, 0 errors, 5 ifindex, 5 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|2 decoded, 0 errors, 2 ifindex, 2 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats|3 decoded, 0 errors, 3 ifindex, 3 rxsc, 0 sa, 0 secy, 0 txsas, 0 rxscs, 0 stats"},

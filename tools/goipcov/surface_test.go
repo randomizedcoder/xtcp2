@@ -32,6 +32,7 @@ func TestVerifySurface(t *testing.T) {
 		{"positive: a deliberate refusal", one(deliberateCst, "no value"), refused, nil},
 		{"positive: a done form that asks for a reply", one(doneCst, "served"), goip.ErrNoReplay, nil},
 		{"positive: a wrapped replay stop", one(doneCst, "served"), fmt.Errorf("dump: %w", goip.ErrNoReplay), nil},
+		{"negative: a magic mismatch is a failure", one(doneCst, "served"), errors.New("Magic mismatch (0 elems, 0 magic)"), []string{"failed before completing"}},
 		{"negative: an unexpected error", one(doneCst, "served"), errors.New("device missing"), []string{"device missing"}},
 		{"negative: a gap goip has closed", one(gapCst, "W17"), goip.ErrNoReplay, []string{"does not refuse"}},
 		{"negative: a done form goip refuses", one(doneCst, "served"), refused, []string{"goip refuses it"}},

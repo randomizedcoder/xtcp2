@@ -171,14 +171,12 @@ func TestShow(t *testing.T) {
 			req:  ShowRequest{Object: "address", Oneline: true},
 		},
 		{
-			name: "brief_unsupported_object", description: "negative: Brief on rule is refused as Run(-br rule show) refuses it",
+			name: "brief_ignored", description: "corner: Brief on rule, which ignores it, equals Run(-br rule show)",
 			pcap: ruleDumpPcap, req: ShowRequest{Object: "rule", Brief: true},
-			wantErr: ErrInvalidArgument, wantMsg: "option -brief is only implemented for address",
 		},
 		{
-			name: "oneline_unsupported_object", description: "negative: Oneline on route is refused as Run(-o route show) refuses it",
+			name: "oneline_route", description: "positive: Oneline on route equals Run(-o route show)",
 			pcap: guestDumpsDir + "netlink_route_getroute.pcap", req: ShowRequest{Object: "route", Oneline: true},
-			wantErr: ErrInvalidArgument, wantMsg: "option -oneline is only implemented for address",
 		},
 		{
 			name: "stats_two", description: "boundary: Stats 2 is refused with Run(-s -s link show)'s message",

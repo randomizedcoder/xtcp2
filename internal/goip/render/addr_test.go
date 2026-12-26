@@ -1927,7 +1927,7 @@ func TestAddrGroupViewJSON(t *testing.T) {
 			},
 		},
 		{
-			// addr_info has no omitempty, so a link with no addresses is [].
+			// addr_info is omitzero, not omitempty, so a link with no addresses is [].
 			// `ip -j` does the same, and a consumer indexing the array must
 			// not have to handle null.
 			description: "boundary: an empty addr_info marshals as [], not as an absent key",
@@ -1943,15 +1943,12 @@ func TestAddrGroupViewJSON(t *testing.T) {
 			},
 		},
 		{
-			// The one case the caller has to prevent: a nil slice marshals as
-			// null, which is why obj_addr.go builds the group with an
-			// explicitly empty literal. This row documents what happens if it
-			// stops doing so.
-			description: "negative: a nil addr_info marshals as null, which is why the caller must pass an empty slice",
+			// ip -0 never calls print_selected_addrinfo, so it opens no array.
+			description: "corner: a nil addr_info leaves the key out, as -0 does",
 			addrs:       nil,
 			check: func(t *testing.T, raw string, m map[string]any) {
-				if !strings.Contains(raw, `"addr_info":null`) {
-					t.Errorf("want addr_info null in %s", raw)
+				if _, ok := m["addr_info"]; ok {
+					t.Errorf("want no addr_info in %s", raw)
 				}
 			},
 		},

@@ -114,6 +114,31 @@ type NeighView struct {
 	Protocol string `json:"-"`
 }
 
+// NeighBriefView is print_neigh_brief: the address, the device unless `dev`
+// chose it, and the link address, padded and with no state or flags.
+type NeighBriefView struct {
+	Dst    string `json:"dst,omitempty"`
+	Dev    string `json:"dev,omitempty"`
+	LLAddr string `json:"lladdr,omitempty"`
+}
+
+// NeighBriefViewOf takes the brief fields from the full view.
+func NeighBriefViewOf(v *NeighView) NeighBriefView {
+	return NeighBriefView{Dst: v.Dst, Dev: v.Dev, LLAddr: v.LLAddr}
+}
+
+// Text is the whole line, newline included.
+func (v NeighBriefView) Text() string {
+	var b strings.Builder
+	if v.Dst != "" {
+		fmt.Fprintf(&b, "%-39s ", v.Dst)
+	}
+	if v.Dev != "" {
+		b.WriteString(briefDevice(v.Dev))
+	}
+	return b.String() + v.LLAddr + "\n"
+}
+
 func NeighViewOf(n xtcpnl.NeighInfo, names NameTab, f NeighShowFilter) NeighView {
 	v := NeighView{State: neighStates(n.State), Flags: NeighFlagTokens(n.Flags, n.FlagsExt)}
 	if n.Protocol != 0 {

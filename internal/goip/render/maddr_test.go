@@ -44,10 +44,10 @@ func TestMaddr(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			if got := MaddrText(tc.list); got != tc.expected {
+			if got := MaddrText(tc.list, false); got != tc.expected {
 				t.Errorf("text %q, want %q", got, tc.expected)
 			}
-			b, err := MaddrJSON(tc.list)
+			b, err := MaddrJSON(tc.list, false)
 			if err != nil {
 				t.Fatal(err)
 			}

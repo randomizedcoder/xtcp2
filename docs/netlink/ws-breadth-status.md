@@ -37,6 +37,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W15 | fibx (29); 138 fibt, fibnh, fibrule and fibx write rows through tolerated setup steps, gated ([below](#w15-tolerated-setup-steps)) | fibx 29 / 0 / 0 (O5 now resolves abbreviated verbs, so `ip route t` is compared as `test`); readbacks 30 same | [iproute2-fib-selftest-write.md](upstream/iproute2-fib-selftest-write.md): FX1, FX4, FX6 confirmed; FX2, FX3, FX5, KF1-KF3 dropped. Kernel: [KF4](upstream/kernel-nexthop-res-timer-u32.md) (the resilient timers wrap at 2^32 jiffies) |
 | W16 | xfrmx (18); xfrmobj and xfrmx write rows ([below](#w16-xfrm-writes)) | xfrmx 26 / 5 / 0 (the four refusals' stderr and allocspi's stdout; no write differs in bytes) | [iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md): X30-X32 confirmed; X33, X34 dropped. Kernel: [KX1](upstream/kernel-xfrm-state-update-drops-fields.md) (UPDSA on a valid SA acks fields it doesn't apply). The xfrm duplicate checks name the keyword: tc [W3](upstream/next-postings/tc-write/W03-duplicate-handle-message/README.md), extended |
 | W17 | selx (63); 57 matrix rows: 54 selx and the 3 `route get … connected` ([below](#w17-show-and-flush-selectors)) | selx 63 / 0 / 0 (requests, stdout, stderr and rc) | [route show](upstream/iproute2-route-show.md) RSH1-RSH4, [rule show](upstream/iproute2-rule-show.md) RL1, RL2, [JSON](upstream/iproute2-json-save.md) JS3, [vrf](upstream/iproute2-vrf.md) MV5: all confirmed. Kernel: [NH16](upstream/kernel-nexthop-fdb-dump-filter.md) (the nexthop dump ignores `NHA_FDB`) |
+| W18 | outm (61); 58 matrix rows ([below](#w18--br-and--o)) | outm 59 / 0 / 0; the 2 `maddress` rows are not replayed | [oneline](upstream/iproute2-oneline.md): AG1, OL1-OL6 confirmed, OL7 confirmed but for its xfrm monitor part |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -338,6 +339,52 @@ ip's datagram count as its floor, one more than goip's larger read buffer needs.
 | `route show metric 0` filters nothing | `route-metric-0` | 53 of 54 pass; `selx_route_metric_0` fails |
 | the neighbour dump drops `NDA_MASTER` | `neigh-master`, `neigh-vrf`, `neigh-nomaster`, `neigh-flush-vrf` | 50 of 54 pass; the same four fail |
 
+## W18: `-br` and `-o`
+
+No object refuses either option now. Before, only plain `ip -br address show` and `ip -o address show` ran.
+
+- **`-br`** changes link, vrf, address, neigh and the monitor's events for them. Every other object ignores it, as in ip.
+- **`-o`** changes the line breaks ip writes through `_SL_` or `print_nl()`. A literal newline stays, so a record can
+  still take two lines, and one that ends in `print_nl()` has no newline at all. goip copies both.
+- **`address showdump`** runs under `-j`, `-br` and `-o`, and `-j route showdump` prints text.
+
+**Against ip itself:** ip 7.3.0, the parity target, and goip ran 1017 commands side by side in one `unshare -Urnm`
+namespace: every object, these options alone and together, with selectors, `-s`, `-d`, `-4`, `-6`, `-0`, `showdump`,
+and `monitor file`. 1000 match. The 17 that differ are 7 where ip hangs (AG1) and 10 where goip still answers "not
+implemented", rc 1: `netns list`, a later phase, and an unknown `address` command, which ip refuses too, with rc 255.
+The comparison found two older goip bugs, both fixed: `-d -j link` printed `altnames` before the detail and the
+counters instead of last, and `-0 -j address` printed an `addr_info` array.
+
+**The captures:** `outm` (`tools/nlcapgen/matrix_outm.go`) has 61 rows, 59 of which exit 0. Two fresh workbench boots met
+every expected rc and differed only in neighbour hash order and ntable's random `reachable`. `TestWsOutmCorpus` pins
+that neither option changes a request.
+
+**The replay:** `TestWsOutm` compares stdout, stderr and rc on 59 rows, and the requests too on the rtnetlink ones. The
+two `maddress` rows are left out: the workbench's ip 7.2.0 reads `/proc`, where 7.3.0 dumps.
+
+**The matrix:** 58 of the 59 rows that exit 0 (`TestOutmMatrixRows` pins them to the corpus); `-o -6 address show` was
+a gated row already (`addr_show_oneline_v6`). The matrix says `addr` for `address`, so `--section addr` takes them.
+All 58 are gated.
+
+**Gate: two `--section outm_` runs**, 58 rows each, all PASS, with DRIVER, HYGIENE and OVERALL PASS and
+UNGATED_CLEAN. Two earlier runs had failed on one row, `-o -0 -s addr show group 7`: its floor was ip's datagram
+count, and goip's larger read buffer takes the dump in one read fewer (13,888 bytes, where ip takes 3,276 and
+10,612), as on W17's `-4 vrf show`. The floor is now 4.
+
+**Mutants: three.** The replay kills all three; the VM kills two, on the same rows:
+
+| mutant | replay | VM (`--section outm_`) |
+|---|---|---|
+| `-o -0 -s address` keeps the newlines of the counter block | `o-addr-0-stats` | 57 of 58 pass; the same row differs (run before gating) |
+| `-br` with `-0`, which `-br link` uses too, leaves out the MAC and flags | `br-addr-0`, `br-link`, `br-link-dev`, `br-link-json`, `br-link-up`, `br-o-link` | 52 of 58 pass; the same six fail |
+| `-o` on xfrm leaves out each message's last newline | `o-xfrm-policy`, `o-xfrm-state` | **survives**, 58 of 58 pass |
+
+The survivor is a limit of the VM comparison, not of these rows: it compares structure, and `splitLines`
+(`internal/goipparity/stdout.go`) reads output with and without a last newline as the same lines. Only the replay,
+which compares bytes, holds that newline.
+
+**Not run yet:** the full matrix. It runs once W17 and W18 are both on main.
+
 ## Next waves: the read forms
 
 Every object runs, so what is left to read is display options and show selectors. Each wave is one PR and follows
@@ -347,7 +394,7 @@ two clean VM runs and at least two mutants. A form goip does not do yet returns 
 | wave | forms |
 |---|---|
 | W17 | selectors: `link show` (up, master, nomaster, vrf, group and the rest of the shared loop), `neigh show` and `flush`, `rule show`, `route show`, `nexthop flush` and `bucket show` |
-| W18 | `-br` and `-o` on the objects that still refuse them, and the `address` combinations |
+| W18 | `-br` and `-o` on every object, the `address` combinations, and `showdump` under each output option |
 | W19 | `-s -s`, and what `flush` prints under it |
 | W20 | `-N` through every name table, `-p` with `-j`, and the `-h` and `-iec` counters |
 
@@ -366,6 +413,8 @@ Points to get right:
   it on a live host.
 - **`-6 vrf show` (W17):** lists no VRF, which goip copies (MV5 in [iproute2-vrf.md](upstream/iproute2-vrf.md)).
 - **`-br -0` (W18):** `print_linkinfo_brief` adds the address and flags when the family is `AF_PACKET`.
+- **`-6 address show group` (W18):** ip never returns (AG1 in [iproute2-oneline.md](upstream/iproute2-oneline.md)), so it
+  can't be a capture or matrix row.
 - **`-h` (W20):** goip prints usage; `ip.c` matches `-human-readable` first.
 
 Later, not in these waves: the forms that run a process or enter a namespace (`-batch`, `-n`, `ip netns`,

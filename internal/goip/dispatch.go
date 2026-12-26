@@ -27,9 +27,6 @@ type object struct {
 	name string
 	// run is nil for a recognized-but-unimplemented object.
 	run func(*runCtx, []string) error
-	// outputModes is set for the objects that read -brief and -oneline. Run
-	// refuses both for every other object.
-	outputModes bool
 	// verbs is the object's verb chain in iproute2's order (verbs.go); nil
 	// for an unimplemented object.
 	verbs []verb
@@ -76,7 +73,7 @@ const (
 // table holds every row of ip/ip.c's cmds[] (7.3.0), in its order.
 // TestObjectAbbreviations checks each prefix.
 var objects = []object{
-	{name: addressObjectCst, run: runAddress, outputModes: true, verbs: addressVerbs},
+	{name: addressObjectCst, run: runAddress, verbs: addressVerbs},
 	{name: "addrlabel", run: runAddrLabel, verbs: addrLabelVerbs},
 	{name: "maddress", run: runMaddr, verbs: maddrVerbs},
 	{name: objRouteCst, run: runRoute, verbs: routeVerbs},
@@ -90,10 +87,10 @@ var objects = []object{
 	{name: "fou", run: runFou, verbs: fouVerbs, noShow: true},
 	{name: "ila", run: runIla, verbs: ilaVerbs, noShow: true},
 	{name: "macsec", run: runMacsec, verbs: macsecVerbs, noShow: true},
-	{name: objTunnelCst, run: runTunnel, verbs: tunnelVerbs, outputModes: true, wideStats: true, noShow: true},
-	{name: "tunl", run: runTunnel, verbs: tunnelVerbs, outputModes: true, wideStats: true, aliasOf: objTunnelCst, noShow: true},
-	{name: "tuntap", run: runTuntap, verbs: tuntapVerbs, outputModes: true, wideStats: true, noShow: true},
-	{name: "tap", run: runTuntap, verbs: tuntapVerbs, outputModes: true, wideStats: true, aliasOf: "tuntap", noShow: true},
+	{name: objTunnelCst, run: runTunnel, verbs: tunnelVerbs, wideStats: true, noShow: true},
+	{name: "tunl", run: runTunnel, verbs: tunnelVerbs, wideStats: true, aliasOf: objTunnelCst, noShow: true},
+	{name: "tuntap", run: runTuntap, verbs: tuntapVerbs, wideStats: true, noShow: true},
+	{name: "tap", run: runTuntap, verbs: tuntapVerbs, wideStats: true, aliasOf: "tuntap", noShow: true},
 	{name: "token", run: runToken, verbs: tokenVerbs},
 	{name: "tcpmetrics", run: runTCPMetrics, verbs: tcpMetricsVerbs, aliasOf: "tcp_metrics"},
 	{name: "tcp_metrics", run: runTCPMetrics, verbs: tcpMetricsVerbs},
@@ -273,8 +270,7 @@ type runCtx struct {
 	// accepts and rejects nothing — see the parsing arm in Run, and detailed
 	// for the predicate the object handlers actually use.
 	showDetails int
-	// brief and oneline are -br and -o (ip/ip.c:238, :260). Only address
-	// reads them; Run refuses them for every other object.
+	// brief and oneline are -br and -o (ip/ip.c:238, :260).
 	brief   bool
 	oneline bool
 	// genlIDs is the generic netlink family ids resolved so far, by name:
@@ -328,28 +324,6 @@ func (c *runCtx) detailed() bool { return c.showDetails > 0 }
 // matters, `-s -s`, the option loop refuses it, except for the wideStats
 // objects, which read c.showStats themselves.
 func (c *runCtx) stats() bool { return c.showStats > 0 }
-
-// outputMode names the -brief or -oneline option this invocation set, or
-// returns "" when it set neither. brief is named first because ip's renderers
-// test brief before oneline.
-func (c *runCtx) outputMode() string {
-	switch {
-	case c.brief:
-		return optBriefCst
-	case c.oneline:
-		return optOnelineCst
-	}
-	return ""
-}
-
-// outputModeMsg is the refusal of -brief or -oneline for an object that
-// does not render them, or "". Run prints it and Show returns it.
-func outputModeMsg(c *runCtx, obj *object) string {
-	if opt := c.outputMode(); opt != "" && !obj.outputModes {
-		return "option " + opt + " is only implemented for address"
-	}
-	return ""
-}
 
 // familyMsg is Run's refusal of a family goip reads for no object or for
 // this one, or "": AF_MPLS (-M, -f mpls) for anything but route, whose

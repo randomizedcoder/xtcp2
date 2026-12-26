@@ -32,6 +32,9 @@ func TestLinkBriefText(t *testing.T) {
 		{description: "positive: a plain link pads the name to 16 and the state to 14",
 			link:     briefLink("d0", xtcpnl.IfOperUp),
 			expected: "d0               UP             "},
+		{description: "corner: UTF-8 device width counts bytes",
+			link:     briefLink("tést", xtcpnl.IfOperDown),
+			expected: "tést            DOWN           "},
 		{description: "boundary: a 15-character name leaves one pad before the separator",
 			link:     briefLink("d0123456789abcd", xtcpnl.IfOperUp),
 			expected: "d0123456789abcd  UP             "},
@@ -189,6 +192,11 @@ func TestAddrOnelineText(t *testing.T) {
 				Address: v4(192, 0, 2, 1), Label: "d0:1", HasCacheInfo: true, CacheInfo: forever},
 			index: 3, dev: "d0",
 			expected: `3: d0    inet 192.0.2.1/24 scope global d0:1\       valid_lft forever preferred_lft forever` + "\n"},
+		{description: "corner: a newline in the label survives the lifetime separator",
+			addr: xtcpnl.AddrInfo{Flags: unix.IFA_F_PERMANENT, Family: unix.AF_INET, Prefixlen: 24, Local: v4(192, 0, 2, 1),
+				Label: "d0:foo\nbar", HasCacheInfo: true, CacheInfo: forever},
+			index: 3, dev: "d0",
+			expected: "3: d0    inet 192.0.2.1/24 scope global d0:foo\nbar\\       valid_lft forever preferred_lft forever\n"},
 		{description: "positive: a v6 line keeps its trailing space before the backslash",
 			addr: xtcpnl.AddrInfo{Flags: unix.IFA_F_PERMANENT, Family: unix.AF_INET6, Prefixlen: 64, Local: v6(t, "2001:db8::1"),
 				Address: v6(t, "2001:db8::1"), HasCacheInfo: true, CacheInfo: forever},
@@ -207,7 +215,7 @@ func TestAddrOnelineText(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			if got := AddrViewOf(tc.addr).OnelineText(tc.index, tc.dev); got != tc.expected {
+			if got := AddrViewOf(tc.addr).WithDevice(tc.index, tc.dev).OnelineText(); got != tc.expected {
 				t.Errorf("got  %q\nwant %q", got, tc.expected)
 			}
 		})

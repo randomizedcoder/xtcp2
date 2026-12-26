@@ -384,7 +384,8 @@ As built:
   sends four `RTM_GETNSID` gets, which goip never sent. So no request code
   moved. Under `-o`, `renderAddrGroups` makes no side-gets, since `no_link`
   skips `print_linkinfo`. Under `-br`, it resolves only the `IFLA_LINK` peer.
-- Only plain `addr show` renders, with `-br`, `-br -j` or `-o`, optionally
+- **Superseded by [W18](ws-breadth-status.md#w18--br-and--o): no object refuses `-br` or `-o` now.** As built here:
+  only plain `addr show` renders, with `-br`, `-br -j` or `-o`, optionally
   under `-4`/`-6`. No capture shows any other combination: a selector or
   `dev`, `-s`, `-d`, `-0`, `-o -j` (which adds `index`/`dev` members), or
   `-br -o`. Each is refused before any request, naming the option.

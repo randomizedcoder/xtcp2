@@ -269,8 +269,7 @@ func (m *mptcpRun) printAddr(typ uint16, body []byte, arr *[]byte) error {
 		genlJSONAppend(arr, obj)
 		return nil
 	}
-	_, err = io.WriteString(m.c.out, text)
-	return err
+	return m.c.writeOpen(text)
 }
 
 // dump is mptcp_addr_dump: a GET_ADDR dump and each endpoint. A refused
@@ -329,8 +328,7 @@ func (m *mptcpRun) limits(cmd uint8, args []string) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrMptcpReply, err)
 	}
-	_, err = io.WriteString(m.c.out, render.MptcpLimitsText(&pm))
-	return err
+	return m.c.writeOpen(render.MptcpLimitsText(&pm))
 }
 
 // mptcpParseLimit is mptcp_parse_limit: subflows and add_addr_accepted by
@@ -481,10 +479,14 @@ func (m *mptcpRun) monitorMsg(msg monitorMsg, now func() time.Time, n *int) erro
 			return err
 		}
 	}
-	text, obj := render.MptcpEvent(m.stamp(now), &e, m.indexToName)
+	stamp := m.stamp(now)
+	text, obj := render.MptcpEvent(stamp, &e, m.indexToName)
 	if !m.c.json {
-		_, err := io.WriteString(m.c.out, text)
-		return err
+		// -t's own newline is a literal one.
+		if _, err := io.WriteString(m.c.out, stamp.Text); err != nil {
+			return err
+		}
+		return m.c.writeOpen(strings.TrimPrefix(text, stamp.Text))
 	}
 	if *n > 0 {
 		obj = append([]byte{','}, obj...)

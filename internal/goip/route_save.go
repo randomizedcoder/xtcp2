@@ -105,11 +105,8 @@ func routeSave(c *runCtx, args []string) error {
 // prints what `ip` would have before a bad record stops it, and sends the
 // same name lookups.
 func routeShowdump(c *runCtx, _ []string) error {
-	// No JSON object is open, so `ip -j route showdump` prints text; no
-	// capture shows it.
-	if c.json {
-		return fmt.Errorf("-j route showdump: %w", ErrNotImplemented)
-	}
+	// iproute_showdump opens no JSON object, so under -j `ip` prints text.
+	c.json = false
 	if err := checkDumpMagic(c, routeDumpFormat, routeShowdumpVerbCst); err != nil {
 		return err
 	}

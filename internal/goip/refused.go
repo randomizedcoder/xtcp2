@@ -1,9 +1,10 @@
 package goip
 
 import (
+	"bytes"
+	"encoding/binary"
 	"errors"
 	"io"
-	"strings"
 
 	"github.com/randomizedcoder/xtcp2/internal/tnlsys"
 )
@@ -37,12 +38,7 @@ func resolveInvocation(c *runCtx, args []string) (object, error) {
 	if err != nil {
 		return object{}, err
 	}
-	// ip renders -brief and -oneline for objects goip does not. Refusing by
-	// name keeps a dropped flag from looking like a render divergence.
 	if msg := familyMsg(c.family, &obj); msg != "" {
-		return object{}, &refusedError{msg}
-	}
-	if msg := outputModeMsg(c, &obj); msg != "" {
 		return object{}, &refusedError{msg}
 	}
 	return obj, nil
@@ -63,6 +59,7 @@ func runHelp(c *runCtx, _ []string) error {
 // goip refuses the form. ErrNoReplay means it asked for a reply, so the
 // probe cannot see any refusal that depends on the reply.
 //
+// For showdump, Probe supplies a valid dump header with no records.
 // Probe opens no socket and discards output, ignoring GOIP_WRITE_OUT.
 // Forms that read a file or /proc (maddress show, netns list) still do.
 func Probe(args []string) error {
@@ -73,13 +70,32 @@ func Probe(args []string) error {
 	if o.help {
 		return nil
 	}
-	c := newRunCtx(strings.NewReader(""), io.Discard, io.Discard)
+	c := newRunCtx(nil, io.Discard, io.Discard)
 	c.apply(&o)
 	obj, err := resolveInvocation(c, rest)
 	if err != nil {
 		return err
 	}
+	c.in = probeInput(obj, rest[1:])
 	c.capture = io.Discard
 	c.src, c.sys = &ReplaySource{}, &tnlsys.Snapshot{}
 	return obj.run(c, rest[1:])
+}
+
+// probeInput supplies an empty dump for showdump and empty stdin otherwise.
+func probeInput(obj object, args []string) io.Reader {
+	if len(args) == 0 {
+		return bytes.NewReader(nil)
+	}
+	v, ok := resolveVerb(obj.verbs, args[0])
+	if !ok || v.name != showdumpVerb.name {
+		return bytes.NewReader(nil)
+	}
+	switch obj.name {
+	case addressObjectCst:
+		return bytes.NewReader(binary.NativeEndian.AppendUint32(nil, addrDumpMagicCst))
+	case objRouteCst:
+		return bytes.NewReader(binary.NativeEndian.AppendUint32(nil, routeDumpMagicCst))
+	}
+	return bytes.NewReader(nil)
 }

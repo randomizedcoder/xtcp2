@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
 	"time"
 
@@ -389,7 +388,7 @@ func (m *monitor) render(msg *monitorMsg) (out, errOut string, err error) {
 			return "", refusal(h, perr), nil
 		}
 		v := render.NexthopBucketViewOf(nb)
-		return m.headers("[NEXTHOPBUCKET]", msg.nsid) + v.Text(), "", nil
+		return m.headers("[NEXTHOPBUCKET]", msg.nsid) + m.line(v.Text()), "", nil
 	case unix.RTM_NEWLINK, unix.RTM_DELLINK:
 		return m.link(msg)
 	case unix.RTM_NEWADDR, unix.RTM_DELADDR,
@@ -416,6 +415,9 @@ func (m *monitor) render(msg *monitorMsg) (out, errOut string, err error) {
 			return "", refusal(h, perr), nil
 		}
 		o, e := render.IfStatsHwSInfoText(&info, m.c.lltab)
+		if m.c.oneline {
+			o = render.OnelineAll(o)
+		}
 		return m.headers("[STATS]", msg.nsid) + o, e, nil
 	case unix.NLMSG_ERROR, unix.NLMSG_NOOP, unix.NLMSG_DONE:
 		return "", "", nil
@@ -497,7 +499,7 @@ func (m *monitor) route(msg *monitorMsg) (out, errOut string, err error) {
 	if ri.Tos != 0 {
 		m.dsfield.Load() // print_route's rtnl_dsfield_n2a
 	}
-	return m.headers("[ROUTE]", msg.nsid) + deleted(del) + v.Text(), "", nil
+	return m.headers("[ROUTE]", msg.nsid) + m.line(deleted(del)+v.Text()), "", nil
 }
 
 // mroute is print_mroute under ipmroute_reset_filter's: every table, and
@@ -511,7 +513,7 @@ func (m *monitor) mroute(ri *xtcpnl.RouteInfo, del bool, nsid int32) (out, errOu
 	}
 	o := render.MrouteOptions{Stats: m.c.stats(), Details: m.c.detailed()}
 	v := render.MrouteViewOf(ri, del, m.c.lltab, o)
-	return m.headers("[MROUTE]", nsid) + v.Text(), "", nil
+	return m.headers("[MROUTE]", nsid) + m.line(v.Text()), "", nil
 }
 
 // nexthop is print_cache_nexthop: no filter applies, "Deleted " leads the
@@ -525,7 +527,7 @@ func (m *monitor) nexthop(msg *monitorMsg) (out, errOut string, err error) {
 	if rerr != nil {
 		return "", refusal(&msg.hdr, rerr), nil
 	}
-	return m.headers("[NEXTHOP]", msg.nsid) + deleted(msg.hdr.Type == unix.RTM_DELNEXTHOP) + line + "\n", "", nil
+	return m.headers("[NEXTHOP]", msg.nsid) + m.line(deleted(msg.hdr.Type == unix.RTM_DELNEXTHOP)+line+"\n"), "", nil
 }
 
 // link is ll_remember_index, then print_linkinfo under dev's index.
@@ -549,11 +551,32 @@ func (m *monitor) link(msg *monitorMsg) (out, errOut string, err error) {
 	if m.c.detailed() {
 		v = v.WithDetail(li, false, m.c.lltab, m.c.showDetails).WithAlias(li)
 	}
-	return m.headers("[LINK]", msg.nsid) + deleted(del) + v.Text(), "", nil
+	return m.headers("[LINK]", msg.nsid) + deleted(del) + m.linkText(li, &v), "", nil
+}
+
+// linkText is print_linkinfo's text. Under -br it is print_linkinfo_brief,
+// which ends its line only for AF_PACKET, and ipaddr_reset_filter left no
+// family: the next message follows on the same line.
+func (m *monitor) linkText(li xtcpnl.LinkInfo, v *render.LinkView) string {
+	switch {
+	case m.c.brief:
+		return render.LinkBriefViewOf(li, m.c.lltab).Text()
+	case m.c.oneline:
+		return v.OnelineText()
+	}
+	return v.Text()
+}
+
+// line is one message body that ends in a literal newline, under -o too.
+func (m *monitor) line(text string) string {
+	if m.c.oneline {
+		return render.Oneline(text)
+	}
+	return text
 }
 
 // addr is print_addrinfo under ipaddr_reset_filter(1, dev): the index and
-// name lead the line, as for `ip -o addr`, but its lines are not joined.
+// name lead the line. Only -o changes the lifetime separator.
 func (m *monitor) addr(msg *monitorMsg) (out, errOut string, err error) {
 	ai, perr := xtcpnl.ParseNewAddr(msg.body)
 	if perr != nil {
@@ -565,8 +588,18 @@ func (m *monitor) addr(msg *monitorMsg) (out, errOut string, err error) {
 	t := msg.hdr.Type
 	del := t == unix.RTM_DELADDR || t == unix.RTM_DELMULTICAST || t == unix.RTM_DELANYCAST
 	v := render.AddrViewOf(ai)
-	lead := strconv.FormatUint(uint64(ai.Index), 10) + ": " + m.c.lltab.IndexToName(int32(ai.Index))
-	return m.headers("[ADDR]", msg.nsid) + deleted(del) + lead + v.Text(), "", nil
+	if m.c.brief {
+		// The address alone, with no newline: print_selected_addrinfo ends a
+		// brief line, and the monitor does not call it.
+		return m.headers("[ADDR]", msg.nsid) + deleted(del) + render.AddrBriefEntryOf(v).Text(), "", nil
+	}
+	idx := int32(ai.Index)
+	v = v.WithDevice(idx, m.c.lltab.IndexToName(idx))
+	head := m.headers("[ADDR]", msg.nsid) + deleted(del)
+	if m.c.oneline {
+		return head + v.OnelineText(), "", nil
+	}
+	return head + v.Text(), "", nil
 }
 
 // addrlabel is print_addrlabel, which no filter reaches.
@@ -579,7 +612,7 @@ func (m *monitor) addrlabel(msg *monitorMsg) (out, errOut string, err error) {
 	if verr != nil {
 		return "", refusal(&msg.hdr, verr), nil
 	}
-	return m.headers("[ADDRLABEL]", msg.nsid) + deleted(msg.hdr.Type == unix.RTM_DELADDRLABEL) + v.Text(), "", nil
+	return m.headers("[ADDRLABEL]", msg.nsid) + m.line(deleted(msg.hdr.Type == unix.RTM_DELADDRLABEL)+v.Text()), "", nil
 }
 
 // neigh is accept_msg's family test, then print_neigh under
@@ -601,7 +634,11 @@ func (m *monitor) neigh(msg *monitorMsg) (out, errOut string, err error) {
 		lead = "miss "
 	}
 	v := render.NeighViewOf(n, m.c.lltab, render.NeighShowFilter{IndexSet: m.ifindex != 0, Stats: m.c.stats()})
-	return m.headers("[NEIGH]", msg.nsid) + lead + v.Text(), "", nil
+	if m.c.brief {
+		b := render.NeighBriefViewOf(&v)
+		return m.headers("[NEIGH]", msg.nsid) + lead + b.Text(), "", nil
+	}
+	return m.headers("[NEIGH]", msg.nsid) + m.line(lead+v.Text()), "", nil
 }
 
 // prefix is print_prefix: IPv6 only, under -4 nothing, and a prefix of
@@ -620,7 +657,7 @@ func (m *monitor) prefix(msg *monitorMsg) (out, errOut string, err error) {
 	if pi.Type != ndOptPrefixInformationCst {
 		return "", fmt.Sprintf("wrong ND type %d\n", pi.Type), nil
 	}
-	return m.headers("[PREFIX]", msg.nsid) + render.PrefixText(&pi, m.c.lltab), "", nil
+	return m.headers("[PREFIX]", msg.nsid) + m.line(render.PrefixText(&pi, m.c.lltab)), "", nil
 }
 
 // rule is print_rule, whose filter is the family -4 or -6 picked.
@@ -636,7 +673,7 @@ func (m *monitor) rule(msg *monitorMsg) (out, errOut string, err error) {
 		ri.HasProtocol = false
 	}
 	v := render.RuleViewOfIn(ri, &m.dsfield, &m.realms)
-	return m.headers("[RULE]", msg.nsid) + deleted(msg.hdr.Type == unix.RTM_DELRULE) + v.Text(), "", nil
+	return m.headers("[RULE]", msg.nsid) + m.line(deleted(msg.hdr.Type == unix.RTM_DELRULE)+v.Text()), "", nil
 }
 
 // netconf is print_netconf under ipnetconf_reset_filter's dev index.
@@ -649,7 +686,7 @@ func (m *monitor) netconf(msg *monitorMsg) (out, errOut string, err error) {
 		return "", "", nil
 	}
 	v := render.NetconfViewOf(ni, m.c.lltab)
-	return m.headers("[NETCONF]", msg.nsid) + deleted(msg.hdr.Type == unix.RTM_DELNETCONF) + v.Text(), "", nil
+	return m.headers("[NETCONF]", msg.nsid) + m.line(deleted(msg.hdr.Type == unix.RTM_DELNETCONF)+v.Text()), "", nil
 }
 
 // nsid is print_nsid as the monitor runs it: the name is the cache's for
@@ -678,7 +715,7 @@ func (m *monitor) nsid(msg *monitorMsg) (out, errOut string, err error) {
 		}
 	}
 	v := render.NsidViewOf(&ni, del, name)
-	return m.headers("[NSID]", msg.nsid) + v.Text(), "", nil
+	return m.headers("[NSID]", msg.nsid) + m.line(v.Text()), "", nil
 }
 
 // fromFile is rtnl_from_file: each header, then its body to the 4-byte

@@ -164,10 +164,5 @@ func netconfRenderText(c *runCtx, records []model.Netconf) error {
 
 // netconfWriteText prints each view's text line.
 func netconfWriteText(c *runCtx, views []render.NetconfView) error {
-	for i := range views {
-		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeTexts(c, views)
 }

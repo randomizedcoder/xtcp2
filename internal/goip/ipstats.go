@@ -405,7 +405,7 @@ func runStatsShow(c *runCtx, args []string, level int) error {
 	if err != nil {
 		return err
 	}
-	p := render.NewPrinter(c.json)
+	p := c.newPrinter()
 	p.NewObj()
 	for _, body := range bodies {
 		if err = ipstatsProcess(c, p, body, enabled, level > 1); err != nil {

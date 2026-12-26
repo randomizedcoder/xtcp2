@@ -126,6 +126,8 @@ func TestProbe(t *testing.T) {
 	}{
 		{description: "positive: a served form asks for a reply", args: "link show", expected: ErrNoReplay},
 		{description: "positive: a served selector", args: "route show table all", expected: ErrNoReplay},
+		{description: "positive: an empty address dump", args: "-br addr showdump", expected: nil},
+		{description: "positive: an empty route dump with an abbreviated verb", args: "-j route showd", expected: nil},
 		{description: "positive: -help ends the options", args: "-help", expected: nil},
 		{description: "negative: an option with no render", args: "-resolve link show", expected: ErrNotImplemented},
 		{description: "negative: an unknown option is not a refusal", args: "-frob link show", served: true},
