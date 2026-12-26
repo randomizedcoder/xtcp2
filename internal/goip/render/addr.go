@@ -549,7 +549,12 @@ func addrString(b []byte, family uint8) string {
 //     a v6 line — which has no IFA_LABEL — ends in a trailing space. ip_addr_n
 //     shows both, and the difference is not cosmetic for a byte comparison;
 //   - the lifetime line is indented seven spaces, not four.
-func (v AddrView) Text() string {
+func (v AddrView) Text() string { return v.text("\n") }
+
+// OnelineText changes the lifetime separator while preserving the label verbatim.
+func (v AddrView) OnelineText() string { return v.text(onelineSL) }
+
+func (v AddrView) text(sl string) string {
 	var b strings.Builder
 
 	if v.withDevice {
@@ -597,7 +602,7 @@ func (v AddrView) Text() string {
 	b.WriteString(v.Label)
 
 	if v.ValidLifetime != nil && v.PreferredLifetime != nil {
-		b.WriteString("\n       valid_lft ")
+		b.WriteString(sl + "       valid_lft ")
 		b.WriteString(lifetime(*v.ValidLifetime, false))
 		b.WriteString(" preferred_lft ")
 		b.WriteString(lifetime(*v.PreferredLifetime, v.deprecated))

@@ -86,12 +86,16 @@ func (c *runCtx) addrOneline(family uint8) bool {
 // prints its addresses with no name, as print_linkinfo returns before it.
 func renderAddrBrief(c *runCtx, svc *service.Service, f *addrFilter, links []xtcpnl.LinkInfo, addrs []xtcpnl.AddrInfo) error {
 	packet := f.family == unix.AF_PACKET
-	objects := make([]any, 0, len(links))
-	var text string
+	var objects []any
+	if c.json {
+		objects = make([]any, 0, len(links))
+	}
 	for i := range links {
 		mode := f.linkMode(&links[i])
 		if mode == addrLinkSkip || (packet && mode == addrLinkHeaderless) {
-			objects = append(objects, struct{}{})
+			if c.json {
+				objects = append(objects, struct{}{})
+			}
 			continue
 		}
 		var v render.LinkBriefView
@@ -101,8 +105,11 @@ func renderAddrBrief(c *runCtx, svc *service.Service, f *addrFilter, links []xtc
 		}
 		if packet {
 			pv := v.WithPacket(links[i], c.lltab)
-			objects = append(objects, pv)
-			text += pv.Text()
+			if c.json {
+				objects = append(objects, pv)
+			} else if _, err := io.WriteString(c.out, pv.Text()); err != nil {
+				return err
+			}
 			continue
 		}
 		g := render.AddrBriefView{LinkBriefView: v, Headerless: mode == addrLinkHeaderless}
@@ -110,14 +117,16 @@ func renderAddrBrief(c *runCtx, svc *service.Service, f *addrFilter, links []xtc
 		for j := range own {
 			g.AddrInfo = append(g.AddrInfo, render.AddrBriefEntryOf(own[j]))
 		}
-		objects = append(objects, g)
-		text += g.Text()
+		if c.json {
+			objects = append(objects, g)
+		} else if _, err := io.WriteString(c.out, g.Text()); err != nil {
+			return err
+		}
 	}
 	if c.json {
 		return json.NewEncoder(c.out).Encode(objects)
 	}
-	_, err := io.WriteString(c.out, text)
-	return err
+	return nil
 }
 
 // renderAddrOneline is the same loop under -o: print_linkinfo does not run,
@@ -143,7 +152,7 @@ func renderAddrOneline(c *runCtx, f *addrFilter, links []xtcpnl.LinkInfo, addrs 
 	}
 	for i := range groups {
 		for j := range groups[i].AddrInfo {
-			if err := c.writeLine(groups[i].AddrInfo[j].Text()); err != nil {
+			if _, err := io.WriteString(c.out, groups[i].AddrInfo[j].OnelineText()); err != nil {
 				return err
 			}
 		}

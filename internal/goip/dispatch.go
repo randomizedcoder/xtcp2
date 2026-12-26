@@ -270,8 +270,7 @@ type runCtx struct {
 	// accepts and rejects nothing — see the parsing arm in Run, and detailed
 	// for the predicate the object handlers actually use.
 	showDetails int
-	// brief and oneline are -br and -o (ip/ip.c:238, :260). Only address
-	// reads them; Run refuses them for every other object.
+	// brief and oneline are -br and -o (ip/ip.c:238, :260).
 	brief   bool
 	oneline bool
 	// genlIDs is the generic netlink family ids resolved so far, by name:

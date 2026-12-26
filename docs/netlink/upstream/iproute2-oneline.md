@@ -26,7 +26,8 @@ newline under `-o`.
 - **Since:** 94b01517 ("ip: filter by group before printing", 2025-05-20), first in v6.17.0.
 - **Fix idea:** move the pointer in every branch. Whether a link with no group should be kept or dropped is the
   question: with `-6` the group is unknown, so an AF_UNSPEC link dump would be needed to answer properly.
-- **goip:** does not hang. It reads a missing group as 0, so `group default` prints every link and other groups none.
+- **goip:** uses an AF_UNSPEC link dump for `-6 address show group G` to get each link's group.
+  The address dump stays AF_INET6. A link without a group attribute cannot match.
 - **Status:** confirmed on 7.3.0; the code is unchanged at v7.4.0. This is the one here that a user would call a bug.
 
 ### OL1: `ip -o -0 -s address show` runs the links together

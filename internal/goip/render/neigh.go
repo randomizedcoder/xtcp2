@@ -134,7 +134,7 @@ func (v NeighBriefView) Text() string {
 		fmt.Fprintf(&b, "%-39s ", v.Dst)
 	}
 	if v.Dev != "" {
-		fmt.Fprintf(&b, "%-16s ", v.Dev)
+		b.WriteString(briefDevice(v.Dev))
 	}
 	return b.String() + v.LLAddr + "\n"
 }

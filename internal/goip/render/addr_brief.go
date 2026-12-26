@@ -56,6 +56,11 @@ func LinkBriefViewOf(li xtcpnl.LinkInfo, names NameTab) LinkBriefView {
 	return v
 }
 
+// briefDevice is printf's "%-16s " column. Its width counts bytes.
+func briefDevice(name string) string {
+	return name + strings.Repeat(" ", max(0, 16-len(name))+1)
+}
+
 // Text is `"%-16s "` on the name (with `@link` when there is one) and
 // `"%-14s "` on the operstate. A name longer than the column is not cut, so
 // the column widens by exactly the overflow.
@@ -64,7 +69,7 @@ func (v LinkBriefView) Text() string {
 	if v.nameSuffix != "" {
 		name += "@" + v.nameSuffix
 	}
-	s := fmt.Sprintf("%-16s ", name)
+	s := briefDevice(name)
 	switch {
 	case v.operStateIndex != nil:
 		s += fmt.Sprintf("state %#x", *v.operStateIndex)
@@ -245,7 +250,7 @@ func (r AddrDumpRecord) Text(oneline bool) string {
 	case r.Brief:
 		return head + AddrBriefEntryOf(*r.Addr).Text()
 	case oneline:
-		return head + Oneline(r.Addr.Text())
+		return head + r.Addr.OnelineText()
 	}
 	return head + r.Addr.Text()
 }

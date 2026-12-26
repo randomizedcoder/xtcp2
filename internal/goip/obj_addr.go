@@ -111,7 +111,13 @@ func addrShow(c *runCtx, args []string) error {
 		return addrShowDev(c, svc, &f)
 	}
 
-	linkResources, addrResources, err := svc.AddressSnapshotFilter(c.family, f.family, f.extMask(c.linkExtMask()), f.linkFilter())
+	// The AF_INET6 link dump omits IFLA_GROUP. When filtering by group,
+	// ask for full links but keep the IPv6 address dump (AG1).
+	linkFamily := c.family
+	if linkFamily == unix.AF_INET6 && f.group != -1 {
+		linkFamily = unix.AF_UNSPEC
+	}
+	linkResources, addrResources, err := svc.AddressSnapshotFilter(linkFamily, f.family, f.extMask(c.linkExtMask()), f.linkFilter())
 	if err != nil {
 		return err
 	}

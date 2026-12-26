@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
 	"time"
 
@@ -577,7 +576,7 @@ func (m *monitor) line(text string) string {
 }
 
 // addr is print_addrinfo under ipaddr_reset_filter(1, dev): the index and
-// name lead the line, as for `ip -o addr`, but its lines are not joined.
+// name lead the line. Only -o changes the lifetime separator.
 func (m *monitor) addr(msg *monitorMsg) (out, errOut string, err error) {
 	ai, perr := xtcpnl.ParseNewAddr(msg.body)
 	if perr != nil {
@@ -594,8 +593,13 @@ func (m *monitor) addr(msg *monitorMsg) (out, errOut string, err error) {
 		// brief line, and the monitor does not call it.
 		return m.headers("[ADDR]", msg.nsid) + deleted(del) + render.AddrBriefEntryOf(v).Text(), "", nil
 	}
-	lead := strconv.FormatUint(uint64(ai.Index), 10) + ": " + m.c.lltab.IndexToName(int32(ai.Index))
-	return m.headers("[ADDR]", msg.nsid) + m.line(deleted(del)+lead+v.Text()), "", nil
+	idx := int32(ai.Index)
+	v = v.WithDevice(idx, m.c.lltab.IndexToName(idx))
+	head := m.headers("[ADDR]", msg.nsid) + deleted(del)
+	if m.c.oneline {
+		return head + v.OnelineText(), "", nil
+	}
+	return head + v.Text(), "", nil
 }
 
 // addrlabel is print_addrlabel, which no filter reaches.

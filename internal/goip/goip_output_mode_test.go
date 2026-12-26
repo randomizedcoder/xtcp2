@@ -2,10 +2,15 @@ package goip
 
 import (
 	"bytes"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
+	"golang.org/x/sys/unix"
 )
 
 // TestRunOutputModes covers -br and -o once an object is named (A3-T01,
@@ -114,5 +119,106 @@ func TestRunOutputModes(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestIPv6AddressGroup checks that the link dump carries group information
+// while the address request and output stay IPv6-only (AG1).
+func TestIPv6AddressGroup(t *testing.T) {
+	addr := func(idx uint32, ip string) []byte {
+		return catBytes([]byte{unix.AF_INET6, 64, unix.IFA_F_PERMANENT, 0}, le32(idx), nla(unix.IFA_ADDRESS, addrBytes(ip)))
+	}
+	replies := typedStatsSource{
+		unix.RTM_NEWLINK: {
+			catBytes(newLinkBody(3, "d0"), nla(unix.IFLA_GROUP, le32(0))),
+			catBytes(newLinkBody(4, "d1"), nla(unix.IFLA_GROUP, le32(7))),
+			newLinkBody(5, "unknown"),
+		},
+		unix.RTM_NEWADDR: {addr(3, "2001:db8::1"), addr(4, "2001:db8::2"), addr(5, "2001:db8::3")},
+	}
+	for _, tc := range []struct {
+		group string
+		brief bool
+		want  string
+	}{
+		{"default", true, "d0               2001:db8::1/64 \n"},
+		{"7", false, "4: d1    inet6 2001:db8::2/64 scope global \n"},
+		{"8", true, ""},
+	} {
+		t.Run(tc.group, func(t *testing.T) {
+			src := &recordingSource{inner: replies}
+			var out bytes.Buffer
+			c := newRunCtx(nil, &out, io.Discard)
+			c.src, c.family, c.brief, c.oneline = src, unix.AF_INET6, tc.brief, !tc.brief
+			if err := addrShow(c, []string{"group", tc.group}); err != nil {
+				t.Fatal(err)
+			}
+			if len(src.requests) != 2 || src.requests[0][xtcpnl.NlMsgHdrSizeCst] != unix.AF_UNSPEC ||
+				src.requests[1][xtcpnl.NlMsgHdrSizeCst] != unix.AF_INET6 {
+				t.Errorf("want AF_UNSPEC links then AF_INET6 addresses, got %x", src.requests)
+			}
+			if got := out.String(); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// BenchmarkBriefLinks tracks the cost of rendering large interface lists.
+func BenchmarkBriefLinks(b *testing.B) {
+	for _, n := range []int{1000, 4000} {
+		links := make([]xtcpnl.LinkInfo, n)
+		for i := range links {
+			links[i] = xtcpnl.LinkInfo{Index: int32(i + 1), Name: fmt.Sprintf("veth%d", i),
+				HasOperState: true, Flags: unix.IFF_UP | unix.IFF_MULTICAST}
+		}
+		for _, json := range []bool{false, true} {
+			b.Run(fmt.Sprintf("links=%d/json=%v", n, json), func(b *testing.B) {
+				c := newRunCtx(nil, io.Discard, io.Discard)
+				c.json, c.brief = json, true
+				f := addrFilter{family: unix.AF_PACKET, group: -1}
+				b.ReportAllocs()
+				for b.Loop() {
+					if err := renderAddrBrief(c, nil, &f, links, nil); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestOnelineAddressLabel feeds the same label through all three printers.
+func TestOnelineAddressLabel(t *testing.T) {
+	body := catBytes(monAddrBody(3), nla(unix.IFA_LABEL, strz("d0:foo\nbar")))
+	const line = "    inet 10.0.0.1/24 scope global d0:foo\nbar\n"
+	var out bytes.Buffer
+	c := newRunCtx(nil, &out, io.Discard)
+	c.oneline = true
+	c.src = typedStatsSource{unix.RTM_NEWLINK: {newLinkBody(3, "d0")}, unix.RTM_NEWADDR: {body}}
+	if err := addrShow(c, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "3: d0"+line; got != want {
+		t.Errorf("show got %q, want %q", got, want)
+	}
+
+	out.Reset()
+	m := newMonitor(c, &monitorArgs{})
+	if err := m.accept(monMsg(unix.RTM_NEWADDR, body)); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "3: d0"+line; got != want {
+		t.Errorf("monitor got %q, want %q", got, want)
+	}
+
+	out.Reset()
+	record := monFileRecord(unix.RTM_NEWADDR, body, uint32(xtcpnl.NlMsgHdrSizeCst+len(body)))
+	c.in = bytes.NewReader(catBytes(le32(addrDumpMagicCst), record))
+	if err := addrShowdump(c, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "if3:\\"+line; got != want {
+		t.Errorf("showdump got %q, want %q", got, want)
 	}
 }
