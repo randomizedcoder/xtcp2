@@ -27,7 +27,7 @@ func unsetWriteOut(t *testing.T) {
 	}
 }
 
-// TestAddrFlushRefusals is where a flush stops before its first dump (design
+// TestAddrFlushRefusals is where a flush stops by its first dump (design
 // table 8, rows 6 and 7), and what it has sent by then: nothing for the two
 // refusals ip makes before its keyword loop, the lookup for one made after.
 //
@@ -54,9 +54,9 @@ func TestAddrFlushRefusals(t *testing.T) {
 		{description: "corner: with -0 and no arguments, no arguments is reported",
 			slug: "flush_packet", family: unix.AF_PACKET,
 			expected: result{err: "Flush requires arguments"}},
-		{description: "negative: without GOIP_WRITE_OUT, after the lookup and before the dump",
+		{description: "negative: without GOIP_WRITE_OUT, after the first dump",
 			slug: "flush_dev", noHook: true, args: "dev d0",
-			expected: result{err: "never applies a write", lookups: 1}},
+			expected: result{err: "never applies a write", lookups: 1, dumps: 1}},
 		{description: "negative: help, before any request",
 			slug: "flush_dev", args: "help", expected: result{err: "not implemented"}},
 		{description: "negative: a second device is duparg2, before any request",
@@ -121,6 +121,9 @@ func TestRunAddressFlush(t *testing.T) {
 			slug: "flush_stats", args: "-s addr flush dev d0", expected: result{code: ExitOK, stdout: "ip.out", dels: 2}},
 		{description: "corner: nothing to flush exits 0 and writes no file",
 			slug: "flush_nothing", args: "addr flush dev d0", expected: result{code: ExitOK, dels: -1}},
+		{description: "boundary: nothing to flush needs no GOIP_WRITE_OUT",
+			slug: "flush_nothing", args: "-s addr flush dev d0", noHook: true,
+			expected: result{code: ExitOK, stdout: "Nothing to flush.\n", dels: -1}},
 		{description: "negative: no arguments",
 			slug: "flush_noargs", args: "addr flush", expected: result{code: ExitUsage, stderr: "Flush requires arguments", dels: -1}},
 		{description: "negative: the link family",

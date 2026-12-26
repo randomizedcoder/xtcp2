@@ -85,6 +85,10 @@ func TestWsStatsx(t *testing.T) {
 			if row.Proto == "" {
 				out := filepath.Join(t.TempDir(), "write.bin")
 				t.Setenv(writeOutEnvCst, out)
+				// The VM gives a row with nothing to write no file.
+				if strings.HasSuffix(e.Name(), "-none") {
+					unsetWriteOut(t)
+				}
 				src := newSelxReplay(t, pcap)
 				rc, stdout, stderr = selxRun(t, src, row.Cmd)
 				sent := src.sent

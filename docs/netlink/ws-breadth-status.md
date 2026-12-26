@@ -340,6 +340,8 @@ ip's datagram count as its floor, one more than goip's larger read buffer needs.
 | `route show metric 0` filters nothing | `route-metric-0` | 53 of 54 pass; `selx_route_metric_0` fails |
 | the neighbour dump drops `NDA_MASTER` | `neigh-master`, `neigh-vrf`, `neigh-nomaster`, `neigh-flush-vrf` | 50 of 54 pass; the same four fail |
 
+The full matrix ran with W18's, [below](#w18--br-and--o).
+
 ## W18: `-br` and `-o`
 
 No object refuses either option now. Before, only plain `ip -br address show` and `ip -o address show` ran.
@@ -384,7 +386,10 @@ The survivor is a limit of the VM comparison, not of these rows: it compares str
 (`internal/goipparity/stdout.go`) reads output with and without a last newline as the same lines. Only the replay,
 which compares bytes, holds that newline.
 
-**Not run yet:** the full matrix. It runs once W17 and W18 are both on main.
+**Full matrix, W17 and W18 together:** one full run on main (`d9ee461a9`), 2026-12-25 to 26: all 3692 rows PASS, with
+DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN. TRY_DIVERGED listed only `try_div`. The log has 3691 whole PASS
+lines, as the console lost the first bytes of `fou_show_empty`'s. The capture blob did not decode, as in an earlier
+full run; the verdicts are computed in the guest and don't use it.
 
 ## W19: `-s -s`, and what flush prints
 

@@ -119,8 +119,8 @@ func joinDatagrams(d [][]byte) []byte {
 //
 // The two refusals come before the keyword loop (ip/ipaddress.c:2155-2164),
 // no arguments first. The loop is the show loop, with the device resolved
-// after it. The hook is checked once the names resolve, as addrWrite checks
-// it, so the dumps go out only when the copies can be written.
+// after it. The hook is checked once there is something to copy, as the
+// neigh and route flushes check it.
 func runAddrFlush(c *runCtx, args []string) (addrFlushResult, error) {
 	var r addrFlushResult
 	// iproute2 ends both lines with a period; Go error strings do not.
@@ -134,9 +134,6 @@ func runAddrFlush(c *runCtx, args []string) (addrFlushResult, error) {
 	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc, c.family))
 	if err != nil {
 		return r, err
-	}
-	if !c.canWriteRequests() {
-		return r, ErrWriteNotApplied
 	}
 	var ifindex uint32
 	if f.ifindex > 0 {
@@ -164,6 +161,9 @@ func runAddrFlush(c *runCtx, args []string) (addrFlushResult, error) {
 		}
 		if flushed == 0 {
 			return r, flushDone(c.out, c.stats(), round)
+		}
+		if round == 0 && !c.canWriteRequests() {
+			return addrFlushResult{}, ErrWriteNotApplied
 		}
 		round++
 		buf.end()
