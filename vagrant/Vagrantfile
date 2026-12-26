@@ -113,9 +113,11 @@ Vagrant.configure("2") do |config|
       # 10G fills across re-provisions: the box (~3.5G) plus each docker load's
       # containerd leftovers. The image-prune in provision/victim.sh keeps the
       # steady state small; 20G gives the Phase 4 DoS scenarios headroom too.
-      # 40G: the rt-4-6 24 h soak (20261224T001631-a4ae11c40-29246) measured
-      # 15G of catcher records in one window of churn — 19G filled before the
-      # window closed, which is a harness failure, not a daemon one.
+      # 40G: the rt-4-6 24 h soaks measured the churn window's record volume
+      # at ~34G (a 19G disk filled in half a day, a 40G disk in one) — the
+      # sink is now capped by the xtcp2-catcher-trim unit instead (4G, in
+      # place), so 40G is steady-state headroom, not a race against linear
+      # growth.
       lv.machine_virtual_size = 40
     end
 

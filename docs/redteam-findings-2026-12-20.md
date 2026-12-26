@@ -267,9 +267,15 @@ gauge (PR #457, `20261217T004454-d1510e37d-1734417`).
   ~20 s after the full sink was freed (the #339 reconnect) — but the run
   did not complete clean: the catcher's 15G of record volume filled the
   victim's 19G disk, the churn driver slowed past its deadline, and the
-  post-storm asserts never ran.** The harness fixes (40G victim disk,
-  duration-scaled deadline, a mid-storm disk assert) are in review; the
-  clean-overnight evidence is the re-run's to give. The 4-minute matrix run
+  post-storm asserts never ran.** The first harness fix
+  round (merged, #510: 40G victim disk, duration-scaled deadline, a
+  mid-storm disk assert) was NOT sufficient — attempt 2
+  (`20261225T022000-4fc8e42b4-40453`) filled the 40G disk too, because
+  the 15G/24 h sizing extrapolation was itself disk-truncated: the real
+  window volume is ~34G / 40M lines. The second round caps the sink
+  instead (`xtcp2-catcher-trim`, 4G in place) and makes the growth
+  invariant shrink-aware; the clean-overnight evidence is attempt 3's to
+  give. The 4-minute matrix run
   and the convergence measurements are in the row.
 - **TODO-SOON §29** — the bonded-uplink-with-lldpd row and the OFED dkms
   question remain the fleet's own follow-ups.
