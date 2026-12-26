@@ -534,15 +534,10 @@ var reFlag = regexp.MustCompile(`\b(` + strings.Join(flagTokens, "|") + `)\b`)
 // reNextHop matches the bare `nexthop` word; see FacetNextHops.
 var reNextHop = regexp.MustCompile(`\bnexthop\b`)
 
-// reStatsHeader matches an `    RX: …` or `    TX: …` column-heading line and
-// captures the direction and the headings.
-//
-// The leading `^\s+` is load-bearing twice over. It excludes a stanza line,
-// which opens at column zero — an interface really can be named `RX` — and it
-// excludes `ip -s -s`'s `    RX errors:` line, where the colon does not
-// follow the direction. goip rejects `-s -s`, but `ip` does not, and this
-// pattern runs over `ip`'s output too.
-var reStatsHeader = regexp.MustCompile(`^\s+(RX|TX):\s+(\S.*)$`)
+// reStatsHeader matches a `    RX: …` or `    TX: …` column-heading line, or
+// `-s -s`'s `    RX errors:` one, and captures the direction and the headings.
+// The leading `^\s+` excludes a stanza line, as an interface can be named RX.
+var reStatsHeader = regexp.MustCompile(`^\s+((?:RX|TX)(?: errors)?):\s+(\S.*)$`)
 
 // reKeyword matches `<keyword> <value>` for the compared keywords, built once
 // from the table so the two cannot drift.
