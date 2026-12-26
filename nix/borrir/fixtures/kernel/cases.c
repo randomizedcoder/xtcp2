@@ -3,6 +3,7 @@
  * so every row proves a rule does what it claims. Simplified signatures: the
  * real kfree_rcu takes an rcu-head offset too, and nlmsg_put is variadic,
  * but the annotation only keys on the callee name. */
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -150,3 +151,90 @@ long postfree_stale_alias(void **slot, int empty)
  * is borrir's own fixture suite's job. */
 void *w0001_never_dereferenced(unsigned long x) { return (void *)(x | 1); }
 long w0001_loaded_through(unsigned long x) { return *(long *)(x + 0xffff888000000000UL); }
+
+/* free_percpu: the alloc side needs no rule — the real kernel callee
+ * (pcpu_alloc_noprof) returns noalias, which the checker infers as an
+ * allocation, so the fixture declares the alloc with (malloc) for the same
+ * attribute and only the free side is a rule. */
+extern __attribute__((malloc)) void *alloc_percpu(size_t, size_t, unsigned int);
+extern void free_percpu(const void *);
+
+/* percpu allocation, freed on the exit path: frees parameter 0 */
+int percpu_freed(void)
+{
+    void *p = alloc_percpu(4, 4, 0);
+    int r;
+
+    if (!p)
+        return -12;
+    r = *(int *)p;
+    free_percpu(p);
+    return r;
+}
+
+/* the same allocation with no free_percpu: the leak row stays, so the rule
+ * frees without publishing */
+int percpu_leak(void)
+{
+    void *p = alloc_percpu(4, 4, 0);
+
+    if (!p)
+        return -12;
+    return *(int *)p;
+}
+
+/* __list_add_valid_or_report (include/linux/list.h): the guard that wraps
+ * every list_add under CONFIG_DEBUG_LIST reports corruption and skips the
+ * insert on its false arm, so upstream policy treats it as always-true.
+ * The rules fact says that. The guard takes the foreign list pointers,
+ * not the item: a root-carrying guard argument is itself a may-capture
+ * call under --escape-on_call and the escape machinery — not the fold —
+ * decides it. The crossed publish around the two if-arms (cls_api.c
+ * tcf_chain0_head_change_cb_add) is the E0007 shape the folded edge
+ * alone does not clear; borrir's tests/ir/crossed-publish.ll pins that
+ * side, this one the rules side. */
+struct list_head {
+    struct list_head *next;
+    struct list_head *prev;
+};
+
+extern __attribute__((pure)) bool __list_add_valid_or_report(struct list_head *,
+                                      struct list_head *,
+                                      struct list_head *);
+extern __attribute__((pure)) bool list_item_guard(struct list_head *, struct list_head *,
+                           struct list_head *);
+extern __attribute__((malloc)) void *list_item_alloc(size_t);
+
+/* the guarded publish: the report path is folded, so the insert is taken
+ * and the hand-off discharges the allocation */
+int guard_publish(struct list_head *head)
+{
+    struct list_head *item = list_item_alloc(sizeof(*item));
+    struct list_head *node;
+
+    if (!item)
+        return -12;
+    node = &item->next;
+    if (__list_add_valid_or_report(head, head, head)) {
+        head->next = node;
+        return 0;
+    }
+    return -22;
+}
+
+/* the same guard shape on a callee the rules do not know: the skip edge
+ * is a real path the checker cannot decide, so the row stays */
+int guard_publish_unknown(struct list_head *head)
+{
+    struct list_head *item = list_item_alloc(sizeof(*item));
+    struct list_head *node;
+
+    if (!item)
+        return -12;
+    node = &item->next;
+    if (list_item_guard(head, head, head)) {
+        head->next = node;
+        return 0;
+    }
+    return -22;
+}

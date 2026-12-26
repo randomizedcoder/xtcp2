@@ -6,7 +6,16 @@ rules file (nix/borrir/rules/*.json) lists them; each rule becomes attributes
 borrIR reads:
 
   returns: "alloc"   ->  noalias on the declaration's return value
+  returns: "true"    ->  "borrir.true" on the declaration: the callee's
+                         false arm is a report path (list.h's
+                         __list_add_valid_or_report), so a branch on its
+                         result folds to the taken edge
   frees: N           ->  "borrir.free" on declaration parameter N
+  readonly: [N]       ->  the real LLVM `readonly` parameter attribute on
+                         declaration parameter N: the callee never writes
+                         through it (the sysctl proc_do* handlers take the
+                         table `const struct ctl_table *`), so a slot's
+                         stored pointer survives a call over its address
   borrows: [N]|all   ->  "borrir.ref" on pointer arguments: not kept by the callee
 
 `match` is a regex for the whole function name; rules are tried in file order
@@ -59,6 +68,15 @@ def _tag(arg, attr):
     return f'{pad}ptr "{attr}"{s[3:]}'
 
 
+def _tag_real(arg, attr):
+    """A real (unquoted) LLVM parameter attribute, e.g. `readonly`."""
+    s = arg.lstrip()
+    pad = arg[:len(arg) - len(s)]
+    if not s.startswith("ptr") or re.match(rf"ptr\s+{attr}\b", s):
+        return arg
+    return f"{pad}ptr {attr}{s[3:]}"
+
+
 def annotate_line(line, rules):
     declare = line.startswith("declare ")
     if not declare and not re.match(r"\s+(%\S+ = )?(tail |musttail |notail )?call ", line):
@@ -71,14 +89,19 @@ def annotate_line(line, rules):
     if args is None:
         return line
     borrows = rule.get("borrows", [])
+    readonlys = rule.get("readonly", [])
     for i, a in enumerate(args):
         if declare and rule.get("frees") == i:
             args[i] = _tag(a, "borrir.free")
+        elif declare and i in readonlys:
+            args[i] = _tag_real(a, "readonly")
         elif rule.get("frees") != i and (borrows == "all" or i in borrows):
             args[i] = _tag(a, "borrir.ref")
     line = line[:m.end()] + ",".join(args) + line[end:]
     if declare and rule.get("returns") == "alloc" and " noalias " not in line[:m.start()]:
         line = "declare noalias " + line[len("declare "):]
+    elif declare and rule.get("returns") == "true" and '"borrir.true"' not in line[:m.start()]:
+        line = 'declare "borrir.true" ' + line[len("declare "):]
     return line
 
 
