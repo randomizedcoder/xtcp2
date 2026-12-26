@@ -1,129 +1,141 @@
 [
- {
-  "description": "kmalloc, read after kfree",
-  "function": "kmalloc_read_after_free",
-  "expected": [
-   "E0002"
-  ]
- },
- {
-  "description": "kzalloc, freed twice",
-  "function": "kzalloc_double_free",
-  "expected": [
-   "E0002"
-  ]
- },
- {
-  "description": "kmemdup leaks on the error return",
-  "function": "kmemdup_leak",
-  "expected": [
-   "E0007"
-  ]
- },
- {
-  "description": "kstrdup, kfree'd, no finding",
-  "function": "kstrdup_then_kfree",
-  "expected": []
- },
- {
-  "description": "old pointer read after krealloc",
-  "function": "krealloc_old_read",
-  "expected": [
-   "E0002"
-  ]
- },
- {
-  "description": "read after kfree_rcu (deferred, but a same-function use is a bug window)",
-  "function": "kfree_rcu_then_read",
-  "expected": [
-   "E0002"
-  ]
- },
- {
-  "description": "nlmsg_new leaks on the error return",
-  "function": "nlmsg_leak",
-  "expected": [
-   "E0007"
-  ]
- },
- {
-  "description": "nlmsg_new built into and freed with kfree_skb",
-  "function": "nlmsg_build_safe",
-  "expected": []
- },
- {
-  "description": "device handed to free_netdev, no finding",
-  "function": "netdev_safe",
-  "expected": []
- },
- {
-  "description": "address of a local returned",
-  "function": "stack_escape",
-  "expected": [
-   "E0005"
-  ]
- },
- {
-  "description": "sysctl stack ctl_table: buffer handed to the fill callee and freed through a field reload after the proc_do call",
-  "function": "sysctl_table_handoff",
-  "expected": []
- },
- {
-  "description": "sysctl stack ctl_table without the free: the buffer leaks",
-  "function": "sysctl_table_leak",
-  "expected": [
-   "E0007"
-  ]
- },
- {
-  "description": "inttoptr never dereferenced (W0001 keeps its code, as a note)",
-  "function": "w0001_never_dereferenced",
-  "expected": [
-   "W0001"
-  ]
- },
- {
-  "description": "inttoptr loaded through (W0001 stays a warning)",
-  "function": "w0001_loaded_through",
-  "expected": [
-   "W0001"
-  ]
- },
- {
-  "description": "xchg asm with elementtype operands publishes the allocation",
-  "function": "asm_xchg_publish",
-  "expected": []
- },
- {
-  "description": "cmpxchg asm under a NULL guard: the skip edge joins the publish edge, the maybe-leak stays",
-  "function": "asm_cmpxchg_maybe",
-  "expected": [
-   "E0007"
-  ]
- },
- {
-  "description": "post-free publish: the freed path feeds the phi NULL, the hand-off is judged through the phi, nothing leaks",
-  "function": "postfree_publish",
-  "expected": []
- },
- {
-  "description": "the same publish with the root used after it: the hand-off must not speak for the root, the maybe rows stay",
-  "function": "postfree_stale_alias",
-  "expected": [
-   "E0007",
-   "E0008"
-  ]
- },
- {
-  "description": "percpu allocation freed with free_percpu",
-  "function": "percpu_freed",
-  "expected": []
- },
- {
-  "description": "percpu allocation leaked (no free): the free_percpu rule must not publish",
-  "function": "percpu_leak",
-  "expected": [
-   "E0007"
-  ]
- }
+  {
+    "description": "kmalloc, read after kfree",
+    "function": "kmalloc_read_after_free",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "kzalloc, freed twice",
+    "function": "kzalloc_double_free",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "kmemdup leaks on the error return",
+    "function": "kmemdup_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "kstrdup, kfree'd, no finding",
+    "function": "kstrdup_then_kfree",
+    "expected": []
+  },
+  {
+    "description": "old pointer read after krealloc",
+    "function": "krealloc_old_read",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "read after kfree_rcu (deferred, but a same-function use is a bug window)",
+    "function": "kfree_rcu_then_read",
+    "expected": [
+      "E0002"
+    ]
+  },
+  {
+    "description": "nlmsg_new leaks on the error return",
+    "function": "nlmsg_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "nlmsg_new built into and freed with kfree_skb",
+    "function": "nlmsg_build_safe",
+    "expected": []
+  },
+  {
+    "description": "device handed to free_netdev, no finding",
+    "function": "netdev_safe",
+    "expected": []
+  },
+  {
+    "description": "address of a local returned",
+    "function": "stack_escape",
+    "expected": [
+      "E0005"
+    ]
+  },
+  {
+    "description": "sysctl stack ctl_table: buffer handed to the fill callee and freed through a field reload after the proc_do call",
+    "function": "sysctl_table_handoff",
+    "expected": []
+  },
+  {
+    "description": "sysctl stack ctl_table without the free: the buffer leaks",
+    "function": "sysctl_table_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "inttoptr never dereferenced (W0001 keeps its code, as a note)",
+    "function": "w0001_never_dereferenced",
+    "expected": [
+      "W0001"
+    ]
+  },
+  {
+    "description": "inttoptr loaded through (W0001 stays a warning)",
+    "function": "w0001_loaded_through",
+    "expected": [
+      "W0001"
+    ]
+  },
+  {
+    "description": "xchg asm with elementtype operands publishes the allocation",
+    "function": "asm_xchg_publish",
+    "expected": []
+  },
+  {
+    "description": "cmpxchg asm under a NULL guard: the skip edge joins the publish edge, the maybe-leak stays",
+    "function": "asm_cmpxchg_maybe",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "post-free publish: the freed path feeds the phi NULL, the hand-off is judged through the phi, nothing leaks",
+    "function": "postfree_publish",
+    "expected": []
+  },
+  {
+    "description": "the same publish with the root used after it: the hand-off must not speak for the root, the maybe rows stay",
+    "function": "postfree_stale_alias",
+    "expected": [
+      "E0007",
+      "E0008"
+    ]
+  },
+  {
+    "description": "percpu allocation freed with free_percpu",
+    "function": "percpu_freed",
+    "expected": []
+  },
+  {
+    "description": "percpu allocation leaked (no free): the free_percpu rule must not publish",
+    "function": "percpu_leak",
+    "expected": [
+      "E0007"
+    ]
+  },
+  {
+    "description": "the guarded publish: the valid-or-report fact is returns-true, so the report edge is folded and the hand-off discharges",
+    "function": "guard_publish",
+    "expected": []
+  },
+  {
+    "description": "the same guard shape on an unknown callee: the skip edge is undecidable, so the leak row stays",
+    "function": "guard_publish_unknown",
+    "expected": [
+      "E0007"
+    ]
+  }
 ]

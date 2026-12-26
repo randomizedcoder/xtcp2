@@ -6,6 +6,10 @@ rules file (nix/borrir/rules/*.json) lists them; each rule becomes attributes
 borrIR reads:
 
   returns: "alloc"   ->  noalias on the declaration's return value
+  returns: "true"    ->  "borrir.true" on the declaration: the callee's
+                         false arm is a report path (list.h's
+                         __list_add_valid_or_report), so a branch on its
+                         result folds to the taken edge
   frees: N           ->  "borrir.free" on declaration parameter N
   borrows: [N]|all   ->  "borrir.ref" on pointer arguments: not kept by the callee
 
@@ -79,6 +83,8 @@ def annotate_line(line, rules):
     line = line[:m.end()] + ",".join(args) + line[end:]
     if declare and rule.get("returns") == "alloc" and " noalias " not in line[:m.start()]:
         line = "declare noalias " + line[len("declare "):]
+    elif declare and rule.get("returns") == "true" and '"borrir.true"' not in line[:m.start()]:
+        line = 'declare "borrir.true" ' + line[len("declare "):]
     return line
 
 
