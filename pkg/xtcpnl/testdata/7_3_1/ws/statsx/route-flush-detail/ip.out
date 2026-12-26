@@ -1,0 +1,9 @@
+unicast 10.10.0.0/16 via 10.0.0.1 dev d0 proto boot scope global 
+unicast 10.12.0.0/16 dev d1 proto boot scope link 
+blackhole 10.13.0.0/16 proto boot scope global 
+unicast 10.14.0.0/16 proto boot scope global 
+	nexthop via 10.0.0.1 dev d0 weight 1 
+	nexthop via 10.0.1.1 dev d1 weight 1 
+
+*** Round 1, deleting 4 entries ***
+*** Flush is complete after 1 round ***

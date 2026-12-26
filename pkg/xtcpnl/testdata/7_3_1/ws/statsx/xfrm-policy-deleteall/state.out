@@ -1,0 +1,12 @@
+src 192.0.2.3 dst 192.0.2.4
+	proto ah spi 0x00000200 reqid 0 mode transport
+	replay-window 0 
+	auth-trunc hmac(sha1) 0x0123456789012345678901234567890123456789 96
+	anti-replay context: seq 0x0, oseq 0x0, bitmap 0x00000000
+	sel src 0.0.0.0/0 dst 0.0.0.0/0 
+src 192.0.2.1 dst 192.0.2.2
+	proto esp spi 0x00000100 reqid 1 mode tunnel
+	replay-window 0 
+	enc cbc(aes) 0x0123456789abcdef0123456789abcdef
+	anti-replay context: seq 0x0, oseq 0x0, bitmap 0x00000000
+	sel src 0.0.0.0/0 dst 0.0.0.0/0 

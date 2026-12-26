@@ -1,0 +1,7 @@
+10.10.0.0/16 via 10.0.0.1 dev d0 
+10.12.0.0/16 dev d1 scope link 
+blackhole 10.13.0.0/16 
+10.14.0.0/16 \	nexthop via 10.0.0.1 dev d0 weight 1 \	nexthop via 10.0.1.1 dev d1 weight 1 
+
+*** Round 1, deleting 4 entries ***
+*** Flush is complete after 1 round ***
