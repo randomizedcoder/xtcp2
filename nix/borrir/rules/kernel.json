@@ -10,5 +10,7 @@
   {"description": "kfree_skb family releases parameter 0", "match": "(?:__)?kfree_skb(_reason)?|consume_skb|nlmsg_free", "frees": 0},
   {"description": "net devices", "match": "alloc_netdev_mqs", "returns": "alloc"},
   {"description": "free_netdev releases parameter 0", "match": "free_netdev", "frees": 0},
-  {"description": "free_percpu releases the percpu allocation in parameter 0 (alloc side: alloc_percpu's callee pcpu_alloc_noprof returns noalias, so the checker infers the allocation without a row); __free_percpu is the same function", "match": "(?:__)?free_percpu", "frees": 0}
+  {"description": "the DEBUG_LIST add-valid guard returns true: its false arm is the corruption-report path (the WARN already fired there), so by policy the guarded list_add is taken and the false edge never joins the ownership state", "match": "__list_add_valid_or_report", "returns": "true"},
+ {"description": "free_percpu releases the percpu allocation in parameter 0 (alloc side: alloc_percpu's callee pcpu_alloc_noprof returns noalias, so the checker infers the allocation without a row); __free_percpu is the same function", "match": "(?:__)?free_percpu", "frees": 0},
+ {"description": "the sysctl proc_do* handlers take the table read-only (const struct ctl_table *): they read and write through tbl.data's pointee but never store to the field itself, so a store into tbl.data survives a call over &tbl and the reload names it", "match": "proc_do(?:string|bool|intvec|uintvec|intvec_minmax|uintvec_minmax|u8vec_minmax|longvec_minmax|longvec_conv|intvec_conv|large_bitmap|static_key)", "readonly": [0]}
 ]
