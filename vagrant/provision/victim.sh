@@ -159,8 +159,11 @@ cat >/usr/local/bin/xtcp2-catcher-trim.sh <<'EOF'
 while sleep 300; do
   s=$(stat -c%s /var/lib/xtcp2-catcher/records.jsonl 2>/dev/null || echo 0)
   if [ "$s" -gt 4294967296 ]; then
-    truncate -s 0 /var/lib/xtcp2-catcher/records.jsonl
-    logger -t xtcp2-catcher-trim "trimmed ${s} bytes"
+    if truncate -s 0 /var/lib/xtcp2-catcher/records.jsonl; then
+      logger -t xtcp2-catcher-trim "trimmed ${s} bytes"
+    else
+      logger -p user.err -t xtcp2-catcher-trim "failed to trim records.jsonl (${s} bytes)"
+    fi
   fi
 done
 EOF
