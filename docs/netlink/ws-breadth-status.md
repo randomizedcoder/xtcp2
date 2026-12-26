@@ -441,7 +441,8 @@ That run passed 52 of 60. The heading mutant survived a first VM run, because th
 and `TX errors:` headings; it reads them now. It still reads no heading under `-o`, where the whole link is one line
 and `reStatsHeader` (`internal/goipparity/stdout.go`) matches from the start of a line. Only the replay holds those.
 
-**Not run yet:** the full matrix with W19.
+**Full matrix:** one full run on this branch (`9807232fe`), 2026-12-26: all 3743 rows PASS, with DRIVER, HYGIENE and
+OVERALL PASS and UNGATED_CLEAN. The capture blob did not decode, as in the W17 and W18 run; the verdicts don't use it.
 
 ## Next waves: the read forms
 
