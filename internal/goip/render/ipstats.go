@@ -29,7 +29,7 @@ type RtnlHwStats64 struct {
 // when extended (show_stats > 1); in text linkStatsText's block.
 func IPStats64(p *Printer, s xtcpnl.RtnlLinkStats64, extended bool) {
 	if !p.JSON() {
-		p.FPf("%s", p.sl(linkStatsText(s, extended)))
+		p.FPf("%s", p.sl(linkStatsText(s, extended, xtcpnl.U32Attr{})))
 		return
 	}
 	p.OpenObject("rx")

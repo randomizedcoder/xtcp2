@@ -83,6 +83,8 @@ func writeGenlReadRow(t *testing.T, dir string, c Command) {
 		src = rdCorpusDir(t, c.Slug)
 	case strings.HasPrefix(c.Slug, outmSlugPrefixCst):
 		src = filepath.Join(gwWsDir731Cst, "outm", strings.ReplaceAll(strings.TrimPrefix(c.Slug, outmSlugPrefixCst), "_", "-"))
+	case strings.HasPrefix(c.Slug, statsxSlugPrefixCst):
+		src = statsxCorpusDir(c.Slug)
 	case c.Proto == ProtoXfrmCst:
 		src = filepath.Join(tdXfrm, strings.TrimPrefix(c.Slug, xfrmSlugPrefixCst))
 	}

@@ -95,10 +95,7 @@ var xfrmPolicyVerbs = []struct {
 	}},
 }
 
-// xfrmPolicy is do_xfrm_policy. Of its verbs only count renders
-// show_stats > 1, its buckets and thresholds, so goip refuses `-s -s` for
-// the others, among them deleteall's round lines and flush's "Flush
-// policy", which goip does not print.
+// xfrmPolicy is do_xfrm_policy.
 func xfrmPolicy(c *runCtx, args []string) error {
 	if len(args) == 0 {
 		args = []string{listVerbCst}
@@ -106,9 +103,6 @@ func xfrmPolicy(c *runCtx, args []string) error {
 	verb, rest := args[0], args[1:]
 	for _, v := range xfrmPolicyVerbs {
 		if matchesAny(verb, v.verbs) {
-			if c.showStats > 1 && v.verbs[0] != xfrmCountCst {
-				return fmt.Errorf("-s -s xfrm policy %s: %w", v.verbs[0], ErrNotImplemented)
-			}
 			return v.run(c, rest)
 		}
 	}

@@ -34,10 +34,6 @@ type object struct {
 	// `tcpmetrics`, `tap`), or "" for a canonical row. Lists of objects name
 	// each one once by leaving the aliases out.
 	aliasOf string
-	// wideStats marks an object that refuses show_stats > 1 itself, verb by
-	// verb, because it renders `-s -s` where ip does: Run's refusal of every
-	// count above one skips it.
-	wideStats bool
 	// showVerb is the verb Show runs, where it is not show: netns's show
 	// is a directory listing, and list-id its netlink read.
 	showVerb string
@@ -87,22 +83,22 @@ var objects = []object{
 	{name: "fou", run: runFou, verbs: fouVerbs, noShow: true},
 	{name: "ila", run: runIla, verbs: ilaVerbs, noShow: true},
 	{name: "macsec", run: runMacsec, verbs: macsecVerbs, noShow: true},
-	{name: objTunnelCst, run: runTunnel, verbs: tunnelVerbs, wideStats: true, noShow: true},
-	{name: "tunl", run: runTunnel, verbs: tunnelVerbs, wideStats: true, aliasOf: objTunnelCst, noShow: true},
-	{name: "tuntap", run: runTuntap, verbs: tuntapVerbs, wideStats: true, noShow: true},
-	{name: "tap", run: runTuntap, verbs: tuntapVerbs, wideStats: true, aliasOf: "tuntap", noShow: true},
+	{name: objTunnelCst, run: runTunnel, verbs: tunnelVerbs, noShow: true},
+	{name: "tunl", run: runTunnel, verbs: tunnelVerbs, aliasOf: objTunnelCst, noShow: true},
+	{name: "tuntap", run: runTuntap, verbs: tuntapVerbs, noShow: true},
+	{name: "tap", run: runTuntap, verbs: tuntapVerbs, aliasOf: "tuntap", noShow: true},
 	{name: "token", run: runToken, verbs: tokenVerbs},
 	{name: "tcpmetrics", run: runTCPMetrics, verbs: tcpMetricsVerbs, aliasOf: "tcp_metrics"},
 	{name: "tcp_metrics", run: runTCPMetrics, verbs: tcpMetricsVerbs},
 	{name: monitorVerbCst, run: runMonitor, noShow: true},
-	{name: "xfrm", run: runXfrm, verbs: xfrmVerbs, noShow: true, wideStats: true},
+	{name: "xfrm", run: runXfrm, verbs: xfrmVerbs, noShow: true},
 	{name: "mroute", run: runMroute, verbs: mrouteVerbs},
 	{name: "mrule", run: runMrule, verbs: ruleVerbs},
 	{name: "netns", run: runNetns, verbs: netnsVerbs, showVerb: netnsListIDVerbCst},
 	{name: objNetconfCst, run: runNetconf, verbs: netconfVerbs},
 	{name: vrfKeywordCst, run: runVrf, verbs: vrfVerbs},
 	{name: "sr", run: runSr, verbs: srVerbs, noShow: true},
-	{name: objNexthopCst, run: runNexthop, verbs: nexthopVerbs, wideStats: true},
+	{name: objNexthopCst, run: runNexthop, verbs: nexthopVerbs},
 	{name: "mptcp", run: runMptcp, verbs: mptcpVerbs, noShow: true},
 	{name: "ioam", run: runIoam, verbs: ioamVerbs, noShow: true},
 	{name: routeHelpKeywordCst, run: runHelp, noShow: true},
@@ -230,16 +226,6 @@ func (o *object) canonical() string {
 	return o.name
 }
 
-// wideStatsObject reports whether args name an object that refuses
-// show_stats > 1 itself (object.wideStats).
-func wideStatsObject(args []string) bool {
-	if len(args) == 0 {
-		return false
-	}
-	o, err := lookupObject(args[0])
-	return err == nil && o.wideStats
-}
-
 // runCtx is the state one goip invocation shares between dispatch and the
 // object handlers.
 type runCtx struct {
@@ -315,14 +301,13 @@ func (c *runCtx) linkExtMask() uint32 {
 // It exists so that the count-versus-bool question is answered in one place.
 // Every one of iproute2's nine readers tests `show_details` or `show_details >
 // 0` and none tests for two, so a `-d -d` is a `-d` — the opposite of `-s -s`,
-// which selects a different render and which goip therefore refuses.
+// which selects a different render.
 func (c *runCtx) detailed() bool { return c.showDetails > 0 }
 
 // stats is show_stats as a boolean, for the renderers whose only use of it is
 // a presence test. Every `if (show_stats)` guard in iproute2 that goip
 // reproduces tests for non-zero, not for a specific count. Where the count
-// matters, `-s -s`, the option loop refuses it, except for the wideStats
-// objects, which read c.showStats themselves.
+// matters, `-s -s`, the object reads c.showStats itself.
 func (c *runCtx) stats() bool { return c.showStats > 0 }
 
 // familyMsg is Run's refusal of a family goip reads for no object or for

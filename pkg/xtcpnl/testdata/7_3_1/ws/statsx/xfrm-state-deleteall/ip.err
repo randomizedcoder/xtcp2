@@ -1,0 +1,4 @@
+Delete-all round = 0
+Delete-all nlmsg count = 2
+Delete-all round = 1
+Delete-all completed

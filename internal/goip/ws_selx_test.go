@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
+	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
 )
 
@@ -69,6 +70,10 @@ func (r *selxReplay) answer(request []byte, msgType uint16, whole bool) ([][]byt
 			case unix.NLMSG_ERROR:
 				if errno := -int32(binary.LittleEndian.Uint32(rep.Body[:4])); errno != 0 {
 					return nil, fmt.Errorf("talk: %w", syscall.Errno(errno))
+				}
+			case unix.NLMSG_DONE:
+				if err := xtcpnl.DoneErr(rep.Body); err != nil {
+					return nil, fmt.Errorf("goip: dump: %w", err)
 				}
 			}
 		}

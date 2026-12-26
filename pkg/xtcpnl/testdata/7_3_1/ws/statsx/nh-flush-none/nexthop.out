@@ -1,0 +1,3 @@
+id 1 via 10.0.0.1 dev d0 scope link proto static 
+id 2 via 10.0.1.1 dev d1 scope link 
+id 10 group 1/2 

@@ -104,7 +104,7 @@ var familyOptions = map[uint8]string{
 // The errors are ErrRefusedOption (-netns, -batch, -force, -rcvbuf, -loops,
 // -help), ErrUnknownObject, ErrWriteVerb, ErrNotImplemented (an object,
 // option or read verb goip does not serve) and ErrInvalidArgument (an
-// unknown option or verb, no object, `-s -s` or `-d -d`).
+// unknown option or verb, no object or `-d -d`).
 func ResolveShow(tokens []string) (ShowRequest, Resolved, error) {
 	o, rest, err := parseOptions(tokens)
 	if err != nil {
@@ -114,9 +114,6 @@ func ResolveShow(tokens []string) (ShowRequest, Resolved, error) {
 		if row.refused {
 			return ShowRequest{}, Resolved{}, fmt.Errorf("option %s: %w", row.name, ErrRefusedOption)
 		}
-	}
-	if msg := statsCountMsg(o.showStats); msg != "" {
-		return ShowRequest{}, Resolved{}, fmt.Errorf("%w: %s", ErrInvalidArgument, msg)
 	}
 	if msg := detailsCountMsg(o.showDetails); msg != "" {
 		return ShowRequest{}, Resolved{}, fmt.Errorf("%w: %s", ErrInvalidArgument, msg)
@@ -153,7 +150,7 @@ func ResolveShow(tokens []string) (ShowRequest, Resolved, error) {
 		Object:    obj.canonical(),
 		Family:    o.family,
 		JSON:      o.json,
-		Stats:     o.showStats,
+		Stats:     min(o.showStats, 2), // no reader of show_stats tells 3 from 2
 		Details:   o.showDetails > 0,
 		Brief:     o.brief,
 		Oneline:   o.oneline,
@@ -239,6 +236,7 @@ func canonicalOptions(o *options) []string {
 		name string
 	}{
 		{o.showStats > 0, optStatsCst},
+		{o.showStats > 1, optStatsCst}, // a third changes nothing
 		{o.showDetails > 0, optDetailsCst},
 		{o.oneline, optOnelineCst},
 		{o.brief, optBriefCst},

@@ -121,7 +121,7 @@ func routeShowdump(c *runCtx, _ []string) error {
 	svc := service.New(c.src, c.nextSeq)
 	var all routeSelectors
 	routes = routeFilter(routes, c.family, unix.RT_TABLE_UNSPEC, 0, &all)
-	if err := renderRoutes(c, svc, routes, &all, 0); err != nil {
+	if err := renderRoutes(c, svc, routes, &all, 0, routeRenderStrict); err != nil {
 		return err
 	}
 	return readErr

@@ -24,7 +24,7 @@ func multiWriteRowProblem(c Command) string {
 		c.Slug == addrLabelFlushSlugCst || c.Slug == tcpmFlushAllSlugCst || c.Slug == tcpmFlushPrefixSlugCst ||
 		c.Slug == tcpmFlushV6SlugCst || c.Slug == xfrmDeleteallSlugCst || c.Slug == xfrmFlushSlugCst ||
 		c.Slug == xfrmFlushAhSlugCst || c.Slug == xfrmPolicyDeleteallSlugCst || c.Slug == xfrmPolicyFlushSlugCst ||
-		c.Slug == xfrmPolicyFlushEmptySlugCst || selxFlush(c.Slug)
+		c.Slug == xfrmPolicyFlushEmptySlugCst || selxFlush(c.Slug) || statsxFlush(c.Slug)
 	switch {
 	case c.Writes < 0:
 		return "Writes is negative"
@@ -87,6 +87,13 @@ func TestFlushRowProblem(t *testing.T) {
 			expected: "a flush or restore row must set Writes, even to 1"},
 		{description: "corner: the W17 flush that finds nothing is a read row",
 			edit: func(c *Command) { c.Slug, c.Write, c.Writes = selxFlushNoneSlugCst, false, 0 }, expected: ""},
+		{description: "positive: a W19 deleteall row with its count keeps the rule",
+			edit: func(c *Command) { c.Slug, c.Writes = "statsx_xfrm_state_deleteall", 2 }, expected: ""},
+		{description: "negative: a W19 flush row with Writes 0 is refused",
+			edit:     func(c *Command) { c.Slug, c.Writes = "statsx_route_flush", 0 },
+			expected: "a flush or restore row must set Writes, even to 1"},
+		{description: "corner: a W19 flush of nothing is a read row",
+			edit: func(c *Command) { c.Slug, c.Write, c.Writes = "statsx_route_flush_none", false, 0 }, expected: ""},
 		{description: "corner: a single address write with Writes 0 keeps the rule",
 			edit: func(c *Command) { c.Slug, c.Writes = "addr_write_add_v4", 0 }, expected: ""},
 	}

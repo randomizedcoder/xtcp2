@@ -2074,7 +2074,7 @@ func TestAddrGroupViewWithStats(t *testing.T) {
 				AddrInfo: []AddrView{addr},
 			}
 			if tt.withStats {
-				g = g.WithStats(tt.li)
+				g = g.WithStats(tt.li, 1)
 			}
 
 			text := g.Text()
@@ -2163,9 +2163,9 @@ func TestAddrGroupViewStatsPlacementDiffersFromLink(t *testing.T) {
 			Address:   v4(192, 0, 2, 10),
 			Local:     v4(192, 0, 2, 10),
 		})},
-	}.WithStats(li).Text()
+	}.WithStats(li, 1).Text()
 
-	linkText := LinkViewOf(li, fakeNames{}).WithStats(li).Text()
+	linkText := LinkViewOf(li, fakeNames{}).WithStats(li, 1).Text()
 
 	// Same block, both times. If these ever differ the two renderers have
 	// forked and the rest of this test is measuring the wrong thing.
@@ -2241,7 +2241,7 @@ func TestAddrGroupViewHeaderless(t *testing.T) {
 		t.Run(tt.description, func(t *testing.T) {
 			g := AddrGroupView{LinkView: LinkViewForAddr(li, fakeNames{}, unix.AF_INET, false), AddrInfo: tt.addrs, Headerless: true}
 			if tt.withStats {
-				g = g.WithStats(li)
+				g = g.WithStats(li, 1)
 			}
 			if got := g.Text(); got != tt.expectedText {
 				t.Errorf("Text()\n got %q\nwant %q", got, tt.expectedText)

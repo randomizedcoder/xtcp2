@@ -74,11 +74,6 @@ func runRouteFlush(c *runCtx, args []string) (routeFlushResult, error) {
 	if len(args) == 0 {
 		return r, fmt.Errorf("%w: \"ip route flush\" requires arguments", ErrInvalidArgument)
 	}
-	// print_route prints each route it copies under -s -s, without the
-	// `table` token filter.tb hides; no capture shows it.
-	if c.showStats > 1 {
-		return r, fmt.Errorf("-s -s route flush: %w", ErrNotImplemented)
-	}
 	svc := service.New(c.src, c.nextSeq)
 	sel, err := parseRouteShowArgs(args, c.family, routeVrfTable(c, svc))
 	if err != nil {
@@ -101,16 +96,20 @@ func runRouteFlush(c *runCtx, args []string) (routeFlushResult, error) {
 			return r, fmt.Errorf("goip: Flush terminated: %w", derr)
 		}
 		r.dumps++
-		flushed, cerr := routeFlushRound(c, bodies, &sel, oif, copied, &buf)
+		flushed, preview, cerr := routeFlushRound(c, bodies, &sel, oif, copied, &buf)
 		if cerr != nil {
 			return r, cerr
 		}
 		if flushed == 0 {
 			return r, routeFlushDone(c.out, c.stats(), round)
 		}
-		if round == 0 {
-			if !c.canWriteRequests() {
-				return routeFlushResult{}, ErrWriteNotApplied
+		if round == 0 && !c.canWriteRequests() {
+			return routeFlushResult{}, ErrWriteNotApplied
+		}
+		if len(preview) > 0 {
+			err := c.asText(func() error { return renderRoutes(c, svc, preview, &sel, oif, routeRenderFlush) })
+			if err != nil {
+				return r, err
 			}
 		}
 		round++
@@ -125,21 +124,22 @@ func runRouteFlush(c *runCtx, args []string) (routeFlushResult, error) {
 }
 
 // routeFlushRound copies one dump's matching replies into buf and returns how
-// many it copied. A route copied in an earlier round is skipped: `ip`'s kernel
-// has deleted it, and goip's has not.
+// many it copied and any entries to preview. A route copied in an earlier
+// round is skipped because ip's kernel has already deleted it.
 func routeFlushRound(c *runCtx, bodies [][]byte, sel *routeSelectors, oif uint32, copied map[routeFlushKey]bool,
-	buf *flushBuf) (int, error) {
+	buf *flushBuf) (int, []model.Route, error) {
 	routes := make([]model.Route, len(bodies))
 	for i, body := range bodies {
 		ri, err := xtcpnl.ParseNewRoute(body)
 		if err != nil {
-			return 0, fmt.Errorf("goip: decode RTM_NEWROUTE: %w", err)
+			return 0, nil, fmt.Errorf("goip: decode RTM_NEWROUTE: %w", err)
 		}
 		routes[i] = model.Route(ri)
 	}
 	keep := routeKeep(routes, c.family, sel.Table, oif, sel)
 	seen := map[routeFlushKey]bool{}
 	n := 0
+	var preview []model.Route
 	for i, body := range bodies {
 		k := routeFlushKeyOf(&routes[i])
 		if !keep[i] || copied[k] {
@@ -150,16 +150,19 @@ func routeFlushRound(c *runCtx, bodies [][]byte, sel *routeSelectors, oif uint32
 		msg, err := xtcpnl.BuildWriteRequest(unix.RTM_DELROUTE, 0, c.nextSeq(),
 			body[:rtmsgLenCst], body[rtmsgLenCst:])
 		if err != nil {
-			return 0, fmt.Errorf("goip: build route flush: %w", err)
+			return 0, nil, fmt.Errorf("goip: build route flush: %w", err)
 		}
 		buf.add(msg)
 		seen[k] = true
 		n++
+		if c.printsFlushed() {
+			preview = append(preview, routes[i])
+		}
 	}
 	for k := range seen {
 		copied[k] = true
 	}
-	return n, nil
+	return n, preview, nil
 }
 
 // routeFlushDone is iproute_flush's end: under -s, the closing line. The

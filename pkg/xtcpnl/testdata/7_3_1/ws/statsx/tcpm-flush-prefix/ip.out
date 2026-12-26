@@ -1,0 +1,5 @@
+Deleted 127.0.0.3 age 0.620sec cwnd 10 rtt 11us rttvar 11us source 127.0.0.1
+Deleted 127.0.0.2 age 0.620sec cwnd 10 rtt 37us rttvar 37us source 127.0.0.1
+
+*** Round 1, deleting 2 entries ***
+*** Flush is complete after 1 round ***

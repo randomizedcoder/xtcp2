@@ -1058,8 +1058,23 @@ func TestStdoutStatsHeaderFacet(t *testing.T) {
 			want:        map[string]int{},
 		},
 		{
-			description: "boundary: `ip -s -s`'s second-level `RX errors:` line is not matched, because the colon is not on the direction word",
-			in:          "    RX errors: length crc frame fifo missed\n",
+			description: "positive: `ip -s -s`'s RX errors line is an element of its own",
+			in:          "    RX errors:  length    crc   frame    fifo overrun\n",
+			want:        map[string]int{"RX errors:length,crc,frame,fifo,overrun": 1},
+		},
+		{
+			description: "corner: a TX errors line without its last column is another element",
+			in:          "    TX errors: aborted   fifo  window heartbt\n",
+			want:        map[string]int{"TX errors:aborted,fifo,window,heartbt": 1},
+		},
+		{
+			description: "boundary: the values under an errors line are not headings",
+			in:          "                     0      0       0       0       0 \n",
+			want:        map[string]int{},
+		},
+		{
+			description: "negative: another word before the colon is not matched",
+			in:          "    RX drops: length crc\n",
 			want:        map[string]int{},
 		},
 		{

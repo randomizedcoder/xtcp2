@@ -273,6 +273,9 @@ func corpusWriteRow(t *testing.T, c Command) writeRowFiles {
 	if selxFlush(c.Slug) {
 		return corpusSelxFlushRow(t, c)
 	}
+	if statsxFlush(c.Slug) {
+		return corpusStatsxFlushRow(t, c)
+	}
 	if c.Slug == ruleFlushSlugCst {
 		// Each DEL is acked, so goip's capture is ip's cut at the first.
 		f := corpusFlushRow(t, c, filepath.Join(tdRtnl, ruleFlushSlugCst))
@@ -367,6 +370,9 @@ func corpusWriteRow(t *testing.T, c Command) writeRowFiles {
 func corpusGenlWriteRow(t *testing.T, c Command) writeRowFiles {
 	t.Helper()
 	dir := filepath.Join(tdGenl, c.Slug)
+	if statsxFlush(c.Slug) {
+		dir = statsxCorpusDir(c.Slug)
+	}
 	ipPcap := mustReadBytes(t, filepath.Join(dir, "ip.pcap"))
 	capture, err := nlparity.ParseCaptureFile(filepath.Join(dir, "ip.pcap"), genlProtoCst)
 	if err != nil {
@@ -383,7 +389,7 @@ func corpusGenlWriteRow(t *testing.T, c Command) writeRowFiles {
 		file = append(file, writeRequest(m, seq)...)
 	}
 	goip := dropLastRecords(t, ipPcap, 2)
-	if c.Slug == tcpmFlushPrefixSlugCst || c.Slug == tcpmFlushV6SlugCst {
+	if c.Slug == tcpmFlushPrefixSlugCst || c.Slug == tcpmFlushV6SlugCst || c.Slug == statsxTCPMPrefixSlugCst {
 		goip = dropGenlRequests(t, ipPcap, w.Writes[0].Hdr.Type, w.Writes[0].Body[0])
 	}
 	rc := strings.TrimSpace(mustRead(t, filepath.Join(dir, "ip.rc")))
@@ -438,6 +444,9 @@ func xfrmCorpusDir(t *testing.T, slug string) string {
 	t.Helper()
 	if wrMine(slug) {
 		return wrCorpusDir(t, slug)
+	}
+	if statsxFlush(slug) {
+		return statsxCorpusDir(slug)
 	}
 	return filepath.Join(tdXfrm, strings.TrimPrefix(slug, xfrmSlugPrefixCst))
 }

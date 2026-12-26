@@ -5,6 +5,7 @@ package goip
 import (
 	"fmt"
 
+	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
@@ -61,11 +62,6 @@ func runNeighFlush(c *runCtx, args []string) (neighFlushResult, error) {
 	if len(args) == 0 {
 		return r, fmt.Errorf("%w: Flush requires arguments", ErrInvalidArgument)
 	}
-	// print_neigh prints each entry it copies under -s -s; no capture shows
-	// it.
-	if c.showStats > 1 {
-		return r, fmt.Errorf("-s -s neigh flush: %w", ErrNotImplemented)
-	}
 	svc := service.New(c.src, c.nextSeq)
 	sel, err := parseNeighShowArgs(routeFlushVerbCst, args, c.family, addrShowLookups(c, svc, c.family))
 	if err != nil {
@@ -96,16 +92,19 @@ func runNeighFlush(c *runCtx, args []string) (neighFlushResult, error) {
 			return r, fmt.Errorf("%w: %w", ErrNeighFlushTerminated, derr)
 		}
 		r.dumps++
-		flushed, cerr := neighFlushRound(c, bodies, &sel, uint32(index), copied, &buf)
+		flushed, preview, cerr := neighFlushRound(c, bodies, &sel, uint32(index), copied, &buf)
 		if cerr != nil {
 			return r, cerr
 		}
 		if flushed == 0 {
 			return r, routeFlushDone(c.out, c.stats(), round)
 		}
-		if round == 0 {
-			if !c.canWriteRequests() {
-				return neighFlushResult{}, ErrWriteNotApplied
+		if round == 0 && !c.canWriteRequests() {
+			return neighFlushResult{}, ErrWriteNotApplied
+		}
+		if len(preview) > 0 {
+			if err := c.asText(func() error { return writeNeighs(c, preview) }); err != nil {
+				return r, err
 			}
 		}
 		round++
@@ -120,16 +119,19 @@ func runNeighFlush(c *runCtx, args []string) (neighFlushResult, error) {
 }
 
 // neighFlushRound copies one dump's kept replies into buf and returns how many
-// it copied. The tests are the listing's (keeps). The state mask loses NUD_FAILED after round 1 (:641), which
-// changes nothing here: an entry kept in round 1 is skipped as copied.
+// it copied and any entries to preview. It uses the listing's filters. The
+// state mask loses NUD_FAILED after round 1 (:641), which changes nothing
+// here because an entry kept in round 1 is skipped as copied.
 func neighFlushRound(c *runCtx, bodies [][]byte, sel *neighSelectors, index uint32, copied map[neighFlushKey]bool,
-	buf *flushBuf) (int, error) {
+	buf *flushBuf) (int, []render.NeighView, error) {
 	seen := map[neighFlushKey]bool{}
 	n := 0
+	var views []render.NeighView
+	f := render.NeighShowFilter{IndexSet: index != 0, Stats: c.stats()}
 	for _, body := range bodies {
 		ni, err := xtcpnl.ParseNeigh(body)
 		if err != nil {
-			return 0, fmt.Errorf("goip: decode RTM_NEWNEIGH: %w", err)
+			return 0, nil, fmt.Errorf("goip: decode RTM_NEWNEIGH: %w", err)
 		}
 		if !sel.keeps(&ni, index) {
 			continue
@@ -143,14 +145,17 @@ func neighFlushRound(c *runCtx, bodies [][]byte, sel *neighSelectors, index uint
 		msg, err := xtcpnl.BuildWriteRequest(unix.RTM_DELNEIGH, 0, c.nextSeq(),
 			body[:xtcpnl.NdMsgSizeCst], body[xtcpnl.NdMsgSizeCst:])
 		if err != nil {
-			return 0, fmt.Errorf("goip: build neigh flush: %w", err)
+			return 0, nil, fmt.Errorf("goip: build neigh flush: %w", err)
 		}
 		buf.add(msg)
 		seen[k] = true
 		n++
+		if c.printsFlushed() {
+			views = append(views, render.NeighViewOf(ni, c.lltab, f))
+		}
 	}
 	for k := range seen {
 		copied[k] = true
 	}
-	return n, nil
+	return n, views, nil
 }

@@ -5,19 +5,6 @@ package main
 // surface is the hand-seeded list of ip forms, in the order the doc prints
 // it. verifySurface checks every row against goip.
 var surface = []surfaceGroup{
-	{gapCst, "W19", "-s -s, and what flush prints", []surfaceForm{
-		{"-s -s link show", "ipaddress.c print_linkinfo"},
-		{"-s -s address show", "ipaddress.c print_linkinfo"},
-		{"-s -s neigh show", "ipneigh.c print_neigh"},
-		{"-s -s neigh flush all", "ipneigh.c do_show_or_flush"},
-		{"-s -s route show", "iproute.c print_route"},
-		{"-s -s route flush table 5", "iproute.c iproute_flush"},
-		{"-s nexthop flush", "ipnexthop.c ipnh_flush"},
-		{"-s -s xfrm state", "xfrm_state.c xfrm_state_print"},
-		{"-s -s xfrm policy", "xfrm_policy.c xfrm_policy_print"},
-		{"-s -s tcp_metrics show", "tcp_metrics.c tcpm_do_cmd"},
-		{"-s -s tcp_metrics flush", "tcp_metrics.c tcpm_do_cmd"},
-	}},
 	{gapCst, "W20", "-N, -p and the counter units", []surfaceForm{
 		{"-N route show", "ip.c main"},
 		{"-N rule show", "ip.c main"},
@@ -233,5 +220,16 @@ var surface = []surfaceGroup{
 		{"-o macsec show", "ipmacsec.c process"},
 		{"-o l2tp show tunnel", "ipl2tp.c print_tunnel"},
 		{"-o mptcp endpoint show", "ipmptcp.c print_mptcp_addrinfo"},
+		{"-s -s link show", "ipaddress.c print_linkinfo"},
+		{"-s -s address show", "ipaddress.c print_linkinfo"},
+		{"-s -s neigh show", "ipneigh.c print_neigh"},
+		{"-s -s neigh flush all", "ipneigh.c do_show_or_flush"},
+		{"-s -s route show", "iproute.c print_route"},
+		{"-s -s route flush table 5", "iproute.c iproute_flush"},
+		{"-s nexthop flush", "ipnexthop.c ipnh_flush"},
+		{"-s -s xfrm state", "xfrm_state.c xfrm_state_print"},
+		{"-s -s xfrm policy", "xfrm_policy.c xfrm_policy_print"},
+		{"-s -s tcp_metrics show", "tcp_metrics.c tcpm_do_cmd"},
+		{"-s -s tcp_metrics flush", "tcp_metrics.c tcpm_do_cmd"},
 	}},
 }

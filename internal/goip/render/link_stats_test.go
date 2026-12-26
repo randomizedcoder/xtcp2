@@ -627,7 +627,7 @@ func TestLinkViewWithStats(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
-			v := LinkViewOf(tt.li, fakeNames{}).WithStats(tt.li)
+			v := LinkViewOf(tt.li, fakeNames{}).WithStats(tt.li, 1)
 
 			if got := strings.Contains(v.Text(), "    RX: "); got != tt.wantText {
 				t.Errorf("Text() has an RX line = %v, want %v:\n%s", got, tt.wantText, v.Text())
@@ -694,7 +694,7 @@ func TestLinkViewTextStatsBeforeAltnames(t *testing.T) {
 		StatsIs64: true,
 	}
 
-	got := LinkViewOf(li, fakeNames{}).WithStats(li).Text()
+	got := LinkViewOf(li, fakeNames{}).WithStats(li, 1).Text()
 
 	rx := strings.Index(got, "    RX: ")
 	alt := strings.Index(got, "    altname ")
@@ -739,22 +739,22 @@ func TestLinkStatsExtendedText(t *testing.T) {
 	}, "\n")
 
 	var lo xtcpnl.RtnlLinkStats64 // the lo golden: every counter zero
-	if got := linkStatsText(lo, true); got != want {
+	if got := linkStatsText(lo, true, xtcpnl.U32Attr{}); got != want {
 		t.Errorf("extended lo block mismatch\n got %q\nwant %q", got, want)
 	}
 
 	// The short form is unchanged and is exactly the two main lines — the error
 	// lines are the only addition.
-	if LinkStatsText(lo) != linkStatsText(lo, false) {
+	if LinkStatsText(lo) != linkStatsText(lo, false, xtcpnl.U32Attr{}) {
 		t.Error("LinkStatsText must equal linkStatsText(s,false)")
 	}
-	short := strings.Split(linkStatsText(lo, false), "\n")
+	short := strings.Split(linkStatsText(lo, false, xtcpnl.U32Attr{}), "\n")
 	if len(short) != 4 {
-		t.Fatalf("short block = %d lines, want 4:\n%q", len(short), linkStatsText(lo, false))
+		t.Fatalf("short block = %d lines, want 4:\n%q", len(short), linkStatsText(lo, false, xtcpnl.U32Attr{}))
 	}
-	full := strings.Split(linkStatsText(lo, true), "\n")
+	full := strings.Split(linkStatsText(lo, true, xtcpnl.U32Attr{}), "\n")
 	if len(full) != 8 {
-		t.Fatalf("extended block = %d lines, want 8:\n%q", len(full), linkStatsText(lo, true))
+		t.Fatalf("extended block = %d lines, want 8:\n%q", len(full), linkStatsText(lo, true, xtcpnl.U32Attr{}))
 	}
 	// The four main lines are byte-identical between the forms; extended only
 	// interleaves the two error pairs (full[2:4] RX errors, full[6:8] TX errors).
@@ -787,9 +787,9 @@ func TestLinkStatsExtendedConditionalColumns(t *testing.T) {
 		TxWindowErrors:     111,
 		TxHeartbeatErrors:  222,
 	}
-	ls := strings.Split(linkStatsText(s, true), "\n")
+	ls := strings.Split(linkStatsText(s, true, xtcpnl.U32Attr{}), "\n")
 	if len(ls) != 8 {
-		t.Fatalf("extended block = %d lines, want 8:\n%q", len(ls), linkStatsText(s, true))
+		t.Fatalf("extended block = %d lines, want 8:\n%q", len(ls), linkStatsText(s, true, xtcpnl.U32Attr{}))
 	}
 	rxHdr, rxVal, txHdr, txVal := ls[2], ls[3], ls[6], ls[7]
 
@@ -825,8 +825,97 @@ func TestLinkStatsExtendedConditionalColumns(t *testing.T) {
 // are present only when the counter is.
 func TestLinkStatsExtendedConditionalColumnsAbsent(t *testing.T) {
 	var s xtcpnl.RtnlLinkStats64
-	rxHdr := strings.Split(linkStatsText(s, true), "\n")[2]
+	rxHdr := strings.Split(linkStatsText(s, true, xtcpnl.U32Attr{}), "\n")[2]
 	if strings.Contains(rxHdr, "nohandler") || strings.Contains(rxHdr, "otherhost") {
 		t.Errorf("RX errors header shows a conditional column at zero: %q", rxHdr)
+	}
+}
+
+// TestLinkStatsWide covers what -s -s adds to a link's block: the TX errors
+// line, its columns, and the JSON keys.
+//
+// go test ./internal/goip/render/ -run TestLinkStatsWide
+func TestLinkStatsWide(t *testing.T) {
+	type lines struct{ rxHeader, txHeader, txValues string }
+	zero := lines{
+		rxHeader: "    RX errors:  length    crc   frame    fifo overrun",
+		txHeader: "    TX errors: aborted   fifo  window heartbt transns",
+		txValues: sp(15) + "      0      0       0       0       2 ",
+	}
+	noCarrier := zero
+	noCarrier.txHeader = "    TX errors: aborted   fifo  window heartbt" + sp(8)
+	noCarrier.txValues = sp(15) + "      0      0       0       0 "
+	carrier := func(n uint32) xtcpnl.U32Attr { return xtcpnl.U32Attr{Value: n, Present: true} }
+	const rxZero = `"length_errors":0,"crc_errors":0,"frame_errors":0,"fifo_errors":0,"missed_errors":0`
+	const txZero = `"aborted_errors":0,"fifo_errors":0,"window_errors":0,"heartbeat_errors":0`
+
+	tests := []struct {
+		description string
+		stats       xtcpnl.RtnlLinkStats64
+		carrier     xtcpnl.U32Attr
+		count       int
+		expected    lines // zero for no error lines
+		json        []string
+		absent      []string
+	}{
+		{description: "positive: -s -s with a carrier count", carrier: carrier(2), count: 2, expected: zero,
+			json: []string{rxZero, txZero + `,"carrier_changes":2`}, absent: []string{"nohandler", "otherhost"}},
+		{description: "positive: the RX counters that print only above zero",
+			stats: xtcpnl.RtnlLinkStats64{RxNohandler: 3, RxOtherhostDropped: 4}, carrier: carrier(2), count: 2,
+			expected: lines{zero.rxHeader + "  nohandler otherhost", zero.txHeader, zero.txValues},
+			json:     []string{rxZero + `,"nohandler":3,"otherhost":4`}},
+		{description: "negative: one -s has no error lines", carrier: carrier(2), count: 1,
+			absent: []string{"length_errors", "aborted_errors", "carrier_changes"}},
+		{description: "negative: no IFLA_CARRIER_CHANGES, so no transns", count: 2, expected: noCarrier,
+			json: []string{txZero + "}"}, absent: []string{"carrier_changes"}},
+		{description: "boundary: a carrier count of zero is printed", carrier: carrier(0), count: 2,
+			expected: lines{zero.rxHeader, zero.txHeader, sp(15) + "      0      0       0       0       0 "},
+			json:     []string{`"carrier_changes":0`}},
+		{description: "boundary: three -s are two", carrier: carrier(2), count: 3, expected: zero},
+		{description: "corner: a wide fifo count widens window, not itself (OL9)",
+			stats: xtcpnl.RtnlLinkStats64{TxFifoErrors: 123456789}, carrier: carrier(2), count: 2,
+			expected: lines{
+				rxHeader: "    RX errors:  length    crc     frame    fifo overrun",
+				txHeader: "    TX errors: aborted   fifo    window heartbt transns",
+				txValues: sp(15) + "      0 123456789         0       0       2 ",
+			}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			li := xtcpnl.LinkInfo{Index: 1, Name: "lo", Stats: &tc.stats, StatsIs64: true, CarrierChanges: tc.carrier}
+			v := LinkViewOf(li, fakeNames{}).WithStats(li, tc.count)
+			g := AddrGroupView{LinkView: LinkViewOf(li, fakeNames{}), AddrInfo: []AddrView{}}.WithStats(li, tc.count)
+			for name, text := range map[string]string{"link": v.Text(), "address": g.Text()} {
+				var got lines
+				all := strings.Split(text, "\n")
+				for i, l := range all {
+					switch {
+					case strings.HasPrefix(l, "    RX errors:"):
+						got.rxHeader = l
+					case strings.HasPrefix(l, "    TX errors:"):
+						got.txHeader, got.txValues = l, all[i+1]
+					}
+				}
+				if got != tc.expected {
+					t.Errorf("%s: got %+q, want %+q", name, got, tc.expected)
+				}
+			}
+			for name, view := range map[string]any{"link": v, "address": g} {
+				b, err := json.Marshal(view)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, want := range tc.json {
+					if !strings.Contains(string(b), want) {
+						t.Errorf("%s JSON lacks %s: %s", name, want, b)
+					}
+				}
+				for _, not := range tc.absent {
+					if strings.Contains(string(b), not) {
+						t.Errorf("%s JSON has %s: %s", name, not, b)
+					}
+				}
+			}
+		})
 	}
 }

@@ -28,9 +28,6 @@ func (c *runCtx) apply(o *options) {
 // resolveInvocation is the object args name, once the options in c are
 // known to be ones goip serves for it. Run and Probe share it.
 func resolveInvocation(c *runCtx, args []string) (object, error) {
-	if msg := statsCountMsg(c.showStats); msg != "" && !wideStatsObject(args) {
-		return object{}, &refusedError{msg}
-	}
 	if len(args) == 0 {
 		return object{}, ErrNoObject
 	}

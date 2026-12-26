@@ -422,11 +422,8 @@ func (w *nexthopWrite) protocolArg(args []string, i int) (int, error) {
 // which `ip` prints even when a dump fails. goip counts the deletes it writes;
 // `ip` counts the acked ones, fewer when a group goes with its last member.
 //
-// -s, which adds NHA_OP_FLAGS to the dumps, is refused: no capture shows it.
+// -s adds NHA_OP_FLAGS to the dumps, as it does for show, and prints no more.
 func nexthopFlush(c *runCtx, args []string) error {
-	if c.showStats > 0 {
-		return fmt.Errorf("-s nexthop flush: %w", ErrNotImplemented)
-	}
 	svc := service.New(c.src, c.nextSeq)
 	sel, err := parseNexthopShowArgs(args, nexthopLookups(c, svc))
 	if err != nil {
@@ -439,6 +436,7 @@ func nexthopFlush(c *runCtx, args []string) error {
 		}
 		return c.writeRequests(del)
 	}
+	sel.dump.OpFlags = xtcpnl.NexthopOpFlags(c.showStats)
 	copied := map[uint32]bool{}
 	var ids []uint32
 	keep := func(nhs []model.Nexthop, err error) error {
@@ -456,7 +454,7 @@ func nexthopFlush(c *runCtx, args []string) error {
 	// With no selector the groups go first, so no member goes under one.
 	var dumpErr error
 	if len(args) == 0 {
-		dumpErr = keep(svc.NexthopsFiltered(c.family, xtcpnl.NexthopDumpFilter{Groups: true}))
+		dumpErr = keep(svc.NexthopsFiltered(c.family, xtcpnl.NexthopDumpFilter{Groups: true, OpFlags: sel.dump.OpFlags}))
 	}
 	if dumpErr == nil {
 		dumpErr = keep(svc.NexthopsFiltered(c.family, sel.dump))

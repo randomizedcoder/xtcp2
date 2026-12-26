@@ -322,7 +322,7 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 		// of the condition is `res > 0 && !do_link && show_stats`, and do_link
 		// is false on every addr path however many -s were given.
 		if mode == addrLinkPrint && c.showStats > 0 {
-			g = g.WithStats(links[i])
+			g = g.WithStats(links[i], c.showStats)
 		}
 		groups = append(groups, g)
 		objects = append(objects, g)

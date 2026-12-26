@@ -1,13 +1,14 @@
-# iproute2: `ip -o` and `ip -br` (OL), and `ip -6 address show group` hanging (AG1)
+# iproute2: `ip -o`, `ip -br` and `ip -s -s` output (OL), and `ip -6 address show group` hanging (AG1)
 
 **Status:** recorded only. Nothing here has been sent anywhere.
 
 **Found:** 2026-12-25, while adding `-br` and `-o` to every goip object (wave W18, `docs/netlink/ws-breadth-status.md`).
+OL8 and OL9 come from `-s -s` (wave W19).
 
 **Code checked:** iproute2 v7.3.0-88-gee771593. None of the files named here changed between it and v7.4.0
 (dd6815bf).
 **Seen live:** ip 7.3.0 in `unshare -Urn` on a 7.3.5 host. The capture rows are ip 7.2.0 on 7.3.1, in
-`pkg/xtcpnl/testdata/7_3_1/ws/outm`.
+`pkg/xtcpnl/testdata/7_3_1/ws/outm`, and in `ws/statsx` for OL8.
 
 `-o` makes `_SL_` a backslash (ip.c:301). `print_nl()` prints `_SL_`, so a record that ends in `print_nl()` has no
 newline under `-o`.
@@ -102,6 +103,32 @@ newline under `-o`.
 - **Status:** l2tp confirmed on 7.3.0, macsec on 7.2.0 (rows `o-l2tp-session`, `o-macsec`). The xfrm monitor part is a
   lead, from the source alone.
 
+### OL8: `ip -br -s -s address flush` ends no line after an address
+
+- **Site:** `print_addrinfo` (ip/ipaddress.c) leaves the newline to its caller under `-br` (as OL3 and OL6). A flush with
+  `-s -s` calls it for each address it deletes, and nothing ends the line.
+- **Trigger:** `ip -br -s -s address flush dev d1`, with two addresses on d1.
+- **Expected:** a line for each address, then the round.
+- **Outcome:** `10.0.1.2/24 10.0.1.3/24 `, with the round's text on the same line.
+- **goip:** copies it.
+- **Status:** confirmed on 7.3.0 and 7.2.0; unchanged at v7.4.0. Row `addr-flush-br`.
+
+### OL9: `ip -s -s link` sizes the TX error columns one to the right
+
+- **Site:** `print_stats64` (ip/ipaddress.c:739). `size_columns` gets two leading zeros before `tx_aborted_errors`, so it
+  sizes `cols[2]` to `cols[6]`; the counters print in `cols[1]` to `cols[5]`. The RX call has one zero, which is right.
+- **Trigger:** a TX error counter wider than its column, such as `tx_aborted_errors` of eight digits or more on a device
+  with few packets.
+- **Expected:** the counter's own column widens, header and value together.
+- **Outcome:** the column to its right widens, and the counter overflows its own, so the values no longer line up with
+  their headers.
+- **Since:** 49437375 ("ip: dynamically size columns when printing stats", 2021-04-30), first in v5.14.0. At that commit the call
+  already had both zeros; ce4807f4 (v6.0.0) only added the last argument.
+- **Fix idea:** drop one zero and add one at the end.
+- **goip:** copies it (`linkStatsBlock`, pinned by `TestLinkStatsWide`).
+- **Status:** a lead, from the source; not seen live, as it needs a device with a large TX error count. The code is
+  unchanged at v7.4.0. Cosmetic, text output only: `-j` is right.
+
 ## Reproducer
 
 Run with `unshare -Urn sh`:
@@ -119,4 +146,6 @@ ip -o mptcp endpoint show                                # OL2
 ip -br address show label 'd0:*'                         # OL4
 ip -o address show type vrf_slave                        # OL5
 ip address save | ip -br address showdump                # OL6
+ip addr add 10.2.0.3/24 dev d2
+ip -br -s -s address flush dev d2                        # OL8; OL9 needs a device with TX errors
 ```

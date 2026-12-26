@@ -24,12 +24,12 @@ func TestLinkJSONKeyOrder(t *testing.T) {
 		absent      string
 	}{
 		{"positive: -s -d -j link", func() any {
-			return LinkViewOf(full, fakeNames{}).WithDetail(full, true, fakeNames{}, 1).WithAlias(full).WithStats(full)
+			return LinkViewOf(full, fakeNames{}).WithDetail(full, true, fakeNames{}, 1).WithAlias(full).WithStats(full, 1)
 		}, []string{"flags", "promiscuity", "ifalias", "stats64", "altnames"}, "addr_info"},
 		{"boundary: no option", func() any { return LinkViewOf(full, fakeNames{}) },
 			[]string{"flags", "altnames"}, "promiscuity"},
 		{"corner: address puts addr_info after altnames, and the counters last", func() any {
-			return AddrGroupView{LinkView: LinkViewOf(full, fakeNames{}), AddrInfo: []AddrView{}}.WithStats(full)
+			return AddrGroupView{LinkView: LinkViewOf(full, fakeNames{}), AddrInfo: []AddrView{}}.WithStats(full, 1)
 		}, []string{"altnames", "addr_info", "stats64"}, "promiscuity"},
 		{"corner: -0 has no addr_info", func() any { return AddrGroupView{LinkView: LinkViewOf(full, fakeNames{})} },
 			[]string{"altnames"}, "addr_info"},

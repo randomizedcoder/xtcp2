@@ -1,0 +1,5 @@
+4: d0    inet6 2001:db8::2/64 scope global nodad 
+       valid_lft forever preferred_lft forever
+
+*** Round 1, deleting 1 addresses ***
+*** Flush is complete after 1 round ***

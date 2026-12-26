@@ -169,8 +169,9 @@ func TestResolveShow(t *testing.T) {
 		},
 		{
 			name: "stats_two", category: "boundary",
-			description: "-s -s is refused with Run's message",
-			inputs:      [][]string{{"-s", "-s", "link"}}, wantErr: ErrInvalidArgument, wantMsg: "`-s -s`",
+			description: "-s -s keeps both, and a third changes nothing",
+			inputs:      [][]string{{"-s", "-s", "link"}, {"-stats", "-s", "-statistics", "link"}},
+			wantArgv:    "-stats -stats link show",
 		},
 		{
 			name: "details_two", category: "boundary",
