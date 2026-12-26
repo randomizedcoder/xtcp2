@@ -379,6 +379,18 @@ if [ "$code" = 200 ] || [ "$code" = 401 ] || [ "$code" = 403 ]; then
 else
   not_ok "scrape=$code after the storm — see evidence"
 fi
+
+# Post-storm disk row, not just mid-storm: the sink is capped by the
+# xtcp2-catcher-trim unit (victim.sh) — a working trimmer means the disk
+# is flat across the whole window; a broken one fills it linearly
+# (~34G / 40M lines per 24 h of churn, both soak attempts measured). At
+# the post-storm point the verdict is unambiguous either way.
+DISK_POST="$(vm_exec_root victim "df --output=pcent / | tail -1 | tr -dc 0-9" | tr -d '[:space:]')"
+if num_cmp "${DISK_POST:-100}" -le 90; then
+  ok "victim disk headroom after the storm (${DISK_POST}% used — the trimmer held the sink bounded)"
+else
+  not_ok "victim disk ${DISK_POST:-?}% used after the storm — the sink outgrew the trimmer; see evidence"
+fi
 RESTARTS="$(daemon_restarts)"
 if [ "$RESTARTS" -eq 0 ]; then
   ok "the daemon was never restarted (RestartCount=0)"

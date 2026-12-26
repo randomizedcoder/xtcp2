@@ -137,7 +137,28 @@ Restart=always
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
-systemctl enable --now xtcp2-catcher
+
+# The catcher is an append-only sink whose growth is linear in the scenario
+# window: a 24 h rt-4-6 churn storm writes ~34G / 40M lines of records — the
+# soak's first two attempts filled first a 19G, then a 40G victim disk, and
+# disk sizing alone chases the growth forever. The trimmer caps the file at
+# 4G, in place: every consumer counts lines for growth, none reads
+# contents; socat's append fd (O_APPEND) survives truncation and keeps
+# writing at the new end. The growth invariant's shrink-aware retry
+# (vagrant/lib/invariant.sh) covers a trim landing inside a 6s sample.
+cat >/etc/systemd/system/xtcp2-catcher-trim.service <<'EOF'
+[Unit]
+Description=xtcp2 redteam catcher trimmer (caps records.jsonl at 4G)
+After=xtcp2-catcher.service
+
+[Service]
+ExecStart=/bin/bash -c 'while sleep 300; do s=$(stat -c%s /var/lib/xtcp2-catcher/records.jsonl 2>/dev/null || echo 0); if [ "$s" -gt 4294967296 ]; then truncate -s 0 /var/lib/xtcp2-catcher/records.jsonl; logger -t xtcp2-catcher-trim "trimmed ${s} bytes"; fi; done'
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl enable --now xtcp2-catcher xtcp2-catcher-trim
 systemctl restart xtcp2-catcher
 
 # --- secrets (auth rows) ----------------------------------------------------
