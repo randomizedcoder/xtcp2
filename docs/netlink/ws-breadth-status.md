@@ -420,7 +420,28 @@ dump ends in an errno, goip prints the errno and ip the kernel's text.
 `-s -s nexthop show` were rows already. `-s nexthop flush` and `-s -s nexthop flush` stay with the replay: the
 group's delete falls between two dumps, and `nlparity.SplitWrites` takes only one run of writes.
 
-**Not run yet:** the two gate runs of `--section statsx_`, the mutants, and the full matrix.
+The rows `neigh flush to` and `-s -s neigh flush to` set up one neighbour, where the capture has several.
+
+**Gate: two `--section statsx_,selx_neigh_` runs**, 60 rows each (W19's 51 and W17's nine neighbour rows), all PASS,
+with DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN. All 51 are gated. Earlier runs failed on two rows:
+
+- `addr_flush_none`, 50 of 51: a goip bug. An address flush with nothing to delete asked for `GOIP_WRITE_OUT`.
+- `neigh_flush_to`, in one run of two: the kernel's neighbour hash mixes in the device pointer, so the deletes came
+  in another order. Hence the one neighbour, in W17's gated `neigh flush to` row too.
+
+**Mutants: three in the VM.** The replay kills all three; the VM kills them too, but misses one row:
+
+| mutant | replay | VM (`--section statsx_,selx_neigh_`, before gating) |
+|---|---|---|
+| the TX error heading reads `transn`, not `transns` | `addr-0`, `addr-dev`, `link`, `link-dev`, `link-o`, `link-three`, and `TestLinkStatsWide` | the same rows differ, except `link_o` |
+| `-br -s -s address flush` prints the long form | `addr-flush-br` | the same row differs |
+| `nexthop flush` never asks for the group counters | `nh-flush`, `nh-flush-1`, `nh-flush-dev`, `nh-flush-none` | `nh_flush_dev` and `nh_flush_none` differ; the other two are not matrix rows |
+
+That run passed 52 of 60. The heading mutant survived a first VM run, because the comparator skipped the `RX errors:`
+and `TX errors:` headings; it reads them now. It still reads no heading under `-o`, where the whole link is one line
+and `reStatsHeader` (`internal/goipparity/stdout.go`) matches from the start of a line. Only the replay holds those.
+
+**Not run yet:** the full matrix with W19.
 
 ## Next waves: the read forms
 

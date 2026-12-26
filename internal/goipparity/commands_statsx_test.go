@@ -130,7 +130,7 @@ func TestStatsxMatrixRows(t *testing.T) {
 		t.Errorf("corner: %d corpus rows, %d refused, %d replay only, %d matrix rows, %d flushes; expected 58, 3, 2, 51, 27",
 			len(dirs), refused, replayOnly, len(mine), flushes)
 	}
-	if gated != 0 {
-		t.Errorf("corner: %d of %d rows gated, expected none before the VM runs", gated, len(mine))
+	if gated != len(mine) {
+		t.Errorf("corner: %d of %d rows gated, expected all", gated, len(mine))
 	}
 }

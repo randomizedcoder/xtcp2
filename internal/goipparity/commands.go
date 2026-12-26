@@ -272,7 +272,7 @@ var (
 		"neigh add 2001:db8::5 lladdr 02:00:00:00:01:35 dev d0 nud permanent",
 	})
 	// selxOneNeighSetup is for a flush that dumps every device: arp_hashfn mixes
-	// in the device's address, so two neighbours come in either order.
+	// in the device's address, so two neighbors come in either order.
 	selxOneNeighSetup = slices.Concat(selxAddrsSetup, []string{
 		"neigh add 10.0.1.5 lladdr 02:00:00:00:01:15 dev d1 nud permanent",
 	})

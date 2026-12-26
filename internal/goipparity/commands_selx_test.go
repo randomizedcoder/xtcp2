@@ -38,7 +38,7 @@ func corpusSelxFlushRow(t *testing.T, c Command) writeRowFiles {
 }
 
 // oneNeighSetup is the fixture a row has in the matrix: `neigh flush to`
-// leaves out the corpus's neighbours but the one it deletes.
+// leaves out the corpus's neighbors but the one it deletes.
 func oneNeighSetup(slug string, setup []string) []string {
 	if slug != "neigh_flush_to" {
 		return setup
@@ -59,7 +59,7 @@ func TestOneNeighSetup(t *testing.T) {
 		setup       []string
 		expected    []string
 	}{
-		{"positive: the other neighbours go", "neigh_flush_to", []string{"link set d1 up", "neigh add 10.0.0.5 dev d0", "neigh add 10.0.1.5 dev d1"}, one},
+		{"positive: the other neighbors go", "neigh_flush_to", []string{"link set d1 up", "neigh add 10.0.0.5 dev d0", "neigh add 10.0.1.5 dev d1"}, one},
 		{"negative: another row keeps its steps", "neigh_to", []string{"neigh add 10.0.0.5 dev d0"}, []string{"neigh add 10.0.0.5 dev d0"}},
 		{"boundary: nothing to leave out", "neigh_flush_to", one, one},
 		{"corner: 10.0.1.50 is not 10.0.1.5", "neigh_flush_to", []string{"neigh add 10.0.1.50 dev d1"}, []string{}},
