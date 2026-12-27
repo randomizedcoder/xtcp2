@@ -36,12 +36,18 @@ func (l *Layout) eol(b []byte) []byte {
 }
 
 // Name is jsonw_name.
-func (l *Layout) Name(b []byte, key string) []byte { return l.name(b, Append(nil, key)) }
+func (l *Layout) Name(b []byte, key string) []byte {
+	return l.afterName(Append(l.beforeName(b), key))
+}
 
-func (l *Layout) name(b, quoted []byte) []byte {
+func (l *Layout) beforeName(b []byte) []byte {
 	b = l.eol(l.eor(b))
 	l.sep = false
-	b = append(append(b, quoted...), ':')
+	return b
+}
+
+func (l *Layout) afterName(b []byte) []byte {
+	b = append(b, ':')
 	if l.Pretty {
 		b = append(b, ' ')
 	}
@@ -95,8 +101,56 @@ func (l *Layout) EndArray(b []byte) []byte {
 // Layout, with only the escapes jsonw_puts makes, where encoding/json also
 // escapes <, > and &. doc's own whitespace is dropped; doc must be valid.
 func Format(doc []byte, pretty bool) []byte {
-	l := Layout{Pretty: pretty}
-	return l.Document(make([]byte, 0, len(doc)), doc)
+	if !pretty {
+		return compact(make([]byte, 0, len(doc)+1), doc)
+	}
+	l := Layout{Pretty: true}
+	return l.Document(make([]byte, 0, 2*len(doc)), doc)
+}
+
+// compact is Format without -p: it drops whitespace, rewrites the strings
+// whose escapes differ, and copies the rest of doc in runs.
+func compact(out, doc []byte) []byte {
+	start := 0
+	for i := 0; i < len(doc); {
+		switch doc[i] {
+		case ' ', '\t', '\n', '\r':
+			out = append(out, doc[start:i]...)
+			i++
+			start = i
+		case '"':
+			end := stringEnd(doc, i)
+			if !plain(doc[i:end]) {
+				out = appendString(append(out, doc[start:i]...), doc[i:end])
+				start = end
+			}
+			i = end
+		default:
+			i++
+		}
+	}
+	return append(out, doc[start:]...)
+}
+
+// plain reports whether the quoted string tok is already as Append writes it.
+func plain(tok []byte) bool {
+	if len(tok) < 2 || tok[len(tok)-1] != '"' {
+		return false
+	}
+	for _, c := range tok {
+		if c < 0x20 || c == '\\' || c == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// appendString appends the quoted string tok with only jsonw_puts' escapes.
+func appendString(out, tok []byte) []byte {
+	if plain(tok) {
+		return append(out, tok...)
+	}
+	return Append(out, unquote(tok[1:max(len(tok)-1, 1)]))
 }
 
 // Document is Format for a document that is the next value of an open one.
@@ -119,11 +173,10 @@ func (l *Layout) Document(out, doc []byte) []byte {
 			i++
 		case '"':
 			end := stringEnd(doc, i)
-			s := Append(nil, unquote(doc[i+1:max(end-1, i+1)]))
 			if isName(doc, end) {
-				out = l.name(out, s)
+				out = l.afterName(appendString(l.beforeName(out), doc[i:end]))
 			} else {
-				out = l.Value(out, string(s))
+				out = appendString(l.eor(out), doc[i:end])
 			}
 			i = end
 		default:
@@ -131,7 +184,7 @@ func (l *Layout) Document(out, doc []byte) []byte {
 			for end < len(doc) && !isDelim(doc[end]) {
 				end++
 			}
-			out = l.Value(out, string(doc[i:end]))
+			out = append(l.eor(out), doc[i:end]...)
 			i = end
 		}
 	}
