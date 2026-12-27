@@ -222,9 +222,9 @@ func tunobjCanon(cmd string) (string, bool) {
 }
 
 // tunobjKeep is whether a row can be a W8 row: rc 0, netlink in its
-// ip.pcap, and a cmd the VM runs as it stands (not -batch, not -p, whose
-// pager the driver has no tty for, nothing the shell expanded), with a
-// Setup.
+// ip.pcap, and a cmd the VM runs as it stands (not -batch, nothing
+// the shell expanded), with a Setup. -p is out: W8 refused it, and the numx
+// rows have it.
 func tunobjKeep(r *tunobjRow) bool {
 	if r.Result.RC != 0 || r.floor < 1 || strings.Contains(r.Cmd, "$") {
 		return false

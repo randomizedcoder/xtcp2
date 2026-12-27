@@ -5,14 +5,6 @@ package main
 // surface is the hand-seeded list of ip forms, in the order the doc prints
 // it. verifySurface checks every row against goip.
 var surface = []surfaceGroup{
-	{gapCst, "W20", "-N, -p and the counter units", []surfaceForm{
-		{"-N route show", "ip.c main"},
-		{"-N rule show", "ip.c main"},
-		{"-N address show", "ip.c main"},
-		{"-p -j link show", "ip.c main"},
-		{"-human-readable -s link show", "ip.c main"},
-		{"-iec -s link show", "ip.c main"},
-	}},
 	{laterCst, "process and namespace", "Forms that run a process, enter a namespace or read a batch", []surfaceForm{
 		{"-force link show", "ip.c main"},
 		{"-batch f", "ip.c main"},
@@ -231,5 +223,11 @@ var surface = []surfaceGroup{
 		{"-s -s xfrm policy", "xfrm_policy.c xfrm_policy_print"},
 		{"-s -s tcp_metrics show", "tcp_metrics.c tcpm_do_cmd"},
 		{"-s -s tcp_metrics flush", "tcp_metrics.c tcpm_do_cmd"},
+		{"-N route show", "ip.c main"},
+		{"-N rule show", "ip.c main"},
+		{"-N address show", "ip.c main"},
+		{"-p -j link show", "ip.c main"},
+		{"-human-readable -s link show", "ip.c main"},
+		{"-iec -s link show", "ip.c main"},
 	}},
 }

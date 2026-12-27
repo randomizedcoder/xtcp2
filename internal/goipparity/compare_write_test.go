@@ -276,6 +276,9 @@ func corpusWriteRow(t *testing.T, c Command) writeRowFiles {
 	if statsxFlush(c.Slug) {
 		return corpusStatsxFlushRow(t, c)
 	}
+	if numxFlush(c.Slug) {
+		return corpusFlushRow(t, c, numxCorpusDir(c.Slug))
+	}
 	if c.Slug == ruleFlushSlugCst {
 		// Each DEL is acked, so goip's capture is ip's cut at the first.
 		f := corpusFlushRow(t, c, filepath.Join(tdRtnl, ruleFlushSlugCst))

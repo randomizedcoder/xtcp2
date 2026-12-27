@@ -194,6 +194,7 @@ func Facets() []StdoutFacet {
 		FacetLines, FacetIfNames, FacetDevNames, FacetIfIndexes,
 		FacetCIDRs, FacetMACs, FacetNextHops, FacetFlags,
 		FacetStatsHeaders, FacetDumpRecords, FacetTnlLines,
+		FacetJSONLayout, FacetUnits,
 	}
 }
 
@@ -627,6 +628,9 @@ func stdoutFacets(s string) map[StdoutFacet]multiset {
 		dumpFacets(elems, sets)
 		return sets
 	}
+	for _, l := range prettyLayout(s) {
+		sets[FacetJSONLayout].add(l)
+	}
 	if entries, ok := jsonEntries(s); ok {
 		jsonFacets(entries, sets)
 		return sets
@@ -654,6 +658,9 @@ func newFacetSets() map[StdoutFacet]multiset {
 // textFacets extracts every facet of one side's TEXT output in a single pass.
 func textFacets(s string, sets map[StdoutFacet]multiset) {
 	lines := splitLines(s)
+	for _, u := range unitCounters(lines) {
+		sets[FacetUnits].add(u)
+	}
 	for _, st := range tnlStanzas(lines) {
 		sets[FacetTnlLines].add(st)
 	}

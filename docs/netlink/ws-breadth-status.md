@@ -39,6 +39,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W17 | selx (63); 57 matrix rows: 54 selx and the 3 `route get … connected` ([below](#w17-show-and-flush-selectors)) | selx 63 / 0 / 0 (requests, stdout, stderr and rc) | [route show](upstream/iproute2-route-show.md) RSH1-RSH4, [rule show](upstream/iproute2-rule-show.md) RL1, RL2, [JSON](upstream/iproute2-json-save.md) JS3, [vrf](upstream/iproute2-vrf.md) MV5: all confirmed. Kernel: [NH16](upstream/kernel-nexthop-fdb-dump-filter.md) (the nexthop dump ignores `NHA_FDB`) |
 | W18 | outm (61); 58 matrix rows ([below](#w18--br-and--o)) | outm 59 / 0 / 0; the 2 `maddress` rows are not replayed | [oneline](upstream/iproute2-oneline.md): AG1, OL1-OL6 confirmed, OL7 confirmed but for its xfrm monitor part |
 | W19 | statsx (58); 51 matrix rows ([below](#w19--s--s-and-what-flush-prints)) | statsx 58 / 0 / 0 (requests, stdout, stderr and rc) | [oneline](upstream/iproute2-oneline.md): OL8 confirmed, OL9 a lead from the source |
+| W20 | numx (91); 86 matrix rows ([below](#w20--n--p--h-and--iec)) | numx 90 / 0 / 0; `pretty-maddr` is not replayed | [number formats](upstream/iproute2-number-formats.md): NF1, NF2 confirmed, NF3 a lead from the source |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -444,9 +445,42 @@ and `reStatsHeader` (`internal/goipparity/stdout.go`) matches from the start of 
 **Full matrix:** one full run on this branch (`9807232fe`), 2026-12-26: all 3743 rows PASS, with DRIVER, HYGIENE and
 OVERALL PASS and UNGATED_CLEAN. The capture blob did not decode, as in the W17 and W18 run; the verdicts don't use it.
 
+## W20: `-N`, `-p`, `-h` and `-iec`
+
+goip refused these four options before. Now every object takes them, as in ip:
+
+- **`-N`** prints numbers where ip looks up a name, in ip's format for each lookup: `0x10` for a DS field, `[1]` for
+  a link type, `ipproto-6` for a rule. Arguments still take names. xfrm's protocol names don't change.
+- **`-p`** lays JSON out as 7.3.0 does, on every object, and does nothing without `-j`. 7.4.0 has another layout.
+- **`-h`** scales counters (`1.00k`), and **`-iec`** makes that base 1024 (`1.00Ki`). JSON doesn't change.
+- `goip -h` alone prints the usage on stderr and exits 1, as `ip -h` does. It was the short form of `-help`.
+
+The HTTP server still refuses all four, as its request type can't carry them.
+
+**Against ip itself:** ip 7.3.0 and goip ran side by side in a `unshare -Urnm` namespace. 3141 of 3287 commands
+matched, then 818 of 865 in a second run with more `-d` forms. No difference came from the four options: they are
+live timers, the documented neighbor order, exit codes that already differed, `-d` on a nexthop group (refused), and one
+older goip bug. `-d -j route show` left out a nexthop object's `nh_info`; it is fixed here (`TestRouteViewNhInfoJSON`).
+
+**The captures:** `numx` (`tools/nlcapgen/matrix_numx.go`) has 91 rows, 89 of which exit 0. Two fresh workbench boots
+differed only in the `reachable` time of the ntable rows. The counters come from a fixed number of frames on dummies
+with IPv6 off, so they are the same on every boot.
+
+**The replay:** `TestWsNumx` compares requests, stdout and stderr, and whether the command failed, on 90 rows, stdout
+to the byte. It skips `pretty-maddr`, where 7.2.0 reads procfs; `TestFormatCorpus` has its layout.
+
+**The matrix:** 86 of the 89 rows that exit 0 (`TestNumxMatrixRows` pins them to the corpus). One was a row already,
+and the two alias rows stay with the replay. The comparator reads JSON by structure and would have passed a goip that
+ignored `-p` or `-h`, so it has two new facets: `jsonlayout`, the layout with the values blanked, and `units`, each
+counter's suffix (`internal/goipparity/stdout_layout.go`).
+
+**Gate: two `--section numx_` runs**, 86 rows each, all PASS, with DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
+All 86 are gated. Two earlier runs passed 84: `-h -s link show` and `-h -iec -s link show` had Floor 5, but goip's larger
+read buffer takes that dump in one datagram fewer than ip, so their Floor is 4.
+
 ## Next waves: the read forms
 
-Every object runs, so what is left to read is display options and show selectors. Each wave is one PR and follows
+All four are done. Each wave was one PR and followed
 the steps above: a family, captures on two boots, the oracle, the replay golden, picker rows, upstream findings,
 two clean VM runs and at least two mutants. A form goip does not do yet returns `ErrNotImplemented`.
 
@@ -476,7 +510,8 @@ Points to get right:
   can't be a capture or matrix row.
 - **`-br -s -s address flush` (W19):** ends no line after an address (OL8 in
   [iproute2-oneline.md](upstream/iproute2-oneline.md)).
-- **`-h` (W20):** goip prints usage; `ip.c` matches `-human-readable` first.
+- **`-p` (W20):** 7.4.0 changes the layout; goip has 7.3.0's. See
+  [iproute2-number-formats.md](upstream/iproute2-number-formats.md).
 
 Later, not in these waves: the forms that run a process or enter a namespace (`-batch`, `-n`, `ip netns`,
 `vrf exec`), the ioctl writes (tunnel, tuntap, maddress), the remaining link write words, `help` text, and live
