@@ -1,0 +1,2 @@
+2001:db8:51::/64  encap seg6local action End.T table main packets 0 bytes 0 errors 0 dev d0 metric 1024 pref medium
+2001:db8:52::/64  encap seg6local action End.DT6 table local dev d0 metric 1024 pref medium

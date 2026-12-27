@@ -1,0 +1,9 @@
+[ {
+        "session_id": 1,
+        "tunnel_id": 1,
+        "peer_session_id": 1,
+        "peer_tunnel_id": 1,
+        "interface": "l2tpeth0",
+        "cookie": "0102030405060708",
+        "peer_cookie": "11121314"
+    } ]

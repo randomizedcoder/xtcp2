@@ -1,0 +1,1 @@
+[{"id":1,"gateway":"10.0.0.1","dev":"d0","scope":"253","protocol":"4","flags":[]},{"id":2,"gateway":"10.0.1.1","dev":"d1","scope":"253","flags":[]},{"id":10,"group":[{"id":1},{"id":2}],"flags":[]}]

@@ -1,0 +1,28 @@
+[ {
+        "dst": "2001:db8:51::/64",
+        "encap": {
+            "encap_type": "seg6local",
+            "action": "End.T",
+            "table": "main",
+            "stats64": {
+                "packets": 0,
+                "bytes": 0,
+                "errors": 0
+            }
+        },
+        "dev": "d0",
+        "metric": 1024,
+        "flags": [ ],
+        "pref": "medium"
+    },{
+        "dst": "2001:db8:52::/64",
+        "encap": {
+            "encap_type": "seg6local",
+            "action": "End.DT6",
+            "table": "local"
+        },
+        "dev": "d0",
+        "metric": 1024,
+        "flags": [ ],
+        "pref": "medium"
+    } ]

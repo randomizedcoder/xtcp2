@@ -1,0 +1,14 @@
+[ {
+        "ifindex": 7,
+        "ifname": "d3",
+        "flags": [ "BROADCAST","NOARP" ],
+        "mtu": 1500,
+        "qdisc": "noop",
+        "operstate": "DOWN",
+        "linkmode": "DEFAULT",
+        "group": "7",
+        "txqlen": 1000,
+        "link_type": "ether",
+        "address": "02:00:00:00:00:04",
+        "broadcast": "ff:ff:ff:ff:ff:ff"
+    } ]

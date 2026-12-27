@@ -211,6 +211,7 @@ var namedFamilies = map[string]func() []row{
 	"selx":       selxFamily,
 	"outm":       outmFamily,
 	"statsx":     statsxFamily,
+	"numx":       numxFamily,
 	"linkaddrx":  linkaddrxFamily,
 	"nbnhx":      nbnhxFamily,
 	"rtx":        rtxFamily,
