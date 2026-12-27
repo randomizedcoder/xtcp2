@@ -94,7 +94,7 @@ How he works, observed rather than said:
 |---|---|---|
 | lwtunnel #9: route/nexthop installed without its encap, rc 0 | Fang Jiabao, `50385794` + `83f5aa56` (2026-11-09) | Fixes the `addraw_l` half. Our draft also checked `lwt_parse_encap`'s return; that's still unchecked but has little effect now. **Drop our standalone patch.** |
 | tunnel T19: `ip tunnel show gre*` on an ip6gre device, 24-byte stack overflow | `614e7481` "iptunnel: use worst case buffer for tunnel ioctls" (2026-10-20) | On `main`, after v7.3.0. What is left is wrong output (an ip6gre tunnel decoded as IPv4), Tier 2. |
-| mptcp #1: `ip -j mptcp limits show` prints text | Matthieu Baerts, `e33f2e99` (2026-11-09) | It landed before our write-up. Mark it fixed in [mptcp](iproute2-mptcp-show-paths.md). |
+| mptcp #1: `ip -j mptcp limits show` prints text | Matthieu Baerts, `b8a425bf` on main today (was `e33f2e99` before main was rewritten; 2026-11-09) | It landed before our write-up. Mark it fixed in [mptcp](iproute2-mptcp-show-paths.md). |
 | xfrm deleteall requests sent with uninitialised bytes ([posting 8](next-postings/8-xfrm-deleteall-zero-requests/)) | Stephen Hemminger, `43326109` "ip xfrm: do not send uninitialized stack in deleteall" (on main, in v7.4.0) | The same two `memset()` lines as our draft. Posting 8 closed 2026-12-27; do not send. |
 
 ## In review
@@ -283,7 +283,7 @@ Apply check: `git apply --cached`, each draft's patches in order, on an index re
 |---|---|---|---|---|
 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor nokeys | 2 | ok | ok | |
 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) | 3 | ok | fails at 3/3 | 3/3 is covered in next; rebuilt 2026-12-27 as two patches, both apply to main and next |
-| [bundle D](next-postings/bundle-D-ip-json-show/) | 3 | ok | ok | |
+| [bundle D](next-postings/bundle-D-ip-json-show/) | 3 | ok | ok | reviewed 2026-12-27, regenerated on `dd6815bf` |
 | [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc | 1, 1 | ok | ok | |
 | [series 17](next-postings/series-17-tc-ematch-lexer/) ematch lexer | 2 | ok | ok | |
 | [series 18](next-postings/series-18-tc-flower-parse/) flower parse | 4 | ok | ok | |
@@ -371,7 +371,7 @@ main (S1); new behaviour goes to iproute2-next.
 | I4 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor `nokeys` still prints keys (X12) | main | P1 | one patch on `dd6815bf` (+6/-2), test offered below the `---`; 10 of 16 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; moved to main, test patch taken out, message fixed; not sent |
 | I5 | [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc: plain commands end in SIGSEGV | main | P1 | drafted; stock and patched runs missing | not done |
 | I6 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) bridge show fixes (mst show, tunnelshow -s) | main | P2 | two patches on `dd6815bf` (+1/-1 each), tests offered in the cover; 19 of 30 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; patch 3 taken out (covered in next); patch 2 (tunnelshow -s) is weak, behaviour as old as the command, kept last; not sent |
-| I7 | [bundle D](next-postings/bundle-D-ip-json-show/) ip JSON show | main | P2/P3 | ready 2026-12-13 | not done |
+| I7 | [bundle D](next-postings/bundle-D-ip-json-show/) ip JSON show | main | P2/P3 | three patches on `dd6815bf`, code unchanged, tests offered in the cover; 16 of 38 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; cover cited a commit id no longer in main (`e33f2e99a9b2`, now `b8a425bf335b`), fixed; cover asks array of one or plain object; not sent |
 | I8 | [28](next-postings/28-ip-netkit-batch/) netkit batch | main | - | drafted; bpf list question open | not done |
 | I9 | [B116, B117 bridge fdb flush selectors](kernel-postings/next-3/2-fdb-flush-safety/) (the kernel side, K60, is closed: intended) | main | P0 | 3 patches ready locally, held | not done |
 | I10 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | iproute2-next | - | drafted; new behaviour | not done |
