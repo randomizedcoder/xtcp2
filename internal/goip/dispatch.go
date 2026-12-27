@@ -285,6 +285,9 @@ type runCtx struct {
 	numeric render.Numeric
 	pretty  bool
 	units   render.Units
+	// plainJSON is Show: encoding/json writes the document, in one pass and
+	// with its own escapes, not json_writer's.
+	plainJSON bool
 }
 
 // linkExtMask is the IFLA_EXT_MASK an `ip link show` dump carries under this

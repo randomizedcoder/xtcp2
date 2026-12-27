@@ -79,7 +79,7 @@ func ShowObjects() []string {
 
 // Argv is the `ip` command line equivalent to r, minus the program name, with
 // the options in the order Run documents them. Run(r.Argv(), …) and Show(r)
-// produce the same output; TestShow holds them to it.
+// produce the same output, but for the JSON escapes; TestShow holds them to it.
 func (r ShowRequest) Argv() []string {
 	argv := make([]string, 0, 7+max(r.Stats, 0)+len(r.Selectors))
 	switch r.Family {
@@ -124,6 +124,7 @@ func showVerbOf(name string) string {
 //
 // The output is written as the object renders it, so a caller that must not
 // send half a document on error (an HTTP handler) buffers out itself.
+// JSON has encoding/json's escapes: `<` is \u003c, where Run prints it.
 func Show(src Source, r ShowRequest, out io.Writer) error {
 	if !slices.Contains(showObjects, r.Object) {
 		return fmt.Errorf("%q: %w", r.Object, ErrUnknownObject)
@@ -144,7 +145,7 @@ func Show(src Source, r ShowRequest, out io.Writer) error {
 	c := newRunCtx(nil, out, io.Discard)
 	c.src = src
 	c.family = r.Family
-	c.json = r.JSON
+	c.json, c.plainJSON = r.JSON, true
 	c.showStats = r.Stats
 	if r.Details {
 		c.showDetails = 1

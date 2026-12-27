@@ -455,7 +455,8 @@ goip refused these four options before. Now every object takes them, as in ip:
 - **`-h`** scales counters (`1.00k`), and **`-iec`** makes that base 1024 (`1.00Ki`). JSON doesn't change.
 - `goip -h` alone prints the usage on stderr and exits 1, as `ip -h` does. It was the short form of `-help`.
 
-The HTTP server still refuses all four, as its request type can't carry them.
+The HTTP server still refuses all four, as its request type can't carry them. Its JSON goes straight through encoding/json, which
+escapes `<`, `>` and `&`; the command line prints them as ip does.
 
 **Against ip itself:** ip 7.3.0 and goip ran side by side in a `unshare -Urnm` namespace. 3141 of 3287 commands
 matched, then 818 of 865 in a second run with more `-d` forms. No difference came from the four options: they are
@@ -497,7 +498,8 @@ The first comparison of those runs missed three rows in which the output differe
 The table is from the same captures compared again with the fixed facet; both gate runs still pass all 86 rows.
 
 **Full matrix:** one full run on this branch (`9db15bf9a`), 2026-12-26 to 27: all 3829 rows PASS, with DRIVER, HYGIENE
-and OVERALL PASS and UNGATED_CLEAN. TRY_DIVERGED listed only `try_div`. Only a unit test and docs changed after it.
+and OVERALL PASS and UNGATED_CLEAN. TRY_DIVERGED listed only `try_div`. After it,
+only `Show`, which serves HTTP and which the matrix doesn't run, got its own JSON writer.
 
 **Not in the VM:** the seg6local rows' counters are all 0. `TestSeg6LocalUnits` has the larger ones.
 

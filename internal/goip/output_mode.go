@@ -81,8 +81,12 @@ func writeTexts[V any, P texter[V]](c *runCtx, views []V) error {
 	return nil
 }
 
-// writeJSON writes v as ip's json_writer does under this invocation's -p.
+// writeJSON writes v as ip's json_writer does under this invocation's -p,
+// or for Show as encoding/json does.
 func (c *runCtx) writeJSON(v any) error {
+	if c.plainJSON {
+		return json.NewEncoder(c.out).Encode(v)
+	}
 	doc, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -92,6 +96,10 @@ func (c *runCtx) writeJSON(v any) error {
 
 // writeDoc writes the JSON document doc, and jsonw_destroy's newline.
 func (c *runCtx) writeDoc(doc []byte) error {
+	if c.plainJSON {
+		_, err := c.out.Write(append(doc, '\n'))
+		return err
+	}
 	_, err := c.out.Write(append(jsonw.Format(doc, c.pretty), '\n'))
 	return err
 }
