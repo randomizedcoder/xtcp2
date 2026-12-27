@@ -2,13 +2,28 @@
 
 Tier 1 row 10 in [summary.md](../../summary.md). Write-up:
 [iproute2-tipc-print-paths.md](../../iproute2-tipc-print-paths.md), bug #2.
-Build checked; reproduction pending. Hold until stock and patched runs are captured.
+Run captured 2026-12-27 in a microVM; see below.
 
-**Not sent. Critical review 2026-12-27: half done, blocked on a run.** The code was read and built; the commands
-were not run. `tipc` asks the kernel for the `TIPCv2` genetlink family when it starts, before it looks at `-h`,
-which makes the host load the `tipc` module. It is not loaded today, and I did not load a kernel module on the
-host without Dave's word. To finish: either Dave says the module may be loaded, or a QEMU kernel with
-`CONFIG_TIPC` is built.
+**Not sent. Critical review finished 2026-12-27: ready for Dave to read.** The commands were run in a microVM
+(`nix run .#microvm-x86_64-tipc-patch-check`, kernel 7.3.1, iproute2 v7.4.0 stock and patched), so the host
+never loaded the `tipc` module. The patch was regenerated on main `dd6815bf` with the output in the message and
+no `Fixes:` tags; the old file is in [old-main-1/](old-main-1/). Logs: [verify/2026-12-27/](verify/2026-12-27/);
+dry run: [verify/dry-run.txt](verify/dry-run.txt).
+
+| Row | Stock | Patched |
+|---|---|---|
+| `tipc -h node get identity`, `netid`, `clusterid` | segfault, 139 | parent usage, 255 |
+| `tipc -h node set netid`, `clusterid` | segfault, 139 | parent usage, 255 |
+| `tipc -h node flush key` | segfault, 139 | parent usage, 255 |
+| `tipc -h node get`, `-h node set key` (controls) | usage, 255 | usage, 255 |
+| `tipc node get identity`, `netid` without `-h` (controls) | 0 | 0 |
+
+What the run changed in the table below: rows 1, 6 and 7 are now answered by the run (10 of 10 rows gave the
+predicted status). Row 2 is done (no `Fixes:`; the three commits are named in the text). Row 8 is in the notes
+under `---`. Still not covered: a sanitizer build in the VM (plain nixpkgs builds); a lore search. checkpatch:
+0 errors, 0 warnings.
+
+The table below is the half review written before the run.
 
 | # | Question | Answer (2026-12-27) |
 |---|---|---|
@@ -21,9 +36,6 @@ host without Dave's word. To finish: either Dave says the module may be loaded, 
 | 7 | Could the run show a problem? | Build only: stock and patched `tipc` build with ASan and UBSan, 0 warnings in `tipc/`; binaries differ. |
 | 8 | Not covered | The handlers of `node get address`, `node set address` and `node set identity` do not look at `-h` at all; not changed, and worth one line in the notes. |
 | 9 | Still current? | Applies to main `dd6815bf` and next `f12e5bf3`; no commit since touches these tables. Lore search not done. |
-
-To change when the patch is regenerated: base `dd6815bf`; no `Fixes:` tags; one command and its output in the
-message; a dry-run-only `send.sh`.
 
 ## The bug
 

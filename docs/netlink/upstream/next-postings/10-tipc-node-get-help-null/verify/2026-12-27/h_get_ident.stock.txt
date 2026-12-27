@@ -1,0 +1,3 @@
+$ tipc -h node get identity
+Segmentation fault         (core dumped) tipc-stock -h node get identity 2>&1
+exit status: 139

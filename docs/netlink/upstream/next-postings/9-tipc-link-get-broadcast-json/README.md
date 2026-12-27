@@ -2,13 +2,30 @@
 
 Tier 1 row 9 in [summary.md](../../summary.md). Write-up:
 [iproute2-tipc-print-paths.md](../../iproute2-tipc-print-paths.md), bug #1.
-Build checked; reproduction pending. Hold until stock and patched runs are captured.
+Run captured 2026-12-27 in a microVM; see below.
 
-**Not sent. Critical review 2026-12-27: half done, blocked on a run.** The code was read and built; the command was
-not run. `tipc` asks the kernel for the `TIPCv2` genetlink family when it starts, which makes the host load the
-`tipc` module. It is not loaded today, and I did not load a kernel module on the host without Dave's word. To
-finish: either Dave says the module may be loaded (`unshare -rn` is then enough, as on 2026-11-23), or a QEMU
-kernel with `CONFIG_TIPC` is built.
+**Not sent. Critical review finished 2026-12-27: ready for Dave to read.** The commands were run in a microVM
+(`nix run .#microvm-x86_64-tipc-patch-check`, kernel 7.3.1, iproute2 v7.4.0 stock and patched), so the host
+never loaded the `tipc` module. The patch was regenerated on main `dd6815bf` with the output in the message and
+no `Fixes:` tag; the old file is in [old-main-1/](old-main-1/). Logs: [verify/2026-12-27/](verify/2026-12-27/);
+dry run: [verify/dry-run.txt](verify/dry-run.txt).
+
+| Row | Stock | Patched |
+|---|---|---|
+| `tipc link get broadcast` (no bearer) | `UNKNOWN`, 0 | `UNKNOWN`, 0 |
+| `tipc -j link get broadcast` (no bearer) | segfault, 139 | `[{"method":"UNKNOWN"}]`, 0 |
+| `tipc -j -p link get broadcast` | segfault, 139 | pretty JSON, 0 |
+| `-j`, one bearer on a dummy device | segfault, 139 | 0 |
+| text and `-j` with REPLICAST set (control) | 0 | 0 |
+
+What the run changed in the table below: rows 1, 6 and 7 are now answered by the run (the crash is shown on a
+node with no bearer and with one bearer; 8 of 8 rows gave the predicted status). Row 2 is done (no `Fixes:`,
+`5027f233e35b` named in the text). Still not covered: the BROADCAST and AUTOSELECT modes (the kernel refused
+`link set broadcast BROADCAST` on a dummy bearer, "Protocol not available"); a sanitizer build (the VM binaries
+are plain nixpkgs builds; the ASan build of 2026-12-27 was only compiled); a lore search. checkpatch: 0 errors,
+0 warnings.
+
+The table below is the half review written before the run.
 
 | # | Question | Answer (2026-12-27) |
 |---|---|---|
@@ -21,9 +38,6 @@ kernel with `CONFIG_TIPC` is built.
 | 7 | Could the run show a problem? | Build only: stock and patched `tipc` build with ASan and UBSan, 0 warnings in `tipc/`; binaries differ. |
 | 8 | Not covered | When the kernel reports mode 0 on a real node (the write-up says a new node with one bearer; not rechecked). |
 | 9 | Still current? | Applies to main `dd6815bf` and next `f12e5bf3`. Stephen's `4f2fe018` (2026-12-22) changed the attribute parsing in the same function; the default case is as it was. Lore search not done. |
-
-To change when the patch is regenerated: base `dd6815bf`; no `Fixes:` tag; the command and its output in the
-message; a dry-run-only `send.sh`.
 
 ## The bug
 

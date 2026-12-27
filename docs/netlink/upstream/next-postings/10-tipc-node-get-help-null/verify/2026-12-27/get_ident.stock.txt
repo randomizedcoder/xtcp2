@@ -1,0 +1,4 @@
+$ tipc node get identity
+Node Identity                    Hash
+                                 00000000
+exit status: 0
