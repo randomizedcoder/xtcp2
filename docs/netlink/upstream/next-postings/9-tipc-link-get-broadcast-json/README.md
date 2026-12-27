@@ -4,6 +4,27 @@ Tier 1 row 9 in [summary.md](../../summary.md). Write-up:
 [iproute2-tipc-print-paths.md](../../iproute2-tipc-print-paths.md), bug #1.
 Build checked; reproduction pending. Hold until stock and patched runs are captured.
 
+**Not sent. Critical review 2026-12-27: half done, blocked on a run.** The code was read and built; the command was
+not run. `tipc` asks the kernel for the `TIPCv2` genetlink family when it starts, which makes the host load the
+`tipc` module. It is not loaded today, and I did not load a kernel module on the host without Dave's word. To
+finish: either Dave says the module may be loaded (`unshare -rn` is then enough, as on 2026-11-23), or a QEMU
+kernel with `CONFIG_TIPC` is built.
+
+| # | Question | Answer (2026-12-27) |
+|---|---|---|
+| 1 | A bug a maintainer will accept? | Likely: a crash on a plain command with `-j`, if the kernel reports mode 0. **Not shown today**; the 2026-11-23 run kept no log. |
+| 2 | Tree and tag | `[PATCH iproute2]`, main (S1). **The draft has a `Fixes:` tag; take it out** (tool-found item) and name `5027f233e35b` (2019) in the text. |
+| 3 | What else changes? | Text output: none (`UNKNOWN` and a newline, as before). JSON: `[{"method":"UNKNOWN"}]` where there was a crash. |
+| 4 | One thing? | Yes, one line. |
+| 5 | Does the code do what the message says? | Yes by reading main `dd6815bf`: the three other cases use the key `method`; the default case passes a NULL key and a NULL value. |
+| 6 | Test fails for the right reason? | **No test and no captured run.** Needs stock and patched output of `tipc link get broadcast` and `tipc -j link get broadcast`, with ASan. |
+| 7 | Could the run show a problem? | Build only: stock and patched `tipc` build with ASan and UBSan, 0 warnings in `tipc/`; binaries differ. |
+| 8 | Not covered | When the kernel reports mode 0 on a real node (the write-up says a new node with one bearer; not rechecked). |
+| 9 | Still current? | Applies to main `dd6815bf` and next `f12e5bf3`. Stephen's `4f2fe018` (2026-12-22) changed the attribute parsing in the same function; the default case is as it was. Lore search not done. |
+
+To change when the patch is regenerated: base `dd6815bf`; no `Fixes:` tag; the command and its output in the
+message; a dry-run-only `send.sh`.
+
 ## The bug
 
 `cmd_link_get_bcast_cb` (`tipc/link.c:219`) ends its switch on the broadcast

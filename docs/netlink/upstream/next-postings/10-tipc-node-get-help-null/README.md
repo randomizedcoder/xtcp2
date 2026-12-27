@@ -4,6 +4,27 @@ Tier 1 row 10 in [summary.md](../../summary.md). Write-up:
 [iproute2-tipc-print-paths.md](../../iproute2-tipc-print-paths.md), bug #2.
 Build checked; reproduction pending. Hold until stock and patched runs are captured.
 
+**Not sent. Critical review 2026-12-27: half done, blocked on a run.** The code was read and built; the commands
+were not run. `tipc` asks the kernel for the `TIPCv2` genetlink family when it starts, before it looks at `-h`,
+which makes the host load the `tipc` module. It is not loaded today, and I did not load a kernel module on the
+host without Dave's word. To finish: either Dave says the module may be loaded, or a QEMU kernel with
+`CONFIG_TIPC` is built.
+
+| # | Question | Answer (2026-12-27) |
+|---|---|---|
+| 1 | A bug a maintainer will accept? | Likely: `-h` is in the man page ("Show help about last valid command") and six subcommands call a NULL pointer for it. **Not shown today**; the 2026-11-23 run kept no log. |
+| 2 | Tree and tag | `[PATCH iproute2]`, main (S1). **The draft has three `Fixes:` tags; take them out** (tool-found item); the oldest commit can be named in the text. |
+| 3 | What else changes? | With `-h`, the six subcommands print the parent's usage and return `-EINVAL` (the 2026-11-23 note says exit 255). Without `-h` nothing changes: the pointer is only read under `help_flag`. |
+| 4 | One thing? | Yes: six table entries, one pattern. |
+| 5 | Does the code do what the message says? | Yes by reading main `dd6815bf`. A sweep of every command table in `tipc/` finds 16 entries with a NULL help; the handlers of exactly these six call `cmd->help` (get identity, netid, clusterid; set netid, clusterid; flush key). `run_cmd()` tests the pointer before it calls it. |
+| 6 | Test fails for the right reason? | **No test and no captured run.** Needs stock and patched output of the six commands, with ASan. |
+| 7 | Could the run show a problem? | Build only: stock and patched `tipc` build with ASan and UBSan, 0 warnings in `tipc/`; binaries differ. |
+| 8 | Not covered | The handlers of `node get address`, `node set address` and `node set identity` do not look at `-h` at all; not changed, and worth one line in the notes. |
+| 9 | Still current? | Applies to main `dd6815bf` and next `f12e5bf3`; no commit since touches these tables. Lore search not done. |
+
+To change when the patch is regenerated: base `dd6815bf`; no `Fixes:` tags; one command and its output in the
+message; a dry-run-only `send.sh`.
+
 ## The bug
 
 Every entry in `cmd_node_get`'s table (`tipc/node.c:471-474`) has a NULL help
