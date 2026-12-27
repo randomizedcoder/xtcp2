@@ -60,6 +60,12 @@ func TestUnitCounters(t *testing.T) {
 		{"negative: a value away from a heading", "    link/ether 1.05M\n", nil},
 		{"corner: only the line under the heading", tx + " 1 1 0 0 0 0 \n 1.05M\n", nil},
 		{"corner: -s -s's error counters", "    RX errors:  length    crc\n                 1.50k      0 \n", []string{"RX errors:length=1.50k"}},
+		{"negative: the capture device's counters", "2: nlmon0: <UP>\n    RX:  bytes packets\n        17.6k      77 \n", nil},
+		{"corner: the device after the capture device", "2: nlmon0: <UP>\n    RX:  bytes\n        17.6k \n3: h0: <UP>\n    TX:  bytes\n        1.05M \n", []string{"TX:bytes=1.05M"}},
+		{"positive: -o, every part on one line", "5: h2: <UP> mtu 1500\\    RX:  bytes packets \\             0   1.00k \\    TX:  bytes packets \\        10.00M  10.00k \n",
+			[]string{"RX:packets=1.00k", "TX:bytes=10.00M", "TX:packets=10.00k"}},
+		{"negative: -o with plain counters", "5: h2: <UP>\\    TX:  bytes packets \\      10000000   10000 \n", nil},
+		{"boundary: -o ends at a heading, the next link has none", "5: h2: <UP>\\    TX:  bytes \n6: h3: <UP>\\    link/ether 1.05M\n", nil},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -77,6 +83,7 @@ func TestUnitCounters(t *testing.T) {
 func TestDisplayOptionFacets(t *testing.T) {
 	const pretty = "[ {\n        \"ifname\": \"d0\",\n        \"flags\": [ \"UP\" ]\n    } ]\n"
 	const human = "    RX:  bytes packets\n         1.05M   1.02k \n"
+	const humanO = "5: h2: <UP> mtu 1500\\    RX:  bytes packets \\         1.05M   1.02k \n"
 	tests := []struct {
 		description string
 		ip, goip    string
@@ -90,6 +97,9 @@ func TestDisplayOptionFacets(t *testing.T) {
 		{"negative: base 1000 under -iec", "    RX:  bytes\n        1.00Mi \n", "    RX:  bytes\n        1.05Mi \n", []StdoutFacet{FacetUnits}},
 		{"boundary: an empty list, -p ignored", "[ ]\n", "[]\n", []StdoutFacet{FacetJSONLayout}},
 		{"corner: only a value differs, which this facet leaves to others", pretty, strings.Replace(pretty, "UP", "DOWN", 1), nil},
+		{"positive: the same counters under -o", humanO, humanO, nil},
+		{"negative: -h ignored under -o", humanO, strings.NewReplacer("1.05M", "1048575", "1.02k", "1023").Replace(humanO), []StdoutFacet{FacetUnits}},
+		{"negative: one suffix lost under -o", humanO, strings.Replace(humanO, "1.02k", "1.02", 1), []StdoutFacet{FacetUnits}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

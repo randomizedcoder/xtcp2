@@ -8,6 +8,8 @@ import (
 )
 
 const (
+	// captureDevCst is the harness's nlmon device, up in every row's namespace.
+	captureDevCst = "nlmon0"
 	// FacetJSONLayout is each line of a `-p -j` document with its scalars
 	// blanked: the indent, the punctuation and the member names. The JSON
 	// facets decode, so without it a goip that ignored -p compared equal.
@@ -46,17 +48,26 @@ func prettyLayout(s string) []string {
 
 // unitCounters is FacetUnits' elements: the values under each statistics
 // heading by their column, and seg6local's `packets N bytes N errors N`.
+// Under -o a heading and its values are parts of one line, split by `\`.
+// The capture device is left out: its counters move between ip's two runs,
+// and the control would then drop the whole facet.
 func unitCounters(lines []string) []string {
 	var out []string
-	var dir string
+	var dev, dir string
 	var heads []string
-	for _, line := range lines {
-		if m := reStatsHeader.FindStringSubmatch(line); m != nil {
+	for part := range strings.SplitSeq(strings.Join(lines, `\`), `\`) {
+		if m := reStanza.FindStringSubmatch(part); m != nil {
+			dev, heads = m[2], nil
+		}
+		if dev == captureDevCst {
+			continue
+		}
+		if m := reStatsHeader.FindStringSubmatch(part); m != nil {
 			dir, heads = m[1], strings.Fields(m[2])
 			continue
 		}
 		if heads != nil {
-			for i, v := range strings.Fields(line) {
+			for i, v := range strings.Fields(part) {
 				if i < len(heads) && reUnit.MatchString(v) {
 					out = append(out, dir+":"+heads[i]+"="+v)
 				}
@@ -64,7 +75,7 @@ func unitCounters(lines []string) []string {
 			heads = nil
 			continue
 		}
-		for _, m := range reUnitPair.FindAllStringSubmatch(line, -1) {
+		for _, m := range reUnitPair.FindAllStringSubmatch(part, -1) {
 			if reUnit.MatchString(m[2]) {
 				out = append(out, m[1]+"="+m[2])
 			}
