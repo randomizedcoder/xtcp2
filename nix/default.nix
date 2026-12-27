@@ -1823,6 +1823,15 @@ in
       type = "app";
       program = "${microvms.rdmaCapture.x86_64.runner}/bin/xtcp2-rdma-capture-x86_64";
     };
+
+    # iproute2 tipc, stock against the two unsent draft patches
+    # (docs/netlink/upstream/next-postings 9 and 10), in a guest because
+    # running tipc loads the tipc module. `--out <dir>` keeps the output.
+    # Not in `nix flake check`: /dev/kvm.
+    microvm-x86_64-tipc-patch-check = {
+      type = "app";
+      program = "${microvms.tipcPatchCheck.x86_64.runner}/bin/xtcp2-tipc-patch-check-x86_64";
+    };
   }
   # The lifecycle and the discovery benchmark on the kernels of
   # discoveryKernels (nix/microvms/default.nix), which span Linux 6.19 where

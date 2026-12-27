@@ -1,0 +1,121 @@
+#!/usr/bin/env expect
+###############################################################################
+# tipc-patch-check.exp - run iproute2's tipc, stock and patched, in a microVM
+#
+# Usage:
+#   tipc-patch-check.exp <serial-port> <out-dir>
+#
+# Each row is one tipc command line, run with tipc-stock and with
+# tipc-patched (nix/microvms/tipc-patch-check.nix). A row passes when both
+# exit statuses are the expected ones. 139 is bash's status for SIGSEGV and
+# 255 is tipc's own failure status, which the help paths also return.
+#
+# <out-dir> gets summary.txt and <row>.<build>.txt with the full output.
+###############################################################################
+
+source [file dirname [info script]]/vm-lib.exp
+
+if {$argc < 2} {
+    puts "usage: tipc-patch-check.exp <serial-port> <out-dir>"
+    exit 2
+}
+set port    [lindex $argv 0]
+set out_dir [lindex $argv 1]
+
+# name, description, arguments, expected stock status, expected patched status
+set rows {
+    {bc_text       "broadcast mode, text"                  "link get broadcast"         0   0}
+    {bc_json       "broadcast mode, JSON"                  "-j link get broadcast"      139 0}
+    {bc_json_p     "broadcast mode, pretty JSON"           "-j -p link get broadcast"   139 0}
+    {h_get_ident   "help for node get identity"            "-h node get identity"       139 255}
+    {h_get_netid   "help for node get netid"               "-h node get netid"          139 255}
+    {h_get_clust   "help for node get clusterid"           "-h node get clusterid"      139 255}
+    {h_set_netid   "help for node set netid"               "-h node set netid"          139 255}
+    {h_set_clust   "help for node set clusterid"           "-h node set clusterid"      139 255}
+    {h_flush_key   "help for node flush key"               "-h node flush key"          139 255}
+    {h_get         "help for node get (control)"           "-h node get"                255 255}
+    {h_set_key     "help for node set key (control)"       "-h node set key"            255 255}
+    {get_ident     "node get identity, no -h (control)"    "node get identity"          0   0}
+    {get_netid     "node get netid, no -h (control)"       "node get netid"             0   0}
+}
+
+# The same broadcast rows again after each mode is set, as controls: only an
+# unset mode takes the changed branch.
+set modes {
+    {BROADCAST  "link set broadcast BROADCAST"}
+    {REPLICAST  "link set broadcast REPLICAST"}
+}
+
+set failed 0
+set summary {}
+
+proc save {name text} {
+    global out_dir
+    set f [open [file join $out_dir $name] w]
+    puts -nonewline $f $text
+    close $f
+}
+
+proc one {name desc tipc_args want_stock want_patched} {
+    global failed summary
+    set got {}
+    foreach build {stock patched} {
+        lassign [vmlib::run_out "tipc-$build $tipc_args 2>&1"] rc out
+        save "$name.$build.txt" "\$ tipc $tipc_args\n$out\nexit status: $rc\n"
+        lappend got $rc
+    }
+    lassign $got got_stock got_patched
+    set verdict PASS
+    if {$got_stock != $want_stock || $got_patched != $want_patched} {
+        set verdict FAIL
+        incr failed
+    }
+    set line [format "%-4s %-12s stock %3s (want %3s)  patched %3s (want %3s)  %s" \
+        $verdict $name $got_stock $want_stock $got_patched $want_patched $desc]
+    vmlib::log $line
+    lappend summary $line
+}
+
+vmlib::init
+vmlib::connect $port 300
+
+vmlib::must "command -v tipc-stock tipc-patched modprobe >/dev/null"
+vmlib::must "modprobe tipc"
+
+set versions ""
+foreach cmd {"uname -r" "readlink -f /run/current-system/sw/bin/tipc-stock" "readlink -f /run/current-system/sw/bin/tipc-patched"} {
+    lassign [vmlib::run_out "$cmd 2>&1"] rc out
+    append versions "\$ $cmd\n[string trim $out]\n"
+}
+save versions.txt $versions
+
+foreach row $rows {
+    one {*}$row
+}
+# A mode can only be set once a bearer is up. With one on a dummy device the
+# mode is still unset, and the kernel refuses BROADCAST but takes REPLICAST.
+vmlib::must "ip link add tb0 type dummy && ip link set tb0 up"
+vmlib::must "tipc-stock bearer enable media eth device tb0"
+one bc_text_bearer "broadcast mode with a bearer, text"           "link get broadcast"    0 0
+one bc_json_bearer "broadcast mode with a bearer, JSON"           "-j link get broadcast" 139 0
+foreach mode $modes {
+    lassign $mode label setter
+    lassign [vmlib::run_out "tipc-stock $setter 2>&1"] rc out
+    if {$rc != 0} {
+        set line "SKIP bc_*_$label: '$setter' gave $rc: [string trim $out]"
+        vmlib::log $line
+        lappend summary $line
+        continue
+    }
+    one "bc_text_$label" "broadcast mode $label, text (control)" "link get broadcast"    0 0
+    one "bc_json_$label" "broadcast mode $label, JSON (control)" "-j link get broadcast" 0 0
+}
+
+save summary.txt "[join $summary "\n"]\n"
+vmlib::poweroff
+
+if {$failed > 0} {
+    vmlib::log "$failed row(s) did not give the expected status"
+    exit 1
+}
+exit 0
