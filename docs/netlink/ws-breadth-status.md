@@ -478,6 +478,26 @@ counter's suffix (`internal/goipparity/stdout_layout.go`).
 All 86 are gated. Two earlier runs passed 84: `-h -s link show` and `-h -iec -s link show` had Floor 5, but goip's larger
 read buffer takes that dump in one datagram fewer than ip, so their Floor is 4.
 
+**Mutants: five**, in two VM runs. Replay and the VM catch each one:
+
+| mutant | replay | VM (`--section numx_`, before gating) |
+|---|---|---|
+| `-N` still prints the scope's name | 12 `num` rows | 12 `num` rows differ |
+| `-p` with 7.4.0's arrays | 30 `pretty` rows, `opt-pretty`, `opt-all` | 30 `pretty` rows, `opt_pretty`, `opt_all` |
+| `-iec` with base 1000 | `human-link-iec`, `human-stats-iec`, `opt-all-text` | the same three |
+| `-p` ignored | as for 7.4.0's arrays | as for 7.4.0's arrays |
+| `-h` ignored | nine `human` rows, `opt-all-text` | the same rows |
+
+The first comparison of those runs missed three rows in which the output differed, so the `units` facet changed:
+
+- `-h -o`: under `-o` a link is one line split by backslashes, and the facet found no heading (found in review).
+- `-h -s link show`, and with `-iec`: `nlmon0`, the capture device, counts between ip's two runs, so the control dropped
+  the whole facet. The facet leaves `nlmon0` out now.
+
+The table is from the same captures compared again with the fixed facet; both gate runs still pass all 86 rows.
+
+**Not in the VM:** the seg6local rows' counters are all 0. `TestSeg6LocalUnits` has the larger ones.
+
 ## Next waves: the read forms
 
 All four are done. Each wave was one PR and followed
