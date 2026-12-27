@@ -44,7 +44,7 @@ func rxtx(rx, tx [6]uint64) xtcpnl.RtnlLinkStats64 {
 	}
 }
 
-// lines joins four rendered lines the way LinkStatsText emits them: newline
+// lines joins four rendered lines the way linkStatsText emits them: newline
 // between, none at the end. The closing newline is print_linkinfo's, not
 // print_stats64's — the function's last statement is a print_num
 // (ip/ipaddress.c:800-801) and nothing follows it.
@@ -170,7 +170,7 @@ func TestLinkStatsText(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
-			got := LinkStatsText(tt.s)
+			got := linkStatsText(Units{}, tt.s, false, xtcpnl.U32Attr{})
 			if got != tt.want {
 				t.Errorf("LinkStatsText mismatch\n got %q\nwant %q", got, tt.want)
 			}
@@ -247,7 +247,7 @@ func TestLinkStatsTextShape(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
-			got := strings.Split(LinkStatsText(tt.s), "\n")
+			got := strings.Split(linkStatsText(Units{}, tt.s, false, xtcpnl.U32Attr{}), "\n")
 			if len(got) != 4 {
 				t.Fatalf("want 4 lines, got %d: %q", len(got), got)
 			}
@@ -306,7 +306,7 @@ func TestStatsColsSize(t *testing.T) {
 		{
 			description: "positive: nothing wide enough leaves every column at its header word",
 			vals:        []uint64{1, 2, 3, 4, 5, 6, 7, 8},
-			want:        statsCols{10, 7, 6, 7, 7, 7, 10, 9},
+			want:        statsCols{width: [8]int{10, 7, 6, 7, 7, 7, 10, 9}},
 		},
 		{
 			// iproute2's loop is `for (len = 1; val > 9; ...)`, so zero is
@@ -315,49 +315,49 @@ func TestStatsColsSize(t *testing.T) {
 			// latent difference waiting for a narrower column.
 			description: "corner: zero counts as one digit, not none",
 			vals:        []uint64{0, 0, 0, 0, 0, 0, 0, 0},
-			want:        statsCols{10, 7, 6, 7, 7, 7, 10, 9},
+			want:        statsCols{width: [8]int{10, 7, 6, 7, 7, 7, 10, 9}},
 		},
 		{
 			description: "boundary: 9 and 10 straddle the loop's condition",
 			vals:        []uint64{9, 10, 999999, 1000000, 0, 0, 0, 0},
-			want:        statsCols{10, 7, 6, 7, 7, 7, 10, 9},
+			want:        statsCols{width: [8]int{10, 7, 6, 7, 7, 7, 10, 9}},
 		},
 		{
 			description: "positive: a value one digit past the floor widens that column and no other",
 			vals:        []uint64{0, 12345678, 0, 0, 0, 0, 0, 0},
-			want:        statsCols{10, 8, 6, 7, 7, 7, 10, 9},
+			want:        statsCols{width: [8]int{10, 8, 6, 7, 7, 7, 10, 9}},
 		},
 		{
 			description: "boundary: the widest uint64 is twenty digits",
 			vals:        []uint64{^uint64(0), 0, 0, 0, 0, 0, 0, 0},
-			want:        statsCols{20, 7, 6, 7, 7, 7, 10, 9},
+			want:        statsCols{width: [8]int{20, 7, 6, 7, 7, 7, 10, 9}},
 		},
 		{
 			// A column never shrinks: size_columns only ever takes the max,
 			// so a later call with small values must not undo an earlier one.
 			description: "negative: a narrow value does not shrink an already-widened column",
 			vals:        []uint64{0, 0, 12345678901, 0, 0, 0, 0, 0},
-			want:        statsCols{10, 7, 11, 7, 7, 7, 10, 9},
+			want:        statsCols{width: [8]int{10, 7, 11, 7, 7, 7, 10, 9}},
 		},
 		{
 			// Upstream always passes exactly eight. Fewer must leave the
 			// tail alone rather than zeroing or panicking.
 			description: "corner: fewer than eight values leaves the remaining columns untouched",
 			vals:        []uint64{12345678901, 12345678},
-			want:        statsCols{11, 8, 6, 7, 7, 7, 10, 9},
+			want:        statsCols{width: [8]int{11, 8, 6, 7, 7, 7, 10, 9}},
 		},
 		{
 			// And more than eight must be ignored rather than writing past
 			// the array, which is the only way this function can be unsafe.
 			description: "corner: more than eight values are ignored past the eighth",
 			vals:        []uint64{0, 0, 0, 0, 0, 0, 0, 0, ^uint64(0), ^uint64(0)},
-			want:        statsCols{10, 7, 6, 7, 7, 7, 10, 9},
+			want:        statsCols{width: [8]int{10, 7, 6, 7, 7, 7, 10, 9}},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
-			got := initialStatsCols()
+			got := initialStatsCols(Units{})
 			got.size(tt.vals...)
 			if got != tt.want {
 				t.Errorf("size(%v) = %v, want %v", tt.vals, got, tt.want)
@@ -375,11 +375,11 @@ func TestStatsColsSize(t *testing.T) {
 //
 // go test ./internal/goip/render/ -run TestStatsColsSizeAccumulates
 func TestStatsColsSizeAccumulates(t *testing.T) {
-	got := initialStatsCols()
+	got := initialStatsCols(Units{})
 	got.size(17628926608, 7055710, 0, 0, 0, 0, 0, 0) // RX: widest bytes
 	got.size(2945431164, 12345678, 0, 0, 0, 0, 0, 0) // TX: widest packets
 
-	want := statsCols{11, 8, 6, 7, 7, 7, 10, 9}
+	want := statsCols{width: [8]int{11, 8, 6, 7, 7, 7, 10, 9}}
 	if got != want {
 		t.Errorf("after RX then TX, cols = %v, want %v", got, want)
 	}
@@ -447,7 +447,7 @@ func TestLinkStatsTextColumnsAreShared(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
-			got := strings.Split(LinkStatsText(tt.s), "\n")
+			got := strings.Split(linkStatsText(Units{}, tt.s, false, xtcpnl.U32Attr{}), "\n")
 			if len(got) != 4 {
 				t.Fatalf("want 4 lines, got %d", len(got))
 			}
@@ -716,12 +716,12 @@ func TestLinkViewTextStatsBeforeAltnames(t *testing.T) {
 // `ip -s stats show`) against the committed ip_stats_s golden's lo record: the
 // two main lines plus the RX-errors and TX-errors lines, all counters zero so
 // every column sits at its header-word minimum. The value lines are built from
-// printNum's own shape (right-align in width, one trailing space) so the inputs
+// num's own shape (right-align in width, one trailing space) so the inputs
 // and the layout cannot drift apart.
 //
 // go test ./internal/goip/render/ -run TestLinkStatsExtendedText
 func TestLinkStatsExtendedText(t *testing.T) {
-	// printNum(w, 0) == w-1 spaces, "0", one space.
+	// num(w, 0) == w-1 spaces, "0", one space.
 	zero := func(w int) string { return sp(w-1) + "0 " }
 
 	headerRX := "    RX:  bytes packets errors dropped  missed   mcast" + sp(11)
@@ -739,22 +739,19 @@ func TestLinkStatsExtendedText(t *testing.T) {
 	}, "\n")
 
 	var lo xtcpnl.RtnlLinkStats64 // the lo golden: every counter zero
-	if got := linkStatsText(lo, true, xtcpnl.U32Attr{}); got != want {
+	if got := linkStatsText(Units{}, lo, true, xtcpnl.U32Attr{}); got != want {
 		t.Errorf("extended lo block mismatch\n got %q\nwant %q", got, want)
 	}
 
 	// The short form is unchanged and is exactly the two main lines — the error
 	// lines are the only addition.
-	if LinkStatsText(lo) != linkStatsText(lo, false, xtcpnl.U32Attr{}) {
-		t.Error("LinkStatsText must equal linkStatsText(s,false)")
-	}
-	short := strings.Split(linkStatsText(lo, false, xtcpnl.U32Attr{}), "\n")
+	short := strings.Split(linkStatsText(Units{}, lo, false, xtcpnl.U32Attr{}), "\n")
 	if len(short) != 4 {
-		t.Fatalf("short block = %d lines, want 4:\n%q", len(short), linkStatsText(lo, false, xtcpnl.U32Attr{}))
+		t.Fatalf("short block = %d lines, want 4:\n%q", len(short), linkStatsText(Units{}, lo, false, xtcpnl.U32Attr{}))
 	}
-	full := strings.Split(linkStatsText(lo, true, xtcpnl.U32Attr{}), "\n")
+	full := strings.Split(linkStatsText(Units{}, lo, true, xtcpnl.U32Attr{}), "\n")
 	if len(full) != 8 {
-		t.Fatalf("extended block = %d lines, want 8:\n%q", len(full), linkStatsText(lo, true, xtcpnl.U32Attr{}))
+		t.Fatalf("extended block = %d lines, want 8:\n%q", len(full), linkStatsText(Units{}, lo, true, xtcpnl.U32Attr{}))
 	}
 	// The four main lines are byte-identical between the forms; extended only
 	// interleaves the two error pairs (full[2:4] RX errors, full[6:8] TX errors).
@@ -787,9 +784,9 @@ func TestLinkStatsExtendedConditionalColumns(t *testing.T) {
 		TxWindowErrors:     111,
 		TxHeartbeatErrors:  222,
 	}
-	ls := strings.Split(linkStatsText(s, true, xtcpnl.U32Attr{}), "\n")
+	ls := strings.Split(linkStatsText(Units{}, s, true, xtcpnl.U32Attr{}), "\n")
 	if len(ls) != 8 {
-		t.Fatalf("extended block = %d lines, want 8:\n%q", len(ls), linkStatsText(s, true, xtcpnl.U32Attr{}))
+		t.Fatalf("extended block = %d lines, want 8:\n%q", len(ls), linkStatsText(Units{}, s, true, xtcpnl.U32Attr{}))
 	}
 	rxHdr, rxVal, txHdr, txVal := ls[2], ls[3], ls[6], ls[7]
 
@@ -825,7 +822,7 @@ func TestLinkStatsExtendedConditionalColumns(t *testing.T) {
 // are present only when the counter is.
 func TestLinkStatsExtendedConditionalColumnsAbsent(t *testing.T) {
 	var s xtcpnl.RtnlLinkStats64
-	rxHdr := strings.Split(linkStatsText(s, true, xtcpnl.U32Attr{}), "\n")[2]
+	rxHdr := strings.Split(linkStatsText(Units{}, s, true, xtcpnl.U32Attr{}), "\n")[2]
 	if strings.Contains(rxHdr, "nohandler") || strings.Contains(rxHdr, "otherhost") {
 		t.Errorf("RX errors header shows a conditional column at zero: %q", rxHdr)
 	}

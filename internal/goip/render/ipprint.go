@@ -1,7 +1,6 @@
 package render
 
 import (
-	"bytes"
 	"fmt"
 	"strconv"
 	"strings"
@@ -24,17 +23,18 @@ const (
 
 // Printer is iproute2's json_print.c over one buffer, for the renders that
 // are a sequence of print_* calls rather than a struct: under -j the
-// PrintJSON and PrintAny calls build json_writer's compact document, and
+// PrintJSON and PrintAny calls build json_writer's document, and
 // otherwise the PrintFP and PrintAny calls write their format. The text
 // formats are Go's, transcribed from the C ones.
 type Printer struct {
 	json bool
 	// oneline is -o, under which NL writes a backslash.
 	oneline bool
-	b       bytes.Buffer
-	// first is, per open container, whether nothing has been written in
-	// it yet, which is json_writer's sep.
-	first []bool
+	b       []byte
+	// layout is json_writer's state, for -j.
+	layout jsonw.Layout
+	// units is -h and -iec, for print_num's counters.
+	units Units
 }
 
 // NewPrinter is a printer for -j when json is true.
@@ -43,16 +43,22 @@ func NewPrinter(json bool) *Printer { return &Printer{json: json} }
 // SetOneline is -o.
 func (p *Printer) SetOneline(on bool) { p.oneline = on }
 
+// SetPretty is -p, which only -j reads.
+func (p *Printer) SetPretty(on bool) { p.layout.Pretty = on }
+
+// SetUnits is -h and -iec, which only the text reads.
+func (p *Printer) SetUnits(u Units) { p.units = u }
+
 // JSON is is_json_context.
 func (p *Printer) JSON() bool { return p.json }
 
 // Bytes is everything printed so far.
-func (p *Printer) Bytes() []byte { return p.b.Bytes() }
+func (p *Printer) Bytes() []byte { return p.b }
 
 // NewObj is new_json_obj: under -j the outer array.
 func (p *Printer) NewObj() {
 	if p.json {
-		p.open('[')
+		p.b = p.layout.StartArray(p.b)
 	}
 }
 
@@ -60,15 +66,15 @@ func (p *Printer) NewObj() {
 // newline.
 func (p *Printer) DeleteObj() {
 	if p.json {
-		p.close(']')
-		p.b.WriteByte('\n')
+		p.b = p.layout.EndArray(p.b)
+		p.b = append(p.b, '\n')
 	}
 }
 
 // NL is print_nl: _SL_ in text, nothing in JSON.
 func (p *Printer) NL() {
 	if !p.json {
-		p.b.WriteString(p.sl("\n"))
+		p.b = append(p.b, p.sl("\n")...)
 	}
 }
 
@@ -85,14 +91,14 @@ func (p *Printer) sl(text string) string {
 func (p *Printer) OpenObject(name string) {
 	if p.json {
 		p.name(name)
-		p.open('{')
+		p.b = p.layout.StartObject(p.b)
 	}
 }
 
 // CloseObject is close_json_object.
 func (p *Printer) CloseObject() {
 	if p.json {
-		p.close('}')
+		p.b = p.layout.EndObject(p.b)
 	}
 }
 
@@ -100,21 +106,21 @@ func (p *Printer) CloseObject() {
 func (p *Printer) OpenArray(name string) {
 	if p.json {
 		p.name(name)
-		p.open('[')
+		p.b = p.layout.StartArray(p.b)
 	}
 }
 
 // CloseArray is close_json_array(PRINT_JSON, …).
 func (p *Printer) CloseArray() {
 	if p.json {
-		p.close(']')
+		p.b = p.layout.EndArray(p.b)
 	}
 }
 
 // FPf is print_string(PRINT_FP, NULL, format, …): text only.
 func (p *Printer) FPf(format string, a ...any) {
 	if !p.json {
-		fmt.Fprintf(&p.b, format, a...)
+		p.b = fmt.Appendf(p.b, format, a...)
 	}
 }
 
@@ -122,7 +128,7 @@ func (p *Printer) FPf(format string, a ...any) {
 // modes, so under -j it lands between the document's tokens, as ip's own
 // does (ip/tunnel.c's stats block and per-tunnel newline).
 func (p *Printer) Raw(s string) {
-	p.b.WriteString(s)
+	p.b = append(p.b, s...)
 }
 
 // U64 is print_u64 and its unsigned siblings.
@@ -151,7 +157,7 @@ func (p *Printer) OnOff(kind PrintKind, key, format string, v bool) {
 func (p *Printer) Bool(kind PrintKind, key, format string, v bool) {
 	if !p.json && !strings.Contains(format, "%") {
 		if kind != PrintJSON {
-			p.b.WriteString(format)
+			p.b = append(p.b, format...)
 		}
 		return
 	}
@@ -171,36 +177,17 @@ func (p *Printer) value(kind PrintKind, key, format, js string, text any) {
 			return
 		}
 		p.name(key)
-		p.b.WriteString(js)
+		p.b = p.layout.Value(p.b, js)
 		return
 	}
 	if kind != PrintJSON && format != "" {
-		fmt.Fprintf(&p.b, format, text)
+		p.b = fmt.Appendf(p.b, format, text)
 	}
 }
 
-// name is jsonw_name for a member, or the separator alone for an element.
+// name is jsonw_name for a member, and nothing for an array's element.
 func (p *Printer) name(key string) {
-	if n := len(p.first); n > 0 {
-		if !p.first[n-1] {
-			p.b.WriteByte(',')
-		}
-		p.first[n-1] = false
-	}
 	if key != "" {
-		p.b.Write(jsonw.Append(p.b.AvailableBuffer(), key))
-		p.b.WriteByte(':')
+		p.b = p.layout.Name(p.b, key)
 	}
-}
-
-func (p *Printer) open(c byte) {
-	p.b.WriteByte(c)
-	p.first = append(p.first, true)
-}
-
-func (p *Printer) close(c byte) {
-	if len(p.first) > 0 {
-		p.first = p.first[:len(p.first)-1]
-	}
-	p.b.WriteByte(c)
 }

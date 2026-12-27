@@ -1143,17 +1143,17 @@ func TestRouteNameTables(t *testing.T) {
 		},
 		{
 			description: "corner: a DS field rt_dsfield does not name is the 0x%02x fallback",
-			got:         dsfieldName(0x0a),
+			got:         dsfieldName(0x0a, false),
 			want:        "0x0a",
 		},
 		{
 			description: "boundary: dsfieldName zero-pads to two digits",
-			got:         dsfieldName(0x02),
+			got:         dsfieldName(0x02, false),
 			want:        "0x02",
 		},
 		{
 			description: "positive: dsfieldName names EF from the shipped rt_dsfield",
-			got:         dsfieldName(0xb8),
+			got:         dsfieldName(0xb8, false),
 			want:        "EF",
 		},
 		{

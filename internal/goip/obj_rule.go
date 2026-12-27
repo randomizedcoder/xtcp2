@@ -172,8 +172,8 @@ func ruleShow(c *runCtx, args []string) error {
 	// One ip process, so one DS field table across the rules: an earlier
 	// rule's tos or dscp decides how a later dscp 0 prints.
 	var (
-		ds     render.Dsfield
-		realms render.Realms
+		ds     = render.Dsfield{Numeric: c.numeric}
+		realms = render.Realms{Numeric: c.numeric}
 	)
 	views := make([]render.RuleView, 0, len(decoded))
 	for i := range decoded {

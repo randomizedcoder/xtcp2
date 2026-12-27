@@ -33,14 +33,14 @@ type vlanQos struct {
 }
 
 // vlanData is vlan_print_opt over the decoded IFLA_INFO_DATA.
-func vlanData(v *xtcpnl.VlanInfo) *KindData {
+func vlanData(v *xtcpnl.VlanInfo, num Numeric) *KindData {
 	k := &KindData{}
 	if v == nil || !v.HasID {
 		return k
 	}
 	proto := "802.1q"
 	if v.HasProtocol {
-		proto = xtcpnl.LLProtoN2A(v.Protocol)
+		proto = num.llProtoName(v.Protocol)
 	}
 	k.add("protocol", "protocol "+proto+" ", proto)
 	k.add("id", fmt.Sprintf("id %d ", v.ID), v.ID)

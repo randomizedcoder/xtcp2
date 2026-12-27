@@ -58,7 +58,7 @@ func TestUdpOverlayDataRender(t *testing.T) {
 			expected{"", `{}`}},
 		{"negative: no vxlan data", vxlanData(nil, names, 2), expected{"", `{}`}},
 		{"negative: no geneve data", geneveData(nil), expected{"", `{}`}},
-		{"negative: no bareudp data", bareudpData(nil), expected{"", `{}`}},
+		{"negative: no bareudp data", bareudpData(nil, false), expected{"", `{}`}},
 		{"negative: no amt data", amtData(nil, names), expected{"", `{}`}},
 		{"negative: no gtp data", gtpData(nil), expected{"", `{}`}},
 		{"negative: vxlan hides dev 0",
@@ -119,7 +119,7 @@ func TestUdpOverlayDataRender(t *testing.T) {
 			vxlanData(&xtcpnl.VxlanInfo{Label: 0x12345, HasLabel: true}, names, 1),
 			expected{"flowlabel 0x12345 ", `{"label":"0x12345"}`}},
 		{"corner: bareudp's empty nest",
-			bareudpData(&xtcpnl.BareudpInfo{}),
+			bareudpData(&xtcpnl.BareudpInfo{}, false),
 			expected{"nomultiproto ", `{"multiproto":false}`}},
 	}
 	for _, tc := range tests {

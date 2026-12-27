@@ -198,8 +198,8 @@ func routeTableName(id uint32) string {
 
 // dsfieldName is rtnl_dsfield_n2a (lib/rt_names.c:606-620) in an ip that
 // prints one DS field: a route's tos, never 0 when printed.
-func dsfieldName(tos uint8) string {
-	var d Dsfield
+func dsfieldName(tos uint8, num Numeric) string {
+	d := Dsfield{Numeric: num}
 	return d.N2A(tos)
 }
 
@@ -829,7 +829,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	}
 
 	if ri.Type != unix.RTN_UNICAST || f.Details {
-		v.Type = routeTypeName(ri.Type)
+		v.Type = tab.Numeric().routeTypeName(ri.Type)
 	}
 	switch {
 	case ri.Src != nil:
@@ -846,7 +846,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	}
 	v.To = mplsLabelsString(ri.NewDst)
 	if ri.Tos != 0 {
-		v.Tos = dsfieldName(ri.Tos)
+		v.Tos = dsfieldName(ri.Tos, tab.Numeric())
 	}
 	if ri.Gateway != nil {
 		v.Gateway = addrString(ri.Gateway, ri.Family)
@@ -875,7 +875,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	// the parenthesis. So `ip -d route show` adds `table main` and `ip -d
 	// route show table main` does not.
 	if ri.Table != 0 && (ri.Table != unix.RT_TABLE_MAIN || f.Details) && f.Table == 0 {
-		v.Table = routeTableName(ri.Table)
+		v.Table = tab.Numeric().routeTableName(ri.Table)
 	}
 	// Both of these live inside `if (!(rtm_flags & RTM_F_CLONED))`
 	// (ip/iproute.c:905-919). goip never prints a cloned route — routeFilter
@@ -886,7 +886,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	// iproute2's shape exactly (:905-919): a cloned route prints neither token
 	// however many -d's are given.
 	if ri.Flags&unix.RTM_F_CLONED == 0 {
-		v.setProtoScope(&ri, &f)
+		v.setProtoScope(&ri, &f, tab.Numeric())
 	}
 	if ri.PrefSrc != nil {
 		v.PrefSrc = addrString(ri.PrefSrc, ri.Family)
@@ -897,7 +897,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	}
 	realms := f.Realms
 	if realms == nil {
-		realms = new(Realms)
+		realms = &Realms{Numeric: tab.Numeric()}
 	}
 	setRouteMarkFlowUID(&v, ri, realms)
 	// The raw rtm_family, as for the cacheinfo below: only the AF_INET arm
@@ -950,12 +950,12 @@ func (f *RouteShowFilter) hide(ri *xtcpnl.RouteInfo, hostLen int) {
 }
 
 // setProtoScope is the `proto` and `scope` tokens.
-func (v *RouteView) setProtoScope(ri *xtcpnl.RouteInfo, f *RouteShowFilter) {
+func (v *RouteView) setProtoScope(ri *xtcpnl.RouteInfo, f *RouteShowFilter, num Numeric) {
 	if (ri.Protocol != unix.RTPROT_BOOT || f.Details) && !f.ProtoMask {
-		v.Protocol = routeProtoName(ri.Protocol)
+		v.Protocol = num.routeProtoName(ri.Protocol)
 	}
 	if (ri.Scope != unix.RT_SCOPE_UNIVERSE || f.Details) && !f.ScopeMask {
-		v.Scope = scopeName(ri.Scope)
+		v.Scope = num.scopeName(ri.Scope)
 	}
 }
 

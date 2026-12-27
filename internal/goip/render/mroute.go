@@ -102,7 +102,7 @@ func MrouteViewOf(ri *xtcpnl.RouteInfo, deleted bool, names NameTab, o MrouteOpt
 		v.Expires = json.RawMessage(strconv.FormatFloat(v.age, 'g', 6, 64))
 	}
 	if ri.Table != 0 && (ri.Table != unix.RT_TABLE_MAIN || o.Details) && !o.TableFilter {
-		t := routeTableName(ri.Table)
+		t := names.Numeric().routeTableName(ri.Table)
 		v.Table = &t
 	}
 	return v

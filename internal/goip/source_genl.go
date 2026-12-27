@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
@@ -232,8 +233,7 @@ func genlJSONEnd(c *runCtx, arr []byte) error {
 	if !c.json {
 		return nil
 	}
-	_, err := fmt.Fprintf(c.out, "[%s]\n", arr)
-	return err
+	return c.writeDoc(slices.Concat([]byte{'['}, arr, []byte{']'}))
 }
 
 // genlFamily is genl_init_handle: the id of the named family, from one

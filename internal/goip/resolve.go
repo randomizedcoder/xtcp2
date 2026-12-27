@@ -114,6 +114,9 @@ func ResolveShow(tokens []string) (ShowRequest, Resolved, error) {
 		if row.refused {
 			return ShowRequest{}, Resolved{}, fmt.Errorf("option %s: %w", row.name, ErrRefusedOption)
 		}
+		if row.runOnly {
+			return ShowRequest{}, Resolved{}, fmt.Errorf("option %s: %w", row.name, ErrNotImplemented)
+		}
 	}
 	if msg := detailsCountMsg(o.showDetails); msg != "" {
 		return ShowRequest{}, Resolved{}, fmt.Errorf("%w: %s", ErrInvalidArgument, msg)

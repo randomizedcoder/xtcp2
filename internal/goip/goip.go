@@ -35,7 +35,8 @@ where  OBJECT := { address | addrlabel | fou | help | ila | ioam | l2tp | link |
                    route | rule | sr | stats | tap | tcpmetrics |
                    token | tunnel | tuntap | vrf | xfrm }
        OPTIONS := { -l[oops] COUNT | -4 | -6 | -0 | -j[son] | -s[tats] |
-                    -d[etails] | -br[ief] | -o[neline] }
+                    -d[etails] | -br[ief] | -o[neline] | -p[retty] |
+                    -h[uman-readable] | -iec | -N[umeric] }
 
 goip is a subset of ip(8), built as a coverage test for pkg/xtcpnl.
 It never creates, deletes or sets anything: the link, route and address

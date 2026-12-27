@@ -131,6 +131,7 @@ type LinkView struct {
 	Stats         *xtcpnl.RtnlLinkStats64 `json:"-"`
 	statsExtended bool
 	statsCarrier  xtcpnl.U32Attr
+	units         Units
 
 	// JSONStats64 and JSONStats are the same counters in `ip -j`'s shape,
 	// under the two names iproute2 chooses between. At most one is ever set.
@@ -278,11 +279,12 @@ func linkMTU(li xtcpnl.LinkInfo) *uint32 {
 // interface documents at its method.
 func LinkViewOf(li xtcpnl.LinkInfo, names NameTab) LinkView {
 	v := LinkView{
+		units:     names.Units(),
 		MTU:       linkMTU(li),
 		IfIndex:   li.Index,
 		IfName:    li.Name,
 		Qdisc:     li.Qdisc,
-		LinkType:  li.TypeName(),
+		LinkType:  names.Numeric().linkTypeName(&li),
 		Address:   li.HWAddr(),
 		Broadcast: li.BroadcastAddr(),
 		AltNames:  li.AltNames,
@@ -311,7 +313,7 @@ func LinkViewOf(li xtcpnl.LinkInfo, names NameTab) LinkView {
 	// (ip/ipaddress.c:1045,1155) and a reply with neither is a real case, not
 	// a hypothetical: see xtcpnl.BuildDumpLinkRequestFamily on AF_INET6.
 	if li.HasGroup {
-		v.Group = groupName(li.Group)
+		v.Group = names.Numeric().groupName(li.Group)
 	}
 	if li.HasEvent {
 		v.event = linkEventToken(li.Event)
@@ -552,7 +554,7 @@ func (v LinkView) Text() string {
 	// the eleven links in the 7_1_8 dump.
 	if v.Stats != nil {
 		b.WriteString("\n")
-		b.WriteString(linkStatsBlock(*v.Stats, v.statsExtended, v.statsCarrier))
+		b.WriteString(linkStatsText(v.units, *v.Stats, v.statsExtended, v.statsCarrier))
 	}
 
 	for _, alt := range v.AltNames {

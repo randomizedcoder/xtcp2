@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -159,7 +158,7 @@ func vrfShow(c *runCtx) error {
 	}
 
 	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
+		return c.writeJSON(views)
 	}
 	_, err = fmt.Fprint(c.out, render.RenderVrfText(views))
 	return err

@@ -2,7 +2,6 @@ package goip
 
 import (
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -383,7 +382,7 @@ func routeGet(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	realms := new(render.Realms)
+	realms := &render.Realms{Numeric: c.numeric}
 	if !st.connected || st.fromOK {
 		return routeGetPrint(c, svc, r, realms, c.json)
 	}
@@ -413,7 +412,7 @@ func routeGetPrint(c *runCtx, svc *service.Service, r model.Route, realms *rende
 		views = append(views, render.RouteViewOf(xtcpnl.RouteInfo(r), c.lltab, f))
 	}
 	if asJSON {
-		return json.NewEncoder(c.out).Encode(views)
+		return c.writeJSON(views)
 	}
 	return writeTexts(c, views)
 }

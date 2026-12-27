@@ -252,7 +252,7 @@ func srHmacShow(c *runCtx, id uint16) error {
 		// new_json_obj has opened the array by the time the dump fails, and
 		// nothing closes it.
 		if c.json {
-			if _, werr := io.WriteString(c.out, "["); werr != nil {
+			if werr := c.writeArrayOpen(); werr != nil {
 				return werr
 			}
 		}

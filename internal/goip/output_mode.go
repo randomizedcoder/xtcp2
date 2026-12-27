@@ -8,6 +8,7 @@ import (
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
+	"github.com/randomizedcoder/xtcp2/internal/jsonw"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 )
 
@@ -65,7 +66,7 @@ type texter[V any] interface {
 // writeViews writes views as a JSON array under -j, else as writeTexts does.
 func writeViews[V any, P texter[V]](c *runCtx, views []V) error {
 	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
+		return c.writeJSON(views)
 	}
 	return writeTexts[V, P](c, views)
 }
@@ -80,10 +81,34 @@ func writeTexts[V any, P texter[V]](c *runCtx, views []V) error {
 	return nil
 }
 
-// newPrinter is a render.Printer under this invocation's -j and -o.
+// writeJSON writes v as ip's json_writer does under this invocation's -p.
+func (c *runCtx) writeJSON(v any) error {
+	doc, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return c.writeDoc(doc)
+}
+
+// writeDoc writes the JSON document doc, and jsonw_destroy's newline.
+func (c *runCtx) writeDoc(doc []byte) error {
+	_, err := c.out.Write(append(jsonw.Format(doc, c.pretty), '\n'))
+	return err
+}
+
+// writeArrayOpen writes the array a failed dump leaves open.
+func (c *runCtx) writeArrayOpen() error {
+	l := jsonw.Layout{Pretty: c.pretty}
+	_, err := c.out.Write(l.StartArray(nil))
+	return err
+}
+
+// newPrinter is a render.Printer under this invocation's -j , -p and -o.
 func (c *runCtx) newPrinter() *render.Printer {
 	p := render.NewPrinter(c.json)
 	p.SetOneline(c.oneline)
+	p.SetPretty(c.pretty)
+	p.SetUnits(c.units)
 	return p
 }
 
@@ -136,7 +161,7 @@ func renderAddrBrief(c *runCtx, svc *service.Service, f *addrFilter, links []xtc
 		}
 	}
 	if c.json {
-		return json.NewEncoder(c.out).Encode(objects)
+		return c.writeJSON(objects)
 	}
 	return nil
 }
@@ -160,7 +185,7 @@ func renderAddrOneline(c *runCtx, f *addrFilter, links []xtcpnl.LinkInfo, addrs 
 		groups = append(groups, g)
 	}
 	if c.json {
-		return json.NewEncoder(c.out).Encode(groups)
+		return c.writeJSON(groups)
 	}
 	for i := range groups {
 		for j := range groups[i].AddrInfo {
@@ -180,7 +205,7 @@ func linkAddrs(c *runCtx, f *addrFilter, li *xtcpnl.LinkInfo, addrs []xtcpnl.Add
 	for j := range addrs {
 		switch {
 		case f.matchAddr(&addrs[j], li, c.lltab.IndexToName):
-			views = append(views, render.AddrViewOf(addrs[j]))
+			views = append(views, render.AddrViewOf(addrs[j], c.numeric))
 		case c.json && f.opensAddrObject(&addrs[j], li):
 			views = append(views, render.AddrView{Filtered: true})
 		}

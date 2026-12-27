@@ -165,9 +165,9 @@ func kindData(li *xtcpnl.LinkInfo, names NameTab, details int) *KindData {
 	case BondKindCst:
 		return bondData(li.Bond, names)
 	case BridgeKindCst:
-		return bridgeData(li.Bridge)
+		return bridgeData(li.Bridge, names.Numeric())
 	case VlanKindCst:
-		return vlanData(li.Vlan)
+		return vlanData(li.Vlan, names.Numeric())
 	case MacvlanKindCst, MacvtapKindCst:
 		return macvlanData(li.Macvlan)
 	case IpvlanKindCst, IpvtapKindCst:
@@ -177,7 +177,7 @@ func kindData(li *xtcpnl.LinkInfo, names NameTab, details int) *KindData {
 	case GeneveKindCst:
 		return geneveData(li.Geneve)
 	case BareudpKindCst:
-		return bareudpData(li.Bareudp)
+		return bareudpData(li.Bareudp, names.Numeric())
 	case AmtKindCst:
 		return amtData(li.Amt, names)
 	case GtpKindCst:

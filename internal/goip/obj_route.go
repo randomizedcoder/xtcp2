@@ -313,7 +313,7 @@ func renderRoutes(c *runCtx, svc *service.Service, routes []model.Route, sel *ro
 
 		Details: c.detailed(),
 		Stats:   c.stats(),
-		Realms:  new(render.Realms),
+		Realms:  &render.Realms{Numeric: c.numeric},
 	}
 	views := make([]render.RouteView, 0, len(routes))
 	for i := range routes {

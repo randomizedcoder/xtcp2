@@ -58,7 +58,7 @@ func TestBridgeDataRender(t *testing.T) {
 			if tc.nest != nil {
 				b = xtcpnl.ParseBridgeInfoData(tc.nest)
 			}
-			k := bridgeData(b)
+			k := bridgeData(b, false)
 			if got := k.Text(); got != tc.text {
 				t.Errorf("text %q, want %q", got, tc.text)
 			}

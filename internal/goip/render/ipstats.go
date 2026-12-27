@@ -29,7 +29,7 @@ type RtnlHwStats64 struct {
 // when extended (show_stats > 1); in text linkStatsText's block.
 func IPStats64(p *Printer, s xtcpnl.RtnlLinkStats64, extended bool) {
 	if !p.JSON() {
-		p.FPf("%s", p.sl(linkStatsText(s, extended, xtcpnl.U32Attr{})))
+		p.FPf("%s", p.sl(linkStatsText(p.units, s, extended, xtcpnl.U32Attr{})))
 		return
 	}
 	p.OpenObject("rx")
@@ -84,38 +84,38 @@ func IPStats64(p *Printer, s xtcpnl.RtnlLinkStats64, extended bool) {
 // fiveCols is the five-column table print_hw_stats64 and
 // print_mpls_link_stats share: header widths, the fifth's given apart from
 // its heading, then size_columns over both rows.
-func fiveCols(fifthWidth int, rx [5]uint64, tx [4]uint64) [5]int {
-	c := statsCols{len("*X: bytes"), len(statsPacketsCst), len(statsErrorsCst), len(statsDroppedCst), fifthWidth}
+func fiveCols(u Units, fifthWidth int, rx [5]uint64, tx [4]uint64) statsCols {
+	c := statsCols{units: u, width: [8]int{len("*X: bytes"), len(statsPacketsCst), len(statsErrorsCst), len(statsDroppedCst), fifthWidth}}
 	c.size(rx[:]...)
 	c.size(tx[0], tx[1], tx[2], tx[3], 0)
-	return [5]int{c[0], c[1], c[2], c[3], c[4]}
+	return c
 }
 
 // fiveColsText is the two RX lines and two TX lines, indent before each,
 // with no newline after the last.
-func fiveColsText(indent, fifth string, fifthWidth int, rx [5]uint64, tx [4]uint64) string {
-	cols := fiveCols(fifthWidth, rx, tx)
+func fiveColsText(u Units, indent, fifth string, fifthWidth int, rx [5]uint64, tx [4]uint64) string {
+	cols := fiveCols(u, fifthWidth, rx, tx)
 	var b strings.Builder
 	b.WriteString(indent)
 	b.WriteString("RX: ")
-	writePadded(&b, cols[0]-4, "bytes")
+	writePadded(&b, cols.width[0]-4, "bytes")
 	for i, h := range []string{statsPacketsCst, statsErrorsCst, statsDroppedCst, fifth} {
 		b.WriteByte(' ')
-		writePadded(&b, cols[i+1], h)
+		writePadded(&b, cols.width[i+1], h)
 	}
 	b.WriteString("\n" + indent)
 	for i, v := range rx {
-		printNum(&b, cols[i], v)
+		cols.num(&b, i, v)
 	}
 	b.WriteString("\n" + indent + "TX: ")
-	writePadded(&b, cols[0]-4, "bytes")
+	writePadded(&b, cols.width[0]-4, "bytes")
 	for i, h := range []string{statsPacketsCst, statsErrorsCst, statsDroppedCst} {
 		b.WriteByte(' ')
-		writePadded(&b, cols[i+1], h)
+		writePadded(&b, cols.width[i+1], h)
 	}
 	b.WriteString("\n" + indent)
 	for i, v := range tx {
-		printNum(&b, cols[i], v)
+		cols.num(&b, i, v)
 	}
 	return b.String()
 }
@@ -132,7 +132,7 @@ func writePadded(b *strings.Builder, width int, s string) {
 // is as wide as "overrun".
 func IPHwStats64(p *Printer, s RtnlHwStats64) {
 	if !p.JSON() {
-		p.FPf("%s", p.sl(fiveColsText("    ", "mcast", len("overrun"),
+		p.FPf("%s", p.sl(fiveColsText(p.units, "    ", "mcast", len("overrun"),
 			[5]uint64{s.RxBytes, s.RxPackets, s.RxErrors, s.RxDropped, s.Multicast},
 			[4]uint64{s.TxBytes, s.TxPackets, s.TxErrors, s.TxDropped})))
 		return
@@ -155,7 +155,7 @@ func IPHwStats64(p *Printer, s RtnlHwStats64) {
 // IPMplsLinkStats is print_mpls_link_stats (ip/iplink.c:1529) with indent.
 func IPMplsLinkStats(p *Printer, s xtcpnl.MplsLinkStats, indent string) {
 	if !p.JSON() {
-		p.FPf("%s", p.sl(fiveColsText(indent, "noroute", len("noroute"),
+		p.FPf("%s", p.sl(fiveColsText(p.units, indent, "noroute", len("noroute"),
 			[5]uint64{s.RxBytes, s.RxPackets, s.RxErrors, s.RxDropped, s.RxNoroute},
 			[4]uint64{s.TxBytes, s.TxPackets, s.TxErrors, s.TxDropped})))
 		return

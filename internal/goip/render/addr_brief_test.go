@@ -85,7 +85,7 @@ func TestAddrBriefJSON(t *testing.T) {
 	view := func(li xtcpnl.LinkInfo, addrs ...xtcpnl.AddrInfo) AddrBriefView {
 		g := AddrBriefView{LinkBriefView: LinkBriefViewOf(li, briefNames)}
 		for _, a := range addrs {
-			g.AddrInfo = append(g.AddrInfo, AddrBriefEntryOf(AddrViewOf(a)))
+			g.AddrInfo = append(g.AddrInfo, AddrBriefEntryOf(AddrViewOf(a, false)))
 		}
 		return g
 	}
@@ -166,7 +166,7 @@ func TestAddrBriefText(t *testing.T) {
 		t.Run(tc.description, func(t *testing.T) {
 			g := AddrBriefView{LinkBriefView: LinkBriefViewOf(briefLink("d0", xtcpnl.IfOperUnknown), briefNames)}
 			for _, a := range tc.addrs {
-				g.AddrInfo = append(g.AddrInfo, AddrBriefEntryOf(AddrViewOf(a)))
+				g.AddrInfo = append(g.AddrInfo, AddrBriefEntryOf(AddrViewOf(a, false)))
 			}
 			if got := g.Text(); got != tc.expected {
 				t.Errorf("got %q, want %q", got, tc.expected)
@@ -215,7 +215,7 @@ func TestAddrOnelineText(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			if got := AddrViewOf(tc.addr).WithDevice(tc.index, tc.dev).OnelineText(); got != tc.expected {
+			if got := AddrViewOf(tc.addr, false).WithDevice(tc.index, tc.dev).OnelineText(); got != tc.expected {
 				t.Errorf("got  %q\nwant %q", got, tc.expected)
 			}
 		})
