@@ -282,7 +282,7 @@ Apply check: `git apply --cached`, each draft's patches in order, on an index re
 | Draft | Patches | iproute2 main `dd6815bf` | iproute2-next `f12e5bf3` | Note |
 |---|---|---|---|---|
 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor nokeys | 2 | ok | ok | |
-| [bundle C](next-postings/bundle-C-bridge-small-fixes/) | 3 | ok | fails at 3/3 | 3/3 is covered in next; send 1 and 2 only |
+| [bundle C](next-postings/bundle-C-bridge-small-fixes/) | 3 | ok | fails at 3/3 | 3/3 is covered in next; rebuilt 2026-12-27 as two patches, both apply to main and next |
 | [bundle D](next-postings/bundle-D-ip-json-show/) | 3 | ok | ok | |
 | [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc | 1, 1 | ok | ok | |
 | [series 17](next-postings/series-17-tc-ematch-lexer/) ematch lexer | 2 | ok | ok | |
@@ -370,7 +370,7 @@ main (S1); new behaviour goes to iproute2-next.
 | I3 | [series 18](next-postings/series-18-tc-flower-parse/) tc flower parse (W370, W372, W383-W387) | main, RFC, no `Fixes:` | P1 (was P0: the visible cases are aborts on bad input and a wrong filter with exit 0) | 4 patches on `fee3e27e`, code unchanged; demo 7/20 on main, 20/20 patched | **done 2026-12-17**, messages and cover rewritten, then lowered to an RFC; not sent; rebase after bundle B 3/9 |
 | I4 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor `nokeys` still prints keys (X12) | main | P1 | one patch on `dd6815bf` (+6/-2), test offered below the `---`; 10 of 16 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; moved to main, test patch taken out, message fixed; not sent |
 | I5 | [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc: plain commands end in SIGSEGV | main | P1 | drafted; stock and patched runs missing | not done |
-| I6 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) bridge small fixes | main | P2 | ready 2026-12-13; 2026-12-27: patch 3 is covered by Stephen's series in next, send 1 and 2 only | not done |
+| I6 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) bridge show fixes (mst show, tunnelshow -s) | main | P2 | two patches on `dd6815bf` (+1/-1 each), tests offered in the cover; 19 of 30 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; patch 3 taken out (covered in next); patch 2 (tunnelshow -s) is weak, behaviour as old as the command, kept last; not sent |
 | I7 | [bundle D](next-postings/bundle-D-ip-json-show/) ip JSON show | main | P2/P3 | ready 2026-12-13 | not done |
 | I8 | [28](next-postings/28-ip-netkit-batch/) netkit batch | main | - | drafted; bpf list question open | not done |
 | I9 | [B116, B117 bridge fdb flush selectors](kernel-postings/next-3/2-fdb-flush-safety/) (the kernel side, K60, is closed: intended) | main | P0 | 3 patches ready locally, held | not done |
