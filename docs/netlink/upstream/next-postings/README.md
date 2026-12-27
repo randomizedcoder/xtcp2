@@ -218,3 +218,5 @@ Still held: [series-2-lib-overflow](series-2-lib-overflow/) (3 patches), the onl
 **2026-12-27 (bundle D critical review, nothing sent):** [bundle D](bundle-D-ip-json-show/README.md) is regenerated on iproute2 main `dd6815bf`, code unchanged. Stock fails 16 of 38 rows, patched 0, ASan and UBSan clean. The cover letter cited `e33f2e99a9b2`, an id from before main was rewritten; it is now `b8a425bf335b`. The 2026-12-15 files are in `old-main-1/`.
 
 **2026-12-27 (tipc 9 and 10, review half done, nothing sent):** code read and built on `dd6815bf`; both still apply. Not run: `tipc` makes the kernel load the `tipc` module when it starts, and that was not done on the host without Dave's word. Both drafts carry `Fixes:` tags that are to come out when they are regenerated.
+
+**2026-12-27 (posting 28 critical review, nothing sent):** [28](28-ip-netkit-batch/README.md) is now one `[PATCH iproute2]` on main `dd6815bf`, code unchanged. Stock fails 10 of 18 rows, patched 0, ASan and UBSan clean. The iproute2-next files are in `old-next-2/`.

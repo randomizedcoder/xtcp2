@@ -288,7 +288,7 @@ Apply check: `git apply --cached`, each draft's patches in order, on an index re
 | [series 17](next-postings/series-17-tc-ematch-lexer/) ematch lexer | 2 | ok | ok | |
 | [series 18](next-postings/series-18-tc-flower-parse/) flower parse | 4 | ok | ok | |
 | [30](next-postings/30-bridge-vni-list-overflow/) bridge vni list | 1 | ok | fails | rebase on next, or wait for the merge |
-| [28](next-postings/28-ip-netkit-batch/) netkit batch | 2 | ok | ok | |
+| [28](next-postings/28-ip-netkit-batch/) netkit batch | 2 | ok | ok | reviewed 2026-12-27, now one patch on `dd6815bf` |
 | [24](next-postings/24-lib-unsigned-minus-sign/) minus sign | 1 | ok | ok | |
 | [11](next-postings/11-nexthop-group-stats-overflow/), [6](next-postings/6-lwtunnel-segs-too-long/) | 1, 1 | ok | ok | |
 | [12](next-postings/12-lwtunnel-print-rpl-srh/) rpl srh | 1 | fails | ok | `fea9b027` changed the seg6 HMAC half; the rpl half is unchanged; needs a rework |
@@ -372,7 +372,7 @@ main (S1); new behaviour goes to iproute2-next.
 | I5 | [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc: plain commands end in SIGSEGV | main | P1 | drafted; stock and patched runs missing | **half done 2026-12-27**: code read and built on `dd6815bf`, no defect; the six entries of 10 are the whole pattern in `tipc/`; both drafts carry `Fixes:` tags to take out; **blocked**: running `tipc` loads the `tipc` kernel module on the host, which needs Dave's word (or a QEMU kernel with `CONFIG_TIPC`) |
 | I6 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) bridge show fixes (mst show, tunnelshow -s) | main | P2 | two patches on `dd6815bf` (+1/-1 each), tests offered in the cover; 19 of 30 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; patch 3 taken out (covered in next); patch 2 (tunnelshow -s) is weak, behaviour as old as the command, kept last; not sent |
 | I7 | [bundle D](next-postings/bundle-D-ip-json-show/) ip JSON show | main | P2/P3 | three patches on `dd6815bf`, code unchanged, tests offered in the cover; 16 of 38 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; cover cited a commit id no longer in main (`e33f2e99a9b2`, now `b8a425bf335b`), fixed; cover asks array of one or plain object; not sent |
-| I8 | [28](next-postings/28-ip-netkit-batch/) netkit batch | main | - | drafted; bpf list question open | not done |
+| I8 | [28](next-postings/28-ip-netkit-batch/) netkit batch | main | - | one patch on `dd6815bf` (+2/-2), test offered below the `---`; 10 of 18 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; moved to main, cover and test patch taken out of the send; bpf list in Cc is Dave's call; not sent |
 | I9 | [B116, B117 bridge fdb flush selectors](kernel-postings/next-3/2-fdb-flush-safety/) (the kernel side, K60, is closed: intended) | main | P0 | 3 patches ready locally, held | not done |
 | I10 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | iproute2-next | - | drafted; new behaviour | not done |
 | I11 | Crashes that need a crafted kernel reply: [11](next-postings/11-nexthop-group-stats-overflow/), [12](next-postings/12-lwtunnel-print-rpl-srh/), [8](next-postings/8-xfrm-deleteall-zero-requests/), [6](next-postings/6-lwtunnel-segs-too-long/) | iproute2-next | - | wait (decided 2026-12-08: "real users won't care"); 2026-12-27: 8 is closed (`43326109` on main is the same change), 12 no longer applies to main, and Stephen now fixes this class on main himself, so ask Dave again | not done |
