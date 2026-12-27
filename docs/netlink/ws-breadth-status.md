@@ -496,6 +496,9 @@ The first comparison of those runs missed three rows in which the output differe
 
 The table is from the same captures compared again with the fixed facet; both gate runs still pass all 86 rows.
 
+**Full matrix:** one full run on this branch (`9db15bf9a`), 2026-12-26 to 27: all 3829 rows PASS, with DRIVER, HYGIENE
+and OVERALL PASS and UNGATED_CLEAN. TRY_DIVERGED listed only `try_div`. Only a unit test and docs changed after it.
+
 **Not in the VM:** the seg6local rows' counters are all 0. `TestSeg6LocalUnits` has the larger ones.
 
 ## Next waves: the read forms
