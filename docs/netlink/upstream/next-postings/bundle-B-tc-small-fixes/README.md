@@ -1,5 +1,7 @@
 # Bundle B: tc small fixes
 
+**Applied 2026-12-21.** Sent 2026-12-15 as `[PATCH iproute2 0/9]`; Stephen applied all nine to iproute2 main unchanged (`84a2db24c326`..`c9ea7060108c` at main `dd6815bf`, identical by patch-id; patchwork-bot mail 2026-12-21). `Reviewed-by` from Mohsin Bashir on 3, 4, 5 and 6. Do not send again. The test patches in `tests/` were not sent.
+
 **Retargeted 2026-12-15 to iproute2 main `ee771593` as `[PATCH iproute2]`** (Stephen: bug fixes go through iproute2, not -next). Code and commit messages unchanged; only the subject prefix, `index` lines and hunk offsets differ. Code and tests apply with plain `git am`. 53 rows fail on main, 0 with the bundle; build 32 warnings (stock 35). checkpatch: the known remarks only. Dry run: `verify/dry-run.txt`, recipients unchanged. The iproute2-next files are in `old-next/`. **Not sent.**
 
 Built 2026-12-13 from the queued drafts, for review. **Not sent.** The source drafts are unchanged and stay valid.

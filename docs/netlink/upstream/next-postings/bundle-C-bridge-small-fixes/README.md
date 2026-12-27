@@ -1,5 +1,7 @@
 # Bundle C: bridge small fixes
 
+**2026-12-27: patch 3 is covered upstream; the bundle is now patches 1 and 2. Not sent.** Stephen's argument-check series in iproute2-next (`eef522c8`, `605d1713`, `f887b11b`) replaces every `atoi()` in `bridge/`, including the four show filters patch 3 changes. Patch 3 applies to main `dd6815bf` and conflicts with next `f12e5bf3`. Patches 1 and 2 apply to both.
+
 **Retargeted 2026-12-15 to iproute2 main `ee771593` as `[PATCH iproute2]`** (Stephen: bug fixes go through iproute2, not -next). Code and commit messages unchanged; only the subject prefix, `index` lines and hunk offsets differ. Code and tests apply with plain `git am`. 33 rows fail on main, 0 with the bundle; build 35 warnings. checkpatch: the known remarks only. Dry run: `verify/dry-run.txt`, recipients unchanged. The iproute2-next files are in `old-next/`. **Not sent.**
 
 Built 2026-12-13 from the queued drafts, for review. **Not sent.** The source drafts are unchanged and stay valid.

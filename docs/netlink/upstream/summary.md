@@ -82,6 +82,11 @@ How he works, observed rather than said:
 | 2026-12-15 | `da20f2ae2872`, `d17ffb3721f8` | ip: xfrm: match the whole GRE key in policy list and deleteall; send an output-mark of 0 when it has a mask (8-9/15, [series 10](next-postings/series-10-xfrm-gre-key-output-mark/)) | same series |
 | 2026-12-15 | `616d151f8cc1`, `105da51f5967`, `f88fec52abff` | ip: l2tp: do not show the previous session's cookie; stop when the tunnel cannot be added; refuse a session_id with del tunnel (10, 11, 14/15, [series 9](next-postings/series-9-ip-l2tp/)) | same series |
 | 2026-12-15 | `ba90f53ad4eb`, `6a02486783ff`, `d62a4da42249` | ip: macsec: show the replay window as unsigned; accept a replay window of 4294967295; refuse an address with no port (12, 13, 15/15, [series 11](next-postings/series-11-macsec-link-options/)) | same series |
+| 2026-12-21 | `84a2db24c326` | tc: ematch: accept a match that ends the command line ([9-patch series](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) 1/9, [18](next-postings/18-tc-ematch-last-word/); main at `dd6815bf`, all nine identical to what was sent by patch-id) | [bundle B](next-postings/bundle-B-tc-small-fixes/) |
+| 2026-12-21 | `c8026c3b997d`, `399d1edce3d6` | tc: filter: do not ask for a parent in get on a block; tc: flower: print the whole pfcp seid in JSON (2-3/9, [series 16](next-postings/series-16-tc-filter-block-get-pfcp/)) | same series |
+| 2026-12-21 | `aeb73314b7ac`, `4c61a243ba0a` | tc: actions: stop after a failed get or delete; tc: police: say why rate with avrate is refused (4-5/9, [series 15](next-postings/series-15-tc-action-errors/)) | same series |
+| 2026-12-21 | `d486d9e9ba2e`, `a13b752dd668` | tc: tbf: compute the burst time from the 64-bit rate; tc: red: send max_P 0xffffffff for a probability of 1 (6-7/9, [series 3](next-postings/series-3-tc-range-checks/)) | same series |
+| 2026-12-21 | `b0aff46a9305`, `c9ea7060108c` | tc: filter: refuse a pref above 65535 in show; tc: refuse a handle that is not a number for basic, cgroup and matchall (8-9/9, [series 14](next-postings/series-14-tc-filter-pref-handle/)) | same series |
 
 ## Fixed by someone else
 
@@ -90,10 +95,11 @@ How he works, observed rather than said:
 | lwtunnel #9: route/nexthop installed without its encap, rc 0 | Fang Jiabao, `50385794` + `83f5aa56` (2026-11-09) | Fixes the `addraw_l` half. Our draft also checked `lwt_parse_encap`'s return; that's still unchecked but has little effect now. **Drop our standalone patch.** |
 | tunnel T19: `ip tunnel show gre*` on an ip6gre device, 24-byte stack overflow | `614e7481` "iptunnel: use worst case buffer for tunnel ioctls" (2026-10-20) | On `main`, after v7.3.0. What is left is wrong output (an ip6gre tunnel decoded as IPv4), Tier 2. |
 | mptcp #1: `ip -j mptcp limits show` prints text | Matthieu Baerts, `e33f2e99` (2026-11-09) | It landed before our write-up. Mark it fixed in [mptcp](iproute2-mptcp-show-paths.md). |
+| xfrm deleteall requests sent with uninitialised bytes ([posting 8](next-postings/8-xfrm-deleteall-zero-requests/)) | Stephen Hemminger, `43326109` "ip xfrm: do not send uninitialized stack in deleteall" (on main, in v7.4.0) | The same two `memset()` lines as our draft. Posting 8 closed 2026-12-27; do not send. |
 
 ## In review
 
-Mailbox last checked 2026-12-15. **Bundle A (`ip: small fixes`, 15 patches) was applied by Stephen to the iproute2
+Mailbox last checked 2026-12-27 (bundle B applied 2026-12-21; see [State on 2026-12-27](#state-on-2026-12-27-trees-mailbox-and-whether-each-draft-still-applies)). The rest of this paragraph is the 2026-12-15 note. **Bundle A (`ip: small fixes`, 15 patches) was applied by Stephen to the iproute2
 main tree, not iproute2-next** (all 15 on 2026-12-15, code identical to what was sent, checked by patch-id; Hangbin's
 Reviewed-by kept on patches 1 and 2). Stephen 2026-12-15 on the cover: "I tend to pull bug fixes through iproute2 tree
 and leave iproute2-next for new stuff." On Hangbin's suggested `Fixes:` tags (patches 1, 2, 3): "since iproute2 does
@@ -110,7 +116,7 @@ no new mail. The kernel patch `tcp_diag: reuse scratch arrays across hash bucket
 | iproute2 `[PATCH iproute2 0/3]` ip xfrm: check reply lengths before reading past them (2026-12-08 19:37 PST, [series 6](next-postings/series-6-xfrm-reply-lengths/), X1-X3) | Sent to netdev, Cc Stephen, David. Cover Message-ID `20261209033739.2472028-1-…`. | **Applied to iproute2-next by David Ahern 2026-12-11** (`6dbff5fdf6c1`, `872591e6a53c`, `6819f8761136`). Closed. |
 | net-next `[PATCH net-next]` [tcp_diag: reuse scratch arrays across hash buckets](https://lore.kernel.org/netdev/20261213222031.2060107-1-dave.seddon.ca@gmail.com/) (2026-12-13 14:20 PST, `kernel/inet-diag-all-netns/array-reuse-posting/`, not yet in the repo) | Sent to netdev, To Eric Dumazet, Neal Cardwell, Kuniyuki Iwashima; Cc David S. Miller, Jakub Kicinski, Paolo Abeni, Willem de Bruijn, Simon Horman. Message-ID `20261213222031.2060107-1-…`. Base net-next `a53bed0517b2`. One patch, with Signed-off-by; no `Fixes:` tag (a speed-up, not a bug). Checked before sending: applies on the tip, `tcp_diag.o` builds with `W=1` and `CONFIG_INIT_STACK_ALL_ZERO=y`, checkpatch `--strict` clean. | Wait for review; check lore and patchwork. The all-namespaces RFC (`kernel/inet-diag-all-netns/net-next-bounded/`) carries the same change as its patch 1: once this lands, rebase its patches 2-7 on the merged commit and regenerate as six patches. |
 | iproute2-next `[PATCH iproute2-next 00/15]` ip: small fixes (2026-12-13 15:05 PST, [bundle A](next-postings/bundle-A-ip-small-fixes/)) | Sent to netdev, Cc David Ahern, Stephen Hemminger. Cover Message-ID `20261213230529.2107201-1-…`. Hangbin Liu 2026-12-14: Reviewed-by on 1 and 2, suggested `Fixes:` tags for 1, 2, 3. **Applied by Stephen to iproute2 main 2026-12-15, all 15, unchanged** (`13e5c15b`..`d62a4da4`). Stephen: fixes go through iproute2, -next is for new stuff. | Closed. B, C and D were rebased onto main; B is sent. |
-| iproute2 `[PATCH iproute2 0/9]` [tc: small fixes](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) (2026-12-15, [bundle B](next-postings/bundle-B-tc-small-fixes/)) | Sent to netdev, Cc David Ahern, Stephen Hemminger, Jamal Hadi Salim. Cover Message-ID `20261215200559.1930298-1-…`. No reply yet (2026-12-16). | Wait. Its 1/9 is the ematch last-word fix, so series 17 must not carry it again. |
+| iproute2 `[PATCH iproute2 0/9]` [tc: small fixes](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) (2026-12-15, [bundle B](next-postings/bundle-B-tc-small-fixes/)) | Sent to netdev, Cc David Ahern, Stephen Hemminger, Jamal Hadi Salim. Cover Message-ID `20261215200559.1930298-1-…`. `Reviewed-by` from Mohsin Bashir on 3, 4, 5 and 6. **Applied by Stephen to iproute2 main 2026-12-21, all 9, unchanged** (`84a2db24c326`..`c9ea7060108c`, patchwork-bot mail the same day). | Closed. Its 1/9 is the ematch last-word fix, so series 17 must not carry it again. |
 | wireless-next `[RFC PATCH wireless-next]` [wifi: mac80211: mesh: keep frames that could not be moved to a gate](https://lore.kernel.org/linux-wireless/20261223232907.2808990-1-dave.seddon.ca@gmail.com/) (2026-12-23 15:29 PST, [kernel 6](kernel-postings/6-mesh-gate-queue-requeue/), BN1) | Sent To Johannes Berg, Cc linux-wireless, Amir Mohammad Jahangirzad, Farid Zakaria. Message-ID `20261223232907.2808990-1-…`. No reply yet. | Wait. The open question is keep the frames or drop them with `mesh_path_discard_frame()`. No ping over the holidays. |
 | ethtool v2 0/2 "require a value for hds-thresh and the TDR parameters" (2026-11-02) | Andrew Lunn gave Reviewed-by on 2/2. No word from Michal Kubecek in 34 days. Not applied: `master` is still `bae2dbd` (checked 2026-12-06). | Send a one-line plain-text ping on the v2 thread. Postings 2-4 wait until it's applied. |
 
@@ -247,6 +253,62 @@ iproute2-next `06b62d17` and linux v7.4-rc4: all still present. No lore search f
 | 13 | Trailing or repeated words ignored: RA4, RN3, RK1, MS5, SR3, IO1, X26, MP9, RS4 | `junk` accepted, rc 0. | one class; a tree-wide cleanup, not per-object patches | P3 |
 | - | Do not send: exit-code notes (RS5, RA3, MV4, TM4), JSON key names (MR4, TM2: renaming breaks consumers), MR1/MR5/MR6, MU1/MU3, IO2, RT1, MV2/MV3, TM5, FO4/FO5, and the dropped rows (L2-4, RN2, X28). | - | - | note |
 
+### State on 2026-12-27: trees, mailbox, and whether each draft still applies
+
+Checked 2026-12-27. **Nothing was sent.** Where this section and an older one disagree, this one is right.
+
+- **Bundle B is applied**: all nine, to iproute2 main on 2026-12-21, code identical to what was sent (patch-id);
+  see [Landed](#landed). No thread is open with Stephen or David, so both slots are free.
+- **iproute2 7.4.0 was tagged 2026-12-22.** Main is `dd6815bf`, iproute2-next is `f12e5bf3`; next has not been
+  merged into main since. Stephen rewrote main again for the release, so the bundle A commit ids in older notes
+  changed (`13e5c15b3bb6` is now `c61cbd2cbd0e`, and so on); the diffs are the same.
+- **Stephen's 17-patch argument-check series is in iproute2-next** (`02a7b820`..`2f3e9bbf`). No `atoi()` is left in
+  `bridge/` there, which covers bundle C patch 3. Its `80a1553e` ("bridge: vni: validate VNI arguments") is what
+  posting 30 was held for; the `addattr` returns in `parse_vni_filter()` are still unchecked after it.
+- **Stephen's `43326109`** ("ip xfrm: do not send uninitialized stack in deleteall") adds the same two `memset()`
+  lines as [posting 8](next-postings/8-xfrm-deleteall-zero-requests/). Posting 8 is closed.
+- **Crashes that need a crafted netlink message are now being fixed on main with `Fixes:` tags**, by Stephen:
+  `fea9b027` (seg6 HMAC TLV), `34ca163c` (ematch match index), `6ee42480` (flower non-prefix mask), each "Found by
+  the Anthropic OSS scanner". On 2026-12-08 we parked this class (I11: 11, 12, 6) as "real users won't care". That
+  is worth asking Dave about again. It also raises the chance that a draft of ours is fixed first by someone
+  else: check the tree again before each send.
+- **Mailbox** (read 2026-12-27): no reply to the all-namespaces RFC (2026-12-22), the mesh RFC (2026-12-23) or the
+  NFS patch (2026-12-22). net-next is closed until 2027-01-04; no pings before the week after.
+- **Not checked:** lore for duplicates (it refuses automated requests), the ethtool tree, builds and tests. The
+  table below is an apply check only.
+
+Apply check: `git apply --cached`, each draft's patches in order, on an index read from the tip. No build, no test.
+
+| Draft | Patches | iproute2 main `dd6815bf` | iproute2-next `f12e5bf3` | Note |
+|---|---|---|---|---|
+| [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor nokeys | 2 | ok | ok | |
+| [bundle C](next-postings/bundle-C-bridge-small-fixes/) | 3 | ok | fails at 3/3 | 3/3 is covered in next; send 1 and 2 only |
+| [bundle D](next-postings/bundle-D-ip-json-show/) | 3 | ok | ok | |
+| [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc | 1, 1 | ok | ok | |
+| [series 17](next-postings/series-17-tc-ematch-lexer/) ematch lexer | 2 | ok | ok | |
+| [series 18](next-postings/series-18-tc-flower-parse/) flower parse | 4 | ok | ok | |
+| [30](next-postings/30-bridge-vni-list-overflow/) bridge vni list | 1 | ok | fails | rebase on next, or wait for the merge |
+| [28](next-postings/28-ip-netkit-batch/) netkit batch | 2 | ok | ok | |
+| [24](next-postings/24-lib-unsigned-minus-sign/) minus sign | 1 | ok | ok | |
+| [11](next-postings/11-nexthop-group-stats-overflow/), [6](next-postings/6-lwtunnel-segs-too-long/) | 1, 1 | ok | ok | |
+| [12](next-postings/12-lwtunnel-print-rpl-srh/) rpl srh | 1 | fails | ok | `fea9b027` changed the seg6 HMAC half; the rpl half is unchanged; needs a rework |
+| [8](next-postings/8-xfrm-deleteall-zero-requests/) | 1 | fails | ok | closed: already on main |
+| [13](next-postings/13-ip-maddr-name-overflow/), [21](next-postings/21-tc-red-idle-damping-shifts/), [series 4](next-postings/series-4-float-min-max/), [29](next-postings/29-read-prop-double-fclose/) | 1, 1, 2, 1 | ok | ok | held or low priority |
+| [fdb flush](kernel-postings/next-3/2-fdb-flush-safety/) (B116, B117) | 3 | ok | fails at 1/3 | held; 1/3 is posting 22, which is in next |
+| bundle C tests, bundle D tests | 2, 1 | ok | ok | |
+
+| Kernel draft | Patches | net `38541e187605` | net-next `52ea7895c537` |
+|---|---|---|---|
+| [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session | 2 | ok | ok |
+| [K25](kernel-postings/next-3/3-bridge-partial-apply/) bridge port policy bounds | 1 | ok | ok |
+| [kernel 7](kernel-postings/7-x25-accept-free-skb/) x25 | 1 | ok | ok |
+| [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan nexthop replace (K3b) | 1 | ok | ok |
+| [kernel 3](kernel-postings/3-ntable-queue-len-bound/) ntable (parked) | 2 | ok | ok |
+
+Order proposed to Dave on 2026-12-27 for iproute2, each after its critical review: 23, bundle C (patches 1 and 2),
+bundle D, then 9 and 10, then the RFCs (series 17, series 18, 30). Kernel: nothing before 2027-01-04; then the
+l2tp RFC and the mptcp question (q3). Critical reviews started 2026-12-27; each result is in the draft's README.
+
 ### Send queue (2026-12-16), kernel first: the one list to use
 
 This replaces the 2026-12-13 queue below. Kernel fixes come ahead of iproute2 fixes (Dave, 2026-12-16). **Nothing
@@ -298,24 +360,24 @@ K3a is the first kernel send: a regression a user hits with plain commands.
 
 #### iproute2
 
-One thread is open with Stephen (bundle B), so one slot is free. Fixes a user can see go to `[PATCH iproute2]` on
+No thread is open with Stephen or David (bundle B was applied 2026-12-21), so both slots are free. Fixes a user can see go to `[PATCH iproute2]` on
 main (S1); new behaviour goes to iproute2-next.
 
 | # | Item | Tree | Pri | State | Review |
 |---|---|---|---|---|---|
-| I1 | [30](next-postings/30-bridge-vni-list-overflow/) bridge vni list (B110): a list of 91 vnis aborts `bridge`; 84-90 install the first 83 and report an error | main, RFC, no `Fixes:` | P1 (was P0: found with a tool, no user report) | 1 patch (+13/-7) on `fee3e27e`: return checks only, the 1024 bound kept; demo 2/7 on main, 7/7 patched. On main 84-90 vnis are refused and 83 are installed | **done 2026-12-17**, reworked, then lowered to an RFC; **held** for Stephen's 07/17, which changes the same function (not verified by me), then rebase |
+| I1 | [30](next-postings/30-bridge-vni-list-overflow/) bridge vni list (B110): a list of 91 vnis aborts `bridge`; 84-90 install the first 83 and report an error | main, RFC, no `Fixes:` | P1 (was P0: found with a tool, no user report) | 1 patch (+13/-7) on `fee3e27e`: return checks only, the 1024 bound kept; demo 2/7 on main, 7/7 patched. On main 84-90 vnis are refused and 83 are installed | **done 2026-12-17**, reworked, then lowered to an RFC; held for Stephen's 07/17, which is in iproute2-next since 2026-12-21 as `80a1553e`; the draft applies to main and not to next (2026-12-27), so rebase on next or wait for the merge |
 | I2 | [series 17](next-postings/series-17-tc-ematch-lexer/) tc ematch lexer (W123, W124): two quoted strings install other bytes than typed; a 513-byte quoted string is written past its buffer | main, RFC, no `Fixes:` | P1 (was P0: the heap write needs a 513-byte quoted string) | 2 patches on `fee3e27e`, patch 3 dropped (same diff as bundle B 1/9); demo 3/6 on main, 6/6 patched | **done 2026-12-17**, messages and cover rewritten, then lowered to an RFC; not sent |
 | I3 | [series 18](next-postings/series-18-tc-flower-parse/) tc flower parse (W370, W372, W383-W387) | main, RFC, no `Fixes:` | P1 (was P0: the visible cases are aborts on bad input and a wrong filter with exit 0) | 4 patches on `fee3e27e`, code unchanged; demo 7/20 on main, 20/20 patched | **done 2026-12-17**, messages and cover rewritten, then lowered to an RFC; not sent; rebase after bundle B 3/9 |
 | I4 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor `nokeys` still prints keys (X12) | main | P1 | drafted | not done |
 | I5 | [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc: plain commands end in SIGSEGV | main | P1 | drafted; stock and patched runs missing | not done |
-| I6 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) bridge small fixes | main | P2 | ready 2026-12-13 | not done |
+| I6 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) bridge small fixes | main | P2 | ready 2026-12-13; 2026-12-27: patch 3 is covered by Stephen's series in next, send 1 and 2 only | not done |
 | I7 | [bundle D](next-postings/bundle-D-ip-json-show/) ip JSON show | main | P2/P3 | ready 2026-12-13 | not done |
 | I8 | [28](next-postings/28-ip-netkit-batch/) netkit batch | main | - | drafted; bpf list question open | not done |
 | I9 | [B116, B117 bridge fdb flush selectors](kernel-postings/next-3/2-fdb-flush-safety/) (the kernel side, K60, is closed: intended) | main | P0 | 3 patches ready locally, held | not done |
 | I10 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | iproute2-next | - | drafted; new behaviour | not done |
-| I11 | Crashes that need a crafted kernel reply: [11](next-postings/11-nexthop-group-stats-overflow/), [12](next-postings/12-lwtunnel-print-rpl-srh/), [8](next-postings/8-xfrm-deleteall-zero-requests/), [6](next-postings/6-lwtunnel-segs-too-long/) | iproute2-next | - | wait (decided 2026-12-08: "real users won't care") | not done |
+| I11 | Crashes that need a crafted kernel reply: [11](next-postings/11-nexthop-group-stats-overflow/), [12](next-postings/12-lwtunnel-print-rpl-srh/), [8](next-postings/8-xfrm-deleteall-zero-requests/), [6](next-postings/6-lwtunnel-segs-too-long/) | iproute2-next | - | wait (decided 2026-12-08: "real users won't care"); 2026-12-27: 8 is closed (`43326109` on main is the same change), 12 no longer applies to main, and Stephen now fixes this class on main himself, so ask Dave again | not done |
 | - | Held or closed: [13](next-postings/13-ip-maddr-name-overflow/) held; [17](next-postings/17-ip6tunnel-encaplimit-check/) covered by Tereshchenko's series; [21](next-postings/21-tc-red-idle-damping-shifts/) and series 4 low priority | - | - | - | - |
-| - | In review: [bundle B](next-postings/bundle-B-tc-small-fixes/) [`tc: small fixes`](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) (sent 2026-12-15) | main | - | `Reviewed-by` from Mohsin Bashir on 3/9, 4/9, 5/9 and 6/9 (12-15 19:35 PST, no comments); nothing from Stephen or David yet, not applied (mailbox checked 2026-12-18) | - |
+| - | Landed: [bundle B](next-postings/bundle-B-tc-small-fixes/) [`tc: small fixes`](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/) (sent 2026-12-15) | main | - | applied 2026-12-21, all 9, unchanged (`84a2db24c326`..`c9ea7060108c`) | - |
 
 Seen on 2026-12-16 while reviewing the kernel rows, to check first in the iproute2 reviews:
 

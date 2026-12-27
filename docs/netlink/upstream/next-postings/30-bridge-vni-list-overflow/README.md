@@ -1,5 +1,7 @@
 # Posting 30: bridge vni — the vni list writes past the request buffer
 
+**2026-12-27:** the series this was held for is in iproute2-next (`80a1553e`, "bridge: vni: validate VNI arguments"). It checks the return of `parse_vni_filter()` but not the three `addattr` calls, so the finding is still there. This draft applies to main `dd6815bf` and not to next `f12e5bf3`; it needs a rebase on next, or to wait until next is merged into main. Still not sent.
+
 **Not sent. Held. Current draft (2026-12-17): one `[RFC PATCH iproute2]` in this folder, on main `fee3e27e`.** The
 2026-12-15 draft is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
 

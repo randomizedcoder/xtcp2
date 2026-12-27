@@ -1,5 +1,7 @@
 # Posting 8: deleteall sends uninitialized bytes
 
+**Closed 2026-12-27. Do not send.** Stephen Hemminger's `43326109` ("ip xfrm: do not send uninitialized stack in deleteall", on iproute2 main, in v7.4.0) adds the same two `memset()` lines. The rest of this file is the record of the draft.
+
 Tier 1 row 8 in [summary.md](../../summary.md). Write-up:
 [iproute2-xfrm-deleteall/](../../iproute2-xfrm-deleteall/). Drafted and
 dry-run; effort XS.

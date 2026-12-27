@@ -1,5 +1,7 @@
 # Posting 12: `print_rpl_srh` and `print_srh` over-read
 
+**2026-12-27:** no longer applies to iproute2 main `dd6815bf`; it applies to next `f12e5bf3`. Stephen's `fea9b027` ("ip: lwtunnel: check for the seg6 HMAC TLV before reading it") changed the HMAC part of `print_srh()`: it tests `hdrlen` against `first_segment` and the TLV type and length, but not the attribute's payload length. `print_rpl_srh()` and `print_encap_rpl()` are unchanged on main. So this draft needs a rework on main before any review: what is left is the rpl half, and whether a length check against the attribute is still wanted in `print_srh()`. Not sent.
+
 Tier 1 row 12 in [summary.md](../../summary.md). Write-up:
 [iproute2-nexthop-rpl-readback-overreads.md](../../iproute2-nexthop-rpl-readback-overreads.md),
 bug #1. Drafted and tested; effort XS.
