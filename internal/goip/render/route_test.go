@@ -2054,3 +2054,38 @@ func TestNexthopInfoText(t *testing.T) {
 		})
 	}
 }
+
+// TestRouteViewNhInfoJSON is nh_info's place among the last keys, as
+// print_route has it (ip/iproute.c:1002).
+//
+// go test ./internal/goip/render/ -run TestRouteViewNhInfoJSON
+func TestRouteViewNhInfoJSON(t *testing.T) {
+	yes := true
+	const head = `{"dst":"10.0.0.0/8","flags":[]`
+	const prop = `,"` + ttlPropagateKeyCst + `":true`
+	const nh = `,"nh_info":{"id":7,"flags":[]}`
+	const hops = `,"nexthops":[{"dev":"d0","weight":1,"flags":[]}]`
+	obj := &NexthopView{ID: 7, Flags: []string{}}
+	multi := []NextHopView{{Dev: "d0", Weight: new(int), Flags: []string{}}}
+	*multi[0].Weight = 1
+	tests := []struct {
+		description string
+		view        RouteView
+		expected    string
+	}{
+		{"positive: the object is the last key", RouteView{NhObject: obj}, head + nh + "}"},
+		{"negative: no object, no key", RouteView{}, head + "}"},
+		{"boundary: the ttl key comes before it", RouteView{NhObject: obj, TTLPropagate: &yes}, head + prop + nh + "}"},
+		{"corner: the ttl key, the object, then the nexthops",
+			RouteView{NhObject: obj, TTLPropagate: &yes, NextHops: multi}, head + prop + nh + hops + "}"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			tc.view.Dst, tc.view.Flags = "10.0.0.0/8", []string{}
+			got, err := json.Marshal(tc.view)
+			if err != nil || string(got) != tc.expected {
+				t.Errorf("got  %s, %v\nwant %s", got, err, tc.expected)
+			}
+		})
+	}
+}

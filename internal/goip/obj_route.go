@@ -347,26 +347,37 @@ func renderRoutes(c *runCtx, svc *service.Service, routes []model.Route, sel *ro
 // expands its members. Show returns ErrNotImplemented. A flush preview keeps
 // the raw nhid so unsupported detail cannot discard the delete batch.
 func resolveRouteNexthops(c *runCtx, svc *service.Service, routes []model.Route, views []render.RouteView, mode routeRenderMode) error {
-	seen := map[uint32]string{}
+	type info struct {
+		text string
+		view *render.NexthopView
+	}
+	seen := map[uint32]info{}
 	for i := range routes {
 		id := routes[i].NhID
 		if id == 0 {
 			continue
 		}
-		text, ok := seen[id]
+		got, ok := seen[id]
 		if !ok {
 			nh, err := svc.NexthopByID(c.family, id, xtcpnl.NexthopOpFlags(c.showStats))
 			if err != nil {
 				return err
 			}
 			resolveIndexName(c, svc, nh.OIF)
-			text, err = render.NexthopInfoText(xtcpnl.NexthopInfo(nh), c.showStats, c.lltab)
+			got.text, err = render.NexthopInfoText(xtcpnl.NexthopInfo(nh), c.showStats, c.lltab)
 			if err != nil && (mode != routeRenderFlush || !errors.Is(err, render.ErrNexthopGroup)) {
 				return fmt.Errorf("-d on a route with nhid %d: %v: %w", id, err, ErrNotImplemented)
 			}
-			seen[id] = text
+			if err == nil {
+				view, verr := render.NexthopViewOf(xtcpnl.NexthopInfo(nh), true, c.showStats, c.lltab)
+				if verr != nil {
+					return verr
+				}
+				got.view = &view
+			}
+			seen[id] = got
 		}
-		views[i].NhInfo = text
+		views[i].NhInfo, views[i].NhObject = got.text, got.view
 	}
 	return nil
 }

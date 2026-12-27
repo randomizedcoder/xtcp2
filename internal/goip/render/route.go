@@ -797,13 +797,16 @@ type RouteView struct {
 	// checkers, so MarshalJSON writes it.
 	TTLPropagate *bool `json:"-"`
 
+	// NhObject is NhInfo's JSON form, the nexthop object under `-d -j`.
+	NhObject *NexthopView `json:"nh_info,omitempty"`
+
 	NextHops []NextHopView `json:"nexthops,omitempty"`
 
 	// NhInfo is the `\n\tnh_info ...` continuation line `ip -d route show` prints
 	// below a route that delegates to a nexthop object (RTA_NH_ID). It is set by
 	// the object handler after the per-id RTM_GETNEXTHOP get, not by RouteViewOf,
-	// which has only the route's own attributes. Text-only: no -d JSON form is
-	// captured, and the key is already carried by NhID. See NexthopInfoText.
+	// which has only the route's own attributes. NhObject is its JSON form. See
+	// NexthopInfoText.
 	NhInfo string `json:"-"`
 }
 
@@ -1140,7 +1143,7 @@ func (v RouteView) writeTail(b *strings.Builder) {
 const ttlPropagateKeyCst = "ttl-prop" + "ogate"
 
 // MarshalJSON is the struct's encoding with ttlPropagateKeyCst after pref,
-// where print_route prints it: before the nexthops, the last key.
+// where print_route prints it: before nh_info and the nexthops, the last keys.
 func (v RouteView) MarshalJSON() ([]byte, error) {
 	type plain RouteView // the fields, without this method
 	b, err := json.Marshal(plain(v))
@@ -1149,7 +1152,10 @@ func (v RouteView) MarshalJSON() ([]byte, error) {
 	}
 	kv := fmt.Appendf(nil, ",%q:%t", ttlPropagateKeyCst, *v.TTLPropagate)
 	at := len(b) - 1 // the closing brace
-	if len(v.NextHops) > 0 {
+	switch {
+	case v.NhObject != nil:
+		at = bytes.LastIndex(b, []byte(`,"nh_info":`))
+	case len(v.NextHops) > 0:
 		at = bytes.LastIndex(b, []byte(`,"nexthops":`))
 	}
 	return slices.Concat(b[:at], kv, b[at:]), nil
