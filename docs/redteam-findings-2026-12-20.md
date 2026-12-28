@@ -278,8 +278,15 @@ gauge (PR #457, `20261217T004454-d1510e37d-1734417`).
   (`20261226T052502-6639abe3f-10994`) found the trimmer itself broken:
   systemd expands `%`/`$` in ExecStart, so `stat -c%s` arrived as
   `stat -c/usr/bin/bash` and the size test compared the shell's path.
-  The loop is now a standalone script; the clean-overnight evidence is
-  attempt 4's to give. The 4-minute matrix run
+  The loop is now a standalone script. **DONE
+  2026-12-27: attempt 5 (`20261226T084427-89d0f1532-42147`, merged #521
+  content) ran the window CLEAN — 18/18, PASS: 48,690 cycles, goroutines
+  and FDs flat at baseline, every reconcile in budget, the trimmer
+  capping ~10G/h of churn telemetry at 4G (disk 17% post-storm), no
+  restart. The full attempt ledger (1: 19G disk; 2: the sizing
+  extrapolation was disk-truncated, real volume ~34G; 3: systemd's %s
+  mangling; 4: a pkill-orphaned lock; 5: clean) is in the row and DoD
+  box 318.** The 4-minute matrix run
   and the convergence measurements are in the row.
 - **TODO-SOON §29** — the bonded-uplink-with-lldpd row and the OFED dkms
   question remain the fleet's own follow-ups.
