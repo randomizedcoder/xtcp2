@@ -1,8 +1,8 @@
-From 10ff963624f5508fe95c4c391637722d32c83f4e Mon Sep 17 00:00:00 2001
+From a48a011667eb250c9206b67fe5bcc81a8d6a5cb6 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:25:58 -0800
-Subject: [PATCH iproute2-next 1/2] ip: netkit: do not keep options from the
- previous batch line
+Subject: [PATCH iproute2] ip: netkit: do not keep options from the previous
+ batch line
 To: netdev@vger.kernel.org
 Cc: David Ahern <dsahern@kernel.org>,
     Stephen Hemminger <stephen@networkplumber.org>,
@@ -36,8 +36,19 @@ not call itself, so make them automatic variables.
 
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
-No other function in ip/ or bridge/ keeps parsed options in static
-variables.
+
+Notes:
+    The variables have been static since the link type was added in
+    e4956e7f1fd9 ("ip, link: Add support for netkit"). A command line with
+    one device is not affected.
+    
+    Tested on iproute2 7.4.0 (dd6815bf), built with ASan and UBSan, in a
+    network namespace, with an 18-row testsuite test of batch files: 10
+    rows give the wrong result before this patch, none after. I can send
+    the test if it is wanted.
+    
+    No other function in ip/ or bridge/ keeps parsed options in static
+    variables.
 
  ip/iplink_netkit.c | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
@@ -58,5 +69,5 @@ index 818da119..85389185 100644
  
  	ifm = NLMSG_DATA(n);
 -- 
-2.56.0
+2.56.1
 

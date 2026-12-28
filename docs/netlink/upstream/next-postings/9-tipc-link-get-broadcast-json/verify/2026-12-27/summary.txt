@@ -1,0 +1,8 @@
+PASS bc_text      stock   0 (want   0)  patched   0 (want   0)  broadcast mode, text
+PASS bc_json      stock 139 (want 139)  patched   0 (want   0)  broadcast mode, JSON
+PASS bc_json_p    stock 139 (want 139)  patched   0 (want   0)  broadcast mode, pretty JSON
+PASS bc_text_bearer stock   0 (want   0)  patched   0 (want   0)  broadcast mode with a bearer, text
+PASS bc_json_bearer stock 139 (want 139)  patched   0 (want   0)  broadcast mode with a bearer, JSON
+SKIP bc_*_BROADCAST: 'link set broadcast BROADCAST' gave 255: kernel answers: Protocol not available
+PASS bc_text_REPLICAST stock   0 (want   0)  patched   0 (want   0)  broadcast mode REPLICAST, text (control)
+PASS bc_json_REPLICAST stock   0 (want   0)  patched   0 (want   0)  broadcast mode REPLICAST, JSON (control)

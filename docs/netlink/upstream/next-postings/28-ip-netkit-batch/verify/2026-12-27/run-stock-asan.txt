@@ -1,0 +1,92 @@
+## commit message commands
+$ cat netkit.batch
+link add nk0 type netkit mode l2 peer name nk0p
+link add nk1 type netkit mode l2 peer name nk1p
+$ ip -batch netkit.batch
+Error: duplicate "mode": "l2" is the second value.
+rc 255
+ nk0p@nk0  nk0@nk0p 
+$ cat netkit.batch
+link add a0 type netkit peer name a1
+link add b0 type netkit blackhole
+$ ip -batch netkit.batch
+=================================================================
+==1672214==ERROR: AddressSanitizer: stack-use-after-return on address 0x6e12b0800084 at pc 0x585c327522d3 bp 0x7ffee82274b0 sp 0x7ffee82274a8
+WRITE of size 4 at 0x6e12b0800084 thread T0
+    #0 0x585c327522d2  (rc/main/ip/ip+0x44f2d2)
+    #1 0x585c3265d08b  (rc/main/ip/ip+0x35a08b)
+    #2 0x585c325e3ae1  (rc/main/ip/ip+0x2e0ae1)
+    #3 0x585c32767e8f  (rc/main/ip/ip+0x464e8f)
+    #4 0x585c325e32a9  (rc/main/ip/ip+0x2e02a9)
+    #5 0x7212b262b390  (/nix/store/fnbham638axrrfpkmkhrmkhs50d76cyh-glibc-2.44-79/lib/libc.so.6+0x2b390) (BuildId: df5f109b431d3ff559740b81fa4ce649ae725318)
+    #6 0x7212b262b4a7  (/nix/store/fnbham638axrrfpkmkhrmkhs50d76cyh-glibc-2.44-79/lib/libc.so.6+0x2b4a7) (BuildId: df5f109b431d3ff559740b81fa4ce649ae725318)
+    #7 0x585c32481b34  (rc/main/ip/ip+0x17eb34)
+
+Address 0x6e12b0800084 is located in stack of thread T0 at offset 132 in frame
+    #0 0x585c3265cd67  (rc/main/ip/ip+0x359d67)
+
+  This frame has 2 object(s):
+    [32, 40) 'type' (line 1425)
+    [64, 1120) 'req' (line 1426) <== Memory access at offset 132 is inside this variable
+HINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork
+      (longjmp and C++ exceptions *are* supported)
+SUMMARY: AddressSanitizer: stack-use-after-return (rc/main/ip/ip+0x44f2d2) 
+Shadow bytes around the buggy address:
+  0x6e12b07ffe00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x6e12b07ffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x6e12b07fff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x6e12b07fff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x6e12b0800000: f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5
+=>0x6e12b0800080:[f5]f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5
+  0x6e12b0800100: f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5
+  0x6e12b0800180: f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5
+  0x6e12b0800200: f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5
+  0x6e12b0800280: f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5
+  0x6e12b0800300: f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5 f5
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==1672214==ABORTING
+rc 1
+$ ip -d link show b0 | grep -o 'policy.*blackhole'
+Device "b0" does not exist.
+## testsuite file tests/ip/link/add_type_netkit_batch.t
+[Testing ip -batch with more than one netkit device]
+positive: one line, mode and peer: rc 0: na@pa,l2,forward/forward,default/default
+positive: one line, policy and scrub for both ends: rc 0: na@pa,l3,blackhole/forward,none/default
+positive: two lines, no options: rc 0: na@nk0,l3,forward/forward,default/default nb@nk1,l3,forward/forward,default/default
+negative: mode twice on one line: rc 255: none
+negative: peer twice on one line: rc 255: none
+negative: mode twice on the second line: rc 255: na@pa,l2,forward/forward,default/default
+corner: no options on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,default/default
+corner: peer on the line after one with no options: rc 0: na@nk0,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default
+test rc=0
+rows failed: 10
+## errf
+tests/ip/link/add_type_netkit_batch.t: positive: two lines, mode and peer on both: expected [rc 0: na@pa,l2,forward/forward,default/default nb@pb,l2,forward/forward,default/default] got [rc 255: na@pa,l2,forward/forward,default/default]
+tests/ip/link/add_type_netkit_batch.t: positive: two lines, peer on both: expected [rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default] got [rc 255: na@pa,l3,forward/forward,default/default]
+tests/ip/link/add_type_netkit_batch.t: positive: two lines, mode on both, no peer: expected [rc 0: na@nk0,l2,forward/forward,default/default nb@nk1,l3,forward/forward,default/default] got [rc 255: na@nk0,l2,forward/forward,default/default]
+tests/ip/link/add_type_netkit_batch.t: positive: policy on the line after a peer: expected [rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,blackhole/forward,default/default] got [rc 1: na@pa,l3,forward/forward,default/default]
+tests/ip/link/add_type_netkit_batch.t: positive: scrub on the line after a peer: expected [rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,none/default] got [rc 1: na@pa,l3,forward/forward,default/default]
+tests/ip/link/add_type_netkit_batch.t: positive: policy for both ends on the line after a peer: expected [rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,blackhole/blackhole,default/default] got [rc 255: na@pa,l3,forward/forward,default/default]
+tests/ip/link/add_type_netkit_batch.t: negative: unknown mode on the second line: expected [rc 1: na@nk0,l2,forward/forward,default/default] got [rc 255: na@nk0,l2,forward/forward,default/default]
+tests/ip/link/add_type_netkit_batch.t: boundary: three lines, mode and peer on each: expected [rc 0: na@pa,l2,forward/forward,default/default nb@pb,l3,forward/forward,default/default nc@pc,l2,forward/forward,default/default] got [rc 255: na@pa,l2,forward/forward,default/default]
+tests/ip/link/add_type_netkit_batch.t: boundary: -force, a line after one with an unknown mode: expected [rc 1: nb@pb,l2,forward/forward,default/default] got [rc 255: none]
+tests/ip/link/add_type_netkit_batch.t: boundary: -force, a line after one the kernel refuses: expected [rc 1: na@pa,l2,forward/forward,default/default nc@pc,l3,forward/forward,default/default] got [rc 255: na@pa,l2,forward/forward,default/default]
+## stderr

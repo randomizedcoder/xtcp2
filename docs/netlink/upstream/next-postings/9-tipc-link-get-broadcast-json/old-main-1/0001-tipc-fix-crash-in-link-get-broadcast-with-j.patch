@@ -1,0 +1,35 @@
+From 40a515b1591a852a89be01963906aaa951216a93 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 23 Nov 2026 08:54:17 -0800
+Subject: [PATCH iproute2] tipc: fix crash in link get broadcast with -j
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jon Maloy <jmaloy@redhat.com>
+
+An unknown broadcast mode is printed with a NULL JSON key, so
+"tipc -j link get broadcast" crashes when the kernel reports mode 0.
+Give it the same key as the other modes.
+
+Fixes: 5027f233e35b ("tipc: add link broadcast get")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tipc/link.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tipc/link.c b/tipc/link.c
+index f91c3000..585a5e8c 100644
+--- a/tipc/link.c
++++ b/tipc/link.c
+@@ -216,7 +216,7 @@ static int cmd_link_get_bcast_cb(const struct nlmsghdr *nlh, void *data)
+ 			   mnl_attr_get_u32(props[prop_ratio]));
+ 		break;
+ 	default:
+-		print_string(PRINT_ANY, NULL, "UNKNOWN\n", NULL);
++		print_string(PRINT_ANY, "method", "%s\n", "UNKNOWN");
+ 		break;
+ 	}
+ 	close_json_object();
+-- 
+2.56.0
+

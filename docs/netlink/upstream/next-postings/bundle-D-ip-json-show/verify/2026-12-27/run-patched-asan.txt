@@ -1,0 +1,104 @@
+## demo 1: vrf
+# ip vrf show vrf1
+vrf1 10
+rc=0
+# ip -j vrf show vrf1
+[{"name":"vrf1","table":10}]
+rc=0
+# ip -j vrf show
+[{"name":"vrf1","table":10}]
+rc=0
+# ip -j vrf show nosuch
+Invalid VRF
+rc=255
+## demo 2: tcp_metrics
+# ip tcp_metrics show 127.0.0.1
+127.0.0.1 age 0.007sec cwnd 10 rtt 25us rttvar 14us source 127.0.0.1
+rc=0
+# ip -j tcp_metrics show 127.0.0.1
+[{"dst":"127.0.0.1","age":0.014,"cwnd":10,"rtt":2.5e-05,"rttvar":1.4e-05,"source":"127.0.0.1"}]
+rc=0
+# ip -j tcp_metrics show
+[{"dst":"127.0.0.1","age":0.023,"cwnd":10,"rtt":2.5e-05,"rttvar":1.4e-05,"source":"127.0.0.1"}]
+rc=0
+# ip -j tcp_metrics show 127.0.0.9
+RTNETLINK answers: No such process
+rc=2
+# ip -j tcp_metrics delete 127.0.0.1
+RTNETLINK answers: Operation not permitted
+rc=2
+# ip -j tcp_metrics show
+[{"dst":"127.0.0.1","age":0.05,"cwnd":10,"rtt":2.5e-05,"rttvar":1.4e-05,"source":"127.0.0.1"}]
+rc=0
+## demo 3: netconf
+# ip -6 netconf show dev lo
+inet6 lo forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off 
+rc=0
+# ip -j -6 netconf show dev lo
+[{"family":"inet6","interface":"lo","forwarding":false,"mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false}]
+rc=0
+# ip -j -4 netconf show dev lo
+[{"family":"inet","interface":"lo","forwarding":true,"rp_filter":"loose","mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false}]
+rc=0
+# ip -j netconf show dev lo
+[{"family":"inet","interface":"lo","forwarding":true,"rp_filter":"loose","mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false},{"family":"inet6","interface":"lo","forwarding":false,"mc_forwarding":false,"proxy_neigh":false,"ignore_routes_with_linkdown":false}]
+rc=0
+# ip -j -6 netconf show dev nosuch
+Device "nosuch" does not exist.
+rc=1
+## testsuite file tests/ip/vrf/show_json.t
+[Testing ip -j vrf show with and without a name]
+positive: show, text: rc 0: text 2
+positive: show NAME, text: rc 0: text 1
+positive: show, JSON: rc 0: json 2
+positive: show NAME, JSON: rc 0: json 1
+positive: show NAME, JSON, the object the list prints: rc 0: json 1
+negative: show a name that is not there, text: rc 255: none 0
+negative: show a name that is not there, JSON: rc 255: none 0
+negative: show a device that is not a VRF, JSON: rc 255: none 0
+boundary: show NAME of 15 characters, JSON: rc 0: json 1
+boundary: show NAME with table 4294967295, JSON: rc 0: json 1
+corner: show NAME, pretty JSON: rc 0: json-pretty 1
+corner: show NAME with -p and no -j, text: rc 0: text 1
+corner: show two names is refused: rc 255: none 0
+test rc=0
+rows failed: 0
+## errf
+## stderr
+## testsuite file tests/ip/tcp_metrics/show_json.t
+[Testing ip -j tcp_metrics show with and without an address]
+positive: show, text: rc 0: text 1
+positive: show ADDRESS, text: rc 0: text 1
+positive: show, JSON: rc 0: json 1
+positive: show ADDRESS, JSON: rc 0: json 1
+positive: show ADDRESS, JSON, the object the list prints: rc 0: json 1
+negative: show an address with no entry, text: rc 2: none 0
+negative: show an address with no entry, JSON: rc 2: none 0
+boundary: show ADDRESS/32, JSON: rc 0: json 1
+boundary: show a prefix, JSON: rc 0: json 1
+corner: show ADDRESS, pretty JSON: rc 0: json-pretty 1
+corner: show address ADDRESS, JSON: rc 0: json 1
+corner: show ADDRESS, -p and no -j, text: rc 0: text 1
+test rc=2
+rows failed: 0
+## errf
+## stderr
+## testsuite file tests/ip/netconf/show_json.t
+[Testing ip -j netconf show with a device and a family]
+positive: show dev, text, both families: rc 0: text 2
+positive: show dev, IPv4, text: rc 0: text 1
+positive: show dev, JSON, both families: rc 0: json 2
+positive: show dev, IPv4, JSON: rc 0: json 1
+positive: show dev, IPv6, JSON: rc 0: json 1
+positive: show dev, IPv4, JSON, the object the list prints: rc 0: json 1
+negative: show a device that is not there, IPv4, text: rc 1: none 0
+negative: show a device that is not there, IPv4, JSON: rc 1: none 0
+boundary: show dev with a name of 15 characters, IPv4, JSON: rc 0: json 1
+boundary: show dev with a name of 15 characters, IPv6, JSON: rc 0: json 1
+corner: show dev, IPv4, pretty JSON: rc 0: json-pretty 1
+corner: show with no device, IPv4, JSON: rc 0: json 1
+corner: show dev, IPv4, -p and no -j, text: rc 0: text 1
+test rc=0
+rows failed: 0
+## errf
+## stderr

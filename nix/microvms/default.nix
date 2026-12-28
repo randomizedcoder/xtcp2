@@ -650,6 +650,29 @@ let
       };
     };
 
+  # tipc-patch-check: the netlink-dump-capture VM plus tipc-stock and
+  # tipc-patched, for the two unsent tipc drafts. See tipc-patch-check.nix.
+  tipcPatchCheckLib = import ./tipc-patch-check.nix { inherit pkgs constants; };
+  tipcPatchCheck = lib.genAttrs constants.supportedArchs (arch: {
+    runner = tipcPatchCheckLib.mkRunner {
+      inherit arch;
+      vm = import ./mkVm.nix {
+        inherit
+          pkgs
+          lib
+          microvm
+          nixpkgs
+          arch
+          xtcp2Package
+          xtcp2AllPackage
+          ipfeedCollectorPackage
+          ;
+        sink = "netlink-dump-capture";
+        extraModules = [ { environment.systemPackages = [ tipcPatchCheckLib.tools ]; } ];
+      };
+    };
+  });
+
   # rdmaCaptureKernels are the kernels besides linuxPackages_latest the RDMA
   # corpus is captured on, by app suffix. Each writes
   # pkg/xtcpnl/testdata/<its uname>/rdma/.
@@ -1483,6 +1506,7 @@ in
     goipParity
     linkWriteCapture
     rdmaCapture
+    tipcPatchCheck
     lacpPairCapture
     clickPipeRate
     clickPipeStress

@@ -1,0 +1,62 @@
+From 10ff963624f5508fe95c4c391637722d32c83f4e Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:25:58 -0800
+Subject: [PATCH iproute2-next 1/2] ip: netkit: do not keep options from the
+ previous batch line
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>,
+    Daniel Borkmann <daniel@iogearbox.net>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bpf@vger.kernel.org
+
+In an ip -batch file, the second "link add ... type netkit" line that
+gives a mode or a peer is refused, and the batch stops:
+
+  $ cat netkit.batch
+  link add nk0 type netkit mode l2 peer name nk0p
+  link add nk1 type netkit mode l2 peer name nk1p
+  $ ip -batch netkit.batch
+  Error: duplicate "mode": "l2" is the second value.
+
+After a line with a peer, a policy or scrub option on a later line with
+no peer is set on the peer device and not on the primary one:
+
+  $ cat netkit.batch
+  link add a0 type netkit peer name a1
+  link add b0 type netkit blackhole
+  $ ip -batch netkit.batch
+  $ ip -d link show b0 | grep -o 'policy.*blackhole'
+  policy forward peer policy blackhole
+
+netkit_parse_opt() keeps seen_mode, seen_peer and the peer attribute
+pointer in static variables, so they still hold the values of the
+previous line. The function is called once for each device and does
+not call itself, so make them automatic variables.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+No other function in ip/ or bridge/ keeps parsed options in static
+variables.
+
+ ip/iplink_netkit.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/ip/iplink_netkit.c b/ip/iplink_netkit.c
+index 818da119..85389185 100644
+--- a/ip/iplink_netkit.c
++++ b/ip/iplink_netkit.c
+@@ -48,8 +48,8 @@ static int netkit_parse_opt(struct link_util *lu, int argc, char **argv,
+ {
+ 	__u32 ifi_flags, ifi_change, ifi_index;
+ 	struct ifinfomsg *ifm, *peer_ifm;
+-	static bool seen_mode, seen_peer;
+-	static struct rtattr *data;
++	bool seen_mode = false, seen_peer = false;
++	struct rtattr *data = NULL;
+ 	int err;
+ 
+ 	ifm = NLMSG_DATA(n);
+-- 
+2.56.0
+

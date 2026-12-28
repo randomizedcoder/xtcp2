@@ -1,11 +1,11 @@
-From 23fe0a7a36bea678373c007ac1f397372ca45ed7 Mon Sep 17 00:00:00 2001
+From 673b2283e8e638d4a5653be39aec293b4c1d4994 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Fri, 11 Dec 2026 21:24:27 -0800
-Subject: [PATCH iproute2 2/3] bridge: vlan: show the tunnels for
- tunnelshow with -s
+Date: Sun, 27 Dec 2026 11:06:11 -0800
+Subject: [PATCH iproute2 2/2] bridge: vlan: show the tunnels for tunnelshow
+ with -s
 To: netdev@vger.kernel.org
-Cc: David Ahern <dsahern@kernel.org>,
-    Stephen Hemminger <stephen@networkplumber.org>,
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
     Ido Schimmel <idosch@nvidia.com>,
     Nikolay Aleksandrov <razor@blackwall.org>,
     bridge@lists.linux.dev
@@ -40,10 +40,19 @@ tunnelshow with or without -s:
 
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
-Tested with tunnelshow_stats.t, to follow in a testsuite series,
-13 rows: 9 fail before this patch, none after.
 
-"bridge -s vlan show" is not changed.
+Notes:
+    The behaviour is as old as tunnelshow (8652eeb3ab12, 2017), so it may be
+    that nobody gives -s here. If -s is meant to win, please drop this one;
+    patch 1 does not need it.
+    
+    With -s -j the output changes the same way: the "vlans" array with the
+    counters becomes the "tunnels" array. "bridge -s vlan show" is not
+    changed.
+    
+    Tested on iproute2 7.4.0 (dd6815bf), built with ASan and UBSan, with a
+    13-row testsuite test: 9 rows fail before this patch, none after. I can
+    send the test if it is wanted.
 
  bridge/vlan.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
@@ -62,5 +71,5 @@ index ff03ac86..6dfd8d50 100644
  					     (compress_vlans ?
  					      RTEXT_FILTER_BRVLAN_COMPRESSED :
 -- 
-2.56.0
+2.56.1
 

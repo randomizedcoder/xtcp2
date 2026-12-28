@@ -1,0 +1,28 @@
+## demo
+src 192.0.2.1 dst 192.0.2.2
+	proto esp spi 0x00000100 reqid 0 mode transport
+	replay-window 0 
+	enc cbc(aes) 0x000102030405060708090a0b0c0d0e0f
+	anti-replay context: seq 0x0, oseq 0x0, bitmap 0x00000000
+	sel src 0.0.0.0/0 dst 0.0.0.0/0 
+add rc=0
+## testsuite file
+[Testing ip xfrm monitor nokeys]
+negative: no nokeys, auth and enc: events 3 shown 6 hidden 0
+negative: no nokeys, aead: events 3 shown 3 hidden 0
+negative: SA with no nokeys: events 3 shown 6 hidden 0
+corner: nokeys policy shows no SA event: events 0 shown 0 hidden 0
+positive: state list nokeys: events 1 shown 0 hidden 2
+negative: state list: events 1 shown 2 hidden 0
+test rc=0
+## errf
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys, auth and enc: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys, enc: expected [events 3 shown 0 hidden 3] got [events 3 shown 3 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys, auth-trunc and enc: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys, aead: expected [events 3 shown 0 hidden 3] got [events 3 shown 3 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys all: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: positive: nokeys SA: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: boundary: nokeys after the object: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: boundary: nokeys given twice: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: corner: nokeys with all-nsid: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]
+tests/ip/xfrm/monitor_nokeys.t: corner: nokeys SA policy: expected [events 3 shown 0 hidden 6] got [events 3 shown 6 hidden 0]

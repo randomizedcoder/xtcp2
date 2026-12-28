@@ -1,10 +1,10 @@
-From 76918bc37afed185f645c3effcf03cd209c0323a Mon Sep 17 00:00:00 2001
+From a5cedc5532ed68ba8c25f8043dd41b6319dde17b Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Sun, 13 Dec 2026 12:30:00 -0800
+Date: Sun, 27 Dec 2026 11:09:31 -0800
 Subject: [PATCH iproute2 0/3] ip: print JSON for show of one vrf, tcp_metrics or netconf entry
 To: netdev@vger.kernel.org
-Cc: David Ahern <dsahern@kernel.org>,
-    Stephen Hemminger <stephen@networkplumber.org>
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
 
 With -j, three "show" commands print JSON for the list and text when
 one entry is asked for:
@@ -19,12 +19,17 @@ one entry is asked for:
 In each, the path for one entry does not open the JSON output. These
 patches open it, one file each, so that the entry is printed as it is
 in the list: an array with one object, the same keys. The text output
-without -j does not change. This is what e33f2e99a9b2 ("mptcp: limits: fix
-JSON support") did for "ip mptcp limits show".
+without -j does not change.
 
-I will send the testsuite tests for these as a separate series. With
-them, 16 of 38 rows fail before these patches and none after. Tested on
-x86-64 in a network namespace.
+The same kind of gap was closed for "ip mptcp limits show" in commit
+b8a425bf335b ("mptcp: limits: fix JSON support"). That one prints a
+plain object; here I kept the array, as "ip -j link show dev lo" does,
+so that a reader of the list can read the one entry. Please say if a
+plain object is wanted instead.
+
+Tested on iproute2 7.4.0 with three testsuite tests, 38 rows: 16 fail
+before these patches and none after. I can send the tests if they are
+wanted. Tested on x86-64 in a network namespace.
 
 Dave Seddon (3):
   ip: vrf: print JSON for show with a name
@@ -37,5 +42,5 @@ Dave Seddon (3):
  3 files changed, 11 insertions(+), 1 deletion(-)
 
 -- 
-2.56.0
+2.56.1
 

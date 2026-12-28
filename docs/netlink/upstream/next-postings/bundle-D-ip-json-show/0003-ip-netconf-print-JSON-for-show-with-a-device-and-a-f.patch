@@ -1,11 +1,11 @@
-From 76918bc37afed185f645c3effcf03cd209c0323a Mon Sep 17 00:00:00 2001
+From a5cedc5532ed68ba8c25f8043dd41b6319dde17b Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:25:21 -0800
-Subject: [PATCH iproute2 3/3] ip: netconf: print JSON for show with a
- device and a family
+Subject: [PATCH iproute2 3/3] ip: netconf: print JSON for show with a device
+ and a family
 To: netdev@vger.kernel.org
-Cc: David Ahern <dsahern@kernel.org>,
-    Stephen Hemminger <stephen@networkplumber.org>
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
 
 With a device and a family, "ip -j netconf show" prints text:
 
@@ -25,9 +25,12 @@ The text output does not change.
 
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
-Tested on x86-64 in a network namespace, -4 and -6. With
-netconf/show_json.t, to follow in a testsuite series, 6 of 13 rows
-fail before, none after.
+
+Notes:
+    Tested on iproute2 7.4.0 (dd6815bf), built with ASan and UBSan, in a
+    network namespace, -4 and -6. With a 13-row testsuite test, 6 rows
+    fail before this patch and none after. I can send the test if it is
+    wanted.
 
  ip/ipnetconf.c | 2 ++
  1 file changed, 2 insertions(+)
@@ -47,5 +50,5 @@ index 57bb99d1..7d64a454 100644
  	} else {
  		rth.flags = RTNL_HANDLE_F_SUPPRESS_NLERR;
 -- 
-2.56.0
+2.56.1
 

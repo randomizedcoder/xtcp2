@@ -1,0 +1,12 @@
+---------------------------------------------------------------
+0001-bridge-mst-do-not-end-the-dump-at-a-port-with-no-MST.patch
+---------------------------------------------------------------
+total: 0 errors, 0 warnings, 0 checks, 8 lines checked
+
+0001-bridge-mst-do-not-end-the-dump-at-a-port-with-no-MST.patch has no obvious style problems and is ready for submission.
+-------------------------------------------------------------
+0002-bridge-vlan-show-the-tunnels-for-tunnelshow-with-s.patch
+-------------------------------------------------------------
+total: 0 errors, 0 warnings, 0 checks, 8 lines checked
+
+0002-bridge-vlan-show-the-tunnels-for-tunnelshow-with-s.patch has no obvious style problems and is ready for submission.

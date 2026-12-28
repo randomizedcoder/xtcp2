@@ -2,7 +2,45 @@
 
 Tier 1 row 10 in [summary.md](../../summary.md). Write-up:
 [iproute2-tipc-print-paths.md](../../iproute2-tipc-print-paths.md), bug #2.
-Build checked; reproduction pending. Hold until stock and patched runs are captured.
+Run captured 2026-12-27 in a microVM; see below.
+
+**Not sent. Critical review finished 2026-12-27: ready for Dave to read.** The commands were run in a microVM
+(`nix run .#microvm-x86_64-tipc-patch-check`, kernel 7.3.1, iproute2 v7.4.0 stock and patched), so the host
+never loaded the `tipc` module. The patch was regenerated on main `dd6815bf` with the output in the message and
+no `Fixes:` tags; the old file is in [old-main-1/](old-main-1/). Logs: [verify/2026-12-27/](verify/2026-12-27/);
+dry run: [verify/dry-run.txt](verify/dry-run.txt).
+
+| Row | Stock | Patched |
+|---|---|---|
+| `tipc -h node get identity`, `netid`, `clusterid` | segfault, 139 | parent usage, 255 |
+| `tipc -h node set netid`, `clusterid` | segfault, 139 | parent usage, 255 |
+| `tipc -h node flush key` | segfault, 139 | parent usage, 255 |
+| `tipc -h node get`, `-h node set key` (controls) | usage, 255 | usage, 255 |
+| `tipc node get identity`, `netid` without `-h` (controls) | 0 | 0 |
+
+What the run changed in the table below: rows 1, 6 and 7 are now answered by the run (10 of 10 rows gave the
+predicted status). Row 2 is done (no `Fixes:`; the three commits are named in the text). Row 8 is in the notes
+under `---`. Still not covered: a sanitizer build in the VM (plain nixpkgs builds); a lore search. checkpatch:
+0 errors, 0 warnings.
+
+The table below is the half review written before the run.
+
+| # | Question | Answer (2026-12-27) |
+|---|---|---|
+| 1 | A bug a maintainer will accept? | Likely: `-h` is in the man page ("Show help about last valid command") and six subcommands call a NULL pointer for it. **Not shown today**; the 2026-11-23 run kept no log. |
+| 2 | Tree and tag | `[PATCH iproute2]`, main (S1). **The draft has three `Fixes:` tags; take them out** (tool-found item); the oldest commit can be named in the text. |
+| 3 | What else changes? | With `-h`, the six subcommands print the parent's usage and return `-EINVAL` (the 2026-11-23 note says exit 255). Without `-h` nothing changes: the pointer is only read under `help_flag`. |
+| 4 | One thing? | Yes: six table entries, one pattern. |
+| 5 | Does the code do what the message says? | Yes by reading main `dd6815bf`. A sweep of every command table in `tipc/` finds 16 entries with a NULL help; the handlers of exactly these six call `cmd->help` (get identity, netid, clusterid; set netid, clusterid; flush key). `run_cmd()` tests the pointer before it calls it. |
+| 6 | Test fails for the right reason? | **No test and no captured run.** Needs stock and patched output of the six commands, with ASan. |
+| 7 | Could the run show a problem? | Build only: stock and patched `tipc` build with clang, 0 warnings in `tipc/`; binaries differ. (Corrected 2026-12-27: this build was not instrumented, the sanitizer flags were in a variable the Makefile does not read.) |
+| 8 | Not covered | The handlers of `node get address`, `node set address` and `node set identity` do not look at `-h` at all; not changed, and worth one line in the notes. |
+| 9 | Still current? | Applies to main `dd6815bf` and next `f12e5bf3`; no commit since touches these tables. Lore search not done. |
+
+**Stephen's rules check (2026-12-27).** Fits S1-S8: a crash a user can hit, `[PATCH iproute2]`, "fix" in the
+subject is right for that, no tag, no test, no comment. S6: this is the only site of its pattern I found on
+`f12e5bf3`. Small: the note "I did not add a Fixes: tag; please say if you would like one" can go, since by
+S3 he does not ask for them.
 
 ## The bug
 

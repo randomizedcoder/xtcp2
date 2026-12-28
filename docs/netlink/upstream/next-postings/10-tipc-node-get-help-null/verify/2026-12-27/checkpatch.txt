@@ -1,0 +1,3 @@
+total: 0 errors, 0 warnings, 0 checks, 30 lines checked
+
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/xtcp2-status/docs/netlink/upstream/next-postings/10-tipc-node-get-help-null/0001-tipc-fix-crash-on-h-for-node-subcommands-without-hel.patch has no obvious style problems and is ready for submission.

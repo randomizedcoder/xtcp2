@@ -10,13 +10,19 @@ resolved). What left the repo and what happened to it on the list is the
 [iproute2-bond-partner-state-width.md](iproute2-bond-partner-state-width.md):
 found by a capture, reproduced, fixed, tested, reviewed — and ready to send.
 
-**Current state (2026-12-16):** bundle A (15 `ip` fixes) applied to iproute2
-main 2026-12-15 as `13e5c15b`..`d62a4da4`; bundle B (9 `tc` fixes)
-[sent 2026-12-15](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/)
-to iproute2 main. No kernel draft is sent except `tcp_diag` (2026-12-13, no
-reply). The queue is kernel first, and every draft gets a critical review
-before it is sent: the kernel drafts (K25, l2tp, vxlan, ntable, the questions)
-have had theirs; of the iproute2 drafts I1-I3 have (2026-12-17), I4 onward have not. All draft PRs are merged.
+**Current state (2026-12-27):** bundle A (15 `ip` fixes) and bundle B (9 `tc`
+fixes, [sent 2026-12-15](https://lore.kernel.org/netdev/20261215200559.1930298-1-dave.seddon.ca@gmail.com/))
+are both applied to iproute2 main (2026-12-15 and 2026-12-21); iproute2 7.4.0
+was tagged 2026-12-22 and nothing is open with Stephen or David. `tcp_diag`
+landed in net-next 2026-12-18. Open with no reply yet: the all-namespaces RFC
+(netdev, 2026-12-22), the mesh RFC (linux-wireless, 2026-12-23) and the NFS
+patch (2026-12-22); the vxlan RFC was answered and closed 2026-12-25. net-next
+is closed until 2027-01-04. Every draft gets a critical review before it is
+sent: the kernel drafts and I1-I3 have had theirs; the rest started
+2026-12-27 (23, 24, 28, bundles C and D, tipc 9 and 10 done, with a check against
+Stephen's rules; results in [next-postings/README.md](next-postings/README.md)).
+Whether each draft still applies is in
+[summary.md](summary.md#state-on-2026-12-27-trees-mailbox-and-whether-each-draft-still-applies).
 The one prioritised list is in
 [summary.md](summary.md#send-queue-2026-12-16-kernel-first-the-one-list-to-use).
 
@@ -48,14 +54,14 @@ The one prioritised list is in
 | [kernel-vxlan-fdb-update-existing.md](kernel-vxlan-fdb-update-existing.md) | Updating an existing vxlan fdb entry: APPEND on a unicast MAC is acked and ignored, a refused REPLACE has already written the state and flags, and REPLACE on a nexthop entry is a no-op that succeeds — K63 | kernel 7.3.1 observed; 7.4-rc4 and torvalds `292ac9b693fa` checked | no | `ws/brfdbwrite` ec-142, ec-143, ec-071, ng-031 (29C/V133) | reviewed 2026-12-16 in [kernel posting 4](kernel-postings/4-vxlan-fdb-updates/): the nexthop replace is a net-next patch (unsent), the unicast append is held, the half-apply is left to others |
 | [iproute2-tunnel-tuntap.md](iproute2-tunnel-tuntap.md) | `ip tunnel show` overflows the stack on a long name, `ip tuntap` double-fcloses its file, text inside `-j`, an uninitialized byte, filters that match the wrong tunnels — T1-T25 | 7.2.0, ≤ HEAD | no | the 217-row tunnel corpus (8C/V002) and the `tnlsys` sidecars | vti link on change **applied to main 2026-12-15** `50915d9e` ([bundle A](next-postings/bundle-A-ip-small-fixes/) 2); T23 drafted ([posting 29](next-postings/29-read-prop-double-fclose/)); rest drafts |
 | [iproute2-tc-qdisc-class.md](iproute2-tc-qdisc-class.md) | `tc qdisc show`'s `-g` walks a freed graph, a double free across batch lines, text inside `-j`, JSON keys that differ by path, filters that stick between commands — Q1-Q36 | 7.2.0, ≤ HEAD | Q14 only — `9dd1bec6b863` (2026-11-09, untagged) | the tc corpus (`ws/tcqdisc/` 142 rows, `ws/tcclass/` 82; 9C/V002), replayed byte for byte by `gotc` | not yet; drafts |
-| [iproute2-tc-filter.md](iproute2-tc-filter.md) | Filter and chain JSON, overflowing preferences, sticky filters, handle parsers and exit statuses | 7.2.0; later status in note | see note | `ws/tcfilter/`, increment 10 | ematch last word, show pref, handle check **sent 2026-12-15** ([bundle B](next-postings/bundle-B-tc-small-fixes/) 1, 8, 9); rest drafts |
-| [iproute2-tc-flower.md](iproute2-tc-flower.md) | Flower options lost or truncated in JSON, inconsistent masks, unchecked reads and get keys | 7.2.0; later status in note | see note | `ws/tcflower/`, increment 11 | block get, pfcp seid JSON **sent 2026-12-15** ([bundle B](next-postings/bundle-B-tc-small-fixes/) 2, 3); rest drafts |
-| [iproute2-tc-action.md](iproute2-tc-action.md) | Action totals, missing or duplicate JSON keys, spacing and unchecked reads | 7.2.0; later status in note | see note | `ws/tcaction/`, `ws/tcaction2/`, increments 12–13 | failed get/delete, police avrate **sent 2026-12-15** ([bundle B](next-postings/bundle-B-tc-small-fixes/) 4, 5); rest drafts |
+| [iproute2-tc-filter.md](iproute2-tc-filter.md) | Filter and chain JSON, overflowing preferences, sticky filters, handle parsers and exit statuses | 7.2.0; later status in note | see note | `ws/tcfilter/`, increment 10 | ematch last word, show pref, handle check **applied to main 2026-12-21** ([bundle B](next-postings/bundle-B-tc-small-fixes/) 1, 8, 9); rest drafts |
+| [iproute2-tc-flower.md](iproute2-tc-flower.md) | Flower options lost or truncated in JSON, inconsistent masks, unchecked reads and get keys | 7.2.0; later status in note | see note | `ws/tcflower/`, increment 11 | block get, pfcp seid JSON **applied to main 2026-12-21** ([bundle B](next-postings/bundle-B-tc-small-fixes/) 2, 3); rest drafts |
+| [iproute2-tc-action.md](iproute2-tc-action.md) | Action totals, missing or duplicate JSON keys, spacing and unchecked reads | 7.2.0; later status in note | see note | `ws/tcaction/`, `ws/tcaction2/`, increments 12–13 | failed get/delete, police avrate **applied to main 2026-12-21** ([bundle B](next-postings/bundle-B-tc-small-fixes/) 4, 5); rest drafts |
 | [kernel-act-get-skips-hw-stats.md](kernel-act-get-skips-hw-stats.md) | An action get skips the hardware stats refresh performed by a dump | kernel 7.3.1 observed; 7.4-rc4 and net-next checked | see note | increment 13 live diff, V022 | not yet; recorded only |
 | [iproute2-tc-monitor.md](iproute2-tc-monitor.md) | A 16 KiB monitor buffer under a 64 KiB event, absent event words, ignored JSON and persistent statics | 7.2.0; later status in note | see note | `ws/tcmonitor/`, increment 14 | not yet; drafts |
 | [iproute2-tc-sched.md](iproute2-tc-sched.md) | Scheduling qdisc text-only fields, inconsistent keys, hard newlines and reads past arrays | 7.2.0; later status in note | see note | `ws/tcsched/`, increment 15 | not yet; drafts |
 | [iproute2-tc-aqm.md](iproute2-tc-aqm.md) | AQM printer spacing, text-only fields, unchecked gred and cake reads and u32 wraps | 7.2.0; later status in note | see note | `ws/tcaqm/`, increment 16 | not yet; drafts |
-| [iproute2-tc-write.md](iproute2-tc-write.md) | Qdisc and class write help, argument consumption, silent failures and diagnostics | 7.2.0; later status in note | see note | `ws/tcqwrite/`, increment 17 | tbf burst, red max_P **sent 2026-12-15** ([bundle B](next-postings/bundle-B-tc-small-fixes/) 6, 7); rest drafts |
+| [iproute2-tc-write.md](iproute2-tc-write.md) | Qdisc and class write help, argument consumption, silent failures and diagnostics | 7.2.0; later status in note | see note | `ws/tcqwrite/`, increment 17 | tbf burst, red max_P **applied to main 2026-12-21** ([bundle B](next-postings/bundle-B-tc-small-fixes/) 6, 7); rest drafts |
 | [iproute2-tc-filter-write.md](iproute2-tc-filter-write.md) | Filter and chain writes: narrowed selectors, a renamed check, sticky cookies and a realm cache that answers with the wrong number — W64–W122, K49–K55 | 7.2.0; later status in note | see note | `ws/tcfwrite/` (183 rows), increment 20 | not yet; drafts |
 | [iproute2-tc-ematch-write.md](iproute2-tc-ematch-write.md) | The ematch grammar's write path: a lexer that shares one buffer among its tokens, a parser that undoes what it never took, and state that outlives the line — W123–W155, K56–K62 | 7.2.0; later status in note | see note (every finding present at HEAD) | `ws/tcematch/` (257 rows), increment 21 | not yet; drafts |
 | [iproute2-tc-action-write.md](iproute2-tc-action-write.md) | `tc action` writes: parsers that hand unknown words to the next action, a copy that sends the environment, and "0 means unset" | 7.2.0; later status in note | see note | `ws/tcactwrite/` (363 rows), increment 22 | not yet; drafts |

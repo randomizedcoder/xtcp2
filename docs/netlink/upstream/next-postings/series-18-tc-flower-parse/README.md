@@ -1,5 +1,18 @@
 # Series 18: tc: flower — four parse fixes
 
+**Recheck (2026-12-27) on iproute2 7.4.0, main `dd6815bf`. Not sent.** The four patches apply with `git am`.
+The 20-row demo, clang plain build: stock 7 of 20 as expected, patched 20 of 20
+([stock](verify/2026-12-27/demo-stock.txt), [patched](verify/2026-12-27/demo-patched.txt)). Against the kept
+logs only the stray bytes of the short MAC addresses differ on stock (they are uninitialised, so they change
+from run to run) and one kernel error text. The same demo on clang ASan and UBSan builds
+([build-san.sh](verify/2026-12-27/build-san.sh)): stock 10 of 20, patched 20 of 20 with no report
+([stock](verify/2026-12-27/demo-stock-asan.txt), [patched](verify/2026-12-27/demo-patched-asan.txt)). On stock
+the reports are: `erspan_opts 1`, ASan negative-size-param; `erspan_opts` with a 5000-byte field, ASan
+stack-buffer-overflow; `geneve_opts` of 4096 bytes, an ASan report whose kind the demo log cuts off;
+`gtp_opts 1` and `gtp_opts 1:2/ff`, UBSan null pointer argument at `f_flower.c:1148` and then SEGV; MAC prefix
+`/0` and `/65`, UBSan shift by 64 and by 4294967295 at `f_flower.c:160`. Stock passes more rows under ASan because a row that ASan
+stops counts as "refused". Not done: a lore search, a fresh read of the messages.
+
 **Not sent. Current draft (2026-12-17): `[RFC PATCH iproute2 0/4]` in this folder, on main `fee3e27e`.** The 2026-12-16
 draft is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
 
@@ -10,6 +23,22 @@ same; the patches were applied again on `fee3e27e` with `git am` and the dry run
 logs in `verify/v2/` are from the same code and were not rerun.
 
 ## Critical review (2026-12-17)
+
+**Stephen's rules check (2026-12-27).** Three things do not fit:
+
+- **S6, patch 1.** The same pattern, `ll_addr_a2n()` into a six-byte buffer with only `< 0` checked, is
+  also in `tc/m_vlan.c` (`dst_mac`, `src_mac` of `push_eth`, lines 143 and 151 on `f12e5bf3`) and
+  `ip/ipmacsec.c` (`address`, line 307). Found by reading; I have not run either. The `m_vlan` buffers are
+  zeroed, so a short address would be padded with zeros there, not with stack bytes. Stephen widened our
+  cast patch himself for this reason; check both sites and either cover them or say why not.
+- **S2, patch 3.** Only the `erspan_opts 1` abort shows on a plain build. The other bounds (the NUL byte
+  at exactly 4096, the geneve mask count) show only with ASan, which is iproute2-next material by S2, and
+  the series is `[RFC PATCH iproute2]`. Choices: split patch 3 so the erspan part stays with 1, 2 and 4;
+  or send the whole series to next.
+- **Disclosure.** As in series 17: "a tool that sends unusual requests", no sentence that an AI tool was
+  used.
+
+S3, S5 (the flower helper is the one fixed), S7, S8 fit.
 
 The case against the old draft (Dave's review), and what was done:
 

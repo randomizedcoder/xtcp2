@@ -5,6 +5,43 @@ fails.
 
 **Status (2026-12-11): drafted and tested 2026-12-11. Not sent, no review copy mailed.**
 
+**Not sent. Current draft (2026-12-27): one `[PATCH iproute2]` on iproute2 main `dd6815bf` (v7.4.0),
+[0001-ip-netkit-do-not-keep-options-from-the-previous-batc.patch](0001-ip-netkit-do-not-keep-options-from-the-previous-batc.patch).**
+The code and the commit message are unchanged (+2/-2). The iproute2-next cover letter, patch and dry-run log are
+in [old-next-2/](old-next-2/); the test patch
+([0002](tests/0002-testsuite-add-an-ip-batch-test-for-netkit.patch)) stays here and is offered below the `---`, not
+sent. [send.sh](send.sh) is a dry run only ([output](verify/dry-run.txt)). Sending needs Dave's explicit word.
+What follows below the review is the 2026-12-11 record.
+
+## Critical review (2026-12-27)
+
+**Stephen's rules check (2026-12-27).** The patch fits S1-S8. S6: I searched `ip/`, `bridge/` and `tc/` on
+`f12e5bf3` for static locals that hold parsed options; netkit is the only one (the others cache `hz` or an
+"initialized" flag). One thing changed: the test patch was still in the folder top level as
+`[PATCH iproute2-next 2/2]`, with comment blocks of more than one line (S8). `send.sh` never sent it, but it
+is now in [tests/](tests/) so it cannot go out by mistake.
+
+**Correction (2026-12-27, later the same day):** the builds of the first run today were **not instrumented**. I passed the sanitizer flags in `CFLAGS_EXTRA`, which the iproute2 Makefile does not read (the compile rule reads `EXTRA_CFLAGS`), so only the runtime was linked. `run-stock.txt` and `run-patched.txt` are from those plain clang builds. Both trees were rebuilt with [build-san.sh](verify/2026-12-27/build-san.sh), the objects checked for `__asan_report` symbols, and the same script run again: [stock](verify/2026-12-27/run-stock-asan.txt), [patched](verify/2026-12-27/run-patched-asan.txt). The commit-message commands are now kept as [msg28.sh](verify/2026-12-27/msg28.sh) (the first run's copy was not kept; this one was written again from the log). Patched: same output, no report. **Stock: ASan reports a 4-byte write, stack-use-after-return, in the second example** (`link add b0 type netkit blackhole` after a line with `peer`): the stale `data` pointer of row 8 writes into the previous line's request. Row 8 said ASan did not report it; that was the uninstrumented build. 10 rows fail on stock as before. The message does not mention this write; whether it should is Dave's call.
+
+Verdict: **ready for Dave to read, as one patch for iproute2 main.** No defect found in the code.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | A bug a maintainer will accept? | Likely. A batch file with two netkit lines stops with `duplicate "mode"`, and a policy word lands on the peer; both are shown with four-line batch files. Batch files with many devices are what `-batch` is for. |
+| 2 | Tree and tag | **Changed to `[PATCH iproute2]` on main** (S1: a user sees it; the draft was made for -next before Stephen said fixes go to main). No `Fixes:` tag; `e4956e7f1fd9` is named below the `---`. |
+| 3 | What else changes? | Nothing for one device on a command line: the variables start at zero there on stock too. In a batch, each line now starts clean. No message or exit status changes for a line that was correct. |
+| 4 | One thing? | Yes after this review: one patch, no cover letter; the test is offered, not attached (S8). |
+| 5 | Does the code do what the message says? | Yes, read on `dd6815bf`: `netkit_parse_opt()` reads `seen_mode`, `seen_peer` and `data` before it writes them only through the `static` storage; it does not call itself (`iplink_parse()` refuses a second `type`). The message says the same. |
+| 6 | Does the test fail for the right reason? | Yes, rerun on `dd6815bf`: stock fails 10 of 18 rows (8 end with rc 255 from `duparg` where rc 0 or 1 is expected; 2 exit 0 with the policy or scrub option on the peer); patched 0. The 8 rows that pass on stock are one-line files, lines with no options, and the "twice on one line" refusals, which must stay refused and do. |
+| 7 | Could the run show a problem? | Both builds are ASan and UBSan (clang 21): no report in either log. 1 compiler warning on both, the same line, not in this file. The commit-message commands were run as written: stock `duplicate "mode"`, rc 255, and `policy forward peer policy blackhole`; patched rc 0, both pairs, and `policy blackhole`. |
+| 8 | Not covered | The stale `data` pointer on stock (a write at the previous line's offset in the new request) is removed by the patch and not described in the message; ASan did not report it, since the request buffer is at the same place on each line. User namespace on host kernel 7.3.5 only; the 2026-12-11 QEMU run and the three-shell run were not repeated. |
+| 9 | Still current? | Applies to main `dd6815bf` and next `f12e5bf3`; no commit since 2026-12-11 touches the file. The sweep for function-local statics that hold parsed options in `ip/` and `bridge/` was redone: only these two lines. checkpatch `--strict`: 0/0/0. Dry run: 1 mail, To netdev, Cc David, Stephen, Daniel, Nikolay, bpf list. **Lore duplicate search not redone** (last done 2026-12-11). |
+
+For Dave to decide: keep `bpf@vger.kernel.org` in Cc (it is the list in `MAINTAINERS` for netkit; drafted with it).
+
+Logs: [run.sh](verify/2026-12-27/run.sh), [stock](verify/2026-12-27/run-stock.txt),
+[patched](verify/2026-12-27/run-patched.txt), [checkpatch](verify/2026-12-27/checkpatch.txt).
+
 `[PATCH iproute2-next 0/2] ip: netkit: more than one device in a batch file` (one change, then an optional test
 patch), base iproute2-next `4ee530ba`. To netdev, Cc David Ahern, Stephen Hemminger, Daniel Borkmann, Nikolay
 Aleksandrov (the netkit entry in iproute2 `MAINTAINERS`). No `Fixes:` tag.
@@ -53,7 +90,7 @@ it.
 | As `testsuite/Makefile` runs it (`unshare -n`, root, QEMU) | same counts as the user namespace run, stock and after each patch; patched passes with dash, busybox sh and bash `--posix`; dmesg clean ([log](verify/testsuite-qemu.txt)) |
 | The commands in the message, as written ([script](verify/message-commands.sh)) | stock: `duplicate "mode"`, rc 255, only `nk0`; `b0` has `policy forward peer policy blackhole`. Patched: rc 0, both pairs; `b0` has `policy blackhole` ([log](verify/message-commands.txt)) |
 | Static analysers on `ip/iplink_netkit.c` | 0 new ([log](verify/static.txt)) |
-| `checkpatch.pl --no-tree --strict` | 1 clean; 2 reports the execute bit on the `.t` file (the testsuite needs it), the new-file MAINTAINERS reminder, and "repeated word: peer" on the row that tests `peer peer` ([log](verify/checkpatch.txt)) |
+| `checkpatch.pl --no-tree --strict` | 1 clean; 2 reports the execute bit on the `.t` file (the testsuite needs it), the new-file MAINTAINERS reminder, and "repeated word: peer" on the row that tests `peer peer` ([log](old-next-2/verify/checkpatch.txt)) |
 | shellcheck (`-s sh`) on the test | clean (SC1091 for `lib/generic.sh` not followed) |
 | `git am` of 1-2 on a fresh `4ee530ba` | same tree as tested |
 | lore search (`netkit batch`, `iplink_netkit`, `netkit duplicate mode`, since 2026-06) | no duplicate |
@@ -77,7 +114,7 @@ exit status and every pair afterwards (`NAME@PEER,MODE,POLICY/PEER-POLICY,SCRUB/
   with `File exists` (the peer takes `nk0` first). Kernel naming, same as veth; not touched. The examples use
   names that avoid it.
 - `ip link set ... type netkit` and `change`: the same function, so the same fix; not in the test.
-- Not run under ASan or with a sanitizer build.
+- Not run under ASan or with a sanitizer build. (2026-12-27: now run, see the correction above.)
 
 ## Send-ready check (2026-12-13). Not sent
 
@@ -86,7 +123,7 @@ exit status and every pair afterwards (`NAME@PEER,MODE,POLICY/PEER-POLICY,SCRUB/
 | `git am` on iproute2-next `69369c5c` | clean |
 | Build | no new warnings (35, as stock) |
 | `checkpatch.pl --no-tree --strict` | as before (test patches: execute bit and MAINTAINERS note only) |
-| [send.sh](send.sh) dry run, no server contacted ([log](verify/dry-run.txt)) | 3 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org daniel@iogearbox.net razor@blackwall.org bpf@vger.kernel.org |
+| [send.sh](old-next-2/send.sh) dry run, no server contacted ([log](old-next-2/verify/dry-run.txt)) | 3 mails, each to: netdev@vger.kernel.org dsahern@kernel.org stephen@networkplumber.org daniel@iogearbox.net razor@blackwall.org bpf@vger.kernel.org |
 
 `bpf@vger.kernel.org` added to the Cc headers on 2026-12-13, as MAINTAINERS asks.
 

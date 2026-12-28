@@ -1,0 +1,3 @@
+$ tipc link get broadcast
+UNKNOWN
+exit status: 0

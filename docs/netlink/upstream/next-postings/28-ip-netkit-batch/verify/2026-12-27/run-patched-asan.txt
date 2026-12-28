@@ -1,0 +1,38 @@
+## commit message commands
+$ cat netkit.batch
+link add nk0 type netkit mode l2 peer name nk0p
+link add nk1 type netkit mode l2 peer name nk1p
+$ ip -batch netkit.batch
+rc 0
+ nk0p@nk0  nk0@nk0p  nk1p@nk1  nk1@nk1p 
+$ cat netkit.batch
+link add a0 type netkit peer name a1
+link add b0 type netkit blackhole
+$ ip -batch netkit.batch
+rc 0
+$ ip -d link show b0 | grep -o 'policy.*blackhole'
+policy blackhole
+## testsuite file tests/ip/link/add_type_netkit_batch.t
+[Testing ip -batch with more than one netkit device]
+positive: one line, mode and peer: rc 0: na@pa,l2,forward/forward,default/default
+positive: one line, policy and scrub for both ends: rc 0: na@pa,l3,blackhole/forward,none/default
+positive: two lines, no options: rc 0: na@nk0,l3,forward/forward,default/default nb@nk1,l3,forward/forward,default/default
+positive: two lines, mode and peer on both: rc 0: na@pa,l2,forward/forward,default/default nb@pb,l2,forward/forward,default/default
+positive: two lines, peer on both: rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default
+positive: two lines, mode on both, no peer: rc 0: na@nk0,l2,forward/forward,default/default nb@nk1,l3,forward/forward,default/default
+positive: policy on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,blackhole/forward,default/default
+positive: scrub on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,none/default
+positive: policy for both ends on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@pb,l3,blackhole/blackhole,default/default
+negative: mode twice on one line: rc 255: none
+negative: peer twice on one line: rc 255: none
+negative: mode twice on the second line: rc 255: na@pa,l2,forward/forward,default/default
+negative: unknown mode on the second line: rc 1: na@nk0,l2,forward/forward,default/default
+boundary: three lines, mode and peer on each: rc 0: na@pa,l2,forward/forward,default/default nb@pb,l3,forward/forward,default/default nc@pc,l2,forward/forward,default/default
+boundary: -force, a line after one with an unknown mode: rc 1: nb@pb,l2,forward/forward,default/default
+boundary: -force, a line after one the kernel refuses: rc 1: na@pa,l2,forward/forward,default/default nc@pc,l3,forward/forward,default/default
+corner: no options on the line after a peer: rc 0: na@pa,l3,forward/forward,default/default nb@nk0,l3,forward/forward,default/default
+corner: peer on the line after one with no options: rc 0: na@nk0,l3,forward/forward,default/default nb@pb,l3,forward/forward,default/default
+test rc=0
+rows failed: 0
+## errf
+## stderr
