@@ -1,76 +1,76 @@
-From 873faa19050239aa38281f8192687c1677a0b5a6 Mon Sep 17 00:00:00 2001
+From fb2490e1aa15c9ac266197e8c9e6eca96794d248 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Thu, 17 Dec 2026 08:47:45 -0800
+Date: Sun, 27 Dec 2026 20:27:17 -0800
+Subject: [RFC PATCH iproute2-next] bridge: vni: refuse a vni list that does
+ not fit in the message
 To: netdev@vger.kernel.org
 Cc: stephen@networkplumber.org,
     dsahern@kernel.org,
     roopa@nvidia.com,
     razor@blackwall.org
-Subject: [RFC PATCH iproute2] bridge: vni: refuse a vni list that does not fit in
- the message
 
 parse_vni_filter() does not check what addattr32() and addattr_l()
-return. When the list is longer than the request buffer, the last
-entry is closed past the end of the buffer, which is on the stack:
+return. A list of 84 or more single vnis does not fit below the 1024
+byte bound, and the entries that did not fit are sent as empty nests:
 
-  $ bridge vni add dev vx0 vni 100,102,104,...,280
+  $ bridge vni add dev vx0 vni 100,102,104,...,266
   addattr_l ERROR: message exceeded bound of 1024
-  ...
-  *** stack smashing detected ***: terminated
-  Aborted
+  Error: vni start nor end found in vni entry.
 
-That list has 91 vnis. With 84 to 90 there is no overflow, but the
-entries that did not fit are sent as empty nests. The kernel installs
-the first 83 vnis and then refuses the request:
-
-  RTNETLINK answers: Invalid argument
+That list has 84 vnis. The kernel installs the first 83 and then
+refuses the request. From 91 vnis on, the nest header of the last entry
+is written past the end of the request buffer, which is on the stack.
 
 Check the return values and stop with an error before anything is
 sent:
 
-  $ bridge vni add dev vx0 vni 100,102,104,...,280
+  $ bridge vni add dev vx0 vni 100,102,104,...,266
   addattr_l ERROR: message exceeded bound of 1024
   Error: the vni list does not fit in one message.
 
 A list of up to 83 single vnis is installed as before. A longer list
-installs nothing, where 84 to 90 vnis installed the first 83.
+installs nothing, where it installed the first 83.
 
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
-Found with a tool that sends unusual requests. I have no report from a
-user, so there is no Fixes tag; the code came with 45cd32f9f7d5
-("bridge: vxlan device vnifilter support").
 
-I ran one script of seven cases on a plain build: lists of 84, 90, 91
-and 200 vnis, and 91 on a device that does not exist, fail before this
-patch (three abort, two install 83 vnis and report an error) and none
-after. The controls are 1 and 83 vnis. Tested on x86-64, also with
-ASan.
+Notes:
+    Found with a tool that sends unusual requests. I have no report from a
+    user, so there is no Fixes tag; the code came with 45cd32f9f7d5
+    ("bridge: vxlan device vnifilter support"). This is on top of 80a1553e
+    ("bridge: vni: validate VNI arguments"), which added the check of
+    parse_vni_filter() at the call site.
+    
+    I ran one script of seven cases: lists of 1, 83, 84, 90, 91 and 200
+    vnis, and 91 on a device that does not exist. Before this patch 84 to
+    200 vnis install 83 and report an error. With ASan, 91 and 200 give a
+    stack-buffer-overflow report, a write of 2 bytes in addattr_nest_end().
+    After the patch all seven give the result above and ASan reports
+    nothing. A build with the stack protector did not abort for me with
+    gcc 16; an older build of mine did.
+    
+    The bound of the entries stays at 1024 so that no list is accepted
+    that is refused today. The request buffer has room for a few more; I
+    can raise the bound in a second patch if that is wanted.
+    
+    What I may have wrong:
+    - That refusing the whole list is the better result. Today a longer
+      list installs the first 83 vnis and reports an error, and a script
+      could depend on that.
+    - That 1024 is the intended limit for the entries. It may have been
+      meant to be the size of the request.
+    
+    Question: is an error the right result for a list that does not fit,
+    or should bridge send the list in more than one message?
 
-The bound of the entries stays at 1024 so that no list is accepted
-that is refused today. The request buffer has room for a few more; I
-can raise the bound in a second patch if that is wanted.
-
-What I may have wrong:
-- That refusing the whole list is the better result. Today 84 to 90
-  vnis install the first 83 and report an error, and a script could
-  depend on that.
-- That 1024 is the intended limit for the entries. It may have been
-  meant to be the size of the request.
-- I have not compared this with the other bridge/vni.c patches on the
-  list. If it overlaps one of them I will rebase or drop it.
-
-Question: is an error the right result for a list that does not fit,
-or should bridge send the list in more than one message?
-
- bridge/vni.c | 20 +++++++++++++-------
- 1 file changed, 13 insertions(+), 7 deletions(-)
+ bridge/vni.c | 17 ++++++++++++-----
+ 1 file changed, 12 insertions(+), 5 deletions(-)
 
 diff --git a/bridge/vni.c b/bridge/vni.c
-index aeb62224..82741e56 100644
+index c4b9d586..21ba5cba 100644
 --- a/bridge/vni.c
 +++ b/bridge/vni.c
-@@ -67,11 +67,14 @@ static int parse_vni_filter(const char *argv, struct nlmsghdr *n, int reqsize,
+@@ -84,16 +84,23 @@ static int parse_vni_filter(const char *argv, struct nlmsghdr *n, int reqsize,
  		}
  		nlvlist_e = addattr_nest(n, reqsize, VXLAN_VNIFILTER_ENTRY |
  					 NLA_F_NESTED);
@@ -80,30 +80,25 @@ index aeb62224..82741e56 100644
 -		if (group)
 -			addattr_l(n, 1024, group_type, group->data, group->bytelen);
 +		if (addattr32(n, 1024, VXLAN_VNIFILTER_ENTRY_START, vni_start))
-+			return -1;
++			goto too_long;
 +		if (vni_end &&
 +		    addattr32(n, 1024, VXLAN_VNIFILTER_ENTRY_END, vni_end))
-+			return -1;
++			goto too_long;
 +		if (group &&
 +		    addattr_l(n, 1024, group_type, group->data, group->bytelen))
-+			return -1;
++			goto too_long;
  		addattr_nest_end(n, nlvlist_e);
  		vni = strtok(NULL, ",");
  	}
-@@ -131,8 +134,11 @@ static int vni_modify(int cmd, int argc, char **argv)
- 		return -1;
- 	}
  
--	parse_vni_filter(vni, &req.n, sizeof(req),
--			 (daddr_present ? &daddr : NULL));
-+	if (parse_vni_filter(vni, &req.n, sizeof(req),
-+			     (daddr_present ? &daddr : NULL))) {
-+		fprintf(stderr, "Error: the vni list does not fit in one message.\n");
-+		return -1;
-+	}
+ 	return 0;
++
++too_long:
++	fprintf(stderr, "Error: the vni list does not fit in one message.\n");
++	return -1;
+ }
  
- 	req.tmsg.ifindex = ll_name_to_index(d);
- 	if (req.tmsg.ifindex == 0) {
+ static int vni_modify(int cmd, int argc, char **argv)
 -- 
-2.56.0
+2.56.1
 

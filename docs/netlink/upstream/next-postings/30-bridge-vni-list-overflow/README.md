@@ -1,5 +1,19 @@
 # Posting 30: bridge vni — the vni list writes past the request buffer
 
+**Rebased on iproute2-next (2026-12-27). Not sent.** The patch in this folder is now
+`[RFC PATCH iproute2-next]` on `f12e5bf3`, on top of Stephen's `80a1553e`; the main-based draft is in
+[old-main-1/](old-main-1/). His patch already checks `parse_vni_filter()` at the call site, so this one only
+checks the three `addattr` calls and prints the error inside the function (+12/-5). The message no longer
+promises an abort. Seven-row demo on next: plain gcc 16.2 build with the stack protector, stock 3 of 7 (84 to
+200 vnis install 83 and report an error), patched 7 of 7 ([stock](verify/2026-12-27/next-demo-stock.txt),
+[patched](verify/2026-12-27/next-demo-patched.txt)); ASan and UBSan build, stock reports the stack write for
+91 and 200 vnis, patched no report ([stock](verify/2026-12-27/next-demo-stock-asan.txt),
+[patched](verify/2026-12-27/next-demo-patched-asan.txt)). [checkpatch](verify/2026-12-27/next-checkpatch.txt)
+0 errors, 0 warnings, 0 checks; [dry run](verify/2026-12-27/next-dry-run.txt) one mail, no server contacted.
+For Dave: a user can see this (a partly installed list), so by Stephen's rule it belongs in main, but the code
+it sits on is only in next. Either send to next now, or wait until next is merged into main and send it as
+`[RFC PATCH iproute2]`. Not done: a lore search.
+
 **Recheck (2026-12-27) on iproute2 7.4.0, main `dd6815bf`. Not sent. One claim in the message did not
 reproduce.** The patch applies to main with `git am`. Seven-row demo:
 

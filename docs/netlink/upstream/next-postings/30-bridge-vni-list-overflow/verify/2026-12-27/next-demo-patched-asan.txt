@@ -1,0 +1,15 @@
+PASS: control: 1 vni
+      stderr: 
+PASS: control: 83 vnis
+      stderr: 
+PASS: 84 vnis: refused by bridge, or all installed
+      stderr: addattr_l ERROR: message exceeded bound of 1024|Error: the vni list does not fit in one message.|
+PASS: 90 vnis: refused by bridge, or all installed
+      stderr: addattr_l ERROR: message exceeded bound of 1024|Error: the vni list does not fit in one message.|
+PASS: 91 vnis: refused, no abort
+      stderr: addattr_l ERROR: message exceeded bound of 1024|Error: the vni list does not fit in one message.|
+PASS: 200 vnis: refused, no abort
+      stderr: addattr_l ERROR: message exceeded bound of 1024|Error: the vni list does not fit in one message.|
+PASS: 91 vnis on a device that does not exist: refused, no abort
+      stderr: addattr_l ERROR: message exceeded bound of 1024|Error: the vni list does not fit in one message.|
+rows: 7 pass: 7 fail: 0

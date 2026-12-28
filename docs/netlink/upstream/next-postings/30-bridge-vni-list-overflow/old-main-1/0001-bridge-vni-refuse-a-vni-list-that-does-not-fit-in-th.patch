@@ -1,0 +1,109 @@
+From 873faa19050239aa38281f8192687c1677a0b5a6 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 17 Dec 2026 08:47:45 -0800
+To: netdev@vger.kernel.org
+Cc: stephen@networkplumber.org,
+    dsahern@kernel.org,
+    roopa@nvidia.com,
+    razor@blackwall.org
+Subject: [RFC PATCH iproute2] bridge: vni: refuse a vni list that does not fit in
+ the message
+
+parse_vni_filter() does not check what addattr32() and addattr_l()
+return. When the list is longer than the request buffer, the last
+entry is closed past the end of the buffer, which is on the stack:
+
+  $ bridge vni add dev vx0 vni 100,102,104,...,280
+  addattr_l ERROR: message exceeded bound of 1024
+  ...
+  *** stack smashing detected ***: terminated
+  Aborted
+
+That list has 91 vnis. With 84 to 90 there is no overflow, but the
+entries that did not fit are sent as empty nests. The kernel installs
+the first 83 vnis and then refuses the request:
+
+  RTNETLINK answers: Invalid argument
+
+Check the return values and stop with an error before anything is
+sent:
+
+  $ bridge vni add dev vx0 vni 100,102,104,...,280
+  addattr_l ERROR: message exceeded bound of 1024
+  Error: the vni list does not fit in one message.
+
+A list of up to 83 single vnis is installed as before. A longer list
+installs nothing, where 84 to 90 vnis installed the first 83.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Found with a tool that sends unusual requests. I have no report from a
+user, so there is no Fixes tag; the code came with 45cd32f9f7d5
+("bridge: vxlan device vnifilter support").
+
+I ran one script of seven cases on a plain build: lists of 84, 90, 91
+and 200 vnis, and 91 on a device that does not exist, fail before this
+patch (three abort, two install 83 vnis and report an error) and none
+after. The controls are 1 and 83 vnis. Tested on x86-64, also with
+ASan.
+
+The bound of the entries stays at 1024 so that no list is accepted
+that is refused today. The request buffer has room for a few more; I
+can raise the bound in a second patch if that is wanted.
+
+What I may have wrong:
+- That refusing the whole list is the better result. Today 84 to 90
+  vnis install the first 83 and report an error, and a script could
+  depend on that.
+- That 1024 is the intended limit for the entries. It may have been
+  meant to be the size of the request.
+- I have not compared this with the other bridge/vni.c patches on the
+  list. If it overlaps one of them I will rebase or drop it.
+
+Question: is an error the right result for a list that does not fit,
+or should bridge send the list in more than one message?
+
+ bridge/vni.c | 20 +++++++++++++-------
+ 1 file changed, 13 insertions(+), 7 deletions(-)
+
+diff --git a/bridge/vni.c b/bridge/vni.c
+index aeb62224..82741e56 100644
+--- a/bridge/vni.c
++++ b/bridge/vni.c
+@@ -67,11 +67,14 @@ static int parse_vni_filter(const char *argv, struct nlmsghdr *n, int reqsize,
+ 		}
+ 		nlvlist_e = addattr_nest(n, reqsize, VXLAN_VNIFILTER_ENTRY |
+ 					 NLA_F_NESTED);
+-		addattr32(n, 1024, VXLAN_VNIFILTER_ENTRY_START, vni_start);
+-		if (vni_end)
+-			addattr32(n, 1024, VXLAN_VNIFILTER_ENTRY_END, vni_end);
+-		if (group)
+-			addattr_l(n, 1024, group_type, group->data, group->bytelen);
++		if (addattr32(n, 1024, VXLAN_VNIFILTER_ENTRY_START, vni_start))
++			return -1;
++		if (vni_end &&
++		    addattr32(n, 1024, VXLAN_VNIFILTER_ENTRY_END, vni_end))
++			return -1;
++		if (group &&
++		    addattr_l(n, 1024, group_type, group->data, group->bytelen))
++			return -1;
+ 		addattr_nest_end(n, nlvlist_e);
+ 		vni = strtok(NULL, ",");
+ 	}
+@@ -131,8 +134,11 @@ static int vni_modify(int cmd, int argc, char **argv)
+ 		return -1;
+ 	}
+ 
+-	parse_vni_filter(vni, &req.n, sizeof(req),
+-			 (daddr_present ? &daddr : NULL));
++	if (parse_vni_filter(vni, &req.n, sizeof(req),
++			     (daddr_present ? &daddr : NULL))) {
++		fprintf(stderr, "Error: the vni list does not fit in one message.\n");
++		return -1;
++	}
+ 
+ 	req.tmsg.ifindex = ll_name_to_index(d);
+ 	if (req.tmsg.ifindex == 0) {
+-- 
+2.56.0
+

@@ -236,3 +236,6 @@ reports a stack-use-after-return write on stock for posting 28's second example.
 posting 30 were rerun on main `dd6815bf`: all apply, stock fails and patched passes as their logs say, with
 sanitizer reports on stock only. Posting 30's message quotes a stack-protector abort that did not happen with
 gcc 16.2; its README says what to change.
+
+**2026-12-27 (posting 30 rebased on next, nothing sent):** [30](30-bridge-vni-list-overflow/README.md) is now one
+`[RFC PATCH iproute2-next]` on `f12e5bf3`, on top of `80a1553e`; the message no longer promises an abort.
