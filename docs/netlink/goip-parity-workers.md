@@ -17,8 +17,10 @@ inside that VM, each in its own namespaces.
 - **Workers cannot come first.** Today every step is typed into one serial
   console, so N workers would queue for it. The row loop has to move into the
   guest before workers can help, and that move may be a large gain by itself.
-- **x4 is a reasonable first target; x10 is unproven.** Some kernel work is
-  serialized across all namespaces. We measure before promising a number.
+- **The target is 10 workers, on the second host `l2`**, with 4 as a step on the
+  way. `l2` has the CPUs for it. What could still stop x10 is kernel work that is
+  serialized across all namespaces, which no host fixes. If one VM hits that,
+  two VMs with 5 workers each is the way to 10.
 - **The verdict must not change.** One worker stays the reference, and a
   concurrent run counts as a gate only after it has matched the serial verdict
   row for row.
@@ -108,7 +110,34 @@ No namespace helps here, so the scheduler has to.
 | Link-state events | non-urgent events are limited to about one batch per second, for all namespaces | may lengthen settle waits |
 | CPU time | bonding, duplicate address detection and monitor rows wait on timers; `tcpdump` start has a 10 s limit | more vCPUs; watch for missed floors |
 
-The last four are why x10 may not be reachable in one VM.
+More vCPUs help only the last row. RTNL, teardown and link events are limits of
+one kernel, so they are what could stop x10 in one VM.
+
+## Where it runs
+
+`l2`, not the development machine. Checked 2026-12-28:
+
+| | `l2` |
+|---|---|
+| CPU | Threadripper PRO 3945WX, 12 cores / 24 threads (same model as `l`) |
+| Isolated CPUs | none; the old benchmark profile that isolated 4–23 is disabled |
+| Memory | 125 GB, about 64 GB free |
+| In use by its services | 1–2 CPUs |
+| KVM | available to the user |
+| Ports 12055 and 12056 | free |
+
+- **Starting size for 10 workers:** 16 vCPUs and 8 GiB. That leaves 8 threads for
+  the services on `l2`. Phase 4 tunes both numbers.
+- **Build on `l`, run on `l2`:** copy the built runner with
+  `nix copy --to ssh://l2`. The checkout on `l2` is on another branch with
+  uncommitted work, so the run must not use it.
+- **`--changed-since` runs on `l`,** because it reads the working tree. Its answer
+  goes to `l2` as `--section`.
+- `l2` and `l` run different host kernels. That does not affect results: the rows
+  run on the VM's kernel, which is part of the build.
+
+This already helps before any worker exists: today's serial matrix can run on
+`l2` unchanged, which frees `l`.
 
 ## Design
 
@@ -205,7 +234,7 @@ count, each row's worker and its duration.
 | Console bottleneck | removed | remains in each VM unless the runner is done too |
 
 The guest runner helps both. If x10 in one VM hits the RTNL or teardown limit,
-2–3 VMs with 4 workers each is the way on, and the only new work is sharding.
+`l2` can hold two VMs with 5 workers each, and the only new work is sharding.
 
 Also considered:
 
@@ -219,19 +248,19 @@ Each phase is its own PR, and each can be the last if the gain is good enough.
 
 | Phase | Work | Done when |
 |---|---|---|
-| 0. Measure | time stamps inside a write side; module visibility list | the 2.00 s and 0.138 s are explained |
+| 0. Measure | time stamps inside a write side; module visibility list; one serial run on `l2` | the 2.00 s and 0.138 s are explained |
 | 1. Guest runner | `goip-parity-run`, one worker, no new namespaces | same verdict on every row as the serial driver, on the full table |
 | 2. Isolation | worker namespaces, still one worker | same verdicts again |
-| 3. Workers | queue, barriers, exclusive group, `--workers 4` | acceptance below |
-| 4. Scale | try 10 workers; decide on sharding | a table of time against workers |
+| 3. Workers | queue, barriers, exclusive group, `--workers 4` | acceptance below, at 4 |
+| 4. Scale to 10 | time at 1, 2, 4, 6, 8 and 10 workers on `l2`; sharding if one VM levels off before 10 | acceptance below, at 10 |
 
 **Stop rule:** if phase 0 shows that kernel waits, not the console, make up most
 of the 2.00 s, skip to comparing with sharded VMs before building phase 3.
 
 ## Acceptance for workers
 
-1. `--workers 4` gives the same verdict on every row as `--workers 1`, with the
-   full row count and `UNGATED_CLEAN`.
+1. The run gives the same verdict on every row as `--workers 1`, with the full row
+   count and `UNGATED_CLEAN`.
 2. Two clean full runs in a row at that count.
 3. One clean run with the rows shuffled between barriers. This finds order
    dependence that table order hides.
@@ -268,10 +297,13 @@ create `goipw`, and neither sees the other's names, processes or messages.
 An iproute2 or kernel bug found on the way gets its own file in
 [upstream/](upstream/README.md), as usual.
 
-## Open questions
+## Decisions
 
-1. How many host CPUs may a run use? The host has 24 threads, shared with other
-   VMs.
-2. Is about 2 hours good enough? If so, phase 4 can wait.
-3. Should a concurrent run ever replace the serial run as the merge gate, or
-   should a serial run stay as an occasional check?
+| Date | Decision |
+|---|---|
+| 2026-12-28 | Run on `l2`; aim for 10 workers |
+
+## Open question
+
+Should a concurrent run replace the serial run as the merge gate once accepted,
+or should a serial run stay as an occasional check?
