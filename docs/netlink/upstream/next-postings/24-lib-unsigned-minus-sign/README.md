@@ -1,10 +1,42 @@
 # 24: unsigned number parsers take a minus sign
 
-**Status (2026-12-08): drafted, review copy mailed to Dave only. Not sent to netdev.**
+**Status (2026-12-27): Not sent. Critical review done: not ready, the draft breaks a kernel selftest (see below). Earlier (2026-12-08): drafted, review copy mailed to Dave only.**
 
 Target iproute2-next, no `Fixes:` tag (hardening, by Stephen's rule of 2026-12-08). Base `06b62d17`.
 This is the follow-up that posting 5's note promises. Earlier record: B105 in
 [iproute2-bridge-write.md](../../iproute2-bridge-write.md).
+
+
+## Critical review (2026-12-27). Not ready: the draft breaks a kernel selftest
+
+**Not sent.** The patch does what it says, but its note says "I found no such use" of `-1` as the
+maximum, and that is wrong. The earlier search covered the iproute2 man pages and testsuite only.
+
+`tools/testing/selftests/drivers/net/netdevsim/devlink.sh` line 471 (Linux 7.4-rc4) runs
+`devlink ... resource set $DL_HANDLE path IPv4/fib size ' -1'` to put the resource size back to the
+maximum. `size` is read by `get_u64()`. Stock parses it; patched answers
+`" -1" is not a number or not within range` ([log](verify/2026-12-27/devlink-selftest-line.txt)).
+The selftest was not run (no netdevsim on the host); only the parse step was.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | A bug a maintainer accepts? | Doubtful for `get_u64()`: a kernel selftest uses `-1` on purpose. For the 32-bit and smaller helpers on a 64-bit build, `-1` is already refused; what changes is `-0`, 20-digit negatives, and 32-bit builds. |
+| 2 | Tree and tag | iproute2-next, no `Fixes:`. Unchanged. |
+| 3 | What else changes | Every negative input to the five helpers is refused. One known user breaks (above). |
+| 4 | One thing? | Yes, but `get_u64()` is a different case from the other four and should be split or dropped. |
+| 5 | Code matches message? | Yes. `git am` on `f12e5bf3` is clean; `lib/utils.c` has not changed in these functions on next or on main (`dd6815bf`). |
+| 6 | Test fails for the right reason? | Yes: 43 rows, stock 8 fail, patched 0 (64-bit, rerun today). `cmd.sh` gives the same output as the kept logs. |
+| 7 | Could the run show a problem? | ASan+UBSan builds, no report. The 32-bit table, checkpatch and the static analysers were not rerun today. |
+| 8 | Not covered | Out-of-tree scripts. Kernel `Documentation/` and selftests were searched with one regular expression; the other hits (`cbs locredit`, `bond_slave prio`, `flow addend`, `pedit offset`, dpll `phase-adjust`) use signed parsers or strip the sign first. |
+| 9 | Still current? | Applies. Lore not searched (403 to agents). The README's "about 1070 call sites" is not what I count today: 657 lines call the five helpers directly. |
+
+Choices for Dave:
+
+1. **Park it.** The gain on a 64-bit build without `get_u64()` is small (`-0` and wrapped 20-digit negatives).
+2. **Smaller patch:** the four helpers without `get_u64()`, as an RFC that asks whether it is wanted.
+3. **Question only:** ask whether `get_u64("-1")` as the maximum is relied on, and name the selftest.
+
+My suggestion is 1 or 3. No new patch was written.
 
 ## Finding
 

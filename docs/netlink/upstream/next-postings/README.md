@@ -222,3 +222,7 @@ Still held: [series-2-lib-overflow](series-2-lib-overflow/) (3 patches), the onl
 **2026-12-27 (posting 28 critical review, nothing sent):** [28](28-ip-netkit-batch/README.md) is now one `[PATCH iproute2]` on main `dd6815bf`, code unchanged. Stock fails 10 of 18 rows, patched 0, ASan and UBSan clean. The iproute2-next files are in `old-next-2/`.
 
 **2026-12-27 (tipc 9 and 10, review finished, nothing sent):** run in a microVM (`nix run .#microvm-x86_64-tipc-patch-check`, kernel 7.3.1, iproute2 v7.4.0), so the host did not load the `tipc` module. Stock segfaults on `tipc -j link get broadcast` (no bearer, and one bearer on a dummy device) and on `-h` for the six node subcommands; patched prints JSON or the parent help. 18 of 18 rows gave the predicted status; the BROADCAST mode control was skipped (the kernel refused it on a dummy bearer). Both patches regenerated on `dd6815bf` with the output in the message and no `Fixes:` tags; old files in each folder's `old-main-1/`; `send.sh` is dry-run only.
+
+**2026-12-27 (posting 24, review done, nothing sent):** not ready. `get_u64()` refusing a minus sign breaks
+`tools/testing/selftests/drivers/net/netdevsim/devlink.sh`, which passes `size ' -1'` to mean the maximum. The
+draft's note said no such use was found. See [24](24-lib-unsigned-minus-sign/README.md).
