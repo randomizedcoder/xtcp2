@@ -38,7 +38,7 @@ func TestWsBatx(t *testing.T) {
 	prev := render.RenderNhDstPort
 	render.RenderNhDstPort = true
 	t.Cleanup(func() { render.RenderNhDstPort = prev })
-	root := filepath.Join(wsCorpusDir731, "batx")
+	root := filepath.Join(wsCorpusDir731IP730, "batx")
 	ents, err := os.ReadDir(root)
 	if err != nil {
 		t.Fatal(err)

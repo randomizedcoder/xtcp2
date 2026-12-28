@@ -3,7 +3,8 @@ package main
 import "strings"
 
 // `ip -batch` (workbench breadth W21): what one line leaves for the next,
-// where a failure ends the file, and the options beside it. A named family as
+// where a failure ends the file, and the options beside it. Captured with ip
+// 7.3.0, so under testdata/7_3_1/ws-ip730. A named family as
 // in matrix_statsx.go. The rows pin BT1 to BT15 in
 // docs/netlink/upstream/iproute2-batch-and-netns.md. A named namespace cannot
 // be captured here: `ip netns exec`, which runs the command, hides it (RS2 in

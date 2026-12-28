@@ -45,7 +45,7 @@ func TestBatxMatrixRows(t *testing.T) {
 			}
 		}
 	}
-	dirs, err := filepath.Glob(filepath.Join(gwWsDir731Cst, "batx", "*", "cmd.json"))
+	dirs, err := filepath.Glob(filepath.Join(filepath.Dir(gwWsDir731Cst), "ws-ip730", "batx", "*", "cmd.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
