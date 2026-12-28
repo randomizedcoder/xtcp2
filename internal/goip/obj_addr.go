@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 
@@ -333,7 +332,7 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 	}
 
 	if c.json {
-		return json.NewEncoder(c.out).Encode(objects)
+		return c.writeJSON(objects)
 	}
 	for i := range groups {
 		text := groups[i].Text()

@@ -44,6 +44,8 @@ type options struct {
 	haveFlushLoops bool
 	// given is each option row matched, in argument order.
 	given []*ipOption
+	// numeric, pretty, human and iec are -N, -p, -h and -iec.
+	numeric, pretty, human, iec bool
 	// badFamily is a -family word read_family does not know, which ip
 	// refuses with invarg once the option is read.
 	badFamily string
@@ -63,6 +65,9 @@ type ipOption struct {
 	// refused marks the options ResolveShow refuses, whether or not Run
 	// implements them.
 	refused bool
+	// runOnly marks the options Run serves and a ShowRequest cannot carry,
+	// which ResolveShow answers with ErrNotImplemented.
+	runOnly bool
 }
 
 // matches is ip's test for this option.
@@ -102,8 +107,8 @@ var ipOptions = []ipOption{
 	{name: "-0", exact: true, set: func(o *options, _ string) { o.family = unix.AF_PACKET }},
 	{name: "-M", exact: true, set: func(o *options, _ string) { o.family = unix.AF_MPLS }},
 	{name: "-B", exact: true},
-	{name: "-human-readable"},
-	{name: "-iec"},
+	{name: "-human-readable", runOnly: true, set: func(o *options, _ string) { o.human = true }},
+	{name: "-iec", runOnly: true, set: func(o *options, _ string) { o.iec = true }},
 	// `ip` INCREMENTS show_stats (ip/ip.c:232-234) rather than setting it,
 	// and a count above one selects wider renders, so goip counts too.
 	{name: optStatsCst, set: countStats},
@@ -129,12 +134,12 @@ var ipOptions = []ipOption{
 	// `-b` and `-ba…` are -batch above, so the shortest brief is `-br`.
 	{name: optBriefCst, set: func(o *options, _ string) { o.brief = true }},
 	{name: optJSONCst, set: func(o *options, _ string) { o.json = true }},
-	{name: "-pretty"},
+	{name: "-pretty", runOnly: true, set: func(o *options, _ string) { o.pretty = true }},
 	{name: "-rcvbuf", arg: "rcvbuf size", refused: true},
 	{name: "-color"},
 	{name: "-help", refused: true, set: func(o *options, _ string) { o.help = true }},
 	{name: "-netns", arg: "netns name", refused: true},
-	{name: "-Numeric"},
+	{name: "-Numeric", runOnly: true, set: func(o *options, _ string) { o.numeric = true }},
 	{name: "-all"},
 	{name: "-echo", exact: true},
 }
@@ -154,16 +159,6 @@ func setFamilyWord(o *options, a string) {
 		o.badFamily = a
 	}
 }
-
-// helpOption is the -help row, which goip's `-h` also selects.
-var helpOption = func() *ipOption {
-	for i := range ipOptions {
-		if ipOptions[i].name == "-help" {
-			return &ipOptions[i]
-		}
-	}
-	panic("goip: no -help option")
-}()
 
 // optionError is an option parseOptions could not take: row is nil for one
 // that matches nothing, and missing is set when its argument is absent.
@@ -250,15 +245,9 @@ func parseOptions(args []string) (options, []string, error) {
 	return o, args[i:], nil
 }
 
-// lookupOption is the first option a matches, in ip's order, or nil.
-//
-// `-h` is goip's one departure: ip reads it as -human-readable, the first
-// option it prefixes, but goip has no such render and has always printed its usage for
-// `-h`, which is what anyone typing it wants.
+// lookupOption is the first option a matches, in ip's order, or nil: `-h` is
+// -human-readable, and `-he` the shortest -help.
 func lookupOption(a string) *ipOption {
-	if a == "-h" {
-		return helpOption
-	}
 	for i := range ipOptions {
 		if ipOptions[i].matches(a) {
 			return &ipOptions[i]

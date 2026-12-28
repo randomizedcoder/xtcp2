@@ -301,7 +301,7 @@ func ioamShow(c *runCtx, id uint16, cmd uint8) error {
 	bodies, err := gs.GenlDump(req)
 	if err != nil {
 		if c.json {
-			if _, werr := io.WriteString(c.out, "["); werr != nil {
+			if werr := c.writeArrayOpen(); werr != nil {
 				return werr
 			}
 		}

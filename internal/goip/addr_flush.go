@@ -228,7 +228,7 @@ func flushRound(c *runCtx, f *addrFilter, bodies [][]byte, copied map[flushKey]b
 // goes on to: the index and device lead, but -br prints the address alone and
 // ends no line (OL8 in docs/netlink/upstream/iproute2-oneline.md).
 func printFlushedAddr(c *runCtx, ai *xtcpnl.AddrInfo, devName func(int32) string) error {
-	v := render.AddrViewOf(*ai)
+	v := render.AddrViewOf(*ai, c.numeric)
 	var text string
 	if c.brief {
 		text = render.AddrBriefEntryOf(v).Text()

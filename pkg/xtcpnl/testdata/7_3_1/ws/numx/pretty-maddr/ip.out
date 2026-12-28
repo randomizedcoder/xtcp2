@@ -1,0 +1,18 @@
+[ {
+        "ifindex": 4,
+        "ifname": "d0",
+        "maddr": [ {
+                "link": "33:33:00:00:00:01"
+            },{
+                "link": "01:00:5e:00:00:01"
+            },{
+                "family": "inet",
+                "address": "224.0.0.1"
+            },{
+                "family": "inet6",
+                "address": "ff02::1"
+            },{
+                "family": "inet6",
+                "address": "ff01::1"
+            } ]
+    } ]

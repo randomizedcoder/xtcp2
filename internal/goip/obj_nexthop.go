@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -179,7 +178,7 @@ func nexthopShowID(c *runCtx, id uint32) error {
 		if verr != nil {
 			return fmt.Errorf("nexthop id %d: %v: %w", nh.ID, verr, ErrNotImplemented)
 		}
-		return json.NewEncoder(c.out).Encode([]render.NexthopView{view})
+		return c.writeJSON([]render.NexthopView{view})
 	}
 	line, rerr := render.NexthopText(xtcpnl.NexthopInfo(nh), c.detailed(), c.showStats, c.lltab)
 	if rerr != nil {
@@ -240,7 +239,7 @@ func nexthopShow(c *runCtx, svc *service.Service, sel nexthopSelectors) error {
 		if views == nil {
 			views = []render.NexthopView{}
 		}
-		return json.NewEncoder(c.out).Encode(views)
+		return c.writeJSON(views)
 	}
 	return nil
 }

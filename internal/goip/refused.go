@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 
+	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/tnlsys"
 )
 
@@ -23,6 +24,9 @@ func (c *runCtx) apply(o *options) {
 	c.showStats, c.showDetails = o.showStats, o.showDetails
 	c.flushLoops, c.haveFlushLoops = o.flushLoops, o.haveFlushLoops
 	c.timestamp, c.timestampShort = o.timestamp, o.timestampShort
+	c.numeric, c.pretty = render.Numeric(o.numeric), o.pretty
+	c.units = render.Units{Human: o.human, IEC: o.iec}
+	c.lltab.numeric, c.lltab.units = c.numeric, c.units
 }
 
 // resolveInvocation is the object args name, once the options in c are

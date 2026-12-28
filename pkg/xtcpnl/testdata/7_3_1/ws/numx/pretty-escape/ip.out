@@ -1,0 +1,15 @@
+[ {
+        "ifindex": 3,
+        "ifname": "d0",
+        "flags": [ "BROADCAST","NOARP" ],
+        "mtu": 1500,
+        "qdisc": "noop",
+        "operstate": "DOWN",
+        "linkmode": "DEFAULT",
+        "group": "default",
+        "txqlen": 1000,
+        "link_type": "ether",
+        "address": "02:00:00:00:00:01",
+        "broadcast": "ff:ff:ff:ff:ff:ff",
+        "ifalias": "a<b>&\"c\\d\",[{x}]: y"
+    } ]

@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -148,7 +147,7 @@ func netconfRender(c *runCtx, records []model.Netconf) error {
 		views = append(views, render.NetconfViewOf(xtcpnl.NetconfInfo(records[i]), c.lltab))
 	}
 	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
+		return c.writeJSON(views)
 	}
 	return netconfWriteText(c, views)
 }

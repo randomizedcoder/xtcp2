@@ -38,14 +38,14 @@ func TestRouteViewHides(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			if got := RouteViewOf(v4, nil, tc.filter).Text(); got != tc.expected {
+			if got := RouteViewOf(v4, fakeNames{}, tc.filter).Text(); got != tc.expected {
 				t.Errorf("got  %q\nwant %q", got, tc.expected)
 			}
 		})
 	}
 	iif := v4
 	iif.Iif = math.MaxInt32
-	if got := RouteViewOf(iif, nil, RouteShowFilter{IifMask: true}).Text(); got != all {
+	if got := RouteViewOf(iif, fakeNames{}, RouteShowFilter{IifMask: true}).Text(); got != all {
 		t.Errorf("iif not hidden: %q", got)
 	}
 }

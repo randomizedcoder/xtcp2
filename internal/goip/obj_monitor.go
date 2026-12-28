@@ -338,6 +338,8 @@ type monitor struct {
 func newMonitor(c *runCtx, a *monitorArgs) *monitor {
 	return &monitor{
 		c: c, label: a.label, allNsid: a.allNsid, ifindex: a.ifindex,
+		dsfield:   render.Dsfield{Numeric: c.numeric},
+		realms:    render.Realms{Numeric: c.numeric},
 		netns:     netnsMap{},
 		netnsName: func(int32) (string, bool) { return "", false },
 		now:       nowFuncFromEnv(),
@@ -587,7 +589,7 @@ func (m *monitor) addr(msg *monitorMsg) (out, errOut string, err error) {
 	}
 	t := msg.hdr.Type
 	del := t == unix.RTM_DELADDR || t == unix.RTM_DELMULTICAST || t == unix.RTM_DELANYCAST
-	v := render.AddrViewOf(ai)
+	v := render.AddrViewOf(ai, m.c.numeric)
 	if m.c.brief {
 		// The address alone, with no newline: print_selected_addrinfo ends a
 		// brief line, and the monitor does not call it.

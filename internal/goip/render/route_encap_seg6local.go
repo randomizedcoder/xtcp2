@@ -45,10 +45,10 @@ func printEncapSeg6Local(p *Printer, s *xtcpnl.Seg6LocalInfo, tab NameTab, stats
 		p.CloseObject()
 	}
 	if s.HasTable {
-		p.String(PrintAny, "table", "table %s ", routeTableName(s.Table))
+		p.String(PrintAny, "table", "table %s ", tab.Numeric().routeTableName(s.Table))
 	}
 	if s.HasVrfTable {
-		p.String(PrintAny, "vrftable", "vrftable %s ", routeTableName(s.VrfTable))
+		p.String(PrintAny, "vrftable", "vrftable %s ", tab.Numeric().routeTableName(s.VrfTable))
 	}
 	if s.HasNH4 {
 		p.String(PrintAny, "nh4", "nh4 %s ", addrString(s.NH4, unix.AF_INET))
@@ -100,7 +100,7 @@ func printSeg6LocalCounters(p *Printer, c xtcpnl.Seg6LocalCountersInfo) {
 		p.CloseObject()
 		return
 	}
-	p.FPf("packets %d bytes %d errors %d ", c.Packets, c.Bytes, c.Errors)
+	p.FPf("packets %sbytes %serrors %s", p.units.num(1, c.Packets), p.units.num(1, c.Bytes), p.units.num(1, c.Errors))
 }
 
 // printSeg6LocalFlavors is print_seg6_local_flavors: the flavor names, a
@@ -124,10 +124,10 @@ func printSeg6LocalFlavors(p *Printer, f xtcpnl.Seg6LocalFlavorsInfo) {
 	}
 	if f.HasLcblockBits {
 		p.U64(PrintJSON, "lblen", "", uint64(f.LcblockBits))
-		p.FPf("lblen %d ", f.LcblockBits)
+		p.FPf("lblen %s", p.units.num(1, uint64(f.LcblockBits)))
 	}
 	if f.HasLcnodeFnBits {
 		p.U64(PrintJSON, "nflen", "", uint64(f.LcnodeFnBits))
-		p.FPf("nflen %d ", f.LcnodeFnBits)
+		p.FPf("nflen %s", p.units.num(1, uint64(f.LcnodeFnBits)))
 	}
 }

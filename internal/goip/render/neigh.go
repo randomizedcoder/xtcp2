@@ -142,7 +142,7 @@ func (v NeighBriefView) Text() string {
 func NeighViewOf(n xtcpnl.NeighInfo, names NameTab, f NeighShowFilter) NeighView {
 	v := NeighView{State: neighStates(n.State), Flags: NeighFlagTokens(n.Flags, n.FlagsExt)}
 	if n.Protocol != 0 {
-		v.Protocol = routeProtoName(n.Protocol)
+		v.Protocol = names.Numeric().routeProtoName(n.Protocol)
 	}
 	if !f.IndexSet && n.Ifindex != 0 {
 		v.Dev = names.IndexToName(n.Ifindex)

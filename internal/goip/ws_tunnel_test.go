@@ -70,17 +70,14 @@ func wsTunnelReplay(t *testing.T, r *wsTunnelRow) (rc int, stdout, stderr string
 }
 
 // wsTunnelSkip is why goip does not replay a row, or "": a batch, which
-// goip refuses; -pretty, which goip implements for no object; and a write,
+// goip refuses, and a write,
 // an ioctl or TUNSETIFF goip does not make (it refuses each with exit 1,
 // where ip exits 255 for some argument errors first).
 func wsTunnelSkip(cmd string) string {
-	f := strings.Fields(cmd)
 	switch {
 	case strings.Contains(cmd, "-batch"):
 		return "batch"
-	case slices.Contains(f, "-p"):
-		return "pretty"
-	case slices.ContainsFunc(f, func(w string) bool {
+	case slices.ContainsFunc(strings.Fields(cmd), func(w string) bool {
 		return w == "add" || w == "del" || w == "change" || w == "prl" || w == "6rd"
 	}):
 		return "write"
@@ -98,7 +95,7 @@ func TestWsTunnelReplay(t *testing.T) {
 		rows        int // on disk
 		skipped     map[string]int
 	}{
-		{"positive: every ip tunnel and ip -6 tunnel read row", "tunnel", 171, map[string]int{"batch": 8, "pretty": 2, "write": 4}},
+		{"positive: every ip tunnel and ip -6 tunnel read row", "tunnel", 171, map[string]int{"batch": 8, "write": 4}},
 		{"positive: every ip tuntap read row", "tuntap", 46, map[string]int{"batch": 4, "write": 4}},
 	}
 	for _, tc := range tests {

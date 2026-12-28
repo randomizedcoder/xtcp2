@@ -378,6 +378,75 @@ var (
 	})
 )
 
+// The W20 rows' fixtures (tools/nlcapgen/matrix_numx.go) that earlier waves'
+// do not already hold.
+var (
+	numxRulesSetup = slices.Concat(selxRulesSetup, []string{
+		"rule add pref 110 dscp 8 lookup 17",
+		"rule add pref 111 from 10.1.0.0/16 realms 3/4 lookup 18",
+		"rule add pref 112 to 10.3.0.0/16 suppress_ifgroup default lookup 19",
+		"rule add pref 113 ipproto 253 lookup main",
+		"rule add pref 114 from 10.4.0.0/16 realms cosmos lookup default",
+	})
+	numxRoutesSetup = slices.Concat(selxAddrsSetup, []string{
+		"route add 10.10.0.0/16 via 10.0.0.1",
+		"route add 10.11.0.0/16 via 10.0.1.1 metric 50 proto static",
+		"route add 10.12.0.0/16 dev d0 scope link src 10.0.0.2",
+		"route add blackhole 10.13.0.0/16",
+		"route add 10.14.0.0/16 nexthop via 10.0.0.1 nexthop via 10.0.1.1",
+		"route add 10.15.0.0/16 tos 0x10 via 10.0.0.1",
+		"route add 10.16.0.0/16 via 10.0.0.1 realm 5",
+		"route add 10.17.0.0/16 via 10.2.0.1 table 10",
+		"-6 route add 2001:db8:a::/48 via 2001:db8::1",
+		"route add 10.18.0.0/16 nexthop via 10.0.0.1 realms 3/4 nexthop via 10.0.1.1 realm cosmos",
+		"route add 10.19.0.0/16 tos 0x04 via 10.0.0.1 proto 200",
+	})
+	numxLocalSetup = slices.Concat(selxAddrsSetup, []string{
+		"-6 route add 2001:db8:51::/64 table 100 encap seg6local action End.T table main count dev d0",
+		"-6 route add 2001:db8:52::/64 table 100 encap seg6local action End.DT6 table local dev d0",
+	})
+	numxKindsSetup = []string{
+		"modules bareudp",
+		"link add br0 address 02:00:00:00:00:21 type bridge vlan_filtering 1 vlan_protocol 802.1ad",
+		"link add d0 address 02:00:00:00:00:01 type dummy",
+		"link add link d0 name v0 type vlan protocol 802.1ad id 7",
+		"link add bu0 address 02:00:00:00:00:22 type bareudp dstport 6635 ethertype mpls_uc",
+	}
+	numxL2TPSetup = []string{
+		"modules l2tp_core l2tp_netlink l2tp_eth l2tp_ip l2tp_ip6",
+		"l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 encap udp local 127.0.0.1 remote 127.0.0.1 udp_sport 5000 udp_dport 5000",
+		"l2tp add session tunnel_id 1 session_id 1 peer_session_id 1 cookie 0102030405060708 peer_cookie 11121314",
+	}
+	// numxTrafficSetup is numxTraffic's shell loop as steps: with IPv6 off,
+	// the frames are all a device counts.
+	numxTrafficSetup = []string{
+		"link add h0 type dummy",
+		"link set h0 addrgenmode none",
+		"sysctl net.ipv6.conf.h0.disable_ipv6 1",
+		"link add h1 type dummy",
+		"link set h1 addrgenmode none",
+		"sysctl net.ipv6.conf.h1.disable_ipv6 1",
+		"link add h2 type dummy",
+		"link set h2 addrgenmode none",
+		"sysctl net.ipv6.conf.h2.disable_ipv6 1",
+		"link add h3 type dummy",
+		"link set h3 addrgenmode none",
+		"sysctl net.ipv6.conf.h3.disable_ipv6 1",
+		"link set h0 address 02:00:00:00:00:30",
+		"link set h1 address 02:00:00:00:00:31",
+		"link set h2 address 02:00:00:00:00:32",
+		"link set h3 address 02:00:00:00:00:33",
+		"link set h0 up",
+		"link set h1 up",
+		"link set h2 up",
+		"link set h3 up",
+		"addr add 10.30.0.1/24 dev h0",
+		"frames h0 1023 1025",
+		"frames h1 999 1001",
+		"frames h2 9999 1000",
+	}
+)
+
 // commands is the table.
 //
 // The names match pkg/nlparity/goip-parity-allowlist.json's `command` field
@@ -8211,6 +8280,86 @@ var commands = withArgs([]Command{
 	{Name: "-s -s -o route flush table 5", Slug: "statsx_route_flush_o", Floor: 9, Implemented: true, Write: true, Writes: 4, Setup: statsxRoutesSetup},
 	{Name: "-s -s route flush table 5 root 10.12.0.0/14", Slug: "statsx_route_flush_root", Floor: 10, Implemented: true, Write: true, Writes: 3, Setup: statsxRoutesSetup},
 
+	// W20 (ws-breadth-status.md): -N, -p, -h and -iec, the numx rows that exit
+	// 0. TestNumxMatrixRows pins them to the corpus. The full link dumps have
+	// Floor 4, as -4 vrf show does: goip reads the dump in one datagram fewer.
+	{Name: "-hu -s link show dev h1", Slug: "numx_human_abbrev", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-h -s addr show dev h0", Slug: "numx_human_addr", Floor: 5, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-iec -s link show dev h2", Slug: "numx_human_iec_alone", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-h -s link show", Slug: "numx_human_link", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-h -iec -s link show", Slug: "numx_human_link_iec", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-h -s -j link show dev h2", Slug: "numx_human_link_json", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-h link show dev h2", Slug: "numx_human_link_nostats", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-h -o -s link show dev h2", Slug: "numx_human_link_o", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-h -s -s link show dev h2", Slug: "numx_human_link_two", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-h -iec -s link show dev h3", Slug: "numx_human_link_zero", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-h -s -6 route show table 100", Slug: "numx_human_seg6local", Floor: 5, Implemented: true, Setup: numxLocalSetup},
+	{Name: "-h stats show dev h2 group link", Slug: "numx_human_stats", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-h -iec stats show dev h2 group link", Slug: "numx_human_stats_iec", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-human-readable -s link show dev h1", Slug: "numx_human_word", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-N addr show dev d0", Slug: "numx_num_addr", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-N -s -s addr flush dev d1", Slug: "numx_num_addr_flush", Floor: 7, Implemented: true, Write: true, Writes: 2, Setup: outmLinksSetup},
+	{Name: "-N -j addr show dev lo", Slug: "numx_num_addr_json", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-N addr show dev lo", Slug: "numx_num_addr_lo", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-N -o addr show dev d1", Slug: "numx_num_addr_o", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-N addr show scope host", Slug: "numx_num_addr_scope", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-N -d link show dev bu0", Slug: "numx_num_bareudp", Floor: 4, Implemented: true, Setup: numxKindsSetup},
+	{Name: "-N -d link show dev br0", Slug: "numx_num_bridge", Floor: 4, Implemented: true, Setup: numxKindsSetup},
+	{Name: "-N -d -j link show type vlan", Slug: "numx_num_kinds_json", Floor: 5, Implemented: true, Setup: numxKindsSetup},
+	{Name: "-N link show dev d3", Slug: "numx_num_link", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-N -br link show dev d0", Slug: "numx_num_link_br", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-N link show group default", Slug: "numx_num_link_group", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-N -j link show dev d0", Slug: "numx_num_link_json", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-N link show dev lo", Slug: "numx_num_link_lo", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-N mroute show table all", Slug: "numx_num_mroute", Floor: 5, Implemented: true, Setup: rdMrouteSetup},
+	{Name: "-N neigh show to 10.0.0.6", Slug: "numx_num_neigh", Floor: 5, Implemented: true, Setup: outmNeighsSetup},
+	{Name: "-N -j neigh show to 10.0.0.6", Slug: "numx_num_neigh_json", Floor: 5, Implemented: true, Setup: outmNeighsSetup},
+	{Name: "-N nexthop show", Slug: "numx_num_nexthop", Floor: 5, Implemented: true, Setup: statsxNexthopsSetup},
+	{Name: "-N -j nexthop show", Slug: "numx_num_nexthop_json", Floor: 5, Implemented: true, Setup: statsxNexthopsSetup},
+	{Name: "-N route show", Slug: "numx_num_route", Floor: 5, Implemented: true, Setup: numxRoutesSetup},
+	{Name: "-N -6 route show", Slug: "numx_num_route_6", Floor: 5, Implemented: true, Setup: numxRoutesSetup},
+	{Name: "-N route show table all", Slug: "numx_num_route_all", Floor: 5, Implemented: true, Setup: numxRoutesSetup},
+	{Name: "-N -d route show", Slug: "numx_num_route_detail", Floor: 5, Implemented: true, Setup: numxRoutesSetup},
+	{Name: "-N -s -s route flush proto static", Slug: "numx_num_route_flush", Floor: 6, Implemented: true, Write: true, Writes: 1, Setup: numxRoutesSetup},
+	{Name: "-N route get 10.10.0.1", Slug: "numx_num_route_get", Floor: 4, Implemented: true, Setup: numxRoutesSetup},
+	{Name: "-N -j route get 10.16.0.1", Slug: "numx_num_route_get_json", Floor: 4, Implemented: true, Setup: numxRoutesSetup},
+	{Name: "-N -j route show", Slug: "numx_num_route_json", Floor: 5, Implemented: true, Setup: numxRoutesSetup},
+	{Name: "-N route show table main proto static scope global", Slug: "numx_num_route_names", Floor: 5, Implemented: true, Setup: numxRoutesSetup},
+	{Name: "-N rule show", Slug: "numx_num_rule", Floor: 2, Implemented: true, Setup: numxRulesSetup},
+	{Name: "-N -d rule show", Slug: "numx_num_rule_detail", Floor: 2, Implemented: true, Setup: numxRulesSetup},
+	{Name: "-N -j rule show", Slug: "numx_num_rule_json", Floor: 2, Implemented: true, Setup: numxRulesSetup},
+	{Name: "-N -6 route show table 100", Slug: "numx_num_seg6local", Floor: 5, Implemented: true, Setup: numxLocalSetup},
+	{Name: "-N -j -6 route show table 100", Slug: "numx_num_seg6local_json", Floor: 5, Implemented: true, Setup: numxLocalSetup},
+	{Name: "-N -d link show dev v0", Slug: "numx_num_vlan", Floor: 5, Implemented: true, Setup: numxKindsSetup},
+	{Name: "-N -p -h -iec -s -j link show dev h2", Slug: "numx_opt_all", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-N -p -h -iec -s -d link show dev h2", Slug: "numx_opt_all_text", Floor: 4, Implemented: true, Setup: numxTrafficSetup},
+	{Name: "-Numeric link show dev d3", Slug: "numx_opt_numeric", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-pretty -j link show dev d3", Slug: "numx_opt_pretty", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j addr show", Slug: "numx_pretty_addr", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j addr show dev d1", Slug: "numx_pretty_addr_dev", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j addr show scope link", Slug: "numx_pretty_addr_none", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j addrlabel show", Slug: "numx_pretty_addrlabel", Floor: 2, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j link show", Slug: "numx_pretty_link", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j -br link show", Slug: "numx_pretty_link_br", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j -d link show dev vlan-15-chars-x", Slug: "numx_pretty_link_detail", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j link show group 77", Slug: "numx_pretty_link_none", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j -s link show dev d3", Slug: "numx_pretty_link_stats", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p link show dev d3", Slug: "numx_pretty_link_text", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j maddress show dev d0", Slug: "numx_pretty_maddr", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j mroute show", Slug: "numx_pretty_mroute", Floor: 5, Implemented: true, Setup: rdMrouteSetup},
+	{Name: "-p -j neigh show to 10.0.0.6", Slug: "numx_pretty_neigh", Floor: 5, Implemented: true, Setup: outmNeighsSetup},
+	{Name: "-p -j netconf show dev d0", Slug: "numx_pretty_netconf", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j nexthop show", Slug: "numx_pretty_nexthop", Floor: 5, Implemented: true, Setup: statsxNexthopsSetup},
+	{Name: "-p -j ntable show dev d0 name ndisc_cache", Slug: "numx_pretty_ntable", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j route show", Slug: "numx_pretty_route", Floor: 5, Implemented: true, Setup: numxRoutesSetup},
+	{Name: "-p -j route get 10.10.0.1", Slug: "numx_pretty_route_get", Floor: 4, Implemented: true, Setup: numxRoutesSetup},
+	{Name: "-p -j route show table 10 proto static", Slug: "numx_pretty_route_none", Floor: 2, Implemented: true, Setup: numxRoutesSetup},
+	{Name: "-p -j rule show", Slug: "numx_pretty_rule", Floor: 2, Implemented: true, Setup: numxRulesSetup},
+	{Name: "-p -j -s -6 route show table 100", Slug: "numx_pretty_seg6local", Floor: 5, Implemented: true, Setup: numxLocalSetup},
+	{Name: "-p -j stats show dev d3 group link", Slug: "numx_pretty_stats", Floor: 4, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j token list", Slug: "numx_pretty_token", Floor: 5, Implemented: true, Setup: outmLinksSetup},
+	{Name: "-p -j vrf show", Slug: "numx_pretty_vrf", Floor: 3, Implemented: true, Setup: outmLinksSetup},
+
 	// W17 (ws-breadth-status.md): the show and flush selectors, the selx
 	// family's rows that exit 0, each on its corpus row's own fixture.
 	// TestSelxMatrixRows pins them to the corpus. -4 vrf show has Floor 4: goip's
@@ -10707,6 +10856,15 @@ var commands = withArgs([]Command{
 	{Name: "-s -s tcp_metrics flush", Slug: "statsx_tcpm_flush", Floor: 4, Implemented: true, Write: true, Writes: 1, Proto: ProtoGenericCst, Setup: rdTcpmSetup},
 	{Name: "-s -s tcp_metrics flush 10.0.0.0/8", Slug: "statsx_tcpm_flush_none", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: rdTcpmSetup},
 	{Name: "-s -s tcp_metrics flush 127.0.0.2/31", Slug: "statsx_tcpm_flush_prefix", Floor: 6, Implemented: true, Write: true, Writes: 2, Proto: ProtoGenericCst, Setup: rdTcpmSetup},
+	// W20's genl rows (the route rows' W20 note).
+	{Name: "-p -j ila list", Slug: "numx_pretty_ila", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: outmILASetup},
+	{Name: "-p -j ioam namespace show", Slug: "numx_pretty_ioam_ns", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: outmIOAMSetup},
+	{Name: "-p -j ioam schema show", Slug: "numx_pretty_ioam_schema", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: outmIOAMSetup},
+	{Name: "-p -j l2tp show session", Slug: "numx_pretty_l2tp_session", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: numxL2TPSetup},
+	{Name: "-p -j l2tp show tunnel", Slug: "numx_pretty_l2tp_tunnel", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: numxL2TPSetup},
+	{Name: "-p -j macsec show", Slug: "numx_pretty_macsec", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: outmMacsecSetup},
+	{Name: "-p -j mptcp endpoint show", Slug: "numx_pretty_mptcp_endpoint", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: outmMPTCPSetup},
+	{Name: "-p -j mptcp limits show", Slug: "numx_pretty_mptcp_limits", Floor: 4, Implemented: true, Proto: ProtoGenericCst, Setup: outmMPTCPSetup},
 	// G7-T01: the XFRM state reads, the C3 corpus's nine state_list*,
 	// state_get* and state_count* rows on their preconditions
 	// (xfrm-write-corpus.exp), each slug the corpus's with xfrm_ ahead of
@@ -10860,6 +11018,9 @@ var commands = withArgs([]Command{
 	{Name: "-s -s xfrm state deleteall proto comp", Slug: "statsx_xfrm_state_deleteall_none", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
 	{Name: "-s -s xfrm state flush", Slug: "statsx_xfrm_state_flush", Floor: 2, Implemented: true, Write: true, Writes: 1, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
 	{Name: "-s -s xfrm state flush proto ah", Slug: "statsx_xfrm_state_flush_proto", Floor: 2, Implemented: true, Write: true, Writes: 1, Proto: ProtoXfrmCst, Setup: statsxXfrmSetup},
+	// W20's XFRM rows.
+	{Name: "-N xfrm policy", Slug: "numx_num_xfrm_policy", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: outmXfrmSetup},
+	{Name: "-N xfrm state", Slug: "numx_num_xfrm_state", Floor: 3, Implemented: true, Proto: ProtoXfrmCst, Setup: outmXfrmSetup},
 	// W16: the xfrmobj and xfrmx write rows (NETLINK_XFRM), picked by
 	// wrSelect from the 7.3.1 workbench corpus as TestWrDump writes them
 	// (NAME.xfrm). They read their captures from 7_3_1/ws, not tdXfrm

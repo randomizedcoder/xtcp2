@@ -106,7 +106,7 @@
 - **2026-11-23: what the corpus replay leaves out (8R).**
   - Batch rows (12): goip refuses `-batch`. `ip -batch` keeps one process's link cache, dsfield table and socket
     across lines, which a line-by-line replay would not be.
-  - `-p` rows (2): goip implements `-pretty` for no object.
+  - `-p` rows (2): goip had no `-pretty` then. W20 added it, and the replay now compares both rows to the byte.
   - Write rows (8): `tunnel add/prl/6rd` and `tuntap add/del` are refused with `ErrNotImplemented`, exit 1. `ip` exits
     255 for some argument errors first (`prl` with no device, `tuntap add mode bogus`). Mirroring write parsers up to
     the ioctl is out of scope.

@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"math"
@@ -177,7 +176,7 @@ func linkView(c *runCtx, li xtcpnl.LinkInfo) render.LinkView {
 // links are `{}`, or the printed stanzas as text.
 func writeLinkShow(c *runCtx, out []any) error {
 	if c.json {
-		return json.NewEncoder(c.out).Encode(out)
+		return c.writeJSON(out)
 	}
 	for i := range out {
 		if v, ok := out[i].(render.LinkView); ok {

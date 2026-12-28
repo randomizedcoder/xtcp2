@@ -660,7 +660,7 @@ func tunnelShowV4(c *runCtx, args []string) error {
 	// No new_json_obj on this path: print_tunnel's JSON calls find no
 	// writer and print text, under -j too.
 	pr := render.NewPrinter(false)
-	render.PrintTunnelV4(pr, t, &render.Dsfield{}, tnlSL(c))
+	render.PrintTunnelV4(pr, t, &render.Dsfield{Numeric: c.numeric}, tnlSL(c))
 	pr.Raw("\n")
 	_, err = c.out.Write(pr.Bytes())
 	return err
@@ -685,7 +685,7 @@ func tunnelListV4(c *runCtx, pr *render.Printer, p1 *xtcpnl.IPTunnelParm, li *xt
 	if err != nil {
 		return false, err
 	}
-	render.PrintTunnelV4(pr, t, &render.Dsfield{}, tnlSL(c))
+	render.PrintTunnelV4(pr, t, &render.Dsfield{Numeric: c.numeric}, tnlSL(c))
 	return true, nil
 }
 

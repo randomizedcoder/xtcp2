@@ -1,0 +1,6 @@
+4: d0: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN group 0 qlen 1000
+    link/[1] 02:00:00:00:00:01 brd ff:ff:ff:ff:ff:ff
+    inet 10.0.0.2/24 scope 0 d0
+       valid_lft forever preferred_lft forever
+    inet6 2001:db8::2/64 scope 0 nodad 
+       valid_lft forever preferred_lft forever

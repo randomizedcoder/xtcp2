@@ -30,7 +30,7 @@ const driverScriptCst = "../../nix/microvms/scripts/goip-parity.exp"
 // driverKeywords are the Setup step forms of the driver's own, beside the
 // ip objects: the words the row generators write first. TestSetupStepForms
 // holds it equal to the driver's setup_keywords and setup_step's arms.
-var driverKeywords = []string{"try", "sysctl", "netnsid", "peer", "tcp", "hmac", "modules", "tunhold",
+var driverKeywords = []string{"try", "sysctl", "netnsid", "peer", "tcp", "frames", "hmac", "modules", "tunhold",
 	"tunhold-stop", "mrt", "smcroute"}
 
 // ipObjects is ip.c's cmds table in its order (iproute2 v7.3.0, ip/ip.c

@@ -233,7 +233,7 @@ func RuleViewOfIn(ri xtcpnl.RuleInfo, d *Dsfield, r *Realms) RuleView {
 		v.UIDEnd = ruleU32Ptr(ri.UidRange.End)
 	}
 	if ri.HasIPProto {
-		v.IPProto = InetProtoN2A(ri.IPProto)
+		v.IPProto = d.Numeric.inetProtoName(ri.IPProto)
 	}
 
 	setRulePorts(&v, ri)
@@ -243,16 +243,16 @@ func RuleViewOfIn(ri xtcpnl.RuleInfo, d *Dsfield, r *Realms) RuleView {
 		v.TunID = &tid
 	}
 
-	setRuleTable(&v, ri)
+	setRuleTable(&v, ri, d.Numeric)
 	setRuleFlow(&v, ri, r)
-	setRuleAction(&v, ri)
+	setRuleAction(&v, ri, d.Numeric)
 
 	// :551-557. The `-d` half of the guard is applied by the caller, which
 	// clears HasProtocol when neither condition holds; see ruleShow in the
 	// goip package. Keeping it there is what lets this function stay a pure
 	// function of decoded bytes, with no CLI state threaded in.
 	if ri.HasProtocol {
-		v.Protocol = routeProtoName(ri.Protocol)
+		v.Protocol = d.Numeric.routeProtoName(ri.Protocol)
 	}
 
 	setRuleDscp(&v, ri, d)
@@ -318,11 +318,11 @@ func setRulePorts(v *RuleView, ri xtcpnl.RuleInfo) {
 // setRuleTable is :479-505. The two suppress tokens are NESTED inside the
 // `if (table)` guard, so a rule with suppress_prefixlength and table 0 prints
 // neither — which is not hypothetical, it is exactly what an l3mdev rule is.
-func setRuleTable(v *RuleView, ri xtcpnl.RuleInfo) {
+func setRuleTable(v *RuleView, ri xtcpnl.RuleInfo, num Numeric) {
 	if ri.Table == 0 {
 		return
 	}
-	v.Table = routeTableName(ri.Table)
+	v.Table = num.routeTableName(ri.Table)
 
 	if ri.HasSuppressPrefixlen {
 		if pl := int32(ri.SuppressPrefixlen); pl != ruleSuppressUnsetCst {
@@ -331,7 +331,7 @@ func setRuleTable(v *RuleView, ri xtcpnl.RuleInfo) {
 	}
 	if ri.HasSuppressIfgroup {
 		if int32(ri.SuppressIfgroup) != ruleSuppressUnsetCst {
-			name := groupName(ri.SuppressIfgroup)
+			name := num.groupName(ri.SuppressIfgroup)
 			v.SuppressIfgroup = &name
 		}
 	}
@@ -371,7 +371,7 @@ func setRuleFlow(v *RuleView, ri xtcpnl.RuleInfo, r *Realms) {
 // routeTypeUnspecNameCst for why the three stay apart.
 const ruleGotoUnsetCst = "none"
 
-func setRuleAction(v *RuleView, ri xtcpnl.RuleInfo) {
+func setRuleAction(v *RuleView, ri xtcpnl.RuleInfo, num Numeric) {
 	switch {
 	case ri.Action == unix.RTN_NAT:
 		if ri.HasGateway {
@@ -389,7 +389,7 @@ func setRuleAction(v *RuleView, ri xtcpnl.RuleInfo) {
 	case ri.Action == unix.FR_ACT_NOP:
 		v.Nop = true
 	case ri.Action != unix.FR_ACT_TO_TBL:
-		v.Action = routeTypeName(ri.Action)
+		v.Action = num.routeTypeName(ri.Action)
 	}
 }
 

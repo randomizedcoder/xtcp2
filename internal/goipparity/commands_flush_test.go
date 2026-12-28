@@ -24,7 +24,7 @@ func multiWriteRowProblem(c Command) string {
 		c.Slug == addrLabelFlushSlugCst || c.Slug == tcpmFlushAllSlugCst || c.Slug == tcpmFlushPrefixSlugCst ||
 		c.Slug == tcpmFlushV6SlugCst || c.Slug == xfrmDeleteallSlugCst || c.Slug == xfrmFlushSlugCst ||
 		c.Slug == xfrmFlushAhSlugCst || c.Slug == xfrmPolicyDeleteallSlugCst || c.Slug == xfrmPolicyFlushSlugCst ||
-		c.Slug == xfrmPolicyFlushEmptySlugCst || selxFlush(c.Slug) || statsxFlush(c.Slug)
+		c.Slug == xfrmPolicyFlushEmptySlugCst || selxFlush(c.Slug) || statsxFlush(c.Slug) || numxFlush(c.Slug)
 	switch {
 	case c.Writes < 0:
 		return "Writes is negative"

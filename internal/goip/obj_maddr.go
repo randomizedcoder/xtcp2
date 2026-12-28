@@ -2,6 +2,7 @@ package goip
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -311,8 +312,7 @@ func maddrPrint(c *runCtx, list []render.MaddrEntry) error {
 		if err != nil {
 			return err
 		}
-		_, err = c.out.Write(b)
-		return err
+		return c.writeDoc(bytes.TrimSuffix(b, []byte{'\n'}))
 	}
 	_, err := io.WriteString(c.out, render.MaddrText(list, c.oneline))
 	return err

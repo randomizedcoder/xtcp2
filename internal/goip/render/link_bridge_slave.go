@@ -94,7 +94,7 @@ func addBridgeSlaveScalar(k *KindData, spec *xtcpnl.BridgeOptionSpec, v uint64, 
 			k.add("group_fwd_mask_str", "group_fwd_mask_str "+str+" ", str)
 		}
 	default:
-		addBridgeScalar(k, spec, v)
+		addBridgeScalar(k, spec, v, names.Numeric())
 	}
 }
 

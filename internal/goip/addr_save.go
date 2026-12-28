@@ -2,7 +2,6 @@ package goip
 
 import (
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -120,7 +119,7 @@ func addrShowdump(c *runCtx, _ []string) error {
 	}
 	records := []render.AddrDumpRecord{}
 	err := readDumpRecords(c, addrDumpFormat, func(h xtcpnl.NlMsgHdr, body []byte) error {
-		r, rerr := showDumpRecord(h.Type, body)
+		r, rerr := showDumpRecord(h.Type, body, c.numeric)
 		if rerr != nil {
 			return rerr
 		}
@@ -135,7 +134,7 @@ func addrShowdump(c *runCtx, _ []string) error {
 	if c.json && !errors.Is(err, ErrNotImplemented) {
 		// One object holds every record, and it closes after a bad one too.
 		doc := []any{map[string]any{"addr_info": records}}
-		if jerr := json.NewEncoder(c.out).Encode(doc); jerr != nil {
+		if jerr := c.writeJSON(doc); jerr != nil {
 			return jerr
 		}
 	}
@@ -202,7 +201,7 @@ func readDumpRecords(c *runCtx, f dumpFileFormat, onRecord func(h xtcpnl.NlMsgHd
 
 // showDumpRecord is show_handler: `if%d:` from the ifaddrmsg's index, then
 // print_addrinfo, which prints nothing for a type that is not an address.
-func showDumpRecord(msgType uint16, body []byte) (render.AddrDumpRecord, error) {
+func showDumpRecord(msgType uint16, body []byte, num render.Numeric) (render.AddrDumpRecord, error) {
 	var r render.AddrDumpRecord
 	// show_handler reads ifa_index from rtnl_from_file's buffer whatever
 	// the record's length, so a shorter record prints a stale index.
@@ -222,7 +221,7 @@ func showDumpRecord(msgType uint16, body []byte) (render.AddrDumpRecord, error) 
 	if err != nil {
 		return r, fmt.Errorf("goip: decode RTM_NEWADDR: %w", err)
 	}
-	v := render.AddrViewOf(ai)
+	v := render.AddrViewOf(ai, num)
 	r.Index, r.Addr = cint.Int(ai.Index), &v
 	return r, nil
 }

@@ -652,6 +652,8 @@ func TestStdoutJSONFacetsMatchText(t *testing.T) {
 
 			text := stdoutFacets(string(textRaw))
 			js := stdoutFacets(string(jsonRaw))
+			// The sidecar is -p's layout, which text has no form of.
+			js[FacetJSONLayout] = multiset{}
 
 			if got := elements(text[FacetLines]); got != tt.textLines {
 				t.Errorf("%s: text lines = %d, expected %d", tt.description, got, tt.textLines)
@@ -778,7 +780,7 @@ func TestStdoutJSONDetectionAndMapping(t *testing.T) {
 			description: "boundary: the empty listing as `ip -j -p` actually writes it, with interior and trailing whitespace (constructed from the committed mesh/ip_neigh_proxy_json bytes) — detection must tolerate it",
 			input:       "[ ]\n",
 			isJSON:      true,
-			expected:    nil,
+			expected:    map[StdoutFacet][]string{FacetJSONLayout: {"[ ]"}},
 		},
 		{
 			description: "boundary: an entry with no members (constructed; no ip subcommand emits it) — the walk must count the entry and not panic",

@@ -1500,6 +1500,24 @@ let
     main()
   '';
 
+  # xtcp2-nl-frames DEV COUNT BYTES - send COUNT frames of BYTES zero bytes
+  # out of DEV from a packet socket, so a dummy's counters are exact. The
+  # numx rows' traffic (tools/nlcapgen/matrix_numx.go) as a program.
+  frames = pkgs.writers.writePython3Bin "xtcp2-nl-frames" { } ''
+    import socket
+    import sys
+
+    if len(sys.argv) != 4:
+        print("usage: xtcp2-nl-frames DEV COUNT BYTES", file=sys.stderr)
+        sys.exit(2)
+    dev, count, size = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+    with socket.socket(socket.AF_PACKET, socket.SOCK_RAW) as s:
+        s.bind((dev, 0x0800))
+        for _ in range(count):
+            s.send(bytes(size))
+    print("frames %s %d x %d" % (dev, count, size))
+  '';
+
   # xtcp2-nl-tunhold [--add] DEV FLAGS READY - attach to the tun/tap device
   # DEV with TUNSETIFF and the flags FLAGS (the device's own, so the attach
   # changes none of them), write its pid to READY, and hold the fd until
@@ -1559,6 +1577,7 @@ pkgs.writeShellApplication {
       ioam
       mptcp
       tunhold
+      frames
       ;
   };
   runtimeInputs = with pkgs; [
@@ -1575,6 +1594,7 @@ pkgs.writeShellApplication {
     ioam
     mptcp
     tunhold
+    frames
     coreutils
     gawk
     gnugrep
@@ -2464,6 +2484,29 @@ pkgs.writeShellApplication {
       return 1
     }
 
+    # frames <ns> <subdir> <dev> <count> <bytes>
+    #
+    # Traffic out of <dev> (xtcp2-nl-frames, above), so its counters hold
+    # values a row can compare. A pre step, as tcp is.
+    cmd_frames() {
+      [ $# -eq 5 ] || die "usage: frames <ns> <subdir> <dev> <count> <bytes>"
+      local ns=$1 subdir=$2 out
+      shift 2
+      mkdir -p "$OUT/$subdir"
+      local run=(ip netns exec "$ns")
+      if [ "$ns" = "-" ]; then
+        run=()
+      fi
+      if out=$("''${run[@]}" xtcp2-nl-frames "$@" 2>&1); then
+        printf 'ok    [%s] %s\n' "$ns" "$out" >>"$OUT/$subdir/topology"
+        echo "NLCAP_FRAMES_OK $*"
+        return 0
+      fi
+      printf 'FAIL  [%s] frames %s: %s\n' "$ns" "$*" "$out" >>"$OUT/$subdir/topology"
+      echo "NLCAP_FRAMES_FAIL $*"
+      return 1
+    }
+
     # hmac <ns> <subdir> <keyid> <algo> <secret>
     #
     # Set one SRv6 HMAC key in <ns>, recorded in $OUT/<subdir>/topology in
@@ -3189,6 +3232,7 @@ pkgs.writeShellApplication {
       wait-addr-flag) cmd_wait_addr_flag "$@" ;;
       sysctl)    cmd_sysctl "$@" ;;
       tcp)       cmd_tcp "$@" ;;
+      frames)    cmd_frames "$@" ;;
       hmac)      cmd_hmac "$@" ;;
       modules)   cmd_modules "$@" ;;
       kinds)     cmd_kinds "$@" ;;

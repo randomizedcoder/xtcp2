@@ -50,6 +50,7 @@ func EncapViewOf(e *xtcpnl.RouteEncap, tab NameTab, stats bool) *EncapView {
 		return nil
 	}
 	text, js := NewPrinter(false), NewPrinter(true)
+	text.SetUnits(tab.Units())
 	for _, p := range []*Printer{text, js} {
 		printEncap(p, e, tab, stats)
 	}
@@ -67,7 +68,7 @@ func printEncap(p *Printer, e *xtcpnl.RouteEncap, tab NameTab, stats bool) {
 	case e.MPLS != nil:
 		printEncapMPLS(p, e.MPLS)
 	case e.Seg6 != nil:
-		printEncapSeg6(p, e.Seg6)
+		printEncapSeg6(p, e.Seg6, tab)
 	case e.IP != nil:
 		printEncapIP(p, e.IP, e.Type == unix.LWTUNNEL_ENCAP_IP6)
 	case e.Seg6Local != nil:
@@ -134,7 +135,7 @@ func printEncapMPLS(p *Printer, m *xtcpnl.MPLSEncap) {
 
 // printEncapSeg6 is print_encap_seg6, which prints nothing past the type
 // without SEG6_IPTUNNEL_SRH.
-func printEncapSeg6(p *Printer, s *xtcpnl.Seg6EncapInfo) {
+func printEncapSeg6(p *Printer, s *xtcpnl.Seg6EncapInfo, tab NameTab) {
 	if !s.HasSRH {
 		return
 	}
@@ -144,7 +145,7 @@ func printEncapSeg6(p *Printer, s *xtcpnl.Seg6EncapInfo) {
 	}
 	printSRH(p, s.SRH)
 	if s.HasLookup {
-		p.String(PrintAny, "lookup", "lookup %s ", routeTableName(s.Lookup))
+		p.String(PrintAny, "lookup", "lookup %s ", tab.Numeric().routeTableName(s.Lookup))
 	}
 }
 

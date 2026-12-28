@@ -8,6 +8,7 @@ package goip
 import (
 	"strconv"
 
+	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 )
 
@@ -36,6 +37,10 @@ import (
 //
 // The zero value is not usable; use NewLLTab.
 type LLTab struct {
+	// numeric is -N, which every render handed the table reads from it.
+	numeric render.Numeric
+	// units is -h and -iec, likewise.
+	units   render.Units
 	byIndex map[int32]llEntry
 	byName  map[string]int32
 }
@@ -45,6 +50,12 @@ type llEntry struct {
 	flags uint32
 	typ   uint16
 }
+
+// Numeric is -N, for render.NameTab.
+func (t *LLTab) Numeric() render.Numeric { return t.numeric }
+
+// Units is -h and -iec, for render.NameTab.
+func (t *LLTab) Units() render.Units { return t.units }
 
 // NewLLTab returns an empty cache.
 func NewLLTab() *LLTab {

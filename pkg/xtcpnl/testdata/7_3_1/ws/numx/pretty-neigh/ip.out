@@ -1,0 +1,7 @@
+[ {
+        "dst": "10.0.0.6",
+        "dev": "d0",
+        "lladdr": "02:00:00:00:01:06",
+        "state": [ "PERMANENT" ],
+        "protocol": "static"
+    } ]

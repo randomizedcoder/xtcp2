@@ -1277,6 +1277,8 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	// Nor did W18's 58 -br and -o rows — see TestOutmMatrixRows.
 	//
 	// Nor did W19's 51 -s -s and flush rows — see TestStatsxMatrixRows.
+	//
+	// Nor did W20's 86 -N, -p, -h and -iec rows — see TestNumxMatrixRows.
 	expected := []string{
 		"addr show dynamic",
 	}
@@ -2920,6 +2922,9 @@ func TestRouteGetRowsGated(t *testing.T) {
 			case strings.HasPrefix(c.Slug, "mpls_route_"):
 				// platform_labels and d0's input (mplsRouteSetup).
 				expected = 2
+			case slices.Equal(c.Setup, numxTrafficSetup):
+				// W20: IPv6 off on each of the four devices.
+				expected = 4
 			case c.Slug == "wr_mpls_inet_encap":
 				// W13: the mpls family's pre sets the same two
 				// (wrMplsSetup).
@@ -3899,6 +3904,8 @@ func TestGenlStandInRows(t *testing.T) {
 	const w18GenlRows, w18XfrmRows = 8, 3
 	// w19GenlRows and w19XfrmRows are W19's (TestStatsxMatrixRows).
 	const w19GenlRows, w19XfrmRows = 4, 11
+	// w20GenlRows and w20XfrmRows are W20's (TestNumxMatrixRows).
+	const w20GenlRows, w20XfrmRows = 8, 2
 
 	cmds := Commands()
 	first := len(cmds)
@@ -3942,7 +3949,8 @@ func TestGenlStandInRows(t *testing.T) {
 				}
 				if n := tcpmRows + srRows + ioamRows + mptcpRows + fouRows + ilaRows + l2tpRows + macsecRows +
 					xfrmStateRows + xfrmStateWriteRows + xfrmPolicyRows + xfrmPolicyWriteRows + w10GenlRows +
-					w10XfrmRows + w16XfrmRows + w18GenlRows + w18XfrmRows + w19GenlRows + w19XfrmRows; len(cmds)-first != n {
+					w10XfrmRows + w16XfrmRows + w18GenlRows + w18XfrmRows + w19GenlRows + w19XfrmRows +
+					w20GenlRows + w20XfrmRows; len(cmds)-first != n {
 					t.Errorf("%d rows from the first genl one, want %d", len(cmds)-first, n)
 				}
 			},

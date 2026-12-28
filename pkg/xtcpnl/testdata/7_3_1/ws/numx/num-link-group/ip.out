@@ -1,0 +1,16 @@
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group 0 qlen 1000
+    link/[772] 00:00:00:00:00:00 brd 00:00:00:00:00:00
+2: nlmon0: <NOARP,UP,LOWER_UP> mtu 3776 qdisc noqueue state UNKNOWN mode DEFAULT group 0 qlen 1000
+    link/[824] 
+3: red: <NOARP,MASTER,UP,LOWER_UP> mtu 65575 qdisc noqueue state UP mode DEFAULT group 0 qlen 1000
+    link/[1] 02:00:00:00:00:09 brd ff:ff:ff:ff:ff:ff
+4: d0: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN mode DEFAULT group 0 qlen 1000
+    link/[1] 02:00:00:00:00:01 brd ff:ff:ff:ff:ff:ff
+    alias uplink
+5: d1: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN mode DEFAULT group 0 qlen 1000
+    link/[1] 02:00:00:00:00:02 brd ff:ff:ff:ff:ff:ff
+    altname alt-one
+6: d2: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue master red state UNKNOWN mode DEFAULT group 0 qlen 1000
+    link/[1] 02:00:00:00:00:03 brd ff:ff:ff:ff:ff:ff
+8: vlan-15-chars-x@d0: <BROADCAST,NOARP> mtu 1500 qdisc noop state DOWN mode DEFAULT group 0 qlen 1000
+    link/[1] 02:00:00:00:00:01 brd ff:ff:ff:ff:ff:ff

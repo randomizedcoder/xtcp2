@@ -52,7 +52,9 @@ func DsfieldByName(name string) (uint8, bool) {
 // dscp has loaded it. The zero value is a process that has looked nothing
 // up.
 type Dsfield struct {
-	loaded bool
+	// Numeric is -N, under which no lookup reads or loads the table.
+	Numeric Numeric
+	loaded  bool
 }
 
 // Load is rtnl_rtdsfield_initialize, as rtnl_dsfield_a2n calls it.
@@ -60,7 +62,7 @@ func (d *Dsfield) Load() { d.loaded = true }
 
 // name is rtnl_dsfield_get_name.
 func (d *Dsfield) name(id int) (string, bool) {
-	if id < 0 || id >= 256 {
+	if bool(d.Numeric) || id < 0 || id >= 256 {
 		return "", false
 	}
 	if id == 0 && !d.loaded {
@@ -259,13 +261,16 @@ func ProtoByNumber(proto uint8) (string, bool) {
 	return "", false
 }
 
+// inetProtoNumPrefixCst leads a protocol inet_proto_n2a has no name for.
+const inetProtoNumPrefixCst = "ipproto-"
+
 // InetProtoN2A is inet_proto_n2a (lib/inet_proto.c:20-40): the name, else
 // `ipproto-%d`.
 func InetProtoN2A(proto uint8) string {
 	if n, ok := ProtoByNumber(proto); ok {
 		return n
 	}
-	return "ipproto-" + strconv.Itoa(int(proto))
+	return inetProtoNumPrefixCst + strconv.Itoa(int(proto))
 }
 
 // StrxfProto is strxf_proto (ip/ipxfrm.c:222-237): the name, else `%u`.
@@ -287,13 +292,15 @@ const rtRealmsMaxCst = 256
 // prints "unknown" until another realm below 256 has been looked up in the
 // same process, and "cosmos" after. The zero value has looked nothing up.
 type Realms struct {
-	loaded bool
+	// Numeric is -N, as in Dsfield.
+	Numeric Numeric
+	loaded  bool
 }
 
 // N2A is rtnl_rtrealm_n2a.
 func (r *Realms) N2A(id uint32) string {
 	switch {
-	case id >= rtRealmsMaxCst:
+	case id >= rtRealmsMaxCst || bool(r.Numeric):
 		return strconv.FormatUint(uint64(id), 10)
 	case id == 0 && !r.loaded:
 		return "unknown"

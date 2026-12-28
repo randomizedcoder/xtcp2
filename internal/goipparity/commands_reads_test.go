@@ -419,8 +419,8 @@ func isPrefix(a, word string) bool {
 }
 
 // rdKeep is whether a row can be a W10 row: rc 0, netlink in its ip.pcap,
-// a read the VM runs as it stands (not -batch, not -p, nothing the shell
-// expanded), replayed the same, with a Setup.
+// a read the VM runs as it stands (not -batch, nothing the shell
+// expanded), not -p, which W10 refused (numx has those), replayed the same, with a Setup.
 func rdKeep(r *rdRow, notSame map[string]bool) bool {
 	if r.Result.RC != 0 || r.floor < 1 || strings.Contains(r.Cmd, "$") || notSame[r.ID] {
 		return false

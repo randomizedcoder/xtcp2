@@ -12,6 +12,7 @@ import (
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
+	"github.com/randomizedcoder/xtcp2/internal/jsonw"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
 )
@@ -292,7 +293,7 @@ func (m *mptcpRun) dump() error {
 	}
 	if errors.Is(err, ErrDumpTerminated) {
 		if m.c.json {
-			if _, werr := io.WriteString(m.c.out, "["); werr != nil {
+			if werr := m.c.writeArrayOpen(); werr != nil {
 				return werr
 			}
 		}
@@ -395,12 +396,12 @@ func (m *mptcpRun) monitor() error {
 	if err := ms.GenlJoin(group); err != nil {
 		return fmt.Errorf("%w: %w", ErrMptcpSubscribe, err)
 	}
+	out := &mptcpMonitorOut{layout: jsonw.Layout{Pretty: m.c.pretty}}
 	if m.c.json {
-		if _, err := io.WriteString(m.c.out, "["); err != nil {
+		if _, err := m.c.out.Write(out.layout.StartArray(nil)); err != nil {
 			return err
 		}
 	}
-	out := &mptcpMonitorOut{}
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, unix.SIGINT, unix.SIGTERM)
 	done := make(chan struct{})
@@ -419,13 +420,14 @@ func (m *mptcpRun) monitor() error {
 	lerr := ms.GenlListen(m.c.errOut, func(msg monitorMsg) error {
 		out.mu.Lock()
 		defer out.mu.Unlock()
-		return m.monitorMsg(msg, now, &out.n)
+		return m.monitorMsg(msg, now, &out.layout)
 	})
 	out.mu.Lock()
 	out.closed = true
+	end := append(out.layout.EndArray(nil), '\n')
 	out.mu.Unlock()
 	if m.c.json {
-		if _, err := io.WriteString(m.c.out, "]\n"); err != nil {
+		if _, err := m.c.out.Write(end); err != nil {
 			return err
 		}
 	}
@@ -438,12 +440,12 @@ func (m *mptcpRun) monitor() error {
 // mptcpExit is os.Exit, a variable so a test can stand in for it.
 var mptcpExit = os.Exit
 
-// mptcpMonitorOut is what the listen and sig_exit share: the events
-// printed, and whether the listen has ended, which closes the array
+// mptcpMonitorOut is what the listen and sig_exit share: the open
+// array's layout, and whether the listen has ended, which closes the array
 // itself. mu orders the two.
 type mptcpMonitorOut struct {
 	mu     sync.Mutex
-	n      int
+	layout jsonw.Layout
 	closed bool
 }
 
@@ -453,7 +455,7 @@ type mptcpMonitorOut struct {
 func (m *mptcpRun) sigExit(out *mptcpMonitorOut) {
 	out.mu.Lock()
 	if m.c.json && !out.closed {
-		fmt.Fprint(m.c.out, "]\n")
+		fmt.Fprintf(m.c.out, "%s\n", out.layout.EndArray(nil))
 	}
 	mptcpExit(0)
 	out.mu.Unlock()
@@ -461,10 +463,10 @@ func (m *mptcpRun) sigExit(out *mptcpMonitorOut) {
 
 // monitorMsg is mptcp_monitor_msg: a message shorter than its genlmsghdr
 // ends the listen, one of another type is skipped, and an event is
-// printed, the nth of the run, under -j as the array's next object. An
+// printed, under -j as the array's next object. An
 // event event_to_str does not name prints its number alone, its
 // attributes unread.
-func (m *mptcpRun) monitorMsg(msg monitorMsg, now func() time.Time, n *int) error {
+func (m *mptcpRun) monitorMsg(msg monitorMsg, now func() time.Time, l *jsonw.Layout) error {
 	if len(msg.body) < mptcpGenlHdrLenCst {
 		return fmt.Errorf("a message of %d bytes", len(msg.body))
 	}
@@ -488,11 +490,7 @@ func (m *mptcpRun) monitorMsg(msg monitorMsg, now func() time.Time, n *int) erro
 		}
 		return m.c.writeOpen(strings.TrimPrefix(text, stamp.Text))
 	}
-	if *n > 0 {
-		obj = append([]byte{','}, obj...)
-	}
-	*n++
-	_, err := m.c.out.Write(obj)
+	_, err := m.c.out.Write(l.Document(nil, obj))
 	return err
 }
 

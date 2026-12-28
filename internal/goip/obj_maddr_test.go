@@ -39,6 +39,35 @@ func runMaddrCtx(c *runCtx, args []string) (int, string, string) {
 	return ExitOK, out.String(), errOut.String()
 }
 
+func TestShowMaddrJSON(t *testing.T) {
+	useMaddrProc(t, maddrProcDir(t))
+	tests := []struct {
+		description string
+		family      uint8
+		expected    string
+	}{
+		{
+			description: "positive: a populated list has one trailing newline",
+			family:      unix.AF_PACKET,
+			expected: `[{"ifindex":3,"ifname":"d0","maddr":[{"link":"33:33:00:00:00:01"},` +
+				`{"link":"01:00:5e:00:00:01","users":2,"features":"static"}]}]` + "\n",
+		},
+		{description: "boundary: an empty list has one trailing newline", family: unix.AF_INET, expected: "[]\n"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			var out bytes.Buffer
+			req := ShowRequest{Object: "maddress", Family: tc.family, JSON: true}
+			if err := Show(&maddrSource{}, req, &out); err != nil {
+				t.Fatal(err)
+			}
+			if got := out.String(); got != tc.expected {
+				t.Errorf("got %q, want %q", got, tc.expected)
+			}
+		})
+	}
+}
+
 // maddrReplay is the replay for one maddr row. ReplaySource answers a dump
 // with every reply of its type in the capture, here both families'; the
 // kernel answers each with its own family's, which this keeps. goip, like

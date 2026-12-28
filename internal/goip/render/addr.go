@@ -294,6 +294,9 @@ type AddrView struct {
 	// jsonProto is IFA_PROTO present; see Proto. A non-zero Proto counts
 	// as present without HasProto, since nothing else could have set it.
 	jsonProto bool
+
+	// protoUnspec is IFA_PROTO 0, whose name depends on -N.
+	protoUnspec bool
 }
 
 // AddrViewOf resolves a decoded address for rendering.
@@ -304,9 +307,11 @@ type AddrView struct {
 // family's address length rather than the slice length
 // (ip/ipaddress.c:1607-1617).
 //
+// num is -N, as an address resolves no index and so takes no NameTab.
+//
 // IFA_MC_USERS is decoded and not rendered: 7.1.0's print_addrinfo does not
 // print it.
-func AddrViewOf(ai xtcpnl.AddrInfo) AddrView {
+func AddrViewOf(ai xtcpnl.AddrInfo, num Numeric) AddrView {
 	v := AddrView{
 		Family:    familyName(ai.Family),
 		Local:     addrString(ai.Local, ai.Family),
@@ -314,7 +319,7 @@ func AddrViewOf(ai xtcpnl.AddrInfo) AddrView {
 		Broadcast: addrString(ai.Broadcast, ai.Family),
 		Anycast:   addrString(ai.Anycast, ai.Family),
 		Multicast: addrString(ai.Multicast, ai.Family),
-		Scope:     scopeName(ai.Scope),
+		Scope:     num.scopeName(ai.Scope),
 		Label:     ai.Label,
 		hasLocal:  ai.Local != nil,
 		jsonProto: ai.HasProto || ai.Proto != 0,
@@ -332,7 +337,8 @@ func AddrViewOf(ai xtcpnl.AddrInfo) AddrView {
 		v.Metric = &metric
 	}
 	if v.jsonProto {
-		v.Proto = addrProtoName(ai.Proto)
+		v.Proto = num.addrProtoName(ai.Proto)
+		v.protoUnspec = ai.Proto == 0
 	}
 	if ai.HasCacheInfo {
 		valid := ai.CacheInfo.Valid
@@ -595,8 +601,8 @@ func (v AddrView) text(sl string) string {
 	if v.IfaFlags != "" {
 		fmt.Fprintf(&b, "flags %s ", v.IfaFlags)
 	}
-	// "unspec" is IFA_PROTO 0, which only JSON prints.
-	if v.Proto != "" && v.Proto != addrProtoNames[0] {
+	// IFA_PROTO 0 is printed only in JSON.
+	if v.Proto != "" && !v.protoUnspec {
 		fmt.Fprintf(&b, "proto %s ", v.Proto)
 	}
 	b.WriteString(v.Label)
@@ -737,7 +743,7 @@ func (g AddrGroupView) Text() string {
 		b.WriteString(g.AddrInfo[i].Text())
 	}
 	if g.LinkStats != nil && !g.Headerless {
-		b.WriteString(linkStatsBlock(*g.LinkStats, g.linkStatsExtended, g.linkStatsCarrier))
+		b.WriteString(linkStatsText(g.units, *g.LinkStats, g.linkStatsExtended, g.linkStatsCarrier))
 		b.WriteString("\n")
 	}
 	return b.String()

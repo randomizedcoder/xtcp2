@@ -6,6 +6,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/req"
 	"github.com/randomizedcoder/xtcp2/internal/tnlsys"
 	"golang.org/x/sys/unix"
@@ -280,6 +281,13 @@ type runCtx struct {
 	// reads them; every other object ignores them, as `ip`'s does.
 	timestamp      int
 	timestampShort int
+	// numeric, pretty and units are -N, -p, and -h with -iec.
+	numeric render.Numeric
+	pretty  bool
+	units   render.Units
+	// plainJSON is Show: encoding/json writes the document, in one pass and
+	// with its own escapes, not json_writer's.
+	plainJSON bool
 }
 
 // linkExtMask is the IFLA_EXT_MASK an `ip link show` dump carries under this

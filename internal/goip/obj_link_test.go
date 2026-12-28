@@ -920,9 +920,14 @@ func TestRunLinkArgs(t *testing.T) {
 			wantStderrSubstr: "Usage: goip",
 		},
 		{
-			description: "boundary: -h prints usage to stdout and succeeds",
-			args:        []string{"-h"}, wantCode: ExitOK,
+			description: "boundary: -he, the shortest -help, prints usage to stdout and succeeds",
+			args:        []string{"-he"}, wantCode: ExitOK,
 			wantStdoutPrefix: "Usage: goip",
+		},
+		{
+			description: "corner: -h is -human-readable, as in ip, so alone it is a missing object",
+			args:        []string{"-h"}, wantCode: ExitUsage,
+			wantStderrSubstr: "Usage: goip",
 		},
 		{
 			description: "negative: an unknown option is refused before any object lookup",
