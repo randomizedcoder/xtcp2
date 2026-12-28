@@ -219,7 +219,7 @@ var (
 	// addrLabelVerbs is do_ipaddrlabel (ip/ipaddrlabel.c:248-258).
 	addrLabelVerbs = chain(listLstShow, []verb{addVerb, deleteVerb, flushVerb, helpVerb})
 	// vrfVerbs is do_ipvrf (ip/ipvrf.c:633-647). identify and pids read
-	// /proc and exec runs a command; none is a netlink query.
+	// /proc and the cgroup tree and exec runs a command: no listing.
 	vrfVerbs = chain(
 		[]verb{{name: identifyVerbCst, kind: verbOther}, {name: pidsVerbCst, kind: verbOther}, {name: execVerbCst, kind: verbWrite}},
 		showLstList,
@@ -259,8 +259,8 @@ var (
 	// mrouteVerbs is do_multiroute (ip/ipmroute.c:314-326).
 	mrouteVerbs = chain(listShowLst, []verb{helpVerb})
 	// netnsVerbs is do_netns (ip/ipnetns.c:990-1044). Its listing is the
-	// names under NETNS_RUN_DIR, which goip does not read, so list, show and
-	// lst are verbOther and list-id, the nsid dump, is the one served.
+	// names under NETNS_RUN_DIR, the host's and not the kernel's, so Show does
+	// not serve it: list, show and lst are verbOther, and list-id is.
 	netnsVerbs = []verb{
 		{name: listVerbCst, kind: verbOther}, {name: showVerbCst, kind: verbOther}, {name: lstVerbCst, kind: verbOther},
 		{name: netnsListIDVerbCst, kind: verbShow}, helpVerb, addVerb, setVerb, deleteVerb,

@@ -160,14 +160,14 @@ func fouProto(val string) (uint8, error) {
 // refusal its exit(EXIT_FAILURE).
 func fouDev(c *runCtx, name string) (int32, error) {
 	if !checkIfname(name) {
-		return 0, fmt.Errorf("%w: fou: invalid device name", ErrFouRefused)
+		return 0, exits(fmt.Errorf("%w: fou: invalid device name", ErrFouRefused))
 	}
 	idx, err := genlNameToIndex(c, name)
 	if err != nil {
 		return 0, err
 	}
 	if idx == 0 {
-		return 0, fmt.Errorf("%w: fou: unknown device name", ErrFouRefused)
+		return 0, exits(fmt.Errorf("%w: fou: unknown device name", ErrFouRefused))
 	}
 	return idx, nil
 }

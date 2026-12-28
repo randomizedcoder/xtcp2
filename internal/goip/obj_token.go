@@ -81,7 +81,7 @@ func runToken(c *runCtx, args []string) error {
 func tokenInitMap(c *runCtx, svc *service.Service) error {
 	links, err := svc.NeighTableLinks()
 	if err != nil {
-		return fmt.Errorf("%w: Dump terminated: %w", ErrDumpTerminated, err)
+		return returns(fmt.Errorf("%w: Dump terminated: %w", ErrDumpTerminated, err))
 	}
 	decoded := make([]xtcpnl.LinkInfo, len(links))
 	for i := range links {
@@ -122,7 +122,7 @@ func tokenList(c *runCtx, svc *service.Service, args []string) error {
 	}
 	tokens, err := svc.LinkTokens()
 	if err != nil {
-		return fmt.Errorf("%w: Dump terminated: %w", ErrDumpTerminated, err)
+		return returns(fmt.Errorf("%w: Dump terminated: %w", ErrDumpTerminated, err))
 	}
 	views := make([]render.TokenView, 0, len(tokens))
 	var dumpErr error
@@ -159,12 +159,12 @@ func tokenPrinted(lt *xtcpnl.LinkToken, ifindex int32) bool {
 func tokenRenderable(c *runCtx, lt *xtcpnl.LinkToken) error {
 	switch {
 	case !lt.HasProtinfo:
-		return fmt.Errorf("%w: Dump terminated", ErrDumpTerminated)
+		return returns(fmt.Errorf("%w: Dump terminated", ErrDumpTerminated))
 	case lt.Token == nil:
 		fmt.Fprintln(c.errOut, iftokNoSupportCst)
-		return fmt.Errorf("%w: Dump terminated", ErrDumpTerminated)
+		return returns(fmt.Errorf("%w: Dump terminated", ErrDumpTerminated))
 	case len(lt.Token) != 16:
-		return fmt.Errorf("%w: Dump terminated: an IFLA_INET6_TOKEN of %d bytes", ErrDumpTerminated, len(lt.Token))
+		return returns(fmt.Errorf("%w: Dump terminated: an IFLA_INET6_TOKEN of %d bytes", ErrDumpTerminated, len(lt.Token)))
 	}
 	return nil
 }

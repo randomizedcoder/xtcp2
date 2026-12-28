@@ -8,15 +8,16 @@ const nhBucketDumpBufCst = 128
 
 // NexthopBucketDumpFilter is the filter set `ip nexthop bucket show` appends
 // to its dump request (nh_dump_bucket_filter, ip/ipnexthop.c:108-135): first
-// nh_dump_filter's NHA_OIF for `dev` and NHA_MASTER for `master` and `vrf`,
-// then NHA_ID for `id` and an NHA_RES_BUCKET nest holding
+// nh_dump_filter's, of which `dev` sets NHA_OIF and `master` and `vrf`
+// NHA_MASTER, then NHA_ID for `id` and an NHA_RES_BUCKET nest holding
 // NHA_RES_BUCKET_NH_ID for `nhid`. Zero is absent for each, as in `ip`, whose
 // filter fields are zero-is-unset unsigned ints.
 type NexthopBucketDumpFilter struct {
-	OIF    uint32 // NHA_OIF
-	Master uint32 // NHA_MASTER
-	ID     uint32 // NHA_ID, the resilient group
-	NhID   uint32 // NHA_RES_BUCKET_NH_ID, the nexthop a bucket holds
+	// The nexthop dump's filter: a lone `bucket show` sets OIF and Master
+	// only, but ip shares it between the two lists.
+	NexthopDumpFilter
+	ID   uint32 // NHA_ID, the resilient group
+	NhID uint32 // NHA_RES_BUCKET_NH_ID, the nexthop a bucket holds
 }
 
 // BuildDumpNexthopBucketRequest builds `ip nexthop bucket show`'s
@@ -34,14 +35,11 @@ func BuildDumpNexthopBucketRequest(family uint8, f NexthopBucketDumpFilter, seq 
 
 	var raw [nhBucketDumpBufCst]byte
 	ab := NewAttrBuilder(raw[:])
-	for _, a := range []struct {
-		atype uint16
-		v     uint32
-	}{{NhaOIF, f.OIF}, {NhaMaster, f.Master}, {NhaID, f.ID}} {
-		if a.v == 0 {
-			continue
-		}
-		if err := ab.PutU32(a.atype, a.v); err != nil {
+	if err := f.put(&ab); err != nil {
+		return nil, err
+	}
+	if f.ID != 0 {
+		if err := ab.PutU32(NhaID, f.ID); err != nil {
 			return nil, err
 		}
 	}

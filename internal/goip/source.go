@@ -78,6 +78,10 @@ type NetlinkSource struct {
 	// rcvTimeout is OpenNetlinkTimeout's, which the genl socket gets too
 	// when it opens; zero is none.
 	rcvTimeout time.Duration
+	// rcvbuf is every socket's SO_RCVBUF, -rcvbuf's value or rcvbufDefaultCst.
+	rcvbuf int
+	// linkMap is ll_init_map's dump, which a batch sends once.
+	linkMap linkMapCache
 }
 
 // OpenNetlink opens and binds a NETLINK_ROUTE socket.
@@ -112,7 +116,7 @@ type NetlinkSource struct {
 // the point; a blanket `_ =` would have hidden it, and hidden a typo'd
 // NETLINK_GET_STRICT_CHK level along with it.
 func OpenNetlink() (*NetlinkSource, error) {
-	return openNetlink(0)
+	return openNetlink(sourceConfig{})
 }
 
 // ErrBadTimeout is OpenNetlinkTimeout refusing a timeout that is not positive.
@@ -134,10 +138,28 @@ func OpenNetlinkTimeout(d time.Duration) (*NetlinkSource, error) {
 	if d <= 0 {
 		return nil, fmt.Errorf("%w: %v", ErrBadTimeout, d)
 	}
-	return openNetlink(d)
+	return openNetlink(sourceConfig{rcvTimeout: d})
 }
 
-func openNetlink(rcvTimeout time.Duration) (*NetlinkSource, error) {
+// rcvbufDefaultCst is lib/libnetlink.c's rcvbuf, 1 MiB.
+const rcvbufDefaultCst = 1 << 20
+
+// sourceConfig is how one run opens its source. The zero value is a single
+// command's.
+type sourceConfig struct {
+	rcvTimeout time.Duration
+	// rcvbuf is -rcvbuf's value, nil without it: 0 is a size ip accepts.
+	rcvbuf *int
+	// batch leaves NETLINK_GET_STRICT_CHK off, as ip's batch does (BT4), and
+	// keeps ll_init_map's answer.
+	batch bool
+}
+
+func openNetlink(cfg sourceConfig) (*NetlinkSource, error) {
+	rcvbuf := rcvbufDefaultCst
+	if cfg.rcvbuf != nil {
+		rcvbuf = *cfg.rcvbuf
+	}
 	fd, err := unix.Socket(unix.AF_NETLINK, unix.SOCK_RAW|unix.SOCK_CLOEXEC, unix.NETLINK_ROUTE)
 	if err != nil {
 		return nil, fmt.Errorf("goip: netlink socket: %w", err)
@@ -155,18 +177,20 @@ func openNetlink(rcvTimeout time.Duration) (*NetlinkSource, error) {
 
 	// See the doc comment: ENOPROTOOPT means the running kernel has no strict
 	// checking or extended ack, which is a degraded run, not a failed one.
-	if err := unix.SetsockoptInt(fd, unix.SOL_NETLINK, unix.NETLINK_GET_STRICT_CHK, 1); err != nil &&
-		!errors.Is(err, unix.ENOPROTOOPT) {
-		return nil, abandon(fmt.Errorf("goip: netlink strict check: %w", err))
+	if !cfg.batch {
+		if err := unix.SetsockoptInt(fd, unix.SOL_NETLINK, unix.NETLINK_GET_STRICT_CHK, 1); err != nil &&
+			!errors.Is(err, unix.ENOPROTOOPT) {
+			return nil, abandon(fmt.Errorf("goip: netlink strict check: %w", err))
+		}
 	}
 	if err := unix.SetsockoptInt(fd, unix.SOL_NETLINK, unix.NETLINK_EXT_ACK, 1); err != nil &&
 		!errors.Is(err, unix.ENOPROTOOPT) {
 		return nil, abandon(fmt.Errorf("goip: netlink extended ack: %w", err))
 	}
-	if err := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, 1<<20); err != nil {
+	if err := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, rcvbuf); err != nil {
 		return nil, abandon(fmt.Errorf("goip: netlink SO_RCVBUF: %w", err))
 	}
-	if err := setRcvTimeout(fd, rcvTimeout); err != nil {
+	if err := setRcvTimeout(fd, cfg.rcvTimeout); err != nil {
 		return nil, abandon(fmt.Errorf("goip: netlink %w", err))
 	}
 
@@ -174,7 +198,8 @@ func openNetlink(rcvTimeout time.Duration) (*NetlinkSource, error) {
 	if err := unix.Bind(fd, sa); err != nil {
 		return nil, abandon(fmt.Errorf("goip: netlink bind: %w", err))
 	}
-	return &NetlinkSource{fd: fd, sa: &unix.SockaddrNetlink{Family: unix.AF_NETLINK}, rcvTimeout: rcvTimeout}, nil
+	return &NetlinkSource{fd: fd, sa: &unix.SockaddrNetlink{Family: unix.AF_NETLINK}, rcvTimeout: cfg.rcvTimeout,
+		rcvbuf: rcvbuf, linkMap: linkMapCache{on: cfg.batch}}, nil
 }
 
 // setRcvTimeout sets SO_RCVTIMEO to d, or nothing for zero.
@@ -216,6 +241,9 @@ func (s *NetlinkSource) Close() error {
 // Dump sends the request and collects every reply body of msgType. A dump
 // the kernel ends with an errno in its NLMSG_DONE fails, as `ip`'s does.
 func (s *NetlinkSource) Dump(request []byte, msgType uint16) ([][]byte, error) {
+	if kept, ok := s.linkMap.get(request); ok {
+		return kept, nil
+	}
 	var out [][]byte
 	err := xtcpnl.DumpRtnetlinkMsgsDoneErr(s.fd, request, s.sa, func(h xtcpnl.NlMsgHdr, body []byte) error {
 		if h.Type != msgType {
@@ -227,6 +255,7 @@ func (s *NetlinkSource) Dump(request []byte, msgType uint16) ([][]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("goip: dump: %w", err)
 	}
+	s.linkMap.put(request, out)
 	return out, nil
 }
 
@@ -324,6 +353,8 @@ type ReplaySource struct {
 	xseg  nlparity.Segmentation
 	xused map[int]bool
 	xmsgs []nlparity.Msg
+	// linkMap is NetlinkSource's.
+	linkMap linkMapCache
 }
 
 // OpenReplay reads a DLT_NETLINK pcap from disk and replays every reply in it.
@@ -400,6 +431,9 @@ func NewReplayFromBytes(data []byte) (*ReplaySource, error) {
 // depends on the NEW/DEL/GET/SET grouping, so GET is always NEW+2 — but the
 // request is direct evidence and the enum layout is not evidence at all.
 func (s *ReplaySource) Dump(request []byte, msgType uint16) ([][]byte, error) {
+	if kept, ok := s.linkMap.get(request); ok {
+		return kept, nil
+	}
 	var out [][]byte
 	for _, m := range s.cap.Msgs() {
 		if m.IsRequest() || m.Hdr.Type != msgType {
@@ -416,6 +450,7 @@ func (s *ReplaySource) Dump(request []byte, msgType uint16) ([][]byte, error) {
 	if len(out) == 0 && !s.recordedRequest(request) {
 		return nil, fmt.Errorf("%w: type %d", ErrNoReplay, msgType)
 	}
+	s.linkMap.put(request, out)
 	return out, nil
 }
 

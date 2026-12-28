@@ -79,10 +79,9 @@ var (
 
 // linkXstatsArgs is what `ip link xstats` was asked for.
 type linkXstatsArgs struct {
-	id      string // the kind's name
-	kind    *linkXstatsKind
-	attr    uint16 // xstats_print_attr, 0 for every body
-	ifindex int32  // filter_index, 0 for every device
+	id   string // the kind's name
+	kind *linkXstatsKind
+	linkXstatsSel
 }
 
 // parseLinkXstatsArgs is iplink_ifla_xstats (ip/iplink_xstats.c:22-59) and
@@ -93,7 +92,7 @@ type linkXstatsArgs struct {
 // returned text, for stdout and exit 0; every refusal exits 255.
 func parseLinkXstatsArgs(c *runCtx, args []string) (a linkXstatsArgs, help string, err error) {
 	if len(args) == 0 {
-		return a, "", linkUsage(fmt.Errorf("%w: %s", ErrInvalidArgument, linkXstatsMissingCst))
+		return a, "", returns(linkUsage(fmt.Errorf("%w: %s", ErrInvalidArgument, linkXstatsMissingCst)))
 	}
 	switch {
 	case matchesPrefix(args[0], linkXstatsTypeCst):
@@ -110,8 +109,9 @@ func parseLinkXstatsArgs(c *runCtx, args []string) (a linkXstatsArgs, help strin
 		return a, "", linkUsage(invargErr("invalid type", a.id))
 	}
 	if a.kind = linkXstatsKinds[a.id]; a.kind == nil {
-		return a, "", linkUsage(fmt.Errorf("%w: xstats: link type %s doesn't support xstats", ErrInvalidArgument, a.id))
+		return a, "", returns(linkUsage(fmt.Errorf("%w: xstats: link type %s doesn't support xstats", ErrInvalidArgument, a.id)))
 	}
+	a.linkXstatsSel = c.carry.xstats[a.kind]
 	for i := 2; i < len(args); i++ {
 		if at, ok := a.kind.sels[args[i]]; ok {
 			a.attr = at
@@ -126,14 +126,19 @@ func parseLinkXstatsArgs(c *runCtx, args []string) (a linkXstatsArgs, help strin
 				return a, "", fmt.Errorf("link xstats: cannot find device %q: %w", args[i], err)
 			}
 			if a.ifindex == 0 {
-				return a, "", nodevExitErr(args[i])
+				return a, "", returns(nodevExitErr(args[i]))
 			}
 		case linkHelpKeywordCst:
+			c.exited = true
 			return a, fmt.Sprintf(a.kind.help, a.id), nil
 		default:
 			return a, "", linkUsage(invargErr("unknown attribute", args[i]))
 		}
 	}
+	if c.carry.xstats == nil {
+		c.carry.xstats = map[*linkXstatsKind]linkXstatsSel{}
+	}
+	c.carry.xstats[a.kind] = a.linkXstatsSel
 	return a, "", nil
 }
 
@@ -165,7 +170,7 @@ func linkXstats(c *runCtx, args []string) error {
 		if _, werr := c.out.Write(p.Bytes()); werr != nil {
 			return werr
 		}
-		return linkUsage(fmt.Errorf("link xstats: %w; Dump terminated", err))
+		return returns(linkUsage(fmt.Errorf("link xstats: %w; Dump terminated", err)))
 	}
 	p.DeleteObj()
 	_, err = c.out.Write(p.Bytes())

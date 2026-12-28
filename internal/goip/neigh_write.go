@@ -184,7 +184,7 @@ func parseNeighWriteArgs(family uint8, args []string) (neighWrite, error) {
 	}
 	if !w.devOK || !w.dstOK || w.dst.family == unix.AF_UNSPEC {
 		// iproute2 ends the line with a period; Go error strings do not.
-		return neighWrite{}, fmt.Errorf("%w: Device and destination are required arguments", ErrInvalidArgument)
+		return neighWrite{}, exitsMinusOne(fmt.Errorf("%w: Device and destination are required arguments", ErrInvalidArgument))
 	}
 	w.family = w.dst.family
 	return w, nil

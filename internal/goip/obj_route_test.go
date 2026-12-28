@@ -1200,14 +1200,14 @@ func TestRunRouteArgs(t *testing.T) {
 			description:      "negative: `route show d goip0` is not an abbreviation of dev",
 			pcap:             routeDumpPcap,
 			args:             []string{"route", "show", "d", "goip0"},
-			wantCode:         ExitUsage,
+			wantCode:         ExitMinusOne,
 			wantStderrSubstr: "TOS value is invalid",
 		},
 		{
 			description:      "negative: `route show dev` with no name is a usage error",
 			pcap:             routeDumpPcap,
 			args:             []string{"route", "show", "dev"},
-			wantCode:         ExitUsage,
+			wantCode:         ExitMinusOne,
 			wantStderrSubstr: "Command line is not complete",
 		},
 		{
@@ -1251,14 +1251,14 @@ func TestRunRouteArgs(t *testing.T) {
 			description:      "negative: an unknown protocol name is ip's invalid \"protocol\"",
 			pcap:             routeDumpPcap,
 			args:             []string{"route", "show", "proto", "wombat"},
-			wantCode:         ExitUsage,
+			wantCode:         ExitMinusOne,
 			wantStderrSubstr: `argument "wombat" is wrong: invalid "protocol"`,
 		},
 		{
 			description:      "negative: `route show proto` with no value is a usage error",
 			pcap:             routeDumpPcap,
 			args:             []string{"route", "show", "proto"},
-			wantCode:         ExitUsage,
+			wantCode:         ExitMinusOne,
 			wantStderrSubstr: "Command line is not complete",
 		},
 		{
@@ -1276,7 +1276,7 @@ func TestRunRouteArgs(t *testing.T) {
 			description:      "negative: `route show table` with no id is a usage error",
 			pcap:             routeDumpPcap,
 			args:             []string{"route", "show", "table"},
-			wantCode:         ExitUsage,
+			wantCode:         ExitMinusOne,
 			wantStderrSubstr: "Command line is not complete",
 		},
 		{

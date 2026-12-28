@@ -80,10 +80,10 @@ func TestHelpOptionOutput(t *testing.T) {
 	}{
 		{"positive: -help", "-help", ExitOK, "stdout"},
 		{"boundary: -he", "-he", ExitOK, "stdout"},
-		{"corner: -h", "-h", ExitUsage, "stderr"},
+		{"corner: -h", "-h", ExitMinusOne, "stderr"},
 		{"corner: -h -help", "-h -help", ExitOK, "stdout"},
-		{"negative: -N alone names no object", "-N", ExitUsage, "stderr"},
-		{"negative: nor do the four together", "-N -p -h -iec", ExitUsage, "stderr"},
+		{"negative: -N alone names no object", "-N", ExitMinusOne, "stderr"},
+		{"negative: nor do the four together", "-N -p -h -iec", ExitMinusOne, "stderr"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

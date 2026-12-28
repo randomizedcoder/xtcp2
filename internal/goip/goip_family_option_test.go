@@ -100,9 +100,9 @@ func TestRunFamilyOption(t *testing.T) {
 		t.Run(tt.description, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run(tt.args, &stdout, &stderr)
-			if code != ExitUsage {
+			if code != ExitMinusOne {
 				t.Fatalf("Run(%q) = %d, want %d (no object, so usage)\nstderr: %s",
-					tt.args, code, ExitUsage, stderr.String())
+					tt.args, code, ExitMinusOne, stderr.String())
 			}
 			gotUnknown := strings.Contains(stderr.String(), unknown)
 			if gotUnknown == tt.wantAccepted {

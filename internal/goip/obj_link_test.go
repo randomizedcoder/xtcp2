@@ -916,7 +916,7 @@ func TestRunLinkArgs(t *testing.T) {
 		},
 		{
 			description: "negative: no arguments at all prints usage and fails",
-			args:        []string{}, wantCode: ExitUsage,
+			args:        []string{}, wantCode: ExitMinusOne,
 			wantStderrSubstr: "Usage: goip",
 		},
 		{
@@ -926,12 +926,12 @@ func TestRunLinkArgs(t *testing.T) {
 		},
 		{
 			description: "corner: -h is -human-readable, as in ip, so alone it is a missing object",
-			args:        []string{"-h"}, wantCode: ExitUsage,
+			args:        []string{"-h"}, wantCode: ExitMinusOne,
 			wantStderrSubstr: "Usage: goip",
 		},
 		{
 			description: "negative: an unknown option is refused before any object lookup",
-			args:        []string{"-z", "link", "show"}, wantCode: ExitUsage,
+			args:        []string{"-z", "link", "show"}, wantCode: ExitMinusOne,
 			wantStderrSubstr: `Option "-z" is unknown`,
 		},
 		{

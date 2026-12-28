@@ -94,13 +94,14 @@ const linkTypeKeywordCst = "type"
 // sent in print order (resolveLinkRefs). A full dump caches every index and
 // sends none.
 func linkShow(c *runCtx, args []string) error {
+	c.carry.link = true
 	svc := service.New(c.src, c.nextSeq)
 	f, err := parseAddrShowArgs(args, unix.AF_PACKET, addrShowLookups(c, svc, unix.AF_PACKET))
 	if err != nil {
 		return err
 	}
 	if f.ifindex != 0 && f.group == -1 {
-		return linkShowDev(c, svc, &f)
+		return linkShowDev(c, svc, &f, unix.AF_PACKET)
 	}
 
 	links, err := linkShowFetch(c, svc, &f)
@@ -155,19 +156,28 @@ func linkShowPrint(c *runCtx, svc *service.Service, f *addrFilter, links []xtcpn
 			continue
 		}
 		resolveLinkRefs(c, svc, links[i])
-		out = append(out, linkView(c, links[i]))
+		out = append(out, linkView(c, links[i], f.family, true))
 	}
 	return writeLinkShow(c, out)
 }
 
-// linkView is one printed link: the stanza, then -s, then -d.
-func linkView(c *runCtx, li xtcpnl.LinkInfo) render.LinkView {
-	v := render.LinkViewOf(li, c.lltab).WithAlias(li)
-	if c.showStats > 0 {
+// linkView is print_linkinfo for one link: the stanza, then alias, -s and -d.
+// doLink is do_link, which puts the mode, the alias and the -s block in it.
+func linkView(c *runCtx, li xtcpnl.LinkInfo, family uint8, doLink bool) render.LinkView {
+	var v render.LinkView
+	if doLink {
+		v = render.LinkViewForFamily(li, c.lltab, family, c.detailed())
+	} else {
+		v = render.LinkViewForAddr(li, c.lltab, family, c.detailed())
+	}
+	if doLink || c.detailed() {
+		v = v.WithAlias(li)
+	}
+	if doLink && c.showStats > 0 {
 		v = v.WithStats(li, c.showStats)
 	}
 	if c.detailed() {
-		v = v.WithDetail(li, true, c.lltab, c.showDetails)
+		v = v.WithDetail(li, doLink, c.lltab, c.showDetails)
 	}
 	return v
 }
@@ -232,12 +242,13 @@ func writeLinkShow(c *runCtx, out []any) error {
 // under -j, and sends no side-get.
 //
 // The first get is the parser's device lookup (addrShowLookups).
-func linkShowDev(c *runCtx, svc *service.Service, f *addrFilter) error {
+// family is preferred_family, which iplink_get's request carries.
+func linkShowDev(c *runCtx, svc *service.Service, f *addrFilter, family uint8) error {
 	// The only one of the two that `-s` changes: ll_link_get builds its mask
 	// as a local constant (lib/ll_map.c:276-277).
-	shown, err := svc.LinkShowDev(f.dev, f.extMask(c.linkExtMask()))
+	shown, err := svc.LinkShowDev(family, f.dev, f.extMask(c.linkExtMask()))
 	if err != nil {
-		return err
+		return exits(err)
 	}
 	link := xtcpnl.LinkInfo(shown)
 	c.lltab.Fill([]xtcpnl.LinkInfo{link})

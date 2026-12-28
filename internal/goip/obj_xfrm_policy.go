@@ -153,6 +153,7 @@ func (f *xfrmPolicyFilter) match(x *xtcpnl.XfrmUserpolicyInfo, ptype uint8) bool
 // words, then the GETPOLICY dump, with no header, each answer printed
 // through the filter.
 func xfrmPolicyList(c *runCtx, args []string) error {
+	c.exited = true
 	f, err := xfrmPolicyListArgs(c, args)
 	if err != nil {
 		return err

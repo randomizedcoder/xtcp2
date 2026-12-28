@@ -137,7 +137,7 @@ func TestLinkWriteNetns(t *testing.T) {
 			var fds openFds
 			defer fds.close()
 			got, err := buildLinkWrite(io.Discard, lookupLinkWriteVerb(tc.verb), unix.AF_UNSPEC, tc.args,
-				newFakeLinks().resolve, func(string) (bool, error) { return false, nil }, nil, &fds)
+				newFakeLinks().resolve, func(string) (bool, error) { return false, nil }, nil, &fds, nil)
 			if !slices.Equal(f.tried, tc.tried) {
 				t.Errorf("tried %q, want %q", f.tried, tc.tried)
 			}

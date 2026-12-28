@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/randomizedcoder/xtcp2/pkg/cint"
 	"golang.org/x/sys/unix"
 )
 
@@ -11,8 +12,7 @@ import (
 // would enter another namespace (-netns), read a file (-batch), force a
 // batch on (-force), size the socket (-rcvbuf), drive flush (-loops),
 // print the usage (-help) or stamp a monitor's lines (-timestamp,
-// -tshort). Run implements -loops, -help and the two stamps; ResolveShow
-// refuses all eight.
+// -tshort). Run implements all eight; ResolveShow refuses them.
 var ErrRefusedOption = errors.New("option refused on a read-only path")
 
 // The display options' full spellings, which the chain, Resolved.Options and
@@ -49,6 +49,16 @@ type options struct {
 	// badFamily is a -family word read_family does not know, which ip
 	// refuses with invarg once the option is read.
 	badFamily string
+	// force, batchFile (when batch is set) and rcvbuf are -force, -batch and
+	// -rcvbuf.
+	force, batch bool
+	batchFile    string
+	rcvbuf       *int
+	// enterNetns is netns_switch, which -netns runs as it is read; nil where
+	// the options are only looked at.
+	enterNetns func(name string) error
+	// fail is an option's own refusal, exit(-1).
+	fail error
 }
 
 // ipOption is one test of ip's option chain.
@@ -129,19 +139,40 @@ var ipOptions = []ipOption{
 	{name: "-timestamp", refused: true, set: func(o *options, _ string) { o.timestamp++ }},
 	{name: "-tshort", refused: true, set: func(o *options, _ string) { o.timestamp++; o.timestampShort++ }},
 	{name: "-Version"},
-	{name: "-force", refused: true},
-	{name: "-batch", arg: "batch file", refused: true},
+	{name: "-force", refused: true, set: func(o *options, _ string) { o.force = true }},
+	{name: "-batch", arg: "batch file", refused: true, set: func(o *options, a string) {
+		o.batch, o.batchFile = true, a
+	}},
 	// `-b` and `-ba…` are -batch above, so the shortest brief is `-br`.
 	{name: optBriefCst, set: func(o *options, _ string) { o.brief = true }},
 	{name: optJSONCst, set: func(o *options, _ string) { o.json = true }},
 	{name: "-pretty", runOnly: true, set: func(o *options, _ string) { o.pretty = true }},
-	{name: "-rcvbuf", arg: "rcvbuf size", refused: true},
+	{name: "-rcvbuf", arg: "rcvbuf size", refused: true, set: setRcvbuf},
 	{name: "-color"},
 	{name: "-help", refused: true, set: func(o *options, _ string) { o.help = true }},
-	{name: "-netns", arg: "netns name", refused: true},
+	{name: "-netns", arg: netnsOptArgCst, refused: true, set: func(o *options, a string) {
+		if o.enterNetns != nil {
+			o.fail = o.enterNetns(a)
+		}
+	}},
 	{name: "-Numeric", runOnly: true, set: func(o *options, _ string) { o.numeric = true }},
 	{name: "-all"},
 	{name: "-echo", exact: true},
+}
+
+// netnsOptArgCst names -netns's argument.
+const netnsOptArgCst = "netns name"
+
+// setRcvbuf is -rcvbuf's arm: get_unsigned base 0, handed to setsockopt as
+// the int its bits make.
+func setRcvbuf(o *options, a string) {
+	v, ok := getU32(a, 0)
+	if !ok {
+		o.fail = fmt.Errorf("invalid rcvbuf size '%s'", a)
+		return
+	}
+	n := int(cint.Int(v))
+	o.rcvbuf = &n
 }
 
 func countStats(o *options, _ string) { o.showStats++ }
@@ -199,7 +230,13 @@ func (e *optionError) Unwrap() error {
 // `-4` as a flag with a value. Since the parity harness drives goip and `ip`
 // with the same argv, the parsing has to be the same shape.
 func parseOptions(args []string) (options, []string, error) {
-	var o options
+	return parseOptionsIn(args, nil)
+}
+
+// parseOptionsIn is parseOptions with enterNetns run by -netns, so a name
+// that will not open fails ahead of a later bad option, as in ip.
+func parseOptionsIn(args []string, enterNetns func(string) error) (options, []string, error) {
+	o := options{enterNetns: enterNetns}
 	i := 0
 	for ; i < len(args); i++ {
 		a := args[i]
@@ -235,6 +272,9 @@ func parseOptions(args []string) (options, []string, error) {
 		row.set(&o, val)
 		if o.badFamily != "" {
 			return o, nil, invargErr("invalid protocol family", o.badFamily)
+		}
+		if o.fail != nil {
+			return o, nil, o.fail
 		}
 		o.given = append(o.given, row)
 		if o.help {

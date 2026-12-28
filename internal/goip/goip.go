@@ -36,7 +36,9 @@ where  OBJECT := { address | addrlabel | fou | help | ila | ioam | l2tp | link |
                    token | tunnel | tuntap | vrf | xfrm }
        OPTIONS := { -l[oops] COUNT | -4 | -6 | -0 | -j[son] | -s[tats] |
                     -d[etails] | -br[ief] | -o[neline] | -p[retty] |
-                    -h[uman-readable] | -iec | -N[umeric] }
+                    -h[uman-readable] | -iec | -N[umeric] |
+                    -b[atch] FILENAME | -force | -rc[vbuf] SIZE |
+                    -n[etns] NAME }
 
 goip is a subset of ip(8), built as a coverage test for pkg/xtcpnl.
 It never creates, deletes or sets anything: the link, route and address
@@ -64,65 +66,117 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	c := newRunCtx(stdin, stdout, stderr)
 
-	o, args, err := parseOptions(args)
+	o, args, err := parseOptionsIn(args, func(name string) error { return enterNetns(name, stderr) })
 	if err != nil {
-		var oe *optionError
-		if !errors.As(err, &oe) {
-			// -family's invarg, which exits -1.
-			fmt.Fprintf(stderr, "goip: %v\n", err)
-			return ExitMinusOne
-		}
-		if oe.missing {
-			return missLoopCount(stderr)
-		}
-		// Every option goip does not implement, refused ones included, is
-		// "unknown" here, as it was before the chain held ip's full list.
-		fmt.Fprintf(stderr, "Option %q is unknown, try \"goip -help\".\n", oe.arg)
-		return ExitUsage
+		return optionStatus(stderr, err)
 	}
 	if o.help {
 		fmt.Fprint(stdout, usage)
 		return ExitOK
 	}
 	c.apply(&o)
+	if o.batch {
+		return runBatch(c, &o, stdin)
+	}
 
 	obj, err := resolveInvocation(c, args)
+	if err != nil {
+		return c.invocationStatus(args, err)
+	}
+	closeSrc, err := c.open(sourceConfig{rcvbuf: o.rcvbuf})
+	if err != nil {
+		c.report(err)
+		return ExitFailure
+	}
+	defer closeSrc()
+	rc, _ := c.runObject(&obj, args[1:])
+	return rc
+}
+
+// optionStatus reports an option parseOptions refused.
+func optionStatus(stderr io.Writer, err error) int {
+	var oe *optionError
+	switch {
+	case !errors.As(err, &oe):
+		// The option's own refusal, exit(-1).
+		fmt.Fprintf(stderr, "goip: %v\n", err)
+		return ExitMinusOne
+	case oe.missing && oe.row.arg == netnsOptArgCst:
+		// -netns takes the word after it unchecked, so ip opens "(null)" (BT8).
+		fmt.Fprintln(stderr, "Cannot open network namespace \"(null)\": No such file or directory")
+		return ExitMinusOne
+	case oe.missing:
+		// utils.c's missarg, exit(-1).
+		fmt.Fprintf(stderr, "Error: argument %q is required\n", oe.row.arg)
+		return ExitMinusOne
+	}
+	// Every option goip does not implement is "unknown" here, as it was before
+	// the chain held ip's full list.
+	fmt.Fprintf(stderr, "Option %q is unknown, try \"goip -help\".\n", oe.arg)
+	return ExitMinusOne
+}
+
+// report prints err as every goip failure is printed.
+func (c *runCtx) report(err error) {
+	fmt.Fprintf(c.errOut, "goip: %v\n", err)
+}
+
+// invocationStatus reports what resolveInvocation refused. Each is a status
+// do_cmd returns, so none ends a -force batch.
+func (c *runCtx) invocationStatus(args []string, err error) int {
 	switch {
 	case errors.Is(err, ErrNoObject):
-		fmt.Fprint(stderr, usage)
-		return ExitUsage
+		fmt.Fprint(c.errOut, usage)
+		return ExitMinusOne
 	case errors.Is(err, ErrUnknownObject):
-		fmt.Fprintf(stderr, "Object %q is unknown, try \"goip -help\".\n", args[0])
-		return ExitUsage
-	case err != nil:
-		fmt.Fprintf(stderr, "goip: %v\n", err)
-		return ExitUsage
+		fmt.Fprintf(c.errOut, "Object %q is unknown, try \"goip -help\".\n", args[0])
+	default:
+		c.report(err)
 	}
+	return ExitUsage
+}
 
-	src, closeSrc, err := openSource()
+// open opens the run's source and what tunnel and tuntap read. The closer
+// reports its own failure.
+func (c *runCtx) open(cfg sourceConfig) (func(), error) {
+	src, closeSrc, err := openSource(cfg)
 	if err != nil {
-		fmt.Fprintf(stderr, "goip: %v\n", err)
-		return ExitFailure
+		return nil, err
 	}
-	defer func() {
+	closer := func() {
 		if cerr := closeSrc(); cerr != nil {
-			fmt.Fprintf(stderr, "goip: close: %v\n", cerr)
+			fmt.Fprintf(c.errOut, "goip: close: %v\n", cerr)
 		}
-	}()
-
+	}
 	c.src = src
 	if c.sys, err = openSys(); err != nil {
-		fmt.Fprintf(stderr, "goip: %v\n", err)
-		return ExitFailure
+		closer()
+		return nil, err
 	}
+	return closer, nil
+}
 
-	if err := obj.run(c, args[1:]); errors.Is(err, errHelpShown) {
-		return ExitMinusOne
-	} else if err != nil {
-		fmt.Fprintf(stderr, "goip: %v\n", err)
-		return exitCodeOf(err)
+// runLine runs one batch line. exits is whether ip ends the process there.
+func (c *runCtx) runLine(words []string) (rc int, exits bool) {
+	obj, err := resolveInvocation(c, words)
+	if err != nil {
+		return c.invocationStatus(words, err), false
 	}
-	return ExitOK
+	return c.runObject(&obj, words[1:])
+}
+
+// runObject runs one command and reports its failure.
+func (c *runCtx) runObject(obj *object, args []string) (rc int, exits bool) {
+	c.exited = false
+	err := obj.run(c, args)
+	switch {
+	case err == nil:
+		return ExitOK, c.exited
+	case errors.Is(err, errHelpShown):
+		return ExitMinusOne, true
+	}
+	c.report(err)
+	return exitCodeOf(err), exitsProcess(err)
 }
 
 // exitCodeOf is the status `ip` exits with for an object's error. It exits
@@ -163,6 +217,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 // 22 for an l3mdev rule given a table, iprule_modify's -EINVAL.
 func exitCodeOf(err error) int {
 	switch {
+	case exitedMinusOne(err):
+		return ExitMinusOne
 	case errors.Is(err, ErrFlushIncomplete), errors.Is(err, ErrDumpFile), errors.Is(err, ErrRuleDumpTerminated),
 		errors.Is(err, ErrAddrLabelUsage), errors.Is(err, ErrAddrLabelDumpTerminated), errors.Is(err, ErrNtableUsage),
 		errors.Is(err, ErrNetconfUsage), errors.Is(err, ErrTokenUsage), errors.Is(err, ErrNetnsUsage),
@@ -235,16 +291,17 @@ func IsUsage(err error) bool {
 // double-close in this package, not a condition of the machine. Discarding it
 // would hide the one bug it can report. `ip` never closes its socket at all, so
 // there is no iproute2 behavior to match here.
-func openSource() (Source, func() error, error) {
+func openSource(cfg sourceConfig) (Source, func() error, error) {
 	noop := func() error { return nil }
 	if path, ok := replayPathFromEnv(); ok {
 		s, err := OpenReplayPortid(path, replayPortidFromEnv())
 		if err != nil {
 			return nil, noop, err
 		}
+		s.linkMap.on = cfg.batch
 		return s, noop, nil
 	}
-	s, err := OpenNetlink()
+	s, err := openNetlink(cfg)
 	if err != nil {
 		return nil, noop, err
 	}
@@ -265,11 +322,4 @@ func openSys() (tnlsys.Sys, error) {
 		return &tnlsys.Snapshot{}, nil
 	}
 	return tnlsys.Live{}, nil
-}
-
-// missLoopCount is utils.c's missarg for `-loops` with no count, which exits
-// -1, so the status is 255.
-func missLoopCount(stderr io.Writer) int {
-	fmt.Fprint(stderr, "Error: argument \"loop count\" is required\n")
-	return ExitMinusOne
 }

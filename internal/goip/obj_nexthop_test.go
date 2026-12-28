@@ -387,11 +387,11 @@ func TestNexthopShowRefusals(t *testing.T) {
 		wantErr     string
 	}{
 		{"negative: `nexthop get` with no id is the usage", []string{"nexthop", "get"}, ExitUsage, "not implemented"},
-		{"negative: `nexthop show nomaster` is no selector", []string{"nexthop", "show", "nomaster"}, ExitUsage,
+		{"negative: `nexthop show nomaster` is no selector", []string{"nexthop", "show", "nomaster"}, ExitMinusOne,
 			`argument "nomaster" is wrong: `},
-		{"boundary: `nexthop show id` with no value", []string{"nexthop", "show", "id"}, ExitUsage,
+		{"boundary: `nexthop show id` with no value", []string{"nexthop", "show", "id"}, ExitMinusOne,
 			"Command line is not complete"},
-		{"corner: `nexthop show id notanumber`", []string{"nexthop", "show", "id", "notanumber"}, ExitUsage,
+		{"corner: `nexthop show id notanumber`", []string{"nexthop", "show", "id", "notanumber"}, ExitMinusOne,
 			`argument "notanumber" is wrong: invalid id value`},
 		{"corner: `nexthop show help`", []string{"nexthop", "show", "help"}, ExitUsage, "not implemented"},
 	}
@@ -453,8 +453,8 @@ func TestNexthopShowSelectorErrors(t *testing.T) {
 			t.Setenv("GOIP_REPLAY", tc.pcap)
 			var stdout, stderr bytes.Buffer
 			code := Run(tc.args, &stdout, &stderr)
-			if code != ExitUsage {
-				t.Fatalf("Run(%q) = %d, want ExitUsage (%d); stderr=%s", tc.args, code, ExitUsage, stderr.String())
+			if code != ExitMinusOne {
+				t.Fatalf("Run(%q) = %d, want ExitMinusOne (%d); stderr=%s", tc.args, code, ExitMinusOne, stderr.String())
 			}
 			if stdout.Len() != 0 {
 				t.Errorf("Run(%q) printed to stdout: %q", tc.args, stdout.String())

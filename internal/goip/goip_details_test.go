@@ -841,7 +841,7 @@ func TestRunDetailsOption(t *testing.T) {
 			// of anything and there is no other option it could be.
 			description: "negative: -detailsx is longer than the pattern and so matches nothing",
 			args:        []string{"-detailsx", "link", "show"},
-			wantCode:    ExitUsage,
+			wantCode:    ExitMinusOne,
 			wantStderr:  "is unknown",
 		},
 		{

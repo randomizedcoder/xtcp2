@@ -45,7 +45,14 @@ var netkitScrubs = map[string]uint64{"none": xtcpnl.NetkitScrubNone, addrDefault
 func netkitData(env *kindEnv, rest []string) ([]byte, error) {
 	var out []xtcpnl.NetkitSetting
 	var peer *xtcpnl.VethPeer
-	seenMode, seenPeer := false, false
+	seen := env.netkit
+	if seen == nil {
+		seen = &netkitSeen{}
+	}
+	if seen.peer {
+		// The options are the peer's from the first word on (BT13).
+		out = append(out, xtcpnl.NetkitSetting{Option: xtcpnl.NetkitOptionPeer})
+	}
 	a := &tunnelArgs{args: rest}
 loop:
 	for ; a.more(); a.i++ {
@@ -56,10 +63,10 @@ loop:
 			if err != nil {
 				return nil, err
 			}
-			if seenMode {
+			if seen.mode {
 				return nil, linkUsage(dupargErr(iptnlMode, v))
 			}
-			seenMode = true
+			seen.mode = true
 			m, ok := netkitModes[v]
 			if !ok {
 				return nil, fmt.Errorf("%w: Error: argument of \"mode\" must be either \"l3\" or \"l2\"", ErrInvalidArgument)
@@ -70,10 +77,10 @@ loop:
 		case netkitBlackhole:
 			out = append(out, xtcpnl.NetkitSetting{Option: xtcpnl.NetkitOptionPolicy, Value: unix.NETKIT_DROP})
 		case vethPeerCst:
-			if seenPeer {
+			if seen.peer {
 				return nil, linkUsage(dupargErr(vethPeerCst, argOrNull(rest, a.i+1)))
 			}
-			seenPeer = true
+			seen.peer = true
 			out = append(out, xtcpnl.NetkitSetting{Option: xtcpnl.NetkitOptionPeer})
 		case netkitScrub:
 			v, err := a.next()
@@ -86,15 +93,19 @@ loop:
 			}
 			out = append(out, xtcpnl.NetkitSetting{Option: xtcpnl.NetkitOptionScrub, Value: s})
 		default:
-			if !seenPeer {
+			if !seen.peer {
 				return nil, fmt.Errorf("%w: netkit: unknown option %q?", ErrInvalidArgument, word)
 			}
+			seen.nest = true
 			var err error
 			if peer, err = netkitPeer(env, rest[a.i:]); err != nil {
 				return nil, err
 			}
 			break loop
 		}
+	}
+	if seen.nest && peer == nil {
+		return nil, fmt.Errorf("netkit after a batch line with a peer: ip writes at that peer's offset: %w", ErrNotImplemented)
 	}
 	return xtcpnl.EncodeNetkitInfoData(out, peer)
 }

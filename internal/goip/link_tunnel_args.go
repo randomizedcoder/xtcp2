@@ -45,6 +45,8 @@ type kindEnv struct {
 	fetch   linkDataFetcher
 	// fds holds the namespaces a peer's `netns` opened.
 	fds *openFds
+	// netkit is what earlier batch lines left in netkit_parse_opt.
+	netkit *netkitSeen
 }
 
 // The tunnel words several parsers spell the same way.

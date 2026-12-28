@@ -287,7 +287,7 @@ func runMonitor(c *runCtx, args []string) error {
 		if err := monitorLinkMap(c, service.New(conn, c.nextSeq)); err != nil {
 			return err
 		}
-		m.netns = netnsMapInit(svc)
+		m.netns = c.netnsNameMap(svc)
 		return conn.Listen(m.accept)
 	}()
 	if cerr := conn.Close(); cerr != nil && err == nil {
@@ -549,10 +549,7 @@ func (m *monitor) link(msg *monitorMsg) (out, errOut string, err error) {
 	// do_link is 0 in the monitor, as under `ip addr`, so no mode, no
 	// statistics under -s and no addrgenmode under -d; filter.showqueue is
 	// clear, so no qlen.
-	v := render.LinkViewForAddr(li, m.c.lltab, unix.AF_UNSPEC, m.c.detailed()).WithoutQlen()
-	if m.c.detailed() {
-		v = v.WithDetail(li, false, m.c.lltab, m.c.showDetails).WithAlias(li)
-	}
+	v := linkView(m.c, li, unix.AF_UNSPEC, m.c.carry.link).WithoutQlen()
 	return m.headers("[LINK]", msg.nsid) + deleted(del) + m.linkText(li, &v), "", nil
 }
 

@@ -106,9 +106,7 @@ func neighGet(c *runCtx, args []string) error {
 
 	svc := service.New(c.src, c.nextSeq)
 	if st.devSet {
-		resolve := newLinkNameResolverRemember(svc, func(l xtcpnl.LinkInfo) {
-			c.lltab.Fill([]xtcpnl.LinkInfo{l})
-		})
+		resolve := c.linkResolver(svc)
 		idx, rerr := resolve(st.dev)
 		if rerr != nil {
 			return rerr

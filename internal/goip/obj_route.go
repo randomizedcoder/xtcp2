@@ -92,6 +92,10 @@ func routeMplsUnserved(verb string) error {
 // argument error — an unknown selector, a missing value — from being reported
 // only after a request has already gone out.
 type routeSelectors struct {
+	// ip6Tables is filter_nlmsg's ip6_multiple_tables, which a batch keeps
+	// between lines; nil is a clear one.
+	ip6Tables *bool
+
 	// Table is filter.tb, defaulting to RT_TABLE_MAIN.
 	Table uint32
 
@@ -261,13 +265,12 @@ func mainTableAbsent(err error, table uint32) bool {
 // the promotion above, and the devices' indexes, resolved first: `iif`'s, into
 // sel.iif, and then `dev`'s.
 func routeDumpScope(c *runCtx, svc *service.Service, sel *routeSelectors) (dumpFamily uint8, oif uint32, err error) {
+	sel.ip6Tables = &c.carry.ip6Tables
 	dumpFamily = c.family
 	if dumpFamily == unix.AF_UNSPEC && sel.Table != unix.RT_TABLE_UNSPEC {
 		dumpFamily = unix.AF_INET
 	}
-	resolve := newLinkNameResolverRemember(svc, func(li xtcpnl.LinkInfo) {
-		c.lltab.Fill([]xtcpnl.LinkInfo{li})
-	})
+	resolve := c.linkResolver(svc)
 	index := func(name string) (uint32, error) {
 		idx, rerr := resolve(name)
 		if rerr == nil && idx == 0 {
@@ -347,11 +350,10 @@ func renderRoutes(c *runCtx, svc *service.Service, routes []model.Route, sel *ro
 // expands its members. Show returns ErrNotImplemented. A flush preview keeps
 // the raw nhid so unsupported detail cannot discard the delete batch.
 func resolveRouteNexthops(c *runCtx, svc *service.Service, routes []model.Route, views []render.RouteView, mode routeRenderMode) error {
-	type info struct {
-		text string
-		view *render.NexthopView
+	if c.carry.nhInfo == nil {
+		c.carry.nhInfo = map[uint32]nexthopInfo{}
 	}
-	seen := map[uint32]info{}
+	seen := c.carry.nhInfo
 	for i := range routes {
 		id := routes[i].NhID
 		if id == 0 {
@@ -421,19 +423,22 @@ func routeFilter(in []model.Route, preferredFamily uint8, table, oif uint32, dst
 // keeps something other than the decoded route: save writes the reply whole.
 func routeKeep(in []model.Route, preferredFamily uint8, table, oif uint32, dst *routeSelectors) []bool {
 	keep := make([]bool, len(in))
-	var ip6MultipleTables bool
+	ip6Tables := dst.ip6Tables
+	if ip6Tables == nil {
+		ip6Tables = new(bool)
+	}
 	for i := range in {
 		r := &in[i]
 		if preferredFamily != unix.AF_UNSPEC && r.Family != preferredFamily {
 			continue
 		}
 		if r.Family == unix.AF_INET6 && r.Table != unix.RT_TABLE_MAIN {
-			ip6MultipleTables = true
+			*ip6Tables = true
 		}
 		if dst.Cloned != (r.Flags&unix.RTM_F_CLONED != 0) {
 			continue
 		}
-		if r.Family == unix.AF_INET6 && !ip6MultipleTables {
+		if r.Family == unix.AF_INET6 && !*ip6Tables {
 			if table != unix.RT_TABLE_UNSPEC {
 				switch table {
 				case unix.RT_TABLE_LOCAL:

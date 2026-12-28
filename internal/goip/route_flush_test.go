@@ -115,7 +115,7 @@ func TestRouteFlush(t *testing.T) {
 		{description: "corner: a scope none of them has keeps none",
 			slug: "route_flush", args: "flush table 100 scope host", expected: result{dumps: 1}},
 		{description: "negative: a bad selector is refused before any request",
-			slug: "route_flush", args: "flush scope x", expected: result{rc: 1, stderrs: "invalid \"scope\""}},
+			slug: "route_flush", args: "flush scope x", expected: result{rc: 255, stderrs: "invalid \"scope\""}},
 		{description: "negative: the IPv4 cache, a sysctl write, is not implemented",
 			slug: "route_flush", args: "flush cached", expected: result{rc: 1, stderrs: "not implemented"}},
 	}

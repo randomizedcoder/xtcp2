@@ -510,6 +510,7 @@ type xfrmPolicyDeleteall struct {
 // sends each round's copies in one datagram; goip writes every round's to
 // GOIP_WRITE_OUT, when there are any.
 func xfrmPolicyDeleteallRun(c *runCtx, args []string) error {
+	c.exited = true
 	f, err := xfrmPolicyListArgs(c, args)
 	if err != nil {
 		return err

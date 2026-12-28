@@ -45,10 +45,14 @@ func runVrf(c *runCtx, args []string) error {
 			return fmt.Errorf("%w: %s", ErrVrfUsage, fmt.Sprintf("Command %q is unknown, try \"ip vrf help\".", args[0]))
 		case v.kind == verbShow:
 			args = args[1:]
+		case v.name == identifyVerbCst:
+			return vrfIdentify(c, args[1:])
+		case v.name == pidsVerbCst:
+			return vrfPids(c, args[1:])
 		case v.name == helpVerb.name:
 			return fmt.Errorf("%w: %s", ErrVrfUsage, vrfUsageCst)
 		default:
-			return fmt.Errorf("vrf %q: not a read-only netlink query: %w", v.name, ErrNotImplemented)
+			return fmt.Errorf("vrf %q: it runs a command: %w", v.name, ErrNotImplemented)
 		}
 	}
 	// A bare `ip vrf` is a show (ip/ipvrf.c:630-631, argc==0).

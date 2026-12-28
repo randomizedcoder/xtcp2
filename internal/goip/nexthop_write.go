@@ -99,7 +99,7 @@ func (w *nexthopWrite) nhm() []byte {
 // loop, which sends the device lookups, then the request to GOIP_WRITE_OUT.
 func nexthopModify(c *runCtx, verb *nexthopWriteVerb, args []string) error {
 	svc := service.New(c.src, c.nextSeq)
-	w, err := parseNexthopWriteArgs(c.family, newLinkNameResolver(svc), args)
+	w, err := parseNexthopWriteArgs(c.family, c.linkResolver(svc), args)
 	if err != nil {
 		return err
 	}
@@ -425,7 +425,7 @@ func (w *nexthopWrite) protocolArg(args []string, i int) (int, error) {
 // -s adds NHA_OP_FLAGS to the dumps, as it does for show, and prints no more.
 func nexthopFlush(c *runCtx, args []string) error {
 	svc := service.New(c.src, c.nextSeq)
-	sel, err := parseNexthopShowArgs(args, nexthopLookups(c, svc))
+	sel, err := c.nexthopSelect(args, svc)
 	if err != nil {
 		return err
 	}
@@ -436,7 +436,6 @@ func nexthopFlush(c *runCtx, args []string) error {
 		}
 		return c.writeRequests(del)
 	}
-	sel.dump.OpFlags = xtcpnl.NexthopOpFlags(c.showStats)
 	copied := map[uint32]bool{}
 	var ids []uint32
 	keep := func(nhs []model.Nexthop, err error) error {
@@ -454,7 +453,11 @@ func nexthopFlush(c *runCtx, args []string) error {
 	// With no selector the groups go first, so no member goes under one.
 	var dumpErr error
 	if len(args) == 0 {
-		dumpErr = keep(svc.NexthopsFiltered(c.family, xtcpnl.NexthopDumpFilter{Groups: true, OpFlags: sel.dump.OpFlags}))
+		sel.dump.OIF, sel.dump.Master, sel.dump.Groups = 0, 0, true
+		dumpErr = keep(svc.NexthopsFiltered(c.family, sel.dump))
+		// Only a dump that worked puts filter.groups back.
+		sel.dump.Groups = dumpErr != nil
+		c.carry.nexthop.dump = sel.dump
 	}
 	if dumpErr == nil {
 		dumpErr = keep(svc.NexthopsFiltered(c.family, sel.dump))
@@ -472,7 +475,9 @@ func nexthopFlush(c *runCtx, args []string) error {
 			return err
 		}
 	}
-	if err := nexthopFlushReport(c, len(ids)); err != nil {
+	// filter.flushed is never put back to 0, so a batch's counts add up (BT2).
+	c.carry.flushed += len(ids)
+	if err := nexthopFlushReport(c, c.carry.flushed); err != nil {
 		return err
 	}
 	if dumpErr != nil {
