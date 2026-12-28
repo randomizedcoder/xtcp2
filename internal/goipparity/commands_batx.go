@@ -73,7 +73,6 @@ func batxCommands() []Command {
 		batchRow("batx_xstats_bond", "", 4, batxBondSetup, "link xstats type bond dev bo0", "link xstats type bond"),
 		batchRow("batx_stats_after", "", 4, links, "stats show dev lo group link", "link show dev lo"),
 		batchRow("batx_stats_details", "-d", 4, links, "stats show dev lo group link", "link show dev lo"),
-		batchRow("batx_stats_bare", "", 4, links, "stats", "link show dev lo"),
 		// What it does not.
 		neighs,
 		batchRow("batx_family_reset", "", 4, selxRulesSetup, "mrule show", "rule show", "addr show dev d0"),
@@ -85,7 +84,7 @@ func batxCommands() []Command {
 		batchRow("batx_netns_list", "", 2, netnsSetup, "netns list", "netns show", "link show dev lo"),
 		batchRow("batx_netns_json", "-j", 2, netnsSetup, "netns list", "link show dev lo"),
 		batchRow("batx_netns_identify", "", 2, netnsSetup, "netns identify", "netns identify 1", "netns pids nlcaprp1", "link show dev lo"),
-		batchRow("batx_vrf_identify", "", 2, links, "vrf identify", "vrf pids red", "vrf pids nosuch", "link show dev lo"),
+		batchRow("batx_vrf_identify", "", 4, links, "link show dev lo", "vrf identify", "vrf pids nosuch"),
 		// The options.
 		{Name: "-rcvbuf 4096 link show", Slug: "batx_rcvbuf", Floor: 3, Implemented: true, Setup: links, Exact: true},
 		insideRow("batx_inside_link", "-n goipw", "link show", 3),

@@ -189,3 +189,16 @@ Already recorded elsewhere, and only linked here:
 - **Pinning rows:** `batx/stats-after`, `batx/stats-details`; `batx/stats-bare` shows that `stats` alone adds nothing.
 - **goip:** matches ip.
 - **Status:** confirmed. Still present.
+
+### BT16: `ip vrf pids` mounts a cgroup2 filesystem
+
+- **Site:** ip/ipvrf.c `ipvrf_pids` calls `find_cgroup2_mount(true)` (:224 at `dd6815bf`), which creates
+  `/var/run/cgroup2` and mounts cgroup2 there when `/proc/mounts` has none (lib/fs.c:82). `ip vrf exec` needs that;
+  `ip vrf pids` only reads.
+- **Trigger:** `ip vrf pids red` where cgroup2 isn't mounted, such as under `ip netns exec`, which mounts a new `/sys`.
+- **Expected:** no process is listed and nothing is mounted, since without the mount no process is in a VRF cgroup.
+- **Actual:** it succeeds and leaves the mount behind. Under `ip netns exec` the mount goes away with the command.
+- **Impact:** small: most hosts have cgroup2 mounted already.
+- **goip:** refuses with `ErrNotImplemented`, since it changes nothing on the host.
+- **Status:** that ip succeeds there is confirmed in the parity VM; the mount itself is read from the source. It may be
+  intended. Still present.

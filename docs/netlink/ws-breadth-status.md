@@ -40,7 +40,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W18 | outm (61); 58 matrix rows ([below](#w18--br-and--o)) | outm 59 / 0 / 0; the 2 `maddress` rows are not replayed | [oneline](upstream/iproute2-oneline.md): AG1, OL1-OL6 confirmed, OL7 confirmed but for its xfrm monitor part |
 | W19 | statsx (58); 51 matrix rows ([below](#w19--s--s-and-what-flush-prints)) | statsx 58 / 0 / 0 (requests, stdout, stderr and rc) | [oneline](upstream/iproute2-oneline.md): OL8 confirmed, OL9 a lead from the source |
 | W20 | numx (91); 86 matrix rows ([below](#w20--n--p--h-and--iec)) | numx 90 / 0 / 0; `pretty-maddr` is not replayed | [number formats](upstream/iproute2-number-formats.md): NF1, NF2 confirmed, NF3 a lead from the source |
-| W21 | batx (36, ip 7.3.0); 39 matrix rows ([below](#w21--batch--n-and-the-namespace-reads)) | batx 34 / 0 / 0; the 2 `maddr` rows are not replayed | [batch and netns](upstream/iproute2-batch-and-netns.md): BT1-BT7, BT9-BT15 confirmed (BT8 is B33, BT13 is posting 28) |
+| W21 | batx (36, ip 7.3.0); 38 matrix rows ([below](#w21--batch--n-and-the-namespace-reads)) | batx 34 / 0 / 0; the 2 `maddr` rows are not replayed | [batch and netns](upstream/iproute2-batch-and-netns.md): BT1-BT7, BT9-BT16 confirmed (BT8 is B33, BT13 is posting 28) |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -563,13 +563,15 @@ the requests. A named namespace can't be captured there (RS2), so those forms ar
 **The replay:** `TestWsBatx` compares requests, stdout, the status and the `Command failed` lines on 34 rows. The two
 `maddr` rows read `/proc`, which a capture doesn't hold.
 
-**The matrix:** 38 `batx_` rows (`TestBatxMatrixRows`) and `vrf pids vrf0`. Three new row fields:
+**The matrix:** 37 `batx_` rows (`TestBatxMatrixRows`) and `vrf pids vrf0`. Three new row fields:
 
 - **`Batch`:** the lines. The driver adds the status and the `Command failed` lines to stdout, so they are compared.
 - **`Exact`:** stdout is compared line by line, since the facets don't read a namespace's name or a status.
 - **`From`:** the side starts in another namespace. `-n goipw` then sends its requests where the capture is, or nowhere.
 
 `netns monitor` has no row, as it runs until it is killed; unit tests and the host comparison cover it.
+`vrf pids vrf0` holds only the request. `ip netns exec`, which runs each side, leaves no cgroup2 mount: ip makes one (BT16) and
+goip refuses to, so the listing itself is held by the unit tests and the host comparison.
 
 **Known gap, not from this wave:** `link show` prints `link-netnsid N` where ip prints `link-netns NAME`.
 
