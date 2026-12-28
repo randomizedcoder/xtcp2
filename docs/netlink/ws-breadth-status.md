@@ -575,7 +575,20 @@ goip refuses to, so the listing itself is held by the unit tests and the host co
 
 **Known gap, not from this wave:** `link show` prints `link-netnsid N` where ip prints `link-netns NAME`.
 
-GATEPLACEHOLDER
+**Gate: two `--section batx_,rd_vrf_` runs** at `efb5588ac`, 40 rows each, all PASS, with DRIVER, HYGIENE and OVERALL
+PASS and UNGATED_CLEAN. All 38 new rows are gated. An earlier run passed 39 of 41 and led to two row changes: plain
+`stats` was dropped, as `nlmon0` counts between runs, and `vrf pids red` became `vrf identify`, for BT16.
+
+**Mutants: four**, two to a VM run. The unit tests and the VM catch each one:
+
+| mutant | unit tests | VM (before gating) |
+|---|---|---|
+| `-force` ignored | `TestRunBatch`, `TestWsBatx` | `batx_fail_force`, `batx_object` |
+| `-n` skips the `setns` | `TestEnterNetns` | the three `batx_inside_` rows |
+| `exit()` treated as a return | `TestRunBatch`, `TestWsBatx` | `batx_exit_late`, `batx_maddr_dup` |
+| options set on the first line only | `TestBatchLineState`, `TestBatchStatsLevel` | `batx_family_reset`, `batx_stats_after` |
+
+**The full matrix has not run yet.** It is needed before the merge, because the exit classification reaches every object.
 
 ## Next waves: the read forms
 
