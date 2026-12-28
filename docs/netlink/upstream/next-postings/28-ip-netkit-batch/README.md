@@ -15,6 +15,8 @@ What follows below the review is the 2026-12-11 record.
 
 ## Critical review (2026-12-27)
 
+**Correction (2026-12-27, later the same day):** the builds of the first run today were **not instrumented**. I passed the sanitizer flags in `CFLAGS_EXTRA`, which the iproute2 Makefile does not read (the compile rule reads `EXTRA_CFLAGS`), so only the runtime was linked. `run-stock.txt` and `run-patched.txt` are from those plain clang builds. Both trees were rebuilt with [build-san.sh](verify/2026-12-27/build-san.sh), the objects checked for `__asan_report` symbols, and the same script run again: [stock](verify/2026-12-27/run-stock-asan.txt), [patched](verify/2026-12-27/run-patched-asan.txt). The commit-message commands are now kept as [msg28.sh](verify/2026-12-27/msg28.sh) (the first run's copy was not kept; this one was written again from the log). Patched: same output, no report. **Stock: ASan reports a 4-byte write, stack-use-after-return, in the second example** (`link add b0 type netkit blackhole` after a line with `peer`): the stale `data` pointer of row 8 writes into the previous line's request. Row 8 said ASan did not report it; that was the uninstrumented build. 10 rows fail on stock as before. The message does not mention this write; whether it should is Dave's call.
+
 Verdict: **ready for Dave to read, as one patch for iproute2 main.** No defect found in the code.
 
 | # | Question | Answer |
@@ -106,7 +108,7 @@ exit status and every pair afterwards (`NAME@PEER,MODE,POLICY/PEER-POLICY,SCRUB/
   with `File exists` (the peer takes `nk0` first). Kernel naming, same as veth; not touched. The examples use
   names that avoid it.
 - `ip link set ... type netkit` and `change`: the same function, so the same fix; not in the test.
-- Not run under ASan or with a sanitizer build.
+- Not run under ASan or with a sanitizer build. (2026-12-27: now run, see the correction above.)
 
 ## Send-ready check (2026-12-13). Not sent
 

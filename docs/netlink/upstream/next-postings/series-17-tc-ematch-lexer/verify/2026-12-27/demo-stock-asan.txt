@@ -1,0 +1,17 @@
+PASS: control: one quoted string
+PASS: control: two unquoted strings
+FAIL: two quoted strings keep their own bytes
+      expected: ok "abc" "xy"
+      got:      ok "xyc" "xy"
+FAIL: three quoted strings keep their own bytes
+      expected: ok "abcd" "xy" "q"
+      got:      ok "qycd" "qy" "q"
+FAIL: a quoted string of 513 bytes (a plain build survives; ASan reports the write)
+      expected: ok "AAAAAAAAAAA
+      got:      refused
+      stderr: =================================================================|==1676741==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x|
+FAIL: 510 bytes, an escape, 40 bytes: no abort
+      expected: ok "AAAAAAAAAAA
+      got:      refused
+      stderr: =================================================================|==1676754==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x|
+rows: 6 pass: 2 fail: 4

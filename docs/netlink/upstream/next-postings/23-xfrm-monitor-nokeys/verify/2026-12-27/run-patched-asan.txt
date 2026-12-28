@@ -1,0 +1,28 @@
+## demo
+src 192.0.2.1 dst 192.0.2.2
+	proto esp spi 0x00000100 reqid 0 mode transport
+	replay-window 0 
+	enc cbc(aes) <<Keys hidden>>
+	anti-replay context: seq 0x0, oseq 0x0, bitmap 0x00000000
+	sel src 0.0.0.0/0 dst 0.0.0.0/0 
+add rc=0
+## testsuite file
+[Testing ip xfrm monitor nokeys]
+positive: nokeys, auth and enc: events 3 shown 0 hidden 6
+positive: nokeys, enc: events 3 shown 0 hidden 3
+positive: nokeys, auth-trunc and enc: events 3 shown 0 hidden 6
+positive: nokeys, aead: events 3 shown 0 hidden 3
+positive: nokeys all: events 3 shown 0 hidden 6
+positive: nokeys SA: events 3 shown 0 hidden 6
+negative: no nokeys, auth and enc: events 3 shown 6 hidden 0
+negative: no nokeys, aead: events 3 shown 3 hidden 0
+negative: SA with no nokeys: events 3 shown 6 hidden 0
+boundary: nokeys after the object: events 3 shown 0 hidden 6
+boundary: nokeys given twice: events 3 shown 0 hidden 6
+corner: nokeys with all-nsid: events 3 shown 0 hidden 6
+corner: nokeys policy shows no SA event: events 0 shown 0 hidden 0
+corner: nokeys SA policy: events 3 shown 0 hidden 6
+positive: state list nokeys: events 1 shown 0 hidden 2
+negative: state list: events 1 shown 2 hidden 0
+test rc=0
+## errf

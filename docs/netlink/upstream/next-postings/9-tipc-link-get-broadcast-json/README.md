@@ -22,7 +22,7 @@ What the run changed in the table below: rows 1, 6 and 7 are now answered by the
 node with no bearer and with one bearer; 8 of 8 rows gave the predicted status). Row 2 is done (no `Fixes:`,
 `5027f233e35b` named in the text). Still not covered: the BROADCAST and AUTOSELECT modes (the kernel refused
 `link set broadcast BROADCAST` on a dummy bearer, "Protocol not available"); a sanitizer build (the VM binaries
-are plain nixpkgs builds; the ASan build of 2026-12-27 was only compiled); a lore search. checkpatch: 0 errors,
+are plain nixpkgs builds; the build of 2026-12-27 called "ASan" was not instrumented: the flags were in `CFLAGS_EXTRA`, which the Makefile does not read); a lore search. checkpatch: 0 errors,
 0 warnings.
 
 The table below is the half review written before the run.
@@ -35,7 +35,7 @@ The table below is the half review written before the run.
 | 4 | One thing? | Yes, one line. |
 | 5 | Does the code do what the message says? | Yes by reading main `dd6815bf`: the three other cases use the key `method`; the default case passes a NULL key and a NULL value. |
 | 6 | Test fails for the right reason? | **No test and no captured run.** Needs stock and patched output of `tipc link get broadcast` and `tipc -j link get broadcast`, with ASan. |
-| 7 | Could the run show a problem? | Build only: stock and patched `tipc` build with ASan and UBSan, 0 warnings in `tipc/`; binaries differ. |
+| 7 | Could the run show a problem? | Build only: stock and patched `tipc` build with clang, 0 warnings in `tipc/`; binaries differ. (Corrected 2026-12-27: this build was not instrumented, the sanitizer flags were in a variable the Makefile does not read.) |
 | 8 | Not covered | When the kernel reports mode 0 on a real node (the write-up says a new node with one bearer; not rechecked). |
 | 9 | Still current? | Applies to main `dd6815bf` and next `f12e5bf3`. Stephen's `4f2fe018` (2026-12-22) changed the attribute parsing in the same function; the default case is as it was. Lore search not done. |
 

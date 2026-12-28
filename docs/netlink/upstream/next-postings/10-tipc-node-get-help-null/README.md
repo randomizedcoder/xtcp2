@@ -33,7 +33,7 @@ The table below is the half review written before the run.
 | 4 | One thing? | Yes: six table entries, one pattern. |
 | 5 | Does the code do what the message says? | Yes by reading main `dd6815bf`. A sweep of every command table in `tipc/` finds 16 entries with a NULL help; the handlers of exactly these six call `cmd->help` (get identity, netid, clusterid; set netid, clusterid; flush key). `run_cmd()` tests the pointer before it calls it. |
 | 6 | Test fails for the right reason? | **No test and no captured run.** Needs stock and patched output of the six commands, with ASan. |
-| 7 | Could the run show a problem? | Build only: stock and patched `tipc` build with ASan and UBSan, 0 warnings in `tipc/`; binaries differ. |
+| 7 | Could the run show a problem? | Build only: stock and patched `tipc` build with clang, 0 warnings in `tipc/`; binaries differ. (Corrected 2026-12-27: this build was not instrumented, the sanitizer flags were in a variable the Makefile does not read.) |
 | 8 | Not covered | The handlers of `node get address`, `node set address` and `node set identity` do not look at `-h` at all; not changed, and worth one line in the notes. |
 | 9 | Still current? | Applies to main `dd6815bf` and next `f12e5bf3`; no commit since touches these tables. Lore search not done. |
 

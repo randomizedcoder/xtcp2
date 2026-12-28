@@ -226,3 +226,13 @@ Still held: [series-2-lib-overflow](series-2-lib-overflow/) (3 patches), the onl
 **2026-12-27 (posting 24, review done, nothing sent):** not ready. `get_u64()` refusing a minus sign breaks
 `tools/testing/selftests/drivers/net/netdevsim/devlink.sh`, which passes `size ' -1'` to mean the maximum. The
 draft's note said no such use was found. See [24](24-lib-unsigned-minus-sign/README.md).
+
+**2026-12-27 (correction to today's reviews, and the RFC rechecks; nothing sent):** the builds called "ASan and
+UBSan" in today's reviews of 23, bundle C, bundle D, 28 and the tipc half-review were not instrumented (the
+flags were in `CFLAGS_EXTRA`; iproute2 reads `EXTRA_CFLAGS`). All were rebuilt and rerun; each README has a
+"Correction" paragraph and the new logs. Row results are unchanged. New from the real run: UBSan reports
+misaligned reads in `bridge -s vlan show` on both builds of bundle C (code the patches do not touch), and ASan
+reports a stack-use-after-return write on stock for posting 28's second example. Series 17, series 18 and
+posting 30 were rerun on main `dd6815bf`: all apply, stock fails and patched passes as their logs say, with
+sanitizer reports on stock only. Posting 30's message quotes a stack-protector abort that did not happen with
+gcc 16.2; its README says what to change.

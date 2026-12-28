@@ -14,6 +14,8 @@ run only ([output](verify/dry-run.txt)). Sending needs Dave's explicit word.
 
 ## Critical review (2026-12-27)
 
+**Correction (2026-12-27, later the same day):** the builds of the first run today were **not instrumented**. I passed the sanitizer flags in `CFLAGS_EXTRA`, which the iproute2 Makefile does not read (the compile rule reads `EXTRA_CFLAGS`), so only the runtime was linked. `run-stock.txt` and `run-patched.txt` are from those plain clang builds. Both trees were rebuilt with [build-san.sh](verify/2026-12-27/build-san.sh), the objects checked for `__asan_report` symbols, and the same script run again: [stock](verify/2026-12-27/run-stock-asan.txt), [patched](verify/2026-12-27/run-patched-asan.txt). The row results are the same (10 and 9 rows fail on stock, 0 on patched). No ASan report. **UBSan does report on both builds**: misaligned reads of `struct bridge_vlan_xstats` when `bridge -s vlan show` prints the statistics (the netlink attribute is 4-byte aligned, the struct has 64-bit fields). It is in code these patches do not touch, and the `tunnelshow` rows do not reach it. Row 7 below is wrong where it says "no report".
+
 Verdict: **patch 1 is ready for Dave to read. Patch 2 is correct but weak; it is kept as the last patch so it can be
 dropped.** No defect found in either one-line change. The code is unchanged from 2026-12-11.
 

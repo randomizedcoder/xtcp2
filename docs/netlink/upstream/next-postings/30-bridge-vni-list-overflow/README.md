@@ -1,5 +1,20 @@
 # Posting 30: bridge vni — the vni list writes past the request buffer
 
+**Recheck (2026-12-27) on iproute2 7.4.0, main `dd6815bf`. Not sent. One claim in the message did not
+reproduce.** The patch applies to main with `git am`. Seven-row demo:
+
+| Build | Stock | Patched |
+|---|---|---|
+| gcc 16.2, `-O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong` ([stock](verify/2026-12-27/demo-stock.txt), [patched](verify/2026-12-27/demo-patched.txt)) | 3 of 7: lists of 84, 90, 91 and 200 vnis are refused with 83 installed. **No abort.** | 7 of 7 |
+| clang ASan and UBSan ([build-san.sh](verify/2026-12-27/build-san.sh), [stock](verify/2026-12-27/demo-stock-asan.txt), [patched](verify/2026-12-27/demo-patched-asan.txt)) | 5 of 7; ASan reports the 2-byte stack write for 91 and 200 vnis and for 91 on a missing device | 7 of 7, no report |
+
+The write past `req` is still there (ASan shows it). The `*** stack smashing detected ***` abort that the
+message quotes, and that the 2026-12-17 logs show, did not happen with today's compiler and the same two
+flags: the two bytes written are zero and land past the request, and what is there depends on the stack
+layout. So the message must not promise an abort. When this is rebased on next, say "ASan reports a 2-byte
+write past the request buffer; one of my builds aborted with the stack protector, another did not".
+Still open: the rebase on iproute2-next (`80a1553e` changed this function).
+
 **2026-12-27:** the series this was held for is in iproute2-next (`80a1553e`, "bridge: vni: validate VNI arguments"). It checks the return of `parse_vni_filter()` but not the three `addattr` calls, so the finding is still there. This draft applies to main `dd6815bf` and not to next `f12e5bf3`; it needs a rebase on next, or to wait until next is merged into main. Still not sent.
 
 **Not sent. Held. Current draft (2026-12-17): one `[RFC PATCH iproute2]` in this folder, on main `fee3e27e`.** The

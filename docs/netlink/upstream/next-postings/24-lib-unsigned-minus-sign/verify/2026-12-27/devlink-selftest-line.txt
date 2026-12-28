@@ -6,7 +6,8 @@ Line 471 of tools/testing/selftests/drivers/net/netdevsim/devlink.sh (Linux 7.4-
 devlink reads "size" with dl_argv_uint64_t(), which calls get_u64(p_val, str, 10).
 
 Run in "unshare -rn", no netdevsim device (the module was not loaded on the host), ASan+UBSan builds
-of iproute2-next f12e5bf3 (stock) and f12e5bf3 plus the draft patch (patched):
+of iproute2-next f12e5bf3 (stock) and f12e5bf3 plus the draft patch (patched), built with build-san.sh
+(rerun after the first builds turned out not to be instrumented; same output):
 
 == stock:   devlink resource set netdevsim/netdevsim10 path IPv4/fib size ' -1'
 kernel answers: No such device

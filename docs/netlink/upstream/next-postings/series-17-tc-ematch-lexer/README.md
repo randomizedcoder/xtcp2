@@ -1,5 +1,15 @@
 # Series 17: tc: ematch — three lexer fixes
 
+**Recheck (2026-12-27) on iproute2 7.4.0, main `dd6815bf`. Not sent.** Both patches apply with `git am` (patch 1
+adds four lines with a space before a tab, which is how the lines around them in `emp_ematch.l` are written).
+The six-row demo, gcc 16.2 plain build: stock 3 of 6 as expected, patched 6 of 6, line for line the same as the
+kept logs ([stock](verify/2026-12-27/demo-stock.txt), [patched](verify/2026-12-27/demo-patched.txt)). The same
+demo on clang ASan and UBSan builds ([build-san.sh](verify/2026-12-27/build-san.sh)): stock 2 of 6 with a
+heap-buffer-overflow report on the 513-byte row and on the escape row, patched 6 of 6 with no report
+([stock](verify/2026-12-27/demo-stock-asan.txt), [patched](verify/2026-12-27/demo-patched-asan.txt)). The tool
+has to find `etc/iproute2/ematch_map`, so the builds set `CONF_USR_DIR` to the tree. Not done: a lore search,
+a fresh read of the messages.
+
 **Not sent. Current draft (2026-12-17): `[RFC PATCH iproute2 0/2]` in this folder, on main `fee3e27e`.** The 2026-12-15
 three-patch draft is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
 

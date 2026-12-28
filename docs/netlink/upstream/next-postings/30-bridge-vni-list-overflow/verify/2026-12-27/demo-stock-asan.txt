@@ -1,0 +1,19 @@
+PASS: control: 1 vni
+      stderr: 
+PASS: control: 83 vnis
+      stderr: 
+FAIL: 84 vnis: refused by bridge, or all installed
+      expected: refused, 0 installed
+      got:      refused, 83 installed
+      stderr: addattr_l ERROR: message exceeded bound of 1024|Error: vni start nor end found in vni entry.|
+FAIL: 90 vnis: refused by bridge, or all installed
+      expected: refused, 0 installed
+      got:      refused, 83 installed
+      stderr: addattr_l ERROR: message exceeded bound of 1024|Error: vni start nor end found in vni entry.|
+PASS: 91 vnis: refused, no abort
+      stderr: |=================================================================|    #0 0x58badffb7117  (/tmp/claude-1000/-home-das-Downloads-xtcp2-doc|
+PASS: 200 vnis: refused, no abort
+      stderr: |=================================================================|    #0 0x5c4c1d87f117  (/tmp/claude-1000/-home-das-Downloads-xtcp2-doc|
+PASS: 91 vnis on a device that does not exist: refused, no abort
+      stderr: |=================================================================|    #0 0x57147026e117  (/tmp/claude-1000/-home-das-Downloads-xtcp2-doc|
+rows: 7 pass: 5 fail: 2

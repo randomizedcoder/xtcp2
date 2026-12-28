@@ -26,7 +26,7 @@ The selftest was not run (no netdevsim on the host); only the parse step was.
 | 4 | One thing? | Yes, but `get_u64()` is a different case from the other four and should be split or dropped. |
 | 5 | Code matches message? | Yes. `git am` on `f12e5bf3` is clean; `lib/utils.c` has not changed in these functions on next or on main (`dd6815bf`). |
 | 6 | Test fails for the right reason? | Yes: 43 rows, stock 8 fail, patched 0 (64-bit, rerun today). `cmd.sh` gives the same output as the kept logs. |
-| 7 | Could the run show a problem? | ASan+UBSan builds, no report. The 32-bit table, checkpatch and the static analysers were not rerun today. |
+| 7 | Could the run show a problem? | ASan+UBSan builds ([build-san.sh](verify/2026-12-27/build-san.sh); the first builds today were not instrumented and were redone), no report. The 32-bit table, checkpatch and the static analysers were not rerun today. |
 | 8 | Not covered | Out-of-tree scripts. Kernel `Documentation/` and selftests were searched with one regular expression; the other hits (`cbs locredit`, `bond_slave prio`, `flow addend`, `pedit offset`, dpll `phase-adjust`) use signed parsers or strip the sign first. |
 | 9 | Still current? | Applies. Lore not searched (403 to agents). The README's "about 1070 call sites" is not what I count today: 657 lines call the five helpers directly. |
 
