@@ -1,0 +1,23 @@
+port              vlan-id
+vx0               1 PVID Egress Untagged
+                    RX: 0 bytes 0 packets
+                    TX: 0 bytes 0 packets
+                  10
+                    RX: 0 bytes 0 packets
+                    TX: 0 bytes 0 packets
+port              vlan-id    tunnel-id
+vx0               10         100
+rc=0
+stderr lines: 60
+      1 bridge.c:26:16: runtime error: load of misaligned address 0x750267bfe524 for type 'const __u64' (aka 'const unsigned long long'), which requires 8 byte alignment
+      1 bridge.c:26:16: runtime error: member access within misaligned address 0x750267bfe524 for type 'const struct bridge_vlan_xstats', which requires 8 byte alignment
+      1 bridge.c:28:16: runtime error: load of misaligned address 0x750267bfe52c for type 'const __u64' (aka 'const unsigned long long'), which requires 8 byte alignment
+      1 bridge.c:28:16: runtime error: member access within misaligned address 0x750267bfe524 for type 'const struct bridge_vlan_xstats', which requires 8 byte alignment
+      1 bridge.c:32:16: runtime error: load of misaligned address 0x750267bfe534 for type 'const __u64' (aka 'const unsigned long long'), which requires 8 byte alignment
+      1 bridge.c:32:16: runtime error: member access within misaligned address 0x750267bfe524 for type 'const struct bridge_vlan_xstats', which requires 8 byte alignment
+      1 bridge.c:34:16: runtime error: load of misaligned address 0x750267bfe53c for type 'const __u64' (aka 'const unsigned long long'), which requires 8 byte alignment
+      1 bridge.c:34:16: runtime error: member access within misaligned address 0x750267bfe524 for type 'const struct bridge_vlan_xstats', which requires 8 byte alignment
+      1 bridge.c:41:44: runtime error: load of misaligned address 0x750267bfe544 for type 'const __u16' (aka 'const unsigned short'), which requires 8 byte alignment
+      1 bridge.c:41:44: runtime error: member access within misaligned address 0x750267bfe524 for type 'const struct bridge_vlan_xstats', which requires 8 byte alignment
+      1 bridge.c:42:34: runtime error: member access within misaligned address 0x750267bfe524 for type 'const struct bridge_vlan_xstats', which requires 8 byte alignment
+      1 vlan.c:747:16: runtime error: member access within misaligned address 0x750267bfe524 for type 'const struct bridge_vlan_xstats', which requires 8 byte alignment

@@ -257,3 +257,5 @@ check" paragraph.
 Correction: posting 30's stack-protector abort **does** reproduce with gcc 16.2. The builds that showed no
 abort earlier today had no stack protector (flags in `CFLAGS_EXTRA` again). The patch note and README are
 corrected; the code is unchanged.
+
+**2026-12-27 (bundle C reworded, nothing sent):** [bundle C](bundle-C-bridge-small-fixes/README.md) has new messages after an outside review Dave passed on: cover `bridge: fix two show commands`, patch 1 leads with the hidden port, patch 2 adds the batch-mode case (reproduced here), Tobias Waldekranz is in Cc, and the notes no longer mention sanitizers. The code is unchanged; checkpatch clean, dry run only. Old wording in `old-main-4/`.

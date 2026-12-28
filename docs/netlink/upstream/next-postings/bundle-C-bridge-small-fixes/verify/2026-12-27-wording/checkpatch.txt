@@ -1,0 +1,6 @@
+total: 0 errors, 0 warnings, 0 checks, 8 lines checked
+
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/xtcp2-c/docs/netlink/upstream/next-postings/bundle-C-bridge-small-fixes/0001-bridge-mst-skip-ports-without-MST-state.patch has no obvious style problems and is ready for submission.
+total: 0 errors, 0 warnings, 0 checks, 8 lines checked
+
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/xtcp2-c/docs/netlink/upstream/next-postings/bundle-C-bridge-small-fixes/0002-bridge-vlan-preserve-tunnelshow-output-with-s.patch has no obvious style problems and is ready for submission.

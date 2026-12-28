@@ -1,0 +1,77 @@
+From 1e2f543b0b06c6827017922f629422597381d6ed Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Sun, 27 Dec 2026 23:33:59 -0800
+Subject: [PATCH iproute2 2/2] bridge: vlan: preserve tunnelshow output with -s
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    Tobias Waldekranz <tobias@waldekranz.com>,
+    bridge@lists.linux.dev
+
+With -s, "bridge vlan tunnelshow" prints the per-VLAN statistics, the
+same as "bridge -s vlan show", and no tunnel:
+
+  # ip link add br0 type bridge vlan_filtering 1
+  # ip link add vx0 type vxlan dstport 4789 external
+  # ip link set vx0 master br0
+  # bridge link set dev vx0 vlan_tunnel on
+  # bridge vlan add dev vx0 vid 10
+  # bridge vlan add dev vx0 vid 10 tunnel_info id 100
+  # bridge -s vlan tunnelshow dev vx0
+  port              vlan-id
+  vx0               1 PVID Egress Untagged
+                      RX: 0 bytes 0 packets
+                      TX: 0 bytes 0 packets
+                    10
+                      RX: 0 bytes 0 packets
+                      TX: 0 bytes 0 packets
+
+This is also visible in batch mode, where -s applies to all commands.
+A batch containing "vlan show" and "vlan tunnelshow" prints the VLAN
+statistics twice and never displays the tunnel mappings.
+
+vlan_show() chooses the statistics dump whenever -s is given and does
+not look at which command it was called for.
+
+There are no statistics per tunnel, so take the tunnel path for
+tunnelshow with or without -s:
+
+  # bridge -s vlan tunnelshow dev vx0
+  port              vlan-id    tunnel-id
+  vx0               10         100
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+
+Notes:
+    This changes what "bridge -s vlan tunnelshow" prints, in text and with
+    -j: the "vlans" array with the counters becomes the "tunnels" array.
+    "bridge -s vlan show" still prints the statistics and is not changed.
+    The -s branch has been in vlan_show() since tunnelshow was added in
+    8652eeb3ab12 ("bridge: vlan: support for per vlan tunnel info").
+    
+    Tested on iproute2 v7.4.0 (dd6815bf) on x86-64 with a 13-row testsuite
+    test: 9 rows fail before this patch, none after. I can send the test
+    if it is wanted.
+
+ bridge/vlan.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/bridge/vlan.c b/bridge/vlan.c
+index ff03ac86..6dfd8d50 100644
+--- a/bridge/vlan.c
++++ b/bridge/vlan.c
+@@ -1164,7 +1164,7 @@ static int vlan_show(int argc, char **argv, int subject)
+ 		goto out;
+ 	}
+ 
+-	if (!show_stats) {
++	if (!show_stats || subject == VLAN_SHOW_TUNNELINFO) {
+ 		if (rtnl_linkdump_req_filter(&rth, PF_BRIDGE,
+ 					     (compress_vlans ?
+ 					      RTEXT_FILTER_BRVLAN_COMPRESSED :
+-- 
+2.56.1
+
