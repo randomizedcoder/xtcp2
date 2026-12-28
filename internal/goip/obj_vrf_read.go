@@ -44,6 +44,9 @@ func vrfIdentify(c *runCtx, args []string) error {
 	default:
 		return fmt.Errorf("%w: %w", ErrVrfUsage, invargErr("Extra arguments specified\n", args[1]))
 	}
+	if c.offline {
+		return ErrNoReplay
+	}
 	lines, err := procLinesOf(procDir + "/" + pid + "/cgroup")
 	if err != nil {
 		return fmt.Errorf("%w: Failed to lookup vrf association: %s", ErrInvalidArgument, errnoText(err))

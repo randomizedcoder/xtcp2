@@ -113,6 +113,9 @@ func netnsIdentify(c *runCtx, args []string) error {
 			return fmt.Errorf("%w: Specified string '%s' is not a pid", ErrInvalidArgument, pid)
 		}
 	}
+	if c.offline {
+		return ErrNoReplay
+	}
 	name, err := netnsOfPid(pid)
 	if err != nil {
 		return err
@@ -130,6 +133,9 @@ func netnsPids(c *runCtx, args []string) error {
 		return fmt.Errorf("%w: No netns name specified", ErrInvalidArgument)
 	case len(args) > 1:
 		return errNetnsExtraArgs
+	}
+	if c.offline {
+		return ErrNoReplay
 	}
 	ns, err := openNsFile(netnsRunDir + "/" + args[0])
 	if err != nil {
@@ -158,6 +164,9 @@ func netnsPids(c *runCtx, args []string) error {
 // missing; goip changes nothing, so there it fails. Each line is written at
 // once, where ip's wait in a buffer when stdout is a pipe (BT7).
 func netnsMonitor(c *runCtx) error {
+	if c.offline {
+		return ErrNoReplay
+	}
 	fd, err := unix.InotifyInit1(unix.IN_CLOEXEC)
 	if err != nil {
 		return fmt.Errorf("%w: inotify_init failed: %s", ErrInvalidArgument, errnoText(err))

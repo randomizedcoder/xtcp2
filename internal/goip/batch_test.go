@@ -162,6 +162,43 @@ func TestBatchLineState(t *testing.T) {
 	}
 }
 
+// TestBatchStatsLevel: each `stats show` adds to -s for the lines after it
+// (BT15).
+func TestBatchStatsLevel(t *testing.T) {
+	const last = "netns identify 10\n"
+	tests := []struct {
+		description string
+		opts        options
+		in          string
+		expected    int
+	}{
+		{"positive: one stats show", options{}, "stats show\n" + last, 1},
+		{"negative: a bare stats adds nothing", options{}, "stats\n" + last, 0},
+		{"negative: nor does stats help", options{}, "stats help\n" + last, 0},
+		{"boundary: no stats line", options{showStats: 2}, last, 2},
+		{"corner: they add up", options{}, "stats show\nstats show\n" + last, 2},
+		{"corner: -d adds two, on top of -s", options{showStats: 1, showDetails: 1}, "stats show\n" + last, 3},
+		{"corner: one that fails still counts", options{force: true}, "stats show group nosuch\n" + last, 1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			batchProc(t)
+			t.Setenv("GOIP_REPLAY", nexthopDumpPcap)
+			c := newRunCtx(nil, &bytes.Buffer{}, &bytes.Buffer{})
+			done, err := c.open(sourceConfig{batch: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer done()
+			tc.opts.force = true
+			c.batchLines(&tc.opts, cmdbatch.NewReader(strings.NewReader(tc.in)))
+			if c.showStats != tc.expected {
+				t.Errorf("-s level %d, want %d; %s", c.showStats, tc.expected, c.errOut)
+			}
+		})
+	}
+}
+
 // TestLinkMapCache: in a batch ll_init_map's dump goes out once.
 func TestLinkMapCache(t *testing.T) {
 	src := func(on bool) *ReplaySource {

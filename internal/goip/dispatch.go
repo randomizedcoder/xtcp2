@@ -230,8 +230,10 @@ func (o *object) canonical() string {
 // runCtx is the state one goip invocation shares between dispatch and the
 // object handlers.
 type runCtx struct {
-	src   Source
-	lltab *LLTab
+	// offline is a Probe, which reads neither /proc nor the namespaces.
+	offline bool
+	src     Source
+	lltab   *LLTab
 	// sys answers what tunnel and tuntap ask outside netlink: the
 	// SIOCGETTUNNEL family of ioctls, sysfs and /proc. See openSys.
 	sys tnlsys.Sys

@@ -16,7 +16,7 @@ import (
 // options come before -batch only.
 
 // batchCarry is what ip's static variables keep from one batch line to the
-// next, by accident (BT1 to BT3, BT13 and BT14 in
+// next, by accident (BT1 to BT3, BT13 to BT15 in
 // docs/netlink/upstream/iproute2-batch-and-netns.md) or as a cache. It is
 // empty in a single command.
 type batchCarry struct {
@@ -37,6 +37,8 @@ type batchCarry struct {
 	netkit netkitSeen
 	// ip6Tables is filter_nlmsg's ip6_multiple_tables.
 	ip6Tables bool
+	// stats is what each `stats show` has added to show_stats (BT15).
+	stats int
 	// netns is ipnetns.c's nsid map, nil until it is filled.
 	netns netnsMap
 }
@@ -106,6 +108,7 @@ func (c *runCtx) batchLines(o *options, lines *cmdbatch.Reader) int {
 			return ExitUsage
 		}
 		c.apply(o)
+		c.showStats += c.carry.stats
 		rc, exits := c.runLine(words)
 		if exits {
 			return rc

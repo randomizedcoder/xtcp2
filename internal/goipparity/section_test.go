@@ -15,7 +15,7 @@ import (
 // word abbreviates its object, changes this list and has to say so here.
 func TestSections(t *testing.T) {
 	want := []string{
-		"addr", "addrlabel", "fou", "ila", "ioam", "l2tp", "link", "macsec", "maddress", "monitor",
+		"addr", "addrlabel", "batch", "fou", "ila", "ioam", "l2tp", "link", "macsec", "maddress", "monitor",
 		"mptcp", "mroute", "mrule", "neigh", "netconf", "netns", "nexthop",
 		"ntable", "route", "rule", "sr", "stats", "tcp_metrics", "token", "tunnel", "tuntap",
 		"vrf", "xfrm",
@@ -42,6 +42,8 @@ func TestCommandSection(t *testing.T) {
 		{"positive: a generic netlink object", []string{"macsec", "show"}, "macsec"},
 		{"boundary: the object alone", []string{"vrf"}, "vrf"},
 		{"boundary: no args", nil, ""},
+		{"positive: an option's value is not the object", []string{"-n", "goipw", "-rcvbuf", "4096", "link", "show"}, "link"},
+		{"boundary: -n alone with its value", []string{"-n", "goipw"}, ""},
 		{"corner: only options", []string{"-d", "-j"}, ""},
 		{"corner: an abbreviated object is its own section", []string{"l", "s"}, "l"},
 		{"corner: a later option-like word does not matter", []string{"route", "-6"}, "route"},

@@ -20,17 +20,30 @@ import (
 var ErrSection = errors.New("goipparity: bad -section")
 
 // Section is the row's ip object: the first word of Args that is not an
-// option. TestSections pins the set, so a row whose first word abbreviates
+// option or the value of one, or batch for a Batch row, whose lines may name
+// several. TestSections pins the set, so a row whose first word abbreviates
 // its object (`l s`) or is an option's value fails there instead of forming a
 // section of its own.
 func (c Command) Section() string {
-	for _, a := range c.Args {
-		if !strings.HasPrefix(a, "-") {
+	if c.Batch != nil {
+		return batchSectionCst
+	}
+	for i := 0; i < len(c.Args); i++ {
+		switch a := c.Args[i]; {
+		case slices.Contains(valuedOptions, a):
+			i++
+		case !strings.HasPrefix(a, "-"):
 			return a
 		}
 	}
 	return ""
 }
+
+// batchSectionCst is the section of the Batch rows.
+const batchSectionCst = "batch"
+
+// valuedOptions are the options of the table's rows that take a word.
+var valuedOptions = []string{"-n", "-rcvbuf"}
 
 // Sections lists the sections the table has rows in, sorted.
 func Sections() []string {
