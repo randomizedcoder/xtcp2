@@ -40,8 +40,8 @@ func markOutcome(err error, exits bool) error {
 	return &outcomeError{err: err, exits: exits}
 }
 
-// exitingErrors are the sentinels ip ends with exit(); returningErrors are
-// the ones its commands return. TestOutcomeSentinels keeps them complete.
+// exitingErrors are the sentinels ip ends with exit(). TestOutcomeSentinels
+// holds the ones its commands return, and fails on one in neither list.
 var (
 	exitingErrors = []error{
 		// usage(), invarg, duparg, missarg and incomplete_command: exit(-1).
@@ -53,12 +53,6 @@ var (
 		ErrDumpTerminated, ErrSaveTerminated, ErrNeighFlushTerminated, ErrTCPMetricsDumpTerminated, ErrGenlResolve,
 		ErrSrReply, ErrSrDumpTerminated, ErrIoamDumpTerminated, ErrIoamMonitor, ErrL2tpDumpTerminated,
 		ErrMacsecDumpTerminated, ErrXfrmRefused, ErrXfrmDumpTerminated, ErrMonitorSetup,
-	}
-	returningErrors = []error{
-		ErrInvalidArgument, ErrFlushIncomplete, ErrAddrLabelFlushTerminated, ErrAddrLabelDumpTerminated,
-		ErrNexthopFlushTerminated, ErrRuleDumpTerminated, ErrRuleInval, ErrRouteDumpFile, ErrStatsInval, ErrStatsShow,
-		ErrMptcpReply, ErrMptcpDumpTerminated, ErrMptcpSubscribe, ErrMptcpListen, ErrFouRefused, ErrFouDumpTerminated,
-		ErrIlaShowArgs, ErrIlaDumpTerminated, ErrMacsecRefused, ErrTunnelRefused, ErrVrfInvalid, ErrMonitorFile,
 	}
 	// goipErrors are goip's own refusals, which ip has no counterpart for.
 	// A -force batch goes on past them.

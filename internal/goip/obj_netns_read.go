@@ -51,7 +51,7 @@ func statNsFile(path string) (nsFile, error) {
 	if err := unix.Stat(path, &st); err != nil {
 		return nsFile{}, err
 	}
-	return nsFile{dev: uint64(st.Dev), ino: st.Ino}, nil
+	return nsFile{dev: st.Dev, ino: st.Ino}, nil
 }
 
 // openNsFile is ip's open(2) and fstat(2) of the namespace asked about,
@@ -67,7 +67,7 @@ func openNsFile(path string) (nsFile, error) {
 	if err != nil {
 		return nsFile{}, errors.Join(fmt.Errorf("%w: Stat of netns failed: %s", ErrInvalidArgument, errnoText(err)), cerr)
 	}
-	return nsFile{dev: uint64(st.Dev), ino: st.Ino}, cerr
+	return nsFile{dev: st.Dev, ino: st.Ino}, cerr
 }
 
 // netnsOfPid is netns_identify_pid: the last name in the directory that is

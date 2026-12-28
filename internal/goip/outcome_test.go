@@ -26,12 +26,12 @@ var outcomeUnclassified = map[string]string{
 }
 
 // packageSentinels are the package's `ErrX = errors.New(...)` names, and
-// the names in outcome.go's three lists.
+// the names in exitingErrors, goipErrors and this file's returningErrors.
 func packageSentinels(t *testing.T) (all []string, listed map[string][]string) {
 	t.Helper()
 	listed = map[string][]string{}
 	pkgs, err := parser.ParseDir(token.NewFileSet(), ".", func(fi fs.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
+		return fi.Name() == "outcome_test.go" || !strings.HasSuffix(fi.Name(), "_test.go")
 	}, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +77,7 @@ func TestOutcomeSentinels(t *testing.T) {
 		case skipped && n > 0:
 			t.Errorf("%s is both listed %v and unclassified", name, listed[name])
 		case !skipped && n != 1:
-			t.Errorf("%s is in %d of outcome.go's lists %v, want 1", name, n, listed[name])
+			t.Errorf("%s is in %d of the lists %v, want 1", name, n, listed[name])
 		}
 	}
 	for name := range outcomeUnclassified {
@@ -128,4 +128,12 @@ func TestExitsProcess(t *testing.T) {
 	if exits(nil) != nil || returns(nil) != nil {
 		t.Error("a mark on nil is not nil")
 	}
+}
+
+// returningErrors are the sentinels ip's commands return.
+var returningErrors = []error{
+	ErrInvalidArgument, ErrFlushIncomplete, ErrAddrLabelFlushTerminated, ErrAddrLabelDumpTerminated,
+	ErrNexthopFlushTerminated, ErrRuleDumpTerminated, ErrRuleInval, ErrRouteDumpFile, ErrStatsInval, ErrStatsShow,
+	ErrMptcpReply, ErrMptcpDumpTerminated, ErrMptcpSubscribe, ErrMptcpListen, ErrFouRefused, ErrFouDumpTerminated,
+	ErrIlaShowArgs, ErrIlaDumpTerminated, ErrMacsecRefused, ErrTunnelRefused, ErrVrfInvalid, ErrMonitorFile,
 }
