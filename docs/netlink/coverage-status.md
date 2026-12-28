@@ -11651,7 +11651,7 @@ Four things the table cannot say:
 - goip never applies a write: each one is a dry run into `GOIP_WRITE_OUT`.
   Applying them needs its own design document, because
   [route-write-path.md](route-write-path.md) rules it out in automated paths.
-- The waves W17-W20, all done, are described in
+- The waves W17-W21, all done, are described in
   [ws-breadth-status.md](ws-breadth-status.md#next-waves-the-read-forms).
 
 **`ip address`** is done; [addr-write-path-status.md](addr-write-path-status.md)

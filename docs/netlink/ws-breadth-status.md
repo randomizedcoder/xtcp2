@@ -40,6 +40,7 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W18 | outm (61); 58 matrix rows ([below](#w18--br-and--o)) | outm 59 / 0 / 0; the 2 `maddress` rows are not replayed | [oneline](upstream/iproute2-oneline.md): AG1, OL1-OL6 confirmed, OL7 confirmed but for its xfrm monitor part |
 | W19 | statsx (58); 51 matrix rows ([below](#w19--s--s-and-what-flush-prints)) | statsx 58 / 0 / 0 (requests, stdout, stderr and rc) | [oneline](upstream/iproute2-oneline.md): OL8 confirmed, OL9 a lead from the source |
 | W20 | numx (91); 86 matrix rows ([below](#w20--n--p--h-and--iec)) | numx 90 / 0 / 0; `pretty-maddr` is not replayed | [number formats](upstream/iproute2-number-formats.md): NF1, NF2 confirmed, NF3 a lead from the source |
+| W21 | batx (36, ip 7.3.0); 38 matrix rows ([below](#w21--batch--n-and-the-namespace-reads)) | batx 34 / 0 / 0; the 2 `maddr` rows are not replayed | [batch and netns](upstream/iproute2-batch-and-netns.md): BT1-BT7, BT9-BT15 confirmed (BT8 is B33, BT13 is posting 28) |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -503,6 +504,77 @@ only `Show`, which serves HTTP and which the matrix doesn't run, got its own JSO
 
 **Not in the VM:** the seg6local rows' counters are all 0. `TestSeg6LocalUnits` has the larger ones.
 
+## W21: `-batch`, `-n` and the namespace reads
+
+goip now takes `-batch F`, `-force`, `-rcvbuf N` and `-n NAME`, and serves `netns list`, `identify`, `pids` and
+`monitor`, and `vrf identify` and `pids`. It is still a dry run, and the HTTP server refuses all of these.
+
+- **`-batch`** runs every line on one socket. All of a batch's writes go to `GOIP_WRITE_OUT`. goip doesn't apply them, so
+  a line that reads after one that writes **sees the old state**.
+- **`-n NAME`** enters the namespace while options are read, as ip does, with a private mount namespace, a new `/sys` and
+  the `/etc/netns/NAME` binds. Nothing on the host changes.
+- **`netns monitor`** writes each line at once (ip's wait in a buffer, BT7). It doesn't create `/run/netns`, as ip does, so
+  it fails when the directory is missing.
+- **`"flags":[]`** is printed for a device with no flags. goip printed `null`.
+
+Seven forms of the old "process and namespace" phase moved to "live apply": `netns add`, `attach`, `delete` and `exec`,
+`-a netns exec`, `vrf exec` and `route flush cache`. They change the host or run another program.
+
+**What a failed line does.** When a command returns an error, ip prints `Command failed F:N` and `-force` goes on. When it
+calls `exit()`, the batch ends there. The status doesn't say which, so `internal/goip/outcome.go` records it for each error,
+read from the source, and `TestOutcomeSentinels` fails on an error that is on no list:
+
+| kind | errors | the batch |
+|---|---|---|
+| `exit(-1)`: usage, `invarg`, `duparg`, `missarg`, a missing word | `Err…Usage`, `ErrRouteNexthops`, `ErrMruleFamily`, `ErrMonitorAbort` | ends, 255 |
+| `exit(1)`: most failed dumps, a bad address | `Err…DumpTerminated`, `ErrGenlResolve`, `ErrXfrmRefused` | ends, 1 |
+| returned: no such device, a refused request, the addrlabel, nexthop, rule, mptcp, fou and ila dumps | `ErrInvalidArgument`, `ErrFlushIncomplete`, `ErrFouRefused` | `-force` goes on; 1 at the end |
+| `exit(0)` or `exit(rtnl_from_file())`: `addr save`, `showdump` and `restore`, `rule restore`, `xfrm … list` and `deleteall` | none, it is a success | ends, 0 (BT12, X21) |
+| goip's own refusals | `ErrNotImplemented` | `-force` goes on; 1 at the end |
+
+**What a line leaves for the next.** ip's statics that outlive a line, all kept in goip's `batchCarry`:
+
+| static | set by | effect on later lines |
+|---|---|---|
+| `do_link` | `link show` | `addr show` prints links (BT1) |
+| nexthop `filter`, with its count | `nexthop show`, `flush`, `bucket show` | the selectors stay (BT2) |
+| maddr `filter` | `maddr show dev` | stays, and a second `dev` is a duplicate (BT3) |
+| netkit's `seen_mode`, `seen_peer`, `data` | `link add type netkit` | a second line fails (BT13) |
+| xstats `filter_index`, `xstats_print_attr` | `link xstats` | stay (BT14) |
+| `show_stats` | `stats show` | `-s` is on (BT15) |
+| link name map, `nh_cache`, genl family ids, nsid map | the first use | caches, so fewer requests |
+
+`preferred_family` is set again for each line. The address, neighbor, route and rule filters are cleared by their commands.
+
+**Against ip itself**, ip 7.3.0 in `unshare -Urnm`:
+
+- **Pairs:** 63 read forms, as all 3969 two-line batches. Every difference is a live value or the documented neighbor
+  order. This is how BT15 was found: goip printed no counters after `stats show`.
+- **Alone:** the same forms under 13 option sets. Again only live timers, and one form where ip never returns (AG1).
+- **Failures:** 1171 captured commands that fail, each before a marker line under `-force`. 471 agree in full. In 678 the
+  kernel refuses a write that a dry run doesn't send. 9 are forms goip doesn't do. In 13 the marker itself is refused, as
+  goip has no `-f mpls link show`.
+- **Namespaces:** 61 forms. The one difference left is that `netns pids` lists its own pid.
+
+**The captures:** `batx` (`tools/nlcapgen/matrix_batx.go`) has 36 rows, taken with ip 7.3.0 and so filed under `ws-ip730`.
+Two fresh workbench boots met every expected rc and differed only in the order of the neighbors. `TestWsBatxCorpus` pins
+the requests. A named namespace can't be captured there (RS2), so those forms are matrix rows only.
+
+**The replay:** `TestWsBatx` compares requests, stdout, the status and the `Command failed` lines on 34 rows. The two
+`maddr` rows read `/proc`, which a capture doesn't hold.
+
+**The matrix:** 37 `batx_` rows (`TestBatxMatrixRows`) and `vrf pids vrf0`. Three new row fields:
+
+- **`Batch`:** the lines. The driver adds the status and the `Command failed` lines to stdout, so they are compared.
+- **`Exact`:** stdout is compared line by line, since the facets don't read a namespace's name or a status.
+- **`From`:** the side starts in another namespace. `-n goipw` then sends its requests where the capture is, or nowhere.
+
+`netns monitor` has no row, as it runs until it is killed; unit tests and the host comparison cover it.
+
+**Known gap, not from this wave:** `link show` prints `link-netnsid N` where ip prints `link-netns NAME`.
+
+GATEPLACEHOLDER
+
 ## Next waves: the read forms
 
 All four are done. Each wave was one PR and followed
@@ -538,9 +610,9 @@ Points to get right:
 - **`-p` (W20):** 7.4.0 changes the layout; goip has 7.3.0's. See
   [iproute2-number-formats.md](upstream/iproute2-number-formats.md).
 
-Later, not in these waves: the forms that run a process or enter a namespace (`-batch`, `-n`, `ip netns`,
-`vrf exec`), the ioctl writes (tunnel, tuntap, maddress), the remaining link write words, `help` text, and live
-apply, which needs its own design document.
+W21 took the batch, `-n` and namespace reads ([above](#w21--batch--n-and-the-namespace-reads)). Later, each with its own
+plan: the ioctl writes (tunnel, tuntap, maddress), the remaining link write words, `help` text, and live apply, which
+needs its own design document and now includes `netns add`, `delete` and `exec`.
 
 ## How to rerun a wave
 
