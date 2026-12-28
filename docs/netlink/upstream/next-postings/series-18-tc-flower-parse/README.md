@@ -24,6 +24,22 @@ logs in `verify/v2/` are from the same code and were not rerun.
 
 ## Critical review (2026-12-17)
 
+**Stephen's rules check (2026-12-27).** Three things do not fit:
+
+- **S6, patch 1.** The same pattern, `ll_addr_a2n()` into a six-byte buffer with only `< 0` checked, is
+  also in `tc/m_vlan.c` (`dst_mac`, `src_mac` of `push_eth`, lines 143 and 151 on `f12e5bf3`) and
+  `ip/ipmacsec.c` (`address`, line 307). Found by reading; I have not run either. The `m_vlan` buffers are
+  zeroed, so a short address would be padded with zeros there, not with stack bytes. Stephen widened our
+  cast patch himself for this reason; check both sites and either cover them or say why not.
+- **S2, patch 3.** Only the `erspan_opts 1` abort shows on a plain build. The other bounds (the NUL byte
+  at exactly 4096, the geneve mask count) show only with ASan, which is iproute2-next material by S2, and
+  the series is `[RFC PATCH iproute2]`. Choices: split patch 3 so the erspan part stays with 1, 2 and 4;
+  or send the whole series to next.
+- **Disclosure.** As in series 17: "a tool that sends unusual requests", no sentence that an AI tool was
+  used.
+
+S3, S5 (the flower helper is the one fixed), S7, S8 fit.
+
 The case against the old draft (Dave's review), and what was done:
 
 | Objection | Checked here | Result |

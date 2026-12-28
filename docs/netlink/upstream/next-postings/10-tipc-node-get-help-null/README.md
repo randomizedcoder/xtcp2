@@ -37,6 +37,11 @@ The table below is the half review written before the run.
 | 8 | Not covered | The handlers of `node get address`, `node set address` and `node set identity` do not look at `-h` at all; not changed, and worth one line in the notes. |
 | 9 | Still current? | Applies to main `dd6815bf` and next `f12e5bf3`; no commit since touches these tables. Lore search not done. |
 
+**Stephen's rules check (2026-12-27).** Fits S1-S8: a crash a user can hit, `[PATCH iproute2]`, "fix" in the
+subject is right for that, no tag, no test, no comment. S6: this is the only site of its pattern I found on
+`f12e5bf3`. Small: the note "I did not add a Fixes: tag; please say if you would like one" can go, since by
+S3 he does not ask for them.
+
 ## The bug
 
 Every entry in `cmd_node_get`'s table (`tipc/node.c:471-474`) has a NULL help

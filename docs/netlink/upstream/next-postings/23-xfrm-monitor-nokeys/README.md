@@ -10,6 +10,11 @@ and its dry-run log are in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run o
 
 ## Critical review (2026-12-27)
 
+**Stephen's rules check (2026-12-27).** Read against S1-S8 in [summary.md](../../summary.md#stephens-rules):
+fits. S1: a user sees the keys, so `[PATCH iproute2]`. S3: no tag; the commit is named in the text. S5: it
+uses the printer `state list nokeys` already uses. S6: the monitor has one call that prints states;
+`state get` and `allocspi` take no `nokeys` word. S7: no LLM line. S8: no test sent, no code comment.
+
 **Correction (2026-12-27, later the same day):** the builds of the first run today were **not instrumented**. I passed the sanitizer flags in `CFLAGS_EXTRA`, which the iproute2 Makefile does not read (the compile rule reads `EXTRA_CFLAGS`), so only the runtime was linked. `run-stock.txt` and `run-patched.txt` are from those plain clang builds. Both trees were rebuilt with [build-san.sh](verify/2026-12-27/build-san.sh), the objects checked for `__asan_report` symbols, and the same script run again: [stock](verify/2026-12-27/run-stock-asan.txt), [patched](verify/2026-12-27/run-patched-asan.txt). The output is the same line for line (10 rows fail on stock, 0 on patched) and neither log has an ASan or UBSan report. Row 7 below holds for this second run only.
 
 Verdict: **ready for Dave to read, as one patch for iproute2 main.** No defect found in the code. Three things

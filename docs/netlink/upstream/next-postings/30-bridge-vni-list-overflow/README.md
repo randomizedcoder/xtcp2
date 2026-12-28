@@ -1,5 +1,23 @@
 # Posting 30: bridge vni — the vni list writes past the request buffer
 
+**Correction (2026-12-27, evening). Not sent. The abort does reproduce; my "did not reproduce" was wrong.**
+The gcc builds I called "with the stack protector" earlier today had no stack protector: the flags were in
+`CFLAGS_EXTRA`, which iproute2 ignores (the same mistake as the sanitizer builds), and the binaries had no
+`__stack_chk_fail` symbol. Rebuilt on next `f12e5bf3` with the flags in `EXTRA_CFLAGS`
+([build-gcc-stackprot.sh](verify/2026-12-27/build-gcc-stackprot.sh), gcc 16.2, symbol present): stock 2 of 7,
+`*** stack smashing detected ***` and rc 134 for 91 and 200 vnis and for 91 on a missing device
+([log](verify/2026-12-27/next-demo-stock-stackprot.txt)); patched 7 of 7
+([log](verify/2026-12-27/next-demo-patched-stackprot.txt)). The patch note now says so; the code is unchanged,
+checkpatch and the dry run were redone. In the paragraphs below, "no abort", "did not reproduce" and "plain gcc
+16.2 build with the stack protector" describe a build without the stack protector. The main-based logs
+`demo-stock.txt` and `demo-patched.txt` are from such a build too; I did not rebuild main.
+
+**Stephen's rules check (2026-12-27).** S2, S3, S7, S8 fit (RFC, no "fix", no tag, no test, no comment).
+S1 is the open point already listed: a user can see the partly installed list, so it is main material, but
+it only applies on next. S6: `bridge/vlan.c` has seven unchecked `addattr` calls with the same 1024 bound
+(lines 448-488 on `f12e5bf3`), one per option and not in a loop, so they cannot run past the bound; I left
+them alone and the note does not mention them.
+
 **Rebased on iproute2-next (2026-12-27). Not sent.** The patch in this folder is now
 `[RFC PATCH iproute2-next]` on `f12e5bf3`, on top of Stephen's `80a1553e`; the main-based draft is in
 [old-main-1/](old-main-1/). His patch already checks `parse_vni_filter()` at the call site, so this one only
@@ -19,7 +37,7 @@ reproduce.** The patch applies to main with `git am`. Seven-row demo:
 
 | Build | Stock | Patched |
 |---|---|---|
-| gcc 16.2, `-O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong` ([stock](verify/2026-12-27/demo-stock.txt), [patched](verify/2026-12-27/demo-patched.txt)) | 3 of 7: lists of 84, 90, 91 and 200 vnis are refused with 83 installed. **No abort.** | 7 of 7 |
+| gcc 16.2, `-O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong` ([stock](verify/2026-12-27/demo-stock.txt), [patched](verify/2026-12-27/demo-patched.txt)) | 3 of 7: lists of 84, 90, 91 and 200 vnis are refused with 83 installed. No abort, but this build had no stack protector (see the correction at the top). | 7 of 7 |
 | clang ASan and UBSan ([build-san.sh](verify/2026-12-27/build-san.sh), [stock](verify/2026-12-27/demo-stock-asan.txt), [patched](verify/2026-12-27/demo-patched-asan.txt)) | 5 of 7; ASan reports the 2-byte stack write for 91 and 200 vnis and for 91 on a missing device | 7 of 7, no report |
 
 The write past `req` is still there (ASan shows it). The `*** stack smashing detected ***` abort that the

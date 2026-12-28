@@ -21,6 +21,19 @@ logs in `verify/v2/` are from the same code and were not rerun.
 
 ## Critical review (2026-12-17)
 
+**Stephen's rules check (2026-12-27).** Three things do not fit:
+
+- **S2, patch 1.** It needs a quoted string of more than 512 bytes, which is the "absurd input" case: by S2
+  it belongs in iproute2-next, and the series is `[RFC PATCH iproute2]`. Patch 2 (a wrong filter is
+  installed, exit 0) is what a user can meet and fits main. Choices: send patch 2 alone to main and patch 1
+  to next, or drop patch 1 (the cover already says it may not be worth having).
+- **Stale sentence.** The cover says the ematch last-word change "is on the list". It was applied on
+  2026-12-21 as `84a2db24`.
+- **Disclosure.** The cover says "found with a tool that sends unusual requests" and does not say an AI
+  tool was used. Dave's rule for tool-found RFCs asks for one such sentence (S7 only forbids the trailer).
+
+S5 fits (patch 2 changes `bstr_new()`, the shared helper). S3, S7, S8 fit.
+
 The case against the old draft (Dave's review), and what was done:
 
 | Objection | Checked here | Result |

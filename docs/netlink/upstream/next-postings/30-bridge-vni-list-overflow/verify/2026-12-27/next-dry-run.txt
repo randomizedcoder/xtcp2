@@ -19,8 +19,8 @@ Cc: stephen@networkplumber.org,
 	roopa@nvidia.com,
 	razor@blackwall.org
 Subject: [RFC PATCH iproute2-next] bridge: vni: refuse a vni list that does not fit in the message
-Date: Sun, 27 Dec 2026 20:27:56 -0800
-Message-ID: <20261228042756.1688798-1-dave.seddon.ca@gmail.com>
+Date: Sun, 27 Dec 2026 20:33:35 -0800
+Message-ID: <20261228043335.1709722-1-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.1
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit

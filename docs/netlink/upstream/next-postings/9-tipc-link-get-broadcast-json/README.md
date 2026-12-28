@@ -39,6 +39,11 @@ The table below is the half review written before the run.
 | 8 | Not covered | When the kernel reports mode 0 on a real node (the write-up says a new node with one bearer; not rechecked). |
 | 9 | Still current? | Applies to main `dd6815bf` and next `f12e5bf3`. Stephen's `4f2fe018` (2026-12-22) changed the attribute parsing in the same function; the default case is as it was. Lore search not done. |
 
+**Stephen's rules check (2026-12-27).** Fits S1-S8: a crash a user can hit, `[PATCH iproute2]`, "fix" in the
+subject is right for that, no tag, no test, no comment. S6: this is the only site of its pattern I found on
+`f12e5bf3`. Small: the note "I did not add a Fixes: tag; please say if you would like one" can go, since by
+S3 he does not ask for them.
+
 ## The bug
 
 `cmd_link_get_bcast_cb` (`tipc/link.c:219`) ends its switch on the broadcast

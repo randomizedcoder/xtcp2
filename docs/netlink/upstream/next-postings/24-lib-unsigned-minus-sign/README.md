@@ -9,6 +9,9 @@ This is the follow-up that posting 5's note promises. Earlier record: B105 in
 
 ## Critical review (2026-12-27). Not ready: the draft breaks a kernel selftest
 
+**Stephen's rules check (2026-12-27).** Fits S2 (iproute2-next, no "fix", no tag), S5 (the shared parsers,
+not the callers), S7 and S8. That does not change the result above: not ready, because of the selftest.
+
 **Not sent.** The patch does what it says, but its note says "I found no such use" of `-1` as the
 maximum, and that is wrong. The earlier search covered the iproute2 man pages and testsuite only.
 

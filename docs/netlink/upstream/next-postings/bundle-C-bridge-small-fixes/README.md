@@ -14,6 +14,15 @@ run only ([output](verify/dry-run.txt)). Sending needs Dave's explicit word.
 
 ## Critical review (2026-12-27)
 
+**Stephen's rules check (2026-12-27).** Patch 1 fits S1-S8 (`bridge/mst.c` is the only print callback in
+`bridge/` that ends a dump on a missing attribute). Two things do not fit:
+
+- **Patch 2 and S1.** It changes what a working command prints, and the cover says so. By S1 that is closer
+  to new behaviour (iproute2-next) than to a fix, yet the cover subject calls both "fixes" and both go to
+  main. Choices: send patch 1 alone as `[PATCH iproute2]`; or send patch 2 separately to iproute2-next.
+- **The test note.** Both patches say "built with ASan and UBSan" and do not say that UBSan reports
+  misaligned reads in `bridge -s vlan show` on stock and patched. Say it, or drop the sanitizer words.
+
 **Correction (2026-12-27, later the same day):** the builds of the first run today were **not instrumented**. I passed the sanitizer flags in `CFLAGS_EXTRA`, which the iproute2 Makefile does not read (the compile rule reads `EXTRA_CFLAGS`), so only the runtime was linked. `run-stock.txt` and `run-patched.txt` are from those plain clang builds. Both trees were rebuilt with [build-san.sh](verify/2026-12-27/build-san.sh), the objects checked for `__asan_report` symbols, and the same script run again: [stock](verify/2026-12-27/run-stock-asan.txt), [patched](verify/2026-12-27/run-patched-asan.txt). The row results are the same (10 and 9 rows fail on stock, 0 on patched). No ASan report. **UBSan does report on both builds**: misaligned reads of `struct bridge_vlan_xstats` when `bridge -s vlan show` prints the statistics (the netlink attribute is 4-byte aligned, the struct has 64-bit fields). It is in code these patches do not touch, and the `tunnelshow` rows do not reach it. Row 7 below is wrong where it says "no report".
 
 Verdict: **patch 1 is ready for Dave to read. Patch 2 is correct but weak; it is kept as the last patch so it can be

@@ -9,11 +9,17 @@ fails.
 [0001-ip-netkit-do-not-keep-options-from-the-previous-batc.patch](0001-ip-netkit-do-not-keep-options-from-the-previous-batc.patch).**
 The code and the commit message are unchanged (+2/-2). The iproute2-next cover letter, patch and dry-run log are
 in [old-next-2/](old-next-2/); the test patch
-([0002](0002-testsuite-add-an-ip-batch-test-for-netkit.patch)) stays here and is offered below the `---`, not
+([0002](tests/0002-testsuite-add-an-ip-batch-test-for-netkit.patch)) stays here and is offered below the `---`, not
 sent. [send.sh](send.sh) is a dry run only ([output](verify/dry-run.txt)). Sending needs Dave's explicit word.
 What follows below the review is the 2026-12-11 record.
 
 ## Critical review (2026-12-27)
+
+**Stephen's rules check (2026-12-27).** The patch fits S1-S8. S6: I searched `ip/`, `bridge/` and `tc/` on
+`f12e5bf3` for static locals that hold parsed options; netkit is the only one (the others cache `hz` or an
+"initialized" flag). One thing changed: the test patch was still in the folder top level as
+`[PATCH iproute2-next 2/2]`, with comment blocks of more than one line (S8). `send.sh` never sent it, but it
+is now in [tests/](tests/) so it cannot go out by mistake.
 
 **Correction (2026-12-27, later the same day):** the builds of the first run today were **not instrumented**. I passed the sanitizer flags in `CFLAGS_EXTRA`, which the iproute2 Makefile does not read (the compile rule reads `EXTRA_CFLAGS`), so only the runtime was linked. `run-stock.txt` and `run-patched.txt` are from those plain clang builds. Both trees were rebuilt with [build-san.sh](verify/2026-12-27/build-san.sh), the objects checked for `__asan_report` symbols, and the same script run again: [stock](verify/2026-12-27/run-stock-asan.txt), [patched](verify/2026-12-27/run-patched-asan.txt). The commit-message commands are now kept as [msg28.sh](verify/2026-12-27/msg28.sh) (the first run's copy was not kept; this one was written again from the log). Patched: same output, no report. **Stock: ASan reports a 4-byte write, stack-use-after-return, in the second example** (`link add b0 type netkit blackhole` after a line with `peer`): the stale `data` pointer of row 8 writes into the previous line's request. Row 8 said ASan did not report it; that was the uninstrumented build. 10 rows fail on stock as before. The message does not mention this write; whether it should is Dave's call.
 

@@ -46,8 +46,8 @@ Notes:
     200 vnis install 83 and report an error. With ASan, 91 and 200 give a
     stack-buffer-overflow report, a write of 2 bytes in addattr_nest_end().
     After the patch all seven give the result above and ASan reports
-    nothing. A build with the stack protector did not abort for me with
-    gcc 16; an older build of mine did.
+    nothing. A gcc 16 build with -fstack-protector-strong aborts for 91
+    and 200 with "stack smashing detected" before the patch, not after.
     
     The bound of the entries stays at 1024 so that no list is accepted
     that is refused today. The request buffer has room for a few more; I

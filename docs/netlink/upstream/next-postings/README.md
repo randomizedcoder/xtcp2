@@ -239,3 +239,21 @@ gcc 16.2; its README says what to change.
 
 **2026-12-27 (posting 30 rebased on next, nothing sent):** [30](30-bridge-vni-list-overflow/README.md) is now one
 `[RFC PATCH iproute2-next]` on `f12e5bf3`, on top of `80a1553e`; the message no longer promises an abort.
+
+**2026-12-27 (check against Stephen's rules, and one more correction; nothing sent):** every draft reviewed
+today was read against S1-S8 in [summary.md](../summary.md#stephens-rules); each README has a "Stephen's rules
+check" paragraph.
+
+| Draft | Result |
+|---|---|
+| [23](23-xfrm-monitor-nokeys/README.md), [bundle D](bundle-D-ip-json-show/README.md), [tipc 9](9-tipc-link-get-broadcast-json/README.md), [tipc 10](10-tipc-node-get-help-null/README.md) | fit; D still needs a tree search for a fourth show-one path (S6) |
+| [bundle C](bundle-C-bridge-small-fixes/README.md) | patch 1 fits; patch 2 changes working output, so "fix" and main are a stretch (S1); the notes leave out the UBSan reports |
+| [28](28-ip-netkit-batch/README.md) | fits; the unsent test patch moved to `tests/` (S8) |
+| [24](24-lib-unsigned-minus-sign/README.md) | fits the rules; still not ready (selftest) |
+| [30](30-bridge-vni-list-overflow/README.md) | fits except the tree question (S1: main material, applies only on next) |
+| [series 17](series-17-tc-ematch-lexer/README.md) | patch 1 is an absurd-input case in a main series (S2); the cover has a stale "on the list" sentence; no AI sentence |
+| [series 18](series-18-tc-flower-parse/README.md) | patch 1's pattern is at three more call sites in two files (S6); most of patch 3 shows only with ASan (S2); no AI sentence |
+
+Correction: posting 30's stack-protector abort **does** reproduce with gcc 16.2. The builds that showed no
+abort earlier today had no stack protector (flags in `CFLAGS_EXTRA` again). The patch note and README are
+corrected; the code is unchanged.
