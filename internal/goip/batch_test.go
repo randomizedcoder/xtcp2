@@ -143,22 +143,38 @@ func TestRunBatchFile(t *testing.T) {
 	}
 }
 
-// TestBatchLineState: what batchLines sets again for each line and what
-// lives on, seen through a line's effect on the context.
+// TestBatchLineState: each line starts from the options, whatever the line
+// before did to them, and the carry lives on.
 func TestBatchLineState(t *testing.T) {
-	batchProc(t)
-	c := newRunCtx(nil, &bytes.Buffer{}, &bytes.Buffer{})
-	c.carry.link = true
-	c.family = unix.AF_MPLS
-	o := &options{family: unix.AF_INET6, showStats: 2}
-	if rc := c.batchLines(o, cmdbatch.NewReader(strings.NewReader("netns identify 10\n"))); rc != ExitOK {
-		t.Fatalf("rc = %d; %s", rc, c.errOut)
+	const last = "netns identify 10\n"
+	tests := []struct {
+		description string
+		family      uint8 // -f's
+		in          string
+		expected    uint8 // after the last line
+	}{
+		{"positive: the option's family", unix.AF_INET6, last, unix.AF_INET6},
+		{"negative: no family", unix.AF_UNSPEC, last, unix.AF_UNSPEC},
+		{"boundary: no line leaves the family it was", unix.AF_INET6, "", unix.AF_MPLS},
+		{"corner: a line that sets another family", unix.AF_INET6, "mrule show\n" + last, unix.AF_INET6},
+		{"corner: and one with no option to go back to", unix.AF_UNSPEC, "mrule show\n" + last, unix.AF_UNSPEC},
 	}
-	if c.family != unix.AF_INET6 || c.showStats != 2 {
-		t.Errorf("family %d stats %d, want the options' 10 and 2", c.family, c.showStats)
-	}
-	if !c.carry.link {
-		t.Error("carry.link was cleared")
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			batchProc(t)
+			c := newRunCtx(nil, &bytes.Buffer{}, &bytes.Buffer{})
+			c.src = &ReplaySource{}
+			c.carry.link = true
+			c.family = unix.AF_MPLS
+			o := &options{family: tc.family, force: true}
+			c.batchLines(o, cmdbatch.NewReader(strings.NewReader(tc.in)))
+			if c.family != tc.expected {
+				t.Errorf("family %d, want %d; %s", c.family, tc.expected, c.errOut)
+			}
+			if !c.carry.link {
+				t.Error("carry.link was cleared")
+			}
+		})
 	}
 }
 

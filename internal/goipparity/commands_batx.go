@@ -76,6 +76,7 @@ func batxCommands() []Command {
 		batchRow("batx_stats_bare", "", 4, links, "stats", "link show dev lo"),
 		// What it does not.
 		neighs,
+		batchRow("batx_family_reset", "", 4, selxRulesSetup, "mrule show", "rule show", "addr show dev d0"),
 		batchRow("batx_route_table", "", 4, selxRoutesSetup, "route show table 10", "route show"),
 		// /proc and the namespaces, which no capture has. The link line gives
 		// the row its floor.

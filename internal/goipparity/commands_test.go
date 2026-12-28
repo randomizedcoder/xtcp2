@@ -1313,7 +1313,7 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	//
 	// Nor did W20's 86 -N, -p, -h and -iec rows — see TestNumxMatrixRows.
 	//
-	// Nor did W21's 37 batch and namespace rows — see TestBatxMatrixRows.
+	// Nor did W21's 38 batch and namespace rows — see TestBatxMatrixRows.
 	expected := []string{
 		"addr show dynamic",
 	}
