@@ -1,0 +1,3 @@
+total: 0 errors, 0 warnings, 0 checks, 8 lines checked
+
+0001-genl-ctrl-make-the-operations-table-one-element-larg.patch has no obvious style problems and is ready for submission.

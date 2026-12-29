@@ -1,23 +1,113 @@
 # Bundle D: ip JSON for show of one entry
 
-**Not sent. Current draft (2026-12-27): three patches and a cover, `[PATCH iproute2 0/3]`, on iproute2 main
-`dd6815bf` (v7.4.0).** The code is unchanged. The cover letter named a commit id that is no longer in main and is
-corrected; the notes below each `---` offer the tests instead of announcing a test series. The 2026-12-15 files
-and their logs are in [old-main-1/](old-main-1/). [send.sh](send.sh) is a dry run only
-([output](verify/dry-run.txt)). Sending needs Dave's explicit word.
+**Held (Dave, 2026-12-28).** JSON output in iproute2 is only partly implemented, and Dave wants it handled as one
+dedicated work stream later, not patch by patch. This bundle is out of the send queue until then. The files are
+kept as they are; the 70-row `-j` sweep in [verify/2026-12-28/](verify/2026-12-28/) is a starting point for that
+work.
+
+**Not sent. Nothing here has been mailed or pushed anywhere. Current draft (2026-12-28): four patches and a
+cover, `[PATCH iproute2 0/4]`, on iproute2 main `dd6815bf` (v7.4.0).** Patches 1-3 are unchanged in code and
+text (only `n/3` became `n/4`). Patch 4 is new: the whole-tree search of 2026-12-28 found the same gap in
+`ip tunnel show NAME`. The 2026-12-27 files are in [old-main-2/](old-main-2/), the 2026-12-15 files in
+[old-main-1/](old-main-1/). [send.sh](send.sh) is a dry run only
+([output](verify/2026-12-28/dry-run.txt)). Sending needs Dave's explicit word.
 
 - [0000-cover-letter.patch](0000-cover-letter.patch)
 - [0001-ip-vrf-print-JSON-for-show-with-a-name.patch](0001-ip-vrf-print-JSON-for-show-with-a-name.patch), +7 -1
 - [0002-ip-tcp_metrics-print-JSON-for-show-with-an-address.patch](0002-ip-tcp_metrics-print-JSON-for-show-with-an-address.patch), +2 -0
 - [0003-ip-netconf-print-JSON-for-show-with-a-device-and-a-f.patch](0003-ip-netconf-print-JSON-for-show-with-a-device-and-a-f.patch), +2 -0
-- [tests/](tests/): one test patch (38 rows in three files), kept to send only if asked for.
+- [0004-ip-tunnel-print-JSON-for-show-with-a-name.patch](0004-ip-tunnel-print-JSON-for-show-with-a-name.patch), +4 -0 (new)
+- [tests/](tests/): one test patch (38 rows in three files), kept to send only if asked for. It has no tunnel
+  rows; the tunnel rows are in [tunnel.sh](verify/2026-12-28/tunnel.sh).
 
-## Critical review (2026-12-27)
+## Whole-tree search (2026-12-28)
+
+This answers the open S6 point of the 2026-12-27 rules check ("fix every site of a pattern").
+
+**How.** Two ways, on main `dd6815bf`:
+
+1. By reading: every call that asks the kernel for one object and prints the answer (39 `rtnl_talk()` calls
+   with an answer, listed with a short awk script), and each tool's place where the JSON output is opened.
+2. By running: [sweep.sh](verify/2026-12-28/sweep.sh), 70 rows of `ip`, `bridge`, `tc` and `genl` commands
+   that show one entry (and their list forms), each with `-j`, each expected to print something `jq` can
+   parse. Run on a plain gcc build and on an ASan and UBSan build, stock and patched.
+
+**Result, plain build.**
+
+| Build | Rows | Pass | Fail |
+|---|---|---|---|
+| stock `dd6815bf` ([log](verify/2026-12-28/sweep-stock-plain.txt)) | 70 | 60 | 10 |
+| with patches 1-4 ([log](verify/2026-12-28/sweep-patched-plain.txt)) | 70 | 65 | 5 |
+
+The 10 rows that fail on stock:
+
+| Rows | What is printed | In this series? |
+|---|---|---|
+| `ip vrf show NAME`, `ip tcp_metrics show ADDR`, `ip -4/-6 netconf show dev DEV` (4 rows) | text | yes, patches 1-3 |
+| `ip tunnel show NAME` | text | yes, patch 4 (new). The `-6` form does the same ([tunnel.sh](verify/2026-12-28/tunnel.sh)) |
+| `ip link afstats dev DEV` | JSON that does not parse: `["ifindex":11,"ifname":"d0",...` (no `{`). The list form prints the same | no: a different problem, not drafted |
+| `genl ctrl policy name FAMILY` | JSON that does not parse: `"op":["bits":3,"do":0,"dump":0]` | no: a different problem, not drafted |
+| `ip sr tunsrc show`, `ip sr hmac show`, `ip ioam namespace show` (3 rows) | `Operation not permitted` in a user namespace | could not run |
+
+**Patch 4.** `ip/iptunnel.c` and `ip/ip6tunnel.c` each have a branch for one named tunnel that calls
+`print_tunnel()` without opening the JSON output; the list branch opens it in `do_tunnels_list()`. This was
+already in our notes, under T7/T9 in [iproute2-tunnel-tuntap.md](../../iproute2-tunnel-tuntap.md) but was
+not in the bundle. The patch opens and closes the output around the call, +2 lines in each file.
+[tunnel.sh](verify/2026-12-28/tunnel.sh), 12 rows: 6 fail on stock, 0 patched, and the three text lines
+printed at the end are the same on both builds
+([stock](verify/2026-12-28/tunnel-stock-asan.txt), [patched](verify/2026-12-28/tunnel-patched-asan.txt), both ASan builds, no report).
+
+**By reading, the other tools.** `devlink`, `vdpa`, `dcb` and `dpll` open the JSON output once per run or per
+command; `rdma` opens it in its two shared dump helpers; `tipc` has JSON in `link` and `nametable` only and
+none elsewhere; `netshaper` has no `-j` (known, N2); `ip xfrm` has no JSON (known). None of these were run:
+they need hardware or a module that is not loaded on this host.
+
+**Seen on the way, not this pattern.** Dave, 2026-12-28: the small bug is drafted as
+[posting 31](../31-genl-ctrl-ops-array/README.md); the two JSON items are held with this bundle.
+
+As written on 2026-12-28 before that decision:
+
+- `genl ctrl list` and `genl ctrl get` end with an ASan stack-buffer-overflow report on the ASan build, stock
+  and patched alike ([log](verify/2026-12-28/sweep-stock-asan.txt)): `print_ctrl_ops()` has
+  `tb2[GENL_MAX_FAM_OPS]` (256 pointers) and parses with a maximum of 256, so the parser clears 257. The plain
+  build prints the list and shows nothing. By Stephen's rules this is next material, not a fix. Not in our
+  notes before today.
+- The two outputs that do not parse, in the table above. `genl ctrl policy` came with `0f678c6c`
+  ("genl: add json support", 2025-11); the `afstats` keys came with `13cd0222` (2022-12).
+
+**Checks on the four files.**
+
+| Check | Result |
+|---|---|
+| `git am` on main `dd6815bf` and on next `f12e5bf3` | both apply; the tree on main equals the local branch `bundle-d-v3` ([log](verify/2026-12-28/git-am.txt)) |
+| `checkpatch.pl --no-tree --strict` | 0 errors; patch 1 and patch 4 clean; the known long sample-output lines in the cover and patches 2 and 3 ([log](verify/2026-12-28/checkpatch.txt)) |
+| Dry run | 5 mails, To netdev, Cc Stephen and David; no server contacted ([log](verify/2026-12-28/dry-run.txt)) |
+| ASan and UBSan, patched | no report in the rows the series touches; the only reports are the two `genl` rows above, the same on stock ([log](verify/2026-12-28/sweep-patched-asan.txt)) |
+| No `Fixes:`, Assisted-by or Suggested-by line | checked |
+
+**What I may have wrong.**
+
+- The sweep is a list I wrote, not a list made from the source. A show command I did not think of is not
+  covered. The reading in step 1 only finds paths that use `rtnl_talk()` with an answer; the vrf path
+  (a plain `printf`) and the tunnel path (an ioctl) are not of that kind, and both were found by running.
+- `ip -j tunnel show gre9` (a `gre` name that does not exist) prints nothing and exits 1 on both builds; a
+  name without a known prefix, such as `nosuch`, takes the list branch and prints `[]` with exit 0. Patch 4
+  does not change either.
+- The tcp_metrics row needs an entry made by a TCP connection over `lo`, and the kernel only saves one on some
+  closes; the script tries up to 80 times and prints how many tries it took.
+- Not run: arm64, big-endian, a QEMU guest. Lore duplicate search not done.
+
+For Dave to decide:
+
+- Patch 4 in this series (drafted so), or as its own posting.
+- The three items "seen on the way".
+- As before: main (drafted) or iproute2-next; keep or cut the long sample-output lines.
+
+## Critical review of patches 1-3 (2026-12-27)
 
 **Stephen's rules check (2026-12-27).** Fits S1-S5, S7, S8: a user sees text where JSON was asked for
-(`b8a425bf335b` was taken as a fix for the same gap), no tag, no test sent, no code comment. S6 is open: the
-series covers three show-one paths and I have not searched the tree again today for a fourth; do that
-before a send.
+(`b8a425bf335b` was taken as a fix for the same gap), no tag, no test sent, no code comment. S6 was open on 2026-12-27 and is answered by the
+whole-tree search of 2026-12-28 above, which added patch 4.
 
 **Correction (2026-12-27, later the same day):** the builds of the first run today were **not instrumented**. I passed the sanitizer flags in `CFLAGS_EXTRA`, which the iproute2 Makefile does not read (the compile rule reads `EXTRA_CFLAGS`), so only the runtime was linked. `run-stock.txt` and `run-patched.txt` are from those plain clang builds. Both trees were rebuilt with [build-san.sh](verify/2026-12-27/build-san.sh), the objects checked for `__asan_report` symbols, and the same script run again: [stock](verify/2026-12-27/run-stock-asan.txt), [patched](verify/2026-12-27/run-patched-asan.txt). The row results are the same (5, 5 and 6 rows fail on stock, 0 on patched) and neither log has an ASan or UBSan report. Row 7 below holds for this second run only.
 

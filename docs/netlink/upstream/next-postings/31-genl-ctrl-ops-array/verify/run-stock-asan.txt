@@ -1,0 +1,25 @@
+FAIL: positive: list every family
+      status 1, expected 0
+      ==989708==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x76f211803130 at pc 0x586c7018cc96 bp 0x7fff3c77fc20 sp 0x7fff3c77f3f0
+      WRITE of size 2056 at ADDR thread T0
+      stdout: 0 lines, cksum 4294967295
+FAIL: positive: get the nlctrl family by name
+      status 1, expected 0
+      ==989734==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7a581d003130 at pc 0x6484f8b4ac96 bp 0x7ffc782da140 sp 0x7ffc782d9910
+      WRITE of size 2056 at ADDR thread T0
+      stdout: 0 lines, cksum 4294967295
+FAIL: positive: get the nlctrl family by id
+      status 1, expected 0
+      ==989760==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x78678b803130 at pc 0x5c812c5b6c96 bp 0x7ffe097661e0 sp 0x7ffe097659b0
+      WRITE of size 2056 at ADDR thread T0
+      stdout: 0 lines, cksum 4294967295
+FAIL: positive: list every family, JSON
+      status 1, expected 0
+      ==989785==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x78db82e03130 at pc 0x5854764eac96 bp 0x7ffcaee14300 sp 0x7ffcaee13ad0
+      WRITE of size 2056 at ADDR thread T0
+      stdout: 0 lines, cksum 4294967295
+PASS: negative: get a family that does not exist
+      stdout: 0 lines, cksum 4294967295
+PASS: corner: get with no name or id
+      stdout: 0 lines, cksum 4294967295
+rows: 6 pass: 2 fail: 4
