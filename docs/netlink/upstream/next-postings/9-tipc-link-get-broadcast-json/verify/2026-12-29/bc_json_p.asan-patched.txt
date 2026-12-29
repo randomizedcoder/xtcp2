@@ -1,0 +1,7 @@
+$ tipc -j -p link get broadcast
+[
+    {
+        "method": "UNKNOWN"
+    }
+]
+exit status: 0

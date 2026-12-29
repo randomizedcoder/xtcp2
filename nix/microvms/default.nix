@@ -651,7 +651,7 @@ let
     };
 
   # tipc-patch-check: the netlink-dump-capture VM plus tipc-stock and
-  # tipc-patched, for the two unsent tipc drafts. See tipc-patch-check.nix.
+  # tipc-patched, for the unsent tipc drafts. See tipc-patch-check.nix.
   tipcPatchCheckLib = import ./tipc-patch-check.nix { inherit pkgs constants; };
   tipcPatchCheck = lib.genAttrs constants.supportedArchs (arch: {
     runner = tipcPatchCheckLib.mkRunner {
@@ -692,6 +692,52 @@ let
           ;
         sink = "netlink-dump-capture";
         extraModules = [ { environment.systemPackages = [ macLenPatchCheckLib.tools ]; } ];
+      };
+    };
+  });
+
+  # fdb-help-patch-check: the same VM plus the stock and the patched bridge and ip,
+  # for the unsent posting 32 draft. See fdb-help-patch-check.nix.
+  fdbHelpPatchCheckLib = import ./fdb-help-patch-check.nix { inherit pkgs constants; };
+  fdbHelpPatchCheck = lib.genAttrs constants.supportedArchs (arch: {
+    runner = fdbHelpPatchCheckLib.mkRunner {
+      inherit arch;
+      vm = import ./mkVm.nix {
+        inherit
+          pkgs
+          lib
+          microvm
+          nixpkgs
+          arch
+          xtcp2Package
+          xtcp2AllPackage
+          ipfeedCollectorPackage
+          ;
+        sink = "netlink-dump-capture";
+        extraModules = [ { environment.systemPackages = [ fdbHelpPatchCheckLib.tools ]; } ];
+      };
+    };
+  });
+
+  # The kernel selftest netdevsim/devlink.sh, stock and with the draft of
+  # kernel-postings/8-netdevsim-devlink-size, on stock and patched iproute2.
+  devlinkSizePatchCheckLib = import ./devlink-size-patch-check.nix { inherit pkgs constants; };
+  devlinkSizePatchCheck = lib.genAttrs constants.supportedArchs (arch: {
+    runner = devlinkSizePatchCheckLib.mkRunner {
+      inherit arch;
+      vm = import ./mkVm.nix {
+        inherit
+          pkgs
+          lib
+          microvm
+          nixpkgs
+          arch
+          xtcp2Package
+          xtcp2AllPackage
+          ipfeedCollectorPackage
+          ;
+        sink = "netlink-dump-capture";
+        extraModules = [ { environment.systemPackages = [ devlinkSizePatchCheckLib.tools ]; } ];
       };
     };
   });
@@ -1531,6 +1577,8 @@ in
     rdmaCapture
     tipcPatchCheck
     macLenPatchCheck
+    fdbHelpPatchCheck
+    devlinkSizePatchCheck
     lacpPairCapture
     clickPipeRate
     clickPipeStress

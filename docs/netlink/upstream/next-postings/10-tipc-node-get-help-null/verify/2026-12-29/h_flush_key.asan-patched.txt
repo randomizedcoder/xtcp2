@@ -1,0 +1,6 @@
+$ tipc -h node flush key
+Usage: tipc-asan-patched node flush PROPERTY
+
+PROPERTIES
+ key                   - Flush all symmetric-keys
+exit status: 255

@@ -69,3 +69,13 @@ already done for a missing MAC.
 
 - A kernel delete that reports success while doing nothing.
 - Defaults filled into a match key, so a partial key silently matches nothing.
+
+## Question 1 (2026-12-29): would a maintainer take this as a bug?
+
+**Probably not without a user. Parked, not drafted.** The `goto out` to `return 0` for a remote that matches
+nothing dates from Mike Rapoport's `bc7892ba3999` ("vxlan: allow removal of single destination from fdb entry",
+2013); the later changes around it (Roopa Prabhu `3ad7a4b141eb`, 2017; Ido Schimmel `ebe642067455`, 2025) kept
+it. That is 13 years of the same answer, and on 2026-12-25 Ido closed our K3a vxlan RFC with "do nothing unless a
+real user". A user can reach this with plain commands (a remote added with a `port`, deleted with `dst` only), so
+it is not analyzer-only; but I have no report of anyone hitting it. If it is ever sent, it is a one-paragraph
+question to the vxlan maintainers, not a patch. Lines blamed on net-next `52ea7895c537`.

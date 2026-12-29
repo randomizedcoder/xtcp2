@@ -1,0 +1,4 @@
+$ tipc monitor summary
+error, invalid command "monitor"
+use --help for command help
+exit status: 255

@@ -10,6 +10,12 @@ never loaded the `tipc` module. The patch was regenerated on main `dd6815bf` wit
 no `Fixes:` tag; the old file is in [old-main-1/](old-main-1/). Logs: [verify/2026-12-27/](verify/2026-12-27/);
 dry run: [verify/dry-run.txt](verify/dry-run.txt).
 
+**2026-12-29.** Released from the JSON hold (Dave: "let's work on the tipc stuff"). The code is unchanged. In the notes,
+the `Fixes:` sentence is gone and an AI sentence is there instead. The VM check now also has ASan+UBSan builds: ASan
+reports a NULL read in `jsonw_puts` on the `-j` rows of stock and nothing on patched, and the REPLICAST controls are
+clean on both ([verify/2026-12-29/](verify/2026-12-29/)). That closes the sanitizer gap named below; the BROADCAST mode is
+still not covered. `git am` clean on main and next, checkpatch 0/0/0, dry run done. Still not sent.
+
 | Row | Stock | Patched |
 |---|---|---|
 | `tipc link get broadcast` (no bearer) | `UNKNOWN`, 0 | `UNKNOWN`, 0 |

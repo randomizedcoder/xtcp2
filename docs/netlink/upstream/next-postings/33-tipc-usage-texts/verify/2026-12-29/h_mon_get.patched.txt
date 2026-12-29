@@ -1,0 +1,6 @@
+$ tipc -h link monitor get
+Usage: tipc-patched link monitor get PROPERTY
+
+PROPERTIES
+ threshold	- Get monitor activation threshold
+exit status: 255

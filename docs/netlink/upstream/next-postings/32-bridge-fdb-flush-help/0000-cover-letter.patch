@@ -1,0 +1,58 @@
+From ea50990303124ea33244ecb1acb0fee777289fa3 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 29 Dec 2026 09:53:00 -0800
+Subject: [RFC PATCH iproute2 0/2] bridge: stop "help" from dropping the next word
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux-foundation.org
+
+In four bridge commands the word "help" makes the parser skip the word
+after it and carry on. When that word is a selector or an option, it is
+lost and the command exits 0:
+
+  bridge fdb flush dev br0 help permanent     flushes every entry
+  bridge vlan add dev d0 vid 30 help pvid     adds vid 30, not as PVID
+
+Patch 1 is "bridge fdb flush", where the result is a wider flush.
+Patch 2 is the three places in bridge/vlan.c ("vlan add/del", "vlan set",
+"vlan global set"). Both make "help" print the usage and exit, as the
+other "help" words in these two files already do.
+
+I found this with an AI assistant while reading the bridge argument
+parsers, and used it to help write this up. I have no report from a
+user.
+
+Tested on iproute2 7.4.0 (dd6815bf) in a VM, stock and patched, with a
+16-row table that reads back "bridge fdb show", "bridge -d vlan show"
+or "ip neigh show" after each command. Stock exits 0 and drops the word
+after "help" in the five "help" rows above; patched prints the usage
+and exits 255 in those five, and the eleven other rows give the same
+status and readback on both. The same table on clang ASan and UBSan
+builds gives the same statuses and no sanitizer report.
+
+"ip neigh add help ADDR ..." skips "help" in the same way, but there
+the word after it is the address, which is used as typed, so I left it.
+
+What I may have wrong:
+- someone may put "help" in the middle of these commands and rely on
+  it being skipped; it has been like this since 2013 in bridge vlan
+  and since 2022 in fdb flush;
+- in bridge/vlan.c other unknown words are also skipped without a
+  message; I did not change that.
+
+Question: is printing the usage what you want here, or would you rather
+"help" were refused like any other unknown word in fdb flush?
+
+Dave Seddon (2):
+  bridge: fdb: print usage on help in flush
+  bridge: vlan: print usage on help
+
+ bridge/fdb.c  | 2 +-
+ bridge/vlan.c | 6 +++---
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+-- 
+2.56.1
+

@@ -1,0 +1,9 @@
+$ tipc -h media get
+Usage: tipc-patched media get PROPERTY media MEDIA
+
+PROPERTIES
+ tolerance             - Get media tolerance
+ priority              - Get media priority
+ window                - Get media window
+ mtu                   - Get media mtu
+exit status: 255

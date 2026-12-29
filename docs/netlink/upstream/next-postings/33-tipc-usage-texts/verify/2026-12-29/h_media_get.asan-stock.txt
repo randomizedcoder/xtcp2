@@ -1,0 +1,9 @@
+$ tipc -h media get
+Usage: tipc-asan-stock media get PPROPERTY media MEDIA
+
+PROPERTIES
+ tolerance             - Get media tolerance
+ priority              - Get media priority
+ window                - Get media window
+ mtu                   - Get media mtu
+exit status: 255

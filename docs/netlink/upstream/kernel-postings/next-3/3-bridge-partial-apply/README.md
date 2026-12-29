@@ -6,6 +6,11 @@
 2026-12-16 two-patch series (checks hoisted in front of `br_setport()`, +139/-11, and a 156-line selftest) is in
 [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
 
+**2026-12-29:** two changes in the notes below the `---`, no code change. They name `599d0e97610f`, a recent commit that
+uses the same method in vxlan (Dave: yes), and they now say that Claude helped; before, they only said "a tool" (my
+addition, for Dave to check).
+`git am` clean, checkpatch 0/0/0, dry run done ([verify/2026-12-29/](verify/2026-12-29/)).
+
 What changed from old-v1:
 
 - Three settings instead of all of them; the notes below the `---` say that the port state, multicast router
@@ -106,6 +111,10 @@ preflight check. The patch message must state exactly which refusal paths can no
 changed.
 
 ## Siblings are follow-ups, not one series
+
+**2026-12-29:** [question 1](../../../kernel-bridge-setport-partial-apply.md#question-1-2026-12-29-the-k25-siblings) is
+answered for these. K31, K54 and K61 are closed (the ack says which half was done); K36 and K42 wait for the K25
+answer; K34, K40, K47 and K55 are parked. The list below is the earlier plan.
 
 The report groups several transaction shapes, each needing a different design:
 

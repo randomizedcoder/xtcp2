@@ -1,0 +1,9 @@
+$ tipc -h link monitor list
+Usage: tipc-asan-patched link monitor list [ media MEDIA ARGS...]
+
+
+MEDIA
+ udp			- User Datagram Protocol
+ ib			- Infiniband
+ eth			- Ethernet
+exit status: 255

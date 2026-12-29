@@ -1,0 +1,7 @@
+$ tipc -h link statistics
+Usage: tipc-patched link stat COMMAND [ARGS]
+
+COMMANDS:
+ reset                 - Reset link statistics for link
+ show                  - Show link statistics
+exit status: 255

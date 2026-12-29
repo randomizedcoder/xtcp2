@@ -1,0 +1,40 @@
+0001-selftests-netdevsim-write-the-maximum-resource-size-.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Jakub Kicinski <kuba@kernel.org> from line 'Cc: Jakub Kicinski <kuba@kernel.org>, Jiri Pirko <jiri@resnulli.us>, Andrew Lunn <andrew@lunn.ch>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Jiri Pirko <jiri@resnulli.us> from line 'Cc: Jakub Kicinski <kuba@kernel.org>, Jiri Pirko <jiri@resnulli.us>, Andrew Lunn <andrew@lunn.ch>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Andrew Lunn <andrew@lunn.ch> from line 'Cc: Jakub Kicinski <kuba@kernel.org>, Jiri Pirko <jiri@resnulli.us>, Andrew Lunn <andrew@lunn.ch>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: "David S . Miller" <davem@davemloft.net> from line 'Cc: Jakub Kicinski <kuba@kernel.org>, Jiri Pirko <jiri@resnulli.us>, Andrew Lunn <andrew@lunn.ch>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Eric Dumazet <edumazet@kernel.org> from line 'Cc: Jakub Kicinski <kuba@kernel.org>, Jiri Pirko <jiri@resnulli.us>, Andrew Lunn <andrew@lunn.ch>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Paolo Abeni <pabeni@redhat.com> from line 'Cc: Jakub Kicinski <kuba@kernel.org>, Jiri Pirko <jiri@resnulli.us>, Andrew Lunn <andrew@lunn.ch>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: Shuah Khan <shuah@kernel.org> from line 'Cc: Jakub Kicinski <kuba@kernel.org>, Jiri Pirko <jiri@resnulli.us>, Andrew Lunn <andrew@lunn.ch>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+(mbox) Adding cc: linux-kselftest@vger.kernel.org from line 'Cc: Jakub Kicinski <kuba@kernel.org>, Jiri Pirko <jiri@resnulli.us>, Andrew Lunn <andrew@lunn.ch>, David S. Miller <davem@davemloft.net>, Eric Dumazet <edumazet@kernel.org>, Paolo Abeni <pabeni@redhat.com>, Shuah Khan <shuah@kernel.org>, linux-kselftest@vger.kernel.org'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<jiri@resnulli.us>
+RCPT TO:<andrew@lunn.ch>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<shuah@kernel.org>
+RCPT TO:<linux-kselftest@vger.kernel.org>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Jakub Kicinski <kuba@kernel.org>,
+	Jiri Pirko <jiri@resnulli.us>,
+	Andrew Lunn <andrew@lunn.ch>,
+	"David S . Miller" <davem@davemloft.net>,
+	Eric Dumazet <edumazet@kernel.org>,
+	Paolo Abeni <pabeni@redhat.com>,
+	Shuah Khan <shuah@kernel.org>,
+	linux-kselftest@vger.kernel.org
+Subject: [PATCH net-next] selftests: netdevsim: write the maximum resource size as a number
+Date: Tue, 29 Dec 2026 12:51:32 -0800
+Message-ID: <20261229205132.465057-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.1
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK

@@ -1,0 +1,9 @@
+$ tipc -h link set
+Usage: tipc-stock link set PPROPERTY link LINK
+
+PROPERTIES
+ tolerance TOLERANCE   - Set link tolerance
+ priority PRIORITY     - Set link priority
+ window WINDOW         - Set link window
+ broadcast BROADCAST   - Set link broadcast
+exit status: 255

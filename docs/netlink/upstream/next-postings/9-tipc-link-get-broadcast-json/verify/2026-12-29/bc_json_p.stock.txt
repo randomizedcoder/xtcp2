@@ -1,0 +1,5 @@
+$ tipc -j -p link get broadcast
+[
+    {
+Segmentation fault         (core dumped) tipc-stock -j -p link get broadcast 2>&1
+exit status: 139

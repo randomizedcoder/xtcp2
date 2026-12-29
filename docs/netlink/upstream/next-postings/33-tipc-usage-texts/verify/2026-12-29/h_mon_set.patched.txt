@@ -1,0 +1,6 @@
+$ tipc -h link monitor set
+Usage: tipc-patched link monitor set PROPERTY
+
+PROPERTIES
+ threshold SIZE	- Set monitor activation threshold
+exit status: 255
