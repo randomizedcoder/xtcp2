@@ -49,6 +49,12 @@ Not tested: the pppol2tp socket path (the independent review raised a possible r
 users), L2TPv2. Not done: the lore search for a duplicate (lore refuses automated requests; it needs a browser), a run on real
 hardware or a switchdev driver, and any run outside QEMU on x86-64.
 
+**Duplicate search (2026-12-29):** no patch or report for this was found in the archives that could be read
+([coverage](../../summary.md#duplicate-search-2026-12-29)); lore still needs a browser. One older commit to know
+before sending: `0d0d9a388a85` ("l2tp: Allow duplicate session creation with UDP", Ridge Kennedy, 2020) allows the same
+session ID in *different* UDP tunnels on purpose, because applications rely on it. Patch 1 refuses it only within
+*one* tunnel, so that use is kept. A reviewer may bring it up.
+
 The sections below are the earlier record and describe old-v1 and old-v0.
 
 Write-up: [kernel-l2tp-duplicate-session-in-tunnel.md](../../kernel-l2tp-duplicate-session-in-tunnel.md). Rank 2 of
