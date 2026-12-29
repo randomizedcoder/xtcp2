@@ -588,7 +588,7 @@ PASS and UNGATED_CLEAN. All 38 new rows are gated. An earlier run passed 39 of 4
 | `exit()` treated as a return | `TestRunBatch`, `TestWsBatx` | `batx_exit_late`, `batx_maddr_dup` |
 | options set on the first line only | `TestBatchLineState`, `TestBatchStatsLevel` | `batx_family_reset`, `batx_stats_after` |
 
-**The full matrix has not run yet.** It is needed before the merge, because the exit classification reaches every object.
+**Full matrix:** clean at `97fa519f3` (2026-12-28): all 3867 rows PASS, DRIVER, HYGIENE and OVERALL PASS, `UNGATED_CLEAN`, no missed floor. It was needed because the exit classification reaches every object.
 
 ## Next waves: the read forms
 
