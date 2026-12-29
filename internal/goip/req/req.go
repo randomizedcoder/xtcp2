@@ -560,8 +560,8 @@ func LinkShowByName(name string, seq uint32) ([]byte, error) {
 //
 // Only the ll_link_get half changed between iproute2 7.1.0 and 7.2.0. See
 // ExtMaskLLMap.
-func LinkShowDev(name string, extMask, seq uint32) ([]byte, error) {
-	return xtcpnl.BuildIplinkGetRequest(unix.AF_PACKET, name, extMask, seq)
+func LinkShowDev(family uint8, name string, extMask, seq uint32) ([]byte, error) {
+	return xtcpnl.BuildIplinkGetRequest(family, name, extMask, seq)
 }
 
 // RuleShowDump is `ip rule show`'s only request, rtnl_ruledump_req

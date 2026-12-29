@@ -36,6 +36,7 @@ const restoreFlagsCst = unix.NLM_F_REQUEST | unix.NLM_F_CREATE | unix.NLM_F_ACK
 // rtnl_from_file refuses partway still writes the messages before it, which
 // `ip` has sent, and then fails.
 func addrRestore(c *runCtx, _ []string) error {
+	c.exited = true
 	if err := checkDumpMagic(c, addrDumpFormat, "restore"); err != nil {
 		return err
 	}

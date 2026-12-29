@@ -56,7 +56,8 @@ func runMaddr(c *runCtx, args []string) error {
 		}
 		args = args[1:]
 	}
-	dev, err := maddrListArgs(args)
+	dev, err := maddrListArgs(c.carry.maddrDev, args)
+	c.carry.maddrDev = dev
 	if err != nil {
 		return err
 	}
@@ -73,9 +74,9 @@ func maddrUsageErr() error {
 }
 
 // maddrListArgs is multiaddr_list's loop: `dev` is optional before the name,
-// `help` is the usage, and a second name is duparg2.
-func maddrListArgs(args []string) (string, error) {
-	var dev string
+// `help` is the usage, and a second name is duparg2. dev is the name
+// an earlier batch line left in filter.dev, which counts as the first (BT3).
+func maddrListArgs(dev string, args []string) (string, error) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		if a == devKeywordCst {

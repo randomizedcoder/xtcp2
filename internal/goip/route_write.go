@@ -854,7 +854,7 @@ func (st *routeParseState) attr(atype uint16, b []byte) {
 // request to GOIP_WRITE_OUT instead of the kernel.
 func routeWrite(c *runCtx, verb *routeWriteVerb, args []string) error {
 	svc := service.New(c.src, c.nextSeq)
-	w, err := parseRouteWriteArgs(verb, c.family, args, newLinkNameResolver(svc),
+	w, err := parseRouteWriteArgs(verb, c.family, args, c.linkResolver(svc),
 		func(name string) (uint32, error) { return svc.VRFTable(c.family, name) })
 	if err != nil {
 		return err

@@ -59,7 +59,7 @@ func linkProperty(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	idx, err := newLinkNameResolver(service.New(c.src, c.nextSeq))(w.dev)
+	idx, err := c.linkResolver(service.New(c.src, c.nextSeq))(w.dev)
 	if err != nil {
 		return err
 	}

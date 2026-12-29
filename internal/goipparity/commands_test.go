@@ -120,6 +120,9 @@ func TestCommandTable(t *testing.T) {
 						}
 						continue
 					}
+					if c.Batch != nil {
+						want += " < " + strings.Join(c.Batch, "; ")
+					}
 					if c.Name != want {
 						t.Errorf("%q has Args %q, which join to %q", c.Name, c.Args, want)
 					}
@@ -550,6 +553,17 @@ func TestCommandString(t *testing.T) {
 			},
 		},
 		{
+			description: "positive: a batch row renders its lines after '+', an empty one too",
+			cmd: &Command{Name: "x", Slug: "x", Floor: 2, Implemented: true, Args: []string{"-batch", "-"},
+				Batch: []string{"", `a b \`, "c"}},
+			wantFields: []string{"x", "2", "yes", "no", "no", "route", "-", `+;a b \;c`, "-batch -", "x"},
+		},
+		{
+			description: "positive: a From row renders the namespace after '@'",
+			cmd:         &Command{Name: "x", Slug: "x", Floor: 2, Implemented: true, Args: []string{"link"}, From: "other"},
+			wantFields:  []string{"x", "2", "yes", "no", "no", "route", "-", "@other", "link", "x"},
+		},
+		{
 			description: "positive: a write row renders write=yes and its setup steps joined with ';'",
 			cmd:         lookupPtr(t, "link set la1 nomaster"),
 			wantFields: []string{
@@ -675,9 +689,9 @@ func TestCommandString(t *testing.T) {
 			// The last two fields are the joined argv and the name, both of
 			// which contain spaces by construction — they are last precisely
 			// so a `read -r slug floor impl dev args name` still works. Every
-			// leading field but setup has to be space-free for that to hold.
+			// leading field but setup and a batch's lines has to be space-free for that to hold.
 			for _, i := range []int{0, 1, 2, 3, 4, 5, 7} {
-				if strings.ContainsAny(f[i], " \t") {
+				if strings.ContainsAny(f[i], " \t") && (i != 7 || c.Batch == nil) {
 					t.Errorf("%q field %d = %q contains whitespace", c.Name, i, f[i])
 				}
 			}
@@ -720,6 +734,25 @@ func TestCommandString(t *testing.T) {
 		// boundary: the six sr hmac set rows, and no other.
 		if n != 6 {
 			t.Errorf("%d rows have a Stdin, want 6", n)
+		}
+	})
+
+	t.Run("negative: a Batch or From row is an implemented read row, whose lines the driver can quote", func(t *testing.T) {
+		for _, c := range Commands() {
+			if c.Batch == nil && c.From == "" {
+				continue
+			}
+			if c.Write || c.Monitor || c.Monfile || !c.Implemented || c.Stdin != nil || c.NeedsDev || (c.Batch != nil && c.From != "") {
+				t.Errorf("%q is not a plain read row", c.Name)
+			}
+			for _, l := range c.Batch {
+				if strings.ContainsAny(l, "\t;'\"$`") {
+					t.Errorf("%q: line %q", c.Name, l)
+				}
+			}
+			if c.From != "" && !slices.Contains(c.Setup, "peer "+c.From+" 1") {
+				t.Errorf("%q: %s is not a peer of its Setup", c.Name, c.From)
+			}
 		}
 	})
 
@@ -1279,6 +1312,8 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	// Nor did W19's 51 -s -s and flush rows — see TestStatsxMatrixRows.
 	//
 	// Nor did W20's 86 -N, -p, -h and -iec rows — see TestNumxMatrixRows.
+	//
+	// Nor did W21's 37 batch and namespace rows — see TestBatxMatrixRows.
 	expected := []string{
 		"addr show dynamic",
 	}

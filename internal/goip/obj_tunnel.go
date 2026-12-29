@@ -213,7 +213,7 @@ func tnlParseKey(name, v string) (uint64, error) {
 	if strings.IndexByte(v, '.') >= 0 {
 		a, ok := getAddrIPv4Parts(v)
 		if !ok {
-			return 0, fmt.Errorf("%w: Error: an IP address is expected rather than %q", ErrInvalidArgument, v)
+			return 0, exits(fmt.Errorf("%w: Error: an IP address is expected rather than %q", ErrInvalidArgument, v))
 		}
 		b := a.As4()
 		return uint64(binary.BigEndian.Uint32(b[:])), nil
@@ -351,7 +351,7 @@ func tnlModeV4(p *xtcpnl.IPTunnelParm, mode string, isatap *bool) error {
 func tnlAddr32(v string) (netip.Addr, error) {
 	a, ok := getAddr1(v, unix.AF_INET)
 	if !ok {
-		return netip.Addr{}, fmt.Errorf("%w: Error: an IP address is expected rather than \"%s\"", ErrInvalidArgument, v)
+		return netip.Addr{}, exits(fmt.Errorf("%w: Error: an IP address is expected rather than \"%s\"", ErrInvalidArgument, v))
 	}
 	var b [4]byte
 	copy(b[:], a.data)

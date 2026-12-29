@@ -1,5 +1,5 @@
 # macsec: 105 same, 13 differ, 0 not replayed
-# vrf: 12 same, 7 differ, 0 not replayed
+# vrf: 14 same, 5 differ, 0 not replayed
 macsec/bare/ip stderr | ip macsec
 macsec/err-cipher/ip stderr | ip link add link d0 ms0 type macsec port 1 cipher frob
 macsec/err-end-station/ip stderr | ip link add link d0 ms0 type macsec port 1 end_station on send_sci on
@@ -18,5 +18,3 @@ vrf/err-notvrf/ip stderr | ip vrf show d0
 vrf/err-two-names/ip stderr | ip vrf show vrf0 vrf1
 vrf/err-verb/ip stderr | ip vrf frob
 vrf/help/ip stderr | ip vrf help
-vrf/identify/ip rc 1/0, stderr | ip vrf identify
-vrf/pids/ip rc 1/0, stderr | ip vrf pids vrf0

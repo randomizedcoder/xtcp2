@@ -137,6 +137,14 @@ func TestProbe(t *testing.T) {
 		{description: "boundary: so are two", args: "-s -s link show", expected: ErrNoReplay},
 		{description: "corner: an option missing its value is not a refusal", args: "-loops", served: true},
 		{description: "corner: a family no object serves", args: "-B link show", expected: ErrNotImplemented},
+		{description: "positive: a batch is served, and its file is not read", args: "-batch /nonexistent", expected: nil},
+		{description: "negative: netns exec runs a program", args: "netns exec x true", expected: ErrNotImplemented},
+		{description: "boundary: netns list asks nothing without names", args: "netns list", served: true},
+		{description: "corner: netns monitor does not wait", args: "netns monitor", expected: ErrNoReplay},
+		{description: "corner: netns pids opens no namespace", args: "netns pids nosuch", expected: ErrNoReplay},
+		{description: "corner: netns identify reads no /proc", args: "netns identify", expected: ErrNoReplay},
+		{description: "corner: nor does vrf identify", args: "vrf identify", expected: ErrNoReplay},
+		{description: "corner: -n enters nothing", args: "-n nosuch link show", expected: ErrNoReplay},
 		{description: "corner: a second -s where ip reads one", args: "-s -s tunnel show", served: true},
 	}
 	for _, tt := range tests {

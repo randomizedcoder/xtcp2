@@ -989,7 +989,7 @@ const (
 // buildLinkWrite is iplink_modify up to the send: parse, then the kind and
 // its options. fetch is the tunnel parsers' prefetch.
 func buildLinkWrite(errOut io.Writer, verb *linkWriteVerb, family uint8, args []string, resolve linkResolver,
-	isVRF vrfChecker, fetch linkDataFetcher, fds *openFds,
+	isVRF vrfChecker, fetch linkDataFetcher, fds *openFds, netkit *netkitSeen,
 ) (xtcpnl.LinkWrite, error) {
 	p, err := parseLinkArgs(args, verb.create(), family, resolve, isVRF, fetch, fds)
 	if err != nil {
@@ -1021,7 +1021,7 @@ func buildLinkWrite(errOut io.Writer, verb *linkWriteVerb, family uint8, args []
 		return w, nil
 	}
 	env := &kindEnv{errOut: errOut, verb: verb, family: family, index: p.index, resolve: resolve, isVRF: isVRF, fetch: fetch,
-		fds: fds}
+		fds: fds, netkit: netkit}
 	w.Data, err = kindData(env, p.kind, p.rest)
 	if err != nil {
 		return xtcpnl.LinkWrite{}, err
@@ -1223,7 +1223,8 @@ func linkWrite(c *runCtx, verb *linkWriteVerb, args []string) error {
 	isVRF := func(name string) (bool, error) { return svc.IsVRF(c.family, name) }
 	var fds openFds
 	defer fds.close()
-	w, err := buildLinkWrite(c.errOut, verb, c.family, args, newLinkNameResolver(svc), isVRF, svc.LinkInfoDataByIndex, &fds)
+	w, err := buildLinkWrite(c.errOut, verb, c.family, args, c.linkResolver(svc), isVRF,
+		svc.LinkInfoDataByIndex, &fds, &c.carry.netkit)
 	if err != nil {
 		return err
 	}
@@ -1232,22 +1233,6 @@ func linkWrite(c *runCtx, verb *linkWriteVerb, args []string) error {
 		return fmt.Errorf("goip: build link write: %w", err)
 	}
 	return c.writeRequests(b)
-}
-
-// newLinkNameResolver is ll_name_to_index over one command (lib/ll_map.c:
-// 353-371): the cache, then ll_link_get, then the "ifN" spelling.
-//
-// The cache is why `ip link set la1 master bond0 type bond_slave …` costs
-// one get per distinct name: ll_link_get remembers the reply under its name
-// and its altnames, and a later lookup of either is answered from memory.
-//
-// Any errno from the get is a miss, because ll_link_get returns 0 for every
-// failure and suppresses the message. if_nametoindex, tried next in `ip`,
-// is an ioctl on the same namespace's device table, so after a refused get
-// it is skipped here. A failure that is not a kernel answer (a broken
-// socket, a replay with no matching request) is returned.
-func newLinkNameResolver(svc *service.Service) linkResolver {
-	return newLinkNameResolverRemember(svc, nil)
 }
 
 // mtuKeywordCst is the `mtu` keyword, spelled the same in `ip link` and

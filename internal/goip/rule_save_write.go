@@ -95,6 +95,7 @@ func ruleFlushCopy(f *ruleFilter, m []byte) (del []byte, ok bool, err error) {
 // models the RTM_NEWRULE records save writes and refuses any other before
 // anything is written.
 func ruleRestore(c *runCtx, _ []string) error {
+	c.exited = true
 	if err := checkDumpMagic(c, ruleDumpFormat, routeRestoreVerbCst); err != nil {
 		return err
 	}

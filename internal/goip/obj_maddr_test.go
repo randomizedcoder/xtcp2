@@ -163,7 +163,7 @@ func TestMaddrListArgs(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			got, err := maddrListArgs(tc.args)
+			got, err := maddrListArgs("", tc.args)
 			if tc.err {
 				if !errors.Is(err, ErrMaddrUsage) || exitCodeOf(err) != ExitMinusOne {
 					t.Fatalf("err %v (exit %d), want ErrMaddrUsage, 255", err, exitCodeOf(err))

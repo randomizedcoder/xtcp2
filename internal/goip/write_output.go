@@ -3,6 +3,7 @@
 package goip
 
 import (
+	"errors"
 	"fmt"
 	"os"
 )
@@ -13,8 +14,9 @@ func (c *runCtx) canWriteRequests() bool {
 	return c.capture != nil || os.Getenv(writeOutEnvCst) != ""
 }
 
-// writeRequests receives the complete batch for one command. Only CLI
-// invocations use the capture file. Probe supplies io.Discard.
+// writeRequests receives one command's messages; a batch's lines go into the
+// one file, in order. Only CLI invocations use the capture file. Probe
+// supplies io.Discard.
 func (c *runCtx) writeRequests(b []byte) error {
 	if c.capture != nil {
 		_, err := c.capture.Write(b)
@@ -24,8 +26,18 @@ func (c *runCtx) writeRequests(b []byte) error {
 	if !ok || path == "" {
 		return ErrWriteNotApplied
 	}
-	if err := os.WriteFile(path, b, 0o600); err != nil {
+	mode := os.O_TRUNC
+	if c.wrote {
+		mode = os.O_APPEND
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|mode, 0o600)
+	if err != nil {
 		return fmt.Errorf("goip: %s: %w", writeOutEnvCst, err)
 	}
+	_, err = f.Write(b)
+	if err = errors.Join(err, f.Close()); err != nil {
+		return fmt.Errorf("goip: %s: %w", writeOutEnvCst, err)
+	}
+	c.wrote = true
 	return nil
 }

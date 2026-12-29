@@ -131,7 +131,7 @@ func TestParseNeighShowNud(t *testing.T) {
 		{
 			description: "boundary: a trailing nud is missing its value",
 			args:        []string{"nud"},
-			expectedErr: `argument "nud" is missing its value`,
+			expectedErr: "Command line is not complete",
 		},
 		{
 			description: "negative: a bad state is invarg's message",
@@ -302,16 +302,16 @@ func TestNeighShowNud(t *testing.T) {
 			expected:    []string{"192.0.2.60 dev goip0", "2001:db8::60 dev goip0"},
 		},
 		{
-			description: "negative: a bad state exits ExitUsage with invarg's message",
+			description: "negative: a bad state exits 255 with invarg's message",
 			args:        []string{"neigh", "show", "nud", "sleepy"},
-			expectedRC:  ExitUsage,
+			expectedRC:  ExitMinusOne,
 			expectedErr: "nud state is bad",
 		},
 		{
-			description: "boundary: a trailing nud exits ExitUsage",
+			description: "boundary: a trailing nud exits 255",
 			args:        []string{"neigh", "show", "nud"},
-			expectedRC:  ExitUsage,
-			expectedErr: "missing its value",
+			expectedRC:  ExitMinusOne,
+			expectedErr: "Command line is not complete",
 		},
 	}
 	for _, tc := range tests {

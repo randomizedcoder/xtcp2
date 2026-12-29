@@ -67,7 +67,7 @@ func lwtEncapArgs(args []string, i int, resolve linkResolver) (xtcpnl.LwtEncap, 
 		return xtcpnl.LwtEncap{}, i, err
 	}
 	if i == len(args)-1 {
-		return xtcpnl.LwtEncap{}, i, fmt.Errorf("%w: Error: argument \"encap type\" is required", ErrInvalidArgument)
+		return xtcpnl.LwtEncap{}, i, missingErr("encap type")
 	}
 	switch typ {
 	case mplsKeywordCst:

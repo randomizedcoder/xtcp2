@@ -186,7 +186,7 @@ func routeGetAddr(arg string, family uint8) (inetPrefix, error) {
 			// mpls_pton1's line, before get_addr's.
 			msg = "Error: too many labels.\n" + msg
 		}
-		return inetPrefix{}, fmt.Errorf("%w: %s", ErrInvalidArgument, msg)
+		return inetPrefix{}, exits(fmt.Errorf("%w: %s", ErrInvalidArgument, msg))
 	}
 	return a, nil
 }
@@ -196,14 +196,14 @@ func routeGetAddr(arg string, family uint8) (inetPrefix, error) {
 // is refused. The length is get_netmask's.
 func routeGetPrefix(arg string, family uint8) (inetPrefix, error) {
 	if family == unix.AF_PACKET {
-		return inetPrefix{}, fmt.Errorf("%w: Error: %q may be inet prefix, but it is not allowed in this context",
-			ErrInvalidArgument, arg)
+		return inetPrefix{}, exits(fmt.Errorf("%w: Error: %q may be inet prefix, but it is not allowed in this context",
+			ErrInvalidArgument, arg))
 	}
 	if err := routeFamilySupported(family); err != nil {
 		return inetPrefix{}, err
 	}
-	refused := fmt.Errorf("%w: Error: %s prefix is expected rather than %q",
-		ErrInvalidArgument, familyNameVerbose(family), arg)
+	refused := exits(fmt.Errorf("%w: Error: %s prefix is expected rather than %q",
+		ErrInvalidArgument, familyNameVerbose(family), arg))
 	addr, mask, slash := strings.Cut(arg, "/")
 	p, ok := getAddr1(addr, family)
 	if !ok {

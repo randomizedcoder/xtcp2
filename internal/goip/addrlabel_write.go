@@ -58,7 +58,7 @@ func (w *addrLabelWrite) hdr() []byte {
 // which sends the device lookup, then the request to GOIP_WRITE_OUT.
 func addrLabelModify(c *runCtx, msgType uint16, args []string) error {
 	svc := service.New(c.src, c.nextSeq)
-	w, err := parseAddrLabelWriteArgs(c.family, newLinkNameResolver(svc), args)
+	w, err := parseAddrLabelWriteArgs(c.family, c.linkResolver(svc), args)
 	if err != nil {
 		return err
 	}

@@ -573,32 +573,38 @@ func BuildGetNexthopDumpRequest(family uint8, f NexthopDumpFilter, seq uint32) (
 
 	var raw [reqAttrBufCst]byte
 	ab := NewAttrBuilder(raw[:])
+	if err := f.put(&ab); err != nil {
+		return nil, err
+	}
+	return BuildRequest(uint16(unix.RTM_GETNEXTHOP), uint16(unix.NLM_F_DUMP), seq, hdr, ab.Bytes())
+}
+
+// put appends nh_dump_filter's attributes, in its order.
+func (f *NexthopDumpFilter) put(ab *AttrBuilder) error {
 	if f.OIF != 0 {
 		if err := ab.PutU32(NhaOIF, f.OIF); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if f.Groups {
 		if err := ab.PutBytes(NhaGroups, nil); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if f.Master != 0 {
 		if err := ab.PutU32(NhaMaster, f.Master); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if f.Fdb {
 		if err := ab.PutBytes(NhaFdb, nil); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if f.OpFlags != 0 {
-		if err := ab.PutU32(NhaOpFlags, f.OpFlags); err != nil {
-			return nil, err
-		}
+		return ab.PutU32(NhaOpFlags, f.OpFlags)
 	}
-	return BuildRequest(uint16(unix.RTM_GETNEXTHOP), uint16(unix.NLM_F_DUMP), seq, hdr, ab.Bytes())
+	return nil
 }
 
 // BuildDumpNeighRequest builds an RTM_GETNEIGH dump request (ndmsg) for the

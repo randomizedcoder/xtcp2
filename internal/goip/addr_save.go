@@ -86,12 +86,12 @@ func addrSave(c *runCtx, args []string) error {
 		return err
 	}
 	if isTerminal(c.out) {
-		return fmt.Errorf("%w: Not sending a binary stream to stdout", ErrInvalidArgument)
+		return exits(fmt.Errorf("%w: Not sending a binary stream to stdout", ErrInvalidArgument))
 	}
 	var magic [4]byte
 	binary.NativeEndian.PutUint32(magic[:], addrDumpMagicCst)
 	if _, werr := c.out.Write(magic[:]); werr != nil {
-		return fmt.Errorf("%w: Can't write magic to dump file: %w", ErrInvalidArgument, werr)
+		return exits(fmt.Errorf("%w: Can't write magic to dump file: %w", ErrInvalidArgument, werr))
 	}
 	var ifindex uint32
 	if f.ifindex > 0 {
@@ -106,6 +106,7 @@ func addrSave(c *runCtx, args []string) error {
 			return fmt.Errorf("%w: Save terminated: %w", ErrSaveTerminated, werr)
 		}
 	}
+	c.exited = true
 	return nil
 }
 
@@ -114,6 +115,7 @@ func addrSave(c *runCtx, args []string) error {
 // Its arguments are ignored, as `ip` ignores them, and the filter
 // print_addrinfo reads is zero, so every record prints.
 func addrShowdump(c *runCtx, _ []string) error {
+	c.exited = true
 	if err := checkDumpMagic(c, addrDumpFormat, "showdump"); err != nil {
 		return err
 	}

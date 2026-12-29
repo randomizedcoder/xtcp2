@@ -325,18 +325,6 @@ func TestRunVrfArgs(t *testing.T) {
 			wantStdoutPrefix: "Name",
 		},
 		{
-			description:      "negative: `vrf identify` is not a netlink query, refused",
-			args:             []string{"vrf", "identify"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
-		},
-		{
-			description:      "negative: `vrf pids` is not a netlink query, refused",
-			args:             []string{"vrf", "pids"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
-		},
-		{
 			description:      "negative: `vrf exec` is not read-only, refused",
 			args:             []string{"vrf", "exec"},
 			wantCode:         ExitUsage,

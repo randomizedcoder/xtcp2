@@ -106,6 +106,10 @@ func addrShow(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
+	if f.dev != "" && f.group == -1 && c.carry.link {
+		// A batch line after `link show`: the link alone (BT1).
+		return linkShowDev(c, svc, &f, c.family)
+	}
 	if f.ifindex != 0 {
 		return addrShowDev(c, svc, &f)
 	}
@@ -140,9 +144,7 @@ func addrShow(c *runCtx, args []string) error {
 // and the device, and name_is_vrf, which carries preferred_family.
 func addrShowLookups(c *runCtx, svc *service.Service, family uint8) addrLookups {
 	return addrLookups{
-		index: newLinkNameResolverRemember(svc, func(li xtcpnl.LinkInfo) {
-			c.lltab.Fill([]xtcpnl.LinkInfo{li})
-		}),
+		index: c.linkResolver(svc),
 		isVRF: func(name string) (bool, error) { return svc.IsVRF(family, name) },
 	}
 }
@@ -294,23 +296,11 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 			// complete; a dump the kernel filtered by `type` or `master`
 			// can leave a master out of the cache.
 			resolveLinkRefs(c, svc, links[i])
-			// Two different flags on two lines, and they are easy to read as
-			// one.
-			//
-			// LinkViewForAddr's last argument is show_details, which here
-			// restores the `link/` line that -4 and -6 suppress
-			// (ip/ipaddress.c:1060). WithDetail's is do_link, which is FALSE
-			// on this path however many -d's were given: do_link is set by
-			// the `ip link show` entry point alone (:2417), and it suppresses
-			// exactly one token of the detail run, addrgenmode, via
-			// print_af_spec's guard at :1185-1186. The committed pair is the
-			// evidence — ip_link_n has addrgenmode on every link and ip_addr_n
-			// on none.
-			lv := render.LinkViewForAddr(links[i], c.lltab, f.family, c.detailed())
-			if c.detailed() {
-				lv = lv.WithDetail(links[i], false, c.lltab, c.showDetails).WithAlias(links[i])
-			}
-			g.LinkView = lv
+			// do_link is set by the `ip link show` entry point alone (:2417), so
+			// it is false here outside a batch: no mode, and no addrgenmode in
+			// the -d run (:1185-1186), which ip_link_n has on every link and
+			// ip_addr_n on none.
+			g.LinkView = linkView(c, links[i], f.family, c.carry.link)
 			printed = append(printed, links[i])
 		}
 		g.AddrInfo = append(g.AddrInfo, linkAddrs(c, f, &links[i], addrs)...)
@@ -318,9 +308,8 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 		// print_link_stats at ip/ipaddress.c:2333, one line BELOW
 		// print_selected_addrinfo at :2332, so the block sits under the
 		// address lines rather than under the link stanza. The caller's half
-		// of the condition is `res > 0 && !do_link && show_stats`, and do_link
-		// is false on every addr path however many -s were given.
-		if mode == addrLinkPrint && c.showStats > 0 {
+		// of the condition is `res > 0 && !do_link && show_stats`.
+		if mode == addrLinkPrint && c.showStats > 0 && !c.carry.link {
 			g = g.WithStats(links[i], c.showStats)
 		}
 		groups = append(groups, g)

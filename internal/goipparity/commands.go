@@ -134,6 +134,20 @@ type Command struct {
 	// unquoted.
 	Stdin *string
 
+	// Batch is a `-batch -` row's lines, which each side reads on stdin. The
+	// driver adds the exit status and the "Command failed" lines to the
+	// side's stdout, each after "batch: ". Such a row is Exact.
+	Batch []string
+
+	// From is a namespace, a `peer` of Setup, that each side starts in. A `-n
+	// goipw` row then makes its requests in the captured namespace, or not at
+	// all.
+	From string
+
+	// Exact holds the row's stdout to ip's line by line, beside the facets,
+	// for output the facets do not read (a namespace's name).
+	Exact bool
+
 	// IPStandIn runs `ip` in goip's place, for a generic netlink family goip
 	// does not implement yet: the row is captured and compared, `ip` against
 	// `ip`, so the harness is exercised end to end before the family's G6
@@ -457,7 +471,7 @@ var (
 // Floors are the ones the capture driver already uses for the same commands
 // (nix/microvms/scripts/capture-netlink-dumps.exp), because they were measured
 // against the same topology.
-var commands = withArgs([]Command{
+var commands = slices.Concat(withArgs([]Command{
 	{
 		// EG1's monitor section: the EP1 twelve, the refusals, the corners (V391's
 		// rows, the ev table's own). Args is the monitor's objects, the row's
@@ -8683,6 +8697,7 @@ var commands = withArgs([]Command{
 	{Name: "token list foo", Slug: "rd_token_list_junk", Floor: 5, Implemented: true, Setup: rdTokenSetup},
 	{Name: "vrf", Slug: "rd_vrf_bare", Floor: 4, Implemented: true, Setup: rdVrfSetup},
 	{Name: "-j vrf show vrf0", Slug: "rd_vrf_json_name", Floor: 2, Implemented: true, Setup: rdVrfSetup},
+	{Name: "vrf pids vrf0", Slug: "rd_vrf_pids", Floor: 2, Implemented: true, Setup: rdVrfSetup},
 
 	// W11 (ws-breadth-status.md, "link and addr writes"): the link and
 	// address writes of the workbench corpus's link and addr families
@@ -10388,7 +10403,7 @@ var commands = withArgs([]Command{
 	{Name: "nexthop add id 10 group 1/2 type resilient buckets 8 type mpath", Slug: "wr_fibx_fx1_type_res_mpath", Floor: 2, Implemented: true, Write: true, Setup: wrFibxSetup},
 	{Name: "nexthop add id 10 group 1/2 type resilient buckets 8 unbalanced_timer 42949671", Slug: "wr_fibx_fx2_unbal_max", Floor: 2, Implemented: true, Write: true, Setup: wrFibxSetup},
 	{Name: "nexthop add id 10 group 1/2 type resilient hw_stats off", Slug: "wr_fibx_fx3_res_empty_nest", Floor: 2, Implemented: true, Write: true, Setup: wrFibxSetup},
-
+}), batxCommands(), withArgs([]Command{
 	// G6-T01: tcp_metrics, the C2 corpus's 14 tcpm_* rows on its
 	// preconditions (genl-write-corpus.exp). The connections' entries carry
 	// each side's own RTTs and ages, which nlparity normalizes, and a dump's
@@ -11061,7 +11076,7 @@ var commands = withArgs([]Command{
 	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x152 reqid 1 reqid 2 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmx_xw3_reqid_dup", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
 	{Name: "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x151 mode tunnel tfcpad 16 tfcpad 32 enc \"cbc(aes)\" 0x0123456789abcdef0123456789abcdef", Slug: "wr_xfrmx_xw3_tfcpad_dup", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
 	{Name: "xfrm policy add src 10.0.0.0/24 dst 10.0.1.0/24 dir out index 9", Slug: "wr_xfrmx_xw5_index_right_dir", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: wrXfrmobjSetup2},
-})
+}))
 
 // tcpmAddrsSetup is genl-write-corpus.exp's PRE_ADDRS: d0, up, with an IPv4
 // and an IPv6 pair on it, whose traffic the namespace's lo carries.
@@ -12009,7 +12024,8 @@ const noSetupCst = "-"
 // proto is Protocol(). setup is noSetupCst or the Setup steps joined with
 // ';'. It is the one field before args that holds spaces, which a tab split
 // does not mind. stdin is noSetupCst for no Stdin, or '>' and the line, so
-// the blank line is '>' alone.
+// the blank line is '>' alone. A Batch is '+' and its lines, joined
+// with ';'. A From is '@' and its name.
 //
 // Tab-separated rather than JSON because the consumer is an expect script
 // driving a serial console, where a parser is a liability and `IFS=$'\t'` is
@@ -12027,6 +12043,12 @@ func (c Command) String() string {
 	stdin := noSetupCst
 	if c.Stdin != nil {
 		stdin = stdinMarkCst + *c.Stdin
+	}
+	if c.Batch != nil {
+		stdin = batchMarkCst + strings.Join(c.Batch, ";")
+	}
+	if c.From != "" {
+		stdin = fromMarkCst + c.From
 	}
 	fields := []string{
 		c.Slug,
@@ -12063,6 +12085,12 @@ func (c Command) String() string {
 
 // stdinMarkCst begins String()'s stdin field when the row has a Stdin.
 const stdinMarkCst = ">"
+
+// batchMarkCst begins it when the row has a Batch, its lines joined with ";".
+const batchMarkCst = "+"
+
+// fromMarkCst begins it when the row has a From.
+const fromMarkCst = "@"
 
 // stdinLine is a Stdin.
 func stdinLine(line string) *string { return &line }

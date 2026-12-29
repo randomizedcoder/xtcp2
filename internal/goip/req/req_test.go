@@ -607,7 +607,7 @@ func TestTierALinkShowDevRequests(t *testing.T) {
 			// iplink_get (ip/ipaddress.c:2293 into ip/iplink.c:1497). This
 			// reply is the one print_linkinfo renders.
 			description: "positive: the second request is iplink_get, AF_PACKET with the name first",
-			build:       func() ([]byte, error) { return LinkShowDev(devCst, ExtMaskShow, 42) },
+			build:       func() ([]byte, error) { return LinkShowDev(unix.AF_PACKET, devCst, ExtMaskShow, 42) },
 			captured:    reqs[1],
 		},
 	}
@@ -629,7 +629,7 @@ func TestTierALinkShowDevRequests(t *testing.T) {
 	// served by the other builder. Without this, a LinkShowDev that simply
 	// called LinkShowByName would fail the second row with a hex dump rather
 	// than with a reason.
-	swapped, err := LinkShowDev(devCst, ExtMaskShow, 41)
+	swapped, err := LinkShowDev(unix.AF_PACKET, devCst, ExtMaskShow, 41)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -738,7 +738,7 @@ func TestTierAAddrShowDevRequests(t *testing.T) {
 		// `link show dev`'s second request, for the same interface. It is by
 		// name, AF_PACKET, with the attributes in the other order — three
 		// differences, none of them visible in any output either tool prints.
-		iplink, err := LinkShowDev(devCst, ExtMaskShow, 52)
+		iplink, err := LinkShowDev(unix.AF_PACKET, devCst, ExtMaskShow, 52)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1190,7 +1190,7 @@ func TestLinkShowDev(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			got, err := LinkShowDev(tc.name, ExtMaskShow, 7)
+			got, err := LinkShowDev(unix.AF_PACKET, tc.name, ExtMaskShow, 7)
 			if tc.wantErr != nil {
 				if !errors.Is(err, tc.wantErr) {
 					t.Fatalf("err = %v, want %v", err, tc.wantErr)

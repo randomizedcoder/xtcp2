@@ -106,7 +106,7 @@ func statsSet(c *runCtx, args []string) error {
 		_, err := fmt.Fprint(c.errOut, ipstatsHelp())
 		return err
 	}
-	idx, err := newLinkNameResolver(service.New(c.src, c.nextSeq))(a.dev)
+	idx, err := c.linkResolver(service.New(c.src, c.nextSeq))(a.dev)
 	if err != nil {
 		return err
 	}

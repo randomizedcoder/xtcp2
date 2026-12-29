@@ -1035,6 +1035,7 @@ type xfrmDeleteall struct {
 // sends each round's copies in one datagram; goip writes every round's to
 // GOIP_WRITE_OUT, when there are any.
 func xfrmStateDeleteall(c *runCtx, args []string) error {
+	c.exited = true
 	f, _, err := xfrmStateListArgs(c, args)
 	if err != nil {
 		return err

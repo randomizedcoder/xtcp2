@@ -40,7 +40,7 @@ func (s *NetlinkSource) Subscribe(sub monitorSub) (MonitorConn, error) {
 	abandon := func(cause error) error {
 		return errors.Join(cause, conn.Close())
 	}
-	if err := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, 1<<20); err != nil {
+	if err := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, s.rcvbuf); err != nil {
 		return nil, abandon(fmt.Errorf("%w: SO_RCVBUF: %w", ErrMonitorSetup, err))
 	}
 	if err := unix.Bind(fd, &unix.SockaddrNetlink{Family: unix.AF_NETLINK, Groups: sub.groups}); err != nil {

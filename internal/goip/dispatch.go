@@ -230,8 +230,10 @@ func (o *object) canonical() string {
 // runCtx is the state one goip invocation shares between dispatch and the
 // object handlers.
 type runCtx struct {
-	src   Source
-	lltab *LLTab
+	// offline is a Probe, which reads neither /proc nor the namespaces.
+	offline bool
+	src     Source
+	lltab   *LLTab
 	// sys answers what tunnel and tuntap ask outside netlink: the
 	// SIOCGETTUNNEL family of ioctls, sysfs and /proc. See openSys.
 	sys tnlsys.Sys
@@ -288,6 +290,14 @@ type runCtx struct {
 	// plainJSON is Show: encoding/json writes the document, in one pass and
 	// with its own escapes, not json_writer's.
 	plainJSON bool
+	// carry is what a batch line leaves for the next.
+	carry batchCarry
+	// exited is a command that succeeded by calling exit(0), which ends a
+	// batch (BT12).
+	exited bool
+	// wrote is whether this run has written GOIP_WRITE_OUT, so a batch's later
+	// lines append to it.
+	wrote bool
 }
 
 // linkExtMask is the IFLA_EXT_MASK an `ip link show` dump carries under this

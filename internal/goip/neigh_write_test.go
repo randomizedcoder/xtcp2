@@ -427,7 +427,7 @@ func TestNeighFlush(t *testing.T) {
 			slug: "neigh_flush", stats: 2, args: "flush dev d0", expected: result{dumps: 3, writes: 2, stdout: "192.0.2.4 lladdr 02:00:00:00:00:04  used 0/60/0probes 0 STALE \n" +
 				"192.0.2.5 lladdr 02:00:00:00:00:05  used 0/60/0probes 0 STALE \n" + roundText}},
 		{description: "negative: a bad selector is refused before any request",
-			slug: "neigh_flush", args: "flush nud bogus", expected: result{rc: 1, stderrs: "nud state is bad"}},
+			slug: "neigh_flush", args: "flush nud bogus", expected: result{rc: 255, stderrs: "nud state is bad"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

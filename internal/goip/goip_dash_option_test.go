@@ -112,11 +112,6 @@ func TestRunDashConventions(t *testing.T) {
 			wantAccepted: true,
 		},
 		{
-			description:  "negative: -b is ip's -batch, which goip lacks, so it is unknown and not brief",
-			args:         []string{"-b"},
-			wantAccepted: false,
-		},
-		{
 			description:  "boundary: -o is the shortest oneline, since nothing ahead of it begins with -o",
 			args:         []string{"-o"},
 			wantAccepted: true,
@@ -144,9 +139,9 @@ func TestRunDashConventions(t *testing.T) {
 		t.Run(tt.description, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run(tt.args, &stdout, &stderr)
-			if code != ExitUsage {
+			if code != ExitMinusOne {
 				t.Fatalf("Run(%q) = %d, want %d (no object, so usage)\nstderr: %s",
-					tt.args, code, ExitUsage, stderr.String())
+					tt.args, code, ExitMinusOne, stderr.String())
 			}
 			gotUnknown := strings.Contains(stderr.String(), unknown)
 			if gotUnknown == tt.wantAccepted {
@@ -364,8 +359,8 @@ func TestRunDashStripInErrorMessage(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{tt.arg}, &stdout, &stderr); code != ExitUsage {
-				t.Fatalf("Run(%q) = %d, want %d", tt.arg, code, ExitUsage)
+			if code := Run([]string{tt.arg}, &stdout, &stderr); code != ExitMinusOne {
+				t.Fatalf("Run(%q) = %d, want %d", tt.arg, code, ExitMinusOne)
 			}
 			if !strings.Contains(stderr.String(), tt.wantQuoted) {
 				t.Errorf("stderr = %q, want it to name %s", stderr.String(), tt.wantQuoted)
@@ -393,19 +388,19 @@ func TestRunLoopsOption(t *testing.T) {
 		expected    result
 	}{
 		{description: "positive: -loops takes a count, then usage for no object",
-			args: []string{"-loops", "3"}, expected: result{code: ExitUsage, stderr: "Usage:"}},
+			args: []string{"-loops", "3"}, expected: result{code: ExitMinusOne, stderr: "Usage:"}},
 		{description: "corner: -l is -loops",
-			args: []string{"-l", "3"}, expected: result{code: ExitUsage, stderr: "Usage:"}},
+			args: []string{"-l", "3"}, expected: result{code: ExitMinusOne, stderr: "Usage:"}},
 		{description: "corner: --loops strips one dash",
-			args: []string{"--loops", "3"}, expected: result{code: ExitUsage, stderr: "Usage:"}},
+			args: []string{"--loops", "3"}, expected: result{code: ExitMinusOne, stderr: "Usage:"}},
 		{description: "corner: the count is taken even when it looks like an option",
-			args: []string{"-loops", "-4"}, expected: result{code: ExitUsage, stderr: "Usage:"}},
+			args: []string{"-loops", "-4"}, expected: result{code: ExitMinusOne, stderr: "Usage:"}},
 		{description: "negative: -loops with no count is missarg's exit 255",
 			args: []string{"-loops"}, expected: result{code: ExitMinusOne, stderr: missing}},
 		{description: "corner: a bare - is -loops with no count, as in ip",
 			args: []string{"-"}, expected: result{code: ExitMinusOne, stderr: missing}},
 		{description: "negative: -loopss is longer than the option and is unknown",
-			args: []string{"-loopss", "3"}, expected: result{code: ExitUsage, stderr: "is unknown"}},
+			args: []string{"-loopss", "3"}, expected: result{code: ExitMinusOne, stderr: "is unknown"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
