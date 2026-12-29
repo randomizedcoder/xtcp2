@@ -1,33 +1,33 @@
-From 673b2283e8e638d4a5653be39aec293b4c1d4994 Mon Sep 17 00:00:00 2001
+From 1e2f543b0b06c6827017922f629422597381d6ed Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Sun, 27 Dec 2026 11:06:42 -0800
-Subject: [PATCH iproute2 0/2] bridge: two small show fixes
+Date: Thu, 1 Jan 1970 00:00:00 +0000
+Subject: [PATCH iproute2 0/2] bridge: fix two show commands
 To: netdev@vger.kernel.org
 Cc: Stephen Hemminger <stephen@networkplumber.org>,
     David Ahern <dsahern@kernel.org>,
     Ido Schimmel <idosch@nvidia.com>,
     Nikolay Aleksandrov <razor@blackwall.org>,
+    Tobias Waldekranz <tobias@waldekranz.com>,
     bridge@lists.linux.dev
 
-Two small corrections to bridge show commands. Neither depends on the
-other, so either can be dropped.
+Two independent fixes for bridge show commands.
 
-1. "bridge mst show" prints "Dump terminated" and exits 255 on a bridge
-   with MST off, which is the default, and with MST on when a port is
-   in no VLAN.
-2. "bridge -s vlan tunnelshow" prints the per-VLAN statistics and no
-   tunnel.
+1. "bridge mst show" aborts the dump when a port has no MST state.
+   This happens on a bridge with MST disabled (the default) and can
+   hide subsequent ports with valid MST state.
 
-Patch 2 is the weaker one: the behaviour is as old as tunnelshow, and
-it changes what a command that works today prints.
+2. "bridge -s vlan tunnelshow" displays VLAN statistics instead of
+   tunnel mappings. This also affects batch files, where -s applies
+   to every command.
 
-Both were tested on iproute2 7.4.0 with two testsuite tests, 30 rows:
-19 fail before these patches, none after. I can send the tests if they
-are wanted. Tested on x86-64 only.
+Tested on iproute2 v7.4.0, x86-64. Of 30 regression test cases, 19
+fail before these changes and all pass afterwards.
+
+I can send the tests separately if wanted.
 
 Dave Seddon (2):
-  bridge: mst: do not end the dump at a port with no MST state
-  bridge: vlan: show the tunnels for tunnelshow with -s
+  bridge: mst: skip ports without MST state
+  bridge: vlan: preserve tunnelshow output with -s
 
  bridge/mst.c  | 2 +-
  bridge/vlan.c | 2 +-
