@@ -1,60 +1,69 @@
-From 2794cbb5db116150eab682295df7c6b70a41253d Mon Sep 17 00:00:00 2001
+From 0f5a8301306008a055a69f21bab7ec267c1eee22 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Thu, 17 Dec 2026 08:48:02 -0800
+Date: Mon, 28 Dec 2026 20:19:44 -0800
+Subject: [RFC PATCH iproute2 0/6] tc, ip: MAC address and flower enc option parsing
 To: netdev@vger.kernel.org
 Cc: dsahern@kernel.org,
     stephen@networkplumber.org,
-    jhs@mojatatu.com
-Subject: [RFC PATCH iproute2 0/4] tc: flower: MAC address and enc option parsing
+    jhs@mojatatu.com,
+    sd@queasysnail.net
 
-Four changes to how tc flower parses MAC addresses and the enc
-options. Each was seen with a plain command, which is in the commit
-message.
+Six changes to how tc and ip parse MAC addresses and two of the
+flower enc options. Each was seen with a plain command, which is in
+the commit message.
 
-1. A MAC address shorter than six bytes is accepted, and bytes of the
-   stack that were not set are sent as the rest of it.
-2. A MAC prefix length of 0 or above 48 installs another mask.
-3. The enc option parsers do not count the bytes they copy;
-   "erspan_opts 1" aborts.
-4. "gtp_opts 1" crashes, and a third gtp field is dropped.
+1-3. A MAC address shorter than six bytes is accepted by tc flower,
+     by the vlan action (push_eth) and by ip macsec. flower sends
+     stack bytes that were not set as the rest of it; the other two
+     send zeros. The other callers of ll_addr_a2n() that want six
+     bytes already check for it (bridge mdb, macvlan, pedit).
+4.   A flower MAC prefix length of 0 or above 48 installs another
+     mask.
+5.   "erspan_opts 1" crashes tc.
+6.   "gtp_opts 1" crashes tc, and a third gtp field is dropped.
 
 Every patch refuses some input that exits with 0 today: a short MAC
-address, a prefix above 48, an option of exactly 4096 bytes, a third
-gtp field. For patches 1, 2 and 4 the filter that is installed today
-is not the one that was typed; the commit messages show it. Patch 4
-also makes "gtp_opts 1:2/ff" work, which crashes today.
+address, a prefix above 48, a third gtp field. For those the value
+that is installed today is not the one that was typed; the commit
+messages show it. Patch 6 also makes "gtp_opts 1:2/ff" work, which
+crashes today.
 
-All were found with a tool that sends unusual requests. I have no
+Claude (an AI model) helped me find, write and test these. I have no
 report from a user, so there are no Fixes tags; the commit that added
-each parser is named below the line in each patch.
+each piece of code is named below the line in each patch.
 
-I ran one script of 20 cases on a plain build: 13 fail before these
-patches and none after. The 7 that pass on both are the controls (a
-full MAC address, /1 and /48, a 4095-byte vxlan option, four erspan
-fields, two gtp fields) and a 4096-byte geneve option, which the
-kernel already refuses. Tested on x86-64.
+I ran one script of 28 flower cases on a build without hardening: 16
+fail before these patches and none after. Of the 12 that pass on
+both, 11 are controls and one is a case that only ASan reports. The
+vlan and macsec cases need the act_vlan module and root, so I ran
+those 9 and 3 flower cases in a VM (kernel 7.3.1): the 8 short
+addresses are accepted before and refused after, the 4 full addresses
+are accepted on both. Tested on x86-64.
 
 What I may have wrong:
 - Someone may depend on an input that these refuse, such as
-  "dst_mac 1.2.3.4" or a prefix length above 48.
-- After patch 4 "gtp_opts 1" is sent and the kernel refuses it. It may
+  "dst_mac 1.2.3.4" or a macsec address given with fewer bytes.
+- After patch 6 "gtp_opts 1" is sent and the kernel refuses it. It may
   be better for tc to refuse it.
-- In patch 3 only the erspan case shows on a plain build. The other
-  bounds I checked by reading and with ASan, and I may have a count
-  wrong.
+- These touch three files with different reviewers. I can send the
+  vlan and macsec patches on their own if that is easier.
 
-Question: is it acceptable for tc to refuse these inputs, which exit
-with 0 today, or should any of them stay accepted?
+Question: is it acceptable for tc and ip to refuse these inputs,
+which exit with 0 today, or should any of them stay accepted?
 
-Dave Seddon (4):
+Dave Seddon (6):
   tc: flower: refuse a MAC address that is not six bytes
+  tc: vlan: refuse a MAC address that is not six bytes
+  ip: macsec: refuse an address that is not six bytes
   tc: flower: refuse a MAC address prefix longer than 48 bits
-  tc: flower: count the bytes the enc option parsers copy
+  tc: flower: refuse erspan_opts that has no ':' or does not fit
   tc: flower: do not read a gtp option field that is not there
 
- tc/f_flower.c | 45 ++++++++++++++++++++++++++++-----------------
- 1 file changed, 28 insertions(+), 17 deletions(-)
+ ip/ipmacsec.c |  2 +-
+ tc/f_flower.c | 21 ++++++++++++++++-----
+ tc/m_vlan.c   |  4 ++--
+ 3 files changed, 19 insertions(+), 8 deletions(-)
 
 -- 
-2.56.0
+2.56.1
 

@@ -1,0 +1,6 @@
+$ tc-patched filter add dev d0 ingress pref 1 protocol ip flower dst_mac 1.2.3.4
+Illegal "dst_mac"
+exit status: 1
+$ tc-patched filter show dev d0 ingress
+
+exit status: 0

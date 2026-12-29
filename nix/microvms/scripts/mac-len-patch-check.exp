@@ -1,0 +1,137 @@
+#!/usr/bin/env expect
+###############################################################################
+# mac-len-patch-check.exp - short MAC addresses in tc and ip, stock and
+# patched, in a microVM
+#
+# Usage:
+#   mac-len-patch-check.exp <serial-port> <out-dir>
+#
+# Each row is one command, run with the stock and with the patched build
+# (nix/microvms/mac-len-patch-check.nix), then a show command whose output is
+# kept. @TC@ and @IP@ stand for the build's tc and ip. A row passes when both
+# exit statuses are the expected ones: 0 is accepted, 255 is invarg() in tc
+# and ip, 1 is flower's own "Illegal" refusal.
+#
+# <out-dir> gets summary.txt and <row>.<build>.txt with the full output.
+###############################################################################
+
+source [file dirname [info script]]/vm-lib.exp
+
+if {$argc < 2} {
+    puts "usage: mac-len-patch-check.exp <serial-port> <out-dir>"
+    exit 2
+}
+set port    [lindex $argv 0]
+set out_dir [lindex $argv 1]
+
+set M 02:00:00:00:00:01
+
+# The state every row starts from.
+set reset {
+    "ip-stock link del macsec0"
+    "ip-stock link del macsec1"
+    "tc-stock actions flush action vlan"
+    "tc-stock qdisc del dev d0 clsact"
+    "tc-stock qdisc add dev d0 clsact"
+    "ip-stock link add link d0 macsec0 type macsec"
+}
+
+set vlan_show   "@TC@ actions get action vlan index 1"
+set rx_show     "@IP@ macsec show macsec0"
+set link_show   "@IP@ -d link show macsec1"
+set flower_show "@TC@ filter show dev d0 ingress"
+
+# name, description, command, show command, expected stock status, expected
+# patched status
+set rows [list \
+    [list vlan_dst_short "vlan push_eth, two-byte dst_mac" \
+        "@TC@ actions add action vlan push_eth dst_mac 00:11 src_mac $M index 1" $vlan_show 0 255] \
+    [list vlan_src_short "vlan push_eth, one-byte src_mac" \
+        "@TC@ actions add action vlan push_eth dst_mac $M src_mac aa index 1" $vlan_show 0 255] \
+    [list vlan_dst_quad "vlan push_eth, dotted quad as dst_mac" \
+        "@TC@ actions add action vlan push_eth dst_mac 1.2.3.4 src_mac $M index 1" $vlan_show 0 255] \
+    [list vlan_full "vlan push_eth, two full addresses (control)" \
+        "@TC@ actions add action vlan push_eth dst_mac $M src_mac 02:00:00:00:00:02 index 1" $vlan_show 0 0] \
+    [list rx_short "macsec rx, two-byte address" \
+        "@IP@ macsec add macsec0 rx address 00:11 port 1" $rx_show 0 255] \
+    [list rx_quad "macsec rx, dotted quad as address" \
+        "@IP@ macsec add macsec0 rx address 1.2.3.4 port 1" $rx_show 0 255] \
+    [list rx_full "macsec rx, full address (control)" \
+        "@IP@ macsec add macsec0 rx address $M port 1" $rx_show 0 0] \
+    [list link_short "macsec link, two-byte address" \
+        "@IP@ link add link d0 macsec1 type macsec address 00:11 port 5" $link_show 0 255] \
+    [list link_full "macsec link, full address (control)" \
+        "@IP@ link add link d0 macsec1 type macsec address $M port 5" $link_show 0 0] \
+    [list flower_short "flower, one-byte dst_mac" \
+        "@TC@ filter add dev d0 ingress pref 1 protocol ip flower dst_mac aa" $flower_show 0 1] \
+    [list flower_quad "flower, dotted quad as dst_mac" \
+        "@TC@ filter add dev d0 ingress pref 1 protocol ip flower dst_mac 1.2.3.4" $flower_show 0 1] \
+    [list flower_full "flower, full dst_mac (control)" \
+        "@TC@ filter add dev d0 ingress pref 1 protocol ip flower dst_mac $M" $flower_show 0 0] \
+]
+
+set failed 0
+set summary {}
+
+proc save {name text} {
+    global out_dir
+    set f [open [file join $out_dir $name] w]
+    puts -nonewline $f $text
+    close $f
+}
+
+proc one {name desc cmd show want_stock want_patched} {
+    global failed summary reset
+    set got {}
+    foreach build {stock patched} {
+        foreach r $reset {
+            vmlib::run_out "$r >/dev/null 2>&1"
+        }
+        set map [list @TC@ "tc-$build" @IP@ "ip-$build"]
+        set c [string map $map $cmd]
+        set s [string map $map $show]
+        lassign [vmlib::run_out "$c 2>&1"] rc out
+        lassign [vmlib::run_out "$s 2>&1"] src sout
+        save "$name.$build.txt" "\$ $c\n$out\nexit status: $rc\n\$ $s\n$sout\nexit status: $src\n"
+        lappend got $rc
+    }
+    lassign $got got_stock got_patched
+    set verdict PASS
+    if {$got_stock != $want_stock || $got_patched != $want_patched} {
+        set verdict FAIL
+        incr failed
+    }
+    set line [format "%-4s %-14s stock %3s (want %3s)  patched %3s (want %3s)  %s" \
+        $verdict $name $got_stock $want_stock $got_patched $want_patched $desc]
+    vmlib::log $line
+    lappend summary $line
+}
+
+vmlib::init
+vmlib::connect $port 300
+
+vmlib::must "command -v tc-stock ip-stock tc-patched ip-patched modprobe >/dev/null"
+foreach m {dummy act_vlan cls_flower sch_ingress macsec} {
+    vmlib::must "modprobe $m"
+}
+vmlib::must "ip-stock link add d0 type dummy && ip-stock link set d0 up"
+
+set versions ""
+foreach cmd {"uname -r" "readlink -f /run/current-system/sw/bin/tc-stock" "readlink -f /run/current-system/sw/bin/tc-patched"} {
+    lassign [vmlib::run_out "$cmd 2>&1"] rc out
+    append versions "\$ $cmd\n[string trim $out]\n"
+}
+save versions.txt $versions
+
+foreach row $rows {
+    one {*}$row
+}
+
+save summary.txt "[join $summary "\n"]\n"
+vmlib::poweroff
+
+if {$failed > 0} {
+    vmlib::log "$failed row(s) did not give the expected status"
+    exit 1
+}
+exit 0

@@ -1,0 +1,7 @@
+$ tc-patched actions add action vlan push_eth dst_mac 1.2.3.4 src_mac 02:00:00:00:00:01 index 1
+Error: argument "1.2.3.4" is wrong: dst_mac is invalid
+exit status: 255
+$ tc-patched actions get action vlan index 1
+Error: TC action with specified index not found.
+We have an error talking to the kernel
+exit status: 255

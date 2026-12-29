@@ -1,0 +1,44 @@
+--- vxlan_opts
+PASS: key of 4096 bytes is refused
+      stderr: Illegal "vxlan_opts"
+PASS: key of 4096 bytes with a mask is refused
+      stderr: Illegal "vxlan_opts"
+PASS: mask of 4096 bytes is refused
+      stderr: Illegal "vxlan_opts"
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- erspan_opts
+PASS: key of 4096 bytes is refused
+      stderr: Illegal "erspan_opts"
+PASS: mask of 4096 bytes is refused
+      stderr: Illegal "erspan_opts"
+PASS: control: mask of 4095 bytes
+PASS: control: key of 4095 bytes
+--- gtp_opts
+PASS: key of 4096 bytes is refused
+      stderr: Illegal "gtp_opts"
+PASS: mask of 4096 bytes is refused
+      stderr: Illegal "gtp_opts"
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- pfcp_opts
+PASS: key of 4096 bytes is refused
+      stderr: Illegal "pfcp_opts"
+PASS: mask of 4096 bytes is refused
+      stderr: Illegal "pfcp_opts"
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- geneve_opts
+PASS: key of 4096 bytes is refused
+      stderr: Illegal "geneve_opts"
+PASS: key of 4096 bytes with a mask is refused
+      stderr: Illegal "geneve_opts"
+PASS: mask of 4096 bytes is refused
+      stderr: Illegal "geneve_opts"
+PASS: 500 short options without a mask are refused
+      stderr: Illegal "geneve_opts"
+PASS: control: key of 4095 bytes (the kernel refuses it)
+      stderr: Error: Attribute failed policy validation.
+PASS: control: one option
+PASS: control: two options with masks
+rows: 24 pass: 24 fail: 0

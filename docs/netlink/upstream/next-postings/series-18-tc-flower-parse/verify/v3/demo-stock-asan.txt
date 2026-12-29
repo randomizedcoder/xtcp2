@@ -1,0 +1,76 @@
+--- MAC address length
+FAIL: a one-byte MAC address is refused
+      expected: refused
+      got:      ok dst_mac aa:00:00:00:00:00 (exit 0)
+FAIL: a five-byte MAC address is refused
+      expected: refused
+      got:      ok dst_mac 02:00:00:00:00:00 (exit 0)
+FAIL: a dotted quad as MAC address is refused
+      expected: refused
+      got:      ok dst_mac 01:02:03:04:00:00 (exit 0)
+FAIL: a one-byte src_mac is refused
+      expected: refused
+      got:      ok src_mac aa:00:00:00:00:00 (exit 0)
+FAIL: a one-byte arp_sha is refused
+      expected: refused
+      got:      ok arp_sha aa:00:00:00:00:00 (exit 0)
+FAIL: a one-byte arp_tha is refused
+      expected: refused
+      got:      ok arp_tha aa:00:00:00:00:00 (exit 0)
+FAIL: a one-byte MAC address mask is refused
+      expected: refused
+      got:      ok dst_mac 02:00:00:00:00:01/ff:00:00:00:00:01 (exit 0)
+PASS: a seven-byte MAC address is refused (control)
+      stderr: "02:00:00:00:00:01:02" is invalid lladdr.
+PASS: control: a six-byte MAC address
+PASS: control: a six-byte address and mask
+--- MAC mask prefix length
+FAIL: prefix /0 has no mask bits
+      expected: ok
+      got:      sanitizer dst_mac 02:00:00:00:00:01/00:00:ff:ff:ff:ff (exit 0)
+      stderr: f_flower.c:160:11: runtime error: shift exponent 64 is too large for 64-bit type 'unsigned
+FAIL: prefix /49 is refused
+      expected: refused
+      got:      ok dst_mac 02:00:00:00:00:01/7f:ff:ff:ff:ff:ff (exit 0)
+FAIL: prefix /64 is refused
+      expected: refused
+      got:      ok dst_mac 02:00:00:00:00:01/00:00:ff:ff:ff:ff (exit 0)
+FAIL: prefix /65 is refused
+      expected: refused
+      got:      sanitizer dst_mac 02:00:00:00:00:01/1 (exit 0)
+      stderr: f_flower.c:160:11: runtime error: shift exponent 4294967295 is too large for 64-bit type '
+PASS: control: prefix /1
+PASS: control: prefix /47
+PASS: control: prefix /48
+--- erspan_opts without a mask
+FAIL: erspan_opts with one field is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==353184==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x70179ff020a0 at pc 0
+FAIL: erspan_opts with a 5000-byte first field is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==353210==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x6f3bac7020a0 at pc 0
+FAIL: erspan_opts with a 4080-byte first field is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==353227==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x78eb00f020a0 at pc 0
+PASS: control: erspan_opts with four fields
+PASS: control: erspan_opts with a mask
+--- gtp option fields
+FAIL: gtp_opts with one field is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: f_flower.c:1148:16: runtime error: null pointer passed as argument 1, which is declared to
+FAIL: gtp_opts with a one-field mask is accepted
+      expected: ok gtp_opts 01:02/ff:ff
+      got:      sanitizer (exit 1)
+      stderr: f_flower.c:1148:16: runtime error: null pointer passed as argument 1, which is declared to
+FAIL: gtp_opts with a third field is refused
+      expected: refused
+      got:      ok gtp_opts 01:02/ff:ff (exit 0)
+PASS: gtp_opts with empty fields is refused (control)
+      stderr: Error: cls_flower: Missing tunnel key gtp option pdu type or qfi.
+PASS: control: gtp_opts with two fields
+PASS: control: gtp_opts with two fields and a mask
+rows: 28 pass: 11 fail: 17

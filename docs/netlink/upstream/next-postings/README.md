@@ -252,7 +252,7 @@ check" paragraph.
 | [24](24-lib-unsigned-minus-sign/README.md) | fits the rules; still not ready (selftest) |
 | [30](30-bridge-vni-list-overflow/README.md) | fits except the tree question (S1: main material, applies only on next) |
 | [series 17](series-17-tc-ematch-lexer/README.md) | patch 1 is an absurd-input case in a main series (S2); the cover has a stale "on the list" sentence; no AI sentence |
-| [series 18](series-18-tc-flower-parse/README.md) | patch 1's pattern is at three more call sites in two files (S6); most of patch 3 shows only with ASan (S2); no AI sentence |
+| [series 18](series-18-tc-flower-parse/README.md) | patch 1's pattern is at three more call sites in two files (S6); most of patch 3 shows only with ASan (S2); no AI sentence. **Reworked 2026-12-28**: vlan and macsec covered, the ASan-only checks moved to a next cleanup, AI sentence added; not sent |
 
 Correction: posting 30's stack-protector abort **does** reproduce with gcc 16.2. The builds that showed no
 abort earlier today had no stack protector (flags in `CFLAGS_EXTRA` again). The patch note and README are

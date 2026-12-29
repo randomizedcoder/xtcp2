@@ -91,6 +91,7 @@
 # Capturing go-native RDMA testdata (pkg/linkmonitor/internal/rdmanative/testdata):
 #   nix run    .#microvm-x86_64-rdma-capture[-<kernel>]   # vm-rxe, with the nldev rows
 #   nix run    .#microvm-x86_64-tipc-patch-check   # iproute2 tipc, stock vs draft patches
+#   nix run    .#microvm-x86_64-mac-len-patch-check # iproute2 tc/ip short MAC, stock vs draft patches
 #   nix build  .#test-linkmonitor-ionic-vm && ./result/bin/test-linkmonitor-ionic-vm --capture --promote
 #   nix run    .#capture-rdma-testdata    # a real host (sudo); read-only unless
 #                                         # --gid-trigger IFACE or --umad

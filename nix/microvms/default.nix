@@ -673,6 +673,29 @@ let
     };
   });
 
+  # mac-len-patch-check: the same VM plus the stock and the patched tc and ip,
+  # for the unsent series 18 draft. See mac-len-patch-check.nix.
+  macLenPatchCheckLib = import ./mac-len-patch-check.nix { inherit pkgs constants; };
+  macLenPatchCheck = lib.genAttrs constants.supportedArchs (arch: {
+    runner = macLenPatchCheckLib.mkRunner {
+      inherit arch;
+      vm = import ./mkVm.nix {
+        inherit
+          pkgs
+          lib
+          microvm
+          nixpkgs
+          arch
+          xtcp2Package
+          xtcp2AllPackage
+          ipfeedCollectorPackage
+          ;
+        sink = "netlink-dump-capture";
+        extraModules = [ { environment.systemPackages = [ macLenPatchCheckLib.tools ]; } ];
+      };
+    };
+  });
+
   # rdmaCaptureKernels are the kernels besides linuxPackages_latest the RDMA
   # corpus is captured on, by app suffix. Each writes
   # pkg/xtcpnl/testdata/<its uname>/rdma/.
@@ -1507,6 +1530,7 @@ in
     linkWriteCapture
     rdmaCapture
     tipcPatchCheck
+    macLenPatchCheck
     lacpPairCapture
     clickPipeRate
     clickPipeStress
