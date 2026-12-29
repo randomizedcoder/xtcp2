@@ -164,7 +164,7 @@ let
       ;
     xtcp2Package = binaries.xtcp2;
     xtcp2AllPackage = binaries.xtcp2-all;
-    inherit goipParityScope;
+    inherit goipParityScope goipParityTiming;
     ipfeedCollectorPackage = binaries."ipfeed-collector";
     ipmetaBootstrapTool = binaries.ipmeta-bootstrap;
     xtcp2CoverPackage = binaries.xtcp2-cover;
@@ -396,6 +396,13 @@ let
   # sections a change can affect (tools/parityscope). The parity runner's
   # --changed-since runs the same binary.
   goipParityScope = import ./goip-parity-scope.nix {
+    inherit pkgs;
+    inherit (versions) go;
+  };
+
+  # `nix run .#goip-parity-timing -- LOG`: the time report of a parity run
+  # made with --timing (tools/paritytiming).
+  goipParityTiming = import ./goip-parity-timing.nix {
     inherit pkgs;
     inherit (versions) go;
   };
@@ -1786,6 +1793,14 @@ in
       program = "${microvms.goipParity.x86_64.runner}/bin/xtcp2-goip-parity-x86_64";
     };
 
+    # The same run in a 16-vCPU guest, which --preview needs: after the verdict
+    # it replays the commands in several copies at once, for times only
+    # (nix/microvms/parity-replay.nix).
+    microvm-x86_64-goip-parity-wide = {
+      type = "app";
+      program = "${microvms.goipParityWide.x86_64.runner}/bin/xtcp2-goip-parity-x86_64";
+    };
+
     # Bond / LACP readback capture, phase 0 of docs/netlink/link-write-path.md:
     # boots a quiet root microvm with the bonding module (max_bonds=0), builds
     # an 802.3ad bond in netns lacpa with a real partner bond in netns lacpb
@@ -1957,6 +1972,10 @@ in
     goip-parity-scope = {
       type = "app";
       program = "${goipParityScope}/bin/goip-parity-scope";
+    };
+    goip-parity-timing = {
+      type = "app";
+      program = "${goipParityTiming}/bin/goip-parity-timing";
     };
     lint-fix-one = {
       type = "app";

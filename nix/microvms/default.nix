@@ -18,6 +18,8 @@
   xtcp2AllPackage,
   # tools/parityscope, for the goip-parity runner's --changed-since.
   goipParityScope,
+  # tools/paritytiming, for the goip-parity runner's --timing.
+  goipParityTiming,
   # The standalone ipfeed-collector. Passed separately because it is no
   # longer part of the xtcp2-all join (see nix/binaries.nix joinVariant):
   # it is a sidecar daemon, not one of the daemon's own tools. Only the
@@ -758,8 +760,8 @@ let
   # compare` on the result IN THE GUEST. Tier C of the parity harness; the host
   # driver is scripts/goip-parity.exp. See mkVm.nix isGoipParity for why this is
   # a third flavor rather than another capture set inside the one above.
-  mkOneGoipParity =
-    arch:
+  mkOneGoipParityWith =
+    arch: extraModules:
     import ./mkVm.nix {
       inherit
         pkgs
@@ -767,12 +769,14 @@ let
         microvm
         nixpkgs
         arch
+        extraModules
         xtcp2Package
         xtcp2AllPackage
         ipfeedCollectorPackage
         ;
       sink = "goip-parity";
     };
+  mkOneGoipParity = arch: mkOneGoipParityWith arch [ ];
 
   # link-write-capture: the same quiet root VM plus the bonding module, driven
   # to build a bond with a real LACP partner across two namespaces and capture
@@ -927,6 +931,21 @@ let
   vmsNetlinkDumpCapture = lib.genAttrs constants.supportedArchs mkOneNetlinkDumpCapture;
 
   vmsGoipParity = lib.genAttrs constants.supportedArchs mkOneGoipParity;
+
+  # The parity guest with room for the runner's --preview: more vCPUs, and
+  # memory for 10 copies at once. The gate's own VM keeps its size.
+  vmsGoipParityWide = lib.genAttrs constants.supportedArchs (
+    arch:
+    mkOneGoipParityWith arch [
+      {
+        microvm = {
+          vcpu = lib.mkForce 16;
+          mem = lib.mkForce 12288;
+        };
+        environment.systemPackages = [ (import ./parity-replay.nix { inherit pkgs; }) ];
+      }
+    ]
+  );
 
   vmsLinkWriteCapture = lib.genAttrs constants.supportedArchs mkOneLinkWriteCapture;
 
@@ -1323,6 +1342,18 @@ let
       vm = vmsGoipParity.${arch};
       saveBlobs = goipParitySaveBlobs;
       scopeTool = goipParityScope;
+      timingTool = goipParityTiming;
+    };
+  });
+
+  # The same runner over the wide VM, for --preview.
+  goipParityWide = lib.genAttrs constants.supportedArchs (arch: {
+    runner = microvmLib.mkGoipParityRunner {
+      inherit arch;
+      vm = vmsGoipParityWide.${arch};
+      saveBlobs = goipParitySaveBlobs;
+      scopeTool = goipParityScope;
+      timingTool = goipParityTiming;
     };
   });
 
@@ -1573,6 +1604,7 @@ in
     tcpFamilies
     netlinkDumpCapture
     goipParity
+    goipParityWide
     linkWriteCapture
     rdmaCapture
     tipcPatchCheck

@@ -206,6 +206,78 @@ check "corner: a marker-shaped line inside the output is kept, not swallowed" \
     {echo XTCP2_BEGIN_1; echo after-the-decoy} 0 {after-the-decoy} 29
 
 ###############################################################################
+# timing - vmlib::wire's bytes, then the same shell with the log open
+###############################################################################
+
+# check_value - one row on a value rather than on a command.
+proc check_value {description got expected} {
+    global pass fail
+    if {$got eq $expected} {
+        puts "PASS: $description"
+        incr pass
+    } else {
+        puts "FAIL: $description"
+        puts "      got:  \[$got\]"
+        puts "      want: \[$expected\]"
+        incr fail
+    }
+}
+
+# The untimed bytes are written out, not built, so a change to them fails here.
+foreach {description seq cmd timed expected} [list \
+    "positive: an untimed command is sent with the plain markers" \
+    7 {ip link} 0 \
+    "printf '\\nXTCP2_BEGIN_7\\n'; ip link; printf '\\nXTCP2_RC_7=%d\\n' \"\$?\"\r" \
+    "positive: a timed command is sent with the clock in both markers" \
+    7 {ip link} 1 \
+    "printf '\\nXTCP2_BEGIN_7 %s\\n' \"\$EPOCHREALTIME\"; ip link; printf '\\nXTCP2_RC_7=%d %s\\n' \"\$?\" \"\$EPOCHREALTIME\"\r" \
+    "corner: quotes and variables in an untimed command are sent as given" \
+    8 {echo "$HOME" '%s'} 0 \
+    "printf '\\nXTCP2_BEGIN_8\\n'; echo \"\$HOME\" '%s'; printf '\\nXTCP2_RC_8=%d\\n' \"\$?\"\r" \
+] {
+    check_value $description [vmlib::wire $seq $cmd $timed] $expected
+}
+
+vmlib::timing_note mark 1 dropped
+check_value "negative: timing_note with no log open does nothing" $vmlib::timing_fh ""
+
+set timing_log "vm-lib-test.timing.[pid]"
+vmlib::timing_open $timing_log
+vmlib::timing_note mark 5 "a\tb\nc"
+check "positive: a timed command reports its status and output" \
+    {echo timed; (exit 3)} 3 {^timed$} 5
+check "corner: an untimed marker in the output does not end a timed call" \
+    {echo XTCP2_RC_1=0; echo still-here} 0 {still-here}
+check "negative: a timed command that outruns its timeout reports rc -1" \
+    {sleep 30} -1 {} -1 2 1
+check "negative: the row after a timed timeout recovers" \
+    {echo recovered-timed} 0 {recovered-timed} -1 45
+vmlib::timing_close
+check "boundary: the first command after the log closes is untimed and works" \
+    {echo untimed-again} 0 {^untimed-again$} 13
+
+set fh [open $timing_log]
+set logged [split [string trimright [read $fh] "\n"] "\n"]
+close $fh
+file delete $timing_log
+
+check_value "boundary: the log holds the mark and one line per timed command" \
+    [llength $logged] 5
+check_value "corner: a tab or newline in a field becomes a space" \
+    [lindex $logged 0] "mark\t5\ta b c"
+foreach {description index field expected} {
+    "positive: a logged command keeps its status"            1 6 3
+    "positive: a logged command keeps its text"              1 7 {echo timed; (exit 3)}
+    "negative: a timed-out command is logged with status -1" 3 6 -1
+    "negative: a timed-out command has no guest end"         3 5 -
+} {
+    check_value $description [lindex [split [lindex $logged $index] "\t"] $field] $expected
+}
+lassign [split [lindex $logged 1] "\t"] _ _ h0 h1 g0 g1
+check_value "positive: the host and guest times are in order" \
+    [expr {$h0 <= $h1 && $g0 <= $g1 && $g1 - $g0 <= $h1 - $h0}] 1
+
+###############################################################################
 # summary
 ###############################################################################
 
