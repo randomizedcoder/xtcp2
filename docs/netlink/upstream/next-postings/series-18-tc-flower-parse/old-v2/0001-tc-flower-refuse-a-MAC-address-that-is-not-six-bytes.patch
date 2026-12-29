@@ -1,0 +1,66 @@
+From b683d7475292adf3f5a01940d5076312bfc6835d Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Thu, 17 Dec 2026 08:47:46 -0800
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+Subject: [RFC PATCH iproute2 1/4] tc: flower: refuse a MAC address that is not six
+ bytes
+
+flower_parse_eth_addr() checks only whether ll_addr_a2n() failed, not
+how many bytes it parsed. A shorter address is accepted and six bytes
+of the stack buffer are sent, of which only the first were set:
+
+  $ tc filter add dev d0 ingress protocol ip flower dst_mac aa
+  $ tc filter show dev d0 ingress
+  ...
+    dst_mac aa:6d:d2:7c:00:00
+
+Doing it again shows other bytes after the first (aa:bf:3c:76:00:00).
+"dst_mac 1.2.3.4" is read as a dotted quad and installs
+01:02:03:04:00:00.
+
+The command exits with 0 and the filter matches an address that was
+not asked for. src_mac, arp_sha and arp_tha use the same function.
+
+Refuse an address that is not ETH_ALEN bytes long:
+
+  $ tc filter add dev d0 ingress protocol ip flower dst_mac aa
+  Illegal "dst_mac"
+
+An address of six bytes is accepted as before.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+No Fixes tag, as I have no report from a user. The code came with
+30eb304ecd1d ("tc: add support for Flower classifier").
+
+ tc/f_flower.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 6fc2c6a1..45865f82 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -144,7 +144,7 @@ static int flower_parse_eth_addr(char *str, int addr_type, int mask_type,
+ 		*slash = '\0';
+ 
+ 	ret = ll_addr_a2n(addr, sizeof(addr), str);
+-	if (ret < 0)
++	if (ret != ETH_ALEN)
+ 		goto err;
+ 	addattr_l(n, MAX_MSG, addr_type, addr, sizeof(addr));
+ 
+@@ -161,7 +161,7 @@ static int flower_parse_eth_addr(char *str, int addr_type, int mask_type,
+ 			memcpy(addr, &mask, ETH_ALEN);
+ 		} else {
+ 			ret = ll_addr_a2n(addr, sizeof(addr), slash + 1);
+-			if (ret < 0)
++			if (ret != ETH_ALEN)
+ 				goto err;
+ 		}
+ 	} else {
+-- 
+2.56.0
+

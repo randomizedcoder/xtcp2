@@ -1,0 +1,65 @@
+From 9fc46309dc9eadfb838b5dcc098c264262c76d0a Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 28 Dec 2026 20:01:44 -0800
+Subject: [RFC PATCH iproute2 2/6] tc: vlan: refuse a MAC address that is not
+ six bytes
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com,
+    sd@queasysnail.net
+
+The dst_mac and src_mac of "vlan push_eth" are checked only for a
+failure of ll_addr_a2n(), not for the number of bytes it parsed. A
+shorter address is accepted and the rest of it is sent as zeros:
+
+  $ tc actions add action vlan push_eth dst_mac 00:11 \
+      src_mac 02:00:00:00:00:01 index 1
+  $ tc actions get action vlan index 1
+  ...
+    action order 1: vlan  push_eth dst_mac 00:11:00:00:00:00 ...
+
+"dst_mac 1.2.3.4" is read as a dotted quad and installs
+01:02:03:04:00:00. The command exits with 0.
+
+Refuse an address that is not ETH_ALEN bytes long:
+
+  $ tc actions add action vlan push_eth dst_mac 00:11 \
+      src_mac 02:00:00:00:00:01 index 1
+  Error: argument "00:11" is wrong: dst_mac is invalid
+
+An address of six bytes is accepted as before.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+No Fixes tag, as I have no report from a user. The code came with
+d61167dd88b4 ("m_vlan: add pop_eth and push_eth actions").
+
+ tc/m_vlan.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tc/m_vlan.c b/tc/m_vlan.c
+index 5ff8c712..a626cc21 100644
+--- a/tc/m_vlan.c
++++ b/tc/m_vlan.c
+@@ -140,7 +140,7 @@ static int parse_vlan(const struct action_util *a, int *argc_p, char ***argv_p,
+ 				invarg("only valid for push_eth", *argv);
+ 
+ 			NEXT_ARG();
+-			if (ll_addr_a2n(dst_mac, sizeof(dst_mac), *argv) < 0)
++			if (ll_addr_a2n(dst_mac, sizeof(dst_mac), *argv) != ETH_ALEN)
+ 				invarg("dst_mac is invalid", *argv);
+ 			dst_mac_set = 1;
+ 		} else if (matches(*argv, "src_mac") == 0) {
+@@ -148,7 +148,7 @@ static int parse_vlan(const struct action_util *a, int *argc_p, char ***argv_p,
+ 				invarg("only valid for push_eth", *argv);
+ 
+ 			NEXT_ARG();
+-			if (ll_addr_a2n(src_mac, sizeof(src_mac), *argv) < 0)
++			if (ll_addr_a2n(src_mac, sizeof(src_mac), *argv) != ETH_ALEN)
+ 				invarg("src_mac is invalid", *argv);
+ 			src_mac_set = 1;
+ 		} else if (matches(*argv, "help") == 0) {
+-- 
+2.56.1
+

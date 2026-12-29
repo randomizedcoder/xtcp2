@@ -1,0 +1,13 @@
+stock-gccplain (dd6815bf): __memcpy_chk/__strcpy_chk=0 __stack_chk_fail=0 __asan_report=0
+stock-gcchard (dd6815bf): __memcpy_chk/__strcpy_chk=2 __stack_chk_fail=1 __asan_report=0
+stock-clang (dd6815bf): __memcpy_chk/__strcpy_chk=0 __stack_chk_fail=0 __asan_report=0
+pA-gccplain (39e3d401): __memcpy_chk/__strcpy_chk=0 __stack_chk_fail=0 __asan_report=0
+pA-gcchard (39e3d401): __memcpy_chk/__strcpy_chk=2 __stack_chk_fail=1 __asan_report=0
+pA-asan (39e3d401): __memcpy_chk/__strcpy_chk=0 __stack_chk_fail=0 __asan_report=48
+pAB-gccplain (6c00e97d): __memcpy_chk/__strcpy_chk=0 __stack_chk_fail=0 __asan_report=0
+pAB-gcchard (6c00e97d): __memcpy_chk/__strcpy_chk=2 __stack_chk_fail=1 __asan_report=0
+pAB-asan (6c00e97d): __memcpy_chk/__strcpy_chk=0 __stack_chk_fail=0 __asan_report=48
+stock-asan (dd6815bf): __asan_report=48
+gcc (GCC) 16.2.0
+clang version 21.1.8
+7.3.5

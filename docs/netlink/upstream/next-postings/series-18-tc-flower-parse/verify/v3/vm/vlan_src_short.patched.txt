@@ -1,0 +1,7 @@
+$ tc-patched actions add action vlan push_eth dst_mac 02:00:00:00:00:01 src_mac aa index 1
+Error: argument "aa" is wrong: src_mac is invalid
+exit status: 255
+$ tc-patched actions get action vlan index 1
+Error: TC action with specified index not found.
+We have an error talking to the kernel
+exit status: 255

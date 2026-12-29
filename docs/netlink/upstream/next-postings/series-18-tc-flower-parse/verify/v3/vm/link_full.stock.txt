@@ -1,0 +1,8 @@
+$ ip-stock link add link d0 macsec1 type macsec address 02:00:00:00:00:01 port 5
+
+exit status: 0
+$ ip-stock -d link show macsec1
+22: macsec1@d0: <BROADCAST,MULTICAST> mtu 1468 qdisc noop state DOWN mode DEFAULT group default qlen 1000
+    link/ether d2:a0:c7:6a:45:a1 brd ff:ff:ff:ff:ff:ff promiscuity 0 allmulti 0 minmtu 0 maxmtu 65535 
+    macsec sci 0200000000010005 protect on cipher GCM-AES-128 icvlen 16 encodingsa 0 validate strict offload off encrypt off send_sci on end_station off scb off replay off addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 
+exit status: 0

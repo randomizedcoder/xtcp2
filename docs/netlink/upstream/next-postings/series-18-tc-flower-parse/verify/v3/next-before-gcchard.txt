@@ -1,0 +1,67 @@
+--- vxlan_opts
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      ok vxlan_opts 0/4784127 (exit 0)
+FAIL: key of 4096 bytes with a mask is refused
+      expected: refused
+      got:      ok vxlan_opts 0/1 (exit 0)
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/xtcp2-s18/docs/netlink/upstream/next-postings/series-18-tc-flower-parse/verify/v3/lib.sh: line 12: 351044 Aborted                    (core dumped) $TC filter add dev d0 ingress pref 1 protocol "$p" handle 1 flower "$@" > "$T" 2>&1
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      crash (exit 134)
+      stderr: *** buffer overflow detected ***: terminated
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- erspan_opts
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/xtcp2-s18/docs/netlink/upstream/next-postings/series-18-tc-flower-parse/verify/v3/lib.sh: line 12: 351123 Aborted                    (core dumped) $TC filter add dev d0 ingress pref 1 protocol "$p" handle 1 flower "$@" > "$T" 2>&1
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      crash (exit 134)
+      stderr: *** buffer overflow detected ***: terminated
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/xtcp2-s18/docs/netlink/upstream/next-postings/series-18-tc-flower-parse/verify/v3/lib.sh: line 12: 351152 Aborted                    (core dumped) $TC filter add dev d0 ingress pref 1 protocol "$p" handle 1 flower "$@" > "$T" 2>&1
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      crash (exit 134)
+      stderr: *** buffer overflow detected ***: terminated
+PASS: control: mask of 4095 bytes
+PASS: control: key of 4095 bytes
+--- gtp_opts
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/xtcp2-s18/docs/netlink/upstream/next-postings/series-18-tc-flower-parse/verify/v3/lib.sh: line 12: 351204 Aborted                    (core dumped) $TC filter add dev d0 ingress pref 1 protocol "$p" handle 1 flower "$@" > "$T" 2>&1
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      crash (exit 134)
+      stderr: *** buffer overflow detected ***: terminated
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/xtcp2-s18/docs/netlink/upstream/next-postings/series-18-tc-flower-parse/verify/v3/lib.sh: line 12: 351228 Aborted                    (core dumped) $TC filter add dev d0 ingress pref 1 protocol "$p" handle 1 flower "$@" > "$T" 2>&1
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      crash (exit 134)
+      stderr: *** buffer overflow detected ***: terminated
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- pfcp_opts
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/xtcp2-s18/docs/netlink/upstream/next-postings/series-18-tc-flower-parse/verify/v3/lib.sh: line 12: 351320 Aborted                    (core dumped) $TC filter add dev d0 ingress pref 1 protocol "$p" handle 1 flower "$@" > "$T" 2>&1
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      crash (exit 134)
+      stderr: *** buffer overflow detected ***: terminated
+/tmp/claude-1000/-home-das-Downloads-xtcp2-docs-netlink-upstream/13c6ac6e-b45c-49a9-933a-9481ce3a43f9/scratchpad/xtcp2-s18/docs/netlink/upstream/next-postings/series-18-tc-flower-parse/verify/v3/lib.sh: line 12: 351391 Aborted                    (core dumped) $TC filter add dev d0 ingress pref 1 protocol "$p" handle 1 flower "$@" > "$T" 2>&1
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      crash (exit 134)
+      stderr: *** buffer overflow detected ***: terminated
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- geneve_opts
+PASS: key of 4096 bytes is refused
+      stderr: Error: Attribute failed policy validation.
+PASS: key of 4096 bytes with a mask is refused
+      stderr: Error: Attribute failed policy validation.
+PASS: mask of 4096 bytes is refused
+      stderr: Error: Tunnel key geneve option data is less than 4 bytes long.
+PASS: 500 short options without a mask are refused
+      stderr: Illegal "geneve_opts"
+PASS: control: key of 4095 bytes (the kernel refuses it)
+      stderr: Error: Attribute failed policy validation.
+PASS: control: one option
+PASS: control: two options with masks
+rows: 24 pass: 15 fail: 9
