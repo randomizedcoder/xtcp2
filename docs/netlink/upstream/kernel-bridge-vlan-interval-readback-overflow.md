@@ -52,3 +52,15 @@ kernel acks it with error 0.
   so an absurd value is refused or reported.
 - Independently, `jiffies_to_clock_t` could saturate instead of wrapping when `x * TICK_NSEC` would overflow, so that
   a saturated value at least reads back as a large one.
+
+## Question 1 (2026-12-29): would a maintainer take this as a bug?
+
+**Probably not as it stands. Parked, not drafted.** The per-VLAN stores are Nikolay Aleksandrov's `2da0aea21f1c`
+(2021); the bridge-wide ones in `br_netlink.c` (lines 1493-1517 on net-next `52ea7895c537`) are the same. The two
+clamps that exist were added for crashes, not for readback: `99b40610956a` (query interval minimum, 2021, "a
+crash") and `d1547bf460ba` (2025, a soft lockup), and the first says the value is overwritten "without returning
+an error to avoid breaking user-space". A membership interval this large (more than 500 years) causes no crash
+that I know of, only a readback that differs, and the way a user reaches it is `-1` accepted by iproute2's
+`get_u64` (B105, our [posting 24](next-postings/24-lib-unsigned-minus-sign/), I10), which is where it would be
+fixed if anywhere. The `jiffies_to_clock_t()` wrap is generic time code with other maintainers; not worth a
+posting without a user.
