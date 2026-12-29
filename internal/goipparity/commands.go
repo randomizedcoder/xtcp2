@@ -504,7 +504,9 @@ var commands = slices.Concat(withArgs([]Command{
 			"link set r0 up",
 			"link set r0p up",
 		},
-		Trigger: "ip link set r0p down; ip link set r0p up",
+		// The show runs the pending linkwatch update, which can wait 1 s for a
+		// down device; without it the up line prints the old operstate.
+		Trigger: "ip link set r0p down; ip link show dev r0p >/dev/null; ip link set r0p up",
 		Until:   []string{"r0@r0p: .*NO-CARRIER", "r0@r0p: .*state UP"},
 	},
 	{
@@ -525,7 +527,7 @@ var commands = slices.Concat(withArgs([]Command{
 			"link set r0 up",
 			"link set r0p up",
 		},
-		Trigger: "ip link set r0 down; ip link set r0 up",
+		Trigger: "ip link set r0 down; ip link show dev r0 >/dev/null; ip link set r0 up",
 		Until:   []string{"r0@r0p: <BROADCAST,MULTICAST> .*state DOWN", "r0@r0p: .*state UP"},
 	},
 	{
