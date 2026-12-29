@@ -10,9 +10,9 @@
 # (nix/microvms/fdb-help-patch-check.nix) from the same starting state, then a
 # show command whose output is kept. @BR@ and @IP@ stand for the build's
 # bridge and ip. A row passes when both exit statuses are the expected ones:
-# 0 is accepted, 255 is usage() or a missing argument. Patch 1 changes the
-# fdb flush rows, patch 2 the three bridge vlan "help" rows; ip neigh is
-# not patched and is kept to show it installs what was typed.
+# 0 is accepted, 255 is usage() or a missing argument. The patch changes the
+# three bridge vlan "help" rows only. fdb flush skips "help" on both builds
+# (a patch by Stephen Hemminger covers it); ip neigh installs what was typed.
 #
 # <out-dir> gets summary.txt and <row>.<build>.txt with the full output.
 ###############################################################################
@@ -66,9 +66,9 @@ set rows [list \
     [list fl_none "fdb flush, no selector (control)" \
         "@BR@ fdb flush dev br0" $fdb_show 0 0] \
     [list fl_help_perm "fdb flush, help before permanent" \
-        "@BR@ fdb flush dev br0 help permanent" $fdb_show 0 255] \
+        "@BR@ fdb flush dev br0 help permanent" $fdb_show 0 0] \
     [list fl_help_dyn "fdb flush, help before dynamic" \
-        "@BR@ fdb flush dev br0 help dynamic" $fdb_show 0 255] \
+        "@BR@ fdb flush dev br0 help dynamic" $fdb_show 0 0] \
     [list fl_help_vlan "fdb flush, help before vlan 20" \
         "@BR@ fdb flush dev br0 help vlan 20" $fdb_show 255 255] \
     [list fl_help_last "fdb flush, help as the last word" \

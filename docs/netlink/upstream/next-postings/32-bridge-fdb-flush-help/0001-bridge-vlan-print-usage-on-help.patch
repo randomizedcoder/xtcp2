@@ -1,0 +1,89 @@
+From 685854c0827ad5cf92b5ec45d08bbe536f2c580f Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 29 Dec 2026 09:52:53 -0800
+Subject: [RFC PATCH iproute2] bridge: vlan: print usage on help
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux-foundation.org
+
+In "bridge vlan add" and "del", "bridge vlan set" and "bridge vlan
+global set", the word "help" skips the word after it and the command
+goes on, so the option after it is dropped without a message:
+
+  bridge vlan add dev d0 vid 30 help pvid untagged
+
+adds vid 30 untagged but not as the PVID, and exits 0. In the same way
+"vlan set ... help state 1" leaves the port state as it was, and
+"vlan global set ... help mcast_snooping 0" leaves snooping on.
+
+Call usage() instead, as the "help" after "bridge vlan" already does.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+
+Notes:
+    Claude (an AI model) helped me find, write and test this. I have no
+    report from a user.
+    
+    "bridge fdb flush" skips the word after "help" in the same way.
+    Stephen's series "cleanup help and exit codes" (2026-08-07, 5/7) changes
+    that one already, so I left it out. That series does not change the three
+    places here. It adds an argument to usage(), so on top of it these
+    calls would have to be usage(true).
+    
+    Tested on iproute2 7.4.0 (dd6815bf) in a VM, stock and patched, with a
+    16-row table that reads the state back after each command. Stock exits
+    0 and drops the word after "help" in the three "bridge vlan" rows with
+    "help"; patched prints the usage and exits 255 there. The other 13
+    rows give the same status and readback on both. The same table on
+    clang ASan and UBSan builds gives the same statuses and no report.
+    
+    What I may have wrong:
+    - someone may put "help" in the middle of these commands and rely on
+      it being skipped; "vlan add" has done this since 2013;
+    - other unknown words are also skipped there without a message; I did
+      not change that;
+    - I may have missed a newer version of that series.
+    
+    Question: is this wanted as its own patch, or should these three places
+    be changed in that series instead?
+
+ bridge/vlan.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/bridge/vlan.c b/bridge/vlan.c
+index ff03ac86..75d8448e 100644
+--- a/bridge/vlan.c
++++ b/bridge/vlan.c
+@@ -209,7 +209,7 @@ static int vlan_modify(int cmd, int argc, char **argv)
+ 				tunnel_info_set = true;
+ 		} else {
+ 			if (matches(*argv, "help") == 0)
+-				NEXT_ARG();
++				usage();
+ 		}
+ 		argc--; argv++;
+ 	}
+@@ -383,7 +383,7 @@ static int vlan_option_set(int argc, char **argv)
+ 				 neigh_forward_grat);
+ 		} else {
+ 			if (matches(*argv, "help") == 0)
+-				NEXT_ARG();
++				usage();
+ 		}
+ 		argc--; argv++;
+ 	}
+@@ -557,7 +557,7 @@ static int vlan_global_option_set(int argc, char **argv)
+ 				 BRIDGE_VLANDB_GOPTS_MSTI, val16);
+ 		} else {
+ 			if (strcmp(*argv, "help") == 0)
+-				NEXT_ARG();
++				usage();
+ 		}
+ 		argc--; argv++;
+ 	}
+-- 
+2.56.1
+

@@ -2,5 +2,5 @@ $ ip-stock neigh add help 10.0.0.2 lladdr 02:00:00:00:00:b1 dev d1
 
 exit status: 0
 $ ip-stock neigh show dev d1
-10.0.0.2 lladdr 02:00:00:00:00:b1 PERMANENT
+10.0.0.2 lladdr 02:00:00:00:00:b1 PERMANENT 
 exit status: 0

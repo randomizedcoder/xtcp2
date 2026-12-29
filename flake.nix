@@ -92,7 +92,7 @@
 #   nix run    .#microvm-x86_64-rdma-capture[-<kernel>]   # vm-rxe, with the nldev rows
 #   nix run    .#microvm-x86_64-tipc-patch-check   # iproute2 tipc, stock vs draft patches
 #   nix run    .#microvm-x86_64-mac-len-patch-check # iproute2 tc/ip short MAC, stock vs draft patches
-#   nix run    .#microvm-x86_64-fdb-help-patch-check # iproute2 bridge "help" in fdb flush, stock vs draft
+#   nix run    .#microvm-x86_64-fdb-help-patch-check # iproute2 bridge "help" in vlan commands, stock vs draft
 #   nix run    .#microvm-x86_64-devlink-size-patch-check # netdevsim devlink.sh resource_test, stock vs draft
 #   nix build  .#test-linkmonitor-ionic-vm && ./result/bin/test-linkmonitor-ionic-vm --capture --promote
 #   nix run    .#capture-rdma-testdata    # a real host (sudo); read-only unless
