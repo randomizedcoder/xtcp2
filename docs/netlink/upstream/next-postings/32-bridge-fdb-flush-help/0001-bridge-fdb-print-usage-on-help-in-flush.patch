@@ -1,0 +1,45 @@
+From 9016cbe4836ff128aa41a0bfc7a34e27539883a6 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 29 Dec 2026 09:29:11 -0800
+Subject: [RFC PATCH iproute2 1/2] bridge: fdb: print usage on help in flush
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Nikolay Aleksandrov <razor@blackwall.org>,
+    bridge@lists.linux-foundation.org
+
+In "bridge fdb flush", the word "help" skips the word after it and the
+command goes on. So
+
+  bridge fdb flush dev br0 help permanent
+
+drops the "permanent" selector and exits 0. On a test bridge with ten
+entries, "flush dev br0 permanent" removed the three permanent ones;
+"flush dev br0 help permanent" removed all ten, as a plain
+"flush dev br0" does.
+
+The skip came with the flush command, in commit 6e1ca489c5a2
+("bridge: fdb: add new flush command"). The other "help" words in
+bridge/fdb.c call usage(); do the same here.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ bridge/fdb.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/bridge/fdb.c b/bridge/fdb.c
+index 05f093b5..430dd1f9 100644
+--- a/bridge/fdb.c
++++ b/bridge/fdb.c
+@@ -871,7 +871,7 @@ static int fdb_flush(int argc, char **argv)
+ 			get_addr(&dst, *argv, preferred_family);
+ 			dst_ok = 1;
+ 		} else if (strcmp(*argv, "help") == 0) {
+-			NEXT_ARG();
++			usage();
+ 		} else {
+ 			fprintf(stderr, "bridge fdb: unknown command \"%s\"?\n",
+ 				*argv);
+-- 
+2.56.1
+

@@ -696,6 +696,29 @@ let
     };
   });
 
+  # fdb-help-patch-check: the same VM plus the stock and the patched bridge and ip,
+  # for the unsent posting 32 draft. See fdb-help-patch-check.nix.
+  fdbHelpPatchCheckLib = import ./fdb-help-patch-check.nix { inherit pkgs constants; };
+  fdbHelpPatchCheck = lib.genAttrs constants.supportedArchs (arch: {
+    runner = fdbHelpPatchCheckLib.mkRunner {
+      inherit arch;
+      vm = import ./mkVm.nix {
+        inherit
+          pkgs
+          lib
+          microvm
+          nixpkgs
+          arch
+          xtcp2Package
+          xtcp2AllPackage
+          ipfeedCollectorPackage
+          ;
+        sink = "netlink-dump-capture";
+        extraModules = [ { environment.systemPackages = [ fdbHelpPatchCheckLib.tools ]; } ];
+      };
+    };
+  });
+
   # rdmaCaptureKernels are the kernels besides linuxPackages_latest the RDMA
   # corpus is captured on, by app suffix. Each writes
   # pkg/xtcpnl/testdata/<its uname>/rdma/.
@@ -1531,6 +1554,7 @@ in
     rdmaCapture
     tipcPatchCheck
     macLenPatchCheck
+    fdbHelpPatchCheck
     lacpPairCapture
     clickPipeRate
     clickPipeStress

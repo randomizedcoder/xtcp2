@@ -1842,6 +1842,15 @@ in
       type = "app";
       program = "${microvms.macLenPatchCheck.x86_64.runner}/bin/xtcp2-mac-len-patch-check-x86_64";
     };
+    # iproute2 bridge and ip, stock against the unsent posting 32 draft
+    # (docs/netlink/upstream/next-postings/32-bridge-fdb-flush-help): the word
+    # "help" inside bridge fdb flush and the other commands that skip the
+    # word after it, in a guest because flushing needs a bridge and real root.
+    # `--out <dir>` keeps the output. Not in `nix flake check`: /dev/kvm.
+    microvm-x86_64-fdb-help-patch-check = {
+      type = "app";
+      program = "${microvms.fdbHelpPatchCheck.x86_64.runner}/bin/xtcp2-fdb-help-patch-check-x86_64";
+    };
   }
   # The lifecycle and the discovery benchmark on the kernels of
   # discoveryKernels (nix/microvms/default.nix), which span Linux 6.19 where
