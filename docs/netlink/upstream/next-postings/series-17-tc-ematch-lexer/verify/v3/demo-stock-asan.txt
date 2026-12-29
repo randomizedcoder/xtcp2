@@ -1,0 +1,21 @@
+PASS: control: one quoted string
+PASS: control: two strings without quotes
+PASS: control: a quoted string, then one without quotes
+PASS: control: a string without quotes, then a quoted one
+PASS: control: the same quoted string twice
+FAIL: two quoted strings, the second shorter
+      expected: ok "abc" "xy"
+      got:      ok "xyc" "xy" (exit 0)
+FAIL: two quoted strings, the second longer
+      expected: ok "ab" "wxyz"
+      got:      ok "wx" "wxyz" (exit 0)
+FAIL: two quoted strings with and not
+      expected: ok "abc" "xy"
+      got:      ok "xyc" "xy" (exit 0)
+FAIL: two quoted strings, the second written with escapes
+      expected: ok "abc" "AB"
+      got:      ok "ABc" "AB" (exit 0)
+FAIL: three quoted strings
+      expected: ok "abcd" "xy" "q"
+      got:      ok "qycd" "qy" "q" (exit 0)
+rows: 10 pass: 5 fail: 5

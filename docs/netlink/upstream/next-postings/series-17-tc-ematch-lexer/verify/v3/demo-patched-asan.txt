@@ -1,0 +1,11 @@
+PASS: control: one quoted string
+PASS: control: two strings without quotes
+PASS: control: a quoted string, then one without quotes
+PASS: control: a string without quotes, then a quoted one
+PASS: control: the same quoted string twice
+PASS: two quoted strings, the second shorter
+PASS: two quoted strings, the second longer
+PASS: two quoted strings with and not
+PASS: two quoted strings, the second written with escapes
+PASS: three quoted strings
+rows: 10 pass: 10 fail: 0
