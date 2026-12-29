@@ -60,7 +60,7 @@ range changes nothing.
 I ran one script of 18 cases, through "bridge link set" and through
 "ip link set ... type bridge_slave":
 
-  net-next at da33363d4e38  12 of 18 as expected
+  net-next at 52ea7895c537  12 of 18 as expected
   with this patch            18 of 18
 
 The six cases that differ are the refused requests that leave hairpin

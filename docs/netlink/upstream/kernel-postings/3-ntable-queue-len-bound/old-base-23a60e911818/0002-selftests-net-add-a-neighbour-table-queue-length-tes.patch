@@ -1,0 +1,141 @@
+From 93ac2ad7048040370dd113d9983a3ad0d9f69401 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 19:30:53 -0800
+To: netdev@vger.kernel.org
+Cc: David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Simon Horman <horms@kernel.org>,
+    Willem de Bruijn <willemb@google.com>,
+    Kuniyuki Iwashima <kuniyu@google.com>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+Subject: [PATCH net-next 2/2] selftests: net: add a neighbour table queue
+ length test
+
+Set the "queue" parameter of a neighbour table with "ip ntable change"
+and read it back: 0, a small value and the largest value are applied;
+the largest value plus 1, the first value whose byte count needs 33
+bits and 4294967295 are refused and leave the parameter as it was.
+
+The size of one packet is read from the unres_qlen_bytes sysctl, so
+the test does not depend on the architecture or the config.
+
+The last three cases fail without the previous patch.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+ tools/testing/selftests/net/Makefile        |  1 +
+ tools/testing/selftests/net/ntable_queue.sh | 86 +++++++++++++++++++++
+ 2 files changed, 87 insertions(+)
+ create mode 100755 tools/testing/selftests/net/ntable_queue.sh
+
+diff --git a/tools/testing/selftests/net/Makefile b/tools/testing/selftests/net/Makefile
+index 5c9bec88f8cd..ceef722918c0 100644
+--- a/tools/testing/selftests/net/Makefile
++++ b/tools/testing/selftests/net/Makefile
+@@ -79,6 +79,7 @@ TEST_PROGS := \
+ 	nl_netdev.py \
+ 	nl_nlctrl.py \
+ 	nsh_gso.sh \
++	ntable_queue.sh \
+ 	pmtu.sh \
+ 	protodown.sh \
+ 	psock_snd.sh \
+diff --git a/tools/testing/selftests/net/ntable_queue.sh b/tools/testing/selftests/net/ntable_queue.sh
+new file mode 100755
+index 000000000000..91a6bc79c8d6
+--- /dev/null
++++ b/tools/testing/selftests/net/ntable_queue.sh
+@@ -0,0 +1,86 @@
++#!/bin/bash
++# SPDX-License-Identifier: GPL-2.0
++#
++# The neighbour table "queue" parameter (NDTPA_QUEUE_LEN) is a number of
++# packets. The kernel stores it in bytes, in an int, so the largest value is
++# INT_MAX divided by the size of one packet. Check that larger values are
++# refused and leave the parameter as it was, and that the others apply.
++
++source lib.sh
++
++ALL_TESTS="
++	test_queue
++"
++
++queue_get()
++{
++	ip -n "$NS1" -j ntable show name arp_cache dev d0 | jq -r ".[0].queue"
++}
++
++# queue_test DESCRIPTION QUEUE EXPECTED
++#
++# Set the queue length to 100, then to QUEUE. EXPECTED is "ok" when QUEUE has
++# to be accepted and read back, "fail" when it has to be refused and 100 kept.
++queue_test()
++{
++	local desc=$1; shift
++	local queue=$1; shift
++	local expected=$1; shift
++	local want=$queue
++
++	RET=0
++
++	ip -n "$NS1" ntable change name arp_cache dev d0 queue 100
++	check_err $? "Failed to set queue length 100"
++
++	ip -n "$NS1" ntable change name arp_cache dev d0 queue "$queue" \
++		&> /dev/null
++	if [ "$expected" = ok ]; then
++		check_err $? "queue $queue refused"
++	else
++		check_fail $? "queue $queue accepted"
++		want=100
++	fi
++
++	[ "$(queue_get)" = "$want" ]
++	check_err $? "queue is $(queue_get), expected $want"
++
++	log_test "$desc"
++}
++
++test_queue()
++{
++	local truesize max
++
++	# The size the kernel counts for one packet.
++	ip -n "$NS1" ntable change name arp_cache dev d0 queue 1
++	truesize=$(ip netns exec "$NS1" \
++		   sysctl -n net.ipv4.neigh.d0.unres_qlen_bytes)
++	max=$((0x7fffffff / truesize))
++
++	#          DESCRIPTION                             QUEUE         EXPECTED
++	queue_test "queue length 0"                        0             ok
++	queue_test "queue length 101"                      101           ok
++	queue_test "largest queue length"                  "$max"        ok
++	queue_test "largest queue length plus 1"           $((max + 1))  fail
++	queue_test "queue length that is 2^32 bytes"       \
++		   $(((0xffffffff + truesize) / truesize)) fail
++	queue_test "queue length 4294967295"               4294967295    fail
++}
++
++setup_prepare()
++{
++	setup_ns NS1
++
++	ip -n "$NS1" link add d0 type dummy
++	ip -n "$NS1" link set dev d0 up
++}
++
++require_command jq
++
++trap cleanup_all_ns EXIT
++
++setup_prepare
++tests_run
++
++exit "$EXIT_STATUS"
+-- 
+2.56.0
+

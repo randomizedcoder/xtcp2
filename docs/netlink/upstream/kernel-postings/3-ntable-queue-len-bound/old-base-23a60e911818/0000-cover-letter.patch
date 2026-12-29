@@ -1,0 +1,43 @@
+From 93ac2ad7048040370dd113d9983a3ad0d9f69401 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 16 Dec 2026 19:45:14 -0800
+To: netdev@vger.kernel.org
+Cc: David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Jakub Kicinski <kuba@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Simon Horman <horms@kernel.org>,
+    Willem de Bruijn <willemb@google.com>,
+    Kuniyuki Iwashima <kuniyu@google.com>,
+    Ido Schimmel <idosch@nvidia.com>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+Subject: [PATCH net-next 0/2] neighbour: refuse an NDTPA_QUEUE_LEN that does not fit
+
+"ip ntable change ... queue N" is acked for any N, but the kernel
+stores N packets as a number of bytes in an int. A large N is truncated
+and the table gets a limit that was not asked for: "queue 2055009"
+leaves room for less than one packet. The unres_qlen sysctl refuses
+such values. Patch 1 gives the netlink attribute the same maximum.
+Patch 2 is a selftest; three of its six cases fail without patch 1.
+
+NDTPA_QUEUE_LENBYTES is not changed. The other u32 parameters of
+neightbl_set() that are stored in an int (the probe counts and
+NDTPA_PROXY_QLEN) are not changed either; the sysctls limit them to
+INT_MAX. I can send that as a follow-up if it is wanted.
+
+Tested in QEMU on net-next at 23a60e911818 with KASAN and lockdep.
+
+Dave Seddon (2):
+  neighbour: refuse an NDTPA_QUEUE_LEN that does not fit
+  selftests: net: add a neighbour table queue length test
+
+ net/core/neighbour.c                        |  8 +-
+ tools/testing/selftests/net/Makefile        |  1 +
+ tools/testing/selftests/net/ntable_queue.sh | 86 +++++++++++++++++++++
+ 3 files changed, 94 insertions(+), 1 deletion(-)
+ create mode 100755 tools/testing/selftests/net/ntable_queue.sh
+
+-- 
+2.56.0
+

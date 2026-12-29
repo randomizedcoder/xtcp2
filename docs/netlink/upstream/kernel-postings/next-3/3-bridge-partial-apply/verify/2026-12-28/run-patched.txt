@@ -1,0 +1,64 @@
+=== uname: 7.4.0-07910-g2411427d6479 run=k1.sh
+PASS: bridge link: hairpin on with cost 65536 changes nothing
+PASS: bridge link: hairpin on with priority 64 changes nothing
+PASS: ip link: hairpin on with cost 0 changes nothing
+PASS: ip link: hairpin on with cost 65536 changes nothing
+PASS: ip link: hairpin on with priority 64 changes nothing
+PASS: ip link: hairpin on with group_fwd_mask 2 changes nothing
+PASS: control: bridge link: cost 65536 alone is refused
+PASS: control: bridge link: priority 64 alone is refused
+PASS: control: ip link: group_fwd_mask 2 alone is refused
+PASS: control: bridge link: hairpin on with cost 1
+PASS: control: bridge link: hairpin on with cost 65535
+PASS: control: bridge link: hairpin on with priority 0
+PASS: control: bridge link: hairpin on with priority 63
+PASS: control: ip link: hairpin on with cost 1
+PASS: control: ip link: hairpin on with cost 65535
+PASS: control: ip link: hairpin on with priority 63
+PASS: control: ip link: hairpin on with group_fwd_mask 0
+PASS: control: ip link: hairpin on with group_fwd_mask 0xfffd
+--- not a pass/fail row: the error text of each refusal
+bridge link set dev p0 cost 65536: RTNETLINK answers: Numerical result out of range
+bridge link set dev p0 priority 64: RTNETLINK answers: Numerical result out of range
+ip link set dev p0 type bridge_slave cost 0: Error: integer out of range.
+ip link set dev p0 type bridge_slave priority 64: Error: integer out of range.
+ip link set dev p0 type bridge_slave group_fwd_mask 2: Error: reserved bit set.
+rows: 18 pass: 18 fail: 0
+demo-exit=0
+=== rtnetlink.sh bridge cases
+PASS: bridge setup
+PASS: bridge_promisc_netlink
+PASS: bridge_promisc_sysfs
+SKIP: bridge_parent_id can't load netdevsim
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    1.116684] Running RCU self tests
+[    1.116687] Running RCU synchronous self tests
+[    1.116690] rcu: Preemptible hierarchical RCU implementation.
+[    1.116691] rcu: 	RCU event tracing is enabled.
+[    1.116693] rcu: 	RCU lockdep checking is enabled.
+[    1.116694] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=1.
+[    1.116696] rcu: 	RCU priority boosting: priority 1 delay 500 ms.
+[    1.116699] 	Trampoline variant of Tasks RCU enabled.
+[    1.116700] 	Tracing variant of Tasks RCU enabled.
+[    1.116702] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    1.116704] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    1.116883] Running RCU synchronous self tests
+[    1.116890] RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    1.259057] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    1.297812] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    1.297819] ... MAX_LOCKDEP_KEYS:        8192
+[    1.297826] ... MAX_LOCKDEP_ENTRIES:     32768
+[    1.297829] ... MAX_LOCKDEP_CHAINS:      65536
+[    1.383798] Running RCU synchronous self tests
+[    1.383815] Running RCU synchronous self tests
+[    1.436057] rcu: Hierarchical SRCU implementation.
+[    1.436068] rcu: 	Max phase no-delay instances is 400.
+[    1.463124] Running RCU synchronous self tests
+[    1.463184] Running RCU synchronous self tests
+[    1.463424] Running RCU Tasks wait API self tests
+[    1.464929] Running RCU Tasks Trace wait API self tests
+[    1.471770] Callback from call_rcu_tasks_trace() invoked.
+[    1.568966] Callback from call_rcu_tasks() invoked.
+[    1.795951] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    5.950763] l2tp_debugfs: L2TP debugfs support
+=== end

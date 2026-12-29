@@ -1,6 +1,6 @@
 # Kernel 2: l2tp accepts a duplicate session ID in the same UDP tunnel (L2-6)
 
-**Not sent. Current draft (2026-12-17): `[RFC PATCH net 0/2]` in this folder, on net `57f37cc793dc`.** The code is
+**Not sent. Current draft (2026-12-17, rebased 2026-12-28): `[RFC PATCH net 0/2]` in this folder, on net `a786e9f71866`.** The code is
 the 2026-12-16 fix unchanged (+20/-2, collision-list check that skips a dying session) and the same selftest; the
 messages are smaller. The 2026-12-16 `[PATCH net 0/2]` is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run
 only.
@@ -14,6 +14,24 @@ What changed from old-v1:
   in one UDP tunnel meant to be refused, as before that series?
 - Evidence is the ten-row [demo](rework/demo.sh): 10/10 before the series (`39c469188b6d`), 6/10 at
   `d18d3f0a24fc`, 6/10 on net, 10/10 patched ([rework/](rework/README.md)).
+
+Rebase check on 2026-12-28 ([verify/2026-12-28/](verify/2026-12-28/)): both patches apply with `git am` on net
+`a786e9f71866`. Seven commits touched `net/l2tp` since `57f37cc793dc`; none changes the collision list or
+`l2tp_session_register()`, so the changed lines are the same and only line numbers and index lines differ. The
+files on the old base are in [old-base-57f37cc793dc/](old-base-57f37cc793dc/). One of the seven, `21bb17ea170e`,
+makes a session hold a module reference; I read the refused-add path against it and the caller's
+`l2tp_session_put()` drops that reference as for any other failed register, but I have not tested module unload.
+Kernels rebuilt with KASAN and lockdep:
+
+| Check | Stock `a786e9f71866` | Patched |
+|---|---|---|
+| demo, 10 rows | 6 pass | 10 pass |
+| `l2tp_session_id.sh`, 16 cases | 9 pass, 7 fail | 16 pass |
+| delete then add in one `ip -batch`, 300 rounds | 0 failures | 0 failures |
+| `l2tp.sh` | 12 pass, 4 IPv4 cases fail, as before | the same |
+| kernel log | no warning | no warning |
+| `checkpatch --strict` ([log](verify/2026-12-28/checkpatch.txt)) | - | 0 errors; MAINTAINERS note for the new test file |
+| `git send-email --dry-run` ([log](verify/2026-12-28/dry-run.txt)) | - | 3 mails, no server contacted |
 
 Checks on 2026-12-17, stock and patched kernels built with KASAN and lockdep ([verify/v2/](verify/v2/)):
 

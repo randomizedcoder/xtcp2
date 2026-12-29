@@ -58,10 +58,10 @@ Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
  1 file changed, 20 insertions(+), 2 deletions(-)
 
 diff --git a/net/l2tp/l2tp_core.c b/net/l2tp/l2tp_core.c
-index 0cd3e38bf662..bc314d60eb2c 100644
+index aec84c8893b6..fa9e5b1d0bd5 100644
 --- a/net/l2tp/l2tp_core.c
 +++ b/net/l2tp/l2tp_core.c
-@@ -477,11 +477,20 @@ static void l2tp_session_coll_list_add(struct l2tp_session_coll_list *clist,
+@@ -480,11 +480,20 @@ static void l2tp_session_coll_list_add(struct l2tp_session_coll_list *clist,
  	spin_unlock(&clist->lock);
  }
  
@@ -82,7 +82,7 @@ index 0cd3e38bf662..bc314d60eb2c 100644
  
  	lockdep_assert_held(&pn->l2tp_session_idr_lock);
  
-@@ -492,8 +501,17 @@ static int l2tp_session_collision_add(struct l2tp_net *pn,
+@@ -495,8 +504,17 @@ static int l2tp_session_collision_add(struct l2tp_net *pn,
  	if (session2->tunnel->encap == L2TP_ENCAPTYPE_IP)
  		return -EEXIST;
  
@@ -101,7 +101,7 @@ index 0cd3e38bf662..bc314d60eb2c 100644
  		/* First collision. Allocate list to manage the collided sessions
  		 * and add the existing session to the list.
  		 */
-@@ -588,7 +606,7 @@ int l2tp_session_register(struct l2tp_session *session,
+@@ -591,7 +609,7 @@ int l2tp_session_register(struct l2tp_session *session,
  		if (err == -ENOSPC && tunnel->encap == L2TP_ENCAPTYPE_UDP) {
  			other_session = idr_find(&pn->l2tp_v3_session_idr,
  						 session_key);

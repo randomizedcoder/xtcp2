@@ -259,6 +259,13 @@ runs before and at `1f763fa808e9`, and an independent review are in [rework/](re
 The six-line patch stays in [net-next/](net-next/) in case it is wanted. `98fc57d16744` added a refusal in this
 area and `7308ef8b4a67` removed it because FRR relied on the old result, so asking comes first. Not sent.
 
+**Rebase check (2026-12-28):** still a question, not queued. The patch in [net-next/](net-next/) applies with
+`git am` on net-next `52ea7895c537` with no change to the file (`drivers/net/vxlan` has no commit since
+`23a60e911818`). Kernels rebuilt with KASAN and lockdep ([verify/2026-12-28/](verify/2026-12-28/)):
+`fib_nexthops.sh` fdb group cases 54 pass and 2 fail on stock (the case the patch adds, IPv4 and IPv6), 56 pass
+patched; no kernel warning. `test_vxlan_fdb_changelink.sh` fails its three multicast cases on both, as before
+(the guest's busybox `netstat` cannot list groups).
+
 The 2026-12-16 draft was one `[PATCH net 0/4]` series of three refusals and a selftest. The critical review split
 it into three things with three different answers. The old draft is in [old-v0/](old-v0/).
 
