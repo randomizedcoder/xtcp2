@@ -1,7 +1,7 @@
 From 6bf92d7185a84c236ba50f756293306ce0e9da51 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:25:21 -0800
-Subject: [PATCH iproute2 2/3] ip: tcp_metrics: print JSON for show with an
+Subject: [PATCH iproute2 2/4] ip: tcp_metrics: print JSON for show with an
  address
 To: netdev@vger.kernel.org
 Cc: Stephen Hemminger <stephen@networkplumber.org>,

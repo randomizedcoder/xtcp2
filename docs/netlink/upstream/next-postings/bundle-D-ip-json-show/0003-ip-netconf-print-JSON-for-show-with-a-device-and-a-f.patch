@@ -1,7 +1,7 @@
 From a5cedc5532ed68ba8c25f8043dd41b6319dde17b Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:25:21 -0800
-Subject: [PATCH iproute2 3/3] ip: netconf: print JSON for show with a device
+Subject: [PATCH iproute2 3/4] ip: netconf: print JSON for show with a device
  and a family
 To: netdev@vger.kernel.org
 Cc: Stephen Hemminger <stephen@networkplumber.org>,

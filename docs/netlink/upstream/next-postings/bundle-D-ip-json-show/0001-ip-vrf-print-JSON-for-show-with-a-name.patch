@@ -1,7 +1,7 @@
 From dd7fc5098cfa8ead90e0b47a93f663d2d9fc5269 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:23:32 -0800
-Subject: [PATCH iproute2 1/3] ip: vrf: print JSON for show with a name
+Subject: [PATCH iproute2 1/4] ip: vrf: print JSON for show with a name
 To: netdev@vger.kernel.org
 Cc: Stephen Hemminger <stephen@networkplumber.org>,
     David Ahern <dsahern@kernel.org>

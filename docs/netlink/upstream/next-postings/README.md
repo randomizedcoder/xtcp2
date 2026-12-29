@@ -217,6 +217,8 @@ Still held: [series-2-lib-overflow](series-2-lib-overflow/) (3 patches), the onl
 
 **2026-12-27 (bundle D critical review, nothing sent):** [bundle D](bundle-D-ip-json-show/README.md) is regenerated on iproute2 main `dd6815bf`, code unchanged. Stock fails 16 of 38 rows, patched 0, ASan and UBSan clean. The cover letter cited `e33f2e99a9b2`, an id from before main was rewritten; it is now `b8a425bf335b`. The 2026-12-15 files are in `old-main-1/`.
 
+**2026-12-28 (bundle D tree search, nothing sent):** the open S6 point is answered. A 70-row run of one-entry `-j` commands of `ip`, `bridge`, `tc` and `genl`, and a reading of the 39 calls that fetch one object, found one more path that prints text: `ip tunnel show NAME` (and `-6`). It is patch 4 of [bundle D](bundle-D-ip-json-show/README.md), now `[PATCH iproute2 0/4]`; patches 1-3 are unchanged. Seen on the way and not drafted: an ASan-only stack overflow report in `genl ctrl list`, and JSON that does not parse from `genl ctrl policy` and `ip link afstats`.
+
 **2026-12-27 (tipc 9 and 10, review half done, nothing sent):** code read and built on `dd6815bf`; both still apply. Not run: `tipc` makes the kernel load the `tipc` module when it starts, and that was not done on the host without Dave's word. Both drafts carry `Fixes:` tags that are to come out when they are regenerated.
 
 **2026-12-27 (posting 28 critical review, nothing sent):** [28](28-ip-netkit-batch/README.md) is now one `[PATCH iproute2]` on main `dd6815bf`, code unchanged. Stock fails 10 of 18 rows, patched 0, ASan and UBSan clean. The iproute2-next files are in `old-next-2/`.
@@ -246,7 +248,7 @@ check" paragraph.
 
 | Draft | Result |
 |---|---|
-| [23](23-xfrm-monitor-nokeys/README.md), [bundle D](bundle-D-ip-json-show/README.md), [tipc 9](9-tipc-link-get-broadcast-json/README.md), [tipc 10](10-tipc-node-get-help-null/README.md) | fit; D still needs a tree search for a fourth show-one path (S6) |
+| [23](23-xfrm-monitor-nokeys/README.md), [bundle D](bundle-D-ip-json-show/README.md), [tipc 9](9-tipc-link-get-broadcast-json/README.md), [tipc 10](10-tipc-node-get-help-null/README.md) | fit; D: the tree search was done 2026-12-28 and found a fourth path (`ip tunnel show NAME`), now patch 4 |
 | [bundle C](bundle-C-bridge-small-fixes/README.md) | patch 1 fits; patch 2 changes working output, so "fix" and main are a stretch (S1); the notes leave out the UBSan reports |
 | [28](28-ip-netkit-batch/README.md) | fits; the unsent test patch moved to `tests/` (S8) |
 | [24](24-lib-unsigned-minus-sign/README.md) | fits the rules; still not ready (selftest) |

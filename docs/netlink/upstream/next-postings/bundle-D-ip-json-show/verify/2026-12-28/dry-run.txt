@@ -1,0 +1,118 @@
+0000-cover-letter.patch
+0001-ip-vrf-print-JSON-for-show-with-a-name.patch
+0002-ip-tcp_metrics-print-JSON-for-show-with-an-address.patch
+0003-ip-netconf-print-JSON-for-show-with-a-device-and-a-f.patch
+0004-ip-tunnel-print-JSON-for-show-with-a-name.patch
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>
+Subject: [PATCH iproute2 0/4] ip: print JSON for show of one vrf, tcp_metrics, netconf or tunnel entry
+Date: Mon, 28 Dec 2026 21:10:46 -0800
+Message-ID: <20261229051050.756121-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.1
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>
+Subject: [PATCH iproute2 1/4] ip: vrf: print JSON for show with a name
+Date: Mon, 28 Dec 2026 21:10:47 -0800
+Message-ID: <20261229051050.756121-2-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.1
+In-Reply-To: <20261229051050.756121-1-dave.seddon.ca@gmail.com>
+References: <20261229051050.756121-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>
+Subject: [PATCH iproute2 2/4] ip: tcp_metrics: print JSON for show with an address
+Date: Mon, 28 Dec 2026 21:10:48 -0800
+Message-ID: <20261229051050.756121-3-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.1
+In-Reply-To: <20261229051050.756121-1-dave.seddon.ca@gmail.com>
+References: <20261229051050.756121-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>
+Subject: [PATCH iproute2 3/4] ip: netconf: print JSON for show with a device and a family
+Date: Mon, 28 Dec 2026 21:10:49 -0800
+Message-ID: <20261229051050.756121-4-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.1
+In-Reply-To: <20261229051050.756121-1-dave.seddon.ca@gmail.com>
+References: <20261229051050.756121-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
+(mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<stephen@networkplumber.org>
+RCPT TO:<dsahern@kernel.org>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+	David Ahern <dsahern@kernel.org>
+Subject: [PATCH iproute2 4/4] ip: tunnel: print JSON for show with a name
+Date: Mon, 28 Dec 2026 21:10:50 -0800
+Message-ID: <20261229051050.756121-5-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.1
+In-Reply-To: <20261229051050.756121-1-dave.seddon.ca@gmail.com>
+References: <20261229051050.756121-1-dave.seddon.ca@gmail.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
