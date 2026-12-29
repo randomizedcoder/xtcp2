@@ -1,5 +1,10 @@
 # Bundle D: ip JSON for show of one entry
 
+**Held (Dave, 2026-12-28).** JSON output in iproute2 is only partly implemented, and Dave wants it handled as one
+dedicated work stream later, not patch by patch. This bundle is out of the send queue until then. The files are
+kept as they are; the 70-row `-j` sweep in [verify/2026-12-28/](verify/2026-12-28/) is a starting point for that
+work.
+
 **Not sent. Nothing here has been mailed or pushed anywhere. Current draft (2026-12-28): four patches and a
 cover, `[PATCH iproute2 0/4]`, on iproute2 main `dd6815bf` (v7.4.0).** Patches 1-3 are unchanged in code and
 text (only `n/3` became `n/4`). Patch 4 is new: the whole-tree search of 2026-12-28 found the same gap in
@@ -57,7 +62,10 @@ command; `rdma` opens it in its two shared dump helpers; `tipc` has JSON in `lin
 none elsewhere; `netshaper` has no `-j` (known, N2); `ip xfrm` has no JSON (known). None of these were run:
 they need hardware or a module that is not loaded on this host.
 
-**Seen on the way, not this pattern, not drafted.** For Dave to decide whether any becomes a draft:
+**Seen on the way, not this pattern.** Dave, 2026-12-28: the small bug is drafted as
+[posting 31](../31-genl-ctrl-ops-array/README.md); the two JSON items are held with this bundle.
+
+As written on 2026-12-28 before that decision:
 
 - `genl ctrl list` and `genl ctrl get` end with an ASan stack-buffer-overflow report on the ASan build, stock
   and patched alike ([log](verify/2026-12-28/sweep-stock-asan.txt)): `print_ctrl_ops()` has

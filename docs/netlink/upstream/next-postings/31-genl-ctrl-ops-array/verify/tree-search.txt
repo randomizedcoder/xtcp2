@@ -1,0 +1,2 @@
+calls=298 with-known-array=295
+genl/ctrl.c:86: tb2[GENL_MAX_FAM_OPS] parsed with max GENL_MAX_FAM_OPS

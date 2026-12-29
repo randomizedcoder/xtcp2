@@ -283,7 +283,7 @@ Apply check: `git apply --cached`, each draft's patches in order, on an index re
 |---|---|---|---|---|
 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor nokeys | 2 | ok | ok | reviewed 2026-12-27, now one patch on `dd6815bf` |
 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) | 3 | ok | fails at 3/3 | 3/3 is covered in next; rebuilt 2026-12-27 as two patches, both apply to main and next |
-| [bundle D](next-postings/bundle-D-ip-json-show/) | 4 | ok | ok | reviewed 2026-12-27; tree search 2026-12-28 added patch 4 (`ip tunnel show NAME`); on `dd6815bf` |
+| [bundle D](next-postings/bundle-D-ip-json-show/) | 4 | ok | ok | **held 2026-12-28** (JSON waits for a dedicated work stream); reviewed 2026-12-27; tree search 2026-12-28 added patch 4 (`ip tunnel show NAME`); on `dd6815bf` |
 | [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc | 1, 1 | ok | ok | reviewed 2026-12-27, regenerated on `dd6815bf` |
 | [series 17](next-postings/series-17-tc-ematch-lexer/) ematch lexer | 2 | ok | ok | rechecked 2026-12-27 |
 | [series 18](next-postings/series-18-tc-flower-parse/) flower parse | 4 | ok | ok | rechecked 2026-12-27 |
@@ -310,6 +310,13 @@ bundle D, then 9 and 10, then the RFCs (series 17, series 18, 30). Kernel: nothi
 l2tp RFC and the mptcp question (q3). Critical reviews started 2026-12-27; each result is in the draft's README.
 
 ### Send queue (2026-12-16), kernel first: the one list to use
+
+**JSON is held (Dave, 2026-12-28).** iproute2 JSON output is only partly implemented; it gets one dedicated work
+stream later and no patches one at a time. [Bundle D](next-postings/bundle-D-ip-json-show/) (I7) is out of this
+queue, and the two outputs found that do not parse (`ip -j link afstats`, `genl -j ctrl policy`) are notes only.
+Small bugs that are not about JSON still go ahead: the one found by the bundle D search is
+[posting 31](next-postings/31-genl-ctrl-ops-array/) (`genl ctrl`, a table one element short; iproute2-next, not
+called a fix, not sent).
 
 This replaces the 2026-12-13 queue below. Kernel fixes come ahead of iproute2 fixes (Dave, 2026-12-16). **Nothing
 here is sent without Dave's approval, and nothing is sent before its critical review is done.**
@@ -371,7 +378,7 @@ main (S1); new behaviour goes to iproute2-next.
 | I4 | [23](next-postings/23-xfrm-monitor-nokeys/) xfrm monitor `nokeys` still prints keys (X12) | main | P1 | one patch on `dd6815bf` (+6/-2), test offered below the `---`; 10 of 16 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; moved to main, test patch taken out, message fixed; not sent; rules check 2026-12-27: fits S1-S8 |
 | I5 | [9](next-postings/9-tipc-link-get-broadcast-json/), [10](next-postings/10-tipc-node-get-help-null/) tipc: plain commands end in SIGSEGV | main | P1 | drafted; run in a microVM 2026-12-27 | **reviewed 2026-12-27**: stock segfaults on 9 of 9 bug rows, patched 0; regenerated on `dd6815bf`, no `Fixes:`; ready for Dave to read; rules check 2026-12-27: fits S1-S8 |
 | I6 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) bridge show fixes (mst show, tunnelshow -s) | main | P2 | two patches on `dd6815bf` (+1/-1 each), tests offered in the cover; 19 of 30 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; patch 3 taken out (covered in next); patch 2 (tunnelshow -s) is weak, behaviour as old as the command, kept last; not sent; rules check 2026-12-27: patch 1 fits; patch 2 as a fix for main is a stretch (S1); notes leave out the UBSan reports seen on both builds |
-| I7 | [bundle D](next-postings/bundle-D-ip-json-show/) ip JSON show | main | P2/P3 | four patches on `dd6815bf` (patch 4, `ip tunnel show NAME`, added by the tree search of 2026-12-28; patches 1-3 unchanged), tests offered in the cover; 22 of 50 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; cover cited a commit id no longer in main (`e33f2e99a9b2`, now `b8a425bf335b`), fixed; cover asks array of one or plain object; not sent; rules check 2026-12-27: fits; tree search for a fourth show-one path still to do (S6) |
+| I7 | [bundle D](next-postings/bundle-D-ip-json-show/) ip JSON show | main | **held** | **held 2026-12-28 (Dave): JSON waits for a dedicated work stream.** four patches on `dd6815bf` (patch 4, `ip tunnel show NAME`, added by the tree search of 2026-12-28; patches 1-3 unchanged), tests offered in the cover; 22 of 50 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; cover cited a commit id no longer in main (`e33f2e99a9b2`, now `b8a425bf335b`), fixed; cover asks array of one or plain object; not sent; rules check 2026-12-27: fits; tree search for a fourth show-one path still to do (S6) |
 | I8 | [28](next-postings/28-ip-netkit-batch/) netkit batch | main | - | one patch on `dd6815bf` (+2/-2), test offered below the `---`; 10 of 18 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; moved to main, cover and test patch taken out of the send; bpf list in Cc is Dave's call; not sent; ASan on stock reports a stack-use-after-return write in the second example, not in the message; rules check 2026-12-27: fits, test patch moved to `tests/` |
 | I9 | [B116, B117 bridge fdb flush selectors](kernel-postings/next-3/2-fdb-flush-safety/) (the kernel side, K60, is closed: intended) | main | P0 | 3 patches ready locally, held | not done |
 | I10 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | iproute2-next | - | drafted; new behaviour; breaks a kernel selftest (`devlink ... size -1`) | reviewed 2026-12-27: not ready, Dave to choose park, smaller patch or question; rules check 2026-12-27: fits S2 and S5 |
@@ -556,7 +563,7 @@ into four series. The queue above stays valid until Dave picks one of the two wa
 | A | [bundle-A-ip-small-fixes](next-postings/bundle-A-ip-small-fixes/) | 15 | 5; 25; 27; series 7 (1, 2); series 8 (1, 2); series 10 (1, 2); series 9 (1, 2); series 11 (2, 3); then series 9 (3), series 11 (1) | none | 62, 0 |
 | B (sent 2026-12-15) | [bundle-B-tc-small-fixes](next-postings/bundle-B-tc-small-fixes/) | 9 | 18; series 16 (1, 2); series 15 (1, 2); series 3 (1, 2); series 14 (1); then series 14 (2) | Jamal | 53, 0 |
 | C | [bundle-C-bridge-small-fixes](next-postings/bundle-C-bridge-small-fixes/) | 3 | 26; series 12 (2); then series 12 (1) | Ido, Nikolay, bridge list | 33, 0 |
-| D | [bundle-D-ip-json-show](next-postings/bundle-D-ip-json-show/) | 4 | series 13 (1, 2, 3); patch 4 new 2026-12-28 | none | 22 of 50, 0 |
+| D | [bundle-D-ip-json-show](next-postings/bundle-D-ip-json-show/) | 4 | series 13 (1, 2, 3); patch 4 new 2026-12-28 | **held 2026-12-28** | 22 of 50, 0 |
 
 - Revised after review the same day: the first version's bundle E (the four patches that refuse input accepted
   today) is folded into the end of A, B and C, so each can be dropped alone and no reviewer gets another area's

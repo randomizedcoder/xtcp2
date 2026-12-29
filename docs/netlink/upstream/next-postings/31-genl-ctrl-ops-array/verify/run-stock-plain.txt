@@ -1,0 +1,13 @@
+PASS: positive: list every family
+      stdout: 1566 lines, cksum 435859467
+PASS: positive: get the nlctrl family by name
+      stdout: 16 lines, cksum 4206921868
+PASS: positive: get the nlctrl family by id
+      stdout: 16 lines, cksum 4206921868
+PASS: positive: list every family, JSON
+      stdout: 1 lines, cksum 4263954614
+PASS: negative: get a family that does not exist
+      stdout: 0 lines, cksum 4294967295
+PASS: corner: get with no name or id
+      stdout: 0 lines, cksum 4294967295
+rows: 6 pass: 6 fail: 0
