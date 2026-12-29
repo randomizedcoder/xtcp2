@@ -46,7 +46,8 @@ Notes:
     "node set address", "node set identity" and others) have handlers that
     do not call cmd->help, so I left them alone.
     
-    I did not add a Fixes: tag; please say if you would like one.
+    Claude (an AI model) helped me find, write and test this. I have no
+    report from a user.
 
  tipc/node.c | 12 ++++++------
  1 file changed, 6 insertions(+), 6 deletions(-)

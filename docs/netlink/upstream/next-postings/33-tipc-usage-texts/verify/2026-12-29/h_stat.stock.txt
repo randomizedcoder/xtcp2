@@ -1,0 +1,7 @@
+$ tipc -h link statistics
+Usage: tipc-stock link stat COMMAND [ARGS]
+
+COMMANDS:
+ reset                 - Reset link statistics for link
+ show                  - Get link priority
+exit status: 255

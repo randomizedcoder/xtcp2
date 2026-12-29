@@ -135,4 +135,5 @@ is read from source. FRR sends both flags for a remote MAC (`zebra/rt_netlink.c`
 an option.
 
 **For the K25 draft:** `599d0e97610f` is a recent precedent for the same method (move the check into the policy, so
-a refused request changes nothing), in net-next. It could be named in the notes below the `---`; not changed yet.
+a refused request changes nothing), in net-next. The notes below the `---` name it since
+2026-12-29.

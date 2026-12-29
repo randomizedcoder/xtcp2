@@ -1,0 +1,27 @@
+$ tipc -h node set clusterid
+AddressSanitizer:DEADLYSIGNAL
+=================================================================
+==698==ERROR: AddressSanitizer: SEGV on unknown address 0x000000000000 (pc 0x000000000000 bp 0x7ffd7be63270 sp 0x7ffd7be63248 T0)
+==698==Hint: pc points to the zero page.
+==698==The signal is caused by a READ memory access.
+==698==Hint: address points to the zero page.
+    #0 0x000000000000  (<unknown module>)
+    #1 0x632ae2ae9b54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #2 0x632ae2af98ff in cmd_node_set (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x7a8ff)
+    #3 0x632ae2ae9b54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #4 0x632ae2afd562 in cmd_node (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x7e562)
+    #5 0x632ae2ae9b54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #6 0x632ae2b0034b in main (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x8134b)
+    #7 0x7b6fcfb28390 in __libc_start_call_main (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #8 0x7b6fcfb284a7 in __libc_start_main_impl (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #9 0x632ae2adeaf4 in _start (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x5faf4)
+
+==698==Register values:
+rax = 0x00000eedf9a9e091  rbx = 0x0000776fcd6f0040  rcx = 0x0000000000000000  rdx = 0x0000776fcd4f0488
+rdi = 0x0000776fcd6f0040  rsi = 0x0000776fcd4f0478  rbp = 0x00007ffd7be63270  rsp = 0x00007ffd7be63248
+ r8 = 0x000010002f7c4928   r9 = 0x00000000000000f3  r10 = 0x0000000000000004  r11 = 0x0000000000000003
+r12 = 0x0000776fcd4f0478  r13 = 0x0000776fcd6f0040  r14 = 0x00007ffd7be64944  r15 = 0x0000776fcd4f0478
+AddressSanitizer can not provide additional info.
+SUMMARY: AddressSanitizer: SEGV (<unknown module>)
+==698==ABORTING
+exit status: 1

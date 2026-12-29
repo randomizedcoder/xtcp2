@@ -1,0 +1,66 @@
+From 9f01eda7d4a5dfb22906fb0e3d1b8ebfc5498df0 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 29 Dec 2026 11:22:12 -0800
+Subject: [PATCH net-next] selftests: netdevsim: write the maximum resource
+ size as a number
+To: netdev@vger.kernel.org
+Cc: Jakub Kicinski <kuba@kernel.org>,
+    Jiri Pirko <jiri@resnulli.us>,
+    Andrew Lunn <andrew@lunn.ch>,
+    David S. Miller <davem@davemloft.net>,
+    Eric Dumazet <edumazet@kernel.org>,
+    Paolo Abeni <pabeni@redhat.com>,
+    Shuah Khan <shuah@kernel.org>,
+    linux-kselftest@vger.kernel.org
+
+resource_test puts the IPv4/fib resource back to its maximum with
+
+  devlink ... resource set ... size ' -1'
+
+"size" is an unsigned 64-bit number. This works because devlink reads it
+with strtoull(), which takes a minus sign and negates the value. The
+space is there so that getopt does not see an option.
+
+Write the number, 18446744073709551615. The kernel gets the same value.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+
+Notes:
+    Claude (an AI model) helped me find, write and test this. I have no
+    report from a user.
+    
+    Why I would like to change it: I have an RFC for iproute2 that makes the
+    unsigned number parsers refuse a minus sign, and this line is the one
+    place in the selftests I found that needs it. devlink prints this size as
+    "unlimited" but does not take that word as input, so I wrote the number.
+    
+    resource_test on kernel 7.3.1 in a VM:
+    
+      selftest   devlink 7.4.0   devlink with the RFC
+      current    pass            fail ("Failed to reset IPv4/fib ...")
+      this one   pass            pass
+    
+    What I may have wrong: someone may prefer ' -1' as the clearer way to say
+    "maximum". If -1 is meant to be accepted there, please say so and I will
+    drop the RFC part for 64-bit numbers.
+
+ tools/testing/selftests/drivers/net/netdevsim/devlink.sh | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tools/testing/selftests/drivers/net/netdevsim/devlink.sh b/tools/testing/selftests/drivers/net/netdevsim/devlink.sh
+index 22a626c6cde3..dc009a80ade4 100755
+--- a/tools/testing/selftests/drivers/net/netdevsim/devlink.sh
++++ b/tools/testing/selftests/drivers/net/netdevsim/devlink.sh
+@@ -468,7 +468,7 @@ resource_test()
+ 	devlink -N testns1 dev reload $DL_HANDLE netns testns2
+ 	check_fail $? "Unexpected successful reload from netns \"testns1\" into netns \"testns2\""
+ 
+-	devlink -N testns2 resource set $DL_HANDLE path IPv4/fib size ' -1'
++	devlink -N testns2 resource set $DL_HANDLE path IPv4/fib size 18446744073709551615
+ 	check_err $? "Failed to reset IPv4/fib resource size"
+ 
+ 	devlink -N testns2 dev reload $DL_HANDLE netns 1
+-- 
+2.56.1
+

@@ -1,0 +1,7 @@
+$ tipc -h node get
+Usage: tipc-asan-patched node get PROPERTY
+
+PROPERTIES
+ identity              - Get node identity
+ clusterid             - Get local clusterid
+exit status: 255

@@ -1,0 +1,3 @@
+$ tipc -h link monitor list media eth
+Usage: tipc-asan-patched link monitor list media eth device DEVICE [OPTIONS]
+exit status: 255

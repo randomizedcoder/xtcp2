@@ -8,7 +8,9 @@
 # Each row is one tipc command line, run with tipc-stock and with
 # tipc-patched (nix/microvms/tipc-patch-check.nix). A row passes when both
 # exit statuses are the expected ones. 139 is bash's status for SIGSEGV and
-# 255 is tipc's own failure status, which the help paths also return.
+# 255 is tipc's own failure status, which the help paths also return. The same
+# line then runs with the ASan+UBSan builds. Stock must report where it is
+# expected to crash, or where the row says so (last field); patched never.
 #
 # <out-dir> gets summary.txt and <row>.<build>.txt with the full output.
 ###############################################################################
@@ -22,7 +24,8 @@ if {$argc < 2} {
 set port    [lindex $argv 0]
 set out_dir [lindex $argv 1]
 
-# name, description, arguments, expected stock status, expected patched status
+# name, description, arguments, expected stock status, expected patched status,
+# and 1 if the stock sanitizer build is expected to report without a crash
 set rows {
     {bc_text       "broadcast mode, text"                  "link get broadcast"         0   0}
     {bc_json       "broadcast mode, JSON"                  "-j link get broadcast"      139 0}
@@ -35,8 +38,24 @@ set rows {
     {h_flush_key   "help for node flush key"               "-h node flush key"          139 255}
     {h_get         "help for node get (control)"           "-h node get"                255 255}
     {h_set_key     "help for node set key (control)"       "-h node set key"            255 255}
-    {get_ident     "node get identity, no -h (control)"    "node get identity"          0   0}
+    {get_ident     "node get identity, no identity set"    "node get identity"          0   0   1}
     {get_netid     "node get netid, no -h (control)"       "node get netid"             0   0}
+    {prio_bcast    "priority of the broadcast link (control)"  "link get priority link broadcast-link" 255 255}
+    {mon_typed     "tipc monitor, as the stock usage says"  "monitor summary"           255 255}
+    {mon_real      "tipc link monitor (control)"           "link monitor summary"      0   0}
+    {h_mon         "help for link monitor"                 "-h link monitor"           255 255}
+    {h_mon_sum     "help for link monitor summary"         "-h link monitor summary"   255 255}
+    {h_mon_list    "help for link monitor list"            "-h link monitor list"      255 255}
+    {h_mon_l2      "help for link monitor list, eth"       "-h link monitor list media eth" 255 255}
+    {h_mon_udp     "help for link monitor list, udp"       "-h link monitor list media udp" 255 255}
+    {h_mon_set     "help for link monitor set"             "-h link monitor set"       255 255}
+    {h_mon_get     "help for link monitor get"             "-h link monitor get"       255 255}
+    {h_stat        "help for link statistics"              "-h link statistics"        255 255}
+    {h_link_get    "help for link get"                     "-h link get"               255 255}
+    {h_link_bcast  "help for link get broadcast"           "-h link get broadcast"     255 255}
+    {h_link_set    "help for link set"                     "-h link set"               255 255}
+    {h_media_get   "help for media get"                    "-h media get"              255 255}
+    {h_media_set   "help for media set"                    "-h media set"              255 255}
 }
 
 # The same broadcast rows again after each mode is set, as controls: only an
@@ -56,7 +75,7 @@ proc save {name text} {
     close $f
 }
 
-proc one {name desc tipc_args want_stock want_patched} {
+proc one {name desc tipc_args want_stock want_patched {want_report 0}} {
     global failed summary
     set got {}
     foreach build {stock patched} {
@@ -65,13 +84,21 @@ proc one {name desc tipc_args want_stock want_patched} {
         lappend got $rc
     }
     lassign $got got_stock got_patched
+    # The sanitizer builds: a report where one is expected, none elsewhere.
+    set asan {}
+    foreach build {asan-stock asan-patched} {
+        lassign [vmlib::run_out "ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 tipc-$build $tipc_args 2>&1"] rc out
+        save "$name.$build.txt" "\$ tipc $tipc_args\n$out\nexit status: $rc\n"
+        lappend asan [regexp {Sanitizer|runtime error} $out]
+    }
     set verdict PASS
-    if {$got_stock != $want_stock || $got_patched != $want_patched} {
+    if {$got_stock != $want_stock || $got_patched != $want_patched ||
+        $asan ne [list [expr {$want_stock == 139 || $want_report}] 0]} {
         set verdict FAIL
         incr failed
     }
-    set line [format "%-4s %-12s stock %3s (want %3s)  patched %3s (want %3s)  %s" \
-        $verdict $name $got_stock $want_stock $got_patched $want_patched $desc]
+    set line [format "%-4s %-12s stock %3s (want %3s)  patched %3s (want %3s)  asan report %s/%s  %s" \
+        $verdict $name $got_stock $want_stock $got_patched $want_patched {*}$asan $desc]
     vmlib::log $line
     lappend summary $line
 }
@@ -79,7 +106,7 @@ proc one {name desc tipc_args want_stock want_patched} {
 vmlib::init
 vmlib::connect $port 300
 
-vmlib::must "command -v tipc-stock tipc-patched modprobe >/dev/null"
+vmlib::must "command -v tipc-stock tipc-patched tipc-asan-stock tipc-asan-patched modprobe >/dev/null"
 vmlib::must "modprobe tipc"
 
 set versions ""
@@ -110,6 +137,9 @@ foreach mode $modes {
     one "bc_text_$label" "broadcast mode $label, text (control)" "link get broadcast"    0 0
     one "bc_json_$label" "broadcast mode $label, JSON (control)" "-j link get broadcast" 0 0
 }
+
+# The bearer gave the node an identity.
+one get_ident_set "node get identity, identity set (control)" "node get identity" 0 0
 
 save summary.txt "[join $summary "\n"]\n"
 vmlib::poweroff

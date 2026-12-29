@@ -1,0 +1,27 @@
+$ tipc -h node set netid
+AddressSanitizer:DEADLYSIGNAL
+=================================================================
+==686==ERROR: AddressSanitizer: SEGV on unknown address 0x000000000000 (pc 0x000000000000 bp 0x7ffcb2dbc3e0 sp 0x7ffcb2dbc3b8 T0)
+==686==Hint: pc points to the zero page.
+==686==The signal is caused by a READ memory access.
+==686==Hint: address points to the zero page.
+    #0 0x000000000000  (<unknown module>)
+    #1 0x562a22939b54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #2 0x562a229498ff in cmd_node_set (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x7a8ff)
+    #3 0x562a22939b54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #4 0x562a2294d562 in cmd_node (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x7e562)
+    #5 0x562a22939b54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #6 0x562a2295034b in main (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x8134b)
+    #7 0x77508556d390 in __libc_start_call_main (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #8 0x77508556d4a7 in __libc_start_main_impl (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #9 0x562a2292eaf4 in _start (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x5faf4)
+
+==686==Register values:
+rax = 0x00000e6a1061e08e  rbx = 0x00007350832f0040  rcx = 0x0000000000000000  rdx = 0x00007350830f0470
+rdi = 0x00007350832f0040  rsi = 0x00007350830f0460  rbp = 0x00007ffcb2dbc3e0  rsp = 0x00007ffcb2dbc3b8
+ r8 = 0x00001000165afd28   r9 = 0x00000000000000f3  r10 = 0x0000000000000004  r11 = 0x0000000000000003
+r12 = 0x00007350830f0460  r13 = 0x00007350832f0040  r14 = 0x00007ffcb2dbe948  r15 = 0x00007350830f0460
+AddressSanitizer can not provide additional info.
+SUMMARY: AddressSanitizer: SEGV (<unknown module>)
+==686==ABORTING
+exit status: 1

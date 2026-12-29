@@ -1,0 +1,3 @@
+$ /run/current-system/sw/bin/devlink-size-share/iproute2-patched/bin/devlink resource set netdevsim/netdevsim99 path IPv4/fib size ' -1'
+" -1" is not a number or not within range
+exit status: 1

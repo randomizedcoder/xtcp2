@@ -1,0 +1,3 @@
+$ tipc -h node set netid
+Segmentation fault         (core dumped) tipc-stock -h node set netid 2>&1
+exit status: 139

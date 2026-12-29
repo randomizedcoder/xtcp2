@@ -10,6 +10,12 @@ never loaded the `tipc` module. The patch was regenerated on main `dd6815bf` wit
 no `Fixes:` tags; the old file is in [old-main-1/](old-main-1/). Logs: [verify/2026-12-27/](verify/2026-12-27/);
 dry run: [verify/dry-run.txt](verify/dry-run.txt).
 
+**2026-12-29.** The code is unchanged. In the notes, the `Fixes:` sentence is gone and an AI sentence is there instead.
+The VM check now also has ASan+UBSan builds: a jump to a NULL address on all six rows of stock, nothing on patched, and
+clean controls ([verify/2026-12-29/](verify/2026-12-29/)). That closes the sanitizer gap named below. The control `node
+get identity` without `-h` showed a separate one-byte read, now [posting 34](../34-tipc-is-name-bound/). `git am` clean on
+main and next, checkpatch 0/0/0, dry run done. Still not sent.
+
 | Row | Stock | Patched |
 |---|---|---|
 | `tipc -h node get identity`, `netid`, `clusterid` | segfault, 139 | parent usage, 255 |

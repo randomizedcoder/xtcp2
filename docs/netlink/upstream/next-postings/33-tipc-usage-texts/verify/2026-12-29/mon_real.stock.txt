@@ -1,0 +1,3 @@
+$ tipc link monitor summary
+
+exit status: 0

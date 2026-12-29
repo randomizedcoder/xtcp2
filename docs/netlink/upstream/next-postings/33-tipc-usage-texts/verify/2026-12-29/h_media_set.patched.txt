@@ -1,0 +1,9 @@
+$ tipc -h media set
+Usage: tipc-patched media set PROPERTY media MEDIA
+
+PROPERTIES
+ tolerance TOLERANCE   - Set media tolerance
+ priority PRIORITY     - Set media priority
+ window WINDOW         - Set media window
+ mtu MTU               - Set media mtu
+exit status: 255

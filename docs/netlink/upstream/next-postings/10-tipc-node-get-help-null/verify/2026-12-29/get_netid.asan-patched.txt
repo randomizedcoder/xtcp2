@@ -1,0 +1,3 @@
+$ tipc node get netid
+4711
+exit status: 0

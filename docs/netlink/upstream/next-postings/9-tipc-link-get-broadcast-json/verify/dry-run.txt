@@ -16,8 +16,8 @@ Cc: Stephen Hemminger <stephen@networkplumber.org>,
 	David Ahern <dsahern@kernel.org>,
 	Jon Maloy <jmaloy@redhat.com>
 Subject: [PATCH iproute2] tipc: fix crash in link get broadcast with -j
-Date: Sun, 27 Dec 2026 14:16:40 -0800
-Message-ID: <20261227221640.802856-1-dave.seddon.ca@gmail.com>
+Date: Tue, 29 Dec 2026 12:51:31 -0800
+Message-ID: <20261229205131.464954-1-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.1
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit

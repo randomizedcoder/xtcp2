@@ -1,0 +1,3 @@
+total: 0 errors, 0 warnings, 0 checks, 104 lines checked
+
+0001-tipc-correct-usage-texts.patch has no obvious style problems and is ready for submission.

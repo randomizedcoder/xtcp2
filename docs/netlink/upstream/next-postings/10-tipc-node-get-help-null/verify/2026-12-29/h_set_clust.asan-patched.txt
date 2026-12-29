@@ -1,0 +1,8 @@
+$ tipc -h node set clusterid
+Usage: tipc-asan-patched node set PROPERTY
+
+PROPERTIES
+ identity NODEID       - Set node identity
+ clusterid CLUSTERID   - Set local cluster id
+ key PROPERTY          - Set symmetric-key
+exit status: 255

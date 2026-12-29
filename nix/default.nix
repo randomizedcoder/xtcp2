@@ -1851,6 +1851,15 @@ in
       type = "app";
       program = "${microvms.fdbHelpPatchCheck.x86_64.runner}/bin/xtcp2-fdb-help-patch-check-x86_64";
     };
+    # resource_test of the kernel selftest netdevsim/devlink.sh, stock and with
+    # the unsent kernel-postings/8-netdevsim-devlink-size draft, on iproute2
+    # stock and with the unsent posting 24 draft (docs/netlink/upstream), in a
+    # guest because it loads netdevsim. `--out <dir>` keeps the output.
+    # Not in `nix flake check`: /dev/kvm.
+    microvm-x86_64-devlink-size-patch-check = {
+      type = "app";
+      program = "${microvms.devlinkSizePatchCheck.x86_64.runner}/bin/xtcp2-devlink-size-patch-check-x86_64";
+    };
   }
   # The lifecycle and the discovery benchmark on the kernels of
   # discoveryKernels (nix/microvms/default.nix), which span Linux 6.19 where

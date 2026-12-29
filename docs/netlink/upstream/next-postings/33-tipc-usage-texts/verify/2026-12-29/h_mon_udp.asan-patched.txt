@@ -1,0 +1,3 @@
+$ tipc -h link monitor list media udp
+Usage: tipc-asan-patched link monitor list media udp name NAME
+exit status: 255

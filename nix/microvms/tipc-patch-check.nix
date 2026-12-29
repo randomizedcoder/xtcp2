@@ -1,15 +1,16 @@
 # nix/microvms/tipc-patch-check.nix
 #
-# Stock-against-patched run of iproute2's `tipc` for the two unsent drafts in
-# docs/netlink/upstream/next-postings (9-tipc-link-get-broadcast-json and
-# 10-tipc-node-get-help-null). `tipc` opens the TIPCv2 generic netlink family
+# Stock-against-patched run of iproute2's `tipc` for the unsent drafts in
+# docs/netlink/upstream/next-postings (9-tipc-link-get-broadcast-json,
+# 10-tipc-node-get-help-null, 33-tipc-usage-texts and
+# 34-tipc-is-name-bound). `tipc` opens the TIPCv2 generic netlink family
 # before it parses a command, which loads the tipc module, so the run belongs
 # in a guest and not on the host.
 #
-# tools: `tipc-stock` (iproute2 7.4.0) and `tipc-patched` (the same plus both
-# draft patches), for the guest PATH. mkRunner: the host runner, which boots
-# the netlink-dump-capture VM with the tools added and drives it with
-# scripts/tipc-patch-check.exp.
+# tools: `tipc-stock` (iproute2 7.4.0) and `tipc-patched` (the same plus the
+# draft patches), each also with ASan and UBSan, for the guest PATH.
+# mkRunner: the host runner, which boots the netlink-dump-capture VM with the
+# tools added and drives it with scripts/tipc-patch-check.exp.
 {
   pkgs,
   constants,
@@ -27,6 +28,8 @@ let
 
   patched = stock.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
+      (drafts + "/33-tipc-usage-texts/0001-tipc-correct-usage-texts.patch")
+      (drafts + "/34-tipc-is-name-bound/0001-tipc-stop-is_name-at-the-start-of-the-string.patch")
       (drafts + "/9-tipc-link-get-broadcast-json/0001-tipc-fix-crash-in-link-get-broadcast-with-j.patch")
       (
         drafts
@@ -35,10 +38,24 @@ let
     ];
   });
 
+  # The same two builds with ASan and UBSan. The flags go to the compiler
+  # wrapper, so configure and the link step see them as well.
+  sanitized =
+    drv:
+    drv.overrideAttrs (old: {
+      hardeningDisable = [ "all" ];
+      env = (old.env or { }) // {
+        NIX_CFLAGS_COMPILE = "-fsanitize=address,undefined -g -O1 -fno-omit-frame-pointer";
+        ASAN_OPTIONS = "detect_leaks=0";
+      };
+    });
+
   tools = pkgs.runCommand "xtcp2-tipc-patch-check-tools" { } ''
     mkdir -p $out/bin
     ln -s ${stock}/bin/tipc $out/bin/tipc-stock
     ln -s ${patched}/bin/tipc $out/bin/tipc-patched
+    ln -s ${sanitized stock}/bin/tipc $out/bin/tipc-asan-stock
+    ln -s ${sanitized patched}/bin/tipc $out/bin/tipc-asan-patched
   '';
 
   scripts =

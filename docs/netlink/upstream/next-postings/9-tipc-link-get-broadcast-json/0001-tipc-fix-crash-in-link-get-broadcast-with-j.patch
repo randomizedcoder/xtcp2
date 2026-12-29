@@ -33,7 +33,8 @@ Notes:
     crashes before the change. With REPLICAST set, the output is the same
     before and after.
     
-    I did not add a Fixes: tag; please say if you would like one.
+    Claude (an AI model) helped me find, write and test this. I have no
+    report from a user.
 
  tipc/link.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)

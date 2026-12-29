@@ -11,6 +11,20 @@
   - Findings 3 to 6 and 13 are latent: they need a kernel reply the current kernel does not send (an attribute type past the binary's table, a missing attribute, an out-of-range scope, a zero profile total), or a cluster domain of more than 31 members.
   - Finding 16 is in the kernel, not iproute2.
 
+**Update (2026-12-29), against main `dd6815bf` and next `f12e5bf3`; nothing sent:**
+
+| Findings | State |
+|---|---|
+| 1, 2 | drafts [9](next-postings/9-tipc-link-get-broadcast-json/) and [10](next-postings/10-tipc-node-get-help-null/), run in a VM with ASan |
+| 3 | fixed by Stephen Hemminger, `4f2fe018` |
+| 9 | fixed by Stephen Hemminger, `e8f157f2` (v7.4.0): the error is `EPROTO` and the exit status is not 0 |
+| 14 | draft [33](next-postings/33-tipc-usage-texts/). The missing `address` and `netid` are on purpose (`725ebfbf6254`), so not a bug |
+| 4, 5, 13 | wait: they need a crafted kernel reply |
+| 6 | parked: needs a monitor domain above 31 members, roughly 1000 nodes |
+| 7, 8, 15 | held: JSON |
+| 12 | a change of output, not drafted |
+| new: `is_name()` reads below the array | draft [34](next-postings/34-tipc-is-name-bound/); only ASan shows it |
+
 ## Contents
 
 - [Summary](#summary)

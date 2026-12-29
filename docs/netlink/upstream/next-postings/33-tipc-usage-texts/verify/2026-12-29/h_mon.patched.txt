@@ -1,0 +1,9 @@
+$ tipc -h link monitor
+Usage: tipc-patched link monitor COMMAND [ARGS] ...
+
+COMMANDS
+ set			- Set monitor properties
+ get			- Get monitor properties
+ list			- List all cluster members
+ summary		- Show local node monitor summary
+exit status: 255

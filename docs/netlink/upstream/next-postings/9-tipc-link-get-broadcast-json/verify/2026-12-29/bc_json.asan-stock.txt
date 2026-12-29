@@ -1,0 +1,56 @@
+$ tipc -j link get broadcast
+json_writer.c:72:9: runtime error: load of null pointer of type 'const char'
+    #0 0x5e70330b095f in jsonw_puts (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x9c95f)
+    #1 0x5e70330b1b3a in jsonw_name (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x9db3a)
+    #2 0x5e70330b2059 in jsonw_string_field (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x9e059)
+    #3 0x5e70330ae818 in print_color_string (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x9a818)
+    #4 0x5e7033081eda in cmd_link_get_bcast_cb (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6deda)
+    #5 0x7b77cc238796 in mnl_cb_run2 (/nix/store/n98x77rw5dn38jzihippjwkz2vfnpg91-libmnl-1.0.5/lib/libmnl.so.0+0x2796)
+    #6 0x5e70330c2f29 in mnlu_socket_recv_run (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0xaef29)
+    #7 0x5e70330c3bc2 in mnlu_gen_socket_sndrcv (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0xafbc2)
+    #8 0x5e703308d1ec in msg_doit (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x791ec)
+    #9 0x5e70330885e0 in cmd_link_get_bcast (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x745e0)
+    #10 0x5e703307eb54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #11 0x5e703307fcb8 in cmd_link_get (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6bcb8)
+    #12 0x5e703307eb54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #13 0x5e70330890c4 in cmd_link (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x750c4)
+    #14 0x5e703307eb54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #15 0x5e703309534b in main (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x8134b)
+    #16 0x7b77cba2a390 in __libc_start_call_main (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #17 0x7b77cba2a4a7 in __libc_start_main_impl (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #18 0x5e7033073af4 in _start (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x5faf4)
+
+AddressSanitizer:DEADLYSIGNAL
+=================================================================
+==624==ERROR: AddressSanitizer: SEGV on unknown address 0x000000000000 (pc 0x5e70330b08fc bp 0x7ffd2d7fcb10 sp 0x7ffd2d7fcae0 T0)
+==624==The signal is caused by a READ memory access.
+==624==Hint: address points to the zero page.
+    #0 0x5e70330b08fc in jsonw_puts (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x9c8fc)
+    #1 0x5e70330b1b3a in jsonw_name (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x9db3a)
+    #2 0x5e70330b2059 in jsonw_string_field (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x9e059)
+    #3 0x5e70330ae818 in print_color_string (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x9a818)
+    #4 0x5e7033081eda in cmd_link_get_bcast_cb (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6deda)
+    #5 0x7b77cc238796 in mnl_cb_run2 (/nix/store/n98x77rw5dn38jzihippjwkz2vfnpg91-libmnl-1.0.5/lib/libmnl.so.0+0x2796)
+    #6 0x5e70330c2f29 in mnlu_socket_recv_run (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0xaef29)
+    #7 0x5e70330c3bc2 in mnlu_gen_socket_sndrcv (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0xafbc2)
+    #8 0x5e703308d1ec in msg_doit (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x791ec)
+    #9 0x5e70330885e0 in cmd_link_get_bcast (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x745e0)
+    #10 0x5e703307eb54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #11 0x5e703307fcb8 in cmd_link_get (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6bcb8)
+    #12 0x5e703307eb54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #13 0x5e70330890c4 in cmd_link (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x750c4)
+    #14 0x5e703307eb54 in run_cmd (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x6ab54)
+    #15 0x5e703309534b in main (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x8134b)
+    #16 0x7b77cba2a390 in __libc_start_call_main (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b390) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #17 0x7b77cba2a4a7 in __libc_start_main_impl (/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/libc.so.6+0x2b4a7) (BuildId: 342d94d33e8a929e8d32ff5226646738d2236e4a)
+    #18 0x5e7033073af4 in _start (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x5faf4)
+
+==624==Register values:
+rax = 0x0000000000000000  rbx = 0x0000000000000000  rcx = 0x00007b77cbc364ab  rdx = 0x0000000000000000
+rdi = 0x0000000000000000  rsi = 0x00007ffd2d7fbeac  rbp = 0x00007ffd2d7fcb10  rsp = 0x00007ffd2d7fcae0
+ r8 = 0x00007b77caf81931   r9 = 0x0000000000000931  r10 = 0x0000000000000001  r11 = 0x0000000000000206
+r12 = 0x00007b77cbc0a580  r13 = 0x00007797ca7e0030  r14 = 0x0000000000000000  r15 = 0x0000000000000000
+AddressSanitizer can not provide additional info.
+SUMMARY: AddressSanitizer: SEGV (/nix/store/b9542f11r7djx4d9x1mhz0i02mhm051q-iproute2-7.4.0/bin/tipc+0x9c8fc) in jsonw_puts
+==624==ABORTING
+exit status: 1
