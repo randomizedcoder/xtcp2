@@ -1,0 +1,72 @@
+=== uname: 7.4.0-08084-g891292a25186 run=k2.sh
+PASS: a second session with the same ID in one tunnel is refused
+PASS: the same, when the ID is also used in another tunnel
+PASS: the same, in the tunnel that used the ID second
+PASS: one delete removes the session after a refused add
+PASS: control: two IDs in one tunnel
+PASS: control: one ID in two UDP tunnels
+PASS: control: delete, then add the ID again
+PASS: control: delete in one of two tunnels, then add it again
+PASS: control: the ID of an IP tunnel is refused in a UDP tunnel
+PASS: control: the ID of a UDP tunnel is refused in an IP tunnel
+rows: 10 pass: 10 fail: 0
+demo-exit=0
+=== l2tp_session_id.sh
+TEST: positive: one session                                         [ OK ]
+TEST: positive: two IDs in one tunnel                               [ OK ]
+TEST: positive: one ID in two UDP tunnels                           [ OK ]
+TEST: positive: one ID in three UDP tunnels                         [ OK ]
+TEST: negative: one ID twice in a UDP tunnel                        [ OK ]
+TEST: negative: twice in the first of two UDP tunnels               [ OK ]
+TEST: negative: twice in the second of two UDP tunnels              [ OK ]
+TEST: negative: twice in the third of three UDP tunnels             [ OK ]
+TEST: negative: twice in the first tunnel, after a delete           [ OK ]
+TEST: negative: one ID twice in an IP tunnel                        [ OK ]
+TEST: negative: ID of an IP tunnel in a UDP tunnel                  [ OK ]
+TEST: negative: ID of a UDP tunnel in an IP tunnel                  [ OK ]
+TEST: corner: refused add, then one delete removes the session      [ OK ]
+TEST: corner: refused add, then a second delete fails               [ OK ]
+TEST: corner: delete, then add the ID again                         [ OK ]
+TEST: corner: all sessions with one ID deleted, then added          [ OK ]
+l2tp_session_id-exit=0
+=== delete then add in one batch, 300 times (failures counted)
+batch failures=0 of 300
+=== l2tp.sh
+    TEST: IPv4 basic L2TP tunnel - with IPsec                           [FAIL]
+    TEST: IPv4 route through L2TP tunnel - with IPsec                   [FAIL]
+    TEST: IPv4 basic L2TP tunnel                                        [FAIL]
+    TEST: IPv4 route through L2TP tunnel                                [FAIL]
+Tests passed:  12
+Tests failed:   4
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.587474] Running RCU self tests
+[    0.587477] Running RCU synchronous self tests
+[    0.587480] rcu: Preemptible hierarchical RCU implementation.
+[    0.587481] rcu: 	RCU event tracing is enabled.
+[    0.587482] rcu: 	RCU lockdep checking is enabled.
+[    0.587483] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=1.
+[    0.587486] rcu: 	RCU priority boosting: priority 1 delay 500 ms.
+[    0.587488] 	Trampoline variant of Tasks RCU enabled.
+[    0.587489] 	Tracing variant of Tasks RCU enabled.
+[    0.587491] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.587493] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    0.587648] Running RCU synchronous self tests
+[    0.587655] RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.643700] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.654437] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.654442] ... MAX_LOCKDEP_KEYS:        8192
+[    0.654446] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.654449] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.726874] Running RCU synchronous self tests
+[    0.726889] Running RCU synchronous self tests
+[    0.799688] rcu: Hierarchical SRCU implementation.
+[    0.799692] rcu: 	Max phase no-delay instances is 400.
+[    0.827616] Running RCU synchronous self tests
+[    0.827650] Running RCU synchronous self tests
+[    0.827834] Running RCU Tasks wait API self tests
+[    0.827963] Running RCU Tasks Trace wait API self tests
+[    0.834752] Callback from call_rcu_tasks_trace() invoked.
+[    0.938780] Callback from call_rcu_tasks() invoked.
+[    1.011332] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    3.158829] l2tp_debugfs: L2TP debugfs support
+=== end

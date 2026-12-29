@@ -1,0 +1,22 @@
+## 0001-l2tp-refuse-a-duplicate-session-ID-in-the-same-UDP-t.patch
+total: 0 errors, 0 warnings, 0 checks, 46 lines checked
+
+0001-l2tp-refuse-a-duplicate-session-ID-in-the-same-UDP-t.patch has no obvious style problems and is ready for submission.
+## 0002-selftests-net-add-an-l2tp-session-ID-test.patch
+Traceback (most recent call last):
+  File "scripts/spdxcheck.py", line 6, in <module>
+    from ply import lex, yacc
+ModuleNotFoundError: No module named 'ply'. Did you mean: 'pty'?
+WARNING: added, moved or deleted file(s), does MAINTAINERS need updating?
+#44: 
+new file mode 100755
+
+total: 0 errors, 1 warnings, 0 checks, 119 lines checked
+
+NOTE: For some of the reported defects, checkpatch may be able to
+      mechanically convert to the typical style using --fix or --fix-inplace.
+
+0002-selftests-net-add-an-l2tp-session-ID-test.patch has style problems, please review.
+
+NOTE: If any of the errors are false positives, please report
+      them to the maintainer, see CHECKPATCH in MAINTAINERS.

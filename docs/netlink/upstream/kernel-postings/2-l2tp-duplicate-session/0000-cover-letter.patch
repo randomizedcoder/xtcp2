@@ -29,7 +29,7 @@ I ran one script of ten cases on four kernels:
 
   39c469188b6d, before the l2tp series (6.10-rc4)   10 of 10 as expected
   d18d3f0a24fc, the last patch of that series        6 of 10
-  net at 57f37cc793dc                                6 of 10
+  net at a786e9f71866                                6 of 10
   net with patch 1                                  10 of 10
 
 The four cases that differ are the duplicate add in one tunnel, alone
