@@ -58,9 +58,12 @@ type LinkView struct {
 	// LinkType is `omitempty` because `ip addr show` under -4 or -6 does not
 	// print the `link/` line at all, and PRINT_ANY means JSON loses the key
 	// with the text. See omitLinkLine.
-	LinkType  string `json:"link_type,omitempty"`
-	Address   string `json:"address,omitempty"`
-	Broadcast string `json:"broadcast,omitempty"`
+	LinkType string `json:"link_type,omitempty"`
+	Address  string `json:"address,omitempty"`
+	// LinkPointToPoint: on a point-to-point link the second address is a
+	// peer, which ip says with this bool (ip/ipaddress.c:1077-1084).
+	LinkPointToPoint bool   `json:"link_pointtopoint,omitempty"`
+	Broadcast        string `json:"broadcast,omitempty"`
 
 	// PermAddr is `ip`'s " permaddr …" token, and it is `omitempty` for a
 	// second reason on top of omitLinkLine: `ip` prints it only when
@@ -68,12 +71,6 @@ type LinkView struct {
 	// so on an ordinary NIC it is empty even though the attribute arrived.
 	// xtcpnl.LinkInfo.PermAddrDiffers is that test.
 	PermAddr string `json:"permaddr,omitempty"`
-
-	// LinkPointToPoint mirrors `ip -j`'s "link_pointtopoint": on a
-	// point-to-point link the second address is a peer, not a broadcast, and
-	// iproute2 signals that in JSON with a bool rather than by renaming the
-	// key (ip/ipaddress.c:1077-1084).
-	LinkPointToPoint bool `json:"link_pointtopoint,omitempty"`
 
 	// LinkNetnsID is a pointer because -1 is a real value meaning "the peer is
 	// in a namespace I cannot name", which `ip` renders as
@@ -391,8 +388,15 @@ func LinkViewOf(li xtcpnl.LinkInfo, names NameTab) LinkView {
 // rather than from the attributes passes every other fixture and fails that
 // one.
 func LinkViewForAddr(li xtcpnl.LinkInfo, names NameTab, family uint8, details bool) LinkView {
-	v := LinkViewOf(li, names)
+	v := LinkViewForFamily(li, names, family, details)
 	v.LinkMode = ""
+	return v
+}
+
+// LinkViewForFamily is LinkViewForAddr with do_link set, as every address
+// listing in a batch prints after an `ip link show` line (BT1).
+func LinkViewForFamily(li xtcpnl.LinkInfo, names NameTab, family uint8, details bool) LinkView {
+	v := LinkViewOf(li, names)
 	if !details && family != unix.AF_UNSPEC && family != unix.AF_PACKET {
 		v.omitLinkLine = true
 		v.LinkType = ""

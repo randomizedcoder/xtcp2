@@ -3,7 +3,6 @@ package goip
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -15,10 +14,11 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// `ip netns` is do_netns (ip/ipnetns.c). goip implements its two netlink
-// verbs: list-id, an RTM_GETNSID dump or get that print_nsid renders, and
-// set, one RTM_NEWNSID. The rest (add, delete, exec and the others) are
-// mounts, setns and /proc reads, not netlink, and are ErrNotImplemented.
+// `ip netns` is do_netns (ip/ipnetns.c). Its netlink verbs are list-id, an
+// RTM_GETNSID dump or get that print_nsid renders, and set, one RTM_NEWNSID;
+// the reads of NETNS_RUN_DIR and /proc are in obj_netns_read.go. add,
+// attach, delete and exec make mounts or run a program, and are
+// ErrNotImplemented.
 //
 // Both verbs name namespaces by their files under /run/netns, and the
 // kernel by a descriptor of one: NETNSA_FD. list-id's netns_map_init first
@@ -47,8 +47,7 @@ const (
 // incomplete_command in list-id's and set's arguments.
 var ErrNetnsUsage = errors.New("netns")
 
-// netnsUsageCst is usage()'s text as the W1 captures' ip 7.2.0 printed it
-// (ip/ipnetns.c:29-45; 7.3 adds a `cookie` line).
+// netnsUsageCst is usage()'s text (ip/ipnetns.c:29-45).
 const netnsUsageCst = "Usage:\tip netns list\n" +
 	"\tip netns add NAME\n" +
 	"\tip netns attach NAME PID\n" +
@@ -70,25 +69,21 @@ func netnsUsage(err error) error {
 // directory of their own.
 var netnsRunDir = "/run/netns"
 
-var (
-	// netnsListVerbs are do_netns's first arm, ahead of list-id, so `l` is
-	// list.
-	netnsListVerbs = []string{listVerbCst, showVerbCst, lstVerbCst}
-	// netnsOtherVerbs are the verbs after set, none of them netlink.
-	netnsOtherVerbs = []string{"delete", identifyVerbCst, pidsVerbCst, execVerbCst, monitorVerbCst, "attach"}
-)
+// netnsListVerbs are do_netns's first arm, ahead of list-id, so `l` is
+// list.
+var netnsListVerbs = []string{listVerbCst, showVerbCst, lstVerbCst}
 
 // runNetns is do_netns, its verbs matched with matches() in its order.
 func runNetns(c *runCtx, args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("netns list: %w", ErrNotImplemented)
+		return netnsList(c)
 	}
 	if len(args) > 1 && netnsInvalidName(args[1]) {
 		return netnsUsage(fmt.Errorf("%w: Invalid netns name %q", ErrInvalidArgument, args[1]))
 	}
 	switch v := args[0]; {
 	case matchesAny(v, netnsListVerbs):
-		return fmt.Errorf("netns %s: %w", v, ErrNotImplemented)
+		return netnsList(c)
 	case matchesPrefix(v, netnsListIDVerbCst):
 		return netnsListID(c, service.New(c.src, c.nextSeq), args[1:])
 	case matchesPrefix(v, netnsHelpVerbCst):
@@ -97,7 +92,17 @@ func runNetns(c *runCtx, args []string) error {
 		return fmt.Errorf("netns %s: %w", v, ErrNotImplemented)
 	case matchesPrefix(v, netnsSetVerbCst):
 		return writeOps.netnsSet(c, args[1:])
-	case matchesAny(v, netnsOtherVerbs):
+	case matchesPrefix(v, "delete"):
+		return fmt.Errorf("netns %s: %w", v, ErrNotImplemented)
+	case matchesPrefix(v, identifyVerbCst):
+		return netnsIdentify(c, args[1:])
+	case matchesPrefix(v, pidsVerbCst):
+		return netnsPids(c, args[1:])
+	case matchesPrefix(v, execVerbCst):
+		return fmt.Errorf("netns %s: %w", v, ErrNotImplemented)
+	case matchesPrefix(v, monitorVerbCst):
+		return netnsMonitor(c)
+	case matchesPrefix(v, "attach"):
 		return fmt.Errorf("netns %s: %w", v, ErrNotImplemented)
 	default:
 		return fmt.Errorf("%w: Command %q is unknown, try \"ip netns help\"", ErrNetnsUsage, v)
@@ -114,20 +119,8 @@ func netnsInvalidName(name string) bool {
 // netnsMap is netns_map_init's cache: nsid to name.
 type netnsMap map[int32]string
 
-// netnsNames is NETNS_RUN_DIR's entries in directory order, as readdir
-// returns them. A directory that cannot be read is no names, as ip's
-// opendir failing is.
-func netnsNames() ([]string, error) {
-	f, err := os.Open(netnsRunDir)
-	if err != nil {
-		return nil, err
-	}
-	names, rerr := f.Readdirnames(-1)
-	if cerr := f.Close(); cerr != nil || rerr != nil {
-		return nil, errors.Join(rerr, cerr)
-	}
-	return names, nil
-}
+// netnsNames is NETNS_RUN_DIR's entries.
+func netnsNames() ([]string, error) { return dirNames(netnsRunDir) }
 
 // netnsNsid is netns_id_from_name: the file's nsid in this namespace, asked
 // by descriptor. ok is false when the file will not open (no request), the
@@ -153,18 +146,33 @@ func netnsNsid(svc *service.Service, path string) (nsid int32, ok bool) {
 }
 
 // netnsMapInit is netns_map_init: each name's nsid, the assigned ones
-// cached, the first name for an nsid kept.
-func netnsMapInit(svc *service.Service) netnsMap {
-	m := netnsMap{}
+// cached, the first name for an nsid kept. ok is false when there is no
+// directory to read.
+func netnsMapInit(svc *service.Service) (m netnsMap, ok bool) {
+	m = netnsMap{}
 	names, err := netnsNames()
 	if err != nil {
-		return m
+		return m, false
 	}
 	for _, name := range names {
 		nsid, ok := netnsNsid(svc, filepath.Join(netnsRunDir, name))
 		if _, dup := m[nsid]; ok && nsid >= 0 && !dup {
 			m[nsid] = name
 		}
+	}
+	return m, true
+}
+
+// netnsNameMap is netns_map_init's map for this run. It is read once per
+// process, so a batch's later lines use the first line's names, less those
+// print_nsid took out; a missing directory is tried again.
+func (c *runCtx) netnsNameMap(svc *service.Service) netnsMap {
+	if c.carry.netns != nil {
+		return c.carry.netns
+	}
+	m, ok := netnsMapInit(svc)
+	if ok {
+		c.carry.netns = m
 	}
 	return m
 }
@@ -233,7 +241,7 @@ func (a *netnsListIDArgs) parse(args []string) error {
 // netnsListID is netns_list_id: netns_map_init's requests, then the get
 // by nsid, or the dump.
 func netnsListID(c *runCtx, svc *service.Service, args []string) error {
-	m := netnsMapInit(svc)
+	m := c.netnsNameMap(svc)
 	var a netnsListIDArgs
 	if err := a.parse(args); err != nil {
 		return err

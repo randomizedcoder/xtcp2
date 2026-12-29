@@ -1,0 +1,93 @@
+From 174ed661b9484498f0ccd52ea5c1d49339fbe667 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 28 Dec 2026 20:35:47 -0800
+Subject: [RFC PATCH iproute2] tc: ematch: give each quoted string its own
+ buffer
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com
+
+bstr_new() keeps a pointer into strbuf, the one buffer of the lexer,
+and every quoted string starts again at its first byte. When an
+expression has two quoted strings the second overwrites the first
+before the request is built:
+
+  $ tc filter add dev d0 ingress protocol ip basic \
+      match 'nbyte("abc" at 0) or nbyte("xy" at 0)' flowid 1:1
+  $ tc filter show dev d0 ingress
+  ...
+    nbyte(78 79 63 "xyc" at 0 layer 1)
+    OR nbyte(78 79 "xy" at 0 layer 1)
+
+The filter is installed and tc exits with 0, but the first match looks
+for "xyc" and not "abc".
+
+Copy the string into its own allocation, as bstr_alloc() does for a
+string without quotes. With this the filter above shows "abc" and
+"xy".
+
+The copy is not freed. tc does not free the strings of an ematch
+expression: bstr_alloc() has the same lifetime. For a batch of five
+such filters LeakSanitizer counts 72 allocations before this patch
+and 80 after, and 80 for the same five filters written without
+quotes, before and after.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Claude (an AI model) helped me find, write and test this. I have no
+report from a user. There is no Fixes tag: bstr_new() has kept the
+pointer since m_ematch.h was added in 2005 (6a805a65).
+
+Tested on x86-64 on main dd6815bf with three builds: gcc without
+hardening, gcc with _FORTIFY_SOURCE=2, and clang with ASan and UBSan.
+Of ten cases, the five with two or three quoted strings that differ
+install other bytes before this patch, on each build, and none does
+after. The five controls (one quoted string, strings without quotes,
+a mix of both, the same quoted string twice) give the same result
+before and after.
+
+What I may have wrong:
+- Whether two quoted strings in one expression were meant to work.
+  The man page has an example with one, and I found none with two.
+- The copy is not freed, as on the path without quotes. If tc should
+  free these strings this is the wrong shape.
+- I tested with nbyte only. Other ematches get their arguments
+  through the same code, and I did not try a quoted string in each.
+
+Question: is a copy that is not freed acceptable here, or would you
+want the strings kept apart in another way?
+
+ tc/m_ematch.h | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/tc/m_ematch.h b/tc/m_ematch.h
+index df8a25f7..a0916d58 100644
+--- a/tc/m_ematch.h
++++ b/tc/m_ematch.h
+@@ -21,14 +21,20 @@ struct bstr {
+ 
+ struct bstr *bstr_alloc(const char *text);
+ 
+-static inline struct bstr *bstr_new(char *data, unsigned int len)
++static inline struct bstr *bstr_new(const char *data, unsigned int len)
+ {
+ 	struct bstr *b = calloc(1, sizeof(*b));
+ 
+ 	if (b == NULL)
+ 		return NULL;
+ 
+-	b->data = data;
++	b->data = calloc(1, len + 1);
++	if (b->data == NULL) {
++		free(b);
++		return NULL;
++	}
++
++	memcpy(b->data, data, len);
+ 	b->len = len;
+ 
+ 	return b;
+-- 
+2.56.1
+

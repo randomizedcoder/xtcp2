@@ -909,9 +909,9 @@ func TestReadsMatrixRows(t *testing.T) {
 	picks := map[string]int{
 		"addrlabel": 2, "l2tp": 2, "linkprop": 5, "mptcp": 6, "mroute": 12, "mrule": 2, "netconf": 13,
 		"ntable": 11, "routeget4": 73, "routeget6": 70, "routegetx": 11, "sr": 3, "stats": 48, "tcpm": 4,
-		"token": 3, "vrf": 2, "xfrmobj": 5,
+		"token": 3, "vrf": 3, "xfrmobj": 5,
 	}
-	const total = 272
+	const total = 273
 	all := Commands()
 	var mine []Command
 	index := map[string]int{}
@@ -986,7 +986,6 @@ func TestReadsMatrixRows(t *testing.T) {
 	})
 	t.Run("negative: the reads W10 leaves out have no row", func(t *testing.T) {
 		for _, id := range []string{
-			"vrf/pids",                                                           // a cgroup walk
 			"nsid/list-target", "nsid/json-list-target", "nsid/list-target-nsid", // a peer's nsid
 			"xfrmobj/setdefault", // a write
 		} {

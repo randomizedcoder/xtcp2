@@ -26,7 +26,7 @@ neightbl_set() that are stored in an int (the probe counts and
 NDTPA_PROXY_QLEN) are not changed either; the sysctls limit them to
 INT_MAX. I can send that as a follow-up if it is wanted.
 
-Tested in QEMU on net-next at 23a60e911818 with KASAN and lockdep.
+Tested in QEMU on net-next at 52ea7895c537 with KASAN and lockdep.
 
 Dave Seddon (2):
   neighbour: refuse an NDTPA_QUEUE_LEN that does not fit

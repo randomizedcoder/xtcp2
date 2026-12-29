@@ -119,7 +119,7 @@ func routeShowdump(c *runCtx, _ []string) error {
 		return err
 	})
 	svc := service.New(c.src, c.nextSeq)
-	var all routeSelectors
+	all := routeSelectors{ip6Tables: &c.carry.ip6Tables}
 	routes = routeFilter(routes, c.family, unix.RT_TABLE_UNSPEC, 0, &all)
 	if err := renderRoutes(c, svc, routes, &all, 0, routeRenderStrict); err != nil {
 		return err

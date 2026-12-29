@@ -6,7 +6,8 @@
 **Parked (2026-12-16):** last in the kernel queue and low value. The kernel's own comment calls the attribute
 deprecated and no user of it is known. Left unchanged; if it is ever sent, as one small patch with no new test file.
 
-`[PATCH net-next 0/2] neighbour: refuse an NDTPA_QUEUE_LEN that does not fit`, base net-next `23a60e911818`.
+`[PATCH net-next 0/2] neighbour: refuse an NDTPA_QUEUE_LEN that does not fit`, base net-next `52ea7895c537`
+(rebased 2026-12-28; the files on `23a60e911818` are in [old-base-23a60e911818/](old-base-23a60e911818/)).
 Patch 1 gives `NDTPA_QUEUE_LEN` the maximum the `unres_qlen` sysctl already has (+7/-1 in `net/core/neighbour.c`).
 Patch 2 is a six-case selftest.
 
@@ -53,6 +54,23 @@ What was wrong with the old draft, most serious first:
 
 The numbers in the message were run, not computed: stock `queue 2055009` gives `queue 0` and
 `unres_qlen_bytes = 1514`; `queue 4294967295` gives `queue 1183684765` and `unres_qlen_bytes = -2090`.
+
+## Rebase check (2026-12-28)
+
+Still parked. The two patches apply with `git am` on net-next `52ea7895c537`. One commit touched
+`net/core/neighbour.c` since the old base (`69a014e502b4`, four lines, not in `neightbl_set()`), so patch 1 has
+new line numbers and index line; the changed lines are the same. Kernels rebuilt with KASAN and lockdep
+([verify/2026-12-28/](verify/2026-12-28/)):
+
+| Check | Stock `52ea7895c537` | Patched |
+|---|---|---|
+| selftest, 6 cases | 3 fail | 6 pass |
+| the commands of the message | same values as on 2026-12-16 (`queue 0` and `1514`; `queue 1183684765` and `-2090`) | refused, `Error: integer out of range.` |
+| kernel log | no warning | no warning |
+| `checkpatch --strict` ([log](verify/2026-12-28/checkpatch.txt)) | - | patch 1 clean; the new-file MAINTAINERS note on patch 2, as before |
+| `git send-email --dry-run` ([log](verify/2026-12-28/dry-run.txt)) | - | 3 mails, no server contacted |
+
+Not rerun: the `W=1` build and the lore search.
 
 ## Checks
 

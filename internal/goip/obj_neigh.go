@@ -158,7 +158,7 @@ func parseNeighShowArgs(verb string, args []string, family uint8, lk addrLookups
 		switch args[i] {
 		case nudKeywordCst:
 			if i+1 >= len(args) {
-				return sel, fmt.Errorf("%w: neigh %s: argument %q is missing its value", ErrInvalidArgument, verb, args[i])
+				return sel, incompleteErr()
 			}
 			i++
 			if !sel.StateGiven {
@@ -167,7 +167,7 @@ func parseNeighShowArgs(verb string, args []string, family uint8, lk addrLookups
 			state, ok := nudStateA2n(args[i])
 			if !ok {
 				if args[i] != nudAllCst {
-					return sel, fmt.Errorf("%w: neigh %s: argument %q is wrong: nud state is bad", ErrInvalidArgument, verb, args[i])
+					return sel, invargErr("nud state is bad", args[i])
 				}
 				state = ^uint32(0)
 				if flush {
@@ -187,17 +187,12 @@ func parseNeighShowArgs(verb string, args []string, family uint8, lk addrLookups
 			// with anything.
 			sel.NdmFlags = unix.NTF_PROXY
 		case devKeywordCst:
-			// The two errors below wrap ErrInvalidArgument, as route's bad
-			// `table` and `proto` do, so goiphttp answers them with a 400
-			// rather than a 500 and the CLI exits ExitUsage. `ip` exits 255
-			// on both — NEXT_ARG() prints "Command line is not complete"
-			// and duparg prints `Duplicate "dev": "..." is the second
-			// value.` — which neither goip code matches.
+			// NEXT_ARG() and duparg, both exit 255.
 			if i+1 >= len(args) {
-				return sel, fmt.Errorf("%w: neigh %s: argument %q is missing its value", ErrInvalidArgument, verb, args[i])
+				return sel, incompleteErr()
 			}
 			if sel.DevSet {
-				return sel, fmt.Errorf("%w: neigh %s: duplicate %q argument", ErrInvalidArgument, verb, devKeywordCst)
+				return sel, dupargErr(devKeywordCst, args[i+1])
 			}
 			i++
 			sel.Dev, sel.DevSet = args[i], true

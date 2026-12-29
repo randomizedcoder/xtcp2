@@ -1,16 +1,13 @@
 package goip
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/model"
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
-	"github.com/randomizedcoder/xtcp2/pkg/cint"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
-	"golang.org/x/sys/unix"
 )
 
 // nexthopSelectors is what ipnh_list_flush's loop leaves in filter
@@ -57,7 +54,7 @@ func runNexthop(c *runCtx, args []string) error {
 		args = args[1:]
 	}
 	svc := service.New(c.src, c.nextSeq)
-	sel, err := parseNexthopShowArgs(args, nexthopLookups(c, svc))
+	sel, err := c.nexthopSelect(args, svc)
 	if err != nil {
 		return err
 	}
@@ -74,16 +71,27 @@ func runNexthop(c *runCtx, args []string) error {
 // answers without IFLA_LINKINFO, so every VRF would read as not one.
 func nexthopLookups(c *runCtx, svc *service.Service) addrLookups {
 	return addrLookups{
-		index: func(name string) (int32, error) { return nexthopNameToIndex(c, svc, name) },
+		index: c.linkResolver(svc),
 		isVRF: func(name string) (bool, error) { return svc.IsVRF(c.family, name) },
 	}
+}
+
+// nexthopSelect is the selector loop over what earlier batch lines left in
+// filter (BT2). op_flags is set after the loop, so `id N` leaves it.
+func (c *runCtx) nexthopSelect(args []string, svc *service.Service) (nexthopSelectors, error) {
+	sel, err := parseNexthopShowArgs(c.carry.nexthop, args, nexthopLookups(c, svc))
+	if err == nil && !sel.idSet {
+		sel.dump.OpFlags = xtcpnl.NexthopOpFlags(c.showStats)
+	}
+	c.carry.nexthop = sel
+	c.carry.nexthop.id, c.carry.nexthop.idSet = 0, false
+	return sel, err
 }
 
 // parseNexthopShowArgs is ipnh_list_flush's selector loop, matches() but for
 // `id`. A name is resolved as it is read, so the gets go out in argv order and
 // ahead of a later argument's error. protocol takes a number, not a name.
-func parseNexthopShowArgs(args []string, lk addrLookups) (nexthopSelectors, error) {
-	var sel nexthopSelectors
+func parseNexthopShowArgs(sel nexthopSelectors, args []string, lk addrLookups) (nexthopSelectors, error) {
 	for i := 0; i < len(args); i++ {
 		next, ok, err := nexthopDevArg(args, i, lk, &sel.dump.OIF, &sel.dump.Master)
 		if err != nil {
@@ -197,12 +205,9 @@ func nexthopShowID(c *runCtx, id uint32) error {
 // ll_init_map, so there is no link dump. protocol is a client-side filter over
 // the reply, so it sends the bare dump.
 func nexthopShow(c *runCtx, svc *service.Service, sel nexthopSelectors) error {
-	// ipnh_get_op_flags: -s and -s -s ask for the group stats, last in the
-	// dump's attributes.
-	filter := sel.dump
-	filter.OpFlags = xtcpnl.NexthopOpFlags(c.showStats)
-
-	nhs, err := svc.NexthopsFiltered(c.family, filter)
+	// sel.dump.OpFlags is ipnh_get_op_flags: -s and -s -s ask for the group
+	// stats, last in the dump's attributes.
+	nhs, err := svc.NexthopsFiltered(c.family, sel.dump)
 	if err != nil {
 		return err
 	}
@@ -242,24 +247,4 @@ func nexthopShow(c *runCtx, svc *service.Service, sel nexthopSelectors) error {
 		return c.writeJSON(views)
 	}
 	return nil
-}
-
-// nexthopNameToIndex is ll_name_to_index (lib/ll_map.c:354-372). A name the
-// cache already holds as a primary name sends nothing, as ll_get_by_name
-// matches only im->name; any other name sends ll_link_get, whose reply fills
-// the cache. A name the kernel does not have is 0, but for ip's `if%u`.
-func nexthopNameToIndex(c *runCtx, svc *service.Service, name string) (int32, error) {
-	if idx := c.lltab.NameToIndex(name); idx != 0 && c.lltab.IndexToName(idx) == name {
-		return idx, nil
-	}
-	resolved, err := svc.LinkByName(name)
-	if err != nil {
-		var errno unix.Errno
-		if errors.As(err, &errno) {
-			return cint.Int(llIdxA2N(name)), nil
-		}
-		return 0, fmt.Errorf("nexthop show: %w", err)
-	}
-	c.lltab.Fill([]xtcpnl.LinkInfo{xtcpnl.LinkInfo(resolved)})
-	return resolved.Index, nil
 }

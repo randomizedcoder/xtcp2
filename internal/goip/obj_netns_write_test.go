@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -115,8 +116,8 @@ func TestNetnsSetMatchesIp(t *testing.T) {
 			src := &nsidFake{}
 			_, err := runNetnsCtx(src, false, tc.args)
 			if tc.expected == nil {
-				if !errors.Is(err, ErrNotImplemented) {
-					t.Fatalf("err = %v, want ErrNotImplemented", err)
+				if _, serr := os.Stat(out); err != nil || !errors.Is(serr, os.ErrNotExist) {
+					t.Fatalf("err = %v, stat of the write file %v; want a list and no file", err, serr)
 				}
 				return
 			}

@@ -746,7 +746,7 @@ func TestRunAddrArgs(t *testing.T) {
 			// NEXT_ARG() with nothing after it, as `ip` reports it.
 			description: "negative: `dev` with no name is incomplete, not a device called \"dev\"",
 			args:        []string{"addr", "show", "dev"},
-			wantExit:    ExitUsage,
+			wantExit:    ExitMinusOne,
 			wantErrHas:  "Command line is not complete",
 		},
 		{
@@ -757,7 +757,7 @@ func TestRunAddrArgs(t *testing.T) {
 			// keyword what `ip` reads as a device.
 			description: "negative: `d lo` is not `dev lo`, because iproute2 matches this keyword with strcmp",
 			args:        []string{"addr", "show", "d", "lo"},
-			wantExit:    ExitUsage,
+			wantExit:    ExitMinusOne,
 			wantErrHas:  `either "dev" is duplicate, or "lo" is garbage`,
 		},
 		{

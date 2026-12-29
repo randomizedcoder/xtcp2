@@ -240,8 +240,9 @@ var linkFlagNames = []struct {
 //     after the table). They are a token here so the join handles the comma.
 //
 // mdown is print_name_and_link's return value; see LinkView.
+// The result is never nil: a link with no flags prints `"flags":[]`.
 func FlagTokens(flags uint32, mdown bool) []string {
-	var out []string
+	out := []string{}
 	if flags&unix.IFF_UP != 0 && flags&unix.IFF_RUNNING == 0 {
 		out = append(out, "NO-CARRIER")
 	}

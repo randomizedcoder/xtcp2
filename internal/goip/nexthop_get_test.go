@@ -76,17 +76,17 @@ func TestParseNexthopBucketListArgs(t *testing.T) {
 			expected: xtcpnl.NexthopBucketDumpFilter{ID: 20, NhID: 2}},
 		{description: "boundary: no arguments is the unfiltered dump", args: ""},
 		{description: "boundary: `id 0` is no filter, which ip allows on a listing", args: "id 0"},
-		{description: "positive: `dev` is NHA_OIF", args: "dev d0", expected: xtcpnl.NexthopBucketDumpFilter{OIF: 3}},
-		{description: "positive: `vrf` is NHA_MASTER", args: "vrf red", expected: xtcpnl.NexthopBucketDumpFilter{Master: 9}},
+		{description: "positive: `dev` is NHA_OIF", args: "dev d0", expected: xtcpnl.NexthopBucketDumpFilter{NexthopDumpFilter: xtcpnl.NexthopDumpFilter{OIF: 3}}},
+		{description: "positive: `vrf` is NHA_MASTER", args: "vrf red", expected: xtcpnl.NexthopBucketDumpFilter{NexthopDumpFilter: xtcpnl.NexthopDumpFilter{Master: 9}}},
 		{description: "positive: every selector together", args: "dev d0 master red id 20 nhid 2",
-			expected: xtcpnl.NexthopBucketDumpFilter{OIF: 3, Master: 9, ID: 20, NhID: 2}},
+			expected: xtcpnl.NexthopBucketDumpFilter{NexthopDumpFilter: xtcpnl.NexthopDumpFilter{OIF: 3, Master: 9}, ID: 20, NhID: 2}},
 		{description: "negative: no such device", args: "dev nosuch", wantErr: ErrNoSuchDevice},
 		{description: "negative: a device that is not a VRF", args: "vrf d0", wantErr: ErrInvalidArgument},
 		{description: "negative: `groups` is not a bucket selector", args: "groups", wantErr: ErrInvalidArgument},
 		{description: "boundary: `dev` with no value", args: "dev", wantErr: ErrInvalidArgument},
-		{description: "corner: `m` is master, by matches()", args: "m d0", expected: xtcpnl.NexthopBucketDumpFilter{Master: 3}},
+		{description: "corner: `m` is master, by matches()", args: "m d0", expected: xtcpnl.NexthopBucketDumpFilter{NexthopDumpFilter: xtcpnl.NexthopDumpFilter{Master: 3}}},
 		{description: "corner: vrf and master set one field, the last wins", args: "vrf red master d0",
-			expected: xtcpnl.NexthopBucketDumpFilter{Master: 3}},
+			expected: xtcpnl.NexthopBucketDumpFilter{NexthopDumpFilter: xtcpnl.NexthopDumpFilter{Master: 3}}},
 		{description: "negative: an unknown word is invarg", args: "bogus", wantErr: ErrInvalidArgument},
 		{description: "negative: a bad id is invarg", args: "id x", wantErr: ErrInvalidArgument},
 		{description: "corner: `h` is help, which is usage", args: "h", wantErr: ErrNotImplemented},
@@ -94,7 +94,7 @@ func TestParseNexthopBucketListArgs(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			got, err := parseNexthopBucketListArgs(strings.Fields(tc.args), nexthopTestLookups)
+			got, err := parseNexthopBucketListArgs(xtcpnl.NexthopBucketDumpFilter{}, strings.Fields(tc.args), nexthopTestLookups)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tc.wantErr)
 			}
@@ -325,7 +325,7 @@ func TestParseNexthopShowArgs(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			got, err := parseNexthopShowArgs(strings.Fields(tc.args), nexthopTestLookups)
+			got, err := parseNexthopShowArgs(nexthopSelectors{}, strings.Fields(tc.args), nexthopTestLookups)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tc.wantErr)
 			}

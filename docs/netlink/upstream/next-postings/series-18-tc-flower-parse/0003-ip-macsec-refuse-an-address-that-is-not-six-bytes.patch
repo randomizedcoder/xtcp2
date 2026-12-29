@@ -1,0 +1,56 @@
+From 5d392136b103a6a69aa07416f5b4ef8e3fc6d652 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 28 Dec 2026 20:01:59 -0800
+Subject: [RFC PATCH iproute2 3/6] ip: macsec: refuse an address that is not
+ six bytes
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com,
+    sd@queasysnail.net
+
+The "address" of an SCI is checked only for a failure of
+ll_addr_a2n(), not for the number of bytes it parsed. A shorter
+address is accepted and the rest of it is taken as zeros:
+
+  $ ip macsec add macsec0 rx address 00:11 port 1
+  $ ip macsec show macsec0
+  ...
+    RXSC: 0011000000000001, state on
+
+"address 1.2.3.4" is read as a dotted quad and gives the SCI
+0102030400000001. The command exits with 0. "ip link add ... type
+macsec address 00:11 port 5" goes through the same function and
+creates the device with the SCI 0011000000000005.
+
+Refuse an address that is not ETH_ALEN bytes long:
+
+  $ ip macsec add macsec0 rx address 00:11 port 1
+  Error: argument "00:11" is wrong: expected lladdr
+
+An address of six bytes is accepted as before.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+No Fixes tag, as I have no report from a user. The code came with
+b26fc590ce62 ("ip: add MACsec support").
+
+ ip/ipmacsec.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/ip/ipmacsec.c b/ip/ipmacsec.c
+index 33a73493..057448ba 100644
+--- a/ip/ipmacsec.c
++++ b/ip/ipmacsec.c
+@@ -306,7 +306,7 @@ static int get_sci_portaddr(struct sci *sci, int *argcp, char ***argvp,
+ 		} else if (strcmp(*argv, "address") == 0) {
+ 			NEXT_ARG();
+ 			ret = ll_addr_a2n(sci->abuf, sizeof(sci->abuf), *argv);
+-			if (ret < 0)
++			if (ret != ETH_ALEN)
+ 				invarg("expected lladdr", *argv);
+ 			addr = *argv;
+ 			a = true;
+-- 
+2.56.1
+

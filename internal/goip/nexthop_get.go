@@ -94,8 +94,8 @@ func runNexthopBucket(c *runCtx, args []string) error {
 // parseNexthopBucketListArgs is ipnh_bucket_list's loop (ip/ipnexthop.c:
 // 1306-1338). `id` and `nhid` are strcmp; a repeat overwrites. Anything else
 // is invarg with an empty message.
-func parseNexthopBucketListArgs(args []string, lk addrLookups) (xtcpnl.NexthopBucketDumpFilter, error) {
-	var f xtcpnl.NexthopBucketDumpFilter
+func parseNexthopBucketListArgs(f xtcpnl.NexthopBucketDumpFilter, args []string, lk addrLookups,
+) (xtcpnl.NexthopBucketDumpFilter, error) {
 	for i := 0; i < len(args); i++ {
 		next, ok, err := nexthopDevArg(args, i, lk, &f.OIF, &f.Master)
 		if err != nil {
@@ -132,7 +132,12 @@ func parseNexthopBucketListArgs(args []string, lk addrLookups) (xtcpnl.NexthopBu
 // names no device, so nothing follows the dump.
 func nexthopBucketList(c *runCtx, args []string) error {
 	svc := service.New(c.src, c.nextSeq)
-	f, err := parseNexthopBucketListArgs(args, nexthopLookups(c, svc))
+	// The bucket list shares filter with the nexthop list, so in a batch it
+	// sends what earlier lines selected (BT2).
+	f, err := parseNexthopBucketListArgs(xtcpnl.NexthopBucketDumpFilter{
+		NexthopDumpFilter: c.carry.nexthop.dump, ID: c.carry.bucketID, NhID: c.carry.bucketNhID,
+	}, args, nexthopLookups(c, svc))
+	c.carry.nexthop.dump, c.carry.bucketID, c.carry.bucketNhID = f.NexthopDumpFilter, f.ID, f.NhID
 	if err != nil {
 		return err
 	}

@@ -49,10 +49,10 @@ Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
  1 file changed, 7 insertions(+), 1 deletion(-)
 
 diff --git a/net/core/neighbour.c b/net/core/neighbour.c
-index 887d2e35cd04..b56f72356f04 100644
+index 219dc89716f8..fff87b7f8f7a 100644
 --- a/net/core/neighbour.c
 +++ b/net/core/neighbour.c
-@@ -2446,9 +2446,15 @@ static const struct netlink_range_validation nl_ntbl_parm_ms_range = {
+@@ -2448,9 +2448,15 @@ static const struct netlink_range_validation nl_ntbl_parm_ms_range = {
  	.max = NTBL_PARM_MS_MAX,
  };
  

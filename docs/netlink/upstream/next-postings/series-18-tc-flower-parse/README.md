@@ -1,4 +1,106 @@
-# Series 18: tc: flower — four parse fixes
+# Series 18: tc, ip — MAC address and flower enc option parsing
+
+**Not sent. Nothing here has been mailed or pushed anywhere.** Current drafts (2026-12-28):
+
+- **Main posting**, this folder: `[RFC PATCH iproute2 0/6] tc, ip: MAC address and flower enc option parsing`, on
+  main `dd6815bf` (v7.4.0). [send.sh](send.sh) is a dry run only.
+- **Next cleanup**, [next-cleanup/](next-cleanup/): `[PATCH iproute2-next] tc: flower: count the NUL in the enc
+  option length checks`. It applies on top of the main posting, so it waits for it.
+  [next-cleanup/send.sh](next-cleanup/send.sh) is a dry run only.
+
+The four-patch draft of 2026-12-17 is in [old-v2/](old-v2/), the one of 2026-12-16 in [old-v1/](old-v1/).
+
+## Reworked (2026-12-28). Not sent
+
+The rules check of 2026-12-27 found three things that did not fit Stephen's rules, and a claim that had to be
+measured again. What was done:
+
+| Finding | Measured | Done |
+|---|---|---|
+| S6: the short-MAC pattern of patch 1 is at two more places | Of the callers of `ll_addr_a2n()` that want six bytes, `bridge/mdb.c`, `ip/iplink_macvlan.c` and `tc/m_pedit.c` check `== ETH_ALEN`; flower, `tc/m_vlan.c` (two sites) and `ip/ipmacsec.c` check only `< 0`. In a VM, stock installs `dst_mac 00:11:00:00:00:00` for `vlan push_eth dst_mac 00:11` and the SCI `0011000000000001` for `macsec ... rx address 00:11 port 1`, both with exit 0 | patches 2 and 3 added, one per file; the cover says the other callers already check |
+| S2: most of old patch 3 shows only with ASan | On a build without hardening the 4096-byte options show nothing. With `_FORTIFY_SOURCE=2` the vxlan mask and the key and mask of erspan, gtp and pfcp abort; geneve shows only with ASan. All of them need an option of 4096 characters | old patch 3 split: the erspan part a user can hit is patch 5 here; the length checks are the next cleanup, not called a fix |
+| "`erspan_opts 1` aborts a fortified build" | It also crashes a build without hardening: SIGSEGV. The fortified build prints `*** buffer overflow detected ***`. A 5000-byte first field does the same on both | patch 5 says both, with the build named |
+| No AI sentence | - | one sentence in the cover and in the note of the next cleanup |
+
+Also new in patch 1's message: a short **mask** is filled up from the address, which is in the same buffer
+(`dst_mac 02:00:00:00:00:01/ff` installs the mask `ff:00:00:00:00:01`). The code of patch 1 already refused it.
+
+The code of the old patches 1, 2 and 4 is unchanged. Old patch 3 is split in two with no line changed: the tree
+after the main posting and the next cleanup is the tree after the old four patches in `tc/f_flower.c`.
+
+### The main posting
+
+| # | Patch | Change |
+|---|---|---|
+| 1 | [tc: flower: refuse a MAC address that is not six bytes](0001-tc-flower-refuse-a-MAC-address-that-is-not-six-bytes.patch) | old 1/4 |
+| 2 | [tc: vlan: refuse a MAC address that is not six bytes](0002-tc-vlan-refuse-a-MAC-address-that-is-not-six-bytes.patch) | new, `tc/m_vlan.c` +2/-2 |
+| 3 | [ip: macsec: refuse an address that is not six bytes](0003-ip-macsec-refuse-an-address-that-is-not-six-bytes.patch) | new, `ip/ipmacsec.c` +1/-1 |
+| 4 | [tc: flower: refuse a MAC address prefix longer than 48 bits](0004-tc-flower-refuse-a-MAC-address-prefix-longer-than-48.patch) | old 2/4 |
+| 5 | [tc: flower: refuse erspan_opts that has no ':' or does not fit](0005-tc-flower-refuse-erspan_opts-that-has-no-or-does-not.patch) | the erspan mask hunk of old 3/4 |
+| 6 | [tc: flower: do not read a gtp option field that is not there](0006-tc-flower-do-not-read-a-gtp-option-field-that-is-not.patch) | old 4/4 |
+
+[Cover letter](0000-cover-letter.patch). To netdev; Cc David Ahern, Stephen Hemminger, Jamal Hadi Salim and
+Sabrina Dubroca (she wrote `ip/ipmacsec.c`; iproute2's `MAINTAINERS` has no macsec entry).
+
+### Evidence ([verify/v3/](verify/v3/))
+
+Builds of `dd6815bf`, the main posting (`0f5a8301`) and the main posting plus the cleanup (`72104d12`), each three
+ways: gcc 16.2 with no hardening, gcc with `-D_FORTIFY_SOURCE=2 -fstack-protector-strong`, clang 21 with ASan
+and UBSan. The flags are in `EXTRA_CFLAGS` and each binary was checked with `nm`
+([builds.txt](verify/v3/builds.txt), [build.sh](verify/v3/build.sh)).
+
+| Table | Rows | Stock / before | Patched / after |
+|---|---|---|---|
+| [demo.sh](verify/v3/demo.sh), main posting, no hardening | 28 | [12 pass, 16 fail](verify/v3/demo-stock-gccplain.txt) | [28 pass](verify/v3/demo-patched-gccplain.txt) |
+| same, fortified | 28 | [12 pass, 16 fail](verify/v3/demo-stock-gcchard.txt) | [28 pass](verify/v3/demo-patched-gcchard.txt) |
+| same, ASan and UBSan | 28 | [11 pass, 17 fail](verify/v3/demo-stock-asan.txt) | [28 pass](verify/v3/demo-patched-asan.txt), no report |
+| [demo-next.sh](verify/v3/demo-next.sh), cleanup, no hardening | 24 | [15 pass, 9 fail](verify/v3/next-before-gccplain.txt) | [24 pass](verify/v3/next-after-gccplain.txt) |
+| same, fortified | 24 | [15 pass, 9 fail](verify/v3/next-before-gcchard.txt) | [24 pass](verify/v3/next-after-gcchard.txt) |
+| same, ASan and UBSan | 24 | [11 pass, 13 fail](verify/v3/next-before-asan.txt) | [24 pass](verify/v3/next-after-asan.txt), no report |
+| VM, `nix run .#microvm-x86_64-mac-len-patch-check`, kernel 7.3.1 | 12 | 8 short addresses accepted | 8 refused, 4 controls the same ([summary](verify/v3/vm/summary.txt)) |
+
+"Before" for the cleanup is the main posting alone. The main-posting table also passes 28 of 28 with the cleanup
+applied (`demo-with-next-*.txt`). A row counts a sanitizer report as its own result, not as a refusal, which the
+v2 demo did not do. The first measurements of the erspan and 4096-byte rows on four stock builds are in
+`measure-stock-*.txt` ([measure.sh](verify/v3/measure.sh)).
+
+checkpatch `--strict`: 0 errors, 0 warnings, 0 checks on all seven patches
+([checkpatch.txt](verify/v3/checkpatch.txt)). `git am` on a clean `dd6815bf`: all seven apply and give the tree of
+the local branch. Dry runs: [dry-run.txt](verify/v3/dry-run.txt), [dry-run-next.txt](verify/v3/dry-run-next.txt).
+
+### Critical review (2026-12-28)
+
+1. **A bug a maintainer will accept?** Patches 5 and 6 are crashes on short, plausible input. Patches 1 to 4
+   refuse input that exits 0 today and installs another value than typed; that is the question the cover asks.
+2. **Tree and tag.** Main posting to iproute2 main as RFC, no `Fixes:`; the cleanup to iproute2-next, not called a
+   fix (S1, S2).
+3. **What else changes?** Listed in each message: the new error text and what is still accepted. `gtp_opts 1` is
+   now sent and refused by the kernel; `gtp_opts 1:2/ff` is now installed.
+4. **One thing per patch?** Yes; one file per patch for the three MAC length patches.
+5. **Does the code do what the message says?** Every example in the messages is a row in the tables above.
+6. **Does the test fail for the right reason?** Each row starts from a new clsact qdisc (VM: also a new macsec
+   device and flushed actions) and reads the installed value back.
+7. **Was the run able to show a problem?** Three builds, flags checked with `nm`; the first builds of
+   2026-12-17 may not have been fortified, which is why the erspan claim was measured again.
+8. **Not covered.** arm64 or big-endian; any hardware offload; `gtp_opts 1` could be refused in tc; whether
+   anybody depends on `dst_mac 1.2.3.4` or a short macsec address. A lore search for a duplicate was not done
+   (lore refuses requests from here).
+9. **Still current?** main is `dd6815bf` on 2026-12-28. **Patch 3 does not apply on iproute2-next `f12e5bf3`**,
+   which lacks a macsec change that main has; the other six apply there.
+
+Open for Dave: whether the vlan and macsec patches go in this series or as their own postings (the cover offers
+both); whether Guillaume Nault (author of `push_eth`) should be in Cc; the wording of the AI sentence.
+
+**Stephen's rules check (2026-12-28).** S1: main posting is what a user sees on a plain build. S2: the
+4096-character checks are in the next cleanup. S3, S4: no `Fixes:`; the commit that added each piece of code is
+named below the line, from `git log -S`. S5: `ll_addr_a2n()` itself returns the length correctly; the callers
+are what is changed. S6: all three callers that lacked the check are covered. S7: no trailer. S8: no tests or
+comments in the patches.
+
+---
+
+The sections below are the earlier record and describe the drafts in old-v2 and old-v1.
+
 
 **Recheck (2026-12-27) on iproute2 7.4.0, main `dd6815bf`. Not sent.** The four patches apply with `git am`.
 The 20-row demo, clang plain build: stock 7 of 20 as expected, patched 20 of 20
@@ -13,8 +115,8 @@ stack-buffer-overflow; `geneve_opts` of 4096 bytes, an ASan report whose kind th
 `/0` and `/65`, UBSan shift by 64 and by 4294967295 at `f_flower.c:160`. Stock passes more rows under ASan because a row that ASan
 stops counts as "refused". Not done: a lore search, a fresh read of the messages.
 
-**Not sent. Current draft (2026-12-17): `[RFC PATCH iproute2 0/4]` in this folder, on main `fee3e27e`.** The 2026-12-16
-draft is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
+**Not sent. Draft of 2026-12-17: `[RFC PATCH iproute2 0/4]`, now in [old-v2/](old-v2/), on main `fee3e27e`.** The 2026-12-16
+draft is in [old-v1/](old-v1/).
 
 **Claims lowered (Dave, 2026-12-17, later the same day).** The draft is now an RFC: the subject prefix is
 `[RFC PATCH iproute2]`, there is no `Fixes:` tag (the commit that added the code is named below the `---`

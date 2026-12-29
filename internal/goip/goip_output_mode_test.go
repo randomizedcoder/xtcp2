@@ -77,10 +77,10 @@ func TestRunOutputModes(t *testing.T) {
 			expected: result{code: ExitOK, writeSlug: "add_v4"}},
 		{description: "negative: -br does not make an unknown selector good",
 			pcap: briefPcap, args: "-br addr show scope frob",
-			expected: result{code: ExitUsage, stderr: "frob"}},
-		{description: "boundary: -b with addr is unknown, not brief",
+			expected: result{code: ExitMinusOne, stderr: "frob"}},
+		{description: "boundary: -b is -batch, not brief, so addr is a file",
 			pcap: briefPcap, args: "-b addr show",
-			expected: result{code: ExitUsage, stderr: unknown}},
+			expected: result{code: ExitUsage, stderr: "cannot open file \"addr\""}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

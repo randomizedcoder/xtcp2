@@ -207,9 +207,9 @@ proc capio {name floor command sout {ns ""} {proto route}} {
 #
 # implemented is yes, no, or ip for a row `ip` runs in goip's place. proto is
 # route, generic or xfrm. setup is `-` or a row's precondition steps joined
-# with ';'. stdin is `-`, or `>` and the line a write row's sides read on
-# stdin. Setup, args
-# and name hold spaces, which is why the split is on tabs. Parsed with
+# with ';'. stdin is `-`, `>` and the line a write row's sides read on
+# stdin, `+` and a batch row's lines joined with ';', or `@` and the
+# namespace the sides start in. Setup, stdin, args and name hold spaces, which is why the split is on tabs. Parsed with
 # `split ... \t` rather than a regexp so a name with two consecutive spaces
 # cannot be silently reflowed.
 ###############################################################################
@@ -259,6 +259,31 @@ proc read_command_table {} {
         exit 3
     }
     return $rows
+}
+
+###############################################################################
+# side_command <cmd> <stdin> <errfile> - what one side of a read row runs
+#
+# A batch row's lines go to <cmd> on stdin, and its status and "Command failed"
+# lines to stdout after "batch: ", where the comparator reads them. No single
+# quote may appear: the helper is given the command inside a pair. A row that
+# starts in another namespace is run there.
+###############################################################################
+
+proc side_command {cmd stdin errfile} {
+    set value [string range $stdin 1 end]
+    if {[string index $stdin 0] eq "@"} {
+        return "ip netns exec $value $cmd"
+    }
+    if {[string index $stdin 0] ne "+"} {
+        return $cmd
+    }
+    set quoted {}
+    foreach line [split $value ";"] {
+        lappend quoted "\"[string map {\\ \\\\} $line]\""
+    }
+    return "printf \"%s\\n\" [join $quoted { }] | $cmd 2>$errfile;\
+ echo \"batch: rc \$?\"; sed -n \"s/^Command failed/batch: &/p\" $errfile"
 }
 
 ###############################################################################
@@ -337,6 +362,7 @@ proc capture_triple {row dev} {
 
     set ok 1
     foreach {side cmd} $plan {
+        set cmd [side_command $cmd $stdin "$slug.$side.berr"]
         if {![capio "$slug.$side" $floor $cmd "$slug.$side.out" $ns $proto]} {
             set ok 0
         }

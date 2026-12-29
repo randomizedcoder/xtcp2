@@ -556,7 +556,7 @@ func (st *addrParseState) postAttr(atype uint16, b []byte) {
 // request to GOIP_WRITE_OUT instead of the kernel.
 func addrWrite(c *runCtx, verb *addrWriteVerb, args []string) error {
 	svc := service.New(c.src, c.nextSeq)
-	w, err := parseAddrWriteArgs(verb, c.family, args, newLinkNameResolver(svc), c.errOut)
+	w, err := parseAddrWriteArgs(verb, c.family, args, c.linkResolver(svc), c.errOut)
 	if err != nil {
 		return err
 	}

@@ -20,7 +20,7 @@ patch (2026-12-22); the vxlan RFC was answered and closed 2026-12-25. net-next
 is closed until 2027-01-04. Every draft gets a critical review before it is
 sent: the kernel drafts and I1-I3 have had theirs; the rest started
 2026-12-27 (23, 24, 28, bundles C and D, tipc 9 and 10 done, with a check against
-Stephen's rules; results in [next-postings/README.md](next-postings/README.md)).
+Stephen's rules; results in [next-postings/README.md](next-postings/README.md)). Series 18 and series 17 were reworked on 2026-12-28 to fit those rules; not sent.
 Whether each draft still applies is in
 [summary.md](summary.md#state-on-2026-12-27-trees-mailbox-and-whether-each-draft-still-applies).
 The one prioritised list is in
@@ -82,7 +82,8 @@ The bond series' artifacts, all against `e11870d5`:
 | [test-results-2026-10-10.txt](test-results-2026-10-10.txt) | x86_64 and qemu-s390x results |
 | [alternative-two-postings](alternative-two-postings) | The fix-alone-then-tests layout, kept as the fallback |
 | [iproute2-rtnl-config-objects.md](iproute2-rtnl-config-objects.md) | addrlabel, ntable, netconf and token: del ignores the label it requires, IPv4 prefixes reach the kernel, unknown and repeated words accepted, `-j` with a dev prints text, a second token dev dropped — RA, RT, RN, RK | 7.2.0, ≤ HEAD | no | the W1 workbench rows (addrlabel, ntable, netconf, token) | not yet; recorded only |
-| [iproute2-netns-nsid.md](iproute2-netns-nsid.md) | `netns list-id nsid -1` names `(null)`, `set` with a missing pid fails silently, JSON drops an unassigned current-nsid — RS | 7.2.0, ≤ HEAD | no | the W1 nsid rows | not yet; recorded only |
+| [iproute2-batch-and-netns.md](iproute2-batch-and-netns.md) | In a batch, `addr show dev X` after a `link` line prints no addresses, and `nexthop show` and `maddr show` keep the previous line's selectors, as `link xstats` does; `stats show` turns on `-s` for the lines after it; `addr save` ends the batch with status 0; `ip vrf pids` mounts cgroup2; `ip netns monitor` prints nothing into a pipe; `ip -n` with no name opens `(null)` — BT | 7.3.0, ≤ HEAD | no | goip W21 | not yet; recorded only |
+| [iproute2-netns-nsid.md](iproute2-netns-nsid.md) | `netns list-id nsid -1` names `(null)`, `set` with a missing pid fails silently, JSON drops an unassigned current-nsid, a 255-character name overflows a buffer on a second `list-id` — RS | 7.2.0, ≤ HEAD | no | the W1 nsid rows | not yet; recorded only |
 | [kernel-neigh-queue-len-unbounded.md](kernel-neigh-queue-len-unbounded.md) | RTM_SETNEIGHTBL takes any NDTPA_QUEUE_LEN and the byte limit wraps (RT5) | kernel 7.3.1 observed; 7.4-rc4 checked | no | `ntable/chg-queue-max` | not yet; RT5 reviewed and reworked 2026-12-16 ([kernel 3](kernel-postings/3-ntable-queue-len-bound/), net-next), unsent |
 | [iproute2-mroute-mrule.md](iproute2-mroute-mrule.md) | IPv4 `mroute show` filters on table 253 while IPv6 shows all, JSON `expires` holds an age, `-f link` exits 0 silently, `mrule from/to` always refused as `???` — MR, MU | 7.2.0, ≤ HEAD | no | the W2 workbench rows (mroute, mrule) | not yet; recorded only |
 | [kernel-ipmr-rule-selectors-ignored.md](kernel-ipmr-rule-selectors-ignored.md) | ipmr/ip6mr rules accept tos, src and dst, store none of it, and compare every rule equal (MU2) | kernel 7.3.1 observed; 7.4-rc4 checked | no | `mrule/tos-ignored`, `mrule/dup-tos` | not yet; recorded only |
@@ -162,6 +163,7 @@ per-finding rows above cover the rest. Every status line is the note's own.
 | [iproute2-macsec.md](iproute2-macsec.md) | `ip macsec` and the macsec link (MS) |
 | [iproute2-mptcp-show-paths.md](iproute2-mptcp-show-paths.md) | `ip mptcp`: `-j limits show` prints text, `limits show` takes a set's arguments, family read at the wrong width |
 | [iproute2-mroute-mrule.md](iproute2-mroute-mrule.md) | `ip mroute` and `ip mrule` (MR, MU) |
+| [iproute2-batch-and-netns.md](iproute2-batch-and-netns.md) | `ip -batch`, `ip -n`, and the `ip netns` and `ip vrf` reads (BT) |
 | [iproute2-netns-nsid.md](iproute2-netns-nsid.md) | `ip netns set` and `list-id` (RS) |
 | [iproute2-nexthop-rpl-readback-overreads.md](iproute2-nexthop-rpl-readback-overreads.md) | `print_rpl_srh` and `parse_nh_group_stats_rta` trust the attribute's length |
 | [iproute2-rtnl-config-objects.md](iproute2-rtnl-config-objects.md) | addrlabel, ntable, netconf and token (RA, RT, RN, RK) |

@@ -558,11 +558,11 @@ func TestLinkShowDev(t *testing.T) {
 			)
 			if tc.talkBody != nil {
 				f := &fakeTalkSource{body: tc.talkBody, err: tc.talkErr}
-				l, e := newService(f).LinkShowDev(tc.name, req.ExtMaskShow)
+				l, e := newService(f).LinkShowDev(unix.AF_PACKET, tc.name, req.ExtMaskShow)
 				index, err, talks, dumps, reqs = l.Index, e, f.talks, len(f.types), f.reqs
 			} else {
 				f := &fakeSource{bodies: map[uint16][][]byte{uint16(unix.RTM_NEWLINK): tc.dumpBodies}}
-				l, e := newService(f).LinkShowDev(tc.name, req.ExtMaskShow)
+				l, e := newService(f).LinkShowDev(unix.AF_PACKET, tc.name, req.ExtMaskShow)
 				index, err, dumps = l.Index, e, len(f.types)
 			}
 			if talks != tc.wantTalks {
@@ -634,7 +634,7 @@ func TestLinkByNameSendsLlLinkGetShape(t *testing.T) {
 		},
 		{
 			description:   "positive: LinkShowDev sends iplink_get — AF_PACKET, name first",
-			call:          func(s *Service) (model.Link, error) { return s.LinkShowDev("eth0", req.ExtMaskShow) },
+			call:          func(s *Service) (model.Link, error) { return s.LinkShowDev(unix.AF_PACKET, "eth0", req.ExtMaskShow) },
 			wantFamily:    unix.AF_PACKET,
 			wantFirstAttr: uint16(unix.IFLA_IFNAME),
 		},

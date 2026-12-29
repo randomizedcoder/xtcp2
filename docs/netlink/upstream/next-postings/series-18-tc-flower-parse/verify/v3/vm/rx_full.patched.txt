@@ -1,0 +1,10 @@
+$ ip-patched macsec add macsec0 rx address 02:00:00:00:00:01 port 1
+
+exit status: 0
+$ ip-patched macsec show macsec0
+17: macsec0: protect on validate strict sc off sa off encrypt off send_sci on end_station off scb off replay off 
+    cipher suite: GCM-AES-128, using ICV length 16
+    TXSC: d2a0c76a45a10001 on SA 0
+    RXSC: 0200000000010001, state on
+    offload: off 
+exit status: 0

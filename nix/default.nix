@@ -1832,6 +1832,16 @@ in
       type = "app";
       program = "${microvms.tipcPatchCheck.x86_64.runner}/bin/xtcp2-tipc-patch-check-x86_64";
     };
+
+    # iproute2 tc and ip, stock against the unsent series 18 draft
+    # (docs/netlink/upstream/next-postings/series-18-tc-flower-parse): short
+    # MAC addresses in the vlan action and macsec, in a guest because they
+    # need act_vlan and real root. `--out <dir>` keeps the output.
+    # Not in `nix flake check`: /dev/kvm.
+    microvm-x86_64-mac-len-patch-check = {
+      type = "app";
+      program = "${microvms.macLenPatchCheck.x86_64.runner}/bin/xtcp2-mac-len-patch-check-x86_64";
+    };
   }
   # The lifecycle and the discovery benchmark on the kernels of
   # discoveryKernels (nix/microvms/default.nix), which span Linux 6.19 where

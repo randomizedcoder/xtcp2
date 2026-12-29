@@ -1,0 +1,32 @@
+--- erspan without a mask
+erspan_opts 1 (no colon) | rc=1 | ==290389==ERROR: AddressSanitizer: negative-size-param: (size=-1952151806) | -
+erspan_opts, 5000-byte first field | rc=1 | ==290407==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x72e5dff020a0 at pc 0x5e3b3242a19c bp 0x7 | -
+erspan_opts, 4080-byte first field | rc=1 | ==290426==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7571121020a0 at pc 0x56478431819c bp 0x7 | -
+control: erspan_opts 1:2:3:4 | rc=0 | - | erspan_opts 1:2:0:0/1:4294967295:0:0
+--- key of 4095 and 4096 bytes
+vxlan_opts key 4095 with mask | rc=0 | - | vxlan_opts 0/1
+vxlan_opts key 4096 with mask | rc=0 | - | vxlan_opts 0/1
+vxlan_opts mask 4095 | rc=0 | - | vxlan_opts 1/0
+vxlan_opts mask 4096 | rc=1 | ==290503==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x747b79c01040 at pc 0x5f8f6dd5728c bp 0x7 | -
+erspan_opts key 4095 with mask | rc=2 | Error: Tunnel key erspan option ver is incorrect. | -
+erspan_opts key 4096 with mask | rc=1 | ==290566==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x73fb4fb01020 at pc 0x55f3263a728c bp 0x7 | -
+erspan_opts mask 4095 | rc=2 | Error: Missing tunnel key erspan option index. | -
+erspan_opts mask 4096 | rc=1 | ==290601==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x71d9d0b020a0 at pc 0x589d13d0e28c bp 0x7 | -
+gtp_opts key 4095 with mask | rc=1 | f_flower.c:1148:16: runtime error: null pointer passed as argument 1, which is declared to never be null | -
+gtp_opts key 4096 with mask | rc=1 | ==290668==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x766c5bd01020 at pc 0x585a8d81e28c bp 0x7 | -
+gtp_opts mask 4095 | rc=1 | f_flower.c:1148:16: runtime error: null pointer passed as argument 1, which is declared to never be null | -
+gtp_opts mask 4096 | rc=1 | ==290701==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x6cf9135020a0 at pc 0x6303c94c928c bp 0x7 | -
+pfcp_opts key 4095 with mask | rc=0 | - | pfcp_opts 00:ffffffffffffffff/01:ffffffffffffffff
+pfcp_opts key 4096 with mask | rc=1 | ==290736==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x6d7330f01020 at pc 0x5d0b8db9e28c bp 0x7 | -
+pfcp_opts mask 4095 | rc=0 | - | pfcp_opts 01:ffffffffffffffff/00:ffffffffffffffff
+pfcp_opts mask 4096 | rc=1 | ==290777==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x75de21f020a0 at pc 0x57f96ef4128c bp 0x7 | -
+vxlan_opts key 4095 no mask | rc=0 | - | vxlan_opts 0/4784127
+vxlan_opts key 4096 no mask | rc=0 | - | vxlan_opts 0/4784127
+--- geneve
+geneve_opts key 4095, no mask | rc=2 | Error: Attribute failed policy validation. | -
+geneve_opts key 4096, no mask | rc=1 | ==290879==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x70669e301040 at pc 0x63f6b317928c bp 0x7 | -
+geneve_opts key 4095, with mask | rc=2 | Error: Attribute failed policy validation. | -
+geneve_opts key 4096, with mask | rc=1 | ==290935==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x72f638101040 at pc 0x61db7ea2d28c bp 0x7 | -
+geneve_opts mask 4096 | rc=1 | ==290953==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7bd3f5b020c0 at pc 0x648c79bb828c bp 0x7 | -
+geneve_opts 500 short options, no mask | rc=1 | ==291002==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x6f57cc5020c0 at pc 0x6058f856319c bp 0x7 | -
+control: geneve_opts 0102:80:00010202 | rc=0 | - | geneve_opts 0102:80:00010202/ffff:ff:ffffffff

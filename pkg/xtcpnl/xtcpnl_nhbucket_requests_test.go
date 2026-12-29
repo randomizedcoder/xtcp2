@@ -47,7 +47,7 @@ func TestBuildDumpNexthopBucketRequest(t *testing.T) {
 		},
 		{
 			description: "positive: every filter, in nh_dump_bucket_filter's order: OIF, MASTER, ID, then the nest",
-			f:           NexthopBucketDumpFilter{OIF: 4, Master: 5, ID: 20, NhID: 2},
+			f:           NexthopBucketDumpFilter{NexthopDumpFilter: NexthopDumpFilter{OIF: 4, Master: 5}, ID: 20, NhID: 2},
 			expected: nhBucketReq(dump, 0,
 				8, 0, byte(NhaOIF), 0, 4, 0, 0, 0,
 				8, 0, byte(NhaMaster), 0, 5, 0, 0, 0,

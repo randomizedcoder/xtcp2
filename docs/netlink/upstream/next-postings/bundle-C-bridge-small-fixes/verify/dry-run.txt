@@ -1,12 +1,13 @@
 0000-cover-letter.patch
-0001-bridge-mst-do-not-end-the-dump-at-a-port-with-no-MST.patch
-0002-bridge-vlan-show-the-tunnels-for-tunnelshow-with-s.patch
+0001-bridge-mst-skip-ports-without-MST-state.patch
+0002-bridge-vlan-preserve-tunnelshow-output-with-s.patch
 (mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
-(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: Ido Schimmel <idosch@nvidia.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: Ido Schimmel <idosch@nvidia.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: Tobias Waldekranz <tobias@waldekranz.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
 Dry-OK. Log says:
 Server: smtp.gmail.com
 MAIL FROM:<dave.seddon.ca@gmail.com>
@@ -15,6 +16,7 @@ RCPT TO:<stephen@networkplumber.org>
 RCPT TO:<dsahern@kernel.org>
 RCPT TO:<idosch@nvidia.com>
 RCPT TO:<razor@blackwall.org>
+RCPT TO:<tobias@waldekranz.com>
 RCPT TO:<bridge@lists.linux.dev>
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 To: netdev@vger.kernel.org
@@ -22,21 +24,23 @@ Cc: Stephen Hemminger <stephen@networkplumber.org>,
 	David Ahern <dsahern@kernel.org>,
 	Ido Schimmel <idosch@nvidia.com>,
 	Nikolay Aleksandrov <razor@blackwall.org>,
+	Tobias Waldekranz <tobias@waldekranz.com>,
 	bridge@lists.linux.dev
-Subject: [PATCH iproute2 0/2] bridge: two small show fixes
-Date: Sun, 27 Dec 2026 11:06:54 -0800
-Message-ID: <20261227190656.3845250-1-dave.seddon.ca@gmail.com>
+Subject: [PATCH iproute2 0/2] bridge: fix two show commands
+Date: Sun, 27 Dec 2026 23:34:28 -0800
+Message-ID: <20261228073430.2838976-1-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.1
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
 
 Result: OK
 (mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
-(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: Ido Schimmel <idosch@nvidia.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: Ido Schimmel <idosch@nvidia.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: Tobias Waldekranz <tobias@waldekranz.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
 Dry-OK. Log says:
 Server: smtp.gmail.com
 MAIL FROM:<dave.seddon.ca@gmail.com>
@@ -45,6 +49,7 @@ RCPT TO:<stephen@networkplumber.org>
 RCPT TO:<dsahern@kernel.org>
 RCPT TO:<idosch@nvidia.com>
 RCPT TO:<razor@blackwall.org>
+RCPT TO:<tobias@waldekranz.com>
 RCPT TO:<bridge@lists.linux.dev>
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 To: netdev@vger.kernel.org
@@ -52,23 +57,25 @@ Cc: Stephen Hemminger <stephen@networkplumber.org>,
 	David Ahern <dsahern@kernel.org>,
 	Ido Schimmel <idosch@nvidia.com>,
 	Nikolay Aleksandrov <razor@blackwall.org>,
+	Tobias Waldekranz <tobias@waldekranz.com>,
 	bridge@lists.linux.dev
-Subject: [PATCH iproute2 1/2] bridge: mst: do not end the dump at a port with no MST state
-Date: Sun, 27 Dec 2026 11:06:55 -0800
-Message-ID: <20261227190656.3845250-2-dave.seddon.ca@gmail.com>
+Subject: [PATCH iproute2 1/2] bridge: mst: skip ports without MST state
+Date: Sun, 27 Dec 2026 23:34:29 -0800
+Message-ID: <20261228073430.2838976-2-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.1
-In-Reply-To: <20261227190656.3845250-1-dave.seddon.ca@gmail.com>
-References: <20261227190656.3845250-1-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261228073430.2838976-1-dave.seddon.ca@gmail.com>
+References: <20261228073430.2838976-1-dave.seddon.ca@gmail.com>
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
 
 Result: OK
 (mbox) Adding to: netdev@vger.kernel.org from line 'To: netdev@vger.kernel.org'
-(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: Ido Schimmel <idosch@nvidia.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
-(mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, bridge@lists.linux.dev'
+(mbox) Adding cc: Stephen Hemminger <stephen@networkplumber.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: David Ahern <dsahern@kernel.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: Ido Schimmel <idosch@nvidia.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: Nikolay Aleksandrov <razor@blackwall.org> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: Tobias Waldekranz <tobias@waldekranz.com> from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
+(mbox) Adding cc: bridge@lists.linux.dev from line 'Cc: Stephen Hemminger <stephen@networkplumber.org>, David Ahern <dsahern@kernel.org>, Ido Schimmel <idosch@nvidia.com>, Nikolay Aleksandrov <razor@blackwall.org>, Tobias Waldekranz <tobias@waldekranz.com>, bridge@lists.linux.dev'
 Dry-OK. Log says:
 Server: smtp.gmail.com
 MAIL FROM:<dave.seddon.ca@gmail.com>
@@ -77,6 +84,7 @@ RCPT TO:<stephen@networkplumber.org>
 RCPT TO:<dsahern@kernel.org>
 RCPT TO:<idosch@nvidia.com>
 RCPT TO:<razor@blackwall.org>
+RCPT TO:<tobias@waldekranz.com>
 RCPT TO:<bridge@lists.linux.dev>
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 To: netdev@vger.kernel.org
@@ -84,13 +92,14 @@ Cc: Stephen Hemminger <stephen@networkplumber.org>,
 	David Ahern <dsahern@kernel.org>,
 	Ido Schimmel <idosch@nvidia.com>,
 	Nikolay Aleksandrov <razor@blackwall.org>,
+	Tobias Waldekranz <tobias@waldekranz.com>,
 	bridge@lists.linux.dev
-Subject: [PATCH iproute2 2/2] bridge: vlan: show the tunnels for tunnelshow with -s
-Date: Sun, 27 Dec 2026 11:06:56 -0800
-Message-ID: <20261227190656.3845250-3-dave.seddon.ca@gmail.com>
+Subject: [PATCH iproute2 2/2] bridge: vlan: preserve tunnelshow output with -s
+Date: Sun, 27 Dec 2026 23:34:30 -0800
+Message-ID: <20261228073430.2838976-3-dave.seddon.ca@gmail.com>
 X-Mailer: git-send-email 2.56.1
-In-Reply-To: <20261227190656.3845250-1-dave.seddon.ca@gmail.com>
-References: <20261227190656.3845250-1-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261228073430.2838976-1-dave.seddon.ca@gmail.com>
+References: <20261228073430.2838976-1-dave.seddon.ca@gmail.com>
 MIME-Version: 1.0
 Content-Transfer-Encoding: 8bit
 

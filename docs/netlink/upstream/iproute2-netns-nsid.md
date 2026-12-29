@@ -57,7 +57,15 @@ accepts a pid; it refuses a `/proc/PID/ns/net` path with `Invalid netns name`, r
   rows.
 - **Status:** lead. A unit test with a crafted dump settles it.
 
-### RS3: strcpy of a 255-character name (lead)
+### RS3: a 255-character name overflows a stack buffer
 
-- **Lead:** ipnetns.c:259,275 copy a name into `name[NAME_MAX]`.
-- **Status:** lead. A unit test, or ASan, settles it; there is no workbench row.
+- **Site:** ipnetns.c:275 `print_nsid` has `char name[NAME_MAX]`, 255 bytes; `netns_get_name` (:259) copies a name
+  into it with `strcpy`, 256 bytes for the longest name a directory can hold.
+- **Trigger:** the copy needs a miss in the name cache, which a second `list-id` in one batch gives, because the
+  first took the name out: `ip netns add N; ip netns set N 9; printf 'netns list-id\nnetns list-id\n' | ip -batch -`
+  with N 255 characters long.
+- **Outcome:** `*** buffer overflow detected ***: terminated` and SIGABRT in a fortified build; without
+  `_FORTIFY_SOURCE`, one NUL byte past the array. A name of 254 fits.
+- **Impact:** small. Making the name takes root, and the byte written is always 0.
+- **goip:** prints the name.
+- **Status:** confirmed 2026-12-27, ip 7.3.0 (goip W21); a lead since W1. Still present at `dd6815bf`.

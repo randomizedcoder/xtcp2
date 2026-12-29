@@ -1,6 +1,6 @@
 #!/bin/sh
 # [RFC PATCH net 0/2] l2tp: a duplicate session ID in one UDP tunnel
-# RFC draft of 2026-12-17, applies on net 57f37cc793dc. NOT SENT.
+# RFC draft of 2026-12-17, rebased 2026-12-28 on net a786e9f71866. NOT SENT.
 #
 # This script only does a dry run: it prints the mails and recipients and
 # contacts no server. Recipients come from the To:/Cc: headers in the files.

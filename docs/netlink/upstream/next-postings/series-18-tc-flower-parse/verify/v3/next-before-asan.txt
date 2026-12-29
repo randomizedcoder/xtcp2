@@ -1,0 +1,68 @@
+--- vxlan_opts
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      ok vxlan_opts 0/4784127 (exit 0)
+FAIL: key of 4096 bytes with a mask is refused
+      expected: refused
+      got:      ok vxlan_opts 0/1 (exit 0)
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==354097==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x6f1805401040 at pc 0
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- erspan_opts
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==354159==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x6ec3a5d01020 at pc 0
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==354198==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x770e12d020a0 at pc 0
+PASS: control: mask of 4095 bytes
+PASS: control: key of 4095 bytes
+--- gtp_opts
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==354261==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x70a05f501020 at pc 0
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==354298==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7a98a29020a0 at pc 0
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- pfcp_opts
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==354349==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x703e50f01020 at pc 0
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==354367==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7a36e8f020a0 at pc 0
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- geneve_opts
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==354456==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x70079cd01040 at pc 0
+FAIL: key of 4096 bytes with a mask is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==354497==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x73a780501040 at pc 0
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==354513==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x795cc7b020c0 at pc 0
+FAIL: 500 short options without a mask are refused
+      expected: refused
+      got:      sanitizer (exit 1)
+      stderr: ==354535==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x6c2755b020c0 at pc 0
+PASS: control: key of 4095 bytes (the kernel refuses it)
+      stderr: Error: Attribute failed policy validation.
+PASS: control: one option
+PASS: control: two options with masks
+rows: 24 pass: 11 fail: 13

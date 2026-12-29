@@ -45,8 +45,9 @@ var goipMayImport = map[string]string{
 		"it filters on the caller's own nlmsg_seq with no \"any seq\" sentinel, and its own doc comment names " +
 		"pkg/nlparity as the answer. The plan's import set listed only xtcpnl; this is the one addition, and it " +
 		"satisfies the same §16 property.",
-	modulePath + "/internal/jsonw": "jsonw_puts, the one string escaper json_writer.c's ports share with gordma; stdlib only",
-	modulePath + "/internal/nlmon": "rtnl_listen, rtnl_from_file and the capture's notification split, shared with gotc's tc monitor; xtcpnl and x/sys only",
+	modulePath + "/internal/cmdbatch": "do_batch's line reader: getcmdline and makeargs; stdlib only",
+	modulePath + "/internal/jsonw":    "jsonw_puts, the one string escaper json_writer.c's ports share with gordma; stdlib only",
+	modulePath + "/internal/nlmon":    "rtnl_listen, rtnl_from_file and the capture's notification split, shared with gotc's tc monitor; xtcpnl and x/sys only",
 	modulePath + "/internal/tnlsys": "the tunnel and tuntap sidecar (8S): the SIOCGET* ioctls, the tun sysfs props and " +
 		"the /dev/net/tun /proc walk, live or from a tnlsnap snapshot. It imports only pkg/cint and x/sys/unix.",
 	"github.com/cilium/ebpf": "`encap bpf` and seg6local `endpoint` load an object's program as ip's libbpf does " +
@@ -175,6 +176,7 @@ func TestGoipImportSetIsHermetic(t *testing.T) {
 			modulePath + "/pkg/nlparity":           "the tolerant walker, for ReplaySource",
 			modulePath + "/pkg/cint":               "the C int conversions; stdlib only",
 			modulePath + "/pkg/strpolicy":          "reached through pkg/xtcpnl's congestion-name decoder; stdlib only",
+			modulePath + "/internal/cmdbatch":      "the -batch line reader; stdlib only",
 			modulePath + "/internal/jsonw":         "jsonw_puts, shared with gordma; stdlib only",
 			modulePath + "/internal/nlmon":         "the monitor core, shared with gotc; xtcpnl and x/sys only",
 			modulePath + "/internal/tnlsys":        "the tunnel and tuntap sidecar; pkg/cint and x/sys/unix only",

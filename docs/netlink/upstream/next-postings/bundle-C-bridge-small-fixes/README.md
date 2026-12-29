@@ -1,16 +1,40 @@
 # Bundle C: bridge small fixes
 
-**Not sent. Current draft (2026-12-27): two patches, `[PATCH iproute2 0/2] bridge: two small show fixes`, on
+**Not sent. Current draft (2026-12-27): two patches, `[PATCH iproute2 0/2] bridge: fix two show commands` (reworded the same day, see below), on
 iproute2 main `dd6815bf` (v7.4.0).** Patch 3 of the old bundle (VLAN ID check in the show filters) is taken out:
 Stephen's argument-check series in iproute2-next (`eef522c8`, `605d1713`, `f887b11b`) replaces every `atoi()` in
 `bridge/`. The three-patch files and their logs are in [old-main-3/](old-main-3/). [send.sh](send.sh) is a dry
 run only ([output](verify/dry-run.txt)). Sending needs Dave's explicit word.
 
 - [0000-cover-letter.patch](0000-cover-letter.patch)
-- [0001-bridge-mst-do-not-end-the-dump-at-a-port-with-no-MST.patch](0001-bridge-mst-do-not-end-the-dump-at-a-port-with-no-MST.patch), +1 -1
-- [0002-bridge-vlan-show-the-tunnels-for-tunnelshow-with-s.patch](0002-bridge-vlan-show-the-tunnels-for-tunnelshow-with-s.patch), +1 -1
+- [0001-bridge-mst-skip-ports-without-MST-state.patch](0001-bridge-mst-skip-ports-without-MST-state.patch), +1 -1
+- [0002-bridge-vlan-preserve-tunnelshow-output-with-s.patch](0002-bridge-vlan-preserve-tunnelshow-output-with-s.patch), +1 -1
 - [tests/](tests/) is **not to send as it is**: its second patch also adds `show_vid.t`, the test for the dropped
   patch 3. Only `mst/show.t` (17 rows) and `vlan/tunnelshow_stats.t` (13 rows) were used here.
+
+## Reworded (2026-12-27, late). Not sent
+
+Dave passed on an outside review of the two-patch draft. Its points, and what was done:
+
+| Point | Done |
+|---|---|
+| Cover is too apologetic: take out "either can be dropped" and "patch 2 is the weaker one" | Cover replaced with the reviewer's text; subject is now `bridge: fix two show commands` |
+| Patch 1: lead with a port without MST state hiding the ports after it | Message now opens with MST on, `d0` in no VLAN, `d1` in VLAN 10: stock prints "Dump terminated", rc 255, no `d1`; patched shows `d1` ([stock](verify/2026-12-27-wording/mst-stock.txt), [patched](verify/2026-12-27-wording/mst-patched.txt)). Subject: `bridge: mst: skip ports without MST state` |
+| Patch 1: Cc Tobias Waldekranz, author of `dae3e5de6eac` | Added to Cc on all three mails |
+| Patch 2: `-s` is global in batch mode, so a batch cannot leave it off for `tunnelshow` | Reproduced here: `vlan show` then `vlan tunnelshow` under `bridge -s -batch -` prints the statistics twice on stock, and the statistics then `10 100` on patched ([script](verify/2026-12-27-wording/batch-demo.sh), [stock](verify/2026-12-27-wording/batch-stock.txt), [patched](verify/2026-12-27-wording/batch-patched.txt)). The reviewer's paragraph is in the message. Subject: `bridge: vlan: preserve tunnelshow output with -s` |
+| Patch 2: take out the guess about whether anybody uses it; keep the JSON note | Done; the note now states what changes in text and `-j` and names `8652eeb3ab12` |
+| Take the sanitizer words out of the notes | Done in both patches |
+
+The code is byte for byte the same as before (`git diff` of the old and new branch tips is empty), so the row
+logs in [verify/2026-12-27/](verify/2026-12-27/) still stand. [checkpatch](verify/2026-12-27-wording/checkpatch.txt)
+0/0/0 on both; [dry run](verify/dry-run.txt) three mails, no server contacted. The earlier wording is in
+[old-main-4/](old-main-4/).
+
+This settles two findings of the rules check below: the notes no longer claim a sanitizer build, and patch 2
+now has a reason a user cannot work around. It does not settle one thing, and it is Dave's call: this wording
+drops the sentence that told Stephen patch 2 changes long-standing output and may be dropped. The note under
+patch 2 still says what changes. If Stephen reads patch 2 as new behaviour (S1), he may ask for it on
+iproute2-next.
 
 ## Critical review (2026-12-27)
 

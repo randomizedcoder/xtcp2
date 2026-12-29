@@ -1,0 +1,23 @@
+PASS: control: 511 bytes
+PASS: control: 512 bytes
+PASS: control: 511 bytes and an escape (512)
+PASS: control: 512 bytes and an escape (513)
+PASS: control: 500 bytes, an escape, 11 bytes (512)
+PASS: 513 bytes
+PASS: 500 bytes, an escape, 12 bytes (513)
+lib.sh: line 17: 585129 Aborted                    (core dumped) $TC filter add dev d0 ingress pref 1 protocol ip handle 1 basic match "$3" flowid 1:1 > "$T" 2>&1
+FAIL: 510 bytes, an escape, 40 bytes (551)
+      expected: ok 551
+      got:      crash (exit 134)
+      stderr: malloc(): invalid size (unsorted)
+lib.sh: line 17: 585153 Aborted                    (core dumped) $TC filter add dev d0 ingress pref 1 protocol ip handle 1 basic match "$3" flowid 1:1 > "$T" 2>&1
+FAIL: 1025 bytes
+      expected: ok 1025
+      got:      crash (exit 134)
+      stderr: malloc(): invalid size (unsorted)
+lib.sh: line 17: 585184 Aborted                    (core dumped) $TC filter add dev d0 ingress pref 1 protocol ip handle 1 basic match "$3" flowid 1:1 > "$T" 2>&1
+FAIL: 2000 bytes
+      expected: ok 2000
+      got:      crash (exit 134)
+      stderr: malloc(): invalid size (unsorted)
+rows: 10 pass: 7 fail: 3

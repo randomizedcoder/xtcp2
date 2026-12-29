@@ -1,0 +1,26 @@
+PASS: control: 511 bytes
+PASS: control: 512 bytes
+PASS: control: 511 bytes and an escape (512)
+PASS: control: 512 bytes and an escape (513)
+PASS: control: 500 bytes, an escape, 11 bytes (512)
+FAIL: 513 bytes
+      expected: ok 513
+      got:      sanitizer (exit 1)
+      stderr: ==585591==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x765c5d1e0500 at pc 0x
+FAIL: 500 bytes, an escape, 12 bytes (513)
+      expected: ok 513
+      got:      sanitizer (exit 1)
+      stderr: ==585614==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x6fbd6d7e0500 at pc 0x
+FAIL: 510 bytes, an escape, 40 bytes (551)
+      expected: ok 551
+      got:      sanitizer (exit 1)
+      stderr: ==585636==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x74c7fb7e0500 at pc 0x
+FAIL: 1025 bytes
+      expected: ok 1025
+      got:      sanitizer (exit 1)
+      stderr: ==585656==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x71f8285e0500 at pc 0x
+FAIL: 2000 bytes
+      expected: ok 2000
+      got:      sanitizer (exit 1)
+      stderr: ==585675==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x75238cfe0500 at pc 0x
+rows: 10 pass: 5 fail: 5

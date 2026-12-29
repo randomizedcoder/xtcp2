@@ -15,9 +15,14 @@ package main
 
 import (
 	"os"
+	"runtime"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip"
 )
+
+// init keeps main on the process's first thread: -netns moves one thread, and
+// /proc/self is the first one's.
+func init() { runtime.LockOSThread() }
 
 func main() {
 	os.Exit(goip.Run(os.Args[1:], os.Stdout, os.Stderr))

@@ -1,0 +1,6 @@
+$ uname -r
+7.3.1
+$ readlink -f /run/current-system/sw/bin/tc-stock
+/nix/store/74k794lawq7gsz4bzdh1w77qywqsv7fa-iproute2-7.4.0/bin/tc
+$ readlink -f /run/current-system/sw/bin/tc-patched
+/nix/store/84d9s72z07kcqawvhqp74m18wfa4xd9i-iproute2-7.4.0/bin/tc

@@ -21,11 +21,11 @@ func checkIfname(name string) bool {
 
 // The error text iplink_parse prints, from lib/utils.c.
 func invargErr(msg, arg string) error {
-	return fmt.Errorf("%w: Error: argument %q is wrong: %s", ErrInvalidArgument, arg, msg)
+	return exitsMinusOne(fmt.Errorf("%w: Error: argument %q is wrong: %s", ErrInvalidArgument, arg, msg))
 }
 
 func dupargErr(key, arg string) error {
-	return fmt.Errorf("%w: Error: duplicate %q: %q is the second value", ErrInvalidArgument, key, arg)
+	return exitsMinusOne(fmt.Errorf("%w: Error: duplicate %q: %q is the second value", ErrInvalidArgument, key, arg))
 }
 
 // linkUsage marks err as one of ErrLinkUsage's refusals.
@@ -34,7 +34,12 @@ func linkUsage(err error) error {
 }
 
 func incompleteErr() error {
-	return fmt.Errorf("%w: Command line is not complete. Try option \"help\"", ErrInvalidArgument)
+	return exitsMinusOne(fmt.Errorf("%w: Command line is not complete. Try option \"help\"", ErrInvalidArgument))
+}
+
+// missingErr is missarg: a keyword that must be given.
+func missingErr(key string) error {
+	return exitsMinusOne(fmt.Errorf("%w: Error: argument %q is required", ErrInvalidArgument, key))
 }
 
 func nodevErr(dev string) error {
@@ -48,7 +53,7 @@ func nodevExitErr(dev string) error {
 
 // The error text iproute_modify's helpers print, from lib/utils.c.
 func duparg2Err(key, arg string) error {
-	return fmt.Errorf("%w: Error: either %q is duplicate, or %q is garbage", ErrInvalidArgument, key, arg)
+	return exitsMinusOne(fmt.Errorf("%w: Error: either %q is duplicate, or %q is garbage", ErrInvalidArgument, key, arg))
 }
 
 func routeHelpErr() error {

@@ -305,8 +305,8 @@ func (s *Service) VrfTableByName(family uint8, name string) (uint32, error) {
 //
 // extMask follows `-s`, and this is the only one of the command's two
 // requests that does — LinkByName above is hardcoded because ll_link_get is.
-func (s *Service) LinkShowDev(name string, extMask uint32) (model.Link, error) {
-	r, err := req.LinkShowDev(name, extMask, s.nextSeq())
+func (s *Service) LinkShowDev(family uint8, name string, extMask uint32) (model.Link, error) {
+	r, err := req.LinkShowDev(family, name, extMask, s.nextSeq())
 	if err != nil {
 		return model.Link{}, fmt.Errorf("goip: build link get request: %w", err)
 	}

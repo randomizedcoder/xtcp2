@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
+	"strings"
 
+	"github.com/randomizedcoder/xtcp2/internal/cmdbatch"
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/tnlsys"
 )
@@ -73,11 +76,18 @@ func Probe(args []string) error {
 	}
 	c := newRunCtx(nil, io.Discard, io.Discard)
 	c.apply(&o)
+	if o.batchFile != "" {
+		if rc := c.batchLines(&o, cmdbatch.NewReader(strings.NewReader(""))); rc != ExitOK {
+			return fmt.Errorf("goip: an empty batch: status %d", rc)
+		}
+		return nil
+	}
 	obj, err := resolveInvocation(c, rest)
 	if err != nil {
 		return err
 	}
 	c.in = probeInput(obj, rest[1:])
+	c.offline = true
 	c.capture = io.Discard
 	c.src, c.sys = &ReplaySource{}, &tnlsys.Snapshot{}
 	return obj.run(c, rest[1:])

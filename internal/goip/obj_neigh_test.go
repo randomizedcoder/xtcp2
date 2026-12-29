@@ -707,7 +707,7 @@ func TestRunNeighArgs(t *testing.T) {
 			// empty argument list before anything is sent.
 			description:      "negative: the write verb `add` with no arguments is refused",
 			args:             []string{"neigh", "add"},
-			wantCode:         ExitUsage,
+			wantCode:         ExitMinusOne,
 			wantStderrSubstr: "Device and destination are required arguments",
 		},
 		{
@@ -745,15 +745,15 @@ func TestRunNeighArgs(t *testing.T) {
 			// the last one win.
 			description:      "negative: a second `dev` is duparg, not last-wins",
 			args:             []string{"neigh", "show", "dev", "goip0", "dev", "lo"},
-			wantCode:         ExitUsage,
+			wantCode:         ExitMinusOne,
 			wantStderrSubstr: "duplicate",
 		},
 		{
 			// NEXT_ARG() on an exhausted argv.
 			description:      "boundary: a trailing `dev` with no value is refused",
 			args:             []string{"neigh", "show", "dev"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "missing its value",
+			wantCode:         ExitMinusOne,
+			wantStderrSubstr: "Command line is not complete",
 		},
 		{
 			// `proxy` and `dev` compose: do_show_or_flush has one argument

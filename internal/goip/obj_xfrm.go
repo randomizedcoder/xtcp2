@@ -103,7 +103,18 @@ func xfrmUsage(err error) error {
 }
 
 // runXfrm is do_xfrm.
+// Every failure in ip/xfrm*.c ends the process; only what goip itself refuses
+// is not one.
 func runXfrm(c *runCtx, args []string) error {
+	err := xfrmObject(c, args)
+	if isGoipRefusal(err) {
+		return err
+	}
+	return exits(err)
+}
+
+// xfrmObject is do_xfrm's dispatch.
+func xfrmObject(c *runCtx, args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("%w: %s", ErrXfrmUsage, xfrmUsageCst)
 	}
@@ -315,6 +326,7 @@ func xfrmIDCheck(a *xfrmArgs, id *xfrmID, srcFam, dstFam uint8, start int, loose
 // words, then the GETSA dump with the protocol and the address filter, each
 // answer printed through the filter, nokeys hiding the keys.
 func xfrmStateList(c *runCtx, args []string) error {
+	c.exited = true
 	f, nokeys, err := xfrmStateListArgs(c, args)
 	if err != nil {
 		return err

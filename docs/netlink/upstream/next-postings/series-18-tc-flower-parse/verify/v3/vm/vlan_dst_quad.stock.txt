@@ -1,0 +1,10 @@
+$ tc-stock actions add action vlan push_eth dst_mac 1.2.3.4 src_mac 02:00:00:00:00:01 index 1
+
+exit status: 0
+$ tc-stock actions get action vlan index 1
+total acts 0
+
+	action order 1: vlan  push_eth dst_mac 01:02:03:04:00:00 src_mac 02:00:00:00:00:01 pipe
+	 index 1 ref 1 bind 0
+	not_in_hw
+exit status: 0

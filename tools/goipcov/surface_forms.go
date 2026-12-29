@@ -5,25 +5,6 @@ package main
 // surface is the hand-seeded list of ip forms, in the order the doc prints
 // it. verifySurface checks every row against goip.
 var surface = []surfaceGroup{
-	{laterCst, "process and namespace", "Forms that run a process, enter a namespace or read a batch", []surfaceForm{
-		{"-force link show", "ip.c main"},
-		{"-batch f", "ip.c main"},
-		{"-rcvbuf 1 link show", "ip.c main"},
-		{"-n x link show", "ip.c main"},
-		{"-a netns exec true", "ip.c main"},
-		{"netns list", "ipnetns.c netns_list"},
-		{"netns add x", "ipnetns.c netns_add"},
-		{"netns attach x 1", "ipnetns.c netns_add"},
-		{"netns delete x", "ipnetns.c netns_delete"},
-		{"netns identify", "ipnetns.c netns_identify"},
-		{"netns pids x", "ipnetns.c netns_pids"},
-		{"netns exec x true", "ipnetns.c netns_exec"},
-		{"netns monitor", "ipnetns.c netns_monitor"},
-		{"vrf exec red true", "ipvrf.c ipvrf_exec"},
-		{"vrf identify", "ipvrf.c ipvrf_identify"},
-		{"vrf pids red", "ipvrf.c ipvrf_pids"},
-		{"route flush cache", "iproute.c iproute_flush_cache"},
-	}},
 	{laterCst, "ioctl writes", "Writes that go through an ioctl, not netlink", []surfaceForm{
 		{"tunnel add t0 mode gre remote 10.0.0.1", "iptunnel.c do_add"},
 		{"tunnel change t0 mode gre", "iptunnel.c do_add"},
@@ -43,9 +24,16 @@ var surface = []surfaceGroup{
 		{"link add d0 type rmnet mux_id 1", "iplink_rmnet.c rmnet_parse_opt"},
 		{"link add d0 type wwan linkid 1", "iplink_wwan.c wwan_parse_opt"},
 	}},
-	{laterCst, "live apply", "Forms that need the kernel's answer to a real write", []surfaceForm{
+	{laterCst, "live apply", "Forms that change the host, run a program, or need the kernel's answer to a real write", []surfaceForm{
 		{"-echo link add d0 type dummy", "ip.c main"},
 		{"-echo link show", "ip.c main"},
+		{"netns add x", "ipnetns.c netns_add"},
+		{"netns attach x 1", "ipnetns.c netns_add"},
+		{"netns delete x", "ipnetns.c netns_delete"},
+		{"netns exec x true", "ipnetns.c netns_exec"},
+		{"-a netns exec true", "ip.c main"},
+		{"vrf exec red true", "ipvrf.c ipvrf_exec"},
+		{"route flush cache", "iproute.c iproute_flush_cache"},
 	}},
 	{laterCst, "help text", "Usage text goip does not print", []surfaceForm{
 		{"link help", "iplink.c iplink_usage"},
@@ -87,6 +75,16 @@ var surface = []surfaceGroup{
 	}},
 	{doneCst, "served", "Read forms close to a gap that goip already serves", []surfaceForm{
 		{"link show dev lo", "ipaddress.c ipaddr_list_flush_or_save"},
+		{"-force link show", "ip.c main"},
+		{"-batch f", "ip.c main"},
+		{"-rcvbuf 1 link show", "ip.c main"},
+		{"-n x link show", "ip.c main"},
+		{"netns list", "ipnetns.c netns_list"},
+		{"netns identify", "ipnetns.c netns_identify"},
+		{"netns pids x", "ipnetns.c netns_pids"},
+		{"netns monitor", "ipnetns.c netns_monitor"},
+		{"vrf identify", "ipvrf.c ipvrf_identify"},
+		{"vrf pids red", "ipvrf.c ipvrf_pids"},
 		{"link show type veth", "ipaddress.c ipaddr_list_flush_or_save"},
 		{"link show up", "ipaddress.c ipaddr_list_flush_or_save"},
 		{"link show down", "ipaddress.c ipaddr_list_flush_or_save"},

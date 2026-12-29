@@ -1,0 +1,32 @@
+--- erspan without a mask
+erspan_opts 1 (no colon) | rc=134 | *** buffer overflow detected ***: terminated | -
+erspan_opts, 5000-byte first field | rc=134 | *** buffer overflow detected ***: terminated | -
+erspan_opts, 4080-byte first field | rc=1 | Illegal "erspan_opts" | -
+control: erspan_opts 1:2:3:4 | rc=0 | - | erspan_opts 1:2:0:0/1:4294967295:0:0
+--- key of 4095 and 4096 bytes
+vxlan_opts key 4095 with mask | rc=0 | - | vxlan_opts 0/1
+vxlan_opts key 4096 with mask | rc=0 | - | vxlan_opts 0/1
+vxlan_opts mask 4095 | rc=0 | - | vxlan_opts 1/0
+vxlan_opts mask 4096 | rc=134 | *** buffer overflow detected ***: terminated | -
+erspan_opts key 4095 with mask | rc=2 | Error: Tunnel key erspan option ver is incorrect. | -
+erspan_opts key 4096 with mask | rc=134 | *** buffer overflow detected ***: terminated | -
+erspan_opts mask 4095 | rc=2 | Error: Missing tunnel key erspan option index. | -
+erspan_opts mask 4096 | rc=134 | *** buffer overflow detected ***: terminated | -
+gtp_opts key 4095 with mask | rc=139 | - | -
+gtp_opts key 4096 with mask | rc=134 | *** buffer overflow detected ***: terminated | -
+gtp_opts mask 4095 | rc=139 | - | -
+gtp_opts mask 4096 | rc=134 | *** buffer overflow detected ***: terminated | -
+pfcp_opts key 4095 with mask | rc=0 | - | pfcp_opts 00:ffffffffffffffff/01:ffffffffffffffff
+pfcp_opts key 4096 with mask | rc=134 | *** buffer overflow detected ***: terminated | -
+pfcp_opts mask 4095 | rc=0 | - | pfcp_opts 01:ffffffffffffffff/00:ffffffffffffffff
+pfcp_opts mask 4096 | rc=134 | *** buffer overflow detected ***: terminated | -
+vxlan_opts key 4095 no mask | rc=0 | - | vxlan_opts 0/4784127
+vxlan_opts key 4096 no mask | rc=0 | - | vxlan_opts 0/4784127
+--- geneve
+geneve_opts key 4095, no mask | rc=2 | Error: Attribute failed policy validation. | -
+geneve_opts key 4096, no mask | rc=2 | Error: Attribute failed policy validation. | -
+geneve_opts key 4095, with mask | rc=2 | Error: Attribute failed policy validation. | -
+geneve_opts key 4096, with mask | rc=2 | Error: Attribute failed policy validation. | -
+geneve_opts mask 4096 | rc=2 | Error: Tunnel key geneve option data is less than 4 bytes long. | -
+geneve_opts 500 short options, no mask | rc=1 | Illegal "geneve_opts" | -
+control: geneve_opts 0102:80:00010202 | rc=0 | - | geneve_opts 0102:80:00010202/ffff:ff:ffffffff

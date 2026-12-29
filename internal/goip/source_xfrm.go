@@ -48,7 +48,7 @@ func (s *NetlinkSource) xfrm() (int, error) {
 	if s.xopen {
 		return s.xfd, nil
 	}
-	fd, err := openByProto(unix.NETLINK_XFRM, "xfrm netlink", s.rcvTimeout)
+	fd, err := openByProto(unix.NETLINK_XFRM, "xfrm netlink", s.rcvbuf, s.rcvTimeout)
 	if err != nil {
 		return -1, err
 	}
@@ -148,7 +148,7 @@ func (s *NetlinkSource) XfrmListen(groups uint32, allNsid bool, errOut io.Writer
 		return fmt.Errorf("%w: Cannot open netlink socket: %w", ErrMonitorSetup, err)
 	}
 	err = func() error {
-		if err := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, 1<<20); err != nil {
+		if err := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, s.rcvbuf); err != nil {
 			return fmt.Errorf("%w: SO_RCVBUF: %w", ErrMonitorSetup, err)
 		}
 		if err := unix.Bind(fd, &unix.SockaddrNetlink{Family: unix.AF_NETLINK, Groups: groups}); err != nil {

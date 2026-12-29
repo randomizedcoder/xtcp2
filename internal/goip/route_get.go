@@ -371,9 +371,7 @@ func routeGet(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	resolve := newLinkNameResolverRemember(svc, func(l xtcpnl.LinkInfo) {
-		c.lltab.Fill([]xtcpnl.LinkInfo{l})
-	})
+	resolve := c.linkResolver(svc)
 	if err := st.finish(resolve); err != nil {
 		return err
 	}
