@@ -1,0 +1,7 @@
+== 0001-tc-ematch-give-each-quoted-string-its-own-buffer.patch
+CHECK: Comparison to NULL could be written "!b->data"
+#82: FILE: tc/m_ematch.h:32:
++	if (b->data == NULL) {
+total: 0 errors, 0 warnings, 1 checks, 22 lines checked
+== 0001-tc-ematch-enlarge-the-string-buffer-by-the-length-th.patch
+total: 0 errors, 0 warnings, 0 checks, 15 lines checked

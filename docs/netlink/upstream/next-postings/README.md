@@ -33,7 +33,7 @@ stock-vs-patched reproduction.
 | 22 | [22-bridge-fdb-flush-ifindex](22-bridge-fdb-flush-ifindex/) | B115 | `fdb flush brport` hits the wrong ports above ifindex 32767 | XS | **sent 2026-12-08** to iproute2-next |
 | 23 | [23-xfrm-monitor-nokeys](23-xfrm-monitor-nokeys/) | X12 | `xfrm monitor nokeys` still prints SA keys | XS | critical review done 2026-12-27: one `[PATCH iproute2]` on main `dd6815bf`, test offered not attached; 10 of 16 rows fail on stock, 0 patched; unsent |
 | s6 | [series-6-xfrm-reply-lengths](series-6-xfrm-reply-lengths/) | X1–X3 | the crafted-reply crash cluster: AEAD/auth-trunc `alloca`, ESN `bmp_len`, sec_ctx `ctx_len` | S | **sent 2026-12-08**; **merged 2026-12-11** `6dbff5fd` `872591e6` `6819f876` |
-| s17 | [series-17-tc-ematch-lexer](series-17-tc-ematch-lexer/) | W123–W124, W127 (+F25) | lexer heap write past `strbuf`, quoted tokens sharing one buffer, the look-ahead undo loop; patch 3 duplicates bundle B 1/9 (sent), to be dropped | S | reworked 2026-12-17 on main `fee3e27e`: 2 patches, patch 3 dropped, an RFC, unsent |
+| s17 | [series-17-tc-ematch-lexer](series-17-tc-ematch-lexer/) | W123–W124, W127 (+F25) | lexer heap write past `strbuf`, quoted tokens sharing one buffer, the look-ahead undo loop; patch 3 duplicates bundle B 1/9 (sent), to be dropped | S | reworked 2026-12-17 on main `fee3e27e`: 2 patches, patch 3 dropped, an RFC, unsent; reworked 2026-12-28: one RFC patch for main and one cleanup for next, unsent |
 | s18 | [series-18-tc-flower-parse](series-18-tc-flower-parse/) | W370, W372, W383–W387 | short/dotted MAC accepted with uninitialized tail, `/0`/`/65`+ undefined and wrong prefix masks, enc option buffers one byte short (seen with ASan only), `erspan_opts 1` aborts a fortified build, gtp `strlen(NULL)` segfault and dropped third field | S | messages rewritten 2026-12-17 on main `fee3e27e`, cover added, an RFC with no `Fixes:`, unsent |
 
 "Gated on" means a code dependency, checked with `git apply --check` against
@@ -251,7 +251,7 @@ check" paragraph.
 | [28](28-ip-netkit-batch/README.md) | fits; the unsent test patch moved to `tests/` (S8) |
 | [24](24-lib-unsigned-minus-sign/README.md) | fits the rules; still not ready (selftest) |
 | [30](30-bridge-vni-list-overflow/README.md) | fits except the tree question (S1: main material, applies only on next) |
-| [series 17](series-17-tc-ematch-lexer/README.md) | patch 1 is an absurd-input case in a main series (S2); the cover has a stale "on the list" sentence; no AI sentence |
+| [series 17](series-17-tc-ematch-lexer/README.md) | patch 1 is an absurd-input case in a main series (S2); the cover has a stale "on the list" sentence; no AI sentence. **Reworked 2026-12-28, not sent**: one RFC patch for main, the 512-byte patch as a cleanup for next, AI sentence added |
 | [series 18](series-18-tc-flower-parse/README.md) | patch 1's pattern is at three more call sites in two files (S6); most of patch 3 shows only with ASan (S2); no AI sentence. **Reworked 2026-12-28**: vlan and macsec covered, the ASan-only checks moved to a next cleanup, AI sentence added; not sent |
 
 Correction: posting 30's stack-protector abort **does** reproduce with gcc 16.2. The builds that showed no

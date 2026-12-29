@@ -1,0 +1,14 @@
+nm evidence for the builds (count of __asan_report symbols, of __memcpy_chk/__strcpy_chk, of __stack_chk_fail)
+stock-main-gccplain      dd6815bf asan=0 chk=0 ssp=0
+stock-main-gcchard       dd6815bf asan=0 chk=2 ssp=1
+stock-main-asan          dd6815bf asan=48 chk=0 ssp=0
+patched-main-gccplain    174ed661 asan=0 chk=0 ssp=0
+patched-main-gcchard     dd6815bf asan=0 chk=2 ssp=1
+patched-main-asan        dd6815bf asan=48 chk=0 ssp=0
+stock-next-gccplain      f12e5bf3 asan=0 chk=0 ssp=0
+stock-next-gcchard       f12e5bf3 asan=0 chk=2 ssp=1
+stock-next-asan          f12e5bf3 asan=48 chk=0 ssp=0
+patched-next-gccplain    2c07d19a asan=0 chk=0 ssp=0
+patched-next-gcchard     f12e5bf3 asan=0 chk=2 ssp=1
+patched-next-asan        f12e5bf3 asan=48 chk=0 ssp=0
+note: the -gcchard and -asan patched trees are the base commit with the patch applied in the working tree (git apply), so the hash shown is the base.

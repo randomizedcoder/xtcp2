@@ -1,0 +1,2 @@
+five filters, needles quoted: SUMMARY: AddressSanitizer: 1300 byte(s) leaked in 72 allocation(s).; nbyte matches installed: 10
+five filters, needles without quotes: SUMMARY: AddressSanitizer: 1328 byte(s) leaked in 80 allocation(s).; nbyte matches installed: 10
