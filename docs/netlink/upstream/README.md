@@ -20,7 +20,7 @@ patch (2026-12-22); the vxlan RFC was answered and closed 2026-12-25. net-next
 is closed until 2027-01-04. Every draft gets a critical review before it is
 sent: the kernel drafts and I1-I3 have had theirs; the rest started
 2026-12-27 (23, 24, 28, bundles C and D, tipc 9 and 10 done, with a check against
-Stephen's rules; results in [next-postings/README.md](next-postings/README.md)). Series 18 and series 17 were reworked on 2026-12-28 to fit those rules; not sent. JSON fixes are held for a dedicated work stream (2026-12-28). On 2026-12-29 the held fdb flush `help` patch (I9) was redrafted as [posting 32](next-postings/32-bridge-fdb-flush-help/) and the four undrafted P1 kernel items were desk-reviewed (two closed, two parked); not sent.
+Stephen's rules; results in [next-postings/README.md](next-postings/README.md)). Series 18 and series 17 were reworked on 2026-12-28 to fit those rules; not sent. JSON fixes are held for a dedicated work stream (2026-12-28). On 2026-12-29 the held fdb flush `help` patch (I9) was redrafted as [posting 32](next-postings/32-bridge-fdb-flush-help/) and the four undrafted P1 kernel items were desk-reviewed (two closed, two parked), then the nine K25 siblings (three closed, two waiting on K25, four parked); not sent.
 Whether each draft still applies is in
 [summary.md](summary.md#state-on-2026-12-27-trees-mailbox-and-whether-each-draft-still-applies).
 The one prioritised list is in

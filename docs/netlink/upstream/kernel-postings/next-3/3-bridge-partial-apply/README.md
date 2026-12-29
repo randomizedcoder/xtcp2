@@ -107,6 +107,10 @@ changed.
 
 ## Siblings are follow-ups, not one series
 
+**2026-12-29:** [question 1](../../../kernel-bridge-setport-partial-apply.md#question-1-2026-12-29-the-k25-siblings) is
+answered for these. K31, K54 and K61 are closed (the ack says which half was done); K36 and K42 wait for the K25
+answer; K34, K40, K47 and K55 are parked. The list below is the earlier plan.
+
 The report groups several transaction shapes, each needing a different design:
 
 - K31/K34/K36/K40/K42: bridge VLAN option and global-option walks need a preflight pass or an explicit rollback
