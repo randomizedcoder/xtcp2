@@ -1,8 +1,10 @@
 # goip parity: a concurrent matrix
 
-**Status: proposal, 2026-12-28. Nothing here is implemented.**
+**Status: phase 0 is measured; no worker is built yet.** Results and progress:
+[goip-parity-workers-status.md](goip-parity-workers-status.md).
 
-The full parity matrix takes about 8 hours because one VM runs one row at a
+The full parity matrix took about 8 hours when this was written, and takes about
+2 since the cache fix in #533. One VM runs one row at a
 time. This document proposes a work queue and a configurable number of workers
 inside that VM, each in its own namespaces.
 
@@ -16,11 +18,11 @@ inside that VM, each in its own namespaces.
   **network, mount and PID** namespace. The rows then run unchanged.
 - **Workers cannot come first.** Today every step is typed into one serial
   console, so N workers would queue for it. The row loop has to move into the
-  guest before workers can help, and that move may be a large gain by itself.
+  guest before workers can help. Measured, that move alone saves about 25%.
 - **The target is 10 workers, on the second host `l2`**, with 4 as a step on the
-  way. `l2` has the CPUs for it. What could still stop x10 is kernel work that is
-  serialized across all namespaces, which no host fixes. If one VM hits that,
-  two VMs with 5 workers each is the way to 10.
+  way. `l2` has the CPUs for it. Kernel work that is serialized across all
+  namespaces could have stopped x10, but 10 copies of a 111-row sample reached 8.5
+  times the throughput of one. Two VMs with 5 workers each stay the fallback.
 - **The verdict must not change.** One worker stays the reference, and a
   concurrent run counts as a gate only after it has matched the serial verdict
   row for row.
@@ -54,6 +56,11 @@ goip-parity.exp  -- serial console -->    xtcp2-nlcap: make netns, capture, wait
 one row.
 
 ## Where the time goes
+
+> **Corrected 2026-12-29.** The figures below are from before #533. The main cause
+> was not the serial console: the guest read `/nix/store` over 9p without a cache,
+> so each program start went back to the host. The console is about a quarter of
+> what is left. See the [status doc](goip-parity-workers-status.md#results).
 
 Measured from the pcap timestamps of the last complete run (W20, 28,358 s from
 first to last capture) and by watching the W21 run.
@@ -104,6 +111,7 @@ No namespace helps here, so the scheduler has to.
 |---|---|---|
 | Loaded modules | a module loaded for one row changes another's output (`mpls_router` adds MPLS entries); generic netlink family ids depend on load order | barriers, see "Order" |
 | Neighbor tables, before 7.4 | entry counts and statistics in `ip ntable show` are totals for all namespaces. Per namespace since `cda2962b6e2b` (7.4-rc1), which the VM's kernel predates | exclusive group: 19 table rows involve `ntable` |
+| `ip monitor`'s first namespace query | can fail while other rows add and delete namespaces ([NS1](upstream/kernel-getnsid-einval-under-netns-churn.md)), found on the capture workbench | exclusive group: 32 monitor and monitor-file rows |
 | Sysctls that exist only in the first namespace | `net.core.fb_tunnels_only_for_init_net` | set once, before workers start |
 | `rtnl_mutex` | one lock for almost all link and address changes; per-namespace RTNL is still a debug option | limits speedup |
 | Namespace teardown | one worker thread in the kernel, with RCU waits; write rows delete a namespace per side | limits speedup |
@@ -111,7 +119,8 @@ No namespace helps here, so the scheduler has to.
 | CPU time | bonding, duplicate address detection and monitor rows wait on timers; `tcpdump` start has a 10 s limit | more vCPUs; watch for missed floors |
 
 More vCPUs help only the last row. RTNL, teardown and link events are limits of
-one kernel, so they are what could stop x10 in one VM.
+one kernel, so they could have stopped x10 in one VM. Measured in phase 0, they do
+not: 10 copies of the sample reach 8.5 times the throughput of one.
 
 ## Where it runs
 
@@ -204,7 +213,7 @@ A barrier means: finish everything before it, load the module, then go on.
   what earlier rows print, so it needs its own comparison. Not in the first
   version.
 - **Exclusive group:** rows that read kernel-wide state run on one worker, with
-  the others idle. It starts with the `ntable` rows. A field on the table row
+  the others idle. It starts with the `ntable`, monitor and monitor-file rows. A field on the table row
   marks them, with a written reason.
 
 ### Failures
@@ -235,6 +244,9 @@ count, each row's worker and its duration.
 
 The guest runner helps both. If x10 in one VM hits the RTNL or teardown limit,
 `l2` can hold two VMs with 5 workers each, and the only new work is sharding.
+
+**Prior art:** the capture workbench (`nix/microvms/workbench`) already runs 8 rows
+at once, one network namespace each, and keeps some rows `serial`.
 
 Also considered:
 
@@ -302,6 +314,7 @@ An iproute2 or kernel bug found on the way gets its own file in
 | Date | Decision |
 |---|---|
 | 2026-12-28 | Run on `l2`; aim for 10 workers |
+| 2026-12-29 | One VM is enough for 10 workers, by the copies test; sharding stays a fallback |
 
 ## Open question
 
