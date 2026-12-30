@@ -62,7 +62,7 @@ one row.
 > **Corrected 2026-12-29.** The figures below are from before #533. The main cause
 > was not the serial console: the guest read `/nix/store` over 9p without a cache,
 > so each program start went back to the host. The console is about a quarter of
-> what is left. See the [status doc](goip-parity-workers-status.md#results).
+> what is left. See the [status doc](goip-parity-workers-status.md#phase-0-results).
 
 Measured from the pcap timestamps of the last complete run (W20, 28,358 s from
 first to last capture) and by watching the W21 run.
