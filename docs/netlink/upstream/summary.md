@@ -311,6 +311,35 @@ Order proposed to Dave on 2026-12-27 for iproute2, each after its critical revie
 bundle D, then 9 and 10, then the RFCs (series 17, series 18, 30). Kernel: nothing before 2027-01-04; then the
 l2tp RFC and the mptcp question (q3). Critical reviews started 2026-12-27; each result is in the draft's README.
 
+### Duplicate search, 2026-12-29
+
+Has someone already posted what the unsent drafts do? **Nothing was sent.** One duplicate, one related item, and no
+match for the rest in what could be read.
+
+| Draft | Result |
+|---|---|
+| [posting 32](next-postings/32-bridge-fdb-flush-help/) patch 1 (`fdb flush` `help`) | **duplicate** of Stephen's [5/7](https://ratatoskr.run/netdev/2026/08/17383989), "cleanup help and exit codes" (2026-08-07, not applied): dropped. The `bridge vlan` patch is not covered and is kept |
+| [K3b](kernel-postings/4-vxlan-fdb-updates/) vxlan nexthop replace | **related, not a duplicate**: Henry Martin's append patch with Ido Schimmel's answer, and Ali Firas's state/flags patch; neither landed. Notes in its README |
+| [K2](kernel-postings/2-l2tp-duplicate-session/) l2tp | no match; an older commit to know, `0d0d9a388a85` (2020), added to its README |
+| K1/K25, K4, K5a, K5b, K6 (kernel 8), kernel 7; postings 9, 10, 23, 24, 28, 30, 31, 33, 34, bundles C and D, series 17, series 18 | no match found |
+
+Where I looked, and what that misses:
+
+| Source | Covers |
+|---|---|
+| git trees (net, net-next, iproute2 main and next, fetched that day) | landed commits on the files the drafts touch |
+| spinics netdev index | 63,270 subject lines, 2026-08-10 to 2026-12-11 |
+| ratatoskr month pages | the bridge list (Nov-Dec 2026) and mptcp list (Oct-Dec 2026) |
+| web search | about one query per topic, any date |
+| mail-archive.com | its search index ends about April 2021 |
+| Gmail | only a small part of netdev |
+
+- **Main gap:** netdev and iproute2 patches posted after 2026-12-11 and not applied yet.
+- **Thin:** about spring 2021 to early August 2026 (git history and web search only).
+- Subject lines only, so a fix inside a series with another title can be missed. tipc-discussion was not searched.
+- lore and patchwork refuse automated requests and were not used. **A quick lore search in a browser is still needed
+  before each send.**
+
 ### Send queue (2026-12-16), kernel first: the one list to use
 
 **JSON is held (Dave, 2026-12-28).** iproute2 JSON output is only partly implemented; it gets one dedicated work
@@ -356,7 +385,7 @@ end-of-year break; check before sending.
 | K1 | [K25 bridge port settings](kernel-postings/next-3/3-bridge-partial-apply/): a refused request has already changed the flags | net-next, RFC, no `Fixes:` | P2 (was P0: only an invalid request triggers it) | 1 patch (+11/-5, three policy bounds) on `52ea7895c537` (rebased 2026-12-28, diff unchanged); demo 12/18 stock, 18/18 patched | **RFC draft 2026-12-17**, first small step; not sent |
 | K2 | [kernel 2](kernel-postings/2-l2tp-duplicate-session/) l2tp duplicate session (L2-6): since v6.11 a UDP tunnel accepts one session ID twice | net, RFC, no `Fixes:` or stable (`d18d3f0a24fc` named in the text) | P2 | 2 patches on `a786e9f71866` (rebased 2026-12-28, line numbers only); demo 6/10 stock, 10/10 patched; selftest 9/16 stock, 16/16 patched | **RFC draft 2026-12-17**, same fix, smaller claims; not sent |
 | K3a | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan source VNI (K69): since v6.16 a non-external device cannot look up or individually delete an entry added with a `src_vni` different from its own VNI | net-next, RFC, no `Fixes:` or stable (`1f763fa808e9` named in the text; Dave 2026-12-18: not called a fix; 2026-12-20: net-next, the cover asks if net is wanted) | P2 | 2 patches on net-next `73726e7bf8e6`; forwarding test 3/7 stock, 7/7 patched in QEMU; the ConnectX-4 Lx run was on net `3a45af2378af` | **RFC sent 2026-12-21**: asks store the device VNI or reject; moved to net-next and retested there (FRR 10/10 on both kernels; existing selftests pass on both, new `test_src_vni` fails on stock and passes with patch 1); threads read, no duplicate found; **[sent to netdev 2026-12-21](https://lore.kernel.org/netdev/20261221222554.1077961-1-dave.seddon.ca@gmail.com/)** while net-next was closed until 2027-01-04 (RFCs allowed); **answered 2026-12-25** by Ido Schimmel: do nothing unless someone is actually affected (see [kernel 4](kernel-postings/4-vxlan-fdb-updates/README.md#reply-of-2026-12-25)); **closed 2026-12-25** (Dave: do nothing; no reply sent, no v2 unless a real user turns up) |
-| K3b | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan replace of a nexthop entry with a remote (K63) | net-next, no `Fixes:` | P2 (was P0) | 1 patch on `52ea7895c537` (rebased 2026-12-28, diff unchanged); a question, not queued | **done 2026-12-16**, retargeted |
+| K3b | [kernel 4](kernel-postings/4-vxlan-fdb-updates/) vxlan replace of a nexthop entry with a remote (K63) | net-next, no `Fixes:` | P2 (was P0) | 1 patch on `52ea7895c537` (rebased 2026-12-28, diff unchanged); a question, not queued; two related unlanded series noted 2026-12-29 | **done 2026-12-16**, retargeted |
 | - | K63 append on a unicast vxlan entry | - | - | held: 13-year-old behaviour, ask first | **done 2026-12-16**, held |
 | K4 | [kernel 3](kernel-postings/3-ntable-queue-len-bound/) ntable queue length (RT5): a large `queue` is acked and stored truncated | net-next, no `Fixes:` | P2 | 2 patches on `52ea7895c537` (rebased 2026-12-28, line numbers only); stock 3/6 fail, patched 6/6 | **done 2026-12-16**, reworked: `NDTPA_QUEUE_LEN` only |
 | K6 | [kernel 8](kernel-postings/8-netdevsim-devlink-size/) netdevsim selftest: write the maximum size as a number, not `-1` | net-next, no `Fixes:` | P3 | 1 patch (+1/-1) on `52ea7895c537`; `resource_test` run in a VM | **draft 2026-12-29**, needed before I10; not sent |
@@ -383,7 +412,7 @@ main (S1); new behaviour goes to iproute2-next.
 | I6 | [bundle C](next-postings/bundle-C-bridge-small-fixes/) bridge show fixes (mst show, tunnelshow -s) | main | P2 | two patches on `dd6815bf` (+1/-1 each), tests offered in the cover; 19 of 30 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; patch 3 taken out (covered in next); patch 2 (tunnelshow -s) is weak, behaviour as old as the command, kept last; not sent; rules check 2026-12-27: patch 1 fits; patch 2 as a fix for main is a stretch (S1); notes leave out the UBSan reports seen on both builds; **reworded 2026-12-27 (late)** after an outside review Dave passed on: cover `bridge: fix two show commands`, patch 2 justified by batch mode (reproduced), Tobias Waldekranz in Cc, sanitizer words out; code unchanged; not sent |
 | I7 | [bundle D](next-postings/bundle-D-ip-json-show/) ip JSON show | main | **held** | **held 2026-12-28 (Dave): JSON waits for a dedicated work stream.** four patches on `dd6815bf` (patch 4, `ip tunnel show NAME`, added by the tree search of 2026-12-28; patches 1-3 unchanged), tests offered in the cover; 22 of 50 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; cover cited a commit id no longer in main (`e33f2e99a9b2`, now `b8a425bf335b`), fixed; cover asks array of one or plain object; not sent; rules check 2026-12-27: fits; tree search for a fourth show-one path still to do (S6) |
 | I8 | [28](next-postings/28-ip-netkit-batch/) netkit batch | main | - | one patch on `dd6815bf` (+2/-2), test offered below the `---`; 10 of 18 rows fail on main, 0 patched | **done 2026-12-27**: no code defect; moved to main, cover and test patch taken out of the send; bpf list in Cc is Dave's call; not sent; ASan on stock reports a stack-use-after-return write in the second example, not in the message; rules check 2026-12-27: fits, test patch moved to `tests/` |
-| I9 | [B116, B117 bridge fdb flush selectors](kernel-postings/next-3/2-fdb-flush-safety/) (the kernel side, K60, is closed: intended) | main, RFC | P1 (was P0: no user report) | **2026-12-29:** B115 landed (posting 22); B116 covered by Stephen's `eef522c8` in next (`get_vlan_id()` in `fdb_flush()`), dropped; B117 redrafted as [posting 32](next-postings/32-bridge-fdb-flush-help/) with the same `help` skip in `bridge/vlan.c` (S6): 2 patches on `dd6815bf`, also apply to next | **done 2026-12-29**, not sent |
+| I9 | [B116, B117 bridge fdb flush selectors](kernel-postings/next-3/2-fdb-flush-safety/) (the kernel side, K60, is closed: intended) | main, RFC | P1 (was P0: no user report) | **2026-12-29:** B115 landed (posting 22); B116 covered by Stephen's `eef522c8` in next (`get_vlan_id()` in `fdb_flush()`), dropped; B117 dropped, Stephen posted the same change on 2026-08-07 (not applied); the same `help` skip in `bridge/vlan.c` (S6) stays as [posting 32](next-postings/32-bridge-fdb-flush-help/): 1 patch on `dd6815bf`, also applies to next; rebase to `usage(true)` if his series lands first | **done 2026-12-29**, not sent |
 | I10 | [24](next-postings/24-lib-unsigned-minus-sign/) get_u* minus sign | iproute2-next, RFC | - | redrafted 2026-12-29 (Dave: a correctness issue, improve the selftest); goes after [kernel 8](kernel-postings/8-netdevsim-devlink-size/), which changes the selftest line that passes `-1` | reviewed 2026-12-29: `resource_test` fails only with the current selftest and the patched devlink; asks if `-1` should stay for 64-bit options; not sent |
 | I11 | Crashes that need a crafted kernel reply: [11](next-postings/11-nexthop-group-stats-overflow/), [12](next-postings/12-lwtunnel-print-rpl-srh/), [8](next-postings/8-xfrm-deleteall-zero-requests/), [6](next-postings/6-lwtunnel-segs-too-long/) | iproute2-next | - | wait (decided 2026-12-08: "real users won't care"); 2026-12-27: 8 is closed (`43326109` on main is the same change), 12 no longer applies to main, and Stephen now fixes this class on main himself, so asked again; **Dave 2026-12-29: keep waiting**; rechecked 2026-12-29 on `dd6815bf`: 11 and 6 still apply with `git am`, 12 still does not (it applies to next) | not done |
 | - | Held or closed: [13](next-postings/13-ip-maddr-name-overflow/) held; [17](next-postings/17-ip6tunnel-encaplimit-check/) covered by Tereshchenko's series; [21](next-postings/21-tc-red-idle-damping-shifts/) and series 4 low priority | - | - | - | - |

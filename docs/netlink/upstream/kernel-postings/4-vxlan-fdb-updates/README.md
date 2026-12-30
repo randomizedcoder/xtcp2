@@ -266,6 +266,21 @@ area and `7308ef8b4a67` removed it because FRR relied on the old result, so aski
 patched; no kernel warning. `test_vxlan_fdb_changelink.sh` fails its three multicast cases on both, as before
 (the guest's busybox `netstat` cannot list groups).
 
+**Related patches (duplicate search, 2026-12-29):** no patch for this case, a *unicast replace*, was found. Two open
+series touch the same function; neither is in net `c169d9028775` or net-next `52ea7895c537`.
+
+- Henry Martin, "vxlan: reject adding a remote to a nexthop fdb entry"
+  ([v5](https://www.spinics.net/lists/netdev/msg1249445.html), 2026-10-28): refuses an *append* on a multicast or
+  all-zero entry. Ido Schimmel's [answer](https://www.spinics.net/lists/netdev/msg1249841.html) (2026-10-29): "Simply
+  forbid the creation of a multicast / all-zeroes FDB that points to an FDB nexthop in vxlan_fdb_update_create().
+  This is net-next material." That would not change our unicast case. It does show where Ido wants such a check:
+  when the entry is created, not when it is updated. Our patch checks at update, one more reason to ask first.
+- Ali Firas, "vxlan: leave FDB state and flags unchanged when an update fails"
+  ([net-next v5 5/8](https://www.spinics.net/lists/netdev/msg1260106.html), 2026-11-15): moves the state and flags
+  write after the steps that can fail. Our replace returns 0, so it stays as it is. If this lands, the patch here
+  may need a rebase, and its sentence "The state and the flags of the request are written to the entry before that"
+  must be read again.
+
 The 2026-12-16 draft was one `[PATCH net 0/4]` series of three refusals and a selftest. The critical review split
 it into three things with three different answers. The old draft is in [old-v0/](old-v0/).
 
