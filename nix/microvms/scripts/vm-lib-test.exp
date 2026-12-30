@@ -277,6 +277,43 @@ lassign [split [lindex $logged 1] "\t"] _ _ h0 h1 g0 g1
 check_value "positive: the host and guest times are in order" \
     [expr {$h0 <= $h1 && $g0 <= $g1 && $g1 - $g0 <= $h1 - $h0}] 1
 
+
+# b64_fault and fetch: the timing log's way out of the guest.
+set l76 [string repeat QUJD 19]
+foreach {description text want_lines has_last expected} [list \
+    "positive: whole lines" "$l76\n$l76" 2 0 "" \
+    "positive: a shorter last line of the file" "$l76\nQQ==" 2 1 "" \
+    "boundary: a full last line of the file" $l76 1 1 "" \
+    "boundary: padding on a full last line" "[string repeat QUJD 18]QQ==" 1 1 "" \
+    "boundary: one line too few" $l76 2 1 "1 lines, want 2" \
+    "boundary: one character over 76" "${l76}QUJD" 1 1 "line 1: ${l76}QUJD" \
+    "negative: a short line inside the file" "$l76\nQQ==" 2 0 "line 2: QQ==" \
+    "negative: a lost character" "[string range $l76 1 end]" 1 1 "line 1: [string range $l76 1 end]" \
+    "negative: no output" "" 1 1 "0 lines, want 1" \
+    "corner: a kernel message inside a line" "QUJD\[ 7849.7\] rcu: INFO" 1 1 "line 1: QUJD\[ 7849.7\] rcu: INFO" \
+] {
+    check_value $description [vmlib::b64_fault $text $want_lines $has_last] $expected
+}
+
+set scratch "/tmp/vm-lib-test.fetch.[pid]"
+foreach {description make step expected} {
+    "positive: fetch over several pieces"           {printf 'abc%.0s' $(seq 400)} 3 abc*400
+    "boundary: fetch a file of exactly one line"    {printf 'abc%.0s' $(seq 19)}  1 abc*19
+    "boundary: fetch an empty file"                 {:}                           3 abc*0
+} {
+    vmlib::must "{ $make; } > $scratch"
+    check_value $description [vmlib::fetch $scratch $step] \
+        [string repeat {*}[split $expected *]]
+}
+check_value "negative: fetch of a missing file is an error" \
+    [catch {vmlib::fetch $scratch.none}] 1
+# A sed that spoils its first answer stands in for the kernel's message.
+vmlib::must "printf abc > $scratch; sed() { if \[ -e $scratch.hit \]; then command sed \"\$@\"; else : > $scratch.hit; echo '\[ 1.0\] rcu: stall'; fi; }"
+check_value "corner: fetch reads a spoiled piece again" [vmlib::fetch $scratch] abc
+vmlib::must "sed() { echo spoiled; }"
+check_value "negative: fetch gives up on a piece that never arrives whole" \
+    [catch {vmlib::fetch $scratch}] 1
+vmlib::must "unset -f sed; rm -f $scratch $scratch.b64 $scratch.hit $scratch.none.b64"
 ###############################################################################
 # summary
 ###############################################################################

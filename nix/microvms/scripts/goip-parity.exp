@@ -919,22 +919,20 @@ proc timing_finish {} {
     set fh [open $timing]
     set typed [split [read $fh] "\n"]
     close $fh
-    # A kernel message in the middle of the base64 would spoil it.
+    # Kernel messages spoil pieces of the transfer, and each costs a retry.
     vmlib::run "dmesg -n 1"
-    lassign [vmlib::run_out "gzip -c $GUEST_TIMING | base64 -w 76" 900] rc out
-    if {$rc != 0} {
-        vmlib::log "WARNING: could not read the guest's timing log (rc=$rc)"
-        return
-    }
     if {[catch {
+        if {[vmlib::run "gzip -c $GUEST_TIMING > $GUEST_TIMING.gz" 300] != 0} {
+            error "gzip failed in the guest"
+        }
         # A gzip stream: Tcl's gunzip checks its CRC.
-        set stamps [zlib gunzip [binary decode base64 $out]]
+        set stamps [zlib gunzip [vmlib::fetch $GUEST_TIMING.gz]]
         set fh [open $timing a]
         fconfigure $fh -translation lf
         puts -nonewline $fh $stamps
         close $fh
     } err]} {
-        vmlib::log "WARNING: the guest's timing log did not decode: $err"
+        vmlib::log "WARNING: the guest's timing log did not arrive: $err"
         return
     }
     vmlib::log "timing log: $timing"

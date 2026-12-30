@@ -86,7 +86,31 @@ that phase from 5.7 ms to 212.5 ms over 215 calls. The run got 46 s longer, and
 
 ### Full runs
 
-FULLRUNS
+2026-12-29, all 3867 rows, one after the other, the gate's VM (2 vCPUs):
+
+| `--timing` | Rows passed | Verdict | Wall time |
+|---|---:|---|---:|
+| off | 3867 of 3867 | clean | 2 h 11 min |
+| on | 3867 of 3867 | clean | 3 h 00 min |
+
+Both have the same verdicts as W21's run on `l`.
+
+- **The two times do not give the cost of `--timing`.** `l2` was busy with other
+  work (load about 20) during the second run. The sample's 2.4%, measured with
+  runs in turn, is the figure to use.
+- **There is no breakdown of a full run yet.** The guest's part of the timing log
+  did not survive the console, so the report covers 17.4% of the time. One long
+  transfer makes the kernel print a soft lockup warning into it. The driver now
+  reads the log in small, checked pieces. With a log of 282,003 stamps the old way
+  failed with the same error, and the new way brought all of it back.
+  The next full run with `--timing` fills this in.
+- What the host's part of the log does show: write rows are 79% of the time, read
+  rows 19%. The slowest row takes 34 s, so a late long row cannot hold up 10
+  workers for long.
+- **Known, not fixed here:** `WARNING: the capture blob did not decode` on every
+  full run. The kernel prints RCU stall warnings into the blob while the console
+  is busy sending it. Verdicts are decided in the guest, so they are not affected.
+  One such warning also split a row's name in the first run's log.
 
 ## Open before workers
 

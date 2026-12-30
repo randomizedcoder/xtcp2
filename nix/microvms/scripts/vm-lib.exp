@@ -464,6 +464,61 @@ namespace eval vmlib {
     }
 
     ###########################################################################
+    # b64_fault - what is wrong with a piece of `base64 -w 76` output, or "".
+    #
+    # A kernel message printed on the console spoils a line without a trace in
+    # the exit status. Only the file's last line may be shorter than 76.
+    ###########################################################################
+    proc b64_fault {text want_lines has_last} {
+        set rows [split $text "\n"]
+        if {[llength $rows] != $want_lines} {
+            return "[llength $rows] lines, want $want_lines"
+        }
+        set n 0
+        foreach row $rows {
+            incr n
+            set short_ok [expr {$has_last && $n == $want_lines}]
+            if {![regexp {^[A-Za-z0-9+/]+={0,2}$} $row] || [string length $row] % 4 != 0
+                || [string length $row] > 76
+                || (!$short_ok && ([string length $row] != 76 || [string index $row end] eq "="))} {
+                return "line $n: [string range $row 0 199]"
+            }
+        }
+        return ""
+    }
+
+    ###########################################################################
+    # fetch - a guest file's bytes, read in small pieces.
+    #
+    # Each piece is checked and read again if it is spoiled. One long transfer
+    # causes a soft lockup warning, which `dmesg -n 1` does not hold back.
+    ###########################################################################
+    proc fetch {path {step 500}} {
+        lassign [run_out "base64 -w 76 '$path' > '$path.b64' && wc -l < '$path.b64'" 300] rc total
+        set total [string trim $total]
+        if {$rc != 0 || ![string is integer -strict $total]} {
+            error "cannot encode $path (rc=$rc): $total"
+        }
+        set b64 ""
+        for {set from 1} {$from <= $total} {incr from $step} {
+            set to [expr {min($from + $step - 1, $total)}]
+            for {set try 1} {1} {incr try} {
+                lassign [run_out "sed -n '${from},${to}p' '$path.b64'" 60] rc out
+                set fault [expr {$rc == 0 ? [b64_fault $out [expr {$to - $from + 1}] [expr {$to == $total}]] : "rc=$rc"}]
+                if {$fault eq ""} {
+                    break
+                }
+                log "fetch $path: lines $from-$to, try $try: $fault"
+                if {$try == 5} {
+                    error "lines $from-$to of $path did not arrive whole"
+                }
+            }
+            append b64 $out
+        }
+        return [binary decode base64 $b64]
+    }
+
+    ###########################################################################
     # poweroff - ask the guest to shut down. Best effort; the host runner
     # kills qemu if this does not take.
     ###########################################################################
