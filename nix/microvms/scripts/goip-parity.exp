@@ -4,6 +4,8 @@
 #
 # Usage:
 #   goip-parity.exp <serial-port> <blob-out> [--keep-going] [--no-allowlist]
+#                   --save-blobs <dir> [--section <list>]
+#                   [--timing <log-out> [--preview <list>]]
 #
 #   <serial-port>   host TCP port qemu bound the guest's serial console to
 #   <blob-out>      file to write the base64 tarball of captures + report to
@@ -29,31 +31,24 @@
 # optimization: capturing ip twice up front and goip afterwards would measure
 # an adjacent window and would quietly attribute the drift to goip.
 #
-# THE COMMAND LIST IS NOT IN THIS FILE
+# WHAT RUNS WHERE
 #
-# It comes from `goip-parity commands`, which prints the same table the
-# comparator reads. Two copies of that list is precisely how a command stops
-# being compared: the shell captures `ip -6 route show`, the comparator looks
-# for route_show_v6, nothing matches, and a skipped command looks exactly like
-# a passing one. So the driver asks the comparator what to capture, and the
-# two cannot disagree.
-#
-# The table also carries each command's Implemented flag, and a command marked
-# unimplemented gets NO goip capture at all. That is not a shortcut - the
-# comparator treats a goip capture for an unimplemented command as a FAIL,
-# on the grounds that the table and the driver disagreeing about what goip can
-# run is a defect in one of them. The one exception is impl=ip, a generic
-# netlink family goip does not implement yet: `ip` runs in goip's place, so
-# the row is captured and compared ip against ip, ungated.
+# This file boots the guest, builds the shared topology, runs the late setup,
+# and compares and ships the captures. The rows themselves run in the guest,
+# in goip-parity-run (internal/parityrun): typed one at a time into the serial
+# console, their 90,000 commands cost a quarter of the run
+# (docs/netlink/goip-parity-workers-status.md). It reads the same Go table the
+# comparator does, so the two cannot disagree on what a row is.
 #
 # GENERIC NETLINK ROWS COME LAST
 #
 # A row's proto is what its captures keep (xtcp2-nlcap --proto). The genl
 # rows' families live in modules (fou, ila, l2tp, macsec), and a module is
 # kernel-wide: loading one before a route row could change what that row
-# reads. So the table puts them after every route row, and the driver runs
-# nltopo::late_setup, which loads the modules and sets net.mptcp.enabled,
-# when it reaches the first of them.
+# reads. So the table puts them after every route row, and goip-parity-run
+# takes the rows in two parts: `early`, up to the first of them, and `late`.
+# Between the two this driver runs nltopo::late_setup, which loads the modules
+# and sets net.mptcp.enabled.
 #
 # NO FALLBACK TUNNELS
 #
@@ -183,18 +178,8 @@ if {[llength $preview] > 0 && $timing eq ""} {
 set NS      "goipp"
 set DUMMY   "goip0"
 set SUBDIR  "parity"
-# The write rows' namespace, recreated for every side of every write row; see
-# capture_write_triple.
-set NSW     "goipw"
-
-# Accumulated problems, reported together at the end.
-set short_caps    {}
-set skipped       {}
-set write_skipped {}
-# try_rcs is each row's tolerated steps' exit codes, by slug and side
-# (setup_side); try_trace collects one side's while its Setup runs.
-set try_rcs       [dict create]
-set try_trace     {}
+# goip-parity-run's files in the guest: its transcripts, progress and results.
+set RUN_DIR     /run/goip-parity-run
 
 ###############################################################################
 # helpers over vmlib
@@ -204,667 +189,64 @@ proc nlcap {args} {
     return [vmlib::run_out "xtcp2-nlcap [join $args { }]"]
 }
 
-# capio <name> <floor> <command> <stdout-name> ?ns? ?proto? - one side of one
-# triple.
-#
-# <ns> is the shared dump topology unless a row with a Setup names the
-# namespace it built. <proto> is the netlink protocol the capture keeps. Returns 1 on success. A miss is recorded and reported at the end; the
-# comparator will separately report the command as MISSING, because it checks
-# for all six files of a triple before reading any of them.
-proc capio {name floor command sout {ns ""} {proto route}} {
-    global short_caps NS SUBDIR
-    if {$ns eq ""} {
-        set ns $NS
-    }
-    lassign [nlcap capio --proto $proto $ns $SUBDIR $name $floor "'$command'" $sout] rc out
-    if {$rc != 0} {
-        lappend short_caps "$SUBDIR/$name"
-        vmlib::log "MISSED FLOOR $SUBDIR/$name: $out"
-        return 0
-    }
-    vmlib::log [string trim $out]
-    return 1
+# die <why> - no verdict can come from this run.
+proc die {why} {
+    vmlib::log "FATAL: $why"
+    puts "GOIP_PARITY_DRIVER_FAIL"
+    exit 3
 }
 
 ###############################################################################
-# the command table, read from the comparator
+# rows_part <early|late> - run a part's rows in the guest and wait for them.
 #
-# `goip-parity commands` prints one tab-separated row per command:
+# Returns {state left}: `done`, or `stopped` after a missed floor, and how many
+# rows the table has after this part. A runner that ends without a result is
+# fatal, since its rows would read as ones that were never asked for.
 #
-#     slug  floor  implemented  needs-dev  write  proto  setup  stdin  args  name
-#
-# implemented is yes, no, or ip for a row `ip` runs in goip's place. proto is
-# route, generic or xfrm. setup is `-` or a row's precondition steps joined
-# with ';'. stdin is `-`, `>` and the line a write row's sides read on
-# stdin, `+` and a batch row's lines joined with ';', or `@` and the
-# namespace the sides start in. Setup, stdin, args and name hold spaces, which is why the split is on tabs. Parsed with
-# `split ... \t` rather than a regexp so a name with two consecutive spaces
-# cannot be silently reflowed.
+# The runner is started in the background and asked how far it is, so a spoiled
+# console line costs one question and not the run. The questions stay out of
+# the timing log, which gets the runner's own times instead (timing_finish).
 ###############################################################################
 
-proc read_command_table {} {
-    global section
-    set cmd "goip-parity commands"
+proc rows_part {part} {
+    global RUN_DIR NS DUMMY capture_dir keep_going section timing
+    set cmd "goip-parity-run rows -part $part -state $RUN_DIR -dir $capture_dir -ns $NS -dev $DUMMY"
+    if {$keep_going} {
+        append cmd " -keep-going"
+    }
     if {$section ne ""} {
         append cmd " -section $section"
     }
-    # The full table is over 1 MB on the console: more than 60 s on a loaded host.
-    lassign [vmlib::run_out $cmd 600] rc out
-    if {$rc != 0} {
-        vmlib::log "FATAL: `goip-parity commands` exited $rc"
-        vmlib::log $out
-        puts "GOIP_PARITY_DRIVER_FAIL"
-        exit 3
+    if {$timing ne ""} {
+        append cmd " -timing $RUN_DIR/$part.timing"
     }
-
-    set rows {}
-    foreach line [split $out "\n"] {
-        set line [string trimright $line]
-        if {$line eq ""} {
+    vmlib::timing_note part $part
+    vmlib::timing_hold
+    vmlib::must "mkdir -p $RUN_DIR && ( $cmd </dev/null >$RUN_DIR/$part.log 2>&1 & )"
+    set unread 0
+    set state running
+    set left 0
+    while {$state eq "running"} {
+        lassign [vmlib::run_out "goip-parity-run wait -part $part -state $RUN_DIR -for 30s" 120] rc out
+        if {![regexp "GOIP_PARITY_RUN $part (\[a-z\]+) left=(\[0-9\]+): (\[^\n\]*)" $out -> state left progress]} {
+            incr unread
+            vmlib::log "$part rows: no answer (rc=$rc), $unread of 5"
+            if {$unread == 5} {
+                die "goip-parity-run gave no answer 5 times running"
+            }
+            set state running
             continue
         }
-        set f [split $line "\t"]
-        # Ten fields, or thirteen and more: a monitor row (the marker, the
-        # canary, the trigger, then each until-ERE its own field) or a
-        # monfile row (the marker, the knob, the golden stem — always
-        # thirteen). Anything between 10 and 13 is a row the driver would
-        # misread, which is precisely the failure this check exists to catch.
-        if {[llength $f] != 10 && [llength $f] < 13} {
-            vmlib::log "FATAL: unparseable table row ([llength $f] fields): $line"
-            puts "GOIP_PARITY_DRIVER_FAIL"
-            exit 3
-        }
-        lappend rows $f
+        set unread 0
+        vmlib::log "$part rows: $progress"
     }
-
-    # An empty table is a failure rather than a clean no-op, for the same
-    # reason the comparator has GOIP_PARITY_NOTHING_COMPARED: a run that
-    # compared nothing is indistinguishable from a passing one in the output,
-    # and it means the binary is not the one this driver expects.
-    if {[llength $rows] == 0} {
-        vmlib::log "FATAL: `goip-parity commands` printed no rows"
-        puts "GOIP_PARITY_DRIVER_FAIL"
-        exit 3
+    vmlib::timing_resume
+    if {$state ni {done stopped}} {
+        lassign [vmlib::run_out "tail -n 40 $RUN_DIR/$part.log"] rc out
+        puts $out
+        die "goip-parity-run's $part part is $state, with no result"
     }
-    return $rows
-}
-
-###############################################################################
-# side_command <cmd> <stdin> <errfile> - what one side of a read row runs
-#
-# A batch row's lines go to <cmd> on stdin, and its status and "Command failed"
-# lines to stdout after "batch: ", where the comparator reads them. No single
-# quote may appear: the helper is given the command inside a pair. A row that
-# starts in another namespace is run there.
-###############################################################################
-
-proc side_command {cmd stdin errfile} {
-    set value [string range $stdin 1 end]
-    if {[string index $stdin 0] eq "@"} {
-        return "ip netns exec $value $cmd"
-    }
-    if {[string index $stdin 0] ne "+"} {
-        return $cmd
-    }
-    set quoted {}
-    foreach line [split $value ";"] {
-        lappend quoted "\"[string map {\\ \\\\} $line]\""
-    }
-    return "printf \"%s\\n\" [join $quoted { }] | $cmd 2>$errfile;\
- echo \"batch: rc \$?\"; sed -n \"s/^Command failed/batch: &/p\" $errfile"
-}
-
-###############################################################################
-# capture one command's triple
-#
-# The side names and file names are the comparator's own - <slug>.<side>.pcap
-# and <slug>.<side>.out - and they are spelled here once, in one place, from
-# the slug the table handed over.
-###############################################################################
-
-proc capture_triple {row dev} {
-    global skipped
-    # The monitor tail, when the row carries one: the marker, the canary,
-    # the trigger, then each until-ERE its own field. Read before the write
-    # branch because a monitor row is neither kind, and before the impl
-    # check below because the monitor flow does its own.
-    set tail [lassign $row slug floor impl needs_dev write proto setup stdin args name]
-    if {[llength $tail] > 0} {
-        # The marker names the row kind: `monitor`, the EG1 rows (canary,
-        # trigger, then each until-ERE its own field), or `monfile`, the EG2
-        # rows (the knob, then the golden stem). Anything else is a row this
-        # driver would misread — the pair rule's other half.
-        if {[lindex $tail 0] eq "monfile"} {
-            capture_monfile_triple $slug $impl $setup $args \
-                [lindex $tail 1] [lindex $tail 2]
-        } else {
-            capture_monitor_triple $slug $impl $setup $args $tail
-        }
-        return
-    }
-
-    if {$write eq "yes" && $impl eq "yes"} {
-        capture_write_triple $slug $floor $setup $args $proto $stdin
-        return
-    }
-
-    set argv_str $args
-    if {$needs_dev eq "yes"} {
-        set argv_str "$args $dev"
-    }
-
-    # `ip` twice and `goip` once, in that order. Both get exactly the same
-    # argv, which is the property that makes the comparison mean anything -
-    # internal/goip's matchesPrefix exists so that goip parses it the way
-    # iproute2 does rather than merely accepting it.
-    set subject goip
-    if {$impl eq "ip"} {
-        set subject ip
-    }
-    set plan [list \
-        ip_a "ip $argv_str" \
-        goip "$subject $argv_str" \
-        ip_b "ip $argv_str"]
-
-    if {$impl ni {yes ip}} {
-        # No goip capture, on purpose: the comparator FAILS a command that is
-        # marked unimplemented but has one, because that means the table and
-        # this driver disagree. Capturing only the ip sides would be worse than
-        # useless - it would leave a half-triple that reads as MISSING rather
-        # than as the deliberate SKIP it is - so the whole command is skipped.
-        lappend skipped "$slug ($name)"
-        vmlib::log "SKIP $slug: goip does not implement `$name` yet"
-        return
-    }
-
-    # A read row with a Setup reads the namespace it builds instead of the
-    # dump topology: built once, since a read changes nothing, so all three
-    # sides see the same devices, ifindexes and MACs.
-    set ns ""
-    if {$setup ne "-"} {
-        set ns [setup_read_ns $slug $setup]
-        if {$ns eq ""} {
-            return
-        }
-    }
-
-    set ok 1
-    foreach {side cmd} $plan {
-        set cmd [side_command $cmd $stdin "$slug.$side.berr"]
-        if {![capio "$slug.$side" $floor $cmd "$slug.$side.out" $ns $proto]} {
-            set ok 0
-        }
-    }
-    if {!$ok} {
-        vmlib::log "INCOMPLETE TRIPLE $slug - the comparator will report it MISSING"
-    }
-}
-
-###############################################################################
-# capture one monitor row's triple
-#
-# A notification is the point, so these rows carry no pcap and no floor: the
-# until-EREs are the row's own floor, the helper's own rc. Per side, in the
-# order ip_a, goip, ip_b (the plan's, as for the dumps):
-#
-#   a fresh namespace (the write discipline — the trigger changes state),
-#   the row's Setup through setup_step, settle_links, then
-#       xtcp2-nlcap mon <ns> parity <slug>.<side> '<ipmon invocation>'
-#
-# which records <slug>.<side>.out, .err and .rc — no tcpdump, no floor. The
-# helper runs the monitor, the canary join, the trigger and the until-loop in
-# one code path for every side; only the MONITOR's binary differs:
-#
-#   NLCAP_IP_BIN  the parity pin's directory, on every side — the canary
-#                 join and the trigger are kernel writes, and goip's write
-#                 verbs are dry runs that build the request and write it to
-#                 GOIP_WRITE_OUT without sending it, so neither can run
-#                 through goip. The pin rather than the helper's own
-#                 iproute2, so a row's whole trigger runs the `ip` the rest
-#                 of the harness runs.
-#   NLCAP_MON_BIN the same directory on the ip sides; a directory whose `ip`
-#                 is a goip symlink on the goip side.
-#
-# The veth MACs are pinned in the rows' Setup (the corpus's own device rule,
-# the addr corpus's 02:00:00:00:d0:00): a monitor row's three sides run in
-# three namespaces, and a random veth MAC would differ on every side — the
-# solicited-node multicast line derives from it too — so the pin is what
-# makes the MAC and its derived addresses comparable at all (V391's noise
-# class 2).
-###############################################################################
-
-proc capture_monitor_triple {slug impl setup args tail} {
-    global NSW SUBDIR short_caps write_skipped
-    set until [lassign $tail marker canary trigger]
-
-    if {$impl ni {yes ip}} {
-        lappend skipped "$slug"
-        vmlib::log "SKIP $slug: goip does not implement the monitor yet"
-        return
-    }
-
-    # The pin's sbin, and the goip side's monitor directory: one `ip` symlink.
-    # Resolved once, before the sides, so a store path moving mid-row cannot
-    # hand the goip side a different binary than the one the report names.
-    lassign [vmlib::run_out "dirname \$(readlink -f \$(command -v ip))"] rc ipdir
-    set ipdir [string trim $ipdir]
-    if {$rc != 0 || $ipdir eq ""} {
-        lappend short_caps "$SUBDIR/$slug"
-        vmlib::log "MISSED FLOOR $SUBDIR/$slug: no ip on the guest PATH"
-        return
-    }
-    if {[vmlib::run "mkdir -p /run/goip-parity-mon && ln -sf \"\$(command -v goip)\" /run/goip-parity-mon/ip"] != 0} {
-        lappend short_caps "$SUBDIR/$slug"
-        vmlib::log "MISSED FLOOR $SUBDIR/$slug: no goip on the guest PATH"
-        return
-    }
-
-    set steps {}
-    if {$setup ne "-"} {
-        set steps [split $setup ";"]
-    }
-
-    # The until-EREs and the trigger hold spaces and semicolons but no tabs
-    # (the table's own rule). The nsid rows' own words carry $ and " —
-    # shell-escaped exactly as the corpus's rows spell them (`\$` for the
-    # shell that runs this line, the helper's own sh -c taking the bare $
-    # the escape hands it), which the single-quoted argument below passes
-    # through to `mon` whole, as the write rows' commands are passed.
-    set ipmon "xtcp2-nl-ipmon $canary \"$args\" \"$trigger\""
-    foreach re $until {
-        append ipmon " \"$re\""
-    }
-
-    set plan [list \
-        ip_a "$ipdir" \
-        goip "/run/goip-parity-mon" \
-        ip_b "$ipdir"]
-
-    foreach {side monbin} $plan {
-        if {[setup_side $slug $side $steps] != 0} {
-            lappend write_skipped "$slug.$side"
-            continue
-        }
-        settle_links $NSW
-        # 120 s: the canary loop alone can run to 15 s on a loaded guest,
-        # and every until-ERE polls to 5 s. A timeout here is a missed
-        # floor, and the row lands in write_skipped for the report to name.
-        lassign [vmlib::run_out \
-            "xtcp2-nlcap mon $NSW $SUBDIR $slug.$side 'NLCAP_IP_BIN=$ipdir NLCAP_MON_BIN=$monbin $ipmon'" \
-            120] mon_rc mon_out
-        if {$mon_rc != 0} {
-            lappend short_caps "$SUBDIR/$slug.$side"
-            vmlib::log "MISSED FLOOR $SUBDIR/$slug.$side: [string trim $mon_out]"
-            continue
-        }
-        vmlib::log [string trim $mon_out]
-    }
-}
-
-###############################################################################
-# capture_monfile_triple <slug> <impl> <setup> <args> <knob> <golden> - one
-# EG2 row's three replays, `ip -d monitor file` twice around
-# `goip -d monitor file` at the knob, each side in a fresh namespace with the
-# row's Setup applied (the pcap row's c0, landing at ifindex 3 as the corpus
-# layout has it; the crafted blobs' rows carry none, an empty namespace, so
-# ifindex 7 misses and prints if7 — the no-sandbox-index rule, the T03
-# sandbox's own). The blob, the text refusal and the goldens were copied to
-# the capture dir before any row ran, so the replay's file name is bare and
-# the evidence ships in the blob. No helper and no canary: the blob's bytes
-# are the row's whole input, and the rc the tools exit is their own.
-###############################################################################
-
-proc capture_monfile_triple {slug impl setup args knob golden} {
-    global NSW SUBDIR short_caps write_skipped capture_dir
-
-    if {$impl ni {yes ip}} {
-        lappend skipped "$slug"
-        vmlib::log "SKIP $slug: goip does not implement the replay yet"
-        return
-    }
-
-    # The pin's sbin, resolved once, before the sides, so a store path
-    # moving mid-row cannot hand one side a different binary than another.
-    lassign [vmlib::run_out "dirname \$(readlink -f \$(command -v ip))"] rc ipdir
-    set ipdir [string trim $ipdir]
-    if {$rc != 0 || $ipdir eq ""} {
-        lappend short_caps "$SUBDIR/$slug"
-        vmlib::log "MISSED FLOOR $SUBDIR/$slug: no ip on the guest PATH"
-        return
-    }
-
-    # The row's input is its argv's last word, already copied to the
-    # capture dir — the replay runs from there (cmd_mon's own cd), so the
-    # floor check reads the path the same way. A missing one is a
-    # driver/setup disagreement, named rather than run.
-    set file [lindex $args end]
-    if {[vmlib::run "test -r $capture_dir/$file"] != 0} {
-        lappend short_caps "$SUBDIR/$slug"
-        vmlib::log "MISSED FLOOR $SUBDIR/$slug: the input $file is not readable"
-        return
-    }
-
-    set steps {}
-    if {$setup ne "-"} {
-        set steps [split $setup ";"]
-    }
-
-    set plan [list \
-        ip_a "$ipdir/ip -d monitor file $file" \
-        goip "GOIP_IP730=$knob goip -d monitor file $file" \
-        ip_b "$ipdir/ip -d monitor file $file"]
-
-    foreach {side command} $plan {
-        if {[setup_side $slug $side $steps] != 0} {
-            lappend write_skipped "$slug.$side"
-            continue
-        }
-        settle_links $NSW
-        lassign [vmlib::run_out \
-            "xtcp2-nlcap mon $NSW $SUBDIR $slug.$side '$command'" \
-            120] mon_rc mon_out
-        if {$mon_rc != 0} {
-            lappend short_caps "$SUBDIR/$slug.$side"
-            vmlib::log "MISSED FLOOR $SUBDIR/$slug.$side: [string trim $mon_out]"
-            continue
-        }
-        vmlib::log [string trim $mon_out]
-    }
-}
-
-###############################################################################
-# setup_step <ns> <step> - one Setup step; 0 when it applied.
-#
-# A step is an `ip` argument list for nltopo::topo, or `sysctl KEY VALUE`,
-# which xtcp2-nlcap writes under /proc/sys in the namespace (the corpus's
-# pre_step form in addr-corpus.exp; `route get … iif` needs forwarding on),
-# or `netnsid ID`, the row's own namespace's id — evSelfID's shape
-# (matrix_ev.go's `n=$(ip netns identify $$) && ip netns set "$n" 0`),
-# the driver's argv form, so a row whose trigger meets an already-assigned
-# id can pre-assign it — or `smcroute CONF-LINE`, which xtcp2-nlcap mroute-start runs as smcrouted's
-# whole configuration and holds in the namespace, its (S,G) entry listed,
-# until the namespace's next ns-add or ns-del (`ip mroute show`), or
-# `mrt 4|6 TABLE DEVS MFC...`, the same held for a table smcrouted cannot
-# describe (several VIFs and (S,G) entries, a numbered table, IPv6):
-# xtcp2-nlcap mrt runs the workbench mroute rows' holder, xtcp2-nl-mrt, or
-# `peer NAME [ID]`, a namespace made from the root (deleted first, so each
-# side meets a new one, as rtnl-read-corpus.exp's peer step) and, given ID,
-# that nsid in the row's namespace (`ip netns list-id`, `ip netns set`), or
-# `tcp SERVER CLIENT`, one connection in the namespace through xtcp2-nlcap
-# tcp, which leaves a tcp_metrics entry at each end (genl-write-corpus.exp's
-# tcp pre step), or `frames DEV COUNT BYTES`, that many frames out of DEV
-# through xtcp2-nlcap frames, so its counters are exact, or
-# `hmac KEYID ALGO SECRET`, an SR HMAC key set through xtcp2-nlcap hmac (its
-# hmac pre step), or `modules NAME...`, loaded through
-# xtcp2-nlcap modules. A module is kernel-wide and stays loaded, so a row
-# whose Setup loads one comes after every row it would change: the MPLS
-# route rows' mpls_router, last among the route rows. `tunhold DEV FLAGS
-# ?xns?` starts a process holding the tun/tap device DEV open (TUNSETIFF
-# with FLAGS, the device's own) through xtcp2-nlcap tunhold, until the
-# namespace's next ns-add or ns-del, so `ip -d tuntap show` lists it under
-# "Attached to processes:"; with xns the holder makes its own tap DEV in a
-# namespace of its own (the corpus's tunXnsFix). `tunhold-stop` ends every
-# namespace's holders, since the /proc walk sees them all (tunHolderKill).
-#
-# `try STEP` is STEP tolerated: it runs, and whatever it exits with, the step
-# counts as applied. It is the kselftest rows' `[cmd, [1, 2, 255]]`, a step
-# whose failure the test allows (a delete of something that may be absent).
-# The exit code goes to try_trace, so the report can name a row whose sides
-# ran different setups (GOIP_PARITY_TRY_DIVERGED). An `ip` STEP runs through
-# xtcp2-nlcap topo directly, not nltopo::topo, so a tolerated failure is not
-# listed as a refused topology step. xtcp2-nlcap topo exits 1 for any ip
-# failure, so a try can't tell ip's 1, 2 and 255 apart and tolerates them
-# all; the divergence check is what catches a try that failed on one side
-# only. A try inside a try is refused. A try whose STEP never reported an
-# exit code (run_out's -1: the console timed out) is refused, not
-# tolerated: the step may still be running, and the steps after it would
-# read its output.
-###############################################################################
-
-# setup_keywords are setup_step's own step forms; any other first word is an
-# ip object. TestSetupStepForms (internal/goipparity) reads this list and
-# setup_step's arms and holds them and the Go side's forms in step.
-set setup_keywords {try sysctl netnsid peer tcp frames hmac modules tunhold tunhold-stop mrt smcroute}
-
-proc setup_step {ns step} {
-    global SUBDIR try_trace
-    if {[lindex $step 0] eq "try"} {
-        set inner [lrange $step 1 end]
-        if {[llength $inner] == 0 || [lindex $inner 0] eq "try"} {
-            vmlib::log "setup: a try step is {try STEP}, STEP not a try: $step"
-            return 1
-        }
-        set rc [setup_try $ns $inner]
-        if {$rc < 0} {
-            vmlib::log "setup: a try step reported no exit code: $inner"
-            return 1
-        }
-        lappend try_trace $rc
-        if {$rc != 0} {
-            vmlib::log "setup: tolerated rc $rc: $inner"
-        }
-        return 0
-    }
-    if {[lindex $step 0] eq "sysctl"} {
-        if {[llength $step] != 3} {
-            vmlib::log "setup: a sysctl step is {sysctl KEY VALUE}: $step"
-            return 1
-        }
-        lassign [vmlib::run_out "xtcp2-nlcap sysctl $ns $SUBDIR [lindex $step 1] [lindex $step 2]"] rc out
-        return $rc
-    }
-    if {[lindex $step 0] eq "netnsid"} {
-        if {[llength $step] != 2} {
-            vmlib::log "setup: a netnsid step is {netnsid ID}: $step"
-            return 1
-        }
-        return [nltopo::topo $ns $SUBDIR netns set $ns [lindex $step 1]]
-    }
-    if {[lindex $step 0] eq "peer"} {
-        if {[llength $step] ni {2 3}} {
-            vmlib::log "setup: a peer step is {peer NAME ?ID?}: $step"
-            return 1
-        }
-        set name [lindex $step 1]
-        # No peer by that name yet is the usual case, not a failure.
-        vmlib::run_out "ip netns del $name"
-        lassign [vmlib::run_out "ip netns add $name"] rc out
-        if {$rc != 0 || [llength $step] == 2} {
-            return $rc
-        }
-        return [nltopo::topo $ns $SUBDIR netns set $name [lindex $step 2]]
-    }
-    if {[lindex $step 0] eq "tcp"} {
-        if {[llength $step] != 3} {
-            vmlib::log "setup: a tcp step is {tcp SERVER CLIENT}: $step"
-            return 1
-        }
-        lassign [vmlib::run_out "xtcp2-nlcap tcp $ns $SUBDIR [lindex $step 1] [lindex $step 2]"] rc out
-        return $rc
-    }
-    if {[lindex $step 0] eq "frames"} {
-        if {[llength $step] != 4} {
-            vmlib::log "setup: a frames step is {frames DEV COUNT BYTES}: $step"
-            return 1
-        }
-        lassign [vmlib::run_out "xtcp2-nlcap frames $ns $SUBDIR [join [lrange $step 1 end] { }]"] rc out
-        return $rc
-    }
-    if {[lindex $step 0] eq "hmac"} {
-        if {[llength $step] != 4} {
-            vmlib::log "setup: an hmac step is {hmac KEYID ALGO SECRET}: $step"
-            return 1
-        }
-        lassign [vmlib::run_out "xtcp2-nlcap hmac $ns $SUBDIR [lindex $step 1] [lindex $step 2] [lindex $step 3]"] rc out
-        return $rc
-    }
-    if {[lindex $step 0] eq "modules"} {
-        if {[llength $step] < 2} {
-            vmlib::log "setup: a modules step is {modules NAME...}: $step"
-            return 1
-        }
-        lassign [vmlib::run_out "xtcp2-nlcap modules $SUBDIR [join [lrange $step 1 end] { }]"] rc out
-        return $rc
-    }
-    if {[lindex $step 0] eq "tunhold"} {
-        if {[llength $step] ni {3 4} || ([llength $step] == 4 && [lindex $step 3] ne "xns")} {
-            vmlib::log "setup: a tunhold step is {tunhold DEV FLAGS ?xns?}: $step"
-            return 1
-        }
-        lassign [vmlib::run_out "xtcp2-nlcap tunhold $ns $SUBDIR [join [lrange $step 1 end] { }]"] rc out
-        return $rc
-    }
-    if {[lindex $step 0] eq "tunhold-stop"} {
-        if {[llength $step] != 1} {
-            vmlib::log "setup: a tunhold-stop step is {tunhold-stop}: $step"
-            return 1
-        }
-        lassign [vmlib::run_out "xtcp2-nlcap tunhold-stop"] rc out
-        return $rc
-    }
-    if {[lindex $step 0] eq "mrt"} {
-        if {[llength $step] < 4} {
-            vmlib::log "setup: an mrt step is {mrt 4|6 TABLE DEVS ?MFC...?}: $step"
-            return 1
-        }
-        lassign [vmlib::run_out "xtcp2-nlcap mrt $ns $SUBDIR [join [lrange $step 1 end] { }]"] rc out
-        return $rc
-    }
-    if {[lindex $step 0] eq "smcroute"} {
-        lassign [vmlib::run_out "xtcp2-nlcap mroute-start $ns $SUBDIR '[lrange $step 1 end]'"] rc out
-        return $rc
-    }
-    return [nltopo::topo $ns $SUBDIR {*}$step]
-}
-
-# setup_try <ns> <step> - a try's STEP: setup_step for a driver form, else
-# the ip step through xtcp2-nlcap topo, kept out of nltopo's refused list.
-proc setup_try {ns step} {
-    global SUBDIR setup_keywords
-    if {[lindex $step 0] in $setup_keywords} {
-        return [setup_step $ns $step]
-    }
-    lassign [vmlib::run_out "xtcp2-nlcap topo $ns $SUBDIR [join $step { }]"] rc out
-    return $rc
-}
-
-###############################################################################
-# setup_side <slug> <side> <steps> - one side's Setup in a new goipw.
-#
-# 0 when every step applied. The side's try exit codes go to try_rcs, so the
-# report can compare a row's sides.
-###############################################################################
-
-proc setup_side {slug side steps} {
-    global NSW try_rcs try_trace
-    vmlib::must "xtcp2-nlcap ns-add $NSW"
-    set try_trace {}
-    foreach step $steps {
-        if {[setup_step $NSW $step] != 0} {
-            return 1
-        }
-    }
-    if {[llength $try_trace] > 0} {
-        dict set try_rcs $slug $side $try_trace
-    }
-    return 0
-}
-
-###############################################################################
-# setup_read_ns <slug> <setup> - a read row's own namespace.
-#
-# goipw, recreated and prepared with the row's Setup, through setup_step
-# and outside any capture window. Returns the namespace, or "" when a step
-# was refused, in which case the whole row is skipped and the comparator
-# reports it MISSING.
-###############################################################################
-
-proc setup_read_ns {slug setup} {
-    global NSW write_skipped
-    if {[setup_side $slug rd [split $setup ";"]] != 0} {
-        lappend write_skipped $slug
-        return ""
-    }
-    settle_links $NSW
-    return $NSW
-}
-
-###############################################################################
-# settle_links <ns> - wait until linkwatch has caught up with Setup
-#
-# A link Setup brings up, or whose carrier it changes, reports IFF_RUNNING
-# from its operstate, which linkwatch updates up to a second later. A veth
-# brought up with its peer down reads RUNNING until then, and not after. A
-# side captured inside that second then differs from one captured outside it,
-# in a reply's ifi_flags and nothing else: the bond write rows failed that way
-# on the 7.3 kernel, 2 or 3 of four per run, a different set each time.
-# Waiting on the state, as wait-lacp does for the bond's, makes every side
-# read the settled one. A timeout is logged, not fatal: the capture still
-# runs, and a link that never settles shows up in the comparison.
-###############################################################################
-
-proc settle_links {ns} {
-    lassign [vmlib::run_out "xtcp2-nlcap wait-linkwatch $ns 5" 35] rc out
-    vmlib::log [string trim $out]
-}
-
-###############################################################################
-# capture one write row's triple
-#
-# EVERY SIDE GETS A NEW NAMESPACE
-#
-# ip_a's write changes the namespace, so ip_b run after it in the same one
-# would meet -EEXIST, or enslave a port that is already enslaved. ns-add
-# deletes and recreates goipw with lo = 1 and nlmon0 = 2, and Setup's steps
-# make the same devices in the same order, so each side sees the same
-# ifindexes. They are in the request bytes (ifi_index, IFLA_MASTER).
-#
-# Setup runs through setup_step, outside the capture window, and
-# settle_links waits for its links' operstate before the capture. A refused
-# step skips that side, which the comparator then reports as MISSING.
-#
-# goip sends the lookups and writes its request to GOIP_WRITE_OUT, which is
-# <slug>.goip.write beside the captures. Its floor is two lower than ip's: no
-# write request, no NLMSG_ERROR. Every side is a `write` capture (one attempt,
-# exit status kept), since the comparator reads all three .rc files. <proto>
-# is the protocol the captures keep, generic for a genl family's writes.
-# <stdin> is the table's stdin field: `-`, or `>` and a line each side reads.
-###############################################################################
-
-proc capture_write_triple {slug floor setup argv_str {proto route} {stdin -}} {
-    global NSW SUBDIR short_caps write_skipped capture_dir
-    set steps {}
-    if {$setup ne "-"} {
-        set steps [split $setup ";"]
-    }
-    # A row with a stdin line pipes it to each side with no terminal, as
-    # genl-write-corpus.exp's hmac_set did, so getpass reads stdin.
-    # GOIP_WRITE_OUT goes after the pipe, on the command it is for.
-    set pipe ""
-    set nosess ""
-    if {$stdin ne "-"} {
-        set pipe "echo [string range $stdin 1 end] | "
-        set nosess "setsid -w "
-    }
-    set plan [list \
-        ip_a "${pipe}${nosess}ip $argv_str" $floor \
-        goip "${pipe}GOIP_WRITE_OUT=$capture_dir/$slug.goip.write ${nosess}goip $argv_str" [expr {$floor - 2}] \
-        ip_b "${pipe}${nosess}ip $argv_str" $floor]
-
-    foreach {side cmd side_floor} $plan {
-        if {[setup_side $slug $side $steps] != 0} {
-            lappend write_skipped "$slug.$side"
-            continue
-        }
-        settle_links $NSW
-        lassign [nlcap write --proto $proto $NSW $SUBDIR "$slug.$side" $side_floor "'$cmd'"] rc out
-        if {$rc != 0} {
-            lappend short_caps "$SUBDIR/$slug.$side"
-            vmlib::log "MISSED FLOOR $SUBDIR/$slug.$side: $out"
-            continue
-        }
-        vmlib::log [string trim $out]
-    }
+    return [list $state $left]
 }
 
 ###############################################################################
@@ -879,22 +261,6 @@ proc timing_mark {stage args} {
     vmlib::timing_note mark [clock microseconds] $stage {*}$args
 }
 
-# timing_row <row> - a table row's mark: its slug, kind and Setup step count.
-proc timing_row {row} {
-    set tail [lassign $row slug floor impl needs_dev write proto setup]
-    set tail [lrange $tail 3 end]
-    set kind read
-    if {[llength $tail] > 0} {
-        set kind [expr {[lindex $tail 0] eq "monfile" ? "monfile" : "monitor"}]
-    } elseif {$impl ni {yes ip}} {
-        set kind skipped
-    } elseif {$write eq "yes" && $impl eq "yes"} {
-        set kind write
-    }
-    set steps [expr {$setup eq "-" ? 0 : [llength [split $setup ";"]]}]
-    timing_mark row $slug $kind $steps
-}
-
 # timing_start - open the log and have the guest's helper stamp its phases.
 proc timing_start {} {
     global timing GUEST_TIMING
@@ -906,8 +272,19 @@ proc timing_start {} {
     vmlib::must ": > $GUEST_TIMING; export NLCAP_TIMING=$GUEST_TIMING"
 }
 
-# timing_finish - close the log and append the guest's stamps to it. Closed
-# first, so the fetch itself is not timed. A failed fetch is only a warning.
+# timing_part <part> - the runner's own timing lines for one part.
+proc timing_part {part} {
+    global RUN_DIR
+    set path $RUN_DIR/$part.timing
+    if {[vmlib::run "gzip -c $path > $path.gz" 300] != 0} {
+        error "gzip failed in the guest"
+    }
+    return [string trimright [zlib gunzip [vmlib::fetch $path.gz]] "\n"]
+}
+
+# timing_finish - close the log and put the guest's lines in it: each part's
+# where the driver waited for it, then xtcp2-nlcap's stamps. Closed first, so
+# the fetch itself is not timed. A failed fetch is only a warning.
 proc timing_finish {} {
     global timing GUEST_TIMING
     if {$timing eq ""} {
@@ -915,20 +292,30 @@ proc timing_finish {} {
     }
     timing_mark end
     vmlib::timing_close
-    # Read before the stamps join the log, and run after they are safe.
     set fh [open $timing]
-    set typed [split [read $fh] "\n"]
-    close $fh
+    set typed {}
     # Kernel messages spoil pieces of the transfer, and each costs a retry.
     vmlib::run "dmesg -n 1"
+    foreach line [split [string trimright [read $fh] "\n"] "\n"] {
+        lassign [split $line "\t"] what part
+        if {$what ne "part"} {
+            lappend typed $line
+        } elseif {[catch {timing_part $part} lines]} {
+            vmlib::log "WARNING: the $part rows' timing did not arrive: $lines"
+        } else {
+            lappend typed {*}[split $lines "\n"]
+        }
+    }
+    close $fh
     if {[catch {
         if {[vmlib::run "gzip -c $GUEST_TIMING > $GUEST_TIMING.gz" 300] != 0} {
             error "gzip failed in the guest"
         }
         # A gzip stream: Tcl's gunzip checks its CRC.
         set stamps [zlib gunzip [vmlib::fetch $GUEST_TIMING.gz]]
-        set fh [open $timing a]
+        set fh [open $timing w]
         fconfigure $fh -translation lf
+        puts $fh [join $typed "\n"]
         puts -nonewline $fh $stamps
         close $fh
     } err]} {
@@ -990,19 +377,19 @@ nltopo::reset
 vmlib::connect $port 300
 timing_start
 
-# Fail fast and loudly if any of the three are missing, and name all of them
+# Fail fast and loudly if any of them are missing, and name all of them
 # in one pass rather than aborting on the first - a VM built without the
-# flavor's package list is missing the helper AND both binaries, and reporting
+# flavor's package list is missing the helper AND the binaries, and reporting
 # that as one problem is more useful than three runs.
 set missing {}
-foreach tool {xtcp2-nlcap goip goip-parity} {
+foreach tool {xtcp2-nlcap goip goip-parity goip-parity-run} {
     if {[vmlib::run "command -v $tool >/dev/null"] != 0} {
         lappend missing $tool
     }
 }
 if {[llength $missing] > 0} {
     vmlib::log "FATAL: not on the guest PATH: [join $missing { }]"
-    vmlib::log "       goip and goip-parity come from xtcp2AllPackage, which"
+    vmlib::log "       goip and goip-parity* come from xtcp2AllPackage, which"
     vmlib::log "       every flavor gets; xtcp2-nlcap needs the goip-parity"
     vmlib::log "       flavor's own environment.systemPackages entry."
     puts "GOIP_PARITY_DRIVER_FAIL"
@@ -1035,9 +422,7 @@ set early_problems [nltopo::no_fallback_tunnels early]
 lassign [nlcap dir $SUBDIR] dir_rc capture_dir
 set capture_dir [string trim [lindex [split $capture_dir "\n"] 0]]
 if {$dir_rc != 0 || $capture_dir eq ""} {
-    vmlib::log "FATAL: could not resolve the capture directory (rc=$dir_rc)"
-    puts "GOIP_PARITY_DRIVER_FAIL"
-    exit 3
+    die "could not resolve the capture directory (rc=$dir_rc)"
 }
 
 # The restore and showdump rows read `< <slug>.save` from the capture
@@ -1052,30 +437,21 @@ vmlib::must "cp $save_blobs/restore_fresh.save $save_blobs/restore_existing.save
 # from the capture dir) and the evidence ships in the blob.
 vmlib::must "cp $save_blobs/monfile/* $capture_dir/"
 
-set table [read_command_table]
 if {$section ne ""} {
     vmlib::log "=== section $section only: not the full gate ==="
 }
-vmlib::log "=== capturing [llength $table] commands x 3 sides ==="
+vmlib::log "=== capturing, 3 sides a row ==="
 
 # late_setup's problems, reported at the end; see GENERIC NETLINK ROWS COME
 # LAST in the header.
-set late_done     0
 set late_problems {}
 
-foreach row $table {
-    if {!$late_done && [lindex $row 5] ne "route"} {
-        vmlib::log "=== late setup (late/), before the first [lindex $row 5] row ==="
-        timing_mark late-setup
-        set late_problems [nltopo::late_setup late]
-        set late_done 1
-    }
-    timing_row $row
-    capture_triple $row $DUMMY
-    if {[llength $short_caps] > 0 && !$keep_going} {
-        vmlib::log "stopping after a missed floor; pass --keep-going to continue"
-        break
-    }
+lassign [rows_part early] state left
+if {$state eq "done" && $left > 0} {
+    vmlib::log "=== late setup (late/), before the first row that is not route ==="
+    timing_mark late-setup
+    set late_problems [nltopo::late_setup late]
+    rows_part late
 }
 
 ###############################################################################
@@ -1110,9 +486,7 @@ lassign [vmlib::run_out \
     300] cmp_rc _cmp_out
 lassign [vmlib::run_out "cat $capture_dir/report.txt" 300] read_rc report
 if {$read_rc != 0} {
-    vmlib::log "FATAL: the comparator wrote no readable report (rc=$read_rc)"
-    puts "GOIP_PARITY_DRIVER_FAIL"
-    exit 3
+    die "the comparator wrote no readable report (rc=$read_rc)"
 }
 
 # Echoed verbatim to this driver's stdout, which the host runner tees to the
@@ -1121,6 +495,21 @@ if {$read_rc != 0} {
 puts ""
 puts $report
 puts ""
+
+# What the runner has to say beside the verdict: refused steps, missed floors,
+# rows whose sides ran different setups. Printed at the end, read now.
+set flags ""
+if {$section ne ""} {
+    set flags " -section $section"
+}
+lassign [vmlib::run_out \
+    "goip-parity-run report -state $RUN_DIR$flags > $capture_dir/runner.txt 2>&1"] run_rc _run_out
+lassign [vmlib::run_out "cat $capture_dir/runner.txt" 300] read_rc runner_report
+if {$read_rc != 0} {
+    die "goip-parity-run wrote no readable report (rc=$read_rc)"
+}
+# Its transcripts ship in the blob too.
+vmlib::run "cp $RUN_DIR/*.log $capture_dir/"
 
 ###############################################################################
 # ship the evidence
@@ -1187,80 +576,11 @@ if {[llength $late_problems] > 0} {
     puts "  load; a family it could not load is MISSING or divergent above."
 }
 
-if {[llength $skipped] > 0} {
-    puts "GOIP_PARITY_DRIVER_SKIPPED [llength $skipped]"
-    foreach s $skipped {
-        puts "  $s"
-    }
+if {$runner_report ne ""} {
+    puts $runner_report
 }
 
-if {[llength $write_skipped] > 0} {
-    puts "GOIP_PARITY_WRITE_SETUP_REFUSED [llength $write_skipped]"
-    foreach s $write_skipped {
-        puts "  $s"
-    }
-    puts "  A refused precondition step skipped those sides (or, for a read"
-    puts "  row, the whole row), so their rows are MISSING above."
-}
-
-# A row's sides that ran their try steps with different exit codes ran
-# different setups, which fails the run: the comparison could pass on two
-# setups that differ. try_div is the exception, and the run fails when it
-# ran and did not diverge, since then the check itself is broken.
-set try_expect_diverge {try_div}
-set try_diverged {}
-set try_unexpected {}
-set try_total 0
-set try_failed 0
-dict for {slug sides} $try_rcs {
-    dict for {side rcs} $sides {
-        incr try_total [llength $rcs]
-        foreach rc $rcs {
-            if {$rc != 0} {
-                incr try_failed
-            }
-        }
-    }
-    set diverged [expr {[llength [lsort -unique [dict values $sides]]] > 1}]
-    if {$diverged} {
-        lappend try_diverged "$slug: $sides"
-    }
-    if {$diverged != ($slug in $try_expect_diverge)} {
-        lappend try_unexpected $slug
-    }
-}
-if {$try_total > 0} {
-    puts "GOIP_PARITY_TRY_STEPS $try_total run, $try_failed tolerated failures"
-}
-if {[llength $try_diverged] > 0} {
-    puts "GOIP_PARITY_TRY_DIVERGED [llength $try_diverged]"
-    foreach d $try_diverged {
-        puts "  $d"
-    }
-    puts "  Those rows' sides tolerated different try steps, so they ran"
-    puts "  different setups. Only $try_expect_diverge should."
-}
-if {[llength $try_unexpected] > 0} {
-    puts "GOIP_PARITY_TRY_UNEXPECTED [llength $try_unexpected]"
-    foreach u $try_unexpected {
-        puts "  $u"
-    }
-    puts "  A row diverged that should not have, or an expected divergence"
-    puts "  did not happen."
-}
-
-if {[llength $short_caps] > 0} {
-    puts "GOIP_PARITY_MISSED_FLOOR [llength $short_caps]"
-    foreach c $short_caps {
-        puts "  $c"
-    }
-    puts "  Those came in short (twice for a read, once for a write) and were"
-    puts "  DISCARDED rather than written,"
-    puts "  so the command is MISSING above rather than compared against a"
-    puts "  truncated capture."
-}
-
-if {$cmp_rc != 0 || [llength $try_unexpected] > 0} {
+if {$cmp_rc != 0 || $run_rc != 0} {
     puts "GOIP_PARITY_DRIVER_FAIL"
     exit 1
 }

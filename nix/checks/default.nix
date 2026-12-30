@@ -117,7 +117,7 @@ in
   # the wall-clock counter wait behind the netns checks 8, 9, 10 and 16.
   self-test-wait-metric = import ./self-test-wait-metric.nix { inherit pkgs; };
   # xtcp2-nlcap wait-linkwatch (nix/microvms/netlink-capture.nix), the
-  # settle wait goip-parity.exp runs after each Setup, on a fake sysfs.
+  # settle wait goip-parity-run does after each Setup, on a fake sysfs.
   nlcap-wait-linkwatch = import ./nlcap-wait-linkwatch.nix { inherit pkgs; };
   nlcap-tcmon = import ./nlcap-tcmon.nix { inherit pkgs; };
   nlcap-brmon-ws = import ./nlcap-brmon-ws.nix { inherit pkgs; };

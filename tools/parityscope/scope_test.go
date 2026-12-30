@@ -120,15 +120,17 @@ func TestScopeLine(t *testing.T) {
 func TestReadGuest(t *testing.T) {
 	const mod = "example.com/m"
 	tree := fstest.MapFS{
-		"go.mod":                     {Data: []byte("module " + mod + "\n\ngo 1.27\n")},
-		"cmd/goip/main.go":           {Data: []byte("package main\nimport \"" + mod + "/internal/goip\"\nfunc main() { goip.Run() }\n")},
-		"cmd/goip-parity/main.go":    {Data: []byte("package main\nimport \"" + mod + "/pkg/nlparity\"\nfunc main() {}\n")},
-		"internal/goip/goip.go":      {Data: []byte("package goip\nimport (\n\t\"fmt\"\n\t\"" + mod + "/pkg/enc\"\n)\nfunc Run() { fmt.Println(enc.X) }\n")},
-		"internal/goip/goip_test.go": {Data: []byte("package goip\nimport \"" + mod + "/pkg/testonly\"\n")},
-		"pkg/enc/enc.go":             {Data: []byte("package enc\nconst X = 1\n")},
-		"pkg/nlparity/allow.go":      {Data: []byte("package nlparity\nimport _ \"embed\"\n//go:embed allow.json rows/*.txt\nvar b []byte\n")},
-		"pkg/testonly/t.go":          {Data: []byte("package testonly\n")},
-		"pkg/unrelated/u.go":         {Data: []byte("package unrelated\n")},
+		"go.mod":                      {Data: []byte("module " + mod + "\n\ngo 1.27\n")},
+		"cmd/goip/main.go":            {Data: []byte("package main\nimport \"" + mod + "/internal/goip\"\nfunc main() { goip.Run() }\n")},
+		"cmd/goip-parity/main.go":     {Data: []byte("package main\nimport \"" + mod + "/pkg/nlparity\"\nfunc main() {}\n")},
+		"cmd/goip-parity-run/main.go": {Data: []byte("package main\nimport \"" + mod + "/internal/parityrun\"\nfunc main() {}\n")},
+		"internal/parityrun/r.go":     {Data: []byte("package parityrun\n")},
+		"internal/goip/goip.go":       {Data: []byte("package goip\nimport (\n\t\"fmt\"\n\t\"" + mod + "/pkg/enc\"\n)\nfunc Run() { fmt.Println(enc.X) }\n")},
+		"internal/goip/goip_test.go":  {Data: []byte("package goip\nimport \"" + mod + "/pkg/testonly\"\n")},
+		"pkg/enc/enc.go":              {Data: []byte("package enc\nconst X = 1\n")},
+		"pkg/nlparity/allow.go":       {Data: []byte("package nlparity\nimport _ \"embed\"\n//go:embed allow.json rows/*.txt\nvar b []byte\n")},
+		"pkg/testonly/t.go":           {Data: []byte("package testonly\n")},
+		"pkg/unrelated/u.go":          {Data: []byte("package unrelated\n")},
 	}
 	g, err := readGuest(tree)
 	if err != nil {
@@ -143,6 +145,7 @@ func TestReadGuest(t *testing.T) {
 		{"positive: a root", "cmd/goip", true, false},
 		{"positive: imported by a root", "internal/goip", true, false},
 		{"positive: imported transitively", "pkg/enc", true, false},
+		{"positive: imported by the row loop alone", "internal/parityrun", true, false},
 		{"negative: imported only by a test", "pkg/testonly", false, false},
 		{"negative: imported by nothing", "pkg/unrelated", false, false},
 		{"positive: an embedded file", "pkg/nlparity/allow.json", false, true},

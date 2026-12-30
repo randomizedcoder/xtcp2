@@ -126,6 +126,7 @@ func TestRunInGitRepo(t *testing.T) {
 	tree["go.mod"] = "module example.com/m\n\ngo 1.27\n"
 	tree["cmd/goip/main.go"] = "package main\nimport \"example.com/m/internal/goip\"\nfunc main() { goip.Run(nil) }\n"
 	tree["cmd/goip-parity/main.go"] = "package main\nfunc main() {}\n"
+	tree["cmd/goip-parity-run/main.go"] = "package main\nfunc main() {}\n"
 	write := func(p, s string) {
 		full := filepath.Join(dir, p)
 		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
