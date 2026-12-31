@@ -13,10 +13,10 @@ import (
 	"strings"
 )
 
-// guestRoots are the commands whose Go closure the parity guest runs: goip
-// and the comparator. The capture helper, xtcp2-nlcap, is a nix script
-// (nix/microvms/netlink-capture.nix).
-var guestRoots = []string{"cmd/goip", "cmd/goip-parity"}
+// guestRoots are the commands whose Go closure the parity guest runs: goip,
+// the comparator and the row loop. The capture helper, xtcp2-nlcap, is a nix
+// script (nix/microvms/netlink-capture.nix).
+var guestRoots = []string{"cmd/goip", "cmd/goip-parity", "cmd/goip-parity-run"}
 
 // errNoModule is a go.mod with no module line.
 var errNoModule = errors.New("go.mod has no module line")

@@ -77,6 +77,9 @@ let
     # its closure never reaches internal/goip. Listed here for the same reason
     # as goip: this list is what puts it in the guest.
     "goip-parity"
+    # goip-parity-run is the harness's row loop, run in the guest. It starts ip
+    # and goip, so it stays apart from goip-parity, which must open no socket.
+    "goip-parity-run"
     # gordma is goip's sibling for rdma(8): a read-only clone that exists to
     # exercise pkg/xtcpnl's nldev decoders against rdma's strace corpus
     # (internal/gordma). Listed for the same reason as goip, so a later live
@@ -133,12 +136,13 @@ let
 
   variantNames = builtins.attrNames versions.buildVariants;
 
-  # Per-binary build tags on top of the variant's. goip and goip-parity carry
-  # goip's write path; every other binary, the daemons included, is built
+  # Per-binary build tags on top of the variant's. goip and goip-parity*
+  # carry goip's write path; every other binary, the daemons included, is built
   # without it.
   extraTagsByName = {
     goip = versions.goipWriteTags;
     goip-parity = versions.goipWriteTags;
+    goip-parity-run = versions.goipWriteTags;
   };
 
   # Attr-name suffix for an enrichment flavor. The `none` cell keeps the

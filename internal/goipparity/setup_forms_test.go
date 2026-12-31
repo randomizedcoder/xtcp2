@@ -5,8 +5,6 @@ package goipparity
 import (
 	"errors"
 	"fmt"
-	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -14,24 +12,11 @@ import (
 
 // The ways a Setup step or the driver's forms are refused.
 var (
-	errEmptyStep      = errors.New("an empty step")
-	errBareTry        = errors.New("a bare try")
-	errNestedTry      = errors.New("a try inside a try")
-	errNoDriverForm   = errors.New("no driver form")
-	errNoKeywords     = errors.New("no setup_keywords list")
-	errNoSetupStep    = errors.New("no setup_step")
-	errFormsOutOfSync = errors.New("the driver forms are out of step")
+	errEmptyStep    = errors.New("an empty step")
+	errBareTry      = errors.New("a bare try")
+	errNestedTry    = errors.New("a try inside a try")
+	errNoDriverForm = errors.New("no driver form")
 )
-
-// driverScriptCst is the parity driver, whose setup_step runs every Setup
-// step.
-const driverScriptCst = "../../nix/microvms/scripts/goip-parity.exp"
-
-// driverKeywords are the Setup step forms of the driver's own, beside the
-// ip objects: the words the row generators write first. TestSetupStepForms
-// holds it equal to the driver's setup_keywords and setup_step's arms.
-var driverKeywords = []string{"try", "sysctl", "netnsid", "peer", "tcp", "frames", "hmac", "modules", "tunhold",
-	"tunhold-stop", "mrt", "smcroute"}
 
 // ipObjects is ip.c's cmds table in its order (iproute2 v7.3.0, ip/ip.c
 // :84-120). ip runs the first object the word is a prefix of, with
@@ -96,90 +81,8 @@ func setupStepForm(step string, keywords []string) error {
 	return nil
 }
 
-var (
-	reDriverKeywords = regexp.MustCompile(`(?m)^set setup_keywords \{([^}]*)\}`)
-	reDriverArm      = regexp.MustCompile(`\[lindex \$step 0\] eq "([a-z-]+)"`)
-)
-
-// driverForms reads the driver's setup_keywords list and the keywords
-// setup_step's arms test, in file order.
-func driverForms(script string) (keywords, arms []string, err error) {
-	m := reDriverKeywords.FindStringSubmatch(script)
-	if m == nil {
-		return nil, nil, errNoKeywords
-	}
-	keywords = strings.Fields(m[1])
-	start := strings.Index(script, "proc setup_step {")
-	if start < 0 {
-		return nil, nil, errNoSetupStep
-	}
-	body := script[start:]
-	if end := strings.Index(body, "\n}\n"); end >= 0 {
-		body = body[:end]
-	}
-	for _, a := range reDriverArm.FindAllStringSubmatch(body, -1) {
-		arms = append(arms, a[1])
-	}
-	return keywords, arms, nil
-}
-
-// formsInSync reports the first keyword one list has and another lacks.
-func formsInSync(goSide, keywords, arms []string) error {
-	for _, l := range []struct {
-		name string
-		from []string
-		to   []string
-		toN  string
-	}{
-		{"the Go side", goSide, keywords, "setup_keywords"},
-		{"setup_keywords", keywords, goSide, "the Go side"},
-		{"setup_keywords", keywords, arms, "setup_step's arms"},
-		{"setup_step's arms", arms, keywords, "setup_keywords"},
-	} {
-		for _, k := range l.from {
-			if !slices.Contains(l.to, k) {
-				return fmt.Errorf("%w: %s has %q and %s lacks it", errFormsOutOfSync, l.name, k, l.toN)
-			}
-		}
-	}
-	return nil
-}
-
 func TestSetupStepForms(t *testing.T) {
-	b, err := os.ReadFile(driverScriptCst)
-	if err != nil {
-		t.Fatal(err)
-	}
-	keywords, arms, err := driverForms(string(b))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Run("positive: the Go side, setup_keywords and setup_step's arms agree", func(t *testing.T) {
-		if err := formsInSync(driverKeywords, keywords, arms); err != nil {
-			t.Error(err)
-		}
-	})
-	sync := []struct {
-		description string
-		goSide      []string
-		expected    string // the error, or "" for none
-	}{
-		{"corner: a keyword the Go side adds and the driver lacks is named", append(slices.Clone(driverKeywords), "frob"),
-			`the driver forms are out of step: the Go side has "frob" and setup_keywords lacks it`},
-		{"negative: a keyword the Go side drops is named", driverKeywords[1:],
-			`the driver forms are out of step: setup_keywords has "try" and the Go side lacks it`},
-	}
-	for _, tc := range sync {
-		t.Run(tc.description, func(t *testing.T) {
-			got := ""
-			if err := formsInSync(tc.goSide, keywords, arms); err != nil {
-				got = err.Error()
-			}
-			if got != tc.expected {
-				t.Errorf("got %q, expected %q", got, tc.expected)
-			}
-		})
-	}
+	keywords := SetupKeywords()
 	tests := []struct {
 		description string
 		step        string

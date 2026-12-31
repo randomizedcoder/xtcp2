@@ -9,10 +9,10 @@
 //	mark <host time> <stage> [<slug> <kind> <setup steps>]
 //	s    <guest time> <phase>
 //
-// cmd and mark come from the host driver, s from xtcp2-nlcap in the guest,
-// where a stamp marks the end of the phase it names. A command's host time
-// less its guest time is the console's share; the time between commands is
-// the driver's.
+// cmd and mark come from the host driver and, for the rows, from the guest's
+// goip-parity-run, whose host and guest times are equal. s comes from
+// xtcp2-nlcap and ends the phase it names. Host time less guest time is the
+// share of the console; the time between commands is the share of the driver.
 package main
 
 import (

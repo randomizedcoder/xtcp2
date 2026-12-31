@@ -26,6 +26,7 @@ let
     "clickhouse_protobuflist_db"
     "goip"
     "goip-parity"
+    "goip-parity-run"
     "gordma"
     "ipfeed-collector"
     "kafka_to_clickhouse"

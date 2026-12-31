@@ -217,7 +217,7 @@ func rdSetup(r *rdRow) (setup []string, ok bool) {
 // of them would split it, quote it, expand it, pipe it or redirect it.
 const rdShellCharsCst = ";\"'$`|&<>\\\n"
 
-// rdTryCst is the driver's tolerated step form (goip-parity.exp setup_step).
+// rdTryCst is the driver's tolerated step form (internal/parityrun).
 const rdTryCst = "try "
 
 // rdTolRcs are the exit codes a tolerated entry may list: ip's own failure

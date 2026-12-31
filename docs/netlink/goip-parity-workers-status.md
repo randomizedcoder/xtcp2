@@ -1,19 +1,119 @@
 # goip parity: a concurrent matrix — status
 
-Tracker for [goip-parity-workers.md](goip-parity-workers.md). Phase 0 (measure)
-is done except for the module barrier list.
+Tracker for [goip-parity-workers.md](goip-parity-workers.md). Phase 0 (measure) is
+done except for the module barrier list, and phase 1 (the guest runner) is done.
 
-**Next action:** decide on phase 1, the guest runner.
+**Next action:** phase 2, isolation: a worker's own namespaces, and the module barrier
+list.
 
 | Phase | State |
 |---|---|
-| 0. Measure | cache fix merged (#533); timing and copies test done; module barrier list open |
-| 1. Guest runner | not started |
+| 0. Measure | done (#533, #536), except the module barrier list |
+| 1. Guest runner | done; same verdicts, full matrix in 1 h 22 min |
 | 2. Isolation | not started; the copies test shows the namespaces work for the sample |
 | 3. Workers | not started |
-| 4. Scale to 10 | not started; first figures below |
+| 4. Scale to 10 | not started; first figures below, to repeat on an idle `l2` |
 
-## Results
+## Phase 1: the guest runner
+
+The row loop moved out of `nix/microvms/scripts/goip-parity.exp`, where every
+step crossed the serial console, into `cmd/goip-parity-run` and
+`internal/parityrun`, which run in the guest. The expect script still boots the
+VM, does the shared setup, compares and collects the evidence. Older wave docs
+that mention `setup_step` in the expect script describe the state before this.
+
+### Same commands, same verdicts
+
+The timing log lists every command with its exit status. The old driver's log is
+the reference:
+
+| Run | Lines compared | Different | Verdicts |
+|---|---:|---:|---|
+| Sample, 3 rounds | 2,254 each | 0 | same |
+| Monitor, batch, `try` and `kselftest` rows (212) | 18,597 | 12 | same |
+| Full matrix | 93,953 | 12 | same |
+
+The 12 are one difference: 4 monitor rows, 3 sides each, where the old driver
+dropped a trailing space from the last pattern the capture waits for.
+
+### Full runs
+
+2026-12-29 on `l2`, all 3867 rows, one after the other, the gate's VM (2 vCPUs):
+
+| `--timing` | Rows passed | Verdict | Wall time | Phase 0 |
+|---|---:|---|---:|---:|
+| on | 3867 of 3867 | clean | 1 h 22 min | 3 h 00 min |
+| off | 3867 of 3867 | clean | 1 h 22 min | 2 h 11 min |
+
+**How much of this is the runner is not settled.** The old and new full runs were
+not taken in turn, and `l2`'s load changed. What bounds it:
+
+- In the reference log the console took 1,809 s, about 30 min. That part is gone.
+- The sample, in turn, wall time with boot: 278, 226, 275 s before and 271, 219,
+  219 s after, a mean of 9% less. Commands got a little slower in the guest, which
+  took back part of the console's share. The cause is not known.
+- The monitor, batch, `try` and `kselftest` rows, one round: 1,405 s before, 629 s
+  after.
+
+### Where a full run's time goes
+
+`--timing`, 4,844.9 s, 90,177 commands, 100% accounted for. The largest parts:
+
+| Part | Share |
+|---|---:|
+| Waiting for link state to settle | 16.0% |
+| Write rows: starting `tcpdump` and waiting until it captures | 14.7% |
+| Setup steps: `ip` itself | 13.3% |
+| Setup steps: starting the helper | 10.6% |
+| Read rows: starting `tcpdump` | 5.1% |
+| `modprobe` when making a namespace | 4.5% |
+| Write rows: sentinel after the capture | 4.5% |
+| Write rows: stopping `tcpdump` | 3.3% |
+| Write rows: the command under test | 2.3% |
+
+| Rows | Count | Share | Mean |
+|---|---:|---:|---:|
+| write | 2,847 | 78.4% | 1.34 s |
+| read | 988 | 18.9% | 0.93 s |
+| monitor | 15 | 0.6% | |
+| monitor file | 17 | 0.2% | |
+
+The slowest row takes 9.3 s (`wr_nbnhx_nh5_group_125`, 132 steps), so one late row
+cannot hold up 10 workers for long. Comparing takes 46 s and packing the evidence
+40 s; workers do not shorten those.
+
+### Broken runners are caught
+
+Three broken builds, not committed, on the sample:
+
+| Change | Result |
+|---|---|
+| The runner kills itself at the 30th row | the run fails: `late part is dead, with no result` |
+| `ip_a` and `goip` swapped in write rows | 54 of 111 rows fail |
+| `goip`'s side loses the last setup step of 48 rows | 15 rows fail, the run fails |
+
+**Verdicts alone can miss a skipped step.** In the last build 33 of the 48 rows
+still passed, because the step did not change what the row compares. The command
+comparison above is what shows that the runner skips nothing.
+
+### Copies still work
+
+`--preview` now reads the runner's log in the guest. One run of the sample, one
+run per shape:
+
+| vCPUs x copies | Finished | Time | Phase 0 |
+|---|---:|---:|---:|
+| 16 x 1 | 1 of 1 | 181.7 s | 145.6 s |
+| 16 x 10 | 10 of 10 | 344.2 s | 171.2 s |
+| 2 x 1 | 1 of 1 | 141.8 s | 131.3 s |
+
+- The only commands that ended differently are the same two sysctl writes as in
+  phase 0.
+- **These times say nothing about scaling.** Another job on `l2` was using about 15
+  of its 24 cores, so 10 copies on 16 vCPUs could not get the CPUs they need. The
+  5.3x here is not comparable with phase 0's 8.5x; that needs a run on an idle
+  `l2`.
+## Phase 0: results
 
 All on `l2`. The sample is sections `sr,macsec,l2tp,tcp_metrics`: 111 rows, 2,231
 console commands.
@@ -98,12 +198,12 @@ Both have the same verdicts as W21's run on `l`.
 - **The two times do not give the cost of `--timing`.** `l2` was busy with other
   work (load about 20) during the second run. The sample's 2.4%, measured with
   runs in turn, is the figure to use.
-- **There is no breakdown of a full run yet.** The guest's part of the timing log
+- **This run has no full breakdown.** The guest's part of the timing log
   did not survive the console, so the report covers 17.4% of the time. One long
   transfer makes the kernel print a soft lockup warning into it. The driver now
   reads the log in small, checked pieces. With a log of 282,003 stamps the old way
   failed with the same error, and the new way brought all of it back.
-  The next full run with `--timing` fills this in.
+  The breakdown from phase 1 is [above](#where-a-full-runs-time-goes).
 - What the host's part of the log does show: write rows are 79% of the time, read
   rows 19%. The slowest row takes 34 s, so a late long row cannot hold up 10
   workers for long.

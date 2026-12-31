@@ -1119,7 +1119,7 @@ set f [open $here/goip-parity.exp]
 set parity [split [read $f] "\n"]
 close $f
 set early_call {set early_problems [nltopo::no_fallback_tunnels early]}
-set row_loop "foreach row \$table \{"
+set row_loop {lassign [rows_part early] state left}
 set section_test "if \{\$section ne \"\"\} \{"
 tcheck "corner: goip-parity sets it before the first row, outside any section test" \
     {expr {[lsearch -exact $parity $early_call] >= 0
