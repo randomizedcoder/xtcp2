@@ -209,9 +209,6 @@ let
       ;
   };
 
-  # The NFS fuzz kernel and its boot guest (nix/kernel/nfs-fuzz.nix,
-  # docs/nfs/analysis-plan.md N4): the same pin, allmodconfig plus
-  # KASAN/KCOV and the NFS set =y, the crasher-collection loop's base.
   # Runtime checks for the BN1/BN2 notes (nix/kernel/net-leak.nix).
   netLeak =
     if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
@@ -224,6 +221,9 @@ let
         checks = { };
       };
 
+  # The NFS fuzz kernel and its boot guest (nix/kernel/nfs-fuzz.nix,
+  # docs/nfs/analysis-plan.md N4): the same pin, allmodconfig plus
+  # KASAN/KCOV and the NFS set =y, the crasher-collection loop's base.
   nfsFuzz =
     if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
       import ./kernel/nfs-fuzz.nix {

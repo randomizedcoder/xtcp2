@@ -10,16 +10,28 @@
 #   fuzzer boot (the plan's N0-T02 verified list).
 #
 # The first guest is the loop's prototype: boot, prove KASAN armed in
-# dmesg, insmod the synthetic use-after-free reproducer
-# (nfs-fuzz-repro/, the kcsan-task-flags repro's shape) and collect its
-# one report through the serial console. N4-T02 grows the collect,
-# reboot and restart loop; N5 brings the server and the mounted NFS.
+# dmesg, insmod the synthetic reproducer (nfs-fuzz-repro/, the
+# kcsan-task-flags repro's shape) and collect its report through the
+# serial console. The crasher-collection loop (N4-T02) drives the same
+# guest once per row of a case table, classifies each run from its
+# serial log, records every crash signature once and boots the next run
+# whatever the last one did -- a panic included. N5 brings the server
+# and the mounted NFS.
 #
-#   nix build .#nfs-fuzz-kernel            the kernel
-#   nix build .#nfs-fuzz-kasan-reproducer  the repro module
-#   nix build .#test-nfs-fuzz-boot-vm      the check (KVM-gated, like the
-#                                          inet-diag guests; keeps
-#                                          serial.log in $out)
+#   nix build .#nfs-fuzz-kernel                the kernel (dev, modules too:
+#                                              `.#nfs-fuzz-kernel^*`; each
+#                                              output needs a GC root of its
+#                                              own or the store GC takes it,
+#                                              an hour to rebuild)
+#   nix build .#nfs-fuzz-kasan-reproducer      the repro module
+#   nix run .#test-nfs-fuzz-boot-vm            one boot on this host
+#   nix build .#checks.x86_64-linux.vm-nfs-fuzz-boot   the same, sandboxed
+#   nix run .#test-nfs-fuzz-loop-vm            the loop on this host
+#   nix build .#checks.x86_64-linux.vm-nfs-fuzz-loop   the same, sandboxed (KVM
+#                                              passes in with the host's; without
+#                                              it, ~3 min a boot)
+#   nix build .#checks.x86_64-linux.nfs-fuzz-loop-harness
+#                                              the loop, a stub for the guest
 {
   pkgs,
   lib,
@@ -231,8 +243,12 @@ let
   # The boot guest: KASAN armed in dmesg, the repro's one report
   # collected through the serial console. The failPattern deliberately
   # does NOT match BUG:/KASAN: (unlike every inet-diag guest): a splat
-  # is the guest's product, and N4-T02's loop decides what to do with
-  # one. A panic still fails the run.
+  # is the guest's product, and the loop below decides what to do with
+  # one. A panic still fails this single-shot run.
+  #
+  # NFS_FUZZ_CASE in the environment becomes nfs-fuzz.case=<name> on the
+  # guest's command line: unset is the uaf row (this check), and the
+  # crasher-collection loop sets it per run through the same launcher.
   bootGuest =
     import ../microvms/mkVmCheck.nix { inherit pkgs lib; }
       {
@@ -243,7 +259,7 @@ let
           exec ${pkgs.qemu}/bin/qemu-system-x86_64 "''${qemu_args[@]}" \
             -nographic -no-reboot -m 4096 -smp 4 -nic none \
             -kernel ${fuzzKernel}/bzImage -initrd ${initrd}/initrd \
-            -append "console=ttyS0 rdinit=/init ima_appraise=off panic=-1 panic_on_warn=0"
+            -append "console=ttyS0 rdinit=/init ima_appraise=off panic=-1 panic_on_warn=0''${NFS_FUZZ_CASE:+ nfs-fuzz.case=$NFS_FUZZ_CASE}"
         '';
         sentinels = [
           "NFS_FUZZ_BOOT"
@@ -305,10 +321,16 @@ let
     mount -t devtmpfs devtmpfs /dev
     s mount-devtmpfs
     exec </dev/console >/dev/console 2>&1
-    echo NFS_FUZZ_BOOT
+    # Record lines go through /dev/kmsg: each becomes one printk record,
+    # so the console prints it whole. A userspace write to the serial
+    # console goes out in FIFO-sized pieces, and a printk between two
+    # pieces splits the line mid-word -- the loop's first real run
+    # logged `NFS_FUZZ_CASE=oo[   43.017947][    T1] CPA  protect ...`
+    # then `ps` -- which no grep can read.
+    kmsg() { echo "$1" > /dev/kmsg; }
+    kmsg NFS_FUZZ_BOOT
     cat ${provenance}
-    printf 'kernel_config_sha256='
-    zcat /proc/config.gz | sha256sum
+    kmsg "kernel_config_sha256=$(zcat /proc/config.gz | sha256sum | cut -d' ' -f1)"
     uname -a
     # dmesg is the KASAN-armed evidence; the boot log carries it, this
     # marker makes the read explicit. The grep must not kill the init:
@@ -319,7 +341,19 @@ let
     dmesg | grep -F 'KernelAddressSanitizer initialized' \
       || echo 'kasan-init line already wrapped out of the ring'
     s pre-insmod
-    ${pkgs.kmod}/bin/insmod /nfs_fuzz_repro.ko
+    # The crash shape rides the command line (the loop passes
+    # nfs-fuzz.case=<name>; unset is the uaf row). insmod's exit status
+    # is recorded, not fatal: an oops inside the module's init kills the
+    # insmod task, and the guest must go on reporting it -- PANIC_ON_OOPS
+    # is off for exactly this.
+    case_id=uaf
+    for arg in $(cat /proc/cmdline); do
+      case "$arg" in nfs-fuzz.case=*) case_id=''${arg#nfs-fuzz.case=} ;; esac
+    done
+    kmsg "NFS_FUZZ_CASE=$case_id"
+    insmod_rc=0
+    ${pkgs.kmod}/bin/insmod /nfs_fuzz_repro.ko "case=$case_id" || insmod_rc=$?
+    kmsg "NFS_FUZZ_INSMOD_RC=$insmod_rc"
     s insmod-done
     sync
     # reboot -f, not poweroff -f: this kernel's ACPI S5 path wedges
@@ -346,20 +380,217 @@ let
       }
     ];
   };
+  # The crasher-collection loop (N4-T02): the boot guest's launcher, run
+  # once per row of the case table. It owns only the loop -- the budget
+  # per run, the classification of each serial log, the deduplicated
+  # crash records -- because a loop's verdict is per run and no single
+  # sentinel set can state it (a panic is a collected crash here, not a
+  # failed run).
+  stripEscapes = import ../microvms/stripEscapes.nix { inherit pkgs; };
+
+  loopCases = ./nfs-fuzz-repro/loop-cases.tsv;
+
+  loopRunner = pkgs.writeShellApplication {
+    name = "nfs-fuzz-loop";
+    runtimeInputs = with pkgs; [ coreutils gnugrep gnused ];
+    text = ''
+      # usage: nfs-fuzz-loop EVIDENCE_DIR
+      #
+      # QEMU_OPTS and NFS_FUZZ_LAUNCHER (the boot guest's launcher) come
+      # from the environment, as mkVmCheck's runner passes them, so this
+      # script's own closure is coreutils, grep and sed: the harness check
+      # drives it with a stub launcher, no kernel or KVM needed.
+      #
+      # One boot per row of the case table (case<TAB>expected outcome),
+      # each cut off by the run budget: NFS_FUZZ_RUN_BUDGET, else a default
+      # that follows how the guest will really run (below): under TCG, a host
+      # or CI runner without KVM, a boot takes ~3 minutes, and
+      # a KVM budget would end it before the module loaded. A run's serial
+      # log is kept under runs/; every distinct crash signature is recorded
+      # once under crashes/ with the run that first hit it and a hit count;
+      # index.tsv carries one row per run. The loop never stops for what the
+      # guest did -- a panic, an oops or a hang is a recorded outcome, and
+      # the next run boots regardless.
+      if [ "$#" -ne 1 ]; then
+        echo 'usage: nfs-fuzz-loop EVIDENCE_DIR' >&2
+        exit 2
+      fi
+      out=$1
+      mkdir -p "$out/runs" "$out/crashes"
+      out=$(cd "$out" && pwd)
+      : "''${QEMU_OPTS:?nfs-fuzz-loop: QEMU_OPTS is unset}"
+      : "''${NFS_FUZZ_LAUNCHER:?nfs-fuzz-loop: NFS_FUZZ_LAUNCHER is unset}"
+      # The default budget follows how the guest will really run. A KVM
+      # boot of this kernel takes ~25s, a TCG one 170-300s. QEMU_OPTS names
+      # the accelerator, but `accel=kvm:tcg` (mkVmCheck's auto) means
+      # whichever QEMU gets: /dev/kvm decides that one.
+      case "$QEMU_OPTS" in
+        *accel=tcg*) default_budget=600s ;;
+        *accel=kvm | *accel=kvm\ *) default_budget=120s ;;
+        *)
+          if [ -w /dev/kvm ]; then default_budget=120s; else default_budget=600s; fi
+          ;;
+      esac
+      budget=''${NFS_FUZZ_RUN_BUDGET:-$default_budget}
+      table=''${NFS_FUZZ_LOOP_CASES:-${loopCases}}
+
+      # What differs between two boots of one crash: the printk timestamp
+      # and thread, the symbol offsets, any address (0x-prefixed or the
+      # bare 16 hex digits a page fault prints).
+      normalize() {
+        sed -E 's/^\[ *[0-9]+\.[0-9]+\](\[[^]]*\])? //' \
+          | sed -E 's/\+0x[0-9a-f]+\/0x[0-9a-f]+//g; s/0x[0-9a-f]{6,}/0xN/g; s/\b[0-9a-f]{16}\b/0xN/g' \
+          | tr -d '\r'
+      }
+
+      # classify LOG RC: outcome and signature from a run's serial log.
+      # The severest line wins, because one crash prints several -- a
+      # NULL read under KASAN may report before it oopses.
+      classify() {
+        local log=$1 rc=$2 spec line
+        outcome=unknown
+        signature=
+        for spec in \
+          'panic:Kernel panic' \
+          'oops:Oops: |kernel NULL pointer dereference|general protection fault|kernel BUG at|unable to handle (page fault|kernel paging request)' \
+          'kasan:BUG: KASAN: '
+        do
+          line=$(grep -a -m1 -E "''${spec#*:}" "$log" || true)
+          if [ -n "$line" ]; then
+            outcome=''${spec%%:*}
+            signature=$(printf '%s\n' "$line" | normalize)
+            return
+          fi
+        done
+        if grep -a -qF 'NFS_FUZZ_REPRO_PASS' "$log"; then
+          outcome=ok
+        elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+          outcome=timeout
+        fi
+      }
+
+      # record_crash LOG CASE RUN: one directory per signature, the first
+      # run's log, and a hit count.
+      record_crash() {
+        local log=$1 case_id=$2 run=$3 slug dir count
+        slug=$(printf '%s' "$signature" | tr '[:upper:]' '[:lower:]' \
+          | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-72)
+        dir=$out/crashes/$slug
+        if [ ! -d "$dir" ]; then
+          mkdir -p "$dir"
+          cp "$log" "$dir/serial.log"
+          {
+            printf 'signature=%s\n' "$signature"
+            printf 'case=%s\n' "$case_id"
+            printf 'first_run=%s\n' "$run"
+            printf '%s\n' "$config_sha"
+          } > "$dir/info.txt"
+          unique=$((unique + 1))
+        fi
+        count=$(cat "$dir/count" 2>/dev/null || echo 0)
+        echo $((count + 1)) > "$dir/count"
+        crash_runs=$((crash_runs + 1))
+      }
+
+      printf 'run\tcase\texpected\toutcome\trc\tseconds\tsignature\n' > "$out/index.tsv"
+      runs=0
+      unique=0
+      crash_runs=0
+      bad=0
+      while IFS=$'\t' read -r case_id expected; do
+        case "$case_id" in "" | '#'*) continue ;; esac
+        runs=$((runs + 1))
+        dir=$(printf '%s/runs/%02d-%s' "$out" "$runs" "$case_id")
+        mkdir -p "$dir"
+        printf 'NFS_FUZZ_LOOP_RUN run=%s case=%s expected=%s budget=%s\n' "$runs" "$case_id" "$expected" "$budget"
+        started=$SECONDS
+        rc=0
+        NFS_FUZZ_CASE=$case_id timeout --kill-after=10s "$budget" \
+          "$NFS_FUZZ_LAUNCHER" \
+          </dev/null >"$dir/serial.raw" 2>&1 || rc=$?
+        ${stripEscapes}/bin/vm-strip-escapes "$dir/serial.raw" > "$dir/serial.log"
+        rm -f "$dir/serial.raw"
+        classify "$dir/serial.log" "$rc"
+        seconds=$((SECONDS - started))
+        printf 'NFS_FUZZ_LOOP_RESULT run=%s case=%s outcome=%s rc=%s seconds=%s\n' \
+          "$runs" "$case_id" "$outcome" "$rc" "$seconds"
+        if [ "$outcome" = panic ] || [ "$outcome" = oops ] || [ "$outcome" = kasan ]; then
+          config_sha=$(grep -a -m1 -oE 'kernel_config_sha256=[0-9a-f]+' "$dir/serial.log" || true)
+          config_sha=''${config_sha:-kernel_config_sha256=unknown}
+          record_crash "$dir/serial.log" "$case_id" "$runs"
+        fi
+        printf 'run=%s case=%s outcome=%s\n' "$runs" "$case_id" "$outcome" > "$dir/summary.txt"
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$runs" "$case_id" "$expected" "$outcome" \
+          "$rc" "$seconds" "$signature" >> "$out/index.tsv"
+        if [ "$outcome" != "$expected" ]; then
+          printf 'NFS_FUZZ_LOOP_FAIL: run=%s case=%s expected=%s got=%s\n' \
+            "$runs" "$case_id" "$expected" "$outcome"
+          bad=$((bad + 1))
+        fi
+      done < "$table"
+
+      printf 'NFS_FUZZ_LOOP_DONE runs=%s crash_runs=%s unique=%s\n' "$runs" "$crash_runs" "$unique"
+      if [ "$bad" -ne 0 ]; then
+        printf 'NFS_FUZZ_LOOP_FAIL: %s run(s) off their expected outcome\n' "$bad"
+        exit 1
+      fi
+      # Deduplication is reported (crash_runs against unique), not
+      # asserted here: a table without a repeated crash cannot exhibit it.
+      # checks.nfs-fuzz-loop-harness asserts it on the repo's own table.
+      printf 'NFS_FUZZ_LOOP_PASS runs=%s unique=%s\n' "$runs" "$unique"
+    '';
+  };
+
+  loopGuest =
+    import ../microvms/mkVmCheck.nix { inherit pkgs lib; }
+      {
+        name = "nfs-fuzz-loop";
+        # Seven runs at the TCG budget, the longest: a host without KVM.
+        timeout = "80m";
+        launch = ''
+          NFS_FUZZ_LAUNCHER=${bootGuest.launcher}/bin/vm-launch-nfs-fuzz-boot \
+            exec ${loopRunner}/bin/nfs-fuzz-loop "$VM_EVIDENCE"
+        '';
+        sentinels = [
+          "NFS_FUZZ_LOOP_DONE"
+          "NFS_FUZZ_LOOP_PASS"
+        ];
+        failPattern = "NFS_FUZZ_LOOP_FAIL";
+        evidence = {
+          inherit provenance;
+          kernel = fuzzKernel;
+          reproducer = kasanReproducer;
+          cases = loopCases;
+        };
+      };
 in
 {
   packages = {
     nfs-fuzz-kernel = fuzzKernel;
     nfs-fuzz-kasan-reproducer = kasanReproducer;
     test-nfs-fuzz-boot-vm = bootGuest.app;
+    test-nfs-fuzz-loop-vm = loopGuest.app;
+    nfs-fuzz-loop = loopRunner;
   };
   checks = {
     vm-nfs-fuzz-boot = bootGuest.check;
+    vm-nfs-fuzz-loop = loopGuest.check;
+    # The loop driven by a stub guest: classification, crash records,
+    # the reboot after a panic, the run budget and the failure path, with
+    # no kernel to build (nix/checks/nfs-fuzz-loop-harness.nix).
+    nfs-fuzz-loop-harness = import ../checks/nfs-fuzz-loop-harness.nix {
+      inherit pkgs lib;
+      nfsFuzzLoop = loopRunner;
+    };
   };
   apps = {
     test-nfs-fuzz-boot-vm = {
       type = "app";
       program = "${bootGuest.app}/bin/test-nfs-fuzz-boot-vm";
+    };
+    test-nfs-fuzz-loop-vm = {
+      type = "app";
+      program = "${loopGuest.app}/bin/test-nfs-fuzz-loop-vm";
     };
   };
 }

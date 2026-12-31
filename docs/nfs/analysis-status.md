@@ -22,7 +22,7 @@ run, with the evidence ID recorded here.
 | N2-T03 first full report | not started | | |
 | N3-T01..T03 adjudication | **done** | [the N3 log](#n3-log-adjudication), the postfilter + selftest diffs, [upstream/kernel-try-migration-fattr-leak](upstream/kernel-try-migration-fattr-leak/) | queue 73 → 11: 1 real finding (C1, the corpus's first), 10 documented-by-design rows; 13 proven FP shapes added to the shared postfilter + 1 rules fix, every shape pinned by a synthetic fixture row, all three corpora's selftests green |
 | N4-T01 fuzz kernel | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's trap entries 1-11, `nix/kernel/nfs-fuzz.nix` | kernel7 (torvalds v7.4-rc4, allmodconfig minus 11 evidence-pinned traps, KASAN/KCOV/full NFS on) boots in the microVM; the reproducer's splat is collected via serial; `vm-nfs-fuzz-boot` check green in the sandbox (5 sentinels; evidence run 20261222T114429Z) |
-| N4-T02 crasher-collection loop | not started | | |
+| N4-T02 crasher-collection loop | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's 2026-12-31 entry, `nix/kernel/nfs-fuzz.nix`, `nix/checks/nfs-fuzz-loop-harness.nix` | the loop boots the guest once per row of its case table, classifies each run from its serial log (`kasan`, `oops`, `panic`, `timeout`, `ok`), records each crash signature once with a hit count and the kernel config's sha256, and boots the next run whatever the last did; KVM evidence run `20261231T021833Z` (7 runs, 5 crash runs into 4 records, the run after the panic booted, the hang cut off at its budget); the stub-guest harness check is 13 rows and needs no kernel; the sandboxed `vm-nfs-fuzz-loop` check is green |
 | N5-T01..T03 capture corpus | not started | | |
 | N6-T01..T04 F2 harnesses | not started | | |
 | N7-T01..T03 syzkaller | not started | | N7-T02 partially answered out of order by N0-T02 |
@@ -247,8 +247,82 @@ kernel's ACPI S5 path wedges QEMU 11.1.2 open past the check
 timeout). Check green in the sandbox: 5 sentinels, ~23s per boot under
 KVM; evidence run `20261222T114429Z`.
 
+**N4-T02** — done 2026-12-31. The loop (`nfs-fuzz-loop`, in
+[nix/kernel/nfs-fuzz.nix](../../nix/kernel/nfs-fuzz.nix)) is one shell
+script around the boot guest's launcher: one boot per row of
+[loop-cases.tsv](../../nix/kernel/nfs-fuzz-repro/loop-cases.tsv),
+each cut off by a run budget (120s under KVM, 600s under TCG, where a
+boot takes ~3 minutes), classified from its own serial log by the
+severest line it printed — `panic`, then `oops`, then `kasan`; else
+`ok` on the reproducer's pass marker; else `timeout` on the budget's
+exit — and each crash signature recorded once under `crashes/<signature>/`
+(the first run's serial log, an `info.txt` naming the case, the first
+run and the kernel config's sha256, and a hit count). `runs/NN-<case>/`
+keeps every run's log; `index.tsv` has one row per run. The synthetic
+reproducer gained a `case=` parameter with one shape per outcome —
+`uaf`, `oob`, `oops` (a NULL read: the oops kills insmod, the guest
+keeps going), `panic`, `hang`, `clean` — so the table exercises every
+path the loop owns, the row that must survive a panic included. On KVM
+the table takes six minutes: evidence run `20261231T021833Z`, 7 runs,
+5 crash runs into 4 records (the repeated `uaf` counted twice), the
+run after the panic booted, the hang cut off at its budget. Under TCG
+on this host (`--accel=tcg`) the same table takes 32 minutes, boots
+of 170-285s: evidence run `20261231T032118Z`. Two
+checks: `nfs-fuzz-loop-harness` drives the loop with a stub guest —
+13 rows, no kernel to build — and `vm-nfs-fuzz-loop` is the same
+script on the real guest, sandboxed. The decisions behind the shape
+are in [the decision log](#decision-log), 2026-12-31.
+
 ## Decision log
 
+- **2026-12-31, N4-T02 — the crasher-collection loop: the loop owns the
+  verdict, the guest's init records through `/dev/kmsg`, and the kernel's
+  outputs are pinned.**
+  1. *One launcher, one QEMU command line.* The loop is a script
+     around the boot guest's existing launcher (which `mkVmCheck` now
+     exports), taking its path from the environment the way it takes
+     `QEMU_OPTS`. Its own closure is coreutils, grep and sed, so
+     `nfs-fuzz-loop-harness` drives it with a stub guest — no kernel,
+     no VM, 13 rows in seconds — and the sandboxed `vm-nfs-fuzz-loop`
+     check is the same script on the real guest. The synthetic
+     reproducer gained a `case=` parameter (`uaf`, `oob`, `oops`,
+     `panic`, `hang`, `clean`), one shape per path the loop owns.
+  2. *A panic is a recorded outcome, not a failed run.* The loop fails
+     only when a run's outcome is not its table row's expectation
+     (`NFS_FUZZ_LOOP_FAIL`, run, case, both outcomes) and boots the next
+     run either way. Deduplication is reported (`crash_runs` against
+     `unique`) and asserted by the harness on the repo's own table, not
+     by the loop: a table without a repeated crash cannot exhibit it.
+  3. *The run budget follows how the guest really runs.* 120s under
+     KVM (~25s a boot), 600s under TCG (170-285s a boot on this host;
+     the guest reaches the init at 177s). `mkVmCheck`'s `auto` accelerator is the
+     literal `accel=kvm:tcg`, which QEMU resolves at run time, so that
+     case is decided by `/dev/kvm`, not by the option text — matching
+     the text would have given a sandbox without KVM a budget shorter
+     than its boots. (The Nix sandbox does get the host's `/dev/kvm`:
+     the sandboxed check runs under KVM here, which is why it passes
+     in minutes.)
+  4. *A userspace line on the serial console is not a line.* The first
+     real run recorded `kernel_config_sha256=unknown` in every crash
+     record although the init had printed it: the console sends a
+     userspace write in FIFO-sized pieces and printk lands between them
+     — the log held `NFS_FUZZ_CASE=oo[   43.017947][    T1] CPA
+     protect ...` and `ps` on the next line, and the module loader's CPA
+     flood (about a thousand lines a boot) makes it certain. The init's
+     record lines now go through `/dev/kmsg`: one printk record each,
+     timestamped and whole. This holds for any guest whose init prints
+     something a host greps; the step markers only a human reads stay
+     plain.
+  5. *The kernel's `dev` output is the one a store GC takes first.*
+     Mid-task the fuzz kernel's `dev` and `modules` outputs were gone
+     — `dev` left behind as a half-deleted, unregistered directory — so
+     every build needing the reproducer module wanted the kernel
+     rebuilt. The derivation was unchanged and rebuilt in 64 minutes;
+     all three outputs are now pinned by GC roots under
+     `~/.cache/xtcp2-kernel-roots/` (`nix build .#nfs-fuzz-kernel^*
+     --out-link` there). The earlier single out-link for `out` is what
+     let `dev` and `modules` go: an output is kept only by a root of its
+     own.
 - **2026-12-22, out of band — the findings record completed: summary.md
   and the docs gate.** N3's adjudication made the scaffold's deferred
   items due: [summary.md](upstream/summary.md) now exists (the
@@ -504,17 +578,18 @@ KVM; evidence run `20261222T114429Z`.
 
 ## Next action
 
-The user decides on C1 (recorded, not sent — the corpus's ground rule
-6): post it to linux-nfs@ as the first NFS-corpus series, or hold it.
-On the engineering side **N4-T01 is done**: kernel7 (allmodconfig
-minus 11 evidence-pinned traps, KASAN/KCOV and the full NFS set on)
-boots the microVM in ~23s and the `vm-nfs-fuzz-boot` check is green
-in the sandbox — all five sentinels land via the serial console
-(evidence run 20261222T114429Z). Next is **N4-T02**, the
-crasher-collection loop: wrap the same boot in a run-repeat loop
-that saves each run's serial + kernel.log evidence on fail and
-reboots on pass, so the corpus can consume a stream of splats
-instead of one hand-loaded module. Open questions 1, 4 and 5 are
+C1 is upstream and awaiting review — posting 1 went to linux-nfs@
+on 2026-12-22, and [the email log](upstream/email-log.md) tracks the
+thread. On the engineering side **N4-T02 is done**: the crasher-collection
+loop boots the fuzz kernel once per case-table row, classifies each run
+from its serial log, records every crash signature once (with the
+kernel config's sha256) and boots the next run whatever the last did,
+a panic included — evidence run `20261231T021833Z` on KVM, the
+`nfs-fuzz-loop-harness` check (13 rows, a stub for the guest) and the
+sandboxed `vm-nfs-fuzz-loop` check green. Next is **N5-T01..T03**, the
+capture corpus: the server bring-up, client mounts and workload script
+in a VM, with NFSv3 and one NFSv4 minor version captured into
+`pkg/nfswire/testdata/`. Open questions 1, 4 and 5 are
 still open; the netlink corpus owes itself the two kernel.json rule
 fixes the N3 log flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`)
 plus the queued `kernel/inet-diag-all-netns` flake-check breakage on

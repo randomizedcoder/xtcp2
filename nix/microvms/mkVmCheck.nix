@@ -181,5 +181,8 @@ let
   };
 in
 {
-  inherit runner check app;
+  # The launcher is exposed for a harness that drives one guest several
+  # times (nix/kernel/nfs-fuzz.nix's crasher-collection loop): it runs
+  # the launcher itself, per run, instead of a second command line.
+  inherit launcher runner check app;
 }

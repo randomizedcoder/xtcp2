@@ -70,9 +70,11 @@ here ([the N3 notes](../analysis-status.md#n3-notes-for-the-netlink-corpus)):
 
 The KASAN+KCOV fuzz kernel (N4-T01, done 2026-12-22) boots the
 microVM in ~23s with the full NFS set client and server; the
-`vm-nfs-fuzz-boot` check is green. It exists to give C1 (and future
-findings) runtime reproduction, and to feed N4-T02's
-crasher-collection loop and the N5+ capture corpus. The eleven
+`vm-nfs-fuzz-boot` check is green. It gives C1 (and future findings)
+runtime reproduction, and it carries the crasher-collection loop
+(N4-T02, done 2026-12-31: one boot per case, each crash signature
+recorded once, the next boot whatever the last did), which the N5+
+capture corpus follows. The eleven
 allmodconfig boot traps it pinned along the way are recorded in the
 decision log, not here — they are engineering, not findings.
 
