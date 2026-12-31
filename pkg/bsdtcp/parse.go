@@ -232,8 +232,8 @@ func (d *decoder) u16(off int) uint16 {
 }
 
 // u16be reads a uint16 stored in network byte order, which is how the
-// kernel keeps inp_lport and inp_fport; every other field of xinpcb_n is
-// in host order.
+// kernel keeps inp_lport and inp_fport. The counters and flags around them
+// in xinpcb_n are in host order, and the addresses are raw bytes.
 func (d *decoder) u16be(off int) uint16 {
 	return binary.BigEndian.Uint16(d.buf[d.off+off:])
 }

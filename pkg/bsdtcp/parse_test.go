@@ -456,8 +456,9 @@ func TestParseAddresses(t *testing.T) {
 }
 
 // The kernel keeps inp_lport and inp_fport in network byte order (the
-// fixture holds 16 00 for port 22). The listeners in the root capture pin the
-// byte order: read the other way round, port 22 comes out as 5632.
+// fixture holds 00 16 for port 22). The root capture pins the byte order of
+// both: read the other way round, port 22 comes out as 5632 and 443 as
+// 47873.
 func TestParseFixturePorts(t *testing.T) {
 	root, err := os.ReadFile("testdata/macos-27.3-arm64-root.bin")
 	if err != nil {
@@ -470,18 +471,23 @@ func TestParseFixturePorts(t *testing.T) {
 	cases := []struct {
 		description   string
 		port          uint16
-		wantListeners int // listening sockets on the port, v4 and v6
+		wantListeners int // listening sockets with the port as their local port
+		wantRemote    int // sockets with the port as their remote port
 	}{
-		{"port 22: two listeners, the byte-swapped value 5632 on none", 22, 2},
-		{"port 53: two listeners, the byte-swapped value 13568 on none", 53, 2},
+		{"port 22: two listeners, as a remote port on none", 22, 2, 0},
+		{"port 53: two listeners, as a remote port on none", 53, 2, 0},
+		{"port 443: a listener on none, the remote port of 48 connections", 443, 0, 48},
 	}
 	for _, tc := range cases {
 		t.Run(tc.description, func(t *testing.T) {
-			listeners, swapped := 0, 0
+			listeners, remote, swapped := 0, 0, 0
 			for i := range snap.Sockets {
 				s := &snap.Sockets[i]
 				if s.LocalPort == tc.port && s.IsListener() {
 					listeners++
+				}
+				if s.RemotePort == tc.port {
+					remote++
 				}
 				if s.LocalPort == bits.ReverseBytes16(tc.port) || s.RemotePort == bits.ReverseBytes16(tc.port) {
 					swapped++
@@ -489,6 +495,9 @@ func TestParseFixturePorts(t *testing.T) {
 			}
 			if listeners != tc.wantListeners {
 				t.Errorf("listeners on port %d = %d, want %d", tc.port, listeners, tc.wantListeners)
+			}
+			if remote != tc.wantRemote {
+				t.Errorf("sockets with remote port %d = %d, want %d", tc.port, remote, tc.wantRemote)
 			}
 			if swapped != 0 {
 				t.Errorf("%d sockets carry the byte-swapped port %d", swapped, bits.ReverseBytes16(tc.port))
