@@ -1,6 +1,7 @@
 # goip parity: a concurrent matrix
 
-**Status: phase 0 is measured; no worker is built yet.** Results and progress:
+**Status: phase 1 is built: the row loop runs in the guest, one row at a time. No
+worker is built yet.** Results and progress:
 [goip-parity-workers-status.md](goip-parity-workers-status.md).
 
 The full parity matrix took about 8 hours when this was written, and takes about
@@ -16,9 +17,10 @@ inside that VM, each in its own namespaces.
 - **A network namespace alone is not enough.** Rows also share names in
   `/run/netns`, files in `/tmp`, and `/proc`. Each worker needs a private
   **network, mount and PID** namespace. The rows then run unchanged.
-- **Workers cannot come first.** Today every step is typed into one serial
-  console, so N workers would queue for it. The row loop has to move into the
-  guest before workers can help. Measured, that move alone saves about 25%.
+- **Workers could not come first.** Every step used to be typed into one serial
+  console, so N workers would have queued for it. Phase 1 moved the row loop into
+  the guest. What that alone saves is in the
+  [status](goip-parity-workers-status.md#phase-1-the-guest-runner).
 - **The target is 10 workers, on the second host `l2`**, with 4 as a step on the
   way. `l2` has the CPUs for it. Kernel work that is serialized across all
   namespaces could have stopped x10, but 10 copies of a 111-row sample reached 8.5
@@ -27,7 +29,7 @@ inside that VM, each in its own namespaces.
   concurrent run counts as a gate only after it has matched the serial verdict
   row for row.
 
-## How a run works now
+## How a run worked before phase 1
 
 ```
 host                                      guest (2 vCPUs, 1 GiB)
@@ -60,7 +62,7 @@ one row.
 > **Corrected 2026-12-29.** The figures below are from before #533. The main cause
 > was not the serial console: the guest read `/nix/store` over 9p without a cache,
 > so each program start went back to the host. The console is about a quarter of
-> what is left. See the [status doc](goip-parity-workers-status.md#results).
+> what is left. See the [status doc](goip-parity-workers-status.md#phase-0-results).
 
 Measured from the pcap timestamps of the last complete run (W20, 28,358 s from
 first to last capture) and by watching the W21 run.
@@ -166,17 +168,29 @@ goip-parity compare (guest, unchanged, after every worker has finished)
 
 ### The runner
 
-- A new Go program, `cmd/goip-parity-run`. It is separate from `cmd/goip-parity`,
+Built in phase 1, with one worker:
+
+- A Go program, `cmd/goip-parity-run`. It is separate from `cmd/goip-parity`,
   which must never open a socket (`TestParityCannotOpenASocket`).
 - It **calls the existing `xtcp2-nlcap`** for namespaces and captures. That
   script holds hard-won capture details, and rewriting it at the same time would
   mix two risks.
-- It ports the driver's row logic: the five row kinds (read, write, monitor,
+- It holds the row logic the driver had: the five row kinds (read, write, monitor,
   monitor file, batch) and the setup keywords (`try`, `sysctl`, `netnsid`,
   `peer`, `tcp`, `frames`, `hmac`, `modules`, `tunhold`, `tunhold-stop`, `mrt`,
-  `smcroute`). `TestSetupStepForms` already pins that list; the runner joins it.
+  `smcroute`). `TestSetupStepForms` holds the table to that list.
 - The expect driver keeps booting, starting, timing out and collecting. Its row
-  loop is deleted once the runner is the default, so there are not two copies.
+  loop is gone, so there are not two copies.
+- The driver calls it twice: `early`, the rows up to the first one that is not a
+  route row, then the driver's late setup, then `late`, the rest. That is the
+  first barrier phase 3 needs.
+- It runs in the background and the driver waits for it 30 s at a time, so no
+  console read is long. It writes its result file only when it finishes. No file
+  means the run fails.
+- Each command is the text the driver typed, run with `bash -c` in its own process
+  group, with output to a file. A pipe would keep the runner waiting for helpers
+  that outlive their step (`tunhold`, `mrt`).
+- `goip-parity-run rows -dry-run -timing FILE` logs a part's commands and runs none.
 
 ### A worker
 
@@ -302,7 +316,7 @@ create `goipw`, and neither sees the other's names, processes or messages.
 | Risk | Answer |
 |---|---|
 | Shared kernel state not listed here | shuffled run; flakes fail the run |
-| The Go port changes what a row does | phase 1 changes nothing else and is compared on the full table |
+| The Go port changes what a row does | phase 1 changes nothing else; its commands and exit statuses are compared with the old driver's on the full table |
 | Timer-based rows fail under load | per-row durations in the report; exclusive group |
 | Smaller gain than hoped | phases 0 and 1 come first and are useful alone |
 

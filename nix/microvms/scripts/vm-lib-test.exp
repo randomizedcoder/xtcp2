@@ -252,6 +252,12 @@ check "negative: a timed command that outruns its timeout reports rc -1" \
     {sleep 30} -1 {} -1 2 1
 check "negative: the row after a timed timeout recovers" \
     {echo recovered-timed} 0 {recovered-timed} -1 45
+vmlib::timing_hold
+check "corner: a command while the log is held is untimed and works" \
+    {echo held} 0 {^held$} 4
+vmlib::timing_note mark 6 dropped
+vmlib::timing_resume
+vmlib::timing_note mark 7 resumed
 vmlib::timing_close
 check "boundary: the first command after the log closes is untimed and works" \
     {echo untimed-again} 0 {^untimed-again$} 13
@@ -261,8 +267,10 @@ set logged [split [string trimright [read $fh] "\n"] "\n"]
 close $fh
 file delete $timing_log
 
-check_value "boundary: the log holds the mark and one line per timed command" \
-    [llength $logged] 5
+check_value "boundary: the log holds the marks and one line per timed command, none while held" \
+    [llength $logged] 6
+check_value "corner: the log goes on after a hold" \
+    [lindex $logged end] "mark\t7\tresumed"
 check_value "corner: a tab or newline in a field becomes a space" \
     [lindex $logged 0] "mark\t5\ta b c"
 foreach {description index field expected} {

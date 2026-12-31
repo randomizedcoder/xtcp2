@@ -1,7 +1,7 @@
 # nix/checks/nlcap-wait-linkwatch.nix
 #
 # Hermetic check for `xtcp2-nlcap wait-linkwatch`
-# (nix/microvms/netlink-capture.nix), the wait goip-parity.exp's settle_links
+# (nix/microvms/netlink-capture.nix), the wait internal/parityrun's settle
 # runs after each Setup so no side is captured before linkwatch has updated a
 # link's operstate. The real helper runs against a fake /sys/class/net
 # (NLCAP_SYS_CLASS_NET) in the root namespace (`-`). Each row asserts the

@@ -66,10 +66,12 @@ in
     paths = [
       "./internal/goip/..."
       "./internal/goipparity/..."
+      "./internal/parityrun/..."
       "./pkg/nlparity/..."
       "./pkg/xtcpnl/..."
       "./cmd/goip"
       "./cmd/goip-parity"
+      "./cmd/goip-parity-run"
     ];
   };
 

@@ -82,6 +82,7 @@ namespace eval vmlib {
     variable seq 0
     # The --timing log's channel, "" when off (docs/netlink/goip-parity-workers-status.md).
     variable timing_fh ""
+    variable timing_held ""
 
     ###########################################################################
     # init - read the environment. Call once, first.
@@ -184,6 +185,21 @@ namespace eval vmlib {
             lappend fields [string map {"\t" " " "\n" " " "\r" " "} $f]
         }
         puts $timing_fh [join $fields "\t"]
+    }
+
+    # timing_hold, timing_resume - commands in between are not logged.
+    proc timing_hold {} {
+        variable timing_fh
+        variable timing_held
+        set timing_held $timing_fh
+        set timing_fh ""
+    }
+
+    proc timing_resume {} {
+        variable timing_fh
+        variable timing_held
+        set timing_fh $timing_held
+        set timing_held ""
     }
 
     proc timing_close {} {

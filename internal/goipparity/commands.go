@@ -8088,8 +8088,8 @@ var commands = slices.Concat(withArgs([]Command{
 	// spelled as their objects, and each has a canonical twin, so none is a
 	// row of its own. The ioctl-only shows (`tunnel show gre1` and the
 	// like) capture nothing to compare and stay with internal/goip's
-	// TestWsTunnelReplay. The holder rows' tunhold steps (setup_step,
-	// goip-parity.exp) leave processes on tap0 and tun1, so -d lists them
+	// TestWsTunnelReplay. The holder rows' tunhold steps (run by
+	// internal/parityrun) leave processes on tap0 and tun1, so -d lists them
 	// as `Attached to processes:` on every side. Each Floor is the least
 	// datagram count of the row's three captures in the parity guest, where
 	// fb_tunnels_only_for_init_net=2 leaves no fallback device; on the v4
@@ -11092,7 +11092,7 @@ var tcpmAddrsSetup = []string{
 }
 
 // tcpmSetup is PRE_TCPM: PRE_ADDRS and a connection over each pair, through
-// setup_step's `tcp SERVER CLIENT` form, which leaves four entries, one per
+// the runner's `tcp SERVER CLIENT` form, which leaves four entries, one per
 // end of each.
 var tcpmSetup = append(slices.Clone(tcpmAddrsSetup),
 	"tcp 192.0.2.1 192.0.2.2",
@@ -11100,7 +11100,7 @@ var tcpmSetup = append(slices.Clone(tcpmAddrsSetup),
 )
 
 // srHmacTwoSetup is genl-write-corpus.exp's PRE_HMAC2: key 1, sha256, and
-// key 2, sha1, through setup_step's `hmac KEYID ALGO SECRET` form; its
+// key 2, sha1, through the runner's `hmac KEYID ALGO SECRET` form; its
 // first step is PRE_HMAC1.
 var srHmacTwoSetup = []string{
 	"hmac 1 sha256 s3cret",
@@ -11550,7 +11550,7 @@ var linkXstatsSetup = []string{
 
 // mrouteSetup is the `ip mroute show` rows' precondition: the veths and
 // addresses of rtnl-read-corpus.exp's build list, then MROUTE_CONF, which
-// setup_step's `smcroute` form hands to xtcp2-nlcap mroute-start.
+// the runner's `smcroute` form hands to xtcp2-nlcap mroute-start.
 // addrgenmode none leaves the veths no link-local: one finishing DAD inside
 // a capture window is an RTM_NEWADDR, and smcrouted answers it with a link
 // dump of its own, both in that side's capture. settle_links, which waits
@@ -11639,8 +11639,8 @@ var routeFlushEmptySetup = []string{
 var routeFlushNoTableSetup = []string{"link set lo up"}
 
 // The `route get` rows' preconditions: PRE_D0_ADDR, its v6 sibling, and
-// PRE_IIF in rtnl-write-corpus.exp. The sysctl step is setup_step's in
-// goip-parity.exp.
+// PRE_IIF in rtnl-write-corpus.exp. The sysctl step is run by
+// internal/parityrun.
 var (
 	routeGetSetup    = routeWriteSetupDev
 	routeGetSetupV6  = []string{"link add d0 type dummy", "link set d0 up", "-6 addr add 2001:db8::1/64 dev d0 nodad"}
