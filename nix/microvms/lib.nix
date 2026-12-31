@@ -353,6 +353,8 @@ rec {
           fi
         ' EXIT
 
+        STACK_FATAL='FATAL: (docker (pull|not ready)|clickhouse initdb)'
+
         # Latest ClickHouse row/netns count, read cheaply from the tail of
         # the (potentially huge) transcript — never a full scan.
         latest_rows() {
@@ -376,6 +378,11 @@ rec {
             disk=$(printf '%s' "$line" | grep -oE 'disk=[0-9]+' | cut -d= -f2 || true)
             pnc=$(grep -cE 'panic:|fatal error:' "$LOG" 2>/dev/null || true)
             echo "  [t=$(printf %6d "$elapsed")s/$DURATION_SEC] clickhouse rows=''${rows:-?} netns=''${nsc:-?} kafka_exc=''${kexc:-?} disk=''${disk:-?}% panics=''${pnc:-0}"
+            # The stack never came up: nothing to soak, so stop here.
+            if grep -qE "$STACK_FATAL" "$LOG" 2>/dev/null; then
+              echo "  stack startup failed — stopping early"
+              break
+            fi
           fi
         done
 
@@ -384,7 +391,7 @@ rec {
         echo " clickhouse-pipeline stress summary"
         echo "================================================"
 
-        pull_fatal=$(grep -cE 'FATAL: docker (pull|not ready)' "$LOG" 2>/dev/null || true)
+        stack_fatal=$(grep -cE "$STACK_FATAL" "$LOG" 2>/dev/null || true)
         redpanda_up=$(grep -cE 'redpanda-0: started' "$LOG" 2>/dev/null || true)
         spawned=$(grep -cE 'stress-[0-9]+: started' "$LOG" 2>/dev/null || true)
         cfailed=$(grep -cE 'stress-[0-9]+: FAILED' "$LOG" 2>/dev/null || true)
@@ -410,7 +417,7 @@ rec {
         disk_last=''${disk_last:-0}
         disk_peak=''${disk_peak:-0}
 
-        echo "  redpanda/clickhouse pull FATAL: $pull_fatal"
+        echo "  redpanda/clickhouse FATAL:     $stack_fatal"
         echo "  redpanda started:              $redpanda_up"
         echo "  stress containers spawned:     $spawned"
         echo "  stress containers FAILED:      $cfailed"
@@ -435,7 +442,7 @@ rec {
         echo ""
 
         rc=0
-        [ "$pull_fatal" -ne 0 ] && { echo "FAIL: redpanda/clickhouse image pull failed — pipeline never came up"; rc=1; }
+        [ "$stack_fatal" -ne 0 ] && { echo "FAIL: redpanda/clickhouse startup failed — pipeline never came up"; rc=1; }
         [ "$spawned" -lt 1 ] && { echo "FAIL: no stress containers spawned"; rc=1; }
         [ "$rows_last" -lt 1 ] && { echo "FAIL: 0 rows reached ClickHouse — no records made it end-to-end"; rc=1; }
         [ "$rows_last" -le "$rows_first" ] && { echo "FAIL: ClickHouse rows did not grow ($rows_first -> $rows_last) — records stopped flowing"; rc=1; }

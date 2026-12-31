@@ -977,7 +977,10 @@ let
       # data instead of growing unbounded under heavy ingest. Runs after the
       # table is created (035) and before the MV (050). The clickhouse
       # entrypoint executes *.sql files in the initdb dir in name order.
-      printf '%s\n' "ALTER TABLE xtcp.xtcp_flat_records MODIFY TTL toDateTime(timestamp_ns) + INTERVAL 1 HOUR DELETE;" \
+      # xtcp_flat_records is a Merge table, which takes no TTL: alter the
+      # per-version tables that hold the rows.
+      printf 'ALTER TABLE xtcp.%s MODIFY TTL toDateTime(timestamp_ns) + INTERVAL 1 HOUR DELETE;\n' \
+        xtcp_flat_records_v0 xtcp_flat_records_v1 xtcp_flat_records_v2 \
         > $out/045_stress_ttl_1h.sql
     ''}
     # The init scripts write tracking files into out/; pre-create it
@@ -1285,6 +1288,7 @@ let
       coreutils
       curl
       docker
+      gnugrep
     ];
     text = ''
       # Wait for dockerd's socket to be ready.
@@ -1452,14 +1456,23 @@ let
         ${clickPipeClickhouseImage} >/dev/null
       echo "clickhouse: started"
 
-      # 6) Wait for clickhouse to accept queries (~10-20s on first boot
-      # because the initdb scripts run synchronously before HTTP comes up).
+      # 6) Wait for the last initdb object (055). SELECT 1 is not enough: it also
+      # answers mid-initdb, and after --restart on-failure brings up a server
+      # whose initdb failed partway.
+      ch_ready=0
       for _ in $(seq 1 60); do
-        if docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} -q 'SELECT 1' >/dev/null 2>&1; then
+        if docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} \
+            -q 'EXISTS VIEW xtcp.xtcp_flat_records_errors_mv' 2>/dev/null | grep -q '^1$'; then
+          ch_ready=1
           break
         fi
         sleep 1
       done
+      if [ "$ch_ready" -ne 1 ]; then
+        echo "FATAL: clickhouse initdb did not complete"
+        docker logs clickhouse 2>&1 | grep -E 'Exception|initdb' | tail -n 20 || true
+        exit 1
+      fi
       echo "clickhouse: ready"
 
       # All ready — exit so the next oneshot/service ordered After=us
@@ -1477,6 +1490,7 @@ let
     runtimeInputs = with pkgs; [
       coreutils
       docker
+      gnugrep
     ];
     text = ''
       # Wait for the table to exist (initdb runs async during clickhouse
@@ -1519,8 +1533,9 @@ let
         # Kafka consumer health: a non-zero count here means the Kafka-engine
         # consumer hit an exception (e.g. MEMORY_LIMIT_EXCEEDED) — the signal
         # that ingestion has stalled. 0 = healthy end-to-end ingest.
+        # Last 10 min only, as the array keeps old errors. A failed query counts as 1.
         kexc=$(docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} \
-          -q 'SELECT count() FROM system.kafka_consumers WHERE length(last_exception) > 0' 2>/dev/null || echo 0)
+          -q 'SELECT count() FROM system.kafka_consumers WHERE arrayExists(t -> t > now() - INTERVAL 10 MINUTE, exceptions.time)' 2>/dev/null || echo 1)
         # Rebalance-loop diagnostics. reb = cumulative consumer-group
         # rebalance revocations; if this climbs while rows stall, the
         # consumer is in the documented max.poll.interval.ms rebalance
@@ -1550,7 +1565,7 @@ let
         # stress flavor's 1h TTL legitimately shrinks the row count at steady
         # state and must not be mistaken for a stall. When it fires it dumps
         # the full consumer row (incl. the exceptions array, which keeps the
-        # last ~10 errors even after last_exception clears) + the ClickHouse
+        # last ~10 errors even after ingest recovers) + the ClickHouse
         # server-log Kafka lines (the actual reason the stream engine stops).
         if [ "$kexc" -ne 0 ] || [ "$msgs" -le "$prev_msgs" ]; then
           docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} -q \
