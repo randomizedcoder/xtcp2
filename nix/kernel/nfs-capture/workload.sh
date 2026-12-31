@@ -10,9 +10,11 @@
 # (the two share the guest): files seeded there are not in the client's cache,
 # and opening one there recalls a delegation the client holds. VERSION is 3
 # or 4.1, for the steps whose outcome differs between the two. PROFILE is
-# full (the default, every step) or dirs (only the directory-reading steps, for
+# full (the default, every step), dirs (only the directory-reading steps, for
 # a mount whose nordirplus option makes the client send READDIR where its
-# default is READDIRPLUS).
+# default is READDIRPLUS) or gss (every step, for a krb5 mount, where a user
+# without a ticket of their own cannot use the mount at all, not even for a
+# world-readable file: one step's outcome differs).
 #
 # Prints NFS_WORKLOAD_DONE and exits 0, or prints NFS_WORKLOAD_FAIL for each
 # unexpected outcome and exits 1.
@@ -52,6 +54,18 @@ expect_ok() {
 	fi
 }
 
+# expect_world_readable NAME COMMAND...  nobody reads a world-readable file:
+# allowed under AUTH_SYS, and refused under RPCSEC_GSS, where rpc.gssd
+# starts a context with the caller's own credentials or the machine's for
+# root, and has none for a user with no ticket
+expect_world_readable() {
+	if [ "$profile" = gss ]; then
+		expect_fail "$@"
+	else
+		expect_ok "$@"
+	fi
+}
+
 # expect_fail NAME COMMAND...  the command must fail
 expect_fail() {
 	name=$1
@@ -65,14 +79,26 @@ expect_fail() {
 
 cd "$m" || exit 1
 
+# the owner a chown names. AUTH_SYS carries the number itself; RPCSEC_GSS
+# carries a name, which has to resolve on the client, so the user must exist
+if [ "$profile" = gss ]; then
+	owner=nobody:nogroup
+else
+	owner=1234:5678
+fi
+
 case "$profile" in
-full) ;;
+full | gss) ;;
 dirs)
 	mkdir dir || exit 1
 	touch dir/a dir/b dir/.hidden || exit 1
 	expect_ok 'readdir, many entries' ls -l seed/many
 	expect_ok 'readdir' ls -l .
 	expect_ok 'readdir, hidden' ls -la dir
+	# leave the tree as it was found: the full walk runs on the same export
+	# and starts by creating dir itself
+	expect_ok 'remove' rm dir/a dir/b dir/.hidden
+	expect_ok 'rmdir' rmdir dir
 	finish
 	;;
 *)
@@ -122,7 +148,7 @@ expect_ok 'link' ln table.txt hard
 # RENAME, SETATTR of mode, owner, times and size, O_TRUNC.
 expect_ok 'rename' mv hello.txt moved.txt
 expect_ok 'chmod' chmod 640 moved.txt
-expect_ok 'chown' chown 1234:5678 moved.txt
+expect_ok 'chown' chown "$owner" moved.txt
 expect_ok 'utimes' touch -d @1577836800 moved.txt
 expect_ok 'truncate' truncate -s 100 moved.txt
 expect_ok 'open O_TRUNC' sh -c ': > table.txt'
@@ -174,7 +200,7 @@ printf 'world readable\n' > world.txt || exit 1
 printf 'root only\n' > secret.txt || exit 1
 chmod 0644 world.txt || exit 1
 chmod 0600 secret.txt || exit 1
-expect_ok 'access, allowed' su nobody -s /bin/sh -c 'cat world.txt'
+expect_world_readable 'access, allowed' su nobody -s /bin/sh -c 'cat world.txt'
 expect_fail 'access, denied' su nobody -s /bin/sh -c 'cat secret.txt'
 expect_ok 'remove' rm world.txt secret.txt
 
