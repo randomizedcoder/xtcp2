@@ -49,7 +49,11 @@ let
         variant = "bounded";
       }
     else
-      { packages = { }; checks = { }; apps = { }; };
+      {
+        packages = { };
+        checks = { };
+        apps = { };
+      };
   inetDiagProfile = import ./kernel/inet-diag-profile.nix { inherit pkgs binaries; };
   inetDiagStockReuse = import ./tests/inet-diag-stock-reuse.nix { inherit pkgs binaries; };
   inetDiagSnapshot =
@@ -1450,7 +1454,9 @@ in
       test-oci-ipmeta-bootstrap-snapshot-contents = tests.oci-ipmeta-bootstrap-snapshot-contents;
     }
     // vmChecks
-    // { inet-diag-tenant-replay = inetDiagProfile.check; }
+    // {
+      inet-diag-tenant-replay = inetDiagProfile.check;
+    }
     // inetDiagAllNetns.checks
     // inetDiagNetNext.checks
     // inetDiagBounded.checks
@@ -1971,7 +1977,9 @@ in
       program = "${ociImageSizeReport}/bin/xtcp2-oci-size-report";
     };
   }
-  // { inet-diag-tenant-replay = inetDiagProfile.app; }
+  // {
+    inet-diag-tenant-replay = inetDiagProfile.app;
+  }
   // inetDiagAllNetns.apps
   // inetDiagNetNext.apps
   // inetDiagBounded.apps
