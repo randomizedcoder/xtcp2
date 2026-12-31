@@ -54,6 +54,10 @@ in
   # and linked, so a referenced note that was never written fails the build
   # instead of rotting as a dead link.
   test-goip-docs = import ./goip-docs.nix { inherit pkgs src; };
+  # The NFS corpus's mirror of the docs gate (docs/nfs/upstream/README.md's
+  # "What gates this directory"): links resolve and the findings record is
+  # indexed and linked, so a row that rots fails the build instead.
+  test-nfs-docs = import ./nfs-docs.nix { inherit pkgs src; };
   # The generated parity-at-a-glance tables in docs/netlink/coverage-status.md
   # are fresh: matrix, allowlist and capture counts by object, from the files
   # (tools/goipcov).

@@ -219,6 +219,33 @@ let
       ;
   };
 
+  # Runtime checks for the BN1/BN2 notes (nix/kernel/net-leak.nix).
+  netLeak =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/net-leak.nix {
+        inherit pkgs lib linuxSrc;
+      }
+    else
+      {
+        packages = { };
+        checks = { };
+      };
+
+  # The NFS fuzz kernel and its boot guest (nix/kernel/nfs-fuzz.nix,
+  # docs/nfs/analysis-plan.md N4): the same pin, allmodconfig plus
+  # KASAN/KCOV and the NFS set =y, the crasher-collection loop's base.
+  nfsFuzz =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/nfs-fuzz.nix {
+        inherit pkgs lib linuxSrc;
+      }
+    else
+      {
+        packages = { };
+        checks = { };
+        apps = { };
+      };
+
   # Behavioral test runners
   tests = import ./tests {
     inherit
@@ -1235,6 +1262,8 @@ else
       // linkmonitorPerformance.packages
       # borrIR reports + compilation databases (nix/borrir/default.nix).
       // borrirAnalysis.packages
+      // nfsFuzz.packages
+      // netLeak.packages
       // {
         # IA4-T01 of cmd/go-link-monitor/IP-ARGV-PATHS-IMPLEMENTATION-PLAN.md:
         # `nix run .#test-goip-argv-paths-vm`, which needs /dev/kvm or TCG.
@@ -1403,6 +1432,8 @@ else
     checks =
       checks
       // borrirAnalysis.checks
+      // nfsFuzz.checks
+      // netLeak.checks
       // {
         # Microvm lifecycle per arch shows up alongside the rest of the checks.
         microvm-lifecycle-x86_64 = microvms.checks.x86_64;
@@ -2012,6 +2043,7 @@ else
     // inetDiagNetNext.apps
     // inetDiagBounded.apps
     // inetDiagSnapshot.apps
+    // nfsFuzz.apps
     // linkmonitorPerformance.apps
     # The five tiers as apps too, so `nix run .#lint-quick` works without
     # entering the dev shell. Each derivation's single binary is named for the

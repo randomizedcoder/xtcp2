@@ -1,0 +1,12 @@
+# The crasher-collection loop's case table (nix/kernel/nfs-fuzz.nix, N4-T02):
+# case<TAB>expected outcome, one boot per row; lines starting with # are
+# skipped. Outcomes: kasan, oops, panic, timeout, ok. The third row repeats
+# the first on purpose -- one crash signature from two boots, one record
+# with a hit count of two.
+uaf	kasan
+panic	panic
+uaf	kasan
+oob	kasan
+oops	oops
+hang	timeout
+clean	ok

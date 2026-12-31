@@ -1,48 +1,36 @@
-# Kernel: nfs4_try_migration kfree()s uninitialized memory and leaks the fattr on allocation failure (C1)
+# Kernel: nfs4_try_migration() mishandles fattr cleanup on allocation failure (C1)
 
-**Status:** recorded only. Not submitted to linux-nfs.
+**Sent 2026-12-22** ([thread](https://lore.kernel.org/linux-nfs/20261222234024.3373473-1-dave.seddon.ca@gmail.com/)). [Kernel posting 1](../kernel-postings/1-try-migration-fattr-leak/)
+was drafted on 2026-12-19 and revised as a single `[PATCH]` on 2026-12-22.
+Its [verification records](../kernel-postings/1-try-migration-fattr-leak/verify/)
+include the before and after queues and the dry run.
 
-**Found:** 2026-12-19, by the borrIR scan's N3 adjudication: the
-review queue's `fs/nfs/nfs4state.c:2168:2: error: owned allocation
-`%342` leaks at function return (in nfs4_try_migration) [E0007]`,
-traced to an ownership defect borrIR itself cannot see (the wild
-kfree is of an untracked value, so no E0002/E0008 fires for it — the
-leak led the read to it).
+**Found on 2026-12-19.** The N3 review of borrIR's E0007 report for
+allocation `%342` at `fs/nfs/nfs4state.c:2168` identified the leak.
+Code inspection also showed that cleanup can read an uninitialized field.
 
 ## Code checked
 
-- The pin revision the code was read against: torvalds/linux
-  v7.4-rc4 `b6a9fa34ce41` (the flake's `linux-src` input).
-- Introduced: `c3ed222745d9` "NFSv4: Fix free of uninitialized
-  nfs4_label on referral lookup" (2022-05-14) added
-  `kfree(locations->fattr)` to the `out:` label while the store
-  still sat behind the allocation check; `37ffe06537af` "NFSv4:
-  Fixup smatch warning for ambiguous return" (2024-04-17) moved the
-  fattr allocation **above** the null check, adding the leak and a
-  second wild-free path. The allocation has never been zeroing:
-  `kmalloc(sizeof(struct nfs4_fs_locations), GFP_KERNEL)` since
-  `c9fdeb280b8c` (2013), mechanically `kmalloc_obj(...)` since
-  `69050f8d6d07` (2026-02-20).
+- The flake pins torvalds/linux v7.4-rc4 (`b6a9fa34ce41`).
+- In 2022, `c3ed222745d9` added `kfree(locations->fattr)` at `out:`.
+  A failed page allocation could skip the assignment to that field.
+- In 2024, `37ffe06537af` moved the fattr allocation ahead of the combined
+  check. This introduced the leak and a second path to the uninitialized
+  read. Older trees lack the local `fattr` and need a different backport.
+- The original `kmalloc()` in `c9fdeb280b8c` (2013) became `kmalloc_obj()`
+  in `69050f8d6d07` (2026). Neither requests zeroed memory.
 
 ## Summary
 
-1. On an allocation-failure path in `nfs4_try_migration()` — `page
-   == NULL` or `fattr == NULL` with `locations != NULL` — the
-   `out:` cleanup calls `kfree()` on `locations->fattr`, a field of
-   a **non-zeroing** `kmalloc_obj` allocation that the function only
-   stores **after** all three allocations succeed. The freed pointer
-   is uninitialized heap memory: whatever the slab page happened to
-   hold. Under memory pressure this is a wild free — slab
-   corruption or an immediate fault, not a graceful failure.
-2. On the same paths the `fattr` (a successful `nfs_alloc_fattr()`)
-   is never freed: the `out:` label only frees it through the
-   uninitialized field, so `page == NULL` or `locations == NULL`
-   leaks the fattr.
+1. If the page or locations allocation fails and `nfs_alloc_fattr()`
+   succeeds, the function loses the allocated fattr.
+2. If locations was allocated but the page or fattr allocation failed,
+   cleanup reads `locations->fattr` before the function has assigned it.
+   Both problems occur when only the page allocation fails.
 
-The trigger needs `alloc_page()` to fail while `kmalloc_obj()`
-succeeds (or `fattr` to fail), i.e. memory pressure — the recovery
-path a migration attempt is most likely to hit exactly when the
-server is failing over and pressure is high.
+The code establishes these conditions. Their frequency in production is
+unknown. Even small `GFP_KERNEL` allocations can fail, as documented in
+`Documentation/core-api/memory-allocation.rst:120-124` at the pin.
 
 ## Code
 
@@ -50,13 +38,14 @@ All lines against v7.4-rc4:
 
 ```c
 fs/nfs/nfs4state.c:2112	 page = alloc_page(GFP_KERNEL);
-fs/nfs/nfs4state.c:2113	 locations = kmalloc_obj(struct nfs4_fs_locations);   // NOT zeroed
+fs/nfs/nfs4state.c:2113	 locations = kmalloc_obj(struct nfs4_fs_locations);
 fs/nfs/nfs4state.c:2114	 fattr = nfs_alloc_fattr();
 fs/nfs/nfs4state.c:2115	 if (page == NULL || locations == NULL || fattr == NULL) {
 ...
-fs/nfs/nfs4state.c:2120		 goto out;
-fs/nfs/nfs4state.c:2121	 }
-fs/nfs/nfs4state.c:2123	 locations->fattr = fattr;                    // stored only here
+fs/nfs/nfs4state.c:2117		 result = 0;
+fs/nfs/nfs4state.c:2118		 goto out;
+fs/nfs/nfs4state.c:2119	 }
+fs/nfs/nfs4state.c:2121	 locations->fattr = fattr;                    // stored only here
 ...
 fs/nfs/nfs4state.c:2157 out:
 fs/nfs/nfs4state.c:2158	 if (page != NULL)
@@ -66,37 +55,25 @@ fs/nfs/nfs4state.c:2161		 kfree(locations->fattr);                // may be unin
 fs/nfs/nfs4state.c:2162	 kfree(locations);
 ```
 
-`struct nfs4_fs_locations.fattr` is a plain pointer member
-(include/linux/nfs_xdr.h:1276), first field, never zeroed by the
-allocation. `kmalloc_obj` is documented non-zeroing
-(include/linux/slab.h:1124); the zeroing spell is `kzalloc_obj`
-(include/linux/slab.h:1155).
-
-The paths:
-
-- `page == NULL`, `locations != NULL` (fattr either way): the store
-  at :2123 never ran, so :2161 frees uninitialized memory. If
-  `fattr != NULL` it also leaks — nothing else frees it.
-- `fattr == NULL`, `locations != NULL`: same wild kfree at :2161
-  (reading the field, not the local).
-- `locations == NULL`: :2161 is guarded away, but the successful
-  `fattr` leaks.
+The first field of `struct nfs4_fs_locations` is a pointer
+(`include/linux/nfs_xdr.h:1276`). The `kmalloc_obj()` macro uses
+`kmalloc()` without requesting zeroed memory (`include/linux/slab.h:1124`).
+If the page allocation fails, the function skips the assignment at line
+2121. Even a zeroed field would leave a successful fattr allocation unfreed.
 
 ## Seen live
 
-Not observed in a live kernel; this is a static-analysis finding
-adjudicated true by reading the tree. The evidence is the borrIR
-queue row (the E0007 for `%342` = the `nfs_alloc_fattr()` at :2114,
-reported at the function return :2168): on the early-return paths
-the allocation reaches `ret` neither freed nor handed off — exactly
-the paths enumerated above. The wild kfree is outside borrIR's
-model (the freed value is an uninitialized load, not a tracked
-allocation); the leak was the thread that unraveled the rest.
+Neither failure has been reproduced in a running kernel. The
+[queue comparison](../kernel-postings/1-try-migration-fattr-leak/verify/review-diff.txt)
+shows the E0007 leak diagnostic at line 2168 disappearing after the change.
+The uninitialized read was identified by following the source paths.
+The [posting checks](../kernel-postings/1-try-migration-fattr-leak/README.md#checks)
+also cover the build and a userspace check with mocked helpers.
 
 ## Fix sketch
 
-Free the local, not the field — the `out:` cleanup should not read
-`locations->fattr` at all:
+Free the local at `out:`. The assignment to `fattr` at line 2114 precedes
+every jump to that label.
 
 ```c
  out:
@@ -108,11 +85,11 @@ Free the local, not the field — the `out:` cleanup should not read
  	kfree(locations);
 ```
 
-`kfree(NULL)` is a no-op, so the failure paths are covered by the
-same line that covers the success path; the field (still needed for
-`nfs4_proc_get_locations`'s decode target) keeps its store at
-:2123, which the surviving callers reach only after all three
-allocations succeeded.
+`kfree(NULL)` is a no-op. On success both pointers refer to the same
+object. The v4.0 and v4.1 operations initialize that object in place
+(`fs/nfs/nfs40proc.c:199`, `fs/nfs/nfs4proc.c:8246`). The allocator sets
+`fattr->label` to NULL (`fs/nfs/inode.c:1812`) and the decoder uses the
+existing label pointer (`fs/nfs/nfs4xdr.c:4868`). No label needs freeing.
 
 ## Bug-class candidates
 

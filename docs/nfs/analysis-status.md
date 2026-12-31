@@ -21,8 +21,8 @@ run, with the evidence ID recorded here.
 | N2-T02 fixtures + expected.json | not started | | |
 | N2-T03 first full report | not started | | |
 | N3-T01..T03 adjudication | **done** | [the N3 log](#n3-log-adjudication), the postfilter + selftest diffs, [upstream/kernel-try-migration-fattr-leak](upstream/kernel-try-migration-fattr-leak/) | queue 73 → 11: 1 real finding (C1, the corpus's first), 10 documented-by-design rows; 13 proven FP shapes added to the shared postfilter + 1 rules fix, every shape pinned by a synthetic fixture row, all three corpora's selftests green |
-| N4-T01 fuzz kernel | not started | | |
-| N4-T02 crasher-collection loop | not started | | |
+| N4-T01 fuzz kernel | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's trap entries 1-11, `nix/kernel/nfs-fuzz.nix` | kernel7 (torvalds v7.4-rc4, allmodconfig minus 11 evidence-pinned traps, KASAN/KCOV/full NFS on) boots in the microVM; the reproducer's splat is collected via serial; `vm-nfs-fuzz-boot` check green in the sandbox (5 sentinels; evidence run 20261222T114429Z) |
+| N4-T02 crasher-collection loop | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's 2026-12-31 entry, `nix/kernel/nfs-fuzz.nix`, `nix/checks/nfs-fuzz-loop-harness.nix` | the loop boots the guest once per row of its case table, classifies each run from its serial log (`kasan`, `oops`, `panic`, `timeout`, `ok`), records each crash signature once with a hit count and the kernel config's sha256, and boots the next run whatever the last did; KVM evidence run `20261231T021833Z` (7 runs, 5 crash runs into 4 records, the run after the panic booted, the hang cut off at its budget); the stub-guest harness check is 13 rows and needs no kernel; the sandboxed `vm-nfs-fuzz-loop` check is green |
 | N5-T01..T03 capture corpus | not started | | |
 | N6-T01..T04 F2 harnesses | not started | | |
 | N7-T01..T03 syzkaller | not started | | N7-T02 partially answered out of order by N0-T02 |
@@ -223,8 +223,268 @@ parameter 1, not 0 (its `kvfree\w*` row claims the name first — every
 postfilter engine changes also mean the kernel and iproute2 reports
 will classify more on their next rebuild — an improvement, but their
 frozen queue numbers are pre-engine-change by construction.
+## N4 log (fuzz kernel)
+
+**N4-T01** — done 2026-12-22. Kernel7 = torvalds v7.4-rc4 `b6a9fa34ce41`
+built from allmodconfig with 11 evidence-pinned traps disabled (all
+in [the decision log](#decision-log); the deep dives are the
+2026-12-20 through 2026-12-22 entries): MODULE_SIG and its
+lockdown/IMA-modesig select-pin chain, SERIAL_8250=m's dead console,
+FTRACE's boot livelock, KCOV_SELFTEST's guest panic, OF_UNITTEST's
+boot BUG + KFENCE softlockup + DEBUG_TEST_DRIVER_REMOVE,
+BINFMT_SCRIPT=m's ENOEXEC /init, KGDB and its boot test suite (the
+kernel_clone breakpoint storm — four days of boot mysteries in one
+config line), the allmodconfig LSM zoo, KALLSYMS_SELFTEST's 19-min
+O(n²) grind, the crypto test manager's 60s-per-algorithm stalls.
+KASAN (generic, inline), KCOV, BTF/DWARF5 and the full NFS set
+(client+server+localio+krb5) stay on. The runtime fixes (not
+cconfig): initrd closure laundering of the `.ko` via
+`__structuredAttrs` + `unsafeDiscardReferences.out`, `ima_appraise=off`
+in `-append` (IMA appraisal was the EPERM that survived the LSM purge
+— `IMA_APPRAISE_REQUIRE_MODULE_SIGS`), a ring-wrap-tolerant dmesg
+grep in the init, and `reboot -f` instead of `poweroff -f` (this
+kernel's ACPI S5 path wedges QEMU 11.1.2 open past the check
+timeout). Check green in the sandbox: 5 sentinels, ~23s per boot under
+KVM; evidence run `20261222T114429Z`.
+
+**N4-T02** — done 2026-12-31. The loop (`nfs-fuzz-loop`, in
+[nix/kernel/nfs-fuzz.nix](../../nix/kernel/nfs-fuzz.nix)) is one shell
+script around the boot guest's launcher: one boot per row of
+[loop-cases.tsv](../../nix/kernel/nfs-fuzz-repro/loop-cases.tsv),
+each cut off by a run budget (120s under KVM, 600s under TCG, where a
+boot takes ~3 minutes), classified from its own serial log by the
+severest line it printed — `panic`, then `oops`, then `kasan`; else
+`ok` on the reproducer's pass marker; else `timeout` on the budget's
+exit — and each crash signature recorded once under `crashes/<signature>/`
+(the first run's serial log, an `info.txt` naming the case, the first
+run and the kernel config's sha256, and a hit count). `runs/NN-<case>/`
+keeps every run's log; `index.tsv` has one row per run. The synthetic
+reproducer gained a `case=` parameter with one shape per outcome —
+`uaf`, `oob`, `oops` (a NULL read: the oops kills insmod, the guest
+keeps going), `panic`, `hang`, `clean` — so the table exercises every
+path the loop owns, the row that must survive a panic included. On KVM
+the table takes six minutes: evidence run `20261231T021833Z`, 7 runs,
+5 crash runs into 4 records (the repeated `uaf` counted twice), the
+run after the panic booted, the hang cut off at its budget. Under TCG
+on this host (`--accel=tcg`) the same table takes 32 minutes, boots
+of 170-285s: evidence run `20261231T032118Z`. Two
+checks: `nfs-fuzz-loop-harness` drives the loop with a stub guest —
+13 rows, no kernel to build — and `vm-nfs-fuzz-loop` is the same
+script on the real guest, sandboxed. The decisions behind the shape
+are in [the decision log](#decision-log), 2026-12-31.
 
 ## Decision log
+
+- **2026-12-31, N4-T02 — the crasher-collection loop: the loop owns the
+  verdict, the guest's init records through `/dev/kmsg`, and the kernel's
+  outputs are pinned.**
+  1. *One launcher, one QEMU command line.* The loop is a script
+     around the boot guest's existing launcher (which `mkVmCheck` now
+     exports), taking its path from the environment the way it takes
+     `QEMU_OPTS`. Its own closure is coreutils, grep and sed, so
+     `nfs-fuzz-loop-harness` drives it with a stub guest — no kernel,
+     no VM, 13 rows in seconds — and the sandboxed `vm-nfs-fuzz-loop`
+     check is the same script on the real guest. The synthetic
+     reproducer gained a `case=` parameter (`uaf`, `oob`, `oops`,
+     `panic`, `hang`, `clean`), one shape per path the loop owns.
+  2. *A panic is a recorded outcome, not a failed run.* The loop fails
+     only when a run's outcome is not its table row's expectation
+     (`NFS_FUZZ_LOOP_FAIL`, run, case, both outcomes) and boots the next
+     run either way. Deduplication is reported (`crash_runs` against
+     `unique`) and asserted by the harness on the repo's own table, not
+     by the loop: a table without a repeated crash cannot exhibit it.
+  3. *The run budget follows how the guest really runs.* 120s under
+     KVM (~25s a boot), 600s under TCG (170-285s a boot on this host;
+     the guest reaches the init at 177s). `mkVmCheck`'s `auto` accelerator is the
+     literal `accel=kvm:tcg`, which QEMU resolves at run time, so that
+     case is decided by `/dev/kvm`, not by the option text — matching
+     the text would have given a sandbox without KVM a budget shorter
+     than its boots. (The Nix sandbox does get the host's `/dev/kvm`:
+     the sandboxed check runs under KVM here, which is why it passes
+     in minutes.)
+  4. *A userspace line on the serial console is not a line.* The first
+     real run recorded `kernel_config_sha256=unknown` in every crash
+     record although the init had printed it: the console sends a
+     userspace write in FIFO-sized pieces and printk lands between them
+     — the log held `NFS_FUZZ_CASE=oo[   43.017947][    T1] CPA
+     protect ...` and `ps` on the next line, and the module loader's CPA
+     flood (about a thousand lines a boot) makes it certain. The init's
+     record lines now go through `/dev/kmsg`: one printk record each,
+     timestamped and whole. This holds for any guest whose init prints
+     something a host greps; the step markers only a human reads stay
+     plain.
+  5. *The kernel's `dev` output is the one a store GC takes first.*
+     Mid-task the fuzz kernel's `dev` and `modules` outputs were gone
+     — `dev` left behind as a half-deleted, unregistered directory — so
+     every build needing the reproducer module wanted the kernel
+     rebuilt. The derivation was unchanged and rebuilt in 64 minutes;
+     all three outputs are now pinned by GC roots under
+     `~/.cache/xtcp2-kernel-roots/` (`nix build .#nfs-fuzz-kernel^*
+     --out-link` there). The earlier single out-link for `out` is what
+     let `dev` and `modules` go: an output is kept only by a root of its
+     own.
+- **2026-12-22, out of band — the findings record completed: summary.md
+  and the docs gate.** N3's adjudication made the scaffold's deferred
+  items due: [summary.md](upstream/summary.md) now exists (the
+  consolidated inventory — the one finding C1 with its posting state,
+  the ten by-design rows, the fuzz-kernel ACPI WARN lead, the
+  netlink-corpus debt, the report-number evolution), and the netlink
+  corpus's docs gate is mirrored over docs/nfs as `test-nfs-docs`
+  ([nix/checks/nfs-docs.nix](../../nix/checks/nfs-docs.nix)): every
+  markdown link under docs/nfs resolves, no trailing whitespace, the
+  index lists every artifact and every note is linked from a reader —
+  the negative cases ride in the same
+  [test_goip_docs.py](../../nix/tests/test_goip_docs.py). The README's
+  "Location decision" stands as written: the separate record, one line
+  to move if the netlink index is ever preferred.
+
+- **2026-12-22, N4-T01 — the last three traps between kernel7's first
+  boot and a green check: two init-script kills and one QEMU wedge.
+  The check now passes in the sandbox (5 sentinels, evidence run
+  20261222T114429Z).**
+  9. **`dmesg` is not the serial console.** The init's own
+     `dmesg | grep -F 'KernelAddressSanitizer initialized'` under
+     `set -e` was the first of the two silent init deaths: the
+     module loader's CPA lines (~600, ~70KB) plus the boot log wrap
+     the default printk ring before /init runs, so the KASAN-init
+     line from 0.8s had *rotated out of the ring* (it is still on
+     the serial, which is what the check greps). `grep` exits 1,
+     `set -e` kills the script, PID 1 dies with exitcode 0x100 —
+     the panic printed mid-`uname -a` output was this all along.
+     Fix: `|| echo 'kasan-init line already wrapped out of the
+     ring'` — the sentinel reads the serial either way. The 2MB
+     ring bump (`LOG_BUF_SHIFT`) stays abandoned: a KASAN report
+     is ~2KB and nothing floods after the module loads, so it
+     cannot wrap out; a `LOG_BUF_SHIFT = freeform "21"` also
+     forces a full kernel rebuild for no check-visible gain.
+  10. **IMA appraisal was the EPERM that survived the LSM-zoo
+      purge.** The unsigned reproducer's insmod returned EPERM with
+      no kernel-side reason; the audit trail names it (`audit:
+      type=1800 ... op=appraise_data`): allmodconfig carries
+      `IMA_APPRAISE=y` with `IMA_APPRAISE_REQUIRE_MODULE_SIGS=y` —
+      my earlier `IMA_APPRAISE_MODSIG = no` only disabled the
+      *modsig* signing option, not the appraisal gate. Fix:
+      `ima_appraise=off` in `-append` (allmodconfig's
+      `IMA_APPRAISE_BOOTPARAM=y` makes it effective; IMA
+      measurement stays on). `IMA_APPRAISE = no` in the config rides
+      the next natural rebuild — adding it now would cost a 2.5h
+      kernel rebuild for a check that already passes.
+  11. **This kernel's ACPI S5 path wedges QEMU open.** After the
+      sentinels, `poweroff -f` put the guest cleanly into S5
+      ("reboot: Power down") but the poweroff task exits with IRQs
+      disabled (WARN at kernel/exit.c:906, `do_exit`) and QEMU
+      11.1.2 never exits — the check would hang until its 20m
+      timeout with a complete, passing serial log on disk (run
+      20261222T113026Z: splat + all markers, QEMU still alive 12+
+      minutes after the guest was down). Fix: `reboot -f` instead
+      of `poweroff -f` — the reboot path exits QEMU instantly via
+      `-no-reboot`, proven by every earlier panic boot.
+  With 9-11 the boot chain is: ~21s to the splat, ~23s total
+  wall-clock per run under KVM, all five sentinels in order
+  (`NFS_FUZZ_BOOT`, `KernelAddressSanitizer initialized (generic)`,
+  `BUG: KASAN: slab-use-after-free in nfs_fuzz_repro_init`,
+  `NFS_FUZZ_REPRO_DONE`, `NFS_FUZZ_REPRO_PASS`), repro verdict
+  `valid=5eed0f4d`, then reboot. The audit line (`op=appraise_data`)
+  still prints with appraisal off — harmless, it is the measurement
+  hook logging the module file.
+
+- **2026-12-21, N4-T01 — three more allmodconfig traps, the last one
+  explaining four days of boot mysteries at once.**
+  6. **`KGDB = n` (with `KGDB_TESTS` implicit)** — allmodconfig boots
+     KGDB's test suite, which single-steps the kernel 1000 times and
+     then installs **100 breakpoints on `kernel_clone`** (serial:
+     "kgdbts:RUN kernel_clone for 100 breakpoints"). Every fork in
+     the guest then lands in `kgdb_breakpoint()` waiting for a
+     debugger that is never attached. This one cost the most to
+     find, because its failure modes look like four unrelated bugs:
+     - the bash /init hung on its very first fork of busybox (PID 1
+       sat with an mm allocated and `comm="init"` for 20 minutes,
+       gdb+lx-ps showed it TASK_RUNNING, the serial silent);
+     - a static-C /init (no fork, no dynamic loader — the bisect
+       that found it) ran all the way to its last syscall;
+     - any later BUG/oops/die path spammed "KGDB: waiting... or
+       $3#33 for KDB" on every CPU until the run timeout (328k
+       lines in one log) — the KASAN-report die notifier is one of
+       those paths, so *every splat would have livelocked the
+       guest*;
+     - kgdbts also fights the QEMU gdbstub (the in-kernel kgdb
+       client and the stub deadlock the vCPUs when both attach).
+  7. **The allmodconfig LSM list boots the whole debug zoo with no
+     policy behind it.** `CONFIG_LSM` = "landlock,lockdown,yama,
+     loadpin,safesetid,selinux,smack,tomoyo,apparmor,ipe,bpf";
+     the module load in the static-init boot came back **EPERM with
+     no kernel-side reason printed** (MODULE_SIG off,
+     `modules_disabled=0`, PID 1 `cap_effective` full — verified via
+     QEMU gdbstub + lx-ps on the live guest). The zoo is now off
+     (`SECURITY_SELINUX/SMACK/TOMOYO/APPARMOR/IPE/LOADPIN/SAFESETID
+     = no`, `LSM = "landlock,lockdown,yama,integrity"`), matching
+     what the inet-diag guests boot. Symptom that found it:
+     `alg: self-tests for ccm(aes) ... failed (rc=-110)` — the
+     crypto alg lookups stall 60s per algorithm because the
+     allmodconfig crypto zoo is `=m` and the initramfs has no
+     modprobe; `CRYPTO_MANAGER_DISABLE_TESTS = y` silences it.
+  8. **`KALLSYMS_SELFTEST = n`** — the selftest walks all 385k
+     symbols with `kallsyms_lookup_name` (O(n²) strcmp grind):
+     1100s under KVM, 19 minutes of a *silent* serial line that
+     mimicked a dead console (this is what made boots look wedged
+     at ~40s when nothing was wrong).
+  The kernel7 rebuild carries all of 6-8 plus `LOG_BUF_SHIFT`
+  analysis: the 2MB-ring bump was abandoned (structuredExtraConfig
+  takes no int options — `freeform` only for strings) because with
+  KGDB off the 328k-line storm that overflowed the default ring is
+  itself gone; the module loader's CPA lines (~600, one pair per
+  module page) fit the default ring with the KASAN report intact.
+
+- **2026-12-20, N4-T01 — the fuzz kernel's allmodconfig base needed
+  three tristate takedowns to boot in the microVM.** Each is pinned by
+  a failed boot and fixed in `nix/kernel/nfs-fuzz.nix`:
+  1. **`SERIAL_8250 = m` (and `IKCONFIG = m`)** — allmodconfig makes the
+     8250 console a module, and a module console can never attach to
+     `console=ttyS0`: the first boot spent its whole 20m timeout with
+     the kernel up and the serial dead (the QEMU monitor showed RIP in
+     kernel text, RSP in the KASAN shadow). `IKCONFIG = m` would have
+     killed the boot evidence the same way (`/proc/config.gz` absent
+     for the init's `zcat`). Both forced `=y`, with
+     `SERIAL_8250_CONSOLE`.
+  2. **`FTRACE = n`** — with allmodconfig the tracer selftests run at
+     boot ("Testing tracer wakeup_dl: PASSED"), and after the last one
+     T1 livelocked in the ftrace trampoline region (monitor: RIP in
+     `module_alloc`'d ftrace-ops memory) — every function call through
+     the trampoline, KASAN_INLINE checks on each, hours of no progress.
+     Nothing the guest needs (KASAN reports, KCOV, the module markers)
+     touches ftrace; with `FTRACE = n` the whole tracer zoo disappears
+     from the config on its own (naming `STACK_TRACER = no` explicitly
+     would be an unused-option error — learned the hard way).
+  3. **`KCOV_SELFTEST = n`** — KCOV's boot selftest panics when the
+     timer tick's interrupt-entry code leaks coverage PCs (the log
+     pinned `sched_clock` and the `CONFIG_DEBUG_PI_LIST` plist checks):
+     "kcov: interrupt selftest detected spurious coverage", at 8.4s
+     every boot. The selftest is a kcov-developer aid, not a
+     correctness gate; KCOV itself stays `=y` (the N7 socket).
+  4. **`OF_UNITTEST`, `KFENCE`, `DEBUG_TEST_DRIVER_REMOVE` = n** — the
+     dt selftests' deliberate refcount underflow is *expected* to
+     WARN, but `BUG_ON_DATA_CORRUPTION` (also allmodconfig) turns it
+     into a BUG that oopses init at 150s; KFENCE's periodic
+     allocation-gate text-poke soft-locked CPU#1 for 999s waiting
+     for CPU#0's sync_core; and driver unbind/rebind of every
+     built-in driver is minutes of boot churn serving nothing.
+  5. **`BINFMT_SCRIPT = y`** — allmodconfig makes the script binary
+     format a MODULE, which cannot be loaded before userspace exists,
+     and /init is a bash script: every boot died at "Run /init as
+     init process" with ENOEXEC (error -8). The same tristate trap
+     class as SERIAL_8250/IKCONFIG, one level deeper in boot.
+- **2026-12-20, N4-T01 — the initrd cannot ship the reproducer
+  module's store path.** `makeInitrd` includes the closure of every
+  contents object, and the module's derivation output references the
+  kernel's whole 600MB build tree (`moduleBuildDependencies`): the
+  guest tried to unpack a 617MB → 1.5GB initramfs, spent 231s at it
+  under KASAN_INLINE, and silently lost files to unpack memory
+  pressure until /init's interpreter was gone. The module is now a
+  plain copy in the initrd (a 19KB .ko with
+  `unsafeDiscardReferences` — its DWARF line strings embed the
+  kernel `-dev` store path, so a plain copy still carried the
+  reference) at a fixed path, insmoded from `/nfs_fuzz_repro.ko`;
+  the initrd is back to busybox-sized (19MB).
 
 - **2026-12-19, N2-T01 — the plan's rpc_malloc/rpc_free candidate is
   not a rule.** The candidate table said "task buffer pair" — the tree
@@ -318,13 +578,20 @@ frozen queue numbers are pre-engine-change by construction.
 
 ## Next action
 
-The user decides on C1 (recorded, not sent — the corpus's ground rule
-6): post it to linux-nfs@ as the first NFS-corpus series, or hold it.
-On the engineering side the next plan task is **N4-T01** (the
-KASAN+KCOV fuzz kernel that boots in a microVM) — nothing between N3
-and N4 remains open. Open questions 1, 4 and 5 are still open; the
-netlink corpus owes itself the two kernel.json rule fixes the N3 log
-flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`) plus the queued
-`kernel/inet-diag-all-netns` flake-check breakage on `main` (its
-`nix/tests/inet-diag-stock-reuse.nix` references a patch file that was
-never committed — see PR #482's notes).
+C1 is upstream and awaiting review — posting 1 went to linux-nfs@
+on 2026-12-22, and [the email log](upstream/email-log.md) tracks the
+thread. On the engineering side **N4-T02 is done**: the crasher-collection
+loop boots the fuzz kernel once per case-table row, classifies each run
+from its serial log, records every crash signature once (with the
+kernel config's sha256) and boots the next run whatever the last did,
+a panic included — evidence run `20261231T021833Z` on KVM, the
+`nfs-fuzz-loop-harness` check (13 rows, a stub for the guest) and the
+sandboxed `vm-nfs-fuzz-loop` check green. Next is **N5-T01..T03**, the
+capture corpus: the server bring-up, client mounts and workload script
+in a VM, with NFSv3 and one NFSv4 minor version captured into
+`pkg/nfswire/testdata/`. Open questions 1, 4 and 5 are
+still open; the netlink corpus owes itself the two kernel.json rule
+fixes the N3 log flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`)
+plus the queued `kernel/inet-diag-all-netns` flake-check breakage on
+`main` (its `nix/tests/inet-diag-stock-reuse.nix` references a patch
+file that was never committed — see PR #482's notes).

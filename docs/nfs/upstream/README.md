@@ -1,19 +1,17 @@
 # The NFS findings record
 
-Status: created 2026-12-18. **Empty — no findings recorded yet.** This
-directory is the place the [NFS analysis plan](../analysis-plan.md) files
-its findings in, and it exists now, before the first one lands, so the
-conventions are written down once instead of improvised per finding. The
-model is the netlink corpus
+Status: one finding recorded — C1, adjudicated 2026-12-19, sent to
+linux-nfs on 2026-12-22. This directory is the place the [NFS analysis plan](../analysis-plan.md)
+files its findings in; the conventions were written down once, before
+the first one landed, instead of improvised per finding. The model is
+the netlink corpus
 ([docs/netlink/upstream/README.md](../../netlink/upstream/README.md));
 where a rule below names no NFS exception, the netlink corpus's rule is
-the rule.
-
-One directory per finding, one line per finding in the index below, and
-every claim cited. What leaves the repo and what happened to it on the
-list goes in the [email log](email-log.md) once a thread exists. Nothing
-is sent upstream until the user decides — the plan's ground rule 5 and
-ground rule 6.
+the rule. The consolidated inventory and prioritisation is
+[summary.md](summary.md); what left the repo and what happened to it on
+the list goes in the [email log](email-log.md) once a thread exists.
+Nothing is sent upstream until the user decides — the plan's ground
+rule 5 and ground rule 6.
 
 **Location decision (open):** this directory vs filing NFS kernel
 findings as `kernel-nfs-*` rows in the netlink corpus's index. The plan
@@ -23,11 +21,14 @@ lines, fuzz crashers, capture frames) and its upstream audience
 Flip this cheaply now, expensively later: a finding filed here is one
 line to move; the whole corpus is not.
 
+One directory per finding, one line per finding in the index below,
+and every claim cited.
+
 ## The index
 
 | artifact | the finding | affected | fixed upstream | evidence | sent |
 |---|---|---|---|---|---|
-| [kernel-try-migration-fattr-leak](kernel-try-migration-fattr-leak/) | nfs4_try_migration kfree()s uninitialized memory and leaks the fattr on allocation failure (C1) | v7.4-rc4 pin `b6a9fa34ce41`; introduced by `c3ed222745d9` (2022), widened by `37ffe06537af` (2024) | no | the borrIR queue row fs/nfs/nfs4state.c:2168 [E0007], adjudicated 2026-12-19 | — |
+| [kernel-try-migration-fattr-leak](kernel-try-migration-fattr-leak/) | `nfs4_try_migration()` mishandles fattr cleanup on allocation failure (C1) | v7.4-rc4 pin `b6a9fa34ce41`; introduced by `c3ed222745d9` (2022), widened by `37ffe06537af` (2024) | no | the borrIR queue row fs/nfs/nfs4state.c:2168 [E0007], adjudicated 2026-12-19 | drafted 2026-12-19 as [kernel posting 1](kernel-postings/1-try-migration-fattr-leak/); verified on the C1-patched tree 2026-12-21 (2,468/11/2,457 → 2,467/10/2,457, the queue diff exactly this row); 2026-12-22 lore search found no duplicate. The [single-patch dry run](kernel-postings/1-try-migration-fattr-leak/verify/dry-run.txt) passed. **Sent 2026-12-22 15:40 PST** ([thread](https://lore.kernel.org/linux-nfs/20261222234024.3373473-1-dave.seddon.ca@gmail.com/)); no reply yet. |
 
 Columns follow the netlink index: *affected* names the kernel version
 observed live and the pin revision the code was read against; *evidence*
@@ -85,7 +86,7 @@ Same discipline as [next-postings](../../netlink/upstream/next-postings/README.m
 a folder per posting with the patches, a README (status, decisions for
 the reviewers, the checks table, test rows), a `send.sh` that dry-runs by
 default and contacts no server, and a `verify/` of logs. LLM use is
-disclosed in the cover letter, the bond series' shape.
+disclosed in the cover letter, or below the `---` line of a single patch.
 
 - **List:** `linux-nfs@vger.kernel.org` (both families' MAINTAINERS
   entries carry it). nfsv4@lists.linux-nfs.com is the legacy v4 list; not
@@ -121,8 +122,14 @@ The netlink corpus's rule, restated for the NFS analyses:
 
 ## What gates this directory
 
-Nothing yet. The netlink corpus is kept honest by
-[`test-goip-docs`](../../../nix/checks/goip-docs.nix) (every artifact
-listed, every link resolved, both directions). When the first finding
-lands, mirror that check over `docs/nfs` — the corpus that grows without
-an index gate is the one whose rows go stale.
+[`test-nfs-docs`](../../../nix/checks/nfs-docs.nix), mirrored 2026-12-22
+from the netlink corpus's
+[`test-goip-docs`](../../../nix/checks/goip-docs.nix) once the first
+finding landed: every markdown link under docs/nfs resolves (relative
+path and anchor), no trailing whitespace or conflict markers, the index
+lists every artifact under this directory, and every note is linked from
+a reader outside it — so a row that rots fails the check instead. The
+negative cases live in the same `nix/tests/test_goip_docs.py`. The
+NFS corpus has no committed-blob rule (the netlink gate's monitor
+blobs): its fixtures are pinned by the borrIR selftests, not by
+documents.

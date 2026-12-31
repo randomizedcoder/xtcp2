@@ -1,0 +1,31 @@
+0001-NFSv4-Fix-fattr-cleanup-on-allocation-failure-in-nfs.patch
+(mbox) Adding to: linux-nfs@vger.kernel.org from line 'To: linux-nfs@vger.kernel.org'
+(mbox) Adding cc: Trond Myklebust <trondmy@kernel.org> from line 'Cc: Trond Myklebust <trondmy@kernel.org>, Anna Schumaker <anna@kernel.org>, Benjamin Coddington <bcodding@hammerspace.com>, Chuck Lever <cel@kernel.org>, Dan Carpenter <error27@gmail.com>'
+(mbox) Adding cc: Anna Schumaker <anna@kernel.org> from line 'Cc: Trond Myklebust <trondmy@kernel.org>, Anna Schumaker <anna@kernel.org>, Benjamin Coddington <bcodding@hammerspace.com>, Chuck Lever <cel@kernel.org>, Dan Carpenter <error27@gmail.com>'
+(mbox) Adding cc: Benjamin Coddington <bcodding@hammerspace.com> from line 'Cc: Trond Myklebust <trondmy@kernel.org>, Anna Schumaker <anna@kernel.org>, Benjamin Coddington <bcodding@hammerspace.com>, Chuck Lever <cel@kernel.org>, Dan Carpenter <error27@gmail.com>'
+(mbox) Adding cc: Chuck Lever <cel@kernel.org> from line 'Cc: Trond Myklebust <trondmy@kernel.org>, Anna Schumaker <anna@kernel.org>, Benjamin Coddington <bcodding@hammerspace.com>, Chuck Lever <cel@kernel.org>, Dan Carpenter <error27@gmail.com>'
+(mbox) Adding cc: Dan Carpenter <error27@gmail.com> from line 'Cc: Trond Myklebust <trondmy@kernel.org>, Anna Schumaker <anna@kernel.org>, Benjamin Coddington <bcodding@hammerspace.com>, Chuck Lever <cel@kernel.org>, Dan Carpenter <error27@gmail.com>'
+Dry-OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<linux-nfs@vger.kernel.org>
+RCPT TO:<trondmy@kernel.org>
+RCPT TO:<anna@kernel.org>
+RCPT TO:<bcodding@hammerspace.com>
+RCPT TO:<cel@kernel.org>
+RCPT TO:<error27@gmail.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: linux-nfs@vger.kernel.org
+Cc: Trond Myklebust <trondmy@kernel.org>,
+	Anna Schumaker <anna@kernel.org>,
+	Benjamin Coddington <bcodding@hammerspace.com>,
+	Chuck Lever <cel@kernel.org>,
+	Dan Carpenter <error27@gmail.com>
+Subject: [PATCH] NFSv4: Fix fattr cleanup on allocation failure in nfs4_try_migration()
+Date: Tue, 22 Dec 2026 15:39:46 -0800
+Message-ID: <20261222233946.3370564-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: OK
