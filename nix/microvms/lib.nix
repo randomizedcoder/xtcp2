@@ -353,7 +353,7 @@ rec {
           fi
         ' EXIT
 
-        STACK_FATAL='FATAL: (docker (pull|not ready)|clickhouse initdb)'
+        STACK_FATAL='FATAL: (docker (pull|not ready)|clickhouse initdb|redpanda topic config)'
 
         # Latest ClickHouse row/netns count, read cheaply from the tail of
         # the (potentially huge) transcript — never a full scan.

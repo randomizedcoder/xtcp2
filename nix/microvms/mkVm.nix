@@ -1361,8 +1361,17 @@ let
         fi
         sleep 1
       done
+      # ClickHouse reads messages within seconds, so keep 10 min, not the 7-day
+      # default. Only closed segments are deleted, hence the small 16 MiB ones.
       docker exec redpanda-0 rpk topic create ${clickPipeKafkaTopic} \
-        --partitions 1 --replicas 1 2>/dev/null || true
+        --partitions 1 --replicas 1 \
+        -c retention.ms=600000 -c segment.bytes=16777216 2>/dev/null || true
+      # Read it back: the create above hides errors, as the topic may exist.
+      if ! docker exec redpanda-0 rpk topic describe ${clickPipeKafkaTopic} -c \
+          | grep -E '^retention\.ms +600000 ' >/dev/null; then
+        echo "FATAL: redpanda topic config failed"
+        exit 1
+      fi
       echo "topic ${clickPipeKafkaTopic}: ready"
 
       # Wait for the schema registry to start listening too — xtcp2's
