@@ -2,12 +2,12 @@
 #
 # Stock-against-patched run of iproute2's `bridge` and `ip` for the unsent
 # draft in docs/netlink/upstream/next-postings/32-bridge-fdb-flush-help: the
-# word "help" inside `bridge fdb flush`, and the other places that skip the
+# word "help" inside three `bridge vlan` commands, and the other places that skip the
 # word after "help". Flushing needs a bridge and real root, so the run
 # belongs in a guest and not on the host.
 #
 # tools: `bridge-stock`, `ip-stock` (iproute2 7.4.0) and `bridge-patched`,
-# `ip-patched` (the same plus the draft patches), for the guest PATH.
+# `ip-patched` (the same plus the draft patch), for the guest PATH.
 # mkRunner: the host runner, which boots the netlink-dump-capture VM with the
 # tools added and drives it with scripts/fdb-help-patch-check.exp.
 {
@@ -28,8 +28,7 @@ let
     patches =
       (old.patches or [ ])
       ++ map (p: posting + "/${p}") [
-        "0001-bridge-fdb-print-usage-on-help-in-flush.patch"
-        "0002-bridge-vlan-print-usage-on-help.patch"
+        "0001-bridge-vlan-print-usage-on-help.patch"
       ];
   });
 

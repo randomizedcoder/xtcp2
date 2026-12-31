@@ -3,4 +3,4 @@ $ uname -r
 $ readlink -f /run/current-system/sw/bin/bridge-stock
 /nix/store/74k794lawq7gsz4bzdh1w77qywqsv7fa-iproute2-7.4.0/bin/bridge
 $ readlink -f /run/current-system/sw/bin/bridge-patched
-/nix/store/7gzx7i3yg460m8j22lggyjmp4z79xbip-iproute2-7.4.0/bin/bridge
+/nix/store/cvcpxidndzdvf8n76yz9i2xvfvrc36k3-iproute2-7.4.0/bin/bridge

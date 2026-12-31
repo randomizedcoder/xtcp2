@@ -44,6 +44,9 @@ let
 in
 {
   go-vet = import ./go-vet.nix { inherit pkgs vendoredSource; };
+  # The macOS collector and its privileged reader: parser, wire protocol and
+  # access rules, all testable from Linux against the committed captures.
+  test-bsdtcp = import ./bsdtcp-tests.nix { inherit pkgs vendoredSource; };
   gofmt = import ./gofmt.nix { inherit pkgs src; };
   nix-fmt = import ./nix-fmt.nix { inherit pkgs src; };
   # Documentation gates over docs/netlink (goip-parity-events.md Tier

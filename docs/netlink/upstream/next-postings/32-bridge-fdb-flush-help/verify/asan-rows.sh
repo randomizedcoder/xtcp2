@@ -54,8 +54,8 @@ fl_static|bridge/bridge|fdb flush dev br0 static|0|0
 fl_perm|bridge/bridge|fdb flush dev br0 permanent|0|0
 fl_dyn|bridge/bridge|fdb flush dev br0 dynamic|0|0
 fl_none|bridge/bridge|fdb flush dev br0|0|0
-fl_help_perm|bridge/bridge|fdb flush dev br0 help permanent|0|255
-fl_help_dyn|bridge/bridge|fdb flush dev br0 help dynamic|0|255
+fl_help_perm|bridge/bridge|fdb flush dev br0 help permanent|0|0
+fl_help_dyn|bridge/bridge|fdb flush dev br0 help dynamic|0|0
 fl_help_vlan|bridge/bridge|fdb flush dev br0 help vlan 20|255|255
 fl_help_last|bridge/bridge|fdb flush dev br0 static help|255|255
 vl_add_ctl|bridge/bridge|vlan add dev d0 vid 30 pvid untagged|0|0

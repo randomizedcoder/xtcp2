@@ -26,9 +26,9 @@ Usage: bridge vlan { add | del } vid VLAN_ID dev DEV [ tunnel_info id TUNNEL_ID 
        bridge vlan global { show } [ dev DEV ] [ vid VLAN_ID ]
 exit status: 255
 $ bridge-patched -d vlan show dev d0
-port              vlan-id
+port              vlan-id  
 d0                1 PVID Egress Untagged
-                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 
                   20
-                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 
 exit status: 0
