@@ -2,7 +2,10 @@
 # flake.nix — xtcp2
 #
 # Thin orchestrator. Every concern lives under ./nix/ and is wired up here.
-# See ./nix/default.nix for the per-system aggregator.
+# See ./nix/default.nix for the per-system aggregator (Linux) and
+# ./nix/darwin.nix for the macOS slice: the xtcp2-mac collector, a dev shell
+# and its checks. Everything Linux-only (microvms, OCI, borrir) is never
+# evaluated on a Mac.
 # Monitor "run all": nix build path:.#test-linkmonitor -L
 # Runs core tests, race, vet, lint, formatting, replay, fuzzing and doc checks,
 # plus RDMA tests/lint, the RDMA test tooling, library and executable checks; all
@@ -207,7 +210,7 @@
       iproute2-src,
       linux-src,
     }:
-    flake-utils.lib.eachSystem [ "x86_64-linux" ] (
+    flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-darwin" ] (
       system:
       let
         pkgs = import nixpkgs {
@@ -242,5 +245,8 @@
     // {
       overlays.default = import ./nix/overlays.nix { inherit self; };
       nixosModules.inet-diag-all-netns = import ./nix/modules/inet-diag-all-netns.nix;
+      # nix-darwin service for xtcp2-macd, the privileged reader behind the
+      # macOS collector (docs/macos-install.md).
+      darwinModules.xtcp2-macd = import ./nix/darwin-module.nix;
     };
 }
