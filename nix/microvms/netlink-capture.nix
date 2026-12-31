@@ -1659,6 +1659,15 @@ pkgs.writeShellApplication {
     PROTO_FILTER='ether[14:2]==0'
     PROTO_NAME=route
 
+    # stamp <phase> - log the time at which <phase> ended, for the parity
+    # runner's --timing (tools/paritytiming). Without NLCAP_TIMING, nothing.
+    stamp() {
+      if [ -n "''${NLCAP_TIMING:-}" ]; then
+        printf 's\t%s\t%s\n' "''${EPOCHREALTIME/[.,]/}" "$1" >>"$NLCAP_TIMING"
+      fi
+    }
+    stamp start
+
     mkdir -p "$OUT"
 
     die() {
@@ -1781,14 +1790,19 @@ pkgs.writeShellApplication {
       modprobe dummy 2>/dev/null || true
       modprobe veth 2>/dev/null || true
       modprobe bridge 2>/dev/null || true
+      stamp modprobe
 
       stop_held_mroute "$ns"
       stop_held_tun "$ns"
+      stamp held
       ip netns del "$ns" 2>/dev/null || true
+      stamp ns-del
       ip netns add "$ns" || die "cannot create netns $ns"
+      stamp ns-add
       ip -n "$ns" link set lo up || die "cannot bring up lo in $ns"
       ip -n "$ns" link add "$IFACE" type nlmon || die "cannot create $IFACE in $ns"
       ip -n "$ns" link set dev "$IFACE" up || die "cannot bring up $IFACE in $ns"
+      stamp ns-links
       echo "NLCAP_NS_OK $ns"
     }
 
@@ -1891,7 +1905,10 @@ pkgs.writeShellApplication {
       if [ "$ns" = "-" ]; then
         nsarg=()
       fi
-      if ip "''${nsarg[@]}" "$@" 2>/dev/null; then
+      local rc=0
+      ip "''${nsarg[@]}" "$@" 2>/dev/null || rc=$?
+      stamp ip
+      if [ "$rc" -eq 0 ]; then
         printf 'ok    [%s] ip %s\n' "$ns" "$*" >>"$OUT/$subdir/topology"
         echo "NLCAP_TOPO_OK $*"
         return 0
@@ -2003,6 +2020,7 @@ pkgs.writeShellApplication {
       local outnew="$dir/.$name.new.out" errnew="$dir/.$name.new.err"
       local rc=0
       ( cd "$dir" && ip netns exec "$ns" sh -c "$command" ) >"$outnew" 2>"$errnew" || rc=$?
+      stamp command
       mv -f "$outnew" "$dir/$name.out"
       mv -f "$errnew" "$dir/$name.err"
       echo "$rc" >"$dir/$name.rc"
@@ -2068,6 +2086,7 @@ pkgs.writeShellApplication {
           rm -f "$err" "$raw" "$outnew" "$errnew"
           continue
         fi
+        stamp tcpdump-start
         # $err stays: tcpdump prints its drop count there on exit.
 
         # The generator's own status is deliberately ignored: `ip neigh show`
@@ -2093,6 +2112,7 @@ pkgs.writeShellApplication {
         else
           ( cd "$dir" && ip netns exec "$ns" sh -c "$command" ) >"$outnew" 2>/dev/null || true
         fi
+        stamp command
 
         # Close the window on evidence, not on elapsed time. The sentinel is
         # emitted after the generator has exited, so the ring being FIFO means
@@ -2105,11 +2125,13 @@ pkgs.writeShellApplication {
         if ! wait_for_pkts "$raw" "$SENTINEL_FILTER"; then
           echo "NLCAP_CAP_NOSENTINEL $name attempt=$attempt" >&2
         fi
+        stamp sentinel
 
         kill -INT "$tp" 2>/dev/null || true
         wait "$tp" 2>/dev/null || true
         drops="$(tcpdump_drops "$err")" || drops=unknown
         rm -f "$err"
+        stamp tcpdump-stop
 
         # Filter to the row's protocol (NETLINK_ROUTE unless --proto said
         # otherwise; see PROTOCOLS), which has two jobs: it removes the stop
@@ -2134,8 +2156,10 @@ pkgs.writeShellApplication {
         # capture-hygiene problem worth knowing about rather than hiding.
         nl_filter "$raw" "$new"
         rm -f "$raw"
+        stamp filter
 
         n="$(pkt_count "$new")"
+        stamp count
         # A dropped datagram is a hole in the transaction, wherever it fell,
         # so the attempt is discarded even if it cleared its floor. A write
         # has one attempt and so ends NLCAP_CAP_SHORT.
@@ -2313,6 +2337,7 @@ pkgs.writeShellApplication {
       while :; do
         pending="$(linkwatch_pending "$ns")"
         if [ -z "$pending" ]; then
+          stamp linkwatch
           echo "NLCAP_LINKWATCH_OK $ns elapsed=$(( ( $(date +%s%N) / 1000000 - start ) / 1000 ))s"
           return 0
         fi
@@ -2323,6 +2348,7 @@ pkgs.writeShellApplication {
         # event, so this sees it within a tenth of that.
         sleep 0.1
       done
+      stamp linkwatch
       echo "NLCAP_LINKWATCH_TIMEOUT $ns unsettled:$pending after ''${timeout}s"
       return 1
     }

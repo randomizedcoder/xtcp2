@@ -94,7 +94,7 @@
 source [file dirname [info script]]/vm-lib.exp
 source [file dirname [info script]]/netlink-topology.exp
 
-set usage "usage: goip-parity.exp <serial-port> <blob-out> --save-blobs <dir> \[--keep-going\] \[--no-allowlist\] \[--section <list>\]"
+set usage "usage: goip-parity.exp <serial-port> <blob-out> --save-blobs <dir> \[--keep-going\] \[--no-allowlist\] \[--section <list>\] \[--timing <log-out> \[--preview <list>\]\]"
 if {$argc < 2} {
     puts $usage
     exit 2
@@ -112,6 +112,11 @@ set save_blobs   ""
 # commands` and `goip-parity compare` so the two agree on the rows. Empty
 # runs every row, the full gate.
 set section      ""
+# --timing's log, for tools/paritytiming. Empty sends the guest nothing extra.
+set timing       ""
+# --preview's VCPUSxCOPIES list: replays of this run's commands after the
+# verdict (nix/microvms/parity-replay.nix). It reads --timing's log.
+set preview      {}
 set rest [lrange $argv 2 end]
 while {[llength $rest] > 0} {
     set rest [lassign $rest a]
@@ -137,6 +142,25 @@ while {[llength $rest] > 0} {
                 exit 2
             }
         }
+        --timing {
+            if {[llength $rest] == 0} {
+                puts $usage
+                exit 2
+            }
+            set rest [lassign $rest timing]
+        }
+        --preview {
+            if {[llength $rest] == 0} {
+                puts $usage
+                exit 2
+            }
+            set rest [lassign $rest list]
+            if {![regexp {^[0-9]+x[0-9]+(,[0-9]+x[0-9]+)*$} $list]} {
+                puts "bad --preview: $list (want 2x1,16x10: vCPUs x copies)"
+                exit 2
+            }
+            set preview [split $list ","]
+        }
         default {
             puts "unknown argument: $a"
             exit 2
@@ -145,6 +169,10 @@ while {[llength $rest] > 0} {
 }
 if {$save_blobs eq ""} {
     puts $usage
+    exit 2
+}
+if {[llength $preview] > 0 && $timing eq ""} {
+    puts "--preview needs --timing"
     exit 2
 }
 
@@ -840,6 +868,118 @@ proc capture_write_triple {slug floor setup argv_str {proto route} {stdin -}} {
 }
 
 ###############################################################################
+# timing - the --timing log's stages, and the guest's half of it
+###############################################################################
+
+# The guest's stamps, outside xtcp2-nlcap's directory so the blob is unchanged.
+set GUEST_TIMING /tmp/nlcap.timing
+
+# timing_mark <stage> ?field...? - the run enters <stage>; nothing when off.
+proc timing_mark {stage args} {
+    vmlib::timing_note mark [clock microseconds] $stage {*}$args
+}
+
+# timing_row <row> - a table row's mark: its slug, kind and Setup step count.
+proc timing_row {row} {
+    set tail [lassign $row slug floor impl needs_dev write proto setup]
+    set tail [lrange $tail 3 end]
+    set kind read
+    if {[llength $tail] > 0} {
+        set kind [expr {[lindex $tail 0] eq "monfile" ? "monfile" : "monitor"}]
+    } elseif {$impl ni {yes ip}} {
+        set kind skipped
+    } elseif {$write eq "yes" && $impl eq "yes"} {
+        set kind write
+    }
+    set steps [expr {$setup eq "-" ? 0 : [llength [split $setup ";"]]}]
+    timing_mark row $slug $kind $steps
+}
+
+# timing_start - open the log and have the guest's helper stamp its phases.
+proc timing_start {} {
+    global timing GUEST_TIMING
+    if {$timing eq ""} {
+        return
+    }
+    vmlib::timing_open $timing
+    timing_mark setup
+    vmlib::must ": > $GUEST_TIMING; export NLCAP_TIMING=$GUEST_TIMING"
+}
+
+# timing_finish - close the log and append the guest's stamps to it. Closed
+# first, so the fetch itself is not timed. A failed fetch is only a warning.
+proc timing_finish {} {
+    global timing GUEST_TIMING
+    if {$timing eq ""} {
+        return
+    }
+    timing_mark end
+    vmlib::timing_close
+    # Read before the stamps join the log, and run after they are safe.
+    set fh [open $timing]
+    set typed [split [read $fh] "\n"]
+    close $fh
+    # Kernel messages spoil pieces of the transfer, and each costs a retry.
+    vmlib::run "dmesg -n 1"
+    if {[catch {
+        if {[vmlib::run "gzip -c $GUEST_TIMING > $GUEST_TIMING.gz" 300] != 0} {
+            error "gzip failed in the guest"
+        }
+        # A gzip stream: Tcl's gunzip checks its CRC.
+        set stamps [zlib gunzip [vmlib::fetch $GUEST_TIMING.gz]]
+        set fh [open $timing a]
+        fconfigure $fh -translation lf
+        puts -nonewline $fh $stamps
+        close $fh
+    } err]} {
+        vmlib::log "WARNING: the guest's timing log did not arrive: $err"
+        return
+    }
+    vmlib::log "timing log: $timing"
+    preview_run $typed
+}
+
+# preview_run <log lines> - replay the commands typed from the first
+# namespace to the comparison, once for each of --preview's shapes.
+proc preview_run {typed} {
+    global preview
+    if {[llength $preview] == 0} {
+        return
+    }
+    set list ""
+    set started 0
+    foreach line $typed {
+        set f [split $line "\t"]
+        if {[lindex $f 0] eq "mark" && [lindex $f 2] eq "compare"} {
+            break
+        }
+        lassign $f what seq h0 h1 g0 g1 rc cmd
+        if {$what ne "cmd"} {
+            continue
+        }
+        if {[string match "xtcp2-nlcap ns-add *" $cmd]} {
+            set started 1
+        }
+        if {$started && $rc >= 0 && ![string match "goip-parity *" $cmd]} {
+            append list "$rc\t$cmd\n"
+        }
+    }
+    # 3000 characters a command: a terminal line holds 4095.
+    set b64 [binary encode base64 [zlib gzip [encoding convertto utf-8 $list]]]
+    vmlib::must ": > /run/replay.b64"
+    for {set i 0} {$i < [string length $b64]} {incr i 3000} {
+        vmlib::must "printf %s '[string range $b64 $i [expr {$i + 2999}]]' >> /run/replay.b64"
+    }
+    vmlib::must "base64 -d /run/replay.b64 | gzip -dc > /run/replay.list"
+    foreach shape $preview {
+        lassign [split $shape x] vcpus copies
+        lassign [vmlib::run_out "xtcp2-parity-replay /run/replay.list $vcpus $copies" 7200] rc out
+        puts $out
+        vmlib::log "preview $shape: rc=$rc"
+    }
+}
+
+###############################################################################
 # run
 ###############################################################################
 
@@ -848,6 +988,7 @@ nltopo::reset
 # 300 s: a cold microvm boot on a loaded host is the slow case, and the
 # runner's own timeout is the real backstop.
 vmlib::connect $port 300
+timing_start
 
 # Fail fast and loudly if any of the three are missing, and name all of them
 # in one pass rather than aborting on the first - a VM built without the
@@ -925,9 +1066,11 @@ set late_problems {}
 foreach row $table {
     if {!$late_done && [lindex $row 5] ne "route"} {
         vmlib::log "=== late setup (late/), before the first [lindex $row 5] row ==="
+        timing_mark late-setup
         set late_problems [nltopo::late_setup late]
         set late_done 1
     }
+    timing_row $row
     capture_triple $row $DUMMY
     if {[llength $short_caps] > 0 && !$keep_going} {
         vmlib::log "stopping after a missed floor; pass --keep-going to continue"
@@ -948,6 +1091,7 @@ if {$section ne ""} {
 }
 
 vmlib::log "=== comparing in $capture_dir ==="
+timing_mark compare
 
 # Two round trips, not one `| tee`.
 #
@@ -986,6 +1130,7 @@ lassign [nlcap inventory] inv_rc inventory
 vmlib::log "captured [llength [split [string trim $inventory] "\n"]] files"
 
 vmlib::log "=== packing ==="
+timing_mark pack
 # 600 s: the blob is a few thousand wrapped base64 lines and expect matches
 # one line at a time.
 lassign [vmlib::run_out "xtcp2-nlcap pack" 600] pack_rc blob
@@ -1002,6 +1147,7 @@ vmlib::run "xtcp2-nlcap ns-del $NS"
 # try_div's netns add succeeds on its first side only (commands.go); the
 # netns outlives the row, so remove it before the guest powers off.
 vmlib::run "ip netns del trydiv 2>/dev/null"
+timing_finish
 vmlib::poweroff
 
 ###############################################################################

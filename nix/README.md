@@ -457,7 +457,9 @@ capture destinations can replace existing fixtures, not just append new ones.
 | `microvm-x86_64-netlink-dump-capture` | Clean RTM_GET dump corpus, matching text/JSON sidecars, optional bridge/veth mesh | `<kernel>/dumps/`; `--out DIR`, `--timeout SECONDS`, `--skip-mesh` |
 | `microvm-x86_64-link-write-capture` | Bond/LACP readbacks with a real partner in two guest namespaces | `<kernel>/link-write/`; `--out DIR`, `--timeout SECONDS` |
 | `microvm-x86_64-lacp-pair-capture` | LACP partner in a second VM over virtio-net links, including link loss/recovery | `<kernel>/link-write/lacp-pair/`; `--out DIR`, `--timeout SECONDS` |
-| `microvm-x86_64-goip-parity` | Capture ip/goip/ip transactions and compare requests/output inside the guest | `--out DIR`, `--timeout SECONDS`, `--keep-going`, `--no-allowlist`; nonzero on failed verdict |
+| `microvm-x86_64-goip-parity` | Capture ip/goip/ip transactions and compare requests/output inside the guest | `--out DIR`, `--timeout SECONDS`, `--keep-going`, `--no-allowlist`, `--timing`; nonzero on failed verdict |
+| `microvm-x86_64-goip-parity-wide` | The same run in a 16-vCPU, 12 GiB VM, for `--preview`: replays the run in 1 or more copies at once, times only | Same flags, plus `--timing --preview VCPUSxCOPIES,...`; not the gate |
+| `goip-parity-timing` | Where a run's time went, from the `timing.log` that `--timing` leaves in `--out` | `LOG` |
 | `microvm-x86_64-rdma-capture` | Software-RoCE RDMA requests/replies and native collector data | `--out DIR`, `--native-out DIR`, `--timeout SECONDS`, `--dry-run` |
 | `microvm-x86_64-rdma-capture-{6_1,6_6,6_12,6_18,7_2}` | Same RDMA capture on the pinned kernel matrix | Same flags; unsuffixed app uses the latest kernel selected by nixpkgs |
 | `capture-netlink-fixtures` | Host netlink dump capture, diagnostic fallback | Requires host root; other host traffic can contaminate captures |

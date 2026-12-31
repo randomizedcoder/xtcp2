@@ -2444,6 +2444,9 @@ rec {
       # goip-parity-scope (tools/parityscope): --changed-since asks it which
       # sections a change can affect.
       scopeTool,
+      # goip-parity-timing (tools/paritytiming): --timing's log becomes its
+      # report.
+      timingTool,
     }:
     let
       cfg = constants.architectures.${arch};
@@ -2493,6 +2496,8 @@ rec {
         KEEP_GOING=()
         NO_ALLOWLIST=()
         SECTION=()
+        TIMING=()
+        PREVIEW=()
         CHANGED_SINCE=""
         while [ $# -gt 0 ]; do
           case "$1" in
@@ -2504,10 +2509,12 @@ rec {
             --no-allowlist) NO_ALLOWLIST=(--no-allowlist); shift ;;
             --section)   SECTION=(--section "$2"); shift 2 ;;
             --section=*) SECTION=(--section "''${1#--section=}"); shift ;;
+            --timing)    TIMING=(--timing ""); shift ;;
+            --preview)   PREVIEW=(--preview "$2"); shift 2 ;;
             --changed-since)   CHANGED_SINCE="$2"; shift 2 ;;
             --changed-since=*) CHANGED_SINCE="''${1#--changed-since=}"; shift ;;
             -h|--help)
-              echo "usage: $0 [--timeout <sec>] [--out <dir>] [--keep-going] [--no-allowlist] [--section <list> | --changed-since <ref>]"
+              echo "usage: $0 [--timeout <sec>] [--out <dir>] [--keep-going] [--no-allowlist] [--section <list> | --changed-since <ref>] [--timing [--preview <list>]]"
               echo "  Boots the goip-parity microvm and drives it over the serial"
               echo "  console with expect: builds the dummy-only topology in a"
               echo "  throwaway netns, captures an ip/goip/ip triple per command"
@@ -2538,6 +2545,15 @@ rec {
               echo "  each section's object reaches): all of them when shared"
               echo "  code, nix or the module changed, and nothing (exit 0) when"
               echo "  no change reaches the guest. Not with --section."
+              echo ""
+              echo "  --timing logs when each command and each phase of a capture"
+              echo "  began and ended, and reports where the time went. The log"
+              echo "  goes to --out's directory too, as timing.log."
+              echo ""
+              echo "  --preview 2x1,16x10 then replays the run's commands without"
+              echo "  the console, in 1 copy at 2 vCPUs and 10 at once at 16, and"
+              echo "  prints times only. It needs --timing and the wide VM"
+              echo "  (microvm-x86_64-goip-parity-wide)."
               echo ""
               echo "  --out saves the capture triples + the in-guest report to a"
               echo "  directory. Optional: unlike the dump-capture runner these"
@@ -2582,6 +2598,9 @@ rec {
 
         LOG=$(mktemp -t xtcp2-goip-parity-XXXX.log)
         BLOB=$(mktemp -t xtcp2-goip-parity-blob-XXXX.b64)
+        if [ ''${#TIMING[@]} -gt 0 ]; then
+          TIMING[1]=$(mktemp -t xtcp2-goip-parity-timing-XXXX.log)
+        fi
 
         echo "================================================"
         echo " xtcp2 microvm goip-parity — arch=${arch}"
@@ -2625,6 +2644,8 @@ rec {
             "$SERIAL_PORT" "$BLOB" --save-blobs ${saveBlobs} \
             ''${KEEP_GOING[@]+"''${KEEP_GOING[@]}"} \
             ''${NO_ALLOWLIST[@]+"''${NO_ALLOWLIST[@]}"} \
+            ''${TIMING[@]+"''${TIMING[@]}"} \
+            ''${PREVIEW[@]+"''${PREVIEW[@]}"} \
             ''${SECTION[@]+"''${SECTION[@]}"} 2>&1 \
           | tee "$LOG" || rc=$?
 
@@ -2663,6 +2684,19 @@ rec {
               echo "         $(wc -c < "$BLOB") bytes of base64 kept at $BLOB"
             fi
           fi
+        fi
+
+        # The time report, a side product: a problem in it is a warning and
+        # never changes the verdict.
+        if [ ''${#TIMING[@]} -gt 0 ]; then
+          echo ""
+          if [ -n "$OUT_DIR" ]; then
+            mkdir -p "$OUT_DIR"
+            cp "''${TIMING[1]}" "$OUT_DIR/timing.log"
+          fi
+          ${timingTool}/bin/goip-parity-timing "''${TIMING[1]}" \
+            || echo "WARNING: no time report from ''${TIMING[1]}"
+          echo "Timing log: ''${TIMING[1]}"
         fi
 
         echo ""

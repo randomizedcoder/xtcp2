@@ -80,6 +80,8 @@ namespace eval vmlib {
     # Monotonic counter behind the per-command marker. Never reset, so a
     # marker value is unique for the life of the driver process.
     variable seq 0
+    # The --timing log's channel, "" when off (docs/netlink/goip-parity-workers-status.md).
+    variable timing_fh ""
 
     ###########################################################################
     # init - read the environment. Call once, first.
@@ -144,6 +146,52 @@ namespace eval vmlib {
         regsub -all {\x1b\[[0-9;?]*[a-zA-Z]} $line "" line
         regsub -all {\x1b\][^\x07]*\x07} $line "" line
         return $line
+    }
+
+    ###########################################################################
+    # wire - the bytes run_out sends for one command.
+    #
+    # timed adds the guest's clock to both markers. Without it the bytes are
+    # the untimed protocol's, exactly; vm-lib-test.exp holds that.
+    ###########################################################################
+    proc wire {seq cmd timed} {
+        if {$timed} {
+            return "printf '\\nXTCP2_BEGIN_$seq %s\\n' \"\$EPOCHREALTIME\"; $cmd; printf '\\nXTCP2_RC_$seq=%d %s\\n' \"\$?\" \"\$EPOCHREALTIME\"\r"
+        }
+        return "printf '\\nXTCP2_BEGIN_$seq\\n'; $cmd; printf '\\nXTCP2_RC_$seq=%d\\n' \"\$?\"\r"
+    }
+
+    ###########################################################################
+    # timing_open, timing_note, timing_close - the timing log.
+    #
+    # Tab-separated lines, one per command (`cmd`, written by run_out) or per
+    # change of stage (`mark`, written by the driver). tools/paritytiming
+    # reads it. Times are microseconds. timing_note does nothing when off.
+    ###########################################################################
+    proc timing_open {path} {
+        variable timing_fh
+        set timing_fh [open $path w]
+        fconfigure $timing_fh -translation lf
+    }
+
+    proc timing_note {args} {
+        variable timing_fh
+        if {$timing_fh eq ""} {
+            return
+        }
+        set fields {}
+        foreach f $args {
+            lappend fields [string map {"\t" " " "\n" " " "\r" " "} $f]
+        }
+        puts $timing_fh [join $fields "\t"]
+    }
+
+    proc timing_close {} {
+        variable timing_fh
+        if {$timing_fh ne ""} {
+            close $timing_fh
+            set timing_fh ""
+        }
     }
 
     ###########################################################################
@@ -290,6 +338,7 @@ namespace eval vmlib {
         variable console_id
         variable default_timeout
         variable seq
+        variable timing_fh
 
         if {$console_id eq ""} {
             error "vmlib::run_out called before vmlib::connect"
@@ -304,8 +353,13 @@ namespace eval vmlib {
         # printf, not echo, at both ends: the leading newline guarantees each
         # marker begins a line of its own, whatever the surrounding output did
         # or did not write.
-        send -i $console_id \
-            "printf '\\nXTCP2_BEGIN_$seq\\n'; $cmd; printf '\\nXTCP2_RC_$seq=%d\\n' \"\$?\"\r"
+        set timed [expr {$timing_fh ne ""}]
+        # A timed marker ends in the guest's clock, seconds and microseconds.
+        set tail [expr {$timed ? { ([0-9]+)[.,]([0-9]{6})} : ""}]
+        set guest_start "-"
+        set guest_end "-"
+        set host_start [clock microseconds]
+        send -i $console_id [wire $seq $cmd $timed]
 
         set lines {}
         set rc -1
@@ -328,18 +382,24 @@ namespace eval vmlib {
             -i $console_id -re "^(\[^\n\]*)\n" {
                 set line [resolve_line $expect_out(1,string)]
 
-                if {[regexp "^XTCP2_RC_$seq=(\[0-9\]+)$" $line -> status]} {
+                if {[regexp "^XTCP2_RC_$seq=(\[0-9\]+)$tail\$" $line -> status sec usec]} {
                     set rc $status
+                    if {$timed} {
+                        set guest_end "$sec$usec"
+                    }
                     set saw_marker 1
                 } elseif {!$in_output} {
                     # Everything before this call's BEGIN marker is leftover:
                     # the empty line bash emits after the previous marker, the
                     # prompt, the echo of the command we just sent, and - on
                     # the first call - whatever the kernel and getty printed.
-                    # Compared with `eq`, not searched for, so the echoed
+                    # Matched whole, not searched for, so the echoed
                     # command line (which contains the marker's text as part of
                     # the printf) cannot be mistaken for the marker itself.
-                    if {$line eq $begin} {
+                    if {[regexp "^$begin$tail\$" $line -> sec usec]} {
+                        if {$timed} {
+                            set guest_start "$sec$usec"
+                        }
                         set in_output 1
                     }
                     exp_continue -continue_timer
@@ -357,6 +417,10 @@ namespace eval vmlib {
                 log "ERROR: console closed during: $cmd"
                 exit 2
             }
+        }
+
+        if {$timed} {
+            timing_note cmd $seq $host_start [clock microseconds] $guest_start $guest_end $rc $cmd
         }
 
         # The marker's printf starts with a newline so it always begins a line
@@ -397,6 +461,61 @@ namespace eval vmlib {
             exit 3
         }
         return $out
+    }
+
+    ###########################################################################
+    # b64_fault - what is wrong with a piece of `base64 -w 76` output, or "".
+    #
+    # A kernel message printed on the console spoils a line without a trace in
+    # the exit status. Only the file's last line may be shorter than 76.
+    ###########################################################################
+    proc b64_fault {text want_lines has_last} {
+        set rows [split $text "\n"]
+        if {[llength $rows] != $want_lines} {
+            return "[llength $rows] lines, want $want_lines"
+        }
+        set n 0
+        foreach row $rows {
+            incr n
+            set short_ok [expr {$has_last && $n == $want_lines}]
+            if {![regexp {^[A-Za-z0-9+/]+={0,2}$} $row] || [string length $row] % 4 != 0
+                || [string length $row] > 76
+                || (!$short_ok && ([string length $row] != 76 || [string index $row end] eq "="))} {
+                return "line $n: [string range $row 0 199]"
+            }
+        }
+        return ""
+    }
+
+    ###########################################################################
+    # fetch - a guest file's bytes, read in small pieces.
+    #
+    # Each piece is checked and read again if it is spoiled. One long transfer
+    # causes a soft lockup warning, which `dmesg -n 1` does not hold back.
+    ###########################################################################
+    proc fetch {path {step 500}} {
+        lassign [run_out "base64 -w 76 '$path' > '$path.b64' && wc -l < '$path.b64'" 300] rc total
+        set total [string trim $total]
+        if {$rc != 0 || ![string is integer -strict $total]} {
+            error "cannot encode $path (rc=$rc): $total"
+        }
+        set b64 ""
+        for {set from 1} {$from <= $total} {incr from $step} {
+            set to [expr {min($from + $step - 1, $total)}]
+            for {set try 1} {1} {incr try} {
+                lassign [run_out "sed -n '${from},${to}p' '$path.b64'" 60] rc out
+                set fault [expr {$rc == 0 ? [b64_fault $out [expr {$to - $from + 1}] [expr {$to == $total}]] : "rc=$rc"}]
+                if {$fault eq ""} {
+                    break
+                }
+                log "fetch $path: lines $from-$to, try $try: $fault"
+                if {$try == 5} {
+                    error "lines $from-$to of $path did not arrive whole"
+                }
+            }
+            append b64 $out
+        }
+        return [binary decode base64 $b64]
     }
 
     ###########################################################################
