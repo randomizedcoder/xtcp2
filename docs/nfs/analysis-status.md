@@ -23,7 +23,7 @@ run, with the evidence ID recorded here.
 | N3-T01..T03 adjudication | **done** | [the N3 log](#n3-log-adjudication), the postfilter + selftest diffs, [upstream/kernel-try-migration-fattr-leak](upstream/kernel-try-migration-fattr-leak/) | queue 73 → 11: 1 real finding (C1, the corpus's first), 10 documented-by-design rows; 13 proven FP shapes added to the shared postfilter + 1 rules fix, every shape pinned by a synthetic fixture row, all three corpora's selftests green |
 | N4-T01 fuzz kernel | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's trap entries 1-11, `nix/kernel/nfs-fuzz.nix` | kernel7 (torvalds v7.4-rc4, allmodconfig minus 11 evidence-pinned traps, KASAN/KCOV/full NFS on) boots in the microVM; the reproducer's splat is collected via serial; `vm-nfs-fuzz-boot` check green in the sandbox (5 sentinels; evidence run 20261222T114429Z) |
 | N4-T02 crasher-collection loop | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's 2026-12-31 entry, `nix/kernel/nfs-fuzz.nix`, `nix/checks/nfs-fuzz-loop-harness.nix` | the loop boots the guest once per row of its case table, classifies each run from its serial log (`kasan`, `oops`, `panic`, `timeout`, `ok`), records each crash signature once with a hit count and the kernel config's sha256, and boots the next run whatever the last did; KVM evidence run `20261231T021833Z` (7 runs, 5 crash runs into 4 records, the run after the panic booted, the hang cut off at its budget); the stub-guest harness check is 13 rows and needs no kernel; the sandboxed `vm-nfs-fuzz-loop` check is green |
-| N5-T01..T03 capture corpus | not started | | |
+| N5-T01..T03 capture corpus | **T01 done**, T02-T03 next | [the N5 log](#n5-log-capture-vm), the decision log's 2026-12-31 N5-T01 entry, `nix/kernel/nfs-capture.nix` | the capture VM brings up nfsd and a client in one guest on the stock kernel, runs an 84-step workload on an NFSv3 mount, an NFSv4.1 mount and an NFSv3 `nordirplus` mount, and returns three pcaps with the nfsstat counters; every NFSv3 procedure and the NFSv4.1 client and callback operations are decoded from the captures with tshark; evidence run `20261231T111612Z`, the sandboxed `vm-nfs-capture` check green |
 | N6-T01..T04 F2 harnesses | not started | | |
 | N7-T01..T03 syzkaller | not started | | N7-T02 partially answered out of order by N0-T02 |
 | N8-T01..T02 decoder harness | not started | | |
@@ -273,8 +273,110 @@ checks: `nfs-fuzz-loop-harness` drives the loop with a stub guest —
 script on the real guest, sandboxed. The decisions behind the shape
 are in [the decision log](#decision-log), 2026-12-31.
 
+## N5 log (capture VM)
+
+**N5-T01** — done 2026-12-31. The capture guest
+([nix/kernel/nfs-capture.nix](../../nix/kernel/nfs-capture.nix)) is a
+stock kernel from the pin — tinyconfig plus the NFS client and server,
+ext4, virtio and packet sockets — with one guest running nfsd and the
+client on its own loopback, so the server's seeded files and the
+client's mount share a tree. The export is ext4 on a virtio disk
+(`rw,async,no_subtree_check,no_root_squash,fsid=0`), with a second,
+tmpfs export at `/export/seed/other` (fsid=1). Three captures, each on
+lo from before the mount to after the unmount: NFSv3 over AUTH_SYS,
+NFSv4.1 over AUTH_SYS, and the NFSv3 mount again with `nordirplus`, the
+option that makes the client send READDIR where its default is
+READDIRPLUS. The workload
+([workload.sh](../../nix/kernel/nfs-capture/workload.sh)) is 84 checked
+steps in its full profile: uncached reads of server-seeded files (one
+larger than a reply, a sparse one, a symlink, a directory of many
+entries, a file the caller may not open), writes stable and unstable
+with the COMMIT of the unstable ones, re-reads after a cache drop,
+every metadata change, links and renames, removals, a FIFO, ACCESS as
+an unprivileged caller, and record locks after a delegation recall.
+Each step prints `ok` or a `NFS_WORKLOAD_FAIL` line, and a step whose
+failure is the protocol's answer is checked to fail. The captures
+were verified with tshark, not from the guest's own account: NFSv3
+carries all 22 procedures across its two captures (READDIR only in the
+`nordirplus` one), with 8 FILE_SYNC WRITEs, 2 UNSTABLE ones and the
+COMMIT of those; NFSv4.1 carries SEQUENCE, PUTFH, GETATTR, ACCESS,
+GETFH, OPEN, LOOKUP, READ, WRITE, COMMIT, DELEGRETURN, CLOSE, REMOVE,
+RENAME, LINK, CREATE, SETATTR, READLINK, READDIR, LOCK, LOCKU,
+FREE_STATEID, EXCHANGE_ID, CREATE_SESSION, DESTROY_SESSION,
+DESTROY_CLIENTID, RECLAIM_COMPLETE and SECINFO_NO_NAME, and the
+callback channel carries CB_SEQUENCE, CB_RECALL and CB_RECALL_ANY; the NLM and statd
+programs are on the wire for the record locks. Evidence run
+`20261231T111612Z` on KVM, about two minutes; the sandboxed
+`vm-nfs-capture` check is green with 8 sentinels. The decisions are
+in [the decision log](#decision-log), 2026-12-31.
+
 ## Decision log
 
+- **2026-12-31, N5-T01 — the capture guest is the stock kernel, every
+  request is on the wire, and the export is a real filesystem.**
+  1. *Stock kernel, no localio.* The capture deliberately uses the stock
+     guest (the plan's rule), and the client is built without
+     `NFS_LOCALIO`: with it, a client and a server in one guest read and
+     write through nfsd without the RPC wire, and the capture would miss
+     exactly what it exists to record. The option defaults to n in the
+     pin; the init fails if `/sys/module/nfs/parameters/localio_enabled`
+     exists, so a config change cannot bring it back silently.
+  2. *The export is ext4, exported async.* A tmpfs export makes every
+     WRITE reply already stable (there is nothing to lose), which removes
+     the unstable WRITE and the COMMIT from the capture. On ext4 with
+     `async` an unstable WRITE is answered UNSTABLE and committed later.
+  3. *The conditions the protocol needs are made on the server.* Files
+     seeded in the export before the mount are not in the client's
+     cache, so their reads are on the wire; opening one on the server
+     recalls the delegation the client holds; a 0600 file under
+     `no_root_squash` stays denied to `nobody`. A cache drop
+     (`/proc/sys/vm/drop_caches`) precedes each re-read of a file the
+     client itself wrote.
+  4. *Stable and unstable writes come from different paths.* A flush
+     caused by `close()` or `fsync()` asks for FILE_SYNC and leaves
+     nothing to commit; only the background flusher writes UNSTABLE,
+     and commits afterwards. Busybox's `dd` fsyncs its output at exit,
+     so writes through it are all stable (the first capture had no
+     COMMIT and no unstable WRITE for exactly this reason). The step now
+     shortens the flusher's timers, writes through a descriptor kept
+     open, waits for `Dirty` to reach zero, and fsyncs the file: the
+     flusher's WRITEs are UNSTABLE and the fsync is the COMMIT. A plain
+     `sync` was not enough: it produced the COMMIT on the NFSv4.1 mount
+     and not on the NFSv3 one (a sync reaches the commit through the
+     inode's dirty-metadata path); `fsync` of the file always does.
+  5. *READDIR needs a second mount.* The NFSv3 client asks for
+     READDIRPLUS unless mounted `nordirplus`, so the mount is captured
+     twice: fully with the default, and once more with `nordirplus`
+     running only the directory steps (the workload's `dirs` profile,
+     a 40 KB third pcap).
+  6. *A `crossmnt` export is left out: rpc.mountd 3.1.1 crashes on it.*
+     With `crossmnt` on `/export`, the mount is granted and the daemon
+     segfaults on the client's first lookups (`rpc.mountd[96]: segfault
+     at 0 ip 00007fc20a66aab3 ... error 4 in libc.so.6`, reproduced
+     2026-12-31, run `20261231T105253Z`, stopped by hand at the
+     client's hang); with `--no-netlink` it never answers the kernel's
+     filehandle lookup instead. It is an nfs-utils bug, recorded as a
+     [lead](upstream/summary.md#leads), and the export stays without
+     `crossmnt`; the refused lookup itself is kept in the capture.
+  7. *The captures come back on a raw disk.* The guest tars `/captures`
+     onto a second virtio disk and the launcher unpacks it into the
+     evidence directory; the check verifies each pcap by its magic
+     number, so a capture that ended empty fails the check.
+  8. *The verification is the decode.* A passing run is not evidence
+     until the procedures are counted from the pcap (tshark, one call
+     per XID): the first full pass had every WRITE stable and no COMMIT,
+     which only the decode showed. NFSv3 procedure numbers are the
+     RFC's (COMMIT is 21); the v4.1 dissector's opcode numbers are one
+     off the RFC's from PUTFH on, so v4.1 operations are recorded by
+     name.
+  9. *The workload is a checked derivation.* It is packaged with
+     `writeShellApplication` (shellcheck at build time, strict mode), as
+     the repo's other shell scripts are, and runs in the guest by its
+     store path: the initrd is cut from the same store, so the
+     interpreter is there. The three findings shellcheck raised were
+     fixed by removing the nested shells (`sh -c` bodies quoting their
+     own positional parameters, and one step that needed a loop counter)
+     rather than by quoting around them.
 - **2026-12-31, N4-T02 — the crasher-collection loop: the loop owns the
   verdict, the guest's init records through `/dev/kmsg`, and the kernel's
   outputs are pinned.**
@@ -586,10 +688,17 @@ from its serial log, records every crash signature once (with the
 kernel config's sha256) and boots the next run whatever the last did,
 a panic included — evidence run `20261231T021833Z` on KVM, the
 `nfs-fuzz-loop-harness` check (13 rows, a stub for the guest) and the
-sandboxed `vm-nfs-fuzz-loop` check green. Next is **N5-T01..T03**, the
-capture corpus: the server bring-up, client mounts and workload script
-in a VM, with NFSv3 and one NFSv4 minor version captured into
-`pkg/nfswire/testdata/`. Open questions 1, 4 and 5 are
+sandboxed `vm-nfs-fuzz-loop` check green. **N5-T01 is done**: the
+capture VM brings up nfsd and a client in one stock-kernel guest, runs
+an 84-step workload on an NFSv3 mount, an NFSv4.1 mount and an NFSv3
+`nordirplus` mount, and returns three pcaps with every NFSv3 procedure
+and the NFSv4.1 client and callback operations on the wire (evidence
+run `20261231T111612Z`, the sandboxed `vm-nfs-capture` check green).
+Next is **N5-T02 and T03**: the krb5 mount the plan asks the capture to
+have (the decision the plan defers to N5-T02: gssproxy or a keytab in
+the guest, or tokens injected from a capture), then the corpus and its
+manifest into `pkg/nfswire/testdata/` with the captures replayed into a
+mount. Open questions 1, 4 and 5 are
 still open; the netlink corpus owes itself the two kernel.json rule
 fixes the N3 log flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`)
 plus the queued `kernel/inet-diag-all-netns` flake-check breakage on

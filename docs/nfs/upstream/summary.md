@@ -8,10 +8,11 @@ HEAD checks; the lore duplicate search for C1 was done by hand in a
 browser on 2026-12-22 and found no duplicate (recorded in
 [posting 1](kernel-postings/1-try-migration-fattr-leak/)).
 
-**Inventory (2026-12-22):** one real finding — [C1](kernel-try-migration-fattr-leak/), sent as
+**Inventory (2026-12-22, leads updated 2026-12-31):** one real finding — [C1](kernel-try-migration-fattr-leak/), sent as
 [kernel posting 1](kernel-postings/1-try-migration-fattr-leak/) on
 2026-12-22; ten by-design rows (closed, the corpus's tolerance evidence);
-one non-NFS side lead from the fuzz-kernel work. The first scan's queue
+two side leads from outside the NFS code (one from the fuzz-kernel work,
+one from the capture VM). The first scan's queue
 settled at 2,468 findings, 11 review rows, 2,457 proven false
 positives. Everything unsent stays unsent until the user says so.
 
@@ -50,6 +51,7 @@ cannot see. The proofs are in
 | lead | what | where recorded |
 |---|---|---|
 | ACPI S5 poweroff WARN (not NFS) | v7.4-rc4 allmodconfig under QEMU 11.1.2: `poweroff -f` reaches "reboot: Power down", then the poweroff task exits with IRQs disabled — WARN at kernel/exit.c:906, `do_exit` — and QEMU never exits; seen once, in fuzz-boot run 20261222T113026Z | [the N4 decision log](../analysis-status.md#decision-log), trap 11. Needs a reproduction and a check against mainline ACPI before it is a finding; if pursued it belongs in a general-kernel record, not this corpus |
+| rpc.mountd 3.1.1 segfault on a `crossmnt` export (nfs-utils, not the kernel) | with `crossmnt` on the export, the NFSv3 mount is granted and rpc.mountd segfaults on the client's first lookups (`rpc.mountd[96]: segfault at 0 ip 00007fc20a66aab3 ... error 4 in libc.so.6`), and the client hangs; with `--no-netlink` it never answers the kernel's filehandle lookup instead. Reproduced 2026-12-31, capture run `20261231T105253Z`, by adding `crossmnt` to the export line of the capture guest | [the N5 decision log](../analysis-status.md#decision-log), 2026-12-31, item 6. Not pursued: the capture's export stays without `crossmnt`. Before any report it needs a reproducer against nfs-utils main and a check of their tracker |
 
 ## Owed to the netlink corpus
 
