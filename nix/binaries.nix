@@ -399,6 +399,90 @@ let
     coverage = true;
     coverPkg = "github.com/randomizedcoder/xtcp2/...";
   };
+
+  # xtcp2-mac: the macOS TCP collector (docs/design-macos-tcp-collection.md).
+  # Reads net.inet.tcp.pcblist_n and emits XtcpFlatRecords. Built natively on
+  # every platform it can run on: on Darwin it is the live collector, elsewhere
+  # it still decodes captured blobs (-replay), which is how the fixture tests
+  # run on Linux. Not in binaryNames on purpose: like xtcp2-golden it is no
+  # fleet binary, so it does not ride into xtcp2-all or any microVM.
+  #
+  # Destination and enrichment tags are irrelevant to it (cmd/xtcp2-mac never
+  # imports pkg/xtcp), so it takes the defaults rather than a -min pname.
+  xtcp2-mac = mkGoBinary {
+    name = "xtcp2-mac";
+    inherit
+      src
+      commit
+      date
+      version
+      ;
+  };
+
+  # The same collector cross-compiled for macOS from a Linux build host, so
+  # a Mac needs no nix build to run it: `nix build .#xtcp2-mac-aarch64-darwin`
+  # and copy result/bin/xtcp2-mac over. Identical source to the native build
+  # (nix/darwin.nix builds the same mkGoBinary call on a Mac); the one
+  # difference is `-s -w` instead of a strip(1) pass, see mkGoBinary.nix.
+  xtcp2-mac-aarch64-darwin = mkGoBinary {
+    name = "xtcp2-mac";
+    inherit
+      src
+      commit
+      date
+      version
+      ;
+    goos = "darwin";
+    goarch = "arm64";
+  };
+  xtcp2-mac-x86_64-darwin = mkGoBinary {
+    name = "xtcp2-mac";
+    inherit
+      src
+      commit
+      date
+      version
+      ;
+    goos = "darwin";
+    goarch = "amd64";
+  };
+
+  # xtcp2-macd: the privileged reader that feeds xtcp2-mac (see
+  # docs/macos-install.md). It is a plain unix-socket server around one
+  # sysctl; off macOS that sysctl answers "macOS only", which is what lets
+  # its protocol, access rules and launchd wiring be built and tested from
+  # Linux. Cross-compiled for the Mac beside the collector.
+  xtcp2-macd = mkGoBinary {
+    name = "xtcp2-macd";
+    inherit
+      src
+      commit
+      date
+      version
+      ;
+  };
+  xtcp2-macd-aarch64-darwin = mkGoBinary {
+    name = "xtcp2-macd";
+    inherit
+      src
+      commit
+      date
+      version
+      ;
+    goos = "darwin";
+    goarch = "arm64";
+  };
+  xtcp2-macd-x86_64-darwin = mkGoBinary {
+    name = "xtcp2-macd";
+    inherit
+      src
+      commit
+      date
+      version
+      ;
+    goos = "darwin";
+    goarch = "amd64";
+  };
 in
 defaultBinaries
 // flavorAttrs
@@ -416,6 +500,15 @@ defaultBinaries
   inherit xtcp2-capture;
 
   inherit xtcp2-golden;
+
+  # macOS collector: native build, plus the two cross-compiled Mac binaries
+  # (no-ops on a Mac build host, where the native build IS the darwin one).
+  inherit xtcp2-mac;
+  inherit xtcp2-mac-aarch64-darwin;
+  inherit xtcp2-mac-x86_64-darwin;
+  inherit xtcp2-macd;
+  inherit xtcp2-macd-aarch64-darwin;
+  inherit xtcp2-macd-x86_64-darwin;
 
   # Joined builds.
   xtcp2-all = joins.default;

@@ -50,7 +50,14 @@
           # iproute2-next needs libbpf and libelf (2026-12-08)
           export PKG_CONFIG_PATH=${
             pkgs.lib.makeSearchPathOutput "dev" "lib/pkgconfig" (
-              with pkgs; [ libmnl libbpf elfutils zlib zstd ]
+              with pkgs;
+              [
+                libmnl
+                libbpf
+                elfutils
+                zlib
+                zstd
+              ]
             )
           }
           [ -f config.mk ] || ./configure >configure.log 2>&1 || { cat configure.log; exit 1; }

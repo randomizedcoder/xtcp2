@@ -16,10 +16,16 @@
 # but an interactive `nix develop`. The shellHook is down to one export and
 # one call as a result.
 #
+# On macOS (nix/darwin.nix) the shell is the portable subset: the Go, lint and
+# protobuf tools, regen-protos and fuzz-all. The Linux-only tools (iproute2,
+# tracers, microvm stack) and the five lint tiers stay on Linux; the tiers compare
+# against a baseline measured there.
+#
 { pkgs }:
 
 let
   packages = import ./packages.nix { inherit pkgs; };
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   # Same generator as `nix run .#regen-protos` — a single offline, nix-pinned
   # implementation so the dev-shell helper and the flake app can't drift. The
   # derivation is already named regen-protos, so putting it on `packages` puts
@@ -123,18 +129,69 @@ let
       EOF
     '';
   };
+
+  # The macOS banner: what this shell can and cannot do on a Mac.
+  xtcp2HelpDarwin = pkgs.writeShellApplication {
+    name = "xtcp2-help";
+    runtimeInputs = [ pkgs.coreutils ]; # cat
+    text = ''
+      cat <<'EOF'
+
+      xtcp2 dev shell (macOS)
+      ========================
+      The macOS slice of the flake (nix/darwin.nix). The Linux surface —
+      microvms, OCI images, iproute2/ss, the lint tiers — is not built here.
+
+      Build:
+        nix build .#xtcp2-mac                   Build the macOS TCP collector
+        go build ./cmd/xtcp2-mac               The same, without nix
+
+      Run it (the kernel hides the PCB list from unprivileged callers on
+      macOS 27, so live collection needs sudo):
+        sudo ./result/bin/xtcp2-mac -count 1
+        ./result/bin/xtcp2-mac -replay capture.bin   Decode a capture, no root
+        ./result/bin/xtcp2-mac -layout                Print the struct layout
+
+      Tests:
+        go test ./pkg/bsdtcp/... ./cmd/xtcp2-mac/...
+        nix flake check                         Unit tests, C-vs-Go layout oracle
+
+      Protos:
+        regen-protos                            Re-run `buf generate` (needs network)
+
+      Nix:
+        nixfmt --check **/*.nix                 Verify nix formatting
+
+      Fuzzing:
+        fuzz-all                                Every Fuzz* target, 10 s each
+
+      Design: docs/design-macos-tcp-collection.md
+
+      EOF
+    '';
+  };
 in
 pkgs.mkShell {
   name = "xtcp2-dev";
 
   packages =
-    packages.allDevPackages
-    ++ lintTiers.all
-    ++ [
-      regenProtos
-      xtcp2Help
-      fuzzAll
-    ];
+    if isDarwin then
+      packages.nativeBuildInputs
+      ++ packages.buildInputs
+      ++ packages.devTools
+      ++ [
+        regenProtos
+        xtcp2HelpDarwin
+        fuzzAll
+      ]
+    else
+      packages.allDevPackages
+      ++ lintTiers.all
+      ++ [
+        regenProtos
+        xtcp2Help
+        fuzzAll
+      ];
 
   shellHook = ''
     export CGO_ENABLED=0

@@ -112,6 +112,8 @@ See **[CONTRIBUTING.md](../CONTRIBUTING.md)** for the development environment, t
 - [How xtcp2 collects TCP sockets from every namespace today](kernel/netns-collection-today.md) — the ten steps of userspace discovery, `setns()` and per-namespace dumps that the all-namespace dump would replace, and the eight ways a userspace copy of the kernel's namespace set goes wrong.
 - [The first IPv6 neighbor solicitation after veth link-up](kernel/veth-linkup-nd-loss.md) — why about one fresh veth pair in eight stalls its first IPv6 packet for 1 s, two workarounds, and an upstream idea.
 - [Non-blocking netlink](netlink/nonblocking.md) — replacing the blocking `recvmsg` read path, and why it bounds OS-thread scaling.
+- [macOS TCP collection (`xtcp2-mac`)](design-macos-tcp-collection.md) — design: a small Darwin binary that reads every TCP socket from `net.inet.tcp.pcblist_n`, maps the BSD fields onto `XtcpFlatRecord` (field-by-field mapping table, units and state conversions, what stays zero), and ships it down the same Envelope/ClickHouse path so a Mac can be compared with a Linux host in one table.
+- [Installing the macOS collector (`xtcp2-macd`)](macos-install.md) — the privileged reader that hands `net.inet.tcp.pcblist_n` to the unprivileged collector: the nix-darwin module, the bare launchd job, the `.pkg` installer and the Homebrew formula, who may fetch, and the failure table.
 - [Build flavors](build-flavors.md) — the build-variant × destination-flavor matrix.
 - [Integration testing](integration-testing.md) — the QEMU microVM test harness.
 - [Stability & soak testing](stability-testing.md) — the soak/perf testing campaign: methods, bugs found & fixed, the OS-thread scaling model, soak results, and operator guidance (`-netlinkers` / `-maxThreads`).

@@ -78,67 +78,69 @@ let
     defconfig = "tinyconfig";
     enableCommonConfig = false;
     autoModules = false;
-    structuredExtraConfig = with lib.kernel; {
-      "64BIT" = yes;
-      MODULES = yes;
-      FW_LOADER = yes;
-      SMP = yes;
-      NR_CPUS = freeform "4";
-      PRINTK = yes;
-      BUG = yes;
-      BINFMT_ELF = yes;
-      BINFMT_SCRIPT = yes;
-      MULTIUSER = yes;
-      POSIX_TIMERS = yes;
-      HIGH_RES_TIMERS = yes;
-      FUTEX = yes;
-      EPOLL = yes;
-      SIGNALFD = yes;
-      TIMERFD = yes;
-      EVENTFD = yes;
-      ADVISE_SYSCALLS = yes;
-      SYSCTL = yes;
-      PROC_FS = yes;
-      SYSFS = yes;
-      TMPFS = yes;
-      SHMEM = yes;
-      DEVTMPFS = yes;
-      NAMESPACES = yes;
-      USER_NS = yes;
-      NET_NS = yes;
-      NET = yes;
-      UNIX = yes;
-      INET = yes;
-      IPV6 = yes;
-      INET_DIAG = yes;
-      INET_TCP_DIAG = yes;
-      TCP_MD5SIG = yes;
-      PACKET = yes;
-      NETDEVICES = yes;
-      NET_CORE = yes;
-      DUMMY = yes;
-      VETH = yes;
-      TTY = yes;
-      SERIAL_8250 = yes;
-      SERIAL_8250_CONSOLE = yes;
-      SERIAL_8250_NR_UARTS = freeform "4";
-      SERIAL_8250_RUNTIME_UARTS = freeform "4";
-      PCI = yes;
-      ACPI = yes;
-      BLK_DEV_INITRD = yes;
-      RD_GZIP = yes;
-      IKCONFIG = yes;
-      IKCONFIG_PROC = yes;
-      DEBUG_KERNEL = yes;
-      DEBUG_LIST = yes;
-      DEBUG_NET = yes;
-      PROVE_LOCKING = yes;
-    }
-    # rds_tcp gives every netns a kernel TCP listener (no netns reference).
-    // lib.optionalAttrs bounded {
-      RDS = yes;
-      RDS_TCP = yes;
-    };
+    structuredExtraConfig =
+      with lib.kernel;
+      {
+        "64BIT" = yes;
+        MODULES = yes;
+        FW_LOADER = yes;
+        SMP = yes;
+        NR_CPUS = freeform "4";
+        PRINTK = yes;
+        BUG = yes;
+        BINFMT_ELF = yes;
+        BINFMT_SCRIPT = yes;
+        MULTIUSER = yes;
+        POSIX_TIMERS = yes;
+        HIGH_RES_TIMERS = yes;
+        FUTEX = yes;
+        EPOLL = yes;
+        SIGNALFD = yes;
+        TIMERFD = yes;
+        EVENTFD = yes;
+        ADVISE_SYSCALLS = yes;
+        SYSCTL = yes;
+        PROC_FS = yes;
+        SYSFS = yes;
+        TMPFS = yes;
+        SHMEM = yes;
+        DEVTMPFS = yes;
+        NAMESPACES = yes;
+        USER_NS = yes;
+        NET_NS = yes;
+        NET = yes;
+        UNIX = yes;
+        INET = yes;
+        IPV6 = yes;
+        INET_DIAG = yes;
+        INET_TCP_DIAG = yes;
+        TCP_MD5SIG = yes;
+        PACKET = yes;
+        NETDEVICES = yes;
+        NET_CORE = yes;
+        DUMMY = yes;
+        VETH = yes;
+        TTY = yes;
+        SERIAL_8250 = yes;
+        SERIAL_8250_CONSOLE = yes;
+        SERIAL_8250_NR_UARTS = freeform "4";
+        SERIAL_8250_RUNTIME_UARTS = freeform "4";
+        PCI = yes;
+        ACPI = yes;
+        BLK_DEV_INITRD = yes;
+        RD_GZIP = yes;
+        IKCONFIG = yes;
+        IKCONFIG_PROC = yes;
+        DEBUG_KERNEL = yes;
+        DEBUG_LIST = yes;
+        DEBUG_NET = yes;
+        PROVE_LOCKING = yes;
+      }
+      # rds_tcp gives every netns a kernel TCP listener (no netns reference).
+      // lib.optionalAttrs bounded {
+        RDS = yes;
+        RDS_TCP = yes;
+      };
     extraMeta.branch = "7.4";
   };
   baseKernel = pkgs.buildLinux kernelArgs;
@@ -698,16 +700,26 @@ let
       }).packages.inet-diag-all-netns-snapshot-selftest
     else
       selftest;
-  tenantGuest = lockStats: scheduler: mkGuest {
-      suffix = "-bench-tenant" + lib.optionalString lockStats "-lockstat" + lib.optionalString scheduler "-sched";
+  tenantGuest =
+    lockStats: scheduler:
+    mkGuest {
+      suffix =
+        "-bench-tenant" + lib.optionalString lockStats "-lockstat" + lib.optionalString scheduler "-sched";
       selectedKernel = benchmarkKernel.override {
-        structuredExtraConfig = benchmarkKernelArgs.structuredExtraConfig // (with lib.kernel; {
-          VIRTIO_MENU = yes;
-          VIRTIO_PCI = yes;
-          NET_9P = yes;
-          NET_9P_VIRTIO = yes;
-          "9P_FS" = yes;
-        }) // lib.optionalAttrs scheduler { FTRACE = lib.kernel.yes; SCHED_TRACER = lib.kernel.yes; } // lib.optionalAttrs lockStats { LOCK_STAT = lib.kernel.yes; };
+        structuredExtraConfig =
+          benchmarkKernelArgs.structuredExtraConfig
+          // (with lib.kernel; {
+            VIRTIO_MENU = yes;
+            VIRTIO_PCI = yes;
+            NET_9P = yes;
+            NET_9P_VIRTIO = yes;
+            "9P_FS" = yes;
+          })
+          // lib.optionalAttrs scheduler {
+            FTRACE = lib.kernel.yes;
+            SCHED_TRACER = lib.kernel.yes;
+          }
+          // lib.optionalAttrs lockStats { LOCK_STAT = lib.kernel.yes; };
       };
       cpu = "host";
       memory = 4096;
@@ -948,9 +960,13 @@ in
     vm-inet-diag-all-netns = patched.check;
     vm-inet-diag-all-netns-control = control.check;
   }
-  // lib.mapAttrs' (
-    name: guest: lib.nameValuePair "vm-inet-diag-all-netns-${name}" guest.check
-  ) (builtins.removeAttrs variants [ "bench-tenant" "bench-tenant-lockstat" "bench-tenant-sched" ]);
+  // lib.mapAttrs' (name: guest: lib.nameValuePair "vm-inet-diag-all-netns-${name}" guest.check) (
+    builtins.removeAttrs variants [
+      "bench-tenant"
+      "bench-tenant-lockstat"
+      "bench-tenant-sched"
+    ]
+  );
   apps = {
     test-inet-diag-all-netns-vm = {
       type = "app";
