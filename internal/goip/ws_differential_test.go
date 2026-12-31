@@ -50,7 +50,7 @@ const wsO5IP730Prefix = "ip730/"
 // lwt encap forms', then the lwtx ones', then the netns and MPLS rows',
 // then NC3-T02's rows at 7.2.0 and at 7.3.0, then NC8's lwtenc and nhstats
 // rows, then W11's link and address write leads, W12's neighbor and
-// nexthop ones and W13's route ones.
+// nexthop ones, W13's route ones, W14's rule ones and W15's fib selftest ones.
 var wsO5Spaces = []string{"route4", "route6", "rule4", "rule6", "nh4", "nh6", "nhgrp", "fibt", "fibnh", "fibrule",
 	"addr4", "addr6", "neigh4", "neigh6", "linkset", "linkadd", "linkattr", "linkpd", "linkprop",
 	"kwroute4", "kwroute6", "kwlink", "kwnh", "kwrule", "lwtroute4", "lwtroute6", "lwthop", "lwtnh",
@@ -58,11 +58,11 @@ var wsO5Spaces = []string{"route4", "route6", "rule4", "rule6", "nh4", "nh6", "n
 	"v730lladdr", "v730nh", "v730bond", "v730seg6", "v730ovpn", "v730maddr",
 	"ip730/v730lladdr", "ip730/v730nh", "ip730/v730bond", "ip730/v730seg6", "ip730/v730ovpn", "ip730/v730maddr",
 	"rplroute", "ioam6route", "bpfroute", "lwtencnh", "lwtenchop", "nhstats",
-	"linkaddrx", "nbnhx", "rtx", "rulex"}
+	"linkaddrx", "nbnhx", "rtx", "rulex", "fibx"}
 
 // wsO5Spaces731 are the spaces outside v730 that the 7.3.1 kernel ran.
 var wsO5Spaces731 = []string{"linkns", "mpls", "rplroute", "ioam6route", "bpfroute", "lwtencnh", "lwtenchop", "nhstats",
-	"linkaddrx", "nbnhx", "rtx", "rulex"}
+	"linkaddrx", "nbnhx", "rtx", "rulex", "fibx"}
 
 // wsO5SpacePath is the directory of a space's rows: 7.3.1's for those
 // captured there, at 7.3.0 for an ip730/ space, else 7.3.0's kernel.
@@ -90,11 +90,11 @@ func useWsO5Release(sp string) {
 }
 
 // wsO5Verbs are the verbs whose request O5 compares, as ip spells them in
-// full. A mined row's get, show, flush or bucket is a dump or a lookup, not
+// full (a row's abbreviation is resolved first). A mined row's get, show, flush or bucket is a dump or a lookup, not
 // a write, so O5 does not apply to it; such rows are counted. `ip link
 // property` adds or deletes an altname. `ip route test` is a NEWROUTE with
 // NLM_F_EXCL alone (W13's RT18 and K3).
-var wsO5Verbs = []string{"add", "change", "replace", "prepend", "append", "del", "delete", "set", "property", "test"}
+var wsO5Verbs = []string{"add", "change", "replace", "prepend", "append", "del", "delete", "set", "property", "test", "chg"}
 
 // The outcomes, as the report spells them.
 const (
@@ -157,10 +157,27 @@ func wsO5Argv(cmd string) (family uint8, object string, args []string, err error
 	return family, objects[i].name, f[1:], nil
 }
 
-// wsO5Applies says whether O5 compares a row's args: a write verb, spelled
-// in full as the mined rows and the matrix's spell them.
-func wsO5Applies(args []string) bool {
-	return len(args) > 0 && slices.Contains(wsO5Verbs, args[0])
+// wsO5Applies says whether O5 compares a row's args: a write verb of
+// object. The verb is resolved as ip resolves it, through the object's
+// chain in do_ip*'s order, so `ip route t` is `test` and `ip route p` is
+// `prepend` (W15's FX4). An object without a chain takes the verb as
+// spelled.
+func wsO5Applies(object string, args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	name := args[0]
+	for i := range objects {
+		if objects[i].name != object || objects[i].verbs == nil {
+			continue
+		}
+		v, ok := resolveVerb(objects[i].verbs, args[0])
+		if !ok {
+			return false
+		}
+		name = v.name
+	}
+	return slices.Contains(wsO5Verbs, name)
 }
 
 // wsO5Runners runs one object's args, as runRouteCtx does for route.
@@ -862,23 +879,34 @@ func TestWsO5ZeroEncapPad(t *testing.T) {
 func TestWsO5Applies(t *testing.T) {
 	tests := []struct {
 		description string
+		object      string
 		args        []string
 		expected    bool
 	}{
-		{"positive: add", []string{"add", "10.0.0.0/24"}, true},
-		{"positive: delete spelled in full", []string{"delete", "id", "1"}, true},
-		{"positive: del", []string{"del", "id", "1"}, true},
-		{"positive: a link set", []string{"set", "dev", "d0", "up"}, true},
-		{"negative: a get is a lookup", []string{"get", "10.0.0.1"}, false},
-		{"negative: a flush is a dump", []string{"flush", "table", "main"}, false},
-		{"negative: a show", []string{"show"}, false},
-		{"corner: an abbreviated add is not compared", []string{"a", "10.0.0.0/24"}, false},
-		{"boundary: no verb", nil, false},
+		{"positive: add", "route", []string{"add", "10.0.0.0/24"}, true},
+		{"positive: delete spelled in full", "nexthop", []string{"delete", "id", "1"}, true},
+		{"positive: del", "nexthop", []string{"del", "id", "1"}, true},
+		{"positive: a link set", "link", []string{"set", "dev", "d0", "up"}, true},
+		{"positive: route t is test (FX4)", "route", []string{"t", "10.0.0.0/24"}, true},
+		{"positive: route p is prepend and ap append (FX4)", "route", []string{"p", "10.0.0.0/24"}, true},
+		{"positive: route chg, matched exactly", "route", []string{"chg", "10.0.0.0/24"}, true},
+		{"negative: a get is a lookup", "route", []string{"get", "10.0.0.1"}, false},
+		{"negative: a flush is a dump", "route", []string{"flush", "table", "main"}, false},
+		{"negative: a show", "route", []string{"show"}, false},
+		{"negative: route l is list", "route", []string{"l"}, false},
+		{"negative: rule s is show, as rule tests show before save", "rule", []string{"s"}, false},
+		{"negative: an unknown verb", "route", []string{"frob"}, false},
+		{"corner: an abbreviated add is compared", "route", []string{"a", "10.0.0.0/24"}, true},
+		{"corner: link s is set, as link tests set before show", "link", []string{"s", "dev", "d0", "up"}, true},
+		{"corner: monitor has no chain and takes the verb as spelled", "monitor", []string{"add"}, true},
+		{"corner: monitor's abbreviation is not resolved", "monitor", []string{"a"}, false},
+		{"positive: fou's chain resolves a to add", "fou", []string{"a", "port", "5555"}, true},
+		{"boundary: no verb", "route", nil, false},
 	}
 	for i := range tests {
 		tc := &tests[i]
 		t.Run(tc.description, func(t *testing.T) {
-			if got := wsO5Applies(tc.args); got != tc.expected {
+			if got := wsO5Applies(tc.object, tc.args); got != tc.expected {
 				t.Fatalf("got %v, want %v", got, tc.expected)
 			}
 		})

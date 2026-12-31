@@ -23,5 +23,5 @@ func (m *mptcpRun) write(cmd uint8, attrs []byte) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return m.c.writeRequests(req)
 }

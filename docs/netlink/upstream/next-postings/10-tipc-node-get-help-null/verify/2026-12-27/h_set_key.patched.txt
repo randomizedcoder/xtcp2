@@ -1,0 +1,26 @@
+$ tipc -h node set key
+Usage: tipc-patched node set key KEY [algname ALGNAME] [PROPERTIES]
+       tipc-patched node set key rekeying REKEYING
+
+KEY
+  Symmetric KEY & SALT as a composite ASCII or hex string (0x...) in form:
+  [KEY: 16, 24 or 32 octets][SALT: 4 octets]
+
+ALGNAME
+  Cipher algorithm [default: "gcm(aes)"]
+
+PROPERTIES
+  master                - Set KEY as a cluster master key
+  <empty>               - Set KEY as a cluster key
+  nodeid NODEID         - Set KEY as a per-node key for own or peer
+
+REKEYING
+  INTERVAL              - Set rekeying interval (in minutes) [0: disable]
+  now                   - Trigger one (first) rekeying immediately
+
+EXAMPLES
+  tipc-patched node set key this_is_a_master_key master
+  tipc-patched node set key 0x746869735F69735F615F6B657931365F73616C74
+  tipc-patched node set key this_is_a_key16_salt algname "gcm(aes)" nodeid 1001002
+  tipc-patched node set key rekeying 600
+exit status: 255

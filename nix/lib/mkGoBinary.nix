@@ -23,6 +23,14 @@
 #   extraLdflags   — additional -ldflags entries appended after the variant's
 #   doCheck        — run `go test ./...` during build (default: false; we run
 #                    tests as separate Nix checks instead, mirroring gosrt)
+#   goos, goarch   — cross-compile for another GOOS/GOARCH, in Go's names
+#                    ("darwin"/"arm64", not Nix's "aarch64"), from any build
+#                    host. Tests cannot run, so
+#                    doCheck is forced off; the host's strip(1) cannot read a
+#                    foreign binary, so the strip pass is replaced by Go's own
+#                    `-s -w`. The derivation name gains a -<goarch>-<goos>
+#                    suffix in Nix's system naming (arm64 → aarch64) so it
+#                    cannot be confused with the native build.
 #
 {
   pkgs,
@@ -72,6 +80,10 @@ in
   version ? lib.fileContents ../../VERSION,
   extraLdflags ? [ ],
   doCheck ? false,
+  # Cross-compile target. null (native) is every existing call site. Both
+  # must be set together (see the cross assertion below).
+  goos ? null,
+  goarch ? null,
   # When true, compile with `-cover` so the binary writes Go coverage
   # data to $GOCOVERDIR on exit. Used by the microvm lifecycle
   # coverage harness (nix/microvms/) to capture integration-test
@@ -95,6 +107,16 @@ let
   variantCfg =
     versions.buildVariants.${variant}
       or (throw "mkGoBinary: unknown variant '${variant}'; expected one of ${toString (builtins.attrNames versions.buildVariants)}");
+
+  cross = goos != null || goarch != null;
+  # Go's arch names on the left, Nix system names on the right.
+  goarchToNix = {
+    arm64 = "aarch64";
+    amd64 = "x86_64";
+  };
+  crossTarget =
+    assert (goos == null) == (goarch == null);
+    if cross then "${goarchToNix.${goarch} or goarch}-${goos}" else "";
 
   # Resolve the effective destination list.
   effectiveDestinations =
@@ -137,22 +159,32 @@ let
     else
       "-" + lib.concatStringsSep "-" enrichments;
 in
-buildGoModule {
+# buildGoModule sets env.GOOS/GOARCH from the Go package's own target platform
+# *after* merging the caller's `env` (nixpkgs pkgs/build-support/go/module.nix),
+# so a cross target has to be applied on top of the derivation rather than
+# passed in. overrideAttrs sees the merged env and replaces just the two.
+(buildGoModule {
   pname = "${name}${destSuffix}${enrichSuffix}${
     lib.concatMapStrings (t: "-${t}") extraTags
-  }${variantCfg.tagSuffix}${lib.optionalString coverage "-cover"}";
+  }${variantCfg.tagSuffix}${lib.optionalString cross "-${crossTarget}"}${lib.optionalString coverage "-cover"}";
   inherit
     version
     src
     vendorHash
-    doCheck
     ;
 
   subPackages = [ subPath ];
 
   env = {
     CGO_ENABLED = if versions.cgoEnabled then "1" else "0";
+  }
+  // lib.optionalAttrs cross {
+    GOOS = goos;
+    GOARCH = goarch;
   };
+
+  # A cross-compiled binary cannot run on the build host.
+  doCheck = doCheck && !cross;
 
   tags = versions.buildTags ++ destinationTags ++ enrichmentTags ++ treatmentTags ++ extraTags;
 
@@ -164,6 +196,12 @@ buildGoModule {
       "-X main.version=${version}"
     ]
     ++ lib.optional production "-X main.flavorProduction=true"
+    # The host strip(1) cannot read a foreign object file, so a cross build
+    # gets Go's own symbol/dwarf stripping instead of the postFixup pass.
+    ++ lib.optionals cross [
+      "-s"
+      "-w"
+    ]
     ++ extraLdflags;
 
   # Strip and trim paths. When coverage=true, also append `-cover` +
@@ -185,8 +223,8 @@ buildGoModule {
   # Filippo's trick: `strip` after -s -w shaves a bit more off. Only applied
   # to the "stripped" variant. Other variants explicitly disable Nix's
   # automatic strip so the debug variant keeps its symbols.
-  dontStrip = !variantCfg.doStrip;
-  postFixup = lib.optionalString variantCfg.doStrip ''
+  dontStrip = !variantCfg.doStrip || cross;
+  postFixup = lib.optionalString (variantCfg.doStrip && !cross) ''
     for bin in $out/bin/*; do
       ${pkgs.binutils-unwrapped}/bin/strip --strip-all "$bin"
     done
@@ -196,7 +234,36 @@ buildGoModule {
     description = "xtcp2 ${name} (${variant}) — TCP socket introspection tooling";
     homepage = "https://github.com/randomizedcoder/xtcp2";
     license = licenses.mit;
-    platforms = platforms.linux;
+    platforms = platforms.linux ++ platforms.darwin;
     mainProgram = name;
   };
-}
+}).overrideAttrs
+  (
+    old:
+    lib.optionalAttrs (cross || pkgs.stdenv.hostPlatform.isDarwin) {
+      env =
+        old.env
+        // lib.optionalAttrs cross {
+          GOOS = goos;
+          GOARCH = goarch;
+          # Go 1.27 defaults to a PIE build on macOS. arm64 links PIE
+          # internally; amd64 does not and would want a C toolchain, so
+          # there the plain executable is asked for instead (a non-PIE
+          # binary is fine on macOS x86_64; the internal linker ad-hoc
+          # signs it either way).
+          GOFLAGS =
+            old.env.GOFLAGS + lib.optionalString (goos == "darwin" && goarch == "amd64") " -buildmode=exe";
+        };
+      # buildGoModule parks a cross-compiled binary under bin/<GOOS>_<GOARCH>/
+      # and only flattens it for a nixpkgs-style cross stdenv, which this is
+      # not (the target is set through the environment). Put it where every
+      # other xtcp2 binary lives, so `result/bin/xtcp2-mac` is the path on a
+      # Mac too.
+      postInstall = lib.optionalString cross ''
+        if [ -d "$out/bin/${goos}_${goarch}" ]; then
+          mv "$out/bin/${goos}_${goarch}"/* "$out/bin/"
+          rmdir "$out/bin/${goos}_${goarch}"
+        fi
+      '';
+    }
+  )

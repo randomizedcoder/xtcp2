@@ -1,6 +1,6 @@
-From 5254104868c789c12da86306f1e489c8c31428c1 Mon Sep 17 00:00:00 2001
+From 458ec8a37f449ba0a292cd063d23d62a617b3a16 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Mon, 23 Nov 2026 08:54:17 -0800
+Date: Sun, 27 Dec 2026 14:16:22 -0800
 Subject: [PATCH iproute2] tipc: fix crash on -h for node subcommands without
  help
 To: netdev@vger.kernel.org
@@ -8,20 +8,52 @@ Cc: Stephen Hemminger <stephen@networkplumber.org>,
     David Ahern <dsahern@kernel.org>,
     Jon Maloy <jmaloy@redhat.com>
 
-"tipc -h node get identity" crashes: the handler calls cmd->help, which
-is NULL in the command table. So do get netid/clusterid, set
-netid/clusterid and flush key. Use the parent command's help.
+Six entries in the node command tables have no help function, but
+their handlers call cmd->help when -h is given:
 
-Fixes: f043759dd492 ("tipc: add new TIPC configuration tool")
-Fixes: 725ebfbf6254 ("tipc: introduce command for handling a new 128-bit node identity")
-Fixes: 24bee3bf9752 ("tipc: add new commands to set TIPC AEAD key")
+  # tipc -h node get identity
+  Segmentation fault
+
+The same happens for "node get netid", "node get clusterid",
+"node set netid", "node set clusterid" and "node flush key".
+
+Give these entries the help of their parent command, so they print
+what "tipc -h node get", "tipc -h node set" and "tipc -h node flush"
+print:
+
+  # tipc -h node get identity
+  Usage: tipc node get PROPERTY
+
+  PROPERTIES
+   identity              - Get node identity
+   clusterid             - Get local clusterid
+
+The entries came in with commit f043759dd492 ("tipc: add new TIPC
+configuration tool"), commit 725ebfbf6254 ("tipc: introduce command
+for handling a new 128-bit node identity") and commit 24bee3bf9752
+("tipc: add new commands to set TIPC AEAD key").
+
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
+
+Notes:
+    Run on iproute2 v7.4.0, kernel 7.3.1, in a VM: all six commands crash
+    with -h before the change and print the parent help after it (exit
+    status 255, as "tipc -h node get" gives). Without -h they behave as
+    before.
+    
+    The other entries with a NULL help in tipc/ ("node get address",
+    "node set address", "node set identity" and others) have handlers that
+    do not call cmd->help, so I left them alone.
+    
+    Claude (an AI model) helped me find, write and test this. I have no
+    report from a user.
+
  tipc/node.c | 12 ++++++------
  1 file changed, 6 insertions(+), 6 deletions(-)
 
 diff --git a/tipc/node.c b/tipc/node.c
-index b84a3fa1..9b8d55e3 100644
+index 312f5e4a..074737d2 100644
 --- a/tipc/node.c
 +++ b/tipc/node.c
 @@ -421,7 +421,7 @@ static int cmd_node_flush(struct nlmsghdr *nlh, const struct cmd *cmd,
@@ -58,5 +90,5 @@ index b84a3fa1..9b8d55e3 100644
  	};
  
 -- 
-2.56.0
+2.56.1
 

@@ -1,0 +1,96 @@
+setup: tcp_metrics entry after 41 tries: 1
+PASS  ip link show of one device                       rc=0 got=json  [ip -j link show dev d0]
+PASS  ip -d link show of one vxlan                     rc=0 got=json  [ip -j -d link show dev vx0]
+PASS  ip -s link show of one device                    rc=0 got=json  [ip -j -s link show dev d0]
+PASS  ip link show of one vrf by type                  rc=0 got=json  [ip -j link show type vrf]
+FAIL  ip link afstats of one device                    rc=0 got=text  [ip -j link afstats dev d0]
+      stdout: ["ifindex":11,"ifname":"d0","rx":{"bytes":0,"packets":0,"errors":0,"dropped":0,"noroute":0},"tx":{"b
+      stderr: 
+PASS  ip link xstats of bridges                        rc=0 got=json  [ip -j link xstats type bridge dev br0]
+PASS  ip addr show of one device                       rc=0 got=json  [ip -j addr show dev d0]
+PASS  ip addrlabel list                                rc=0 got=json  [ip -j addrlabel list]
+PASS  ip route get                                     rc=0 got=json  [ip -j route get 192.0.2.9]
+PASS  ip route get with fibmatch                       rc=0 got=json  [ip -j route get fibmatch 192.0.2.9]
+PASS  ip -6 route get                                  rc=0 got=json  [ip -j -6 route get 2001:db8::9]
+PASS  ip route show of one prefix                      rc=0 got=json  [ip -j route show 192.0.2.0/24]
+PASS  ip rule show of one pref                         rc=0 got=json  [ip -j rule show pref 100]
+PASS  ip neigh get                                     rc=0 got=json  [ip -j neigh get 192.0.2.9 dev d0]
+PASS  ip neigh show of one device                      rc=0 got=json  [ip -j neigh show dev d0]
+PASS  ip ntable show of one table and device           rc=0 got=json  [ip -j ntable show dev d0 name arp_cache]
+PASS  ip nexthop get                                   rc=0 got=json  [ip -j nexthop get id 1]
+PASS  ip nexthop show of one id                        rc=0 got=json  [ip -j nexthop show id 1]
+PASS  ip nexthop bucket get                            rc=0 got=json  [ip -j nexthop bucket get id 10 index 0]
+PASS  ip nexthop bucket show of one group              rc=0 got=json  [ip -j nexthop bucket show id 10]
+PASS  ip token get                                     rc=0 got=json  [ip -j token get dev d0]
+PASS  ip token list                                    rc=0 got=json  [ip -j token list]
+PASS  ip netns list-id                                 rc=0 got=json  [ip -j netns list-id]
+PASS  ip netns list                                    rc=0 got=json  [ip -j netns list]
+PASS  ip mptcp limits show                             rc=0 got=json  [ip -j mptcp limits show]
+PASS  ip mptcp endpoint show of one id                 rc=0 got=json  [ip -j mptcp endpoint show id 3]
+PASS  ip mptcp endpoint show                           rc=0 got=json  [ip -j mptcp endpoint show]
+PASS  ip maddr show of one device                      rc=0 got=json  [ip -j maddr show dev d0]
+PASS  ip stats show of one device and group            rc=0 got=json  [ip -j stats show dev d0 group link]
+PASS  ip stats show of one device                      rc=0 got=json  [ip -j stats show dev d0]
+PASS  ip l2tp show tunnel of one id                    rc=0 got=json  [ip -j l2tp show tunnel tunnel_id 1]
+PASS  ip l2tp show session of one id                   rc=0 got=json  [ip -j l2tp show session tunnel_id 1 session_id 2]
+PASS  ip macsec show of one device                     rc=0 got=json  [ip -j macsec show ms0]
+PASS  ip tuntap show                                   rc=0 got=json  [ip -j tuntap show]
+FAIL  ip tunnel show of one name                       rc=0 got=text  [ip -j tunnel show gre1]
+      stdout: gre1: gre/ip remote 192.0.2.2 local 192.0.2.1 ttl inherit
+      stderr: 
+PASS  ip mroute show                                   rc=0 got=json  [ip -j mroute show]
+FAIL  ip sr tunsrc show                                rc=2 got=empty  [ip -j sr tunsrc show]
+      stdout: 
+      stderr: RTNETLINK answers: Operation not permitted 
+FAIL  ip sr hmac show                                  rc=1 got=text  [ip -j sr hmac show]
+      stdout: [
+      stderr: RTNETLINK answers: Operation not permitted Dump terminated 
+FAIL  ip ioam namespace show                           rc=1 got=text  [ip -j ioam namespace show]
+      stdout: [
+      stderr: RTNETLINK answers: Operation not permitted Dump terminated 
+PASS  ip vrf show                                      rc=0 got=json  [ip -j vrf show]
+FAIL  ip vrf show of one name                          rc=0 got=text  [ip -j vrf show vrf1]
+      stdout: vrf1 10
+      stderr: 
+PASS  ip tcp_metrics show                              rc=0 got=json  [ip -j tcp_metrics show]
+FAIL  ip tcp_metrics show of one address               rc=0 got=text  [ip -j tcp_metrics show 127.0.0.1]
+      stdout: 127.0.0.1 age 2.964sec cwnd 10 rtt 28us rttvar 25us source 127.0.0.1
+      stderr: 
+PASS  ip netconf show                                  rc=0 got=json  [ip -j netconf show]
+FAIL  ip -4 netconf show of one device                 rc=0 got=text  [ip -j -4 netconf show dev d0]
+      stdout: inet d0 forwarding on rp_filter loose mc_forwarding off proxy_neigh off ignore_routes_with_linkdown 
+      stderr: 
+FAIL  ip -6 netconf show of one device                 rc=0 got=text  [ip -j -6 netconf show dev d0]
+      stdout: inet6 d0 forwarding off mc_forwarding off proxy_neigh off ignore_routes_with_linkdown off 
+      stderr: 
+PASS  ip netconf show of one device, no family         rc=0 got=json  [ip -j netconf show dev d0]
+PASS  bridge link show of one port                     rc=0 got=json  [bridge -j link show dev p0]
+PASS  bridge fdb get                                   rc=0 got=json  [bridge -j fdb get 02:00:00:00:0a:01 dev p0 master]
+PASS  bridge fdb get in a vxlan device                 rc=0 got=json  [bridge -j fdb get 02:00:00:00:0b:01 dev vx0 self]
+PASS  bridge fdb show of one device                    rc=0 got=json  [bridge -j fdb show dev p0]
+PASS  bridge mdb get                                   rc=0 got=json  [bridge -j mdb get dev br0 grp 239.1.1.1 vid 1]
+PASS  bridge mdb show of one device                    rc=0 got=json  [bridge -j mdb show dev br0]
+PASS  bridge vlan show of one device                   rc=0 got=json  [bridge -j vlan show dev p0]
+PASS  bridge vlan tunnelshow of one device             rc=0 got=json  [bridge -j vlan tunnelshow dev p0]
+PASS  bridge vlan global show of one device            rc=0 got=json  [bridge -j vlan global show dev br0]
+PASS  bridge vni show of one device                    rc=0 got=json  [bridge -j vni show dev vx1]
+PASS  bridge -d vlan show of one vid                   rc=0 got=json  [bridge -j -d vlan show dev p0 vid 10]
+PASS  tc qdisc show of one device                      rc=0 got=json  [tc -j qdisc show dev d0]
+PASS  tc qdisc show of one handle                      rc=0 got=json  [tc -j qdisc show dev d0 handle 1:]
+PASS  tc class show of one class                       rc=0 got=json  [tc -j class show dev d0 classid 1:1]
+PASS  tc filter show of one device                     rc=0 got=json  [tc -j filter show dev d0]
+PASS  tc filter get                                    rc=0 got=json  [tc -j filter get dev d0 parent 1: pref 5 handle 0x1 protocol ip matchall]
+PASS  tc chain show of one device                      rc=0 got=json  [tc -j chain show dev d0 ingress]
+PASS  tc chain get                                     rc=0 got=json  [tc -j chain get dev d0 ingress chain 3]
+PASS  tc actions get                                   rc=0 got=json  [tc -j actions get action gact index 7]
+PASS  tc actions list                                  rc=0 got=json  [tc -j actions list action gact]
+FAIL  genl ctrl list                                   rc=1 got=empty  [genl -j ctrl list]
+      stdout: 
+      stderr: ================================================================= ==747506==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x6e567fa03130 at pc 0x641
+FAIL  genl ctrl get of one family                      rc=1 got=empty  [genl -j ctrl get name nlctrl]
+      stdout: 
+      stderr: ================================================================= ==747529==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x73ad20003130 at pc 0x62f
+FAIL  genl ctrl policy of one family                   rc=0 got=text  [genl -j ctrl policy name nlctrl]
+      stdout: [{"id":"0x10","op":["bits":3,"do":0,"dump":0]},{"id":"0x10","op":["bits":10,"dump":1]},{"id":"0x10",
+      stderr: 
+rows: 70  pass: 58  fail: 12

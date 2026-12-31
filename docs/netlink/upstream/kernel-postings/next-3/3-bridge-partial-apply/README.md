@@ -1,10 +1,15 @@
 # 3: stop refused bridge writes from partly applying (K25 family)
 
-**Not sent. Current draft (2026-12-17): one `[RFC PATCH net-next]` in [patches/](patches/), on net-next
-`da33363d4e38`.** A first small step (+11/-5): the bounds of path cost, port priority and `group_fwd_mask` move into
+**Not sent. Current draft (2026-12-17, rebased 2026-12-28): one `[RFC PATCH net-next]` in [patches/](patches/), on net-next
+`52ea7895c537`.** A first small step (+11/-5): the bounds of path cost, port priority and `group_fwd_mask` move into
 `br_port_policy`, so a request with one of them out of range changes nothing. Error codes do not change. The
 2026-12-16 two-patch series (checks hoisted in front of `br_setport()`, +139/-11, and a 156-line selftest) is in
 [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
+
+**2026-12-29:** two changes in the notes below the `---`, no code change. They name `599d0e97610f`, a recent commit that
+uses the same method in vxlan (Dave: yes), and they now say that Claude helped; before, they only said "a tool" (my
+addition, for Dave to check).
+`git am` clean, checkpatch 0/0/0, dry run done ([verify/2026-12-29/](verify/2026-12-29/)).
 
 What changed from old-v1:
 
@@ -13,6 +18,20 @@ What changed from old-v1:
 - No selftest patch; the 18-row [demo](rework/demo.sh) is offered as one if wanted.
 - The notes say how it was found, that it may only be a cleanup, and end with one question: would the same be
   wanted for the state, multicast router type and EHT hosts limit, where `EINVAL` would become `ERANGE`?
+
+Rebase check on 2026-12-28 ([verify/2026-12-28/](verify/2026-12-28/)): the patch applies with `git am` on net-next
+`52ea7895c537` with no change to the diff (`net/bridge/br_netlink.c` has no commit since `da33363d4e38`). Only the
+base named in the notes below the `---` changed. Kernels rebuilt with KASAN and lockdep:
+
+| Check | Stock `52ea7895c537` | Patched |
+|---|---|---|
+| demo, 18 rows | 12 pass | 18 pass |
+| `rtnetlink.sh` bridge cases | setup and promisc cases pass; parent_id skipped (no netdevsim) | the same |
+| kernel log | no warning | no warning |
+| `checkpatch --strict` ([log](verify/2026-12-28/checkpatch.txt)) | - | 0 errors, 0 warnings |
+| `git send-email --dry-run` ([log](verify/2026-12-28/dry-run.txt)) | - | 1 mail, no server contacted |
+
+Not rerun on 2026-12-28: the net tree row, and the `W=1` build.
 
 Checks on 2026-12-17, kernels built with KASAN and lockdep ([verify/v2/](verify/v2/)):
 
@@ -92,6 +111,10 @@ preflight check. The patch message must state exactly which refusal paths can no
 changed.
 
 ## Siblings are follow-ups, not one series
+
+**2026-12-29:** [question 1](../../../kernel-bridge-setport-partial-apply.md#question-1-2026-12-29-the-k25-siblings) is
+answered for these. K31, K54 and K61 are closed (the ack says which half was done); K36 and K42 wait for the K25
+answer; K34, K40, K47 and K55 are parked. The list below is the earlier plan.
 
 The report groups several transaction shapes, each needing a different design:
 

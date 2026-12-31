@@ -18,7 +18,7 @@ import (
 const BareudpKindCst = "bareudp"
 
 // bareudpData is bareudp_print_opt over the decoded IFLA_INFO_DATA.
-func bareudpData(b *xtcpnl.BareudpInfo) *KindData {
+func bareudpData(b *xtcpnl.BareudpInfo, num Numeric) *KindData {
 	k := &KindData{}
 	if b == nil {
 		return k
@@ -27,7 +27,7 @@ func bareudpData(b *xtcpnl.BareudpInfo) *KindData {
 		k.add("dstport", fmt.Sprintf("dstport %d ", b.Port), b.Port)
 	}
 	if b.HasEtherType {
-		name := xtcpnl.LLProtoN2A(b.EtherType)
+		name := num.llProtoName(b.EtherType)
 		k.add("ethertype", "ethertype "+name+" ", name)
 	}
 	if b.HasSrcPortMin {

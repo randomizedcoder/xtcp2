@@ -90,7 +90,7 @@ func TestRouteSave(t *testing.T) {
 		{"positive: -4 is the family the dump asked for anyway", unix.AF_INET, false, "save table 100", 0, string(ipSave), true},
 		{"corner: -6 drops the AF_INET replies, leaving the magic", unix.AF_INET6, false, "save table 100", 0, magic, false},
 		{"boundary: table 200 drops both replies, leaving the magic", 0, false, "save table 200", 0, magic, false},
-		{"negative: a refused selector comes after the magic, as in ip", 0, false, "save scope host", 1, magic, false},
+		{"negative: a refused selector comes after the magic, as in ip", 0, false, "save scope x", 255, magic, false},
 		{"negative: -j is not implemented, and nothing is written", 0, true, "save table 100", 1, "", false},
 	}
 	for _, tc := range tests {
@@ -255,11 +255,21 @@ func TestRouteShowdump(t *testing.T) {
 			t.Errorf("rc %d, %d reads, stderr %q", rc, in.reads, stderr)
 		}
 	})
-	t.Run("negative: -j is not implemented, stdin unread", func(t *testing.T) {
-		in := &countingReader{r: bytes.NewReader(save)}
-		rc, _, stderr := runRouteCtx(&runCtx{src: &failSource{}, in: in, json: true}, []string{"showdump"})
-		if rc != ExitUsage || in.reads != 0 || !strings.Contains(stderr, "not implemented") {
-			t.Errorf("rc %d, %d reads, stderr %q", rc, in.reads, stderr)
-		}
-	})
+	for _, tc := range []struct {
+		description string
+		set         func(c *runCtx)
+		expected    string
+	}{
+		{"corner: -j prints the text form, as no JSON object is open", func(c *runCtx) { c.json = true }, viaLine + linkLine},
+		{"corner: -br is ignored", func(c *runCtx) { c.brief = true }, viaLine + linkLine},
+		{"boundary: -o changes nothing in a one-line route", func(c *runCtx) { c.oneline = true }, viaLine + linkLine},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			c := &runCtx{src: routeGetReplay{newStatsReplay(t, routeRtnlDir+"route_get/ip.pcap")}, in: bytes.NewReader(cat(magic, via, link))}
+			tc.set(c)
+			if rc, stdout, stderr := runRouteCtx(c, []string{"showdump"}); rc != ExitOK || stdout != tc.expected {
+				t.Errorf("rc %d, stdout %q, stderr %q; want %q", rc, stdout, stderr, tc.expected)
+			}
+		})
+	}
 }

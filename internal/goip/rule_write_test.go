@@ -340,8 +340,12 @@ func TestRuleFlush(t *testing.T) {
 			noHook: true, args: "flush", expected: result{rc: ExitUsage, dumps: 1}},
 		{description: "negative: a failed dump is Dump terminated, exit 255",
 			failDump: true, args: "flush", expected: result{rc: ExitMinusOne, dumps: 1, stderrs: "Dump terminated"}},
-		{description: "negative: a selector is refused before any request",
-			args: "flush pref 100", expected: result{rc: ExitUsage, stderrs: "not implemented"}},
+		{description: "positive: a preference no rule has copies none",
+			args: "flush pref 99", noHook: true, expected: result{dumps: 1}},
+		{description: "corner: protocol, which show ignores, narrows a flush",
+			args: "flush protocol 77", noHook: true, expected: result{dumps: 1}},
+		{description: "negative: a bad selector is refused before any request",
+			args: "flush pref x", expected: result{rc: ExitMinusOne, stderrs: "preference value is invalid"}},
 		{description: "negative: -j is refused before any request",
 			json: true, args: "flush", expected: result{rc: ExitUsage, stderrs: "not implemented"}},
 	}
@@ -400,7 +404,7 @@ func TestRuleFlushCopy(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			del, ok, err := ruleFlushCopy(tc.family, tc.msg)
+			del, ok, err := ruleFlushCopy(&ruleFilter{family: tc.family}, tc.msg)
 			got := "keep"
 			switch {
 			case err != nil:
@@ -570,7 +574,7 @@ func TestRunRuleVerbs(t *testing.T) {
 		{"negative: help is usage, exit 255", "help", ErrRuleUsage},
 		{"corner: `h` is help, the last verb", "h", ErrRuleUsage},
 		{"negative: add help is usage, from the type arm", "add help", ErrRuleUsage},
-		{"corner: `s` is show, which refuses a selector", "s x", ErrNotImplemented},
+		{"corner: `s` is show, where `x` is a bad prefix", "s x", ErrInvalidArgument},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

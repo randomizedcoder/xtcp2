@@ -3,6 +3,7 @@ package render
 import (
 	"encoding/hex"
 	"encoding/json"
+	"math"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -300,6 +301,52 @@ func TestEncapViewOfSeg6Local(t *testing.T) {
 			}
 			if !json.Valid(js) {
 				t.Errorf("invalid JSON %s", js)
+			}
+		})
+	}
+}
+
+// unitNames is a fakeNames under -h or -iec.
+type unitNames struct {
+	fakeNames
+	units Units
+}
+
+func (n unitNames) Units() Units { return n.units }
+
+// TestSeg6LocalUnits checks print_num in seg6local's counters and its
+// next-csid lengths, which the captures only have below 1000.
+//
+//	go test ./internal/goip/render/ -run TestSeg6LocalUnits
+func TestSeg6LocalUnits(t *testing.T) {
+	counts := func(packets, bytes, errs uint64) xtcpnl.Seg6LocalInfo {
+		return xtcpnl.Seg6LocalInfo{Action: 1, HasAction: true, HasCounters: true,
+			Counters: xtcpnl.Seg6LocalCountersInfo{Packets: packets, Bytes: bytes, Errors: errs}}
+	}
+	human, iec := Units{Human: true}, Units{Human: true, IEC: true}
+	tests := []struct {
+		description string
+		units       Units
+		info        xtcpnl.Seg6LocalInfo
+		expected    string
+	}{
+		{"positive: -h", human, counts(1500, 2000000, 1000), "packets 1.50k bytes 2.00M errors 1.00k "},
+		{"positive: -h -iec", iec, counts(1536, 1048576, 1024), "packets 1.50ki bytes 1.00Mi errors 1.00ki "},
+		{"negative: no option", Units{}, counts(1500, 2000000, 1000), "packets 1500 bytes 2000000 errors 1000 "},
+		{"negative: -iec alone", Units{IEC: true}, counts(1536, 1048576, 1024), "packets 1536 bytes 1048576 errors 1024 "},
+		{"boundary: -h below and at 1000", human, counts(0, 999, 1000), "packets 0 bytes 999 errors 1.00k "},
+		{"boundary: -h -iec below and at 1024", iec, counts(1000, 1023, 1024), "packets 1000 bytes 1023 errors 1.00ki "},
+		{"corner: -h and max u64", human, counts(math.MaxUint64, 0, 0), "packets 18.4E bytes 0 errors 0 "},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			e := &xtcpnl.RouteEncap{Type: unix.LWTUNNEL_ENCAP_SEG6_LOCAL, HasType: true, Raw: []byte{0}, Seg6Local: &tc.info}
+			v := EncapViewOf(e, unitNames{units: tc.units}, true)
+			if v == nil {
+				t.Fatal("no view")
+			}
+			if want := " encap seg6local action End " + tc.expected; v.Text() != want {
+				t.Errorf("text %q, want %q", v.Text(), want)
 			}
 		})
 	}

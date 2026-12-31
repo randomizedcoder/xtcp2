@@ -40,6 +40,16 @@ type restoreReplay struct {
 	*linkReplay
 	dumpReqs [][]byte
 	dumpSeqs []uint32
+	// noLink answers a get for a link the capture lacks with ENODEV.
+	noLink bool
+}
+
+func (r *restoreReplay) Talk(request []byte, msgType uint16) ([]byte, error) {
+	b, err := r.linkReplay.Talk(request, msgType)
+	if r.noLink && errors.Is(err, ErrNoReplay) {
+		return nil, unix.ENODEV
+	}
+	return b, err
 }
 
 func (r *restoreReplay) Dump(request []byte, msgType uint16) ([][]byte, error) {

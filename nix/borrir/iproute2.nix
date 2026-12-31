@@ -48,8 +48,7 @@ let
     "netem"
   ];
 
-  rootsRegex =
-    "(?:" + lib.concatStringsSep "|" rootDirs + ")/.*\\.c$";
+  rootsRegex = "(?:" + lib.concatStringsSep "|" rootDirs + ")/.*\\.c$";
   # bison/flex output (misc/ssfilter.*, tc/emp_ematch.*) is machine-
   # written; findings there are not worth a hand review (the .y-labeled
   # rows are #line artifacts from the tab.c the bison emits).
@@ -76,60 +75,58 @@ let
         ${script}
       '';
 
-  compileDb =
-    llvm.stdenv.mkDerivation
-      {
-        name = "xtcp2-iproute2-borrir-compile-db";
-        src = iproute2Src;
+  compileDb = llvm.stdenv.mkDerivation {
+    name = "xtcp2-iproute2-borrir-compile-db";
+    src = iproute2Src;
 
-        nativeBuildInputs = [
-          pkgs.bear
-          pkgs.bison
-          pkgs.flex
-          pkgs.pkg-config
-          pkgs.jq
-        ];
-        buildInputs = with pkgs; [
-          db
-          iptables
-          libmnl
-          python3
-          elfutils
-          libbpf
-        ];
+    nativeBuildInputs = [
+      pkgs.bear
+      pkgs.bison
+      pkgs.flex
+      pkgs.pkg-config
+      pkgs.jq
+    ];
+    buildInputs = with pkgs; [
+      db
+      iptables
+      libmnl
+      python3
+      elfutils
+      libbpf
+    ];
 
-        postPatch = ''
-          substituteInPlace Makefile \
-            --replace-fail "CC := gcc" "CC ?= $CC"
-        '';
+    postPatch = ''
+      substituteInPlace Makefile \
+        --replace-fail "CC := gcc" "CC ?= $CC"
+    '';
 
-        buildPhase = ''
-          runHook preBuild
-          srcTop="$PWD"
-          ./configure
-          bear --output "$srcTop/compile_commands.json" -- make -j"$NIX_BUILD_CORES"
-          runHook postBuild
-        '';
+    buildPhase = ''
+      runHook preBuild
+      srcTop="$PWD"
+      ./configure
+      bear --output "$srcTop/compile_commands.json" -- make -j"$NIX_BUILD_CORES"
+      runHook postBuild
+    '';
 
-        # The configured, built tree minus objects and binaries: the
-        # driver recompiles each unit itself, so only the sources and the
-        # recorded flags matter.
-        installPhase = ''
-          runHook preInstall
-          find . \( -name '*.o' -o -name '*.a' -o -name '*.so*' \) -delete
-          find . -type f -perm -0100 -delete
-          mkdir -p "$out"
-          cp -r . "$out/"
-          # bear records the nix cc-wrapper; the driver drops argv[0] and
-          # rebuilds the command itself. Relocate to $out so every
-          # 'file'/'directory'/-I resolves, like the frr harness did.
-          sed "s|$srcTop|$out|g" compile_commands.json \
-            | jq 'map(.file = (if (.file | startswith("/")) then .file else .directory + "/" + .file end))' \
-            > "$out/compile_commands.json"
-          echo "compile_commands.json entries: $(jq length "$out/compile_commands.json")"
-          runHook postInstall
-        '';
-      };
+    # The configured, built tree minus objects and binaries: the
+    # driver recompiles each unit itself, so only the sources and the
+    # recorded flags matter.
+    installPhase = ''
+      runHook preInstall
+      find . \( -name '*.o' -o -name '*.a' -o -name '*.so*' \) -delete
+      find . -type f -perm -0100 -delete
+      mkdir -p "$out"
+      cp -r . "$out/"
+      # bear records the nix cc-wrapper; the driver drops argv[0] and
+      # rebuilds the command itself. Relocate to $out so every
+      # 'file'/'directory'/-I resolves, like the frr harness did.
+      sed "s|$srcTop|$out|g" compile_commands.json \
+        | jq 'map(.file = (if (.file | startswith("/")) then .file else .directory + "/" + .file end))' \
+        > "$out/compile_commands.json"
+      echo "compile_commands.json entries: $(jq length "$out/compile_commands.json")"
+      runHook postInstall
+    '';
+  };
 
   report = mkRun "borrir-iproute2" ''
     python3 ${driver}/check.py ${compileDb} $out \

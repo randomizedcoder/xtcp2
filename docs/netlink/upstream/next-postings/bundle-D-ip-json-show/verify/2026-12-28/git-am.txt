@@ -1,0 +1,3 @@
+dd6815bf: git am of 0001-0004 ok, tree 4230ed26
+f12e5bf3: git am of 0001-0004 ok, tree 1756c2eb
+bundle-d-v3 tree 4230ed26

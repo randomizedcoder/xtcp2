@@ -1,0 +1,143 @@
+=== uname: 7.4.0-rc7-03004-g73726e7bf8e6 run=run-k3a8.sh
+=== forwarding/vxlan_bridge_1d.sh
+Running tests with UDP port 4789
+TEST: ping: local->local                                            [ OK ]
+TEST: ping: local->remote 1                                         [ OK ]
+TEST: ping: local->remote 2                                         [ OK ]
+TEST: VXLAN: flood                                                  [ OK ]
+TEST: VXLAN: flood, unresolved FDB entry                            [ OK ]
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+TEST: VXLAN: envelope TTL                                           [ OK ]
+TEST: VXLAN: envelope TOS inheritance                               [ OK ]
+TEST: VXLAN: ECN encap: 0x00->0x00                                  [ OK ]
+TEST: VXLAN: ECN encap: 0x01->0x01                                  [ OK ]
+TEST: VXLAN: ECN encap: 0x02->0x02                                  [ OK ]
+TEST: VXLAN: ECN encap: 0x03->0x02                                  [ OK ]
+TEST: VXLAN: ECN decap: 00/00->0x00                                 [ OK ]
+TEST: VXLAN: ECN decap: 01/00->0x00                                 [ OK ]
+TEST: VXLAN: ECN decap: 02/00->0x00                                 [ OK ]
+TEST: VXLAN: ECN decap: 00/01->0x01                                 [ OK ]
+TEST: VXLAN: ECN decap: 01/01->0x01                                 [ OK ]
+TEST: VXLAN: ECN decap: 02/01->0x01                                 [ OK ]
+TEST: VXLAN: ECN decap: 03/01->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 00/02->0x02                                 [ OK ]
+TEST: VXLAN: ECN decap: 01/02->0x01                                 [ OK ]
+TEST: VXLAN: ECN decap: 02/02->0x02                                 [ OK ]
+TEST: VXLAN: ECN decap: 03/02->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 00/03->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 01/03->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 02/03->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 03/03->0x03                                 [ OK ]
+TEST: VXLAN: ECN decap: 03/00->error                                [ OK ]
+Reapplying configuration
+TEST: ping: local->local                                            [ OK ]
+TEST: ping: local->remote 1                                         [ OK ]
+TEST: ping: local->remote 2                                         [ OK ]
+TEST: VXLAN: flood                                                  [ OK ]
+TEST: VXLAN: flood, unresolved FDB entry                            [ OK ]
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+Reapplying configuration
+TEST: VXLAN: flood before learning                                  [ OK ]
+TEST: VXLAN: show learned FDB entry                                 [ OK ]
+TEST: VXLAN: learned FDB entry                                      [ OK ]
+TEST: VXLAN: deletion of learned FDB entry                          [ OK ]
+TEST: VXLAN: Ageing of learned FDB entry                            [ OK ]
+TEST: VXLAN: learning toggling on bridge port                       [ OK ]
+Reapplying configuration
+=== rc forwarding/vxlan_bridge_1d.sh: 0
+=== forwarding/vxlan_bridge_1q.sh
+INFO: Running tests with UDP port 4789
+TEST: ping: local->local vid 10                                     [ OK ]
+TEST: ping: local->local vid 20                                     [ OK ]
+TEST: ping: local->remote 1 vid 10                                  [ OK ]
+TEST: ping: local->remote 2 vid 10                                  [ OK ]
+TEST: ping: local->remote 1 vid 20                                  [ OK ]
+TEST: ping: local->remote 2 vid 20                                  [ OK ]
+TEST: VXLAN: flood vlan 10                                          [ OK ]
+TEST: VXLAN: flood vlan 20                                          [ OK ]
+TEST: VXLAN: flood vlan 10, unresolved FDB entry                    [ OK ]
+TEST: VXLAN: flood vlan 20, unresolved FDB entry                    [ OK ]
+INFO: unicast vlan 10
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+INFO: unicast vlan 20
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+INFO: Reapplying configuration
+TEST: ping: local->local vid 10                                     [ OK ]
+TEST: ping: local->local vid 20                                     [ OK ]
+TEST: ping: local->remote 1 vid 10                                  [ OK ]
+TEST: ping: local->remote 2 vid 10                                  [ OK ]
+TEST: ping: local->remote 1 vid 20                                  [ OK ]
+TEST: ping: local->remote 2 vid 20                                  [ OK ]
+TEST: VXLAN: flood vlan 10                                          [ OK ]
+TEST: VXLAN: flood vlan 20                                          [ OK ]
+TEST: VXLAN: flood vlan 10, unresolved FDB entry                    [ OK ]
+TEST: VXLAN: flood vlan 20, unresolved FDB entry                    [ OK ]
+INFO: unicast vlan 10
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+INFO: unicast vlan 20
+TEST: VXLAN: local MAC unicast                                      [ OK ]
+TEST: VXLAN: remote MAC 1 unicast                                   [ OK ]
+TEST: VXLAN: remote MAC 2 unicast                                   [ OK ]
+INFO: Reapplying configuration
+INFO: learning vlan 10
+TEST: VXLAN: flood before learning                                  [ OK ]
+TEST: VXLAN: show learned FDB entry                                 [ OK ]
+TEST: VXLAN: learned FDB entry                                      [ OK ]
+TEST: VXLAN: deletion of learned FDB entry                          [ OK ]
+TEST: VXLAN: Ageing of learned FDB entry                            [ OK ]
+TEST: VXLAN: learning toggling on bridge port                       [ OK ]
+INFO: learning vlan 20
+TEST: VXLAN: flood before learning                                  [ OK ]
+TEST: VXLAN: show learned FDB entry                                 [ OK ]
+TEST: VXLAN: learned FDB entry                                      [ OK ]
+TEST: VXLAN: deletion of learned FDB entry                          [ OK ]
+TEST: VXLAN: Ageing of learned FDB entry                            [ OK ]
+TEST: VXLAN: learning toggling on bridge port                       [ OK ]
+INFO: Reapplying configuration
+TEST: VXLAN: flood before pvid off                                  [ OK ]
+TEST: VXLAN: flood after pvid off                                   [ OK ]
+TEST: VXLAN: flood after pvid on                                    [ OK ]
+TEST: VXLAN: flood after vlan add                                   [ OK ]
+TEST: VXLAN: flood after vlan delete                                [ OK ]
+TEST: VXLAN: flood after vlan re-add                                [ OK ]
+=== rc forwarding/vxlan_bridge_1q.sh: 0
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.749673] Running RCU self tests
+[    0.749675] Running RCU synchronous self tests
+[    0.749677] rcu: Preemptible hierarchical RCU implementation.
+[    0.749678] rcu: 	RCU event tracing is enabled.
+[    0.749679] rcu: 	RCU lockdep checking is enabled.
+[    0.749680] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=5.
+[    0.749682] 	Trampoline variant of Tasks RCU enabled.
+[    0.749682] 	Tracing variant of Tasks RCU enabled.
+[    0.749684] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.749685] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=5
+[    0.749824] Running RCU synchronous self tests
+[    0.749830] RCU Tasks: Setting shift to 3 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=5.
+[    0.788471] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.796598] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.796602] ... MAX_LOCKDEP_KEYS:        8192
+[    0.796605] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.796607] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.845787] Running RCU synchronous self tests
+[    0.845794] Running RCU synchronous self tests
+[    0.949559] rcu: Hierarchical SRCU implementation.
+[    0.949563] rcu: 	Max phase no-delay instances is 400.
+[    0.972704] Running RCU synchronous self tests
+[    0.972735] Running RCU synchronous self tests
+[    0.972764] Running RCU Tasks wait API self tests
+[    0.972764] Running RCU Tasks Trace wait API self tests
+[    0.980437] Callback from call_rcu_tasks_trace() invoked.
+[    1.031020] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    1.078754] Callback from call_rcu_tasks() invoked.
+=== end

@@ -1,0 +1,12 @@
+PASS vlan_dst_short stock   0 (want   0)  patched 255 (want 255)  vlan push_eth, two-byte dst_mac
+PASS vlan_src_short stock   0 (want   0)  patched 255 (want 255)  vlan push_eth, one-byte src_mac
+PASS vlan_dst_quad  stock   0 (want   0)  patched 255 (want 255)  vlan push_eth, dotted quad as dst_mac
+PASS vlan_full      stock   0 (want   0)  patched   0 (want   0)  vlan push_eth, two full addresses (control)
+PASS rx_short       stock   0 (want   0)  patched 255 (want 255)  macsec rx, two-byte address
+PASS rx_quad        stock   0 (want   0)  patched 255 (want 255)  macsec rx, dotted quad as address
+PASS rx_full        stock   0 (want   0)  patched   0 (want   0)  macsec rx, full address (control)
+PASS link_short     stock   0 (want   0)  patched 255 (want 255)  macsec link, two-byte address
+PASS link_full      stock   0 (want   0)  patched   0 (want   0)  macsec link, full address (control)
+PASS flower_short   stock   0 (want   0)  patched   1 (want   1)  flower, one-byte dst_mac
+PASS flower_quad    stock   0 (want   0)  patched   1 (want   1)  flower, dotted quad as dst_mac
+PASS flower_full    stock   0 (want   0)  patched   0 (want   0)  flower, full dst_mac (control)

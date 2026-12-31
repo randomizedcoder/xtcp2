@@ -1,0 +1,21 @@
+0000-cover-letter.patch
+WARNING: Prefer a maximum 75 chars per line (possible unwrapped commit description?)
+#17: 
+total: 0 errors, 1 warnings, 0 checks, 0 lines checked
+0000-cover-letter.patch has style problems, please review.
+0001-ip-vrf-print-JSON-for-show-with-a-name.patch
+total: 0 errors, 0 warnings, 0 checks, 14 lines checked
+0001-ip-vrf-print-JSON-for-show-with-a-name.patch has no obvious style problems and is ready for submission.
+0002-ip-tcp_metrics-print-JSON-for-show-with-an-address.patch
+WARNING: Prefer a maximum 75 chars per line (possible unwrapped commit description?)
+#15: 
+total: 0 errors, 1 warnings, 0 checks, 12 lines checked
+0002-ip-tcp_metrics-print-JSON-for-show-with-an-address.patch has style problems, please review.
+0003-ip-netconf-print-JSON-for-show-with-a-device-and-a-f.patch
+WARNING: Prefer a maximum 75 chars per line (possible unwrapped commit description?)
+#13: 
+total: 0 errors, 1 warnings, 0 checks, 9 lines checked
+0003-ip-netconf-print-JSON-for-show-with-a-device-and-a-f.patch has style problems, please review.
+0004-ip-tunnel-print-JSON-for-show-with-a-name.patch
+total: 0 errors, 0 warnings, 0 checks, 19 lines checked
+0004-ip-tunnel-print-JSON-for-show-with-a-name.patch has no obvious style problems and is ready for submission.

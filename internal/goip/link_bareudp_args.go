@@ -110,5 +110,5 @@ func bareudpValue(option xtcpnl.BareudpOption, keyword, v string) (xtcpnl.Bareud
 
 // missargErr is missarg: a required argument not given, exit(-1).
 func missargErr(key string) error {
-	return linkUsage(fmt.Errorf("%w: Error: argument %q is required", ErrInvalidArgument, key))
+	return linkUsage(missingErr(key))
 }

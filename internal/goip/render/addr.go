@@ -207,6 +207,15 @@ func IfaFlagTokens(flags uint32, family uint8) (names []string, ifaFlags string)
 // "<key>", …) call sites. Those are taken from the source rather than from
 // sample output, so a key that `ip` emits only in JSON is still right.
 type AddrView struct {
+	// Filtered is an address a selector dropped: `{}` under -j in 7.3.0.
+	Filtered bool
+
+	// index and dev lead the line under -o, and are "index" and "dev" under
+	// -o -j. withDevice is set when they print; see WithDevice.
+	index      int32
+	dev        string
+	withDevice bool
+
 	// Family and FamilyIndex are mutually exclusive, and which one is set
 	// changes the JSON key as well as the text: print_addrinfo emits
 	// "family" for a family it can name and "family_index" for one it
@@ -285,6 +294,9 @@ type AddrView struct {
 	// jsonProto is IFA_PROTO present; see Proto. A non-zero Proto counts
 	// as present without HasProto, since nothing else could have set it.
 	jsonProto bool
+
+	// protoUnspec is IFA_PROTO 0, whose name depends on -N.
+	protoUnspec bool
 }
 
 // AddrViewOf resolves a decoded address for rendering.
@@ -295,9 +307,11 @@ type AddrView struct {
 // family's address length rather than the slice length
 // (ip/ipaddress.c:1607-1617).
 //
+// num is -N, as an address resolves no index and so takes no NameTab.
+//
 // IFA_MC_USERS is decoded and not rendered: 7.1.0's print_addrinfo does not
 // print it.
-func AddrViewOf(ai xtcpnl.AddrInfo) AddrView {
+func AddrViewOf(ai xtcpnl.AddrInfo, num Numeric) AddrView {
 	v := AddrView{
 		Family:    familyName(ai.Family),
 		Local:     addrString(ai.Local, ai.Family),
@@ -305,7 +319,7 @@ func AddrViewOf(ai xtcpnl.AddrInfo) AddrView {
 		Broadcast: addrString(ai.Broadcast, ai.Family),
 		Anycast:   addrString(ai.Anycast, ai.Family),
 		Multicast: addrString(ai.Multicast, ai.Family),
-		Scope:     scopeName(ai.Scope),
+		Scope:     num.scopeName(ai.Scope),
 		Label:     ai.Label,
 		hasLocal:  ai.Local != nil,
 		jsonProto: ai.HasProto || ai.Proto != 0,
@@ -323,7 +337,8 @@ func AddrViewOf(ai xtcpnl.AddrInfo) AddrView {
 		v.Metric = &metric
 	}
 	if v.jsonProto {
-		v.Proto = addrProtoName(ai.Proto)
+		v.Proto = num.addrProtoName(ai.Proto)
+		v.protoUnspec = ai.Proto == 0
 	}
 	if ai.HasCacheInfo {
 		valid := ai.CacheInfo.Valid
@@ -364,7 +379,14 @@ func AddrViewOf(ai xtcpnl.AddrInfo) AddrView {
 // captured `ip -j addr show` (TestAddrShowReadbackGoldens), and that holds
 // only if the order is `ip`'s.
 func (v AddrView) MarshalJSON() ([]byte, error) {
+	if v.Filtered {
+		return []byte("{}"), nil
+	}
 	w := jsonObject{}
+	if v.withDevice {
+		w.member("index", v.index)
+		w.member("dev", v.dev)
+	}
 	if v.Family != "" {
 		w.member("family", v.Family)
 	} else if v.FamilyIndex != nil {
@@ -533,9 +555,17 @@ func addrString(b []byte, family uint8) string {
 //     a v6 line — which has no IFA_LABEL — ends in a trailing space. ip_addr_n
 //     shows both, and the difference is not cosmetic for a byte comparison;
 //   - the lifetime line is indented seven spaces, not four.
-func (v AddrView) Text() string {
+func (v AddrView) Text() string { return v.text("\n") }
+
+// OnelineText changes the lifetime separator while preserving the label verbatim.
+func (v AddrView) OnelineText() string { return v.text(onelineSL) }
+
+func (v AddrView) text(sl string) string {
 	var b strings.Builder
 
+	if v.withDevice {
+		fmt.Fprintf(&b, "%d: %s", uint32(v.index), v.dev)
+	}
 	switch {
 	case v.Family != "":
 		fmt.Fprintf(&b, "    %s ", v.Family)
@@ -571,20 +601,27 @@ func (v AddrView) Text() string {
 	if v.IfaFlags != "" {
 		fmt.Fprintf(&b, "flags %s ", v.IfaFlags)
 	}
-	// "unspec" is IFA_PROTO 0, which only JSON prints.
-	if v.Proto != "" && v.Proto != addrProtoNames[0] {
+	// IFA_PROTO 0 is printed only in JSON.
+	if v.Proto != "" && !v.protoUnspec {
 		fmt.Fprintf(&b, "proto %s ", v.Proto)
 	}
 	b.WriteString(v.Label)
 
 	if v.ValidLifetime != nil && v.PreferredLifetime != nil {
-		b.WriteString("\n       valid_lft ")
+		b.WriteString(sl + "       valid_lft ")
 		b.WriteString(lifetime(*v.ValidLifetime, false))
 		b.WriteString(" preferred_lft ")
 		b.WriteString(lifetime(*v.PreferredLifetime, v.deprecated))
 	}
 	b.WriteString("\n")
 	return b.String()
+}
+
+// WithDevice is v led by its index and device, which print_addrinfo adds
+// under filter.oneline. A Filtered address prints neither.
+func (v AddrView) WithDevice(index int32, dev string) AddrView {
+	v.index, v.dev, v.withDevice = index, dev, true
+	return v
 }
 
 // lifetime is the valid_lft/preferred_lft value: "forever" for
@@ -611,7 +648,9 @@ func lifetime(v uint32, signed bool) string {
 // with an addr_info array inside it.
 type AddrGroupView struct {
 	LinkView
-	AddrInfo []AddrView `json:"addr_info"`
+
+	// AddrInfo is nil only under -0, which opens no addr_info array.
+	AddrInfo []AddrView `json:"addr_info,omitzero"`
 
 	// Headerless is print_linkinfo returning 0, which only `ip address show
 	// label PATTERN` does (ip/ipaddress.c:1002-1003): it returns before
@@ -645,7 +684,9 @@ type AddrGroupView struct {
 	// silently mean one of two things depending on how the reader counts
 	// depth. Different names make `g.LinkStats` and `g.LinkView.Stats` two
 	// visibly different expressions, which is what they are.
-	LinkStats *xtcpnl.RtnlLinkStats64 `json:"-"`
+	LinkStats         *xtcpnl.RtnlLinkStats64 `json:"-"`
+	linkStatsExtended bool
+	linkStatsCarrier  xtcpnl.U32Attr
 
 	JSONLinkStats64 *LinkStatsJSON `json:"stats64,omitempty"`
 	JSONLinkStats   *LinkStatsJSON `json:"stats,omitempty"`
@@ -664,13 +705,17 @@ type AddrGroupView struct {
 // All three fields move together because they are one fact in three shapes;
 // a view with the text source set and the JSON pair clear would print
 // counters under `ip -s addr show` and emit none under `ip -s -j addr show`.
-func (g AddrGroupView) WithStats(li xtcpnl.LinkInfo) AddrGroupView {
+//
+// count is show_stats, as in LinkView.WithStats.
+func (g AddrGroupView) WithStats(li xtcpnl.LinkInfo, count int) AddrGroupView {
 	if li.Stats == nil {
 		return g
 	}
 	g.LinkStats = li.Stats
+	g.linkStatsExtended = count > 1
+	g.linkStatsCarrier = li.CarrierChanges
 
-	s := linkStatsJSONOf(*li.Stats)
+	s := linkStatsJSONFor(li, count)
 	if li.StatsIs64 {
 		g.JSONLinkStats64 = &s
 	} else {
@@ -698,7 +743,7 @@ func (g AddrGroupView) Text() string {
 		b.WriteString(g.AddrInfo[i].Text())
 	}
 	if g.LinkStats != nil && !g.Headerless {
-		b.WriteString(LinkStatsText(*g.LinkStats))
+		b.WriteString(linkStatsText(g.units, *g.LinkStats, g.linkStatsExtended, g.linkStatsCarrier))
 		b.WriteString("\n")
 	}
 	return b.String()

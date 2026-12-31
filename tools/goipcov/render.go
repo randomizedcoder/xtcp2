@@ -9,14 +9,20 @@ import (
 	"strings"
 )
 
-// The doc's generated regions. The static block is what -check compares;
-// the coverage block is rewritten only by `-write -cover`.
+// The doc's generated regions. -check compares the static and surface
+// blocks; the coverage block is rewritten only by `-write -cover`.
 const (
 	beginCst      = "<!-- goipcov:begin -->"
 	endCst        = "<!-- goipcov:end -->"
 	coverBeginCst = "<!-- goipcov:cover:begin -->"
 	coverEndCst   = "<!-- goipcov:cover:end -->"
+
+	surfaceBeginCst = "<!-- goipcov:surface:begin -->"
+	surfaceEndCst   = "<!-- goipcov:surface:end -->"
 )
+
+// block is a generated region and the body it should have.
+type block struct{ begin, end, want string }
 
 // errMarkers is a doc without one of the marker pairs, or with them out of
 // order.

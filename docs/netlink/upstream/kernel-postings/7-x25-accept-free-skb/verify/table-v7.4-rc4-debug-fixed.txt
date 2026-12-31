@@ -1,0 +1,15 @@
+NETLEAK_BOOT suite=x25 kernel=debug-fixed
+PASS X01 positive: bind, listen, one caller, accept: expected [connect=ok accept=ok null_seen=0 leak=0], got [connect=ok accept=ok null_seen=0 leak=0] (kmemleak objects=0, dequeued=1)
+PASS X02 positive: 100 call and accept cycles: expected [accepted=100 null_seen=0 leak=0], got [accepted=100 null_seen=0 leak=0] (kmemleak objects=0, dequeued=100)
+PASS X03 negative: accept on a socket that never listened: expected [accept=EINVAL null_seen=0 leak=0], got [accept=EINVAL null_seen=0 leak=0] (kmemleak objects=0, dequeued=0)
+PASS X04 negative: listen on a connected socket: expected [connect=ok listen=EINVAL null_seen=0 leak=0], got [connect=ok listen=EINVAL null_seen=0 leak=0] (kmemleak objects=0, dequeued=1)
+PASS X05 negative: peer clears a connection with data queued, then listen and accept: expected [connect=ok listen=EINVAL accept=EINVAL null_seen=0 leak=0], got [connect=ok listen=EINVAL accept=EINVAL null_seen=0 leak=0] (kmemleak objects=0, dequeued=1)
+PASS X06 boundary: backlog 1, three callers: expected [c1=ok c2=ok c3=ECONNREFUSED accepts=2 null_seen=0 leak=0], got [c1=ok c2=ok c3=ECONNREFUSED accepts=2 null_seen=0 leak=0] (kmemleak objects=0, dequeued=2)
+PASS X07 boundary: backlog 0, two callers: expected [c1=ok c2=ECONNREFUSED accepts=1 null_seen=0 leak=0], got [c1=ok c2=ECONNREFUSED accepts=1 null_seen=0 leak=0] (kmemleak objects=0, dequeued=1)
+PASS X08 boundary: accept with a 200 ms timeout on an empty queue: expected [accept=EAGAIN null_seen=0 leak=0], got [accept=EAGAIN null_seen=0 leak=0] (kmemleak objects=0, dequeued=0)
+PASS X09 corner: accept interrupted by a signal, then a call arrives: expected [first=EINTR second=ok null_seen=0 leak=0], got [first=EINTR second=ok null_seen=0 leak=0] (kmemleak objects=0, dequeued=1)
+PASS X10 corner: listener closed with two calls pending: expected [c1=ok c2=ok closed null_seen=0 leak=0], got [c1=ok c2=ok closed null_seen=0 leak=0] (kmemleak objects=0, dequeued=0)
+PASS X12 forced: debug knob clears skb->sk before the check (not reachable otherwise): expected [connect=ok accept=EINVAL null_seen=1 leak=0], got [connect=ok accept=EINVAL null_seen=1 leak=0] (kmemleak objects=0, dequeued=1)
+PASS X11 corner: 20 s of 8 callers, 2 acceptors and a listener reopened every 0.5 s: expected [accepted_some=1 null_seen=0 leak=0], got [accepted_some=1 null_seen=0 leak=0] (kmemleak objects=0, dequeued=14)
+NETLEAK_X25_SUMMARY kind=fixed debug=1 pass=12 fail=0 skip=0
+NETLEAK_DONE

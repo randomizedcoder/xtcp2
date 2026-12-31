@@ -52,6 +52,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/randomizedcoder/xtcp2/pkg/cint"
 	"golang.org/x/sys/unix"
 )
 
@@ -144,6 +145,12 @@ var RenderNhDstPort = true
 // free of the netlink socket the real cache is filled from, and so the
 // formatter tests can supply a fixed map.
 type NameTab interface {
+	// Numeric is -N, which every lookup of a name for a number tests.
+	Numeric() Numeric
+
+	// Units is -h and -iec, which print_num's callers test.
+	Units() Units
+
 	// IndexToName resolves an interface index to a name, with iproute2's
 	// fallbacks: "*" for index 0 (lib/ll_map.c:313) and "if%u" for an index
 	// that is not in the cache (:327).
@@ -233,8 +240,9 @@ var linkFlagNames = []struct {
 //     after the table). They are a token here so the join handles the comma.
 //
 // mdown is print_name_and_link's return value; see LinkView.
+// The result is never nil: a link with no flags prints `"flags":[]`.
 func FlagTokens(flags uint32, mdown bool) []string {
-	var out []string
+	out := []string{}
 	if flags&unix.IFF_UP != 0 && flags&unix.IFF_RUNNING == 0 {
 		out = append(out, "NO-CARRIER")
 	}
@@ -295,7 +303,13 @@ func groupName(group uint32) string {
 	if group == 0 {
 		return groupZeroName
 	}
-	return strconv.FormatUint(uint64(group), 10)
+	return groupNumber(group)
+}
+
+// groupNumber is rtnl_group_n2a's %d of an int: a group over 2147483647 is
+// negative (NF3 in docs/netlink/upstream/iproute2-number-formats.md).
+func groupNumber(group uint32) string {
+	return strconv.Itoa(int(cint.Int(group)))
 }
 
 // joinFlags wraps FlagTokens' output in the angle brackets and trailing space

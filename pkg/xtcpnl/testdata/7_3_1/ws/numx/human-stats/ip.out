@@ -1,0 +1,5 @@
+5: h2: group link
+    RX:  bytes packets errors dropped  missed   mcast           
+             0       0      0       0       0       0 
+    TX:  bytes packets errors dropped carrier collsns           
+        10.00M  10.00k      0       0       0       0 

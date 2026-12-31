@@ -101,7 +101,7 @@ func ntableChange(c *runCtx, args []string) error {
 	if err != nil {
 		return fmt.Errorf("goip: build ntable request: %w", err)
 	}
-	return writeAddrOut(b)
+	return c.writeRequests(b)
 }
 
 // parseNTableWriteArgs is ipntable_modify's loop and the checks after it.

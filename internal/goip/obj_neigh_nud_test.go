@@ -2,6 +2,7 @@ package goip
 
 import (
 	"bytes"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -130,7 +131,7 @@ func TestParseNeighShowNud(t *testing.T) {
 		{
 			description: "boundary: a trailing nud is missing its value",
 			args:        []string{"nud"},
-			expectedErr: `argument "nud" is missing its value`,
+			expectedErr: "Command line is not complete",
 		},
 		{
 			description: "negative: a bad state is invarg's message",
@@ -143,14 +144,14 @@ func TestParseNeighShowNud(t *testing.T) {
 			expectedErr: `argument "3" is wrong: nud state is bad`,
 		},
 		{
-			description: "negative: `nu` does not abbreviate nud (strcmp)",
+			description: "negative: `nu` does not abbreviate nud (strcmp), so it is a prefix",
 			args:        []string{"nu", "stale"},
-			expectedErr: "not implemented",
+			expectedErr: `prefix is expected rather than "nu"`,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			got, err := parseNeighShowArgs(showVerbCst, tc.args)
+			got, err := parseNeighShowArgs(showVerbCst, tc.args, unix.AF_UNSPEC, addrLookups{})
 			if tc.expectedErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.expectedErr) {
 					t.Fatalf("err = %v, expected to contain %q", err, tc.expectedErr)
@@ -160,7 +161,7 @@ func TestParseNeighShowNud(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got != tc.expected {
+			if !reflect.DeepEqual(got, tc.expected) {
 				t.Errorf("selectors = %+v, expected %+v", got, tc.expected)
 			}
 		})
@@ -301,16 +302,16 @@ func TestNeighShowNud(t *testing.T) {
 			expected:    []string{"192.0.2.60 dev goip0", "2001:db8::60 dev goip0"},
 		},
 		{
-			description: "negative: a bad state exits ExitUsage with invarg's message",
+			description: "negative: a bad state exits 255 with invarg's message",
 			args:        []string{"neigh", "show", "nud", "sleepy"},
-			expectedRC:  ExitUsage,
+			expectedRC:  ExitMinusOne,
 			expectedErr: "nud state is bad",
 		},
 		{
-			description: "boundary: a trailing nud exits ExitUsage",
+			description: "boundary: a trailing nud exits 255",
 			args:        []string{"neigh", "show", "nud"},
-			expectedRC:  ExitUsage,
-			expectedErr: "missing its value",
+			expectedRC:  ExitMinusOne,
+			expectedErr: "Command line is not complete",
 		},
 	}
 	for _, tc := range tests {

@@ -1,0 +1,12 @@
+0:	from all lookup local
+100:	from 10.0.0.0/24 lookup 10
+101:	from all to 10.9.0.0/16 lookup 11
+102:	from all fwmark 0x10/0xff lookup 12
+104:	from all oif d1 lookup 13
+105:	from all ipproto tcp dport 80 lookup 14
+106:	from all tos 0x10 lookup 15
+107:	from all lookup 16 proto static
+108:	from 10.0.0.0/24 blackhole
+1000:	from all lookup [l3mdev-table]
+32766:	from all lookup main
+32767:	from all lookup default

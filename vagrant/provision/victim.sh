@@ -137,8 +137,55 @@ Restart=always
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
-systemctl enable --now xtcp2-catcher
-systemctl restart xtcp2-catcher
+
+# The catcher is an append-only sink whose growth is linear in the scenario
+# window: a 24 h rt-4-6 churn storm writes ~34G / 40M lines of records — the
+# soak's first two attempts filled first a 19G, then a 40G victim disk, and
+# disk sizing alone chases the growth forever. The trimmer caps the file at
+# 4G, in place: every consumer counts lines for growth, none reads
+# contents; socat's append fd (O_APPEND) survives truncation and keeps
+# writing at the new end. The growth invariant's shrink-aware retry
+# (vagrant/lib/invariant.sh) covers a trim landing inside a 6s sample.
+#
+# The trim loop lives in a standalone script, NOT an inline ExecStart:
+# systemd itself expands % and $ in ExecStart lines — attempt 3
+# (20261226T052502-6639abe3f-10994) proved it, `stat -c%s` arrived as
+# `stat -c/usr/bin/bash` (the %s specifier is the user's shell), stat then
+# printed its format string literally, and the size test compared
+# "/usr/bin/bash" — the unit ran "active" for 40 minutes past the 4G
+# threshold without ever firing. A script file is parsed by bash alone.
+cat >/usr/local/bin/xtcp2-catcher-trim.sh <<'EOF'
+#!/bin/bash
+while sleep 300; do
+  s=$(stat -c%s /var/lib/xtcp2-catcher/records.jsonl 2>/dev/null || echo 0)
+  if [ "$s" -gt 4294967296 ]; then
+    if truncate -s 0 /var/lib/xtcp2-catcher/records.jsonl; then
+      logger -t xtcp2-catcher-trim "trimmed ${s} bytes"
+    else
+      logger -p user.err -t xtcp2-catcher-trim "failed to trim records.jsonl (${s} bytes)"
+    fi
+  fi
+done
+EOF
+chmod 0755 /usr/local/bin/xtcp2-catcher-trim.sh
+cat >/etc/systemd/system/xtcp2-catcher-trim.service <<'EOF'
+[Unit]
+Description=xtcp2 redteam catcher trimmer (caps records.jsonl at 4G)
+After=xtcp2-catcher.service
+
+[Service]
+ExecStart=/usr/local/bin/xtcp2-catcher-trim.sh
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
+# enable, then RESTART: `enable --now` is a no-op on an already-active unit,
+# so a rewritten unit/script never takes effect on a re-provision — the l1
+# branch test caught exactly that (the service ran the old inline loop while
+# the corrected script file sat beside it; no trim until a manual restart).
+systemctl enable xtcp2-catcher xtcp2-catcher-trim
+systemctl restart xtcp2-catcher xtcp2-catcher-trim
 
 # --- secrets (auth rows) ----------------------------------------------------
 mkdir -p /opt/xtcp2-redteam/secrets
@@ -150,6 +197,13 @@ if [ "$AUTH" != off ] && [ ! -f /opt/xtcp2-redteam/secrets/read ]; then
   openssl rand -hex 32 >/opt/xtcp2-redteam/secrets/read
   openssl rand -hex 32 >/opt/xtcp2-redteam/secrets/admin
   chmod 0400 /opt/xtcp2-redteam/secrets/read /opt/xtcp2-redteam/secrets/admin
+fi
+
+# Debug always requires a credential, including on loopback. In off mode
+# give it a separate token so health and gRPC can stay unauthenticated.
+if [ "$AUTH" = off ] && [ "$PPROF" = 1 ] && [ ! -f /opt/xtcp2-redteam/debug-token ]; then
+  (umask 077; openssl rand -hex 32 >/opt/xtcp2-redteam/debug-token)
+  chmod 0400 /opt/xtcp2-redteam/debug-token
 fi
 
 # --- in-VM Garage S3 (DEST=s3 only) ---------------------------------------
@@ -259,10 +313,11 @@ case "$CAPS" in
     ;;
 esac
 
-# Listener specs — the -listener flag shape nix/tests/xtcp2-scrape-auth.nix
-# uses. The current daemon (the listener-security-hardening program, PRs
-# #291/#300) refuses to start on an unauthenticated non-loopback TCP
-# listener, so the matrix's AUTH rows are:
+# The image runs xtcp2 -healthcheck as a separate process without the
+# daemon's command line. Share the complete LISTENERS setting so both use
+# the same endpoint and credential files.
+# The daemon (PRs #291/#300) refuses unauthenticated non-loopback TCP
+# listeners, so the matrix's AUTH rows are:
 #
 #   off  — the one legal unauthenticated shape (docs/security.md "listeners"):
 #          loopback TCP with auth=disabled. The red-team point of the row: a
@@ -272,26 +327,26 @@ esac
 #          read/admin token files (an unset mode with a tokenFile is raw).
 #          No token → 401 (BLOCKED); a stolen read token → 200 (the
 #          read-cred tier's CONFIRMED exposure).
-LISTENER_ARGS=()
+LISTENER_SPECS=()
 SECRET_MOUNTS=()
 case "$AUTH" in
   off)
-    LISTENER_ARGS=(
-      -listener "name=prometheus,serves=health+metrics+metrics-detail,address=127.0.0.1:9088,network=tcp,auth=disabled"
-      -listener "name=grpc,serves=grpc-read,address=127.0.0.1:8889,network=tcp,auth=disabled"
+    LISTENER_SPECS=(
+      "name=prometheus,serves=health+metrics+metrics-detail,address=127.0.0.1:9088,network=tcp,auth=disabled"
+      "name=grpc,serves=grpc-read,address=127.0.0.1:8889,network=tcp,auth=disabled"
     )
     ;;
   raw)
-    LISTENER_ARGS=(
-      -listener "name=prometheus,serves=health+metrics+metrics-detail,address=:9088,network=tcp,tokenFile=/run/secrets/read,adminTokenFile=/run/secrets/admin"
-      -listener "name=grpc,serves=grpc-read+grpc-admin,address=:8889,network=tcp,tokenFile=/run/secrets/read,adminTokenFile=/run/secrets/admin"
+    LISTENER_SPECS=(
+      "name=prometheus,serves=health+metrics+metrics-detail,address=:9088,network=tcp,tokenFile=/run/secrets/read,adminTokenFile=/run/secrets/admin"
+      "name=grpc,serves=grpc-read+grpc-admin,address=:8889,network=tcp,tokenFile=/run/secrets/read,adminTokenFile=/run/secrets/admin"
     )
     SECRET_MOUNTS=(-v /opt/xtcp2-redteam/secrets:/run/secrets:ro)
     ;;
   hmac)
-    LISTENER_ARGS=(
-      -listener "name=prometheus,serves=health+metrics+metrics-detail,address=:9088,network=tcp,hmacKeyFile=/run/secrets/read,adminHmacKeyFile=/run/secrets/admin"
-      -listener "name=grpc,serves=grpc-read+grpc-admin,address=:8889,network=tcp,hmacKeyFile=/run/secrets/read,adminHmacKeyFile=/run/secrets/admin"
+    LISTENER_SPECS=(
+      "name=prometheus,serves=health+metrics+metrics-detail,address=:9088,network=tcp,hmacKeyFile=/run/secrets/read,adminHmacKeyFile=/run/secrets/admin"
+      "name=grpc,serves=grpc-read+grpc-admin,address=:8889,network=tcp,hmacKeyFile=/run/secrets/read,adminHmacKeyFile=/run/secrets/admin"
     )
     SECRET_MOUNTS=(-v /opt/xtcp2-redteam/secrets:/run/secrets:ro)
     ;;
@@ -372,23 +427,25 @@ fi
 # behind the read token in raw/hmac modes — an observability axis, not a
 # surface change: host mode binds the VM's loopback directly, bridge mode
 # publishes 127.0.0.1 only.
-PPROF_ARGS=()
 PPROF_PUBLISH=()
 if [ "$PPROF" = 1 ]; then
   case "$AUTH" in
     off)
-      PPROF_ARGS=(-listener "name=debug,serves=debug,address=127.0.0.1:9090,network=tcp,auth=disabled")
+      LISTENER_SPECS+=("name=debug,serves=debug,address=127.0.0.1:9090,network=tcp,tokenFile=/run/secrets/debug")
+      SECRET_MOUNTS=(-v /opt/xtcp2-redteam/debug-token:/run/secrets/debug:ro)
       ;;
     raw)
-      PPROF_ARGS=(-listener "name=debug,serves=debug,address=:9090,network=tcp,tokenFile=/run/secrets/read")
+      LISTENER_SPECS+=("name=debug,serves=debug,address=:9090,network=tcp,tokenFile=/run/secrets/read")
       PPROF_PUBLISH=(-p 127.0.0.1:9090:9090)
       ;;
     hmac)
-      PPROF_ARGS=(-listener "name=debug,serves=debug,address=:9090,network=tcp,hmacKeyFile=/run/secrets/read")
+      LISTENER_SPECS+=("name=debug,serves=debug,address=:9090,network=tcp,hmacKeyFile=/run/secrets/read")
       PPROF_PUBLISH=(-p 127.0.0.1:9090:9090)
       ;;
   esac
 fi
+
+LISTENERS=$(IFS=';'; printf '%s' "${LISTENER_SPECS[*]}")
 
 # MAX_RECORDS: 0 = the daemon's own -maxRecordsPerPoll default (1M); an
 # integer pins a walkable record budget — rt-11-4's degradation-valve half
@@ -423,6 +480,7 @@ docker run -d --name rt-xtcp2 \
   "${PPROF_PUBLISH[@]}" \
   "${CAP_ARGS[@]}" \
   "${SECRET_MOUNTS[@]}" \
+  -e "LISTENERS=$LISTENERS" \
   "${ENRICH_MOUNTS[@]}" \
   "${LIMIT_ARGS[@]}" \
   -v /var/lib/xtcp2:/var/lib/xtcp2 \
@@ -431,8 +489,6 @@ docker run -d --name rt-xtcp2 \
   --cgroupns=host \
   -v /sys/fs/cgroup:/sys/fs/cgroup:ro \
   "$DAEMON_IMAGE" \
-  "${LISTENER_ARGS[@]}" \
-  "${PPROF_ARGS[@]}" \
   "${DEST_ARGS[@]}" \
   "${ENRICH_ARGS[@]}" \
   -frequency 2s \

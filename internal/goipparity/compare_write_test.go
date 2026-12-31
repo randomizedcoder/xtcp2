@@ -5,6 +5,7 @@ package goipparity
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,6 +78,10 @@ const (
 	// netnsSetSlugCst is G4-T04's netns set row, on the head of its
 	// capture under tdRtnl.
 	netnsSetSlugCst = "netns_set"
+	// The try-step rows (W15) add a dummy as link_write_add_dummy does, so a
+	// clean run of either is that row's corpus capture.
+	tryOKSlugCst  = "try_ok"
+	tryDivSlugCst = "try_div"
 	// tcpmSlugPrefixCst names G6-T01's tcp_metrics rows, each on the
 	// capture of its own slug under tdGenl; tcpmFlushPrefixSlugCst and
 	// tcpmFlushV6SlugCst are its flush rows that dump, and
@@ -113,8 +118,9 @@ const (
 	// genlProtoCst is NETLINK_GENERIC, and xfrmProtoCst NETLINK_XFRM.
 	genlProtoCst = 16
 	xfrmProtoCst = 6
-	// xfrmMsgDelSACst is XFRM_MSG_DELSA, and xfrmMsgDelPolicyCst
-	// XFRM_MSG_DELPOLICY.
+	// xfrmMsgNewSACst is XFRM_MSG_NEWSA, xfrmMsgDelSACst XFRM_MSG_DELSA,
+	// and xfrmMsgDelPolicyCst XFRM_MSG_DELPOLICY.
+	xfrmMsgNewSACst     = 16
 	xfrmMsgDelSACst     = 17
 	xfrmMsgDelPolicyCst = 20
 	tdAddrSave          = "../../pkg/xtcpnl/testdata/7_1_4/link-write/addr-save"
@@ -264,6 +270,15 @@ func corpusWriteRow(t *testing.T, c Command) writeRowFiles {
 	if strings.HasPrefix(c.Slug, neighWriteSlugPrefixCst) {
 		dir = filepath.Join(tdRtnl, c.Slug)
 	}
+	if selxFlush(c.Slug) {
+		return corpusSelxFlushRow(t, c)
+	}
+	if statsxFlush(c.Slug) {
+		return corpusStatsxFlushRow(t, c)
+	}
+	if numxFlush(c.Slug) {
+		return corpusFlushRow(t, c, numxCorpusDir(c.Slug))
+	}
 	if c.Slug == ruleFlushSlugCst {
 		// Each DEL is acked, so goip's capture is ip's cut at the first.
 		f := corpusFlushRow(t, c, filepath.Join(tdRtnl, ruleFlushSlugCst))
@@ -292,6 +307,9 @@ func corpusWriteRow(t *testing.T, c Command) writeRowFiles {
 		f := corpusFlushRow(t, c, filepath.Join(tdRtnl, addrLabelFlushSlugCst))
 		f.pcaps[SideGoip] = keepBeforeRequest(t, f.pcaps[SideIPA], rtmDelAddrLabelCst)
 		return f
+	}
+	if c.Slug == tryOKSlugCst || c.Slug == tryDivSlugCst {
+		dir = filepath.Join(tdLinkWrite, "add_dummy")
 	}
 	if c.Slug == netnsSetSlugCst {
 		return corpusNetnsSetRow(t)
@@ -355,6 +373,9 @@ func corpusWriteRow(t *testing.T, c Command) writeRowFiles {
 func corpusGenlWriteRow(t *testing.T, c Command) writeRowFiles {
 	t.Helper()
 	dir := filepath.Join(tdGenl, c.Slug)
+	if statsxFlush(c.Slug) {
+		dir = statsxCorpusDir(c.Slug)
+	}
 	ipPcap := mustReadBytes(t, filepath.Join(dir, "ip.pcap"))
 	capture, err := nlparity.ParseCaptureFile(filepath.Join(dir, "ip.pcap"), genlProtoCst)
 	if err != nil {
@@ -371,7 +392,7 @@ func corpusGenlWriteRow(t *testing.T, c Command) writeRowFiles {
 		file = append(file, writeRequest(m, seq)...)
 	}
 	goip := dropLastRecords(t, ipPcap, 2)
-	if c.Slug == tcpmFlushPrefixSlugCst || c.Slug == tcpmFlushV6SlugCst {
+	if c.Slug == tcpmFlushPrefixSlugCst || c.Slug == tcpmFlushV6SlugCst || c.Slug == statsxTCPMPrefixSlugCst {
 		goip = dropGenlRequests(t, ipPcap, w.Writes[0].Hdr.Type, w.Writes[0].Body[0])
 	}
 	rc := strings.TrimSpace(mustRead(t, filepath.Join(dir, "ip.rc")))
@@ -383,14 +404,15 @@ func corpusGenlWriteRow(t *testing.T, c Command) writeRowFiles {
 }
 
 // corpusXfrmWriteRow is an XFRM write row's files as a perfect run would
-// leave them, its capture the C3 corpus's, its slug without xfrm_, read as
-// NETLINK_XFRM. A write is one request and its answer, the last two
+// leave them, its capture read as NETLINK_XFRM: a hand row's is the C3
+// corpus's, its slug without xfrm_, and a W16 row's its workbench row's
+// (xfrmCorpusDir). A write is one request and its answer, the last two
 // records, so goip's capture is ip's without them; deleteall's DELSAs ask
 // for no ack, so goip's is ip's without their datagram, its second dump
 // kept. Every stdout is empty.
 func corpusXfrmWriteRow(t *testing.T, c Command) writeRowFiles {
 	t.Helper()
-	dir := filepath.Join(tdXfrm, strings.TrimPrefix(c.Slug, xfrmSlugPrefixCst))
+	dir := xfrmCorpusDir(t, c.Slug)
 	ipPcap := mustReadBytes(t, filepath.Join(dir, "ip.pcap"))
 	capture, err := nlparity.ParseCaptureFile(filepath.Join(dir, "ip.pcap"), xfrmProtoCst)
 	if err != nil {
@@ -407,11 +429,8 @@ func corpusXfrmWriteRow(t *testing.T, c Command) writeRowFiles {
 		file = append(file, writeRequest(m, seq)...)
 	}
 	goip := dropLastRecords(t, ipPcap, 2)
-	switch c.Slug {
-	case xfrmDeleteallSlugCst:
-		goip = dropRequestsOfType(t, ipPcap, xfrmMsgDelSACst)
-	case xfrmPolicyDeleteallSlugCst:
-		goip = dropRequestsOfType(t, ipPcap, xfrmMsgDelPolicyCst)
+	if typ, ok := xfrmDeleteallType(c.Name); ok {
+		goip = dropRequestsOfType(t, ipPcap, typ)
 	}
 	rc := strings.TrimSpace(mustRead(t, filepath.Join(dir, "ip.rc")))
 	return writeRowFiles{
@@ -419,6 +438,44 @@ func corpusXfrmWriteRow(t *testing.T, c Command) writeRowFiles {
 		rcs:   map[string]string{SideIPA: rc, SideGoip: "0", SideIPB: rc},
 		write: file,
 	}
+}
+
+// xfrmCorpusDir is an XFRM write row's corpus row: a W16 row's (wr_) is
+// its workbench row (wrCorpusDir), a hand row's (xfrm_) its C3 row, the
+// slug without xfrm_.
+func xfrmCorpusDir(t *testing.T, slug string) string {
+	t.Helper()
+	if wrMine(slug) {
+		return wrCorpusDir(t, slug)
+	}
+	if statsxFlush(slug) {
+		return statsxCorpusDir(slug)
+	}
+	return filepath.Join(tdXfrm, strings.TrimPrefix(slug, xfrmSlugPrefixCst))
+}
+
+// xfrmDeleteallType is the delete a deleteall row's name sends one of per
+// entry, unacked: DELSA for a state, DELPOLICY for a policy. ok is false
+// for any other row. ip's verb is a prefix match (do_xfrm_state), so
+// delall is deleteall too.
+func xfrmDeleteallType(name string) (uint16, bool) {
+	f := strings.Fields(name)
+	for i, w := range f {
+		if w != wrXfrmCst {
+			continue
+		}
+		if i+2 >= len(f) || (f[i+2] != "deleteall" && f[i+2] != "delall") {
+			return 0, false
+		}
+		switch f[i+1] {
+		case "state", "sa":
+			return xfrmMsgDelSACst, true
+		case "policy":
+			return xfrmMsgDelPolicyCst, true
+		}
+		return 0, false
+	}
+	return 0, false
 }
 
 // dropRequestsOfType returns a pcap without the records that open with a
@@ -801,4 +858,65 @@ var mplsRouteCorpus = map[string]string{
 	"mpls_route_ng_001":     "ng-001",
 	"mpls_route_del_absent": "del-absent",
 	"mpls_route_inet_as":    "inet-as",
+}
+
+// TestCorpusWriteRowRouting pins where an XFRM write row's capture comes
+// from (W16): the workbench for the wr_ rows, the C3 corpus for the hand
+// rows, and which deleteall drops its unacked deletes.
+//
+// go test -tags goip_write ./internal/goipparity/ -run TestCorpusWriteRowRouting
+func TestCorpusWriteRowRouting(t *testing.T) {
+	ws := "../../pkg/xtcpnl/testdata/7_3_1/ws"
+	dirs := []struct {
+		description string
+		slug        string
+		expected    string
+	}{
+		{"positive: an xfrmobj row reads its workbench row", "wr_xfrmobj_state_add_ah", filepath.Join(ws, "xfrmobj", "state-add-ah")},
+		{"positive: an xfrmx row reads its workbench row", "wr_xfrmx_xw2_seq_hi_no_esn", filepath.Join(ws, "xfrmx", "xw2-seq-hi-no-esn")},
+		{"negative: a hand row still reads the C3 corpus", "xfrm_state_add", filepath.Join(tdXfrm, "state_add")},
+		{"boundary: a hand deleteall row", "xfrm_state_deleteall", filepath.Join(tdXfrm, "state_deleteall")},
+		{"corner: a wr_ deleteall row", "wr_xfrmobj_deleteall", filepath.Join(ws, "xfrmobj", "deleteall")},
+	}
+	for _, tc := range dirs {
+		t.Run(tc.description, func(t *testing.T) {
+			if got := xfrmCorpusDir(t, tc.slug); filepath.Clean(got) != filepath.Clean(tc.expected) {
+				t.Errorf("xfrmCorpusDir(%q) = %q; expected %q", tc.slug, got, tc.expected)
+			}
+		})
+	}
+	types := []struct {
+		description string
+		name        string
+		expected    string // the type, or "-" for none
+	}{
+		{"positive: a state deleteall drops its DELSAs", "xfrm state deleteall proto esp", fmt.Sprint(xfrmMsgDelSACst)},
+		{"positive: a policy deleteall drops its DELPOLICYs", "xfrm policy deleteall dir out", fmt.Sprint(xfrmMsgDelPolicyCst)},
+		{"negative: an add drops nothing", "xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100", "-"},
+		{"negative: a route row drops nothing", "route add 198.51.100.0/24 encap xfrm if_id 1 dev d0", "-"},
+		{"boundary: xfrm with no verb", "xfrm state", "-"},
+		{"corner: sa is state, delall is deleteall", "xfrm sa delall", fmt.Sprint(xfrmMsgDelSACst)},
+		{"corner: an option before the object", "-6 xfrm policy deleteall", fmt.Sprint(xfrmMsgDelPolicyCst)},
+	}
+	for _, tc := range types {
+		t.Run(tc.description, func(t *testing.T) {
+			got := "-"
+			if typ, ok := xfrmDeleteallType(tc.name); ok {
+				got = fmt.Sprint(typ)
+			}
+			if got != tc.expected {
+				t.Errorf("xfrmDeleteallType(%q) = %s; expected %s", tc.name, got, tc.expected)
+			}
+		})
+	}
+	t.Run("corner: a W16 row's capture reads as XFRM, its write a NEWSA", func(t *testing.T) {
+		c, err := Lookup(`xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x130 seq 1 enc "cbc(aes)" 0x0123456789abcdef0123456789abcdef`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := corpusWriteRow(t, c)
+		if len(f.write) < 6 || binary.LittleEndian.Uint16(f.write[4:]) != xfrmMsgNewSACst {
+			t.Errorf("%s: the write file does not open with a NEWSA: % x", c.Slug, f.write[:min(len(f.write), 16)])
+		}
+	})
 }

@@ -1,8 +1,8 @@
 package goip
 
 import (
-	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/model"
@@ -51,73 +51,6 @@ func runLink(c *runCtx, args []string) error {
 // keyword tables say per row whether it does.
 const linkTypeKeywordCst = "type"
 
-// linkShowSelectors is what goip's link show takes from the keyword loop of
-// ipaddr_list_flush_or_save, which `ip link show` shares with `ip address
-// show` (ipaddr_list_link, ip/ipaddress.c:2420-2425): the device and the
-// kind. filter holds the kind in addrFilter's kind and slaveKind fields, so
-// the `_slave` split and the match are address show's.
-type linkShowSelectors struct {
-	dev     string
-	haveDev bool
-	filter  addrFilter
-}
-
-// kindFiltered is print_linkinfo's two kind tests (ip/ipaddress.c:1020-1024).
-func (s *linkShowSelectors) kindFiltered(li *xtcpnl.LinkInfo) bool {
-	f := &s.filter
-	return f.haveKind && !linkKindMatches(li, f.kind, false) ||
-		f.haveSlaveKind && !linkKindMatches(li, f.slaveKind, true)
-}
-
-// parseLinkShowArgs walks the selectors after `show` in the loop's order
-// (ip/ipaddress.c:2170-2253), for the two arms goip's link show implements.
-//
-//   - `type T` is strcmp and NEXT_ARG, with no duparg: a second `type`
-//     overwrites the first, except that a `_slave` word sets
-//     filter.slave_kind and leaves filter.kind alone, so `type veth type
-//     bond_slave` keeps both (addrFilterType has the suffix arithmetic).
-//   - The final arm is `[dev] NAME`: `dev` by strcmp and NEXT_ARG, `help` by
-//     matches(), and anything else is the device. A second device is
-//     duparg2.
-//
-// Every other keyword of the loop, and every get_filter flag name, is
-// rejected rather than ignored: they are ip's filters, not device names.
-// The device is not looked up here; linkShowDev's first get is that lookup.
-func parseLinkShowArgs(args []string) (linkShowSelectors, error) {
-	var s linkShowSelectors
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if arg == linkTypeKeywordCst {
-			if i+1 >= len(args) {
-				return s, incompleteErr()
-			}
-			i++
-			if err := addrFilterType(&s.filter, args[i], addrLookups{}); err != nil {
-				return s, err
-			}
-			continue
-		}
-		var probe addrFilter
-		if lookupAddrShowKeyword(arg) != nil || probe.getFilter(arg) {
-			return s, fmt.Errorf("link show %q: %w", arg, ErrNotImplemented)
-		}
-		if arg == devKeywordCst {
-			if i+1 >= len(args) {
-				return s, incompleteErr()
-			}
-			i++
-			arg = args[i]
-		} else if matchesPrefix(arg, routeHelpKeywordCst) {
-			return s, fmt.Errorf("link show %q: %w", arg, ErrNotImplemented)
-		}
-		if s.haveDev {
-			return s, duparg2Err(devKeywordCst, arg)
-		}
-		s.dev, s.haveDev = arg, true
-	}
-	return s, nil
-}
-
 // linkShow runs the dump and renders it.
 //
 // # Exactly one netlink transaction, and the argument order that guarantees it
@@ -136,84 +69,80 @@ func parseLinkShowArgs(args []string) (linkShowSelectors, error) {
 // sends no dump, so its cache holds one link and it takes the side-get path on
 // purpose — `ip` takes it there too, and for the same reason.
 //
-// `dev X` and a bare `X` use the two-single-get path in linkShowDev. Other
-// filtering arguments (`up`, `group G`, `master M`) are not implemented and
-// are rejected rather than ignored; see parseLinkShowArgs.
+// # Selectors
+//
+// The arguments are parseAddrShowArgs under AF_PACKET: ipaddr_list_link sets
+// preferred_family and enters address show's loop. `dev X` alone takes
+// linkShowDev's two gets. With `group` too, `ip` gets the link by index.
 //
 // # `type`: on the wire, then again on every reply
 //
-// With a kind, the dump carries it (req.LinkShowDumpKind), and a kernel
+// With a kind, the dump carries it (AddrShowLinkFilter), and a kernel
 // that knows the kind returns only its links. One that does not (the
 // kind's module is not loaded) returns every link, and print_linkinfo's
 // kind test drops the rest, so the kind is tested again here. A slave kind
 // is never sent; it is only that test.
 //
-// A dropped link still costs `ip -j` an object: the print loop opens and
-// closes one around print_linkinfo whatever it returns (ip/ipaddress.c:
-// 2336-2347), so each dropped link is a `{}`, and text prints nothing.
+// `master` and `nomaster` go on the wire the same way. A dropped link still
+// costs `ip -j` an object: the print loop opens and closes one around
+// print_linkinfo whatever it returns (ip/ipaddress.c:2336-2347), so it is a
+// `{}`, and text prints nothing. group_filter runs first, so a link of
+// another group leaves no object.
 //
 // A kernel-filtered dump leaves the cache without the links it skipped, so
 // a printed link's IFLA_LINK or master may need print_linkinfo's side-get,
 // sent in print order (resolveLinkRefs). A full dump caches every index and
 // sends none.
 func linkShow(c *runCtx, args []string) error {
-	sel, err := parseLinkShowArgs(args)
+	c.carry.link = true
+	svc := service.New(c.src, c.nextSeq)
+	f, err := parseAddrShowArgs(args, unix.AF_PACKET, addrShowLookups(c, svc, unix.AF_PACKET))
 	if err != nil {
 		return err
 	}
-	if sel.haveDev {
-		return linkShowDev(c, sel.dev, &sel)
+	if f.ifindex != 0 && f.group == -1 {
+		return linkShowDev(c, svc, &f, unix.AF_PACKET)
 	}
 
-	svc := service.New(c.src, c.nextSeq)
-	var resources []model.Link
-	if sel.filter.haveKind {
-		resources, err = svc.LinksKind(c.linkExtMask(), sel.filter.kind)
-	} else {
-		resources, err = svc.Links(c.linkExtMask())
-	}
+	links, err := linkShowFetch(c, svc, &f)
 	if err != nil {
 		return err
+	}
+	return linkShowPrint(c, svc, &f, f.keepLinks(links, nil, nil, false))
+}
+
+// linkShowFetch is ipaddr_link_get for a device, ip_link_list otherwise.
+func linkShowFetch(c *runCtx, svc *service.Service, f *addrFilter) ([]xtcpnl.LinkInfo, error) {
+	var resources []model.Link
+	var err error
+	if f.ifindex != 0 {
+		var one model.Link
+		one, err = svc.AddrLinkGet(f.family, f.ifindex, f.extMask(c.linkExtMask()))
+		resources = []model.Link{one}
+	} else {
+		resources, err = svc.LinksFiltered(f.extMask(c.linkExtMask()), f.linkFilter())
+	}
+	if err != nil {
+		return nil, err
 	}
 	links := make([]xtcpnl.LinkInfo, len(resources))
 	for i := range resources {
 		links[i] = xtcpnl.LinkInfo(resources[i])
 	}
 	c.lltab.Fill(links)
-
-	if sel.filter.haveKind || sel.filter.haveSlaveKind {
-		return linkShowKind(c, svc, &sel, links)
-	}
-
-	if err := checkDetailSupported(c, links); err != nil {
-		return err
-	}
-
-	// Ranged by index: both structs are deliberately large, so the value form
-	// of either loop would copy the whole resource once per link for nothing.
-	views := make([]render.LinkView, 0, len(links))
-	for i := range links {
-		views = append(views, linkView(c, links[i]))
-	}
-
-	if c.json {
-		enc := json.NewEncoder(c.out)
-		return enc.Encode(views)
-	}
-	for i := range views {
-		if _, werr := fmt.Fprint(c.out, views[i].Text()); werr != nil {
-			return werr
-		}
-	}
-	return nil
+	return links, nil
 }
 
-// linkShowKind renders a `type` dump: the kind test on every reply, a `{}`
-// for each dropped link under -j, and the side-gets of the printed ones.
-func linkShowKind(c *runCtx, svc *service.Service, sel *linkShowSelectors, links []xtcpnl.LinkInfo) error {
+// linkShowPrint is the print loop: print_linkinfo's tests on every link, a
+// `{}` for each dropped one under -j, and the side-gets of the printed ones.
+// `label` returns before the header, so it drops every link here.
+func linkShowPrint(c *runCtx, svc *service.Service, f *addrFilter, links []xtcpnl.LinkInfo) error {
+	if c.brief {
+		return renderAddrBrief(c, svc, f, links, nil)
+	}
 	kept := make([]xtcpnl.LinkInfo, 0, len(links))
 	for i := range links {
-		if !sel.kindFiltered(&links[i]) {
+		if f.linkMode(&links[i]) == addrLinkPrint {
 			kept = append(kept, links[i])
 		}
 	}
@@ -222,24 +151,33 @@ func linkShowKind(c *runCtx, svc *service.Service, sel *linkShowSelectors, links
 	}
 	out := make([]any, 0, len(links))
 	for i := range links {
-		if sel.kindFiltered(&links[i]) {
+		if f.linkMode(&links[i]) != addrLinkPrint {
 			out = append(out, struct{}{})
 			continue
 		}
 		resolveLinkRefs(c, svc, links[i])
-		out = append(out, linkView(c, links[i]))
+		out = append(out, linkView(c, links[i], f.family, true))
 	}
 	return writeLinkShow(c, out)
 }
 
-// linkView is one printed link: the stanza, then -s, then -d.
-func linkView(c *runCtx, li xtcpnl.LinkInfo) render.LinkView {
-	v := render.LinkViewOf(li, c.lltab).WithAlias(li)
-	if c.showStats > 0 {
-		v = v.WithStats(li)
+// linkView is print_linkinfo for one link: the stanza, then alias, -s and -d.
+// doLink is do_link, which puts the mode, the alias and the -s block in it.
+func linkView(c *runCtx, li xtcpnl.LinkInfo, family uint8, doLink bool) render.LinkView {
+	var v render.LinkView
+	if doLink {
+		v = render.LinkViewForFamily(li, c.lltab, family, c.detailed())
+	} else {
+		v = render.LinkViewForAddr(li, c.lltab, family, c.detailed())
+	}
+	if doLink || c.detailed() {
+		v = v.WithAlias(li)
+	}
+	if doLink && c.showStats > 0 {
+		v = v.WithStats(li, c.showStats)
 	}
 	if c.detailed() {
-		v = v.WithDetail(li, true, c.lltab, c.showDetails)
+		v = v.WithDetail(li, doLink, c.lltab, c.showDetails)
 	}
 	return v
 }
@@ -248,11 +186,15 @@ func linkView(c *runCtx, li xtcpnl.LinkInfo) render.LinkView {
 // links are `{}`, or the printed stanzas as text.
 func writeLinkShow(c *runCtx, out []any) error {
 	if c.json {
-		return json.NewEncoder(c.out).Encode(out)
+		return c.writeJSON(out)
 	}
 	for i := range out {
 		if v, ok := out[i].(render.LinkView); ok {
-			if _, err := fmt.Fprint(c.out, v.Text()); err != nil {
+			text := v.Text()
+			if c.oneline {
+				text = v.OnelineText()
+			}
+			if _, err := io.WriteString(c.out, text); err != nil {
 				return err
 			}
 		}
@@ -294,45 +236,23 @@ func writeLinkShow(c *runCtx, out []any) error {
 // to observe. Here only the link that was asked for is cached, which is all
 // `ip` has at print time too.
 //
-// `type` adds nothing to either request: iplink_get sends no filter
-// (ip/iplink.c:1193-1211). print_linkinfo still applies it, before it
-// prints or resolves anything, so a link of another kind prints nothing,
-// `[{}]` under -j, and sends no side-get.
-func linkShowDev(c *runCtx, name string, sel *linkShowSelectors) error {
-	svc := service.New(c.src, c.nextSeq)
-
-	// First get: ll_name_to_index. Nothing is rendered from this reply — it is
-	// sent for the cache entry, exactly as in iproute2.
-	resolved, err := svc.LinkByName(name)
+// No selector but `novf` changes either request: iplink_get sends only the
+// mask (ip/iplink.c:1193-1211). print_linkinfo still applies them, before it
+// prints or resolves anything, so a filtered link prints nothing, `[{}]`
+// under -j, and sends no side-get.
+//
+// The first get is the parser's device lookup (addrShowLookups).
+// family is preferred_family, which iplink_get's request carries.
+func linkShowDev(c *runCtx, svc *service.Service, f *addrFilter, family uint8) error {
+	// The only one of the two that `-s` changes: ll_link_get builds its mask
+	// as a local constant (lib/ll_map.c:276-277).
+	shown, err := svc.LinkShowDev(family, f.dev, f.extMask(c.linkExtMask()))
 	if err != nil {
-		return err
-	}
-	c.lltab.Fill([]xtcpnl.LinkInfo{xtcpnl.LinkInfo(resolved)})
-
-	// Second get: iplink_get. This reply is the one that gets printed, and
-	// the only one of the two that `-s` changes — ll_link_get above builds
-	// its mask as a local constant (lib/ll_map.c:276-277).
-	shown, err := svc.LinkShowDev(name, c.linkExtMask())
-	if err != nil {
-		return err
+		return exits(err)
 	}
 	link := xtcpnl.LinkInfo(shown)
 	c.lltab.Fill([]xtcpnl.LinkInfo{link})
-	if sel.kindFiltered(&link) {
-		return writeLinkShow(c, []any{struct{}{}})
-	}
-	resolveLinkRefs(c, svc, link)
-
-	if err := checkDetailSupported(c, []xtcpnl.LinkInfo{link}); err != nil {
-		return err
-	}
-
-	view := linkView(c, link)
-	if c.json {
-		return json.NewEncoder(c.out).Encode([]render.LinkView{view})
-	}
-	_, err = fmt.Fprint(c.out, view.Text())
-	return err
+	return linkShowPrint(c, svc, f, []xtcpnl.LinkInfo{link})
 }
 
 // checkDetailSupported refuses `-d` on a link whose kind would have made
@@ -341,13 +261,10 @@ func linkShowDev(c *runCtx, name string, sel *linkShowSelectors) error {
 // # Why this refuses rather than printing a short line
 //
 // print_linktype emits the kind and then, on the SAME line, the whole output
-// of that kind's print_opt (ip/ipaddress.c:230-244). Forty of those exist and
-// only vrf's, bond's and bridge's are implemented here (renderableInfoData,
-// renderableSlaveInfoData) — see the header of render/link_detail.go for why
-// that boundary is where it is. The consequence is that a link with per-kind
-// data has no partially-correct render: a line reading `    ipip ` where
-// `ip`'s reads `    ipip any remote any local any …` is not shorter, it is a
-// different line.
+// of that kind's print_opt (ip/ipaddress.c:230-244). goip implements the ones
+// renderableInfoData and renderableSlaveInfoData list. For any other kind, a
+// link with per-kind data has no partially-correct render: the kind token
+// alone is not a shorter line than `ip`'s, it is a different line.
 //
 // So this follows the `-s -s` precedent rather than the usual omitempty one.
 // An explicit error names the missing feature at the point it was asked for;

@@ -1,0 +1,6 @@
+$ ip-patched link add link d0 macsec1 type macsec address 00:11 port 5
+Error: argument "00:11" is wrong: expected lladdr
+exit status: 255
+$ ip-patched -d link show macsec1
+Device "macsec1" does not exist.
+exit status: 1

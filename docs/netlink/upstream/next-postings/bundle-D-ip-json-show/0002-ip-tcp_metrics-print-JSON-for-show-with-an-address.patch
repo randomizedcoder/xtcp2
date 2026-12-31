@@ -1,11 +1,11 @@
-From 36ca2e7b62d9b1a8ae9a750cbf74a77e8451fcd3 Mon Sep 17 00:00:00 2001
+From 6bf92d7185a84c236ba50f756293306ce0e9da51 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:25:21 -0800
-Subject: [PATCH iproute2 2/3] ip: tcp_metrics: print JSON for show with
- an address
+Subject: [PATCH iproute2 2/4] ip: tcp_metrics: print JSON for show with an
+ address
 To: netdev@vger.kernel.org
-Cc: David Ahern <dsahern@kernel.org>,
-    Stephen Hemminger <stephen@networkplumber.org>
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
 
 With an address, "ip -j tcp_metrics show" prints text:
 
@@ -22,9 +22,14 @@ The text output does not change.
 
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
-Tested on x86-64 in a network namespace, with an entry made by a TCP
-connection over lo. With tcp_metrics/show_json.t, to follow in a
-testsuite series, 5 of 12 rows fail before, none after.
+
+Notes:
+    Tested on iproute2 7.4.0 (dd6815bf), built with ASan and UBSan, in a
+    network namespace, with an entry made by a TCP connection over lo.
+    With a 12-row testsuite test, 5 rows fail before this patch and none
+    after. I can send the test if it is wanted.
+    
+    "delete" and "flush" do not take this path.
 
  ip/tcp_metrics.c | 2 ++
  1 file changed, 2 insertions(+)
@@ -47,5 +52,5 @@ index d24e0b99..34047739 100644
  	} else {
  		req.n.nlmsg_seq = grth.dump = ++grth.seq;
 -- 
-2.56.0
+2.56.1
 

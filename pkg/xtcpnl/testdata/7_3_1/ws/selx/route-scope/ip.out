@@ -1,0 +1,3 @@
+10.0.0.0/24 dev d0 proto kernel src 10.0.0.2 
+10.0.1.0/24 dev d1 proto kernel src 10.0.1.2 
+10.12.0.0/16 dev d0 src 10.0.0.2 

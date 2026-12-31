@@ -67,5 +67,5 @@ func ioamWrite(c *runCtx, id uint16, r *ioamReq) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }

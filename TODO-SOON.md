@@ -1037,29 +1037,27 @@ the sharpest footgun in the conversion.
 
 ---
 
-## 9. Three `.bash` files on disk that nothing lints — OPEN
+## 9. Three `.bash` files on disk that nothing lints — FIXED (2026-12-22)
 
-~110 lines of bash that no gate reads and no build produces, so §8's
-`writeShellApplication` conversion does not reach them:
+~110 lines of bash that no gate read and no build produced, so §8's
+`writeShellApplication` conversion did not reach them:
 
-| file | lines | status |
-|---|---|---|
-| `cmd/nsTest/nsTest.bash` | 52 | unreferenced; superseded by the Go `cmd/nsTest`. Two **SC2181** (lines 12, 22). |
-| `cmd/nsTest/delete_network_namespaces.bash` | 33 | live — invoked by `cmd/nsTest/Makefile:26`. One **SC2181** (line 25). |
-| `proto/headers/gather_headers.bash` | 25 | unreferenced; network-dependent. shellcheck-clean. |
+| file | lines | status | disposition |
+|---|---|---|---|
+| `cmd/nsTest/nsTest.bash` | 52 | unreferenced; superseded by the Go `cmd/nsTest`. Two **SC2181** (lines 12, 22). | **deleted** — the Go program is the churn harness; the shell version was the pre-Go prototype |
+| `cmd/nsTest/delete_network_namespaces.bash` | 33 | live — invoked by `cmd/nsTest/Makefile:26`. One **SC2181** (line 25). | **absorbed into `nix run .#ns-test-cleanup`** (a `writeShellApplication` in `nix/default.nix`, `nsTestCleanup`) — shellcheck'd at build time like every other script; the `$?` check became `if ip netns del`; it self-elevates with sudo so the Makefile's `run:` is plain `nix run`; it deletes only the harness's `ns<N>` names and exits 1 if any delete fails |
+| `proto/headers/gather_headers.bash` | 25 | unreferenced; network-dependent. shellcheck-clean. | **deleted** — the wgets duplicated a line and the headers must stay verbatim kernel source anyway; the fetch commands live in git history if a refresh is ever wanted |
 
-Confirmed by running `shellcheck` over all three: three SC2181 findings
-("check exit code directly, not indirectly with `$?`"), nothing else.
-
-There is precedent for retiring these rather than linting them in place:
+Confirmed by running `shellcheck` over all three before the change: three
+SC2181 findings ("check exit code directly, not indirectly with `$?`"),
+nothing else. Precedent for absorbing rather than linting in place:
 `Makefile` records that `generate_protos.bash` and `check_protos.bash` were
-absorbed into `nix/protos/buf-generate.nix`.
+absorbed into `nix/protos/buf-generate.nix` (§8's follow-ups list).
 
-Suggested disposition: delete `nsTest.bash` (dead, and the Go program replaced
-it), convert `delete_network_namespaces.bash` into a `writeShellApplication`
-and point the Makefile at it, and decide whether
-`gather_headers.bash` is still wanted at all given that
-`proto/headers/sock.c` is verbatim kernel source that must stay verbatim.
+Two untracked `.bash` files appeared in this survey after §9 was written —
+`google/download_dependancies.bash` and `google/download_protos.bash` (both
+on disk, untracked since 2026-07-30) — they are user residue to triage, not
+tracked repo content, so they stay out of this fix.
 
 ---
 
@@ -1434,10 +1432,14 @@ The builder was usable before any of this, which was the point — the listener'
 
 ---
 
-## 18. rtnetlink attribute coverage is thinner than its consumers need — PARTIAL
+## 18. rtnetlink attribute coverage is thinner than its consumers need — DONE (2026-12-22)
 
-**Items 1 and 2 have landed; item 3 is all but closed — two of its three
-attributes decode and render, leaving only the standalone `RTA_EXPIRES`.**
+**All three items have landed.** Item 3's last piece, the standalone
+`RTA_EXPIRES`, turned out to have landed already with the mroute show work
+(`7e643d3ee`, G4-T01) — the text below said "nothing decodes it and no
+committed fixture carries one" for longer than that was true, which is the
+same staleness this file's §22 and §9 entries were closed against: the claim
+was true when written and never revisited.
 `IFA_FLAGS`,
 `IFA_CACHEINFO`, `IFA_BROADCAST` and `IFA_PROTO` are decoded, as are
 `IFLA_ADDRESS`, `IFLA_BROADCAST`, `IFLA_QDISC`, `IFLA_TXQLEN`,
@@ -1453,8 +1455,7 @@ Three qualifications on that:
   the request sets `RTEXT_FILTER_SKIP_STATS`; they come back only under `ip -s`.
   Adding them means changing the request, which is a separate decision from
   decoding an attribute the kernel already sends.
-- **Item 3 (`RTA_EXPIRES`, `RTA_CACHEINFO`, `RTA_METRICS`) — two of the three
-  are done; only the standalone `RTA_EXPIRES` attribute is still open.** The
+- **Item 3 (`RTA_EXPIRES`, `RTA_CACHEINFO`, `RTA_METRICS`) — all three done.** The
   fixture blocker is gone: `2895600` built the gated capture topology
   (`nix/microvms/scripts/netlink-topology.exp`) with an `mtu 1400 advmss 1300`
   route, an ECMP pair and an RFC-5549 `via inet6` route, and `e2a47aa` decoded
@@ -1476,10 +1477,37 @@ Three qualifications on that:
   `print_route`'s two arms, and `RouteView.Text` prints `expires %dsec` — which
   is how it reached the `-6 route show` parity comparison.
 
-  What remains is the **standalone `RTA_EXPIRES` attribute (type 23)**, which
-  is a different thing from `rta_cacheinfo.rta_expires` and appears in the tree
-  only as a name-table entry at `pkg/nlparity/nlparity_names.go:172`. Nothing
-  decodes it and no committed fixture carries one.
+  **The standalone `RTA_EXPIRES` attribute (type 23) is done — and had been
+  for a while before this entry said so.** It is a different thing from
+  `rta_cacheinfo.rta_expires`: the standalone attribute is carried by
+  multicast routes (`mr_fill_mroute`, net/ipv4/ipmr_base.c, as a `u64` of
+  USER_HZ ticks — `jiffies_to_clock_t(lastuse)`), and it decodes in
+  `setRouteMcastAttr` (`pkg/xtcpnl/xtcpnl_rta_mfc_stats.go:77-83`) into
+  `RouteInfo.Expires` with `HasExpires`, the same u64 width the kernel's only
+  reply-side producer writes. The committed fixture carries it: the smcrouted
+  (192.0.2.10, 239.1.1.1) entry of
+  `pkg/xtcpnl/testdata/7_1_4/dumps/reads/netlink_route_getroute_mroute.pcap`
+  decodes `expires 50/true` (TestParseNewRouteMcastCorpus — 50 USER_HZ ticks,
+  which `ip -s mroute` prints as `Age 0.50` and `obj_mroute_test` asserts as
+  `"expires":0.5` in `-s -j`; the mroute6 capture is the empty boundary —
+  NLMSG_DONE only, no rows) and W2's 43 workbench mroute replies decode
+  through the same arm — mr_fill_mroute adds the attribute to every resolved
+  entry and to none of an unresolved one, which this repo's own
+  `xtcpnl_rta_mfc_stats.go` header cites from net/ipv4/ipmr_base.c:216-284.
+  `internal/goip/render/mroute.go:98-102` prints it as `ipmroute.c:199` does
+  — the entry's age in seconds under `-s`, named `expires` in `-s -j` (MR4,
+  hand-built `u64 150` → `"expires":1.5`).
+
+  Unicast show paths never read it — `print_route` does not, which
+  `docs/netlink/coverage-status.md` item 2 records; an IPv6 route's lifetime
+  arrives as the `rta_expires` member of `RTA_CACHEINFO` and renders through
+  `applyRouteCacheinfo` (`internal/goip/render/route.go:840`). The u32 form
+  is the REQUEST side — `ip route add … expires N` — where it is
+  width-checked (`routeAttrWidths`, `pkg/xtcpnl/xtcpnl_ws_route_test.go`),
+  driven by GW1-T02's 94 `same` rows
+  (`docs/netlink/goip-write-keywords-status.md`), and K4 records that IPv4
+  acks and drops it
+  (`docs/netlink/upstream/kernel-ipv4-route-ignores-v6-attrs.md`).
 - **The `RTA_MULTIPATH` note below is superseded twice over.** §12 has its
   first real caller (`IFLA_LINKINFO`), so the "land them together" coupling no
   longer applies — and the nested `rtnexthop` list **is** walked now, by
@@ -1508,9 +1536,8 @@ but three items have a consumer today that is working with less than it should:
    address and no per-interface counters. Wanted for enrichment and for
    correlating socket telemetry against interface-level drops.
 3. **`RTA_EXPIRES`, `RTA_CACHEINFO`, `RTA_METRICS`** (`xtcpnl_rtmsg.go`) —
-   route age and per-route metrics are invisible. *(Superseded: `RTA_METRICS`
-   and `RTA_CACHEINFO` both decode and render now; see the qualification
-   above. Only the standalone `RTA_EXPIRES` attribute is left.)*
+   route age and per-route metrics are invisible. *(Superseded: all three decode and render now; see the
+   qualification above.)*
 
 **`RTA_MULTIPATH` is deliberately excluded from this list.** It is decoded as a
 presence bool (`HasMultipath`) and the nested `rtnexthop` list is never walked,
@@ -1817,9 +1844,9 @@ break decode of the older corpus.
 
 ---
 
-## 22. The s3parquet destination tests synchronize with `time.Sleep` — OPEN
+## 22. The s3parquet destination tests synchronize with `time.Sleep` — FIXED (2026-12-22, in three steps)
 
-Three tests assert on work done by a background goroutine after sleeping a
+Three tests asserted on work done by a background goroutine after sleeping a
 fixed interval rather than polling for the expected state with a deadline.
 Under host load the goroutine has not been scheduled yet and the assertion
 fires early, so they fail inside `nix flake check --keep-going` and pass in
@@ -1827,33 +1854,40 @@ isolation on the identical tree.
 
 | test | file | symptom | evidence it is a flake |
 |---|---|---|---|
-| `TestS3ParquetDest_timeFlush` | `pkg/xtcp/destinations_s3parquet_jitter_test.go:168` | "upload after timer fire = 0, want 1" | passed **10/10** with `-count=10` in 0.7 s (2026-09-24) |
-| `TestS3ParquetDest_corner_queueFull` | `pkg/xtcp/destinations_s3parquet_test.go:406` | "queueFull counter never ticked", 30 s deadline | failed the pre-bump `nix flake check`, then **passed** in the post-bump run on a tree differing only in the xdp2 pin, the allowlist and docs (2026-09-26). Also fails on a clean `main` worktree, 2 of 3 runs (2026-09-22) |
-| check 16, `NS_ANONYMOUS` | `nix/microvms/self-test.nix:1030-1062` | `XTCP2_SELF_TEST_NS_ANONYMOUS_FAIL (inst:3→4 del:3→3)` | re-ran standalone on the same tree: `NS_ANONYMOUS_PASS (inst:3→4 del:3→4)` |
+| `TestS3ParquetDest_timeFlush` | `pkg/xtcp/destinations_s3parquet_jitter_test.go` | "upload after timer fire = 0, want 1" | passed **10/10** with `-count=10` in 0.7 s (2026-09-24) |
+| `TestS3ParquetDest_corner_queueFull` | `pkg/xtcp/destinations_s3parquet_test.go` | "queueFull counter never ticked", 30 s deadline | failed the pre-bump `nix flake check`, then **passed** in the post-bump run on a tree differing only in the xdp2 pin, the allowlist and docs (2026-09-26). Also fails on a clean `main` worktree, 2 of 3 runs (2026-09-22) |
+| check 16, `NS_ANONYMOUS` | `nix/microvms/self-test.nix` | `XTCP2_SELF_TEST_NS_ANONYMOUS_FAIL (inst:3→4 del:3→3)` | re-ran standalone on the same tree: `NS_ANONYMOUS_PASS (inst:3→4 del:3→4)` |
 
-The third is in shell rather than Go but is the same defect, so fix them as one
-group. It `unshare -n`s a netns, `sleep 6`, asserts the instance counter rose,
-kills the holder, `sleep 6`, then asserts the *delete* counter rose. The
-`inst:3→4` half proves discovery works; only the teardown misses the fixed 6 s
-window (~2 reconcile cycles) on a loaded host.
+How each was fixed, in the order the fixes landed:
 
-`corner_queueFull` has a second, independent problem worth fixing at the same
-time: a design race in the test rather than in the timing. The parked worker
-takes the first send directly and never occupies the buffer, so capacity+1
-sends fit without blocking, and the test only observes a full queue if its
-sends beat the worker goroutine's start-up. Making it deadline-poll does not
-remove that — it needs the worker held off deterministically.
+- **check 16** (`self-test.nix`) — converted to `wait_metric_ge`
+  (`nix/microvms/self-test-wait-metric.nix`), the SECONDS-deadline poll the
+  netns checks share: it `unshare -n`s a netns, polls the instance counter to
+  the expected value, kills the holder, then polls the delete counter. A slow
+  host now costs wall-clock, not a red check. (This entry used to say `sleep 6`
+  twice; the header of `self-test-wait-metric.nix` keeps that history.)
+- **`corner_queueFull`** — fixed 2026-11-14 by `02aee76d1` (the bounded
+  queue rework): the test parks the worker on its first upload via the
+  `uploading` channel, so the queue fills deterministically behind it and
+  `depth+1` sends must tick `queueFull` — the old design race (the parked
+  worker taking the first send directly, so the buffer never filled unless
+  the test's sends beat the worker's start-up) went away with the queue the
+  rework introduced. No sleeps remain in the test.
+- **`timeFlush`** — fixed 2026-12-22 (this entry's own close): the fixed
+  30 ms sleep before firing the injected flush timer raced the worker's
+  consumption on a loaded host, and a staleness flush of an *empty* builder
+  is a no-op (`finalize` resets and returns on `fileRows == 0`), so a timer
+  fired before the rows landed uploaded nothing and the item sat past every
+  deadline — exactly the recorded symptom. The test now polls the builder
+  gauge (`s3_buffered_bytes{stage="builder"}`, written after every processed
+  envelope) to > 0 before firing the timer, making consumption the sync
+  point. Verified `-count=20` on a host at load ~7-11.
 
-Fix for all three: replace the sleep with a bounded poll for the expected
-counter or call count (`require.Eventually` in Go, a `for` loop with a deadline
-in the self-test), so a slow host costs wall-clock rather than a red check.
-Do **not** simply lengthen the sleeps; that trades one arbitrary constant for a
-larger one and slows the suite on a quiet host.
-
-These are pre-existing on `main` and unrelated to the netlink work — the 41-check
-tree was fully green (`all checks passed!`) on the quiet run at §21's final pin.
-Related: **§10**, which is the same class for `self-test.nix`'s eight fixed
-`timeout <N>s` calls.
+All three fixes follow the rule this section set: replace the sleep with a
+bounded poll, never lengthen it — a slow host pays wall-clock, not a red
+check. Related: **§10** (same class for `self-test.nix`'s fixed `timeout`
+calls — DONE) and **§3a** (the io_uring race that motivated the first of
+these).
 
 ---
 
@@ -2469,6 +2503,30 @@ with the same commands as fleet-snapshots' `xtcp2-spot-check.sh`. Open
 questions: whether the OFED dkms `ib_core` can be installed in a box to cover
 the supported-events path, and whether the boxes need nested virtualisation on
 `l`.
+
+**Shared base — built (2026-12-20).** The red-team program built exactly this
+harness (the `vagrant/` tree: victim/attacker/router VMs on the same
+libvirt net, the released OCI image under Docker on Ubuntu 24.04 / kernel
+6.8, every scenario a `nix run .#redteam-*` app — docs/redteam-plan.md),
+so the box rows above ride an existing, lint-gated base. Already measured
+by its runs, with evidence:
+
+- the **rxe row** is rt-5-5 (verified 2026-12-07, `20261207T192908-975c96ea6-2056225`;
+  the `rdma_events_unsupported` gauge the Expected column names is the
+  #457 fix, re-verified `20261217T004454-d1510e37d-1734417`) — the same box
+  shape this table asks for;
+- the **container-before-a-new-netns rows** (`ro` = gauge 1, netns missed;
+  `ro,rslave` = gauge 0, netns collected) are rt-5-6 (verified 2026-12-03,
+  `20261203T231843-b48e19d1e-3186309`; the #386 abort fix re-verified
+  `20261209T022914-c7cb1e54d-1108350`) and rt-11-12 (verified 2026-12-05,
+  `20261205T032136-ad321054a-3074828`; the #371 per-namespace gauge
+  re-verified `20261216T051829-4d8877f94-2869817`) — both mount shapes
+  measured against real containers started before the tenant netns;
+- the **Ubuntu 6.8 kernel floor** claim is the whole RT-5/RT-11 tier's
+  premise (host assurance on the current LTS kernel).
+
+Still open from this table: the **bonded uplink with lldpd** row, and the
+OFED dkms question above.
 
 ## 30. Prod v2.0.0 records: UPLINK2 `lo`, empty NIC/LLDP and container columns — PARTLY FIXED 2026-11-03
 

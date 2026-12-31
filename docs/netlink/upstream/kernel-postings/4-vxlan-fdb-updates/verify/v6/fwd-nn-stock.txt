@@ -1,0 +1,75 @@
+=== uname: 7.4.0-rc7-03004-g73726e7bf8e6 run=run-k3a6.sh
+--- forwarding: 3 pings over VXLAN id 100; replies / outer packets to 192.0.2.1 / to 192.0.2.2
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on ul-a, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+0 packets captured
+0 packets received by filter
+0 packets dropped by kernel
+FAIL entry added with src_vni 300                                   expected: 3 replies              got: 0 replies
+       outer packets: to 192.0.2.1 0, to 192.0.2.2 0; vxa: tx packets 0 errors 0 dropped 3
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on ul-a, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+3 packets captured
+3 packets received by filter
+0 packets dropped by kernel
+FAIL same, plus a default entry to 192.0.2.2                        expected: 3 replies              got: 0 replies
+FAIL outer packets to 192.0.2.1 / to 192.0.2.2                      expected: 3 / 0                  got: 0 / 3
+       outer packets: to 192.0.2.1 0, to 192.0.2.2 3
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on ul-a, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+3 packets captured
+6 packets received by filter
+0 packets dropped by kernel
+PASS control: entry added without src_vni                           expected: 3 replies              got: 3 replies
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on ul-a, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+3 packets captured
+6 packets received by filter
+0 packets dropped by kernel
+PASS control: entry added with src_vni 100                          expected: 3 replies              got: 3 replies
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on ul-a, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+0 packets captured
+0 packets received by filter
+0 packets dropped by kernel
+PASS control: no entry for the MAC                                  expected: 0 replies              got: 0 replies
+--- learning: a frame from the MAC arrives after the add with src_vni 300
+FAIL learning on: frames received / entries for the MAC             expected: 2 / 1                  got: 2 / 2
+       02:00:00:00:0b:01 dst 192.0.2.1 self 
+       02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+--- not a pass/fail row: can the device VNI be changed?
+# ip link set vxa type vxlan id 200
+  Error: Cannot change VNI.
+  device now: vxlan id 100
+--- rows passed: 3, failed: 4
+fwd rc=1
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    1.362543] Running RCU self tests
+[    1.362546] Running RCU synchronous self tests
+[    1.362548] rcu: Preemptible hierarchical RCU implementation.
+[    1.362550] rcu: 	RCU event tracing is enabled.
+[    1.362551] rcu: 	RCU lockdep checking is enabled.
+[    1.362552] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=5.
+[    1.362556] 	Trampoline variant of Tasks RCU enabled.
+[    1.362558] 	Tracing variant of Tasks RCU enabled.
+[    1.362559] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    1.362561] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=5
+[    1.363038] Running RCU synchronous self tests
+[    1.363107] RCU Tasks: Setting shift to 3 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=5.
+[    1.458123] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    1.476071] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    1.476075] ... MAX_LOCKDEP_KEYS:        8192
+[    1.476080] ... MAX_LOCKDEP_ENTRIES:     32768
+[    1.476083] ... MAX_LOCKDEP_CHAINS:      65536
+[    1.577326] Running RCU synchronous self tests
+[    1.577339] Running RCU synchronous self tests
+[    1.684451] rcu: Hierarchical SRCU implementation.
+[    1.684455] rcu: 	Max phase no-delay instances is 400.
+[    1.770928] Running RCU synchronous self tests
+[    1.770970] Running RCU synchronous self tests
+[    1.777959] Running RCU Tasks wait API self tests
+[    1.881998] Running RCU Tasks Trace wait API self tests
+[    1.890916] Callback from call_rcu_tasks_trace() invoked.
+[    1.987916] Callback from call_rcu_tasks() invoked.
+[    2.089458] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+=== end

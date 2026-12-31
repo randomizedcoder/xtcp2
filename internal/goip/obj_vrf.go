@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -46,10 +45,14 @@ func runVrf(c *runCtx, args []string) error {
 			return fmt.Errorf("%w: %s", ErrVrfUsage, fmt.Sprintf("Command %q is unknown, try \"ip vrf help\".", args[0]))
 		case v.kind == verbShow:
 			args = args[1:]
+		case v.name == identifyVerbCst:
+			return vrfIdentify(c, args[1:])
+		case v.name == pidsVerbCst:
+			return vrfPids(c, args[1:])
 		case v.name == helpVerb.name:
 			return fmt.Errorf("%w: %s", ErrVrfUsage, vrfUsageCst)
 		default:
-			return fmt.Errorf("vrf %q: not a read-only netlink query: %w", v.name, ErrNotImplemented)
+			return fmt.Errorf("vrf %q: it runs a command: %w", v.name, ErrNotImplemented)
 		}
 	}
 	// A bare `ip vrf` is a show (ip/ipvrf.c:630-631, argc==0).
@@ -139,15 +142,10 @@ func vrfTableForFailure(name string, errno unix.Errno) uint32 {
 // link list and the kind == "vrf" selection is done here, exactly as ipvrf_print
 // filters client-side (ip/ipvrf.c:553-569).
 func vrfShow(c *runCtx) error {
-	// `ip vrf show` leaves preferred_family unset; -4/-6 would change the dump to
-	// a minimal inet6 link dump whose replies carry no IFLA_LINKINFO, a shape
-	// goip does not ground.
-	if c.family != unix.AF_UNSPEC {
-		return fmt.Errorf("vrf show with -4/-6: family selection changes the dump shape: %w", ErrNotImplemented)
-	}
-
+	// -6 dumps the IPv6 devices, whose replies have no IFLA_LINKINFO, so it
+	// lists none (MV5 in docs/netlink/upstream/iproute2-vrf.md).
 	svc := service.New(c.src, c.nextSeq)
-	links, err := svc.Vrfs()
+	links, err := svc.Vrfs(c.family)
 	if err != nil {
 		return err
 	}
@@ -164,7 +162,7 @@ func vrfShow(c *runCtx) error {
 	}
 
 	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
+		return c.writeJSON(views)
 	}
 	_, err = fmt.Fprint(c.out, render.RenderVrfText(views))
 	return err

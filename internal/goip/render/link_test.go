@@ -47,6 +47,16 @@ func (f fakeNames) IndexToFlags(idx int32) int64 {
 	return -1
 }
 
+// Numeric is false; numericNames is the same table under -N.
+func (f fakeNames) Numeric() Numeric { return false }
+
+func (f fakeNames) Units() Units { return Units{} }
+
+// numericNames is a table under -N.
+type numericNames struct{ fakeNames }
+
+func (numericNames) Numeric() Numeric { return true }
+
 // IndexToType has no -1 arm because ll_index_to_type has none: a miss is 0,
 // the same as a cached ARPHRD_NETROM.
 func (f fakeNames) IndexToType(idx int32) uint16 {
@@ -243,8 +253,8 @@ func TestScalarNames(t *testing.T) {
 			got:         groupName(1), want: "1",
 		},
 		{
-			description: "corner: a large group id renders as decimal",
-			got:         groupName(4294967295), want: "4294967295",
+			description: "corner: a group id over 2147483647 is negative, as ip's int",
+			got:         groupName(4294967295), want: "-1",
 		},
 	}
 

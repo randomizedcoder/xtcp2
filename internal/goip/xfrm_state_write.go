@@ -216,7 +216,7 @@ func xfrmStateModify(c *runCtx, msgType uint16, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // algoOrID is the loop's last branch: an algorithm type, or the ID, once.
@@ -954,7 +954,7 @@ func xfrmStateAllocspi(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // xfrmAllocspiID is allocspi's ID, once; an SPI in it is refused.
@@ -1003,7 +1003,20 @@ func xfrmStateFlush(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	if err := c.xfrmTrace("Flush state with XFRM-PROTO value \"%s\"\n", render.XfrmProtoName(proto)); err != nil {
+		return err
+	}
+	return c.writeRequests(req)
+}
+
+// xfrmTrace writes what xfrm_state.c and xfrm_policy.c print on stderr when
+// show_stats is above one.
+func (c *runCtx) xfrmTrace(format string, args ...any) error {
+	if c.showStats < 2 {
+		return nil
+	}
+	_, err := fmt.Fprintf(c.errOut, format, args...)
+	return err
 }
 
 // xfrmDeleteall is deleteall's state across its rounds: the DELSAs copied,
@@ -1022,6 +1035,7 @@ type xfrmDeleteall struct {
 // sends each round's copies in one datagram; goip writes every round's to
 // GOIP_WRITE_OUT, when there are any.
 func xfrmStateDeleteall(c *runCtx, args []string) error {
+	c.exited = true
 	f, _, err := xfrmStateListArgs(c, args)
 	if err != nil {
 		return err
@@ -1031,7 +1045,10 @@ func xfrmStateDeleteall(c *runCtx, args []string) error {
 		return err
 	}
 	d := &xfrmDeleteall{c: c, f: &f, copied: map[string]bool{}}
-	for {
+	for i := 0; ; i++ {
+		if err := c.xfrmTrace("Delete-all round = %d\n", i); err != nil {
+			return err
+		}
 		req, err := xtcpnl.BuildXfrmRequest(xtcpnl.XfrmMsgGetSA, unix.NLM_F_DUMP, c.nextSeq(), nil, nil)
 		if err != nil {
 			return err
@@ -1048,13 +1065,19 @@ func xfrmStateDeleteall(c *runCtx, args []string) error {
 			return fmt.Errorf("%w: Delete-all terminated: %w", ErrXfrmDumpTerminated, err)
 		}
 		if n == 0 {
+			if err := c.xfrmTrace("Delete-all completed\n"); err != nil {
+				return err
+			}
 			break
+		}
+		if err := c.xfrmTrace("Delete-all nlmsg count = %d\n", n); err != nil {
+			return err
 		}
 	}
 	if len(d.out) == 0 {
 		return nil
 	}
-	return writeAddrOut(d.out)
+	return c.writeRequests(d.out)
 }
 
 // round is one dump's answers through xfrm_state_keep: the copies' count.
@@ -1173,5 +1196,5 @@ func xfrmStateDelete(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }

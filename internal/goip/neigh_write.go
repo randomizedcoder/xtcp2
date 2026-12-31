@@ -166,7 +166,7 @@ func parseNeighWriteArgs(family uint8, args []string) (neighWrite, error) {
 				return neighWrite{}, err
 			}
 			w.dev, w.devSet, w.devOK = args[i], true, true
-		case matchesPrefix(a, "protocol"):
+		case matchesPrefix(a, protoKeywordCst):
 			if i, err = nextArg(args, i); err != nil {
 				return neighWrite{}, err
 			}
@@ -184,7 +184,7 @@ func parseNeighWriteArgs(family uint8, args []string) (neighWrite, error) {
 	}
 	if !w.devOK || !w.dstOK || w.dst.family == unix.AF_UNSPEC {
 		// iproute2 ends the line with a period; Go error strings do not.
-		return neighWrite{}, fmt.Errorf("%w: Device and destination are required arguments", ErrInvalidArgument)
+		return neighWrite{}, exitsMinusOne(fmt.Errorf("%w: Device and destination are required arguments", ErrInvalidArgument))
 	}
 	w.family = w.dst.family
 	return w, nil
@@ -288,17 +288,14 @@ func neighModify(c *runCtx, verb *neighWriteVerb, args []string) error {
 			decoded[i] = xtcpnl.LinkInfo(links[i])
 		}
 		c.lltab.Fill(decoded)
-		// ll_name_to_index out of the cache, as neighShow resolves it.
-		idx := c.lltab.NameToIndex(w.dev)
-		if idx == 0 {
-			return noSuchDevice(nodevErr(w.dev))
+		if w.ifindex, err = neighDevIndex(c, w.dev); err != nil {
+			return err
 		}
-		w.ifindex = idx
 	}
 
 	b, err := xtcpnl.BuildWriteRequest(verb.msgType, verb.flags|unix.NLM_F_ACK, c.nextSeq(), w.ndmsg(), attrs)
 	if err != nil {
 		return fmt.Errorf("goip: build neigh %s: %w", verb.name, err)
 	}
-	return writeAddrOut(b)
+	return c.writeRequests(b)
 }

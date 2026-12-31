@@ -1,0 +1,16 @@
+port              vlan-id
+vx0               1 PVID Egress Untagged
+                    RX: 0 bytes 0 packets
+                    TX: 0 bytes 0 packets
+                  10
+                    RX: 0 bytes 0 packets
+                    TX: 0 bytes 0 packets
+port              vlan-id
+vx0               1 PVID Egress Untagged
+                    RX: 0 bytes 0 packets
+                    TX: 0 bytes 0 packets
+                  10
+                    RX: 0 bytes 0 packets
+                    TX: 0 bytes 0 packets
+rc=0
+stderr lines: 0

@@ -16,7 +16,8 @@ priority, the STP state, the multicast router type and the backup port. `br_setp
 only then range-checks the rest, returning at the first error. So a request refused with ERANGE or EINVAL has
 already changed the port's flags. The caller gets an error for the whole request and has no way to know that half
 of it landed. The same shape sits one level up: `rtnl_bridge_setlink` runs the master's setlink, then the device's,
-and a failure in the second leaves the first applied.
+and a failure in the second leaves the first applied; there the error ack does say which half was done (see
+[Question 1](#question-1-2026-12-29-the-k25-siblings)).
 
 ## Code (v7.4-rc4)
 
@@ -107,3 +108,32 @@ error, with no rollback:
 
 Unchanged at torvalds `master` `292ac9b693fa` (2026-12-06), where the newest commits to `rtnetlink.c` and
 `br_fdb.c` are already in v7.4-rc4.
+
+## Question 1 (2026-12-29): the K25 siblings
+
+Would a maintainer take these as bugs? Lines blamed on net-next `52ea7895c537`; desk review, plus one trace for the
+first row. **None drafted.** K25 itself keeps its [RFC draft](kernel-postings/next-3/3-bridge-partial-apply/), unchanged.
+
+| Items | Result | Why |
+|---|---|---|
+| K31, K54, K61: master then self | **closed** | chosen and described. John Fastabend's `77162022ab26` (2012): "the rtnl handler clears the NTF_ flag in the netlink ack to indicate which sets completed successfully. The add/del handlers will abort as soon as any error occurs." `rtnl_bridge_setlink` does the same with `IFLA_BRIDGE_FLAGS` (`2469ffd723f7`; `743ad091fb46` repaired that write-back in 2024), and the bulk delete kept it (`9e83425993f3`) |
+| K36, K42: options of one vlan, in a fixed order | **wait for K25** | the K25 draft already asks whether more bounds belong in the policy. If yes, the IGMP version (2-3) and MLD version (1-2) are the same small step in `br_vlan_db_gpol`, with `EINVAL` becoming `ERANGE`. The K36 example (`neigh_suppress` on the bridge's own vlan) is not a range check and would need a check ahead of the walk |
+| K34, K40: a range with a missing vlan | **parked** | since `a5d29ae22681` (2020) and `47ecd2dbd8ec` (2021). The walk stops at the hole, notifies what it changed and names the reason in the extack. The commits do not say whether the partial result was wanted. No user report |
+| K47: a VNI range or list | **parked** | `599d0e97610f` (Ali Firas, 2026, suggested by Jakub Kicinski) put the entry checks in the policy so that a malformed list installs nothing, and says the other faults "are unchanged: entries are still dispatched and applied one at a time". Its message does not discuss a range inside one entry. No user report |
+| K55: the vid-0 copy to every vlan | **parked** | the copy was chosen in `1690be63a27b` (2013); stopping halfway is not discussed there. 13 years old, no user report |
+
+**Corrected here:** this note implied the caller cannot tell that half of a master+self request landed. It can,
+from the request echoed in the error ack. Traced with `strace` on 7.3.5, in a user namespace, on a dummy port:
+
+| Request | Flags sent | Error | Flags in the ack | Applied |
+|---|---|---|---|---|
+| `bridge fdb add M dev d1 master self static vlan 10` | `NTF_SELF\|NTF_MASTER` | `EINVAL` | `NTF_SELF` | the bridge entry on vid 10 |
+| `bridge vlan add dev d1 vid 50 master self` | `BRIDGE_FLAGS_MASTER\|BRIDGE_FLAGS_SELF` | `EOPNOTSUPP` | `BRIDGE_FLAGS_SELF` | vid 50 on d1 |
+
+`bridge` prints only the error, and a socket with `NETLINK_CAP_ACK` set does not get the echo. K61 was not traced; it
+is read from source. FRR sends both flags for a remote MAC (`zebra/rt_netlink.c`), so refusing the combination is not
+an option.
+
+**For the K25 draft:** `599d0e97610f` is a recent precedent for the same method (move the check into the policy, so
+a refused request changes nothing), in net-next. The notes below the `---` name it since
+2026-12-29.

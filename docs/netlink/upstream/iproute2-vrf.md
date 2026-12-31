@@ -42,6 +42,18 @@ Rows are under `pkg/xtcpnl/testdata/7_3_1/ws/vrf/`.
 - **goip:** matches ip, exit 255 (`ErrVrfInvalid`). It exited 1 before W3, read from the `return 1`.
 - **Status:** confirmed. New in W3.
 
+### MV5: `ip -6 vrf show` says no VRF is configured
+
+- **Site:** `ipvrf_show` calls `ip_link_list`, which dumps links in `preferred_family`. For AF_INET6 the kernel answers
+  with the IPv6 device dump, whose replies have no IFLA_LINKINFO, so `ipvrf_print` finds no VRF in any of them.
+- **Trigger:** `ip link add red type vrf table 10; ip -6 vrf show`.
+- **Expected:** `red 10`, as `ip vrf show`, `ip -4 vrf show` and `ip -6 vrf show red` print it.
+- **Outcome:** `No VRF has been configured`, rc 0; `-j` prints `[]`.
+- **Checked:** 2026-12-24, ip 7.3.0 on kernel 7.3.5, in `unshare -rn`; the code is the same at v7.3.0-88-gee771593.
+- **Possible fix:** dump with AF_UNSPEC in `ipvrf_show`, whatever the family option.
+- **goip:** matches ip.
+- **Status:** confirmed. New in W17.
+
 ### Note: `ip vrf show default` names no device
 
 `ip vrf show default` prints `default 254`, rc 0, although no device is called `default`. This is documented

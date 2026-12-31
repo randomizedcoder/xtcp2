@@ -1,0 +1,2 @@
+2001:db8::/64 dev d0 proto 2 metric 256 pref medium
+2001:db8:a::/48 via 2001:db8::1 dev d0 metric 1024 pref medium

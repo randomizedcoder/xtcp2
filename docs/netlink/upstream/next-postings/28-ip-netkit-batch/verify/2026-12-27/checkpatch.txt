@@ -1,0 +1,3 @@
+total: 0 errors, 0 warnings, 0 checks, 10 lines checked
+
+0001-ip-netkit-do-not-keep-options-from-the-previous-batc.patch has no obvious style problems and is ready for submission.

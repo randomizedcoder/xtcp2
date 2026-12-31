@@ -1,0 +1,55 @@
+=== uname: 7.4.0-rc7-03004-g73726e7bf8e6 run=run-k3a3.sh
+=== example
+# ip link add vx0 type vxlan id 100 dstport 4789 nolearning
+# bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.1 src_vni 300
+# bridge fdb get 02:00:00:00:0b:01 dev vx0 self
+  Error: Fdb entry not found.
+# bridge fdb add 02:00:00:00:0b:01 dev vx0 self dst 192.0.2.2
+# bridge fdb show dev vx0 | grep 02:00:00:00:0b:01
+  02:00:00:00:0b:01 dst 192.0.2.2 self permanent
+  02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+# bridge fdb del 02:00:00:00:0b:01 dev vx0 self
+# bridge fdb show dev vx0 | grep 02:00:00:00:0b:01
+  02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+=== link down: all-zero MAC with another src_vni, dynamic and permanent
+add dynamic rc=0
+before down:
+  00:00:00:00:00:00 dst 192.0.2.9 self 
+after down:
+add permanent rc=0
+before down:
+  00:00:00:00:00:00 dst 192.0.2.9 self permanent
+after down:
+  00:00:00:00:00:00 dst 192.0.2.9 self permanent
+=== control: unicast MAC dynamic with another src_vni across link down
+after down: 0 entry
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.759791] Running RCU self tests
+[    0.759793] Running RCU synchronous self tests
+[    0.759795] rcu: Preemptible hierarchical RCU implementation.
+[    0.759796] rcu: 	RCU event tracing is enabled.
+[    0.759797] rcu: 	RCU lockdep checking is enabled.
+[    0.759798] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=5.
+[    0.759801] 	Trampoline variant of Tasks RCU enabled.
+[    0.759801] 	Tracing variant of Tasks RCU enabled.
+[    0.759802] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.759804] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=5
+[    0.759946] Running RCU synchronous self tests
+[    0.759951] RCU Tasks: Setting shift to 3 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=5.
+[    0.800126] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.808410] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.808413] ... MAX_LOCKDEP_KEYS:        8192
+[    0.808417] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.808419] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.858341] Running RCU synchronous self tests
+[    0.858347] Running RCU synchronous self tests
+[    0.962671] rcu: Hierarchical SRCU implementation.
+[    0.962674] rcu: 	Max phase no-delay instances is 400.
+[    0.985992] Running RCU synchronous self tests
+[    0.986022] Running RCU synchronous self tests
+[    0.986058] Running RCU Tasks wait API self tests
+[    0.986528] Running RCU Tasks Trace wait API self tests
+[    0.993535] Callback from call_rcu_tasks_trace() invoked.
+[    1.058348] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    1.091022] Callback from call_rcu_tasks() invoked.
+=== end

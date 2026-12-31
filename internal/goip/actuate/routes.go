@@ -26,7 +26,7 @@ func (b *Backend) routeBodies(svc *service.Service, f uint8, table uint32) ([][]
 	if v, ok := b.routeCache[k]; ok {
 		return v, nil
 	}
-	v, e := svc.RouteBodies(f, 0, table, 0)
+	v, e := svc.RouteBodies(f, xtcpnl.RouteDumpFilter{Table: table})
 	// A private FIB table does not exist until its first route is added.
 	if table == b.Table && errors.Is(e, unix.ENOENT) {
 		v = nil

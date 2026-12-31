@@ -1,0 +1,22 @@
+Sun, 22 Jan 2023 09:09:25 -0800	Hyunwoo Kim <v4bel@theori.io>	[PATCH] net/x25: Fix to not accept on connected socket	<20230122170925.GA98061@ubuntu>
+Mon, 23 Jan 2023 11:43:23 -0800	Hyunwoo Kim <v4bel@theori.io>	[PATCH v2] net/x25: Fix to not accept on connected socket	<20230123194323.GA116515@ubuntu>
+Tue, 31 Jan 2023 10:01:26 -0500	Sasha Levin <sashal@kernel.org>	[PATCH AUTOSEL 4.14 3/3] net/x25: Fix to not accept on connected socket	<20230131150126.1250471-3-sashal@kernel.org>
+Tue, 31 Jan 2023 09:59:43 -0500	Sasha Levin <sashal@kernel.org>	[PATCH AUTOSEL 6.1 17/20] net/x25: Fix to not accept on connected socket	<20230131145946.1249850-17-sashal@kernel.org>
+Wed, 25 Jan 2023 10:00:16 +0000	patchwork-bot+netdevbpf@kernel.org	Re: [PATCH v2] net/x25: Fix to not accept on connected socket	<167464081679.8627.16186557969987796753.git-patchwork-notify@kernel.org>
+Wed, 25 Jan 2023 03:05:14 -0800	Hyunwoo Kim <v4bel@theori.io>	[PATCH v3] net/x25: Fix to not accept on connected socket	<20230125110514.GA134174@ubuntu>
+Tue, 31 Jan 2023 10:00:28 -0500	Sasha Levin <sashal@kernel.org>	[PATCH AUTOSEL 5.15 10/12] net/x25: Fix to not accept on connected socket	<20230131150030.1250104-10-sashal@kernel.org>
+Tue, 31 Jan 2023 10:00:58 -0500	Sasha Levin <sashal@kernel.org>	[PATCH AUTOSEL 5.10 6/6] net/x25: Fix to not accept on connected socket	<20230131150100.1250267-6-sashal@kernel.org>
+Tue, 31 Jan 2023 10:01:18 -0500	Sasha Levin <sashal@kernel.org>	[PATCH AUTOSEL 4.19 4/4] net/x25: Fix to not accept on connected socket	<20230131150118.1250409-4-sashal@kernel.org>
+Tue, 31 Jan 2023 10:01:10 -0500	Sasha Levin <sashal@kernel.org>	[PATCH AUTOSEL 5.4 4/4] net/x25: Fix to not accept on connected socket	<20230131150110.1250351-4-sashal@kernel.org>
+Sat, 28 Jan 2023 07:20:34 +0000	patchwork-bot+netdevbpf@kernel.org	Re: [PATCH v3] net/x25: Fix to not accept on connected socket	<167489043455.16992.12517633627951269745.git-patchwork-notify@kernel.org>
+Wed, 13 Mar 2024 15:13:25 +0100	Eric Dumazet <edumazet@google.com>	Re: [PATCH] x_25: Adding a null pointer dereference check to the	<CANn89iLfExAa7T+0bjyBHdbwrF-77SF+QaMHpy-tg7dYEp0YKQ@mail.gmail.com>
+Mon, 16 Dec 2024 18:34:28 -0800	Kees Cook <kees@kernel.org>	[PATCH] net: Convert proto_ops::getname to sockaddr_storage	<20241217023417.work.145-kees@kernel.org>
+Tue, 17 Dec 2024 09:38:40 -0500	Chuck Lever <chuck.lever@oracle.com>	Re: [PATCH] net: Convert proto_ops::getname to sockaddr_storage	<c9d012bb-a411-4f39-b5ce-d39c7f19fa6b@oracle.com>
+Wed, 13 Mar 2024 09:22:08 -0400	Mikhail Lobanov <m.lobanov@rosalinux.ru>	[PATCH] x_25: Adding a null pointer dereference check to the x25_accept() function	<20240313132214.48716-1-m.lobanov@rosalinux.ru>
+Wed, 25 Nov 2026 01:19:46 +0800	Wong Steve <shyckless@gmail.com>	Re: [PATCH net] net/x25: inherit the listening socket's security	<CA+X8SdjoyJT1i1Rf08psCsLQyPQ+yU_tAH0rCQPXpkm4DF_=Nw@mail.gmail.com>
+Tue, 24 Nov 2026 12:34:38 -0500	Paul Moore <paul@paul-moore.com>	Re: [PATCH net] net/x25: inherit the listening socket's security	<CAHC9VhSY5_NLka8n-yDVwv2FmXj9DF9PWWxomGv1_-mFzZ3Pmw@mail.gmail.com>
+Tue, 17 Jun 2008 02:46:27 -0700 (PDT)	David Miller <davem@davemloft.net>	[PATCH]: Consolidate x25 socket grafting.	<20080617.024627.30166722.davem@davemloft.net>
+Thu,  5 Nov 2009 15:37:29 +0100	Arnd Bergmann <arnd@arndb.de>	[PATCH 4/5] net/x25: push BKL usage into x25_proto	<1257431850-20874-5-git-send-email-arnd@arndb.de>
+Thu, 12 Nov 2009 16:18:42 +1100	andrew hendry <andrew.hendry@gmail.com>	Re: [PATCH 4/5] net/x25: push BKL usage into x25_proto	<d45a3acc0911112118j256136b7i99acf3fd7a7aacaa@mail.gmail.com>
+Mon, 12 Feb 2018 20:00:20 +0100	Denys Vlasenko <dvlasenk@redhat.com>	[PATCH v2] net: make getname() functions return length rather than use int* parameter	<20180212190020.21536-1-dvlasenk@redhat.com>
+Mon, 12 Feb 2018 15:15:18 +0100	Denys Vlasenko <dvlasenk-H+wXaHxf7aLQT0dZR+AlfA@public.gmane.org>	[PATCH] net: make getname() functions return length rather than use int* parameter	<20180212141518.3354-1-dvlasenk@redhat.com>

@@ -44,7 +44,7 @@ const bridgeStpModeUnknownCst = "(unknown)"
 
 // bridgeData renders a bridge's IFLA_INFO_DATA. A nil BridgeInfo is
 // print_opt's `if (!tb) return;`: an empty object.
-func bridgeData(b *xtcpnl.BridgeInfo) *KindData {
+func bridgeData(b *xtcpnl.BridgeInfo, num Numeric) *KindData {
 	k := &KindData{}
 	if b == nil {
 		return k
@@ -82,7 +82,7 @@ func bridgeData(b *xtcpnl.BridgeInfo) *KindData {
 			}
 		default:
 			if v := b.Value(spec.ID); v.Present {
-				addBridgeScalar(k, spec, v.U)
+				addBridgeScalar(k, spec, v.U, num)
 			}
 		}
 	}
@@ -90,7 +90,7 @@ func bridgeData(b *xtcpnl.BridgeInfo) *KindData {
 }
 
 // addBridgeScalar is one integer-valued row, printed by its wire.
-func addBridgeScalar(k *KindData, spec *xtcpnl.BridgeOptionSpec, v uint64) {
+func addBridgeScalar(k *KindData, spec *xtcpnl.BridgeOptionSpec, v uint64, num Numeric) {
 	switch {
 	case spec.Wire == xtcpnl.BridgeWireTimer:
 		sec, cs := v/100, v%100 // __jiffies_to_tv: USER_HZ ticks
@@ -103,7 +103,7 @@ func addBridgeScalar(k *KindData, spec *xtcpnl.BridgeOptionSpec, v uint64) {
 		}
 		k.add(spec.JSON, spec.Keyword+" "+name+" ", name)
 	case spec.Wire == xtcpnl.BridgeWireBE16 && v <= math.MaxUint16:
-		name := xtcpnl.LLProtoN2A(uint16(v))
+		name := num.llProtoName(uint16(v))
 		k.add(spec.JSON, spec.Keyword+" "+name+" ", name)
 	case spec.Hex:
 		h := cHex0x(v)

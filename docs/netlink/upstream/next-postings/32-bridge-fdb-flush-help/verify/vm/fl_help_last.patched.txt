@@ -1,0 +1,15 @@
+$ bridge-patched fdb flush dev br0 static help
+Command line is not complete. Try option "help"
+exit status: 255
+$ bridge-patched fdb show br br0 | grep 02:00:00:00:00:a | sort
+02:00:00:00:00:a1 dev d0 master br0 static
+02:00:00:00:00:a1 dev d0 vlan 1 master br0 static
+02:00:00:00:00:a1 dev d0 vlan 20 master br0 static
+02:00:00:00:00:a2 dev d0 master br0 permanent
+02:00:00:00:00:a2 dev d0 vlan 1 master br0 permanent
+02:00:00:00:00:a2 dev d0 vlan 20 master br0 permanent
+02:00:00:00:00:a3 dev d0 master br0 
+02:00:00:00:00:a3 dev d0 vlan 1 master br0 
+02:00:00:00:00:a3 dev d0 vlan 20 master br0 
+02:00:00:00:00:a4 dev d0 vlan 20 master br0 static
+exit status: 0

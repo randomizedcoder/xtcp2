@@ -1,0 +1,851 @@
+=== uname: 7.4.0-rc7-03006-g666981573353 run=run-k3a8.sh
+=== test_vxlan_mdb.sh
+
+Control path: Basic (*, G) operations - IPv4 overlay / IPv4 underlay
+--------------------------------------------------------------------
+    TEST: MDB entry addition                                            [ OK ]
+    TEST: MDB entry presence after addition                             [ OK ]
+    TEST: MDB entry replacement                                         [ OK ]
+    TEST: MDB entry presence after replacement                          [ OK ]
+    TEST: MDB entry deletion                                            [ OK ]
+    TEST: MDB entry presence after deletion                             [ OK ]
+    TEST: Non-existent MDB entry deletion                               [ OK ]
+    TEST: MDB entry default protocol                                    [ OK ]
+    TEST: MDB entry protocol replacement                                [ OK ]
+    TEST: MDB entry default destination port                            [ OK ]
+    TEST: MDB entry destination port replacement                        [ OK ]
+    TEST: MDB entry default destination VNI                             [ OK ]
+    TEST: MDB entry destination VNI replacement                         [ OK ]
+    TEST: MDB entry default outgoing interface                          [ OK ]
+    TEST: MDB entry outgoing interface replacement                      [ OK ]
+    TEST: MDB entry with mismatch between device and port               [ OK ]
+    TEST: MDB entry with temp state                                     [ OK ]
+    TEST: MDB entry with VLAN                                           [ OK ]
+    TEST: MDB entry MAC address                                         [ OK ]
+    TEST: MDB entry without extended parameters                         [ OK ]
+    TEST: MDB entry with an invalid protocol                            [ OK ]
+    TEST: MDB entry with an invalid destination VNI                     [ OK ]
+    TEST: MDB entry with an invalid source VNI                          [ OK ]
+    TEST: MDB entry without a remote destination IP                     [ OK ]
+    TEST: Duplicate MDB entries                                         [ OK ]
+
+Control path: Basic (*, G) operations - IPv6 overlay / IPv4 underlay
+--------------------------------------------------------------------
+    TEST: MDB entry addition                                            [ OK ]
+    TEST: MDB entry presence after addition                             [ OK ]
+    TEST: MDB entry replacement                                         [ OK ]
+    TEST: MDB entry presence after replacement                          [ OK ]
+    TEST: MDB entry deletion                                            [ OK ]
+    TEST: MDB entry presence after deletion                             [ OK ]
+    TEST: Non-existent MDB entry deletion                               [ OK ]
+    TEST: MDB entry default protocol                                    [ OK ]
+    TEST: MDB entry protocol replacement                                [ OK ]
+    TEST: MDB entry default destination port                            [ OK ]
+    TEST: MDB entry destination port replacement                        [ OK ]
+    TEST: MDB entry default destination VNI                             [ OK ]
+    TEST: MDB entry destination VNI replacement                         [ OK ]
+    TEST: MDB entry default outgoing interface                          [ OK ]
+    TEST: MDB entry outgoing interface replacement                      [ OK ]
+    TEST: MDB entry with mismatch between device and port               [ OK ]
+    TEST: MDB entry with temp state                                     [ OK ]
+    TEST: MDB entry with VLAN                                           [ OK ]
+    TEST: MDB entry MAC address                                         [ OK ]
+    TEST: MDB entry without extended parameters                         [ OK ]
+    TEST: MDB entry with an invalid protocol                            [ OK ]
+    TEST: MDB entry with an invalid destination VNI                     [ OK ]
+    TEST: MDB entry with an invalid source VNI                          [ OK ]
+    TEST: MDB entry without a remote destination IP                     [ OK ]
+    TEST: Duplicate MDB entries                                         [ OK ]
+
+Control path: Basic (*, G) operations - IPv4 overlay / IPv6 underlay
+--------------------------------------------------------------------
+    TEST: MDB entry addition                                            [ OK ]
+    TEST: MDB entry presence after addition                             [ OK ]
+    TEST: MDB entry replacement                                         [ OK ]
+    TEST: MDB entry presence after replacement                          [ OK ]
+    TEST: MDB entry deletion                                            [ OK ]
+    TEST: MDB entry presence after deletion                             [ OK ]
+    TEST: Non-existent MDB entry deletion                               [ OK ]
+    TEST: MDB entry default protocol                                    [ OK ]
+    TEST: MDB entry protocol replacement                                [ OK ]
+    TEST: MDB entry default destination port                            [ OK ]
+    TEST: MDB entry destination port replacement                        [ OK ]
+    TEST: MDB entry default destination VNI                             [ OK ]
+    TEST: MDB entry destination VNI replacement                         [ OK ]
+    TEST: MDB entry default outgoing interface                          [ OK ]
+    TEST: MDB entry outgoing interface replacement                      [ OK ]
+    TEST: MDB entry with mismatch between device and port               [ OK ]
+    TEST: MDB entry with temp state                                     [ OK ]
+    TEST: MDB entry with VLAN                                           [ OK ]
+    TEST: MDB entry MAC address                                         [ OK ]
+    TEST: MDB entry without extended parameters                         [ OK ]
+    TEST: MDB entry with an invalid protocol                            [ OK ]
+    TEST: MDB entry with an invalid destination VNI                     [ OK ]
+    TEST: MDB entry with an invalid source VNI                          [ OK ]
+    TEST: MDB entry without a remote destination IP                     [ OK ]
+    TEST: Duplicate MDB entries                                         [ OK ]
+
+Control path: Basic (*, G) operations - IPv6 overlay / IPv6 underlay
+--------------------------------------------------------------------
+    TEST: MDB entry addition                                            [ OK ]
+    TEST: MDB entry presence after addition                             [ OK ]
+    TEST: MDB entry replacement                                         [ OK ]
+    TEST: MDB entry presence after replacement                          [ OK ]
+    TEST: MDB entry deletion                                            [ OK ]
+    TEST: MDB entry presence after deletion                             [ OK ]
+    TEST: Non-existent MDB entry deletion                               [ OK ]
+    TEST: MDB entry default protocol                                    [ OK ]
+    TEST: MDB entry protocol replacement                                [ OK ]
+    TEST: MDB entry default destination port                            [ OK ]
+    TEST: MDB entry destination port replacement                        [ OK ]
+    TEST: MDB entry default destination VNI                             [ OK ]
+    TEST: MDB entry destination VNI replacement                         [ OK ]
+    TEST: MDB entry default outgoing interface                          [ OK ]
+    TEST: MDB entry outgoing interface replacement                      [ OK ]
+    TEST: MDB entry with mismatch between device and port               [ OK ]
+    TEST: MDB entry with temp state                                     [ OK ]
+    TEST: MDB entry with VLAN                                           [ OK ]
+    TEST: MDB entry MAC address                                         [ OK ]
+    TEST: MDB entry without extended parameters                         [ OK ]
+    TEST: MDB entry with an invalid protocol                            [ OK ]
+    TEST: MDB entry with an invalid destination VNI                     [ OK ]
+    TEST: MDB entry with an invalid source VNI                          [ OK ]
+    TEST: MDB entry without a remote destination IP                     [ OK ]
+    TEST: Duplicate MDB entries                                         [ OK ]
+
+Control path: Basic (S, G) operations - IPv4 overlay / IPv4 underlay
+--------------------------------------------------------------------
+    TEST: MDB entry addition                                            [ OK ]
+    TEST: MDB entry presence after addition                             [ OK ]
+    TEST: MDB entry replacement                                         [ OK ]
+    TEST: MDB entry presence after replacement                          [ OK ]
+    TEST: MDB entry deletion                                            [ OK ]
+    TEST: MDB entry presence after deletion                             [ OK ]
+    TEST: Non-existent MDB entry deletion                               [ OK ]
+    TEST: MDB entry default protocol                                    [ OK ]
+    TEST: MDB entry protocol replacement                                [ OK ]
+    TEST: MDB entry default destination port                            [ OK ]
+    TEST: MDB entry destination port replacement                        [ OK ]
+    TEST: MDB entry default destination VNI                             [ OK ]
+    TEST: MDB entry destination VNI replacement                         [ OK ]
+    TEST: MDB entry default outgoing interface                          [ OK ]
+    TEST: MDB entry outgoing interface replacement                      [ OK ]
+    TEST: MDB entry with mismatch between device and port               [ OK ]
+    TEST: MDB entry with temp state                                     [ OK ]
+    TEST: MDB entry with VLAN                                           [ OK ]
+    TEST: MDB entry MAC address                                         [ OK ]
+    TEST: MDB entry without extended parameters                         [ OK ]
+    TEST: MDB entry with an invalid protocol                            [ OK ]
+    TEST: MDB entry with an invalid destination VNI                     [ OK ]
+    TEST: MDB entry with an invalid source VNI                          [ OK ]
+    TEST: MDB entry without a remote destination IP                     [ OK ]
+    TEST: Duplicate MDB entries                                         [ OK ]
+
+Control path: Basic (S, G) operations - IPv6 overlay / IPv4 underlay
+---------------------------------------------------------------------
+    TEST: MDB entry addition                                            [ OK ]
+    TEST: MDB entry presence after addition                             [ OK ]
+    TEST: MDB entry replacement                                         [ OK ]
+    TEST: MDB entry presence after replacement                          [ OK ]
+    TEST: MDB entry deletion                                            [ OK ]
+    TEST: MDB entry presence after deletion                             [ OK ]
+    TEST: Non-existent MDB entry deletion                               [ OK ]
+    TEST: MDB entry default protocol                                    [ OK ]
+    TEST: MDB entry protocol replacement                                [ OK ]
+    TEST: MDB entry default destination port                            [ OK ]
+    TEST: MDB entry destination port replacement                        [ OK ]
+    TEST: MDB entry default destination VNI                             [ OK ]
+    TEST: MDB entry destination VNI replacement                         [ OK ]
+    TEST: MDB entry default outgoing interface                          [ OK ]
+    TEST: MDB entry outgoing interface replacement                      [ OK ]
+    TEST: MDB entry with mismatch between device and port               [ OK ]
+    TEST: MDB entry with temp state                                     [ OK ]
+    TEST: MDB entry with VLAN                                           [ OK ]
+    TEST: MDB entry MAC address                                         [ OK ]
+    TEST: MDB entry without extended parameters                         [ OK ]
+    TEST: MDB entry with an invalid protocol                            [ OK ]
+    TEST: MDB entry with an invalid destination VNI                     [ OK ]
+    TEST: MDB entry with an invalid source VNI                          [ OK ]
+    TEST: MDB entry without a remote destination IP                     [ OK ]
+    TEST: Duplicate MDB entries                                         [ OK ]
+
+Control path: Basic (S, G) operations - IPv4 overlay / IPv6 underlay
+--------------------------------------------------------------------
+    TEST: MDB entry addition                                            [ OK ]
+    TEST: MDB entry presence after addition                             [ OK ]
+    TEST: MDB entry replacement                                         [ OK ]
+    TEST: MDB entry presence after replacement                          [ OK ]
+    TEST: MDB entry deletion                                            [ OK ]
+    TEST: MDB entry presence after deletion                             [ OK ]
+    TEST: Non-existent MDB entry deletion                               [ OK ]
+    TEST: MDB entry default protocol                                    [ OK ]
+    TEST: MDB entry protocol replacement                                [ OK ]
+    TEST: MDB entry default destination port                            [ OK ]
+    TEST: MDB entry destination port replacement                        [ OK ]
+    TEST: MDB entry default destination VNI                             [ OK ]
+    TEST: MDB entry destination VNI replacement                         [ OK ]
+    TEST: MDB entry default outgoing interface                          [ OK ]
+    TEST: MDB entry outgoing interface replacement                      [ OK ]
+    TEST: MDB entry with mismatch between device and port               [ OK ]
+    TEST: MDB entry with temp state                                     [ OK ]
+    TEST: MDB entry with VLAN                                           [ OK ]
+    TEST: MDB entry MAC address                                         [ OK ]
+    TEST: MDB entry without extended parameters                         [ OK ]
+    TEST: MDB entry with an invalid protocol                            [ OK ]
+    TEST: MDB entry with an invalid destination VNI                     [ OK ]
+    TEST: MDB entry with an invalid source VNI                          [ OK ]
+    TEST: MDB entry without a remote destination IP                     [ OK ]
+    TEST: Duplicate MDB entries                                         [ OK ]
+
+Control path: Basic (S, G) operations - IPv6 overlay / IPv6 underlay
+--------------------------------------------------------------------
+    TEST: MDB entry addition                                            [ OK ]
+    TEST: MDB entry presence after addition                             [ OK ]
+    TEST: MDB entry replacement                                         [ OK ]
+    TEST: MDB entry presence after replacement                          [ OK ]
+    TEST: MDB entry deletion                                            [ OK ]
+    TEST: MDB entry presence after deletion                             [ OK ]
+    TEST: Non-existent MDB entry deletion                               [ OK ]
+    TEST: MDB entry default protocol                                    [ OK ]
+    TEST: MDB entry protocol replacement                                [ OK ]
+    TEST: MDB entry default destination port                            [ OK ]
+    TEST: MDB entry destination port replacement                        [ OK ]
+    TEST: MDB entry default destination VNI                             [ OK ]
+    TEST: MDB entry destination VNI replacement                         [ OK ]
+    TEST: MDB entry default outgoing interface                          [ OK ]
+    TEST: MDB entry outgoing interface replacement                      [ OK ]
+    TEST: MDB entry with mismatch between device and port               [ OK ]
+    TEST: MDB entry with temp state                                     [ OK ]
+    TEST: MDB entry with VLAN                                           [ OK ]
+    TEST: MDB entry MAC address                                         [ OK ]
+    TEST: MDB entry without extended parameters                         [ OK ]
+    TEST: MDB entry with an invalid protocol                            [ OK ]
+    TEST: MDB entry with an invalid destination VNI                     [ OK ]
+    TEST: MDB entry with an invalid source VNI                          [ OK ]
+    TEST: MDB entry without a remote destination IP                     [ OK ]
+    TEST: Duplicate MDB entries                                         [ OK ]
+
+Control path: (*, G) operations - IPv4 overlay / IPv4 underlay
+--------------------------------------------------------------
+    TEST: (*, G) MDB entry addition with source list                    [ OK ]
+    TEST: (*, G) MDB entry presence after addition                      [ OK ]
+    TEST: (S, G) MDB entry presence after addition                      [ OK ]
+    TEST: (*, G) MDB entry replacement with source list                 [ OK ]
+    TEST: (*, G) MDB entry presence after replacement                   [ OK ]
+    TEST: (S, G) MDB entry presence after replacement                   [ OK ]
+    TEST: (*, G) MDB entry deletion                                     [ OK ]
+    TEST: (*, G) MDB entry presence after deletion                      [ OK ]
+    TEST: (S, G) MDB entry presence after deletion                      [ OK ]
+    TEST: (*, G) MDB entry default filter mode                          [ OK ]
+    TEST: (*, G) MDB entry after replacing filter mode to "include"     [ OK ]
+    TEST: (S, G) MDB entry after replacing filter mode to "include"     [ OK ]
+    TEST: "blocked" flag after replacing filter mode to "include"       [ OK ]
+    TEST: (*, G) MDB entry after replacing filter mode to "exclude"     [ OK ]
+    TEST: (S, G) MDB entry after replacing filter mode to "exclude"     [ OK ]
+    TEST: "blocked" flag after replacing filter mode to "exclude"       [ OK ]
+    TEST: (*, G) MDB entry default source list                          [ OK ]
+    TEST: (S, G) MDB entry of 1st source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 2nd source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 3rd source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 1st source after removing source          [ OK ]
+    TEST: (S, G) MDB entry of 2nd source after removing source          [ OK ]
+    TEST: (S, G) MDB entry of 3rd source after removing source          [ OK ]
+    TEST: (*, G) MDB entry default protocol                             [ OK ]
+    TEST: (S, G) MDB entry default protocol                             [ OK ]
+    TEST: (*, G) MDB entry protocol after replacement                   [ OK ]
+    TEST: (S, G) MDB entry protocol after replacement                   [ OK ]
+    TEST: (*, G) MDB entry default destination port                     [ OK ]
+    TEST: (S, G) MDB entry default destination port                     [ OK ]
+    TEST: (*, G) MDB entry destination port after replacement           [ OK ]
+    TEST: (S, G) MDB entry destination port after replacement           [ OK ]
+    TEST: (*, G) MDB entry default destination VNI                      [ OK ]
+    TEST: (S, G) MDB entry default destination VNI                      [ OK ]
+    TEST: (*, G) MDB entry destination VNI after replacement            [ OK ]
+    TEST: (S, G) MDB entry destination VNI after replacement            [ OK ]
+    TEST: (*, G) MDB entry default outgoing interface                   [ OK ]
+    TEST: (S, G) MDB entry default outgoing interface                   [ OK ]
+    TEST: (*, G) MDB entry outgoing interface after replacement         [ OK ]
+    TEST: (S, G) MDB entry outgoing interface after replacement         [ OK ]
+    TEST: All-zeros group with filter mode                              [ OK ]
+    TEST: All-zeros group with source list                              [ OK ]
+    TEST: (*, G) INCLUDE with an empty source list                      [ OK ]
+    TEST: Invalid source in source list                                 [ OK ]
+    TEST: All-zeros source in source list                               [ OK ]
+    TEST: Source list without filter mode                               [ OK ]
+
+Control path: (*, G) operations - IPv6 overlay / IPv4 underlay
+--------------------------------------------------------------
+    TEST: (*, G) MDB entry addition with source list                    [ OK ]
+    TEST: (*, G) MDB entry presence after addition                      [ OK ]
+    TEST: (S, G) MDB entry presence after addition                      [ OK ]
+    TEST: (*, G) MDB entry replacement with source list                 [ OK ]
+    TEST: (*, G) MDB entry presence after replacement                   [ OK ]
+    TEST: (S, G) MDB entry presence after replacement                   [ OK ]
+    TEST: (*, G) MDB entry deletion                                     [ OK ]
+    TEST: (*, G) MDB entry presence after deletion                      [ OK ]
+    TEST: (S, G) MDB entry presence after deletion                      [ OK ]
+    TEST: (*, G) MDB entry default filter mode                          [ OK ]
+    TEST: (*, G) MDB entry after replacing filter mode to "include"     [ OK ]
+    TEST: (S, G) MDB entry after replacing filter mode to "include"     [ OK ]
+    TEST: "blocked" flag after replacing filter mode to "include"       [ OK ]
+    TEST: (*, G) MDB entry after replacing filter mode to "exclude"     [ OK ]
+    TEST: (S, G) MDB entry after replacing filter mode to "exclude"     [ OK ]
+    TEST: "blocked" flag after replacing filter mode to "exclude"       [ OK ]
+    TEST: (*, G) MDB entry default source list                          [ OK ]
+    TEST: (S, G) MDB entry of 1st source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 2nd source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 3rd source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 1st source after removing source          [ OK ]
+    TEST: (S, G) MDB entry of 2nd source after removing source          [ OK ]
+    TEST: (S, G) MDB entry of 3rd source after removing source          [ OK ]
+    TEST: (*, G) MDB entry default protocol                             [ OK ]
+    TEST: (S, G) MDB entry default protocol                             [ OK ]
+    TEST: (*, G) MDB entry protocol after replacement                   [ OK ]
+    TEST: (S, G) MDB entry protocol after replacement                   [ OK ]
+    TEST: (*, G) MDB entry default destination port                     [ OK ]
+    TEST: (S, G) MDB entry default destination port                     [ OK ]
+    TEST: (*, G) MDB entry destination port after replacement           [ OK ]
+    TEST: (S, G) MDB entry destination port after replacement           [ OK ]
+    TEST: (*, G) MDB entry default destination VNI                      [ OK ]
+    TEST: (S, G) MDB entry default destination VNI                      [ OK ]
+    TEST: (*, G) MDB entry destination VNI after replacement            [ OK ]
+    TEST: (S, G) MDB entry destination VNI after replacement            [ OK ]
+    TEST: (*, G) MDB entry default outgoing interface                   [ OK ]
+    TEST: (S, G) MDB entry default outgoing interface                   [ OK ]
+    TEST: (*, G) MDB entry outgoing interface after replacement         [ OK ]
+    TEST: (S, G) MDB entry outgoing interface after replacement         [ OK ]
+    TEST: All-zeros group with filter mode                              [ OK ]
+    TEST: All-zeros group with source list                              [ OK ]
+    TEST: (*, G) INCLUDE with an empty source list                      [ OK ]
+    TEST: Invalid source in source list                                 [ OK ]
+    TEST: All-zeros source in source list                               [ OK ]
+    TEST: Source list without filter mode                               [ OK ]
+
+Control path: (*, G) operations - IPv4 overlay / IPv6 underlay
+--------------------------------------------------------------
+    TEST: (*, G) MDB entry addition with source list                    [ OK ]
+    TEST: (*, G) MDB entry presence after addition                      [ OK ]
+    TEST: (S, G) MDB entry presence after addition                      [ OK ]
+    TEST: (*, G) MDB entry replacement with source list                 [ OK ]
+    TEST: (*, G) MDB entry presence after replacement                   [ OK ]
+    TEST: (S, G) MDB entry presence after replacement                   [ OK ]
+    TEST: (*, G) MDB entry deletion                                     [ OK ]
+    TEST: (*, G) MDB entry presence after deletion                      [ OK ]
+    TEST: (S, G) MDB entry presence after deletion                      [ OK ]
+    TEST: (*, G) MDB entry default filter mode                          [ OK ]
+    TEST: (*, G) MDB entry after replacing filter mode to "include"     [ OK ]
+    TEST: (S, G) MDB entry after replacing filter mode to "include"     [ OK ]
+    TEST: "blocked" flag after replacing filter mode to "include"       [ OK ]
+    TEST: (*, G) MDB entry after replacing filter mode to "exclude"     [ OK ]
+    TEST: (S, G) MDB entry after replacing filter mode to "exclude"     [ OK ]
+    TEST: "blocked" flag after replacing filter mode to "exclude"       [ OK ]
+    TEST: (*, G) MDB entry default source list                          [ OK ]
+    TEST: (S, G) MDB entry of 1st source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 2nd source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 3rd source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 1st source after removing source          [ OK ]
+    TEST: (S, G) MDB entry of 2nd source after removing source          [ OK ]
+    TEST: (S, G) MDB entry of 3rd source after removing source          [ OK ]
+    TEST: (*, G) MDB entry default protocol                             [ OK ]
+    TEST: (S, G) MDB entry default protocol                             [ OK ]
+    TEST: (*, G) MDB entry protocol after replacement                   [ OK ]
+    TEST: (S, G) MDB entry protocol after replacement                   [ OK ]
+    TEST: (*, G) MDB entry default destination port                     [ OK ]
+    TEST: (S, G) MDB entry default destination port                     [ OK ]
+    TEST: (*, G) MDB entry destination port after replacement           [ OK ]
+    TEST: (S, G) MDB entry destination port after replacement           [ OK ]
+    TEST: (*, G) MDB entry default destination VNI                      [ OK ]
+    TEST: (S, G) MDB entry default destination VNI                      [ OK ]
+    TEST: (*, G) MDB entry destination VNI after replacement            [ OK ]
+    TEST: (S, G) MDB entry destination VNI after replacement            [ OK ]
+    TEST: (*, G) MDB entry default outgoing interface                   [ OK ]
+    TEST: (S, G) MDB entry default outgoing interface                   [ OK ]
+    TEST: (*, G) MDB entry outgoing interface after replacement         [ OK ]
+    TEST: (S, G) MDB entry outgoing interface after replacement         [ OK ]
+    TEST: All-zeros group with filter mode                              [ OK ]
+    TEST: All-zeros group with source list                              [ OK ]
+    TEST: (*, G) INCLUDE with an empty source list                      [ OK ]
+    TEST: Invalid source in source list                                 [ OK ]
+    TEST: All-zeros source in source list                               [ OK ]
+    TEST: Source list without filter mode                               [ OK ]
+
+Control path: (*, G) operations - IPv6 overlay / IPv6 underlay
+--------------------------------------------------------------
+    TEST: (*, G) MDB entry addition with source list                    [ OK ]
+    TEST: (*, G) MDB entry presence after addition                      [ OK ]
+    TEST: (S, G) MDB entry presence after addition                      [ OK ]
+    TEST: (*, G) MDB entry replacement with source list                 [ OK ]
+    TEST: (*, G) MDB entry presence after replacement                   [ OK ]
+    TEST: (S, G) MDB entry presence after replacement                   [ OK ]
+    TEST: (*, G) MDB entry deletion                                     [ OK ]
+    TEST: (*, G) MDB entry presence after deletion                      [ OK ]
+    TEST: (S, G) MDB entry presence after deletion                      [ OK ]
+    TEST: (*, G) MDB entry default filter mode                          [ OK ]
+    TEST: (*, G) MDB entry after replacing filter mode to "include"     [ OK ]
+    TEST: (S, G) MDB entry after replacing filter mode to "include"     [ OK ]
+    TEST: "blocked" flag after replacing filter mode to "include"       [ OK ]
+    TEST: (*, G) MDB entry after replacing filter mode to "exclude"     [ OK ]
+    TEST: (S, G) MDB entry after replacing filter mode to "exclude"     [ OK ]
+    TEST: "blocked" flag after replacing filter mode to "exclude"       [ OK ]
+    TEST: (*, G) MDB entry default source list                          [ OK ]
+    TEST: (S, G) MDB entry of 1st source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 2nd source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 3rd source after replacing source list    [ OK ]
+    TEST: (S, G) MDB entry of 1st source after removing source          [ OK ]
+    TEST: (S, G) MDB entry of 2nd source after removing source          [ OK ]
+    TEST: (S, G) MDB entry of 3rd source after removing source          [ OK ]
+    TEST: (*, G) MDB entry default protocol                             [ OK ]
+    TEST: (S, G) MDB entry default protocol                             [ OK ]
+    TEST: (*, G) MDB entry protocol after replacement                   [ OK ]
+    TEST: (S, G) MDB entry protocol after replacement                   [ OK ]
+    TEST: (*, G) MDB entry default destination port                     [ OK ]
+    TEST: (S, G) MDB entry default destination port                     [ OK ]
+    TEST: (*, G) MDB entry destination port after replacement           [ OK ]
+    TEST: (S, G) MDB entry destination port after replacement           [ OK ]
+    TEST: (*, G) MDB entry default destination VNI                      [ OK ]
+    TEST: (S, G) MDB entry default destination VNI                      [ OK ]
+    TEST: (*, G) MDB entry destination VNI after replacement            [ OK ]
+    TEST: (S, G) MDB entry destination VNI after replacement            [ OK ]
+    TEST: (*, G) MDB entry default outgoing interface                   [ OK ]
+    TEST: (S, G) MDB entry default outgoing interface                   [ OK ]
+    TEST: (*, G) MDB entry outgoing interface after replacement         [ OK ]
+    TEST: (S, G) MDB entry outgoing interface after replacement         [ OK ]
+    TEST: All-zeros group with filter mode                              [ OK ]
+    TEST: All-zeros group with source list                              [ OK ]
+    TEST: (*, G) INCLUDE with an empty source list                      [ OK ]
+    TEST: Invalid source in source list                                 [ OK ]
+    TEST: All-zeros source in source list                               [ OK ]
+    TEST: Source list without filter mode                               [ OK ]
+
+Control path: (S, G) operations - IPv4 overlay / IPv4 underlay
+--------------------------------------------------------------
+    TEST: (S, G) MDB entry default filter mode                          [ OK ]
+    TEST: (S, G) with filter mode                                       [ OK ]
+    TEST: (S, G) with source list                                       [ OK ]
+    TEST: (S, G) with an invalid source list                            [ OK ]
+    TEST: (S, G) with an all-zeros source                               [ OK ]
+    TEST: All-zeros group with source                                   [ OK ]
+
+Control path: (S, G) operations - IPv6 overlay / IPv4 underlay
+--------------------------------------------------------------
+    TEST: (S, G) MDB entry default filter mode                          [ OK ]
+    TEST: (S, G) with filter mode                                       [ OK ]
+    TEST: (S, G) with source list                                       [ OK ]
+    TEST: (S, G) with an invalid source list                            [ OK ]
+    TEST: (S, G) with an all-zeros source                               [ OK ]
+    TEST: All-zeros group with source                                   [ OK ]
+
+Control path: (S, G) operations - IPv4 overlay / IPv6 underlay
+--------------------------------------------------------------
+    TEST: (S, G) MDB entry default filter mode                          [ OK ]
+    TEST: (S, G) with filter mode                                       [ OK ]
+    TEST: (S, G) with source list                                       [ OK ]
+    TEST: (S, G) with an invalid source list                            [ OK ]
+    TEST: (S, G) with an all-zeros source                               [ OK ]
+    TEST: All-zeros group with source                                   [ OK ]
+
+Control path: (S, G) operations - IPv6 overlay / IPv6 underlay
+--------------------------------------------------------------
+    TEST: (S, G) MDB entry default filter mode                          [ OK ]
+    TEST: (S, G) with filter mode                                       [ OK ]
+    TEST: (S, G) with source list                                       [ OK ]
+    TEST: (S, G) with an invalid source list                            [ OK ]
+    TEST: (S, G) with an all-zeros source                               [ OK ]
+    TEST: All-zeros group with source                                   [ OK ]
+
+Control path: Large scale MDB dump - IPv4 overlay / IPv4 underlay
+-----------------------------------------------------------------
+    TEST: Large scale dump - VXLAN device #1                            [ OK ]
+    TEST: Large scale dump - VXLAN device #2                            [ OK ]
+
+Control path: Large scale MDB dump - IPv6 overlay / IPv4 underlay
+-----------------------------------------------------------------
+    TEST: Large scale dump - VXLAN device #1                            [ OK ]
+    TEST: Large scale dump - VXLAN device #2                            [ OK ]
+
+Control path: Large scale MDB dump - IPv4 overlay / IPv6 underlay
+-----------------------------------------------------------------
+    TEST: Large scale dump - VXLAN device #1                            [ OK ]
+    TEST: Large scale dump - VXLAN device #2                            [ OK ]
+
+Control path: Large scale MDB dump - IPv6 overlay / IPv6 underlay
+-----------------------------------------------------------------
+    TEST: Large scale dump - VXLAN device #1                            [ OK ]
+    TEST: Large scale dump - VXLAN device #2                            [ OK ]
+
+Control path: Flush
+-------------------
+    TEST: Flush all                                                     [ OK ]
+    TEST: Flush by port - matching                                      [ OK ]
+    TEST: Flush by port - non-matching                                  [ OK ]
+    TEST: Flush by source VNI - matching                                [ OK ]
+    TEST: Flush by source VNI - non-matching                            [ OK ]
+    TEST: Flush by "permanent" state                                    [ OK ]
+    TEST: Flush by "nopermanent" state                                  [ OK ]
+    TEST: Flush by routing protocol - matching                          [ OK ]
+    TEST: Flush by routing protocol - non-matching                      [ OK ]
+    TEST: Flush by IPv4 destination IP - matching                       [ OK ]
+    TEST: Flush by IPv4 destination IP - non-matching                   [ OK ]
+    TEST: Flush by IPv6 destination IP - matching                       [ OK ]
+    TEST: Flush by IPv6 destination IP - non-matching                   [ OK ]
+    TEST: Flush by UDP destination port - matching                      [ OK ]
+    TEST: Flush by UDP destination port - non-matching                  [ OK ]
+    TEST: Flush by device's UDP destination port - matching             [ OK ]
+    TEST: Flush by device's UDP destination port - non-matching         [ OK ]
+    TEST: Flush by destination VNI - matching                           [ OK ]
+    TEST: Flush by destination VNI - non-matching                       [ OK ]
+    TEST: Flush by destination VNI equal to source VNI - matching       [ OK ]
+    TEST: Flush by destination VNI equal to source VNI - non-matching   [ OK ]
+    TEST: Flush by VLAN ID                                              [ OK ]
+
+Data path: Encapsulation parameters - IPv4 overlay / IPv4 underlay
+------------------------------------------------------------------
+    TEST: Destination IP - match                                        [ OK ]
+    TEST: Destination IP - no match                                     [ OK ]
+    TEST: Default destination port - match                              [ OK ]
+    TEST: Default destination port - no match                           [ OK ]
+    TEST: Non-default destination port - match                          [ OK ]
+    TEST: Non-default destination port - no match                       [ OK ]
+    TEST: Default destination VNI - match                               [ OK ]
+    TEST: Default destination VNI - no match                            [ OK ]
+    TEST: Non-default destination VNI - match                           [ OK ]
+    TEST: Non-default destination VNI - no match                        [ OK ]
+
+Data path: Encapsulation parameters - IPv6 overlay / IPv4 underlay
+------------------------------------------------------------------
+    TEST: Destination IP - match                                        [ OK ]
+    TEST: Destination IP - no match                                     [ OK ]
+    TEST: Default destination port - match                              [ OK ]
+    TEST: Default destination port - no match                           [ OK ]
+    TEST: Non-default destination port - match                          [ OK ]
+    TEST: Non-default destination port - no match                       [ OK ]
+    TEST: Default destination VNI - match                               [ OK ]
+    TEST: Default destination VNI - no match                            [ OK ]
+    TEST: Non-default destination VNI - match                           [ OK ]
+    TEST: Non-default destination VNI - no match                        [ OK ]
+
+Data path: Encapsulation parameters - IPv4 overlay / IPv6 underlay
+------------------------------------------------------------------
+    TEST: Destination IP - match                                        [ OK ]
+    TEST: Destination IP - no match                                     [ OK ]
+    TEST: Default destination port - match                              [ OK ]
+    TEST: Default destination port - no match                           [ OK ]
+    TEST: Non-default destination port - match                          [ OK ]
+    TEST: Non-default destination port - no match                       [ OK ]
+    TEST: Default destination VNI - match                               [ OK ]
+    TEST: Default destination VNI - no match                            [ OK ]
+    TEST: Non-default destination VNI - match                           [ OK ]
+    TEST: Non-default destination VNI - no match                        [ OK ]
+
+Data path: Encapsulation parameters - IPv6 overlay / IPv6 underlay
+------------------------------------------------------------------
+    TEST: Destination IP - match                                        [ OK ]
+    TEST: Destination IP - no match                                     [ OK ]
+    TEST: Default destination port - match                              [ OK ]
+    TEST: Default destination port - no match                           [ OK ]
+    TEST: Non-default destination port - match                          [ OK ]
+    TEST: Non-default destination port - no match                       [ OK ]
+    TEST: Default destination VNI - match                               [ OK ]
+    TEST: Default destination VNI - no match                            [ OK ]
+    TEST: Non-default destination VNI - match                           [ OK ]
+    TEST: Non-default destination VNI - no match                        [ OK ]
+
+Data path: (*, G) EXCLUDE - IR - IPv4 overlay / IPv4 underlay
+-------------------------------------------------------------
+    TEST: Block excluded source - first VTEP                            [ OK ]
+    TEST: Block excluded source - second VTEP                           [ OK ]
+    TEST: Forward valid source - first VTEP                             [ OK ]
+    TEST: Forward valid source - second VTEP                            [ OK ]
+    TEST: Block excluded source after removal - first VTEP              [ OK ]
+    TEST: Block excluded source after removal - second VTEP             [ OK ]
+    TEST: Forward valid source after removal - first VTEP               [ OK ]
+    TEST: Forward valid source after removal - second VTEP              [ OK ]
+
+Data path: (*, G) EXCLUDE - IR - IPv6 overlay / IPv4 underlay
+-------------------------------------------------------------
+    TEST: Block excluded source - first VTEP                            [ OK ]
+    TEST: Block excluded source - second VTEP                           [ OK ]
+    TEST: Forward valid source - first VTEP                             [ OK ]
+    TEST: Forward valid source - second VTEP                            [ OK ]
+    TEST: Block excluded source after removal - first VTEP              [ OK ]
+    TEST: Block excluded source after removal - second VTEP             [ OK ]
+    TEST: Forward valid source after removal - first VTEP               [ OK ]
+    TEST: Forward valid source after removal - second VTEP              [ OK ]
+
+Data path: (*, G) EXCLUDE - IR - IPv4 overlay / IPv6 underlay
+-------------------------------------------------------------
+    TEST: Block excluded source - first VTEP                            [ OK ]
+    TEST: Block excluded source - second VTEP                           [ OK ]
+    TEST: Forward valid source - first VTEP                             [ OK ]
+    TEST: Forward valid source - second VTEP                            [ OK ]
+    TEST: Block excluded source after removal - first VTEP              [ OK ]
+    TEST: Block excluded source after removal - second VTEP             [ OK ]
+    TEST: Forward valid source after removal - first VTEP               [ OK ]
+    TEST: Forward valid source after removal - second VTEP              [ OK ]
+
+Data path: (*, G) EXCLUDE - IR - IPv6 overlay / IPv6 underlay
+-------------------------------------------------------------
+    TEST: Block excluded source - first VTEP                            [ OK ]
+    TEST: Block excluded source - second VTEP                           [ OK ]
+    TEST: Forward valid source - first VTEP                             [ OK ]
+    TEST: Forward valid source - second VTEP                            [ OK ]
+    TEST: Block excluded source after removal - first VTEP              [ OK ]
+    TEST: Block excluded source after removal - second VTEP             [ OK ]
+    TEST: Forward valid source after removal - first VTEP               [ OK ]
+    TEST: Forward valid source after removal - second VTEP              [ OK ]
+
+Data path: (*, G) INCLUDE - IR - IPv4 overlay / IPv4 underlay
+-------------------------------------------------------------
+    TEST: Block excluded source - first VTEP                            [ OK ]
+    TEST: Block excluded source - second VTEP                           [ OK ]
+    TEST: Forward valid source - first VTEP                             [ OK ]
+    TEST: Forward valid source - second VTEP                            [ OK ]
+    TEST: Block excluded source after removal - first VTEP              [ OK ]
+    TEST: Block excluded source after removal - second VTEP             [ OK ]
+    TEST: Forward valid source after removal - first VTEP               [ OK ]
+    TEST: Forward valid source after removal - second VTEP              [ OK ]
+
+Data path: (*, G) INCLUDE - IR - IPv6 overlay / IPv4 underlay
+-------------------------------------------------------------
+    TEST: Block excluded source - first VTEP                            [ OK ]
+    TEST: Block excluded source - second VTEP                           [ OK ]
+    TEST: Forward valid source - first VTEP                             [ OK ]
+    TEST: Forward valid source - second VTEP                            [ OK ]
+    TEST: Block excluded source after removal - first VTEP              [ OK ]
+    TEST: Block excluded source after removal - second VTEP             [ OK ]
+    TEST: Forward valid source after removal - first VTEP               [ OK ]
+    TEST: Forward valid source after removal - second VTEP              [ OK ]
+
+Data path: (*, G) INCLUDE - IR - IPv4 overlay / IPv6 underlay
+-------------------------------------------------------------
+    TEST: Block excluded source - first VTEP                            [ OK ]
+    TEST: Block excluded source - second VTEP                           [ OK ]
+    TEST: Forward valid source - first VTEP                             [ OK ]
+    TEST: Forward valid source - second VTEP                            [ OK ]
+    TEST: Block excluded source after removal - first VTEP              [ OK ]
+    TEST: Block excluded source after removal - second VTEP             [ OK ]
+    TEST: Forward valid source after removal - first VTEP               [ OK ]
+    TEST: Forward valid source after removal - second VTEP              [ OK ]
+
+Data path: (*, G) INCLUDE - IR - IPv6 overlay / IPv6 underlay
+-------------------------------------------------------------
+    TEST: Block excluded source - first VTEP                            [ OK ]
+    TEST: Block excluded source - second VTEP                           [ OK ]
+    TEST: Forward valid source - first VTEP                             [ OK ]
+    TEST: Forward valid source - second VTEP                            [ OK ]
+    TEST: Block excluded source after removal - first VTEP              [ OK ]
+    TEST: Block excluded source after removal - second VTEP             [ OK ]
+    TEST: Forward valid source after removal - first VTEP               [ OK ]
+    TEST: Forward valid source after removal - second VTEP              [ OK ]
+
+Data path: (*, G) EXCLUDE - P2MP - IPv4 overlay / IPv4 underlay
+---------------------------------------------------------------
+    TEST: Block excluded source                                         [ OK ]
+    TEST: Forward valid source                                          [ OK ]
+    TEST: Receive of valid source after removal from group              [ OK ]
+
+Data path: (*, G) EXCLUDE - P2MP - IPv6 overlay / IPv4 underlay
+---------------------------------------------------------------
+    TEST: Block excluded source                                         [ OK ]
+    TEST: Forward valid source                                          [ OK ]
+    TEST: Receive of valid source after removal from group              [ OK ]
+
+Data path: (*, G) EXCLUDE - P2MP - IPv4 overlay / IPv6 underlay
+---------------------------------------------------------------
+    TEST: Block excluded source                                         [ OK ]
+    TEST: Forward valid source                                          [ OK ]
+    TEST: Receive of valid source after removal from group              [ OK ]
+
+Data path: (*, G) EXCLUDE - P2MP - IPv6 overlay / IPv6 underlay
+---------------------------------------------------------------
+    TEST: Block excluded source                                         [ OK ]
+    TEST: Forward valid source                                          [ OK ]
+    TEST: Receive of valid source after removal from group              [ OK ]
+
+Data path: (*, G) INCLUDE - P2MP - IPv4 overlay / IPv4 underlay
+---------------------------------------------------------------
+    TEST: Block excluded source                                         [ OK ]
+    TEST: Forward valid source                                          [ OK ]
+    TEST: Receive of valid source after removal from group              [ OK ]
+
+Data path: (*, G) INCLUDE - P2MP - IPv6 overlay / IPv4 underlay
+---------------------------------------------------------------
+    TEST: Block excluded source                                         [ OK ]
+    TEST: Forward valid source                                          [ OK ]
+    TEST: Receive of valid source after removal from group              [ OK ]
+
+Data path: (*, G) INCLUDE - P2MP - IPv4 overlay / IPv6 underlay
+---------------------------------------------------------------
+    TEST: Block excluded source                                         [ OK ]
+    TEST: Forward valid source                                          [ OK ]
+    TEST: Receive of valid source after removal from group              [ OK ]
+
+Data path: (*, G) INCLUDE - P2MP - IPv6 overlay / IPv6 underlay
+---------------------------------------------------------------
+    TEST: Block excluded source                                         [ OK ]
+    TEST: Forward valid source                                          [ OK ]
+    TEST: Receive of valid source after removal from group              [ OK ]
+
+Data path: Egress VNI translation - IPv4 overlay / IPv4 underlay
+----------------------------------------------------------------
+    TEST: Egress VNI translation - PVID configured                      [ OK ]
+    TEST: Egress VNI translation - no PVID configured                   [ OK ]
+    TEST: Egress VNI translation - PVID reconfigured                    [ OK ]
+
+Data path: Egress VNI translation - IPv6 overlay / IPv4 underlay
+----------------------------------------------------------------
+    TEST: Egress VNI translation - PVID configured                      [ OK ]
+    TEST: Egress VNI translation - no PVID configured                   [ OK ]
+    TEST: Egress VNI translation - PVID reconfigured                    [ OK ]
+
+Data path: Egress VNI translation - IPv4 overlay / IPv6 underlay
+----------------------------------------------------------------
+    TEST: Egress VNI translation - PVID configured                      [ OK ]
+    TEST: Egress VNI translation - no PVID configured                   [ OK ]
+    TEST: Egress VNI translation - PVID reconfigured                    [ OK ]
+
+Data path: Egress VNI translation - IPv6 overlay / IPv6 underlay
+----------------------------------------------------------------
+    TEST: Egress VNI translation - PVID configured                      [ OK ]
+    TEST: Egress VNI translation - no PVID configured                   [ OK ]
+    TEST: Egress VNI translation - PVID reconfigured                    [ OK ]
+
+Data path: All-zeros MDB entry - IPv4 underlay
+----------------------------------------------
+    TEST: Registered IPv4 multicast - first VTEP                        [ OK ]
+    TEST: Registered IPv4 multicast - second VTEP                       [ OK ]
+    TEST: Unregistered IPv4 multicast - first VTEP                      [ OK ]
+    TEST: Unregistered IPv4 multicast - second VTEP                     [ OK ]
+    TEST: Link-local IPv4 multicast - first VTEP                        [ OK ]
+    TEST: Link-local IPv4 multicast - second VTEP                       [ OK ]
+    TEST: Registered IPv4 multicast with a unicast MAC - first VTEP     [ OK ]
+    TEST: Registered IPv4 multicast with a unicast MAC - second VTEP    [ OK ]
+    TEST: Registered IPv4 multicast with a broadcast MAC - first VTEP   [ OK ]
+    TEST: Registered IPv4 multicast with a broadcast MAC - second VTEP  [ OK ]
+    TEST: IPv4 traffic - third VTEP                                     [ OK ]
+    TEST: IPv4 traffic - fourth VTEP                                    [ OK ]
+    TEST: Registered IPv6 multicast - third VTEP                        [ OK ]
+    TEST: Registered IPv6 multicast - fourth VTEP                       [ OK ]
+    TEST: Unregistered IPv6 multicast - third VTEP                      [ OK ]
+    TEST: Unregistered IPv6 multicast - fourth VTEP                     [ OK ]
+    TEST: Link-local IPv6 multicast - third VTEP                        [ OK ]
+    TEST: Link-local IPv6 multicast - fourth VTEP                       [ OK ]
+    TEST: Registered IPv6 multicast with a unicast MAC - third VTEP     [ OK ]
+    TEST: Registered IPv6 multicast with a unicast MAC - fourth VTEP    [ OK ]
+    TEST: Registered IPv6 multicast with a broadcast MAC - third VTEP   [ OK ]
+    TEST: Registered IPv6 multicast with a broadcast MAC - fourth VTEP  [ OK ]
+    TEST: IPv6 traffic - first VTEP                                     [ OK ]
+    TEST: IPv6 traffic - second VTEP                                    [ OK ]
+
+Data path: All-zeros MDB entry - IPv6 underlay
+----------------------------------------------
+    TEST: Registered IPv4 multicast - first VTEP                        [ OK ]
+    TEST: Registered IPv4 multicast - second VTEP                       [ OK ]
+    TEST: Unregistered IPv4 multicast - first VTEP                      [ OK ]
+    TEST: Unregistered IPv4 multicast - second VTEP                     [ OK ]
+    TEST: Link-local IPv4 multicast - first VTEP                        [ OK ]
+    TEST: Link-local IPv4 multicast - second VTEP                       [ OK ]
+    TEST: Registered IPv4 multicast with a unicast MAC - first VTEP     [ OK ]
+    TEST: Registered IPv4 multicast with a unicast MAC - second VTEP    [ OK ]
+    TEST: Registered IPv4 multicast with a broadcast MAC - first VTEP   [ OK ]
+    TEST: Registered IPv4 multicast with a broadcast MAC - second VTEP  [ OK ]
+    TEST: IPv4 traffic - third VTEP                                     [ OK ]
+    TEST: IPv4 traffic - fourth VTEP                                    [ OK ]
+    TEST: Registered IPv6 multicast - third VTEP                        [ OK ]
+    TEST: Registered IPv6 multicast - fourth VTEP                       [ OK ]
+    TEST: Unregistered IPv6 multicast - third VTEP                      [ OK ]
+    TEST: Unregistered IPv6 multicast - fourth VTEP                     [ OK ]
+    TEST: Link-local IPv6 multicast - third VTEP                        [ OK ]
+    TEST: Link-local IPv6 multicast - fourth VTEP                       [ OK ]
+    TEST: Registered IPv6 multicast with a unicast MAC - third VTEP     [ OK ]
+    TEST: Registered IPv6 multicast with a unicast MAC - fourth VTEP    [ OK ]
+    TEST: Registered IPv6 multicast with a broadcast MAC - third VTEP   [ OK ]
+    TEST: Registered IPv6 multicast with a broadcast MAC - fourth VTEP  [ OK ]
+    TEST: IPv6 traffic - first VTEP                                     [ OK ]
+    TEST: IPv6 traffic - second VTEP                                    [ OK ]
+
+Data path: MDB with FDB - IPv4 overlay / IPv4 underlay
+------------------------------------------------------
+    TEST: IP multicast - first VTEP                                     [ OK ]
+    TEST: IP multicast - second VTEP                                    [ OK ]
+    TEST: Broadcast - first VTEP                                        [ OK ]
+    TEST: Broadcast - second VTEP                                       [ OK ]
+    TEST: IP multicast after removal - first VTEP                       [ OK ]
+    TEST: IP multicast after removal - second VTEP                      [ OK ]
+
+Data path: MDB with FDB - IPv6 overlay / IPv4 underlay
+------------------------------------------------------
+    TEST: IP multicast - first VTEP                                     [ OK ]
+    TEST: IP multicast - second VTEP                                    [ OK ]
+    TEST: Broadcast - first VTEP                                        [ OK ]
+    TEST: Broadcast - second VTEP                                       [ OK ]
+    TEST: IP multicast after removal - first VTEP                       [ OK ]
+    TEST: IP multicast after removal - second VTEP                      [ OK ]
+
+Data path: MDB with FDB - IPv4 overlay / IPv6 underlay
+------------------------------------------------------
+    TEST: IP multicast - first VTEP                                     [ OK ]
+    TEST: IP multicast - second VTEP                                    [ OK ]
+    TEST: Broadcast - first VTEP                                        [ OK ]
+    TEST: Broadcast - second VTEP                                       [ OK ]
+    TEST: IP multicast after removal - first VTEP                       [ OK ]
+    TEST: IP multicast after removal - second VTEP                      [ OK ]
+
+Data path: MDB with FDB - IPv6 overlay / IPv6 underlay
+------------------------------------------------------
+    TEST: IP multicast - first VTEP                                     [ OK ]
+    TEST: IP multicast - second VTEP                                    [ OK ]
+    TEST: Broadcast - first VTEP                                        [ OK ]
+    TEST: Broadcast - second VTEP                                       [ OK ]
+    TEST: IP multicast after removal - first VTEP                       [ OK ]
+    TEST: IP multicast after removal - second VTEP                      [ OK ]
+
+Data path: MDB torture test - IPv4 overlay / IPv4 underlay
+----------------------------------------------------------
+    TEST: Torture test                                                  [ OK ]
+
+Data path: MDB torture test - IPv6 overlay / IPv4 underlay
+----------------------------------------------------------
+    TEST: Torture test                                                  [ OK ]
+
+Data path: MDB torture test - IPv4 overlay / IPv6 underlay
+----------------------------------------------------------
+    TEST: Torture test                                                  [ OK ]
+
+Data path: MDB torture test - IPv6 overlay / IPv6 underlay
+----------------------------------------------------------
+    TEST: Torture test                                                  [ OK ]
+
+Tests passed: 650
+Tests failed:   0
+=== rc test_vxlan_mdb.sh: 0
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.732910] Running RCU self tests
+[    0.732911] Running RCU synchronous self tests
+[    0.732914] rcu: Preemptible hierarchical RCU implementation.
+[    0.732914] rcu: 	RCU event tracing is enabled.
+[    0.732915] rcu: 	RCU lockdep checking is enabled.
+[    0.732916] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=5.
+[    0.732918] 	Trampoline variant of Tasks RCU enabled.
+[    0.732919] 	Tracing variant of Tasks RCU enabled.
+[    0.732920] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.732922] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=5
+[    0.733059] Running RCU synchronous self tests
+[    0.733064] RCU Tasks: Setting shift to 3 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=5.
+[    0.771179] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.779175] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.779178] ... MAX_LOCKDEP_KEYS:        8192
+[    0.779181] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.779183] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.828327] Running RCU synchronous self tests
+[    0.828334] Running RCU synchronous self tests
+[    0.931923] rcu: Hierarchical SRCU implementation.
+[    0.931926] rcu: 	Max phase no-delay instances is 400.
+[    0.955309] Running RCU synchronous self tests
+[    0.955341] Running RCU synchronous self tests
+[    0.955376] Running RCU Tasks wait API self tests
+[    0.955376] Running RCU Tasks Trace wait API self tests
+[    0.961992] Callback from call_rcu_tasks_trace() invoked.
+[    1.028661] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    1.061763] Callback from call_rcu_tasks() invoked.
+=== end

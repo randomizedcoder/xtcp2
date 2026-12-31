@@ -169,13 +169,13 @@ func (m *xfrmMon) print(x xfrmMsg) error {
 		if len(x.body) < nlmsgAlign(xtcpnl.XfrmUsersaFlushSizeCst) {
 			return fmt.Errorf("BUG: wrong nlmsg len %d", len(x.body)-nlmsgAlign(xtcpnl.XfrmUsersaFlushSizeCst))
 		}
-		return m.write(render.XfrmFlushSA(x.body[0]))
+		return m.c.writeXfrm(render.XfrmFlushSA(x.body[0]))
 	case xtcpnl.XfrmMsgFlushPolicy:
 		p, err := xtcpnl.ParseXfrmPolicy(xtcpnl.NlMsgHdr{Type: x.typ}, x.body)
 		if err != nil {
 			return err
 		}
-		return m.write(render.XfrmFlushPolicy(p.Attrs.PolicyType))
+		return m.c.writeXfrm(render.XfrmFlushPolicy(p.Attrs.PolicyType))
 	case xtcpnl.XfrmMsgReport:
 		return fmt.Errorf("xfrm monitor: a REPORT: %w", ErrNotImplemented)
 	case xtcpnl.XfrmMsgNewAE:
@@ -212,7 +212,7 @@ func (m *xfrmMon) acquire(x xfrmMsg) error {
 	}
 	o := render.XfrmOpt{Stats: m.c.stats(), Family: m.c.family,
 		IndexName: func(idx int32) string { return genlIndexToName(m.c, idx) }}
-	return m.write(render.XfrmAcquire(e.Acquire, &e.Attrs, &o))
+	return m.c.writeXfrm(render.XfrmAcquire(e.Acquire, &e.Attrs, &o))
 }
 
 // aevent is xfrm_ae_print, which reads the struct with no length check;

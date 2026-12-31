@@ -1,0 +1,25 @@
+0001-wifi-mac80211-mesh-keep-frames-that-could-not-be-mov.patch
+(mbox) Adding to: Johannes Berg <johannes@sipsolutions.net> from line 'To: Johannes Berg <johannes@sipsolutions.net>'
+(mbox) Adding cc: linux-wireless@vger.kernel.org from line 'Cc: linux-wireless@vger.kernel.org, Amir Mohammad Jahangirzad <a.jahangirzad@gmail.com>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+(mbox) Adding cc: Amir Mohammad Jahangirzad <a.jahangirzad@gmail.com> from line 'Cc: linux-wireless@vger.kernel.org, Amir Mohammad Jahangirzad <a.jahangirzad@gmail.com>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+(mbox) Adding cc: Farid Zakaria <farid.m.zakaria@gmail.com> from line 'Cc: linux-wireless@vger.kernel.org, Amir Mohammad Jahangirzad <a.jahangirzad@gmail.com>, Farid Zakaria <farid.m.zakaria@gmail.com>'
+OK. Log says:
+Server: smtp.gmail.com
+MAIL FROM:<dave.seddon.ca@gmail.com>
+RCPT TO:<johannes@sipsolutions.net>
+RCPT TO:<linux-wireless@vger.kernel.org>
+RCPT TO:<a.jahangirzad@gmail.com>
+RCPT TO:<farid.m.zakaria@gmail.com>
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+To: Johannes Berg <johannes@sipsolutions.net>
+Cc: linux-wireless@vger.kernel.org,
+	Amir Mohammad Jahangirzad <a.jahangirzad@gmail.com>,
+	Farid Zakaria <farid.m.zakaria@gmail.com>
+Subject: [RFC PATCH wireless-next] wifi: mac80211: mesh: keep frames that could not be moved to a gate
+Date: Wed, 23 Dec 2026 15:29:07 -0800
+Message-ID: <20261223232907.2808990-1-dave.seddon.ca@gmail.com>
+X-Mailer: git-send-email 2.56.0
+MIME-Version: 1.0
+Content-Transfer-Encoding: 8bit
+
+Result: 250 

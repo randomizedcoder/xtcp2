@@ -4375,7 +4375,8 @@ in
           ++ lib.optional isNlcapWorkbench "qemu_fw_cfg"
         );
 
-        # The workbench execs thousands of short processes (tcpdump, ip, tc,
+        # The workbench and the goip-parity guest exec thousands of short
+        # processes (tcpdump, ip, tc,
         # the helper's coreutils) out of the 9p /nix/store, and microvm.nix
         # mounts it with no cache option, i.e. cache=none: every open, stat
         # and page is a round trip to the host. Measured: `ip -V` 0.4 s, one
@@ -4383,7 +4384,9 @@ in
         # pages. That is safe for a store, whose paths never change once
         # built; a path the host builds after boot has a name the guest has
         # never looked up, so no stale entry can hide it.
-        fileSystems."/nix/store".options = lib.mkIf isNlcapWorkbench [ "cache=loose" ];
+        fileSystems."/nix/store".options = lib.mkIf (isNlcapWorkbench || isGoipParity) [
+          "cache=loose"
+        ];
 
         # The workbench is driven over ssh rather than the serial console.
         # Keys only, root only: the guest is a throwaway with nothing on it,

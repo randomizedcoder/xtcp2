@@ -103,7 +103,18 @@ func xfrmUsage(err error) error {
 }
 
 // runXfrm is do_xfrm.
+// Every failure in ip/xfrm*.c ends the process; only what goip itself refuses
+// is not one.
 func runXfrm(c *runCtx, args []string) error {
+	err := xfrmObject(c, args)
+	if isGoipRefusal(err) {
+		return err
+	}
+	return exits(err)
+}
+
+// xfrmObject is do_xfrm's dispatch.
+func xfrmObject(c *runCtx, args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("%w: %s", ErrXfrmUsage, xfrmUsageCst)
 	}
@@ -133,13 +144,8 @@ var xfrmStateWrites = []struct {
 	{"delall", func(c *runCtx, a []string) error { return writeOps.xfrmStateDeleteall(c, a) }},
 }
 
-// xfrmState is do_xfrm_state. goip renders none of its show_stats > 1
-// forms (count's buckets, flush's "Flush state" line), so `-s -s` is
-// refused.
+// xfrmState is do_xfrm_state.
 func xfrmState(c *runCtx, args []string) error {
-	if c.showStats > 1 {
-		return fmt.Errorf("-s -s xfrm state: %w", ErrNotImplemented)
-	}
 	if len(args) == 0 {
 		return xfrmStateList(c, nil)
 	}
@@ -320,6 +326,7 @@ func xfrmIDCheck(a *xfrmArgs, id *xfrmID, srcFam, dstFam uint8, start int, loose
 // words, then the GETSA dump with the protocol and the address filter, each
 // answer printed through the filter, nokeys hiding the keys.
 func xfrmStateList(c *runCtx, args []string) error {
+	c.exited = true
 	f, nokeys, err := xfrmStateListArgs(c, args)
 	if err != nil {
 		return err
@@ -544,8 +551,7 @@ func xfrmStatePrint(c *runCtx, f *xfrmFilter, nokeys bool, m xfrmMsg) error {
 	if m.typ == xtcpnl.XfrmMsgExpire {
 		out += fmt.Sprintf("\thard %d\n", hard)
 	}
-	_, err = io.WriteString(c.out, out)
-	return err
+	return c.writeXfrm(out)
 }
 
 // xfrmStateParse is the SA message's struct and attributes: a NEWSA's or

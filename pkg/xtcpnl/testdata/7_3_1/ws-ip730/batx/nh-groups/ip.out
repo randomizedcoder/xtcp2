@@ -1,0 +1,2 @@
+id 11 group 1/2 type resilient buckets 4 idle_timer 1000 unbalanced_timer 0 unbalanced_time 0 
+id 12 group 3 type resilient buckets 2 idle_timer 1000 unbalanced_timer 0 unbalanced_time 0 

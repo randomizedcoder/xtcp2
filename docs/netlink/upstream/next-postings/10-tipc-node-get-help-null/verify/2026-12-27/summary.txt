@@ -1,0 +1,10 @@
+PASS h_get_ident  stock 139 (want 139)  patched 255 (want 255)  help for node get identity
+PASS h_get_netid  stock 139 (want 139)  patched 255 (want 255)  help for node get netid
+PASS h_get_clust  stock 139 (want 139)  patched 255 (want 255)  help for node get clusterid
+PASS h_set_netid  stock 139 (want 139)  patched 255 (want 255)  help for node set netid
+PASS h_set_clust  stock 139 (want 139)  patched 255 (want 255)  help for node set clusterid
+PASS h_flush_key  stock 139 (want 139)  patched 255 (want 255)  help for node flush key
+PASS h_get        stock 255 (want 255)  patched 255 (want 255)  help for node get (control)
+PASS h_set_key    stock 255 (want 255)  patched 255 (want 255)  help for node set key (control)
+PASS get_ident    stock   0 (want   0)  patched   0 (want   0)  node get identity, no -h (control)
+PASS get_netid    stock   0 (want   0)  patched   0 (want   0)  node get netid, no -h (control)

@@ -1,5 +1,54 @@
 # Posting 30: bridge vni — the vni list writes past the request buffer
 
+**Correction (2026-12-27, evening). Not sent. The abort does reproduce; my "did not reproduce" was wrong.**
+The gcc builds I called "with the stack protector" earlier today had no stack protector: the flags were in
+`CFLAGS_EXTRA`, which iproute2 ignores (the same mistake as the sanitizer builds), and the binaries had no
+`__stack_chk_fail` symbol. Rebuilt on next `f12e5bf3` with the flags in `EXTRA_CFLAGS`
+([build-gcc-stackprot.sh](verify/2026-12-27/build-gcc-stackprot.sh), gcc 16.2, symbol present): stock 2 of 7,
+`*** stack smashing detected ***` and rc 134 for 91 and 200 vnis and for 91 on a missing device
+([log](verify/2026-12-27/next-demo-stock-stackprot.txt)); patched 7 of 7
+([log](verify/2026-12-27/next-demo-patched-stackprot.txt)). The patch note now says so; the code is unchanged,
+checkpatch and the dry run were redone. In the paragraphs below, "no abort", "did not reproduce" and "plain gcc
+16.2 build with the stack protector" describe a build without the stack protector. The main-based logs
+`demo-stock.txt` and `demo-patched.txt` are from such a build too; I did not rebuild main.
+
+**Stephen's rules check (2026-12-27).** S2, S3, S7, S8 fit (RFC, no "fix", no tag, no test, no comment).
+S1 is the open point already listed: a user can see the partly installed list, so it is main material, but
+it only applies on next. S6: `bridge/vlan.c` has seven unchecked `addattr` calls with the same 1024 bound
+(lines 448-488 on `f12e5bf3`), one per option and not in a loop, so they cannot run past the bound; I left
+them alone and the note does not mention them.
+
+**Rebased on iproute2-next (2026-12-27). Not sent.** The patch in this folder is now
+`[RFC PATCH iproute2-next]` on `f12e5bf3`, on top of Stephen's `80a1553e`; the main-based draft is in
+[old-main-1/](old-main-1/). His patch already checks `parse_vni_filter()` at the call site, so this one only
+checks the three `addattr` calls and prints the error inside the function (+12/-5). The message no longer
+promises an abort. Seven-row demo on next: plain gcc 16.2 build with the stack protector, stock 3 of 7 (84 to
+200 vnis install 83 and report an error), patched 7 of 7 ([stock](verify/2026-12-27/next-demo-stock.txt),
+[patched](verify/2026-12-27/next-demo-patched.txt)); ASan and UBSan build, stock reports the stack write for
+91 and 200 vnis, patched no report ([stock](verify/2026-12-27/next-demo-stock-asan.txt),
+[patched](verify/2026-12-27/next-demo-patched-asan.txt)). [checkpatch](verify/2026-12-27/next-checkpatch.txt)
+0 errors, 0 warnings, 0 checks; [dry run](verify/2026-12-27/next-dry-run.txt) one mail, no server contacted.
+For Dave: a user can see this (a partly installed list), so by Stephen's rule it belongs in main, but the code
+it sits on is only in next. Either send to next now, or wait until next is merged into main and send it as
+`[RFC PATCH iproute2]`. Not done: a lore search.
+
+**Recheck (2026-12-27) on iproute2 7.4.0, main `dd6815bf`. Not sent. One claim in the message did not
+reproduce.** The patch applies to main with `git am`. Seven-row demo:
+
+| Build | Stock | Patched |
+|---|---|---|
+| gcc 16.2, `-O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong` ([stock](verify/2026-12-27/demo-stock.txt), [patched](verify/2026-12-27/demo-patched.txt)) | 3 of 7: lists of 84, 90, 91 and 200 vnis are refused with 83 installed. No abort, but this build had no stack protector (see the correction at the top). | 7 of 7 |
+| clang ASan and UBSan ([build-san.sh](verify/2026-12-27/build-san.sh), [stock](verify/2026-12-27/demo-stock-asan.txt), [patched](verify/2026-12-27/demo-patched-asan.txt)) | 5 of 7; ASan reports the 2-byte stack write for 91 and 200 vnis and for 91 on a missing device | 7 of 7, no report |
+
+The write past `req` is still there (ASan shows it). The `*** stack smashing detected ***` abort that the
+message quotes, and that the 2026-12-17 logs show, did not happen with today's compiler and the same two
+flags: the two bytes written are zero and land past the request, and what is there depends on the stack
+layout. So the message must not promise an abort. When this is rebased on next, say "ASan reports a 2-byte
+write past the request buffer; one of my builds aborted with the stack protector, another did not".
+Still open: the rebase on iproute2-next (`80a1553e` changed this function).
+
+**2026-12-27:** the series this was held for is in iproute2-next (`80a1553e`, "bridge: vni: validate VNI arguments"). It checks the return of `parse_vni_filter()` but not the three `addattr` calls, so the finding is still there. This draft applies to main `dd6815bf` and not to next `f12e5bf3`; it needs a rebase on next, or to wait until next is merged into main. Still not sent.
+
 **Not sent. Held. Current draft (2026-12-17): one `[RFC PATCH iproute2]` in this folder, on main `fee3e27e`.** The
 2026-12-15 draft is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
 

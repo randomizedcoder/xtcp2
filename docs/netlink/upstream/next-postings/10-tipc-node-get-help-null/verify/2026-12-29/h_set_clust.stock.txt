@@ -1,0 +1,3 @@
+$ tipc -h node set clusterid
+Segmentation fault         (core dumped) tipc-stock -h node set clusterid 2>&1
+exit status: 139

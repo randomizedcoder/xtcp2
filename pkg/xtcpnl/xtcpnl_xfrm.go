@@ -275,6 +275,9 @@ type XfrmReplayStateESN struct {
 	OSeq, Seq, OSeqHi, SeqHi uint32
 	ReplayWindow             uint32
 	Bmp                      []uint32
+	// BmpOmitted: the attribute was the header alone, and Bmp is the
+	// kernel's zero fill of bmp_len words.
+	BmpOmitted bool
 }
 
 // XfrmMark is a struct xfrm_mark: a value and its mask.
@@ -421,7 +424,7 @@ func xfrmAttrLen(id uint16, d []byte) error {
 }
 
 // set decodes one attribute into a, after checking its length.
-func (a *XfrmAttrs) set(id uint16, d []byte) error {
+func (a *XfrmAttrs) set(id uint16, d []byte, req bool) error {
 	if p := a.u32Field(id); p != nil {
 		if len(d) != 4 {
 			return fmt.Errorf("%w: %d needs 4 bytes, has %d", ErrXfrmAttr, id, len(d))
@@ -468,7 +471,7 @@ func (a *XfrmAttrs) set(id uint16, d []byte) error {
 		a.ReplayVal = &XfrmReplayState{binary.LittleEndian.Uint32(d), binary.LittleEndian.Uint32(d[4:]),
 			binary.LittleEndian.Uint32(d[8:])}
 	case XfrmAttrReplayESNVal:
-		a.ReplayESNVal, err = xfrmReplayESN(d)
+		a.ReplayESNVal, err = xfrmReplayESN(d, req)
 	case XfrmAttrSrcAddr:
 		v := xfrmAddress(d)
 		a.SrcAddr = &v
@@ -511,17 +514,35 @@ func xfrmSecCtx(d []byte) (*XfrmSecCtx, error) {
 		CopyBytes(d[XfrmUserSecCtxSizeCst : XfrmUserSecCtxSizeCst+n])}, nil
 }
 
+// verify_replay limits bmp_len to XFRMA_REPLAY_ESN_MAX bits in u32 words.
+const xfrmReplayMaxWords = 4096 / 32
+
 // xfrmReplayESN decodes an XFRMA_REPLAY_ESN_VAL: its header, then bmp_len
-// u32s of bitmap.
-func xfrmReplayESN(d []byte) (*XfrmReplayStateESN, error) {
+// u32s of bitmap. The kernel also takes the header alone, within that
+// limit (verify_replay, net/xfrm/xfrm_user.c:163-164), and zero-fills the
+// bitmap (xfrm_alloc_replay_state_esn, :816-817); ip sends that form for
+// `flag esn` (ip/xfrm_state.c xfrm_state_modify). The bitmap is then
+// bmp_len zero words, with BmpOmitted set. Only a request (req) may take
+// that form: the kernel's own messages carry the whole bitmap
+// (copy_to_user_state_extra puts xfrm_replay_state_esn_len bytes,
+// net/xfrm/xfrm_user.c), so a short one from the kernel is malformed.
+func xfrmReplayESN(d []byte, req bool) (*XfrmReplayStateESN, error) {
 	u := func(i int) uint32 { return binary.LittleEndian.Uint32(d[4*i:]) }
-	n := int(u(0))
-	if n > (len(d)-XfrmReplayESNSizeCst)/4 {
-		return nil, fmt.Errorf("%w: %d holds %d bytes of bitmap, under %d words", ErrXfrmAttr, XfrmAttrReplayESNVal,
-			len(d)-XfrmReplayESNSizeCst, n)
+	words := u(0)
+	available := len(d) - XfrmReplayESNSizeCst
+	omitted := req && available == 0 && words > 0
+	if !omitted && uint64(words)*4 > uint64(available) {
+		return nil, fmt.Errorf("%w: %d holds %d bytes of bitmap, under %d words", ErrXfrmAttr, XfrmAttrReplayESNVal, available, words)
 	}
+	if words > xfrmReplayMaxWords {
+		return nil, fmt.Errorf("%w: %d bitmap length %d exceeds %d words", ErrXfrmAttr, XfrmAttrReplayESNVal, words, xfrmReplayMaxWords)
+	}
+	n := int(words)
 	r := &XfrmReplayStateESN{OSeq: u(1), Seq: u(2), OSeqHi: u(3), SeqHi: u(4), ReplayWindow: u(5),
-		Bmp: make([]uint32, n)}
+		Bmp: make([]uint32, n), BmpOmitted: omitted}
+	if omitted {
+		return r, nil
+	}
 	for i := range r.Bmp {
 		r.Bmp[i] = u(6 + i)
 	}
@@ -531,11 +552,12 @@ func xfrmReplayESN(d []byte) (*XfrmReplayStateESN, error) {
 // parseXfrmAttrs decodes the XFRMA_* attributes in b, which starts at the
 // NLMSG_ALIGN of the end of its message's struct, as nlmsg_parse reads
 // them. It stops at the first malformed attribute, keeping those before.
-func parseXfrmAttrs(b []byte, a *XfrmAttrs) error {
+// req says the message is a request (NLM_F_REQUEST), sent to the kernel.
+func parseXfrmAttrs(b []byte, a *XfrmAttrs, req bool) error {
 	var err error
 	walkErr := WalkRTAttrs(b, func(id uint16, d []byte) {
 		if err == nil {
-			err = a.set(id, d)
+			err = a.set(id, d, req)
 		}
 	})
 	if walkErr != nil {

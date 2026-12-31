@@ -558,11 +558,11 @@ func TestLinkShowDev(t *testing.T) {
 			)
 			if tc.talkBody != nil {
 				f := &fakeTalkSource{body: tc.talkBody, err: tc.talkErr}
-				l, e := newService(f).LinkShowDev(tc.name, req.ExtMaskShow)
+				l, e := newService(f).LinkShowDev(unix.AF_PACKET, tc.name, req.ExtMaskShow)
 				index, err, talks, dumps, reqs = l.Index, e, f.talks, len(f.types), f.reqs
 			} else {
 				f := &fakeSource{bodies: map[uint16][][]byte{uint16(unix.RTM_NEWLINK): tc.dumpBodies}}
-				l, e := newService(f).LinkShowDev(tc.name, req.ExtMaskShow)
+				l, e := newService(f).LinkShowDev(unix.AF_PACKET, tc.name, req.ExtMaskShow)
 				index, err, dumps = l.Index, e, len(f.types)
 			}
 			if talks != tc.wantTalks {
@@ -634,7 +634,7 @@ func TestLinkByNameSendsLlLinkGetShape(t *testing.T) {
 		},
 		{
 			description:   "positive: LinkShowDev sends iplink_get — AF_PACKET, name first",
-			call:          func(s *Service) (model.Link, error) { return s.LinkShowDev("eth0", req.ExtMaskShow) },
+			call:          func(s *Service) (model.Link, error) { return s.LinkShowDev(unix.AF_PACKET, "eth0", req.ExtMaskShow) },
 			wantFamily:    unix.AF_PACKET,
 			wantFirstAttr: uint16(unix.IFLA_IFNAME),
 		},
@@ -979,7 +979,7 @@ func TestRoutes(t *testing.T) {
 				bodies: map[uint16][][]byte{uint16(unix.RTM_NEWROUTE): tc.bodies},
 				err:    tc.srcErr,
 			}
-			routes, err := newService(f).Routes(unix.AF_UNSPEC, 0, unix.RT_TABLE_UNSPEC, 0)
+			routes, err := newService(f).Routes(unix.AF_UNSPEC, xtcpnl.RouteDumpFilter{})
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("Routes = %#v, want error", routes)
@@ -1097,7 +1097,7 @@ func TestNeighborDumps(t *testing.T) {
 				// Only reached when the link dump succeeded, which is what
 				// makes the "stops after the link dump" row assert a real
 				// ordering rather than an accident of the fake.
-				neighbors, err = svc.Neighbors(unix.AF_INET, 0, tc.devIndex)
+				neighbors, err = svc.Neighbors(unix.AF_INET, xtcpnl.NeighDumpFilter{Ifindex: tc.devIndex})
 			}
 
 			if !reflect.DeepEqual(f.types, tc.wantTypes) {

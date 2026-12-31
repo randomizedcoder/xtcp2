@@ -60,16 +60,19 @@ let
   # trailing slash is what makes it a directory goal); `file.o` builds
   # one object. Single-target mode sets KBUILD_MODULES, so =m objects
   # compile without linking any module.
-  targets = (map (d: d + "/") rootDirs)
-    ++ (map (f: lib.removeSuffix ".c" f + ".o") rootFiles);
+  targets = (map (d: d + "/") rootDirs) ++ (map (f: lib.removeSuffix ".c" f + ".o") rootFiles);
 
   # gen_compile_commands.py takes directories, not object goals: the
   # dirs of the single files (net/core for net/core/rtnetlink.c).
   genDirs = lib.unique (rootDirs ++ (map dirOf rootFiles));
 
   rootsRegex =
-    "(?:" + lib.concatStringsSep "|" rootDirs + ")/.*\\.c$"
-    + "|(?:" + lib.concatStringsSep "|" (map (f: lib.escapeRegex f) rootFiles) + ")$";
+    "(?:"
+    + lib.concatStringsSep "|" rootDirs
+    + ")/.*\\.c$"
+    + "|(?:"
+    + lib.concatStringsSep "|" (map (f: lib.escapeRegex f) rootFiles)
+    + ")$";
   # No generated C in this scope; the pattern never matches.
   generatedRegex = "(?!)";
 
@@ -94,102 +97,100 @@ let
         ${script}
       '';
 
-  compileDb =
-    llvm.stdenv.mkDerivation
-      {
-        name = "xtcp2-linux-borrir-compile-db";
-        src = linuxSrc;
+  compileDb = llvm.stdenv.mkDerivation {
+    name = "xtcp2-linux-borrir-compile-db";
+    src = linuxSrc;
 
-        nativeBuildInputs = with pkgs; [
-          # LLVM=1 Kbuild passes -fuse-ld=lld for host programs, and the
-          # clang wrapper resolves it from lld on PATH; AR=llvm-ar and
-          # friends (objtool) need the LLVM core tools too
-          llvm.lld
-          llvm.llvm
-          bc
-          bison
-          flex
-          perl
-          python3
-          # objtool links libelf when CONFIG_OBJTOOL is on (allmodconfig)
-          elfutils
-        ];
+    nativeBuildInputs = with pkgs; [
+      # LLVM=1 Kbuild passes -fuse-ld=lld for host programs, and the
+      # clang wrapper resolves it from lld on PATH; AR=llvm-ar and
+      # friends (objtool) need the LLVM core tools too
+      llvm.lld
+      llvm.llvm
+      bc
+      bison
+      flex
+      perl
+      python3
+      # objtool links libelf when CONFIG_OBJTOOL is on (allmodconfig)
+      elfutils
+    ];
 
-        # Speed and determinism: allmodconfig would otherwise build the
-        # scoped objects with full debug info and the sanitizers/LTO
-        # toolchains on. None of that changes the IR the driver derives
-        # (the driver recompiles every unit itself at -O0), so it is all
-        # switched off to keep the build fast and free of extra tools.
-        buildPhase = ''
-          runHook preBuild
+    # Speed and determinism: allmodconfig would otherwise build the
+    # scoped objects with full debug info and the sanitizers/LTO
+    # toolchains on. None of that changes the IR the driver derives
+    # (the driver recompiles every unit itself at -O0), so it is all
+    # switched off to keep the build fast and free of extra tools.
+    buildPhase = ''
+      runHook preBuild
 
-          make -s LLVM=1 allmodconfig
-          patchShebangs scripts/config
-          # WERROR (allmodconfig default) makes the clang wrapper's
-          # -nostdlibinc a -Werror on the empty TU scripts/mod/empty.o;
-          # SECURITY_LOCKDOWN_LSM selects MODULE_SIG, and IMA_APPRAISE_MODSIG
-          # selects MODULE_SIG_FORMAT; both force scripts/sign-file, which is
-          # the one hostprog with a libcrypto dependency; X86_NATIVE_CPU
-          # would record -march=native in the .cmd files, so the database
-          # would describe the build machine instead of the tree
-          perl scripts/config -d DEBUG_INFO \
-            -d DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT \
-            -d DEBUG_INFO_DWARF4 -d DEBUG_INFO_DWARF5 \
-            -d DEBUG_INFO_BTF -d GCOV_KERNEL -d KCOV \
-            -d KASAN -d UBSAN \
-            -d LTO_CLANG_THIN -d LTO_CLANG_FULL -d CFI_CLANG \
-            -d MODULE_SIG -d MODULE_SIG_ALL -d MODULE_SIG_FORMAT \
-            -d WERROR -d SECURITY_LOCKDOWN_LSM -d IMA_APPRAISE_MODSIG \
-            -d SYSTEM_TRUSTED_KEYRING -d SYSTEM_BLACKLIST_KEYRING \
-            -d SYSTEM_REVOCATION_KEYS -d RANDSTRUCT -d X86_NATIVE_CPU
+      make -s LLVM=1 allmodconfig
+      patchShebangs scripts/config
+      # WERROR (allmodconfig default) makes the clang wrapper's
+      # -nostdlibinc a -Werror on the empty TU scripts/mod/empty.o;
+      # SECURITY_LOCKDOWN_LSM selects MODULE_SIG, and IMA_APPRAISE_MODSIG
+      # selects MODULE_SIG_FORMAT; both force scripts/sign-file, which is
+      # the one hostprog with a libcrypto dependency; X86_NATIVE_CPU
+      # would record -march=native in the .cmd files, so the database
+      # would describe the build machine instead of the tree
+      perl scripts/config -d DEBUG_INFO \
+        -d DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT \
+        -d DEBUG_INFO_DWARF4 -d DEBUG_INFO_DWARF5 \
+        -d DEBUG_INFO_BTF -d GCOV_KERNEL -d KCOV \
+        -d KASAN -d UBSAN \
+        -d LTO_CLANG_THIN -d LTO_CLANG_FULL -d CFI_CLANG \
+        -d MODULE_SIG -d MODULE_SIG_ALL -d MODULE_SIG_FORMAT \
+        -d WERROR -d SECURITY_LOCKDOWN_LSM -d IMA_APPRAISE_MODSIG \
+        -d SYSTEM_TRUSTED_KEYRING -d SYSTEM_BLACKLIST_KEYRING \
+        -d SYSTEM_REVOCATION_KEYS -d RANDSTRUCT -d X86_NATIVE_CPU
 
-          make -s LLVM=1 olddefconfig
+      make -s LLVM=1 olddefconfig
 
-          # CC is the RAW clang (llvm.clang is the wrapped one): the
-          # wrapper injects -nostdlibinc on every invocation, and Kbuild's
-          # clang flags carry -Werror=unused-command-line-argument, which
-          # errors on the headerless scripts/mod/empty.c TU the prepare step
-          # compiles. HOSTCC stays wrapped: the host tools need libc.
-          make -j"$NIX_BUILD_CORES" LLVM=1 \
-            CC="${llvm.clang-unwrapped}/bin/clang" \
-            ${lib.concatStringsSep " " targets}
+      # CC is the RAW clang (llvm.clang is the wrapped one): the
+      # wrapper injects -nostdlibinc on every invocation, and Kbuild's
+      # clang flags carry -Werror=unused-command-line-argument, which
+      # errors on the headerless scripts/mod/empty.c TU the prepare step
+      # compiles. HOSTCC stays wrapped: the host tools need libc.
+      make -j"$NIX_BUILD_CORES" LLVM=1 \
+        CC="${llvm.clang-unwrapped}/bin/clang" \
+        ${lib.concatStringsSep " " targets}
 
-          # Only the units that were built above enter the database: the
-          # scoped dirs and files, straight from the .cmd files (the tool
-          # takes directories: within them, only the objects `make` built
-          # above have .cmd files at all, which is what scopes the files).
-          python3 scripts/clang-tools/gen_compile_commands.py \
-            ${lib.concatStringsSep " " genDirs}
-          runHook postBuild
-        '';
+      # Only the units that were built above enter the database: the
+      # scoped dirs and files, straight from the .cmd files (the tool
+      # takes directories: within them, only the objects `make` built
+      # above have .cmd files at all, which is what scopes the files).
+      python3 scripts/clang-tools/gen_compile_commands.py \
+        ${lib.concatStringsSep " " genDirs}
+      runHook postBuild
+    '';
 
-        # The tree with generated headers intact (include/generated,
-        # arch/x86/include/generated are inputs to every unit) minus the
-        # objects, the .cmd files and the two thirds of the tree no -I
-        # flag ever references. Keeping the source layout intact means
-        # the driver can recompile any unit with its recorded flags.
-        installPhase = ''
-          runHook preInstall
-          srcTop="$(realpath "$PWD")"
-          find . \( -name '*.o' -o -name '*.a' -o -name '*.ko' \
-            -o -name '.*.cmd' -o -name '*.mod' -o -name '*.mod.c' \
-            -o -name '*.symtypes' -o -name '*.symversions' \
-            -o -name '*.ll' -o -name 'modules.order' \
-            -o -name 'Module.symvers' \
-            -o -type f -name 'vmlinux*' \) -delete
-          rm -rf .tmp_versions Documentation tools rust samples
-          # scripts/kernel-doc symlinks into tools/, which is gone above
-          rm -f scripts/kernel-doc
-          mkdir -p "$out"
-          cp -r . "$out/"
-          # gen_compile_commands records realpath'd /build paths; relocate
-          # to $out so 'directory'/'file' resolve in the report run.
-          sed "s|$srcTop|$out|g" compile_commands.json > "$out/compile_commands.json"
-          python3 -c 'import json,sys; print("compile_commands.json entries:", len(json.load(open(sys.argv[1]))))' \
-            "$out/compile_commands.json"
-          runHook postInstall
-        '';
-      };
+    # The tree with generated headers intact (include/generated,
+    # arch/x86/include/generated are inputs to every unit) minus the
+    # objects, the .cmd files and the two thirds of the tree no -I
+    # flag ever references. Keeping the source layout intact means
+    # the driver can recompile any unit with its recorded flags.
+    installPhase = ''
+      runHook preInstall
+      srcTop="$(realpath "$PWD")"
+      find . \( -name '*.o' -o -name '*.a' -o -name '*.ko' \
+        -o -name '.*.cmd' -o -name '*.mod' -o -name '*.mod.c' \
+        -o -name '*.symtypes' -o -name '*.symversions' \
+        -o -name '*.ll' -o -name 'modules.order' \
+        -o -name 'Module.symvers' \
+        -o -type f -name 'vmlinux*' \) -delete
+      rm -rf .tmp_versions Documentation tools rust samples
+      # scripts/kernel-doc symlinks into tools/, which is gone above
+      rm -f scripts/kernel-doc
+      mkdir -p "$out"
+      cp -r . "$out/"
+      # gen_compile_commands records realpath'd /build paths; relocate
+      # to $out so 'directory'/'file' resolve in the report run.
+      sed "s|$srcTop|$out|g" compile_commands.json > "$out/compile_commands.json"
+      python3 -c 'import json,sys; print("compile_commands.json entries:", len(json.load(open(sys.argv[1]))))' \
+        "$out/compile_commands.json"
+      runHook postInstall
+    '';
+  };
 
   report = mkRun "borrir-kernel" ''
     python3 ${driver}/check.py ${compileDb} $out \

@@ -3,6 +3,7 @@ package goip
 import (
 	"bytes"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
@@ -840,7 +841,7 @@ func TestRunDetailsOption(t *testing.T) {
 			// of anything and there is no other option it could be.
 			description: "negative: -detailsx is longer than the pattern and so matches nothing",
 			args:        []string{"-detailsx", "link", "show"},
-			wantCode:    ExitUsage,
+			wantCode:    ExitMinusOne,
 			wantStderr:  "is unknown",
 		},
 		{
@@ -925,11 +926,13 @@ func TestResolveRouteNexthops(t *testing.T) {
 		body        []byte
 		wantErr     bool
 		wantNhInfo  string
+		wantJSON    string
 	}{
 		{
 			description: "positive: the nhid route is expanded into its nexthop object's nh_info line",
 			body:        simpleBody,
 			wantNhInfo:  "\n\tnh_info id 1 via 192.0.2.10 dev goip0 scope link proto unspec ",
+			wantJSON:    `{"id":1,"gateway":"192.0.2.10","dev":"goip0","scope":"link","protocol":"unspec","flags":[]}`,
 		},
 		{
 			description: "negative: a group nexthop is refused as ErrNotImplemented, naming the id",
@@ -950,7 +953,7 @@ func TestResolveRouteNexthops(t *testing.T) {
 			svc := service.New(c.src, c.nextSeq)
 			routes := []model.Route{{NhID: 1, Oif: 3}}
 			views := []render.RouteView{{}}
-			err := resolveRouteNexthops(c, svc, routes, views)
+			err := resolveRouteNexthops(c, svc, routes, views, routeRenderStrict)
 
 			if tc.wantErr {
 				if err == nil {
@@ -969,6 +972,9 @@ func TestResolveRouteNexthops(t *testing.T) {
 			}
 			if views[0].NhInfo != tc.wantNhInfo {
 				t.Errorf("NhInfo =\n%q\nwant\n%q", views[0].NhInfo, tc.wantNhInfo)
+			}
+			if got, err := json.Marshal(views[0].NhObject); err != nil || string(got) != tc.wantJSON {
+				t.Errorf("nh_info = %s, %v; want %s", got, err, tc.wantJSON)
 			}
 		})
 	}

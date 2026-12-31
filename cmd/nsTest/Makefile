@@ -23,7 +23,7 @@ build:
 		./${BINARY}.go
 
 run:
-	sudo ./delete_network_namespaces.bash
+	nix run .#ns-test-cleanup
 	sudo ./nsTest --sleep 0.1s
 
 ls:

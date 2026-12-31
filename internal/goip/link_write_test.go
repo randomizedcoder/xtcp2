@@ -395,7 +395,7 @@ func runLinkWriteRows(t *testing.T, rows []linkWriteRow) {
 			links := newFakeLinks()
 			var fds openFds
 			defer fds.close()
-			got, err := buildLinkWrite(io.Discard, verb, tc.family, tc.args, links.resolve, nil, links.fetch, &fds)
+			got, err := buildLinkWrite(io.Discard, verb, tc.family, tc.args, links.resolve, nil, links.fetch, &fds, nil)
 			if !slices.Equal(links.calls, tc.expected.resolved) {
 				t.Errorf("resolved %q, want %q", links.calls, tc.expected.resolved)
 			}
@@ -474,7 +474,7 @@ func TestParseLinkLower(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			links := newFakeLinks()
-			got, err := buildLinkWrite(io.Discard, lookupLinkWriteVerb(tc.verb), unix.AF_UNSPEC, tc.args, links.resolve, nil, nil, nil)
+			got, err := buildLinkWrite(io.Discard, lookupLinkWriteVerb(tc.verb), unix.AF_UNSPEC, tc.args, links.resolve, nil, nil, nil, nil)
 			if !slices.Equal(links.calls, tc.expected.resolved) {
 				t.Errorf("resolved %q, want %q", links.calls, tc.expected.resolved)
 			}
@@ -571,8 +571,8 @@ func TestNewLinkNameResolver(t *testing.T) {
 			expected: result{indexes: []int32{0, 0}, talks: []string{"nosuch", "nosuch"}}},
 		{description: "negative: a failure that is not an errno is returned", lookups: []string{"broken"},
 			expected: result{talks: []string{"broken"}, err: ErrNoReplay}},
-		{description: "negative: a name that needs IFLA_ALT_IFNAME sends nothing", lookups: []string{strings.Repeat("y", 16)},
-			expected: result{err: ErrNotImplemented}},
+		{description: "boundary: 16 characters is past IFNAMSIZ, so it is asked for as an altname", lookups: []string{strings.Repeat("y", 16)},
+			expected: result{indexes: []int32{0}, talks: []string{strings.Repeat("y", 16)}}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -584,7 +584,7 @@ func TestNewLinkNameResolver(t *testing.T) {
 				errs: map[string]error{"broken": ErrNoReplay},
 			}
 			var seq uint32
-			resolve := newLinkNameResolver(service.New(src, func() uint32 { seq++; return seq }))
+			resolve := newLinkNameResolver(service.New(src, func() uint32 { seq++; return seq }), NewLLTab())
 			var got result
 			for _, name := range tc.lookups {
 				idx, err := resolve(name)

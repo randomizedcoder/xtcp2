@@ -1,0 +1,156 @@
+#!/usr/bin/env expect
+###############################################################################
+# fdb-help-patch-check.exp - the word "help" inside bridge and ip commands,
+# stock and patched, in a microVM
+#
+# Usage:
+#   fdb-help-patch-check.exp <serial-port> <out-dir>
+#
+# Each row is one command, run with the stock and with the patched build
+# (nix/microvms/fdb-help-patch-check.nix) from the same starting state, then a
+# show command whose output is kept. @BR@ and @IP@ stand for the build's
+# bridge and ip. A row passes when both exit statuses are the expected ones:
+# 0 is accepted, 255 is usage() or a missing argument. The patch changes the
+# three bridge vlan "help" rows only. fdb flush skips "help" on both builds
+# (a patch by Stephen Hemminger covers it); ip neigh installs what was typed.
+#
+# <out-dir> gets summary.txt and <row>.<build>.txt with the full output.
+###############################################################################
+
+source [file dirname [info script]]/vm-lib.exp
+
+if {$argc < 2} {
+    puts "usage: fdb-help-patch-check.exp <serial-port> <out-dir>"
+    exit 2
+}
+set port    [lindex $argv 0]
+set out_dir [lindex $argv 1]
+
+# The state every row starts from: br0 with vlan filtering and port d0, four
+# fdb entries on d0 (static, permanent, dynamic, static in vlan 20), and d1
+# with an IPv4 address for the neighbour row.
+set reset {
+    "ip-stock link del br0"
+    "ip-stock link del d0"
+    "ip-stock link del d1"
+    "ip-stock link add br0 type bridge vlan_filtering 1"
+    "ip-stock link add d0 type dummy"
+    "ip-stock link set d0 master br0"
+    "ip-stock link set br0 up"
+    "ip-stock link set d0 up"
+    "bridge-stock vlan add dev d0 vid 20"
+    "bridge-stock vlan add dev br0 vid 20 self"
+    "bridge-stock fdb add 02:00:00:00:00:a1 dev d0 master static"
+    "bridge-stock fdb add 02:00:00:00:00:a2 dev d0 master permanent"
+    "bridge-stock fdb add 02:00:00:00:00:a3 dev d0 master dynamic"
+    "bridge-stock fdb add 02:00:00:00:00:a4 dev d0 master static vlan 20"
+    "ip-stock link add d1 type dummy"
+    "ip-stock addr add 10.0.0.1/24 dev d1"
+    "ip-stock link set d1 up"
+}
+
+set fdb_show   "@BR@ fdb show br br0 | grep 02:00:00:00:00:a | sort"
+set vlan_show  "@BR@ -d vlan show dev d0"
+set glob_show  "@BR@ -d vlan global show dev br0"
+set neigh_show "@IP@ neigh show dev d1"
+
+# name, description, command, show command, expected stock status, expected
+# patched status
+set rows [list \
+    [list fl_static "fdb flush static (control)" \
+        "@BR@ fdb flush dev br0 static" $fdb_show 0 0] \
+    [list fl_perm "fdb flush permanent (control)" \
+        "@BR@ fdb flush dev br0 permanent" $fdb_show 0 0] \
+    [list fl_dyn "fdb flush dynamic (control)" \
+        "@BR@ fdb flush dev br0 dynamic" $fdb_show 0 0] \
+    [list fl_none "fdb flush, no selector (control)" \
+        "@BR@ fdb flush dev br0" $fdb_show 0 0] \
+    [list fl_help_perm "fdb flush, help before permanent" \
+        "@BR@ fdb flush dev br0 help permanent" $fdb_show 0 0] \
+    [list fl_help_dyn "fdb flush, help before dynamic" \
+        "@BR@ fdb flush dev br0 help dynamic" $fdb_show 0 0] \
+    [list fl_help_vlan "fdb flush, help before vlan 20" \
+        "@BR@ fdb flush dev br0 help vlan 20" $fdb_show 255 255] \
+    [list fl_help_last "fdb flush, help as the last word" \
+        "@BR@ fdb flush dev br0 static help" $fdb_show 255 255] \
+    [list vl_add_ctl "vlan add pvid untagged (control)" \
+        "@BR@ vlan add dev d0 vid 30 pvid untagged" $vlan_show 0 0] \
+    [list vl_add_help "vlan add, help before pvid" \
+        "@BR@ vlan add dev d0 vid 30 help pvid untagged" $vlan_show 0 255] \
+    [list vl_set_ctl "vlan set state (control)" \
+        "@BR@ vlan set dev d0 vid 20 state 1" $vlan_show 0 0] \
+    [list vl_set_help "vlan set, help before state" \
+        "@BR@ vlan set dev d0 vid 20 help state 1" $vlan_show 0 255] \
+    [list vg_set_ctl "vlan global set mcast_snooping (control)" \
+        "@BR@ vlan global set dev br0 vid 20 mcast_snooping 0" $glob_show 0 0] \
+    [list vg_set_help "vlan global set, help before mcast_snooping" \
+        "@BR@ vlan global set dev br0 vid 20 help mcast_snooping 0" $glob_show 0 255] \
+    [list ne_add_ctl "neigh add (control)" \
+        "@IP@ neigh add 10.0.0.2 lladdr 02:00:00:00:00:b1 dev d1" $neigh_show 0 0] \
+    [list ne_add_help "neigh add, help before the address" \
+        "@IP@ neigh add help 10.0.0.2 lladdr 02:00:00:00:00:b1 dev d1" $neigh_show 0 0] \
+]
+set failed 0
+set summary {}
+
+proc save {name text} {
+    global out_dir
+    set f [open [file join $out_dir $name] w]
+    puts -nonewline $f $text
+    close $f
+}
+
+proc one {name desc cmd show want_stock want_patched} {
+    global failed summary reset
+    set got {}
+    foreach build {stock patched} {
+        foreach r $reset {
+            vmlib::run_out "$r >/dev/null 2>&1"
+        }
+        set map [list @BR@ "bridge-$build" @IP@ "ip-$build"]
+        set c [string map $map $cmd]
+        set s [string map $map $show]
+        lassign [vmlib::run_out "$c 2>&1"] rc out
+        lassign [vmlib::run_out "$s 2>&1"] src sout
+        save "$name.$build.txt" "\$ $c\n$out\nexit status: $rc\n\$ $s\n$sout\nexit status: $src\n"
+        lappend got $rc
+    }
+    lassign $got got_stock got_patched
+    set verdict PASS
+    if {$got_stock != $want_stock || $got_patched != $want_patched} {
+        set verdict FAIL
+        incr failed
+    }
+    set line [format "%-4s %-13s stock %3s (want %3s)  patched %3s (want %3s)  %s" \
+        $verdict $name $got_stock $want_stock $got_patched $want_patched $desc]
+    vmlib::log $line
+    lappend summary $line
+}
+
+vmlib::init
+vmlib::connect $port 300
+
+vmlib::must "command -v bridge-stock ip-stock bridge-patched ip-patched modprobe >/dev/null"
+foreach m {dummy bridge} {
+    vmlib::must "modprobe $m"
+}
+
+set versions ""
+foreach cmd {"uname -r" "readlink -f /run/current-system/sw/bin/bridge-stock" "readlink -f /run/current-system/sw/bin/bridge-patched"} {
+    lassign [vmlib::run_out "$cmd 2>&1"] rc out
+    append versions "\$ $cmd\n[string trim $out]\n"
+}
+save versions.txt $versions
+
+foreach row $rows {
+    one {*}$row
+}
+
+save summary.txt "[join $summary "\n"]\n"
+vmlib::poweroff
+
+if {$failed > 0} {
+    vmlib::log "$failed row(s) did not give the expected status"
+    exit 1
+}
+exit 0

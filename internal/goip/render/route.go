@@ -198,8 +198,8 @@ func routeTableName(id uint32) string {
 
 // dsfieldName is rtnl_dsfield_n2a (lib/rt_names.c:606-620) in an ip that
 // prints one DS field: a route's tos, never 0 when printed.
-func dsfieldName(tos uint8) string {
-	var d Dsfield
+func dsfieldName(tos uint8, num Numeric) string {
+	d := Dsfield{Numeric: num}
 	return d.N2A(tos)
 }
 
@@ -602,6 +602,14 @@ type RouteShowFilter struct {
 	// the same reasoning as OifMask — the value is on the command line.
 	ProtoMask bool
 
+	// The other selectors hide their token the same way: `tos`, `scope`,
+	// `metric` and `iif` when given, `realms` when both realms were.
+	TosMask, ScopeMask, MetricMask, IifMask, RealmsMask bool
+
+	// ViaBitlen and PrefSrcBitlen are filter.rvia and filter.rprefsrc's
+	// bitlen: a whole address hides the main line's `via` or `src`.
+	ViaBitlen, PrefSrcBitlen int
+
 	// Details is show_details, and it is the odd one out here: the two fields
 	// above come from the command's arguments and this one from a global
 	// option. It lives in the same struct because it does the same job —
@@ -789,13 +797,16 @@ type RouteView struct {
 	// checkers, so MarshalJSON writes it.
 	TTLPropagate *bool `json:"-"`
 
+	// NhObject is NhInfo's JSON form, the nexthop object under `-d -j`.
+	NhObject *NexthopView `json:"nh_info,omitempty"`
+
 	NextHops []NextHopView `json:"nexthops,omitempty"`
 
 	// NhInfo is the `\n\tnh_info ...` continuation line `ip -d route show` prints
 	// below a route that delegates to a nexthop object (RTA_NH_ID). It is set by
 	// the object handler after the per-id RTM_GETNEXTHOP get, not by RouteViewOf,
-	// which has only the route's own attributes. Text-only: no -d JSON form is
-	// captured, and the key is already carried by NhID. See NexthopInfoText.
+	// which has only the route's own attributes. NhObject is its JSON form. See
+	// NexthopInfoText.
 	NhInfo string `json:"-"`
 }
 
@@ -813,6 +824,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	// (ip/iproute.c:794), so a multicast route out of the v4 multicast FIB
 	// compares its dst_len against 0 and always prints a prefix.
 	hostLen := afBitLen(ri.Family)
+	f.hide(&ri, hostLen)
 
 	v := RouteView{
 		Dst:   routePrefix(ri.Dst, ri.DstLen, hostLen, family),
@@ -820,7 +832,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	}
 
 	if ri.Type != unix.RTN_UNICAST || f.Details {
-		v.Type = routeTypeName(ri.Type)
+		v.Type = tab.Numeric().routeTypeName(ri.Type)
 	}
 	switch {
 	case ri.Src != nil:
@@ -837,7 +849,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	}
 	v.To = mplsLabelsString(ri.NewDst)
 	if ri.Tos != 0 {
-		v.Tos = dsfieldName(ri.Tos)
+		v.Tos = dsfieldName(ri.Tos, tab.Numeric())
 	}
 	if ri.Gateway != nil {
 		v.Gateway = addrString(ri.Gateway, ri.Family)
@@ -866,7 +878,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	// the parenthesis. So `ip -d route show` adds `table main` and `ip -d
 	// route show table main` does not.
 	if ri.Table != 0 && (ri.Table != unix.RT_TABLE_MAIN || f.Details) && f.Table == 0 {
-		v.Table = routeTableName(ri.Table)
+		v.Table = tab.Numeric().routeTableName(ri.Table)
 	}
 	// Both of these live inside `if (!(rtm_flags & RTM_F_CLONED))`
 	// (ip/iproute.c:905-919). goip never prints a cloned route — routeFilter
@@ -877,12 +889,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	// iproute2's shape exactly (:905-919): a cloned route prints neither token
 	// however many -d's are given.
 	if ri.Flags&unix.RTM_F_CLONED == 0 {
-		if (ri.Protocol != unix.RTPROT_BOOT || f.Details) && !f.ProtoMask {
-			v.Protocol = routeProtoName(ri.Protocol)
-		}
-		if ri.Scope != unix.RT_SCOPE_UNIVERSE || f.Details {
-			v.Scope = scopeName(ri.Scope)
-		}
+		v.setProtoScope(&ri, &f, tab.Numeric())
 	}
 	if ri.PrefSrc != nil {
 		v.PrefSrc = addrString(ri.PrefSrc, ri.Family)
@@ -893,7 +900,7 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 	}
 	realms := f.Realms
 	if realms == nil {
-		realms = new(Realms)
+		realms = &Realms{Numeric: tab.Numeric()}
 	}
 	setRouteMarkFlowUID(&v, ri, realms)
 	// The raw rtm_family, as for the cacheinfo below: only the AF_INET arm
@@ -924,6 +931,35 @@ func RouteViewOf(ri xtcpnl.RouteInfo, tab NameTab, f RouteShowFilter) RouteView 
 		v.NextHops = append(v.NextHops, nextHopView(ri.Multipath[i], ri.Family, tab, f.Stats, realms))
 	}
 	return v
+}
+
+// hide drops from ri the attributes a selector already gave, whose tokens
+// print_route leaves out. The scope has a -d rule too: setProtoScope.
+func (f *RouteShowFilter) hide(ri *xtcpnl.RouteInfo, hostLen int) {
+	if f.TosMask {
+		ri.Tos = 0
+	}
+	if f.ViaBitlen == hostLen {
+		ri.Gateway = nil
+	}
+	if f.PrefSrcBitlen == hostLen {
+		ri.PrefSrc = nil
+	}
+	if f.IifMask {
+		ri.Iif = 0
+	}
+	ri.HasPriority = ri.HasPriority && !f.MetricMask
+	ri.HasFlow = ri.HasFlow && !f.RealmsMask
+}
+
+// setProtoScope is the `proto` and `scope` tokens.
+func (v *RouteView) setProtoScope(ri *xtcpnl.RouteInfo, f *RouteShowFilter, num Numeric) {
+	if (ri.Protocol != unix.RTPROT_BOOT || f.Details) && !f.ProtoMask {
+		v.Protocol = num.routeProtoName(ri.Protocol)
+	}
+	if (ri.Scope != unix.RT_SCOPE_UNIVERSE || f.Details) && !f.ScopeMask {
+		v.Scope = num.scopeName(ri.Scope)
+	}
 }
 
 // applyRouteCacheinfo fills RouteView's RTA_CACHEINFO tokens, reproducing
@@ -1107,7 +1143,7 @@ func (v RouteView) writeTail(b *strings.Builder) {
 const ttlPropagateKeyCst = "ttl-prop" + "ogate"
 
 // MarshalJSON is the struct's encoding with ttlPropagateKeyCst after pref,
-// where print_route prints it: before the nexthops, the last key.
+// where print_route prints it: before nh_info and the nexthops, the last keys.
 func (v RouteView) MarshalJSON() ([]byte, error) {
 	type plain RouteView // the fields, without this method
 	b, err := json.Marshal(plain(v))
@@ -1116,7 +1152,10 @@ func (v RouteView) MarshalJSON() ([]byte, error) {
 	}
 	kv := fmt.Appendf(nil, ",%q:%t", ttlPropagateKeyCst, *v.TTLPropagate)
 	at := len(b) - 1 // the closing brace
-	if len(v.NextHops) > 0 {
+	switch {
+	case v.NhObject != nil:
+		at = bytes.LastIndex(b, []byte(`,"nh_info":`))
+	case len(v.NextHops) > 0:
 		at = bytes.LastIndex(b, []byte(`,"nexthops":`))
 	}
 	return slices.Concat(b[:at], kv, b[at:]), nil

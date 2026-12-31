@@ -1,0 +1,32 @@
+[ {
+        "ifindex": 5,
+        "ifname": "h2",
+        "flags": [ "BROADCAST","NOARP","UP","LOWER_UP" ],
+        "mtu": 1500,
+        "qdisc": "noqueue",
+        "operstate": "UNKNOWN",
+        "linkmode": "DEFAULT",
+        "group": "0",
+        "txqlen": 1000,
+        "link_type": "[1]",
+        "address": "02:00:00:00:00:32",
+        "broadcast": "ff:ff:ff:ff:ff:ff",
+        "stats64": {
+            "rx": {
+                "bytes": 0,
+                "packets": 0,
+                "errors": 0,
+                "dropped": 0,
+                "over_errors": 0,
+                "multicast": 0
+            },
+            "tx": {
+                "bytes": 9999000,
+                "packets": 9999,
+                "errors": 0,
+                "dropped": 0,
+                "carrier_errors": 0,
+                "collisions": 0
+            }
+        }
+    } ]

@@ -66,16 +66,16 @@ func routeSave(c *runCtx, args []string) error {
 	if _, werr := c.out.Write(magic[:]); werr != nil {
 		return fmt.Errorf("%w: Can't write magic to dump file: %w", ErrInvalidArgument, werr)
 	}
-	sel, err := parseRouteShowArgs(args, c.family)
-	if err != nil {
-		return err
-	}
 	svc := service.New(c.src, c.nextSeq)
-	dumpFamily, oif, err := routeDumpScope(c, svc, sel)
+	sel, err := parseRouteShowArgs(args, c.family, routeVrfTable(c, svc))
 	if err != nil {
 		return err
 	}
-	msgs, err := svc.RouteMsgs(dumpFamily, sel.Protocol, sel.Table, oif)
+	dumpFamily, oif, err := routeDumpScope(c, svc, &sel)
+	if err != nil {
+		return err
+	}
+	msgs, err := svc.RouteMsgs(dumpFamily, sel.dumpFilter(oif))
 	if err != nil && !mainTableAbsent(err, sel.Table) {
 		return fmt.Errorf("goip: Dump terminated: %w", err)
 	}
@@ -105,11 +105,8 @@ func routeSave(c *runCtx, args []string) error {
 // prints what `ip` would have before a bad record stops it, and sends the
 // same name lookups.
 func routeShowdump(c *runCtx, _ []string) error {
-	// No JSON object is open, so `ip -j route showdump` prints text; no
-	// capture shows it.
-	if c.json {
-		return fmt.Errorf("-j route showdump: %w", ErrNotImplemented)
-	}
+	// iproute_showdump opens no JSON object, so under -j `ip` prints text.
+	c.json = false
 	if err := checkDumpMagic(c, routeDumpFormat, routeShowdumpVerbCst); err != nil {
 		return err
 	}
@@ -122,9 +119,9 @@ func routeShowdump(c *runCtx, _ []string) error {
 		return err
 	})
 	svc := service.New(c.src, c.nextSeq)
-	var all routeSelectors
+	all := routeSelectors{ip6Tables: &c.carry.ip6Tables}
 	routes = routeFilter(routes, c.family, unix.RT_TABLE_UNSPEC, 0, &all)
-	if err := renderRoutes(c, svc, routes, &all, 0); err != nil {
+	if err := renderRoutes(c, svc, routes, &all, 0, routeRenderStrict); err != nil {
 		return err
 	}
 	return readErr

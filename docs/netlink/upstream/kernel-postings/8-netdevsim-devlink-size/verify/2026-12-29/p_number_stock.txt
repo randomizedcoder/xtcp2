@@ -1,0 +1,4 @@
+$ /run/current-system/sw/bin/devlink-size-share/iproute2-stock/bin/devlink resource set netdevsim/netdevsim99 path IPv4/fib size 18446744073709551615
+kernel answers: No such device
+error getting resources Success
+exit status: 1

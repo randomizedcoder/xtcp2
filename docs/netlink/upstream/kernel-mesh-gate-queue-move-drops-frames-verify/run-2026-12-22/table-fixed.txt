@@ -1,0 +1,15 @@
+NETLEAK_BOOT suite=mesh kernel=fixed
+PASS M11 corner: no gate known: frames are flushed, the function is not called: expected [warn=0 leak=0], got [warn=0 leak=0] (kmemleak objects=0, from rawsend=0)
+PASS M01 negative: one gate, no injection, n=5, empty gate queue: expected [warn=0 leak=0], got [warn=0 leak=0] (kmemleak objects=0, from rawsend=0)
+PASS M02 positive: failslab fails the first skb_copy, n=5 (no kernel change needed): expected [warn=1 leak=0], got [warn=1 leak=0] (kmemleak objects=0, from rawsend=0)
+SKIP M03 positive: third skb_copy fails, n=5: needs the debug kernel
+SKIP M04 boundary: smallest case: the only frame fails to copy, n=1: needs the debug kernel
+SKIP M05 boundary: last frame of a full queue fails to copy, n=10: needs the debug kernel
+SKIP M06 boundary: gate queue reaches the limit exactly: k=5, n=5: needs the debug kernel
+SKIP M07 boundary: one frame over the limit: k=6, n=5: needs the debug kernel
+SKIP M08 boundary: gate queue already full: k=10, n=10: needs the debug kernel
+PASS M12 corner: 15 frames sent, queue cap keeps 10, no injection: expected [warn=0 leak=0], got [warn=0 leak=0] (kmemleak objects=0, from rawsend=0)
+SKIP M09 corner: two gates, the copy to the second gate fails: frames go back: needs the debug kernel
+PASS M10 corner: gates known but none active: nothing moved, frames stay queued: expected [warn=0 leak=0], got [warn=0 leak=0] (kmemleak objects=0, from rawsend=0)
+NETLEAK_MESH_SUMMARY kind=fixed debug=0 pass=5 fail=0 skip=7
+NETLEAK_DONE

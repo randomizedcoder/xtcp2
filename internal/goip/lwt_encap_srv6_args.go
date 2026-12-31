@@ -493,7 +493,7 @@ func (p *seg6LocalParse) srhArgs(args []string, i int) (int, bool, bool, error) 
 func ilaEncapArgs(args []string, i int) (xtcpnl.LwtEncap, int, error) {
 	loc, ok := ilaAddr64(args[i])
 	if !ok {
-		return xtcpnl.LwtEncap{}, i, fmt.Errorf("%w: Bad locator: %s", ErrInvalidArgument, args[i])
+		return xtcpnl.LwtEncap{}, i, exits(fmt.Errorf("%w: Bad locator: %s", ErrInvalidArgument, args[i]))
 	}
 	e := xtcpnl.IlaEncap{}
 	binary.BigEndian.PutUint64(e.Locator[:], loc)

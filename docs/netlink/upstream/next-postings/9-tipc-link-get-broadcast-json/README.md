@@ -2,7 +2,53 @@
 
 Tier 1 row 9 in [summary.md](../../summary.md). Write-up:
 [iproute2-tipc-print-paths.md](../../iproute2-tipc-print-paths.md), bug #1.
-Build checked; reproduction pending. Hold until stock and patched runs are captured.
+Run captured 2026-12-27 in a microVM; see below.
+
+**Not sent. Critical review finished 2026-12-27: ready for Dave to read.** The commands were run in a microVM
+(`nix run .#microvm-x86_64-tipc-patch-check`, kernel 7.3.1, iproute2 v7.4.0 stock and patched), so the host
+never loaded the `tipc` module. The patch was regenerated on main `dd6815bf` with the output in the message and
+no `Fixes:` tag; the old file is in [old-main-1/](old-main-1/). Logs: [verify/2026-12-27/](verify/2026-12-27/);
+dry run: [verify/dry-run.txt](verify/dry-run.txt).
+
+**2026-12-29.** Released from the JSON hold (Dave: "let's work on the tipc stuff"). The code is unchanged. In the notes,
+the `Fixes:` sentence is gone and an AI sentence is there instead. The VM check now also has ASan+UBSan builds: ASan
+reports a NULL read in `jsonw_puts` on the `-j` rows of stock and nothing on patched, and the REPLICAST controls are
+clean on both ([verify/2026-12-29/](verify/2026-12-29/)). That closes the sanitizer gap named below; the BROADCAST mode is
+still not covered. `git am` clean on main and next, checkpatch 0/0/0, dry run done. Still not sent.
+
+| Row | Stock | Patched |
+|---|---|---|
+| `tipc link get broadcast` (no bearer) | `UNKNOWN`, 0 | `UNKNOWN`, 0 |
+| `tipc -j link get broadcast` (no bearer) | segfault, 139 | `[{"method":"UNKNOWN"}]`, 0 |
+| `tipc -j -p link get broadcast` | segfault, 139 | pretty JSON, 0 |
+| `-j`, one bearer on a dummy device | segfault, 139 | 0 |
+| text and `-j` with REPLICAST set (control) | 0 | 0 |
+
+What the run changed in the table below: rows 1, 6 and 7 are now answered by the run (the crash is shown on a
+node with no bearer and with one bearer; 8 of 8 rows gave the predicted status). Row 2 is done (no `Fixes:`,
+`5027f233e35b` named in the text). Still not covered: the BROADCAST and AUTOSELECT modes (the kernel refused
+`link set broadcast BROADCAST` on a dummy bearer, "Protocol not available"); a sanitizer build (the VM binaries
+are plain nixpkgs builds; the build of 2026-12-27 called "ASan" was not instrumented: the flags were in `CFLAGS_EXTRA`, which the Makefile does not read); a lore search. checkpatch: 0 errors,
+0 warnings.
+
+The table below is the half review written before the run.
+
+| # | Question | Answer (2026-12-27) |
+|---|---|---|
+| 1 | A bug a maintainer will accept? | Likely: a crash on a plain command with `-j`, if the kernel reports mode 0. **Not shown today**; the 2026-11-23 run kept no log. |
+| 2 | Tree and tag | `[PATCH iproute2]`, main (S1). **The draft has a `Fixes:` tag; take it out** (tool-found item) and name `5027f233e35b` (2019) in the text. |
+| 3 | What else changes? | Text output: none (`UNKNOWN` and a newline, as before). JSON: `[{"method":"UNKNOWN"}]` where there was a crash. |
+| 4 | One thing? | Yes, one line. |
+| 5 | Does the code do what the message says? | Yes by reading main `dd6815bf`: the three other cases use the key `method`; the default case passes a NULL key and a NULL value. |
+| 6 | Test fails for the right reason? | **No test and no captured run.** Needs stock and patched output of `tipc link get broadcast` and `tipc -j link get broadcast`, with ASan. |
+| 7 | Could the run show a problem? | Build only: stock and patched `tipc` build with clang, 0 warnings in `tipc/`; binaries differ. (Corrected 2026-12-27: this build was not instrumented, the sanitizer flags were in a variable the Makefile does not read.) |
+| 8 | Not covered | When the kernel reports mode 0 on a real node (the write-up says a new node with one bearer; not rechecked). |
+| 9 | Still current? | Applies to main `dd6815bf` and next `f12e5bf3`. Stephen's `4f2fe018` (2026-12-22) changed the attribute parsing in the same function; the default case is as it was. Lore search not done. |
+
+**Stephen's rules check (2026-12-27).** Fits S1-S8: a crash a user can hit, `[PATCH iproute2]`, "fix" in the
+subject is right for that, no tag, no test, no comment. S6: this is the only site of its pattern I found on
+`f12e5bf3`. Small: the note "I did not add a Fixes: tag; please say if you would like one" can go, since by
+S3 he does not ask for them.
 
 ## The bug
 

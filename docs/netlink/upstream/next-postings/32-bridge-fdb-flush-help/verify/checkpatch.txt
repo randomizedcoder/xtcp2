@@ -1,0 +1,3 @@
+total: 0 errors, 0 warnings, 0 checks, 24 lines checked
+
+0001-bridge-vlan-print-usage-on-help.patch has no obvious style problems and is ready for submission.

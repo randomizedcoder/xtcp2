@@ -1,0 +1,62 @@
+OK. Log says:
+Server: smtp.gmail.com
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<andrew+netdev@lunn.ch>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<horms@kernel.org>
+RCPT TO:<willemb@google.com>
+RCPT TO:<idosch@nvidia.com>
+RCPT TO:<razor@blackwall.org>
+RCPT TO:<petrm@nvidia.com>
+RCPT TO:<shuah@kernel.org>
+RCPT TO:<linux-kselftest@vger.kernel.org>
+RCPT TO:<magomedov.murat@gmail.com>
+Subject: [RFC PATCH net-next 0/2] vxlan: FDB entries with a different source VNI
+Date: Mon, 21 Dec 2026 14:25:52 -0800
+Message-ID: <20261221222554.1077961-1-dave.seddon.ca@gmail.com>
+Result: 250 
+OK. Log says:
+Server: smtp.gmail.com
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<andrew+netdev@lunn.ch>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<horms@kernel.org>
+RCPT TO:<willemb@google.com>
+RCPT TO:<idosch@nvidia.com>
+RCPT TO:<razor@blackwall.org>
+RCPT TO:<petrm@nvidia.com>
+RCPT TO:<shuah@kernel.org>
+RCPT TO:<linux-kselftest@vger.kernel.org>
+RCPT TO:<magomedov.murat@gmail.com>
+Subject: [RFC PATCH net-next 1/2] vxlan: use the device VNI for an FDB entry added with a source VNI
+Date: Mon, 21 Dec 2026 14:25:53 -0800
+Message-ID: <20261221222554.1077961-2-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261221222554.1077961-1-dave.seddon.ca@gmail.com>
+Result: 250 
+OK. Log says:
+Server: smtp.gmail.com
+RCPT TO:<netdev@vger.kernel.org>
+RCPT TO:<andrew+netdev@lunn.ch>
+RCPT TO:<davem@davemloft.net>
+RCPT TO:<edumazet@kernel.org>
+RCPT TO:<kuba@kernel.org>
+RCPT TO:<pabeni@redhat.com>
+RCPT TO:<horms@kernel.org>
+RCPT TO:<willemb@google.com>
+RCPT TO:<idosch@nvidia.com>
+RCPT TO:<razor@blackwall.org>
+RCPT TO:<petrm@nvidia.com>
+RCPT TO:<shuah@kernel.org>
+RCPT TO:<linux-kselftest@vger.kernel.org>
+RCPT TO:<magomedov.murat@gmail.com>
+Subject: [RFC PATCH net-next 2/2] selftests: net: vxlan: test src_vni without external mode
+Date: Mon, 21 Dec 2026 14:25:54 -0800
+Message-ID: <20261221222554.1077961-3-dave.seddon.ca@gmail.com>
+In-Reply-To: <20261221222554.1077961-1-dave.seddon.ca@gmail.com>
+Result: 250 

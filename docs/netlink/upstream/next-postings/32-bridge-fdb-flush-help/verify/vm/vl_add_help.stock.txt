@@ -1,0 +1,12 @@
+$ bridge-stock vlan add dev d0 vid 30 help pvid untagged
+
+exit status: 0
+$ bridge-stock -d vlan show dev d0
+port              vlan-id  
+d0                1 PVID Egress Untagged
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 
+                  20
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 
+                  30 Egress Untagged
+                    state forwarding mcast_router 1 neigh_suppress off neigh_forward_grat off 
+exit status: 0

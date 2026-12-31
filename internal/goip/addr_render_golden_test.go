@@ -389,7 +389,7 @@ func TestAddrMonitorMcastGoldens(t *testing.T) {
 				if ev.ai.Local != nil || ev.ai.Address != nil {
 					t.Errorf("event %d: has IFA_LOCAL or IFA_ADDRESS, so a local block", i)
 				}
-				got := render.AddrViewOf(ev.ai).Text()
+				got := render.AddrViewOf(ev.ai, false).Text()
 				if got != b.body {
 					t.Errorf("event %d (type %d):\n got: %q\nwant: %q", i, ev.msgType, got, b.body)
 				}

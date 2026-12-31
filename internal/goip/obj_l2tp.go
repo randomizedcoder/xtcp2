@@ -414,6 +414,12 @@ func l2tpPrint(c *runCtx, p *render.L2tpParm, session bool, body []byte, arr *[]
 		genlJSONAppend(arr, obj)
 		return nil
 	}
+	switch {
+	case c.oneline && session:
+		text = render.L2tpSessionOneline(text)
+	case c.oneline:
+		text = render.L2tpTunnelOneline(text)
+	}
 	_, err = io.WriteString(c.out, text)
 	return err
 }

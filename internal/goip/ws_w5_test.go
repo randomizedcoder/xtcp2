@@ -23,7 +23,7 @@ var updateWsW5 = flag.Bool("update-ws-w5", false, "rewrite testdata/ws-w5.txt")
 func TestWsW5Goip(t *testing.T) {
 	wsObjCheck(t, wsObjSpace{
 		golden: "testdata/ws-w5.txt",
-		spaces: []string{"xfrmobj"},
+		spaces: []string{"xfrmobj", "xfrmx"},
 		writeTypes: map[uint16]bool{
 			xtcpnl.XfrmMsgNewSA: true, xtcpnl.XfrmMsgUpdSA: true, xtcpnl.XfrmMsgDelSA: true,
 			xtcpnl.XfrmMsgNewPolicy: true, xtcpnl.XfrmMsgUpdPolicy: true, xtcpnl.XfrmMsgDelPolicy: true,

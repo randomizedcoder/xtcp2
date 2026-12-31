@@ -1,0 +1,42 @@
+From 39372a4c012995d74e45ba893ce64e67c008d891 Mon Sep 17 00:00:00 2001
+From: randomizedcoder <dave.seddon.ca@gmail.com>
+Date: Tue, 22 Dec 2026 19:34:46 -0800
+Subject: [PATCH] CANDIDATE on top of the debug knobs: free what the two early
+ exits leave behind
+
+---
+ net/mac80211/mesh_pathtbl.c | 1 +
+ net/x25/af_x25.c            | 4 +++-
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/net/mac80211/mesh_pathtbl.c b/net/mac80211/mesh_pathtbl.c
+index b74cb7ecb777..89dcaa087f92 100644
+--- a/net/mac80211/mesh_pathtbl.c
++++ b/net/mac80211/mesh_pathtbl.c
+@@ -260,6 +260,7 @@ static void mesh_path_move_to_queue(struct mesh_path *gate_mpath,
+ 		skb_queue_len(&failq), skb_queue_len(&gate_mpath->frame_queue));
+ 
+ 	if (!copy) {
++		__skb_queue_purge(&failq);
+ 		pr_info("bn1: stranded=%d\n", skb_queue_len(&failq));
+ 		return;
+ 	}
+diff --git a/net/x25/af_x25.c b/net/x25/af_x25.c
+index c42abc5446f0..5c86dfb754fa 100644
+--- a/net/x25/af_x25.c
++++ b/net/x25/af_x25.c
+@@ -902,8 +902,10 @@ static int x25_accept(struct socket *sock, struct socket *newsock,
+ 	if (!skb->sk)
+ 		bn2_null_seen++;
+ 	rc = -EINVAL;
+-	if (!skb->sk)
++	if (!skb->sk) {
++		kfree_skb(skb);
+ 		goto out2;
++	}
+ 	newsk		 = skb->sk;
+ 	sock_graft(newsk, newsock);
+ 
+-- 
+2.56.0
+

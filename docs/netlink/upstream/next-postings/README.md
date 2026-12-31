@@ -16,9 +16,9 @@ stock-vs-patched reproduction.
 | 6 | [6-lwtunnel-segs-too-long](6-lwtunnel-segs-too-long/) | 6 | segs `strlcpy` truncation | XS | - (applies alone) |
 | 7 | [7-xfrm-deleteall-buffer-bounds](7-xfrm-deleteall-buffer-bounds/) | 7 | state deleteall request bounds | XS | superseded by Stephen's patch (2026-11-30); do not send |
 | 7b | [7b-xfrm-deleteall-policy-bounds](7b-xfrm-deleteall-policy-bounds/) | 7 | policy deleteall request bounds | XS | superseded by Stephen's patch (2026-11-30); do not send |
-| 8 | [8-xfrm-deleteall-zero-requests](8-xfrm-deleteall-zero-requests/) | 8 | zero delete requests | XS | - (regenerated on `d7e038f9` 2026-12-02; ready, unsent) |
-| 9 | [9-tipc-link-get-broadcast-json](9-tipc-link-get-broadcast-json/) | 9 | `tipc -j link get broadcast` SIGSEGV | XS | - |
-| 10 | [10-tipc-node-get-help-null](10-tipc-node-get-help-null/) | 10 | `tipc -h node get identity` SIGSEGV | XS | - |
+| 8 | [8-xfrm-deleteall-zero-requests](8-xfrm-deleteall-zero-requests/) | 8 | zero delete requests | XS | closed 2026-12-27: Stephen's `43326109` on main is the same change; do not send |
+| 9 | [9-tipc-link-get-broadcast-json](9-tipc-link-get-broadcast-json/) | 9 | `tipc -j link get broadcast` SIGSEGV | XS | reviewed 2026-12-27, ASan run 2026-12-29, unsent |
+| 10 | [10-tipc-node-get-help-null](10-tipc-node-get-help-null/) | 10 | `tipc -h node get identity` SIGSEGV | XS | reviewed 2026-12-27, ASan run 2026-12-29, unsent |
 | 11 | [11-nexthop-group-stats-overflow](11-nexthop-group-stats-overflow/) | 11 | `parse_nh_group_stats_rta` heap overflow | XS | - |
 | 12 | [12-lwtunnel-print-rpl-srh](12-lwtunnel-print-rpl-srh/) | 12 | `print_rpl_srh` over-read | XS | - |
 | 13 | [13-ip-maddr-name-overflow](13-ip-maddr-name-overflow/) | 13 | `ip maddr` `sscanf` overflow | XS | - |
@@ -26,14 +26,18 @@ stock-vs-patched reproduction.
 | 15 | [15-tc-class-graph-batch-double-free](15-tc-class-graph-batch-double-free/) | 43 | `tc -g -batch` double free | XS | **landed 2026-12-08** in series 5 (`a6af1156c9ae`) |
 | 16 | [16-lib-read-prop-double-fclose](16-lib-read-prop-double-fclose/) | 44 | `read_prop` double `fclose` | XS | superseded by [29](29-read-prop-double-fclose/) (the same fix, re-drafted and verified 2026-12-14); do not send |
 | 17 | [17-ip6tunnel-encaplimit-check](17-ip6tunnel-encaplimit-check/) | 45 | invalid `encaplimit` accepted | XS | - |
-| 18 | [18-tc-ematch-last-word](18-tc-ematch-last-word/) | 50 | ematch as the last word is rejected | XS | sent 2026-12-15 as bundle B 1/9; do not send again |
+| 18 | [18-tc-ematch-last-word](18-tc-ematch-last-word/) | 50 | ematch as the last word is rejected | XS | applied to main 2026-12-21 as bundle B 1/9 (`84a2db24c326`); closed |
 | 19 | [19-tc-filter-show-pref-range](19-tc-filter-show-pref-range/) | 47 | `filter show pref 70000` shows pref 4464 | XS | - |
 | 20 | [20-tc-filter-handle-check](20-tc-filter-handle-check/) | 48 | basic/cgroup/matchall accept `handle foo` | XS | - |
 | 30 | [30-bridge-vni-list-overflow](30-bridge-vni-list-overflow/) | B110 | a list of 91 vnis aborts `bridge`; 84-90 install the first 83 and report an error | S | reworked 2026-12-17 on main `fee3e27e` (return checks only), an RFC with no `Fixes:`, unsent, held behind Stephen's 07/17 |
+| 31 | [31-genl-ctrl-ops-array](31-genl-ctrl-ops-array/) | new 2026-12-28 | `genl ctrl`: the operations table is one element short; only an ASan build shows it | XS | drafted 2026-12-28 for iproute2-next, not called a fix, unsent |
+| 32 | [32-bridge-fdb-flush-help](32-bridge-fdb-flush-help/) | new 2026-12-29 (B117, from the held [fdb flush series](../kernel-postings/next-3/2-fdb-flush-safety/)) | the word `help` in three `bridge vlan` commands drops the option after it | XS | drafted 2026-12-29 for iproute2 main as an RFC; cut to 1 patch the same day (the fdb flush half is in Stephen's unapplied 2026-08-07 series), unsent |
+| 33 | [33-tipc-usage-texts](33-tipc-usage-texts/) | new 2026-12-29 (tipc #14) | usage of `tipc link monitor` names commands that do not exist; other typos | XS | drafted 2026-12-29 for iproute2-next, not called a fix, unsent |
+| 34 | [34-tipc-is-name-bound](34-tipc-is-name-bound/) | new 2026-12-29 | `tipc node get identity` without an identity reads one byte below an array; only an ASan build shows it | XS | drafted 2026-12-29 for iproute2-next, not called a fix, unsent |
 | 22 | [22-bridge-fdb-flush-ifindex](22-bridge-fdb-flush-ifindex/) | B115 | `fdb flush brport` hits the wrong ports above ifindex 32767 | XS | **sent 2026-12-08** to iproute2-next |
-| 23 | [23-xfrm-monitor-nokeys](23-xfrm-monitor-nokeys/) | X12 | `xfrm monitor nokeys` still prints SA keys | XS | - (drafted on `06b62d17` 2026-12-08; verified, unsent; held for a slot) |
+| 23 | [23-xfrm-monitor-nokeys](23-xfrm-monitor-nokeys/) | X12 | `xfrm monitor nokeys` still prints SA keys | XS | critical review done 2026-12-27: one `[PATCH iproute2]` on main `dd6815bf`, test offered not attached; 10 of 16 rows fail on stock, 0 patched; unsent |
 | s6 | [series-6-xfrm-reply-lengths](series-6-xfrm-reply-lengths/) | X1–X3 | the crafted-reply crash cluster: AEAD/auth-trunc `alloca`, ESN `bmp_len`, sec_ctx `ctx_len` | S | **sent 2026-12-08**; **merged 2026-12-11** `6dbff5fd` `872591e6` `6819f876` |
-| s17 | [series-17-tc-ematch-lexer](series-17-tc-ematch-lexer/) | W123–W124, W127 (+F25) | lexer heap write past `strbuf`, quoted tokens sharing one buffer, the look-ahead undo loop; patch 3 duplicates bundle B 1/9 (sent), to be dropped | S | reworked 2026-12-17 on main `fee3e27e`: 2 patches, patch 3 dropped, an RFC, unsent |
+| s17 | [series-17-tc-ematch-lexer](series-17-tc-ematch-lexer/) | W123–W124, W127 (+F25) | lexer heap write past `strbuf`, quoted tokens sharing one buffer, the look-ahead undo loop; patch 3 duplicates bundle B 1/9 (sent), to be dropped | S | reworked 2026-12-17 on main `fee3e27e`: 2 patches, patch 3 dropped, an RFC, unsent; reworked 2026-12-28: one RFC patch for main and one cleanup for next, unsent |
 | s18 | [series-18-tc-flower-parse](series-18-tc-flower-parse/) | W370, W372, W383–W387 | short/dotted MAC accepted with uninitialized tail, `/0`/`/65`+ undefined and wrong prefix masks, enc option buffers one byte short (seen with ASan only), `erspan_opts 1` aborts a fortified build, gtp `strlen(NULL)` segfault and dropped third field | S | messages rewritten 2026-12-17 on main `fee3e27e`, cover added, an RFC with no `Fixes:`, unsent |
 
 "Gated on" means a code dependency, checked with `git apply --check` against
@@ -100,7 +104,7 @@ series (`series-1-tc-small-fixes/`) and the kernel pair
 (`../kernel-postings/1-cls-matchall-notify/`, fix plus tdc test).
 
 **Open ideas (undecided):** send the tipc fixes as one short series (9, 10 and
-the new `is_name()` under-read in `tipc/misc.c:58`, which has no draft yet)
+for iproute2-next 33 and 34; drafted 2026-12-29)
 instead of singly. Postings 2, 4, 5, 7, 9 and 10 carry a paste-able example;
 the others need ASan, valgrind or a crafted message to show anything.
 
@@ -210,3 +214,62 @@ Still held: [series-2-lib-overflow](series-2-lib-overflow/) (3 patches), the onl
 **2026-12-10 (lore check):** [series 5 applied](series-5-tc-class-graph/README.md) 2026-12-08 — pw-bot `179675220714.…git-patchwork-notify@kernel.org` names both commits: `7a8b650408e8` (use-after-free), `a6af1156c9ae` (double free), on iproute2 main. [Series 6](series-6-xfrm-reply-lengths/README.md) and [posting 22 v3](22-bridge-fdb-flush-ifindex/README.md) are archived on lore with no replies yet (~40 h and ~23 h); iproute2-next has not moved from `06b62d17`, so both bases stay current and 23's draft needs no rebase.
 
 **2026-12-10 (the month on lore, NNTP walk `org.kernel.vger.netdev` 2026-11-09..12-10):** 48 mails from this address, 17 threads, every one accounted for. Landed (10): the two libnetlink zero-padding patches (`c5b76cbbfefd` 11-09, `104413f986e9` 11-17), postings 1–4 (rows above; the seg6local lblen follow-up also landed as `e7a9ce92`), posting 3 v2 (`3e872bcd`, 2/2 widened by Stephen as `65af2682`), [series 1](series-1-tc-small-fixes/README.md) (silent, no pw-bot mail — the thread still shows no reply), the [kernel series](../kernel-postings/1-cls-matchall-notify/README.md) (Willem, net-next, 2026-12-06) and [series 5](series-5-tc-class-graph/README.md). In review, no replies yet (3): [series 2 v2](series-2-lib-overflow/README.md) (12-09), [series 6](series-6-xfrm-reply-lengths/README.md) (12-09) and [posting 22 v3](22-bridge-fdb-flush-ifindex/README.md) (12-09). Reviewed, revised: series 2 v1 (Stephen ×3, 12-08: "analyzer correctness… belongs in iproute2-next", `Fixes:` "not warranted" ×2), 22 v1 (Nikolay: xmas tree) and v2 (Stephen: fix `ll_idx_a2n`). Reviews this month: Stephen, Nikolay Aleksandrov, Hangbin Liu, Frank Dressler (seg6local reporter), Willem de Bruijn (applied), plus the sinfo bot on the kernel series (answered from lore: discovered porting tc to Go with nlmon captures). Rows 1–4 above updated to landed — the table was the last stale record of the month.
+
+**2026-12-27 (state check, nothing sent):** bundle B is applied to iproute2 main (2026-12-21, all nine, identical by patch-id: `84a2db24c326`..`c9ea7060108c`); iproute2 7.4.0 was tagged 2026-12-22 (main `dd6815bf`, next `f12e5bf3`). [Posting 8](8-xfrm-deleteall-zero-requests/README.md) is closed: Stephen's `43326109` is the same change. [Bundle C](bundle-C-bridge-small-fixes/README.md) patch 3 is covered by Stephen's argument-check series in next (no `atoi()` left in `bridge/`), so C is patches 1 and 2. [Posting 30](30-bridge-vni-list-overflow/README.md) applies to main and not to next (`80a1553e` is in next; the bug is still there). [Posting 12](12-lwtunnel-print-rpl-srh/README.md) no longer applies to main. Every other unsent draft applies to both trees; the table is in [summary.md](../summary.md#state-on-2026-12-27-trees-mailbox-and-whether-each-draft-still-applies). Critical reviews of 23, bundle C and bundle D started the same day.
+
+**2026-12-27 (bundle C critical review, nothing sent):** [bundle C](bundle-C-bridge-small-fixes/README.md) is now two patches on iproute2 main `dd6815bf`: `bridge mst show` on a bridge with MST off, and `bridge -s vlan tunnelshow`. Patch 3 is out (covered in iproute2-next). Stock fails 19 of 30 rows, patched 0, ASan and UBSan clean. Patch 2 is the weaker one and is last. The old three-patch files are in `old-main-3/`.
+
+**2026-12-27 (bundle D critical review, nothing sent):** [bundle D](bundle-D-ip-json-show/README.md) is regenerated on iproute2 main `dd6815bf`, code unchanged. Stock fails 16 of 38 rows, patched 0, ASan and UBSan clean. The cover letter cited `e33f2e99a9b2`, an id from before main was rewritten; it is now `b8a425bf335b`. The 2026-12-15 files are in `old-main-1/`.
+
+**2026-12-28 (bundle D tree search, nothing sent):** the open S6 point is answered. A 70-row run of one-entry `-j` commands of `ip`, `bridge`, `tc` and `genl`, and a reading of the 39 calls that fetch one object, found one more path that prints text: `ip tunnel show NAME` (and `-6`). It is patch 4 of [bundle D](bundle-D-ip-json-show/README.md), now `[PATCH iproute2 0/4]`; patches 1-3 are unchanged. Seen on the way and not drafted: an ASan-only stack overflow report in `genl ctrl list`, and JSON that does not parse from `genl ctrl policy` and `ip link afstats`.
+
+**2026-12-28 (JSON held, nothing sent):** Dave: JSON output is only partly implemented in iproute2 and gets a dedicated work stream later, so [bundle D](bundle-D-ip-json-show/README.md) is held and the two unparseable outputs found by its search are notes only. The one bug from that search that is not about JSON is drafted as [31](31-genl-ctrl-ops-array/README.md).
+
+**2026-12-27 (tipc 9 and 10, review half done, nothing sent):** code read and built on `dd6815bf`; both still apply. Not run: `tipc` makes the kernel load the `tipc` module when it starts, and that was not done on the host without Dave's word. Both drafts carry `Fixes:` tags that are to come out when they are regenerated.
+
+**2026-12-27 (posting 28 critical review, nothing sent):** [28](28-ip-netkit-batch/README.md) is now one `[PATCH iproute2]` on main `dd6815bf`, code unchanged. Stock fails 10 of 18 rows, patched 0, ASan and UBSan clean. The iproute2-next files are in `old-next-2/`.
+
+**2026-12-27 (tipc 9 and 10, review finished, nothing sent):** run in a microVM (`nix run .#microvm-x86_64-tipc-patch-check`, kernel 7.3.1, iproute2 v7.4.0), so the host did not load the `tipc` module. Stock segfaults on `tipc -j link get broadcast` (no bearer, and one bearer on a dummy device) and on `-h` for the six node subcommands; patched prints JSON or the parent help. 18 of 18 rows gave the predicted status; the BROADCAST mode control was skipped (the kernel refused it on a dummy bearer). Both patches regenerated on `dd6815bf` with the output in the message and no `Fixes:` tags; old files in each folder's `old-main-1/`; `send.sh` is dry-run only.
+
+**2026-12-27 (posting 24, review done, nothing sent):** not ready. `get_u64()` refusing a minus sign breaks
+`tools/testing/selftests/drivers/net/netdevsim/devlink.sh`, which passes `size ' -1'` to mean the maximum. The
+draft's note said no such use was found. See [24](24-lib-unsigned-minus-sign/README.md).
+
+**2026-12-27 (correction to today's reviews, and the RFC rechecks; nothing sent):** the builds called "ASan and
+UBSan" in today's reviews of 23, bundle C, bundle D, 28 and the tipc half-review were not instrumented (the
+flags were in `CFLAGS_EXTRA`; iproute2 reads `EXTRA_CFLAGS`). All were rebuilt and rerun; each README has a
+"Correction" paragraph and the new logs. Row results are unchanged. New from the real run: UBSan reports
+misaligned reads in `bridge -s vlan show` on both builds of bundle C (code the patches do not touch), and ASan
+reports a stack-use-after-return write on stock for posting 28's second example. Series 17, series 18 and
+posting 30 were rerun on main `dd6815bf`: all apply, stock fails and patched passes as their logs say, with
+sanitizer reports on stock only. Posting 30's message quotes a stack-protector abort that did not happen (wrong: that build had no stack protector, see the last paragraph of this file) with
+gcc 16.2; its README says what to change.
+
+**2026-12-27 (posting 30 rebased on next, nothing sent):** [30](30-bridge-vni-list-overflow/README.md) is now one
+`[RFC PATCH iproute2-next]` on `f12e5bf3`, on top of `80a1553e`; the message no longer promises an abort.
+
+**2026-12-27 (check against Stephen's rules, and one more correction; nothing sent):** every draft reviewed
+today was read against S1-S8 in [summary.md](../summary.md#stephens-rules); each README has a "Stephen's rules
+check" paragraph.
+
+| Draft | Result |
+|---|---|
+| [23](23-xfrm-monitor-nokeys/README.md), [bundle D](bundle-D-ip-json-show/README.md), [tipc 9](9-tipc-link-get-broadcast-json/README.md), [tipc 10](10-tipc-node-get-help-null/README.md) | fit; D: the tree search was done 2026-12-28 and found a fourth path (`ip tunnel show NAME`), now patch 4; D is held since 2026-12-28 (JSON) |
+| [bundle C](bundle-C-bridge-small-fixes/README.md) | patch 1 fits; patch 2 changes working output, so "fix" and main are a stretch (S1); the notes leave out the UBSan reports |
+| [28](28-ip-netkit-batch/README.md) | fits; the unsent test patch moved to `tests/` (S8) |
+| [24](24-lib-unsigned-minus-sign/README.md) | fits the rules; not ready then (selftest); redrafted 2026-12-29 |
+| [30](30-bridge-vni-list-overflow/README.md) | fits except the tree question (S1: main material, applies only on next) |
+| [series 17](series-17-tc-ematch-lexer/README.md) | patch 1 is an absurd-input case in a main series (S2); the cover has a stale "on the list" sentence; no AI sentence. **Reworked 2026-12-28, not sent**: one RFC patch for main, the 512-byte patch as a cleanup for next, AI sentence added |
+| [series 18](series-18-tc-flower-parse/README.md) | patch 1's pattern is at three more call sites in two files (S6); most of patch 3 shows only with ASan (S2); no AI sentence. **Reworked 2026-12-28**: vlan and macsec covered, the ASan-only checks moved to a next cleanup, AI sentence added; not sent |
+
+Correction: posting 30's stack-protector abort **does** reproduce with gcc 16.2. The builds that showed no
+abort earlier today had no stack protector (flags in `CFLAGS_EXTRA` again). The patch note and README are
+corrected; the code is unchanged.
+
+**2026-12-27 (bundle C reworded, nothing sent):** [bundle C](bundle-C-bridge-small-fixes/README.md) has new messages after an outside review Dave passed on: cover `bridge: fix two show commands`, patch 1 leads with the hidden port, patch 2 adds the batch-mode case (reproduced here), Tobias Waldekranz is in Cc, and the notes no longer mention sanitizers. The code is unchanged; checkpatch clean, dry run only. Old wording in `old-main-4/`.
+
+**2026-12-29 (postings 24, 33, 34, tipc 9 and 10, nothing sent):** [24](24-lib-unsigned-minus-sign/README.md) is
+redrafted as an RFC and waits for [kernel posting 8](../kernel-postings/8-netdevsim-devlink-size/README.md), which changes
+the selftest line it would break. The tipc VM check has ASan+UBSan builds now (34 rows pass, one mode skipped because the
+kernel refuses it on a dummy bearer); 9 and 10 have an AI sentence and no `Fixes:` sentence.
+[33](33-tipc-usage-texts/README.md) and [34](34-tipc-is-name-bound/README.md) are new.

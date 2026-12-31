@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
@@ -60,18 +61,18 @@ const genlSndBufCst = 32768
 const genlGetFamilyVersionCst = 0
 
 // openGenl opens the genl socket as rtnl_open_byproto does
-// (lib/libnetlink.c:193): SO_SNDBUF, SO_RCVBUF at 1 MiB and NETLINK_EXT_ACK,
+// (lib/libnetlink.c:193): SO_SNDBUF, SO_RCVBUF at rcvbuf and NETLINK_EXT_ACK,
 // which a kernel without it refuses with ENOPROTOOPT and `ip` ignores. Unlike
 // the route socket it gets no NETLINK_GET_STRICT_CHK: ip.c sets that on rth
 // alone. A source opened with a receive timeout gives it the same one.
-func openGenl(rcvTimeout time.Duration) (int, error) {
-	return openByProto(unix.NETLINK_GENERIC, "generic netlink", rcvTimeout)
+func openGenl(rcvbuf int, rcvTimeout time.Duration) (int, error) {
+	return openByProto(unix.NETLINK_GENERIC, "generic netlink", rcvbuf, rcvTimeout)
 }
 
 // openByProto is rtnl_open_byproto for a protocol other than the route
 // socket's: openGenl's options on a socket of proto, what naming it in its
 // errors. NETLINK_XFRM's is opened the same way.
-func openByProto(proto int, what string, rcvTimeout time.Duration) (int, error) {
+func openByProto(proto int, what string, rcvbuf int, rcvTimeout time.Duration) (int, error) {
 	fd, err := unix.Socket(unix.AF_NETLINK, unix.SOCK_RAW|unix.SOCK_CLOEXEC, proto)
 	if err != nil {
 		return -1, fmt.Errorf("goip: %s socket: %w", what, err)
@@ -86,7 +87,7 @@ func openByProto(proto int, what string, rcvTimeout time.Duration) (int, error) 
 	if err := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_SNDBUF, genlSndBufCst); err != nil {
 		return -1, abandon(fmt.Errorf("goip: %s SO_SNDBUF: %w", what, err))
 	}
-	if err := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, 1<<20); err != nil {
+	if err := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, rcvbuf); err != nil {
 		return -1, abandon(fmt.Errorf("goip: %s SO_RCVBUF: %w", what, err))
 	}
 	if err := unix.SetsockoptInt(fd, unix.SOL_NETLINK, unix.NETLINK_EXT_ACK, 1); err != nil &&
@@ -108,7 +109,7 @@ func (s *NetlinkSource) genl() (int, error) {
 	if s.gopen {
 		return s.gfd, nil
 	}
-	fd, err := openGenl(s.rcvTimeout)
+	fd, err := openGenl(s.rcvbuf, s.rcvTimeout)
 	if err != nil {
 		return -1, err
 	}
@@ -187,9 +188,7 @@ func genlNameToIndex(c *runCtx, name string) (int32, error) {
 		return idx, nil
 	}
 	svc := service.New(c.src, c.nextSeq)
-	idx, err := newLinkNameResolverRemember(svc, func(l xtcpnl.LinkInfo) {
-		c.lltab.Fill([]xtcpnl.LinkInfo{l})
-	})(name)
+	idx, err := c.linkResolver(svc)(name)
 	if service.IsLinkNotFound(err) {
 		// A replay's dump fallback missing the name stands in for the
 		// kernel's ENODEV to ll_link_get, after which ll_name_to_index
@@ -232,8 +231,7 @@ func genlJSONEnd(c *runCtx, arr []byte) error {
 	if !c.json {
 		return nil
 	}
-	_, err := fmt.Fprintf(c.out, "[%s]\n", arr)
-	return err
+	return c.writeDoc(slices.Concat([]byte{'['}, arr, []byte{']'}))
 }
 
 // genlFamily is genl_init_handle: the id of the named family, from one

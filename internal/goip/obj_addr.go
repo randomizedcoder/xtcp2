@@ -1,8 +1,8 @@
 package goip
 
 import (
-	"encoding/json"
 	"fmt"
+	"io"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
@@ -101,19 +101,26 @@ func runAddress(c *runCtx, args []string) error {
 // and the address dump is sent with filter.family. Those are c.family and
 // f.family, and `to PREFIX` is what makes them differ.
 func addrShow(c *runCtx, args []string) error {
-	if err := outputModeRefusal(c, args); err != nil {
-		return err
-	}
 	svc := service.New(c.src, c.nextSeq)
-	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc))
+	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc, c.family))
 	if err != nil {
 		return err
+	}
+	if f.dev != "" && f.group == -1 && c.carry.link {
+		// A batch line after `link show`: the link alone (BT1).
+		return linkShowDev(c, svc, &f, c.family)
 	}
 	if f.ifindex != 0 {
 		return addrShowDev(c, svc, &f)
 	}
 
-	linkResources, addrResources, err := svc.AddressSnapshotFilter(c.family, f.family, f.extMask(c.linkExtMask()), f.linkFilter())
+	// The AF_INET6 link dump omits IFLA_GROUP. When filtering by group,
+	// ask for full links but keep the IPv6 address dump (AG1).
+	linkFamily := c.family
+	if linkFamily == unix.AF_INET6 && f.group != -1 {
+		linkFamily = unix.AF_UNSPEC
+	}
+	linkResources, addrResources, err := svc.AddressSnapshotFilter(linkFamily, f.family, f.extMask(c.linkExtMask()), f.linkFilter())
 	if err != nil {
 		return err
 	}
@@ -133,46 +140,12 @@ func addrShow(c *runCtx, args []string) error {
 	return renderAddrGroups(c, svc, &f, links, addrs)
 }
 
-// outputModeRefusal refuses, before any request, the -br and -o forms no
-// committed capture shows: either one with a selector or `dev`, with -s, -d
-// or -0, the two together, and -o with -j (which adds "index" and "dev"
-// members). The rendered forms are plain `addr show` with -br, -br -j or -o,
-// optionally under -4 or -6, which is what every addr-show state's sidecars
-// pin. Like `-s -s`, a form goip cannot print is refused rather than printed
-// wrong.
-func outputModeRefusal(c *runCtx, args []string) error {
-	opt := c.outputMode()
-	if opt == "" {
-		return nil
-	}
-	var with string
-	switch {
-	case c.brief && c.oneline:
-		with = "-oneline"
-	case c.oneline && c.json:
-		with = "-json"
-	case c.stats():
-		with = "-stats"
-	case c.detailed():
-		with = "-details"
-	case c.family == unix.AF_PACKET:
-		with = "-0"
-	case len(args) > 0:
-		with = "a selector"
-	default:
-		return nil
-	}
-	return fmt.Errorf("address show: %s with %s render not implemented: %w", opt, with, ErrNotImplemented)
-}
-
 // addrShowLookups is the parser's I/O: ll_name_to_index for `master`, `vrf`
 // and the device, and name_is_vrf, which carries preferred_family.
-func addrShowLookups(c *runCtx, svc *service.Service) addrLookups {
+func addrShowLookups(c *runCtx, svc *service.Service, family uint8) addrLookups {
 	return addrLookups{
-		index: newLinkNameResolverRemember(svc, func(li xtcpnl.LinkInfo) {
-			c.lltab.Fill([]xtcpnl.LinkInfo{li})
-		}),
-		isVRF: func(name string) (bool, error) { return svc.IsVRF(c.family, name) },
+		index: c.linkResolver(svc),
+		isVRF: func(name string) (bool, error) { return svc.IsVRF(family, name) },
 	}
 }
 
@@ -283,16 +256,25 @@ func addrShowDev(c *runCtx, svc *service.Service, f *addrFilter) error {
 // went out AF_UNSPEC.
 func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xtcpnl.LinkInfo, addrs []xtcpnl.AddrInfo) error {
 	links = f.keepLinks(links, addrs, c.lltab.IndexToName, f.family != unix.AF_PACKET)
+	switch {
+	case c.brief:
+		return renderAddrBrief(c, svc, f, links, addrs)
+	case c.addrOneline(f.family):
+		return renderAddrOneline(c, f, links, addrs)
+	}
 
 	// Both of these loops range by index rather than by value. Both resource
 	// structs are large, and an AF_UNSPEC `addr show` runs the inner loop
 	// len(links) x len(addrs) times — so the value form copies both structs
 	// on every one of those iterations to read a few fields off each.
 	groups := make([]render.AddrGroupView, 0, len(links))
+	objects := make([]any, 0, len(links)) // -j: a `{}` for each skipped link
 	printed := make([]xtcpnl.LinkInfo, 0, len(links))
 	for i := range links {
 		mode := f.linkMode(&links[i])
-		if mode == addrLinkSkip {
+		packet := f.family == unix.AF_PACKET
+		if mode == addrLinkSkip || (packet && mode == addrLinkHeaderless) {
+			objects = append(objects, struct{}{})
 			continue
 		}
 		g := render.AddrGroupView{
@@ -304,72 +286,49 @@ func renderAddrGroups(c *runCtx, svc *service.Service, f *addrFilter, links []xt
 			AddrInfo:   []render.AddrView{},
 			Headerless: mode == addrLinkHeaderless,
 		}
-		if mode == addrLinkPrint && (c.brief || c.oneline) {
-			// -o sets no_link (ip/ipaddress.c:2311), so print_linkinfo and
-			// its side-gets never run; -br runs only print_name_and_link,
-			// which resolves IFLA_LINK and not the master.
-			if c.brief {
-				resolveLinkTarget(c, svc, links[i])
-			}
-			printed = append(printed, links[i])
-		} else if mode == addrLinkPrint {
+		if packet {
+			g.AddrInfo = nil // -0 skips print_selected_addrinfo
+		}
+		if mode == addrLinkPrint {
 			// print_linkinfo's side-gets, so a link it skips, or one `label`
 			// leaves headerless, sends none. After every dump, in link
 			// order, as `ip` prints. Nothing is sent when the link dump was
 			// complete; a dump the kernel filtered by `type` or `master`
 			// can leave a master out of the cache.
 			resolveLinkRefs(c, svc, links[i])
-			// Two different flags on two lines, and they are easy to read as
-			// one.
-			//
-			// LinkViewForAddr's last argument is show_details, which here
-			// restores the `link/` line that -4 and -6 suppress
-			// (ip/ipaddress.c:1060). WithDetail's is do_link, which is FALSE
-			// on this path however many -d's were given: do_link is set by
-			// the `ip link show` entry point alone (:2417), and it suppresses
-			// exactly one token of the detail run, addrgenmode, via
-			// print_af_spec's guard at :1185-1186. The committed pair is the
-			// evidence — ip_link_n has addrgenmode on every link and ip_addr_n
-			// on none.
-			lv := render.LinkViewForAddr(links[i], c.lltab, f.family, c.detailed())
-			if c.detailed() {
-				lv = lv.WithDetail(links[i], false, c.lltab, c.showDetails).WithAlias(links[i])
-			}
-			g.LinkView = lv
+			// do_link is set by the `ip link show` entry point alone (:2417), so
+			// it is false here outside a batch: no mode, and no addrgenmode in
+			// the -d run (:1185-1186), which ip_link_n has on every link and
+			// ip_addr_n on none.
+			g.LinkView = linkView(c, links[i], f.family, c.carry.link)
 			printed = append(printed, links[i])
 		}
-		for j := range addrs {
-			if !f.matchAddr(&addrs[j], &links[i], c.lltab.IndexToName) {
-				continue
-			}
-			g.AddrInfo = append(g.AddrInfo, render.AddrViewOf(addrs[j]))
-		}
+		g.AddrInfo = append(g.AddrInfo, linkAddrs(c, f, &links[i], addrs)...)
 		// After the addresses, never through LinkView.WithStats: `ip` calls
 		// print_link_stats at ip/ipaddress.c:2333, one line BELOW
 		// print_selected_addrinfo at :2332, so the block sits under the
 		// address lines rather than under the link stanza. The caller's half
-		// of the condition is `res > 0 && !do_link && show_stats`, and do_link
-		// is false on every addr path however many -s were given.
-		if mode == addrLinkPrint && c.showStats > 0 {
-			g = g.WithStats(links[i])
+		// of the condition is `res > 0 && !do_link && show_stats`.
+		if mode == addrLinkPrint && c.showStats > 0 && !c.carry.link {
+			g = g.WithStats(links[i], c.showStats)
 		}
 		groups = append(groups, g)
+		objects = append(objects, g)
 	}
 	// Only a printed header can carry the -d detail goip refuses.
 	if err := checkDetailSupported(c, printed); err != nil {
 		return err
 	}
 
-	switch {
-	case c.brief:
-		return renderAddrBrief(c, groups, printed)
-	case c.oneline:
-		return renderAddrOneline(c, groups, printed)
-	case c.json:
-		return json.NewEncoder(c.out).Encode(groups)
+	if c.json {
+		return c.writeJSON(objects)
 	}
 	for i := range groups {
-		if _, werr := fmt.Fprint(c.out, groups[i].Text()); werr != nil {
+		text := groups[i].Text()
+		if c.oneline {
+			text = groups[i].OnelineText()
+		}
+		if _, werr := io.WriteString(c.out, text); werr != nil {
 			return werr
 		}
 	}
@@ -382,51 +341,4 @@ func resolveLinkTarget(c *runCtx, svc *service.Service, li xtcpnl.LinkInfo) {
 	if li.Link != 0 && !li.HasLinkNetnsID {
 		resolveIndexName(c, svc, li.Link)
 	}
-}
-
-// renderAddrBrief writes `-br addr show` and `-br -j addr show`: one line, or
-// one object, per printed link (ip/ipaddress.c:2323-2336 with brief set).
-// outputModeRefusal has already refused `label`, the one filter that leaves a
-// group headerless, so groups and printed pair one to one.
-func renderAddrBrief(c *runCtx, groups []render.AddrGroupView, printed []xtcpnl.LinkInfo) error {
-	if len(groups) != len(printed) {
-		return fmt.Errorf("address show: -brief: %d groups for %d links: %w", len(groups), len(printed), ErrNotImplemented)
-	}
-	views := make([]render.AddrBriefView, len(groups))
-	for i := range groups {
-		views[i].LinkBriefView = render.LinkBriefViewOf(printed[i], c.lltab)
-		views[i].AddrInfo = make([]render.AddrBriefEntry, len(groups[i].AddrInfo))
-		for j := range groups[i].AddrInfo {
-			views[i].AddrInfo[j] = render.AddrBriefEntryOf(groups[i].AddrInfo[j])
-		}
-	}
-	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
-	}
-	for i := range views {
-		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// renderAddrOneline writes `-o addr show`: the address lines alone, each
-// prefixed with its ifa_index and ll_index_to_name of it, with no link line,
-// so a link with no address prints nothing. Every address in a group belongs
-// to the group's link, so its ifa_index is that link's index, and the name is
-// the dump's, already cached.
-func renderAddrOneline(c *runCtx, groups []render.AddrGroupView, printed []xtcpnl.LinkInfo) error {
-	if len(groups) != len(printed) {
-		return fmt.Errorf("address show: -oneline: %d groups for %d links: %w", len(groups), len(printed), ErrNotImplemented)
-	}
-	for i := range groups {
-		dev := c.lltab.IndexToName(printed[i].Index)
-		for j := range groups[i].AddrInfo {
-			if _, err := fmt.Fprint(c.out, groups[i].AddrInfo[j].OnelineText(printed[i].Index, dev)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }

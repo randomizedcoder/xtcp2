@@ -1,0 +1,79 @@
+From 54b331bb4a2fc5cf886239ad75e9d53dcffb4444 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Fri, 11 Dec 2026 21:27:51 -0800
+Subject: [PATCH iproute2-next 1/2] ip xfrm: monitor: hide the keys of SA
+ events with nokeys
+To: netdev@vger.kernel.org
+Cc: David Ahern <dsahern@kernel.org>,
+    Stephen Hemminger <stephen@networkplumber.org>
+
+"ip xfrm monitor nokeys" prints the keys of every state that is added,
+updated or deleted. The nokeys word is passed to the report printer
+only; the state events go to xfrm_state_print(), which prints keys.
+
+  # ip xfrm monitor nokeys &
+  # ip xfrm state add src 192.0.2.1 dst 192.0.2.2 proto esp spi 0x100 \
+        enc 'cbc(aes)' 0x000102030405060708090a0b0c0d0e0f
+  src 192.0.2.1 dst 192.0.2.2
+          proto esp spi 0x00000100 reqid 0 mode transport
+          replay-window 0
+          enc cbc(aes) 0x000102030405060708090a0b0c0d0e0f
+
+Use xfrm_state_print_nokeys(), as "ip xfrm state list nokeys" does, so
+the line reads "enc cbc(aes) <<Keys hidden>>".
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+Tested on iproute2-next 4ee530ba with the test in patch 2: 10 of 16
+rows fail before this patch, none after. Without nokeys the output is
+unchanged.
+
+ ip/xfrm.h         | 1 +
+ ip/xfrm_monitor.c | 5 ++++-
+ ip/xfrm_state.c   | 2 +-
+ 3 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/ip/xfrm.h b/ip/xfrm.h
+index 5238fc8b..33c42730 100644
+--- a/ip/xfrm.h
++++ b/ip/xfrm.h
+@@ -90,6 +90,7 @@ struct xfrm_filter {
+ extern struct xfrm_filter filter;
+ 
+ int xfrm_state_print(struct nlmsghdr *n, void *arg);
++int xfrm_state_print_nokeys(struct nlmsghdr *n, void *arg);
+ int xfrm_policy_print(struct nlmsghdr *n, void *arg);
+ int do_xfrm_state(int argc, char **argv);
+ int do_xfrm_policy(int argc, char **argv);
+diff --git a/ip/xfrm_monitor.c b/ip/xfrm_monitor.c
+index a96358b0..f6f26ef3 100644
+--- a/ip/xfrm_monitor.c
++++ b/ip/xfrm_monitor.c
+@@ -276,7 +276,10 @@ static int xfrm_accept_msg(struct rtnl_ctrl_data *ctrl,
+ 	case XFRM_MSG_DELSA:
+ 	case XFRM_MSG_UPDSA:
+ 	case XFRM_MSG_EXPIRE:
+-		xfrm_state_print(n, arg);
++		if (nokeys)
++			xfrm_state_print_nokeys(n, arg);
++		else
++			xfrm_state_print(n, arg);
+ 		return 0;
+ 	case XFRM_MSG_NEWPOLICY:
+ 	case XFRM_MSG_DELPOLICY:
+diff --git a/ip/xfrm_state.c b/ip/xfrm_state.c
+index a67f9c86..10a1a430 100644
+--- a/ip/xfrm_state.c
++++ b/ip/xfrm_state.c
+@@ -1060,7 +1060,7 @@ int xfrm_state_print(struct nlmsghdr *n, void *arg)
+ 	return __do_xfrm_state_print(n, arg, false);
+ }
+ 
+-static int xfrm_state_print_nokeys(struct nlmsghdr *n, void *arg)
++int xfrm_state_print_nokeys(struct nlmsghdr *n, void *arg)
+ {
+ 	return __do_xfrm_state_print(n, arg, true);
+ }
+-- 
+2.56.0
+

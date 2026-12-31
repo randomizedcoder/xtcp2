@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -80,7 +79,7 @@ func routeRestore(c *runCtx, _ []string) error {
 		}
 	}
 	if len(out) > 0 {
-		if werr := writeAddrOut(out); werr != nil {
+		if werr := c.writeRequests(out); werr != nil {
 			return werr
 		}
 	}
@@ -133,7 +132,7 @@ func routeRestorePrio(h xtcpnl.NlMsgHdr, body []byte) (int, error) {
 // NLMSG_ALIGN for the next.
 func routeRestoreMsg(c *runCtx, svc *service.Service, r *routeRestoreRecord, first bool) ([]byte, error) {
 	if first {
-		if path, ok := os.LookupEnv(writeOutEnvCst); !ok || path == "" {
+		if !c.canWriteRequests() {
 			return nil, ErrWriteNotApplied
 		}
 		if err := svc.RestoreLinks(); err != nil {

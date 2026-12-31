@@ -68,13 +68,13 @@ func nexthopEntryText(nh xtcpnl.NexthopInfo, prefix string, detailed, groups boo
 		fmt.Fprintf(&b, "dev %s ", tab.IndexToName(nh.OIF))
 	}
 	if nh.Scope != unix.RT_SCOPE_UNIVERSE || detailed {
-		fmt.Fprintf(&b, "scope %s ", scopeName(nh.Scope))
+		fmt.Fprintf(&b, "scope %s ", tab.Numeric().scopeName(nh.Scope))
 	}
 	if nh.Blackhole {
 		b.WriteString("blackhole ")
 	}
 	if nh.Protocol != unix.RTPROT_UNSPEC || detailed {
-		fmt.Fprintf(&b, "proto %s ", routeProtoName(nh.Protocol))
+		fmt.Fprintf(&b, "proto %s ", tab.Numeric().routeProtoName(nh.Protocol))
 	}
 	if nh.Flags&unix.RTNH_F_ONLINK != 0 {
 		b.WriteString("onlink ")
@@ -281,11 +281,11 @@ func NexthopViewOf(nh xtcpnl.NexthopInfo, detailed bool, stats int, tab NameTab)
 		v.Dev = tab.IndexToName(nh.OIF)
 	}
 	if nh.Scope != unix.RT_SCOPE_UNIVERSE || detailed {
-		v.Scope = scopeName(nh.Scope)
+		v.Scope = tab.Numeric().scopeName(nh.Scope)
 	}
 	v.Blackhole = nh.Blackhole
 	if nh.Protocol != unix.RTPROT_UNSPEC || detailed {
-		v.Protocol = routeProtoName(nh.Protocol)
+		v.Protocol = tab.Numeric().routeProtoName(nh.Protocol)
 	}
 	v.Fdb = nh.Fdb
 	if RenderNhDstPort {

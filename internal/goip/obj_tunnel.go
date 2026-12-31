@@ -213,7 +213,7 @@ func tnlParseKey(name, v string) (uint64, error) {
 	if strings.IndexByte(v, '.') >= 0 {
 		a, ok := getAddrIPv4Parts(v)
 		if !ok {
-			return 0, fmt.Errorf("%w: Error: an IP address is expected rather than %q", ErrInvalidArgument, v)
+			return 0, exits(fmt.Errorf("%w: Error: an IP address is expected rather than %q", ErrInvalidArgument, v))
 		}
 		b := a.As4()
 		return uint64(binary.BigEndian.Uint32(b[:])), nil
@@ -351,7 +351,7 @@ func tnlModeV4(p *xtcpnl.IPTunnelParm, mode string, isatap *bool) error {
 func tnlAddr32(v string) (netip.Addr, error) {
 	a, ok := getAddr1(v, unix.AF_INET)
 	if !ok {
-		return netip.Addr{}, fmt.Errorf("%w: Error: an IP address is expected rather than \"%s\"", ErrInvalidArgument, v)
+		return netip.Addr{}, exits(fmt.Errorf("%w: Error: an IP address is expected rather than \"%s\"", ErrInvalidArgument, v))
 	}
 	var b [4]byte
 	copy(b[:], a.data)
@@ -660,7 +660,7 @@ func tunnelShowV4(c *runCtx, args []string) error {
 	// No new_json_obj on this path: print_tunnel's JSON calls find no
 	// writer and print text, under -j too.
 	pr := render.NewPrinter(false)
-	render.PrintTunnelV4(pr, t, &render.Dsfield{}, tnlSL(c))
+	render.PrintTunnelV4(pr, t, &render.Dsfield{Numeric: c.numeric}, tnlSL(c))
 	pr.Raw("\n")
 	_, err = c.out.Write(pr.Bytes())
 	return err
@@ -685,7 +685,7 @@ func tunnelListV4(c *runCtx, pr *render.Printer, p1 *xtcpnl.IPTunnelParm, li *xt
 	if err != nil {
 		return false, err
 	}
-	render.PrintTunnelV4(pr, t, &render.Dsfield{}, tnlSL(c))
+	render.PrintTunnelV4(pr, t, &render.Dsfield{Numeric: c.numeric}, tnlSL(c))
 	return true, nil
 }
 
@@ -718,7 +718,7 @@ func tnlArphrdOK(family int, t uint16) bool {
 // with no stats under -s, end the dump: "Dump terminated", rc 1.
 func tunnelsList(c *runCtx, family int, p1name string,
 	each func(*render.Printer, *xtcpnl.LinkInfo) (bool, error)) error {
-	pr := render.NewPrinter(c.json)
+	pr := c.newPrinter()
 	pr.NewObj()
 	err := tunnelsWalk(c, pr, family, p1name, each)
 	pr.DeleteObj()

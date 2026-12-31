@@ -1,0 +1,3 @@
+$ tipc -h link monitor summary
+Usage: tipc-patched link monitor summary
+exit status: 255

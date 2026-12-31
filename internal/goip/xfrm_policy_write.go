@@ -194,7 +194,7 @@ func xfrmPolicyModify(c *runCtx, msgType uint16, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // selector is the loop's last branch: the selector, once, a second one
@@ -357,7 +357,7 @@ func xfrmPolicyDelete(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // xfrmPolicyFlush is xfrm_policy_flush: ptype, once, else "unknown", then
@@ -387,7 +387,10 @@ func xfrmPolicyFlush(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	if err := c.xfrmTrace("Flush policy\n"); err != nil {
+		return err
+	}
+	return c.writeRequests(req)
 }
 
 // xfrmAttr is one attribute, its rta_len unpadded and its data padded to
@@ -449,7 +452,7 @@ func xfrmPolicySet(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // xfrmDefaultDirs are xfrm_spd_setdefault's words, each its byte in
@@ -488,7 +491,7 @@ func xfrmPolicySetDefault(c *runCtx, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // xfrmPolicyDeleteall is deleteall's state across its rounds: the filter,
@@ -507,6 +510,7 @@ type xfrmPolicyDeleteall struct {
 // sends each round's copies in one datagram; goip writes every round's to
 // GOIP_WRITE_OUT, when there are any.
 func xfrmPolicyDeleteallRun(c *runCtx, args []string) error {
+	c.exited = true
 	f, err := xfrmPolicyListArgs(c, args)
 	if err != nil {
 		return err
@@ -516,7 +520,10 @@ func xfrmPolicyDeleteallRun(c *runCtx, args []string) error {
 		return err
 	}
 	d := &xfrmPolicyDeleteall{c: c, f: &f, copied: map[string]bool{}}
-	for {
+	for i := 0; ; i++ {
+		if err := c.xfrmTrace("Delete-all round = %d\n", i); err != nil {
+			return err
+		}
 		req, err := xtcpnl.BuildXfrmRequest(xtcpnl.XfrmMsgGetPolicy, unix.NLM_F_DUMP, c.nextSeq(), nil, nil)
 		if err != nil {
 			return err
@@ -533,13 +540,19 @@ func xfrmPolicyDeleteallRun(c *runCtx, args []string) error {
 			return fmt.Errorf("%w: Delete-all terminated: %w", ErrXfrmDumpTerminated, err)
 		}
 		if n == 0 {
+			if err := c.xfrmTrace("Delete-all completed\n"); err != nil {
+				return err
+			}
 			break
+		}
+		if err := c.xfrmTrace("Delete-all nlmsg count = %d\n", n); err != nil {
+			return err
 		}
 	}
 	if len(d.out) == 0 {
 		return nil
 	}
-	return writeAddrOut(d.out)
+	return c.writeRequests(d.out)
 }
 
 // round is one dump's answers through xfrm_policy_keep: the copies' count.

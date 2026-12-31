@@ -916,17 +916,22 @@ func TestRunLinkArgs(t *testing.T) {
 		},
 		{
 			description: "negative: no arguments at all prints usage and fails",
-			args:        []string{}, wantCode: ExitUsage,
+			args:        []string{}, wantCode: ExitMinusOne,
 			wantStderrSubstr: "Usage: goip",
 		},
 		{
-			description: "boundary: -h prints usage to stdout and succeeds",
-			args:        []string{"-h"}, wantCode: ExitOK,
+			description: "boundary: -he, the shortest -help, prints usage to stdout and succeeds",
+			args:        []string{"-he"}, wantCode: ExitOK,
 			wantStdoutPrefix: "Usage: goip",
 		},
 		{
+			description: "corner: -h is -human-readable, as in ip, so alone it is a missing object",
+			args:        []string{"-h"}, wantCode: ExitMinusOne,
+			wantStderrSubstr: "Usage: goip",
+		},
+		{
 			description: "negative: an unknown option is refused before any object lookup",
-			args:        []string{"-z", "link", "show"}, wantCode: ExitUsage,
+			args:        []string{"-z", "link", "show"}, wantCode: ExitMinusOne,
 			wantStderrSubstr: `Option "-z" is unknown`,
 		},
 		{
@@ -1971,7 +1976,7 @@ func selectorOf(request []byte) getShape {
 		g.firstAttr = binary.LittleEndian.Uint16(attrs[2:4])
 	}
 	_ = xtcpnl.WalkRTAttrs(attrs, func(atype uint16, val []byte) {
-		if atype == uint16(unix.IFLA_IFNAME) {
+		if atype == uint16(unix.IFLA_IFNAME) || atype == uint16(unix.IFLA_ALT_IFNAME) {
 			g.name = strings.TrimRight(string(val), "\x00")
 		}
 	})

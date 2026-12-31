@@ -2,8 +2,10 @@
 
 **Update 2026-12-16 (critical review):** this is a regression from `1f763fa808e9` (v6.16); before it the lookup on such a device compared the MAC only. The fix in [kernel posting 4](kernel-postings/4-vxlan-fdb-updates/) `net/` uses the device's VNI as the key and refuses nothing.
 
-**Status:** **drafted 2026-12-16 as patch 3 of
-[kernel posting 4](kernel-postings/4-vxlan-fdb-updates/)** (unsent), the refusal form of the sketch below.
+**Status:** **closed 2026-12-25.** Sent as an RFC on 2026-12-21
+([kernel posting 4](kernel-postings/4-vxlan-fdb-updates/README.md#reply-of-2026-12-25)); the vxlan maintainer prefers no
+change unless someone is actually affected, and Dave agreed. First drafted 2026-12-16 as the refusal form of the
+sketch below.
 
 **Found:** 2026-12-06, in the gobridge increment 29 capture (29C, `docs/netlink/gobridge-status.md` V133). The
 kernel notes for the `bridge fdb` writes, K54–K69, are in [iproute2-bridge-write.md](iproute2-bridge-write.md);

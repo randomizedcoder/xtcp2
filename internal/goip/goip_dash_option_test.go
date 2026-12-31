@@ -112,11 +112,6 @@ func TestRunDashConventions(t *testing.T) {
 			wantAccepted: true,
 		},
 		{
-			description:  "negative: -b is ip's -batch, which goip lacks, so it is unknown and not brief",
-			args:         []string{"-b"},
-			wantAccepted: false,
-		},
-		{
 			description:  "boundary: -o is the shortest oneline, since nothing ahead of it begins with -o",
 			args:         []string{"-o"},
 			wantAccepted: true,
@@ -144,9 +139,9 @@ func TestRunDashConventions(t *testing.T) {
 		t.Run(tt.description, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run(tt.args, &stdout, &stderr)
-			if code != ExitUsage {
+			if code != ExitMinusOne {
 				t.Fatalf("Run(%q) = %d, want %d (no object, so usage)\nstderr: %s",
-					tt.args, code, ExitUsage, stderr.String())
+					tt.args, code, ExitMinusOne, stderr.String())
 			}
 			gotUnknown := strings.Contains(stderr.String(), unknown)
 			if gotUnknown == tt.wantAccepted {
@@ -284,7 +279,7 @@ func TestLinkShowDevKeywordIsExact(t *testing.T) {
 // TestLinkShowBareDevice covers the final arm of ipaddr_list_flush_or_save
 // (ip/ipaddress.c): `ip link show goip0` is `ip link show dev goip0`, unless
 // the word is one of the loop's keywords, a flag filter or an abbreviation of
-// help, none of which goip's link show implements.
+// help.
 //
 // go test ./internal/goip/ -run TestLinkShowBareDevice
 func TestLinkShowBareDevice(t *testing.T) {
@@ -302,8 +297,8 @@ func TestLinkShowBareDevice(t *testing.T) {
 	}{
 		{"bare_name", "positive", "a bare name is the device", []string{"link", "show", "goip0"}, "dev"},
 		{"bare_name_json", "positive", "and under -j", []string{"-j", "link", "show", "goip0"}, ""},
-		{"keyword_up", "negative", "`up` is a keyword, not a device", []string{"link", "show", "up"}, "not implemented"},
-		{"flag_filter", "negative", "`dynamic` is a flag filter", []string{"link", "show", "dynamic"}, "not implemented"},
+		{"keyword_up", "positive", "`up` is a filter goip0 passes, not a device", []string{"link", "show", "goip0", "up"}, "dev"},
+		{"flag_filter", "corner", "`dynamic` is an address flag filter, which link show ignores", []string{"link", "show", "goip0", "dynamic"}, "dev"},
 		{"help_abbrev", "corner", "`he` abbreviates help", []string{"link", "show", "he"}, "not implemented"},
 		{"dev_alone", "boundary", "`dev` with no name is not a device named dev", []string{"link", "show", "dev"}, "Command line is not complete"},
 		{"two_bare", "negative", "a second name is ip's duparg2", []string{"link", "show", "goip0", "goip0"}, `either "dev" is duplicate, or "goip0" is garbage`},
@@ -364,8 +359,8 @@ func TestRunDashStripInErrorMessage(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{tt.arg}, &stdout, &stderr); code != ExitUsage {
-				t.Fatalf("Run(%q) = %d, want %d", tt.arg, code, ExitUsage)
+			if code := Run([]string{tt.arg}, &stdout, &stderr); code != ExitMinusOne {
+				t.Fatalf("Run(%q) = %d, want %d", tt.arg, code, ExitMinusOne)
 			}
 			if !strings.Contains(stderr.String(), tt.wantQuoted) {
 				t.Errorf("stderr = %q, want it to name %s", stderr.String(), tt.wantQuoted)
@@ -393,19 +388,19 @@ func TestRunLoopsOption(t *testing.T) {
 		expected    result
 	}{
 		{description: "positive: -loops takes a count, then usage for no object",
-			args: []string{"-loops", "3"}, expected: result{code: ExitUsage, stderr: "Usage:"}},
+			args: []string{"-loops", "3"}, expected: result{code: ExitMinusOne, stderr: "Usage:"}},
 		{description: "corner: -l is -loops",
-			args: []string{"-l", "3"}, expected: result{code: ExitUsage, stderr: "Usage:"}},
+			args: []string{"-l", "3"}, expected: result{code: ExitMinusOne, stderr: "Usage:"}},
 		{description: "corner: --loops strips one dash",
-			args: []string{"--loops", "3"}, expected: result{code: ExitUsage, stderr: "Usage:"}},
+			args: []string{"--loops", "3"}, expected: result{code: ExitMinusOne, stderr: "Usage:"}},
 		{description: "corner: the count is taken even when it looks like an option",
-			args: []string{"-loops", "-4"}, expected: result{code: ExitUsage, stderr: "Usage:"}},
+			args: []string{"-loops", "-4"}, expected: result{code: ExitMinusOne, stderr: "Usage:"}},
 		{description: "negative: -loops with no count is missarg's exit 255",
 			args: []string{"-loops"}, expected: result{code: ExitMinusOne, stderr: missing}},
 		{description: "corner: a bare - is -loops with no count, as in ip",
 			args: []string{"-"}, expected: result{code: ExitMinusOne, stderr: missing}},
 		{description: "negative: -loopss is longer than the option and is unknown",
-			args: []string{"-loopss", "3"}, expected: result{code: ExitUsage, stderr: "is unknown"}},
+			args: []string{"-loopss", "3"}, expected: result{code: ExitMinusOne, stderr: "is unknown"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

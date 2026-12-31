@@ -1,0 +1,59 @@
+From ae66f72f0f74327ee2ace7f85911c515b98dd1e6 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Tue, 29 Dec 2026 12:26:05 -0800
+Subject: [PATCH iproute2-next] tipc: stop is_name() at the start of the string
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
+    Jon Maloy <jmaloy@redhat.com>
+
+is_name() skips zero bytes from the end of the string and has no lower
+bound. A node without an identity has 16 zero bytes, so
+"tipc node get identity" reads below the array:
+
+  # modprobe tipc
+  # tipc node get identity
+  ERROR: AddressSanitizer: stack-buffer-underflow
+  READ of size 1
+      #0 is_name
+      #1 nodeid2str
+      #2 nodeid_get_cb
+
+Stop at the first byte. The output does not change: such an identity
+is still printed as an empty string.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+
+Notes:
+    Claude (an AI model) helped me find, write and test this. I have no
+    report from a user.
+    
+    This is a one-byte read below a 16-byte array on the stack; I have not
+    seen it change the output or crash a normal build. Run on iproute2
+    v7.4.0, kernel 7.3.1, in a VM with ASan: the report is there before the
+    change and gone after it, and "tipc node get identity" prints the same
+    with and without an identity set.
+    
+    is_hex() has the same loop. Its callers do not pass it an empty string,
+    so I left it alone.
+
+ tipc/misc.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tipc/misc.c b/tipc/misc.c
+index 32d4a5e0..e2eca114 100644
+--- a/tipc/misc.c
++++ b/tipc/misc.c
+@@ -55,7 +55,7 @@ static int is_name(char *arr, int last)
+ 	int i;
+ 	char c;
+ 
+-	while (!arr[last])
++	while (last >= 0 && !arr[last])
+ 		last--;
+ 
+ 	if (last > 15)
+-- 
+2.56.1
+

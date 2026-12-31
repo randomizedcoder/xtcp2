@@ -1,0 +1,14 @@
+$ uname -r
+7.3.1
+$ readlink -f /run/current-system/sw/bin/devlink-size-share/iproute2-stock
+/nix/store/74k794lawq7gsz4bzdh1w77qywqsv7fa-iproute2-7.4.0
+$ readlink -f /run/current-system/sw/bin/devlink-size-share/iproute2-patched
+/nix/store/bn9xxv73a2miv11vb0lk6jln9ccbn14q-iproute2-7.4.0
+$ grep -n 'fib size ' /run/current-system/sw/bin/devlink-size-share/selftests-stock/tools/testing/selftests/drivers/net/netdevsim/devlink.sh
+429:	# Set fib size limit to handle one another route only.
+431:	devlink -N testns1 resource set $DL_HANDLE path IPv4/fib size $limit
+471:	devlink -N testns2 resource set $DL_HANDLE path IPv4/fib size ' -1'
+$ grep -n 'fib size ' /run/current-system/sw/bin/devlink-size-share/selftests-patched/tools/testing/selftests/drivers/net/netdevsim/devlink.sh
+429:	# Set fib size limit to handle one another route only.
+431:	devlink -N testns1 resource set $DL_HANDLE path IPv4/fib size $limit
+471:	devlink -N testns2 resource set $DL_HANDLE path IPv4/fib size 18446744073709551615

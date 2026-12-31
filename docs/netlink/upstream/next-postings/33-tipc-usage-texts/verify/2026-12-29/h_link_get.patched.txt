@@ -1,0 +1,9 @@
+$ tipc -h link get
+Usage: tipc-patched link get PROPERTY link LINK
+
+PROPERTIES
+ tolerance             - Get link tolerance
+ priority              - Get link priority
+ window                - Get link window
+ broadcast             - Get link broadcast
+exit status: 255

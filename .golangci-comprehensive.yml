@@ -398,7 +398,10 @@ linters:
       # command that does not exist. Prose in those files is still checked, by
       # the audit named in the next entry: the exemption there covers only a
       # quoted command token.
-      - path: "internal/goip/(dispatch(_test)?|obj_neigh_test)\\.go"
+      # internal/goipparity/setup_forms_test.go copies ip.c's object table,
+      # alias included, to resolve Setup steps' objects: goipparity's tests
+      # may not import internal/goip's table.
+      - path: "internal/(goip/(dispatch(_test)?|obj_neigh_test)|goipparity/setup_forms_test)\\.go"
         linters:
           - misspell
         text: "`neighbour` is a misspelling of `neighbor`"

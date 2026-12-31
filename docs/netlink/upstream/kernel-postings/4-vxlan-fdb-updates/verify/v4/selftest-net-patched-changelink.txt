@@ -1,0 +1,38 @@
+Booting from ROM..c[?7l[2J[0m.=== uname: 7.4.0-rc7-00258-g7c7fc38b9447 run=run-k3a5b.sh
+=== test_vxlan_fdb_changelink.sh
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+TEST: MC group report after VXLAN creation                          [ OK ]
+TEST: MC group report after changing VXLAN remote MC->MC            [ OK ]
+TEST: MC group report after changing VXLAN remote MC->UC            [ OK ]
+TEST: FDB entry added with a source VNI                             [ OK ]
+=== rc test_vxlan_fdb_changelink.sh: 0
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.877077] Running RCU self tests
+[    0.877080] Running RCU synchronous self tests
+[    0.877082] rcu: Preemptible hierarchical RCU implementation.
+[    0.877084] rcu: 	RCU event tracing is enabled.
+[    0.877085] rcu: 	RCU lockdep checking is enabled.
+[    0.877086] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=4.
+[    0.877089] 	Trampoline variant of Tasks RCU enabled.
+[    0.877090] 	Tracing variant of Tasks RCU enabled.
+[    0.877092] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.877094] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=4
+[    0.877324] Running RCU synchronous self tests
+[    0.877332] RCU Tasks: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=4.
+[    0.929624] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.939020] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.939025] ... MAX_LOCKDEP_KEYS:        8192
+[    0.939030] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.939033] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.996011] Running RCU synchronous self tests
+[    0.996021] Running RCU synchronous self tests
+[    1.093730] rcu: Hierarchical SRCU implementation.
+[    1.093734] rcu: 	Max phase no-delay instances is 400.
+[    1.123466] Running RCU synchronous self tests
+[    1.123505] Running RCU synchronous self tests
+[    1.124556] Running RCU Tasks wait API self tests
+[    1.124630] Running RCU Tasks Trace wait API self tests
+[    1.124733] Callback from call_rcu_tasks() invoked.
+[    1.133631] Callback from call_rcu_tasks_trace() invoked.
+[    1.227745] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+=== end

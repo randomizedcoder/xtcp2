@@ -1,0 +1,53 @@
+--- vxlan_opts
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      ok vxlan_opts 0/4784127 (exit 0)
+FAIL: key of 4096 bytes with a mask is refused
+      expected: refused
+      got:      ok vxlan_opts 0/1 (exit 0)
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      ok vxlan_opts 1/0 (exit 0)
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- erspan_opts
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      ok erspan_opts 1:2:0:0/1:4294967295:0:0 (exit 0)
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      ok erspan_opts 1:2:0:0/1:255:0:0 (exit 0)
+PASS: control: mask of 4095 bytes
+PASS: control: key of 4095 bytes
+--- gtp_opts
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      ok gtp_opts 00:01/ff:ff (exit 0)
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      ok gtp_opts 01:02/00:0f (exit 0)
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- pfcp_opts
+FAIL: key of 4096 bytes is refused
+      expected: refused
+      got:      ok pfcp_opts 00:1/ff:ffffffffffffffff (exit 0)
+FAIL: mask of 4096 bytes is refused
+      expected: refused
+      got:      ok pfcp_opts 01:1/00:1 (exit 0)
+PASS: control: key of 4095 bytes
+PASS: control: mask of 4095 bytes
+--- geneve_opts
+PASS: key of 4096 bytes is refused
+      stderr: Error: Attribute failed policy validation.
+PASS: key of 4096 bytes with a mask is refused
+      stderr: Error: Attribute failed policy validation.
+PASS: mask of 4096 bytes is refused
+      stderr: Error: Tunnel key geneve option data is less than 4 bytes long.
+PASS: 500 short options without a mask are refused
+      stderr: Illegal "geneve_opts"
+PASS: control: key of 4095 bytes (the kernel refuses it)
+      stderr: Error: Attribute failed policy validation.
+PASS: control: one option
+PASS: control: two options with masks
+rows: 24 pass: 15 fail: 9

@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
@@ -93,18 +92,18 @@ func runNexthopBucket(c *runCtx, args []string) error {
 }
 
 // parseNexthopBucketListArgs is ipnh_bucket_list's loop (ip/ipnexthop.c:
-// 1306-1338). `id` and `nhid` are strcmp and fill the dump filter; a repeat
-// overwrites. `dev`, `master` and `vrf` resolve a name before the dump, and no
-// capture grounds that traffic, so they are refused by name rather than read
-// wrongly. Anything else is invarg with an empty message.
-func parseNexthopBucketListArgs(args []string) (xtcpnl.NexthopBucketDumpFilter, error) {
-	var f xtcpnl.NexthopBucketDumpFilter
+// 1306-1338). `id` and `nhid` are strcmp; a repeat overwrites. Anything else
+// is invarg with an empty message.
+func parseNexthopBucketListArgs(f xtcpnl.NexthopBucketDumpFilter, args []string, lk addrLookups,
+) (xtcpnl.NexthopBucketDumpFilter, error) {
 	for i := 0; i < len(args); i++ {
-		var err error
+		next, ok, err := nexthopDevArg(args, i, lk, &f.OIF, &f.Master)
+		if err != nil {
+			return f, err
+		}
 		switch {
-		case matchesPrefix(args[i], devKeywordCst), matchesPrefix(args[i], "master"),
-			matchesPrefix(args[i], vrfKeywordCst):
-			return f, fmt.Errorf("nexthop bucket show %q: %w", args[i], ErrNotImplemented)
+		case ok:
+			i = next
 		case args[i] == nhIDKeywordCst, args[i] == nhNhIDKeywordCst:
 			key := args[i]
 			if i, err = nextArg(args, i); err != nil {
@@ -132,11 +131,16 @@ func parseNexthopBucketListArgs(args []string) (xtcpnl.NexthopBucketDumpFilter, 
 // and print_nexthop_bucket per reply, in the kernel's order. A bucket line
 // names no device, so nothing follows the dump.
 func nexthopBucketList(c *runCtx, args []string) error {
-	f, err := parseNexthopBucketListArgs(args)
+	svc := service.New(c.src, c.nextSeq)
+	// The bucket list shares filter with the nexthop list, so in a batch it
+	// sends what earlier lines selected (BT2).
+	f, err := parseNexthopBucketListArgs(xtcpnl.NexthopBucketDumpFilter{
+		NexthopDumpFilter: c.carry.nexthop.dump, ID: c.carry.bucketID, NhID: c.carry.bucketNhID,
+	}, args, nexthopLookups(c, svc))
+	c.carry.nexthop.dump, c.carry.bucketID, c.carry.bucketNhID = f.NexthopDumpFilter, f.ID, f.NhID
 	if err != nil {
 		return err
 	}
-	svc := service.New(c.src, c.nextSeq)
 	bs, err := svc.NexthopBuckets(c.family, f)
 	if err != nil {
 		return err
@@ -215,13 +219,5 @@ func nexthopBucketGet(c *runCtx, args []string) error {
 // writeNexthopBuckets prints bucket lines, or under -j the array new_json_obj
 // opens around them, for the get's one object too.
 func writeNexthopBuckets(c *runCtx, views []render.NexthopBucketView) error {
-	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
-	}
-	for _, v := range views {
-		if _, err := fmt.Fprint(c.out, v.Text()); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeViews(c, views)
 }

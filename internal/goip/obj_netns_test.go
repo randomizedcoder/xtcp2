@@ -355,7 +355,7 @@ func TestNetnsMapInit(t *testing.T) {
 				}
 			}
 			c := &runCtx{src: &nsidFake{ids: ids}}
-			got := netnsMapInit(service.New(c.src, c.nextSeq))
+			got, _ := netnsMapInit(service.New(c.src, c.nextSeq))
 			if !maps.Equal(map[int32]string(got), want) {
 				t.Errorf("got %v, want %v", got, want)
 			}
@@ -395,9 +395,9 @@ func TestNetnsVerbs(t *testing.T) {
 		args        string
 		expected    error
 	}{
-		{"negative: no verb is the listing, not netlink", "", ErrNotImplemented},
-		{"negative: `l` is list, ahead of list-id", "l", ErrNotImplemented},
-		{"negative: `show`", "show", ErrNotImplemented},
+		{"positive: no verb is the listing", "", nil},
+		{"boundary: `l` is list, ahead of list-id", "l", nil},
+		{"positive: `show`", "show", nil},
 		{"negative: `a` is add", "a x", ErrNotImplemented},
 		{"negative: `h` is help, usage()'s exit(-1)", "h", ErrNetnsUsage},
 		{"negative: `d` is delete", "d x", ErrNotImplemented},

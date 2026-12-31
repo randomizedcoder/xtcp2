@@ -1,0 +1,9 @@
+PASS t_stock_i_stock      exit 0 (want 0)  selftest stock, iproute2 stock
+PASS t_stock_i_patched    exit 1 (want 1)  selftest stock, iproute2 patched
+PASS t_patched_i_stock    exit 0 (want 0)  selftest patched, iproute2 stock
+PASS t_patched_i_patched  exit 0 (want 0)  selftest patched, iproute2 patched
+PASS p_space_stock        exit 1 (want "No such device")  size ' -1', iproute2 stock
+PASS p_space_patched      exit 1 (want "is not a number")  size ' -1', iproute2 patched
+PASS p_bare_stock         exit 1 (want "invalid option")  size -1, iproute2 stock
+PASS p_number_stock       exit 1 (want "No such device")  the number, iproute2 stock
+PASS p_number_patched     exit 1 (want "No such device")  the number, iproute2 patched

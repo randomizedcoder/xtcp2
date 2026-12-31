@@ -171,19 +171,16 @@ func TestShow(t *testing.T) {
 			req:  ShowRequest{Object: "address", Oneline: true},
 		},
 		{
-			name: "brief_unsupported_object", description: "negative: Brief on rule is refused as Run(-br rule show) refuses it",
+			name: "brief_ignored", description: "corner: Brief on rule, which ignores it, equals Run(-br rule show)",
 			pcap: ruleDumpPcap, req: ShowRequest{Object: "rule", Brief: true},
-			wantErr: ErrInvalidArgument, wantMsg: "option -brief is only implemented for address",
 		},
 		{
-			name: "oneline_unsupported_object", description: "negative: Oneline on route is refused as Run(-o route show) refuses it",
+			name: "oneline_route", description: "positive: Oneline on route equals Run(-o route show)",
 			pcap: guestDumpsDir + "netlink_route_getroute.pcap", req: ShowRequest{Object: "route", Oneline: true},
-			wantErr: ErrInvalidArgument, wantMsg: "option -oneline is only implemented for address",
 		},
 		{
-			name: "stats_two", description: "boundary: Stats 2 is refused with Run(-s -s link show)'s message",
+			name: "stats_two", description: "boundary: Stats 2 equals Run(-s -s link show)",
 			pcap: guestDumpsDir + "netlink_route_getlink_stats.pcap", req: ShowRequest{Object: "link", Stats: 2},
-			wantErr: ErrInvalidArgument, wantMsg: "`-s -s` selects the wider statistics render",
 		},
 		{
 			name: "stats_negative", description: "boundary: a negative count is no command line at all",
@@ -269,7 +266,7 @@ func TestShowRequestArgv(t *testing.T) {
 		},
 		{
 			name: "stats_two", category: "boundary",
-			description: "Stats 2 emits two, so Run refuses the same request Show does",
+			description: "Stats 2 emits two",
 			req:         ShowRequest{Object: "link", Stats: 2}, expected: "-s -s link show",
 		},
 		{
@@ -300,12 +297,14 @@ func TestShowNoSuchDevice(t *testing.T) {
 		want        bool // errors.Is(err, ErrNoSuchDevice)
 		alsoIs      error
 	}{
-		{name: "link_dev", description: "positive: link show dev: kernel ENODEV becomes ErrNoSuchDevice",
-			req: ShowRequest{Object: "link", Selectors: []string{"dev", "nosuch0"}}, want: true, alsoIs: unix.ENODEV},
+		{name: "link_dev", description: "positive: link show dev: ll_name_to_index's miss is address show's message, an invalid argument",
+			req: ShowRequest{Object: "link", Selectors: []string{"dev", "nosuch0"}}, want: true, alsoIs: ErrInvalidArgument},
 		{name: "addr_dev", description: "positive: address show dev: ll_name_to_index's miss is ip's `Device \"nosuch0\" does not exist`, an invalid argument",
 			req: ShowRequest{Object: "address", Selectors: []string{"dev", "nosuch0"}}, want: true, alsoIs: ErrInvalidArgument},
-		{name: "route_dev", description: "positive: route show dev",
-			req: ShowRequest{Object: "route", Selectors: []string{"dev", "nosuch0"}}, want: true, alsoIs: unix.ENODEV},
+		{name: "route_dev", description: "positive: route show dev: nodev's `Cannot find device`, an invalid argument",
+			req: ShowRequest{Object: "route", Selectors: []string{"dev", "nosuch0"}}, want: true, alsoIs: ErrInvalidArgument},
+		{name: "route_iif", description: "positive: route show iif misses as dev does",
+			req: ShowRequest{Object: "route", Selectors: []string{"iif", "nosuch0"}}, want: true, alsoIs: ErrInvalidArgument},
 		{name: "neigh_dev", description: "positive: neighbor show dev: link cache miss",
 			req: ShowRequest{Object: "neighbor", Selectors: []string{"dev", "nosuch0"}}, want: true},
 		{name: "nexthop_dev", description: "positive: nexthop show dev: link cache miss",

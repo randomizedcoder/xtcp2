@@ -1,0 +1,124 @@
+From dbc09fd55b89803c974fd39c3f4aa8705557805c Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Wed, 23 Dec 2026 13:49:07 -0800
+Subject: [RFC PATCH wireless-next] wifi: mac80211: mesh: keep frames that
+ could not be moved to a gate
+To: Johannes Berg <johannes@sipsolutions.net>
+Cc: linux-wireless@vger.kernel.org,
+    Amir Mohammad Jahangirzad <a.jahangirzad@gmail.com>,
+    Farid Zakaria <farid.m.zakaria@gmail.com>
+
+When path discovery fails and a mesh gate is known,
+mesh_path_send_to_gates() calls mesh_path_move_to_queue() with copy
+set to false for the first active gate. The function takes every
+pending frame off the failed path onto a local list, then copies the
+frames one at a time to the gate's queue and frees each original.
+
+The loop stops early if the gate's queue is full or if skb_copy()
+fails. In the copy case the rest of the local list is spliced back
+onto the path it came from. In the move case the function returns
+instead, and the frames still on the local list are neither freed
+nor queued anywhere.
+
+Splice the remainder back in the move case too. The frames then stay
+on the failed path, as they already do when no gate is active. They
+are sent if a later discovery succeeds, or discarded with the usual
+accounting by mesh_path_flush_pending() when the path is freed.
+
+I could only reach this with fault injection, on mac80211_hwsim with
+failslab limited to mesh_path_send_to_gates() and five frames
+pending. Before this patch the WARN_ON() after skb_copy() fires and
+kmemleak reports the frames. After it the WARN_ON() still fires,
+kmemleak reports nothing, the five frames are still on the path, and
+they are freed when the interface leaves the mesh. I could not reach
+the queue-full exit without a debug patch. No kernel selftest covers
+this path and this patch does not add one.
+
+The early exits came in with commit 4bd4c2dd8e73 ("mac80211: clean up
+mpath_move_to_queue()"). Before it, the move case queued the original
+frames on the gate and could not stop early.
+
+Found with borrIR (https://github.com/fzakaria/borrir). It reported
+the skb_copy() in this loop, and reading the loop for that report
+showed the frames left on the local list.
+
+Fixes: 4bd4c2dd8e73 ("mac80211: clean up mpath_move_to_queue()")
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+RFC because of one question: should the frames that could not be
+moved stay on the path, as here, or be dropped with
+mesh_path_discard_frame()? Keeping them matches the copy case and
+the case with no active gate. Dropping them is what the gate's full
+queue asks for. I can send either.
+
+Tested on wireless-next 73726e7bf8e6 and on v7.4-rc4 in a KVM guest:
+three mac80211_hwsim radios, with one or two active gates, a sender
+whose destination is never resolved, and kmemleak.
+
+The other early exits need a debug patch that fails the n-th copy or
+fills the gate's queue first. With it, the unpatched kernel leaves 1
+to 10 frames behind and the patched kernel requeues the remaining
+frames. Without injection, about 17,000 moves on 4 CPUs (v7.4-rc4)
+left nothing behind.
+
+A patch from August touches the same loop and is not in
+wireless-next. It frees the copy when prepare_for_gate() fails and
+does not change the early exits. The two apply in either order.
+https://lore.kernel.org/linux-wireless/20260822165117.34396-1-a.jahangirzad@gmail.com/
+
+What I may have wrong:
+- The lock is dropped during the walk, so frames queued meanwhile
+  plus the remainder can exceed MESH_FRAME_QUEUE_LEN. The copy case
+  can already do this.
+- Freeing the remainder with kfree_skb() would be simpler. I did not
+  do that because it skips the TX status handling.
+- I have only run this on hwsim.
+
+An AI coding assistant (Claude) helped to find the cause and to write
+the patch, the tests and this message.
+
+ net/mac80211/mesh_pathtbl.c | 10 ++++------
+ 1 file changed, 4 insertions(+), 6 deletions(-)
+
+diff --git a/net/mac80211/mesh_pathtbl.c b/net/mac80211/mesh_pathtbl.c
+index 3b8ce601589a..ca70d3f0cd73 100644
+--- a/net/mac80211/mesh_pathtbl.c
++++ b/net/mac80211/mesh_pathtbl.c
+@@ -177,7 +177,7 @@ static void prepare_for_gate(struct sk_buff *skb, char *dst_addr,
+  * @gate_mpath: An active mpath the frames will be sent to (i.e. the gate)
+  * @from_mpath: The failed mpath
+  * @copy: When true, copy all the frames to the new mpath queue.  When false,
+- * move them.
++ * move them.  Frames that could not be moved stay on @from_mpath.
+  *
+  * This function is used to transfer or copy frames from an unresolved mpath to
+  * a gate mpath.  The function also adds the Address Extension field and
+@@ -231,9 +231,6 @@ static void mesh_path_move_to_queue(struct mesh_path *gate_mpath,
+ 	mpath_dbg(gate_mpath->sdata, "Mpath queue for gate %pM has %d frames\n",
+ 		  gate_mpath->dst, skb_queue_len(&gate_mpath->frame_queue));
+ 
+-	if (!copy)
+-		return;
+-
+ 	spin_lock_irqsave(&from_mpath->frame_queue.lock, flags);
+ 	skb_queue_splice(&failq, &from_mpath->frame_queue);
+ 	spin_unlock_irqrestore(&from_mpath->frame_queue.lock, flags);
+@@ -978,12 +975,13 @@ void mesh_path_tx_pending(struct mesh_path *mpath)
+ /**
+  * mesh_path_send_to_gates - sends pending frames to all known mesh gates
+  *
+- * @mpath: mesh path whose queue will be emptied
++ * @mpath: mesh path whose pending frames are sent to the gates
+  *
+  * If there is only one gate, the frames are transferred from the failed mpath
+  * queue to that gate's queue.  If there are more than one gates, the frames
+  * are copied from each gate to the next.  After frames are copied, the
+- * mpath queues are emptied onto the transmission queue.
++ * mpath queues are emptied onto the transmission queue.  Frames that could
++ * not be transferred stay on @mpath.
+  *
+  * Returns: 0 on success, -EHOSTUNREACH
+  */
+-- 
+2.56.0
+

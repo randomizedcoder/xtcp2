@@ -29,11 +29,18 @@ and writes ip's requests. Almost every remaining "differ" is stderr alone: goip 
 | W7 | tcpm (22), mptcpwrite (24) | 60 / 10 / 0 | [iproute2-tcp-metrics.md](upstream/iproute2-tcp-metrics.md): TM1, TM4 confirmed; TM2, TM3 leads. [iproute2-mptcp-show-paths.md](upstream/iproute2-mptcp-show-paths.md): MP8, MP9 confirmed |
 | W8 | tunnel (82), tuntap (26) matrix rows | 108 / 0 / 0 live, gated | no new finding; the rows, the `tnllines` facet and the `tunhold` step are in [goip-tunnel-status.md](goip-tunnel-status.md) V008 |
 | W9 | regenerate the parity table (`nix run .#goip-coverage`) | | matrix rows with a ws capture 238 → 366 of 1495 (the 15 objects with none now have 3-17 each); ws rows 3919 → 4442; goip statement coverage 92.9 % → 93.2 % |
-| W10 | routegetx (19); 269 read matrix rows from 17 read families (`commands_reads_test.go`) | routegetx 8 / 11 / 0 (the 3 `connected` rows refused; the rest stderr) | [iproute2-route-get.md](upstream/iproute2-route-get.md): L1, L3, L5-L10 confirmed; L2, L11 leads; L4 dropped |
+| W10 | routegetx (19); 269 read matrix rows from 17 read families (`commands_reads_test.go`) | routegetx 8 / 11 / 0 (the 3 `connected` rows refused until W17, which makes it 11 / 8; the rest stderr) | [iproute2-route-get.md](upstream/iproute2-route-get.md): L1, L3, L5-L10 confirmed; L2, L11 leads; L4 dropped |
 | W11 | linkaddrx (46); 457 link and addr write matrix rows from 8 write families (`commands_writes_test.go`), live, gated ([below](#w11-the-write-rows)) | linkaddrx 42 / 4 / 0 (goip refuses `brd +` with no local, the two link-netns misses and the 100-MAC `macaddr set`) | [iproute2-link-addr-write.md](upstream/iproute2-link-addr-write.md): LW1-LW8, LW10, AW1-AW8 confirmed; LW9 lead (may be intentional). Kernel: [LW8](upstream/kernel-rtnl-linkprop-partial-apply.md), [LW10](upstream/kernel-vlan-changelink-ignores-id.md), [AW5](upstream/kernel-ipv4-newaddr-zero-local-success.md) (lead), [AW6](upstream/kernel-ipv4-addr-replace-ignores-scope-label.md), [AW7](upstream/kernel-ipv6-addr-drops-label-brd-anycast.md) |
 | W12 | nbnhx (53); 357 neigh and nexthop write matrix rows from 8 families (`commands_writes_test.go`), live, gated ([below](#w12-the-neigh-and-nexthop-write-rows)) | nbnhx 42 / 5 / 0 (goip refuses the 21-byte lladdr and the four requests past 1048 bytes; 6 flush, list or batch rows are not writes) | [iproute2-neigh-nexthop-write.md](upstream/iproute2-neigh-nexthop-write.md): NB1-NB11, NH1-NH15 confirmed (NB5 fixed in 7.3.0; NB5 and NH6 under ASan). Kernel: [NB6](upstream/kernel-neigh-lladdr-long-truncated.md), [NB7](upstream/kernel-pneigh-ignores-flags-lladdr.md), [NB8](upstream/kernel-neigh-use-drops-update.md), [NB9, NB10](upstream/kernel-neigh-protocol-zero-ignored.md), [NH12, NH13](upstream/kernel-nexthop-single-accepts-group-attrs.md), [NH14](upstream/kernel-nexthop-zero-gateway.md) |
 | W13 | rtx (54); 328 route write matrix rows, gated ([below](#w13-the-route-write-rows)) | rtx 52 / 2 / 0 (goip refuses the two RT3 rows whose metrics pass `mxbuf`; it now refuses RT1/RT2's requests past 4096 as ip does) | [iproute2-route-write.md](upstream/iproute2-route-write.md): RT1-RT18 confirmed (RT1 under ASan). Kernel: [K1](upstream/kernel-ipv4-route-ignores-src.md), [K2](upstream/kernel-route-nhid-zero-v4-v6.md), [K3](upstream/kernel-ipv6-route-creates-without-nlm-f-create.md), [K4](upstream/kernel-ipv4-route-ignores-v6-attrs.md), [K5](upstream/kernel-ipv6-route-pref-invalid-medium.md), [K6](upstream/kernel-route-metrics-clamped.md), [K7, K8](upstream/kernel-route-multipath-v4-v6-toplevel.md), [K9, K10](upstream/kernel-ipv6-route-prepend-append-expires.md), [K11](upstream/kernel-ipv6-route-nat-type-unicast.md), [K12](upstream/kernel-route-dump-oversized-multipath.md) |
 | W14 | rulex (58); 388 rule write matrix rows, gated ([below](#w14-the-rule-write-rows)) | rulex 58 / 0 / 0 (goip now builds `nat` as ip does, IR3) | [iproute2-rule-write.md](upstream/iproute2-rule-write.md): IR1-IR11 confirmed, IR12 dropped. Kernel: [KR1](upstream/kernel-fib-rule-action-unchecked.md), [KR2](upstream/kernel-fib-rule-addr-size-zero-len.md), [KR3](upstream/kernel-fib-rule-exists-ignores-invert.md), [KR4](upstream/kernel-fib-rule-suppress-prefixlen-range.md), [KR5](upstream/kernel-fib6-rule-ignores-realms.md), [KR8](upstream/kernel-fib-rule-port-65535.md), [KR9](upstream/kernel-fib-rule-fwmark-outside-mask.md); KR6, KR7 dropped |
+| W15 | fibx (29); 138 fibt, fibnh, fibrule and fibx write rows through tolerated setup steps, gated ([below](#w15-tolerated-setup-steps)) | fibx 29 / 0 / 0 (O5 now resolves abbreviated verbs, so `ip route t` is compared as `test`); readbacks 30 same | [iproute2-fib-selftest-write.md](upstream/iproute2-fib-selftest-write.md): FX1, FX4, FX6 confirmed; FX2, FX3, FX5, KF1-KF3 dropped. Kernel: [KF4](upstream/kernel-nexthop-res-timer-u32.md) (the resilient timers wrap at 2^32 jiffies) |
+| W16 | xfrmx (18); xfrmobj and xfrmx write rows ([below](#w16-xfrm-writes)) | xfrmx 26 / 5 / 0 (the four refusals' stderr and allocspi's stdout; no write differs in bytes) | [iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md): X30-X32 confirmed; X33, X34 dropped. Kernel: [KX1](upstream/kernel-xfrm-state-update-drops-fields.md) (UPDSA on a valid SA acks fields it doesn't apply). The xfrm duplicate checks name the keyword: tc [W3](upstream/next-postings/tc-write/W03-duplicate-handle-message/README.md), extended |
+| W17 | selx (63); 57 matrix rows: 54 selx and the 3 `route get … connected` ([below](#w17-show-and-flush-selectors)) | selx 63 / 0 / 0 (requests, stdout, stderr and rc) | [route show](upstream/iproute2-route-show.md) RSH1-RSH4, [rule show](upstream/iproute2-rule-show.md) RL1, RL2, [JSON](upstream/iproute2-json-save.md) JS3, [vrf](upstream/iproute2-vrf.md) MV5: all confirmed. Kernel: [NH16](upstream/kernel-nexthop-fdb-dump-filter.md) (the nexthop dump ignores `NHA_FDB`) |
+| W18 | outm (61); 58 matrix rows ([below](#w18--br-and--o)) | outm 59 / 0 / 0; the 2 `maddress` rows are not replayed | [oneline](upstream/iproute2-oneline.md): AG1, OL1-OL6 confirmed, OL7 confirmed but for its xfrm monitor part |
+| W19 | statsx (58); 51 matrix rows ([below](#w19--s--s-and-what-flush-prints)) | statsx 58 / 0 / 0 (requests, stdout, stderr and rc) | [oneline](upstream/iproute2-oneline.md): OL8 confirmed, OL9 a lead from the source |
+| W20 | numx (91); 86 matrix rows ([below](#w20--n--p--h-and--iec)) | numx 90 / 0 / 0; `pretty-maddr` is not replayed | [number formats](upstream/iproute2-number-formats.md): NF1, NF2 confirmed, NF3 a lead from the source |
+| W21 | batx (36, ip 7.3.0); 38 matrix rows ([below](#w21--batch--n-and-the-namespace-reads)) | batx 34 / 0 / 0; the 2 `maddr` rows are not replayed | [batch and netns](upstream/iproute2-batch-and-netns.md): BT1-BT7, BT9-BT16 confirmed (BT8 is B33, BT13 is posting 28) |
 
 W1's per-family counts are in [ws-breadth-w1.md](ws-breadth-w1.md).
 
@@ -85,7 +92,7 @@ Left out, with the reason:
 | the 40 neighbour timer-race rows | `wrTimerRace`, above |
 | flush rows (`neigh flush`, `nexthop flush`, nbnhx's NH9-NH11) | a dump and a delete per entry; the hand `neigh_flush*` and `nexthop_flush` rows cover flush |
 | `nbnhx/nb4-force-batch` | a `-batch` row, and goip has no `-force` |
-| fibnh (452 rows) | its pre uses the list form `[cmd, [rcs]]` (a step whose failure is tolerated) and sysctl strings, which `rdSetup` refuses; admitting it means teaching `rdSetup` tolerated steps |
+| fibnh (452 rows) | its pre uses the list form `[cmd, [rcs]]` (a step whose failure is tolerated), which `rdSetup` refused (its plain `sysctl -qw K=V` strings were already read); W15 took it through tolerated setup steps |
 | kwnh, lwtnh, lwtxnh, lwtencnh | already `gw_` rows (`runGwMatrix`) |
 | route, rule and xfrm writes | later waves (W13 took route, W14 rule) |
 
@@ -116,7 +123,7 @@ Left out, with the reason:
 | rtx's two RT3 rows (`rt3-mx-window-31`, `rt3-mx-congctl-long`) | ip silently drops metrics past `mxbuf`; goip refuses on purpose ([the write-up](upstream/iproute2-route-write.md)) |
 | the 4 route6 expiry-race rows | `wrRouteExpiryRace`, above |
 | `rtx/rt2-via-253`, `rtx/rt1-nh-507` | `wrCmdMaxCst`, above |
-| fibt, fibnh, fibrule (W14 took its plain-setup rows) | the list-form `[cmd, [rcs]]` setup `rdSetup` refuses; they wait for tolerated setup steps |
+| fibt, fibnh, fibrule (W14 took its plain-setup rows) | the list-form `[cmd, [rcs]]` setup `rdSetup` refused; W15 took them through tolerated setup steps |
 | `route flush`, `get`, `save`, `restore` | not writes the picker takes; the hand and `rd_` rows cover them |
 | rule and xfrm writes | later waves (W14 took rule; xfrm is still to come) |
 
@@ -149,13 +156,478 @@ Left out, with the reason:
 |---|---|
 | rows ip refuses before or without a rule write: rc 255 (`invarg`, IR1's unknown type, IR2's `h`), rc 1 (the bare `rule add`, `rulex/ir4-to-v4-on-v6`'s `get_prefix` exit) and rc 22 (IR5's `l3mdev table main`) | goip exits non-zero, so the picker takes rc 0 and 2 only; the O5 replay checks only that goip writes no request either (two empty write traces count as same); their exit codes and messages are not compared |
 | signatures a hand `rule` or `gw_` row already has (kwrule's only row is `gw_kwrule_ec_001`) | that row covers them |
-| fibrule's list-form rows, fibt, fibnh | the list-form `[cmd, [rcs]]` setup `rdSetup` refuses; they wait for tolerated setup steps |
+| fibrule's list-form rows, fibt, fibnh | the list-form `[cmd, [rcs]]` setup `rdSetup` refused; W15 took them |
 | `rule flush`, `save`, `restore`, `show`, `mrule flush` | not writes the picker takes; the hand and `rd_` rows cover them |
 | xfrm writes | a later wave |
 
 Known gaps, recorded and not fixed here: none in goip. The O5 replay is rulex 58 same after IR3's fix (goip now
 builds `nat` as ip does: the deprecation warning, `RTA_GATEWAY` and `RTN_NAT`). The iproute2 and kernel leads are
 in the W14 row above.
+
+## W15: tolerated setup steps
+
+The kselftest fib families mark a setup step whose failure is fine with the list form `[cmd, [rcs]]`. W15 runs
+those steps as `try STEP` in the parity driver, so the fibt, fibnh and fibrule list-form rows can be picked.
+
+- **The driver** (`nix/microvms/scripts/goip-parity.exp`): `try STEP` runs STEP through `setup_step`'s usual
+  dispatch and succeeds whatever STEP exits with, unless STEP reported no exit code at all (`run_out`'s -1, a
+  console timeout): that refuses the side like any refused step, since the step may still be running. An ip step runs `xtcp2-nlcap topo` directly, so a tolerated failure doesn't go
+  into `GOIP_PARITY_TOPO_REFUSED`. `xtcp2-nlcap topo` collapses the rc, so `try` tolerates any non-zero rc, not
+  only the listed ones. The guard is the side check: each side's `try` rcs are recorded, and a row whose sides
+  got different vectors is listed under `GOIP_PARITY_TRY_DIVERGED`. A divergence other than `try_div`'s, or
+  `try_div` not diverging, is listed under `GOIP_PARITY_TRY_UNEXPECTED` and fails the run (added in review: a
+  comparison could otherwise pass on two different setups). `GOIP_PARITY_TRY_STEPS` counts the steps run and the tolerated failures. Write, read and
+  monitor rows all set up through the one `setup_side`.
+- **Two hand rows** check the form live: `try_ok` (three tolerated steps, one failing) and `try_div` (a
+  `try netns add trydiv` that succeeds on the first side only, so it is listed under TRY_DIVERGED on every run,
+  by design). The driver deletes `trydiv` before the guest powers off, so a rerun in the same boot diverges again.
+- **The picker:** `rdSetup` admits a list-form entry whose rcs are a subset of {1, 2, 255}, prefixing its
+  steps `try `. It drops a tolerated read (`get`, `show`, `list`, `help`) and the bare `sysctl -q KEY` read.
+  `wrSetup` resolves `l`, `li` and `lin` to `link` (`wrLinkWord`, ip.c's object order: `l2` is l2tp), so
+  kselftest's `ip li` veths get `addrgenmode none` before `up`. `wrRouteExpiryRace` now drops any del, change or
+  replace of a prefix the setup made with `expires`, and an add or append only when it expires in under 60 s.
+  `TestSetupStepForms` holds every Setup step to a form the driver has, reading the driver's keyword list.
+- **`wrPick`:** the W11-W14 families are picked first, strict, as when they were gated. W15 then picks with
+  tolerated setups and takes only signatures no earlier pick has, so fibnh (sorting before nh6) and fibrule's
+  list-form rows can't take a gated row's signature.
+- **`-section` slug prefixes:** an item ending in `_` keeps the rows whose slug starts with it. The route,
+  nexthop and rule sections no longer fit in 14000 s on a loaded host, so Floor-1 used
+  `--section try_,wr_fibt_,wr_fibnh_,wr_fibrule_,wr_fibx_`.
+
+The pick is fibt 77, fibnh 46, fibrule 8 more (17 in all) and fibx 7: 138 rows, each `Write: true` with Floor
+equal to ip's capture record count, after W14's rows in `commands.go`. With the two hand rows, 140 names are
+gated.
+
+**Floor-1** (149 rows: the two hand rows, the 138, and W14's 9 fibrule rows) passed every row in 4978 s at
+host load ~40. `GOIP_PARITY_TRY_STEPS 7752 run, 1784 tolerated failures`; TRY_DIVERGED listed only `try_div`.
+Each side's setup and capture took a median 8 s, p90 15 s, max 89 s (one side of
+`wr_fibnh_ipv4_compat_mode_004`); the longest setup is `wr_fibt_ipv4_route_test_078`'s 114 steps. No setup cap
+was needed. `CONTROL_NOISY 16` is 8 vrf rows (`ip route add vrf red …`) × 2 values: ip resolves the vrf by
+name with a link get, and the reply carries the vrf device's random MAC and its `IFLA_INET6_CACHEINFO`
+timestamp, which differ between the sides' fresh devices. That is expected, not a kernel bug.
+
+**Gate:** the driver changed, so the scope is `all`: two full `--changed-since origin/main` runs.
+- **Full run 1** (rebased on `5a27ed12d`): all 3542 rows PASS in 31125 s at host load ~30, with DRIVER, HYGIENE
+  and OVERALL PASS and UNGATED_CLEAN. TRY_STEPS and TRY_DIVERGED (`try_div` only) match Floor-1's.
+  `CONTROL_NOISY 1387`: 1024 are `nexthop_bucket_show`'s bucket idle times, which count up between the sides by
+  design; the rest are link and tunnel rows' MACs, stats and cacheinfo, and W15's 8 vrf rows.
+- **The blob:** the run's `--out` blob didn't decode. The guest, starved by the host's load, printed an RCU
+  stall warning (`rcu_preempt detected stalls`) into the serial console in the middle of the base64. Stripping
+  the `[seconds.micros] …` printk text from those lines recovered it. The verdict is decided in the guest, so
+  it doesn't depend on the blob. The runner could strip printk text before decoding; not done here.
+- **Full run 2:** all 3542 rows PASS in 34448 s, the same verdict lines; `CONTROL_NOISY 1391`. Its host load
+  peaked near 105 (another session's build). The blob failed to decode the same way and was recovered the
+  same way. With two clean full runs, the 140 names are gated.
+
+**Mutants** (each under a 6G memory cap, the file restored after). The plan ran them on whole sections. They ran
+on slug prefixes instead, the W15 rows alone, which take minutes rather than hours:
+- **B, goip drops `NHA_RES_GROUP_UNBALANCED_TIMER`** (`--section wr_fibnh_,wr_fibx_`, 53 rows): FAIL on exactly
+  the three rows that set one: `wr_fibnh_basic_res_009`, `wr_fibx_fx1_res_unbal_dup` and `wr_fibx_fx2_unbal_max`.
+- **C, `try` returns the inner step's rc** (`--section try_,wr_fibnh_`, 48 rows): 40 rows MISSING, both hand rows
+  and 38 fibnh rows. The other 8 rows' tolerated steps all succeed on a fresh namespace.
+- **A, goip drops `NLM_F_APPEND`**, was not run. W15 changed no route code. The flag is pinned by
+  `route_write_test.go`, and by the O5 replay, which compares the request bytes of fibt's append commands
+  (`fibt: 230 same`). Five `wr_fibt_` rows are appends.
+
+Left out, with the reason:
+
+| rows | why |
+|---|---|
+| rc 1, 22 and 255 rows (`fibnh/ipv4_fcnal_runtime-024`, `fibx/fx2-idle-over`, `fibx/kf3-idle-on-mpath`, …) | goip exits non-zero, so the picker takes rc 0 and 2 only; the O5 replay checks only that goip writes no request either |
+| `nexthop flush`, bucket lists, `route get`/`show` (`fibnh/basic-026`, `fibnh/basic_res-021`) | not writes the picker takes |
+| signatures an earlier row has (`fibx/fx3-res-buckets-only`) | that row covers them |
+| a list-form step tolerating 0 or an rc outside {1, 2, 255}, or a step with no driver form | refused by `rdSetup` |
+| xfrm writes | W16 |
+
+Known gaps, recorded and not fixed here: none in goip. O5 is fibx 29 same; the iproute2 and kernel leads are
+in the W15 row above.
+
+## W16: xfrm writes
+
+**The captures:** `xfrmx` (`tools/nlcapgen/matrix_xfrmx.go`) has 18 rows, one per lead of the W16 sweep plus the
+write shapes `xfrmobj` lacks (an update of an SA with a mark, a policy update to `block`, and deleteall with an
+entry present). Two fresh workbench boots gave the same rc, stderr, stdout and readbacks for every row.
+`TestWsXfrmxCorpus` pins the requests and replies. The O5-style replay (`TestWsW5Goip`, now over xfrmobj and
+xfrmx) is xfrmx 26 same and 5 differ: four ip refusals' stderr and allocspi's stdout, which goip doesn't print.
+No write differs in bytes, so goip needed no change.
+
+**The parser:** ip sends `flag esn`'s XFRMA_REPLAY_ESN_VAL as the bare 24-byte struct with `bmp_len` 2 and no
+bitmap words. The kernel takes that form and zero-fills the bitmap. `xtcpnl`'s parser had refused it, so it now
+takes it too, with `BmpOmitted` set, but only in a request (`NLM_F_REQUEST`). The kernel's own messages always
+carry the bitmap (`copy_to_user_state_extra`), so a short one from the kernel is still malformed, and goip still
+refuses its crafted `esn-bmplen1000` monitor event (`TestXfrmMonitorCrafted`, which `goip-coverage` caught after
+the first cut took the short form everywhere). `TestParseXfrmState` has a row for each.
+
+**The finds:** X30 (an unknown policy word reported as `duplicate "unknown"`), X31 (`replay-seq-hi` and
+`replay-oseq-hi` parsed and dropped without ESN) and X32 (no `duparg` on most state words) are confirmed in
+[iproute2-xfrm-objects.md](upstream/iproute2-xfrm-objects.md). X33 (allocspi min > max: both ip and the kernel
+refuse) and X34 (a policy index of the wrong direction: the kernel refuses it with an extack) are dropped.
+[KX1](upstream/kernel-xfrm-state-update-drops-fields.md): an UPDSA on a valid SA acks a new reqid and keeps the
+old one; the kernel applies only encap, coaddr, sel, lifetimes, the output mark and if_id. The `dir`/`coa`
+duplicate messages are tc's W3, extended.
+
+**The picker** (`internal/goipparity/commands_writes_test.go`):
+- **The name:** `wrName` takes `xfrm` with a sub-object (`state`, `sa` or `policy`, `wrXfrmObjects`) and reads
+  the verb one word later. The xfrm verbs are `add`, `update`, `delete` and `deleteall` (`wrXfrmVerbs`).
+  `allocspi`, `flush`, `set`, `setdefault` and the reads stay out.
+- **The proto:** `wrProto` gives an xfrm row `Proto: ProtoXfrmCst`, and `TestWrDump` writes those rows to `.xfrm`
+  (`TestWrProto`).
+- **The corpus:** `corpusWriteRow` checks `wrMine` before its `Proto == xfrm` branch, so a `wr_xfrmobj_*` or
+  `wr_xfrmx_*` row reads its 7_3_1 ws capture, still parsed as NETLINK_XFRM. The hand `xfrm_*` rows still read
+  the 7.1.4 corpus (`TestCorpusWriteRowRouting`).
+
+The pick is xfrmobj 24 and xfrmx 11: 35 rows, each `Write: true` with Floor equal to ip's capture record count.
+They follow `rd_xfrmobj_state_list_json` in `commands.go`, in the XFRM tail.
+
+**Floor-1** (`--section wr_xfrmobj_,wr_xfrmx_ --keep-going`, 35 rows) passed every row, with CONTROL_CLEAN,
+DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
+
+**Gate: two `--section xfrm` runs.** `goip-parity-scope -base origin/main` says `all`, because the bare ESN form
+is in `pkg/xtcpnl` (`xtcpnl_xfrm.go`, `_event.go`, `_policy.go`, `_state.go`), which is in goip's Go closure. Its
+only callers are goip's xfrm code (`obj_xfrm.go`, `obj_xfrm_monitor.go`, `render/xfrm.go`,
+`xfrm_state_write.go`), all in the xfrm section, so W16's rows are gated on that section.
+- **Run 1:** all 89 rows PASS (49 hand `xfrm_*`, 5 `rd_xfrmobj_*`, 24 `wr_xfrmobj_*`, 11 `wr_xfrmx_*`) in
+  4146 s, with CONTROL_CLEAN, DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
+- **Run 2:** the same 89 rows PASS in 4908 s at host load ~70, the same verdict lines. The 35 names are gated.
+- **Run 3**, after the parser took the bare ESN form in requests only (`66a92a640`): the same 89 rows PASS in
+  3105 s, the same verdict lines.
+- **Full run** (`a4959bd04`, the refused-forms ledger's commit on top of this wave): all 3577 rows PASS in 7.5
+  hours, with DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN. `CONTROL_NOISY 1385` is in the range of W15's
+  full runs. The capture blob did not decode: a guest RCU stall warning landed in it on the console, after the
+  verdicts, so only the offline copy of the captures was lost.
+
+**Mutants** (on the W16 rows, each under a 6G memory cap, the file restored after):
+- **A, goip sends `seq` little-endian** (`xfrm_state_write.go`, undoing X23's copy): FAIL on exactly
+  `wr_xfrmobj_seq_1`; the other 34 rows PASS.
+- **B, goip drops XFRMA_IF_ID:** FAIL on exactly `wr_xfrmx_xw3_if_id_dup`; the other 34 PASS.
+
+Left out, with the reason:
+
+| rows | why |
+|---|---|
+| `allocspi` (`xfrmx/xw4-allocspi-min-eq-max`) | goip doesn't print the larval SA the kernel returns, so stdout differs. The hand row `xfrm_state_allocspi_taken` (rc 2) stays |
+| `flush`, `policy set` | not picker verbs. The hand rows `xfrm_state_flush*`, `xfrm_policy_flush*` and `xfrm_policy_set_hthresh` cover them |
+| rc 1 and 255 rows (`xfrmx/xw1-*`, `xfrmx/xw3-coa-dup`, `xfrmx/xw4-allocspi-min-gt-max`, `xfrmobj/err-flag`, …) | goip exits non-zero, so the picker takes rc 0 and 2 only. The O5 replay checks only that goip writes no request either |
+| signatures another row already has (`xfrmx/state-deleteall`, state and policy delete) | that row covers them |
+| one signature twice (`xfrmx/xw5-index-wrong-dir`) | `xw5-index-right-dir`, the lower id, takes it; `TestWsXfrmxCorpus` pins the kernel's refusal |
+| the 7.3.0 `xfrm` route-encap family | already covered by `gw_xfrm_*` |
+
+Known gaps, recorded and not fixed here: none in goip. The next waves are the [read forms](#next-waves-the-read-forms).
+
+## W17: show and flush selectors
+
+**The captures:** `selx` (`tools/nlcapgen/matrix_selx.go`) has 63 rows over link, neigh, rule, route, nexthop and
+vrf: 54 that exit 0, 9 of them flushes that delete something, and 9 that ip refuses.
+Two fresh workbench boots met every expected rc and differed only in neighbour hash order and one bucket's
+`idle_time`. `TestWsSelxCorpus` pins the requests.
+
+**The replay:** `TestWsSelx` answers goip only when it sends ip's exact request, so a missing, extra or changed
+request fails the row. All 63 match in requests, stdout, stderr and rc (neighbour lines sorted, for the hash
+order). It found two goip bugs, both fixed: `neigh show` on a missing device exited 2 where ip exits 1, and
+`nexthop show protocol` looked up the devices of nexthops it then left out.
+
+**The matrix:** the 54 rows that exit 0, 9 of them flushes (`TestSelxMatrixRows` pins names and fixtures to the
+corpus), and the three `route get … connected` rows W10 had held back. All 57 are gated.
+The 9 rows that exit 1 or 255 are held by the replay alone.
+
+**Gate: two `--section selx_,rd_routegetx_` runs**, 65 rows each (the 57 and routegetx's 8 earlier ones), all PASS,
+with DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN. An earlier run had found two rows that could not repeat:
+`neigh flush to` deleted two neighbours in hash order, so it now flushes a prefix with one, and `-4 vrf show` had
+ip's datagram count as its floor, one more than goip's larger read buffer needs.
+
+**Mutants: two, both killed**, each in the replay and in a `--section selx_` run, by exactly the rows predicted:
+
+| mutant | replay | VM |
+|---|---|---|
+| `route show metric 0` filters nothing | `route-metric-0` | 53 of 54 pass; `selx_route_metric_0` fails |
+| the neighbour dump drops `NDA_MASTER` | `neigh-master`, `neigh-vrf`, `neigh-nomaster`, `neigh-flush-vrf` | 50 of 54 pass; the same four fail |
+
+The full matrix ran with W18's, [below](#w18--br-and--o).
+
+## W18: `-br` and `-o`
+
+No object refuses either option now. Before, only plain `ip -br address show` and `ip -o address show` ran.
+
+- **`-br`** changes link, vrf, address, neigh and the monitor's events for them. Every other object ignores it, as in ip.
+- **`-o`** changes the line breaks ip writes through `_SL_` or `print_nl()`. A literal newline stays, so a record can
+  still take two lines, and one that ends in `print_nl()` has no newline at all. goip copies both.
+- **`address showdump`** runs under `-j`, `-br` and `-o`, and `-j route showdump` prints text.
+
+**Against ip itself:** ip 7.3.0, the parity target, and goip ran 1017 commands side by side in one `unshare -Urnm`
+namespace: every object, these options alone and together, with selectors, `-s`, `-d`, `-4`, `-6`, `-0`, `showdump`,
+and `monitor file`. 1000 match. The 17 that differ are 7 where ip hangs (AG1) and 10 where goip still answers "not
+implemented", rc 1: `netns list`, a later phase, and an unknown `address` command, which ip refuses too, with rc 255.
+The comparison found two older goip bugs, both fixed: `-d -j link` printed `altnames` before the detail and the
+counters instead of last, and `-0 -j address` printed an `addr_info` array.
+
+**The captures:** `outm` (`tools/nlcapgen/matrix_outm.go`) has 61 rows, 59 of which exit 0. Two fresh workbench boots met
+every expected rc and differed only in neighbour hash order and ntable's random `reachable`. `TestWsOutmCorpus` pins
+that neither option changes a request.
+
+**The replay:** `TestWsOutm` compares stdout, stderr and rc on 59 rows, and the requests too on the rtnetlink ones. The
+two `maddress` rows are left out: the workbench's ip 7.2.0 reads `/proc`, where 7.3.0 dumps.
+
+**The matrix:** 58 of the 59 rows that exit 0 (`TestOutmMatrixRows` pins them to the corpus); `-o -6 address show` was
+a gated row already (`addr_show_oneline_v6`). The matrix says `addr` for `address`, so `--section addr` takes them.
+All 58 are gated.
+
+**Gate: two `--section outm_` runs**, 58 rows each, all PASS, with DRIVER, HYGIENE and OVERALL PASS and
+UNGATED_CLEAN. Two earlier runs had failed on one row, `-o -0 -s addr show group 7`: its floor was ip's datagram
+count, and goip's larger read buffer takes the dump in one read fewer (13,888 bytes, where ip takes 3,276 and
+10,612), as on W17's `-4 vrf show`. The floor is now 4.
+
+**Mutants: three.** The replay kills all three; the VM kills two, on the same rows:
+
+| mutant | replay | VM (`--section outm_`) |
+|---|---|---|
+| `-o -0 -s address` keeps the newlines of the counter block | `o-addr-0-stats` | 57 of 58 pass; the same row differs (run before gating) |
+| `-br` with `-0`, which `-br link` uses too, leaves out the MAC and flags | `br-addr-0`, `br-link`, `br-link-dev`, `br-link-json`, `br-link-up`, `br-o-link` | 52 of 58 pass; the same six fail |
+| `-o` on xfrm leaves out each message's last newline | `o-xfrm-policy`, `o-xfrm-state` | **survives**, 58 of 58 pass |
+
+The survivor is a limit of the VM comparison, not of these rows: it compares structure, and `splitLines`
+(`internal/goipparity/stdout.go`) reads output with and without a last newline as the same lines. Only the replay,
+which compares bytes, holds that newline.
+
+**Full matrix, W17 and W18 together:** one full run on main (`d9ee461a9`), 2026-12-25 to 26: all 3692 rows PASS, with
+DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN. TRY_DIVERGED listed only `try_div`. The log has 3691 whole PASS
+lines, as the console lost the first bytes of `fou_show_empty`'s. The capture blob did not decode, as in an earlier
+full run; the verdicts are computed in the guest and don't use it.
+
+## W19: `-s -s`, and what flush prints
+
+No object refuses `-s -s` now, and a third `-s` changes nothing, as in ip.
+
+- **link and address** print the RX and TX error counters and, on links, the carrier changes, as text and JSON.
+- **`-s -s … flush`** prints what it deletes: each address, neighbour, route, and tcp_metrics entry under a prefix.
+  `-j` prints that as text too, as ip does.
+- **`nexthop flush`** asks its dumps for the group counters under `-s`, and for the hardware ones under `-s -s`.
+- **xfrm** `deleteall` and `flush` print their rounds and the `Flush` line on stderr.
+- Every other object reads `-s -s` as `-s`.
+
+**Against ip itself:** ip 7.3.0 and goip ran 3660 show commands side by side in one `unshare -Urnm` namespace: `-s`,
+`-s -s` and `-s -s -s` with `-j`, `-o`, `-br`, `-d`, the families and selectors, after traffic that gave lo and a veth
+wide counters. 3575 matched. Of the 85 that differed, 30 are forms where ip hangs (AG1), 43 were bridge and bucket
+timers that moved between the two commands (all match with the timers masked), and 12 were an older goip bug, now
+fixed: `-j route show` of a table that does not exist prints `[]` after the error, and goip printed nothing. The
+flushes are not in this run, as goip only writes dry runs; the replay holds them.
+
+**The captures:** `statsx` (`tools/nlcapgen/matrix_statsx.go`) has 58 rows, 55 of which exit 0. Two fresh workbench
+boots met every expected rc and differed only in neigh, tcp_metrics and xfrm outputs (ages and times).
+`TestWsStatsxCorpus` pins the requests.
+
+**The replay:** `TestWsStatsx` compares requests, stdout, stderr and rc on all 58 rows. One line is left out: where a
+dump ends in an errno, goip prints the errno and ip the kernel's text.
+
+**The matrix:** 51 of the 55 rows that exit 0 (`TestStatsxMatrixRows` pins them to the corpus). `-s nexthop show` and
+`-s -s nexthop show` were rows already. `-s nexthop flush` and `-s -s nexthop flush` stay with the replay: the
+group's delete falls between two dumps, and `nlparity.SplitWrites` takes only one run of writes.
+
+The rows `neigh flush to` and `-s -s neigh flush to` set up one neighbour, where the capture has several.
+
+**Gate: two `--section statsx_,selx_neigh_` runs**, 60 rows each (W19's 51 and W17's nine neighbour rows), all PASS,
+with DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN. All 51 are gated. Earlier runs failed on two rows:
+
+- `addr_flush_none`, 50 of 51: a goip bug. An address flush with nothing to delete asked for `GOIP_WRITE_OUT`.
+- `neigh_flush_to`, in one run of two: the kernel's neighbour hash mixes in the device pointer, so the deletes came
+  in another order. Hence the one neighbour, in W17's gated `neigh flush to` row too.
+
+**Mutants: three in the VM.** The replay kills all three; the VM kills them too, but misses one row:
+
+| mutant | replay | VM (`--section statsx_,selx_neigh_`, before gating) |
+|---|---|---|
+| the TX error heading reads `transn`, not `transns` | `addr-0`, `addr-dev`, `link`, `link-dev`, `link-o`, `link-three`, and `TestLinkStatsWide` | the same rows differ, except `link_o` |
+| `-br -s -s address flush` prints the long form | `addr-flush-br` | the same row differs |
+| `nexthop flush` never asks for the group counters | `nh-flush`, `nh-flush-1`, `nh-flush-dev`, `nh-flush-none` | `nh_flush_dev` and `nh_flush_none` differ; the other two are not matrix rows |
+
+That run passed 52 of 60. The heading mutant survived a first VM run, because the comparator skipped the `RX errors:`
+and `TX errors:` headings; it reads them now. It still reads no heading under `-o`, where the whole link is one line
+and `reStatsHeader` (`internal/goipparity/stdout.go`) matches from the start of a line. Only the replay holds those.
+
+**Full matrix:** one full run on this branch (`9807232fe`), 2026-12-26: all 3743 rows PASS, with DRIVER, HYGIENE and
+OVERALL PASS and UNGATED_CLEAN. The capture blob did not decode, as in the W17 and W18 run; the verdicts don't use it.
+
+## W20: `-N`, `-p`, `-h` and `-iec`
+
+goip refused these four options before. Now every object takes them, as in ip:
+
+- **`-N`** prints numbers where ip looks up a name, in ip's format for each lookup: `0x10` for a DS field, `[1]` for
+  a link type, `ipproto-6` for a rule. Arguments still take names. xfrm's protocol names don't change.
+- **`-p`** lays JSON out as 7.3.0 does, on every object, and does nothing without `-j`. 7.4.0 has another layout.
+- **`-h`** scales counters (`1.00k`), and **`-iec`** makes that base 1024 (`1.00Ki`). JSON doesn't change.
+- `goip -h` alone prints the usage on stderr and exits 1, as `ip -h` does. It was the short form of `-help`.
+
+The HTTP server still refuses all four, as its request type can't carry them. Its JSON goes straight through encoding/json, which
+escapes `<`, `>` and `&`; the command line prints them as ip does.
+
+**Against ip itself:** ip 7.3.0 and goip ran side by side in a `unshare -Urnm` namespace. 3141 of 3287 commands
+matched, then 818 of 865 in a second run with more `-d` forms. No difference came from the four options: they are
+live timers, the documented neighbor order, exit codes that already differed, `-d` on a nexthop group (refused), and one
+older goip bug. `-d -j route show` left out a nexthop object's `nh_info`; it is fixed here (`TestRouteViewNhInfoJSON`).
+
+**The captures:** `numx` (`tools/nlcapgen/matrix_numx.go`) has 91 rows, 89 of which exit 0. Two fresh workbench boots
+differed only in the `reachable` time of the ntable rows. The counters come from a fixed number of frames on dummies
+with IPv6 off, so they are the same on every boot.
+
+**The replay:** `TestWsNumx` compares requests, stdout and stderr, and whether the command failed, on 90 rows, stdout
+to the byte. It skips `pretty-maddr`, where 7.2.0 reads procfs; `TestFormatCorpus` has its layout.
+
+**The matrix:** 86 of the 89 rows that exit 0 (`TestNumxMatrixRows` pins them to the corpus). One was a row already,
+and the two alias rows stay with the replay. The comparator reads JSON by structure and would have passed a goip that
+ignored `-p` or `-h`, so it has two new facets: `jsonlayout`, the layout with the values blanked, and `units`, each
+counter's suffix (`internal/goipparity/stdout_layout.go`).
+
+**Gate: two `--section numx_` runs**, 86 rows each, all PASS, with DRIVER, HYGIENE and OVERALL PASS and UNGATED_CLEAN.
+All 86 are gated. Two earlier runs passed 84: `-h -s link show` and `-h -iec -s link show` had Floor 5, but goip's larger
+read buffer takes that dump in one datagram fewer than ip, so their Floor is 4.
+
+**Mutants: five**, in two VM runs. Replay and the VM catch each one:
+
+| mutant | replay | VM (`--section numx_`, before gating) |
+|---|---|---|
+| `-N` still prints the scope's name | 12 `num` rows | 12 `num` rows differ |
+| `-p` with 7.4.0's arrays | 30 `pretty` rows, `opt-pretty`, `opt-all` | 30 `pretty` rows, `opt_pretty`, `opt_all` |
+| `-iec` with base 1000 | `human-link-iec`, `human-stats-iec`, `opt-all-text` | the same three |
+| `-p` ignored | as for 7.4.0's arrays | as for 7.4.0's arrays |
+| `-h` ignored | nine `human` rows, `opt-all-text` | the same rows |
+
+The first comparison of those runs missed three rows in which the output differed, so the `units` facet changed:
+
+- `-h -o`: under `-o` a link is one line split by backslashes, and the facet found no heading (found in review).
+- `-h -s link show`, and with `-iec`: `nlmon0`, the capture device, counts between ip's two runs, so the control dropped
+  the whole facet. The facet leaves `nlmon0` out now.
+
+The table is from the same captures compared again with the fixed facet; both gate runs still pass all 86 rows.
+
+**Full matrix:** one full run on this branch (`9db15bf9a`), 2026-12-26 to 27: all 3829 rows PASS, with DRIVER, HYGIENE
+and OVERALL PASS and UNGATED_CLEAN. TRY_DIVERGED listed only `try_div`. After it,
+only `Show`, which serves HTTP and which the matrix doesn't run, got its own JSON writer.
+
+**Not in the VM:** the seg6local rows' counters are all 0. `TestSeg6LocalUnits` has the larger ones.
+
+## W21: `-batch`, `-n` and the namespace reads
+
+goip now takes `-batch F`, `-force`, `-rcvbuf N` and `-n NAME`, and serves `netns list`, `identify`, `pids` and
+`monitor`, and `vrf identify` and `pids`. It is still a dry run, and the HTTP server refuses all of these.
+
+- **`-batch`** runs every line on one socket. All of a batch's writes go to `GOIP_WRITE_OUT`. goip doesn't apply them, so
+  a line that reads after one that writes **sees the old state**.
+- **`-n NAME`** enters the namespace while options are read, as ip does, with a private mount namespace, a new `/sys` and
+  the `/etc/netns/NAME` binds. Nothing on the host changes.
+- **`netns monitor`** writes each line at once (ip's wait in a buffer, BT7). It doesn't create `/run/netns`, as ip does, so
+  it fails when the directory is missing.
+- **`"flags":[]`** is printed for a device with no flags. goip printed `null`.
+
+Seven forms of the old "process and namespace" phase moved to "live apply": `netns add`, `attach`, `delete` and `exec`,
+`-a netns exec`, `vrf exec` and `route flush cache`. They change the host or run another program.
+
+**What a failed line does.** When a command returns an error, ip prints `Command failed F:N` and `-force` goes on. When it
+calls `exit()`, the batch ends there. The status doesn't say which, so `internal/goip/outcome.go` records it for each error,
+read from the source, and `TestOutcomeSentinels` fails on an error that is on no list:
+
+| kind | errors | the batch |
+|---|---|---|
+| `exit(-1)`: usage, `invarg`, `duparg`, `missarg`, a missing word | `Err…Usage`, `ErrRouteNexthops`, `ErrMruleFamily`, `ErrMonitorAbort` | ends, 255 |
+| `exit(1)`: most failed dumps, a bad address | `Err…DumpTerminated`, `ErrGenlResolve`, `ErrXfrmRefused` | ends, 1 |
+| returned: no such device, a refused request, the addrlabel, nexthop, rule, mptcp, fou and ila dumps | `ErrInvalidArgument`, `ErrFlushIncomplete`, `ErrFouRefused` | `-force` goes on; 1 at the end |
+| `exit(0)` or `exit(rtnl_from_file())`: `addr save`, `showdump` and `restore`, `rule restore`, `xfrm … list` and `deleteall` | none, it is a success | ends, 0 (BT12, X21) |
+| goip's own refusals | `ErrNotImplemented` | `-force` goes on; 1 at the end |
+
+**What a line leaves for the next.** ip's statics that outlive a line, all kept in goip's `batchCarry`:
+
+| static | set by | effect on later lines |
+|---|---|---|
+| `do_link` | `link show` | `addr show` prints links (BT1) |
+| nexthop `filter`, with its count | `nexthop show`, `flush`, `bucket show` | the selectors stay (BT2) |
+| maddr `filter` | `maddr show dev` | stays, and a second `dev` is a duplicate (BT3) |
+| netkit's `seen_mode`, `seen_peer`, `data` | `link add type netkit` | a second line fails (BT13) |
+| xstats `filter_index`, `xstats_print_attr` | `link xstats` | stay (BT14) |
+| `show_stats` | `stats show` | `-s` is on (BT15) |
+| link name map, `nh_cache`, genl family ids, nsid map | the first use | caches, so fewer requests |
+
+`preferred_family` is set again for each line. The address, neighbor, route and rule filters are cleared by their commands.
+
+**Against ip itself**, ip 7.3.0 in `unshare -Urnm`:
+
+- **Pairs:** 63 read forms, as all 3969 two-line batches. Every difference is a live value or the documented neighbor
+  order. This is how BT15 was found: goip printed no counters after `stats show`.
+- **Alone:** the same forms under 13 option sets. Again only live timers, and one form where ip never returns (AG1).
+- **Failures:** 1171 captured commands that fail, each before a marker line under `-force`. 471 agree in full. In 678 the
+  kernel refuses a write that a dry run doesn't send. 9 are forms goip doesn't do. In 13 the marker itself is refused, as
+  goip has no `-f mpls link show`.
+- **Namespaces:** 63 forms. The one difference is that `netns pids` lists its own pid.
+
+**The captures:** `batx` (`tools/nlcapgen/matrix_batx.go`) has 36 rows, taken with ip 7.3.0 and so filed under `ws-ip730`.
+Two fresh workbench boots met every expected rc and differed only in the order of the neighbors. `TestWsBatxCorpus` pins
+the requests. A named namespace can't be captured there (RS2), so those forms are matrix rows only.
+
+**The replay:** `TestWsBatx` compares requests, stdout, the status and the `Command failed` lines on 34 rows. The two
+`maddr` rows read `/proc`, which a capture doesn't hold.
+
+**The matrix:** 37 `batx_` rows (`TestBatxMatrixRows`) and `vrf pids vrf0`. Three new row fields:
+
+- **`Batch`:** the lines. The driver adds the status and the `Command failed` lines to stdout, so they are compared.
+- **`Exact`:** stdout is compared line by line, since the facets don't read a namespace's name or a status.
+- **`From`:** the side starts in another namespace. `-n goipw` then sends its requests where the capture is, or nowhere.
+
+`netns monitor` has no row, as it runs until it is killed; unit tests and the host comparison cover it.
+`vrf pids vrf0` holds only the request. `ip netns exec`, which runs each side, leaves no cgroup2 mount: ip makes one (BT16) and
+goip refuses to, so the listing itself is held by the unit tests and the host comparison.
+
+**Known gap, not from this wave:** `link show` prints `link-netnsid N` where ip prints `link-netns NAME`.
+
+**Gate: two `--section batx_,rd_vrf_` runs** at `efb5588ac`, 40 rows each, all PASS, with DRIVER, HYGIENE and OVERALL
+PASS and UNGATED_CLEAN. All 38 new rows are gated. An earlier run passed 39 of 41 and led to two row changes: plain
+`stats` was dropped, as `nlmon0` counts between runs, and `vrf pids red` became `vrf identify`, for BT16.
+
+**Mutants: four**, two to a VM run. The unit tests and the VM catch each one:
+
+| mutant | unit tests | VM (before gating) |
+|---|---|---|
+| `-force` ignored | `TestRunBatch`, `TestWsBatx` | `batx_fail_force`, `batx_object` |
+| `-n` skips the `setns` | `TestEnterNetns` | the three `batx_inside_` rows |
+| `exit()` treated as a return | `TestRunBatch`, `TestWsBatx` | `batx_exit_late`, `batx_maddr_dup` |
+| options set on the first line only | `TestBatchLineState`, `TestBatchStatsLevel` | `batx_family_reset`, `batx_stats_after` |
+
+**Full matrix:** clean at `97fa519f3` (2026-12-28): all 3867 rows PASS, DRIVER, HYGIENE and OVERALL PASS, `UNGATED_CLEAN`, no missed floor. It was needed because the exit classification reaches every object.
+
+## Next waves: the read forms
+
+All four are done. Each wave was one PR and followed
+the steps above: a family, captures on two boots, the oracle, the replay golden, picker rows, upstream findings,
+two clean VM runs and at least two mutants. A form goip does not do yet returns `ErrNotImplemented`.
+
+| wave | forms |
+|---|---|
+| W17 | selectors: `link show` (up, master, nomaster, vrf, group and the rest of the shared loop), `neigh show` and `flush`, `rule show`, `route show`, `nexthop flush` and `bucket show` |
+| W18 | `-br` and `-o` on every object, the `address` combinations, and `showdump` under each output option |
+| W19 | `-s -s`, and what `flush` prints under it |
+| W20 | `-N` through every name table, `-p` with `-j`, and the `-h` and `-iec` counters |
+
+Points to get right:
+- **Keyword matching:** copy `strcmp` or `matches()` per keyword and keep the chain's order.
+- **Kernel or client filter:** send the selectors `ip` sends and filter the rest afterwards. The request bytes are
+  compared too.
+- **Shared parsers (W17):** `neigh show` and `flush` share one, and so do `rule show` and `flush`. Both flushes take
+  the selectors, checked against what `ip` deletes. `rule` has two traps goip copies, in
+  [iproute2-rule-show.md](upstream/iproute2-rule-show.md): `show` ignores `protocol`, and a zero `fwmark` filters nothing.
+- **`route` (W17):** `show`, `flush` and `save` share one loop, and `flush` takes every selector but the IPv4 cache, a
+  sysctl write. [iproute2-route-show.md](upstream/iproute2-route-show.md) has four findings; RSH1, where `ip route flush`
+  fails on a route that uses a nexthop object, matters to a captured or live flush.
+- **`nexthop` (W17):** `show` and `flush` share one loop. `ip nexthop flush fdb` deletes every nexthop, because the
+  kernel ignores the filter: [kernel-nexthop-fdb-dump-filter.md](upstream/kernel-nexthop-fdb-dump-filter.md). Never use
+  it on a live host.
+- **`-6 vrf show` (W17):** lists no VRF, which goip copies (MV5 in [iproute2-vrf.md](upstream/iproute2-vrf.md)).
+- **`-br -0` (W18):** `print_linkinfo_brief` adds the address and flags when the family is `AF_PACKET`.
+- **`-6 address show group` (W18):** ip never returns (AG1 in [iproute2-oneline.md](upstream/iproute2-oneline.md)), so it
+  can't be a capture or matrix row.
+- **`-br -s -s address flush` (W19):** ends no line after an address (OL8 in
+  [iproute2-oneline.md](upstream/iproute2-oneline.md)).
+- **`-p` (W20):** 7.4.0 changes the layout; goip has 7.3.0's. See
+  [iproute2-number-formats.md](upstream/iproute2-number-formats.md).
+
+W21 took the batch, `-n` and namespace reads ([above](#w21--batch--n-and-the-namespace-reads)). Later, each with its own
+plan: the ioctl writes (tunnel, tuntap, maddress), the remaining link write words, `help` text, and live apply, which
+needs its own design document and now includes `netns add`, `delete` and `exec`.
 
 ## How to rerun a wave
 
@@ -183,6 +655,9 @@ declaration by the sections whose object reaches it. Shared goip code, the
 comparator, the encoders, nix, `go.mod` and the flake mean every section, so
 `--changed-since` runs the full gate then. A change that reaches no section
 (docs, tests, other tools) runs nothing. Two clean `--changed-since` runs gate
-a wave's rows. The full run stays useful on a schedule, not on every push. On
+a wave's rows, so a wave that changes the driver or nix needs two full runs
+(W15). For a wave's first capture, `--section` also takes row-slug prefixes
+(`--section wr_fibt_,wr_fibnh_`), which runs the new rows without the rest
+of their sections. The full run stays useful on a schedule, not on every push. On
 W14's branch the scope is `mrule,route,rule`: the rule write path, the rows
 and their gating.

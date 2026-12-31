@@ -30,7 +30,7 @@ func TestErrLinkUsageExitCode(t *testing.T) {
 		expected    int
 	}{
 		{description: "positive: a link usage refusal", err: linkUsage(incompleteErr()), expected: ExitMinusOne},
-		{description: "negative: a plain argument error", err: incompleteErr(), expected: ExitUsage},
+		{description: "negative: a plain argument error", err: incompleteErr(), expected: ExitMinusOne},
 		{description: "corner: wrapped again", err: errors.Join(linkUsage(invargErr("x", "y"))), expected: ExitMinusOne},
 	}
 	for _, tc := range tests {

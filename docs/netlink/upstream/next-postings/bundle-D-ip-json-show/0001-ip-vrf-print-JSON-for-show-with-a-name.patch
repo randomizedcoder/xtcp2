@@ -1,10 +1,10 @@
-From fd8c803c2ebcb9cea175459caf5eedfb641ea09f Mon Sep 17 00:00:00 2001
+From dd7fc5098cfa8ead90e0b47a93f663d2d9fc5269 Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
 Date: Fri, 11 Dec 2026 21:23:32 -0800
-Subject: [PATCH iproute2 1/3] ip: vrf: print JSON for show with a name
+Subject: [PATCH iproute2 1/4] ip: vrf: print JSON for show with a name
 To: netdev@vger.kernel.org
-Cc: David Ahern <dsahern@kernel.org>,
-    Stephen Hemminger <stephen@networkplumber.org>
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
 
 With a name, "ip -j vrf show" prints text:
 
@@ -24,9 +24,12 @@ The text output does not change.
 
 Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
 ---
-Tested on x86-64 in a network namespace: text before, JSON after, and
-the text output without -j is the same. With vrf/show_json.t, to
-follow in a testsuite series, 5 of 13 rows fail before, none after.
+
+Notes:
+    Tested on iproute2 7.4.0 (dd6815bf), built with ASan and UBSan, in a
+    network namespace: text before, JSON after, and the text output
+    without -j is the same. With a 13-row testsuite test, 5 rows fail
+    before this patch and none after. I can send the test if it is wanted.
 
  ip/ipvrf.c | 8 +++++++-
  1 file changed, 7 insertions(+), 1 deletion(-)
@@ -51,5 +54,5 @@ index e7c702ab..c7ada1ee 100644
  	}
  
 -- 
-2.56.0
+2.56.1
 

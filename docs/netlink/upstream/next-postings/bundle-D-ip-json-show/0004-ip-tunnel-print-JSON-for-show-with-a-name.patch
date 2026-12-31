@@ -1,0 +1,81 @@
+From 557f9952de1304218c2ffaebfb8cda847df61b63 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 28 Dec 2026 21:03:14 -0800
+Subject: [PATCH iproute2 4/4] ip: tunnel: print JSON for show with a name
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+With a name, "ip -j tunnel show" prints text:
+
+  # ip link add gre1 type gre local 192.0.2.1 remote 192.0.2.2
+  # ip -j tunnel show gre1
+  gre1: gre/ip remote 192.0.2.2 local 192.0.2.1 ttl inherit
+
+Without a name the same tunnel is printed as JSON, one object in the
+list:
+
+  {"ifname":"gre1","mode":"gre/ip","remote":"192.0.2.2",
+   "local":"192.0.2.1","flags":[]}
+
+"ip -j -6 tunnel show" with a name prints text in the same way.
+
+In both files the branch for one tunnel calls print_tunnel() and never
+opens the JSON output. Open and close it around the call, as
+do_tunnels_list() does:
+
+  # ip -j tunnel show gre1
+  [{"ifname":"gre1","mode":"gre/ip","remote":"192.0.2.2",
+    "local":"192.0.2.1","flags":[]}
+  ]
+
+The text output does not change.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+
+Notes:
+    Tested on iproute2 7.4.0 (dd6815bf), built with ASan and UBSan, in a
+    network namespace, with gre, sit and ip6tnl devices. With a 12-row
+    script, 6 rows fail before this patch and none after; the text
+    output without -j is the same. I can send the test if it is wanted.
+    
+    With -s, "ip -6 tunnel show NAME" takes the list branch and is not
+    changed by this patch.
+
+ ip/ip6tunnel.c | 2 ++
+ ip/iptunnel.c  | 2 ++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/ip/ip6tunnel.c b/ip/ip6tunnel.c
+index 347bd46a..ff083276 100644
+--- a/ip/ip6tunnel.c
++++ b/ip/ip6tunnel.c
+@@ -360,7 +360,9 @@ static int do_show(int argc, char **argv)
+ 	if (tnl_get_ioctl(p.name, &p))
+ 		return -1;
+ 
++	new_json_obj(json);
+ 	print_tunnel(&p);
++	delete_json_obj();
+ 	return 0;
+ }
+ 
+diff --git a/ip/iptunnel.c b/ip/iptunnel.c
+index 4c7b8afc..a5393197 100644
+--- a/ip/iptunnel.c
++++ b/ip/iptunnel.c
+@@ -435,8 +435,10 @@ static int do_show(int argc, char **argv)
+ 	if (tnl_get_ioctl(p->name[0] ? p->name : basedev, &u))
+ 		return -1;
+ 
++	new_json_obj(json);
+ 	print_tunnel(p);
+ 	fputc('\n', stdout);
++	delete_json_obj();
+ 	return 0;
+ }
+ 
+-- 
+2.56.1
+

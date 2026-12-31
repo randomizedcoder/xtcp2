@@ -1,0 +1,13 @@
+WARNING: Unknown commit id 'a6af9f2e6195', maybe rebased or not pulled?
+#23: 
+Commit a6af9f2e6195 ("xfrm: add option to hide keys in state output")
+
+total: 0 errors, 1 warnings, 0 checks, 26 lines checked
+
+NOTE: For some of the reported defects, checkpatch may be able to
+      mechanically convert to the typical style using --fix or --fix-inplace.
+
+0001-ip-xfrm-monitor-hide-the-keys-of-SA-events-with-noke.patch has style problems, please review.
+
+NOTE: If any of the errors are false positives, please report
+      them to the maintainer, see CHECKPATCH in MAINTAINERS.

@@ -1082,7 +1082,7 @@ func TestAddrViewText(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
-			got := AddrViewOf(tt.in).Text()
+			got := AddrViewOf(tt.in, false).Text()
 			if got != tt.want {
 				t.Errorf("Text() mismatch\n got %q\nwant %q", got, tt.want)
 			}
@@ -1225,7 +1225,7 @@ func TestAddrViewJSONBytes(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
-			b, err := json.Marshal(AddrViewOf(tt.in))
+			b, err := json.Marshal(AddrViewOf(tt.in, false))
 			if err != nil {
 				t.Fatalf("Marshal: %v", err)
 			}
@@ -1390,7 +1390,7 @@ func TestAddrViewJSON(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.description, func(t *testing.T) {
-			b, err := json.Marshal(AddrViewOf(tt.in))
+			b, err := json.Marshal(AddrViewOf(tt.in, false))
 			if err != nil {
 				t.Fatalf("Marshal: %v", err)
 			}
@@ -1813,14 +1813,14 @@ func TestAddrGroupViewText(t *testing.T) {
 		Flags:        unix.IFA_F_PERMANENT,
 		CacheInfo:    xtcpnl.IfaCacheinfo{Preferred: xtcpnl.IfaLifetimeInfinityCst, Valid: xtcpnl.IfaLifetimeInfinityCst},
 		HasCacheInfo: true,
-	})
+	}, false)
 	loV6 := AddrViewOf(xtcpnl.AddrInfo{
 		Family: unix.AF_INET6, Prefixlen: 128, Scope: unix.RT_SCOPE_HOST, Index: 1,
 		Local: v6(t, "::1"), Address: v6(t, "::1"),
 		Flags:        unix.IFA_F_PERMANENT | unix.IFA_F_NOPREFIXROUTE,
 		CacheInfo:    xtcpnl.IfaCacheinfo{Preferred: xtcpnl.IfaLifetimeInfinityCst, Valid: xtcpnl.IfaLifetimeInfinityCst},
 		HasCacheInfo: true,
-	})
+	}, false)
 
 	tests := []struct {
 		description string
@@ -1927,7 +1927,7 @@ func TestAddrGroupViewJSON(t *testing.T) {
 			},
 		},
 		{
-			// addr_info has no omitempty, so a link with no addresses is [].
+			// addr_info is omitzero, not omitempty, so a link with no addresses is [].
 			// `ip -j` does the same, and a consumer indexing the array must
 			// not have to handle null.
 			description: "boundary: an empty addr_info marshals as [], not as an absent key",
@@ -1943,15 +1943,12 @@ func TestAddrGroupViewJSON(t *testing.T) {
 			},
 		},
 		{
-			// The one case the caller has to prevent: a nil slice marshals as
-			// null, which is why obj_addr.go builds the group with an
-			// explicitly empty literal. This row documents what happens if it
-			// stops doing so.
-			description: "negative: a nil addr_info marshals as null, which is why the caller must pass an empty slice",
+			// ip -0 never calls print_selected_addrinfo, so it opens no array.
+			description: "corner: a nil addr_info leaves the key out, as -0 does",
 			addrs:       nil,
 			check: func(t *testing.T, raw string, m map[string]any) {
-				if !strings.Contains(raw, `"addr_info":null`) {
-					t.Errorf("want addr_info null in %s", raw)
+				if _, ok := m["addr_info"]; ok {
+					t.Errorf("want no addr_info in %s", raw)
 				}
 			},
 		},
@@ -2019,7 +2016,7 @@ func TestAddrGroupViewWithStats(t *testing.T) {
 		Address:   v4(192, 0, 2, 10),
 		Local:     v4(192, 0, 2, 10),
 		Scope:     0,
-	})
+	}, false)
 
 	tests := []struct {
 		description string
@@ -2077,7 +2074,7 @@ func TestAddrGroupViewWithStats(t *testing.T) {
 				AddrInfo: []AddrView{addr},
 			}
 			if tt.withStats {
-				g = g.WithStats(tt.li)
+				g = g.WithStats(tt.li, 1)
 			}
 
 			text := g.Text()
@@ -2165,14 +2162,14 @@ func TestAddrGroupViewStatsPlacementDiffersFromLink(t *testing.T) {
 			Prefixlen: 24,
 			Address:   v4(192, 0, 2, 10),
 			Local:     v4(192, 0, 2, 10),
-		})},
-	}.WithStats(li).Text()
+		}, false)},
+	}.WithStats(li, 1).Text()
 
-	linkText := LinkViewOf(li, fakeNames{}).WithStats(li).Text()
+	linkText := LinkViewOf(li, fakeNames{}).WithStats(li, 1).Text()
 
 	// Same block, both times. If these ever differ the two renderers have
 	// forked and the rest of this test is measuring the wrong thing.
-	block := LinkStatsText(full)
+	block := linkStatsText(Units{}, full, false, xtcpnl.U32Attr{})
 	if !strings.Contains(addrText, block) {
 		t.Fatalf("addr object does not contain the shared block:\n%s", addrText)
 	}
@@ -2209,7 +2206,7 @@ func TestAddrGroupViewHeaderless(t *testing.T) {
 	li := xtcpnl.LinkInfo{Index: 3, Name: "d0", Flags: unix.IFF_UP, Stats: &xtcpnl.RtnlLinkStats64{RxPackets: 7}, StatsIs64: true}
 	addr := func(d byte, label string) AddrView {
 		return AddrViewOf(xtcpnl.AddrInfo{Index: 3, Family: unix.AF_INET, Prefixlen: 24,
-			Address: v4(192, 0, 2, d), Local: v4(192, 0, 2, d), Label: label, Flags: unix.IFA_F_PERMANENT})
+			Address: v4(192, 0, 2, d), Local: v4(192, 0, 2, d), Label: label, Flags: unix.IFA_F_PERMANENT}, false)
 	}
 	two := []AddrView{addr(1, "d0:1"), addr(9, "d0:9")}
 	tests := []struct {
@@ -2244,7 +2241,7 @@ func TestAddrGroupViewHeaderless(t *testing.T) {
 		t.Run(tt.description, func(t *testing.T) {
 			g := AddrGroupView{LinkView: LinkViewForAddr(li, fakeNames{}, unix.AF_INET, false), AddrInfo: tt.addrs, Headerless: true}
 			if tt.withStats {
-				g = g.WithStats(li)
+				g = g.WithStats(li, 1)
 			}
 			if got := g.Text(); got != tt.expectedText {
 				t.Errorf("Text()\n got %q\nwant %q", got, tt.expectedText)

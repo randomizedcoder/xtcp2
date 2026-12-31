@@ -16,12 +16,26 @@ catcher_lines() {
 }
 
 # victim_still_reporting: records arrived over the last CATCHER_WAIT_SECS.
+# Shrink-aware: victim.sh caps the catcher (xtcp2-catcher-trim truncates
+# records.jsonl in place), and a trim landing inside the sample window makes
+# after < before. A shrink is a trim, not a stall — a stall reads
+# after == before — so it retries the whole sample (up to 2 retries) rather
+# than failing the invariant on the harness's own housekeeping.
 victim_still_reporting() {
-  local before after
-  before="$(catcher_lines)"
-  sleep "$CATCHER_WAIT_SECS"
-  after="$(catcher_lines)"
-  [ "$after" -gt "$before" ]
+  local before after tries=0
+  while :; do
+    before="$(catcher_lines)"
+    sleep "$CATCHER_WAIT_SECS"
+    after="$(catcher_lines)"
+    if [ "$after" -gt "$before" ]; then
+      return 0
+    fi
+    if [ "$after" -lt "$before" ] && [ "$tries" -lt 2 ]; then
+      tries=$((tries + 1))
+      continue
+    fi
+    return 1
+  done
 }
 
 # victim_still_reporting_tap: the invariant as a TAP assertion.

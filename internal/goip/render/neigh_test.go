@@ -1231,3 +1231,10 @@ func TestNeighViewProtocol(t *testing.T) {
 		})
 	}
 }
+
+func TestNeighBriefDeviceWidth(t *testing.T) {
+	v := NeighBriefView{Dev: "tést", LLAddr: "00:11:22:33:44:55"}
+	if got, want := v.Text(), "tést            00:11:22:33:44:55\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

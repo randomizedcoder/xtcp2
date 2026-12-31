@@ -1,0 +1,17 @@
+FAIL  -j show of one gre tunnel is JSON                              want=json 0  got=text 0
+FAIL  -j show of one sit tunnel is JSON                              want=json 0  got=text 0
+FAIL  -j show of the gre fallback device is JSON                     want=json 0  got=text 0
+FAIL  -j -6 show of one ip6tnl tunnel is JSON                        want=json 0  got=text 0
+FAIL  -j -6 show of the ip6tnl fallback device is JSON               want=json 0  got=text 0
+FAIL  -p -j show of one gre tunnel is JSON                           want=json 0  got=text 0
+PASS  control: -j show of all tunnels is JSON                        want=json 0  got=json 0
+PASS  control: -j -6 show of all tunnels is JSON                     want=json 0  got=json 0
+PASS  control: show of one gre tunnel is text                        want=text 0  got=text 0
+PASS  control: -6 show of one ip6tnl tunnel is text                  want=text 0  got=text 0
+PASS  control: -j -6 show of a name that does not exist prints nothing want=empty 1 got=empty 1
+PASS  control: -j show of a gre name that does not exist prints nothing want=empty 1 got=empty 1
+text of one tunnel, for comparing builds:
+gre1: gre/ip remote 192.0.2.2 local 192.0.2.1 ttl inherit
+sit1: any/ip remote 192.0.2.3 local 192.0.2.1 ttl inherit
+ip6t1: any/ipv6 remote 2001:db8::2 local 2001:db8::1 encaplimit 4 hoplimit 64 tclass 0x00 flowlabel 0x00000 (flowinfo 0x00000000)
+rows: 12  pass: 6  fail: 6

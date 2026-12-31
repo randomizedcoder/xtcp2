@@ -147,7 +147,7 @@ func (x *XTCP) netlinkersIoUring(ctx context.Context, wg *sync.WaitGroup, nsName
 
 	packetCh, decodersWG := x.startDecoders(ctx, nsName, inode, fd, netlinkers, "NetlinkerIoUring")
 
-	x.netlinkerIoUring(ctx, nsName, fd, packetCh)
+	x.netlinkerIoUring(ctx, nsName, fd, packetCh, inode)
 
 	decodersWG.Wait()
 
@@ -171,7 +171,7 @@ func (x *XTCP) netlinkersIoUring(ctx context.Context, wg *sync.WaitGroup, nsName
 // Periodic xtcp polling means the loop is mostly idle between dump
 // cycles. WaitCQETimeout caps each wait at config.NlTimeoutMilliseconds
 // so ctx cancellation is observed within that bound.
-func (x *XTCP) netlinkerIoUring(ctx context.Context, nsName *string, fd int, packetCh chan<- dumpPacket) {
+func (x *XTCP) netlinkerIoUring(ctx context.Context, nsName *string, fd int, packetCh chan<- dumpPacket, inode uint64) {
 
 	// Registered first so it runs last, after ring.Close has returned the
 	// in-flight buffers.
@@ -222,7 +222,7 @@ func (x *XTCP) netlinkerIoUring(ctx context.Context, nsName *string, fd int, pac
 	// "kernel has no more data" detection share one knob.
 	nlTimeout := iouringResolveTimeout(x.config.NlTimeoutMilliseconds)
 
-	tracker := x.newNetlinkerDumpTracker()
+	tracker := x.newNetlinkerDumpTracker(inode)
 	armed := true
 	packets := uint64(0)
 	for !x.checkDoneNonBlocking(ctx) {

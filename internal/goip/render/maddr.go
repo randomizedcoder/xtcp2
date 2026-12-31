@@ -23,14 +23,18 @@ type MaddrEntry struct {
 }
 
 // MaddrText is print_mlist's text: a "%d:\t%s" header each time the index
-// changes, then a tab-led line per group. goip refuses -o for maddress, so
-// the header is never repeated per line.
-func MaddrText(list []MaddrEntry) string {
+// changes, then a tab-led line per group. Under -o every group has a header,
+// joined to its line by _SL_.
+func MaddrText(list []MaddrEntry, oneline bool) string {
 	var b strings.Builder
 	cur := int32(0)
 	for _, m := range list {
-		if m.Index != cur {
-			fmt.Fprintf(&b, "%d:\t%s\n", m.Index, m.Name)
+		if m.Index != cur || oneline {
+			sl := "\n"
+			if oneline {
+				sl = onelineSL
+			}
+			fmt.Fprintf(&b, "%d:\t%s%s", m.Index, m.Name, sl)
 			cur = m.Index
 		}
 		b.WriteByte('\t')
@@ -51,14 +55,14 @@ func MaddrText(list []MaddrEntry) string {
 }
 
 // MaddrJSON is print_mlist under -j: an array of {ifindex, ifname, maddr},
-// one per run of an index, with "[]" for no groups at all.
-func MaddrJSON(list []MaddrEntry) ([]byte, error) {
+// one per run of an index, or per group under -o, with "[]" for no groups.
+func MaddrJSON(list []MaddrEntry, oneline bool) ([]byte, error) {
 	var out bytes.Buffer
 	out.WriteByte('[')
 	for i := 0; i < len(list); {
 		j := i
 		var groups bytes.Buffer
-		for ; j < len(list) && list[j].Index == list[i].Index; j++ {
+		for ; j < len(list) && list[j].Index == list[i].Index && (j == i || !oneline); j++ {
 			b, err := maddrGroupJSON(list[j])
 			if err != nil {
 				return nil, err

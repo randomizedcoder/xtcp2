@@ -1,0 +1,6 @@
+$ bridge-stock fdb flush dev br0
+
+exit status: 0
+$ bridge-stock fdb show br br0 | grep 02:00:00:00:00:a | sort
+
+exit status: 0

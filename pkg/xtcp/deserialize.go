@@ -243,19 +243,23 @@ func (x *XTCP) processInetDiagRecord(
 		attrLen = bufEnd - offset
 	}
 
-	// #342: the attack's own sockets are telemetry — an unprivileged
+	// #342/#435: the attack's own sockets are telemetry — an unprivileged
 	// co-tenant connecting to a published listener multiplied record volume
 	// ~149x with ~4K idle conns, because every attack socket is itself a
 	// record (both sides of each conn: the accepted socket in this
 	// daemon's namespace, the client-side mirror in the attacker's tracked
 	// namespace, and the TIME_WAIT churn both leave behind). Drop records
-	// whose local OR remote port is one of this daemon's own TCP listener
-	// ports, before attributes and enrichment — the record returns to its
-	// pool undecoded, and the offset still advances past the whole body so
-	// the dump's remaining records are unaffected. Opt back in with
-	// report_own_listener_sockets (SetSelfListenerPorts registered nothing
-	// when the daemon has no TCP listeners, so the filter is a no-op
-	// there). Counted in ownListenerDrop.
+	// whose endpoints are the daemon's own listeners — the local endpoint in
+	// this daemon's own namespace (the listener and its accepted sockets),
+	// or the remote endpoint in any namespace (the client-side mirror; a
+	// wildcard bind matches on the port, as NAT rewrites peer addresses) —
+	// before attributes and enrichment; the record returns to its pool
+	// undecoded, and the offset still advances past the whole body so the
+	// dump's remaining records are unaffected. Opt back in with
+	// report_own_listener_sockets (SetSelfListenerEndpoints registered
+	// nothing when the daemon has no TCP listeners, so the filter is a
+	// no-op there). Counted in ownListenerDrop; the receiver's packetScan
+	// runs the same predicate so the record cap agrees.
 	if x.dropOwnListenerRecord(xtcpRecord) {
 		recycleRecord(xtcpRecord)
 		x.xtcpRecordPool.Put(xtcpRecord)

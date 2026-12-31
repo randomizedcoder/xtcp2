@@ -65,3 +65,12 @@ call; the 36 hits without one were read.
 
 Result: widened (+1 site: tc/tc_class.c:431). Follow-up: 22 sites in ip/ (ipaddress 2,
 ipnetns 2, xfrm_policy 13, xfrm_state 5), another tool: a separate `ip:` cleanup.
+
+Extended in W16 (2026-12-20): two of the xfrm sites are now pinned by workbench captures, the
+same on two boots (kernel 7.3.1, ip 7.2.0). `xfrmx/xw1-policy-dir-twice` (`ip xfrm policy add
+... dir out dir in`) prints `Error: duplicate "dir": "dir" is the second value.`, rc 255, and
+`xfrmx/xw3-coa-dup` (`ip xfrm state add ... coa 10.0.0.1 coa 10.0.0.2 ...`) prints
+`Error: duplicate "coa": "coa" is the second value.`, rc 255. Both are unchanged at upstream
+HEAD (2026-12-16; ee771593 line numbers are one lower, e.g. xfrm_policy.c:265). The
+"different semantics" xfrm_policy.c:352 row is a separate find: there `duparg("unknown")`
+reports a word given once (X30 in ../../../iproute2-xfrm-objects.md).

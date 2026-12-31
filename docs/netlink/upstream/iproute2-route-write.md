@@ -384,6 +384,9 @@ So the cited lines after :101 move down by 1, and those after :803 by 8 more. `r
 - **Expected:** documented (it is "add only if absent, without creating", a no-op on IPv4), or removed.
 - **Class:** C8 and C10; the kernel half is K3.
 - **goip:** the same bytes. O5's verbs now include `test`.
+- **Extended in W15 (FX4):** `matches()` makes `t` `test`, `p` `prepend`, `ap` `append` and `c` `change`, none of
+  them in the usage (`fibx/fx4-route-*`). O5 now resolves those abbreviations and compares them. See
+  [iproute2-fib-selftest-write.md](iproute2-fib-selftest-write.md#fx4-the-route-verbs-prefixes-extends-rt18).
 
 ## Checked and dropped
 

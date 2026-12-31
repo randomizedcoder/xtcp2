@@ -29,10 +29,10 @@ Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
  create mode 100755 tools/testing/selftests/net/l2tp_session_id.sh
 
 diff --git a/tools/testing/selftests/net/Makefile b/tools/testing/selftests/net/Makefile
-index 875ce0443814..9e3cdcdc4950 100644
+index 5c9bec88f8cd..b188c58ae847 100644
 --- a/tools/testing/selftests/net/Makefile
 +++ b/tools/testing/selftests/net/Makefile
-@@ -62,6 +62,7 @@ TEST_PROGS := \
+@@ -63,6 +63,7 @@ TEST_PROGS := \
  	ipvtap_test.sh \
  	l2_tos_ttl_inherit.sh \
  	l2tp.sh \

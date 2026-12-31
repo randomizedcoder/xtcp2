@@ -144,6 +144,39 @@ synchronized; it reduces reuse of a captured token but does not encrypt data.
 Use different secrets for read and admin and avoid sharing one secret across
 unrelated hosts or security boundaries.
 
+### The Ubuntu/Docker deployment, measured — an index
+
+The red-team program that produced this guide's measured tables ran the
+released OCI image on Ubuntu 24.04 (kernel 6.8) under Docker the way
+TODO-SOON §29 prod does, in the
+[Vagrant harness](../vagrant/redteam/RUNBOOK.md). For that deployment shape,
+the load-bearing rows in one place:
+
+- **Listener exposure** — [Network reach and TTL](#network-reach-and-ttl):
+  the verified exposure grid (every wildcard vantage is reachable, gated by
+  auth) and the TTL depth curve (replies die past the second forwarding
+  router; a `-p`-published bridge listener loses one TTL to the docker
+  forward, host mode emits the configured value). IPv6: the wildcard binds
+  are dual-stack v6 sockets; the link-local surface answers with the same
+  policy as v4 (rt-9-4).
+- **Capabilities** — [Capabilities and container blast
+  radius](#capabilities-and-container-blast-radius): the capability ×
+  feature matrix, the minimum-capability recipe, and the measured blast
+  radius — a compromised daemon container is a host-trust domain in every
+  cap shape (rt-5-3).
+- **Egress** — the admin credential's output-redirect reach and its
+  mitigation, [the egress policy above](#egress-policy-the-admin-credentials-reach-past-the-host)
+  (rt-3-1/rt-3-2).
+- **UDS** — [Unix domain sockets](#unix-domain-sockets) plus the measured
+  path-attack rows (rt-6-1..3): the private parent directory — `0700`,
+  owned by the daemon's user — is the structural defense; the shared-volume
+  neighbor needs no exploit at all (rt-11-13).
+- **Secrets** — [Secret handling and rotation](#secret-handling-and-rotation):
+  a group/world-readable secret file is refused at startup (rt-6-5); the
+  requirement is `0400`.
+- **Blindness** — [Blind detection](#blind-detection): absence of metrics
+  must itself alert; the link-by-link matrix is the runbook.
+
 ## Capabilities and container blast radius
 
 Measured in the Vagrant harness on Ubuntu 24.04 (kernel 6.8, Docker with the
@@ -311,6 +344,38 @@ the content, and the low TTL bounds where replies can go. The loopback row is
 the only shape an unauthenticated listener may take, and no other netns
 reaches it.
 
+### Red-team-verified TTL depth curve (2026-12-20)
+
+Measured in the Vagrant harness ([redteam-plan.md](redteam-plan.md) rt-9-2)
+with a dedicated forwarding VM: the daemon's reply packets leave with exactly
+the configured TTL, and the default 3 answers "at most two forwarding routers"
+ON THE WIRE — requests still ARRIVE at every depth (the TTL is not a
+firewall); only the daemon's own replies die, at exactly the third router:
+
+| Request path (routers crossed) | curl verdict | SYN arrival TTL | SYN-ACK on the wire | ICMP back at the host |
+|---|---|---|---|---|
+| 1 (same L2) | 401 (reachable) | 64 | ttl 3 | none |
+| 2 | 401 (reachable) | 62 | ttl 3 | none |
+| 3 | 000 (dead) | 61 | ttl 3 | time exceeded, quoted ttl 1 |
+| 4 | 000 (dead) | 60 | ttl 3 | time exceeded, quoted ttl 1 |
+
+The dying legs never complete a handshake — the quoted ttl 1 inside the
+router's ICMP is the reply's pre-decrement value, i.e. it crossed exactly two
+routers before the third refused it. Kernel defaults measured 64 on both
+VMs: the 3 is the socket option, not a sysctl.
+
+Deployment note (measured): a bridge-published (`-p`) listener loses ONE TTL
+to the host's docker forward — the daemon's reply leaves the container with
+3 and the host emits it with 2, so the effective reach is one router
+SHALLOWER than the socket option asks (replies die at the second router, not
+the third). `--network host` emits exactly the configured value.
+
+IPv6 (rt-9-4, same date): the wildcard `:9088`/`:8889` binds are dual-stack
+v6 sockets, and the link-local surface answers with the SAME policy as v4 —
+401/Unauthenticated without a credential, the read surface with the read
+credential, identical verdicts per family. There is no address-family
+bypass.
+
 ## Optional loopback inspection listener
 
 With the embedded monitor and `-linkMonitorIPPaths` enabled, a listener of its
@@ -429,6 +494,28 @@ security audit trail: authentication failures rejected before the handler and
 invalid requests do not produce that control-operation record. Shared credentials
 also do not identify an individual operator. Retain service/proxy logs according
 to your operational policy without logging bearer values.
+
+### Egress policy (the admin credential's reach past the host)
+
+Measured red-team shapes (rt-3-1, rt-3-2): an admin-credentialed
+`ConfigService.Set` can rewrite the daemon's output destination to any
+reachable endpoint — records start arriving at the new TCP catcher within
+one poll, and an S3 destination inherits the daemon's own access/secret
+credentials when the credential fields are left empty ("empty means
+unchanged, not clear"). The audit log names the reconfiguration, but the
+data is already flowing: the admin credential is full control of the
+OUTPUT, not just the config.
+
+Network egress control is the structural mitigation: restrict the daemon
+container's egress to its intended sink (a Docker network policy, host
+firewall, or cloud security group). Pair it with the blind-detection
+arrival check at the intended sink: a redirect blanks the original
+destination first (rt-3-1 — the victim's own catcher froze while the
+attacker's filled within one poll), so the check catches the **stop**, not
+the diversion. Where the records went instead is not visible at any sink —
+that answer is the config-change audit's (the `Set: reconfigure requested`
+log line and `xtcp_counts{function="Set"}`) or egress telemetry's; the
+restriction is what bounds the answer.
 
 ## Secret handling and rotation
 

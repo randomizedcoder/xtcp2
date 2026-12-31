@@ -141,4 +141,4 @@ func runCompare(args []string, stdout, stderr io.Writer) int {
 	return ExitFailure
 }
 
-const sectionUsageCst = "comma-separated ip objects (link,addr) whose rows alone are run"
+const sectionUsageCst = "comma-separated ip objects (link,addr) whose rows alone are run; an item ending in _ is a row-slug prefix (wr_fibt_)"

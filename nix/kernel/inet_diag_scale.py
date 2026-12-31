@@ -8,8 +8,10 @@ q<question>-<variant>. Raw samples are the client's INET_DIAG_BENCH_* lines.
 """
 import argparse
 from collections import Counter
+from collections.abc import Callable
 import ctypes
 import fcntl
+import functools
 import gzip
 import json
 import os
@@ -19,14 +21,47 @@ import socket
 import struct
 import subprocess
 import time
+from types import TracebackType
+from typing import Final, Self, TypedDict
 
-GLOBAL = 22
-SYSCTL = "/proc/sys/net/core/sock_diag_all_netns"
-CHILD_EHASH = "/proc/sys/net/ipv4/tcp_child_ehash_entries"
-PER_LISTENER = 20000  # stay inside the ephemeral port range per destination
-LISTEN = 1 << 10
+GLOBAL: Final = 22
+SYSCTL: Final = "/proc/sys/net/core/sock_diag_all_netns"
+CHILD_EHASH: Final = "/proc/sys/net/ipv4/tcp_child_ehash_entries"
+PORT_RANGE: Final = "/proc/sys/net/ipv4/ip_local_port_range"
+PORTS: Final = "1024 65000"
+PER_LISTENER: Final = 20000  # stay inside the ephemeral port range per destination
+LISTEN: Final = 1 << 10
+LINGER_RESET: Final = struct.pack("=ii", 1, 0)  # close with a reset: no TIME_WAIT left
 
-PROFILES = {
+
+class Split(TypedDict):
+    sockets: int
+    namespaces: list[int]
+
+
+class Load(TypedDict):
+    sockets: int
+    seconds: int
+
+
+class Tenant(TypedDict):
+    tables: list[tuple[int, int]]
+    seconds: int
+
+
+class Profile(TypedDict):
+    rounds: int
+    q1_sockets: list[int]
+    q2: Split
+    q3: Split
+    q4_namespaces: int
+    q5: list[tuple[int, int]]
+    q7: Load
+    q8_rounds: int
+    tenant: Tenant
+
+
+PROFILES: Final[dict[str, Profile]] = {
     # question -> parameters; smoke only proves the harness works.
     "smoke": {
         "rounds": 2,
@@ -55,20 +90,24 @@ PROFILES = {
 }
 
 
-def note(kind, **fields):
+def note(kind: str, **fields: object) -> None:
     print(f"INET_DIAG_SCALE_{kind} {json.dumps(fields, sort_keys=True)}", flush=True)
 
 
-def lo_up():
+def lo_up() -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sk:
         req = struct.pack("16sH14s", b"lo", 0, b"")
         flags = struct.unpack("16sH14s", fcntl.ioctl(sk, 0x8913, req))[1]
         fcntl.ioctl(sk, 0x8914, struct.pack("16sH14s", b"lo", flags | 1, b""))
 
 
-def connections(count, keep):
+def write_sysctl(path: str, value: str) -> None:
+    with open(path, "w", encoding="ascii") as out:
+        out.write(value)
+
+
+def connections(count: int, keep: list[int]) -> None:
     """Open @count established loopback connections in the current netns."""
-    linger = struct.pack("=ii", 1, 0)  # close with a reset: no TIME_WAIT left
     for start in range(0, count, PER_LISTENER):
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.bind(("127.0.0.1", 0))
@@ -76,16 +115,16 @@ def connections(count, keep):
         address = listener.getsockname()
         for _ in range(min(PER_LISTENER, count - start)):
             client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
+            client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, LINGER_RESET)
             client.connect(address)
             server, _ = listener.accept()
-            server.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, LINGER_RESET)
             keep.append(client.detach())
             keep.append(server.detach())
         keep.append(listener.detach())
 
 
-def become_tenant():
+def become_tenant() -> None:
     """Drop to an unprivileged user that owns a new user and network namespace."""
     os.setgroups([])
     os.setgid(65534)
@@ -96,25 +135,28 @@ def become_tenant():
     os.unshare(os.CLONE_NEWUSER | os.CLONE_NEWNET)
     for name, value in (("setgroups", "deny"), ("uid_map", "0 65534 1"),
                         ("gid_map", "0 65534 1")):
-        with open(f"/proc/self/{name}", "w", encoding="ascii") as out:
-            out.write(value)
+        write_sysctl(f"/proc/self/{name}", value)
 
 
-def fixture_child(report, namespaces, sockets, entries, in_init, unprivileged):
+def fixture_child(report: int, namespaces: int, sockets: int, entries: int,
+                  in_init: bool, unprivileged: bool) -> None:
     """Build the fixture, report the namespace fds, then sleep until killed."""
-    keep, ns_fds = [], []
+    keep: list[int] = []
+    ns_fds: list[int] = []
     if unprivileged:
         become_tenant()
     host = os.open("/proc/self/ns/net", os.O_RDONLY)
     if in_init:
         connections(sockets // 2, keep)
     else:
-        with open(CHILD_EHASH, "w", encoding="ascii") as out:
-            out.write(str(entries))
+        write_sysctl(CHILD_EHASH, str(entries))
         per_ns = sockets // 2 // namespaces
         for _ in range(namespaces):
             os.unshare(os.CLONE_NEWNET)
             lo_up()
+            # A new netns has the default range, which PER_LISTENER overfills.
+            if per_ns:
+                write_sysctl(PORT_RANGE, PORTS)
             ns_fds.append(os.open("/proc/self/ns/net", os.O_RDONLY))
             # One listener even when empty, so every namespace is observable.
             if per_ns:
@@ -125,8 +167,7 @@ def fixture_child(report, namespaces, sockets, entries, in_init, unprivileged):
                 listener.listen(1)
                 keep.append(listener.detach())
             os.setns(host, os.CLONE_NEWNET)
-        with open(CHILD_EHASH, "w", encoding="ascii") as out:
-            out.write("0")
+        write_sysctl(CHILD_EHASH, "0")
     os.write(report, json.dumps(ns_fds).encode() + b"\n")
     signal.pause()
 
@@ -134,8 +175,8 @@ def fixture_child(report, namespaces, sockets, entries, in_init, unprivileged):
 class Fixture:
     """Sockets and namespaces owned by a child process; killing it frees them."""
 
-    def __init__(self, namespaces=1, sockets=0, entries=0, in_init=False,
-                 unprivileged=False):
+    def __init__(self, namespaces: int = 1, sockets: int = 0, entries: int = 0,
+                 in_init: bool = False, unprivileged: bool = False) -> None:
         began = time.monotonic()
         rfd, wfd = os.pipe()
         self.pid = os.fork()
@@ -150,59 +191,66 @@ class Fixture:
             line = src.readline()
         if not line:
             raise RuntimeError("fixture child failed")
-        self.ns_paths = [f"/proc/{self.pid}/fd/{fd}" for fd in json.loads(line)]
+        self.ns_paths: list[str] = [f"/proc/{self.pid}/fd/{fd}" for fd in json.loads(line)]
         note("FIXTURE", namespaces=0 if in_init else namespaces, sockets=sockets,
-             private_entries=entries, unprivileged=unprivileged, build_seconds=round(time.monotonic() - began, 2))
+             private_entries=entries, unprivileged=unprivileged,
+             build_seconds=round(time.monotonic() - began, 2))
 
-    def close(self):
+    def close(self) -> None:
         os.kill(self.pid, signal.SIGKILL)
         os.waitpid(self.pid, 0)
         time.sleep(2)  # let cleanup_net retire the namespaces
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, exc_type: type[BaseException] | None,
+                 exc: BaseException | None, tb: TracebackType | None) -> None:
         self.close()
 
 
 class Bench:
-    def __init__(self, args):
-        self.args = args
-        self.profile = PROFILES[args.profile]
-        self.patched = args.kernel != "control"
+    def __init__(self, args: argparse.Namespace) -> None:
+        self.client_path: str = args.client
+        self.perf_path: str | None = args.perf
+        self.profile: Profile = PROFILES[args.profile]
+        self.patched: bool = args.kernel != "control"
 
-    def client(self, label, *extra, netns=None, capture=False):
-        cmd = [self.args.client, "--label", label,
+    def client(self, label: str, *extra: str, netns: str | None = None) -> None:
+        subprocess.run(self.command(label, *extra, netns=netns), check=True)
+
+    def capture(self, label: str, *extra: str) -> str:
+        return subprocess.run(self.command(label, *extra), check=True,
+                              capture_output=True, text=True).stdout
+
+    def command(self, label: str, *extra: str, netns: str | None = None) -> list[str]:
+        cmd = [self.client_path, "--label", label,
                "--repeat", str(self.profile["rounds"])]
         if netns:
             cmd += ["--setns", netns]
-        cmd += list(extra)
-        if capture:
-            return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
-        subprocess.run(cmd, check=True)
-        return None
+        return cmd + list(extra)
 
-    def glob(self, label, *extra):
+    def glob(self, label: str, *extra: str) -> None:
         if self.patched:
             self.client(label, "--global", *extra)
 
-    def perf(self, label, *client_args):
+    def perf(self, label: str, *client_args: str) -> None:
         """Counters and a call graph for one workload, when perf is present."""
-        if not self.args.perf:
+        perf = self.perf_path
+        if not perf:
             return
-        base = [self.args.client, "--label", f"{label}-perf", "--repeat", "5", *client_args]
+        base = [self.client_path, "--label", f"{label}-perf", "--repeat", "5", *client_args]
         events = "cycles,instructions,cache-misses,LLC-load-misses"
         note("PERF", label=label, tool="stat")
-        subprocess.run([self.args.perf, "stat", "-e", events, "--"] + base, check=False)
+        subprocess.run([perf, "stat", "-e", events, "--"] + base, check=False)
         data = f"/tmp/{label}.perf"
-        subprocess.run([self.args.perf, "record", "-q", "-g", "-o", data, "--"] + base,
+        subprocess.run([perf, "record", "-q", "-g", "-o", data, "--"] + base,
                        check=False, stdout=subprocess.DEVNULL)
         note("PERF", label=label, tool="report")
-        subprocess.run([self.args.perf, "report", "-i", data, "--stdio", "--no-children",
+        subprocess.run([perf, "report", "-i", data, "--stdio", "--no-children",
                         "--percent-limit", "1.5", "-g", "none"], check=False)
 
-    def q1(self):
+    def q1(self) -> None:
         """Does the patch slow ordinary local dumps? Sockets live in init_net."""
         for sockets in self.profile["q1_sockets"]:
             with Fixture(sockets=sockets, in_init=True):
@@ -211,7 +259,7 @@ class Bench:
                 if sockets == self.profile["q1_sockets"][-1]:
                     self.perf(f"q1-local-s{sockets}")
 
-    def q2_q6(self):
+    def q2_q6(self) -> None:
         """Global against N local dumps; then the same dump with small buffers."""
         cfg = self.profile["q2"]
         for count in cfg["namespaces"]:
@@ -225,7 +273,7 @@ class Bench:
                         self.glob(f"q6-global-buf{size}", "--rcvbuf", str(size),
                                   "--bufsize", str(size))
 
-    def q3(self):
+    def q3(self) -> None:
         """Cost per socket in shared tables as namespaces multiply."""
         cfg = self.profile["q3"]
         for count in cfg["namespaces"]:
@@ -235,7 +283,7 @@ class Bench:
                 if self.patched:
                     self.perf(f"q3-global-n{count}", "--global")
 
-    def q4_q9(self):
+    def q4_q9(self) -> None:
         """Namespace enumeration, and admission alone (no states requested)."""
         count = self.profile["q4_namespaces"]
         with Fixture(namespaces=count):
@@ -243,23 +291,23 @@ class Bench:
             self.glob(f"q9-admission-n{count}", "--states", "0")
         self.glob("q9-admission-n0", "--states", "0")
 
-    def q5(self):
+    def q5(self) -> None:
         """Walking many private established tables holding few sockets."""
         for entries, count in self.profile["q5"]:
             with Fixture(namespaces=count, sockets=count * 4, entries=entries):
                 self.glob(f"q5-private-e{entries}-n{count}")
 
-    def sparse(self):
+    def sparse(self) -> None:
         """Hold returned rows fixed while varying the number of empty buckets."""
-        def measure(label, records, *flags):
-            output = self.client(label, *flags, capture=True)
+        def measure(label: str, records: int, *flags: str) -> None:
+            output = self.capture(label, *flags)
             samples = [json.loads(line.removeprefix("INET_DIAG_BENCH_SAMPLE "))
                        for line in output.splitlines() if line.startswith("INET_DIAG_BENCH_SAMPLE ")]
             if len(samples) != self.profile["rounds"] or any(s["records"] != records for s in samples):
                 raise RuntimeError(f"{label}: expected {self.profile['rounds']} dumps of {records} rows")
             print(output, end="", flush=True)
-            if self.args.perf:
-                self.sample_ips(label, *flags)
+            if self.perf_path:
+                self.sample_ips(self.perf_path, label, *flags)
 
         for entries in (4096, 65536):
             with Fixture(namespaces=128, sockets=512, entries=entries):
@@ -268,7 +316,7 @@ class Bench:
             measure("dense-local", 32769)
             measure("dense-global", 32769, "--global")
 
-    def tenantcost(self):
+    def tenantcost(self) -> None:
         """Empty private tables sized by an unprivileged namespace owner."""
         cfg = self.profile["tenant"]
         note("PREEMPT", **kernel_config("CONFIG_PREEMPT", "CONFIG_HZ="))
@@ -283,27 +331,27 @@ class Bench:
                 # Who runs first when a sleeper shares the collector's CPU?
                 for mode, policy in (("none", None), ("global", os.SCHED_OTHER),
                                      ("global-idle", os.SCHED_IDLE)):
-                    poller = None
+                    poller: subprocess.Popen[bytes] | None = None
                     if policy is not None:
                         poller = subprocess.Popen(
-                            [self.args.client, "--label", f"tenant-wake-{mode}", "--global",
+                            [self.client_path, "--label", f"tenant-wake-{mode}", "--global",
                              "--seconds", str(cfg["seconds"] + 1)],
-                            preexec_fn=lambda policy=policy: pin(policy))
+                            preexec_fn=functools.partial(pin, policy))
                     wake_latency(f"tenant-wake-{mode}", cfg["seconds"])
                     if poller:
                         poller.wait()
 
-    def sample_ips(self, label, *flags):
+    def sample_ips(self, perf: str, label: str, *flags: str) -> None:
         # A software event works even when KVM does not expose hardware counters.
         data = f"/tmp/{label}.perf"
-        perf = self.args.perf
         subprocess.run([perf, "record", "-q", "-e", "cpu-clock:k", "-c", "1000000",
-                        "-o", data, "--", self.args.client, "--label", label,
+                        "-o", data, "--", self.client_path, "--label", label,
                         "--seconds", "4", *flags], check=True)
         output = subprocess.check_output(
             [perf, "script", "-i", data, "--kallsyms", "/proc/kallsyms",
              "-F", "ip,sym,symoff"], text=True)
-        symbols, offsets = Counter(), Counter()
+        symbols: Counter[str] = Counter()
+        offsets: Counter[str] = Counter()
         for line in output.splitlines():
             fields = line.split()
             if len(fields) < 2:
@@ -319,10 +367,10 @@ class Bench:
              walk_offsets=offsets.most_common(10))
         os.unlink(data)
 
-    def q7(self):
+    def q7(self) -> None:
         """Connection latency in init_net while a collector polls flat out."""
         cfg = self.profile["q7"]
-        modes = [("none", None), ("local", [])]
+        modes: list[tuple[str, list[str] | None]] = [("none", None), ("local", [])]
         if self.patched:
             modes.append(("global", ["--global"]))
         with Fixture(namespaces=4, sockets=cfg["sockets"]):
@@ -330,13 +378,13 @@ class Bench:
                 poller = None
                 if extra is not None:
                     poller = subprocess.Popen(
-                        [self.args.client, "--label", f"q7-{name}",
+                        [self.client_path, "--label", f"q7-{name}",
                          "--seconds", str(cfg["seconds"] + 1)] + extra)
                 load(f"q7-{name}", cfg["seconds"])
                 if poller:
                     poller.wait()
 
-    def q8(self):
+    def q8(self) -> None:
         """How long does a reader that stops reading delay namespace teardown?"""
         if not self.patched:
             return
@@ -362,12 +410,12 @@ class Bench:
                      seconds_total=round(time.monotonic() - began, 3) if closed is not None else None)
 
 
-def kernel_config(*prefixes):
+def kernel_config(*prefixes: str) -> dict[str, list[str]]:
     with gzip.open("/proc/config.gz", "rt", encoding="ascii") as src:
         return {"set": [line.strip() for line in src if line.startswith(prefixes)]}
 
 
-def mem_available_kib():
+def mem_available_kib() -> int:
     with open("/proc/meminfo", encoding="ascii") as src:
         for line in src:
             if line.startswith("MemAvailable:"):
@@ -375,20 +423,20 @@ def mem_available_kib():
     raise RuntimeError("no MemAvailable")
 
 
-WAKE_CPU = 1
+WAKE_CPU: Final = 1
 
 
-def pin(policy=None):
+def pin(policy: int | None = None) -> None:
     os.sched_setaffinity(0, {WAKE_CPU})
     if policy is not None:
         os.sched_setscheduler(0, policy, os.sched_param(0))
 
 
-def wake_latency(label, seconds):
+def wake_latency(label: str, seconds: int) -> None:
     """Sleep 1 ms in a loop on the collector's CPU; report how late we wake."""
     everywhere = os.sched_getaffinity(0)
     pin()
-    late = []
+    late: list[int] = []
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         began = time.perf_counter_ns()
@@ -400,7 +448,7 @@ def wake_latency(label, seconds):
          p99_ns=late[len(late) * 99 // 100], max_ns=late[-1])
 
 
-def wait_gone(link, limit):
+def wait_gone(link: str, limit: float) -> float | None:
     """Seconds until @link disappears, or None if it outlives @limit."""
     began = time.monotonic()
     while time.monotonic() - began < limit:
@@ -410,19 +458,18 @@ def wait_gone(link, limit):
     return None
 
 
-def load(label, seconds):
+def load(label: str, seconds: int) -> None:
     """Connect, exchange a byte and close in a loop; report the latencies."""
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.bind(("127.0.0.1", 0))
     listener.listen(64)
     address = listener.getsockname()
-    linger = struct.pack("=ii", 1, 0)
-    samples = []
+    samples: list[int] = []
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         began = time.perf_counter_ns()
         client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
+        client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, LINGER_RESET)
         client.connect(address)
         server, _ = listener.accept()
         client.send(b"x")
@@ -438,7 +485,7 @@ def load(label, seconds):
          max_ns=samples[-1])
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--client", required=True)
     parser.add_argument("--kernel", choices=("control", "snapshot", "cursor"), required=True)
@@ -447,22 +494,19 @@ def main():
     parser.add_argument("--only", default="", help="comma separated questions, e.g. q1,q3")
     args = parser.parse_args()
 
-    with open("/proc/sys/fs/nr_open", "w", encoding="ascii") as out:
-        out.write("4194304")
+    write_sysctl("/proc/sys/fs/nr_open", "4194304")
     resource.setrlimit(resource.RLIMIT_NOFILE, (4194304, 4194304))
-    for path, value in (("/proc/sys/net/ipv4/ip_local_port_range", "1024 65000"),
-                        ("/proc/sys/net/core/somaxconn", "4096")):
-        with open(path, "w", encoding="ascii") as out:
-            out.write(value)
+    write_sysctl(PORT_RANGE, PORTS)
+    write_sysctl("/proc/sys/net/core/somaxconn", "4096")
     lo_up()
     bench = Bench(args)
     note("METADATA", kernel=args.kernel, profile=args.profile,
          uname=os.uname().release, cpus=os.cpu_count(), parameters=bench.profile)
 
     wanted = set(filter(None, args.only.split(",")))
-    questions = [("q1", bench.q1), ("q3", bench.q3), ("q2", bench.q2_q6),
-                      ("q4", bench.q4_q9), ("q5", bench.q5), ("q8", bench.q8),
-                      ("q7", bench.q7)]
+    questions: list[tuple[str, Callable[[], None]]] = [
+        ("q1", bench.q1), ("q3", bench.q3), ("q2", bench.q2_q6), ("q4", bench.q4_q9),
+        ("q5", bench.q5), ("q8", bench.q8), ("q7", bench.q7)]
     for name, run in (("sparse", bench.sparse), ("tenantcost", bench.tenantcost)):
         if name in wanted:
             questions.append((name, run))
@@ -470,8 +514,7 @@ def main():
         if wanted and name not in wanted:
             continue
         if bench.patched:
-            with open(SYSCTL, "w", encoding="ascii") as out:
-                out.write("0" if name == "q1" else "1")
+            write_sysctl(SYSCTL, "0" if name == "q1" else "1")
         note("BEGIN", question=name)
         run()
     print("INET_DIAG_SCALE_PASS", flush=True)

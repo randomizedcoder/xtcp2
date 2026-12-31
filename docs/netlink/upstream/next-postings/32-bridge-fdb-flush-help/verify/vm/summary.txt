@@ -1,0 +1,16 @@
+PASS fl_static     stock   0 (want   0)  patched   0 (want   0)  fdb flush static (control)
+PASS fl_perm       stock   0 (want   0)  patched   0 (want   0)  fdb flush permanent (control)
+PASS fl_dyn        stock   0 (want   0)  patched   0 (want   0)  fdb flush dynamic (control)
+PASS fl_none       stock   0 (want   0)  patched   0 (want   0)  fdb flush, no selector (control)
+PASS fl_help_perm  stock   0 (want   0)  patched   0 (want   0)  fdb flush, help before permanent
+PASS fl_help_dyn   stock   0 (want   0)  patched   0 (want   0)  fdb flush, help before dynamic
+PASS fl_help_vlan  stock 255 (want 255)  patched 255 (want 255)  fdb flush, help before vlan 20
+PASS fl_help_last  stock 255 (want 255)  patched 255 (want 255)  fdb flush, help as the last word
+PASS vl_add_ctl    stock   0 (want   0)  patched   0 (want   0)  vlan add pvid untagged (control)
+PASS vl_add_help   stock   0 (want   0)  patched 255 (want 255)  vlan add, help before pvid
+PASS vl_set_ctl    stock   0 (want   0)  patched   0 (want   0)  vlan set state (control)
+PASS vl_set_help   stock   0 (want   0)  patched 255 (want 255)  vlan set, help before state
+PASS vg_set_ctl    stock   0 (want   0)  patched   0 (want   0)  vlan global set mcast_snooping (control)
+PASS vg_set_help   stock   0 (want   0)  patched 255 (want 255)  vlan global set, help before mcast_snooping
+PASS ne_add_ctl    stock   0 (want   0)  patched   0 (want   0)  neigh add (control)
+PASS ne_add_help   stock   0 (want   0)  patched   0 (want   0)  neigh add, help before the address

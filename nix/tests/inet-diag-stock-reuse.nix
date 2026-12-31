@@ -1,5 +1,9 @@
 # Compare the standalone TCP dump patch on the kernel used by socket-scale.
-{ pkgs, binaries, kernelPackages ? pkgs.linuxPackages_latest }:
+{
+  pkgs,
+  binaries,
+  kernelPackages ? pkgs.linuxPackages_latest,
+}:
 let
   inherit (pkgs) lib;
   patch = ../../kernel/inet-diag-all-netns/experiments/reuse-dump-arrays-stock.patch;

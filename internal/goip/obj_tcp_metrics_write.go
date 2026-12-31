@@ -4,8 +4,8 @@ package goip
 
 import (
 	"fmt"
-	"os"
 
+	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
 )
@@ -22,7 +22,7 @@ func tcpmDelete(c *runCtx, id uint16, f *tcpmFilter) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // tcpmFlush is the flush rounds. Round 1 copies each kept entry into a DEL;
@@ -48,7 +48,7 @@ func tcpmFlush(c *runCtx, id uint16, f *tcpmFilter) error {
 				continue
 			}
 			if round == 0 && flushed == 0 {
-				if path, ok := os.LookupEnv(writeOutEnvCst); !ok || path == "" {
+				if !c.canWriteRequests() {
 					return ErrWriteNotApplied
 				}
 			}
@@ -59,6 +59,12 @@ func tcpmFlush(c *runCtx, id uint16, f *tcpmFilter) error {
 			buf.add(del)
 			copied[key] = true
 			flushed++
+			if c.printsFlushed() {
+				v := render.TCPMetricsViewOf(&m)
+				if err := c.writeLine("Deleted " + v.Text()); err != nil {
+					return err
+				}
+			}
 		}
 		if flushed == 0 {
 			return tcpmFlushDone(c, round, buf.datagrams)
@@ -104,7 +110,7 @@ func tcpmFlushDone(c *runCtx, round int, datagrams [][]byte) error {
 		_, err := fmt.Fprint(c.errOut, "Nothing to flush.\n")
 		return err
 	}
-	if err := writeAddrOut(joinDatagrams(datagrams)); err != nil {
+	if err := c.writeRequests(joinDatagrams(datagrams)); err != nil {
 		return err
 	}
 	if !c.stats() {

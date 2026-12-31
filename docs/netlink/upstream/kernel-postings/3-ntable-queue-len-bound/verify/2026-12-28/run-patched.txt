@@ -1,0 +1,67 @@
+=== uname: 7.4.0-07911-gdff70687e01c run=k4.sh
+TEST: queue length 0                                                [ OK ]
+TEST: queue length 101                                              [ OK ]
+TEST: largest queue length                                          [ OK ]
+TEST: largest queue length plus 1                                   [ OK ]
+TEST: queue length that is 2^32 bytes                               [ OK ]
+TEST: queue length 4294967295                                       [ OK ]
+ntable_queue-exit=0
+=== commands from the message
+# ip ntable change name arp_cache dev d0 queue 2055009
+Error: integer out of range.
+rc=2
+queue 101
+queue 64
+net.ipv4.neigh.d0.unres_qlen_bytes = 212992
+# ip ntable change name arp_cache dev d0 queue 4294967295
+Error: integer out of range.
+rc=2
+queue 101
+queue 64
+net.ipv4.neigh.d0.unres_qlen_bytes = 212992
+# ip ntable change name arp_cache dev d0 queue 1027504
+rc=0
+queue 1027504
+queue 64
+net.ipv4.neigh.d0.unres_qlen_bytes = 2147483360
+# ip ntable change name arp_cache dev d0 queue 1027505
+Error: integer out of range.
+rc=2
+queue 1027504
+queue 64
+net.ipv4.neigh.d0.unres_qlen_bytes = 2147483360
+# sysctl -w net.ipv4.neigh.d0.unres_qlen=1027505
+sysctl: setting key "net.ipv4.neigh.d0.unres_qlen": Invalid argument
+rc=1
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.757502] Running RCU self tests
+[    0.757505] Running RCU synchronous self tests
+[    0.757507] rcu: Preemptible hierarchical RCU implementation.
+[    0.757509] rcu: 	RCU event tracing is enabled.
+[    0.757510] rcu: 	RCU lockdep checking is enabled.
+[    0.757511] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=1.
+[    0.757512] rcu: 	RCU priority boosting: priority 1 delay 500 ms.
+[    0.757516] 	Trampoline variant of Tasks RCU enabled.
+[    0.757517] 	Tracing variant of Tasks RCU enabled.
+[    0.757518] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.757520] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    0.757695] Running RCU synchronous self tests
+[    0.757702] RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.823578] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.837166] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.837171] ... MAX_LOCKDEP_KEYS:        8192
+[    0.837176] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.837178] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.899739] Running RCU synchronous self tests
+[    0.899754] Running RCU synchronous self tests
+[    0.968858] rcu: Hierarchical SRCU implementation.
+[    0.968862] rcu: 	Max phase no-delay instances is 400.
+[    0.984079] Running RCU synchronous self tests
+[    0.984122] Running RCU synchronous self tests
+[    0.984319] Running RCU Tasks wait API self tests
+[    0.984485] Running RCU Tasks Trace wait API self tests
+[    0.988979] Callback from call_rcu_tasks_trace() invoked.
+[    1.090008] Callback from call_rcu_tasks() invoked.
+[    1.160368] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    3.156387] l2tp_debugfs: L2TP debugfs support
+=== end

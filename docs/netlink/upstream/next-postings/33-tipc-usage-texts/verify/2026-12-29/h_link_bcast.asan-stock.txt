@@ -1,0 +1,6 @@
+$ tipc -h link get broadcast
+Usage: tipc-asan-stock link get PPROPERTY
+
+PROPERTIES
+ broadcast             - Get link broadcast
+exit status: 255

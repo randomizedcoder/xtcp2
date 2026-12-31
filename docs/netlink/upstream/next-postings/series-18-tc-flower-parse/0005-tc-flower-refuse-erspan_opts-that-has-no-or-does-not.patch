@@ -1,0 +1,62 @@
+From bb235d95d061f771adb6946e0adef57a941d3a94 Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 28 Dec 2026 20:01:44 -0800
+Subject: [RFC PATCH iproute2 5/6] tc: flower: refuse erspan_opts that has no
+ ':' or does not fit
+To: netdev@vger.kernel.org
+Cc: dsahern@kernel.org,
+    stephen@networkplumber.org,
+    jhs@mojatatu.com,
+    sd@queasysnail.net
+
+When erspan_opts is given without a mask, the mask is built from the
+text in front of the first ':'. Nothing checks that there is a ':':
+
+  $ tc filter add dev d0 ingress protocol ip flower erspan_opts 1
+  Segmentation fault
+
+A build with _FORTIFY_SOURCE=2 ends with "*** buffer overflow
+detected ***" in place of the segmentation fault. The length of that
+text is not checked against the buffer either, so a first field of
+5000 bytes ends the same way.
+
+Refuse the option when there is no ':' and when the first field and
+the default mask that is put after it do not fit:
+
+  $ tc filter add dev d0 ingress protocol ip flower erspan_opts 1
+  Illegal "erspan_opts"
+
+erspan_opts with its four fields, with or without a mask, is accepted
+as before.
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+No Fixes tag, as I have no report from a user. The code came with
+4e578c78fedf ("tc: f_flower: add options support for erspan").
+
+A first field of 4080 bytes is refused before and after on a plain
+build; ASan reports a write past the buffer for it before this patch.
+
+ tc/f_flower.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/tc/f_flower.c b/tc/f_flower.c
+index 5c1f4947..1d9ca139 100644
+--- a/tc/f_flower.c
++++ b/tc/f_flower.c
+@@ -1378,7 +1378,12 @@ static int flower_parse_enc_opts_erspan(char *str, struct nlmsghdr *n)
+ 		int index;
+ 
+ 		slash = strchr(str, ':');
++		if (!slash)
++			return -1;
+ 		index = (int)(slash - str);
++		if (index + sizeof(":0xffffffff:0xff:0xff") >
++		    FLOWER_OPTS_MAX)
++			return -1;
+ 		memcpy(mask, str, index);
+ 		strcpy(mask + index, ":0xffffffff:0xff:0xff");
+ 	}
+-- 
+2.56.1
+

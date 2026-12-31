@@ -1,0 +1,818 @@
+SeaBIOS (version rel-1.17.0-0-gb52ca86e094d-prebuilt.qemu.org)
+Booting from ROM...
+[    0.000000] Linux version 7.4.0-rc4 (nixbld@localhost) (gcc (GCC) 16.2.0, GNU ld (GNU Binutils) 2.46) #1-NixOS SMP PREEMPT @315532800
+[    0.000000] Command line: console=ttyS0 rdinit=/init loglevel=7 panic=-1 kmemleak=on slab_nomerge mac80211_hwsim.radios=3
+[    0.000000] BIOS-provided physical RAM map:
+[    0.000000] BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff]  System RAM
+[    0.000000] BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x00000000000a0000-0x00000000000effff]
+[    0.000000] BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff]  device reserved
+[    0.000000] BIOS-e820: [mem 0x0000000000100000-0x000000007ffdffff]  System RAM
+[    0.000000] BIOS-e820: [mem 0x000000007ffe0000-0x000000007fffffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x0000000080000000-0x00000000feffbfff]
+[    0.000000] BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x00000000ff000000-0x00000000fffbffff]
+[    0.000000] BIOS-e820: [mem 0x00000000fffc0000-0x00000000ffffffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x0000000100000000-0x000000fcffffffff]
+[    0.000000] BIOS-e820: [mem 0x000000fd00000000-0x000000ffffffffff]  device reserved
+[    0.000000] NX (Execute Disable) protection: active
+[    0.000000] APIC: Static calls initialized
+[    0.000000] tsc: Fast TSC calibration using PIT
+[    0.000000] tsc: Detected 3992.593 MHz processor
+[    0.000594] last_pfn = 0x7ffe0 max_arch_pfn = 0x400000000
+[    0.000595] x86/PAT: PAT support disabled because CONFIG_X86_PAT is disabled in the kernel.
+[    0.000599] x86/PAT: Configuration [0-7]: WB  WT  UC- UC  WB  WT  UC- UC  
+[    0.002056] found SMP MP-table at [mem 0x000f54c0-0x000f54cf]
+[    0.002188] RAMDISK: [mem 0x7dd10000-0x7ffdffff]
+[    0.002194] ACPI: Early table checksum verification disabled
+[    0.002197] ACPI: RSDP 0x00000000000F52E0 000014 (v00 BOCHS )
+[    0.002203] ACPI: RSDT 0x000000007FFE243A 000034 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002208] ACPI: FACP 0x000000007FFE22D6 000074 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002213] ACPI: DSDT 0x000000007FFE0040 002296 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002215] ACPI: FACS 0x000000007FFE0000 000040
+[    0.002216] ACPI: APIC 0x000000007FFE234A 000090 (v03 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002218] ACPI: HPET 0x000000007FFE23DA 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002220] ACPI: WAET 0x000000007FFE2412 000028 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002221] ACPI: Reserving FACP table memory at [mem 0x7ffe22d6-0x7ffe2349]
+[    0.002223] ACPI: Reserving DSDT table memory at [mem 0x7ffe0040-0x7ffe22d5]
+[    0.002223] ACPI: Reserving FACS table memory at [mem 0x7ffe0000-0x7ffe003f]
+[    0.002224] ACPI: Reserving APIC table memory at [mem 0x7ffe234a-0x7ffe23d9]
+[    0.002224] ACPI: Reserving HPET table memory at [mem 0x7ffe23da-0x7ffe2411]
+[    0.002225] ACPI: Reserving WAET table memory at [mem 0x7ffe2412-0x7ffe2439]
+[    0.002726] ACPI: PM-Timer IO Port: 0x608
+[    0.002741] ACPI: LAPIC_NMI (acpi_id[0xff] dfl dfl lint[0x1])
+[    0.002762] IOAPIC[0]: apic_id 0, version 17, address 0xfec00000, GSI 0-23
+[    0.002764] ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 dfl dfl)
+[    0.002766] ACPI: INT_SRC_OVR (bus 0 bus_irq 5 global_irq 5 high level)
+[    0.002767] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)
+[    0.002768] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)
+[    0.002768] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)
+[    0.002771] ACPI: Using ACPI (MADT) for SMP configuration information
+[    0.002772] ACPI: HPET id: 0x8086a201 base: 0xfed00000
+[    0.002793] CPU topo: Max. logical packages:   1
+[    0.002794] CPU topo: Max. logical nodes:      1
+[    0.002794] CPU topo: Num. nodes per package:  1
+[    0.002796] CPU topo: Max. logical dies:       1
+[    0.002796] CPU topo: Max. dies per package:   1
+[    0.002800] CPU topo: Max. threads per core:   1
+[    0.002800] CPU topo: Num. cores per package:     4
+[    0.002801] CPU topo: Num. threads per package:   4
+[    0.002801] CPU topo: Allowing 4 present CPUs plus 0 hotplug CPUs
+[    0.002805] [gap 0x80000000-0xfeffbfff] available for PCI devices
+[    0.002807] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645519600211568 ns
+[    0.004854] Zone ranges:
+[    0.004855]   DMA32    [mem 0x0000000000001000-0x000000007ffdffff]
+[    0.004856]   Normal   empty
+[    0.004857] Movable zone start for each node
+[    0.004858] Early memory node ranges
+[    0.004858]   node   0: [mem 0x0000000000001000-0x000000000009efff]
+[    0.004859]   node   0: [mem 0x0000000000100000-0x000000007ffdffff]
+[    0.004860] Initmem setup node 0 [mem 0x0000000000001000-0x000000007ffdffff]
+[    0.004885] On node 0, zone DMA32: 1 pages in unavailable ranges
+[    0.033676] On node 0, zone DMA32: 97 pages in unavailable ranges
+[    0.033681] On node 0, zone DMA32: 32 pages in unavailable ranges
+[    0.033690] setup_percpu: NR_CPUS:8 nr_cpumask_bits:4 nr_cpu_ids:4 nr_node_ids:1
+[    0.035475] percpu: Embedded 39 pages/cpu s121112 r8192 d30440 u524288
+[    0.035495] Kernel command line: console=ttyS0 rdinit=/init loglevel=7 panic=-1 kmemleak=on slab_nomerge mac80211_hwsim.radios=3
+[    0.035528] printk: log buffer data + meta data: 2097152 + 7340032 = 9437184 bytes
+[    0.037463] Dentry cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.038331] Inode-cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+[    0.038352] Built 1 zonelists, mobility grouping on.  Total pages: 524158
+[    0.038354] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.038355] stackdepot: allocating hash table via alloc_large_system_hash
+[    0.038356] stackdepot hash table entries: 131072 (order: 9, 2097152 bytes, linear)
+[    0.040105] stackdepot: allocating space for 8192 stack pools via memblock
+[    0.042630] SLUB: HWalign=64, Order=0-1, MinObjects=0, CPUs=4, Nodes=1
+[    0.043006] rcu: Hierarchical RCU implementation.
+[    0.043007] rcu: 	RCU restricting CPUs from NR_CPUS=8 to nr_cpu_ids=4.
+[    0.043009] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+[    0.043009] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=4
+[    0.043051] NR_IRQS: 4352, nr_irqs: 72, preallocated irqs: 16
+[    0.043299] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.043393] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+[    0.073531] Console: colour VGA+ 80x25
+[    0.073602] printk: console [ttyS0] enabled
+[    0.178172] ACPI: Core revision 20260408
+[    0.179144] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+[    0.180876] APIC: Switch to symmetric I/O mode setup
+[    0.182781] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.200865] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x731a0f36124, max_idle_ns: 881591024367 ns
+[    0.202714] Calibrating delay loop (skipped), value calculated using timer frequency.. 7985.18 BogoMIPS (lpj=15970372)
+[    0.204654] Last level iTLB entries: 4KB 512, 2MB 255, 4MB 127
+[    0.206716] Last level dTLB entries: 4KB 512, 2MB 255, 4MB 127, 1GB 0
+[    0.207866] mitigations: Enabled attack vectors: SMT mitigations: off
+[    0.210717] Spectre V2 : Vulnerable
+[    0.211468] Spectre V1 : Vulnerable: __user pointer sanitization and usercopy barriers only; no swapgs barriers
+[    0.213319] x86/fpu: x87 FPU will use FXSAVE
+[    0.214872] pid_max: default: 32768 minimum: 301
+[    0.215835] Mount-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.217161] Mountpoint-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.218717] VFS: Finished mounting rootfs on nullfs
+[    0.327937] smpboot: CPU0: AMD QEMU Virtual CPU version 2.5+ (family: 0xf, model: 0x6b, stepping: 0x1)
+[    0.329839] Performance Events: PMU not available due to virtualization, using software events only.
+[    0.330714] signal: max sigframe size: 1040
+[    0.330768] rcu: Hierarchical SRCU implementation.
+[    0.331616] rcu: 	Max phase no-delay instances is 1000.
+[    0.332716] smp: Bringing up secondary CPUs ...
+[    0.334864] smpboot: x86: Booting SMP configuration:
+[    0.335747] .... node  #0, CPUs:      #1 #2 #3
+[    0.574813] smp: Brought up 1 node, 4 CPUs
+[    0.576630] smpboot: Total of 4 processors activated (31939.93 BogoMIPS)
+[    0.578267] Memory: 1994024K/2096632K available (4648K kernel code, 7575K rwdata, 2416K rodata, 824K init, 4936K bss, 100500K reserved, 0K cma-reserved)
+[    0.579036] devtmpfs: initialized
+[    0.580417] posixtimers hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.582736] futex hash table entries: 1024 (65536 bytes on 1 NUMA nodes, total 64 KiB, linear).
+[    0.584577] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.587399] thermal_sys: Registered thermal governor 'step_wise'
+[    0.587468] cpuidle: using governor ladder
+[    0.591691] PCI: Using configuration type 1 for base access
+[    0.592989] ACPI: Added _OSI(Module Device)
+[    0.592989] ACPI: Added _OSI(Processor Device)
+[    0.592989] ACPI: Added _OSI(Processor Aggregator Device)
+[    0.603496] ACPI: 1 ACPI AML tables successfully acquired and loaded
+[    0.604180] ACPI: \_SB_: platform _OSC: OS support mask [000a7eee]
+[    0.605007] ACPI: Interpreter enabled
+[    0.605020] ACPI: PM: (supports S0 S5)
+[    0.605021] ACPI: Using IOAPIC for interrupt routing
+[    0.605055] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    0.605056] PCI: Using E820 reservations for host bridge windows
+[    0.605495] ACPI: Enabled 2 GPEs in block 00 to 0F
+[    0.619131] ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00-ff])
+[    0.619144] acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
+[    0.619280] PCI host bridge to bus 0000:00
+[    0.619296] pci_bus 0000:00: root bus resource [io  0x0000-0x0cf7 window]
+[    0.619298] pci_bus 0000:00: root bus resource [io  0x0d00-0xffff window]
+[    0.619301] pci_bus 0000:00: root bus resource [mem 0x000a0000-0x000bffff window]
+[    0.619303] pci_bus 0000:00: root bus resource [mem 0x80000000-0xfebfffff window]
+[    0.619305] pci_bus 0000:00: root bus resource [mem 0x100000000-0x17fffffff window]
+[    0.619308] pci_bus 0000:00: root bus resource [bus 00-ff]
+[    0.619309] acpi PNP0A03:00: OS native features: SHPCHotplug- PCIeHotplug- PME- AER- DPC- LTR-
+[    0.619387] pci 0000:00:00.0: [8086:1237] type 00 class 0x060000 conventional PCI endpoint
+[    0.620125] pci 0000:00:01.0: [8086:7000] type 00 class 0x060100 conventional PCI endpoint
+[    0.620888] pci 0000:00:01.1: [8086:7010] type 00 class 0x010180 conventional PCI endpoint
+[    0.622646] pci 0000:00:01.1: BAR 4 [io  0xc000-0xc00f]
+[    0.622714] pci 0000:00:01.1: BAR 0 [io  0x01f0-0x01f7]: legacy IDE quirk
+[    0.622714] pci 0000:00:01.1: BAR 1 [io  0x03f6]: legacy IDE quirk
+[    0.622714] pci 0000:00:01.1: BAR 2 [io  0x0170-0x0177]: legacy IDE quirk
+[    0.622714] pci 0000:00:01.1: BAR 3 [io  0x0376]: legacy IDE quirk
+[    0.622714] pci 0000:00:01.3: [8086:7113] type 00 class 0x068000 conventional PCI endpoint
+[    0.622714] pci 0000:00:01.3: quirk: [io  0x0600-0x063f] claimed by PIIX4 ACPI
+[    0.622714] pci 0000:00:01.3: quirk: [io  0x0700-0x070f] claimed by PIIX4 SMB
+[    0.622881] pci 0000:00:02.0: [1234:1111] type 00 class 0x030000 conventional PCI endpoint
+[    0.628105] pci 0000:00:02.0: BAR 0 [mem 0xfd000000-0xfdffffff pref]
+[    0.628159] pci 0000:00:02.0: BAR 2 [mem 0xfebf0000-0xfebf0fff]
+[    0.628262] pci 0000:00:02.0: ROM [mem 0xfebe0000-0xfebeffff pref]
+[    0.628764] pci 0000:00:02.0: Video device with shadowed ROM at [mem 0x000c0000-0x000dffff]
+[    0.635716] ACPI: PCI: Interrupt link LNKA configured for IRQ 10
+[    0.636546] ACPI: PCI: Interrupt link LNKB configured for IRQ 10
+[    0.637110] ACPI: PCI: Interrupt link LNKC configured for IRQ 11
+[    0.637627] ACPI: PCI: Interrupt link LNKD configured for IRQ 11
+[    0.638472] ACPI: PCI: Interrupt link LNKS configured for IRQ 9
+[    0.646754] pps_core: LinuxPPS API ver. 1 registered
+[    0.646754] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.646754] PTP clock support registered
+[    0.646754] PCI: Using ACPI for IRQ routing
+[    0.646754] e820: register RAM buffer resource [mem 0x0009fc00-0x0009ffff]
+[    0.646754] e820: register RAM buffer resource [mem 0x7ffe0000-0x7fffffff]
+[    0.646754] pci 0000:00:02.0: vgaarb: setting as boot VGA device
+[    0.646754] pci 0000:00:02.0: vgaarb: bridge control possible
+[    0.646754] pci 0000:00:02.0: vgaarb: VGA device added: decodes=io+mem,owns=io+mem,locks=none
+[    0.646754] vgaarb: loaded
+[    0.648616] clocksource: Switched to clocksource tsc-early
+[    0.657724] pnp: PnP ACPI init
+[    0.658283] ACPI: IRQ 4 override to edge(!), high(!)
+[    0.660014] pnp: PnP ACPI: found 5 devices
+[    0.664925] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns
+[    0.665080] NET: Registered PF_INET protocol family
+[    0.665466] IP idents hash table entries: 32768 (order: 6, 262144 bytes, linear)
+[    0.666045] tcp_listen_portaddr_hash hash table entries: 1024 (order: 2, 16384 bytes, linear)
+[    0.666064] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.666083] TCP established hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    0.666229] TCP bind hash table entries: 16384 (order: 7, 524288 bytes, linear)
+[    0.666703] TCP: Hash tables configured (established 16384 bind 16384)
+[    0.666909] UDP hash table entries: 1024 (order: 4, 65536 bytes, linear)
+[    0.667049] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.667745] pci_bus 0000:00: resource 4 [io  0x0000-0x0cf7 window]
+[    0.667750] pci_bus 0000:00: resource 5 [io  0x0d00-0xffff window]
+[    0.667751] pci_bus 0000:00: resource 6 [mem 0x000a0000-0x000bffff window]
+[    0.667753] pci_bus 0000:00: resource 7 [mem 0x80000000-0xfebfffff window]
+[    0.667754] pci_bus 0000:00: resource 8 [mem 0x100000000-0x17fffffff window]
+[    0.667888] pci 0000:00:01.0: PIIX3: Enabling Passive Release
+[    0.667926] pci 0000:00:00.0: Limiting direct PCI/PCI transfers
+[    0.668033] PCI: CLS 0 bytes, default 64
+[    0.668110] NET: Registered PF_INET6 protocol family
+[    0.668985] Segment Routing with IPv6
+[    0.669023] In-situ OAM (IOAM) with IPv6
+[    0.669300] Unpacking initramfs...
+[    0.669611] Initialise system trusted keyrings
+[    0.669733] workingset: timestamp_bits=62 (anon: 57) max_order=19 bucket_order=0 (anon: 0)
+[    0.669798] Key type asymmetric registered
+[    0.669801] Asymmetric key parser 'x509' registered
+[    0.677183] input: Power Button as /devices/platform/LNXPWRBN:00/input/input0
+[    0.677275] ACPI: button: Power Button [PWRF]
+[    0.709324] Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+[    0.710820] 00:04: ttyS0 I/O:0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+[    0.725273] LAPB Ethernet driver version 0.02
+[    0.725324] mac80211_hwsim: initializing netlink
+[    0.728742] i8042: PNP: PS/2 Controller [PNP0303:KBD,PNP0f13:MOU] at 0x60,0x64 irq 1,12
+[    0.730436] serio: i8042 KBD port at 0x60,0x64 irq 1
+[    0.730453] serio: i8042 AUX port at 0x60,0x64 irq 12
+[    0.730712] NET: Registered PF_PACKET protocol family
+[    0.730713] NET: Registered PF_X25 protocol family
+[    0.730730] X25: Linux Version 0.2
+[    0.730780] IPI shorthand broadcast: enabled
+[    0.734045] sched_clock: Marking stable (597491784, 135321603)->(734105359, -1291972)
+[    0.735676] input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input1
+[    0.735966] Loading compiled-in X.509 certificates
+[    0.736490] kmemleak: Kernel memory leak detector initialized (mem pool available: 15920)
+[    0.736572] kmemleak: Automatic memory scanning thread started
+[    0.736713] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    0.746360] input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input3
+[    1.293043] Freeing initrd memory: 35648K
+[    1.294743] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    1.294983] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    1.295544] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[    1.295548] cfg80211: failed to load regulatory.db
+[    1.301283] Freeing unused kernel image (initmem) memory: 824K
+[    1.301287] Write protecting the kernel read-only data: 10240k
+[    1.302374] Freeing unused kernel image (text/rodata gap) memory: 1492K
+[    1.303349] Freeing unused kernel image (rodata/data gap) memory: 1680K
+[    1.303361] Run /init as init process
+NETLEAK_BOOT suite=mesh kernel=fixed
+Linux (none) 7.4.0-rc4 #1-NixOS SMP PREEMPT @315532800 x86_64 GNU/Linux
+kernel_config_sha256=2d732996e746219df7b168bb4ca57df199c5494a44bc48b1f0d9818d8ae56b02  -
+[    1.687434] tsc: Refined TSC clocksource calibration: 3992.453 MHz
+[    1.687449] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x7319093a423, max_idle_ns: 881591049829 ns
+[    1.687746] clocksource: Switched to clocksource tsc
+  | Station 02:00:00:00:01:00 (on wlan0)
+  | 	mesh plink:	ESTAB
+  | Station 02:00:00:00:02:00 (on wlan0)
+  | 	mesh plink:	ESTAB
+[   26.835561] clocksource: Watchdog remote CPU 2 read timed out
+PASS M11 corner: no gate known: frames are flushed, the function is not called: expected [warn=0 leak=0 qlen=0], got [warn=0 leak=0 qlen=0] (kmemleak objects=0, from rawsend=0)
+  | gates=1
+  | DEST ADDR         NEXT HOP          IFACE	SN	METRIC	QLEN	EXPTIME	DTIM	DRET	FLAGS	HOP_COUNT	PATH_CHANGE
+  | 02:ef:01:03:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:00:00:00:02:00 02:00:00:00:02:00 wlan0	0	8257	0	0	0	0	0x10	1	1
+  | 02:00:00:00:01:00 02:00:00:00:01:00 wlan0	3	5121	0	4996	100	0	0x17	1	1
+  | 02:ee:00:00:00:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+PASS M01 negative: one gate, no injection, n=5, empty gate queue: expected [warn=0 leak=0 qlen=0], got [warn=0 leak=0 qlen=0] (kmemleak objects=0, from rawsend=0)
+  | failslab range 0xffffffff81460ef0-0xffffffff814612b0
+[   73.907372] FAULT_INJECTION: forcing a failure.
+[   73.907372] name failslab, interval 1, probability 100, space 0, times 1
+[   73.907419] ------------[ cut here ]------------
+[   73.907420] WARNING: net/mac80211/mesh_pathtbl.c:218 at mesh_path_send_to_gates+0x17c/0x3c0, CPU#2: swapper/2/0
+[   73.910569] Modules linked in:
+[   73.910961] CPU: 2 UID: 0 PID: 0 Comm: swapper/2 Not tainted 7.4.0-rc4 #1-NixOS PREEMPTLAZY 
+[   73.912020] RIP: 0010:mesh_path_send_to_gates+0x17c/0x3c0
+[   73.912782] Code: 47 df 80 81 48 8d b0 d0 07 00 00 e8 9e 1e ba ff e9 49 01 00 00 be 20 08 00 00 4c 89 ff e8 9c 17 e7 ff 49 89 c5 48 85 c0 75 07 <0f> 0b e9 2d 01 00 00 48 8b 80 c0 00 00 00 0f b7 38 48 89 44 24 18
+[   73.915177] RSP: 0018:ffff88807bb04e20 EFLAGS: 00010246
+[   73.915862] RAX: 0000000000000000 RBX: ffff88807e159200 RCX: 0000000000000027
+[   73.916729] RDX: 0000018000000000 RSI: ffffffff8241e000 RDI: 0000000000000000
+[   73.917602] RBP: ffff88807bb04ea8 R08: 0000000000000000 R09: 0000000000000000
+[   73.918467] R10: ffff88807bb04b18 R11: ffffffff82139988 R12: ffff88807e3c8800
+[   73.919330] R13: 0000000000000000 R14: ffff888000924880 R15: ffff88807f43f000
+[   73.920223] FS:  0000000000000000(0000) GS:ffff8880f96f9000(0000) knlGS:0000000000000000
+[   73.921211] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[   73.921922] CR2: 00007f9da18856c0 CR3: 000000007e211000 CR4: 00000000000006b0
+[   73.922806] Call Trace:
+[   73.923122]  <IRQ>
+[   73.923411]  ? mesh_nexthop_resolve+0xf0/0xf0
+[   73.923990]  ? mesh_nexthop_resolve+0xf0/0xf0
+[   73.924541]  call_timer_fn.isra.0+0xf/0x60
+[   73.925051]  run_timer_softirq+0x283/0x2b0
+[   73.925567]  handle_softirqs+0xec/0x210
+[   73.926045]  ? clockevents_program_event+0xc4/0x1d0
+[   73.926660]  __irq_exit_rcu+0x52/0xa0
+[   73.927118]  sysvec_apic_timer_interrupt+0x5b/0x70
+[   73.927759]  </IRQ>
+[   73.928036]  <TASK>
+[   73.928311]  asm_sysvec_apic_timer_interrupt+0x16/0x20
+[   73.928948] RIP: 0010:default_idle+0x12/0x20
+[   73.929487] Code: c7 c0 08 00 00 00 4d 29 c8 4c 01 c7 4c 29 c2 e9 72 ff ff ff cc cc cc cc 83 3d 05 7d fa 00 00 7e 07 0f 00 2d a2 50 18 00 fb f4 <fa> c3 90 66 66 2e 0f 1f 84 00 00 00 00 00 65 48 8b 35 10 82 f9 00
+[   73.931745] RSP: 0018:ffff888000273f00 EFLAGS: 00000246
+[   73.932383] RAX: ffff8880f96f9000 RBX: ffff888000204bc0 RCX: 0000000000000046
+[   73.933255] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000052094
+[   73.934127] RBP: 0000000000000000 R08: 00000000000003a9 R09: 0000000000001000
+[   73.935025] R10: 0000000000000001 R11: ffff88807bb1c440 R12: 0000000000000000
+[   73.935919] R13: 0000000000000000 R14: 0000000000000000 R15: 0000000000000000
+[   73.936795]  default_idle_call+0x32/0x50
+[   73.937282]  do_idle+0xa0/0x140
+[   73.937688]  cpu_startup_entry+0x20/0x30
+[   73.938174]  start_secondary+0xdb/0xe0
+[   73.938659]  common_startup_64+0x129/0x138
+[   73.939167]  </TASK>
+[   73.939472] ---[ end trace 0000000000000000 ]---
+  | [   73.907372] FAULT_INJECTION: forcing a failure.
+  | [   73.907420] WARNING: net/mac80211/mesh_pathtbl.c:218 at mesh_path_send_to_gates+0x17c/0x3c0, CPU#2: swapper/2/0
+PASS M02 positive: failslab fails the first skb_copy, n=5 (no kernel change needed): expected [warn=1 leak=0 qlen=5], got [warn=1 leak=0 qlen=5] (kmemleak objects=0, from rawsend=0)
+SKIP M03 positive: third skb_copy fails, n=5: needs the debug kernel
+SKIP M04 boundary: smallest case: the only frame fails to copy, n=1: needs the debug kernel
+SKIP M05 boundary: last frame of a full queue fails to copy, n=10: needs the debug kernel
+SKIP M06 boundary: gate queue reaches the limit exactly: k=5, n=5: needs the debug kernel
+SKIP M07 boundary: one frame over the limit: k=6, n=5: needs the debug kernel
+SKIP M08 boundary: gate queue already full: k=10, n=10: needs the debug kernel
+PASS M12 corner: 15 frames sent, queue cap keeps 10, no injection: expected [warn=0 leak=0 qlen=0], got [warn=0 leak=0 qlen=0] (kmemleak objects=0, from rawsend=0)
+SKIP M09 corner: two gates, the copy to the second gate fails: frames go back: needs the debug kernel
+  | gates=9
+  | DEST ADDR         NEXT HOP          IFACE	SN	METRIC	QLEN	EXPTIME	DTIM	DRET	FLAGS	HOP_COUNT	PATH_CHANGE
+  | 02:ef:04:03:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ee:00:00:00:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ee:00:00:00:03 00:00:00:00:00:00 wlan0	0	0	5	0	200	1	0x0	0	0
+  | 02:ef:02:03:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ee:00:00:00:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:00:00:00:02:00 02:00:00:00:02:00 wlan0	0	8257	1	0	200	1	0x0	1	1
+  | 02:00:00:00:01:00 02:00:00:00:01:00 wlan0	110	418	0	0	200	1	0x4	1	1
+  | 02:ee:00:00:00:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+PASS M10 corner: gates known but none active: nothing moved, frames stay queued: expected [warn=0 leak=0 qlen=5], got [warn=0 leak=0 qlen=5] (kmemleak objects=0, from rawsend=0)
+  | DEST ADDR         NEXT HOP          IFACE	SN	METRIC	QLEN	EXPTIME	DTIM	DRET	FLAGS	HOP_COUNT	PATH_CHANGE
+  | 02:ef:05:03:08:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x2	0	0
+  | 02:ef:05:03:08:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x2	0	0
+  | 02:ef:05:03:08:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x2	0	0
+  | 02:ef:05:03:08:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x2	0	0
+  | 02:ef:05:03:04:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x2	0	0
+  | 02:ef:05:03:04:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x2	0	0
+  | 02:ef:05:03:04:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x2	0	0
+  | 02:ef:05:03:04:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x2	0	0
+  | 02:ef:05:03:02:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x2	0	0
+  | 02:ef:05:03:02:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:03:02:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:03:02:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:03:01:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:03:01:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:03:01:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:03:01:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:08:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:08:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:08:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:08:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:04:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:04:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:04:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:04:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:02:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:02:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:02:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:02:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:01:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:01:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:01:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:02:01:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:08:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:08:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:08:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:08:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:04:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:04:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:04:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:04:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:02:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:02:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:02:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:02:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:01:04 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:01:03 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:01:02 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ef:05:01:01:01 00:00:00:00:00:00 wlan0	0	0	1	0	200	1	0x0	0	0
+  | 02:ee:00:00:00:05 00:00:00:00:00:00 wlan0	0	0	5	0	200	1	0x0	0	0
+  | 02:ef:04:03:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:03:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:02:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:04:01:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ee:00:00:00:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:03:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:02:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:03:01:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ee:00:00:00:03 00:00:00:00:00:00 wlan0	0	0	5	0	200	1	0x0	0	0
+  | 02:ef:02:03:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:03:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:02:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:02:01:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ee:00:00:00:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:03:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:02:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:08:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:04:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:02:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:04 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:03 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:02 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:ef:01:01:01:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+  | 02:00:00:00:02:00 02:00:00:00:02:00 wlan0	0	8257	1	0	200	1	0x0	1	1
+  | 02:00:00:00:01:00 02:00:00:00:01:00 wlan0	110	418	0	0	200	1	0x4	1	1
+  | 02:ee:00:00:00:01 00:00:00:00:00:00 wlan0	0	0	0	0	200	1	0x0	0	0
+PASS T01 teardown: mesh leave, then kmemleak: expected [leak=0], got [leak=0]
+NETLEAK_MESH_SUMMARY kind=fixed debug=0 pass=6 fail=0 skip=7
+NETLEAK_DONE
+[  208.849716] ACPI: PM: Preparing to enter system sleep state S5
+[  208.850718] reboot: Restarting system
+[  208.851221] reboot: machine restart

@@ -1,7 +1,112 @@
-# Series 17: tc: ematch — three lexer fixes
+# Series 17: tc: ematch — quoted strings in the lexer
+
+**Not sent. Nothing here has been mailed or pushed anywhere.** Current drafts (2026-12-28):
+
+- **Main posting**, this folder: `[RFC PATCH iproute2] tc: ematch: give each quoted string its own buffer`, one
+  patch on main `dd6815bf` (v7.4.0). [send.sh](send.sh) is a dry run only.
+- **Next cleanup**, [next-cleanup/](next-cleanup/): `[PATCH iproute2-next] tc: ematch: enlarge the string buffer by
+  the length that is appended`, one patch on iproute2-next `f12e5bf3`. It does not depend on the main posting.
+  [next-cleanup/send.sh](next-cleanup/send.sh) is a dry run only.
+
+The two-patch draft of 2026-12-17 is in [old-v2/](old-v2/), the three-patch one of 2026-12-15 in [old-v1/](old-v1/).
+
+## Reworked (2026-12-28). Not sent
+
+The rules check of 2026-12-27 found three things that did not fit. What was done:
+
+| Finding | Measured | Done |
+|---|---|---|
+| S2: old patch 1 needs a quoted string of more than 512 bytes, in a series for main | 513 bytes: nothing on a build without a sanitizer. **1025 or 2000 bytes, with no escape: `malloc(): invalid size`, abort**, on the plain and on the fortified gcc build. The old text knew the abort only for the form with an escape | moved to iproute2-next as its own patch, not called a fix; the message says what each length shows |
+| Stale sentence: the ematch last-word change "is on the list" | applied on 2026-12-21 as `84a2db24` | the cover is gone (one patch per posting); the sentence with it |
+| No AI sentence | - | one sentence below the `---` of each patch |
+
+The code of both patches is unchanged from old-v2. The two touch different files (`tc/m_ematch.h`,
+`tc/emp_ematch.l`) and each applies alone on main and on next ([git-am.txt](verify/v3/git-am.txt)).
+
+| Posting | Patch | Change |
+|---|---|---|
+| main, RFC | [tc: ematch: give each quoted string its own buffer](0001-tc-ematch-give-each-quoted-string-its-own-buffer.patch) | old 2/2, `tc/m_ematch.h` +8/-2 |
+| next | [tc: ematch: enlarge the string buffer by the length that is appended](next-cleanup/0001-tc-ematch-enlarge-the-string-buffer-by-the-length-th.patch) | old 1/2, `tc/emp_ematch.l` +5/-3 |
+
+To netdev; Cc David Ahern, Stephen Hemminger and Jamal Hadi Salim.
+
+### Evidence ([verify/v3/](verify/v3/))
+
+Builds of main `dd6815bf` with and without the main patch, and of next `f12e5bf3` with and without the cleanup,
+each three ways: gcc 16.2 with no hardening, gcc with `-D_FORTIFY_SOURCE=2 -fstack-protector-strong`, clang 21
+with ASan and UBSan. The flags are in `EXTRA_CFLAGS` and each binary was checked with `nm`
+([builds.txt](verify/v3/builds.txt), [build.sh](verify/v3/build.sh)).
+
+| Table | Rows | Stock / before | Patched / after |
+|---|---|---|---|
+| [demo.sh](verify/v3/demo.sh), main posting, no hardening | 10 | [5 pass, 5 fail](verify/v3/demo-stock-gccplain.txt) | [10 pass](verify/v3/demo-patched-gccplain.txt) |
+| same, fortified | 10 | [5 pass, 5 fail](verify/v3/demo-stock-gcchard.txt) | [10 pass](verify/v3/demo-patched-gcchard.txt) |
+| same, ASan and UBSan | 10 | [5 pass, 5 fail](verify/v3/demo-stock-asan.txt), no report | [10 pass](verify/v3/demo-patched-asan.txt), no report |
+| [demo-next.sh](verify/v3/demo-next.sh), cleanup, no hardening | 10 | [7 pass, 3 abort](verify/v3/next-before-gccplain.txt) | [10 pass](verify/v3/next-after-gccplain.txt) |
+| same, fortified | 10 | [7 pass, 3 abort](verify/v3/next-before-gcchard.txt) | [10 pass](verify/v3/next-after-gcchard.txt) |
+| same, ASan and UBSan | 10 | [5 pass, 5 reports](verify/v3/next-before-asan.txt) | [10 pass](verify/v3/next-after-asan.txt), no report |
+
+The five failing rows of the main table are every row with two or three quoted strings that differ; each installs
+a filter with exit 0 and other bytes than typed (`"abc"` and `"xy"` give `"xyc"` and `"xy"`; `"ab"` and `"wxyz"`
+give `"wx"` and `"wxyz"`). The same quoted string twice comes out right by accident and is a control.
+
+Allocations not freed ([leaks.sh](verify/v3/leaks.sh), a batch of five filters with two needles each, ASan build
+with leak detection on): quoted needles 72 on [stock](verify/v3/leaks-stock-asan.txt) and 80 with the
+[patch](verify/v3/leaks-patched-asan.txt); needles without quotes 80 on both.
+
+checkpatch `--strict` ([checkpatch.txt](verify/v3/checkpatch.txt)): the cleanup 0 errors, 0 warnings, 0 checks;
+the main patch 0 errors, 0 warnings and one check, `Comparison to NULL could be written "!b->data"`. It is left
+as it is because the line three above it in the same function is `if (b == NULL)`. Dry runs:
+[dry-run.txt](verify/v3/dry-run.txt), [dry-run-next.txt](verify/v3/dry-run-next.txt); no server was contacted.
+
+### Critical review (2026-12-28)
+
+1. **A bug a maintainer will accept?** The main patch: a filter is installed with exit 0 and matches other bytes
+   than typed. That needs two quoted strings in one expression, and whether that was meant to work is the first
+   item of "What I may have wrong". The cleanup: only for strings above 512 bytes; the note asks if it is wanted.
+2. **Tree and tag.** Main patch to iproute2 main as RFC; the cleanup to iproute2-next, not called a fix (S1, S2).
+   No `Fixes:`: both pieces of code are from 2005 (`6a805a65`, `311b4145`), named below the line.
+3. **What else changes?** Main patch: one more allocation per quoted string, not freed, as for a string without
+   quotes; the message has the numbers. Cleanup: nothing for strings of up to 512 bytes.
+4. **One thing per patch?** Yes, and now one patch per posting.
+5. **Does the code do what the message says?** The example of each message is a row of its table.
+6. **Does the test fail for the right reason?** Each row starts from a new ingress qdisc and reads the needles
+   back with `tc filter show`; a sanitizer report is its own result, not a refusal.
+7. **Was the run able to show a problem?** Three builds, flags checked with `nm`. The stock rows fail on each.
+8. **Not covered.** Only `nbyte` was used; other ematches get their arguments through the same code and a quoted
+   string was not tried in each (`em_text` is not loaded on this host and no module was loaded for this).
+   `realloc()` in `strbuf_enlarge()` is not checked for NULL; not touched. arm64 or big-endian. A lore search for
+   a duplicate was not done (lore refuses requests from here).
+9. **Still current?** main is `dd6815bf` and next is `f12e5bf3` on 2026-12-28; both patches apply on both.
+   next lacks `84a2db24`, so there a match must not be the last word of the command; the rows have `flowid` after.
+
+Open for Dave: **whether the cleanup belongs in next at all.** A 1025-byte quoted string aborts a normal build,
+which is a crash a user could see; it is in next because nobody types a needle of that length (S2). If you would
+sooner have it on main as a second RFC patch, it is one subject-prefix change. Also the wording of the AI
+sentence, and the checkpatch check above.
+
+**Stephen's rules check (2026-12-28).** S1: the main patch is what a user sees. S2: the 512-byte case is the next
+cleanup. S3, S4: no `Fixes:`; the 2005 commits are named below the line. S5: the main patch changes
+`bstr_new()`, the shared helper. S6: `bstr_new()` has one caller and `strbuf` one lexer; `grep` over the tree
+finds no second copy of either. S7: no trailer. S8: no tests or comments in the patches.
+
+---
+
+The sections below are the earlier record and describe the drafts in old-v2 and old-v1.
+
+
+**Recheck (2026-12-27) on iproute2 7.4.0, main `dd6815bf`. Not sent.** Both patches apply with `git am` (patch 1
+adds four lines with a space before a tab, which is how the lines around them in `emp_ematch.l` are written).
+The six-row demo, gcc 16.2 plain build: stock 3 of 6 as expected, patched 6 of 6, line for line the same as the
+kept logs ([stock](verify/2026-12-27/demo-stock.txt), [patched](verify/2026-12-27/demo-patched.txt)). The same
+demo on clang ASan and UBSan builds ([build-san.sh](verify/2026-12-27/build-san.sh)): stock 2 of 6 with a
+heap-buffer-overflow report on the 513-byte row and on the escape row, patched 6 of 6 with no report
+([stock](verify/2026-12-27/demo-stock-asan.txt), [patched](verify/2026-12-27/demo-patched-asan.txt)). The tool
+has to find `etc/iproute2/ematch_map`, so the builds set `CONF_USR_DIR` to the tree. Not done: a lore search,
+a fresh read of the messages.
 
 **Not sent. Current draft (2026-12-17): `[RFC PATCH iproute2 0/2]` in this folder, on main `fee3e27e`.** The 2026-12-15
-three-patch draft is in [old-v1/](old-v1/). [send.sh](send.sh) is a dry run only.
+three-patch draft is in [old-v1/](old-v1/). [send.sh](old-v2/send.sh) is a dry run only.
 
 **Claims lowered (Dave, 2026-12-17, later the same day).** The draft is now an RFC: the subject prefix is
 `[RFC PATCH iproute2]`, there is no `Fixes:` tag (there was none: the code came
@@ -10,6 +115,19 @@ same; the patches were applied again on `fee3e27e` with `git am` and the dry run
 logs in `verify/v2/` are from the same code and were not rerun.
 
 ## Critical review (2026-12-17)
+
+**Stephen's rules check (2026-12-27).** Three things do not fit:
+
+- **S2, patch 1.** It needs a quoted string of more than 512 bytes, which is the "absurd input" case: by S2
+  it belongs in iproute2-next, and the series is `[RFC PATCH iproute2]`. Patch 2 (a wrong filter is
+  installed, exit 0) is what a user can meet and fits main. Choices: send patch 2 alone to main and patch 1
+  to next, or drop patch 1 (the cover already says it may not be worth having).
+- **Stale sentence.** The cover says the ematch last-word change "is on the list". It was applied on
+  2026-12-21 as `84a2db24`.
+- **Disclosure.** The cover says "found with a tool that sends unusual requests" and does not say an AI
+  tool was used. Dave's rule for tool-found RFCs asks for one such sentence (S7 only forbids the trailer).
+
+S5 fits (patch 2 changes `bstr_new()`, the shared helper). S3, S7, S8 fit.
 
 The case against the old draft (Dave's review), and what was done:
 

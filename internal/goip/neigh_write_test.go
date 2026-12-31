@@ -297,7 +297,7 @@ func TestNeighModify(t *testing.T) {
 				got.rc, _, stderr = runNeighCtx(&runCtx{src: src}, strings.Fields(tc.args))
 				got.dumps = src.requests
 			} else {
-				src := &restoreReplay{linkReplay: newLinkReplay(t, routeRtnlDir+"neigh_add/ip.pcap")}
+				src := &restoreReplay{linkReplay: newLinkReplay(t, routeRtnlDir+"neigh_add/ip.pcap"), noLink: true}
 				got.rc, _, stderr = runNeighCtx(&runCtx{src: src}, strings.Fields(tc.args))
 				got.dumps = len(src.dumpReqs)
 			}
@@ -417,10 +417,17 @@ func TestNeighFlush(t *testing.T) {
 			slug: "neigh_flush", args: "flush", expected: result{rc: 1, stderrs: "Flush requires arguments"}},
 		{description: "negative: a device the link dump does not hold",
 			slug: "neigh_flush", args: "flush dev nosuch", expected: result{rc: 1, dumps: 1, stderrs: `Cannot find device "nosuch"`}},
-		{description: "negative: -s -s, which prints each entry, is not implemented",
-			slug: "neigh_flush", stats: 2, args: "flush dev d0", expected: result{rc: 1, stderrs: "not implemented"}},
-		{description: "negative: a selector goip lacks is refused before any request",
-			slug: "neigh_flush", args: "flush nud stale", expected: result{rc: 1, stderrs: "not implemented"}},
+		{description: "verbose flush without GOIP_WRITE_OUT prints no entries",
+			slug: "neigh_flush", stats: 2, noHook: true, args: "flush dev d0",
+			expected: result{rc: ExitUsage, dumps: 2, stderrs: "never applies a write"}},
+		{description: "verbose empty flush needs no GOIP_WRITE_OUT",
+			slug: "neigh_flush_empty", stats: 2, noHook: true, args: "flush dev d0",
+			expected: result{dumps: 2, stdout: "Nothing to flush.\n"}},
+		{description: "positive: -s -s prints each entry too",
+			slug: "neigh_flush", stats: 2, args: "flush dev d0", expected: result{dumps: 3, writes: 2, stdout: "192.0.2.4 lladdr 02:00:00:00:00:04  used 0/60/0probes 0 STALE \n" +
+				"192.0.2.5 lladdr 02:00:00:00:00:05  used 0/60/0probes 0 STALE \n" + roundText}},
+		{description: "negative: a bad selector is refused before any request",
+			slug: "neigh_flush", args: "flush nud bogus", expected: result{rc: 255, stderrs: "nud state is bad"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -430,7 +437,7 @@ func TestNeighFlush(t *testing.T) {
 			} else {
 				t.Setenv(writeOutEnvCst, out)
 			}
-			rr := &restoreReplay{linkReplay: newLinkReplay(t, routeRtnlDir+tc.slug+"/ip.pcap")}
+			rr := &restoreReplay{linkReplay: newLinkReplay(t, routeRtnlDir+tc.slug+"/ip.pcap"), noLink: true}
 			var src Source = rr
 			if tc.failDump {
 				src = &failNeighDump{rr}
@@ -463,6 +470,7 @@ func TestNeighFlushRoundSkipsCopied(t *testing.T) {
 			ndaOf(unix.NDA_DST, []byte{192, 0, 2, last}))
 	}
 	stale := func(last, ifindex byte) []byte { return entry(last, ifindex, unix.NUD_STALE, 0) }
+	all := neighSelectors{State: neighFlushStateMaskCst} // no selector
 	tests := []struct {
 		description string
 		bodies      [][]byte
@@ -493,7 +501,7 @@ func TestNeighFlushRoundSkipsCopied(t *testing.T) {
 			}
 			c := &runCtx{}
 			var buf flushBuf
-			n, err := neighFlushRound(c, tc.bodies, 0, copied, &buf)
+			n, _, err := neighFlushRound(c, tc.bodies, &all, 0, copied, &buf)
 			if err != nil || n != tc.expected {
 				t.Errorf("copied %d, err %v; want %d", n, err, tc.expected)
 			}
@@ -502,14 +510,14 @@ func TestNeighFlushRoundSkipsCopied(t *testing.T) {
 
 	t.Run("corner: with dev, a reply on another device is left, as print_neigh filters it", func(t *testing.T) {
 		var buf flushBuf
-		n, err := neighFlushRound(&runCtx{}, [][]byte{stale(4, 3), stale(5, 4)}, 4, map[neighFlushKey]bool{}, &buf)
+		n, _, err := neighFlushRound(&runCtx{}, [][]byte{stale(4, 3), stale(5, 4)}, &all, 4, map[neighFlushKey]bool{}, &buf)
 		if err != nil || n != 1 {
 			t.Errorf("copied %d, err %v; want 1", n, err)
 		}
 	})
 	t.Run("negative: a body shorter than struct ndmsg is refused", func(t *testing.T) {
 		var buf flushBuf
-		if _, err := neighFlushRound(&runCtx{}, [][]byte{{2, 0, 0}}, 0, map[neighFlushKey]bool{}, &buf); err == nil {
+		if _, _, err := neighFlushRound(&runCtx{}, [][]byte{{2, 0, 0}}, &all, 0, map[neighFlushKey]bool{}, &buf); err == nil {
 			t.Error("want an error")
 		}
 	})

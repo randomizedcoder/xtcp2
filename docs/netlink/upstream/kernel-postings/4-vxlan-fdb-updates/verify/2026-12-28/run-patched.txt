@@ -1,0 +1,180 @@
+=== uname: 7.4.0-07910-g06e27615fceb run=k3b.sh
+
+IPv4 fdb groups functional
+--------------------------
+TEST: Fdb Nexthop group with multiple nexthops                      [ OK ]
+TEST: Get Fdb nexthop group by id                                   [ OK ]
+TEST: Fdb Nexthop group with non-fdb nexthops                       [ OK ]
+TEST: Non-Fdb Nexthop group with fdb nexthops                       [ OK ]
+TEST: Fdb Nexthop with blackhole                                    [ OK ]
+TEST: Fdb Nexthop with oif                                          [ OK ]
+TEST: Fdb Nexthop with onlink                                       [ OK ]
+TEST: Fdb Nexthop with encap                                        [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop                        [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop                        [ OK ]
+TEST: Replace FDB nexthop address while in a group                  [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop while in a group       [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop while in a group       [ OK ]
+TEST: Fdb mac add with nexthop group                                [ OK ]
+TEST: Fdb mac replace of nexthop group with remote                  [ OK ]
+TEST: Fdb mac with nexthop group after refused replace              [ OK ]
+TEST: Fdb mac replace of nexthop group with nexthop group           [ OK ]
+TEST: Fdb mac add with nexthop                                      [ OK ]
+TEST: Fdb mac add with nexthop group and static state               [ OK ]
+TEST: Fdb mac add with nexthop group and dynamic state              [ OK ]
+TEST: Fdb mac add with nexthop group and extern_learn               [ OK ]
+TEST: Fdb mac without nexthop group aged out                        [ OK ]
+TEST: Fdb mac with nexthop group not aged out                       [ OK ]
+TEST: Route add with fdb nexthop                                    [ OK ]
+TEST: Route add with fdb nexthop group                              [ OK ]
+TEST: Fdb entry after deleting a single nexthop                     [ OK ]
+TEST: Fdb nexthop delete                                            [ OK ]
+TEST: Fdb entry after deleting a nexthop group                      [ OK ]
+
+IPv6 fdb groups functional
+--------------------------
+TEST: Fdb Nexthop group with multiple nexthops                      [ OK ]
+TEST: Get Fdb nexthop group by id                                   [ OK ]
+TEST: Fdb Nexthop group with non-fdb nexthops                       [ OK ]
+TEST: Non-Fdb Nexthop group with fdb nexthops                       [ OK ]
+TEST: Fdb Nexthop with blackhole                                    [ OK ]
+TEST: Fdb Nexthop with oif                                          [ OK ]
+TEST: Fdb Nexthop with onlink                                       [ OK ]
+TEST: Fdb Nexthop with encap                                        [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop                        [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop                        [ OK ]
+TEST: Replace FDB nexthop address while in a group                  [ OK ]
+TEST: Replace FDB nexthop to non-FDB nexthop while in a group       [ OK ]
+TEST: Replace non-FDB nexthop to FDB nexthop while in a group       [ OK ]
+TEST: Fdb mac add with nexthop group                                [ OK ]
+TEST: Fdb mac replace of nexthop group with remote                  [ OK ]
+TEST: Fdb mac with nexthop group after refused replace              [ OK ]
+TEST: Fdb mac replace of nexthop group with nexthop group           [ OK ]
+TEST: Fdb mac add with nexthop                                      [ OK ]
+TEST: Fdb mac add with nexthop group and static state               [ OK ]
+TEST: Fdb mac add with nexthop group and dynamic state              [ OK ]
+TEST: Fdb mac add with nexthop group and extern_learn               [ OK ]
+TEST: Fdb mac without nexthop group aged out                        [ OK ]
+TEST: Fdb mac with nexthop group not aged out                       [ OK ]
+TEST: Route add with fdb nexthop                                    [ OK ]
+TEST: Route add with fdb nexthop group                              [ OK ]
+TEST: Fdb entry after deleting a single nexthop                     [ OK ]
+TEST: Fdb nexthop delete                                            [ OK ]
+TEST: Fdb entry after deleting a nexthop group                      [ OK ]
+
+Tests passed:  56
+Tests failed:   0
+Tests skipped:  0
+fib_nexthops-exit=0
+=== demo
++ bridge fdb add 02:00:00:00:0b:02 dev vx0 self nhid 10
++ bridge fdb replace 02:00:00:00:0b:02 dev vx0 self dst 192.0.2.9
+Error: Cannot replace an existing nexthop fdb with a non nexthop.
++ bridge fdb replace 02:00:00:00:0b:02 dev vx0 self static
+RTNETLINK answers: Invalid argument
++ bridge fdb show dev vx0
+02:00:00:00:0b:02 nhid 10 self permanent
++ bridge fdb add 02:00:00:00:0b:03 dev vx0 self dst 192.0.2.3
++ bridge fdb replace 02:00:00:00:0b:03 dev vx0 self nhid 10
+Error: Cannot replace an existing non nexthop fdb with a nexthop.
++ set +x
+TEST: FDB default-remote handling across "ip link set"              [ OK ]
+netstat: unrecognized option: groups
+BusyBox v1.37.0 () multi-call binary.
+
+Usage: netstat [-ral] [-tuwx] [-enWp]
+
+Display networking information
+
+	-r	Routing table
+	-a	All sockets
+	-l	Listening sockets
+		Else: connected sockets
+	-t	TCP sockets
+	-u	UDP sockets
+	-w	Raw sockets
+	-x	Unix sockets
+		Else: all socket types
+	-e	Other/more information
+	-n	Don't resolve names
+	-W	Wide display
+	-p	Show PID/program name for sockets
+TEST: MC group report after VXLAN creation                          [FAIL]
+	Couldn't obtain group memberships
+netstat: unrecognized option: groups
+BusyBox v1.37.0 () multi-call binary.
+
+Usage: netstat [-ral] [-tuwx] [-enWp]
+
+Display networking information
+
+	-r	Routing table
+	-a	All sockets
+	-l	Listening sockets
+		Else: connected sockets
+	-t	TCP sockets
+	-u	UDP sockets
+	-w	Raw sockets
+	-x	Unix sockets
+		Else: all socket types
+	-e	Other/more information
+	-n	Don't resolve names
+	-W	Wide display
+	-p	Show PID/program name for sockets
+TEST: MC group report after changing VXLAN remote MC->MC            [FAIL]
+	Couldn't obtain group memberships
+netstat: unrecognized option: groups
+BusyBox v1.37.0 () multi-call binary.
+
+Usage: netstat [-ral] [-tuwx] [-enWp]
+
+Display networking information
+
+	-r	Routing table
+	-a	All sockets
+	-l	Listening sockets
+		Else: connected sockets
+	-t	TCP sockets
+	-u	UDP sockets
+	-w	Raw sockets
+	-x	Unix sockets
+		Else: all socket types
+	-e	Other/more information
+	-n	Don't resolve names
+	-W	Wide display
+	-p	Show PID/program name for sockets
+TEST: MC group report after changing VXLAN remote MC->UC            [FAIL]
+	Couldn't obtain group memberships
+hangelink-exit=1
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    1.140808] Running RCU self tests
+[    1.140811] Running RCU synchronous self tests
+[    1.140813] rcu: Preemptible hierarchical RCU implementation.
+[    1.140815] rcu: 	RCU event tracing is enabled.
+[    1.140816] rcu: 	RCU lockdep checking is enabled.
+[    1.140817] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=1.
+[    1.140819] rcu: 	RCU priority boosting: priority 1 delay 500 ms.
+[    1.140823] 	Trampoline variant of Tasks RCU enabled.
+[    1.140824] 	Tracing variant of Tasks RCU enabled.
+[    1.140826] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    1.140827] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    1.141005] Running RCU synchronous self tests
+[    1.141014] RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    1.235371] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    1.245278] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    1.245284] ... MAX_LOCKDEP_KEYS:        8192
+[    1.245289] ... MAX_LOCKDEP_ENTRIES:     32768
+[    1.245291] ... MAX_LOCKDEP_CHAINS:      65536
+[    1.307473] Running RCU synchronous self tests
+[    1.307487] Running RCU synchronous self tests
+[    1.377696] rcu: Hierarchical SRCU implementation.
+[    1.377701] rcu: 	Max phase no-delay instances is 400.
+[    1.398220] Running RCU synchronous self tests
+[    1.398285] Running RCU synchronous self tests
+[    1.399229] Running RCU Tasks wait API self tests
+[    1.399388] Running RCU Tasks Trace wait API self tests
+[    1.405068] Callback from call_rcu_tasks_trace() invoked.
+[    1.506101] Callback from call_rcu_tasks() invoked.
+[    1.712597] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    4.976747] l2tp_debugfs: L2TP debugfs support
+=== end

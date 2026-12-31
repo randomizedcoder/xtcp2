@@ -76,21 +76,21 @@ func TestParseRouteGetArgs(t *testing.T) {
 		{
 			description: "positive: `from` before the destination puts RTA_SRC first, in argv order",
 			args:        "from 198.51.100.2 192.0.2.5",
-			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+			expected: routeGetState{addressFound: true, fromOK: true, g: xtcpnl.RouteGet{
 				Family: v4, DstLen: 32, SrcLen: 32,
 				Attrs: []xtcpnl.RouteAttr{routeGetSrc("198.51.100.2"), routeGetDst("192.0.2.5")}}},
 		},
 		{
 			description: "positive: `from` after the destination puts RTA_SRC second",
 			args:        "192.0.2.5 from 198.51.100.2",
-			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+			expected: routeGetState{addressFound: true, fromOK: true, g: xtcpnl.RouteGet{
 				Family: v4, DstLen: 32, SrcLen: 32,
 				Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5"), routeGetSrc("198.51.100.2")}}},
 		},
 		{
 			description: "positive: `f` is from, which the chain tests before fibmatch",
 			args:        "f 198.51.100.2 192.0.2.5",
-			expected: routeGetState{addressFound: true, g: xtcpnl.RouteGet{
+			expected: routeGetState{addressFound: true, fromOK: true, g: xtcpnl.RouteGet{
 				Family: v4, DstLen: 32, SrcLen: 32,
 				Attrs: []xtcpnl.RouteAttr{routeGetSrc("198.51.100.2"), routeGetDst("192.0.2.5")}}},
 		},
@@ -354,10 +354,10 @@ func TestParseRouteGetArgs(t *testing.T) {
 					xtcpnl.RouteAttrBytes(uint16(unix.RTA_IP_PROTO), []byte{6}), routeGetDst("192.0.2.5")}}},
 		},
 		{
-			description: "corner: `connected` is still refused, before the destination is read",
-			args:        "192.0.2.5 connected",
-			wantErr:     ErrNotImplemented,
-			wantErrText: `"connected"`,
+			description: "corner: `c` is connected, and `from` is noted beside it",
+			args:        "192.0.2.5 c from 192.0.2.9",
+			expected: routeGetState{addressFound: true, connected: true, fromOK: true, g: xtcpnl.RouteGet{
+				Family: v4, DstLen: 32, SrcLen: 32, Attrs: []xtcpnl.RouteAttr{routeGetDst("192.0.2.5"), routeGetSrc("192.0.2.9")}}},
 		},
 	}
 	for _, tc := range tests {
@@ -629,3 +629,88 @@ type fixedTalk struct{ body []byte }
 func (f fixedTalk) Dump([]byte, uint16) ([][]byte, error) { return nil, nil }
 
 func (f fixedTalk) Talk([]byte, uint16) ([]byte, error) { return f.body, nil }
+
+// connectedTalk answers each RTM_GETROUTE from replies in turn and keeps the
+// requests; any link get is ENODEV.
+type connectedTalk struct {
+	replies [][]byte
+	sent    [][]byte
+}
+
+func (c *connectedTalk) Dump([]byte, uint16) ([][]byte, error) { return nil, nil }
+
+func (c *connectedTalk) Talk(request []byte, _ uint16) ([]byte, error) {
+	if requestTypeOf(request) != unix.RTM_GETROUTE {
+		return nil, unix.ENODEV
+	}
+	if len(c.sent) == len(c.replies) {
+		return nil, unix.ENETUNREACH
+	}
+	c.sent = append(c.sent, zeroSeqPidCopy(request))
+	return c.replies[len(c.sent)-1], nil
+}
+
+// TestRouteGetConnected is iproute_get after its first talk: `connected`
+// prints the reply, sends the first request again and prints that one too.
+//
+// go test ./internal/goip/ -run TestRouteGetConnected
+func TestRouteGetConnected(t *testing.T) {
+	reply := func(attrs ...[]byte) []byte {
+		b := make([]byte, xtcpnl.RtMsgSizeCst)
+		b[0], b[1], b[5], b[7] = unix.AF_INET, 32, unix.RTPROT_BOOT, unix.RTN_UNICAST
+		return bytes.Join(append([][]byte{b, goipRtattr(unix.RTA_DST, []byte{192, 0, 2, 5})}, attrs...), nil)
+	}
+	src := goipRtattr(unix.RTA_PREFSRC, []byte{192, 0, 2, 1})
+	const line = "192.0.2.5 src 192.0.2.1 \n"
+	tests := []struct {
+		description string
+		family      uint8
+		json        bool
+		args        string
+		replies     [][]byte
+		expected    string
+		wantGets    int
+		wantErr     error
+		wantErrText string
+	}{
+		{description: "positive: connected prints both replies", args: "192.0.2.5 connected",
+			replies: [][]byte{reply(src), reply(src)}, expected: line + line, wantGets: 2},
+		{description: "positive: without it there is one", args: "192.0.2.5",
+			replies: [][]byte{reply(src), reply(src)}, expected: line, wantGets: 1},
+		{description: "boundary: a reply with neither prefsrc nor src is printed, then refused", args: "192.0.2.5 connected",
+			replies: [][]byte{reply(), reply()}, expected: "192.0.2.5 \n", wantGets: 1,
+			wantErr: ErrInvalidArgument, wantErrText: "Failed to connect the route"},
+		{description: "negative: the second get fails", args: "192.0.2.5 connected",
+			replies: [][]byte{reply(src)}, expected: line, wantGets: 1, wantErr: unix.ENETUNREACH},
+		{description: "corner: `from` turns connected off", args: "192.0.2.5 connected from 192.0.2.1",
+			replies: [][]byte{reply(src), reply(src)}, expected: line, wantGets: 1},
+		{description: "corner: under -j the second reply is text", json: true, args: "192.0.2.5 connected",
+			replies:  [][]byte{reply(src), reply(src)},
+			expected: `[{"dst":"192.0.2.5","prefsrc":"192.0.2.1","flags":[]}]` + "\n" + line, wantGets: 2},
+		{description: "corner: -6 prints no IPv4 reply, an empty array under -j", family: unix.AF_INET6, json: true,
+			args: "2001:db8::5", replies: [][]byte{reply(src)}, expected: "[]\n", wantGets: 1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			talk := &connectedTalk{replies: tc.replies}
+			var out bytes.Buffer
+			c := &runCtx{src: talk, lltab: NewLLTab(), out: &out, errOut: io.Discard, family: tc.family, json: tc.json}
+			err := routeGet(c, strings.Fields(tc.args))
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("err = %v, want %v", err, tc.wantErr)
+			}
+			if err != nil && !strings.Contains(err.Error(), tc.wantErrText) {
+				t.Errorf("err = %q, want %q in it", err, tc.wantErrText)
+			}
+			if out.String() != tc.expected {
+				t.Errorf("stdout = %q, want %q", out.String(), tc.expected)
+			}
+			if len(talk.sent) != tc.wantGets {
+				t.Fatalf("%d route gets, want %d", len(talk.sent), tc.wantGets)
+			}
+			if tc.wantGets == 2 && !bytes.Equal(talk.sent[0], talk.sent[1]) {
+				t.Errorf("the second get differs:\n%x\n%x", talk.sent[0], talk.sent[1])
+			}
+		})
+	}
+}

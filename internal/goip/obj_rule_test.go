@@ -585,44 +585,7 @@ func TestRunRuleArgs(t *testing.T) {
 			wantStderrSubstr: "Usage: ip rule { add | del } SELECTOR ACTION",
 		},
 		{
-			// The selector group. Each is parsed by iproute2 and applied
-			// client-side, and each is refused here rather than ignored. They
-			// are ExitUsage and not ExitFailure because the feature is absent,
-			// not the argument wrong — the same split obj_neigh_test.go draws
-			// between an unknown verb and an unresolvable device.
-			description:      "negative: the `pref` selector is refused rather than ignored",
-			args:             []string{"rule", "show", "pref", "100"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
-		},
-		{
-			description:      "negative: the `from` selector is refused",
-			args:             []string{"rule", "show", "from", "192.0.2.0/24"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
-		},
-		{
-			// Worth its own row because it is the selector that looks cheapest:
-			// FRA_IIFNAME is a string on the wire, so `iif` needs no name table
-			// and could be filtered with a string compare. It is still refused,
-			// because the point is not difficulty — it is that a selector goip
-			// applies and the netlink tier cannot see is a rendering diff
-			// waiting to happen.
-			description:      "negative: the `iif` selector is refused, though it needs no name table",
-			args:             []string{"rule", "show", "iif", "goip0"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
-		},
-		{
-			// The verb is consumed first, so this must fail on `pref` rather
-			// than on `l`.
-			description:      "corner: a selector after an abbreviated verb is still refused",
-			args:             []string{"rule", "l", "pref", "100"},
-			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
-		},
-		{
-			// `table` is the one selector goip filters on; filter_nlmsg
+			// filter_nlmsg
 			// keeps the rules whose frh_get_table is main.
 			description:      "positive: `rule l table main` keeps table main's rules only",
 			args:             []string{"rule", "l", "table", "main"},
@@ -637,14 +600,11 @@ func TestRunRuleArgs(t *testing.T) {
 			wantStderrSubstr: "table id value is invalid",
 		},
 		{
-			// Neither verb nor selector, and it takes the selector path,
-			// because parseRuleShowArgs refuses its first argument whatever it
-			// is. The right answer: goip has nothing to say about either beyond
-			// "not implemented".
-			description:      "negative: a word that is neither verb nor selector is refused",
+			// The loop's else arm reads any other word as a destination.
+			description:      "negative: a word that is no selector is a bad prefix, get_prefix's exit 1",
 			args:             []string{"rule", "show", "wombat"},
 			wantCode:         ExitUsage,
-			wantStderrSubstr: "not implemented",
+			wantStderrSubstr: `inet prefix is expected rather than "wombat"`,
 		},
 	}
 

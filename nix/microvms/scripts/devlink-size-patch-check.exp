@@ -1,0 +1,105 @@
+#!/usr/bin/env expect
+###############################################################################
+# devlink-size-patch-check.exp - netdevsim/devlink.sh resource_test, four ways
+#
+# Usage:
+#   devlink-size-patch-check.exp <serial-port> <out-dir>
+#
+# Each row names one version of the selftest and one build of iproute2, both
+# stock or patched (nix/microvms/devlink-size-patch-check.nix), and the exit
+# status expected from the test. Two parser rows follow: `size -1` without
+# the space, and the number itself.
+#
+# <out-dir> gets summary.txt and <row>.txt with the full output.
+###############################################################################
+
+source [file dirname [info script]]/vm-lib.exp
+
+if {$argc < 2} {
+    puts "usage: devlink-size-patch-check.exp <serial-port> <out-dir>"
+    exit 2
+}
+set port    [lindex $argv 0]
+set out_dir [lindex $argv 1]
+set share   /run/current-system/sw/bin/devlink-size-share
+
+# name, description, selftest, iproute2, expected status
+set rows {
+    {t_stock_i_stock     "selftest stock, iproute2 stock"      stock   stock   0}
+    {t_stock_i_patched   "selftest stock, iproute2 patched"    stock   patched 1}
+    {t_patched_i_stock   "selftest patched, iproute2 stock"    patched stock   0}
+    {t_patched_i_patched "selftest patched, iproute2 patched"  patched patched 0}
+}
+
+# name, description, iproute2, size argument, pattern expected in the output.
+# There is no such device, so a size that parses gets as far as the kernel.
+set parse_rows {
+    {p_space_stock    "size ' -1', iproute2 stock"    stock   "' -1'"               "No such device"}
+    {p_space_patched  "size ' -1', iproute2 patched"  patched "' -1'"               "is not a number"}
+    {p_bare_stock     "size -1, iproute2 stock"       stock   "-1"                  "invalid option"}
+    {p_number_stock   "the number, iproute2 stock"    stock   18446744073709551615  "No such device"}
+    {p_number_patched "the number, iproute2 patched"  patched 18446744073709551615  "No such device"}
+}
+
+set failed 0
+set summary {}
+
+proc save {name text} {
+    global out_dir
+    set f [open [file join $out_dir $name] w]
+    puts -nonewline $f $text
+    close $f
+}
+
+proc verdict {ok name text} {
+    global failed summary
+    if {!$ok} {
+        incr failed
+    }
+    set line [format "%-4s %-20s %s" [expr {$ok ? "PASS" : "FAIL"}] $name $text]
+    vmlib::log $line
+    lappend summary $line
+}
+
+vmlib::init
+vmlib::connect $port 300
+
+vmlib::must "test -d $share/selftests-patched && command -v jq modprobe >/dev/null"
+vmlib::must "modprobe netdevsim"
+
+set versions ""
+foreach cmd [list "uname -r" "readlink -f $share/iproute2-stock" "readlink -f $share/iproute2-patched" \
+    "grep -n 'fib size ' $share/selftests-stock/tools/testing/selftests/drivers/net/netdevsim/devlink.sh" \
+    "grep -n 'fib size ' $share/selftests-patched/tools/testing/selftests/drivers/net/netdevsim/devlink.sh"] {
+    lassign [vmlib::run_out "$cmd 2>&1"] rc out
+    append versions "\$ $cmd\n[string trim $out]\n"
+}
+save versions.txt $versions
+
+foreach row $rows {
+    lassign $row name desc test build want
+    vmlib::run_out "modprobe -r netdevsim; ip netns del testns1; ip netns del testns2; true"
+    set dir $share/selftests-$test/tools/testing/selftests/drivers/net/netdevsim
+    set cmd "cd $dir && PATH=$share/iproute2-$build/bin:\$PATH TESTS=resource_test REQUIRE_MZ=no bash ./devlink.sh"
+    lassign [vmlib::run_out "( $cmd ) 2>&1" 180] rc out
+    save "$name.txt" "\$ $cmd\n$out\nexit status: $rc\n"
+    verdict [expr {$rc == $want}] $name "exit $rc (want $want)  $desc"
+}
+
+vmlib::run_out "modprobe netdevsim"
+foreach row $parse_rows {
+    lassign $row name desc build size want
+    set cmd "$share/iproute2-$build/bin/devlink resource set netdevsim/netdevsim99 path IPv4/fib size $size"
+    lassign [vmlib::run_out "$cmd 2>&1"] rc out
+    save "$name.txt" "\$ $cmd\n$out\nexit status: $rc\n"
+    verdict [expr {[string first $want $out] >= 0}] $name "exit $rc (want \"$want\")  $desc"
+}
+
+save summary.txt "[join $summary "\n"]\n"
+vmlib::poweroff
+
+if {$failed > 0} {
+    vmlib::log "$failed row(s) did not give the expected result"
+    exit 1
+}
+exit 0

@@ -1,0 +1,8 @@
+3: h0: <BROADCAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/ether 02:00:00:00:00:30 brd ff:ff:ff:ff:ff:ff
+    inet 10.30.0.1/24 scope global h0
+       valid_lft forever preferred_lft forever
+    RX:  bytes packets errors dropped  missed   mcast           
+             0       0      0       0       0       0 
+    TX:  bytes packets errors dropped carrier collsns           
+         1.05M   1.02k      0       0       0       0 

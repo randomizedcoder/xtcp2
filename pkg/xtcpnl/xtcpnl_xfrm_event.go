@@ -124,7 +124,7 @@ func ParseXfrmEvent(h NlMsgHdr, body []byte) (XfrmEvent, error) {
 		e.Mapping = &m
 	}
 	if off := nlmsgAlign(n); off < len(body) {
-		return e, parseXfrmAttrs(body[off:], &e.Attrs)
+		return e, parseXfrmAttrs(body[off:], &e.Attrs, false) // an event is the kernel's
 	}
 	return e, nil
 }

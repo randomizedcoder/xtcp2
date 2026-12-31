@@ -95,7 +95,7 @@ text.
 
   and drop the type-0 edits, which only made sense while the reply was the request (`req` never carries the
   reply's gateway or via; its RTA_OIF/RTA_IIF are the user's).
-- **goip:** refuses `connected` by name (internal/goip/route_get.go:81-95): there is no second lookup to copy.
+- **goip:** does the same since W17: it prints the reply, sends the same request again and prints that reply.
 - **Status:** confirmed.
 
 ### L2: the route is printed before `connected` can fail

@@ -239,6 +239,9 @@ func compareOne(dir string, c Command, al *nlparity.Allowlist) Result {
 	}
 	r.Stdout = CompareStdoutWithControl(
 		c.Name, texts[SideIPA], texts[SideGoip], texts[SideIPB], al)
+	if c.Exact {
+		addExact(&r.Stdout, texts[SideIPA], texts[SideGoip], texts[SideIPB])
+	}
 
 	// nlparity.Report.Failed already folds gating in, and fails regardless of
 	// it on an unusable capture or a hygiene finding. The stdout half does

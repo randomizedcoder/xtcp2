@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/randomizedcoder/xtcp2/internal/jsonw"
 	"github.com/randomizedcoder/xtcp2/pkg/nlparity"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
@@ -539,7 +540,8 @@ func TestMptcpMonitor(t *testing.T) {
 		row         string // a capture's, ip.out the expected text when stdout is empty
 		src         *mptcpFake
 		json        bool
-		stamp       int // -t: 1, -ts: 2
+		pretty      bool // -p
+		stamp       int  // -t: 1, -ts: 2
 		stdout      string
 		exit        int
 		gets        int
@@ -568,6 +570,11 @@ func TestMptcpMonitor(t *testing.T) {
 		{description: "boundary: -j with no event, an empty array", src: &mptcpFake{}, json: true, stdout: "[]\n"},
 		{description: "positive: two events under -j, comma between",
 			src: &mptcpFake{events: []monitorMsg{mptcpEv(listener), mptcpEv(listener)}}, json: true, stdout: "[" + obj + "," + obj + "]\n"},
+		{description: "positive: and under -p -j, one layout across both",
+			src: &mptcpFake{events: []monitorMsg{mptcpEv(listener), mptcpEv(listener)}}, json: true, pretty: true,
+			stdout: string(jsonw.Format([]byte("["+obj+","+obj+"]"), true)) + "\n"},
+		{description: "boundary: -p -j with no event", src: &mptcpFake{}, json: true, pretty: true, stdout: "[ ]\n"},
+		{description: "negative: -p without -j", src: &mptcpFake{events: []monitorMsg{mptcpEv(listener)}}, pretty: true, stdout: line},
 		{description: "negative: no mptcp_pm_events group, exit 255 before the array",
 			src: &mptcpFake{groups: mptcpGroups("other")}, json: true, exit: ExitMinusOne},
 		{description: "negative: a refused group lookup", src: &mptcpFake{groupErr: unix.EPERM}, exit: ExitMinusOne},
@@ -594,6 +601,7 @@ func TestMptcpMonitor(t *testing.T) {
 				src = links
 			}
 			stamp := func(c *runCtx) {
+				c.pretty = tc.pretty
 				c.timestamp, c.timestampShort = min(tc.stamp, 1), tc.stamp/2
 			}
 			stdout, _, err := mptcpRunArgs(t, src, tc.json, "monitor", stamp)
@@ -635,11 +643,15 @@ func TestMptcpSigExit(t *testing.T) {
 		description string
 		json        bool
 		closed      bool
+		pretty      bool
+		events      int // printed before the signal
 		expected    string
 	}{
 		{description: "positive: -j closes the array", json: true, expected: "]\n"},
 		{description: "negative: text writes nothing"},
 		{description: "corner: a listen that has ended closed it already", json: true, closed: true},
+		{description: "corner: -p after an event, a space before the bracket", json: true, pretty: true, events: 1, expected: " ]\n"},
+		{description: "boundary: -p before any", json: true, pretty: true, expected: "]\n"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -651,7 +663,12 @@ func TestMptcpSigExit(t *testing.T) {
 			c := newRunCtx(nil, &stdout, io.Discard)
 			c.json = tc.json
 			m := &mptcpRun{c: c}
-			m.sigExit(&mptcpMonitorOut{closed: tc.closed})
+			out := &mptcpMonitorOut{closed: tc.closed, layout: jsonw.Layout{Pretty: tc.pretty}}
+			out.layout.StartArray(nil)
+			for range tc.events {
+				out.layout.Document(nil, []byte("{}"))
+			}
+			m.sigExit(out)
 			if code != 0 {
 				t.Errorf("exit %d, want 0", code)
 			}

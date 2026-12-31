@@ -1,0 +1,9 @@
+src 192.0.2.1 dst 192.0.2.2
+	proto esp spi 0x00000142 reqid 0 mode transport
+	replay-window 0 flag esn
+	enc cbc(aes) 0x0123456789abcdef0123456789abcdef
+	anti-replay esn context:
+	 seq-hi 0x5, seq 0x0, oseq-hi 0x0, oseq 0x0
+	 replay_window 64, bitmap-length 2
+	 00000000 00000000 
+	sel src 0.0.0.0/0 dst 0.0.0.0/0 

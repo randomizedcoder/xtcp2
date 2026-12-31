@@ -1,0 +1,18 @@
+0:	from all lookup 255 proto 2
+100:	from 10.0.0.0/24 lookup 10 proto 0
+101:	from all to 10.9.0.0/16 lookup 11 proto 0
+102:	from all fwmark 0x10/0xff lookup 12 proto 0
+103:	from all iif d0 lookup 13 proto 0
+104:	from all oif d1 lookup 13 proto 0
+105:	from all ipproto ipproto-6 dport 80 lookup 14 proto 0
+106:	from all tos 0x10 lookup 15 proto 0
+107:	from all lookup 16 proto 4
+108:	from 10.0.0.0/24 6 proto 0
+110:	from all lookup 17 proto 0 dscp 8
+111:	from 10.1.0.0/16 lookup 18 realms 3/4 proto 0
+112:	from all to 10.3.0.0/16 lookup 19 suppress_ifgroup 0 proto 0
+113:	from all ipproto ipproto-253 lookup 254 proto 0
+114:	from 10.4.0.0/16 lookup 253 proto 0
+1000:	from all lookup [l3mdev-table] proto 2
+32766:	from all lookup 254 proto 2
+32767:	from all lookup 253 proto 2

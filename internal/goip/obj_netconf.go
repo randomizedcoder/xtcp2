@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -76,16 +75,11 @@ func netconfShow(c *runCtx, devs []string, incomplete error) error {
 	// ll_name_to_index's cache and sends nothing. The last dev filters.
 	var dev string
 	var devIdx int32
-	resolvedIdx := map[string]int32{}
+	resolve := c.linkResolver(svc)
 	for _, d := range devs {
-		idx, seen := resolvedIdx[d]
-		if !seen {
-			resolved, lerr := svc.LinkByName(d)
-			if lerr != nil {
-				return noSuchDevice(fmt.Errorf("%w: Device %q does not exist", ErrInvalidArgument, d))
-			}
-			idx = resolved.Index
-			resolvedIdx[d] = idx
+		idx, lerr := resolve(d)
+		if lerr != nil || idx <= 0 {
+			return returns(noSuchDevice(fmt.Errorf("%w: Device %q does not exist", ErrInvalidArgument, d)))
 		}
 		dev, devIdx = d, idx
 	}
@@ -109,7 +103,7 @@ func netconfShow(c *runCtx, devs []string, incomplete error) error {
 	if dev != "" && c.family != unix.AF_UNSPEC {
 		nc, gerr := svc.NetconfByIndex(c.family, devIdx)
 		if gerr != nil {
-			return gerr
+			return exits(gerr)
 		}
 		// The point get prints with no new_json_obj (:195-199), so print_*
 		// have no JSON writer and -j prints text: RN1 in
@@ -148,7 +142,7 @@ func netconfRender(c *runCtx, records []model.Netconf) error {
 		views = append(views, render.NetconfViewOf(xtcpnl.NetconfInfo(records[i]), c.lltab))
 	}
 	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
+		return c.writeJSON(views)
 	}
 	return netconfWriteText(c, views)
 }
@@ -164,10 +158,5 @@ func netconfRenderText(c *runCtx, records []model.Netconf) error {
 
 // netconfWriteText prints each view's text line.
 func netconfWriteText(c *runCtx, views []render.NetconfView) error {
-	for i := range views {
-		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeTexts(c, views)
 }

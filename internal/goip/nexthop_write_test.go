@@ -288,8 +288,8 @@ func TestNexthopModify(t *testing.T) {
 	}{
 		{"positive: `a` is add", false, "a id 1 via 192.0.2.2 dev d0", result{ExitOK, 1}},
 		{"negative: no GOIP_WRITE_OUT, after the get", true, "add id 1 via 192.0.2.2 dev d0", result{ExitUsage, 1}},
-		{"negative: a bad argument is refused before the get", false, "add bogus dev d0", result{ExitUsage, 0}},
-		{"corner: a refusal after dev comes after the get", false, "add dev d0 bogus", result{ExitUsage, 1}},
+		{"negative: a bad argument is refused before the get", false, "add bogus dev d0", result{ExitMinusOne, 0}},
+		{"corner: a refusal after dev comes after the get", false, "add dev d0 bogus", result{ExitMinusOne, 1}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -381,10 +381,22 @@ func TestNexthopFlush(t *testing.T) {
 			noHook: true, args: "flush", expected: result{ExitUsage, 2, "", ""}},
 		{description: "negative: a failed groups dump prints ip's line, exit 2", slug: "nexthop_flush",
 			failDump: 1, args: "flush", expected: result{ExitFailure, 1, "", "Nothing to flush\n"}},
-		{description: "negative: a selector is refused before any request", slug: "nexthop_flush",
-			args: "flush dev d0", expected: result{ExitUsage, 0, "", ""}},
-		{description: "negative: -s is refused before any request", slug: "nexthop_flush", stats: 1,
-			args: "flush", expected: result{ExitUsage, 0, "", ""}},
+		{description: "positive: `groups` is one dump, and deletes what it returns", slug: "nexthop_flush",
+			args: "flush groups", expected: result{ExitOK, 1, "20", "Flushed 1 nexthops\n"}},
+		{description: "positive: `id 7` is one delete, no dump and no message", slug: "nexthop_flush",
+			args: "flush id 7", expected: result{ExitOK, 0, "7", ""}},
+		{description: "positive: `proto 0` filters nothing", slug: "nexthop_flush",
+			args: "flush proto 0", expected: result{ExitOK, 1, "20", "Flushed 1 nexthops\n"}},
+		{description: "boundary: `proto 4294967295` is accepted, and no nexthop has it", slug: "nexthop_flush",
+			args: "flush proto 4294967295", expected: result{ExitOK, 1, "", "Nothing to flush\n"}},
+		{description: "negative: an unknown word is refused before any request", slug: "nexthop_flush",
+			args: "flush all", expected: result{ExitMinusOne, 0, "", ""}},
+		{description: "negative: `id` with no hook", slug: "nexthop_flush", noHook: true,
+			args: "flush id 7", expected: result{ExitUsage, 0, "", ""}},
+		{description: "corner: `id` ends the loop, so what follows is not read", slug: "nexthop_flush",
+			args: "flush id 7 junk", expected: result{ExitOK, 0, "7", ""}},
+		{description: "positive: -s prints no more", slug: "nexthop_flush", stats: 1,
+			args: "flush", expected: result{ExitOK, 2, "20 1 2", "Flushed 3 nexthops\n"}},
 		{description: "corner: a failed full dump still deletes the group, exit 2", slug: "nexthop_flush",
 			failDump: 2, args: "flush", expected: result{ExitFailure, 2, "20", "Flushed 1 nexthops\n"}},
 	}

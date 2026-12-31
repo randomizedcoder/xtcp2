@@ -1,44 +1,38 @@
-From 48b898fdfc0cecea20ccf544d9760b10c973103e Mon Sep 17 00:00:00 2001
+From 1e2f543b0b06c6827017922f629422597381d6ed Mon Sep 17 00:00:00 2001
 From: Dave Seddon <dave.seddon.ca@gmail.com>
-Date: Sun, 13 Dec 2026 12:30:00 -0800
-Subject: [PATCH iproute2 0/3] bridge: small fixes
+Date: Thu, 1 Jan 1970 00:00:00 +0000
+Subject: [PATCH iproute2 0/2] bridge: fix two show commands
 To: netdev@vger.kernel.org
-Cc: David Ahern <dsahern@kernel.org>,
-    Stephen Hemminger <stephen@networkplumber.org>,
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>,
     Ido Schimmel <idosch@nvidia.com>,
     Nikolay Aleksandrov <razor@blackwall.org>,
+    Tobias Waldekranz <tobias@waldekranz.com>,
     bridge@lists.linux.dev
 
-Three small corrections to bridge. No patch depends on another, so
-any of them can be dropped.
+Two independent fixes for bridge show commands.
 
-1. "bridge mst show" prints "Dump terminated" and exits 255 on a bridge
-   with MST off, which is the default, and with MST on when a port is
-   in no VLAN.
-2. "bridge -s vlan tunnelshow" prints the per-VLAN statistics and no
-   tunnel.
-3. A VLAN ID that is not a number, given to a show filter of vlan, mdb
-   or fdb, is read as 0 and every VLAN is shown.
+1. "bridge mst show" aborts the dump when a port has no MST state.
+   This happens on a bridge with MST disabled (the default) and can
+   hide subsequent ports with valid MST state.
 
-Patch 3 refuses such a VLAN ID, so a command that exits 0 today now
-fails. It is last so that it can be dropped if the stricter check is
-not wanted.
+2. "bridge -s vlan tunnelshow" displays VLAN statistics instead of
+   tunnel mappings. This also affects batch files, where -s applies
+   to every command.
 
-I will send the testsuite tests for these as a separate series. With
-them, 33 of 58 rows fail before these patches and none after. Tested on
-x86-64.
+Tested on iproute2 v7.4.0, x86-64. Of 30 regression test cases, 19
+fail before these changes and all pass afterwards.
 
-Dave Seddon (3):
-  bridge: mst: do not end the dump at a port with no MST state
-  bridge: vlan: show the tunnels for tunnelshow with -s
-  bridge: check the VLAN ID given to the show filters
+I can send the tests separately if wanted.
 
- bridge/fdb.c  |  4 +++-
- bridge/mdb.c  |  4 +++-
- bridge/mst.c  |  2 +-
- bridge/vlan.c | 10 +++++++---
- 4 files changed, 14 insertions(+), 6 deletions(-)
+Dave Seddon (2):
+  bridge: mst: skip ports without MST state
+  bridge: vlan: preserve tunnelshow output with -s
+
+ bridge/mst.c  | 2 +-
+ bridge/vlan.c | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
 
 -- 
-2.56.0
+2.56.1
 

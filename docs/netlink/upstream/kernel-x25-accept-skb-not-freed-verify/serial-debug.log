@@ -1,0 +1,380 @@
+SeaBIOS (version rel-1.17.0-0-gb52ca86e094d-prebuilt.qemu.org)
+Booting from ROM...
+[    0.000000] Linux version 7.4.0-rc4 (nixbld@localhost) (gcc (GCC) 16.2.0, GNU ld (GNU Binutils) 2.46) #1-NixOS SMP PREEMPT @315532800
+[    0.000000] Command line: console=ttyS0 rdinit=/init loglevel=7 panic=-1 kmemleak=on slab_nomerge mac80211_hwsim.radios=0
+[    0.000000] BIOS-provided physical RAM map:
+[    0.000000] BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff]  System RAM
+[    0.000000] BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x00000000000a0000-0x00000000000effff]
+[    0.000000] BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff]  device reserved
+[    0.000000] BIOS-e820: [mem 0x0000000000100000-0x000000007ffdffff]  System RAM
+[    0.000000] BIOS-e820: [mem 0x000000007ffe0000-0x000000007fffffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x0000000080000000-0x00000000feffbfff]
+[    0.000000] BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x00000000ff000000-0x00000000fffbffff]
+[    0.000000] BIOS-e820: [mem 0x00000000fffc0000-0x00000000ffffffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x0000000100000000-0x000000fcffffffff]
+[    0.000000] BIOS-e820: [mem 0x000000fd00000000-0x000000ffffffffff]  device reserved
+[    0.000000] NX (Execute Disable) protection: active
+[    0.000000] APIC: Static calls initialized
+[    0.000000] tsc: Fast TSC calibration using PIT
+[    0.000000] tsc: Detected 3992.636 MHz processor
+[    0.000589] last_pfn = 0x7ffe0 max_arch_pfn = 0x400000000
+[    0.000590] x86/PAT: PAT support disabled because CONFIG_X86_PAT is disabled in the kernel.
+[    0.000593] x86/PAT: Configuration [0-7]: WB  WT  UC- UC  WB  WT  UC- UC  
+[    0.002041] found SMP MP-table at [mem 0x000f54c0-0x000f54cf]
+[    0.002179] RAMDISK: [mem 0x7dd11000-0x7ffdffff]
+[    0.002185] ACPI: Early table checksum verification disabled
+[    0.002188] ACPI: RSDP 0x00000000000F52E0 000014 (v00 BOCHS )
+[    0.002193] ACPI: RSDT 0x000000007FFE243A 000034 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002198] ACPI: FACP 0x000000007FFE22D6 000074 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002204] ACPI: DSDT 0x000000007FFE0040 002296 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002206] ACPI: FACS 0x000000007FFE0000 000040
+[    0.002207] ACPI: APIC 0x000000007FFE234A 000090 (v03 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002209] ACPI: HPET 0x000000007FFE23DA 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002211] ACPI: WAET 0x000000007FFE2412 000028 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002212] ACPI: Reserving FACP table memory at [mem 0x7ffe22d6-0x7ffe2349]
+[    0.002213] ACPI: Reserving DSDT table memory at [mem 0x7ffe0040-0x7ffe22d5]
+[    0.002214] ACPI: Reserving FACS table memory at [mem 0x7ffe0000-0x7ffe003f]
+[    0.002215] ACPI: Reserving APIC table memory at [mem 0x7ffe234a-0x7ffe23d9]
+[    0.002215] ACPI: Reserving HPET table memory at [mem 0x7ffe23da-0x7ffe2411]
+[    0.002216] ACPI: Reserving WAET table memory at [mem 0x7ffe2412-0x7ffe2439]
+[    0.002697] ACPI: PM-Timer IO Port: 0x608
+[    0.002703] ACPI: LAPIC_NMI (acpi_id[0xff] dfl dfl lint[0x1])
+[    0.002723] IOAPIC[0]: apic_id 0, version 17, address 0xfec00000, GSI 0-23
+[    0.002726] ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 dfl dfl)
+[    0.002727] ACPI: INT_SRC_OVR (bus 0 bus_irq 5 global_irq 5 high level)
+[    0.002728] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)
+[    0.002729] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)
+[    0.002730] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)
+[    0.002732] ACPI: Using ACPI (MADT) for SMP configuration information
+[    0.002733] ACPI: HPET id: 0x8086a201 base: 0xfed00000
+[    0.002755] CPU topo: Max. logical packages:   1
+[    0.002756] CPU topo: Max. logical nodes:      1
+[    0.002756] CPU topo: Num. nodes per package:  1
+[    0.002758] CPU topo: Max. logical dies:       1
+[    0.002758] CPU topo: Max. dies per package:   1
+[    0.002761] CPU topo: Max. threads per core:   1
+[    0.002762] CPU topo: Num. cores per package:     4
+[    0.002762] CPU topo: Num. threads per package:   4
+[    0.002763] CPU topo: Allowing 4 present CPUs plus 0 hotplug CPUs
+[    0.002766] [gap 0x80000000-0xfeffbfff] available for PCI devices
+[    0.002768] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645519600211568 ns
+[    0.004809] Zone ranges:
+[    0.004809]   DMA32    [mem 0x0000000000001000-0x000000007ffdffff]
+[    0.004811]   Normal   empty
+[    0.004812] Movable zone start for each node
+[    0.004812] Early memory node ranges
+[    0.004812]   node   0: [mem 0x0000000000001000-0x000000000009efff]
+[    0.004813]   node   0: [mem 0x0000000000100000-0x000000007ffdffff]
+[    0.004814] Initmem setup node 0 [mem 0x0000000000001000-0x000000007ffdffff]
+[    0.004840] On node 0, zone DMA32: 1 pages in unavailable ranges
+[    0.034900] On node 0, zone DMA32: 97 pages in unavailable ranges
+[    0.034905] On node 0, zone DMA32: 32 pages in unavailable ranges
+[    0.034915] setup_percpu: NR_CPUS:8 nr_cpumask_bits:4 nr_cpu_ids:4 nr_node_ids:1
+[    0.036717] percpu: Embedded 39 pages/cpu s121112 r8192 d30440 u524288
+[    0.036737] Kernel command line: console=ttyS0 rdinit=/init loglevel=7 panic=-1 kmemleak=on slab_nomerge mac80211_hwsim.radios=0
+[    0.036770] printk: log buffer data + meta data: 2097152 + 7340032 = 9437184 bytes
+[    0.038561] Dentry cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.039450] Inode-cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+[    0.039470] Built 1 zonelists, mobility grouping on.  Total pages: 524158
+[    0.039472] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.039473] stackdepot: allocating hash table via alloc_large_system_hash
+[    0.039474] stackdepot hash table entries: 131072 (order: 9, 2097152 bytes, linear)
+[    0.041463] stackdepot: allocating space for 8192 stack pools via memblock
+[    0.044178] SLUB: HWalign=64, Order=0-1, MinObjects=0, CPUs=4, Nodes=1
+[    0.044531] rcu: Hierarchical RCU implementation.
+[    0.044531] rcu: 	RCU restricting CPUs from NR_CPUS=8 to nr_cpu_ids=4.
+[    0.044533] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+[    0.044533] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=4
+[    0.044575] NR_IRQS: 4352, nr_irqs: 72, preallocated irqs: 16
+[    0.044822] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.044921] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+[    0.075610] Console: colour VGA+ 80x25
+[    0.075682] printk: console [ttyS0] enabled
+[    0.182174] ACPI: Core revision 20260408
+[    0.183155] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+[    0.184941] APIC: Switch to symmetric I/O mode setup
+[    0.186878] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.204931] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x731a6012f44, max_idle_ns: 881590574148 ns
+[    0.206797] Calibrating delay loop (skipped), value calculated using timer frequency.. 7985.27 BogoMIPS (lpj=15970544)
+[    0.208751] Last level iTLB entries: 4KB 512, 2MB 255, 4MB 127
+[    0.210799] Last level dTLB entries: 4KB 512, 2MB 255, 4MB 127, 1GB 0
+[    0.211927] mitigations: Enabled attack vectors: SMT mitigations: off
+[    0.213073] Spectre V2 : Vulnerable
+[    0.213707] Spectre V1 : Vulnerable: __user pointer sanitization and usercopy barriers only; no swapgs barriers
+[    0.214803] x86/fpu: x87 FPU will use FXSAVE
+[    0.215954] pid_max: default: 32768 minimum: 301
+[    0.216914] Mount-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.218805] Mountpoint-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.220354] VFS: Finished mounting rootfs on nullfs
+[    0.330712] smpboot: CPU0: AMD QEMU Virtual CPU version 2.5+ (family: 0xf, model: 0x6b, stepping: 0x1)
+[    0.330797] Performance Events: PMU not available due to virtualization, using software events only.
+[    0.330797] signal: max sigframe size: 1040
+[    0.330847] rcu: Hierarchical SRCU implementation.
+[    0.331718] rcu: 	Max phase no-delay instances is 1000.
+[    0.332851] smp: Bringing up secondary CPUs ...
+[    0.333780] smpboot: x86: Booting SMP configuration:
+[    0.334816] .... node  #0, CPUs:      #1 #2 #3
+[    0.574919] smp: Brought up 1 node, 4 CPUs
+[    0.576495] smpboot: Total of 4 processors activated (31944.98 BogoMIPS)
+[    0.577849] Memory: 1994028K/2096632K available (4648K kernel code, 7575K rwdata, 2416K rodata, 824K init, 4936K bss, 100496K reserved, 0K cma-reserved)
+[    0.579090] devtmpfs: initialized
+[    0.580371] posixtimers hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.582810] futex hash table entries: 1024 (65536 bytes on 1 NUMA nodes, total 64 KiB, linear).
+[    0.584711] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.586243] thermal_sys: Registered thermal governor 'step_wise'
+[    0.586291] cpuidle: using governor ladder
+[    0.587780] PCI: Using configuration type 1 for base access
+[    0.589061] ACPI: Added _OSI(Module Device)
+[    0.589061] ACPI: Added _OSI(Processor Device)
+[    0.589061] ACPI: Added _OSI(Processor Aggregator Device)
+[    0.599425] ACPI: 1 ACPI AML tables successfully acquired and loaded
+[    0.600123] ACPI: \_SB_: platform _OSC: OS support mask [000a7eee]
+[    0.600965] ACPI: Interpreter enabled
+[    0.600979] ACPI: PM: (supports S0 S5)
+[    0.600980] ACPI: Using IOAPIC for interrupt routing
+[    0.601012] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    0.601013] PCI: Using E820 reservations for host bridge windows
+[    0.601595] ACPI: Enabled 2 GPEs in block 00 to 0F
+[    0.607615] ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00-ff])
+[    0.607628] acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
+[    0.607778] PCI host bridge to bus 0000:00
+[    0.607802] pci_bus 0000:00: root bus resource [io  0x0000-0x0cf7 window]
+[    0.607805] pci_bus 0000:00: root bus resource [io  0x0d00-0xffff window]
+[    0.607807] pci_bus 0000:00: root bus resource [mem 0x000a0000-0x000bffff window]
+[    0.607810] pci_bus 0000:00: root bus resource [mem 0x80000000-0xfebfffff window]
+[    0.607812] pci_bus 0000:00: root bus resource [mem 0x100000000-0x17fffffff window]
+[    0.607814] pci_bus 0000:00: root bus resource [bus 00-ff]
+[    0.607816] acpi PNP0A03:00: OS native features: SHPCHotplug- PCIeHotplug- PME- AER- DPC- LTR-
+[    0.607897] pci 0000:00:00.0: [8086:1237] type 00 class 0x060000 conventional PCI endpoint
+[    0.609519] pci 0000:00:01.0: [8086:7000] type 00 class 0x060100 conventional PCI endpoint
+[    0.611264] pci 0000:00:01.1: [8086:7010] type 00 class 0x010180 conventional PCI endpoint
+[    0.612391] pci 0000:00:01.1: BAR 4 [io  0xc000-0xc00f]
+[    0.612486] pci 0000:00:01.1: BAR 0 [io  0x01f0-0x01f7]: legacy IDE quirk
+[    0.612489] pci 0000:00:01.1: BAR 1 [io  0x03f6]: legacy IDE quirk
+[    0.612489] pci 0000:00:01.1: BAR 2 [io  0x0170-0x0177]: legacy IDE quirk
+[    0.612490] pci 0000:00:01.1: BAR 3 [io  0x0376]: legacy IDE quirk
+[    0.612916] pci 0000:00:01.3: [8086:7113] type 00 class 0x068000 conventional PCI endpoint
+[    0.613600] pci 0000:00:01.3: quirk: [io  0x0600-0x063f] claimed by PIIX4 ACPI
+[    0.613614] pci 0000:00:01.3: quirk: [io  0x0700-0x070f] claimed by PIIX4 SMB
+[    0.613996] pci 0000:00:02.0: [1234:1111] type 00 class 0x030000 conventional PCI endpoint
+[    0.616571] pci 0000:00:02.0: BAR 0 [mem 0xfd000000-0xfdffffff pref]
+[    0.616613] pci 0000:00:02.0: BAR 2 [mem 0xfebf0000-0xfebf0fff]
+[    0.616685] pci 0000:00:02.0: ROM [mem 0xfebe0000-0xfebeffff pref]
+[    0.619118] pci 0000:00:02.0: Video device with shadowed ROM at [mem 0x000c0000-0x000dffff]
+[    0.623926] ACPI: PCI: Interrupt link LNKA configured for IRQ 10
+[    0.624448] ACPI: PCI: Interrupt link LNKB configured for IRQ 10
+[    0.624889] ACPI: PCI: Interrupt link LNKC configured for IRQ 11
+[    0.625286] ACPI: PCI: Interrupt link LNKD configured for IRQ 11
+[    0.625465] ACPI: PCI: Interrupt link LNKS configured for IRQ 9
+[    0.630831] pps_core: LinuxPPS API ver. 1 registered
+[    0.630831] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.630831] PTP clock support registered
+[    0.630831] PCI: Using ACPI for IRQ routing
+[    0.630831] e820: register RAM buffer resource [mem 0x0009fc00-0x0009ffff]
+[    0.630831] e820: register RAM buffer resource [mem 0x7ffe0000-0x7fffffff]
+[    0.630831] pci 0000:00:02.0: vgaarb: setting as boot VGA device
+[    0.630831] pci 0000:00:02.0: vgaarb: bridge control possible
+[    0.630831] pci 0000:00:02.0: vgaarb: VGA device added: decodes=io+mem,owns=io+mem,locks=none
+[    0.630831] vgaarb: loaded
+[    0.631476] clocksource: Switched to clocksource tsc-early
+[    0.640108] pnp: PnP ACPI init
+[    0.640481] ACPI: IRQ 4 override to edge(!), high(!)
+[    0.641291] pnp: PnP ACPI: found 5 devices
+[    0.647852] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns
+[    0.647966] NET: Registered PF_INET protocol family
+[    0.648303] IP idents hash table entries: 32768 (order: 6, 262144 bytes, linear)
+[    0.648865] tcp_listen_portaddr_hash hash table entries: 1024 (order: 2, 16384 bytes, linear)
+[    0.648894] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.648908] TCP established hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    0.649039] TCP bind hash table entries: 16384 (order: 7, 524288 bytes, linear)
+[    0.649490] TCP: Hash tables configured (established 16384 bind 16384)
+[    0.649665] UDP hash table entries: 1024 (order: 4, 65536 bytes, linear)
+[    0.649810] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.650511] pci_bus 0000:00: resource 4 [io  0x0000-0x0cf7 window]
+[    0.650520] pci_bus 0000:00: resource 5 [io  0x0d00-0xffff window]
+[    0.650521] pci_bus 0000:00: resource 6 [mem 0x000a0000-0x000bffff window]
+[    0.650523] pci_bus 0000:00: resource 7 [mem 0x80000000-0xfebfffff window]
+[    0.650525] pci_bus 0000:00: resource 8 [mem 0x100000000-0x17fffffff window]
+[    0.650772] pci 0000:00:01.0: PIIX3: Enabling Passive Release
+[    0.650823] pci 0000:00:00.0: Limiting direct PCI/PCI transfers
+[    0.650988] PCI: CLS 0 bytes, default 64
+[    0.651134] NET: Registered PF_INET6 protocol family
+[    0.652361] Segment Routing with IPv6
+[    0.652438] In-situ OAM (IOAM) with IPv6
+[    0.652649] Unpacking initramfs...
+[    0.653458] Initialise system trusted keyrings
+[    0.653607] workingset: timestamp_bits=62 (anon: 57) max_order=19 bucket_order=0 (anon: 0)
+[    0.653699] Key type asymmetric registered
+[    0.653703] Asymmetric key parser 'x509' registered
+[    0.662582] input: Power Button as /devices/platform/LNXPWRBN:00/input/input0
+[    0.662673] ACPI: button: Power Button [PWRF]
+[    0.706664] Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+[    0.707062] 00:04: ttyS0 I/O:0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+[    0.710565] LAPB Ethernet driver version 0.02
+[    0.710616] mac80211_hwsim: initializing netlink
+[    0.711093] i8042: PNP: PS/2 Controller [PNP0303:KBD,PNP0f13:MOU] at 0x60,0x64 irq 1,12
+[    0.713922] serio: i8042 KBD port at 0x60,0x64 irq 1
+[    0.713952] serio: i8042 AUX port at 0x60,0x64 irq 12
+[    0.714456] NET: Registered PF_PACKET protocol family
+[    0.714459] NET: Registered PF_X25 protocol family
+[    0.714497] X25: Linux Version 0.2
+[    0.714593] IPI shorthand broadcast: enabled
+[    0.718899] input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input1
+[    0.719363] sched_clock: Marking stable (580252323, 137877005)->(724871588, -6742260)
+[    0.719787] Loading compiled-in X.509 certificates
+[    0.720356] kmemleak: Kernel memory leak detector initialized (mem pool available: 15920)
+[    0.720474] kmemleak: Automatic memory scanning thread started
+[    0.720619] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    0.731896] input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input3
+[    1.270990] Freeing initrd memory: 35644K
+[    1.271845] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    1.272079] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    1.273080] Freeing unused kernel image (initmem) memory: 824K
+[    1.273085] Write protecting the kernel read-only data: 10240k
+[    1.273770] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[    1.273773] cfg80211: failed to load regulatory.db
+[    1.274317] Freeing unused kernel image (text/rodata gap) memory: 1492K
+[    1.277434] Freeing unused kernel image (rodata/data gap) memory: 1680K
+[    1.277445] Run /init as init process
+NETLEAK_BOOT suite=x25 kernel=debug
+Linux (none) 7.4.0-rc4 #1-NixOS SMP PREEMPT @315532800 x86_64 GNU/Linux
+kernel_config_sha256=2d732996e746219df7b168bb4ca57df199c5494a44bc48b1f0d9818d8ae56b02  -
+[    1.661954] tsc: Refined TSC clocksource calibration: 3992.426 MHz
+[    1.661969] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x7318d57ad8b, max_idle_ns: 881590659083 ns
+[    1.662019] clocksource: Switched to clocksource tsc
+lo               DOWN           00:00:00:00:00:00 <LOOPBACK> 
+hwsim0           DOWN           12:00:00:00:00:00 <BROADCAST,MULTICAST> 
+veth1@veth0      UP             be:e5:8a:5d:6a:b4 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+veth0@veth1      UP             0a:70:c2:08:4c:35 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+lapb0            UNKNOWN        <UP,LOWER_UP> 
+lapb1            UNKNOWN        <UP,LOWER_UP> 
+[    6.362191] clocksource: Watchdog remote CPU 2 read timed out
+PASS X01 positive: bind, listen, one caller, accept: expected [connect=ok accept=ok null_seen=0 leak=0], got [connect=ok accept=ok null_seen=0 leak=0] (kmemleak objects=0, dequeued=1)
+PASS X02 positive: 100 call and accept cycles: expected [accepted=100 null_seen=0 leak=0], got [accepted=100 null_seen=0 leak=0] (kmemleak objects=0, dequeued=100)
+PASS X03 negative: accept on a socket that never listened: expected [accept=EINVAL null_seen=0 leak=0], got [accept=EINVAL null_seen=0 leak=0] (kmemleak objects=0, dequeued=0)
+PASS X04 negative: listen on a connected socket: expected [connect=ok listen=EINVAL null_seen=0 leak=0], got [connect=ok listen=EINVAL null_seen=0 leak=0] (kmemleak objects=0, dequeued=1)
+send: Invalid argument
+PASS X05 negative: peer clears a connection with data queued, then listen and accept: expected [connect=ok listen=EINVAL accept=EINVAL null_seen=0 leak=0], got [connect=ok listen=EINVAL accept=EINVAL null_seen=0 leak=0] (kmemleak objects=0, dequeued=1)
+PASS X06 boundary: backlog 1, three callers: expected [c1=ok c2=ok c3=ECONNREFUSED accepts=2 null_seen=0 leak=0], got [c1=ok c2=ok c3=ECONNREFUSED accepts=2 null_seen=0 leak=0] (kmemleak objects=0, dequeued=2)
+PASS X07 boundary: backlog 0, two callers: expected [c1=ok c2=ECONNREFUSED accepts=1 null_seen=0 leak=0], got [c1=ok c2=ECONNREFUSED accepts=1 null_seen=0 leak=0] (kmemleak objects=0, dequeued=1)
+PASS X08 boundary: accept with a 200 ms timeout on an empty queue: expected [accept=EAGAIN null_seen=0 leak=0], got [accept=EAGAIN null_seen=0 leak=0] (kmemleak objects=0, dequeued=0)
+PASS X09 corner: accept interrupted by a signal, then a call arrives: expected [first=EINTR second=ok null_seen=0 leak=0], got [first=EINTR second=ok null_seen=0 leak=0] (kmemleak objects=0, dequeued=1)
+PASS X10 corner: listener closed with two calls pending: expected [c1=ok c2=ok closed null_seen=0 leak=0], got [c1=ok c2=ok closed null_seen=0 leak=0] (kmemleak objects=0, dequeued=0)
+  | unreferenced object 0xffff888002d14200 (size 208):
+  |   comm "softirq", pid 0, jiffies 4294956672
+  |   hex dump (first 32 bytes):
+  |     00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................
+  |     00 e0 e0 02 80 88 ff ff 00 00 00 00 00 00 00 00  ................
+  |   backtrace (crc 3216114b):
+  |     slab_post_alloc_hook.isra.0+0x97/0xc0
+  |     slab_alloc_node+0x90/0xa0
+  |     kmem_cache_alloc_node_noprof+0x29/0x30
+  |     __alloc_skb+0x9c/0x110
+  |     skb_copy+0x4c/0xb0
+  |     x25_lapb_receive_frame+0x1a/0x2d0
+  |     __netif_receive_skb_one_core+0x3e/0x50
+  |     netif_receive_skb_core+0xc/0x20
+  |     lapbeth_napi_poll+0x2b/0x40
+  |     __napi_poll+0x1f/0x100
+  |     net_rx_action+0x108/0x210
+  |     handle_softirqs+0xec/0x210
+  |     do_softirq+0x39/0x50
+  |     __local_bh_enable_ip+0x3a/0x60
+  |     __dev_queue_xmit+0x627/0x640
+  |     x25_write_internal+0x2de/0x2f0
+  | unreferenced object 0xffff888008fea580 (size 704):
+  |   comm "softirq", pid 0, jiffies 4294956672
+  |   hex dump (first 32 bytes):
+  |     ff ff ff ff ff ff 0a 70 c2 08 4c 35 60 00 11 00  .......p..L5`...
+  |     01 00 10 03 0b 44 10 00 20 00 06 42 07 07 43 02  .....D.. ..B..C.
+  |   backtrace (crc 5418f14a):
+  |     slab_post_alloc_hook.isra.0+0x97/0xc0
+  |     slab_alloc_node+0x90/0xa0
+  |     kmem_cache_alloc_node_noprof+0x29/0x30
+  |     kmalloc_reserve+0x4b/0x100
+  |     __alloc_skb+0xbe/0x110
+  |     skb_copy+0x4c/0xb0
+  |     x25_lapb_receive_frame+0x1a/0x2d0
+  |     __netif_receive_skb_one_core+0x3e/0x50
+  |     netif_receive_skb_core+0xc/0x20
+  |     lapbeth_napi_poll+0x2b/0x40
+  |     __napi_poll+0x1f/0x100
+  |     net_rx_action+0x108/0x210
+  |     handle_softirqs+0xec/0x210
+  |     do_softirq+0x39/0x50
+  |     __local_bh_enable_ip+0x3a/0x60
+  |     __dev_queue_xmit+0x627/0x640
+PASS X12 forced: debug knob clears skb->sk before the check (not reachable otherwise): expected [connect=ok accept=EINVAL null_seen=1 leak=1], got [connect=ok accept=EINVAL null_seen=1 leak=1] (kmemleak objects=2, dequeued=1)
+[  263.855531] kmemleak: 2 new suspected memory leaks (see /sys/kernel/debug/kmemleak)
+[  264.163591] lapbether: lapb_data_request error - 4
+[  264.163617] lapbether: lapb_data_request error - 4
+[  264.163619] lapbether: lapb_data_request error - 4
+[  264.164364] lapbether: lapb_data_request error - 4
+[  264.164654] X25: unknown 17 in state 3
+[  264.164657] X25: unknown 0F in state 3
+[  264.164771] lapbether: lapb_data_request error - 4
+[  264.164774] lapbether: lapb_data_request error - 4
+[  264.164780] lapbether: lapb_data_request error - 4
+[  264.164796] lapbether: lapb_data_request error - 4
+[  264.164824] X25: unknown 17 in state 3
+[  269.210212] X25: unknown 0B in state 3
+[  269.210218] X25: unknown 0B in state 3
+[  269.210233] X25: unknown 0B in state 3
+[  269.210271] X25: unknown 0B in state 3
+[  269.210281] X25: unknown 0B in state 3
+[  269.210285] X25: unknown 0B in state 3
+[  269.210288] X25: unknown 0B in state 3
+[  270.238100] X25: unknown 0B in state 3
+[  270.238107] X25: unknown 0B in state 3
+[  270.238119] X25: unknown 0B in state 3
+[  270.238123] X25: unknown 0B in state 3
+[  271.262393] X25: unknown 0B in state 3
+[  271.262406] X25: unknown 0B in state 3
+[  271.262410] X25: unknown 0B in state 3
+[  271.262420] X25: unknown 0B in state 3
+[  272.282036] X25: unknown 0B in state 3
+[  272.282045] X25: unknown 0B in state 3
+[  272.282059] X25: unknown 0B in state 3
+[  273.306017] X25: unknown 0B in state 3
+[  273.306025] X25: unknown 0B in state 3
+[  273.306029] X25: unknown 0B in state 3
+[  273.306041] X25: unknown 0B in state 3
+[  273.306117] X25: unknown 0B in state 3
+[  273.306196] X25: unknown 0B in state 3
+[  273.306200] X25: unknown 0B in state 3
+[  273.306266] X25: unknown 0B in state 3
+[  273.306280] X25: unknown 0B in state 3
+[  273.306298] X25: unknown 0B in state 3
+[  273.306302] X25: unknown 0B in state 3
+[  274.330086] X25: unknown 0B in state 3
+[  274.330100] X25: unknown 0B in state 3
+[  274.330114] X25: unknown 0B in state 3
+[  275.354023] X25: unknown 0B in state 3
+[  275.354035] X25: unknown 0B in state 3
+[  275.354042] X25: unknown 0B in state 3
+[  276.378029] X25: unknown 0B in state 3
+[  276.378040] X25: unknown 0B in state 3
+[  276.378178] X25: unknown 0B in state 3
+[  276.378233] X25: unknown 0B in state 3
+[  276.378347] X25: unknown 0B in state 3
+[  276.378354] X25: unknown 0B in state 3
+[  276.378476] X25: unknown 0B in state 3
+[  276.378500] X25: unknown 0B in state 3
+[  277.378419] X25: unknown 0B in state 3
+[  277.450442] lapbether: lapb_data_request error - 4
+[  277.450455] lapbether: lapb_data_request error - 4
+[  277.450486] lapbether: lapb_data_request error - 4
+[  282.522204] X25: unknown 0B in state 3
+[  282.522290] X25: unknown 0B in state 3
+[  282.522600] X25: unknown 0B in state 3
+[  282.522777] X25: unknown 0B in state 3
+[  282.529210] X25: unknown 0B in state 3
+  | stress: 30 calls accepted over 20 s
+PASS X11 corner: 20 s of 8 callers, 2 acceptors and a listener reopened every 0.5 s: expected [accepted_some=1 null_seen=0 leak=0], got [accepted_some=1 null_seen=0 leak=0] (kmemleak objects=0, dequeued=30)
+NETLEAK_X25_SUMMARY kind=stock debug=1 pass=12 fail=0 skip=0
+NETLEAK_DONE
+[  411.795266] ACPI: PM: Preparing to enter system sleep state S5
+[  411.796304] reboot: Restarting system
+[  411.796855] reboot: machine restart

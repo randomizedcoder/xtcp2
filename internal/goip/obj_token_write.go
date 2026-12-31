@@ -61,7 +61,7 @@ func tokenSet(c *runCtx, args []string, del bool) error {
 	if err != nil {
 		return fmt.Errorf("goip: build token request: %w", err)
 	}
-	return writeAddrOut(b)
+	return c.writeRequests(b)
 }
 
 // parseArg is one turn of iptoken_set's loop: `dev` by strcmp, the first

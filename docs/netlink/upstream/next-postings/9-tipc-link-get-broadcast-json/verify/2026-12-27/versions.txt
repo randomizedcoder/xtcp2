@@ -1,0 +1,6 @@
+$ uname -r
+7.3.1
+$ readlink -f /run/current-system/sw/bin/tipc-stock
+/nix/store/74k794lawq7gsz4bzdh1w77qywqsv7fa-iproute2-7.4.0/bin/tipc
+$ readlink -f /run/current-system/sw/bin/tipc-patched
+/nix/store/rp5cmvx7nzxwqav56fjpaxawjnl12mlc-iproute2-7.4.0/bin/tipc

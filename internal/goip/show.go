@@ -43,10 +43,9 @@ type ShowRequest struct {
 	// Family is AF_UNSPEC, AF_INET, AF_INET6 or AF_PACKET — Run's -4/-6/-0.
 	Family uint8
 	// JSON and Details are -j and -d; Brief and Oneline are -br and -o,
-	// which only address renders (Show refuses them elsewhere, as Run does).
+	// which an object that has no such form ignores, as `ip` does.
 	JSON, Details, Brief, Oneline bool
-	// Stats counts -s, as ip's show_stats does. goip renders a count of 0 or
-	// 1 and refuses more, as Run refuses `-s -s`.
+	// Stats counts -s, as ip's show_stats does: two select the wider render.
 	Stats int
 	// Selectors are the arguments after `show`, exactly as `ip` would get
 	// them (`dev eth0`, `table all`). The caller builds them; Show passes
@@ -80,7 +79,7 @@ func ShowObjects() []string {
 
 // Argv is the `ip` command line equivalent to r, minus the program name, with
 // the options in the order Run documents them. Run(r.Argv(), …) and Show(r)
-// produce the same output; TestShow holds them to it.
+// produce the same output, but for the JSON escapes; TestShow holds them to it.
 func (r ShowRequest) Argv() []string {
 	argv := make([]string, 0, 7+max(r.Stats, 0)+len(r.Selectors))
 	switch r.Family {
@@ -125,6 +124,7 @@ func showVerbOf(name string) string {
 //
 // The output is written as the object renders it, so a caller that must not
 // send half a document on error (an HTTP handler) buffers out itself.
+// JSON has encoding/json's escapes: `<` is \u003c, where Run prints it.
 func Show(src Source, r ShowRequest, out io.Writer) error {
 	if !slices.Contains(showObjects, r.Object) {
 		return fmt.Errorf("%q: %w", r.Object, ErrUnknownObject)
@@ -133,9 +133,6 @@ func Show(src Source, r ShowRequest, out io.Writer) error {
 	case unix.AF_UNSPEC, unix.AF_INET, unix.AF_INET6, unix.AF_PACKET:
 	default:
 		return fmt.Errorf("%w: family %d", ErrInvalidArgument, r.Family)
-	}
-	if msg := statsCountMsg(r.Stats); msg != "" {
-		return fmt.Errorf("%w: %s", ErrInvalidArgument, msg)
 	}
 	if r.Stats < 0 {
 		return fmt.Errorf("%w: stats count %d", ErrInvalidArgument, r.Stats)
@@ -148,15 +145,12 @@ func Show(src Source, r ShowRequest, out io.Writer) error {
 	c := newRunCtx(nil, out, io.Discard)
 	c.src = src
 	c.family = r.Family
-	c.json = r.JSON
+	c.json, c.plainJSON = r.JSON, true
 	c.showStats = r.Stats
 	if r.Details {
 		c.showDetails = 1
 	}
 	c.brief, c.oneline = r.Brief, r.Oneline
-	if msg := outputModeMsg(c, &obj); msg != "" {
-		return fmt.Errorf("%w: %s", ErrInvalidArgument, msg)
-	}
 
 	args := append([]string{showVerbOf(r.Object)}, r.Selectors...)
 	if err := obj.run(c, args); err != nil {

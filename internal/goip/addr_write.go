@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"os"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
@@ -557,7 +556,7 @@ func (st *addrParseState) postAttr(atype uint16, b []byte) {
 // request to GOIP_WRITE_OUT instead of the kernel.
 func addrWrite(c *runCtx, verb *addrWriteVerb, args []string) error {
 	svc := service.New(c.src, c.nextSeq)
-	w, err := parseAddrWriteArgs(verb, c.family, args, newLinkNameResolver(svc), c.errOut)
+	w, err := parseAddrWriteArgs(verb, c.family, args, c.linkResolver(svc), c.errOut)
 	if err != nil {
 		return err
 	}
@@ -565,18 +564,5 @@ func addrWrite(c *runCtx, verb *addrWriteVerb, args []string) error {
 	if err != nil {
 		return fmt.Errorf("goip: build address write: %w", err)
 	}
-	return writeAddrOut(b)
-}
-
-// writeAddrOut hands an address verb's requests to GOIP_WRITE_OUT: one for
-// add/change/replace/delete, every round's RTM_DELADDR copies for flush.
-func writeAddrOut(b []byte) error {
-	path, ok := os.LookupEnv(writeOutEnvCst)
-	if !ok || path == "" {
-		return ErrWriteNotApplied
-	}
-	if err := os.WriteFile(path, b, 0o600); err != nil {
-		return fmt.Errorf("goip: %s: %w", writeOutEnvCst, err)
-	}
-	return nil
+	return c.writeRequests(b)
 }

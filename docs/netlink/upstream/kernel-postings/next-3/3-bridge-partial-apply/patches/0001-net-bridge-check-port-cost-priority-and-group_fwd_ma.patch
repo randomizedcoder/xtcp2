@@ -60,17 +60,22 @@ range changes nothing.
 I ran one script of 18 cases, through "bridge link set" and through
 "ip link set ... type bridge_slave":
 
-  net-next at da33363d4e38  12 of 18 as expected
+  net-next at 52ea7895c537  12 of 18 as expected
   with this patch            18 of 18
 
 The six cases that differ are the refused requests that leave hairpin
 on. The twelve controls (a bad value alone is refused, the boundary
 values are accepted) give the same result on both.
 
-How I found it: with a tool that sends unusual requests. I have no
+How I found it: with a tool that sends unusual requests. Claude (an AI
+model) helped me find, write and test this. I have no
 report from a production system, and I do not know whether a partly
 applied request that is refused is seen as a problem for the bridge at
 all. If it is not, this is only a small cleanup.
+
+A related change went in recently: commit 599d0e97610f ("vxlan: vnifilter:
+validate the VXLAN_VNIFILTER_ENTRY nest") lets the policy check every
+entry first, so a malformed one is refused before others are applied.
 
 What I may have wrong:
 

@@ -1,0 +1,35 @@
+PASS bc_text      stock   0 (want   0)  patched   0 (want   0)  asan report 0/0  broadcast mode, text
+PASS bc_json      stock 139 (want 139)  patched   0 (want   0)  asan report 1/0  broadcast mode, JSON
+PASS bc_json_p    stock 139 (want 139)  patched   0 (want   0)  asan report 1/0  broadcast mode, pretty JSON
+PASS h_get_ident  stock 139 (want 139)  patched 255 (want 255)  asan report 1/0  help for node get identity
+PASS h_get_netid  stock 139 (want 139)  patched 255 (want 255)  asan report 1/0  help for node get netid
+PASS h_get_clust  stock 139 (want 139)  patched 255 (want 255)  asan report 1/0  help for node get clusterid
+PASS h_set_netid  stock 139 (want 139)  patched 255 (want 255)  asan report 1/0  help for node set netid
+PASS h_set_clust  stock 139 (want 139)  patched 255 (want 255)  asan report 1/0  help for node set clusterid
+PASS h_flush_key  stock 139 (want 139)  patched 255 (want 255)  asan report 1/0  help for node flush key
+PASS h_get        stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for node get (control)
+PASS h_set_key    stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for node set key (control)
+PASS get_ident    stock   0 (want   0)  patched   0 (want   0)  asan report 1/0  node get identity, no identity set
+PASS get_netid    stock   0 (want   0)  patched   0 (want   0)  asan report 0/0  node get netid, no -h (control)
+PASS prio_bcast   stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  priority of the broadcast link (control)
+PASS mon_typed    stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  tipc monitor, as the stock usage says
+PASS mon_real     stock   0 (want   0)  patched   0 (want   0)  asan report 0/0  tipc link monitor (control)
+PASS h_mon        stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for link monitor
+PASS h_mon_sum    stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for link monitor summary
+PASS h_mon_list   stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for link monitor list
+PASS h_mon_l2     stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for link monitor list, eth
+PASS h_mon_udp    stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for link monitor list, udp
+PASS h_mon_set    stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for link monitor set
+PASS h_mon_get    stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for link monitor get
+PASS h_stat       stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for link statistics
+PASS h_link_get   stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for link get
+PASS h_link_bcast stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for link get broadcast
+PASS h_link_set   stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for link set
+PASS h_media_get  stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for media get
+PASS h_media_set  stock 255 (want 255)  patched 255 (want 255)  asan report 0/0  help for media set
+PASS bc_text_bearer stock   0 (want   0)  patched   0 (want   0)  asan report 0/0  broadcast mode with a bearer, text
+PASS bc_json_bearer stock 139 (want 139)  patched   0 (want   0)  asan report 1/0  broadcast mode with a bearer, JSON
+SKIP bc_*_BROADCAST: 'link set broadcast BROADCAST' gave 255: kernel answers: Protocol not available
+PASS bc_text_REPLICAST stock   0 (want   0)  patched   0 (want   0)  asan report 0/0  broadcast mode REPLICAST, text (control)
+PASS bc_json_REPLICAST stock   0 (want   0)  patched   0 (want   0)  asan report 0/0  broadcast mode REPLICAST, JSON (control)
+PASS get_ident_set stock   0 (want   0)  patched   0 (want   0)  asan report 0/0  node get identity, identity set (control)

@@ -1,0 +1,64 @@
+From 0d4ff3401032fb989489535eb9d9ca41b5acfe3b Mon Sep 17 00:00:00 2001
+From: Dave Seddon <dave.seddon.ca@gmail.com>
+Date: Mon, 28 Dec 2026 22:16:11 -0800
+Subject: [PATCH iproute2-next] genl: ctrl: make the operations table one
+ element larger
+To: netdev@vger.kernel.org
+Cc: Stephen Hemminger <stephen@networkplumber.org>,
+    David Ahern <dsahern@kernel.org>
+
+print_ctrl_ops() declares tb2[] with GENL_MAX_FAM_OPS elements and
+passes GENL_MAX_FAM_OPS as the highest attribute type to
+parse_rtattr_nested(), which clears and may fill max + 1 elements. So
+one pointer past the end of the array is written on every call.
+
+print_ctrl_mcast() next to it already declares its table with
+GENL_MAX_FAM_GRPS + 1 elements. Do the same here.
+
+A normal build shows no effect that I can find. A build with
+-fsanitize=address reports the write in "genl ctrl list" and in
+"genl ctrl get".
+
+Signed-off-by: Dave Seddon <dave.seddon.ca@gmail.com>
+---
+
+Notes:
+    Found with an ASan build while running "genl ctrl" commands; I used
+    an AI assistant to help read the code and write this up. I have no
+    report from a user and I do not call this a fix.
+    
+    Tested on iproute2-next (f12e5bf3) with a six-row script on a plain
+    gcc build, a gcc build with _FORTIFY_SOURCE=2 and the stack
+    protector, and a clang ASan and UBSan build. Before the patch the
+    ASan build reports "stack-buffer-overflow, WRITE of size 2056" in
+    four rows; the other two builds pass all six. After it the plain
+    and ASan builds pass all six and the plain output is the same.
+    
+    I searched the other parse_rtattr() callers in the tree for a table
+    declared with max elements and found only this one.
+    
+    What I may have wrong: the loop below still stops before index
+    GENL_MAX_FAM_OPS, so an operation with that index would be parsed
+    and not printed. I left that as it is.
+    
+    Question: is this wanted in next, or is it too small to bother with?
+
+ genl/ctrl.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/genl/ctrl.c b/genl/ctrl.c
+index 88ff4cb8..32f6479e 100644
+--- a/genl/ctrl.c
++++ b/genl/ctrl.c
+@@ -80,7 +80,7 @@ print_ctrl_cmd(const struct rtattr *arg)
+ static void
+ print_ctrl_ops(const struct rtattr *attr)
+ {
+-	struct rtattr *tb2[GENL_MAX_FAM_OPS];
++	struct rtattr *tb2[GENL_MAX_FAM_OPS + 1];
+ 	unsigned int i;
+ 
+ 	parse_rtattr_nested(tb2, GENL_MAX_FAM_OPS, attr);
+-- 
+2.56.1
+

@@ -8,21 +8,22 @@
 //     allowlist entries, and the corpus's tracked .pcap files and workbench
 //     rows;
 //   - the other tools' captures;
+//   - the forms goip refuses, each run through goip to prove it (surface.go);
 //   - and, from a `go test -coverprofile` profile, internal/goip's unit-test
 //     statement coverage by object.
 //
 // Usage:
 //
-//	goipcov -check                  the static block is fresh (rc 0) or not (rc 1)
-//	goipcov -write                  rewrite the static block
-//	goipcov -write -cover FILE      rewrite it and the coverage block from FILE
+//	goipcov -check                  the generated blocks are fresh (rc 0) or not (rc 1)
+//	goipcov -write                  rewrite them
+//	goipcov -write -cover FILE      rewrite them and the coverage block from FILE
 //
 // Every count comes from a file, read at run time (internal/goipparity's
 // table, the embedded allowlist and the corpus). The doc's old hand-counted
 // table went stale while its prose said "if this table and the file
 // disagree, the file is right"; now the check fails instead.
 //
-// Exit codes: 0 ok, 1 the block is stale, 2 a usage or input error.
+// Exit codes: 0 ok, 1 a block is stale or a surface state is wrong, 2 a usage or input error.
 package main
 
 import (
@@ -56,8 +57,8 @@ func run(args []string, stdout, stderr io.Writer) (rc int) {
 	fs := flag.NewFlagSet("goipcov", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	root := fs.String("root", ".", "the repository root")
-	check := fs.Bool("check", false, "fail when the doc's static block is stale")
-	write := fs.Bool("write", false, "rewrite the doc's static block")
+	check := fs.Bool("check", false, "fail when a generated block is stale")
+	write := fs.Bool("write", false, "rewrite the doc's generated blocks")
 	cover := fs.String("cover", "", "with -write: a coverage profile for the coverage block")
 	stamp := fs.String("stamp", "", "with -cover: the revision and date to record (default: git HEAD and today)")
 	if err := fs.Parse(args); err != nil {
@@ -90,11 +91,23 @@ func run(args []string, stdout, stderr io.Writer) (rc int) {
 		return 2
 	}
 	doc := string(data)
-	want := renderStatic(r)
-	if *check {
-		return checkDoc(doc, want, stdout, stderr)
+	if bad := verifySurface(surface, goip.Probe); len(bad) > 0 {
+		fmt.Fprintf(stderr, "goipcov: tools/goipcov/surface_forms.go is wrong:\n  %s\n", strings.Join(bad, "\n  "))
+		return 1
 	}
-	out, err := replaceRegion(doc, beginCst, endCst, want)
+	blocks := []block{
+		{beginCst, endCst, renderStatic(r)},
+		{surfaceBeginCst, surfaceEndCst, renderSurface(surface)},
+	}
+	if *check {
+		return checkDoc(doc, blocks, stdout, stderr)
+	}
+	out := doc
+	for _, bl := range blocks {
+		if out, err = replaceRegion(out, bl.begin, bl.end, bl.want); err != nil {
+			break
+		}
+	}
 	if err == nil && *cover != "" {
 		out, err = writeCover(ctx, out, *root, *cover, *stamp, r.Objects)
 	}
@@ -122,20 +135,25 @@ func writeKeepingMode(root *os.Root, p, data string) error {
 	return nil
 }
 
-// checkDoc compares the doc's static block with want.
-func checkDoc(doc, want string, stdout, stderr io.Writer) int {
-	i, j, err := region(doc, beginCst, endCst)
-	if err != nil {
-		fmt.Fprintf(stderr, "goipcov: %s: %v\n", docPathCst, err)
-		return 2
+// checkDoc compares each of the doc's generated blocks with what it should be.
+func checkDoc(doc string, blocks []block, stdout, stderr io.Writer) int {
+	rc := 0
+	for _, bl := range blocks {
+		i, j, err := region(doc, bl.begin, bl.end)
+		if err != nil {
+			fmt.Fprintf(stderr, "goipcov: %s: %v\n", docPathCst, err)
+			return 2
+		}
+		if got := doc[i:j]; got != bl.want {
+			fmt.Fprintf(stderr, "goipcov: %s is stale at %s; run `go run -tags goip_write ./tools/goipcov -write`\n%s",
+				docPathCst, bl.begin, diffLines(bl.want, got))
+			rc = 1
+		}
 	}
-	if got := doc[i:j]; got != want {
-		fmt.Fprintf(stderr, "goipcov: %s is stale; run `go run -tags goip_write ./tools/goipcov -write`\n%s",
-			docPathCst, diffLines(want, got))
-		return 1
+	if rc == 0 {
+		fmt.Fprintf(stdout, "goipcov: %s is fresh\n", docPathCst)
 	}
-	fmt.Fprintf(stdout, "goipcov: %s is fresh\n", docPathCst)
-	return 0
+	return rc
 }
 
 // buildReport reads every input the static block is rendered from.

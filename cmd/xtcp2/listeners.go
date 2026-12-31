@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/pprof" // registered explicitly on a debug listener's mux in httpHandler
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -215,8 +216,9 @@ var listenersStarter = startListeners
 // startListeners binds every listener before serving any, so a bad address
 // or a port in use fails startup cleanly. It serves the HTTP listeners on
 // workers that join wg and drain when ctx ends. It returns the gRPC listeners
-// for the daemon to serve and the bound TCP ports for the decode filter.
-func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.Spec, promPath string) ([]xtcp.GRPCListener, []uint16, error) {
+// for the daemon to serve and the bound TCP endpoints for the decode filter
+// (#435: address + port; Unix listeners bind no TCP endpoint).
+func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.Spec, promPath string) ([]xtcp.GRPCListener, []netip.AddrPort, error) {
 	type bound struct {
 		spec    listeners.Spec
 		ln      net.Listener
@@ -247,11 +249,11 @@ func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.S
 		all = append(all, bound{s, ln, h})
 	}
 	var grpcLns []xtcp.GRPCListener
-	tcpPorts := make([]uint16, 0, len(all))
+	tcpEndpoints := make([]netip.AddrPort, 0, len(all))
 	for i := range all {
 		b := &all[i]
-		if addr, ok := b.ln.Addr().(*net.TCPAddr); ok {
-			tcpPorts = append(tcpPorts, uint16(addr.Port))
+		if ep, ok := tcpEndpoint(b.ln); ok {
+			tcpEndpoints = append(tcpEndpoints, ep)
 		}
 		for _, cl := range b.spec.Classes {
 			listenerActive.WithLabelValues(b.spec.Name, b.spec.Endpoint.Network, listeners.ClassName(cl)).Set(1)
@@ -264,7 +266,18 @@ func startListeners(ctx context.Context, wg *sync.WaitGroup, specs []listeners.S
 		wg.Add(1)
 		go serveHTTP(ctx, wg, "listener "+b.spec.Name, newHTTPServer(b.handler), b.ln, httpShutdownGrace, httpServeFailed(b.spec))
 	}
-	return grpcLns, tcpPorts, nil
+	return grpcLns, tcpEndpoints, nil
+}
+
+// tcpEndpoint is the address and port a TCP listener bound, for the
+// own-listener filter; a Unix listener has none.
+func tcpEndpoint(ln net.Listener) (netip.AddrPort, bool) {
+	addr, ok := ln.Addr().(*net.TCPAddr)
+	if !ok {
+		return netip.AddrPort{}, false
+	}
+	ep := addr.AddrPort()
+	return ep, ep.IsValid()
 }
 
 // httpServeFailed is what a listener's serve failure does. Losing health or

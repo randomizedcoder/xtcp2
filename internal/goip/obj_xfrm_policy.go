@@ -95,10 +95,7 @@ var xfrmPolicyVerbs = []struct {
 	}},
 }
 
-// xfrmPolicy is do_xfrm_policy. Of its verbs only count renders
-// show_stats > 1, its buckets and thresholds, so goip refuses `-s -s` for
-// the others, among them deleteall's round lines and flush's "Flush
-// policy", which goip does not print.
+// xfrmPolicy is do_xfrm_policy.
 func xfrmPolicy(c *runCtx, args []string) error {
 	if len(args) == 0 {
 		args = []string{listVerbCst}
@@ -106,9 +103,6 @@ func xfrmPolicy(c *runCtx, args []string) error {
 	verb, rest := args[0], args[1:]
 	for _, v := range xfrmPolicyVerbs {
 		if matchesAny(verb, v.verbs) {
-			if c.showStats > 1 && v.verbs[0] != xfrmCountCst {
-				return fmt.Errorf("-s -s xfrm policy %s: %w", v.verbs[0], ErrNotImplemented)
-			}
 			return v.run(c, rest)
 		}
 	}
@@ -159,6 +153,7 @@ func (f *xfrmPolicyFilter) match(x *xtcpnl.XfrmUserpolicyInfo, ptype uint8) bool
 // words, then the GETPOLICY dump, with no header, each answer printed
 // through the filter.
 func xfrmPolicyList(c *runCtx, args []string) error {
+	c.exited = true
 	f, err := xfrmPolicyListArgs(c, args)
 	if err != nil {
 		return err
@@ -384,8 +379,7 @@ func xfrmPolicyPrint(c *runCtx, f *xfrmPolicyFilter, m xfrmMsg) error {
 	if p.Expire != nil {
 		out += fmt.Sprintf("\thard %d\n", p.Expire.Hard)
 	}
-	_, err = io.WriteString(c.out, out)
-	return err
+	return c.writeXfrm(out)
 }
 
 // xfrmPolicyIDRequest is xfrm_policy_get_or_delete's loop and request:
@@ -561,8 +555,7 @@ func xfrmPolicyCount(c *runCtx) error {
 	if err != nil {
 		return fmt.Errorf("%w: SPDinfo: %w", ErrXfrmRefused, err)
 	}
-	_, err = io.WriteString(c.out, render.XfrmSPDInfo(&info, c.showStats))
-	return err
+	return c.writeXfrm(render.XfrmSPDInfo(&info, c.showStats))
 }
 
 // xfrmPolicyGetDefault is xfrm_spd_getdefault: one GETDEFAULT, its struct

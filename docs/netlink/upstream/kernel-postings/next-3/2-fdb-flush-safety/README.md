@@ -1,5 +1,11 @@
 # 2: keep FDB flushes from widening (B115-B117/K60)
 
+**2026-12-29: superseded, nothing here is sent.** B115 landed as posting 22. B116 is covered by Stephen
+Hemminger's `eef522c8` ("bridge: fdb: validate VLAN ID arguments", iproute2-next), which checks the flush VLAN with
+`get_vlan_id()`. B117 still happens on main and next, but Stephen posted the same change on 2026-08-07 ("cleanup help and
+exit codes" 5/7, not applied), so it is dropped; the same `help` skip in `bridge/vlan.c` is
+[posting 32](../../../next-postings/32-bridge-fdb-flush-help/). The files below are kept as they were.
+
 **2026-12-08: do not send as a series.** B115 moved to [posting 22](../../../next-postings/22-bridge-fdb-flush-ifindex/); B116 and B117 are held. The
 `Fixes:` tags of 1/3 and 3/3 here are wrong (posting 22 has the right ones).
 

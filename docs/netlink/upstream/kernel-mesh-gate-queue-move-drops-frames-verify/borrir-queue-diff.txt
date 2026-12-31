@@ -1,0 +1,10 @@
+50,51d49
+< net/core/net-sysfs.c: error: use of possibly-freed pointer `%1031` across control-flow merge (in netdev_rx_queue_set_rps_mask) [E0008]
+< net/core/net-sysfs.c: error: use of possibly-freed pointer `%1042` across control-flow merge (in netdev_rx_queue_set_rps_mask) [E0008]
+58,59d55
+< net/devlink/netlink.c: error: use of possibly-freed pointer `%215` across control-flow merge (in devlink_nl_notify_filter_set_doit) [E0008]
+< net/devlink/netlink.c: error: use of possibly-freed pointer `%226` across control-flow merge (in devlink_nl_notify_filter_set_doit) [E0008]
+149,151d144
+< net/netfilter/nf_tables_api.c: error: use after free of `%137` (root `%1`) (in nft_trans_collapse_set_elem) [E0002]
+< net/netfilter/nf_tables_api.c: error: use after free of `%138` (root `%1`) (in nft_trans_collapse_set_elem) [E0002]
+< net/netfilter/nf_tables_api.c: error: use after free of `%1` (root `%1`) (in nft_trans_collapse_set_elem) [E0002]

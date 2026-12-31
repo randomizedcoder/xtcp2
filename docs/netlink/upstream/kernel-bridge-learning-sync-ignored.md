@@ -62,3 +62,14 @@ attribute must be absent from the kernel's dump.
 - implement it as a port flag the software bridge stores and reports (it has nothing to sync, so storing it is of
   doubtful use), or
 - on the iproute2 side, document in bridge.8 that `learning_sync` needs `self`.
+
+## Question 1 (2026-12-29): would a maintainer take this as a bug?
+
+**No, not as a kernel bug. Closed, not drafted.** Scott Feldman's `efacacdaf7cb` ("bridge: add new brport flag
+LEARNING_SYNC", 2014) describes it as syncing entries "learned on bridge port device" to the bridge's FDB: a flag
+for switch drivers (prestera, mlxsw, qeth), reached with `self`. The software bridge has nothing to sync, and the
+lenient `nla_parse_nested_deprecated()` drop is the general behaviour of that parse, not specific to this flag;
+changing it is the kind of strict-validation work the maintainers do themselves. bridge(8) says only "Controls
+whether a given port will sync MAC addresses learned on device port to bridge FDB" (`man/man8/bridge.8:568` on
+iproute2 `dd6815bf`); a sentence saying it needs a device that supports it, with `self`, is a possible small
+iproute2 documentation patch. Not drafted.

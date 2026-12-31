@@ -58,9 +58,12 @@ type LinkView struct {
 	// LinkType is `omitempty` because `ip addr show` under -4 or -6 does not
 	// print the `link/` line at all, and PRINT_ANY means JSON loses the key
 	// with the text. See omitLinkLine.
-	LinkType  string `json:"link_type,omitempty"`
-	Address   string `json:"address,omitempty"`
-	Broadcast string `json:"broadcast,omitempty"`
+	LinkType string `json:"link_type,omitempty"`
+	Address  string `json:"address,omitempty"`
+	// LinkPointToPoint: on a point-to-point link the second address is a
+	// peer, which ip says with this bool (ip/ipaddress.c:1077-1084).
+	LinkPointToPoint bool   `json:"link_pointtopoint,omitempty"`
+	Broadcast        string `json:"broadcast,omitempty"`
 
 	// PermAddr is `ip`'s " permaddr …" token, and it is `omitempty` for a
 	// second reason on top of omitLinkLine: `ip` prints it only when
@@ -68,12 +71,6 @@ type LinkView struct {
 	// so on an ordinary NIC it is empty even though the attribute arrived.
 	// xtcpnl.LinkInfo.PermAddrDiffers is that test.
 	PermAddr string `json:"permaddr,omitempty"`
-
-	// LinkPointToPoint mirrors `ip -j`'s "link_pointtopoint": on a
-	// point-to-point link the second address is a peer, not a broadcast, and
-	// iproute2 signals that in JSON with a bool rather than by renaming the
-	// key (ip/ipaddress.c:1077-1084).
-	LinkPointToPoint bool `json:"link_pointtopoint,omitempty"`
 
 	// LinkNetnsID is a pointer because -1 is a real value meaning "the peer is
 	// in a namespace I cannot name", which `ip` renders as
@@ -88,7 +85,30 @@ type LinkView struct {
 	ProtoDown       bool     `json:"proto_down,omitempty"`
 	ProtoDownReason []string `json:"proto_down_reason,omitempty"`
 
-	AltNames []string `json:"altnames,omitempty"`
+	// LinkDetailView is the `-d` token run, and nil means "do not print one".
+	//
+	// EMBEDDED, and anonymously, because iproute2 puts every one of these keys
+	// at the TOP level of the link object — print_uint(PRINT_ANY,
+	// "promiscuity", …) opens no JSON object around itself. A named field
+	// would nest them one level down and diverge on every key at once.
+	// encoding/json promotes an embedded struct pointer's fields and skips
+	// them entirely when it is nil, which is exactly the two behaviors wanted.
+	//
+	// Nil-guarded rather than gated on a flag reaching the renderer, for the
+	// same reason LinkView.Stats is — except that here the two conditions come
+	// apart in the opposite direction. A reply carries these attributes
+	// whether or not -d was asked for, always, because show_details never
+	// reaches the request (see xtcpnl.LinkDetail). So the reply half of the
+	// condition is satisfied by every link in the corpus and the caller's half
+	// is the whole of it: only WithDetail sets this, and only the -d path
+	// calls WithDetail.
+	*LinkDetailView
+
+	// IfAlias is IFLA_IFALIAS's `alias %s` continuation line
+	// (ip/ipaddress.c:1273-1279), printed under `do_link || show_details`
+	// after the detail run. Only WithAlias sets it. The kernel dumps the
+	// attribute only when the alias is set, so empty is absent.
+	IfAlias string `json:"ifalias,omitempty"`
 
 	// Stats is the `-s` counter block, and nil means "do not print one".
 	//
@@ -105,7 +125,10 @@ type LinkView struct {
 	// json:"-" because iproute2's JSON shape for these counters is not this
 	// flat struct: it is a nested rx/tx object, under one of two key names,
 	// and with one counter swapped. JSONStats64 and JSONStats carry that.
-	Stats *xtcpnl.RtnlLinkStats64 `json:"-"`
+	Stats         *xtcpnl.RtnlLinkStats64 `json:"-"`
+	statsExtended bool
+	statsCarrier  xtcpnl.U32Attr
+	units         Units
 
 	// JSONStats64 and JSONStats are the same counters in `ip -j`'s shape,
 	// under the two names iproute2 chooses between. At most one is ever set.
@@ -132,30 +155,8 @@ type LinkView struct {
 	JSONStats64 *LinkStatsJSON `json:"stats64,omitempty"`
 	JSONStats   *LinkStatsJSON `json:"stats,omitempty"`
 
-	// LinkDetailView is the `-d` token run, and nil means "do not print one".
-	//
-	// EMBEDDED, and anonymously, because iproute2 puts every one of these keys
-	// at the TOP level of the link object — print_uint(PRINT_ANY,
-	// "promiscuity", …) opens no JSON object around itself. A named field
-	// would nest them one level down and diverge on every key at once.
-	// encoding/json promotes an embedded struct pointer's fields and skips
-	// them entirely when it is nil, which is exactly the two behaviors wanted.
-	//
-	// Nil-guarded rather than gated on a flag reaching the renderer, for the
-	// same reason LinkView.Stats is — except that here the two conditions come
-	// apart in the opposite direction. A reply carries these attributes
-	// whether or not -d was asked for, always, because show_details never
-	// reaches the request (see xtcpnl.LinkDetail). So the reply half of the
-	// condition is satisfied by every link in the corpus and the caller's half
-	// is the whole of it: only WithDetail sets this, and only the -d path
-	// calls WithDetail.
-	*LinkDetailView
-
-	// IfAlias is IFLA_IFALIAS's `alias %s` continuation line
-	// (ip/ipaddress.c:1273-1279), printed under `do_link || show_details`
-	// after the detail run. Only WithAlias sets it. The kernel dumps the
-	// attribute only when the alias is set, so empty is absent.
-	IfAlias string `json:"ifalias,omitempty"`
+	// AltNames come after the detail run and the counters, as in ip.
+	AltNames []string `json:"altnames,omitempty"`
 
 	// nameSuffix is the "@peer" or "@if2" part of the first line. It is not a
 	// JSON field: iproute2 puts the bare ifname in JSON and only concatenates
@@ -275,11 +276,12 @@ func linkMTU(li xtcpnl.LinkInfo) *uint32 {
 // interface documents at its method.
 func LinkViewOf(li xtcpnl.LinkInfo, names NameTab) LinkView {
 	v := LinkView{
+		units:     names.Units(),
 		MTU:       linkMTU(li),
 		IfIndex:   li.Index,
 		IfName:    li.Name,
 		Qdisc:     li.Qdisc,
-		LinkType:  li.TypeName(),
+		LinkType:  names.Numeric().linkTypeName(&li),
 		Address:   li.HWAddr(),
 		Broadcast: li.BroadcastAddr(),
 		AltNames:  li.AltNames,
@@ -308,7 +310,7 @@ func LinkViewOf(li xtcpnl.LinkInfo, names NameTab) LinkView {
 	// (ip/ipaddress.c:1045,1155) and a reply with neither is a real case, not
 	// a hypothetical: see xtcpnl.BuildDumpLinkRequestFamily on AF_INET6.
 	if li.HasGroup {
-		v.Group = groupName(li.Group)
+		v.Group = names.Numeric().groupName(li.Group)
 	}
 	if li.HasEvent {
 		v.event = linkEventToken(li.Event)
@@ -386,8 +388,15 @@ func LinkViewOf(li xtcpnl.LinkInfo, names NameTab) LinkView {
 // rather than from the attributes passes every other fixture and fails that
 // one.
 func LinkViewForAddr(li xtcpnl.LinkInfo, names NameTab, family uint8, details bool) LinkView {
-	v := LinkViewOf(li, names)
+	v := LinkViewForFamily(li, names, family, details)
 	v.LinkMode = ""
+	return v
+}
+
+// LinkViewForFamily is LinkViewForAddr with do_link set, as every address
+// listing in a batch prints after an `ip link show` line (BT1).
+func LinkViewForFamily(li xtcpnl.LinkInfo, names NameTab, family uint8, details bool) LinkView {
+	v := LinkViewOf(li, names)
 	if !details && family != unix.AF_UNSPEC && family != unix.AF_PACKET {
 		v.omitLinkLine = true
 		v.LinkType = ""
@@ -417,13 +426,17 @@ func LinkViewForAddr(li xtcpnl.LinkInfo, names NameTab, family uint8, details bo
 // It sets all three stats fields together because they are one fact in three
 // shapes, and a view with the text source set and the JSON pair clear would
 // print counters and emit none.
-func (v LinkView) WithStats(li xtcpnl.LinkInfo) LinkView {
+//
+// count is show_stats: above one, the block has the error counters too.
+func (v LinkView) WithStats(li xtcpnl.LinkInfo, count int) LinkView {
 	if li.Stats == nil {
 		return v
 	}
 	v.Stats = li.Stats
+	v.statsExtended = count > 1
+	v.statsCarrier = li.CarrierChanges
 
-	s := linkStatsJSONOf(*li.Stats)
+	s := linkStatsJSONFor(li, count)
 	if li.StatsIs64 {
 		v.JSONStats64 = &s
 	} else {
@@ -545,7 +558,7 @@ func (v LinkView) Text() string {
 	// the eleven links in the 7_1_8 dump.
 	if v.Stats != nil {
 		b.WriteString("\n")
-		b.WriteString(LinkStatsText(*v.Stats))
+		b.WriteString(linkStatsText(v.units, *v.Stats, v.statsExtended, v.statsCarrier))
 	}
 
 	for _, alt := range v.AltNames {

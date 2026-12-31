@@ -17,7 +17,9 @@ func runStats(c *runCtx, args []string) error {
 		_, err := fmt.Fprint(c.errOut, ipstatsHelp())
 		return err
 	case showVerbCst:
-		return runStatsShow(c, args[1:], c.showStats+c.showDetails+1)
+		c.carry.stats += c.showDetails + 1
+		c.showStats += c.showDetails + 1
+		return runStatsShow(c, args[1:], c.showStats)
 	case statsSetVerbCst:
 		return writeOps.statsSet(c, args[1:])
 	}

@@ -59,5 +59,5 @@ func srWrite(c *runCtx, id uint16, r *srReq) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }

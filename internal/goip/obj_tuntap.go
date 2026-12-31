@@ -57,7 +57,7 @@ func tuntapShow(c *runCtx) error {
 	if err != nil {
 		return err
 	}
-	pr := render.NewPrinter(c.json)
+	pr := c.newPrinter()
 	pr.NewObj()
 	err = tuntapWalk(c, pr, req)
 	pr.DeleteObj()

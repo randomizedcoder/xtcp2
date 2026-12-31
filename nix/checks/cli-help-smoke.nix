@@ -42,6 +42,10 @@ let
     "xtcp2client"
     "xtcp2ctl"
     "xtcp2_kafka_client"
+    # The macOS collector; its native Linux build still answers -help (and
+    # decodes -replay captures), which is what this smoke asks of it.
+    "xtcp2-mac"
+    "xtcp2-macd"
     "zstd-probe"
   ];
 

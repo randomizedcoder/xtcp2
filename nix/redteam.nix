@@ -48,18 +48,20 @@
   xtcp2ctl, # binaries.xtcp2ctl     (static, CGO_ENABLED=0)
   sockfill, # binaries.sockfill (static; holds N TCP pairs — rt-11-2/4/8)
   ipfeed-fixture, # binaries.ipfeed-fixture (static; crafts ASN artifacts — rt-7-1..3)
-  ipmeta-bootstrap, # binaries.ipmeta-bootstrap (static; the trusted writer —
-                    # rt-7-2's fix row builds the operator's bootstrap
-                    # through the production path: collector artifact in,
-                    # checksummed lookup artifact out)
+  ipmeta-bootstrap,
+  # binaries.ipmeta-bootstrap (static; the trusted writer —
+  # rt-7-2's fix row builds the operator's bootstrap
+  # through the production path: collector artifact in,
+  # checksummed lookup artifact out)
   slowloris, # binaries.slowloris (static; partial-header drip — rt-4-2)
   grpcidle, # binaries.grpcidle (static; idle gRPC conns — rt-11-2)
   grpcstorm, # binaries.grpcstorm (static; FlatRecords stream storm/wedge — rt-4-3/4-4/11-3)
   grpcraw, # binaries.grpcraw (static; raw HTTP/2/gRPC frame shapes —
-            # rt-8-4 malformed storm)
+  # rt-8-4 malformed storm)
   arppoison, # binaries.arppoison (static; gratuitous-ARP L2 blackhole — rt-11-5)
-  goip, # binaries.goip (static, goip_write-tagged — rt-6-6 runs the write
-        # verbs in the daemon's container: request files only, never applies)
+  goip,
+  # binaries.goip (static, goip_write-tagged — rt-6-6 runs the write
+  # verbs in the daemon's container: request files only, never applies)
   oci-xtcp2, # containers.oci-xtcp2: streamLayeredImage script
   oci-xtcp2-tcp-stress, # containers.oci-xtcp2-tcp-stress, same form
 }:
@@ -98,6 +100,14 @@ let
       ;
     busybox = pkgs.pkgsStatic.busybox; # static musl build; argv[0] must be busybox
     socat = pkgs.pkgsStatic.socat; # static musl build; rt-11-13 docker-cp's it into the neighbor container (the fake-socket bind)
+    # rt-1-3's enumeration probe: nixpkgs' grpcurl is DYNAMIC (env.CGO_ENABLED
+    # defaults to go.CGO_ENABLED=1) and would die on the Ubuntu guests — the
+    # env override makes it static and rides the tar's static-ELF assertion.
+    grpcurl = pkgs.grpcurl.overrideAttrs (old: {
+      env = (old.env or { }) // {
+        CGO_ENABLED = 0;
+      };
+    });
   };
   attackerTools =
     pkgs.runCommand "xtcp2-redteam-attacker-tools.tar"

@@ -375,6 +375,9 @@ because 7.2.0 is still what nixpkgs ships.
 - **Severity:** low.
 - **Fix sketch:** `invarg("unknown argument", *argv)`, or `usage()`.
 - **goip:** prints the same text, empty reason included.
+- **Extended in W15 (KF3):** a resilient arg after `type mpath` is such a word: `ip nexthop add id 10 group 1/2
+  type mpath idle_timer 5` (`fibx/kf3-idle-on-mpath`) gets `Error: argument "idle_timer" is wrong: `, rc 255.
+  See [iproute2-fib-selftest-write.md](iproute2-fib-selftest-write.md#dropped-with-reasons).
 
 ## NH9. Flush `id` drops the other selectors
 
@@ -427,6 +430,9 @@ because 7.2.0 is still what nixpkgs ships.
     `id 5`: the delete path's strict parse keeps the last, 6, so only 6 is deleted.
 - **Fix sketch:** `duparg` on a second `id`, `dev`, `via` or `group`.
 - **goip:** the same bytes.
+- **Extended in W15 (FX1):** the resilient args and `type` have no `duparg` either. `buckets 8 buckets 16` sends
+  both and keeps 16; `type resilient … type mpath` sends two NHA_GROUP_TYPE and is refused for the nest. See
+  [iproute2-fib-selftest-write.md](iproute2-fib-selftest-write.md#fx1-no-duparg-on-the-resilient-args-or-the-group-type).
 
 ## Checked and dropped
 

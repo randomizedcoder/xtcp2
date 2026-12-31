@@ -49,9 +49,46 @@ Each dump cut short adds 1 to `xtcp_dump_dropped_total{reason="bytes"|"records"}
 
 ## Own-listener filter
 
-Sockets on xtcp2's own TCP listener ports are not reported: a record whose local OR remote port is one of those ports is dropped before its attributes are decoded or enriched, in every tracked namespace, and counted in `xtcp_counts{function="Deserialize",variable="ownListenerDrop"}`. Without it, a connection to a published listener is the cheapest record amplifier on the API path — the red team measured ~4K idle connections multiplying record volume ~149x, every attack socket being itself telemetry (both sides of each connection: the accepted socket in the daemon's namespace, the client-side mirror in the attacker's, and the TIME_WAIT churn both leave behind; issue #342).
+Sockets on xtcp2's own TCP listeners are not reported — a record whose
+endpoints are one of the daemon's bound listener endpoints is dropped
+before its attributes are decoded or enriched, and counted in
+`xtcp_counts{function="Deserialize",variable="ownListenerDrop"}`. Without
+it, a connection to a published listener is the cheapest record amplifier
+on the API path — the red team measured ~4K idle connections multiplying
+record volume ~149x, every attack socket being itself telemetry (both
+sides of each connection: the accepted socket in the daemon's namespace,
+the client-side mirror in the attacker's, and the TIME_WAIT churn both
+leave behind; issue #342).
 
-`-reportOwnListenerSockets` opts a deployment back into self-observation; `REPORT_OWN_LISTENER_SOCKETS` does the same from the environment. Both directions are checked on purpose — dropping only the local match would leave half the amplifier standing — and the price is that a co-tenant connection to an unrelated service on the same port number is dropped too. Unix listeners produce no inet_diag records and never apply; a daemon with no TCP listener filters nothing. Dropped records do not count toward `-maxRecordsPerNetns`: the receiver's header walk reads each record's ports and skips them when counting, so an attack's sockets cannot use up the cap and push the namespace's real records out. They are still dumped by the kernel and read by the daemon; only decoding, enrichment and the cap are spared.
+Since #435 the filter matches **endpoints, not port numbers**:
+
+- **Server side** — the record's local endpoint (address + port) equals a
+  bound listener, and only in xtcp2's own namespace. A same-port server in
+  another namespace (a container's HTTPS server while this daemon listens
+  on `:443`) is unrelated traffic and is reported.
+- **Client side** — the record's remote endpoint equals a bound listener, in
+  any namespace. The client-side mirror of a connection to a published
+  listener — sitting in the connecting container's namespace — is the
+  other half of the amplifier and stays filtered. A **loopback bind**
+  (`127.0.0.1`, `::1`) is the exception: loopback is per-namespace, so a
+  container's client to its own `127.0.0.1:p` is unrelated and reported.
+- A **specific bind** matches its address exactly: an own-namespace socket
+  on the same port but a different address is reported. A **wildcard
+  bind** (`0.0.0.0`, `::`) matches on the port alone, either side, either
+  family — NAT rewrites peer addresses (a Docker port-publish maps
+  `host:p` to `container:p`), so an address-exact wildcard match would
+  unfilter DNAT'd amplifiers. The price, kept deliberately: under a
+  wildcard bind a same-port connection to an unrelated service is dropped
+  as before; bind a specific address to avoid it.
+
+`-reportOwnListenerSockets` opts a deployment back into self-observation;
+`REPORT_OWN_LISTENER_SOCKETS` does the same from the environment. Unix
+listeners produce no inet_diag records and never apply; a daemon with no
+TCP listener filters nothing. Dropped records do not count toward
+`-maxRecordsPerNetns`: the receiver's header walk runs the same predicate
+over the raw bytes, so an attack's sockets cannot use up the cap and push
+the namespace's real records out. They are still dumped by the kernel and
+read by the daemon; only decoding, enrichment and the cap are spared.
 
 ## Socket-count gate
 
@@ -87,7 +124,7 @@ Each tracked namespace holds two more fds, its sockstat and its `ip_local_port_r
 | `-maxDumpBytes` | 256 MiB | Bytes of one namespace's dump per poll; `0` = unlimited. `MAX_DUMP_BYTES`. |
 | `-maxRecordsPerNetns` | 262144 | Records of one namespace per poll; `0` = unlimited. `MAX_RECORDS_PER_NETNS`. |
 | `-maxRecordsPerPoll` | 1048576 | Sockets one poll may ask for, across namespaces; over it, heavy namespaces are degraded. `0` = off. `MAX_RECORDS_PER_POLL`. |
-| `-reportOwnListenerSockets` | false | Report sockets on xtcp2's own TCP listener ports; default off drops them (the own-listener filter, issue #342). `REPORT_OWN_LISTENER_SOCKETS`. |
+| `-reportOwnListenerSockets` | false | Report sockets on xtcp2's own TCP listeners; default off drops them (the own-listener filter, issues #342/#435). `REPORT_OWN_LISTENER_SOCKETS`. |
 | `-ioUringSockstatBatchSize` | 64 | Sockstat reads per io_uring submit (1–1024); with `-ioUring` only. `IO_URING_SOCKSTAT_BATCH_SIZE`. |
 | `-ioUringSockstatWorkers` | 4 | Cap on io-wq threads for those reads. `IO_URING_SOCKSTAT_WORKERS`. |
 

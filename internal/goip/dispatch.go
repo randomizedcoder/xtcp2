@@ -6,6 +6,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/req"
 	"github.com/randomizedcoder/xtcp2/internal/tnlsys"
 	"golang.org/x/sys/unix"
@@ -27,9 +28,6 @@ type object struct {
 	name string
 	// run is nil for a recognized-but-unimplemented object.
 	run func(*runCtx, []string) error
-	// outputModes is set for the objects that read -brief and -oneline. Run
-	// refuses both for every other object.
-	outputModes bool
 	// verbs is the object's verb chain in iproute2's order (verbs.go); nil
 	// for an unimplemented object.
 	verbs []verb
@@ -37,10 +35,6 @@ type object struct {
 	// `tcpmetrics`, `tap`), or "" for a canonical row. Lists of objects name
 	// each one once by leaving the aliases out.
 	aliasOf string
-	// wideStats marks an object that refuses show_stats > 1 itself, verb by
-	// verb, because it renders `-s -s` where ip does: Run's refusal of every
-	// count above one skips it.
-	wideStats bool
 	// showVerb is the verb Show runs, where it is not show: netns's show
 	// is a directory listing, and list-id its netlink read.
 	showVerb string
@@ -64,25 +58,19 @@ const (
 
 // objects is the object table in iproute2's order, which is load-bearing.
 //
-// # Why the full table is here, including the objects goip will never do
-//
-// Because matching is by unanchored prefix and first-match-wins, so an
-// object's position decides what a short abbreviation means. Deleting the
-// unimplemented rows would silently change the meaning of `r`, `n` and `l`:
+// Matching is by unanchored prefix and first-match-wins, so an object's
+// position decides what a short abbreviation means:
 //
 //	r    -> route, because route precedes rule
 //	n    -> neigh, because neigh precedes netns, netconf and nexthop
 //	net  -> netns, because netns precedes netconf
 //	l    -> link, because link precedes l2tp
 //
-// Drop `rule` from the table and `r` still resolves to route — by luck. Drop
-// `route` and `r` becomes `rule`, which is a different command silently
-// accepted. The abbreviations are part of the interface the harness drives, so
-// the table has to be complete even where the implementations are not.
-//
-// Order transcribed from ip/ip.c's cmds[].
+// The abbreviations are part of the interface the harness drives, so the
+// table holds every row of ip/ip.c's cmds[] (7.3.0), in its order.
+// TestObjectAbbreviations checks each prefix.
 var objects = []object{
-	{name: addressObjectCst, run: runAddress, outputModes: true, verbs: addressVerbs},
+	{name: addressObjectCst, run: runAddress, verbs: addressVerbs},
 	{name: "addrlabel", run: runAddrLabel, verbs: addrLabelVerbs},
 	{name: "maddress", run: runMaddr, verbs: maddrVerbs},
 	{name: objRouteCst, run: runRoute, verbs: routeVerbs},
@@ -96,25 +84,26 @@ var objects = []object{
 	{name: "fou", run: runFou, verbs: fouVerbs, noShow: true},
 	{name: "ila", run: runIla, verbs: ilaVerbs, noShow: true},
 	{name: "macsec", run: runMacsec, verbs: macsecVerbs, noShow: true},
-	{name: objTunnelCst, run: runTunnel, verbs: tunnelVerbs, outputModes: true, wideStats: true, noShow: true},
-	{name: "tunl", run: runTunnel, verbs: tunnelVerbs, outputModes: true, wideStats: true, aliasOf: objTunnelCst, noShow: true},
-	{name: "tcp_metrics", run: runTCPMetrics, verbs: tcpMetricsVerbs},
-	{name: "tcpmetrics", run: runTCPMetrics, verbs: tcpMetricsVerbs, aliasOf: "tcp_metrics"},
+	{name: objTunnelCst, run: runTunnel, verbs: tunnelVerbs, noShow: true},
+	{name: "tunl", run: runTunnel, verbs: tunnelVerbs, aliasOf: objTunnelCst, noShow: true},
+	{name: "tuntap", run: runTuntap, verbs: tuntapVerbs, noShow: true},
+	{name: "tap", run: runTuntap, verbs: tuntapVerbs, aliasOf: "tuntap", noShow: true},
 	{name: "token", run: runToken, verbs: tokenVerbs},
-	{name: "tuntap", run: runTuntap, verbs: tuntapVerbs, outputModes: true, wideStats: true, noShow: true},
-	{name: "tap", run: runTuntap, verbs: tuntapVerbs, outputModes: true, wideStats: true, aliasOf: "tuntap", noShow: true},
+	{name: "tcpmetrics", run: runTCPMetrics, verbs: tcpMetricsVerbs, aliasOf: "tcp_metrics"},
+	{name: "tcp_metrics", run: runTCPMetrics, verbs: tcpMetricsVerbs},
+	{name: monitorVerbCst, run: runMonitor, noShow: true},
+	{name: "xfrm", run: runXfrm, verbs: xfrmVerbs, noShow: true},
 	{name: "mroute", run: runMroute, verbs: mrouteVerbs},
 	{name: "mrule", run: runMrule, verbs: ruleVerbs},
 	{name: "netns", run: runNetns, verbs: netnsVerbs, showVerb: netnsListIDVerbCst},
 	{name: objNetconfCst, run: runNetconf, verbs: netconfVerbs},
 	{name: vrfKeywordCst, run: runVrf, verbs: vrfVerbs},
 	{name: "sr", run: runSr, verbs: srVerbs, noShow: true},
-	{name: objNexthopCst, run: runNexthop, verbs: nexthopVerbs, wideStats: true},
+	{name: objNexthopCst, run: runNexthop, verbs: nexthopVerbs},
 	{name: "mptcp", run: runMptcp, verbs: mptcpVerbs, noShow: true},
 	{name: "ioam", run: runIoam, verbs: ioamVerbs, noShow: true},
+	{name: routeHelpKeywordCst, run: runHelp, noShow: true},
 	{name: "stats", run: runStats, verbs: statsVerbs},
-	{name: monitorVerbCst, run: runMonitor, noShow: true},
-	{name: "xfrm", run: runXfrm, verbs: xfrmVerbs, noShow: true, wideStats: true},
 }
 
 // matchesPrefix reimplements iproute2's matches() (lib/utils.c:909-919) as a
@@ -238,21 +227,13 @@ func (o *object) canonical() string {
 	return o.name
 }
 
-// wideStatsObject reports whether args name an object that refuses
-// show_stats > 1 itself (object.wideStats).
-func wideStatsObject(args []string) bool {
-	if len(args) == 0 {
-		return false
-	}
-	o, err := lookupObject(args[0])
-	return err == nil && o.wideStats
-}
-
 // runCtx is the state one goip invocation shares between dispatch and the
 // object handlers.
 type runCtx struct {
-	src   Source
-	lltab *LLTab
+	// offline is a Probe, which reads neither /proc nor the namespaces.
+	offline bool
+	src     Source
+	lltab   *LLTab
 	// sys answers what tunnel and tuntap ask outside netlink: the
 	// SIOCGETTUNNEL family of ioctls, sysfs and /proc. See openSys.
 	sys tnlsys.Sys
@@ -260,7 +241,9 @@ type runCtx struct {
 	in     io.Reader
 	out    io.Writer
 	errOut io.Writer
-	json   bool
+	// capture overrides GOIP_WRITE_OUT for offline probes.
+	capture io.Writer
+	json    bool
 	// family is the -4 / -6 / default selection, as an AF_*. Note that
 	// `link show` overrides it to AF_PACKET regardless; see req.LinkShowDump.
 	family uint8
@@ -276,8 +259,7 @@ type runCtx struct {
 	// accepts and rejects nothing — see the parsing arm in Run, and detailed
 	// for the predicate the object handlers actually use.
 	showDetails int
-	// brief and oneline are -br and -o (ip/ip.c:238, :260). Only address
-	// reads them; Run refuses them for every other object.
+	// brief and oneline are -br and -o (ip/ip.c:238, :260).
 	brief   bool
 	oneline bool
 	// genlIDs is the generic netlink family ids resolved so far, by name:
@@ -301,6 +283,21 @@ type runCtx struct {
 	// reads them; every other object ignores them, as `ip`'s does.
 	timestamp      int
 	timestampShort int
+	// numeric, pretty and units are -N, -p, and -h with -iec.
+	numeric render.Numeric
+	pretty  bool
+	units   render.Units
+	// plainJSON is Show: encoding/json writes the document, in one pass and
+	// with its own escapes, not json_writer's.
+	plainJSON bool
+	// carry is what a batch line leaves for the next.
+	carry batchCarry
+	// exited is a command that succeeded by calling exit(0), which ends a
+	// batch (BT12).
+	exited bool
+	// wrote is whether this run has written GOIP_WRITE_OUT, so a batch's later
+	// lines append to it.
+	wrote bool
 }
 
 // linkExtMask is the IFLA_EXT_MASK an `ip link show` dump carries under this
@@ -322,37 +319,14 @@ func (c *runCtx) linkExtMask() uint32 {
 // It exists so that the count-versus-bool question is answered in one place.
 // Every one of iproute2's nine readers tests `show_details` or `show_details >
 // 0` and none tests for two, so a `-d -d` is a `-d` — the opposite of `-s -s`,
-// which selects a different render and which goip therefore refuses.
+// which selects a different render.
 func (c *runCtx) detailed() bool { return c.showDetails > 0 }
 
 // stats is show_stats as a boolean, for the renderers whose only use of it is
 // a presence test. Every `if (show_stats)` guard in iproute2 that goip
 // reproduces tests for non-zero, not for a specific count. Where the count
-// matters, `-s -s`, the option loop refuses it, except for the wideStats
-// objects, which read c.showStats themselves.
+// matters, `-s -s`, the object reads c.showStats itself.
 func (c *runCtx) stats() bool { return c.showStats > 0 }
-
-// outputMode names the -brief or -oneline option this invocation set, or
-// returns "" when it set neither. brief is named first because ip's renderers
-// test brief before oneline.
-func (c *runCtx) outputMode() string {
-	switch {
-	case c.brief:
-		return optBriefCst
-	case c.oneline:
-		return optOnelineCst
-	}
-	return ""
-}
-
-// outputModeMsg is the refusal of -brief or -oneline for an object that
-// does not render them, or "". Run prints it and Show returns it.
-func outputModeMsg(c *runCtx, obj *object) string {
-	if opt := c.outputMode(); opt != "" && !obj.outputModes {
-		return "option " + opt + " is only implemented for address"
-	}
-	return ""
-}
 
 // familyMsg is Run's refusal of a family goip reads for no object or for
 // this one, or "": AF_MPLS (-M, -f mpls) for anything but route, whose

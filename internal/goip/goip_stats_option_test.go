@@ -41,25 +41,25 @@ func TestRunStatsOption(t *testing.T) {
 		{
 			description:  "positive: -s is accepted, the short form ip documents",
 			args:         []string{"-s"},
-			wantCode:     ExitUsage,
+			wantCode:     ExitMinusOne,
 			wantAccepted: true,
 		},
 		{
 			description:  "positive: -st is accepted, because matches() is a prefix test and not an equality test",
 			args:         []string{"-st"},
-			wantCode:     ExitUsage,
+			wantCode:     ExitMinusOne,
 			wantAccepted: true,
 		},
 		{
 			description:  "positive: -stats is accepted, the full first spelling",
 			args:         []string{"-stats"},
-			wantCode:     ExitUsage,
+			wantCode:     ExitMinusOne,
 			wantAccepted: true,
 		},
 		{
 			description:  "positive: -statistics is accepted, the full second spelling",
 			args:         []string{"-statistics"},
-			wantCode:     ExitUsage,
+			wantCode:     ExitMinusOne,
 			wantAccepted: true,
 		},
 		{
@@ -68,45 +68,37 @@ func TestRunStatsOption(t *testing.T) {
 			// not the other rejects this and `ip` does not.
 			description:  "boundary: -statistic matches the second spelling only, and must still be accepted",
 			args:         []string{"-statistic"},
-			wantCode:     ExitUsage,
+			wantCode:     ExitMinusOne,
 			wantAccepted: true,
 		},
 		{
 			description:  "positive: -s composes with other options in either order",
 			args:         []string{"-s", "-6"},
-			wantCode:     ExitUsage,
+			wantCode:     ExitMinusOne,
 			wantAccepted: true,
 		},
 		{
 			description:  "positive: and in the other order, since the loop is order-independent",
 			args:         []string{"-j", "-s"},
-			wantCode:     ExitUsage,
+			wantCode:     ExitMinusOne,
 			wantAccepted: true,
 		},
 		{
-			// The decision this feature had to make, asserted rather than
-			// left to discovery. `ip -s -s` is a real command with a wider
-			// render; goip implements show_stats == 1 and says so.
-			description:  "negative: -s -s is refused by name rather than silently rendering the narrow form",
+			description:  "positive: -s -s is accepted",
 			args:         []string{"-s", "-s"},
-			wantCode:     ExitUsage,
-			wantStderr:   "not implemented",
+			wantCode:     ExitMinusOne,
 			wantAccepted: true,
 		},
 		{
-			description:  "negative: three -s are refused too, and the count is reported",
+			description:  "boundary: and three",
 			args:         []string{"-s", "-s", "-s"},
-			wantCode:     ExitUsage,
-			wantStderr:   "show_stats = 3",
+			wantCode:     ExitMinusOne,
 			wantAccepted: true,
 		},
 		{
-			// The mixed-spelling form, which a count-by-flag-string
-			// implementation would get wrong.
-			description:  "corner: -s and -stats together are two increments, not one option seen twice",
+			description:  "corner: -s and -stats together are accepted",
 			args:         []string{"-s", "-stats"},
-			wantCode:     ExitUsage,
-			wantStderr:   "show_stats = 2",
+			wantCode:     ExitMinusOne,
 			wantAccepted: true,
 		},
 		{
@@ -114,13 +106,13 @@ func TestRunStatsOption(t *testing.T) {
 			// satisfied by a parser that never printed one.
 			description:  "negative: an option that really is unknown still says so",
 			args:         []string{"-sz"},
-			wantCode:     ExitUsage,
+			wantCode:     ExitMinusOne,
 			wantAccepted: false,
 		},
 		{
 			description:  "negative: the empty-ish -- is not a stats option either",
 			args:         []string{"-x"},
-			wantCode:     ExitUsage,
+			wantCode:     ExitMinusOne,
 			wantAccepted: false,
 		},
 	}

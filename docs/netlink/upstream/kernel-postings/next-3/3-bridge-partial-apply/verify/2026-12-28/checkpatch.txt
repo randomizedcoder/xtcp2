@@ -1,0 +1,4 @@
+## 0001-net-bridge-check-port-cost-priority-and-group_fwd_ma.patch
+total: 0 errors, 0 warnings, 0 checks, 44 lines checked
+
+0001-net-bridge-check-port-cost-priority-and-group_fwd_ma.patch has no obvious style problems and is ready for submission.

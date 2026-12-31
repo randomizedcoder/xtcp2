@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
@@ -107,9 +106,7 @@ func neighGet(c *runCtx, args []string) error {
 
 	svc := service.New(c.src, c.nextSeq)
 	if st.devSet {
-		resolve := newLinkNameResolverRemember(svc, func(l xtcpnl.LinkInfo) {
-			c.lltab.Fill([]xtcpnl.LinkInfo{l})
-		})
+		resolve := c.linkResolver(svc)
 		idx, rerr := resolve(st.dev)
 		if rerr != nil {
 			return rerr
@@ -128,9 +125,5 @@ func neighGet(c *runCtx, args []string) error {
 	// cache miss; a `dev` lookup has already cached the usual answer.
 	resolveIndexName(c, svc, n.Ifindex)
 	view := render.NeighViewOf(xtcpnl.NeighInfo(n), c.lltab, render.NeighShowFilter{Stats: c.stats()})
-	if c.json {
-		return json.NewEncoder(c.out).Encode([]render.NeighView{view})
-	}
-	_, werr := fmt.Fprint(c.out, view.Text())
-	return werr
+	return writeNeighs(c, []render.NeighView{view})
 }

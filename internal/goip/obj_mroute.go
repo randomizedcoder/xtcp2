@@ -1,7 +1,6 @@
 package goip
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -197,7 +196,7 @@ func mrouteShow(c *runCtx, args []string) error {
 		}
 		iif = uint32(idx)
 	}
-	routes, err := svc.Routes(f.af, 0, f.table, 0)
+	routes, err := svc.Routes(f.af, xtcpnl.RouteDumpFilter{Table: f.table})
 	if err != nil {
 		return fmt.Errorf("%w: Dump terminated: %w", ErrDumpTerminated, err)
 	}
@@ -223,13 +222,5 @@ func mrouteShow(c *runCtx, args []string) error {
 
 // mrouteRender prints the lines, or one JSON array of them.
 func mrouteRender(c *runCtx, views []render.MrouteView) error {
-	if c.json {
-		return json.NewEncoder(c.out).Encode(views)
-	}
-	for i := range views {
-		if _, err := fmt.Fprint(c.out, views[i].Text()); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeViews(c, views)
 }

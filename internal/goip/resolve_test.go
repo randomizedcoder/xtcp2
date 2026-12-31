@@ -112,17 +112,26 @@ func TestResolveShow(t *testing.T) {
 		},
 		{
 			name: "loops_help_rcvbuf_refused", category: "negative",
-			description: "-loops, -help (and goip's -h) and -rcvbuf, which Run or ip take but a read-only path does not",
+			description: "-loops, -help and -rcvbuf, which Run or ip take but a read-only path does not",
 			inputs: [][]string{
-				{"-l", "1", "link"}, {"-loops", "1", "link"}, {"-h"}, {"-help", "link"}, {"-rc", "1", "link"},
+				{"-l", "1", "link"}, {"-loops", "1", "link"}, {"-he"}, {"-help", "link"}, {"-rc", "1", "link"},
 			},
 			wantErr: ErrRefusedOption,
 		},
 		{
 			name: "family_not_implemented", category: "negative",
-			description: "-M and -f mpls outside route, -f bridge anywhere, and -pretty are not implemented",
-			inputs:      [][]string{{"-M", "link"}, {"-f", "mpls", "address"}, {"-family", "bridge", "route"}, {"-pretty", "link"}},
+			description: "-M and -f mpls outside route, and -f bridge anywhere, are not implemented",
+			inputs:      [][]string{{"-M", "link"}, {"-f", "mpls", "address"}, {"-family", "bridge", "route"}},
 			wantErr:     ErrNotImplemented,
+		},
+		{
+			name: "run_only_not_implemented", category: "negative",
+			description: "-h, -iec, -p and -N, which Run serves and a ShowRequest cannot carry, are refused and not dropped",
+			inputs: [][]string{
+				{"-h", "link"}, {"-human-readable", "link"}, {"-iec", "link"}, {"-i", "link"},
+				{"-p", "link"}, {"-j", "-pretty", "link"}, {"-N", "link"}, {"-Numeric", "-s", "link"}, {"-h"},
+			},
+			wantErr: ErrNotImplemented,
 		},
 		{
 			name: "family_word", category: "positive",
@@ -169,8 +178,9 @@ func TestResolveShow(t *testing.T) {
 		},
 		{
 			name: "stats_two", category: "boundary",
-			description: "-s -s is refused with Run's message",
-			inputs:      [][]string{{"-s", "-s", "link"}}, wantErr: ErrInvalidArgument, wantMsg: "`-s -s`",
+			description: "-s -s keeps both, and a third changes nothing",
+			inputs:      [][]string{{"-s", "-s", "link"}, {"-stats", "-s", "-statistics", "link"}},
+			wantArgv:    "-stats -stats link show",
 		},
 		{
 			name: "details_two", category: "boundary",
@@ -501,9 +511,6 @@ func TestResolvePrefixProperty(t *testing.T) {
 						break
 					}
 				}
-				if p == "-h" {
-					want = helpOption
-				}
 				in := []string{p}
 				switch {
 				case want.name == "-family":
@@ -518,7 +525,7 @@ func TestResolvePrefixProperty(t *testing.T) {
 					if !errors.Is(err, ErrRefusedOption) || !strings.Contains(err.Error(), want.name) {
 						t.Errorf("%q: err %v, want ErrRefusedOption naming %s", p, err, want.name)
 					}
-				case want.set == nil || want.name == "-M":
+				case want.set == nil || want.runOnly || want.name == "-M":
 					// -M is AF_MPLS, which only route reads, not link.
 					if !errors.Is(err, ErrNotImplemented) {
 						t.Errorf("%q: err %v, want ErrNotImplemented", p, err)

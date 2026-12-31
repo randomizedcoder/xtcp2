@@ -46,3 +46,13 @@ Each request is a well-formed RTM_DELLINK, acked with error 0 (each row's `ip.pc
   or refuse the whole range first.
 - This changes behaviour scripts may rely on ("delete if present"), so it may need to stay as it is and be
   documented in bridge(8) instead.
+
+## Question 1 (2026-12-29): would a maintainer take this as a bug?
+
+**No. Closed, not drafted.** The behaviour was chosen. Nikolay Aleksandrov's `e19b42a1a066` ("bridge: netlink:
+make setlink/dellink notifications more accurate", 2017, acked by Stephen Hemminger) is the commit that added the
+`if (!nbp_vlan_delete(...)) *changed = true;` lines, and its message says the error is dropped "to keep backwards
+compatibility with the opportunistic vlan delete, where one could specify a vlan range that has missing vlans
+inside and still everything in that range will be cleared, this is mostly used to clear the whole vlan config with
+a single call, i.e. range 1-4094". Lines blamed on net-next `52ea7895c537`. The only follow-up that might be
+wanted is one sentence in bridge(8) under `bridge vlan delete`; not drafted.

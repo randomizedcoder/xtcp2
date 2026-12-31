@@ -4,6 +4,8 @@ package goip
 
 import (
 	"flag"
+	"os"
+	"strconv"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -19,6 +21,9 @@ import (
 var updateWsW3 = flag.Bool("update-ws-w3", false, "rewrite testdata/ws-w3.txt")
 
 func TestWsW3Goip(t *testing.T) {
+	// identify and pids read /proc: goip is in no VRF, and no process is in vrf0.
+	self := strconv.Itoa(os.Getpid())
+	fakeProc(t, map[string]string{"mounts": "c " + t.TempDir() + " cgroup2 rw 0 0\n", self + "/cgroup": "0::/\n", "self/ns/net": ""})
 	wsObjCheck(t, wsObjSpace{
 		golden:     "testdata/ws-w3.txt",
 		spaces:     []string{"macsec", "vrf"},

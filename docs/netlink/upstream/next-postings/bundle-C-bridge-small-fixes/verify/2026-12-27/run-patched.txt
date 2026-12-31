@@ -1,0 +1,92 @@
+## demo 1: bridge mst show, MST off
+# bridge mst show
+port              msti     
+rc=0
+# bridge -j mst show
+[]
+rc=0
+# bridge mst show dev d0
+port              msti     
+rc=0
+## demo 1b: MST on, d0 in VLAN 10, d1 in none; then the other way round
+(VLAN 10 on d0 only)
+# bridge mst show
+port              msti     
+d0                0
+                    state disabled 
+rc=0
+(VLAN 10 on d1 only)
+# bridge mst show
+port              msti     
+d1                0
+                    state disabled 
+rc=0
+## demo 2: bridge -s vlan tunnelshow
+# bridge vlan tunnelshow dev vx0
+port              vlan-id    tunnel-id
+vx0               10         100
+rc=0
+# bridge -s vlan tunnelshow dev vx0
+port              vlan-id    tunnel-id
+vx0               10         100
+rc=0
+# bridge -s -j vlan tunnelshow dev vx0
+[{"ifname":"vx0","tunnels":[{"vlan":10,"tunid":100}]}]
+rc=0
+# bridge -s -d vlan tunnelshow dev vx0
+port              vlan-id    tunnel-id
+vx0               10         100
+rc=0
+# bridge -s vlan show dev vx0
+port              vlan-id
+vx0               1 PVID Egress Untagged
+                    RX: 0 bytes 0 packets
+                    TX: 0 bytes 0 packets
+                  10
+                    RX: 0 bytes 0 packets
+                    TX: 0 bytes 0 packets
+rc=0
+## testsuite file tests/bridge/mst/show.t
+[Testing bridge mst show with ports that have no MST state]
+positive: MST on, both ports in a VLAN: rc 0: d0=0 d1=0
+positive: MST on, a port in two MSTIs: rc 0: d0=0,3 d1=3
+positive: MST on, both ports in a VLAN, dev d1: rc 0: d1=0
+positive: MST on, both ports in a VLAN, JSON: rc 0: [{"ifname":"d0","mst":[{"msti":0,"state":"disabled"}]},{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]
+negative: MST off: rc 0: -
+negative: MST off, JSON: rc 0: []
+negative: MST off, dev d0: rc 0: -
+negative: MST off, ports in another VLAN: rc 0: -
+negative: a device that is not there: rc 255: -
+boundary: MST on, no port in a VLAN: rc 0: -
+boundary: MST on, only the first port in a VLAN: rc 0: d0=0
+boundary: MST on, only the last port in a VLAN: rc 0: d1=0
+boundary: MST on, only the last port in a VLAN, JSON: rc 0: [{"ifname":"d1","mst":[{"msti":0,"state":"disabled"}]}]
+corner: MST on, dev is the port in a VLAN: rc 0: d0=0
+corner: MST on, dev is the port in no VLAN: rc 0: -
+corner: MST on, dev is the bridge: rc 0: -
+corner: no bridge: rc 0: -
+test rc=0
+rows failed: 0
+## errf
+## stdout
+## stderr
+## testsuite file tests/bridge/vlan/tunnelshow_stats.t
+[Testing that bridge vlan tunnelshow shows tunnels with -s]
+positive: tunnelshow: rc 0: tunnels 2
+positive: tunnelshow with -s: rc 0: tunnels 2
+positive: tunnelshow with -s and dev: rc 0: tunnels 2
+positive: tunnelshow with -s and vid: rc 0: tunnels 1
+positive: tunnelshow with -d: rc 0: tunnels 2
+positive: tunnelshow with -s and -d: rc 0: tunnels 2
+positive: tunnelshow with -s and -j: rc 0: tunnels 0
+positive: show with -s still prints the statistics: rc 0: stats 0
+negative: tunnelshow with -s, no such device: rc 255: none 0
+boundary: tunnelshow with -s, tunnel id 1: rc 0: tunnels 1
+boundary: tunnelshow with -s, tunnel id 16777215: rc 0: tunnels 1
+corner: tunnelshow with -s, a port with no tunnel: rc 0: tunnels 0
+corner: tunnelshow with -s given twice: rc 0: tunnels 2
+test rc=0
+rows failed: 0
+## errf
+## stdout
+## stderr

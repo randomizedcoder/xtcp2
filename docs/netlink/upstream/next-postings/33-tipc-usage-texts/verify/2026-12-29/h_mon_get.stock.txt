@@ -1,0 +1,6 @@
+$ tipc -h link monitor get
+Usage: tipc-stock monitor get PPROPERTY
+
+PROPERTIES
+ threshold	- Get monitor activation threshold
+exit status: 255

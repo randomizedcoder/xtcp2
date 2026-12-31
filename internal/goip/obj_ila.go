@@ -3,7 +3,6 @@ package goip
 import (
 	"errors"
 	"fmt"
-	"io"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -117,6 +116,5 @@ func ilaPrint(c *runCtx, body []byte, arr *[]byte) error {
 		genlJSONAppend(arr, obj)
 		return nil
 	}
-	_, err = io.WriteString(c.out, text)
-	return err
+	return c.writeOpen(text)
 }

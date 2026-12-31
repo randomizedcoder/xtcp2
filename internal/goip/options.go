@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/randomizedcoder/xtcp2/pkg/cint"
 	"golang.org/x/sys/unix"
 )
 
@@ -11,8 +12,7 @@ import (
 // would enter another namespace (-netns), read a file (-batch), force a
 // batch on (-force), size the socket (-rcvbuf), drive flush (-loops),
 // print the usage (-help) or stamp a monitor's lines (-timestamp,
-// -tshort). Run implements -loops, -help and the two stamps; ResolveShow
-// refuses all eight.
+// -tshort). Run implements all eight; ResolveShow refuses them.
 var ErrRefusedOption = errors.New("option refused on a read-only path")
 
 // The display options' full spellings, which the chain, Resolved.Options and
@@ -44,9 +44,21 @@ type options struct {
 	haveFlushLoops bool
 	// given is each option row matched, in argument order.
 	given []*ipOption
+	// numeric, pretty, human and iec are -N, -p, -h and -iec.
+	numeric, pretty, human, iec bool
 	// badFamily is a -family word read_family does not know, which ip
 	// refuses with invarg once the option is read.
 	badFamily string
+	// force, batchFile (when batch is set) and rcvbuf are -force, -batch and
+	// -rcvbuf.
+	force, batch bool
+	batchFile    string
+	rcvbuf       *int
+	// enterNetns is netns_switch, which -netns runs as it is read; nil where
+	// the options are only looked at.
+	enterNetns func(name string) error
+	// fail is an option's own refusal, exit(-1).
+	fail error
 }
 
 // ipOption is one test of ip's option chain.
@@ -63,6 +75,9 @@ type ipOption struct {
 	// refused marks the options ResolveShow refuses, whether or not Run
 	// implements them.
 	refused bool
+	// runOnly marks the options Run serves and a ShowRequest cannot carry,
+	// which ResolveShow answers with ErrNotImplemented.
+	runOnly bool
 }
 
 // matches is ip's test for this option.
@@ -73,7 +88,7 @@ func (p *ipOption) matches(a string) bool {
 	return matchesPrefix(a, p.name)
 }
 
-// ipOptions is ip's option chain in ip/ip.c's order (7.1.0, :200-293),
+// ipOptions is ip's option chain in ip/ip.c's order (7.3.0's main),
 // including the options goip does not implement. As with objects, the order
 // is the interface: `-b` is -batch and not -brief because ip tests -batch
 // first, and `-f` is -family, not -force. Dropping a row goip does not
@@ -102,16 +117,10 @@ var ipOptions = []ipOption{
 	{name: "-0", exact: true, set: func(o *options, _ string) { o.family = unix.AF_PACKET }},
 	{name: "-M", exact: true, set: func(o *options, _ string) { o.family = unix.AF_MPLS }},
 	{name: "-B", exact: true},
-	{name: "-human"},
-	{name: "-human-readable"},
-	{name: "-iec"},
+	{name: "-human-readable", runOnly: true, set: func(o *options, _ string) { o.human = true }},
+	{name: "-iec", runOnly: true, set: func(o *options, _ string) { o.iec = true }},
 	// `ip` INCREMENTS show_stats (ip/ip.c:232-234) rather than setting it,
-	// and `-s -s` selects a second, wider render with extra error-counter
-	// lines. goip implements show_stats == 1 only, so it counts too — and
-	// then refuses a count above one (statsCountMsg) rather than quietly
-	// rendering the narrow form. Accepting `-s -s` and printing the `-s`
-	// output would be a stdout divergence the parity harness reports as goip
-	// getting `-s` wrong, with nothing to say a flag had been dropped.
+	// and a count above one selects wider renders, so goip counts too.
 	{name: optStatsCst, set: countStats},
 	{name: "-statistics", set: countStats},
 	// `ip` increments show_details too (ip/ip.c:235-236). One site reads a
@@ -130,19 +139,40 @@ var ipOptions = []ipOption{
 	{name: "-timestamp", refused: true, set: func(o *options, _ string) { o.timestamp++ }},
 	{name: "-tshort", refused: true, set: func(o *options, _ string) { o.timestamp++; o.timestampShort++ }},
 	{name: "-Version"},
-	{name: "-force", refused: true},
-	{name: "-batch", arg: "batch file", refused: true},
+	{name: "-force", refused: true, set: func(o *options, _ string) { o.force = true }},
+	{name: "-batch", arg: "batch file", refused: true, set: func(o *options, a string) {
+		o.batch, o.batchFile = true, a
+	}},
 	// `-b` and `-ba…` are -batch above, so the shortest brief is `-br`.
 	{name: optBriefCst, set: func(o *options, _ string) { o.brief = true }},
 	{name: optJSONCst, set: func(o *options, _ string) { o.json = true }},
-	{name: "-pretty"},
-	{name: "-rcvbuf", arg: "rcvbuf size", refused: true},
+	{name: "-pretty", runOnly: true, set: func(o *options, _ string) { o.pretty = true }},
+	{name: "-rcvbuf", arg: "rcvbuf size", refused: true, set: setRcvbuf},
 	{name: "-color"},
 	{name: "-help", refused: true, set: func(o *options, _ string) { o.help = true }},
-	{name: "-netns", arg: "netns name", refused: true},
-	{name: "-Numeric"},
+	{name: "-netns", arg: netnsOptArgCst, refused: true, set: func(o *options, a string) {
+		if o.enterNetns != nil {
+			o.fail = o.enterNetns(a)
+		}
+	}},
+	{name: "-Numeric", runOnly: true, set: func(o *options, _ string) { o.numeric = true }},
 	{name: "-all"},
 	{name: "-echo", exact: true},
+}
+
+// netnsOptArgCst names -netns's argument.
+const netnsOptArgCst = "netns name"
+
+// setRcvbuf is -rcvbuf's arm: get_unsigned base 0, handed to setsockopt as
+// the int its bits make.
+func setRcvbuf(o *options, a string) {
+	v, ok := getU32(a, 0)
+	if !ok {
+		o.fail = fmt.Errorf("invalid rcvbuf size '%s'", a)
+		return
+	}
+	n := int(cint.Int(v))
+	o.rcvbuf = &n
 }
 
 func countStats(o *options, _ string) { o.showStats++ }
@@ -160,16 +190,6 @@ func setFamilyWord(o *options, a string) {
 		o.badFamily = a
 	}
 }
-
-// helpOption is the -help row, which goip's `-h` also selects.
-var helpOption = func() *ipOption {
-	for i := range ipOptions {
-		if ipOptions[i].name == "-help" {
-			return &ipOptions[i]
-		}
-	}
-	panic("goip: no -help option")
-}()
 
 // optionError is an option parseOptions could not take: row is nil for one
 // that matches nothing, and missing is set when its argument is absent.
@@ -189,6 +209,14 @@ func (e *optionError) Error() string {
 	return fmt.Sprintf("option %s: %v", e.row.name, ErrNotImplemented)
 }
 
+// Unwrap makes an option goip knows but does not serve an ErrNotImplemented.
+func (e *optionError) Unwrap() error {
+	if e.row == nil || e.missing {
+		return nil
+	}
+	return ErrNotImplemented
+}
+
 // parseOptions is ip's option loop: it consumes the leading options of args
 // and returns the rest, which starts at the object. It stops at -help, as
 // ip's usage() exits there.
@@ -202,7 +230,13 @@ func (e *optionError) Error() string {
 // `-4` as a flag with a value. Since the parity harness drives goip and `ip`
 // with the same argv, the parsing has to be the same shape.
 func parseOptions(args []string) (options, []string, error) {
-	var o options
+	return parseOptionsIn(args, nil)
+}
+
+// parseOptionsIn is parseOptions with enterNetns run by -netns, so a name
+// that will not open fails ahead of a later bad option, as in ip.
+func parseOptionsIn(args []string, enterNetns func(string) error) (options, []string, error) {
+	o := options{enterNetns: enterNetns}
 	i := 0
 	for ; i < len(args); i++ {
 		a := args[i]
@@ -239,6 +273,9 @@ func parseOptions(args []string) (options, []string, error) {
 		if o.badFamily != "" {
 			return o, nil, invargErr("invalid protocol family", o.badFamily)
 		}
+		if o.fail != nil {
+			return o, nil, o.fail
+		}
 		o.given = append(o.given, row)
 		if o.help {
 			i++
@@ -248,15 +285,9 @@ func parseOptions(args []string) (options, []string, error) {
 	return o, args[i:], nil
 }
 
-// lookupOption is the first option a matches, in ip's order, or nil.
-//
-// `-h` is goip's one departure: ip reads it as -human, the first option it
-// prefixes, but goip has no -human and has always printed its usage for
-// `-h`, which is what anyone typing it wants.
+// lookupOption is the first option a matches, in ip's order, or nil: `-h` is
+// -human-readable, and `-he` the shortest -help.
 func lookupOption(a string) *ipOption {
-	if a == "-h" {
-		return helpOption
-	}
 	for i := range ipOptions {
 		if ipOptions[i].matches(a) {
 			return &ipOptions[i]
@@ -274,15 +305,4 @@ func detailsCountMsg(n int) string {
 	}
 	return fmt.Sprintf("`-d -d` shows vxlan's bools at their defaults, which a typed show "+
 		"request does not carry (show_details = %d); use a single -d.", n)
-}
-
-// statsCountMsg is the refusal for a -s count goip does not render, or ""
-// for one it does. Run prints it and Show and ResolveShow return it, so the
-// three refuse `-s -s` in the same words.
-func statsCountMsg(n int) string {
-	if n <= 1 {
-		return ""
-	}
-	return fmt.Sprintf("`-s -s` selects the wider statistics render, which is not implemented "+
-		"(show_stats = %d); use a single -s.", n)
 }

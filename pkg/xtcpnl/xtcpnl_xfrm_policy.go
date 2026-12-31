@@ -188,7 +188,7 @@ func ParseXfrmPolicy(h NlMsgHdr, body []byte) (XfrmPolicy, error) {
 		p.Default = &XfrmUserpolicyDefault{body[0], body[1], body[2]}
 	}
 	if off := nlmsgAlign(n); off < len(body) {
-		return p, parseXfrmAttrs(body[off:], &p.Attrs)
+		return p, parseXfrmAttrs(body[off:], &p.Attrs, h.Flags&unix.NLM_F_REQUEST != 0)
 	}
 	return p, nil
 }

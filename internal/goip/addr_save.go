@@ -9,6 +9,7 @@ import (
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/internal/goip/service"
+	"github.com/randomizedcoder/xtcp2/pkg/cint"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
 )
@@ -80,17 +81,17 @@ func addrSave(c *runCtx, args []string) error {
 		return fmt.Errorf("address save on a source without whole replies: %w", ErrNotImplemented)
 	}
 	svc := service.New(c.src, c.nextSeq)
-	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc))
+	f, err := parseAddrShowArgs(args, c.family, addrShowLookups(c, svc, c.family))
 	if err != nil {
 		return err
 	}
 	if isTerminal(c.out) {
-		return fmt.Errorf("%w: Not sending a binary stream to stdout", ErrInvalidArgument)
+		return exits(fmt.Errorf("%w: Not sending a binary stream to stdout", ErrInvalidArgument))
 	}
 	var magic [4]byte
 	binary.NativeEndian.PutUint32(magic[:], addrDumpMagicCst)
 	if _, werr := c.out.Write(magic[:]); werr != nil {
-		return fmt.Errorf("%w: Can't write magic to dump file: %w", ErrInvalidArgument, werr)
+		return exits(fmt.Errorf("%w: Can't write magic to dump file: %w", ErrInvalidArgument, werr))
 	}
 	var ifindex uint32
 	if f.ifindex > 0 {
@@ -105,6 +106,7 @@ func addrSave(c *runCtx, args []string) error {
 			return fmt.Errorf("%w: Save terminated: %w", ErrSaveTerminated, werr)
 		}
 	}
+	c.exited = true
 	return nil
 }
 
@@ -113,21 +115,32 @@ func addrSave(c *runCtx, args []string) error {
 // Its arguments are ignored, as `ip` ignores them, and the filter
 // print_addrinfo reads is zero, so every record prints.
 func addrShowdump(c *runCtx, _ []string) error {
-	// Each changes print_addrinfo's output, and no capture shows it.
-	switch {
-	case c.json:
-		return fmt.Errorf("-j address showdump: %w", ErrNotImplemented)
-	case c.brief:
-		return fmt.Errorf("-br address showdump: %w", ErrNotImplemented)
-	case c.oneline:
-		return fmt.Errorf("-o address showdump: %w", ErrNotImplemented)
-	}
+	c.exited = true
 	if err := checkDumpMagic(c, addrDumpFormat, "showdump"); err != nil {
 		return err
 	}
-	return readDumpRecords(c, addrDumpFormat, func(h xtcpnl.NlMsgHdr, body []byte) error {
-		return showDumpRecord(c.out, h.Type, body)
+	records := []render.AddrDumpRecord{}
+	err := readDumpRecords(c, addrDumpFormat, func(h xtcpnl.NlMsgHdr, body []byte) error {
+		r, rerr := showDumpRecord(h.Type, body, c.numeric)
+		if rerr != nil {
+			return rerr
+		}
+		r.Brief = c.brief
+		if c.json {
+			records = append(records, r)
+			return nil
+		}
+		_, werr := io.WriteString(c.out, r.Text(c.oneline))
+		return werr
 	})
+	if c.json && !errors.Is(err, ErrNotImplemented) {
+		// One object holds every record, and it closes after a bad one too.
+		doc := []any{map[string]any{"addr_info": records}}
+		if jerr := c.writeJSON(doc); jerr != nil {
+			return jerr
+		}
+	}
+	return err
 }
 
 // checkDumpMagic is ipadd_dump_check_magic (ip/ipaddress.c:1803-1818), or
@@ -190,27 +203,29 @@ func readDumpRecords(c *runCtx, f dumpFileFormat, onRecord func(h xtcpnl.NlMsgHd
 
 // showDumpRecord is show_handler: `if%d:` from the ifaddrmsg's index, then
 // print_addrinfo, which prints nothing for a type that is not an address.
-func showDumpRecord(w io.Writer, msgType uint16, body []byte) error {
+func showDumpRecord(msgType uint16, body []byte, num render.Numeric) (render.AddrDumpRecord, error) {
+	var r render.AddrDumpRecord
 	// show_handler reads ifa_index from rtnl_from_file's buffer whatever
 	// the record's length, so a shorter record prints a stale index.
 	if len(body) < ifaddrmsgLenCst {
-		return fmt.Errorf("address showdump of a %d-byte record: %w", len(body), ErrNotImplemented)
+		return r, fmt.Errorf("address showdump of a %d-byte record: %w", len(body), ErrNotImplemented)
 	}
 	switch msgType {
 	case unix.RTM_NEWADDR:
 	case unix.RTM_DELADDR, unix.RTM_NEWMULTICAST, unix.RTM_DELMULTICAST,
 		unix.RTM_NEWANYCAST, unix.RTM_DELANYCAST:
-		return fmt.Errorf("address showdump of a type %d record: %w", msgType, ErrNotImplemented)
+		return r, fmt.Errorf("address showdump of a type %d record: %w", msgType, ErrNotImplemented)
 	default:
-		_, err := fmt.Fprintf(w, "if%d:\n", cInt32(binary.LittleEndian.Uint32(body[4:8])))
-		return err
+		r.Index = cint.Int(binary.LittleEndian.Uint32(body[4:8]))
+		return r, nil
 	}
 	ai, err := xtcpnl.ParseNewAddr(body)
 	if err != nil {
-		return fmt.Errorf("goip: decode RTM_NEWADDR: %w", err)
+		return r, fmt.Errorf("goip: decode RTM_NEWADDR: %w", err)
 	}
-	_, err = fmt.Fprintf(w, "if%d:\n%s", cInt32(ai.Index), render.AddrViewOf(ai).Text())
-	return err
+	v := render.AddrViewOf(ai, num)
+	r.Index, r.Addr = cint.Int(ai.Index), &v
+	return r, nil
 }
 
 // dumpReadError is rtnl_from_file's short read: truncation at EOF, else the

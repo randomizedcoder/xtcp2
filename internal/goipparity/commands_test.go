@@ -120,6 +120,9 @@ func TestCommandTable(t *testing.T) {
 						}
 						continue
 					}
+					if c.Batch != nil {
+						want += " < " + strings.Join(c.Batch, "; ")
+					}
 					if c.Name != want {
 						t.Errorf("%q has Args %q, which join to %q", c.Name, c.Args, want)
 					}
@@ -550,6 +553,17 @@ func TestCommandString(t *testing.T) {
 			},
 		},
 		{
+			description: "positive: a batch row renders its lines after '+', an empty one too",
+			cmd: &Command{Name: "x", Slug: "x", Floor: 2, Implemented: true, Args: []string{"-batch", "-"},
+				Batch: []string{"", `a b \`, "c"}},
+			wantFields: []string{"x", "2", "yes", "no", "no", "route", "-", `+;a b \;c`, "-batch -", "x"},
+		},
+		{
+			description: "positive: a From row renders the namespace after '@'",
+			cmd:         &Command{Name: "x", Slug: "x", Floor: 2, Implemented: true, Args: []string{"link"}, From: "other"},
+			wantFields:  []string{"x", "2", "yes", "no", "no", "route", "-", "@other", "link", "x"},
+		},
+		{
 			description: "positive: a write row renders write=yes and its setup steps joined with ';'",
 			cmd:         lookupPtr(t, "link set la1 nomaster"),
 			wantFields: []string{
@@ -675,9 +689,9 @@ func TestCommandString(t *testing.T) {
 			// The last two fields are the joined argv and the name, both of
 			// which contain spaces by construction — they are last precisely
 			// so a `read -r slug floor impl dev args name` still works. Every
-			// leading field but setup has to be space-free for that to hold.
+			// leading field but setup and a batch's lines has to be space-free for that to hold.
 			for _, i := range []int{0, 1, 2, 3, 4, 5, 7} {
-				if strings.ContainsAny(f[i], " \t") {
+				if strings.ContainsAny(f[i], " \t") && (i != 7 || c.Batch == nil) {
 					t.Errorf("%q field %d = %q contains whitespace", c.Name, i, f[i])
 				}
 			}
@@ -720,6 +734,25 @@ func TestCommandString(t *testing.T) {
 		// boundary: the six sr hmac set rows, and no other.
 		if n != 6 {
 			t.Errorf("%d rows have a Stdin, want 6", n)
+		}
+	})
+
+	t.Run("negative: a Batch or From row is an implemented read row, whose lines the driver can quote", func(t *testing.T) {
+		for _, c := range Commands() {
+			if c.Batch == nil && c.From == "" {
+				continue
+			}
+			if c.Write || c.Monitor || c.Monfile || !c.Implemented || c.Stdin != nil || c.NeedsDev || (c.Batch != nil && c.From != "") {
+				t.Errorf("%q is not a plain read row", c.Name)
+			}
+			for _, l := range c.Batch {
+				if strings.ContainsAny(l, "\t;'\"$`") {
+					t.Errorf("%q: line %q", c.Name, l)
+				}
+			}
+			if c.From != "" && !slices.Contains(c.Setup, "peer "+c.From+" 1") {
+				t.Errorf("%q: %s is not a peer of its Setup", c.Name, c.From)
+			}
 		}
 	})
 
@@ -1270,8 +1303,17 @@ func TestUngatedSurfaceIsNotVacuous(t *testing.T) {
 	//
 	// The genl rows G5-T03 added, ungated by construction because `ip`
 	// stood in for goip on them (IPStandIn), are all replaced;
-	// TestGenlStandInRows pins that none remains. That leaves the one row
-	// held out by design.
+	// TestGenlStandInRows pins that none remains.
+	//
+	// Nor did W17's 57 selector and connected rows — see TestSelxMatrixRows.
+	//
+	// Nor did W18's 58 -br and -o rows — see TestOutmMatrixRows.
+	//
+	// Nor did W19's 51 -s -s and flush rows — see TestStatsxMatrixRows.
+	//
+	// Nor did W20's 86 -N, -p, -h and -iec rows — see TestNumxMatrixRows.
+	//
+	// Nor did W21's 37 batch and namespace rows — see TestBatxMatrixRows.
 	expected := []string{
 		"addr show dynamic",
 	}
@@ -2915,6 +2957,9 @@ func TestRouteGetRowsGated(t *testing.T) {
 			case strings.HasPrefix(c.Slug, "mpls_route_"):
 				// platform_labels and d0's input (mplsRouteSetup).
 				expected = 2
+			case slices.Equal(c.Setup, numxTrafficSetup):
+				// W20: IPv6 off on each of the four devices.
+				expected = 4
 			case c.Slug == "wr_mpls_inet_encap":
 				// W13: the mpls family's pre sets the same two
 				// (wrMplsSetup).
@@ -2922,6 +2967,10 @@ func TestRouteGetRowsGated(t *testing.T) {
 			case strings.HasPrefix(c.Slug, "wr_fibrule_"):
 				// W14: the fib_rule_tests pre turns rp_filter off, all
 				// and default (wrFibruleSetup and its kin).
+				expected = 2
+			case strings.HasPrefix(c.Slug, "wr_fibt_"), strings.HasPrefix(c.Slug, "wr_fibnh_"):
+				// W15: the fib selftests' own pre sets two as well; the
+				// sysctls they tolerate are `try sysctl` steps, not counted.
 				expected = 2
 			case c.Slug == "monitor_route_autoconf", c.Slug == "monitor_prefix_route_ra":
 				// The RA rows' two: accept_ra and accept_ra_from_local on r0.
@@ -3884,6 +3933,14 @@ func TestGenlStandInRows(t *testing.T) {
 	// w10GenlRows and w10XfrmRows are W10's reads (TestReadsMatrixRows),
 	// closing the genl and XFRM blocks.
 	const w10GenlRows, w10XfrmRows = 15, 5
+	// w16XfrmRows are W16's xfrm writes (TestWritesMatrixRows), after them.
+	const w16XfrmRows = 35
+	// w18GenlRows and w18XfrmRows are W18's -o rows (TestOutmMatrixRows).
+	const w18GenlRows, w18XfrmRows = 8, 3
+	// w19GenlRows and w19XfrmRows are W19's (TestStatsxMatrixRows).
+	const w19GenlRows, w19XfrmRows = 4, 11
+	// w20GenlRows and w20XfrmRows are W20's (TestNumxMatrixRows).
+	const w20GenlRows, w20XfrmRows = 8, 2
 
 	cmds := Commands()
 	first := len(cmds)
@@ -3927,7 +3984,8 @@ func TestGenlStandInRows(t *testing.T) {
 				}
 				if n := tcpmRows + srRows + ioamRows + mptcpRows + fouRows + ilaRows + l2tpRows + macsecRows +
 					xfrmStateRows + xfrmStateWriteRows + xfrmPolicyRows + xfrmPolicyWriteRows + w10GenlRows +
-					w10XfrmRows; len(cmds)-first != n {
+					w10XfrmRows + w16XfrmRows + w18GenlRows + w18XfrmRows + w19GenlRows + w19XfrmRows +
+					w20GenlRows + w20XfrmRows; len(cmds)-first != n {
 					t.Errorf("%d rows from the first genl one, want %d", len(cmds)-first, n)
 				}
 			},
@@ -5025,8 +5083,8 @@ func TestVrfShowNameRowsGated(t *testing.T) {
 // Setup (the NAME form resolves nothing up front), each floor 2 — the one
 // RTM_GETLINK get by name, family byte and all, and its answer — and gated
 // with no allowlist entry after the runs. The plain NAME row they sit beside
-// stays gated beside them, and a family form of the dump twin is not in the
-// matrix at all.
+// stays gated beside them, and the dump twin's -4 form is one of W17's
+// (TestSelxMatrixRows).
 //
 // go test ./internal/goipparity/ -run TestVrfFamilyFormRowsGated
 func TestVrfFamilyFormRowsGated(t *testing.T) {
@@ -5048,7 +5106,8 @@ func TestVrfFamilyFormRowsGated(t *testing.T) {
 		{"positive: -6, the AF_INET6 twin", "-6 vrf show goipvrf", gated},
 		{"corner: -0, the AF_PACKET byte no other vrf request carries", "-0 vrf show goipvrf", gated},
 		{"boundary: the plain NAME row stays gated beside them", "vrf show goipvrf", want{implemented: true, gated: true, floor: 2}},
-		{"negative: the dump form's family twin is not in the matrix", "-4 vrf show", want{}},
+		{"corner: the dump form's family twin is a W17 row, on its own Setup", "-4 vrf show", want{implemented: true, gated: true, setup: true, floor: 4}},
+		{"negative: a family no vrf row dumps with is not in the matrix", "-0 vrf show", want{}},
 	}
 	for _, r := range rows {
 		t.Run(r.description, func(t *testing.T) {

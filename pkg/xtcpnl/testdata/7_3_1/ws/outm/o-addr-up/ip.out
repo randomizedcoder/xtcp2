@@ -1,0 +1,7 @@
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+1: lo    inet6 ::1/128 scope host proto kernel_lo \       valid_lft forever preferred_lft forever
+4: d0    inet 10.0.0.2/24 scope global d0\       valid_lft forever preferred_lft forever
+4: d0    inet6 2001:db8::2/64 scope global nodad \       valid_lft forever preferred_lft forever
+5: d1    inet 10.0.1.2/24 scope global d1\       valid_lft forever preferred_lft forever
+5: d1    inet 10.0.1.3/24 scope global secondary d1:x\       valid_lft forever preferred_lft forever
+6: d2    inet 10.2.0.2/24 scope global d2\       valid_lft forever preferred_lft forever

@@ -1,0 +1,7 @@
+$ cd /run/current-system/sw/bin/devlink-size-share/selftests-patched/tools/testing/selftests/drivers/net/netdevsim && PATH=/run/current-system/sw/bin/devlink-size-share/iproute2-patched/bin:$PATH TESTS=resource_test REQUIRE_MZ=no bash ./devlink.sh
+Error: netdevsim: Exceeded number of supported fib entries.
+[   21.471387] Failed to register fib notifier
+Error: netdevsim: Exceeded number of supported fib entries.
+kernel answers: Operation not permitted
+TEST: resource test                                                 [ OK ]
+exit status: 0

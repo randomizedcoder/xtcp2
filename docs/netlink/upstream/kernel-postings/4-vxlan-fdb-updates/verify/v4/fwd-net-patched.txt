@@ -1,0 +1,48 @@
+Booting from ROM..c[?7l[2J[0m.=== uname: 7.4.0-rc7-00258-g7c7fc38b9447 run=run-k3a4.sh
+--- forwarding: 3 pings over VXLAN id 100; replies / outer packets to 192.0.2.1 / to 192.0.2.2
+PASS entry added with src_vni 300                                   expected: 3 replies              got: 3 replies
+       outer packets: to 192.0.2.1 3, to 192.0.2.2 0; vxa: tx packets 3 errors 0 dropped 0
+PASS same, plus a default entry to 192.0.2.2                        expected: 3 replies              got: 3 replies
+PASS same: nothing is flooded to 192.0.2.2                          expected: 0 packets              got: 0 packets
+       outer packets: to 192.0.2.1 3, to 192.0.2.2 0
+PASS control: entry added without src_vni                           expected: 3 replies              got: 3 replies
+PASS control: entry added with src_vni 100                          expected: 3 replies              got: 3 replies
+PASS control: no entry for the MAC                                  expected: 0 replies              got: 0 replies
+--- learning: a frame from the MAC arrives after the add with src_vni 300
+PASS learning on: entries for the MAC after traffic from it         expected: 1 entry                got: 1 entry
+       02:00:00:00:0b:01 dst 192.0.2.1 self permanent
+--- not a pass/fail row: can the device VNI be changed?
+# ip link set vxa type vxlan id 200
+  Error: Cannot change VNI.
+  device now: vxlan id 100
+--- rows passed: 7, failed: 0
+=== dmesg: warnings, BUGs and rtnetlink notes (empty = none)
+[    0.390027] Running RCU self tests
+[    0.390029] Running RCU synchronous self tests
+[    0.390031] rcu: Preemptible hierarchical RCU implementation.
+[    0.390032] rcu: 	RCU event tracing is enabled.
+[    0.390033] rcu: 	RCU lockdep checking is enabled.
+[    0.390033] rcu: 	RCU restricting CPUs from NR_CPUS=64 to nr_cpu_ids=1.
+[    0.390036] 	Trampoline variant of Tasks RCU enabled.
+[    0.390037] 	Tracing variant of Tasks RCU enabled.
+[    0.390039] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.390040] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    0.390156] Running RCU synchronous self tests
+[    0.390160] RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.431169] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.439203] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.439207] ... MAX_LOCKDEP_KEYS:        8192
+[    0.439210] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.439212] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.489544] Running RCU synchronous self tests
+[    0.489553] Running RCU synchronous self tests
+[    0.593308] rcu: Hierarchical SRCU implementation.
+[    0.593310] rcu: 	Max phase no-delay instances is 400.
+[    0.602326] Running RCU synchronous self tests
+[    0.602355] Running RCU synchronous self tests
+[    0.602476] Running RCU Tasks wait API self tests
+[    0.602597] Running RCU Tasks Trace wait API self tests
+[    0.608431] Callback from call_rcu_tasks_trace() invoked.
+[    0.705792] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    0.706673] Callback from call_rcu_tasks() invoked.
+=== end

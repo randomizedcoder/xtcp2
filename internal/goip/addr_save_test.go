@@ -317,22 +317,63 @@ func TestAddrShowdump(t *testing.T) {
 			t.Errorf("rc %d, %d reads, stderr %q", rc, in.reads, stderr)
 		}
 	})
+}
 
-	for _, opt := range []struct {
+// TestAddrShowdumpModes is showdump under -j, -br and -o. Each row's bytes
+// were checked once against ip 7.3.0.
+//
+// go test ./internal/goip/ -run TestAddrShowdumpModes
+func TestAddrShowdumpModes(t *testing.T) {
+	const (
+		jsonOpen  = `[{"addr_info":[`
+		jsonClose = "]}]\n"
+		jsonLo    = `{"index":1,"family":"inet","local":"127.0.0.1","prefixlen":8,"scope":"host","label":"lo",` +
+			`"valid_life_time":4294967295,"preferred_life_time":4294967295}`
+		onelineLo = `if1:\    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever` + "\n"
+		truncated = "rtnl-from_file: truncated message"
+	)
+	type modeResult struct {
+		rc             int
+		stdout, stderr string
+	}
+	magic := []byte{0x22, 0x12, 0x36, 0x47}
+	rec0 := showdumpRecord0(t)
+	one, two := cat(magic, rec0), cat(magic, rec0, rec0)
+	other := cat(magic, dumpHdr(24, 16), dumpIfa(7), rec0)
+	short := cat(magic, rec0, dumpHdr(80, 20), []byte{1})
+	tests := []struct {
 		description string
-		set         func(c *runCtx)
+		opts        string
+		in          []byte
+		expected    modeResult
 	}{
-		{description: "corner: -j showdump is not implemented, stdin unread", set: func(c *runCtx) { c.json = true }},
-		{description: "corner: -br showdump is not implemented, stdin unread", set: func(c *runCtx) { c.brief = true }},
-		{description: "corner: -o showdump is not implemented, stdin unread", set: func(c *runCtx) { c.oneline = true }},
-	} {
-		t.Run(opt.description, func(t *testing.T) {
-			in := &countingReader{r: bytes.NewReader(magic)}
-			c := &runCtx{src: &failSource{}, in: in}
-			opt.set(c)
-			rc, _, stderr := runAddrWith(c, []string{"showdump"})
-			if rc != ExitUsage || in.reads != 0 || !strings.Contains(stderr, "not implemented") {
-				t.Errorf("rc %d, %d reads, stderr %q", rc, in.reads, stderr)
+		{"positive: -j opens one object for every record", "-j", two, modeResult{stdout: jsonOpen + jsonLo + "," + jsonLo + jsonClose}},
+		{"positive: -o puts a record on a line", "-o", two, modeResult{stdout: onelineLo + onelineLo}},
+		{"corner: -br ends no line, so the next record follows (OL6)", "-br", two,
+			modeResult{stdout: "if1:\n127.0.0.1/8 if1:\n127.0.0.1/8 "}},
+		{"corner: -br -o is the brief address after a backslash", "-br -o", one, modeResult{stdout: `if1:\127.0.0.1/8 `}},
+		{"positive: -br -j is the short object", "-br -j", one,
+			modeResult{stdout: jsonOpen + `{"index":1,"local":"127.0.0.1","prefixlen":8}` + jsonClose}},
+		{"corner: -j ignores -o", "-o -j", one, modeResult{stdout: jsonOpen + jsonLo + jsonClose}},
+		{"corner: under -o a record that is not an address joins the next line", "-o", other, modeResult{stdout: `if7:\` + onelineLo}},
+		{"corner: under -j a record that is not an address is its index", "-j", other,
+			modeResult{stdout: jsonOpen + `{"index":7},` + jsonLo + jsonClose}},
+		{"boundary: -j of no record is an empty array", "-j", magic, modeResult{stdout: jsonOpen + jsonClose}},
+		{"boundary: -o of no record is nothing", "-o", magic, modeResult{}},
+		{"negative: -j closes the array after a truncated record", "-j", short,
+			modeResult{rc: ExitMinusOne, stdout: jsonOpen + jsonLo + jsonClose, stderr: truncated}},
+		{"negative: -j of no magic prints nothing", "-j", nil,
+			modeResult{rc: ExitMinusOne, stderr: "Magic mismatch (0 elems, 0 magic)"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			c := &runCtx{src: &failSource{}, in: bytes.NewReader(tc.in)}
+			for _, o := range strings.Fields(tc.opts) {
+				c.json, c.brief, c.oneline = c.json || o == "-j", c.brief || o == "-br", c.oneline || o == "-o"
+			}
+			rc, stdout, stderr := runAddrWith(c, []string{"showdump"})
+			if rc != tc.expected.rc || stdout != tc.expected.stdout || !strings.Contains(stderr, tc.expected.stderr) {
+				t.Errorf("got rc %d, stdout %q, stderr %q\nwant %+v", rc, stdout, stderr, tc.expected)
 			}
 		})
 	}

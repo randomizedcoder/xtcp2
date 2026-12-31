@@ -366,7 +366,7 @@ func macsecModify(c *runCtx, id uint16, v *macsecVerb, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // macsecTxsa is do_modify_txsa: sa and its AN, usage without, then for an
@@ -559,7 +559,7 @@ func macsecOffload(c *runCtx, id uint16, args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeAddrOut(req)
+	return c.writeRequests(req)
 }
 
 // macsecOffloadType is parse_one_of("offload", ...) with matches_warn:
