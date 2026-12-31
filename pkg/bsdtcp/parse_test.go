@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"math/bits"
 	"net"
 	"os"
 	"strings"
@@ -144,8 +145,8 @@ func establishedItem() *item {
 		binary.LittleEndian.PutUint64(r[offXstTcStats+SizeofDataStats+offDataTxBytes:], 6000)
 	})
 	it.inpcb(func(r []byte) {
-		binary.LittleEndian.PutUint16(r[offInpFport:], 443)
-		binary.LittleEndian.PutUint16(r[offInpLport:], 52341)
+		binary.BigEndian.PutUint16(r[offInpFport:], 443)
+		binary.BigEndian.PutUint16(r[offInpLport:], 52341)
 		r[offInpVflag] = InpIPv4
 		r[offInpIPTTL] = 64
 		r[offInpDepend4] = 0x10 // tos
@@ -182,7 +183,7 @@ func timewaitReply(port uint16) []byte {
 	b.header(SizeofXinpgen)
 	it := newItem().noSocket()
 	it.inpcb(func(r []byte) {
-		binary.LittleEndian.PutUint16(r[offInpLport:], port)
+		binary.BigEndian.PutUint16(r[offInpLport:], port)
 		r[offInpVflag] = InpIPv4
 	})
 	it.tcpcb(func(r []byte) { binary.LittleEndian.PutUint32(r[offTState:], TCPSTimeWait) })
@@ -449,6 +450,48 @@ func TestParseAddresses(t *testing.T) {
 			}
 			if len(got) != tc.wantLen {
 				t.Errorf("len = %d, want %d", len(got), tc.wantLen)
+			}
+		})
+	}
+}
+
+// The kernel keeps inp_lport and inp_fport in network byte order (the
+// fixture holds 16 00 for port 22). The listeners in the root capture pin the
+// byte order: read the other way round, port 22 comes out as 5632.
+func TestParseFixturePorts(t *testing.T) {
+	root, err := os.ReadFile("testdata/macos-27.3-arm64-root.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := Parse(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		description   string
+		port          uint16
+		wantListeners int // listening sockets on the port, v4 and v6
+	}{
+		{"port 22: two listeners, the byte-swapped value 5632 on none", 22, 2},
+		{"port 53: two listeners, the byte-swapped value 13568 on none", 53, 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.description, func(t *testing.T) {
+			listeners, swapped := 0, 0
+			for i := range snap.Sockets {
+				s := &snap.Sockets[i]
+				if s.LocalPort == tc.port && s.IsListener() {
+					listeners++
+				}
+				if s.LocalPort == bits.ReverseBytes16(tc.port) || s.RemotePort == bits.ReverseBytes16(tc.port) {
+					swapped++
+				}
+			}
+			if listeners != tc.wantListeners {
+				t.Errorf("listeners on port %d = %d, want %d", tc.port, listeners, tc.wantListeners)
+			}
+			if swapped != 0 {
+				t.Errorf("%d sockets carry the byte-swapped port %d", swapped, bits.ReverseBytes16(tc.port))
 			}
 		})
 	}
