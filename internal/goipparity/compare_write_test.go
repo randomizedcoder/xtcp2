@@ -342,6 +342,10 @@ func corpusWriteRow(t *testing.T, c Command) writeRowFiles {
 	if row, ok := linkNetnsCorpus[c.Slug]; ok {
 		dir = filepath.Join(tdWs731, "linkns", row)
 	}
+	if c.Slug == "link_macsec_add_window_max" {
+		// The corpus ip refused this window: the same add with 2147483648.
+		dir = filepath.Join(tdWs731, "macsec", "window-big")
+	}
 	if row, ok := mplsRouteCorpus[c.Slug]; ok {
 		dir = filepath.Join(tdWs731, "mpls", row)
 	}

@@ -74,11 +74,7 @@ func TestMacsecWrite(t *testing.T) {
 		{description: "boundary: sa 3, get_an's last, is accepted", row: "sa-3", expected: ExitOK},
 		{description: "boundary: replay on window 2147483648, the window's u32 as written", row: "window-big",
 			extra: "08000500" + "00000080", expected: ExitOK},
-		{description: "boundary: window 4294967295 is the unset -1, replay on refused, exit 1", row: "window-max",
-			expected: ExitUsage},
-		{description: "corner: address with no port sends IFLA_MACSEC_PORT 0, the address dropped (MS2)",
-			row: "address-noport", extra: "06000200" + "0000", expected: ExitOK},
-		{description: "corner: replay off window 32 sends replay 0 and no window (MS3)", row: "replay-off-window",
+		{description: "corner: replay off window 32 sends replay 0 and no window", row: "replay-off-window",
 			extra: "05000c00" + "00", expected: ExitOK},
 	}
 	useLLMap720(t)

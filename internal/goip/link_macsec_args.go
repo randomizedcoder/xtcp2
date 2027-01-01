@@ -79,6 +79,7 @@ type macsecLinkOpts struct {
 	icvLen       uint8
 	encodingSA   uint8
 	window       uint32
+	windowSet    bool
 	replay       int // -1 unset, else 0 or 1
 	es, scb, sci bool
 }
@@ -95,7 +96,7 @@ func macsecLinkData(errOut io.Writer, rest []string) ([]byte, error) {
 // parseMacsecLinkArgs is macsec_parse_opt: the attributes in wire order.
 // errOut takes parse_one_of's prefix warning for offload.
 func parseMacsecLinkArgs(errOut io.Writer, args []string) ([]xtcpnl.MacsecLinkAttr, error) {
-	o := macsecLinkOpts{encodingSA: macsecUnsetCst, window: ^uint32(0), replay: -1}
+	o := macsecLinkOpts{encodingSA: macsecUnsetCst, replay: -1}
 	sciAttr, rest, err := macsecLinkSci(args)
 	if err != nil {
 		return nil, err
@@ -211,13 +212,12 @@ func (o *macsecLinkOpts) held(rest []string, i int) (int, error) {
 		}
 		o.icvLen = n
 	default:
-		// window: get_u32 base 0. Its "unset" is -1, so a window of
-		// 4294967295 reads as none given (MS3).
+		// window: get_u32 base 0.
 		n, ok := getU32(v, 0)
 		if !ok {
 			return i, linkUsage(invargErr("expected replay window size", v))
 		}
-		o.window = n
+		o.window, o.windowSet = n, true
 	}
 	return i, nil
 }
@@ -257,18 +257,17 @@ func (o *macsecLinkOpts) put8(attr uint16, v uint8) {
 // finish is macsec_parse_opt after its loop: check_txsc_flags, the
 // window's two checks, then the held attributes: the cipher's u64 and
 // ICV length when given, the window (only with replay on, so `replay off
-// window N` drops it, MS3) and replay when replay was given, and the
+// window N` drops it) and replay when replay was given, and the
 // encoding SA.
 func (o *macsecLinkOpts) finish() ([]xtcpnl.MacsecLinkAttr, error) {
 	if o.sci && (o.es || o.scb) || o.es && o.scb {
 		return nil, fmt.Errorf("%w: invalid combination of send_sci/end_station/scb", ErrInvalidArgument)
 	}
-	unset := o.window == ^uint32(0)
 	switch {
-	case !unset && o.replay == -1:
+	case o.windowSet && o.replay == -1:
 		return nil, fmt.Errorf("%w: replay window set, but replay protection not enabled. "+
 			"did you mean 'replay on window %d'?", ErrInvalidArgument, o.window)
-	case unset && o.replay == 1:
+	case !o.windowSet && o.replay == 1:
 		return nil, fmt.Errorf("%w: replay protection enabled, but no window set. "+
 			"did you mean 'replay on window VALUE'?", ErrInvalidArgument)
 	}
@@ -306,14 +305,16 @@ func macsecLinkNext(args []string, i int) (int, error) {
 // attribute macsec_parse_opt makes of it: sci, port and address read
 // until an SCI or a port completes it, or a word that is none of them;
 // then a non-zero SCI (sci's, or make_sci's of an address and a port) as
-// IFLA_MACSEC_SCI, else the port as IFLA_MACSEC_PORT, so an address with
-// no port sends port 0 (MS2). nil when none of the three was given.
+// IFLA_MACSEC_SCI, else the port as IFLA_MACSEC_PORT. An address with no
+// port is refused. nil when none of the three was given.
 func macsecLinkSci(args []string) (*xtcpnl.MacsecLinkAttr, []string, error) {
 	var sci [8]byte
 	var addr [macsecAddrLenCst]byte
 	var port uint16
+	var addrWord string
 	var s, p, a bool
 	i := 0
+loop:
 	for ; i < len(args) && !s && !p; i++ {
 		var err error
 		switch args[i] {
@@ -328,14 +329,18 @@ func macsecLinkSci(args []string) (*xtcpnl.MacsecLinkAttr, []string, error) {
 			i, err = macsecPortValue(args, i, &port)
 			p = true
 		case tcpmAddressCst:
-			i, err = macsecAddrValue(args, i, &addr)
-			a = true
+			if i, err = macsecAddrValue(args, i, &addr); err == nil {
+				addrWord, a = args[i], true
+			}
 		default:
-			return macsecLinkSciAttr(sci, addr, port, s, p, a), args[i:], nil
+			break loop
 		}
 		if err != nil {
 			return nil, nil, err
 		}
+	}
+	if a && !p {
+		return nil, nil, macsecInvarg(invargErr("expected port after address", addrWord))
 	}
 	return macsecLinkSciAttr(sci, addr, port, s, p, a), args[i:], nil
 }

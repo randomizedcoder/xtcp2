@@ -3699,6 +3699,11 @@ var commands = slices.Concat(withArgs([]Command{
 	// descriptor's number is the process's next free slot, so each row has
 	// an accepted-divergence entry.
 	{
+		// 7.4.0 sends the largest window (86a349b5).
+		Name: "link add link d0 ms0 type macsec port 1 replay on window 4294967295", Slug: "link_macsec_add_window_max",
+		Floor: 4, Implemented: true, Write: true, Setup: macsecDummySetup,
+	},
+	{
 		Name: "link set dev d0 netns c1mv", Slug: "link_netns_name",
 		// By name, under NETNS_RUN_DIR (linkns/ec-002): the lookup and the
 		// write.
@@ -11222,6 +11227,13 @@ var macsecSetup = append(slices.Clone(tcpmAddrsSetup), macsecLinkCst)
 
 // macsec2Setup is PRE_MACSEC2: PRE_MACSEC and macsec1.
 var macsec2Setup = append(slices.Clone(macsecSetup), "link add link d0 macsec1 type macsec sci 0102030405060002")
+
+// macsecDummySetup is a d0 to put a macsec link over, and macsecWindowSetup
+// one with the largest replay window.
+var (
+	macsecDummySetup  = []string{"link add d0 address 02:00:00:00:00:10 type dummy"}
+	macsecWindowSetup = append(slices.Clone(macsecDummySetup), "link add link d0 ms0 type macsec port 1 replay on window 4294967295")
+)
 
 // macsecXpnSetup is PRE_MACSEC_XPN: PRE_ADDRS and an XPN macsec0.
 var macsecXpnSetup = append(slices.Clone(tcpmAddrsSetup), macsecLinkCst+" cipher gcm-aes-xpn-128")
