@@ -95,6 +95,31 @@ func TestProtobufListReplay(t *testing.T) {
 	}
 }
 
+func TestMixedPollWithSocketlessTimeWait(t *testing.T) {
+	sockets := []bsdtcp.Socket{
+		{Family: 2, TCP: &bsdtcp.TCPControlBlock{State: bsdtcp.TCPSEstablished}},
+		{InpVflag: bsdtcp.InpIPv4, TCP: &bsdtcp.TCPControlBlock{State: bsdtcp.TCPSTimeWait}},
+	}
+	var out bytes.Buffer
+	rw := newRecordWriter(marshalProtobufList)
+	if _, _, err := rw.write(&out, &bsdtcp.Mapper{}, sockets, time.Now(), 0); err != nil {
+		t.Fatal(err)
+	}
+	msg, rest, err := recordfmt.NextDelimited(out.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var env xtcp_flat_record.Envelope
+	if err := proto.Unmarshal(msg, &env); err != nil {
+		t.Fatal(err)
+	}
+	rows := env.GetRow()
+	if len(rest) != 0 || len(rows) != 2 || rows[0].GetInetDiagMsgState() != bsdtcp.LinuxTCPEstablished ||
+		rows[1].GetInetDiagMsgState() != bsdtcp.LinuxTCPTimeWait {
+		t.Fatalf("expected one envelope with established and TIME_WAIT rows, got %v and %d trailing bytes", rows, len(rest))
+	}
+}
+
 // TestReplayWrittenOnce: a replay is one fixed reply, whatever -count says.
 func TestReplayWrittenOnce(t *testing.T) {
 	var out, errOut bytes.Buffer

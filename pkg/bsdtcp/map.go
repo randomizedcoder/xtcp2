@@ -172,7 +172,18 @@ func (m *Mapper) Map(s *Socket, at time.Time, counter uint64, tcpNowMS uint32) (
 // listener by an IPv4 peer is family 10 with a ::ffff: address there, and
 // XNU keeps that socket AF_INET6 with an IPv4-only PCB.
 func addresses(s *Socket) (family uint32, src, dst []byte, err error) {
-	switch s.Family {
+	af := s.Family
+	// XNU can retain the TIME_WAIT PCB after freeing its socket. Only
+	// then is the PCB the sole source of the address family.
+	if af == 0 && s.XsoSo == 0 && s.TCP.State == TCPSTimeWait {
+		switch s.InpVflag & (InpIPv4 | InpIPv6) {
+		case InpIPv4:
+			af = afInet
+		case InpIPv6:
+			af = afInet6Darwin
+		}
+	}
+	switch af {
 	case afInet:
 		return afInet, v4Record(s.LocalAddr), v4Record(s.RemoteAddr), nil
 	case afInet6Darwin:

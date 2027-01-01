@@ -566,6 +566,55 @@ func TestMapperSocketFields(t *testing.T) {
 	}
 }
 
+func TestMapperSocketlessTimeWait(t *testing.T) {
+	snap, err := Parse(timewaitReply(8443))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		description string
+		edit        func(*Socket)
+		expected    uint32
+	}{
+		{"parsed IPv4 PCB", func(*Socket) {}, 2},
+		{"IPv6 PCB", func(s *Socket) {
+			s.InpVflag = InpIPv6
+			s.LocalAddr = net.ParseIP("2001:db8::1")
+			s.RemoteAddr = net.ParseIP("2001:db8::2")
+		}, 10},
+		{"no address flags", func(s *Socket) { s.InpVflag = 0 }, 0},
+		{"ambiguous flags", func(s *Socket) { s.InpVflag = InpIPv4 | InpIPv6 }, 0},
+		{"invalid family", func(s *Socket) { s.Family = 1 }, 0},
+		{"socket present", func(s *Socket) { s.XsoSo = 1 }, 0},
+		{"established", func(s *Socket) { s.TCP.State = TCPSEstablished }, 0},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			m := &Mapper{}
+			r, err := m.Map(one(&snap.Sockets[0], tc.edit), testAt, 1, testNow)
+			if tc.expected == 0 {
+				if !errors.Is(err, ErrFamily) {
+					t.Fatalf("err = %v, want ErrFamily", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]string{
+				"schema_version": "2", "timestamp_ns": fmt.Sprint(testAt.UnixNano()), "record_counter": "1",
+				"inet_diag_msg_family": fmt.Sprint(tc.expected), "inet_diag_msg_state": "6",
+				"inet_diag_msg_socket_source_port": "8443",
+				"inet_diag_msg_socket_source":      zeros16, "inet_diag_msg_socket_destination": zeros16,
+			}
+			if tc.expected == 10 {
+				want["inet_diag_msg_socket_source"] = "20010db8000000000000000000000001"
+				want["inet_diag_msg_socket_destination"] = "20010db8000000000000000000000002"
+			}
+			checkFields(t, r, want)
+		})
+	}
+}
+
 func TestMapperTimeWait(t *testing.T) {
 	m := &Mapper{Meta: testMeta}
 	s := one(testBase, func(s *Socket) {
