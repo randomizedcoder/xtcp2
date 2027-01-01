@@ -23,7 +23,7 @@ run, with the evidence ID recorded here.
 | N3-T01..T03 adjudication | **done** | [the N3 log](#n3-log-adjudication), the postfilter + selftest diffs, [upstream/kernel-try-migration-fattr-leak](upstream/kernel-try-migration-fattr-leak/) | queue 73 → 11: 1 real finding (C1, the corpus's first), 10 documented-by-design rows; 13 proven FP shapes added to the shared postfilter + 1 rules fix, every shape pinned by a synthetic fixture row, all three corpora's selftests green |
 | N4-T01 fuzz kernel | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's trap entries 1-11, `nix/kernel/nfs-fuzz.nix` | kernel7 (torvalds v7.4-rc4, allmodconfig minus 11 evidence-pinned traps, KASAN/KCOV/full NFS on) boots in the microVM; the reproducer's splat is collected via serial; `vm-nfs-fuzz-boot` check green in the sandbox (5 sentinels; evidence run 20261222T114429Z) |
 | N4-T02 crasher-collection loop | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's 2026-12-31 entry, `nix/kernel/nfs-fuzz.nix`, `nix/checks/nfs-fuzz-loop-harness.nix` | the loop boots the guest once per row of its case table, classifies each run from its serial log (`kasan`, `oops`, `panic`, `timeout`, `ok`), records each crash signature once with a hit count and the kernel config's sha256, and boots the next run whatever the last did; KVM evidence run `20261231T021833Z` (7 runs, 5 crash runs into 4 records, the run after the panic booted, the hang cut off at its budget); the stub-guest harness check is 13 rows and needs no kernel; the sandboxed `vm-nfs-fuzz-loop` check is green |
-| N5-T01..T03 capture corpus | **T01, T02 done**, T03 next | [the N5 log](#n5-log-capture-vm), the decision log's two 2026-12-31 N5 entries, `nix/kernel/nfs-capture.nix` | the capture VM brings up nfsd and a client in one guest on the stock kernel, runs the workload on an NFSv3 mount, an NFSv4.1 mount, an NFSv3 `nordirplus` mount and NFSv4.1 mounts under krb5i, krb5 and krb5p, and returns six pcaps with the nfsstat counters; every NFSv3 procedure and the NFSv4.1 client and callback operations are decoded from the captures with tshark, under krb5i with the GSS header and checksum around each call; the KDC and the GSS daemons run in the guest; evidence run `20261231T193649Z` (14 sentinels), the sandboxed `vm-nfs-capture` check green |
+| N5-T01..T03 capture corpus | **done** | [the N5 log](#n5-log-capture-vm), the decision log's 2026-12-31 and 2027-01-01 N5 entries, `nix/kernel/nfs-capture.nix`, `tools/nfsreplay`, [pkg/nfswire/testdata](../../pkg/nfswire/testdata/) | seven captures of the stock kernel's client (NFSv3, NFSv3 `nordirplus`, NFSv4.1 under AUTH_SYS, krb5i, krb5 and krb5p), 11 MB, with a manifest and a per-message index, checked into `pkg/nfswire/testdata/`; `tools/nfsreplay` replays `nfsv3` and `nfsv41-sys` to a client in a second guest, which mounts them and reads the capture workload's files back whole: every NFSv3 call is answered from its own record, 43 of 67 NFSv4.1 calls likewise and the rest from the record of the same file or from the bytes the capture's READ replies hold; evidence runs `20270101T030745Z` to `031350Z` on KVM (4 runs, 6 sentinels each, no failure), the sandboxed `vm-nfs-replay` and `test-nfswire` checks green |
 | N6-T01..T04 F2 harnesses | not started | | |
 | N7-T01..T03 syzkaller | not started | | N7-T02 partially answered out of order by N0-T02 |
 | N8-T01..T02 decoder harness | not started | | |
@@ -333,7 +333,79 @@ GSS export: the client now opens its session under krb5i, asks
 run `20261231T193649Z` on KVM, about two and a half minutes; the
 sandboxed `vm-nfs-capture` check is green with 14 sentinels.
 
+**N5-T03** — done 2027-01-01. The seven captures are checked into
+[pkg/nfswire/testdata](../../pkg/nfswire/testdata/) (11 MB) with a
+manifest — the kernel's commit, each capture's SHA-256, size, frames,
+mount options, call and reply counts, procedures per program and
+phases — and a JSON-lines index with one line per RPC message
+([README](../../pkg/nfswire/testdata/README.md)). The replay server is
+[tools/nfsreplay](../../tools/nfsreplay/), a Go program on the standard
+library alone (about 2,500 lines, 36 tests): `nfsreplay index` writes
+and checks the manifest and the indexes, and `nfsreplay serve` binds
+the ports the capture's server used and answers a kernel client's calls
+from the capture, so the mount needs nothing else. A call is answered
+from its own record when its bytes, less the words that differ per call
+or per boot, are the captured call's; otherwise a READ is answered from
+the bytes the capture's READ replies hold for that file, since a read's
+size is the client's timing, not the workload's; otherwise from the
+next record of the same file. Every reply carries the call's transaction
+id, session and slot. The replay guest
+([nix/kernel/nfs-replay.nix](../../nix/kernel/nfs-replay.nix)) is the
+capture guest with the replay server in place of nfsd; it mounts
+`nfsv3` and `nfsv41-sys` and reads the capture workload's files back
+whole: `table.txt` (938,895 bytes over many READs), the 1 MiB sparse
+`hole.bin`, `small.txt`, the symlink and the 40 entries of `many`, each
+checked by content. NFSv3 replays with every one of 61 calls answered
+from its own record; `nfsv41-sys` with 43 of 67 so answered, 18 from
+content and 6 from the same file's record, its session opened under
+krb5i as the capture's was. The one failure of the first runs was a
+request the capture never made — a directory delegation asked of
+`many`, because the replay's shell listed it twice where the workload's
+had listed it once — and it is now answered with the record of the same
+GETATTR and a recorded grant (decision 4). Four runs on KVM from
+`20270101T030745Z` to `031350Z`: PASS, 6 sentinels, no failure; the
+sandboxed `vm-nfs-replay` and `test-nfswire` checks are green.
+
 ## Decision log
+
+- **2027-01-01, N5-T03 — the corpus is the referee, and a reply must
+  have the client's operation sequence.**
+  1. *Wire-derived assertions over the committed corpus.* Two constants
+     that were wrong in the tool passed their own unit fixtures — the
+     SEQUENCE arguments' layout and the opcode of PUTFH — because the
+     fixture and the code shared the mistake. The corpus tests check
+     what the capture's bytes say: that the operation after every
+     captured SEQUENCE is a valid opcode, that a PUTFH-led compound's
+     key ends after its file handle, that the captured READ replies
+     reassemble to the files' known digests, and that a captured grant
+     of a directory delegation parses.
+  2. *Three levels of matching.* Exact, on the request's bytes with the
+     per-call words masked (SEQUENCE's sequence number, slot, highest
+     slot and `sa_cache_this`; the per-boot tail of each open and lock
+     owner string); content, for a READ whose size depends on readahead
+     and free slots, answered from the bytes the capture's replies
+     recorded for that file, with the end-of-file flag set where the
+     capture set it; and object, the next record of the same file handle.
+  3. *Diagnostics live on the disk, not the console.* The serial console
+     splits userspace writes mid-word and garbles long hex; the server
+     writes its counts and the first misses to the stats file every
+     second, and the guest returns the whole captures directory on the
+     virtio disk when it fails.
+  4. *A request the capture never made is answered by the shape of
+     one it did.* The client asks for a directory delegation in a
+     directory's GETATTR after an ACCESS on it or a change to it; the
+     replay's shell listed `many` twice, so its second listing carried
+     `[SEQUENCE, PUTFH, GET_DIR_DELEGATION, GETATTR]`, which the capture
+     holds no record of. The object fallback answered it with a plain
+     GETATTR's three results, which the client cannot decode; a refusal
+     fails the whole GETATTR. The request is now keyed as the compound
+     without the delegation request and answered with that record's reply
+     and a recorded grant as the extra result, which the client holds.
+  5. *The replay guest mirrors the capture guest.* Hostname `cap` (the
+     owner strings embed it), the same seeded files made the same way,
+     and the mount options from the capture's `nfsstat -m`; the checks
+     are reads the capture workload made, since a read of a shape the
+     capture never made has no record to be answered from.
 
 - **2026-12-31, N5-T02 — RPCSEC_GSS is brought up inside the guest, and
   its rules are learned from the wire.**
@@ -782,9 +854,13 @@ runs the workload on an NFSv3 mount, an NFSv4.1 mount, an NFSv3
 returns six pcaps with every NFSv3 procedure and the NFSv4.1 client and
 callback operations on the wire, the last three with the guest's own
 KDC and GSS daemons (evidence run `20261231T193649Z`, the sandboxed
-`vm-nfs-capture` check green with 14 sentinels).
-Next is **N5-T03**: the corpus and its manifest into
-`pkg/nfswire/testdata/`, with the captures replayed into a mount. Open questions 1, 4 and 5 are
+`vm-nfs-capture` check green with 14 sentinels). **N5-T03 is done**: the
+seven captures are in `pkg/nfswire/testdata/` with a manifest and an
+index, and `tools/nfsreplay` replays `nfsv3` and `nfsv41-sys` to a
+second guest that mounts them and reads the capture workload's files
+back whole (evidence run `20270101T031350Z`, the sandboxed
+`vm-nfs-replay` check green with 6 sentinels).
+Next is **N6**: reply-side fuzzing from this corpus. Open questions 1, 4 and 5 are
 still open; the netlink corpus owes itself the two kernel.json rule
 fixes the N3 log flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`)
 plus the queued `kernel/inet-diag-all-netns` flake-check breakage on
