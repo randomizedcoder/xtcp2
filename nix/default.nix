@@ -246,6 +246,14 @@ let
         apps = { };
       };
 
+  # nfsreplay (nix/nfswire-replay.nix, tools/nfsreplay): the index and the
+  # replay server of the NFS capture corpus (pkg/nfswire/testdata), and the
+  # check over the tool's tests and the committed corpus.
+  nfswireReplay = import ./nfswire-replay.nix {
+    inherit pkgs src;
+    inherit (versions) go;
+  };
+
   # The NFS capture guest (nix/kernel/nfs-capture.nix, docs/nfs/analysis-plan.md
   # N5): a stock kernel from the same pin, a server and a client on loopback,
   # tcpdump on lo; the seed corpus for the reply-side fuzzing.
@@ -257,6 +265,21 @@ let
     else
       {
         packages = { };
+        checks = { };
+        apps = { };
+      };
+
+  # The NFS replay guest (nix/kernel/nfs-replay.nix): the capture guest's
+  # kernel with the replay server in place of the server; the captures
+  # replayed into a mount.
+  nfsReplay =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/nfs-replay.nix {
+        inherit pkgs lib linuxSrc;
+        nfsreplay = nfswireReplay;
+      }
+    else
+      {
         checks = { };
         apps = { };
       };
@@ -1279,6 +1302,7 @@ else
       // borrirAnalysis.packages
       // nfsFuzz.packages
       // nfsCapture.packages
+      // nfswireReplay.packages
       // netLeak.packages
       // {
         # IA4-T01 of cmd/go-link-monitor/IP-ARGV-PATHS-IMPLEMENTATION-PLAN.md:
@@ -1450,6 +1474,8 @@ else
       // borrirAnalysis.checks
       // nfsFuzz.checks
       // nfsCapture.checks
+      // nfswireReplay.checks
+      // nfsReplay.checks
       // netLeak.checks
       // {
         # Microvm lifecycle per arch shows up alongside the rest of the checks.
@@ -2062,6 +2088,7 @@ else
     // inetDiagSnapshot.apps
     // nfsFuzz.apps
     // nfsCapture.apps
+    // nfsReplay.apps
     // linkmonitorPerformance.apps
     # The five tiers as apps too, so `nix run .#lint-quick` works without
     # entering the dev shell. Each derivation's single binary is named for the

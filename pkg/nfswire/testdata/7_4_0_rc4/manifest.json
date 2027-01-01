@@ -1,0 +1,492 @@
+{
+  "schema": 1,
+  "kernel": "7.4.0-rc4",
+  "source_commit": "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f",
+  "marker_port": 65530,
+  "captures": [
+    {
+      "name": "nfsv3-readdir",
+      "file": "captures/nfsv3-readdir.pcap",
+      "sha256": "fe5aa0019b16fd4df5e1872243ecac1fb2b936f92026e56ddb69012959a53d9b",
+      "bytes": 41825,
+      "frames": 223,
+      "link_type": 1,
+      "mount": {
+        "server": "127.0.0.1",
+        "path": "/export",
+        "options": "vers=3,proto=tcp,sec=sys"
+      },
+      "messages": "index/nfsv3-readdir.jsonl",
+      "calls": 80,
+      "replies": 80,
+      "other_streams": 0,
+      "programs": {
+        "100000": {
+          "version": 2,
+          "calls": 4,
+          "procs": {
+            "3": 4
+          }
+        },
+        "100003": {
+          "version": 3,
+          "calls": 72,
+          "procs": {
+            "0": 1,
+            "1": 4,
+            "12": 3,
+            "13": 1,
+            "16": 3,
+            "19": 1,
+            "3": 48,
+            "4": 7,
+            "8": 3,
+            "9": 1
+          }
+        },
+        "100005": {
+          "version": 3,
+          "calls": 3,
+          "procs": {
+            "0": 2,
+            "1": 1
+          }
+        },
+        "100024": {
+          "version": 1,
+          "calls": 1,
+          "procs": {
+            "0": 1
+          }
+        }
+      },
+      "phases": [
+        "mount",
+        "workload",
+        "step: readdir, many entries",
+        "step: readdir",
+        "step: readdir, hidden",
+        "step: remove",
+        "step: rmdir",
+        "unmount"
+      ]
+    },
+    {
+      "name": "nfsv3",
+      "file": "captures/nfsv3.pcap",
+      "sha256": "f8d34eb7d5083e161f2a4965906074aa12c8a9936c895c0133e24b07bae6501b",
+      "bytes": 2566816,
+      "frames": 615,
+      "link_type": 1,
+      "mount": {
+        "server": "127.0.0.1",
+        "path": "/export",
+        "options": "vers=3,proto=tcp,sec=sys"
+      },
+      "messages": "index/nfsv3.jsonl",
+      "calls": 194,
+      "replies": 194,
+      "other_streams": 0,
+      "programs": {
+        "100000": {
+          "version": 2,
+          "calls": 6,
+          "procs": {
+            "3": 6
+          }
+        },
+        "100003": {
+          "version": 3,
+          "calls": 159,
+          "procs": {
+            "0": 2,
+            "1": 20,
+            "10": 1,
+            "11": 1,
+            "12": 11,
+            "13": 2,
+            "14": 1,
+            "15": 1,
+            "17": 3,
+            "18": 1,
+            "19": 2,
+            "2": 7,
+            "20": 1,
+            "21": 1,
+            "3": 26,
+            "4": 36,
+            "5": 2,
+            "6": 19,
+            "7": 10,
+            "8": 11,
+            "9": 1
+          }
+        },
+        "100005": {
+          "version": 3,
+          "calls": 3,
+          "procs": {
+            "0": 2,
+            "1": 1
+          }
+        },
+        "100021": {
+          "version": 4,
+          "calls": 24,
+          "procs": {
+            "2": 20,
+            "4": 4
+          }
+        },
+        "100024": {
+          "version": 1,
+          "calls": 2,
+          "procs": {
+            "0": 1,
+            "2": 1
+          }
+        }
+      },
+      "phases": [
+        "mount",
+        "workload",
+        "step: read, larger than one reply",
+        "step: read",
+        "step: read at an odd offset",
+        "step: read a sparse file",
+        "step: readlink",
+        "step: read through a symlink",
+        "step: readdir plus, many entries",
+        "step: lookup across an export boundary",
+        "step: open, EACCES",
+        "step: readdir plus",
+        "step: readdir plus, hidden",
+        "step: symlink",
+        "step: link",
+        "step: rename",
+        "step: chmod",
+        "step: chown",
+        "step: utimes",
+        "step: truncate",
+        "step: open O_TRUNC",
+        "step: write, held open for the flusher",
+        "step: write zeros, stable",
+        "step: sync",
+        "step: read after a cache drop",
+        "step: write, read again after a cache drop",
+        "step: statfs",
+        "step: lookup, ENOENT",
+        "step: read, ENOENT",
+        "step: rmdir of a non-empty directory",
+        "step: remove",
+        "step: rmdir",
+        "step: fifo",
+        "step: remove the rest",
+        "step: access, allowed",
+        "step: access, denied",
+        "step: record lock, after a delegation recall",
+        "step: record lock, blocking",
+        "unmount"
+      ]
+    },
+    {
+      "name": "nfsv41-krb5",
+      "file": "captures/nfsv41-krb5.pcap",
+      "sha256": "b35e4279812f524df118d5e71e462c292b429964626c6a7ea4861e21c4c14542",
+      "bytes": 44177,
+      "frames": 135,
+      "link_type": 1,
+      "mount": {
+        "server": "cap",
+        "path": "/",
+        "options": "vers=4.1,proto=tcp,sec=krb5"
+      },
+      "messages": "index/nfsv41-krb5.jsonl",
+      "calls": 50,
+      "replies": 50,
+      "other_streams": 0,
+      "programs": {
+        "100003": {
+          "version": 4,
+          "calls": 50,
+          "procs": {
+            "0": 4,
+            "1": 46
+          }
+        }
+      },
+      "phases": [
+        "mount",
+        "workload",
+        "step: readdir, many entries",
+        "step: readdir",
+        "step: readdir, hidden",
+        "step: remove",
+        "step: rmdir",
+        "unmount"
+      ]
+    },
+    {
+      "name": "nfsv41-krb5i",
+      "file": "captures/nfsv41-krb5i.pcap",
+      "sha256": "30119cf57b76aa6a67bb85319833d1928e7b1ae080dc8c8d6f7e0390cb11bdbb",
+      "bytes": 2628002,
+      "frames": 579,
+      "link_type": 1,
+      "mount": {
+        "server": "cap",
+        "path": "/",
+        "options": "vers=4.1,proto=tcp,sec=krb5i"
+      },
+      "messages": "index/nfsv41-krb5i.jsonl",
+      "calls": 212,
+      "replies": 212,
+      "other_streams": 0,
+      "programs": {
+        "100003": {
+          "version": 4,
+          "calls": 210,
+          "procs": {
+            "0": 3,
+            "1": 207
+          }
+        },
+        "1073741824": {
+          "version": 1,
+          "calls": 2,
+          "procs": {
+            "1": 2
+          }
+        }
+      },
+      "phases": [
+        "mount",
+        "workload",
+        "step: read, larger than one reply",
+        "step: read",
+        "step: read at an odd offset",
+        "step: read a sparse file",
+        "step: readlink",
+        "step: read through a symlink",
+        "step: readdir plus, many entries",
+        "step: read across an export boundary",
+        "step: open, EACCES",
+        "step: readdir plus",
+        "step: readdir plus, hidden",
+        "step: symlink",
+        "step: link",
+        "step: rename",
+        "step: chmod",
+        "step: chown",
+        "step: utimes",
+        "step: truncate",
+        "step: open O_TRUNC",
+        "step: write, held open for the flusher",
+        "step: write zeros, stable",
+        "step: sync",
+        "step: read after a cache drop",
+        "step: write, read again after a cache drop",
+        "step: statfs",
+        "step: lookup, ENOENT",
+        "step: read, ENOENT",
+        "step: rmdir of a non-empty directory",
+        "step: remove",
+        "step: rmdir",
+        "step: fifo",
+        "step: remove the rest",
+        "step: access, allowed",
+        "step: access, denied",
+        "step: record lock, after a delegation recall",
+        "step: record lock, blocking",
+        "unmount"
+      ]
+    },
+    {
+      "name": "nfsv41-krb5p",
+      "file": "captures/nfsv41-krb5p.pcap",
+      "sha256": "f8ad620d32477498fb78f3b14ae675fa0f282b466b260d9ac488788abd76bbcb",
+      "bytes": 48529,
+      "frames": 135,
+      "link_type": 1,
+      "mount": {
+        "server": "cap",
+        "path": "/",
+        "options": "vers=4.1,proto=tcp,sec=krb5p"
+      },
+      "messages": "index/nfsv41-krb5p.jsonl",
+      "calls": 50,
+      "replies": 50,
+      "other_streams": 0,
+      "programs": {
+        "100003": {
+          "version": 4,
+          "calls": 50,
+          "procs": {
+            "0": 4,
+            "1": 46
+          }
+        }
+      },
+      "phases": [
+        "mount",
+        "workload",
+        "step: readdir, many entries",
+        "step: readdir",
+        "step: readdir, hidden",
+        "step: remove",
+        "step: rmdir",
+        "unmount"
+      ]
+    },
+    {
+      "name": "nfsv41-sys",
+      "file": "captures/nfsv41-sys.pcap",
+      "sha256": "3d4a6c9949ffcca08cb70d405845e931fe687f6d33b8c2ef7057a9b83406b703",
+      "bytes": 2600242,
+      "frames": 577,
+      "link_type": 1,
+      "mount": {
+        "server": "127.0.0.1",
+        "path": "/",
+        "options": "vers=4.1,proto=tcp,sec=sys"
+      },
+      "messages": "index/nfsv41-sys.jsonl",
+      "calls": 219,
+      "replies": 219,
+      "other_streams": 0,
+      "programs": {
+        "100003": {
+          "version": 4,
+          "calls": 217,
+          "procs": {
+            "0": 2,
+            "1": 215
+          }
+        },
+        "1073741824": {
+          "version": 1,
+          "calls": 2,
+          "procs": {
+            "1": 2
+          }
+        }
+      },
+      "phases": [
+        "mount",
+        "workload",
+        "step: read, larger than one reply",
+        "step: read",
+        "step: read at an odd offset",
+        "step: read a sparse file",
+        "step: readlink",
+        "step: read through a symlink",
+        "step: readdir plus, many entries",
+        "step: read across an export boundary",
+        "step: open, EACCES",
+        "step: readdir plus",
+        "step: readdir plus, hidden",
+        "step: symlink",
+        "step: link",
+        "step: rename",
+        "step: chmod",
+        "step: chown",
+        "step: utimes",
+        "step: truncate",
+        "step: open O_TRUNC",
+        "step: write, held open for the flusher",
+        "step: write zeros, stable",
+        "step: sync",
+        "step: read after a cache drop",
+        "step: write, read again after a cache drop",
+        "step: statfs",
+        "step: lookup, ENOENT",
+        "step: read, ENOENT",
+        "step: rmdir of a non-empty directory",
+        "step: remove",
+        "step: rmdir",
+        "step: fifo",
+        "step: remove the rest",
+        "step: access, allowed",
+        "step: access, denied",
+        "step: record lock, after a delegation recall",
+        "step: record lock, blocking",
+        "unmount"
+      ]
+    },
+    {
+      "name": "nfsv41",
+      "file": "captures/nfsv41.pcap",
+      "sha256": "63d3cbc841d866a2f7871b5f846d45e52146580c2165af917a3ce1000247188b",
+      "bytes": 2603468,
+      "frames": 580,
+      "link_type": 1,
+      "mount": {
+        "server": "127.0.0.1",
+        "path": "/",
+        "options": "vers=4.1,proto=tcp,sec=sys"
+      },
+      "messages": "index/nfsv41.jsonl",
+      "calls": 219,
+      "replies": 219,
+      "other_streams": 2,
+      "programs": {
+        "100003": {
+          "version": 4,
+          "calls": 217,
+          "procs": {
+            "0": 2,
+            "1": 215
+          }
+        },
+        "1073741824": {
+          "version": 1,
+          "calls": 2,
+          "procs": {
+            "1": 2
+          }
+        }
+      },
+      "phases": [
+        "mount",
+        "workload",
+        "step: read, larger than one reply",
+        "step: read",
+        "step: read at an odd offset",
+        "step: read a sparse file",
+        "step: readlink",
+        "step: read through a symlink",
+        "step: readdir plus, many entries",
+        "step: read across an export boundary",
+        "step: open, EACCES",
+        "step: readdir plus",
+        "step: readdir plus, hidden",
+        "step: symlink",
+        "step: link",
+        "step: rename",
+        "step: chmod",
+        "step: chown",
+        "step: utimes",
+        "step: truncate",
+        "step: open O_TRUNC",
+        "step: write, held open for the flusher",
+        "step: write zeros, stable",
+        "step: sync",
+        "step: read after a cache drop",
+        "step: write, read again after a cache drop",
+        "step: statfs",
+        "step: lookup, ENOENT",
+        "step: read, ENOENT",
+        "step: rmdir of a non-empty directory",
+        "step: remove",
+        "step: rmdir",
+        "step: fifo",
+        "step: remove the rest",
+        "step: access, allowed",
+        "step: access, denied",
+        "step: record lock, after a delegation recall",
+        "step: record lock, blocking",
+        "unmount"
+      ]
+    }
+  ]
+}
