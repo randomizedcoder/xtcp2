@@ -14,11 +14,17 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// The netns verbs that read NETNS_RUN_DIR and /proc: list, identify, pids
-// and monitor.
+// The netns verbs that read NETNS_RUN_DIR and /proc: list, identify, pids,
+// cookie and monitor.
 
 // procDir is /proc, a variable so the tests can point it at a directory.
 var procDir = "/proc"
+
+// nsGetID is NS_GET_ID on a namespace's descriptor. A test replaces it.
+var nsGetID = func(fd int) (uint64, error) {
+	n, err := unix.IoctlGetInt(fd, unix.NS_GET_ID)
+	return uint64(n), err
+}
 
 // netnsCookie is netns_get_cookie: NS_GET_ID on the namespace file. A test
 // replaces it.
@@ -27,9 +33,9 @@ var netnsCookie = func(path string) (cookie uint64, ok bool) {
 	if err != nil {
 		return 0, false
 	}
-	n, err := unix.IoctlGetInt(fd, unix.NS_GET_ID)
+	cookie, err = nsGetID(fd)
 	err = errors.Join(err, unix.Close(fd))
-	return uint64(n), err == nil
+	return cookie, err == nil
 }
 
 // netnsList is netns_list: each name in directory order, its nsid when this
@@ -173,6 +179,39 @@ func netnsPids(c *runCtx, args []string) error {
 		}
 	}
 	return nil
+}
+
+// netnsCookieOf is netns_cookie: the cookie of a namespace by name or pid,
+// goip's own without one.
+func netnsCookieOf(c *runCtx, args []string) error {
+	if len(args) > 1 {
+		return errNetnsExtraArgs
+	}
+	if c.offline {
+		return ErrNoReplay
+	}
+	name := "/proc/self/ns/net"
+	var fd int
+	var err error
+	if len(args) == 1 {
+		name = args[0]
+		fd, err = netnsGetFd(name)
+	} else {
+		fd, err = netnsOpen(procDir + "/self/ns/net")
+	}
+	quoted := "\"" + name + "\""
+	if err != nil {
+		return fmt.Errorf("%w: Cannot open network namespace %s: %s", ErrInvalidArgument, quoted, errnoText(err))
+	}
+	cookie, err := nsGetID(fd)
+	cerr := unix.Close(fd)
+	if err != nil {
+		return errors.Join(fmt.Errorf("%w: Cannot get cookie of network namespace %s: %s", ErrInvalidArgument, quoted, errnoText(err)), cerr)
+	}
+	if cerr != nil {
+		return cerr
+	}
+	return writeViews(c, []render.NetnsCookieView{{Cookie: cookie}})
 }
 
 // netnsMonitor is netns_monitor: a line for each file made or removed in

@@ -1,7 +1,7 @@
 # goip and iproute2 7.4.0: the failures and the plan
 
-**Status:** goip follows 7.4.0 in all nine causes, and the matrix is clean (3866 of 3866). Open: `ip netns cookie`
-(the rest of step 5) and the changes no row covers (step 6).
+**Status:** goip follows 7.4.0 in all nine causes, and the matrix is clean (3866 of 3866). `ip netns cookie` is in, with
+three rows of its own. Open: the changes no row covers (step 6).
 
 The parity guest's `ip` moves from 7.3.0 to 7.4.0. This lists what differed from a goip
 that copied 7.3.0, and how it was closed.
@@ -98,7 +98,6 @@ The matrix passes on these because it never asks. From reading the 7.3.0 to 7.4.
 
 | Change | Commit |
 |---|---|
-| `ip netns cookie [NAME\|PID]`, a new command | `3f172fad` |
 | xfrm policy flag `cpu-acquire` | `00c996fa` |
 | `addr show proto NAME`, by name | `41fdaa42` |
 | `-j addr show` with a filter: no `{}` for a filtered address (goip does this, no row) | `f3b3f5f9` |
@@ -125,7 +124,7 @@ that section.
 | 2 | Small output changes: mptcp limits, l2tp cookie, addr proto | F2, F3, F4: 5 rows, done |
 | 3 | Request changes: encap xfrm, GRE key, output-mark | F5, F7, F8: 3 rows, done |
 | 4 | Refusals: goip refuses, and the 5 rows moved to batches or dropped | F9: 5 rows, done |
-| 5 | netns cookies in `list`, done; the new `ip netns cookie` command, open | F6: 1 row, done |
+| 5 | netns cookies in `list`, and the new `ip netns cookie` command (`3f172fad`) | F6: 1 row, and 3 new, done |
 | 6 | The uncovered changes, one PR per object, rows first | new rows |
 | 7 | Full run clean; then the pin test, the manifest note and [coverage-status.md](coverage-status.md) | done for steps 1 to 5 |
 

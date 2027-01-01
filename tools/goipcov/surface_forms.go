@@ -82,6 +82,7 @@ var surface = []surfaceGroup{
 		{"netns list", "ipnetns.c netns_list"},
 		{"netns identify", "ipnetns.c netns_identify"},
 		{"netns pids x", "ipnetns.c netns_pids"},
+		{"netns cookie", "ipnetns.c netns_cookie"},
 		{"netns monitor", "ipnetns.c netns_monitor"},
 		{"vrf identify", "ipvrf.c ipvrf_identify"},
 		{"vrf pids red", "ipvrf.c ipvrf_pids"},
