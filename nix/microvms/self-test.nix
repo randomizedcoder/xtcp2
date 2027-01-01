@@ -68,7 +68,8 @@
 #                                              (XtcpFlatRecordSchemaVersion) and
 #                                              lands in xtcp_flat_records_vN, no
 #                                              other epoch or table, Merge union
-#                                              matches, daemon_version populated
+#                                              matches, daemon_version populated,
+#                                              platform=linux, kernel_version=uname -r
 #   XTCP2_SELF_TEST_ENRICH_NIC_{PASS,FAIL}     (clickhouse-pipeline only) NIC
 #                                              enrichment: uplink1_nic_driver is
 #                                              populated in xtcp.xtcp_flat_records
@@ -2247,11 +2248,12 @@ pkgs.writeShellApplication {
       #     _table virtual column: every union row comes from _vN, none from
       #     any other table)
       #   * daemon_version populated on every routed row
+      #   * platform = 'linux' and kernel_version = this guest's uname -r on every row
       #
       # Every metric is derived from a SINGLE scan of the Merge surface. Taking
       # separate counts of _vN and the union races (the daemon keeps producing,
       # so a later query sees more rows) — one snapshot is internally consistent.
-      echo "--- schema: SCHEMA_VERSION (epoch ${sv} routing + daemon_version) ---"
+      echo "--- schema: SCHEMA_VERSION (epoch ${sv} routing + daemon_version, platform, kernel_version) ---"
       checkSV=1
       svRows=0
       for _ in $(seq 1 "$(scaled 30)"); do
@@ -2259,19 +2261,22 @@ pkgs.writeShellApplication {
         if [ "''${svRows:-0}" -gt 0 ] 2>/dev/null; then break; fi
         sleep 3
       done
-      # tab-separated single-row snapshot: cur other noDver total fromCur fromOther
-      svSnap=$(chqe "SELECT countIf(schema_version = ${sv}), countIf(schema_version != ${sv}), countIf(length(daemon_version) = 0), count(), countIf(_table = 'xtcp_flat_records_v${sv}'), countIf(_table != 'xtcp_flat_records_v${sv}') FROM xtcp.xtcp_flat_records")
-      read -r svCur svOther svNoDver svTotal svFromCur svFromOther <<< "$svSnap"
+      # tab-separated single-row snapshot: cur other noDver total fromCur fromOther badPlat badKver
+      svKver=$(uname -r)
+      svSnap=$(chqe "SELECT countIf(schema_version = ${sv}), countIf(schema_version != ${sv}), countIf(length(daemon_version) = 0), count(), countIf(_table = 'xtcp_flat_records_v${sv}'), countIf(_table != 'xtcp_flat_records_v${sv}'), countIf(platform != 'linux'), countIf(kernel_version != '$svKver') FROM xtcp.xtcp_flat_records")
+      read -r svCur svOther svNoDver svTotal svFromCur svFromOther svBadPlat svBadKver <<< "$svSnap"
       if [ "''${svCur:-0}" -gt 0 ] 2>/dev/null \
         && [ "''${svOther:-1}" -eq 0 ] 2>/dev/null \
         && [ "''${svNoDver:-1}" -eq 0 ] 2>/dev/null \
+        && [ "''${svBadPlat:-1}" -eq 0 ] 2>/dev/null \
+        && [ "''${svBadKver:-1}" -eq 0 ] 2>/dev/null \
         && [ "''${svFromOther:-1}" -eq 0 ] 2>/dev/null \
         && [ "''${svFromCur:-0}" -eq "''${svTotal:-1}" ] 2>/dev/null; then
         dver=$(chqe "SELECT any(daemon_version) FROM xtcp.xtcp_flat_records_v${sv} WHERE length(daemon_version) > 0")
-        echo "XTCP2_SELF_TEST_SCHEMA_VERSION_PASS  (epoch=${sv}, rows=$svCur, total=$svTotal, from_v${sv}=$svFromCur, daemon_version='$dver')"
+        echo "XTCP2_SELF_TEST_SCHEMA_VERSION_PASS  (epoch=${sv}, rows=$svCur, total=$svTotal, from_v${sv}=$svFromCur, daemon_version='$dver', platform=linux, kernel_version='$svKver')"
         checkSV=0
       else
-        echo "XTCP2_SELF_TEST_SCHEMA_VERSION_FAIL  (epoch=${sv}, current=$svCur, other_epoch=$svOther, no_daemon_version=$svNoDver, total=$svTotal, from_v${sv}=$svFromCur, from_other_table=$svFromOther)"
+        echo "XTCP2_SELF_TEST_SCHEMA_VERSION_FAIL  (epoch=${sv}, current=$svCur, other_epoch=$svOther, no_daemon_version=$svNoDver, bad_platform=$svBadPlat, bad_kernel_version=$svBadKver (want $svKver), total=$svTotal, from_v${sv}=$svFromCur, from_other_table=$svFromOther)"
       fi
       if [ "$checkSV" -ne 0 ]; then overall_ok=0; fi
 

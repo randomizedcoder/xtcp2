@@ -49,7 +49,11 @@ DROP VIEW IF EXISTS xtcp.xtcp_flat_records_mv;
 DROP VIEW IF EXISTS xtcp.xtcp_flat_records_v0_mv;
 DROP VIEW IF EXISTS xtcp.xtcp_flat_records_v1_mv;
 DROP VIEW IF EXISTS xtcp.xtcp_flat_records_v2_mv;
+-- The errors view goes too: left behind, it would attach to the new Kafka table
+-- and start consumption before the per-epoch MVs exist.
+DROP VIEW IF EXISTS xtcp.xtcp_flat_records_errors_mv;
 DROP TABLE IF EXISTS xtcp.xtcp_flat_records_kafka;
+DROP TABLE IF EXISTS xtcp.xtcp_flat_records_kafka_ready;  -- left by an interrupted run
 
 -- 2. Bring the existing epoch-0/1 tables up to the column set the new
 --    _v0_mv/_v1_mv alias lists insert into. Deployments created from main before
@@ -606,6 +610,22 @@ SETTINGS
   kafka_poll_max_batch_size = 16,
   kafka_flush_interval_ms = 2000;
 
+-- Park the new Kafka table under another name and build the views against an
+-- idle stand-in (no such broker). A Kafka table starts consuming as soon as one
+-- view is attached, so views created one by one on the real table can miss the
+-- first batch: it is committed and its rows are lost. ClickHouse binds views to
+-- the table name, so the rename below attaches them all at once.
+RENAME TABLE xtcp.xtcp_flat_records_kafka TO xtcp.xtcp_flat_records_kafka_ready;
+CREATE TABLE xtcp.xtcp_flat_records_kafka AS xtcp.xtcp_flat_records_kafka_ready
+ENGINE = Kafka
+SETTINGS
+  kafka_broker_list = '127.0.0.1:1',
+  kafka_topic_list = 'xtcp_migration_stand_in',
+  kafka_group_name = 'xtcp_migration_stand_in',
+  kafka_schema = 'xtcp_flat_record.proto:XtcpFlatRecord',
+  kafka_format = 'ProtobufList',
+  kafka_handle_error_mode = 'stream';
+
 -- 5. Re-create the per-epoch MVs (v0/v1 alias new -> old names; v2 positional).
 -- Legacy bucket: pre-versioning daemons never set schema_version, so it decodes to
 -- proto3 zero. Those rows land in _v0. Epoch 0 never sent enrichment fields, so
@@ -952,6 +972,38 @@ CREATE MATERIALIZED VIEW xtcp.xtcp_flat_records_v2_mv TO xtcp.xtcp_flat_records_
     * EXCEPT (timestamp_ns)
   FROM xtcp.xtcp_flat_records_kafka
   WHERE length(_error) == 0 AND schema_version = 2;
+
+-- Recreate the errors view. A copy of
+-- initdb.d/sql/xtcp_xtcp_flat_records_errors_mv.sql, except that an existing
+-- errors table is kept.
+CREATE TABLE IF NOT EXISTS xtcp.xtcp_flat_records_errors
+(
+    observed_at  DateTime DEFAULT now(),
+    topic        LowCardinality(String),
+    partition    UInt64,
+    offset       UInt64,
+    err          String CODEC(ZSTD),
+    raw_message  String CODEC(ZSTD)
+)
+ENGINE = MergeTree
+ORDER BY observed_at
+TTL observed_at + INTERVAL 1 DAY DELETE;
+
+CREATE MATERIALIZED VIEW xtcp.xtcp_flat_records_errors_mv
+TO xtcp.xtcp_flat_records_errors
+AS SELECT
+    now()         AS observed_at,
+    _topic        AS topic,
+    _partition    AS partition,
+    _offset       AS offset,
+    _error        AS err,
+    _raw_message  AS raw_message
+FROM xtcp.xtcp_flat_records_kafka
+WHERE length(_error) > 0;
+
+-- Every view exists: swap the real Kafka table in. Consumption starts here.
+DROP TABLE xtcp.xtcp_flat_records_kafka SYNC;
+RENAME TABLE xtcp.xtcp_flat_records_kafka_ready TO xtcp.xtcp_flat_records_kafka;
 
 -- 6. Re-declare the Merge view AS the newest epoch.
 DROP TABLE IF EXISTS xtcp.xtcp_flat_records;
