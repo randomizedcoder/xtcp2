@@ -64,8 +64,14 @@ Built on a Mac with Nix:
 
 ```console
 $ nix build .#xtcp2-macd-pkg
-$ sudo installer -pkg result-1 -target /
+$ cp -L result /tmp/xtcp2-macd.pkg
+$ sudo installer -pkg /tmp/xtcp2-macd.pkg -target /
 ```
+
+Copy the package to `/tmp` before installing it. `result` is a symlink
+into the Nix store, and when the checkout is in a protected folder such as
+`~/Downloads` and you are logged in over SSH, `sudo installer` cannot read
+the file there and reports the path as invalid. `cp -L` makes a real copy.
 
 That installs `/Library/PrivilegedHelperTools/xtcp2-macd`,
 `/usr/local/bin/xtcp2-mac`, and the launchd job, and starts the job. To
