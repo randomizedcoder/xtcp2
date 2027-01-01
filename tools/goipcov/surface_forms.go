@@ -99,6 +99,7 @@ var surface = []surfaceGroup{
 		{"link show proto 3", "ipaddress.c ipaddr_list_flush_or_save"},
 		{"address show up", "ipaddress.c ipaddr_list_flush_or_save"},
 		{"address show master br0", "ipaddress.c ipaddr_list_flush_or_save"},
+		{"address show proto kernel_lo", "ipaddress.c ipaddr_list_flush_or_save"},
 		{"-br address show", "ipaddress.c ipaddr_list_flush_or_save"},
 		{"-o address show", "ipaddress.c ipaddr_list_flush_or_save"},
 		{"neigh show dev lo", "ipneigh.c do_show_or_flush"},

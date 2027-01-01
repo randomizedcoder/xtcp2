@@ -144,15 +144,6 @@ var addrFlagWritable = map[string]bool{
 	"autojoin":      false,
 }
 
-// addrProtoNames is rtnl_addrprot_tab's built-in rows (lib/rt_names.c:300).
-// iproute2 ships no rt_addrprotos file, so these are all a stock `ip` knows.
-var addrProtoNames = map[string]uint32{
-	addrProtoUnspecCst: uint32(xtcpnl.IfaProtoUnspec),
-	"kernel_lo":        uint32(xtcpnl.IfaProtoKernelLo),
-	"kernel_ra":        uint32(xtcpnl.IfaProtoKernelRA),
-	"kernel_ll":        uint32(xtcpnl.IfaProtoKernelLL),
-}
-
 const (
 	// infinityLifeTimeCst is INFINITY_LIFE_TIME, `forever`.
 	infinityLifeTimeCst = math.MaxUint32
@@ -163,7 +154,6 @@ const (
 	addrBrdMinusCst     = "-"
 	addrForeverCst      = "forever"
 	addrBrdKeywordCst   = "brd"
-	addrProtoUnspecCst  = "unspec"
 	// addrNotEnoughMsg keeps ipaddr_modify's full stop, which an error
 	// string literal may not end with.
 	addrNotEnoughMsg = "Not enough information: \"dev\" argument is required."
@@ -309,11 +299,11 @@ func (st *addrParseState) value(kw *addrKeyword, v string) error {
 		}
 		st.w.Attrs = append(st.w.Attrs, xtcpnl.AddrAttrU32(unix.IFA_RT_PRIORITY, m))
 	default: // addrArmProto
-		p, ok := rtnlNameA2N(addrProtoNames, v, math.MaxUint8)
+		p, ok := rtnlNameA2N8(addrProtoNames, v)
 		if !ok {
 			return invargErr("\"proto\" value is invalid\n", v)
 		}
-		st.w.Attrs = append(st.w.Attrs, xtcpnl.AddrAttrU8(xtcpnl.IfaProto, uint8(p)))
+		st.w.Attrs = append(st.w.Attrs, xtcpnl.AddrAttrU8(xtcpnl.IfaProto, p))
 	}
 	return nil
 }

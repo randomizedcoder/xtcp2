@@ -71,6 +71,10 @@ func batxCommands() []Command {
 		batchRow("batx_addr_after_link", "", 4, addrs, "link show dev d0", "addr show dev d0"),
 		batchRow("batx_addrs_after_link", "", 4, addrs, "link show dev d0", "addr show"),
 		batchRow("batx_link_after_addr", "", 4, addrs, "addr show dev d0", "link show dev d0"),
+		// addr show proto by name, and a filtered address leaves no {} in JSON.
+		batchRow("batx_addr_proto_name", "", 16, addrs, "addr show proto kernel_lo", "addr show proto kernel_ll", "addr show proto unspec", "addr show proto 0x1"),
+		batchRow("batx_addr_proto_json", "-j", 8, addrs, "addr show proto kernel_lo", "addr show proto kernel_ll"),
+		batchRow("batx_addr_proto_refused", force, 2, links, "link show dev d0", "addr show proto kernel"),
 		batchRow("batx_nh_dev", "", 4, nhs, "nexthop show dev d0", "nexthop show"),
 		batchRow("batx_nh_groups", "", 4, nhs, "nexthop show groups", "nexthop show dev d0"),
 		batchRow("batx_nh_vrf", "", 4, nhs, "nexthop show vrf red", "nexthop show"),
