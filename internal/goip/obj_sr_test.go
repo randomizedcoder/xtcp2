@@ -61,13 +61,13 @@ func TestSrMatchesIp(t *testing.T) {
 		args        string
 		stdin       string
 		json        bool
-		stdout      string // under -j; otherwise ip.out
+		stdout      string // empty for ip.out
 		stderr      string
 	}{
 		{description: "boundary: hmac show with no key", row: "sr_hmac_show_empty", args: "hmac show"},
 		{description: "positive: hmac show, two keys", row: "sr_hmac_show", args: "hmac show"},
-		{description: "boundary: a 64-byte secret prints 63, with the warning", row: "sr_hmac_show_64", args: "hmac show",
-			stderr: "HMAC secret length 64 > 63, truncated\n"},
+		{description: "boundary: a 64-byte secret prints whole, where the capture's ip cut it at 63", row: "sr_hmac_show_64", args: "hmac show",
+			stdout: `hmac 4 algo sha256 secret "` + strings.Repeat("y", 64) + "\"\n"},
 		{description: "positive: tunsrc show, the namespace's ::", row: "sr_tunsrc_show", args: "tunsrc show"},
 		{description: "positive: hmac set, sha256", row: "sr_hmac_set", args: "hmac set 1 sha256", stdin: "s3cret\n", stderr: prompt},
 		{description: "positive: hmac set, sha1", row: "sr_hmac_set_sha1", args: "hmac set 2 sha1", stdin: "0ther\n", stderr: prompt},
@@ -103,7 +103,7 @@ func TestSrMatchesIp(t *testing.T) {
 				t.Fatalf("runSr: %v", err)
 			}
 			want := tc.stdout
-			if !tc.json {
+			if want == "" {
 				b, err := os.ReadFile(filepath.Join(dir, "ip.out"))
 				if err != nil {
 					t.Fatal(err)

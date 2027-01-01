@@ -3139,7 +3139,7 @@ var commands = slices.Concat(withArgs([]Command{
 	{
 		Name: "link afstats dev nosuch", Slug: "link_afstats_nosuch",
 		// The get request's ENODEV: ip's "does not exist" on stderr, no dump, and
-		// exit 0, since do_iplink drops the return.
+		// exit 1, which batx_afstats_nosuch compares.
 		Setup: linkXstatsSetup, Floor: 2, Implemented: true,
 	},
 	// NX5c's `link xstats` forms, onto the Printer: bond's and bond_slave's
@@ -10405,7 +10405,7 @@ var commands = slices.Concat(withArgs([]Command{
 	{Name: "nexthop add id 10 group 1/2 type resilient buckets 8 type mpath", Slug: "wr_fibx_fx1_type_res_mpath", Floor: 2, Implemented: true, Write: true, Setup: wrFibxSetup},
 	{Name: "nexthop add id 10 group 1/2 type resilient buckets 8 unbalanced_timer 42949671", Slug: "wr_fibx_fx2_unbal_max", Floor: 2, Implemented: true, Write: true, Setup: wrFibxSetup},
 	{Name: "nexthop add id 10 group 1/2 type resilient hw_stats off", Slug: "wr_fibx_fx3_res_empty_nest", Floor: 2, Implemented: true, Write: true, Setup: wrFibxSetup},
-}), batxCommands(), withArgs([]Command{
+}), batxCommands(), withArgs(v740Commands()), withArgs([]Command{
 	// G6-T01: tcp_metrics, the C2 corpus's 14 tcpm_* rows on its
 	// preconditions (genl-write-corpus.exp). The connections' entries carry
 	// each side's own RTTs and ages, which nlparity normalizes, and a dump's
@@ -10456,8 +10456,9 @@ var commands = slices.Concat(withArgs([]Command{
 	{Name: "sr hmac s", Slug: "sr_hmac_show_empty", Floor: 4, Implemented: true, Proto: ProtoGenericCst},
 	{Name: "sr hmac show", Slug: "sr_hmac_show", Floor: 4, Implemented: true, Proto: ProtoGenericCst,
 		Setup: srHmacTwoSetup},
+	// Exact: no facet reads a secret, so a cut one passed.
 	{Name: "sr hm show", Slug: "sr_hmac_show_64", Floor: 4, Implemented: true, Proto: ProtoGenericCst,
-		Setup: []string{"hmac 4 sha256 " + strings.Repeat("y", 64)}},
+		Setup: []string{"hmac 4 sha256 " + strings.Repeat("y", 64)}, Exact: true},
 	{Name: "sr tunsrc show", Slug: "sr_tunsrc_show", Floor: 4, Implemented: true, Proto: ProtoGenericCst},
 	{Name: "sr hmac set 1 sha256", Slug: "sr_hmac_set", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst, Stdin: stdinLine("s3cret")},

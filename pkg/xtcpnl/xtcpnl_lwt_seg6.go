@@ -185,6 +185,7 @@ type Seg6LocalFlavorSet struct {
 	LcnodeFnBits uint8
 	HasLcblock   bool
 	HasLcnodeFn  bool
+	NflenFirst   bool // nflen was typed before any lblen
 }
 
 // Seg6LocalEncap is `encap seg6local …`: the items in argv order, then the
@@ -267,13 +268,23 @@ func putSeg6LocalFlavors(ab *AttrBuilder, f *Seg6LocalFlavorSet) error {
 	if err := ab.PutU32(Seg6LocalFlvOperation, f.Ops); err != nil {
 		return err
 	}
-	if f.HasLcblock {
-		if err := ab.PutU8(Seg6LocalFlvLcblockBits, f.LcblockBits); err != nil {
+	type length struct {
+		has  bool
+		typ  uint16
+		bits uint8
+	}
+	lengths := [2]length{{f.HasLcblock, Seg6LocalFlvLcblockBits, f.LcblockBits},
+		{f.HasLcnodeFn, Seg6LocalFlvLcnodeFnBits, f.LcnodeFnBits}}
+	if f.NflenFirst {
+		lengths[0], lengths[1] = lengths[1], lengths[0]
+	}
+	for _, l := range lengths {
+		if !l.has {
+			continue
+		}
+		if err := ab.PutU8(l.typ, l.bits); err != nil {
 			return err
 		}
-	}
-	if f.HasLcnodeFn {
-		return ab.PutU8(Seg6LocalFlvLcnodeFnBits, f.LcnodeFnBits)
 	}
 	return nil
 }

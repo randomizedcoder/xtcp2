@@ -31,7 +31,7 @@ func tcpmDelete(c *runCtx, id uint16, f *tcpmFilter) error {
 // not, and nothing written.
 func tcpmFlush(c *runCtx, id uint16, f *tcpmFilter) error {
 	copied := map[string]bool{}
-	var buf flushBuf
+	buf := newFlushBuf()
 	for round := 0; ; {
 		bodies, err := tcpmDump(c, id)
 		if err != nil {

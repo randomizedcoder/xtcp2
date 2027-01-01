@@ -358,6 +358,7 @@ func TestFlushBuf(t *testing.T) {
 	tests := []struct {
 		description string
 		lengths     []uint32
+		route       bool   // iproute_flush's larger buffer
 		expected    string // messages per datagram
 	}{
 		{description: "positive: 47 IPv4 DELs fit in 3572 bytes", lengths: sizes(47, 76), expected: "[47]"},
@@ -367,10 +368,16 @@ func TestFlushBuf(t *testing.T) {
 		{description: "corner: the aligned offset counts, not the sum", lengths: sizes(3, 1194), expected: "[2 1]"},
 		{description: "positive: flush_many's 120 is 47, 47 and 26", lengths: sizes(120, 76), expected: "[47 47 26]"},
 		{description: "corner: no messages, no datagram", lengths: nil, expected: "[]"},
+		{description: "positive: a route flush sends 120 together", route: true, lengths: sizes(120, 76), expected: "[120]"},
+		{description: "boundary: exactly 65024 bytes stays one datagram", route: true, lengths: sizes(127, 512), expected: "[127]"},
+		{description: "boundary: 4 bytes over a route buffer sends it first", route: true, lengths: append(sizes(127, 512), 16), expected: "[127 1]"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			var b flushBuf
+			b := newFlushBuf()
+			if tc.route {
+				b = newRouteFlushBuf()
+			}
 			for _, l := range tc.lengths {
 				msg := make([]byte, int(l))
 				binary.LittleEndian.PutUint32(msg, l)

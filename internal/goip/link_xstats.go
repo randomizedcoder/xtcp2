@@ -248,15 +248,14 @@ func parseLinkAfstatsArgs(args []string) (string, error) {
 	return dev, nil
 }
 
-// errAfstatsStopped is rtnl_dump_filter's failure: the dump, or a reply
-// print_af_stats refused, ended it.
-var errAfstatsStopped = errors.New("link afstats: dump terminated")
+// ErrAfstatsDumpTerminated is the dump failing, or a reply print_af_stats
+// refused: `ip` prints "Dump terminated" and exits 1.
+var ErrAfstatsDumpTerminated = errors.New("link afstats: Dump terminated")
 
 // linkAfstats is `ip link afstats` (ip/iplink.c:1668-1722): the AF_SPEC
 // stats dump, each record printed by print_af_stats, and the JSON array
-// around them all, closed even when the dump fails. do_iplink drops its
-// return, so every outcome after the arguments, a `dev` naming no device
-// included, exits 0.
+// around them all, closed even when the dump fails. A failed dump and a `dev`
+// naming no device exit 1.
 func linkAfstats(c *runCtx, args []string) error {
 	dev, err := parseLinkAfstatsArgs(args)
 	if err != nil {
@@ -268,30 +267,25 @@ func linkAfstats(c *runCtx, args []string) error {
 			return fmt.Errorf("link afstats: cannot find device %q: %w", dev, err)
 		}
 		if ifindex <= 0 {
-			_, err := fmt.Fprintf(c.errOut, "Device \"%s\" does not exist.\n", dev)
-			return err
+			return returns(fmt.Errorf("%w: Device %q does not exist", ErrInvalidArgument, dev))
 		}
 	}
 	p := c.newPrinter()
 	p.NewObj()
 	bodies, err := c.src.Dump(req.LinkAfstatsDump(c.nextSeq()), uint16(unix.RTM_NEWSTATS))
 	if err != nil {
-		if _, err := fmt.Fprintf(c.errOut, "%v\n", err); err != nil {
-			return err
-		}
-		err = errAfstatsStopped
+		err = fmt.Errorf("%w: %w", ErrAfstatsDumpTerminated, err)
 	} else {
 		err = printAfStats(c, p, bodies, ifindex)
 	}
-	if errors.Is(err, errAfstatsStopped) {
-		_, err = fmt.Fprint(c.errOut, "Dump terminated\n")
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, ErrAfstatsDumpTerminated) {
 		return err
 	}
 	p.DeleteObj()
-	_, err = c.out.Write(p.Bytes())
-	return err
+	if _, werr := c.out.Write(p.Bytes()); werr != nil {
+		return werr
+	}
+	return returns(err)
 }
 
 // printAfStats is print_af_stats and print_af_stats_attr over the replies:
@@ -300,14 +294,11 @@ func linkAfstats(c *runCtx, args []string) error {
 // prints under the device's name, which prints once and with no object
 // around it. Only AF_MPLS has a body, print_mpls_stats; any other family
 // is a line on stderr. A reply too short for its header ends the dump,
-// errAfstatsStopped.
+// ErrAfstatsDumpTerminated.
 func printAfStats(c *runCtx, p *render.Printer, bodies [][]byte, ifindex int32) error {
 	for _, body := range bodies {
 		if len(body) < xtcpnl.IfStatsMsgSizeCst {
-			if _, err := fmt.Fprintf(c.errOut, "BUG: wrong nlmsg len %d\n", len(body)-xtcpnl.IfStatsMsgSizeCst); err != nil {
-				return err
-			}
-			return errAfstatsStopped
+			return fmt.Errorf("%w: BUG: wrong nlmsg len %d", ErrAfstatsDumpTerminated, len(body)-xtcpnl.IfStatsMsgSizeCst)
 		}
 		idx := cint.Int(binary.NativeEndian.Uint32(body[4:8]))
 		if ifindex != 0 && idx != ifindex {

@@ -15,7 +15,7 @@ import (
 // `ip route flush` is the list's argument loop and dump with a flush buffer
 // (iproute_flush, ip/iproute.c:1741-1805). Each round dumps the routes,
 // copies every reply filter_nlmsg keeps into an RTM_DELROUTE flagged
-// NLM_F_REQUEST alone, sends the copies in as many 3584-byte datagrams as they
+// NLM_F_REQUEST alone, sends the copies in as many 65024-byte datagrams as they
 // need, and dumps again, until a dump matches nothing. Unlike `ip address
 // flush` it has no round limit; it gives up after 30 seconds, which a dry run
 // never reaches.
@@ -89,7 +89,7 @@ func runRouteFlush(c *runCtx, args []string) (routeFlushResult, error) {
 	}
 
 	copied := map[routeFlushKey]bool{}
-	var buf flushBuf
+	buf := newRouteFlushBuf()
 	for round := 0; ; {
 		bodies, derr := svc.RouteBodies(dumpFamily, sel.dumpFilter(oif))
 		if derr != nil {

@@ -34,8 +34,8 @@ where  OBJECT := { address | addrlabel | fou | help | ila | ioam | l2tp | link |
                    neighbor | netconf | netns | nexthop | ntable | ntbl |
                    route | rule | sr | stats | tap | tcpmetrics |
                    token | tunnel | tuntap | vrf | xfrm }
-       OPTIONS := { -l[oops] COUNT | -4 | -6 | -0 | -j[son] | -s[tats] |
-                    -d[etails] | -br[ief] | -o[neline] | -p[retty] |
+       OPTIONS := { -he[lp] | -l[oops] COUNT | -4 | -6 | -0 | -j[son] |
+                    -s[tats] | -d[etails] | -br[ief] | -o[neline] | -p[retty] |
                     -h[uman-readable] | -iec | -N[umeric] |
                     -b[atch] FILENAME | -force | -rc[vbuf] SIZE |
                     -n[etns] NAME }
@@ -254,7 +254,8 @@ func exitCodeOf(err error) int {
 		errors.Is(err, ErrMptcpReply), errors.Is(err, ErrFouRefused), errors.Is(err, ErrIlaRefused),
 		errors.Is(err, ErrL2tpDumpTerminated), errors.Is(err, ErrMacsecRefused),
 		errors.Is(err, ErrMacsecDumpTerminated), errors.Is(err, ErrXfrmRefused),
-		errors.Is(err, ErrXfrmDumpTerminated), errors.Is(err, ErrTunnelRefused):
+		errors.Is(err, ErrXfrmDumpTerminated), errors.Is(err, ErrTunnelRefused),
+		errors.Is(err, ErrAfstatsDumpTerminated):
 		return ExitUsage
 	}
 	return ExitFailure

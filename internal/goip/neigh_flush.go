@@ -85,7 +85,7 @@ func runNeighFlush(c *runCtx, args []string) (neighFlushResult, error) {
 	}
 
 	copied := map[neighFlushKey]bool{}
-	var buf flushBuf
+	buf := newFlushBuf()
 	for round := 0; ; {
 		bodies, derr := svc.NeighborBodies(sel.Family, sel.dumpFilter(uint32(index)))
 		if derr != nil {

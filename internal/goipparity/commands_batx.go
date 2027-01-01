@@ -81,6 +81,7 @@ func batxCommands() []Command {
 		batchRow("batx_macsec_window_json", "-d -j", 2, macsecWindowSetup, "link show dev ms0"),
 		batchRow("batx_macsec_address", force, 2, macsecDummySetup, "link show dev d0",
 			"link add link d0 ms0 type macsec address 02:00:00:00:00:09"),
+		batchRow("batx_afstats_nosuch", force, 4, links, "link show dev d0", "link afstats dev nosuch"),
 		batchRow("batx_nh_dev", "", 4, nhs, "nexthop show dev d0", "nexthop show"),
 		batchRow("batx_nh_groups", "", 4, nhs, "nexthop show groups", "nexthop show dev d0"),
 		batchRow("batx_nh_vrf", "", 4, nhs, "nexthop show vrf red", "nexthop show"),

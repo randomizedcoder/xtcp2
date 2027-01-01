@@ -346,6 +346,9 @@ func corpusWriteRow(t *testing.T, c Command) writeRowFiles {
 		// The corpus ip refused this window: the same add with 2147483648.
 		dir = filepath.Join(tdWs731, "macsec", "window-big")
 	}
+	if standIn, ok := v740StandIns[c.Slug]; ok {
+		dir = standIn
+	}
 	if row, ok := mplsRouteCorpus[c.Slug]; ok {
 		dir = filepath.Join(tdWs731, "mpls", row)
 	}
@@ -854,6 +857,16 @@ var linkNetnsCorpus = map[string]string{
 	"link_netns_name":      "ec-002",
 	"link_netns_self":      "ec-003",
 	"link_netns_add_index": "add-index",
+}
+
+// v740StandIns are older captures of each 7.4.0 row's shape, its own argv
+// having none.
+var v740StandIns = map[string]string{
+	"v740_vti_link_kept":         filepath.Join(tdKinds730, "vti", "set_fwmark"),
+	"v740_vti6_link_kept":        filepath.Join(tdKinds730, "vti6", "set_fwmark"),
+	"v740_seg6local_nflen_first": filepath.Join(gwWsDirCst, "seg6local", "ec-003"),
+	"v740_route_encap_62_segs":   filepath.Join(gwWsDirCst, "seg6route6", "ec-001"),
+	"v740_nexthop_encap_61_segs": filepath.Join(gwWsDirCst, "lwtxnh", "ec-001"),
 }
 
 // mplsRouteCorpus is the mpls row each MPLS route write row is (NX3), its

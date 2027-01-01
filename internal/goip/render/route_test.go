@@ -815,6 +815,12 @@ func TestRouteMetricsViewOf(t *testing.T) {
 			wantJSON:    `[{"mtu":0}]`,
 		},
 		{
+			description: "corner: a locked congctl with no algorithm prints no name and no key",
+			in:          mxLock(1 << unix.RTAX_CC_ALGO),
+			wantText:    "congctl lock ",
+			wantJSON:    `[{}]`,
+		},
+		{
 			// The kernel writes -1 for "use the system default". Printing it
 			// would give 4294967295, which is worse than printing nothing, so
 			// print_rta_metrics skips the entry entirely.

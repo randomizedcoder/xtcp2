@@ -26,10 +26,6 @@ const (
 	IflaVtiFwMark = 6
 )
 
-// vtiPrefetchLinkMaskCst is what rta_getattr_u8 keeps of a prefetched
-// IFLA_VTI_LINK: its low byte.
-const vtiPrefetchLinkMaskCst = 0xff
-
 // VtiInfo is IFLA_INFO_DATA decoded for vti and vti6. Each Has* says the
 // kernel sent the attribute at its full width.
 type VtiInfo struct {
@@ -120,10 +116,9 @@ type vtiEnc struct {
 // vti6_parse_opt do. cur is the device's state, which ip fetches before a
 // set and the words then change; nil for an add. IKEY and OKEY
 // (big-endian) always, LOCAL and REMOTE when set and not zero, FWMARK
-// always, and LINK when nonzero. The prefetch seeds the endpoints, keys
-// and fwmark, and only the low byte of the link, as ip's rta_getattr_u8
-// does. No settings encode to nothing. It refuses a value out of range or
-// an endpoint of the other family (ErrKindSettingRange).
+// always, and LINK when nonzero. The prefetch seeds the endpoints, keys,
+// fwmark and link. No settings encode to nothing. It refuses a value out of
+// range or an endpoint of the other family (ErrKindSettingRange).
 func EncodeVtiInfoData(settings []VtiSetting, cur *VtiInfo, v6 bool) ([]byte, error) {
 	if len(settings) == 0 {
 		return nil, nil
@@ -150,7 +145,7 @@ func (e *vtiEnc) seed(cur *VtiInfo) {
 	}
 	e.local, e.remote = cur.Local, cur.Remote
 	e.ikey, e.okey = uint64(cur.IKey), uint64(cur.OKey)
-	e.link = uint64(cur.Link & vtiPrefetchLinkMaskCst)
+	e.link = uint64(cur.Link)
 	e.fwmark = uint64(cur.FwMark)
 }
 

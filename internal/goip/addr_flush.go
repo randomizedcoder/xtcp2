@@ -26,9 +26,10 @@ import (
 // (decision 5).
 
 const (
-	// addrFlushBufCst is ipaddr_flush's `char flushb[4096-512]`
-	// (ip/ipaddress.c:1966).
-	addrFlushBufCst = 4096 - 512
+	// addrFlushBufCst is FLUSH_BUF_SIZE, and routeFlushBufCst
+	// ROUTE_FLUSH_BUF_SIZE (ip/ip_common.h).
+	addrFlushBufCst  = 4096 - 512
+	routeFlushBufCst = 2*32*1024 - 512
 	// addrFlushLoopsCst is max_flush_loops' default (ip/ip.c:38).
 	addrFlushLoopsCst = 10
 )
@@ -45,12 +46,16 @@ func (c *runCtx) maxFlushLoops() int64 {
 // one that would overflow the buffer sends it first (ip/ipaddress.c:1558).
 // The datagrams are kept rather than sent.
 type flushBuf struct {
+	size      int
 	cur       []byte
 	datagrams [][]byte
 }
 
+func newFlushBuf() flushBuf      { return flushBuf{size: addrFlushBufCst} }
+func newRouteFlushBuf() flushBuf { return flushBuf{size: routeFlushBufCst} }
+
 func (b *flushBuf) add(msg []byte) {
-	if p := nlmsgAlign(len(b.cur)); len(b.cur) > 0 && p+len(msg) > addrFlushBufCst {
+	if p := nlmsgAlign(len(b.cur)); len(b.cur) > 0 && p+len(msg) > b.size {
 		b.end()
 	}
 	if pad := nlmsgAlign(len(b.cur)) - len(b.cur); pad > 0 {
@@ -147,7 +152,7 @@ func runAddrFlush(c *runCtx, args []string) (addrFlushResult, error) {
 	}
 
 	copied := map[flushKey]bool{}
-	var buf flushBuf
+	buf := newFlushBuf()
 	loops := c.maxFlushLoops()
 	for round := int64(0); loops == 0 || round < loops; {
 		bodies, derr := svc.AddressBodies(f.family, ifindex)
