@@ -187,7 +187,7 @@ const (
 	stdoutDestCst = "stdout"
 	// destCst = "udp:127.0.0.1:13000"
 	// destCst = "nsq:nsqd:4150"
-	// destCst = "nats:nats:8222"
+	// destCst = "nats:nats:4222"
 	// destCst = "valkey:valkey:6379"
 	// destCst = "null"
 
