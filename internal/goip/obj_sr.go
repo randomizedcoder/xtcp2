@@ -37,6 +37,8 @@ const (
 	srHmacPromptCst = "Enter secret for HMAC key ID (blank to delete): "
 	// srTTYCst is the terminal glibc's getpass reads.
 	srTTYCst = "/dev/tty"
+	// srSecretLenCst is SEG6_HMAC_SECRET_LEN.
+	srSecretLenCst = 64
 )
 
 var (
@@ -49,6 +51,9 @@ var (
 	// ErrSrReply is a GET_TUNSRC answer process_msg refuses: "Error parsing
 	// reply", exit 1.
 	ErrSrReply = errors.New("error parsing reply")
+	// ErrSrSecretLen is a secret over SEG6_HMAC_SECRET_LEN, do_seg6's -1:
+	// exit 1.
+	ErrSrSecretLen = errors.New("hmac secret is longer than 64 bytes")
 )
 
 // srOpenTTY opens the terminal getpass prompts on and reads from. A test
@@ -126,8 +131,13 @@ func srParseHmac(c *runCtx, args []string, r *srReq) error {
 		return srUsage(invargErr("hmac ALGO value is invalid", args[i]))
 	}
 	r.cmd, r.keyID = xtcpnl.Seg6CmdSetHmac, id
-	r.pass, err = srGetpass(c)
-	return err
+	if r.pass, err = srGetpass(c); err != nil {
+		return err
+	}
+	if len(r.pass) > srSecretLenCst {
+		return ErrSrSecretLen
+	}
+	return nil
 }
 
 // srParseTunsrc is the tunsrc arm: show, or set with an IPv6 address,

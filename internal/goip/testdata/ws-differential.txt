@@ -26,11 +26,11 @@
 # lwtroute6: 8 same, 0 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
 # lwthop: 7 same, 0 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
 # lwtnh: 6 same, 0 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
-# seg6route6: 16 same, 0 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
+# seg6route6: 15 same, 1 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
 # seg6route4: 3 same, 0 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
 # seg6local: 21 same, 0 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
 # ila: 10 same, 0 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
-# xfrm: 9 same, 0 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
+# xfrm: 8 same, 1 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
 # lwtxreq: 6 same, 0 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
 # lwtxhop: 4 same, 0 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
 # lwtxnh: 4 same, 0 refuses, 0 sends, 0 differs; lookups differ in 0; not a write 0
@@ -62,6 +62,8 @@
 # metrics padding: 4 rows: ip sends stack bytes after an RTA_METRICS sub-attribute; zeroed before comparing
 # encap padding: 59 rows: ip sends stack bytes in an encap or after its type, on a nexthop, a route or a hop; zeroed before comparing
 linkattr/xdp-not-last refuses rc=255 link keyword "xdp": an XDP program: object recognized but not implemented by goip | ip link set dev d0 xdp off carrier on
+seg6route6/ec-009 refuses rc=0 invalid argument: Error: argument "x" is wrong: "hmac" value is invalid | ip -6 route add 2001:db8:2::/64 encap seg6 mode encap segs 2001:db8:9::1 hmac x dev d0
+xfrm/ng-001 refuses rc=2 goip: no recorded reply of that type in the capture: RTM_GETLINK name "d0" | ip -6 route add 2001:db8:2::/64 encap xfrm if_id 1 dev d0
 linkaddrx/aw3-brd-plus-nolocal refuses rc=2 address broadcast "+" with no peer or local address: object recognized but not implemented by goip | ip -4 addr add brd + dev d0
 linkaddrx/lw4-linknetns-add refuses rc=255 link keyword "link-netns": object recognized but not implemented by goip | ip link add v0 link-netns nosuchns type veth peer name v1
 linkaddrx/lw4-linknetns-set refuses rc=255 link keyword "link-netns": object recognized but not implemented by goip | ip link set dev d0 link-netns nosuchns

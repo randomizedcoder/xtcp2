@@ -2,6 +2,7 @@ package goip
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -75,8 +76,6 @@ func TestSrMatchesIp(t *testing.T) {
 			stdin: "\n", stderr: prompt},
 		{description: "negative: a delete the kernel would refuse is the same request", row: "sr_hmac_delete_missing", args: "hmac set 9 sha256",
 			stdin: "\n", stderr: prompt},
-		{description: "negative: a 65-byte secret the kernel would refuse is sent whole", row: "sr_hmac_set_long", args: "hmac set 3 sha256",
-			stdin: strings.Repeat("x", 65) + "\n", stderr: prompt},
 		{description: "positive: tunsrc set", row: "sr_tunsrc_set", args: "tunsrc set 2001:db8::1"},
 		{description: "corner: hm and s spell hmac show", row: "sr_hmac_show", args: "hm s"},
 		{description: "corner: t and sh spell tunsrc show", row: "sr_tunsrc_show", args: "t sh"},
@@ -270,6 +269,8 @@ func TestSrArgs(t *testing.T) {
 		args        string
 		expected    string // a fragment of the error
 		exit        int
+		stdin       string
+		stderr      string
 	}{
 		{description: "negative: no verb", args: "", expected: "sr help", exit: ExitUsage},
 		{description: "negative: h is help, not hmac", args: "h show", expected: "sr help", exit: ExitUsage},
@@ -284,12 +285,14 @@ func TestSrArgs(t *testing.T) {
 		{description: "boundary: hmac with no verb", args: "hmac", expected: "Command line is not complete", exit: ExitMinusOne},
 		{description: "boundary: set with no key id", args: "hmac set", expected: "Command line is not complete", exit: ExitMinusOne},
 		{description: "boundary: set with no algorithm", args: "hmac set 1", expected: "Command line is not complete", exit: ExitMinusOne},
+		{description: "negative: a 65-byte secret, after the prompt", args: "hmac set 3 sha256", stdin: strings.Repeat("x", 65) + "\n",
+			expected: "longer than 64 bytes", exit: ExitUsage, stderr: srHmacPromptCst},
 		{description: "boundary: tunsrc set with no address", args: "tunsrc set", expected: "Command line is not complete", exit: ExitMinusOne},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
 			f := &srFake{}
-			_, stderr, _, err := srRun(t, f, false, "s3cret\n", tc.args)
+			_, stderr, _, err := srRun(t, f, false, cmp.Or(tc.stdin, "s3cret\n"), tc.args)
 			if err == nil || !strings.Contains(err.Error(), tc.expected) {
 				t.Fatalf("err %v, want one containing %q", err, tc.expected)
 			}
@@ -299,8 +302,8 @@ func TestSrArgs(t *testing.T) {
 			if f.sent != 0 {
 				t.Errorf("sent %d requests, want none", f.sent)
 			}
-			if stderr != "" {
-				t.Errorf("stderr %q, want nothing: no prompt", stderr)
+			if stderr != tc.stderr {
+				t.Errorf("stderr %q, want %q", stderr, tc.stderr)
 			}
 		})
 	}

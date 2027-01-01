@@ -20,14 +20,29 @@ func TestNetnsList(t *testing.T) {
 		lines string // sorted, since readdir's order is the file system's
 		err   error
 	}
-	ids := map[string]int32{"a": 7, "b": 0, "c": -1}
+	ids := map[string]int32{"a": 7, "b": 0, "c": -1, "d": 9, "e": -1}
+	cookies := map[string]uint64{"d": 1<<64 - 1, "e": 0}
+	prev := netnsCookie
+	t.Cleanup(func() { netnsCookie = prev })
+	netnsCookie = func(path string) (uint64, bool) {
+		v, ok := cookies[filepath.Base(path)]
+		return v, ok
+	}
 	tests := []struct {
 		description string
 		names       []string
 		noDir, json bool
+		details     bool
 		args        string
 		expected    result
 	}{
+		{description: "positive: -j has the cookie, after the id", names: []string{"a", "d"}, json: true, args: "list",
+			expected: result{lines: `[{"name":"a","id":7},{"name":"d","id":9,"cookie":18446744073709551615}]`}},
+		{description: "positive: -d has it in the text", names: []string{"d", "e"}, details: true, args: "list",
+			expected: result{lines: "d (id: 9) (cookie: 18446744073709551615)|e (cookie: 0)"}},
+		{description: "negative: the text without -d does not", names: []string{"d"}, args: "list", expected: result{lines: "d (id: 9)"}},
+		{description: "negative: -d on a kernel with no cookie", names: []string{"a"}, details: true, args: "list",
+			expected: result{lines: "a (id: 7)"}},
 		{description: "positive: an id is shown", names: []string{"a"}, args: "list", expected: result{lines: "a (id: 7)"}},
 		{description: "positive: -j", names: []string{"a"}, json: true, args: "list", expected: result{lines: `[{"name":"a","id":7}]`}},
 		{description: "negative: no directory prints nothing", noDir: true, args: "list"},
@@ -47,7 +62,7 @@ func TestNetnsList(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			out, err := runNetnsCtx(&nsidFake{ids: ids}, tc.json, tc.args)
+			out, err := runNetnsDetails(&nsidFake{ids: ids}, tc.json, tc.details, tc.args)
 			lines := strings.Split(strings.TrimSpace(out), "\n")
 			for i := range lines {
 				lines[i] = strings.TrimSpace(lines[i])

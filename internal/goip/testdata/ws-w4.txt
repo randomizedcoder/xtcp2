@@ -1,14 +1,27 @@
-# l2tp: 48 same, 5 differ, 0 not replayed
-# fouwrite: 40 same, 4 differ, 0 not replayed
-# ilaobj: 36 same, 2 differ, 0 not replayed
+# l2tp: 43 same, 10 differ, 0 not replayed
+# fouwrite: 37 same, 7 differ, 0 not replayed
+# ilaobj: 31 same, 7 differ, 0 not replayed
+l2tp/cookie-carry/ip stdout lacks "cookie" | ip l2tp show session
+l2tp/cookie-carry-json/ip stdout lacks "[{\"session_id\":1,\"tunnel_id\":1,\"peer_session_id\":1,\"peer_tunnel_id\":1,\"interface\":\"l2tpeth0\",\"cookie\":\"0102030405060708\",\"peer_cookie\":\"11121314\"},{\"session_id\":2,\"tunnel_id\":1,\"peer_session_id\":2,\"peer_tunnel_id\":1,\"interface\":\"l2tpeth1\",\"cookie\":\"0102030405060708\",\"peer_cookie\":\"11121314\"}]" | ip -j l2tp show session
 l2tp/err-cookie-len/ip stderr | ip l2tp add session tunnel_id 1 session_id 3 peer_session_id 3 cookie 0102030405
 l2tp/err-encap/ip stderr | ip l2tp add tunnel tunnel_id 1 peer_tunnel_id 1 encap frob local 127.0.0.1 remote 127.0.0.1
 l2tp/err-no-tunnel-id/ip stderr | ip l2tp add tunnel peer_tunnel_id 1 encap udp local 127.0.0.1 remote 127.0.0.1
 l2tp/err-verb/ip stderr | ip l2tp frob
 l2tp/help/ip stderr | ip l2tp help
+l2tp/show-filter/ip stdout lacks "cookie" | ip l2tp show session session_id 2 tunnel_id 1
+l2tp/show-session/ip stdout lacks "cookie" | ip l2tp show session
+l2tp/show-stats/ip stdout lacks "cookie" | ip -s l2tp show session
 fouwrite/err-dev/ip stderr | ip fou add port 5567 ipproto 4 dev nosuch
 fouwrite/err-ipproto-0/ip stderr | ip fou add port 5566 ipproto 0
+fouwrite/err-no-port/ip rc 1/2, stderr, writes 0/1 | ip fou add ipproto 4
+fouwrite/err-no-proto/ip rc 1/2, stderr, writes 0/1 | ip fou add port 5565
 fouwrite/err-port-0/ip stderr | ip fou add port 0 ipproto 4
+fouwrite/gue-and-proto/ip rc 1/2, stderr, writes 0/1 | ip fou add port 5570 gue ipproto 4
 fouwrite/ipproto-ip/ip stderr | ip fou add port 5569 ipproto ip
+ilaobj/err-csum-mode/ip rc 1/0, stderr, writes 0/1 | ip ila add loc_match 2001:db8:1:a loc 2001:db8:3:a csum-mode frob
+ilaobj/err-ident/ip rc 1/0, stderr, writes 0/1 | ip ila add loc_match 2001:db8:1:b loc 2001:db8:3:b ident-type frob
+ilaobj/err-loc-word/ip rc 1/0, stderr, writes 0/1 | ip ila add loc_match foo loc 2001:db8:3:4
+ilaobj/err-no-loc/ip rc 1/0, stderr, writes 0/1 | ip ila add loc_match 2001:db8:1:9
+ilaobj/err-no-loc-match/ip rc 1/0, stderr, writes 0/1 | ip ila add loc 2001:db8:3:4
 ilaobj/err-word/ip stderr | ip ila add loc_match 2001:db8:1:c loc 2001:db8:3:c frob
 ilaobj/hook-type/ip stderr | ip ila add loc_match 2001:db8:1:d loc 2001:db8:3:d hook-type output

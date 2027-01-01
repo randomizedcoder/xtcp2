@@ -58,6 +58,55 @@ func TestFormat(t *testing.T) {
 	}
 }
 
+// useArrayLines sets ArrayLines for one test. Those that call it do not run
+// in parallel.
+func useArrayLines(t *testing.T) {
+	t.Helper()
+	prev := ArrayLines
+	t.Cleanup(func() { ArrayLines = prev })
+	ArrayLines = true
+}
+
+// TestFormatArrayLines is the -p layout of 7.4.0's json_writer, and that the
+// compact document has none.
+//
+//	go test ./internal/jsonw/ -run TestFormatArrayLines
+func TestFormatArrayLines(t *testing.T) {
+	useArrayLines(t)
+	tests := []struct{ description, in, expected string }{
+		{"positive: objects in an array", `[{"a":1},{"b":2}]`,
+			"[\n    {\n        \"a\": 1\n    },\n    {\n        \"b\": 2\n    }\n]"},
+		{"positive: scalars in an array", `{"f":["UP","LOWER_UP"]}`,
+			"{\n    \"f\": [\n        \"UP\",\n        \"LOWER_UP\"\n    ]\n}"},
+		{"positive: a nested object, on its name's line", `{"a":{"b":null},"d":true}`,
+			"{\n    \"a\": {\n        \"b\": null\n    },\n    \"d\": true\n}"},
+		{"boundary: an empty array", `[]`, `[]`},
+		{"boundary: an empty object", `{}`, `{}`},
+		{"boundary: empty objects in an array", `[{},{}]`, "[\n    {},\n    {}\n]"},
+		{"boundary: empty containers as members", `{"a":[],"b":{},"c":1}`, "{\n    \"a\": [],\n    \"b\": {},\n    \"c\": 1\n}"},
+		{"boundary: no document", ``, ``},
+		{"boundary: a scalar alone", `-1.5`, `-1.5`},
+		{"corner: arrays in an array", `[[1,2],[]]`, "[\n    [\n        1,\n        2\n    ],\n    []\n]"},
+		{"corner: brackets, commas and colons in a string", `{"a[{,":"}],: y"}`, "{\n    \"a[{,\": \"}],: y\"\n}"},
+		{"negative: the input's own whitespace is dropped", "[ {\n \"a\" : 1 } ,\t2 ]\n", "[\n    {\n        \"a\": 1\n    },\n    2\n]"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			got := string(Format([]byte(tc.in), true))
+			if got != tc.expected {
+				t.Errorf("under -p\n got %q\nwant %q", got, tc.expected)
+			}
+			if again := string(Format([]byte(got), true)); again != tc.expected {
+				t.Errorf("laid out twice\n got %q\nwant %q", again, tc.expected)
+			}
+			l := Layout{}
+			if plain, want := string(l.Document(nil, []byte(tc.in))), string(Format([]byte(tc.in), false)); plain != want {
+				t.Errorf("compact by Layout\n got %q\nwant %q", plain, want)
+			}
+		})
+	}
+}
+
 // TestFormatMalformed checks that a cut-short document neither panics nor
 // loops: Format is only given valid ones.
 //

@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
+	"github.com/randomizedcoder/xtcp2/internal/jsonw"
 )
 
 // blobDir is the committed spec/.nl/.out set.
@@ -27,7 +28,7 @@ const blobDir = "testdata/monitor"
 // defaults — TestMain runs this package's tests as an older iproute2
 // (main_test.go), and "the default" inside a test is whatever it set.
 type releaseKnobState struct {
-	keywords, lladdr, lacp, nhdstport, ovpn, partnerU8 bool
+	keywords, lladdr, lacp, nhdstport, ovpn, partnerU8, arrayLines bool
 }
 
 func snapshotReleaseKnobs() releaseKnobState {
@@ -35,6 +36,7 @@ func snapshotReleaseKnobs() releaseKnobState {
 		keywords: Keywords730, lladdr: LLAddrStrict,
 		lacp: render.RenderBondLacpStrict, nhdstport: render.RenderNhDstPort,
 		ovpn: render.RenderOvpnMode, partnerU8: render.RenderBondPartnerU8,
+		arrayLines: jsonw.ArrayLines,
 	}
 }
 
@@ -42,6 +44,7 @@ func (s releaseKnobState) restore() {
 	Keywords730, LLAddrStrict = s.keywords, s.lladdr
 	render.RenderBondLacpStrict, render.RenderNhDstPort = s.lacp, s.nhdstport
 	render.RenderOvpnMode, render.RenderBondPartnerU8 = s.ovpn, s.partnerU8
+	jsonw.ArrayLines = s.arrayLines
 }
 
 // TestMonitorBlobs is every committed blob through `monitor file` at both
@@ -103,7 +106,7 @@ func TestReleaseEnv(t *testing.T) {
 		s := snapshotReleaseKnobs()
 		return strings.Join([]string{
 			boolStr(s.keywords), boolStr(s.lladdr), boolStr(s.lacp),
-			boolStr(s.nhdstport), boolStr(s.ovpn), boolStr(s.partnerU8),
+			boolStr(s.nhdstport), boolStr(s.ovpn), boolStr(s.partnerU8), boolStr(s.arrayLines),
 		}, " ")
 	}
 	tests := []struct {
@@ -111,8 +114,8 @@ func TestReleaseEnv(t *testing.T) {
 		want             string
 		rc               int
 	}{
-		{"positive: 7.3.0, the parity target", "1", "true true true true true false", 0},
-		{"positive: 7.2.0, the corpora's other pin", "0", "false false false false false true", 0},
+		{"positive: the parity target, 7.4.0", "1", "true true true true true false true", 0},
+		{"positive: 7.2.0, the corpora's other pin", "0", "false false false false false true false", 0},
 		{"boundary: unset leaves what was there", "", knobs(), 0},
 		{"negative: a value that is neither", "x", knobs(), ExitUsage},
 		{"negative: 01 is neither", "01", knobs(), ExitUsage},

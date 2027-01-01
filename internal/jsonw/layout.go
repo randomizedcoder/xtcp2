@@ -1,14 +1,20 @@
 package jsonw
 
-// Layout is json_writer.c's punctuation and, under -p, its whitespace, as
-// 7.3.0 and older write it: `[ {`, `},{` and `[ "UP","LOWER_UP" ]`. 7.4.0
-// (3047edd3) puts every element on a line of its own. Each method appends to
-// b; the zero value writes the compact document.
+// ArrayLines is whether -p puts every array element on a line of its own, as
+// iproute2 7.4.0 (3047edd3) does. cmd/goip sets it; the tc, bridge, tipc,
+// rdma, vdpa and devlink clones follow older releases.
+var ArrayLines = false
+
+// Layout is json_writer.c's punctuation and, under -p, its whitespace. 7.3.0
+// and older write `[ {`, `},{` and `[ "UP","LOWER_UP" ]`; see ArrayLines.
+// Each method appends to b; the zero value writes the compact document.
 type Layout struct {
 	Pretty bool
 	depth  int
 	// sep is whether the next value in the open container follows another.
 	sep bool
+	// named is whether the next value is a member's, on its name's line.
+	named bool
 }
 
 // indentCst is jsonw_indent's step.
@@ -19,7 +25,10 @@ func (l *Layout) eor(b []byte) []byte {
 	if l.sep {
 		b = append(b, ',')
 	}
-	l.sep = true
+	if ArrayLines && !l.named && (l.sep || l.depth > 0) {
+		b = l.eol(b)
+	}
+	l.sep, l.named = true, false
 	return b
 }
 
@@ -41,12 +50,16 @@ func (l *Layout) Name(b []byte, key string) []byte {
 }
 
 func (l *Layout) beforeName(b []byte) []byte {
-	b = l.eol(l.eor(b))
+	b = l.eor(b)
+	if !ArrayLines {
+		b = l.eol(b)
+	}
 	l.sep = false
 	return b
 }
 
 func (l *Layout) afterName(b []byte) []byte {
+	l.named = true
 	b = append(b, ':')
 	if l.Pretty {
 		b = append(b, ' ')
@@ -82,14 +95,18 @@ func (l *Layout) EndObject(b []byte) []byte { return l.end(b, '}') }
 // StartArray is jsonw_start_array.
 func (l *Layout) StartArray(b []byte) []byte {
 	b = l.begin(b, '[')
-	if l.Pretty {
+	if l.Pretty && !ArrayLines {
 		b = append(b, ' ')
 	}
 	return b
 }
 
-// EndArray is jsonw_end_array, which ends on the last element's line.
+// EndArray is jsonw_end_array, which ends on the last element's line unless
+// ArrayLines.
 func (l *Layout) EndArray(b []byte) []byte {
+	if ArrayLines {
+		return l.end(b, ']')
+	}
 	if l.Pretty && l.sep {
 		b = append(b, ' ')
 	}

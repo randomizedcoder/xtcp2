@@ -49,8 +49,6 @@ func TestIlaMatchesIp(t *testing.T) {
 			args: mapping + " csum-mode neutral-map-auto ident-type use-format"},
 		{description: "negative: a mapping that exists, the same request", row: "ila_add_dup", args: mapping},
 		{description: "positive: the same match on a device", row: "ila_add_same_match_dev", args: mapping + " dev d0"},
-		{description: "corner: no locator, its message and a request with no attribute", row: "ila_add_no_loc",
-			args: "add loc_match 2001:db8:1:2"},
 		{description: "negative: an unknown word is usage, exit 255, nothing sent", row: "ila_add_unknown_word",
 			args: mapping + " bogus", exit: ExitMinusOne},
 		{description: "positive: del", row: "ila_del", args: "del loc_match 2001:db8:1:2"},
@@ -126,8 +124,7 @@ func TestIlaMatchesIp(t *testing.T) {
 // TestIlaArgs runs ila_parse_opt's refusals and do_ipila's over
 // ila_show_empty's capture, whose lookup each one makes: the exit status,
 // a fragment of the error or of stderr, and the attributes of what was
-// written, "-" for nothing. A value ila_parse_opt refuses, and a check it
-// fails, still write, with no attribute.
+// written, "-" for nothing.
 //
 // go test ./internal/goip/ -run TestIlaArgs
 func TestIlaArgs(t *testing.T) {
@@ -142,16 +139,17 @@ func TestIlaArgs(t *testing.T) {
 		text        string // in the error, or on stderr for a write
 		attrs       string // the written request's attributes in hex, "-" for none written
 	}{
-		{"negative: add with no locator to match", "add loc 2001:db8:3:4", 0, "ila: missing locator0match\n", ""},
-		{"negative: add with neither, the locator first", "add", 0, "ila: missing locator\n", ""},
-		{"negative: a bad locator", "add loc_match 2001:db8:1:2 loc bogus", 0, "Bad locator: bogus\n", ""},
-		{"negative: a bad locator to match", "del loc_match 1:2:3:4:5", 0, "Bad locator to match: 1:2:3:4:5\n", ""},
-		{"negative: a checksum mode by prefix is not one", "add loc_match 1:2:3:4 loc 1:2:3:4 csum-mode adj", 0,
-			"Bad csum-mode: adj\n", ""},
-		{"corner: iid, compiled out of ip", "add loc_match 1:2:3:4 loc 1:2:3:4 ident-type iid", 0, "Bad ident-type: iid\n",
-			""},
-		{"negative: an unknown device", "add loc_match 1:2:3:4 loc 1:2:3:4 dev nosuch", 0, "No such interface: nosuch\n", ""},
-		{"corner: a refused value ends the loop ahead of an unknown word", "add loc bogus foo", 0, "Bad locator: bogus\n", ""},
+		{"negative: add with no locator to match", "add loc 2001:db8:3:4", ExitUsage, "ila: missing locator0match", "-"},
+		{"negative: IL3, add with no locator", "add loc_match 2001:db8:1:2", ExitUsage, "ila: missing locator", "-"},
+		{"negative: add with neither, the locator first", "add", ExitUsage, "ila: missing locator", "-"},
+		{"negative: a bad locator", "add loc_match 2001:db8:1:2 loc bogus", ExitUsage, "Bad locator: bogus", "-"},
+		{"negative: a bad locator to match", "del loc_match 1:2:3:4:5", ExitUsage, "Bad locator to match: 1:2:3:4:5", "-"},
+		{"negative: a checksum mode by prefix is not one", "add loc_match 1:2:3:4 loc 1:2:3:4 csum-mode adj", ExitUsage,
+			"Bad csum-mode: adj", "-"},
+		{"corner: iid, compiled out of ip", "add loc_match 1:2:3:4 loc 1:2:3:4 ident-type iid", ExitUsage,
+			"Bad ident-type: iid", "-"},
+		{"negative: an unknown device", "add loc_match 1:2:3:4 loc 1:2:3:4 dev nosuch", ExitUsage, "No such interface: nosuch", "-"},
+		{"corner: a refused value ends the loop ahead of an unknown word", "add loc bogus foo", ExitUsage, "Bad locator: bogus", "-"},
 		{"positive: del needs no locator, and sends nothing it was not given", "del", 0, "", ""},
 		{"positive: del with both locators", "del loc_match 2001:db8:1:2 loc 2001:db8:3:4", 0, "", match + loc},
 		{"positive: every attribute in the parse's order, whatever the words'",
@@ -260,7 +258,7 @@ func TestIlaExitCodes(t *testing.T) {
 		expected    int
 	}{
 		{description: "positive: usage's exit(-1)", err: ErrIlaUsage, expected: 255},
-		{description: "positive: show's arguments, exit 1", err: ErrIlaShowArgs, expected: 1},
+		{description: "positive: show's arguments, exit 1", err: ErrIlaRefused, expected: 1},
 		{description: "positive: Dump terminated, do_list's 1 negated", err: ErrIlaDumpTerminated, expected: 255},
 		{description: "corner: NEXT_ARG's incomplete_command wrapped as usage is 255, not its 1",
 			err: fmt.Errorf("%w: %w", ErrIlaUsage, incompleteErr()), expected: 255},

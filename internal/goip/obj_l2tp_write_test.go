@@ -37,6 +37,8 @@ type wsWriteOutcome struct {
 	stderr string
 	cmds   string
 	attrs  string
+	// refused740 is a command 7.4.0 refuses and the capture's older ip sent.
+	refused740 bool
 }
 
 // wsWriteCheck compares a run's outcome with expected and, when ipPcap is
@@ -74,7 +76,7 @@ func wsWriteCheck(t *testing.T, r genlRun, ipPcap string, expected wsWriteOutcom
 			t.Errorf("attrs\n got %s\nwant %s", a, expected.attrs)
 		}
 	}
-	if ipPcap == "" {
+	if ipPcap == "" || expected.refused740 {
 		return
 	}
 	ip, _ := wsObjIPGenlWrites(t, ipPcap)

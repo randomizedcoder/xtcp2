@@ -154,6 +154,9 @@ func gwNotSame(t *testing.T) map[string]bool {
 			out[f[0]] = true
 		}
 	}
+	for _, id := range rd740 {
+		delete(out, id)
+	}
 	return out
 }
 
@@ -564,7 +567,6 @@ func TestGwLwtxMatrixRows(t *testing.T) {
 		{"positive: seg6 l2encap.red", seg6 + `mode l2encap\.red`, "", [2]string{"seg6route6/ec-006", ""}},
 		{"positive: seg6 hmac", seg6 + `mode encap segs \S+ hmac 7 dev d0$`, "", [2]string{"seg6route6/ec-007", ""}},
 		{"positive: seg6 tunsrc", seg6 + `mode encap tunsrc`, "", [2]string{"seg6route6/ec-008", ""}},
-		{"corner: seg6 hmac x", seg6 + `.*hmac x `, "", [2]string{"seg6route6/ec-009", ""}},
 		{"boundary: seg6 with no mode, at rc 2", seg6 + `hmac 1 dev d0$`, "", [2]string{"", "seg6route6/ng-001"}},
 		{"positive: seg6 on IPv4; inline at rc 2", `^ip -4 route add \S+ encap seg6 mode (encap|inline) segs`, "",
 			[2]string{"seg6route4/ec-001", "seg6route4/ng-001"}},
@@ -585,7 +587,7 @@ func TestGwLwtxMatrixRows(t *testing.T) {
 		{"positive: ila, every keyword", ila + `.*hook-type output`, "", [2]string{"ila/ec-002", ""}},
 		{"positive: ila adj-transport", ila + `csum-mode adj-transport`, "", [2]string{"ila/ec-003", ""}},
 		{"negative: ila on IPv4, at rc 2", `^ip -4 route add \S+ encap ila `, "", [2]string{"", "ila/ng-002"}},
-		{"positive: xfrm if_id; dev swallowed at rc 2", `^ip -6 route add \S+ (dev d0 )?encap xfrm if_id 1( dev d0)?$`, "",
+		{"positive: xfrm if_id; dev after it, captured at rc 2", `^ip -6 route add \S+ (dev d0 )?encap xfrm if_id 1( dev d0)?$`, "",
 			[2]string{"xfrm/ec-001", "xfrm/ng-001"}},
 		{"positive: xfrm link_dev", `^ip -6 route add \S+ dev d0 encap xfrm if_id 1 link_dev d0$`, "", [2]string{"xfrm/ec-002", ""}},
 		{"positive: xfrm on IPv4", `^ip -4 route add \S+ dev d0 encap xfrm `, "", [2]string{"xfrm/ec-003", ""}},

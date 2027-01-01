@@ -155,8 +155,7 @@ func lwtResolve(resolve linkResolver, name string) (uint32, error) {
 
 // seg6EncapArgs is parse_encap_seg6 (ip/iproute_lwtunnel.c:955) from
 // args[i]: mode, tunsrc, segs and hmac, and from 7.3.0 lookup, in any
-// order, but tunsrc and segs after mode, until a word it doesn't know. hmac's get_u32 isn't checked,
-// so a bad one is 0. With no mode, the mode is -1 and the SRH has one more
+// order, but tunsrc and segs after mode, until a word it doesn't know. With no mode, the mode is -1 and the SRH has one more
 // slot, as parse_srh's encap is the mode.
 func seg6EncapArgs(args []string, i int) (xtcpnl.LwtEncap, int, error) {
 	e := xtcpnl.Seg6Encap{Mode: -1}
@@ -195,7 +194,10 @@ func seg6EncapArgs(args []string, i int) (xtcpnl.LwtEncap, int, error) {
 			if i, v, err = lwtValued(args, i, seen); err != nil {
 				return xtcpnl.LwtEncap{}, i, err
 			}
-			hmac, _ = getU32(v, 0)
+			var ok bool
+			if hmac, ok = getU32(v, 0); !ok {
+				return xtcpnl.LwtEncap{}, i, invargErr("\"hmac\" value is invalid\n", v)
+			}
 		case lwtKeyLookup:
 			if !Keywords730 {
 				return seg6EncapDone(&e, segbuf, hmac, i-1)
@@ -482,7 +484,10 @@ func (p *seg6LocalParse) srhArgs(args []string, i int) (int, bool, bool, error) 
 	if i, v, err = lwtValued(args, i, p.seen); err != nil {
 		return i, false, false, err
 	}
-	p.hmac, _ = getU32(v, 0)
+	var ok bool
+	if p.hmac, ok = getU32(v, 0); !ok {
+		return i, false, false, invargErr("\"hmac\" value is invalid\n", v)
+	}
 	return i, false, false, nil
 }
 
@@ -525,12 +530,11 @@ func ilaEncapArgs(args []string, i int) (xtcpnl.LwtEncap, int, error) {
 }
 
 // xfrmEncapArgs is parse_encap_xfrm (ip/iproute_lwtunnel.c:2229): if_id
-// and link_dev. Its loop has no else, so a word it doesn't know is skipped
-// and the loop runs to the end of argv: the rest of the command is the
-// encap's. With no if_id, lwt_xfrm_usage is exit 255.
+// and link_dev, until a word it doesn't know. With no if_id, lwt_xfrm_usage is exit 255.
 func xfrmEncapArgs(args []string, i int, resolve linkResolver) (xtcpnl.LwtEncap, int, error) {
 	e := xtcpnl.XfrmEncap{}
 	seen := map[string]bool{}
+words:
 	for ; i < len(args); i++ {
 		var v string
 		var err error
@@ -555,12 +559,14 @@ func xfrmEncapArgs(args []string, i int, resolve linkResolver) (xtcpnl.LwtEncap,
 			e.Items = append(e.Items, xtcpnl.XfrmItem{Kind: xtcpnl.LwtXfrmLink, U32: idx})
 		case addrHelpKeywordCst:
 			return xtcpnl.LwtEncap{}, i, lwtXfrmUsageErr()
+		default:
+			break words
 		}
 	}
 	if !seen[xfrmIfIDCst] {
-		return xtcpnl.LwtEncap{}, len(args) - 1, lwtXfrmUsageErr()
+		return xtcpnl.LwtEncap{}, i - 1, lwtXfrmUsageErr()
 	}
-	return xtcpnl.LwtEncap{Xfrm: &e}, len(args) - 1, nil
+	return xtcpnl.LwtEncap{Xfrm: &e}, i - 1, nil
 }
 
 func lwtXfrmUsageErr() error {

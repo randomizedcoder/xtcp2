@@ -33,6 +33,12 @@ func batchRow(slug, opts string, floor int, setup []string, lines ...string) Com
 		Floor: floor, Implemented: true, Setup: setup, Batch: lines, Exact: true}
 }
 
+// generic is c captured on NETLINK_GENERIC.
+func generic(c Command) Command {
+	c.Proto = ProtoGenericCst
+	return c
+}
+
 // insideRow is a read of the row's namespace by `ip -n` from another one.
 func insideRow(slug, opts, words string, floor int) Command {
 	return Command{Name: opts + " " + words, Slug: slug, Floor: floor, Implemented: true,
@@ -57,6 +63,9 @@ func batxCommands() []Command {
 		batchRow("batx_fail_force", force, 4, links, "link show dev nosuch", "link show dev d0"),
 		batchRow("batx_object", force, 2, links, "frob", "link show dev d0"),
 		batchRow("batx_exit_late", force, 2, links, "link show dev nosuch", "route show table", "link show dev d0"),
+		// What 7.4.0 refuses before it sends, as fou_refused and ila_refused are.
+		batchRow("batx_refused_seg6", "-6", 2, links, "link show dev d0",
+			"route add 2001:db8:2::/64 encap seg6 mode encap segs 2001:db8:9::1 hmac x dev d0"),
 		batchRow("batx_continuation", "", 2, links, "link show dev d0", `link show dev d1 \`),
 		// What a line leaves for the next.
 		batchRow("batx_addr_after_link", "", 4, addrs, "link show dev d0", "addr show dev d0"),
@@ -83,6 +92,7 @@ func batxCommands() []Command {
 		batchRow("batx_maddr_dup", force, 2, addrs, "link show dev d0", "maddr show dev d0", "maddr show dev d1"),
 		batchRow("batx_netns_list", "", 2, netnsSetup, "netns list", "netns show", "link show dev lo"),
 		batchRow("batx_netns_json", "-j", 2, netnsSetup, "netns list", "link show dev lo"),
+		batchRow("batx_netns_details", "-d", 2, netnsSetup, "netns list", "link show dev lo"),
 		batchRow("batx_netns_identify", "", 2, netnsSetup, "netns identify", "netns identify 1", "netns pids nlcaprp1", "link show dev lo"),
 		batchRow("batx_vrf_identify", "", 4, links, "link show dev lo", "vrf identify", "vrf pids nosuch"),
 		// The options.

@@ -58,6 +58,8 @@ var genlReadbackRows = map[string]string{
 	"l2tp_tunnel_show_v6_json":    "l2tp_tunnel_add_v6/netlink_generic_tunnel.pcap",
 	"l2tp_session_show_json":      "l2tp_session_show/ip.pcap",
 	"l2tp_session_show_opts_json": "l2tp_session_add_opts/netlink_generic_session.pcap",
+	"fou_refused":                 "fou_add_no_port/ip.pcap",
+	"ila_refused":                 "ila_add_no_loc/ip.pcap",
 	"macsec_show_json":            "macsec_show/ip.pcap",
 	"macsec_show_txsa_json":       "macsec_txsa_add/netlink_generic_macsec.pcap",
 	"macsec_show_rxsa_json":       "macsec_rxsa_add/netlink_generic_macsec.pcap",

@@ -30,8 +30,7 @@ import (
 //     endpoint; endpoint alone is the dump too;
 //   - endpoint flush: one FLUSH_ADDRS with NLM_F_ACK;
 //   - limits set and show: SET_LIMITS with NLM_F_ACK, or GET_LIMITS, whose
-//     answer is the limits, printed outside new_json_obj, so as text even
-//     under -j; limits alone is show, and a limits verb that is neither is
+//     answer is the limits, under -j one object in no array; limits alone is show, and a limits verb that is neither is
 //     matched against monitor;
 //   - monitor: genl_add_mcast_grp's GETFAMILY by id for mptcp_pm_events,
 //     joined, then rtnl_listen, each event printed by mptcp_monitor_msg.
@@ -328,6 +327,9 @@ func (m *mptcpRun) limits(cmd uint8, args []string) error {
 	pm, err := xtcpnl.ParseMPTCPPM(body)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrMptcpReply, err)
+	}
+	if m.c.json {
+		return m.c.writeDoc(render.MptcpLimitsJSON(&pm))
 	}
 	return m.c.writeOpen(render.MptcpLimitsText(&pm))
 }

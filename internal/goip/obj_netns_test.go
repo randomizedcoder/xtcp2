@@ -111,8 +111,16 @@ func netnsDir(t *testing.T, names ...string) string {
 
 // runNetnsCtx runs `ip netns` args on a fresh context over src.
 func runNetnsCtx(src Source, json bool, args string) (string, error) {
+	return runNetnsDetails(src, json, false, args)
+}
+
+// runNetnsDetails is runNetnsCtx with -d.
+func runNetnsDetails(src Source, json, details bool, args string) (string, error) {
 	var out bytes.Buffer
 	c := &runCtx{src: src, lltab: NewLLTab(), out: &out, errOut: &out, json: json}
+	if details {
+		c.showDetails = 1
+	}
 	err := runNetns(c, strings.Fields(args))
 	return out.String(), err
 }

@@ -206,16 +206,12 @@ func renderAddrOneline(c *runCtx, f *addrFilter, links []xtcpnl.LinkInfo, addrs 
 }
 
 // linkAddrs is print_selected_addrinfo's loop over one link: each address
-// that passes, and under -j a `{}` for one print_addrinfo drops, as 7.3.0
-// opens the object before the filter (87cb3f41 fixes it).
+// that passes.
 func linkAddrs(c *runCtx, f *addrFilter, li *xtcpnl.LinkInfo, addrs []xtcpnl.AddrInfo) []render.AddrView {
 	views := []render.AddrView{}
 	for j := range addrs {
-		switch {
-		case f.matchAddr(&addrs[j], li, c.lltab.IndexToName):
+		if f.matchAddr(&addrs[j], li, c.lltab.IndexToName) {
 			views = append(views, render.AddrViewOf(addrs[j], c.numeric))
-		case c.json && f.opensAddrObject(&addrs[j], li):
-			views = append(views, render.AddrView{Filtered: true})
 		}
 	}
 	return views
