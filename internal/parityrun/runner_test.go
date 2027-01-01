@@ -61,6 +61,32 @@ const (
 	d0     = "xtcp2-nlcap topo goipw parity link add d0 type dummy"
 )
 
+// Run the generated shell with identical failure statuses and diagnostics.
+// Only an actual request should distinguish a write from a parse refusal.
+func TestReadBatchWrites(t *testing.T) {
+	const refused = "batch: rc 1\nbatch: Command failed -:1"
+	for _, tc := range []struct {
+		description   string
+		setup, action string
+		expected      string
+	}{
+		{"refused before writing", "", ":", refused},
+		{"request despite failure", "", `echo request >"$GOIP_WRITE_OUT"`, refused + "\nbatch: unexpected write"},
+		{"retry discards the previous attempt", "echo stale >b.goip.write", ":", refused},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			c := goipparity.Command{Slug: "b", Batch: []string{"fou add ipproto 4"}}
+			batch := readCommand(c, side{name: goipparity.SideGoip, command: "goip -force -batch -"})
+			cmd := tc.setup + "\n" + `goip() { ` + tc.action + `; echo "Command failed -:1" >&2; return 1; }; ` + batch
+			rc, out, err := (Shell{Scratch: "out"}).Run(cmd, commandLimit)
+			if err != nil || rc != 0 || out != tc.expected {
+				t.Fatalf("got rc %d, %q, %v, want 0, %q, nil", rc, out, err, tc.expected)
+			}
+		})
+	}
+}
+
 func TestRowCommands(t *testing.T) {
 	tests := []struct {
 		description string
@@ -109,7 +135,7 @@ func TestRowCommands(t *testing.T) {
 			goipparity.Command{Slug: "b", Floor: 1, Implemented: true, Args: []string{"-batch", "-"}, Batch: []string{"link show", `a\b`}},
 			[]string{
 				`xtcp2-nlcap capio --proto route goipp parity b.ip_a 1 'printf "%s\n" "link show" "a\\b" | ip -batch - 2>b.ip_a.berr; echo "batch: rc $?"; sed -n "s/^Command failed/batch: &/p" b.ip_a.berr' b.ip_a.out`,
-				`xtcp2-nlcap capio --proto route goipp parity b.goip 1 'printf "%s\n" "link show" "a\\b" | goip -batch - 2>b.goip.berr; echo "batch: rc $?"; sed -n "s/^Command failed/batch: &/p" b.goip.berr' b.goip.out`,
+				`xtcp2-nlcap capio --proto route goipp parity b.goip 1 'export GOIP_WRITE_OUT=b.goip.write; : >"$GOIP_WRITE_OUT" || exit 1; printf "%s\n" "link show" "a\\b" | goip -batch - 2>b.goip.berr; echo "batch: rc $?"; sed -n "s/^Command failed/batch: &/p" b.goip.berr; if [ -s "$GOIP_WRITE_OUT" ]; then echo "batch: unexpected write"; fi' b.goip.out`,
 				`xtcp2-nlcap capio --proto route goipp parity b.ip_b 1 'printf "%s\n" "link show" "a\\b" | ip -batch - 2>b.ip_b.berr; echo "batch: rc $?"; sed -n "s/^Command failed/batch: &/p" b.ip_b.berr' b.ip_b.out`,
 			}},
 		{"corner: a row that starts in another namespace",
