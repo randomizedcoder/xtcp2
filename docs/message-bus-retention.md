@@ -45,11 +45,13 @@ Multiply by the replication factor. Only the Kafka destination compresses; NATS 
 
 Set a size limit as well as a time limit. Time alone does not protect the disk if the record rate jumps.
 
+**Size the limit from your own rate.** The limit that is reached first wins, so one that is too small quietly shortens the retention. The 10 GiB in the examples below holds about 24 hours at 3,000 compressed records per second, but only about 2.5 hours at 30,000. Work out your daily volume, then add some headroom.
+
 ## Kafka and Redpanda
 
 **Create the topic before starting xtcp2.** xtcp2 allows the broker to auto-create a missing topic, and an auto-created topic gets the broker's defaults.
 
-Redpanda, 24 hours or 10 GiB per partition, whichever comes first:
+Redpanda, 24 hours or 10 GiB per partition, whichever comes first (change 10 GiB to [suit your rate](#choosing-a-value)):
 
 ```sh
 rpk topic create xtcp --partitions 1 --replicas 1 \
@@ -91,7 +93,7 @@ Changing `segment.bytes` does not affect the segment that is already open, so se
 
 xtcp2 publishes with core NATS, to the subject named by `-topic`. Core NATS stores nothing, so records sent while the consumer is offline are lost.
 
-To buffer them, create a JetStream stream on that subject. It captures what xtcp2 publishes, with no change to xtcp2. JetStream keeps messages forever by default, so set the same limits we suggest for Kafka: 24 hours or 10 GiB, whichever comes first.
+To buffer them, create a JetStream stream on that subject. It captures what xtcp2 publishes, with no change to xtcp2. JetStream keeps messages forever by default, so set a time and a size limit here too. These examples use 24 hours or 10 GiB, whichever comes first. JetStream receives uncompressed records, so 10 GiB holds less time than it does on Kafka: [measure your traffic](#choosing-a-value) and raise it to match.
 
 ```sh
 nats stream add XTCP --subjects xtcp \

@@ -246,6 +246,7 @@ rec {
   #   nix run .#microvm-x86_64-clickhouse-pipeline-stress                  # default 1h
   #   nix run .#microvm-x86_64-clickhouse-pipeline-stress -- --duration 24h
   #   nix run .#microvm-x86_64-clickhouse-pipeline-stress -- --keep-alive  # poke it by hand
+  #   nix run .#microvm-x86_64-clickhouse-pipeline-stress -- --fresh-disk  # discard the old docker disk
   mkClickPipeStressRunner =
     {
       arch,
@@ -270,6 +271,8 @@ rec {
                            # clickhouse, bring the stack up, then let rows
                            # accumulate; 24h is the production stress run.
         KEEP_ALIVE=0
+        FRESH_DISK=0
+        DOCKER_IMG=${constants.clickPipeDockerImg}
         while [ $# -gt 0 ]; do
           case "$1" in
             --duration)
@@ -289,12 +292,16 @@ rec {
             --duration=*) d="''${1#--duration=}"; set -- --duration "$d" "''${@:2}" ;;
             --keep-alive)
               KEEP_ALIVE=1; shift ;;
+            --fresh-disk)
+              FRESH_DISK=1; shift ;;
             -h|--help)
-              echo "usage: $0 [--duration <Nh|Nm|Ns>] [--keep-alive]"
+              echo "usage: $0 [--duration <Nh|Nm|Ns>] [--keep-alive] [--fresh-disk]"
               echo "  --duration   how long to run before the summary (default 1h)"
               echo "  --keep-alive don't power off after the summary — leave the VM"
               echo "               up so you can 'docker exec clickhouse clickhouse-client'"
               echo "               via the serial console. Ctrl-C to terminate."
+              echo "  --fresh-disk delete $DOCKER_IMG first, so ClickHouse"
+              echo "               and redpanda start empty (pulls the images again)"
               exit 0 ;;
             *) echo "unknown arg: $1" >&2; exit 1 ;;
           esac
@@ -315,6 +322,16 @@ rec {
         echo " transcript: $LOG"
         echo "================================================"
 
+        DISK_REUSED=0
+        if [ -e "$DOCKER_IMG" ]; then
+          if [ "$FRESH_DISK" -eq 1 ]; then
+            echo "deleting old docker disk: $DOCKER_IMG"
+            rm -f "$DOCKER_IMG"
+          else
+            echo "reusing docker disk: $DOCKER_IMG (--fresh-disk starts empty)"
+            DISK_REUSED=1
+          fi
+        fi
         QEMU_LOG="''${LOG}.qemu"
         ${vm}/bin/microvm-run > "$QEMU_LOG" 2>&1 &
         vm_pid=$!
@@ -353,7 +370,26 @@ rec {
           fi
         ' EXIT
 
-        STACK_FATAL='FATAL: (docker (pull|not ready)|clickhouse initdb|redpanda topic config)'
+        STACK_FATAL='FATAL: (docker (pull|not ready)|clickhouse (initdb|stress TTL)|redpanda topic config)'
+
+        # Sleep $1 seconds. Until the stack is up, look for a startup FATAL
+        # every 10 s and return 1 on one; afterwards the (potentially huge)
+        # transcript is not scanned.
+        stack_up=0
+        wait_step() {
+          local left=$1 nap
+          while [ "$left" -gt 0 ]; do
+            nap=$left
+            if [ "$stack_up" -eq 0 ] && [ "$nap" -gt 10 ]; then nap=10; fi
+            sleep "$nap"
+            left=$((left - nap))
+            if [ "$stack_up" -eq 0 ]; then
+              if grep -qE "$STACK_FATAL" "$LOG" 2>/dev/null; then return 1; fi
+              if grep -q 'clickpipe-up: complete' "$LOG" 2>/dev/null; then stack_up=1; fi
+            fi
+          done
+          return 0
+        }
 
         # Latest ClickHouse row/netns count, read cheaply from the tail of
         # the (potentially huge) transcript — never a full scan.
@@ -368,21 +404,20 @@ rec {
           remaining=$((DURATION_SEC - elapsed))
           step=$heartbeat_period
           if [ "$step" -gt "$remaining" ]; then step=$remaining; fi
-          sleep "$step"
+          # The stack never came up: nothing to soak, so stop here.
+          if ! wait_step "$step"; then
+            echo "  stack startup failed — stopping early"
+            break
+          fi
           elapsed=$((elapsed + step))
           if [ "$elapsed" -lt "$DURATION_SEC" ]; then
             line=$(latest_rows)
             rows=$(printf '%s' "$line" | grep -oE 'rows=[0-9]+' | cut -d= -f2 || true)
             nsc=$(printf '%s' "$line" | grep -oE 'netns=[0-9]+' | cut -d= -f2 || true)
-            kexc=$(printf '%s' "$line" | grep -oE 'kafka_exc=[0-9]+' | cut -d= -f2 || true)
+            kexc=$(printf '%s' "$line" | grep -oE 'kafka_exc=([0-9]+|err)' | cut -d= -f2 || true)
             disk=$(printf '%s' "$line" | grep -oE 'disk=[0-9]+' | cut -d= -f2 || true)
             pnc=$(grep -cE 'panic:|fatal error:' "$LOG" 2>/dev/null || true)
             echo "  [t=$(printf %6d "$elapsed")s/$DURATION_SEC] clickhouse rows=''${rows:-?} netns=''${nsc:-?} kafka_exc=''${kexc:-?} disk=''${disk:-?}% panics=''${pnc:-0}"
-            # The stack never came up: nothing to soak, so stop here.
-            if grep -qE "$STACK_FATAL" "$LOG" 2>/dev/null; then
-              echo "  stack startup failed — stopping early"
-              break
-            fi
           fi
         done
 
@@ -403,7 +438,12 @@ rec {
         rows_last=$(printf '%s' "$last_line" | grep -oE 'rows=[0-9]+' | cut -d= -f2 || true)
         netns_last=$(printf '%s' "$last_line" | grep -oE 'netns=[0-9]+' | cut -d= -f2 || true)
         cid_last=$(printf '%s' "$last_line" | grep -oE 'container_id=[0-9]+' | cut -d= -f2 || true)
-        kexc_last=$(printf '%s' "$last_line" | grep -oE 'kafka_exc=[0-9]+' | cut -d= -f2 || true)
+        kexc_last=$(printf '%s' "$last_line" | grep -oE 'kafka_exc=([0-9]+|err)' | cut -d= -f2 || true)
+        # Peak over the whole run: each sample covers only the last 10 min, so
+        # the last one alone would miss an exception earlier in the run.
+        kexc_peak=$(grep -aoE 'kafka_exc=[0-9]+' "$LOG" 2>/dev/null | cut -d= -f2 | sort -n | tail -1 || true)
+        kexc_ok=$(grep -acE 'kafka_exc=[0-9]+' "$LOG" 2>/dev/null || true)
+        kexc_err=$(grep -acE 'kafka_exc=err' "$LOG" 2>/dev/null || true)
         disk_last=$(printf '%s' "$last_line" | grep -oE 'disk=[0-9]+' | cut -d= -f2 || true)
         # Peak disk seen across the whole run, not just the last sample —
         # a saturation event can recover (TTL delete / redpanda retention)
@@ -413,7 +453,10 @@ rec {
         rows_last=''${rows_last:-0}
         netns_last=''${netns_last:-0}
         cid_last=''${cid_last:-0}
-        kexc_last=''${kexc_last:-0}
+        kexc_last=''${kexc_last:-?}
+        kexc_peak=''${kexc_peak:-0}
+        kexc_ok=''${kexc_ok:-0}
+        kexc_err=''${kexc_err:-0}
         disk_last=''${disk_last:-0}
         disk_peak=''${disk_peak:-0}
 
@@ -424,7 +467,8 @@ rec {
         echo "  clickhouse rows first -> last: $rows_first -> $rows_last"
         echo "  distinct netns (last sample):  $netns_last"
         echo "  distinct container_id (last):  $cid_last"
-        echo "  kafka consumer exceptions:     $kexc_last"
+        echo "  kafka exceptions (last / peak): $kexc_last / $kexc_peak"
+        echo "  kafka checks ok / failed:      $kexc_ok / $kexc_err"
         echo "  docker disk % (last / peak):    $disk_last / $disk_peak"
         echo "  panics in transcript:          $panics"
 
@@ -443,12 +487,17 @@ rec {
 
         rc=0
         [ "$stack_fatal" -ne 0 ] && { echo "FAIL: redpanda/clickhouse startup failed — pipeline never came up"; rc=1; }
+        [ "$stack_fatal" -ne 0 ] && [ "$DISK_REUSED" -eq 1 ] && echo "HINT: this run reused $DOCKER_IMG; if its data is the cause, retry with --fresh-disk"
         [ "$spawned" -lt 1 ] && { echo "FAIL: no stress containers spawned"; rc=1; }
         [ "$rows_last" -lt 1 ] && { echo "FAIL: 0 rows reached ClickHouse — no records made it end-to-end"; rc=1; }
         [ "$rows_last" -le "$rows_first" ] && { echo "FAIL: ClickHouse rows did not grow ($rows_first -> $rows_last) — records stopped flowing"; rc=1; }
         [ "$netns_last" -lt 2 ] && { echo "FAIL: records from only $netns_last distinct netns — per-container discovery not proven end-to-end"; rc=1; }
         [ "$cid_last" -lt 1 ] && { echo "FAIL: 0 distinct container_id — container-id enrichment (-resolveContainerId) not proven end-to-end"; rc=1; }
-        [ "$kexc_last" -ne 0 ] && { echo "FAIL: $kexc_last kafka consumer exception(s) — ClickHouse ingestion stalled (likely MEMORY_LIMIT_EXCEEDED)"; rc=1; }
+        [ "$kexc_peak" -ne 0 ] && { echo "FAIL: up to $kexc_peak kafka consumer(s) with exceptions during the run — ClickHouse ingestion stalled or was interrupted (see XTCP2_CH_CONSUMER in the transcript)"; rc=1; }
+        # An isolated failed query is only a warning: the next sample covers the
+        # same 10 min. No successful query at all means nothing was checked.
+        [ "$kexc_ok" -eq 0 ] && { echo "FAIL: no kafka exception check succeeded — consumer health unknown"; rc=1; }
+        [ "$kexc_ok" -ne 0 ] && [ "$kexc_err" -ne 0 ] && echo "WARN: $kexc_err kafka exception check(s) failed to run"
         # Disk saturation on /var/lib/docker freezes offset commits and back-
         # pressures the producer — ingestion plateaus while looking like a
         # decode/consumer bug. FAIL hard at >=95%; WARN early at >=85% so a

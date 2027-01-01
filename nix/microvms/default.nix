@@ -1138,8 +1138,8 @@ let
       # initdb schema scripts against the current DDL — otherwise a disk left
       # over from an earlier boot pins the table to a stale schema and new
       # columns (e.g. the enrichment uplink_*/container_name fields) never
-      # appear. Path mirrors mkVm.nix's clickhouse-pipeline docker image.
-      resetDockerImg = "/tmp/xtcp2-microvm-clickhouse-pipeline-docker.img";
+      # appear.
+      resetDockerImg = constants.clickPipeDockerImg;
       extraSentinels = [
         "CLICKHOUSE_RECORDS"
         "CLICKHOUSE_RECONCILE"
