@@ -4,6 +4,7 @@ package goip
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
@@ -14,7 +15,8 @@ import (
 const l2tpProtoVersionCst = 3
 
 // l2tpAdd is do_add: the missargs in its order, then the tunnel's request
-// and the session's, each when asked for.
+// and the session's, each when asked for. ip stops when the kernel refuses
+// the tunnel; goip writes both, as it never sees the answer.
 func l2tpAdd(c *runCtx, id uint16, args []string) error {
 	o, err := l2tpParseArgs(c, args)
 	if err != nil {
@@ -173,9 +175,8 @@ func (o *l2tpOpt) sessionAttrs() ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// l2tpDel is do_del: tunnel or session, the id each needs, then
-// SESSION_DELETE of the tunnel's session when a session id was given,
-// else TUNNEL_DELETE.
+// l2tpDel is do_del: tunnel or session, the id each needs, no session id
+// for a tunnel alone, then SESSION_DELETE for session, else TUNNEL_DELETE.
 func l2tpDel(c *runCtx, id uint16, args []string) error {
 	o, err := l2tpParseArgs(c, args)
 	if err != nil {
@@ -188,12 +189,14 @@ func l2tpDel(c *runCtx, id uint16, args []string) error {
 		return l2tpMissarg("tunnel_id")
 	case o.session && o.SessionID == 0:
 		return l2tpMissarg("session_id")
+	case !o.session && o.SessionID != 0:
+		return fmt.Errorf("%w: Error: \"del tunnel\" does not take a session_id", ErrL2tpUsage)
 	}
 	var raw [l2tpReqBufCst]byte
 	b := xtcpnl.NewAttrBuilder(raw[:])
 	cmd := xtcpnl.L2TPCmdTunnelDelete
 	errs := []error{b.PutU32(xtcpnl.L2TPAttrConnID, o.TunnelID)}
-	if o.SessionID != 0 {
+	if o.session {
 		cmd = xtcpnl.L2TPCmdSessionDelete
 		errs = append(errs, b.PutU32(xtcpnl.L2TPAttrSessionID, o.SessionID))
 	}

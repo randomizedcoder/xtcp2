@@ -147,8 +147,9 @@ func TestL2tpWrite(t *testing.T) {
 		{description: "boundary: tunnel_id 0 is unset, missarg", row: "err-cookie-len",
 			args:     "add tunnel tunnel_id 0 peer_tunnel_id 1 encap ip local 127.0.0.1 remote 127.0.0.1",
 			expected: wsWriteOutcome{exit: ExitMinusOne, err: `"tunnel_id" is required`, cmds: "-"}},
-		{description: "corner: L2-3, del tunnel with a session_id deletes the session, SESSION_DELETE",
-			row: "del-tunnel-session", expected: wsWriteOutcome{cmds: "6"}},
+		{description: "negative: L2-3, del tunnel with a session_id is refused since 7.4.0, nothing sent",
+			row: "err-cookie-len", args: "del tunnel tunnel_id 1 session_id 2", expected: wsWriteOutcome{exit: ExitMinusOne,
+				err: `Error: "del tunnel" does not take a session_id`, cmds: "-"}},
 		{description: "corner: add a tunnel and its session in one run, both requests", row: "err-cookie-len",
 			args: "add tunnel session tunnel_id 1 peer_tunnel_id 1 session_id 2 peer_session_id 2 encap ip " +
 				"local 127.0.0.1 remote 127.0.0.1",

@@ -60,6 +60,7 @@ var genlReadbackRows = map[string]string{
 	"l2tp_session_show_opts_json": "l2tp_session_add_opts/netlink_generic_session.pcap",
 	"fou_refused":                 "fou_add_no_port/ip.pcap",
 	"ila_refused":                 "ila_add_no_loc/ip.pcap",
+	"l2tp_tunnel_del_session_id":  "l2tp_session_add_no_peer/ip.pcap",
 	// No corpus has 7.4.0's cpu-acquire: the same list with another filter.
 	"xfrm_policy_list_cpu_acquire": "../xfrm/policy_list_dir_in/ip.pcap",
 	"macsec_show_json":             "macsec_show/ip.pcap",

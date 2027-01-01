@@ -10707,6 +10707,8 @@ var commands = slices.Concat(withArgs([]Command{
 		Slug: "l2tp_tunnel_add_no_local", Floor: 2, Implemented: true, Proto: ProtoGenericCst, Setup: tcpmAddrsSetup},
 	{Name: "l2tp add session tunnel_id 1 session_id 10", Slug: "l2tp_session_add_no_peer", Floor: 2,
 		Implemented: true, Proto: ProtoGenericCst, Setup: l2tpTunSetup},
+	{Name: "l2tp del tunnel tunnel_id 1 session_id 10", Slug: "l2tp_tunnel_del_session_id", Floor: 2,
+		Implemented: true, Proto: ProtoGenericCst, Setup: l2tpSessSetup},
 	{Name: "-j l2tp show tunnel", Slug: "l2tp_tunnel_show_json", Floor: 4, Implemented: true,
 		Proto: ProtoGenericCst, Setup: l2tpTun2Setup},
 	{Name: "-j l2tp sho tunnel", Slug: "l2tp_tunnel_show_v6_json", Floor: 4, Implemented: true,

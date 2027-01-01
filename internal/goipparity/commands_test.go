@@ -3926,7 +3926,7 @@ func TestGenlStandInRows(t *testing.T) {
 	// tcpmRows, srRows, ioamRows, mptcpRows, fouRows, ilaRows, l2tpRows
 	// and macsecRows are G6-T01's to G6-T08's rows, every genl one.
 	const tcpmRows, srRows, ioamRows, mptcpRows, fouRows, ilaRows, l2tpRows, macsecRows = 14, 10, 20, 28, 23,
-		18, 28, 39
+		18, 29, 39
 	// xfrmStateRows are G7-T01's XFRM rows, after them, xfrmStateWriteRows
 	// G7-T02's, xfrmPolicyRows G7-T03's and xfrmPolicyWriteRows G7-T04's.
 	const xfrmStateRows, xfrmStateWriteRows, xfrmPolicyRows, xfrmPolicyWriteRows = 9, 17, 11, 14
@@ -4609,6 +4609,8 @@ func TestL2tpRows(t *testing.T) {
 			"l2tp_tunnel_add_no_local", "", refused},
 		{"negative: no peer session id, missarg", "l2tp add session tunnel_id 1 session_id 10",
 			"l2tp_session_add_no_peer", "", refused},
+		{"negative: del tunnel with a session id, 7.4.0's refusal", "l2tp del tunnel tunnel_id 1 session_id 10",
+			"l2tp_session_del", "", refused},
 		{"positive: -j show tunnel, two", "-j l2tp show tunnel", "l2tp_tunnel_show", "", read},
 		{"corner: -j, IPv6's checksums, on l2tp_tunnel_add_v6's state", "-j l2tp sho tunnel", "l2tp_tunnel_add_v6",
 			"ip " + l2tpTunV6Cst, read},

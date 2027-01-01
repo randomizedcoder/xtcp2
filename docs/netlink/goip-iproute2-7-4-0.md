@@ -1,9 +1,9 @@
 # goip and iproute2 7.4.0: the failures and the plan
 
 **Status:** goip follows 7.4.0 in all nine causes, and the matrix is clean (3866 of 3866). `ip netns cookie`,
-`addr show proto NAME` (`41fdaa42`, `f3b3f5f9`), the xfrm policy flag `cpu-acquire` (`00c996fa`) and the error for an
-unknown `ip xfrm` object (`b738a581`), and the macsec window and address fixes (`ffa34618`, `86a349b5`, `29e8e5d6`) are in,
-with rows of their own. Open: the other changes no row covers (step 6).
+`addr show proto NAME` (`41fdaa42`, `f3b3f5f9`), the xfrm policy flag `cpu-acquire` (`00c996fa`), the error for an
+unknown `ip xfrm` object (`b738a581`), the macsec window and address fixes (`ffa34618`, `86a349b5`, `29e8e5d6`) and the
+`l2tp del tunnel` refusal (`91f3ba52`) are in, with rows of their own. Open: the other changes no row covers (step 6).
 
 The parity guest's `ip` moves from 7.3.0 to 7.4.0. This lists what differed from a goip
 that copied 7.3.0, and how it was closed.
@@ -100,7 +100,7 @@ The matrix passes on these because it never asks. From reading the 7.3.0 to 7.4.
 
 | Change | Commit |
 |---|---|
-| l2tp: `del tunnel` with `session_id` refused; stop after a failed tunnel add | `91f3ba52`, `e416a3e5` |
+| l2tp: stop after a failed tunnel add. goip hands its writes over and never sees the kernel refuse one, so it writes the session too | `e416a3e5` |
 | sr: a 64-byte secret shown whole | `c9cfed2b` |
 | seg6local: `lblen` and `nflen` in either order | `a76accee`, `14efb096` |
 | vti: the device kept on change | `7685d52f` |
@@ -122,7 +122,7 @@ that section.
 | 3 | Request changes: encap xfrm, GRE key, output-mark | F5, F7, F8: 3 rows, done |
 | 4 | Refusals: goip refuses, and the 5 rows moved to batches or dropped | F9: 5 rows, done |
 | 5 | netns cookies in `list`, and the new `ip netns cookie` command (`3f172fad`) | F6: 1 row, and 3 new, done |
-| 6 | The uncovered changes, one PR per object, rows first | address: 3 new, xfrm: 3 new, macsec: 4 new, done |
+| 6 | The uncovered changes, one PR per object, rows first | address: 3 new, xfrm: 3 new, macsec: 4 new, l2tp: 1 new, done |
 | 7 | Full run clean; then the pin test, the manifest note and [coverage-status.md](coverage-status.md) | done for steps 1 to 5 |
 
 The netns cookie rows need no mask: goip and both `ip` runs read the same namespaces.
