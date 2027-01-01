@@ -147,6 +147,7 @@ func establishedItem() *item {
 	it.inpcb(func(r []byte) {
 		binary.BigEndian.PutUint16(r[offInpFport:], 443)
 		binary.BigEndian.PutUint16(r[offInpLport:], 52341)
+		binary.BigEndian.PutUint32(r[offInpFlow:], 0xabcde)
 		r[offInpVflag] = InpIPv4
 		r[offInpIPTTL] = 64
 		r[offInpDepend4] = 0x10 // tos
@@ -396,6 +397,7 @@ func TestParseDecodedFields(t *testing.T) {
 		{"stats[1].txbytes", s.TCStats[1].TxBytes, uint64(6000)},
 		{"local port", s.LocalPort, uint16(52341)},
 		{"remote port", s.RemotePort, uint16(443)},
+		{"inp_flow", s.InpFlow, uint32(0xabcde)},
 		{"vflag", s.InpVflag, uint8(InpIPv4)},
 		{"ttl", s.IPTTL, uint8(64)},
 		{"tos", s.TOS, uint8(0x10)},
@@ -501,6 +503,47 @@ func TestParseFixturePorts(t *testing.T) {
 			}
 			if swapped != 0 {
 				t.Errorf("%d sockets carry the byte-swapped port %d", swapped, bits.ReverseBytes16(tc.port))
+			}
+		})
+	}
+}
+
+// inp_flow is in network byte order like the ports: the kernel copies it
+// into the IPv6 header's flow field unchanged (XNU tcp_subr.c), so it reads
+// as the wire does, with the 20-bit flow label in the low bits. Two sockets
+// of the root capture pin the order; read the other way round, the first
+// would be 0x00060d00.
+func TestParseFixtureFlow(t *testing.T) {
+	root, err := os.ReadFile("testdata/macos-27.3-arm64-root.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := Parse(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		description   string
+		local, remote uint16
+		want          uint32
+	}{
+		{"the sshd session on local port 22", 22, 60494, 0x000d0600},
+		{"the connection from local port 5307", 5307, 49972, 0x00090800},
+	}
+	for _, tc := range cases {
+		t.Run(tc.description, func(t *testing.T) {
+			found := 0
+			for i := range snap.Sockets {
+				s := &snap.Sockets[i]
+				if s.LocalPort == tc.local && s.RemotePort == tc.remote {
+					found++
+					if s.InpFlow != tc.want {
+						t.Errorf("inp_flow = %#x, want %#x", s.InpFlow, tc.want)
+					}
+				}
+			}
+			if found != 1 {
+				t.Errorf("sockets with ports %d -> %d = %d, want 1", tc.local, tc.remote, found)
 			}
 		})
 	}

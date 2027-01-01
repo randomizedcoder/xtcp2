@@ -237,6 +237,14 @@ func (d *decoder) u16(off int) uint16 {
 func (d *decoder) u16be(off int) uint16 {
 	return binary.BigEndian.Uint16(d.buf[d.off+off:])
 }
+
+// u32be reads a uint32 stored in network byte order, which is how the
+// kernel keeps inp_flow: the IPv6 flow info as it goes on the wire. The
+// kernel builds the flow label with htonl (raw_ip6.c) and copies inp_flow
+// into the packet header unchanged (tcp_subr.c).
+func (d *decoder) u32be(off int) uint32 {
+	return binary.BigEndian.Uint32(d.buf[d.off+off:])
+}
 func (d *decoder) i16(off int) int16 { return int16(d.u16(off)) }
 func (d *decoder) u32(off int) uint32 {
 	return binary.LittleEndian.Uint32(d.buf[d.off+off:])
@@ -317,7 +325,7 @@ func decodeInpcb(rec []byte, s *Socket) {
 	s.InpPpcb = d.u64(offInpPpcb)
 	s.InpGencnt = d.u64(offInpGencnt)
 	s.InpFlags = d.i32(offInpFlags)
-	s.InpFlow = d.u32(offInpFlow)
+	s.InpFlow = d.u32be(offInpFlow)
 	s.InpVflag = d.u8(offInpVflag)
 	s.IPTTL = d.u8(offInpIPTTL)
 	s.TOS = d.u8(offInpDepend4)
