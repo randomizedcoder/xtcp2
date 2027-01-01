@@ -1141,7 +1141,7 @@ let
   #   CLICKHOUSE_RECORDS/RECONCILE — rows flow end-to-end + reconcile with Prom.
   #   SCHEMA_VERSION               — rows route to the current epoch's _vN table,
   #                                  no other epoch or table, Merge union +
-  #                                  daemon_version.
+  #                                  daemon_version, platform, kernel_version.
   #   ENRICH_NIC/CONTAINER/LLDP    — the enrichers (nic/container/lldp) land in
   #                                  ClickHouse (or degrade best-effort).
   #   ENRICH_BESTEFFORT_NEGATIVE   — missing enricher sockets are non-fatal.
