@@ -221,6 +221,7 @@ var surface = []surfaceGroup{
 		{"-s nexthop flush", "ipnexthop.c ipnh_flush"},
 		{"-s -s xfrm state", "xfrm_state.c xfrm_state_print"},
 		{"-s -s xfrm policy", "xfrm_policy.c xfrm_policy_print"},
+		{"xfrm policy list flag cpu-acquire", "xfrm_policy.c xfrm_policy_flag_parse"},
 		{"-s -s tcp_metrics show", "tcp_metrics.c tcpm_do_cmd"},
 		{"-s -s tcp_metrics flush", "tcp_metrics.c tcpm_do_cmd"},
 		{"-N route show", "ip.c main"},

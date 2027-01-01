@@ -62,6 +62,7 @@ func batxCommands() []Command {
 		batchRow("batx_fail", "", 2, links, "link show dev nosuch", "link show dev d0"),
 		batchRow("batx_fail_force", force, 4, links, "link show dev nosuch", "link show dev d0"),
 		batchRow("batx_object", force, 2, links, "frob", "link show dev d0"),
+		batchRow("batx_xfrm_object", force, 2, links, "link show dev d0", "xfrm frob"),
 		batchRow("batx_exit_late", force, 2, links, "link show dev nosuch", "route show table", "link show dev d0"),
 		// What 7.4.0 refuses before it sends, as fou_refused and ila_refused are.
 		batchRow("batx_refused_seg6", "-6", 2, links, "link show dev d0",

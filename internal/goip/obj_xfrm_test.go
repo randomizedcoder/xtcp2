@@ -290,8 +290,8 @@ func TestXfrmStateArgs(t *testing.T) {
 		{description: "negative: no object is usage", args: "", exit: ExitMinusOne, reqs: "-",
 			text: "Usage: ip xfrm XFRM-OBJECT"},
 		{description: "negative: help is usage", args: "help", exit: ExitMinusOne, reqs: "-", text: "XFRM-OBJECT"},
-		{description: "negative: an object it does not know is usage", args: "bogus", exit: ExitMinusOne, reqs: "-",
-			text: "XFRM-OBJECT"},
+		{description: "negative: an object it does not know is named", args: "bogus", exit: ExitMinusOne, reqs: "-",
+			text: `Object "bogus" is unknown, try "ip xfrm help"`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {

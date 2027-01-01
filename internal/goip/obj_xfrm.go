@@ -125,8 +125,10 @@ func xfrmObject(c *runCtx, args []string) error {
 		return xfrmPolicy(c, args[1:])
 	case matchesPrefix(obj, monitorVerbCst):
 		return xfrmMonitor(c, args[1:])
+	case matchesPrefix(obj, xfrmHelpCst):
+		return fmt.Errorf("%w: %s", ErrXfrmUsage, xfrmUsageCst)
 	}
-	return fmt.Errorf("%w: %s", ErrXfrmUsage, xfrmUsageCst)
+	return fmt.Errorf("%w: Object %q is unknown, try \"ip xfrm help\"", ErrXfrmUsage, args[0])
 }
 
 // xfrmStateWrites are do_xfrm_state's write verbs, matched by prefix in

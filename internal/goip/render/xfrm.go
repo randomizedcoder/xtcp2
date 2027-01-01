@@ -545,7 +545,7 @@ func XfrmSADInfo(info *xtcpnl.XfrmInfo, stats bool) string {
 const xfrmPolicyMaxCst = 3
 
 // xfrmPolicyFlags are xfrm_policy_info_print's flags, XFRM_POLICY_*.
-var xfrmPolicyFlags = []xfrmFlagName{{1, "localok"}, {2, "icmp"}}
+var xfrmPolicyFlags = []xfrmFlagName{{1, "localok"}, {2, "icmp"}, {4, "cpu-acquire"}}
 
 // xfrmPtypeName is strxf_ptype: main, sub, or the number.
 func xfrmPtypeName(ptype uint8) string {
