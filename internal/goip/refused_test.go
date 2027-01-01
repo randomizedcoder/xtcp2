@@ -143,6 +143,7 @@ func TestProbe(t *testing.T) {
 		{description: "corner: netns monitor does not wait", args: "netns monitor", expected: ErrNoReplay},
 		{description: "corner: netns pids opens no namespace", args: "netns pids nosuch", expected: ErrNoReplay},
 		{description: "corner: netns identify reads no /proc", args: "netns identify", expected: ErrNoReplay},
+		{description: "corner: nor does netns cookie", args: "netns cookie", expected: ErrNoReplay},
 		{description: "corner: nor does vrf identify", args: "vrf identify", expected: ErrNoReplay},
 		{description: "corner: -n enters nothing", args: "-n nosuch link show", expected: ErrNoReplay},
 		{description: "corner: a second -s where ip reads one", args: "-s -s tunnel show", served: true},

@@ -24,3 +24,13 @@ func (v *NetnsView) Text() string {
 	}
 	return s + "\n"
 }
+
+// NetnsCookieView is `ip netns cookie` (netns_cookie, ip/ipnetns.c).
+type NetnsCookieView struct {
+	Cookie uint64 `json:"cookie"`
+}
+
+// Text is the cookie's line.
+func (v *NetnsCookieView) Text() string {
+	return strconv.FormatUint(v.Cookie, 10) + "\n"
+}

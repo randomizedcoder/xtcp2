@@ -94,6 +94,10 @@ func batxCommands() []Command {
 		batchRow("batx_netns_json", "-j", 2, netnsSetup, "netns list", "link show dev lo"),
 		batchRow("batx_netns_details", "-d", 2, netnsSetup, "netns list", "link show dev lo"),
 		batchRow("batx_netns_identify", "", 2, netnsSetup, "netns identify", "netns identify 1", "netns pids nlcaprp1", "link show dev lo"),
+		batchRow("batx_netns_cookie", "", 2, netnsSetup, "netns cookie", "netns cookie nlcaprp1", "netns cookie 1", "link show dev lo"),
+		batchRow("batx_netns_cookie_json", "-j", 2, netnsSetup, "netns cookie nlcaprp1", "link show dev lo"),
+		batchRow("batx_netns_cookie_refused", force, 2, netnsSetup, "netns cookie nosuch", "netns cookie 1 2", "netns cookie 9223372036854775808",
+			"link show dev lo"),
 		batchRow("batx_vrf_identify", "", 4, links, "link show dev lo", "vrf identify", "vrf pids nosuch"),
 		// The options.
 		{Name: "-rcvbuf 4096 link show", Slug: "batx_rcvbuf", Floor: 3, Implemented: true, Setup: links, Exact: true},
