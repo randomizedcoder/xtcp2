@@ -230,6 +230,13 @@ func (d *decoder) u8(off int) uint8 {
 func (d *decoder) u16(off int) uint16 {
 	return binary.LittleEndian.Uint16(d.buf[d.off+off:])
 }
+
+// u16be reads a uint16 stored in network byte order, which is how the
+// kernel keeps inp_lport and inp_fport. The counters and flags around them
+// in xinpcb_n are in host order, and the addresses are raw bytes.
+func (d *decoder) u16be(off int) uint16 {
+	return binary.BigEndian.Uint16(d.buf[d.off+off:])
+}
 func (d *decoder) i16(off int) int16 { return int16(d.u16(off)) }
 func (d *decoder) u32(off int) uint32 {
 	return binary.LittleEndian.Uint32(d.buf[d.off+off:])
@@ -305,8 +312,8 @@ func decodeStats(rec []byte, s *Socket) {
 func decodeInpcb(rec []byte, s *Socket) {
 	d := decoder{buf: rec}
 	s.XiInpp = d.u64(offXiInpp)
-	s.RemotePort = d.u16(offInpFport)
-	s.LocalPort = d.u16(offInpLport)
+	s.RemotePort = d.u16be(offInpFport)
+	s.LocalPort = d.u16be(offInpLport)
 	s.InpPpcb = d.u64(offInpPpcb)
 	s.InpGencnt = d.u64(offInpGencnt)
 	s.InpFlags = d.i32(offInpFlags)

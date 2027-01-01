@@ -304,7 +304,7 @@ func buildReply(t *testing.T, n int) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	u32 := func(v uint32) []byte { p := make([]byte, 4); binary.LittleEndian.PutUint32(p, v); return p }
-	u16 := func(v uint16) []byte { p := make([]byte, 2); binary.LittleEndian.PutUint16(p, v); return p }
+	u16 := func(v uint16) []byte { p := make([]byte, 2); binary.BigEndian.PutUint16(p, v); return p } // ports: network byte order, as the kernel keeps them
 	u64 := func(v uint64) []byte { p := make([]byte, 8); binary.LittleEndian.PutUint64(p, v); return p }
 	xinpgen := func() {
 		b.Write(u32(bsdtcp.SizeofXinpgen))
