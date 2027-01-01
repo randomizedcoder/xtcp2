@@ -257,10 +257,10 @@ type XtcpFlatRecord struct {
 	// routing (that is schema_version). Empty when built without ldflags.
 	DaemonVersion string `protobuf:"bytes,2,opt,name=daemon_version,json=daemonVersion,proto3" json:"daemon_version,omitempty"`
 	// ---- metadata: where the row came from (3-4) ------------------------------
-	// Operating system of the host the collector ran on, as Go names it: "linux"
-	// for xtcp2, "darwin" for xtcp2-mac. Stamped on every row, so the tables both
-	// collectors write to can be split by source. Empty on rows written before the
-	// field existed; read those as "linux".
+	// Operating system of the collector host, using Go names. xtcp2 stamps
+	// "linux". The planned xtcp2-mac flat record output will use "darwin".
+	// Read an empty value on older rows as "linux", the only collector
+	// that emitted flat records before this field existed.
 	Platform string `protobuf:"bytes,3,opt,name=platform,proto3" json:"platform,omitempty"`
 	// Kernel release of that host (the output of `uname -r`), e.g. "6.12.41" or
 	// "27.3.0". This is the version to split on when a payload field means

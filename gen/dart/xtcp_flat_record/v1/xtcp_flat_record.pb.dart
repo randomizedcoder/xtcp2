@@ -927,10 +927,10 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   void clearDaemonVersion() => $_clearField(2);
 
   /// ---- metadata: where the row came from (3-4) ------------------------------
-  /// Operating system of the host the collector ran on, as Go names it: "linux"
-  /// for xtcp2, "darwin" for xtcp2-mac. Stamped on every row, so the tables both
-  /// collectors write to can be split by source. Empty on rows written before the
-  /// field existed; read those as "linux".
+  /// Operating system of the collector host, using Go names. xtcp2 stamps
+  /// "linux". The planned xtcp2-mac flat record output will use "darwin".
+  /// Read an empty value on older rows as "linux", the only collector
+  /// that emitted flat records before this field existed.
   @$pb.TagNumber(3)
   $core.String get platform => $_getSZ(2);
   @$pb.TagNumber(3)

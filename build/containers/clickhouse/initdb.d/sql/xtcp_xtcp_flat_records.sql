@@ -336,7 +336,7 @@ CREATE TABLE IF NOT EXISTS xtcp.xtcp_flat_records_v2
     -- is build provenance.
     schema_version                                              UInt32 CODEC(LZ4),
     daemon_version                                              LowCardinality(String),
-    -- platform is the collector's OS ("linux" here, "darwin" for xtcp2-mac) and
+    -- platform is the collector's OS ("linux" today) and
     -- kernel_version its uname -r: which kernel the payload fields came from.
     platform                                                    LowCardinality(String),
     kernel_version                                              LowCardinality(String),

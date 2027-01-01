@@ -166,9 +166,7 @@ func (x *XTCP) initHostname() {
 }
 
 // platformName is stamped on every record as platform (proto field 3): the
-// operating system this collector ran on, as Go names it. It separates the
-// rows of xtcp2 from those of xtcp2-mac ("darwin"), which write to the same
-// tables.
+// operating system this collector ran on, using Go names.
 const platformName = "linux"
 
 // unameRelease is the indirection point for x.initKernelVersion, so tests can

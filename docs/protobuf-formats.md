@@ -89,11 +89,9 @@ Every record carries the provenance fields at the low field numbers:
 - **`daemon_version` (field 2)** — build provenance (git commit / date / version from
   `-ldflags`), for debugging which binary produced a row. Informational only; not used for
   routing.
-- **`platform` (field 3)** and **`kernel_version` (field 4)** — the operating system of the
-  host the collector ran on (`linux` for xtcp2, `darwin` for xtcp2-mac) and its kernel release
-  (`uname -r`), both stamped on every row. They tell rows of the collectors that share the
-  ClickHouse tables apart, and name the kernel when a payload field means something different
-  on one kernel than on another. Informational only; not used for routing.
+- **`platform` (field 3)** and **`kernel_version` (field 4)** identify the collector OS
+  and kernel release (`uname -r`). xtcp2 stamps `linux`. The planned xtcp2-mac flat
+  record output will use `darwin`. Neither field affects routing.
 
 ### Field layout policy
 
