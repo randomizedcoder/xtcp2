@@ -283,6 +283,11 @@ func TestParseAddrShowArgs(t *testing.T) {
 			expected:    with(unspec, func(f *addrFilter) { f.proto, f.haveProto = 1, true }),
 		},
 		{
+			description: "positive: proto kernel_ra selects protocol 2",
+			args:        []string{"proto", "kernel_ra"},
+			expected:    with(unspec, func(f *addrFilter) { f.proto, f.haveProto = 2, true }),
+		},
+		{
 			description: "positive: the last built-in proto name",
 			args:        []string{"proto", "kernel_ll"},
 			expected:    with(unspec, func(f *addrFilter) { f.proto, f.haveProto = 3, true }),
