@@ -226,6 +226,9 @@ let
   # clickhouse infra netns), this drives real socket load through the
   # discovery path and validates those records reach ClickHouse.
   isClickPipeStress = sink == "clickhouse-pipeline-stress";
+  # nats-pipeline-stress = the same load and ClickHouse tables, but through NATS
+  # JetStream, plus a 60 s broker outage every hour.
+  isNatsPipeStress = sink == "nats-pipeline-stress";
   # s3parquet = Garage + xtcp2 writing Parquet directly to S3 (lifecycle).
   isS3Parquet = sink == "s3parquet";
   # s3parquet-long = same destination, no self-test, monitor service emits
@@ -516,9 +519,15 @@ let
     || isGoldenHarness;
   # All flavors that bring up the redpanda + clickhouse docker stack.
   isAnyClickPipe =
-    isClickPipe || isClickPipeParquet || isClickPipeStress || isClickPipeRate || isClickHttp;
+    isClickPipe
+    || isClickPipeParquet
+    || isClickPipeStress
+    || isNatsPipeStress
+    || isClickPipeRate
+    || isClickHttp;
   # Flavors that spawn the tcp-stress socket-load containers.
-  isAnyTcpStressLoad = isTcpStress || isClickPipeStress || isS3ParquetStress || isS3ParquetLowfreq;
+  isAnyTcpStressLoad =
+    isTcpStress || isClickPipeStress || isNatsPipeStress || isS3ParquetStress || isS3ParquetLowfreq;
   # Anything that needs dockerd inside the VM (the tcp-stress load containers
   # need it too, so the s3parquet stress/lowfreq flavors pull docker in even
   # though their sink is Garage).
@@ -529,7 +538,7 @@ let
       # Mixed flavor needs more — clickhouse + redpanda + 2× xtcp2 +
       # Garage + Pyroscope all in one VM.
       cfg.memClickPipeParquet
-    else if isClickPipeStress then
+    else if isClickPipeStress || isNatsPipeStress then
       # Pipeline stack + the tcp-stress load containers in one VM.
       cfg.memClickPipeStress
     else if isS3ParquetStress then
@@ -937,7 +946,14 @@ let
   # next boot. 26.7.38.18 is the exact image the EXC-T01 container probe
   # validated the events DDL against (V407): same column set, same
   # ProtobufList mapping. Re-pin deliberately after validating a newer one.
-  clickPipeClickhouseImage = "clickhouse/clickhouse-server:26.7.38.18-alpine";
+  # NATS needs 26.12: 26.7 never reads again after a NATS restart, and drops
+  # multi-row messages when nats_handle_error_mode is 'stream'.
+  clickPipeClickhouseImage =
+    if isNatsPipeStress then
+      "clickhouse/clickhouse-server:26.12.13.5-alpine"
+    else
+      "clickhouse/clickhouse-server:26.7.38.18-alpine";
+  natsPipeImage = "nats:2.12.15-alpine";
   clickPipeKafkaTopic = "xtcp";
   # Bind the SQL initdb scripts from the repo into a nix-store path that
   # the clickhouse container can mount read-only. Anchored to the build/
@@ -957,6 +973,26 @@ let
     chmod -R a+rX $out
   '';
 
+  # Replaces the Kafka engine clause: the columns come from the Kafka SQL.
+  natsPipeEngineSql = pkgs.writeText "xtcp2-nats-engine.sql" ''
+    ENGINE = NATS
+    SETTINGS
+      nats_url = 'nats:4222',
+      nats_stream = '${natsPipeStream}',
+      nats_consumer_name = '${natsPipeConsumer}',
+      nats_subjects = '${clickPipeKafkaTopic}',
+      nats_schema = 'xtcp_flat_record.proto:XtcpFlatRecord',
+      nats_format = 'ProtobufList',
+      nats_num_consumers = 1,
+      nats_handle_error_mode = 'stream',
+      nats_max_block_size = 1024,
+      nats_flush_interval_ms = 2000;
+  '';
+  natsPipeStream = "XTCP";
+  natsPipeConsumer = "clickhouse";
+  natsPipeMaxAgeSec = 600;
+  natsPipeMaxGiB = 4;
+
   clickPipeInitdb = pkgs.runCommand "xtcp2-clickhouse-initdb" { } ''
     mkdir -p $out
     # Copy 005..050 plus the sql/ subdir. The README script
@@ -970,7 +1006,7 @@ let
     cp -r ${../../build/containers/clickhouse/initdb.d}/050_recreate_xtcp_xtcp_flat_records_mv.sql.sh $out/
     cp -r ${../../build/containers/clickhouse/initdb.d}/055_recreate_xtcp_xtcp_flat_records_errors_mv.sql.sh $out/
     cp -r ${../../build/containers/clickhouse/initdb.d}/sql $out/sql
-    ${lib.optionalString isClickPipeStress ''
+    ${lib.optionalString (isClickPipeStress || isNatsPipeStress) ''
       # Stress flavor ONLY: shrink the records-table TTL from the canonical
       # 1 MONTH (in sql/xtcp_xtcp_flat_records.sql, unchanged for prod) to
       # 1 HOUR, so a 24h stress run keeps the MergeTree bounded to ~1h of
@@ -982,6 +1018,31 @@ let
       printf 'ALTER TABLE xtcp.%s MODIFY TTL toDateTime(timestamp_ns) + INTERVAL 1 HOUR DELETE;\n' \
         xtcp_flat_records_v0 xtcp_flat_records_v1 xtcp_flat_records_v2 \
         > $out/045_stress_ttl_1h.sql
+    ''}
+    ${lib.optionalString isNatsPipeStress ''
+      # NATS has no topic, partition or offset, and _error is NULL (not "") when
+      # a message parsed.
+      chmod -R u+w $out/sql
+      kafka=$out/sql/xtcp_xtcp_flat_records_kafka.sql
+      sed -i '/^ENGINE = Kafka$/,$d' "$kafka"
+      cat ${natsPipeEngineSql} >> "$kafka"
+      sed -i "s/length(_error) == 0/ifNull(_error, ''') = '''/" \
+        $out/sql/xtcp_xtcp_flat_records_mv.sql
+      sed -i -E \
+        -e "s/^( *)_topic( +AS topic,)/\1_subject\2/" \
+        -e "s/^( *)_(partition|offset)( +AS )/\10\3/" \
+        -e "s/^( *)_(error|raw_message)( +AS )/\1ifNull(_\2, ''')\3/" \
+        -e "s/length\(_error\) > 0/ifNull(_error, ''') != '''/" \
+        $out/sql/xtcp_xtcp_flat_records_errors_mv.sql
+      # Fail the build if an edit to the Kafka SQL made one of these miss.
+      [ "$(grep -c 'ifNull(_error' $out/sql/xtcp_xtcp_flat_records_mv.sql)" -eq 3 ]
+      [ "$(grep -c 'ifNull(_' $out/sql/xtcp_xtcp_flat_records_errors_mv.sql)" -eq 3 ]
+      if grep -E '^ *_(topic|partition|offset) |^ENGINE = Kafka|length\(_error\)' \
+        "$kafka" $out/sql/xtcp_xtcp_flat_records_mv.sql \
+        $out/sql/xtcp_xtcp_flat_records_errors_mv.sql; then
+        echo "Kafka SQL left in the NATS flavor" >&2
+        exit 1
+      fi
     ''}
     # The init scripts write tracking files into out/; pre-create it
     # so they don't fail on the first run. Same as the compose flow.
@@ -1289,6 +1350,8 @@ let
       curl
       docker
       gnugrep
+      jq
+      natscli
     ];
     text = ''
       # Wait for dockerd's socket to be ready.
@@ -1312,81 +1375,127 @@ let
       # 2) Pull both images. First boot needs internet (qemu user-mode
       # NAT). After the layers are cached in /var/lib/docker the runner
       # comes up offline.
-      echo "pulling ${clickPipeRedpandaImage}"
-      docker pull ${clickPipeRedpandaImage} || \
-        { echo "FATAL: docker pull redpanda failed"; exit 1; }
+      ${lib.optionalString (!isNatsPipeStress) ''
+        echo "pulling ${clickPipeRedpandaImage}"
+        docker pull ${clickPipeRedpandaImage} || \
+          { echo "FATAL: docker pull redpanda failed"; exit 1; }
+      ''}
       echo "pulling ${clickPipeClickhouseImage}"
       docker pull ${clickPipeClickhouseImage} || \
         { echo "FATAL: docker pull clickhouse failed"; exit 1; }
 
-      # 3) Start redpanda. Mirrors the production compose: internal kafka
-      # addr inside the docker net, external kafka addr published as
-      # localhost:19092 on the VM host so xtcp2 can dial it.
-      docker rm -f redpanda-0 2>/dev/null || true
-      # docker --memory=2G enforces a hard cgroup ceiling. The redpanda
-      # `start --memory=1G` flag below only sets the seastar data plane
-      # reservation — it does NOT bound the rest of the process. A 21h
-      # soak observed redpanda triggering the system OOM-killer with a
-      # 12.9 GiB folio_prealloc allocation, killing the unrelated CH
-      # container as collateral. The docker cgroup limit catches that.
-      docker run --detach \
-        --name redpanda-0 \
-        --network xtcp \
-        --hostname redpanda-0 \
-        -p 19092:19092 -p 19644:9644 -p 18081:8081 \
-        --memory=2G \
-        -v redpanda-0:/var/lib/redpanda/data \
-        --restart on-failure \
-        ${clickPipeRedpandaImage} \
-        redpanda start \
-          --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092 \
-          --advertise-kafka-addr=internal://redpanda-0:9092,external://localhost:19092 \
-          --schema-registry-addr=internal://0.0.0.0:8081,external://0.0.0.0:18081 \
-          --rpc-addr=redpanda-0:33145 \
-          --advertise-rpc-addr=redpanda-0:33145 \
-          --mode=dev-container \
-          --smp=1 \
+      ${lib.optionalString (!isNatsPipeStress) ''
+        # 3) Start redpanda. Mirrors the production compose: internal kafka
+        # addr inside the docker net, external kafka addr published as
+        # localhost:19092 on the VM host so xtcp2 can dial it.
+        docker rm -f redpanda-0 2>/dev/null || true
+        # docker --memory=2G enforces a hard cgroup ceiling. The redpanda
+        # `start --memory=1G` flag below only sets the seastar data plane
+        # reservation — it does NOT bound the rest of the process. A 21h
+        # soak observed redpanda triggering the system OOM-killer with a
+        # 12.9 GiB folio_prealloc allocation, killing the unrelated CH
+        # container as collateral. The docker cgroup limit catches that.
+        docker run --detach \
+          --name redpanda-0 \
+          --network xtcp \
+          --hostname redpanda-0 \
+          -p 19092:19092 -p 19644:9644 -p 18081:8081 \
+          --memory=2G \
+          -v redpanda-0:/var/lib/redpanda/data \
+          --restart on-failure \
+          ${clickPipeRedpandaImage} \
+          redpanda start \
+            --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092 \
+            --advertise-kafka-addr=internal://redpanda-0:9092,external://localhost:19092 \
+            --schema-registry-addr=internal://0.0.0.0:8081,external://0.0.0.0:18081 \
+            --rpc-addr=redpanda-0:33145 \
+            --advertise-rpc-addr=redpanda-0:33145 \
+            --mode=dev-container \
+            --smp=1 \
+            --memory=1G \
+            --reserve-memory=0M \
+            --default-log-level=info >/dev/null
+        echo "redpanda-0: started"
+
+        # 4) Wait for the Kafka API to be up (a few seconds), then create
+        # the topic xtcp2 will produce to. Idempotent — running it again
+        # is a noop after the first time.
+        for _ in $(seq 1 30); do
+          if docker exec redpanda-0 rpk cluster health 2>/dev/null \
+              | grep -q 'Healthy.*true'; then
+            break
+          fi
+          sleep 1
+        done
+        # ClickHouse reads messages within seconds, so keep 10 min, not the 7-day
+        # default. Only closed segments are deleted, hence the small 16 MiB ones.
+        docker exec redpanda-0 rpk topic create ${clickPipeKafkaTopic} \
+          --partitions 1 --replicas 1 \
+          -c retention.ms=600000 -c segment.bytes=16777216 2>/dev/null || true
+        # Read it back: the create above hides errors, as the topic may exist.
+        if ! docker exec redpanda-0 rpk topic describe ${clickPipeKafkaTopic} -c \
+            | grep -E '^retention\.ms +600000 ' >/dev/null; then
+          echo "FATAL: redpanda topic config failed"
+          exit 1
+        fi
+        echo "topic ${clickPipeKafkaTopic}: ready"
+
+        # Wait for the schema registry to start listening too — xtcp2's
+        # newKafkaDest calls registerProtobufSchema during init, which
+        # POSTs to the schema registry. If it isn't up yet the daemon
+        # crashes and systemd restart-loops it. Schema registry binds on
+        # localhost:18081 via the docker run -p mapping.
+        for _ in $(seq 1 30); do
+          if curl --silent --fail --max-time 2 \
+              http://localhost:18081/subjects >/dev/null 2>&1; then
+            break
+          fi
+          sleep 1
+        done
+        echo "schema-registry: ready"
+      ''}
+      ${lib.optionalString isNatsPipeStress ''
+        # 3) Start NATS with JetStream and its data on the docker disk.
+        echo "pulling ${natsPipeImage}"
+        docker pull ${natsPipeImage} || \
+          { echo "FATAL: docker pull nats failed"; exit 1; }
+        docker volume create nats 2>/dev/null || true
+        docker rm -f nats 2>/dev/null || true
+        docker run --detach \
+          --name nats \
+          --network xtcp \
+          --hostname nats \
+          -p 4222:4222 -p 18222:8222 \
           --memory=1G \
-          --reserve-memory=0M \
-          --default-log-level=info >/dev/null
-      echo "redpanda-0: started"
+          -v nats:/data \
+          --restart on-failure \
+          ${natsPipeImage} -js -sd /data -m 8222 >/dev/null
+        echo "nats: started"
 
-      # 4) Wait for the Kafka API to be up (a few seconds), then create
-      # the topic xtcp2 will produce to. Idempotent — running it again
-      # is a noop after the first time.
-      for _ in $(seq 1 30); do
-        if docker exec redpanda-0 rpk cluster health 2>/dev/null \
-            | grep -q 'Healthy.*true'; then
-          break
+        # 4) The stream and its pull consumer must exist before ClickHouse subscribes.
+        export NATS_URL=nats://127.0.0.1:4222
+        for _ in $(seq 1 30); do
+          if nats account info >/dev/null 2>&1; then break; fi
+          sleep 1
+        done
+        # Both persist across boots, so "already exists" is fine: read them back.
+        natsSetupLog=$(mktemp)
+        nats stream add ${natsPipeStream} --subjects ${clickPipeKafkaTopic} \
+          --storage file --retention limits --discard old \
+          --max-age ${toString natsPipeMaxAgeSec}s --max-bytes ${toString natsPipeMaxGiB}GiB \
+          --defaults >>"$natsSetupLog" 2>&1 || true
+        nats consumer add ${natsPipeStream} ${natsPipeConsumer} \
+          --pull --ack explicit --deliver all --wait 60s --defaults >>"$natsSetupLog" 2>&1 || true
+        if ! nats stream info ${natsPipeStream} --json | jq -e \
+            '.config.max_age == ${toString natsPipeMaxAgeSec}000000000 and .config.max_bytes == ${toString natsPipeMaxGiB} * 1073741824' \
+            >/dev/null \
+          || ! nats consumer info ${natsPipeStream} ${natsPipeConsumer} --json >/dev/null; then
+          echo "FATAL: nats stream setup failed"
+          grep "error" "$natsSetupLog" || true
+          exit 1
         fi
-        sleep 1
-      done
-      # ClickHouse reads messages within seconds, so keep 10 min, not the 7-day
-      # default. Only closed segments are deleted, hence the small 16 MiB ones.
-      docker exec redpanda-0 rpk topic create ${clickPipeKafkaTopic} \
-        --partitions 1 --replicas 1 \
-        -c retention.ms=600000 -c segment.bytes=16777216 2>/dev/null || true
-      # Read it back: the create above hides errors, as the topic may exist.
-      if ! docker exec redpanda-0 rpk topic describe ${clickPipeKafkaTopic} -c \
-          | grep -E '^retention\.ms +600000 ' >/dev/null; then
-        echo "FATAL: redpanda topic config failed"
-        exit 1
-      fi
-      echo "topic ${clickPipeKafkaTopic}: ready"
-
-      # Wait for the schema registry to start listening too — xtcp2's
-      # newKafkaDest calls registerProtobufSchema during init, which
-      # POSTs to the schema registry. If it isn't up yet the daemon
-      # crashes and systemd restart-loops it. Schema registry binds on
-      # localhost:18081 via the docker run -p mapping.
-      for _ in $(seq 1 30); do
-        if curl --silent --fail --max-time 2 \
-            http://localhost:18081/subjects >/dev/null 2>&1; then
-          break
-        fi
-        sleep 1
-      done
-      echo "schema-registry: ready"
+        echo "stream ${natsPipeStream}: ready"
+      ''}
 
       # 5) Start clickhouse with the initdb scripts mounted from a
       # writable tmpfs copy of clickPipeInitdb. The init scripts
@@ -1586,6 +1695,138 @@ let
         fi
         prev_msgs=$msgs
         sleep 30
+      done
+    '';
+  };
+
+  # NATS flavor's monitor. Prints the XTCP2_CLICKPIPE_ROWS line the Kafka flavor
+  # does, plus the JetStream counters the host runner checks for loss.
+  natsPipeMonitorScript = pkgs.writeShellApplication {
+    name = "xtcp2-natspipe-monitor";
+    runtimeInputs = with pkgs; [
+      coreutils
+      curl
+      docker
+      gawk
+      gnused
+      jq
+    ];
+    text = ''
+      PROM="http://127.0.0.1:${toString cfg.promPort}/metrics"
+      # ch SQL FALLBACK → the query's result, or FALLBACK if it fails.
+      ch() {
+        docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} \
+          -q "$1" 2>/dev/null || echo "$2"
+      }
+      # published TYPE → xtcp2's own count of NATS publishes (count or error).
+      published() {
+        { curl --silent --fail --max-time 3 ${vmAuthHeader} "$PROM" 2>/dev/null || true; } \
+          | awk -v t="type=\"$1\"" '
+              /^xtcp_counts/ && /function="destNATS"/ && /variable="Publish"/ && index($0, t) { s += $NF }
+              END { printf "%d", s }'
+      }
+
+      # sent/stored sum the growth between samples, so an xtcp2 restart (which
+      # zeroes its counter) skips one interval instead of breaking the total.
+      sent=0
+      stored=0
+      prev_pub=-1
+      prev_seq=0
+      prev_ack=-1
+      start=$(date +%s)
+      while true; do
+        rows=$(ch 'SELECT count() FROM xtcp.xtcp_flat_records' 0)
+        nsc=$(ch 'SELECT uniqExact(netns_inode) FROM xtcp.xtcp_flat_records' 0)
+        cid=$(ch 'SELECT uniqExact(container_id) FROM xtcp.xtcp_flat_records WHERE length(container_id) > 0' 0)
+        # Messages ClickHouse could not parse. A failed query counts as 1.
+        exc=$(ch 'SELECT count() FROM xtcp.xtcp_flat_records_errors' 1)
+        pub=$(published count)
+        puberr=$(published error)
+        js=$(curl --silent --fail --max-time 3 \
+          'http://127.0.0.1:18222/jsz?streams=true&consumers=true' 2>/dev/null \
+          | jq -r '.account_details[0].stream_detail[0]
+              | .consumer_detail[0] as $c
+              | [.state.first_seq, .state.last_seq, .state.bytes,
+                 $c.ack_floor.stream_seq, $c.num_pending, $c.num_redelivered]
+              | map(. // 0) | @tsv' 2>/dev/null || true)
+        disk=$(df --output=pcent /var/lib/docker 2>/dev/null | tail -1 | tr -dc '0-9')
+        # An outage makes the stats unreadable: skip that sample's accounting.
+        read -r first seq bytes ack pending redel <<<"''${js:-0 0 0 0 0 0}"
+        if [ "$seq" -gt 0 ] && [ "$pub" -gt 0 ]; then
+          # Count from 10 min in: the self-test runs extra publishers before that.
+          if [ "$prev_pub" -ge 0 ] && [ "$pub" -ge "$prev_pub" ]; then
+            sent=$((sent + pub - prev_pub))
+            stored=$((stored + seq - prev_seq))
+          fi
+          if [ $(($(date +%s) - start)) -ge 600 ]; then
+            prev_pub=$pub
+            prev_seq=$seq
+          fi
+          # Messages the stream expired before ClickHouse acknowledged them.
+          expired=$((first - 1 - ack))
+          if [ "$expired" -lt 0 ]; then expired=0; fi
+          echo "XTCP2_CLICKPIPE_ROWS $(date -u +%FT%TZ) rows=$rows netns=$nsc container_id=$cid ingest_exc=$exc disk=''${disk:-0} js_sent=$sent js_stored=$stored js_refused=$puberr js_acked=$ack js_pending=$pending js_redelivered=$redel js_expired=$expired js_bytes=$bytes"
+          if [ "$ack" -le "$prev_ack" ]; then
+            docker exec clickhouse sh -c \
+              "grep -iE 'StorageNATS|NATSConnection' /var/log/clickhouse-server/clickhouse-server.log 2>/dev/null | tail -12" 2>/dev/null \
+              | sed 's/^/XTCP2_CH_NATSLOG /' || true
+          fi
+          prev_ack=$ack
+        else
+          echo "XTCP2_NATS_STATS_UNAVAILABLE $(date -u +%FT%TZ)"
+        fi
+        sleep 30
+      done
+    '';
+  };
+
+  # Stops NATS for 60 s, 15 min in and then hourly. PASS means messages published
+  # after the outage reached ClickHouse with nothing restarted by hand.
+  natsPipeOutageScript = pkgs.writeShellApplication {
+    name = "xtcp2-natspipe-outage";
+    runtimeInputs = with pkgs; [
+      coreutils
+      curl
+      docker
+      jq
+    ];
+    text = ''
+      # state JQ_PATH → one number from the stream's state, or 0.
+      state() {
+        { curl --silent --fail --max-time 3 \
+          'http://127.0.0.1:18222/jsz?streams=true&consumers=true' 2>/dev/null || true; } \
+          | jq -r ".account_details[0].stream_detail[0]$1 // 0" 2>/dev/null || echo 0
+      }
+      sleep 900
+      while true; do
+        echo "XTCP2_NATS_OUTAGE_START $(date -u +%FT%TZ)"
+        docker stop nats >/dev/null
+        sleep 60
+        docker start nats >/dev/null
+        up=$(date +%s)
+        # Everything stored before the outage; an ack beyond it is new data.
+        last=0
+        for _ in $(seq 1 30); do
+          last=$(state .state.last_seq)
+          if [ "''${last:-0}" -gt 0 ]; then break; fi
+          sleep 1
+        done
+        ok=0
+        for _ in $(seq 1 90); do
+          ack=$(state '.consumer_detail[0].ack_floor.stream_seq')
+          if [ "''${last:-0}" -gt 0 ] && [ "''${ack:-0}" -gt "$last" ]; then
+            ok=1
+            break
+          fi
+          sleep 2
+        done
+        took=$(($(date +%s) - up))
+        if [ "$ok" -eq 1 ]; then
+          echo "XTCP2_NATS_OUTAGE_PASS  (ClickHouse read new data ''${took}s after NATS came back)"
+        else
+          echo "XTCP2_NATS_OUTAGE_FAIL  (no new data after ''${took}s, last=$last ack=''${ack:-?})"
+        fi
+        sleep 3600
       done
     '';
   };
@@ -2605,6 +2846,21 @@ let
     "-resolveContainerId"
   ];
 
+  # nats-pipeline-stress: the same daemon settings as clickhouse-pipeline-stress.
+  xtcp2NatsPipeStressArgs = [
+    "-dest"
+    "nats:127.0.0.1:4222"
+    "-topic"
+    clickPipeKafkaTopic
+    "-marshal"
+    "protobufList"
+    "-frequency"
+    "5s"
+    "-timeout"
+    "2s"
+    "-resolveContainerId"
+  ];
+
   # clickhouse-http flavor: xtcp2 inserts DIRECTLY into ClickHouse over HTTP,
   # no Kafka. The http dest POSTs the marshalled batch to the VERBATIM -dest
   # URL (destinations_http.go), so the whole ClickHouse insert is baked into
@@ -2824,7 +3080,12 @@ in
                 # but big enough for the 16 GiB image; if you want
                 # cross-boot persistence move this to ~/.cache or a
                 # mounted disk and add `microvm.preStart` to mkdir.
-                image = "/tmp/xtcp2-microvm-clickhouse-pipeline-docker.img";
+                # Its own file, so the two ClickHouse versions never share a data dir.
+                image =
+                  if isNatsPipeStress then
+                    "/tmp/xtcp2-microvm-nats-pipeline-docker.img"
+                  else
+                    "/tmp/xtcp2-microvm-clickhouse-pipeline-docker.img";
                 mountPoint = "/var/lib/docker";
                 size = 16384;
                 autoCreate = true;
@@ -3272,6 +3533,8 @@ in
                 # bypassing Kafka (must come before isAnyClickPipe, which it is
                 # a member of, so it doesn't fall into the kafka-dest branch).
                 xtcp2ClickHttpArgs
+              else if isNatsPipeStress then
+                xtcp2NatsPipeStressArgs
               else if isClickPipeStress then
                 # Kafka pipeline + container-id resolution (before isAnyClickPipe).
                 xtcp2ClickPipeStressArgs
@@ -4265,7 +4528,26 @@ in
           wantedBy = [ "multi-user.target" ];
           serviceConfig = {
             Type = "simple";
-            ExecStart = "${clickPipeMonitorScript}/bin/xtcp2-clickpipe-monitor";
+            ExecStart =
+              if isNatsPipeStress then
+                "${natsPipeMonitorScript}/bin/xtcp2-natspipe-monitor"
+              else
+                "${clickPipeMonitorScript}/bin/xtcp2-clickpipe-monitor";
+            Restart = "on-failure";
+            RestartSec = "10s";
+            StandardOutput = "journal+console";
+            StandardError = "journal+console";
+          };
+        };
+
+        systemd.services.xtcp2-natspipe-outage = lib.mkIf isNatsPipeStress {
+          description = "xtcp2 nats-pipeline-stress — periodic NATS outage";
+          after = [ "xtcp2-clickpipe-up.service" ];
+          requires = [ "xtcp2-clickpipe-up.service" ];
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            Type = "simple";
+            ExecStart = "${natsPipeOutageScript}/bin/xtcp2-natspipe-outage";
             Restart = "on-failure";
             RestartSec = "10s";
             StandardOutput = "journal+console";

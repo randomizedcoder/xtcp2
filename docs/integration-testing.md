@@ -152,7 +152,7 @@ xtcp2's automated testing spans four layers; this document covers layers 2-3.
    | **Lifecycle / self-test** | `-lifecycle` (+ `-coverage`, `-coverage-iouring`), `-lifecycle-s3parquet` (+ `-iouring`) | Fast (~1 min) assertion-scraped boot; `-lifecycle` runs in `nix flake check` |
    | **Destination lifecycle** | `-lifecycle-valkey`, `-lifecycle-nats`, `-lifecycle-nsq`, `-lifecycle-clickhouse-http`, `-lifecycle-{tcp,udp,unix,unixgram}-sink`, `-lifecycle-{udp,unix}-sink-iouring` | End-to-end destination round-trips: native in-VM broker / raw-socket receiver / direct HTTP→ClickHouse insert, each asserting the records arrived downstream |
    | **Soak & long-running** | `-soak`, `-s3parquet-runner` (s3parquet-long) | Hours-long stability (churn / sustained upload). Methodology + measured results: [stability-testing.md](stability-testing.md) |
-   | **Stress (under socket load)** | `-tcp-stress`, `-clickhouse-pipeline-stress`, `-s3parquet-stress`, `-s3parquet-lowfreq` | 20 containers × 250 sockets; the `-stress` soaks run 24h |
+   | **Stress (under socket load)** | `-tcp-stress`, `-clickhouse-pipeline-stress`, `-nats-pipeline-stress`, `-s3parquet-stress`, `-s3parquet-lowfreq` | 20 containers × 250 sockets; the `-stress` soaks run 24h |
    | **S3 / Garage (parquet)** | `-s3parquet-pipeline`, `-s3parquet-runner`, `-s3parquet-stress`, `-s3parquet-lowfreq`, `-clickhouse-pipeline-parquet` | xtcp2 → Parquet → in-VM Garage, read back with duckdb / ClickHouse `s3()` |
    | **ClickHouse pipeline** | `-clickhouse-pipeline` (+ `-parquet`, `-stress`, `-rate`) | xtcp2 → Redpanda (Kafka) → ClickHouse ProtobufList ingest |
    | **Runtime control** | `-clickhouse-pipeline-rate` + self-test Checks 17-19 | Drives `xtcp2ctl` and asserts the daemon's live behaviour changes |
@@ -223,6 +223,7 @@ nix run .#microvm-x86_64-s3parquet-runner -- --duration 12h
 # Combined stress soaks (pipeline/sink under the tcp-stress load) — 1h default,
 # pass --duration 24h for the production soak. See the disk-wipe caveat below.
 nix run .#microvm-x86_64-clickhouse-pipeline-stress -- --duration 24h  # Kafka→ClickHouse
+nix run .#microvm-x86_64-nats-pipeline-stress -- --duration 12h        # NATS JetStream→ClickHouse
 nix run .#microvm-x86_64-s3parquet-stress -- --duration 24h           # Parquet→S3 (Garage)
 
 # Low-activity Parquet→S3: 1h poll + 2 sockets/container — confirms files still
@@ -319,6 +320,7 @@ Two exposure shapes:
 | `microvm-x86_64-clickhouse-pipeline-parquet` | `clickhouse-pipeline-parquet` | raw boot | 16384 | clickpipe stack **+** in-VM Garage S3 + a 2nd xtcp2 writing Parquet; ClickHouse `s3()` reads it back (Check 15). |
 | `microvm-x86_64-clickhouse-pipeline-rate-runner` | `clickhouse-pipeline-rate` | runner | 6144 | **Runtime-control rate test** — drives `xtcp2ctl` and asserts the ClickHouse ingest *rate* matches a socket-count prediction. See below. |
 | `microvm-x86_64-clickhouse-pipeline-stress` | `clickhouse-pipeline-stress` | runner | 8192 | Full pipeline **under TCP-stress load** (20 × 250) with a 1h records-table TTL — ProtobufList ingest at rate, disk/RSS guards; 24h soak. |
+| `microvm-x86_64-nats-pipeline-stress` | `nats-pipeline-stress` | runner | 8192 | The same load and tables through **NATS JetStream** and ClickHouse 26.12. Stops NATS for 60 s at 15 min and then about hourly; fails if ClickHouse does not resume unaided, if messages expire unread, or if over 1% of sent messages were never stored. |
 | `microvm-x86_64-s3parquet-runner` | `s3parquet-long` | runner | 6144 | Parquet→S3 soak (64 MiB flush, 10s poll, Pyroscope); scrapes `XTCP2_S3PARQUET_HOURLY`, asserts files advanced + no leak. `--duration 12h`. |
 | `microvm-x86_64-s3parquet-stress` | `s3parquet-stress` | runner | 6144 | Parquet→S3 **under TCP-stress load** + ~1h object retention — the S3 analog of `clickhouse-pipeline-stress`; 24h soak. |
 | `microvm-x86_64-s3parquet-stress-iouring` | `s3parquet-stress` | runner | 6144 | The same under `-ioUring`; FAILs on any post-flush drop. In `integration-all --soak`. The other investigation variants (`-nl1`, `-nl4`, `-nl8`, `-cpuload`, `-cpuload-nl1`) are run directly ([investigation](investigations/envelope-post-flush-drop.md#which-vm)). |
@@ -352,7 +354,7 @@ nix run .#integration-all -- --help
 ```
 
 - **default** runs the lifecycle flavors (each self-terminates on its `XTCP2_SELF_TEST_OVERALL` sentinel; minutes each, though `clickhouse-http` can take up to ~20 min).
-- **`--soak`** additionally runs `soak`, `tcp-stress`, `clickhouse-pipeline-stress`, `s3parquet-long`, `s3parquet-stress`, `s3parquet-stress-iouring`, and `s3parquet-lowfreq` at `--duration` each (default `1h`, so ~7 h wall-clock).
+- **`--soak`** additionally runs `soak`, `tcp-stress`, `clickhouse-pipeline-stress`, `nats-pipeline-stress`, `s3parquet-long`, `s3parquet-stress`, `s3parquet-stress-iouring`, and `s3parquet-lowfreq` at `--duration` each (default `1h`, so ~8 h wall-clock).
 - The finite, non-soak runners (`clickhouse-pipeline-rate-runner`, `discovery-bench`) are **not** included — run them directly.
 
 `nix build .#integration-all` builds every VM the target drives (each is referenced by store path), so it doubles as a "does the whole harness still build" check.

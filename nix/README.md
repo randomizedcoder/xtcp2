@@ -412,6 +412,7 @@ self-terminating test verdict.
 | `microvm-x86_64-clickhouse-pipeline` | Inspect a live Kafka/Redpanda-to-ClickHouse stack |
 | `microvm-x86_64-clickhouse-pipeline-parquet` | Inspect ClickHouse and S3/Parquet together |
 | `microvm-x86_64-clickhouse-pipeline-stress` | Duration-bounded end-to-end pipeline stress |
+| `microvm-x86_64-nats-pipeline-stress` | The same stress through NATS JetStream, with periodic NATS outages |
 | `microvm-x86_64-clickhouse-pipeline-rate-runner` | Finite throughput verdict grid |
 | `microvm-x86_64-s3parquet-pipeline` | Inspect Parquet uploads to in-VM Garage S3 |
 | `microvm-x86_64-s3parquet-runner` | Duration-bounded Parquet/S3 soak |
@@ -421,6 +422,7 @@ self-terminating test verdict.
 | `microvm-x86_64-discovery-bench` | Namespace-discovery method comparison |
 
 `integration-all --soak` adds `soak`, `tcp-stress`, `clickhouse-pipeline-stress`,
+`nats-pipeline-stress`,
 `s3parquet-runner`, `s3parquet-stress`, `s3parquet-stress-iouring`, and
 `s3parquet-lowfreq` sequentially, each for `--duration` (default 1h). A short
 duration is a wiring smoke, especially for low-frequency timer flushing.
@@ -433,7 +435,7 @@ prefer the verdict/lifecycle apps for verification. The raw base package is
 `microvm-x86_64`. Exported suffixes are:
 
 - `coverage`, `coverage-iouring`, `soak`, `tcp-stress`, `interface-naming`, `ipmeta-bootstrap`, `capcheck-fail`.
-- `clickhouse-http`, `clickhouse-pipeline`, `clickhouse-pipeline-rate`, `clickhouse-pipeline-stress`, `clickhouse-pipeline-parquet`.
+- `clickhouse-http`, `clickhouse-pipeline`, `clickhouse-pipeline-rate`, `clickhouse-pipeline-stress`, `clickhouse-pipeline-parquet`, `nats-pipeline-stress`.
 - `s3parquet-pipeline`, `s3parquet-long`, `s3parquet-stress`, `s3parquet-lowfreq`, plus the six `s3parquet-stress-*` variants above.
 - `valkey`, `tcp-sink`, `udp-sink`, `unix-sink`, `unixgram-sink`, `nats`, `nsq`.
 - `netlink-dump-capture`, `goip-parity`, `link-write-capture`, `lacp-a`, `lacp-b`.

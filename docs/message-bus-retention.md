@@ -109,6 +109,30 @@ nats stream edit XTCP --max-age 24h --max-bytes 10GiB
 - **Keep `--discard old`.** xtcp2 does not wait for a JetStream acknowledgement. With `--discard new`, a full stream rejects new records and xtcp2 still counts them as sent.
 - **`--retention work`** deletes each message once it is acknowledged. It suits a single consumer. Keep `--max-age` and `--max-bytes`, because an offline consumer acknowledges nothing.
 
+### Reading JetStream from ClickHouse
+
+Use ClickHouse's `NATS` table engine with the same columns as the Kafka table. We test this with `microvm-x86_64-nats-pipeline-stress`. Create the stream and a pull consumer first:
+
+```sh
+nats consumer add XTCP clickhouse --pull --ack explicit \
+  --deliver all --wait 60s --defaults
+```
+
+```sql
+ENGINE = NATS
+SETTINGS
+  nats_url = 'nats:4222',
+  nats_stream = 'XTCP',
+  nats_consumer_name = 'clickhouse',
+  nats_subjects = 'xtcp',
+  nats_format = 'ProtobufList',
+  nats_schema = 'xtcp_flat_record.proto:XtcpFlatRecord',
+  nats_handle_error_mode = 'stream';
+```
+
+- **Use ClickHouse 26.12 or later.** We tested 26.7.38.18 and 26.12.13.5. With 26.7, ClickHouse reconnected after a NATS restart but read nothing until the table was detached and attached again. It also failed to store multi-row messages with `nats_handle_error_mode = 'stream'`.
+- **`_error` is NULL when a message parsed**, where the Kafka engine gives an empty string. Views copied from the Kafka setup must test `ifNull(_error, '') = ''`; `length(_error) = 0` silently drops every row.
+
 ## NSQ
 
 NSQ has no time-based retention. It deletes a message once each channel has consumed it, so a healthy setup stays small. The backlog grows, in memory and then on disk, when:

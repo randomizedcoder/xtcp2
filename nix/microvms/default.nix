@@ -313,6 +313,24 @@ let
       sink = "clickhouse-pipeline-stress";
     };
 
+  # The same load and tables through NATS JetStream instead of Redpanda.
+  mkOneNatsPipeStress =
+    arch:
+    import ./mkVm.nix {
+      inherit
+        pkgs
+        lib
+        microvm
+        nixpkgs
+        arch
+        xtcp2Package
+        xtcp2AllPackage
+        ipfeedCollectorPackage
+        tcpStressImage
+        ;
+      sink = "nats-pipeline-stress";
+    };
+
   # Mixed: clickhouse-pipeline + Garage + a second xtcp2 instance
   # writing parquet so ClickHouse can query both paths.
   mkOneClickPipeParquet =
@@ -868,6 +886,10 @@ let
   vmsClickHttp = lib.genAttrs constants.supportedArchs mkOneClickHttp;
 
   vmsClickPipeRate = lib.genAttrs constants.supportedArchs mkOneClickPipeRate;
+
+  vmsNatsPipeStress = lib.optionalAttrs (tcpStressImage != null) (
+    lib.genAttrs constants.supportedArchs mkOneNatsPipeStress
+  );
 
   vmsClickPipeStress = lib.optionalAttrs (tcpStressImage != null) (
     lib.genAttrs constants.supportedArchs mkOneClickPipeStress
@@ -1457,6 +1479,17 @@ let
     })
   );
 
+  # The same runner over the nats-pipeline-stress VM.
+  natsPipeStress = lib.optionalAttrs (tcpStressImage != null) (
+    lib.genAttrs constants.supportedArchs (arch: {
+      runner = microvmLib.mkClickPipeStressRunner {
+        inherit arch;
+        vm = vmsNatsPipeStress.${arch};
+        broker = "nats";
+      };
+    })
+  );
+
   # Parquet→S3 upload stress soak: the s3parquet-stress VM (in-VM Garage +
   # xtcp2 writing parquet + the tcp-stress load containers), wrapped in a
   # duration-bounded host runner that asserts uploads keep advancing and the
@@ -1567,6 +1600,7 @@ in
     vmsClickHttp
     vmsClickPipeRate
     vmsClickPipeStress
+    vmsNatsPipeStress
     vmsClickPipeParquet
     vmsS3Parquet
     vmsS3ParquetIoUring
@@ -1614,6 +1648,7 @@ in
     lacpPairCapture
     clickPipeRate
     clickPipeStress
+    natsPipeStress
     s3ParquetStress
     s3ParquetStressVariants
     s3ParquetLowfreq
