@@ -536,7 +536,9 @@ doc once N0 lands):
   script); corpus + manifest committed; README. Done when: NFSv3 and one
   NFSv4 minor version captured, checked into
   `pkg/nfswire/testdata/`, and the captures replay into a mount.
-- **N6-T01** XDR field walker (Go) with unit rows. **N6-T02** raw RPC client
+- **N6-T01** XDR field walker (Go) with unit rows: `tools/nfsxdr`, walking
+  by RPC-language definitions kept in `tools/nfsxdr/xdr/`. **N6-T02** raw RPC
+  client
   runner against kernel nfsd. **N6-T03** reply-side proxy for the client.
   **N6-T04** Go fuzz integration of both sides with committed seed corpora
   and a smoke-budget flake check. Done when: each runner reproduces one

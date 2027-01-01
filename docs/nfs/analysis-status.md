@@ -1,6 +1,6 @@
 # NFS subsystem analysis status
 
-Last updated: 2026-12-19.
+Last updated: 2027-01-01.
 
 The design and plan live in [analysis-plan.md](analysis-plan.md). This file
 records where each task stands, the evidence for what is done, and the
@@ -24,7 +24,8 @@ run, with the evidence ID recorded here.
 | N4-T01 fuzz kernel | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's trap entries 1-11, `nix/kernel/nfs-fuzz.nix` | kernel7 (torvalds v7.4-rc4, allmodconfig minus 11 evidence-pinned traps, KASAN/KCOV/full NFS on) boots in the microVM; the reproducer's splat is collected via serial; `vm-nfs-fuzz-boot` check green in the sandbox (5 sentinels; evidence run 20261222T114429Z) |
 | N4-T02 crasher-collection loop | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's 2026-12-31 entry, `nix/kernel/nfs-fuzz.nix`, `nix/checks/nfs-fuzz-loop-harness.nix` | the loop boots the guest once per row of its case table, classifies each run from its serial log (`kasan`, `oops`, `panic`, `timeout`, `ok`), records each crash signature once with a hit count and the kernel config's sha256, and boots the next run whatever the last did; KVM evidence run `20261231T021833Z` (7 runs, 5 crash runs into 4 records, the run after the panic booted, the hang cut off at its budget); the stub-guest harness check is 13 rows and needs no kernel; the sandboxed `vm-nfs-fuzz-loop` check is green |
 | N5-T01..T03 capture corpus | **done** | [the N5 log](#n5-log-capture-vm), the decision log's 2026-12-31 and 2027-01-01 N5 entries, `nix/kernel/nfs-capture.nix`, `tools/nfsreplay`, [pkg/nfswire/testdata](../../pkg/nfswire/testdata/) | seven captures of the stock kernel's client (NFSv3, NFSv3 `nordirplus`, NFSv4.1 under AUTH_SYS, krb5i, krb5 and krb5p), 11 MB, with a manifest and a per-message index, checked into `pkg/nfswire/testdata/`; `tools/nfsreplay` replays `nfsv3` and `nfsv41-sys` to a client in a second guest, which mounts them and reads the capture workload's files back whole: every NFSv3 call is answered from its own record, 43 of 67 NFSv4.1 calls likewise and the rest from the record of the same file or from the bytes the capture's READ replies hold; evidence runs `20270101T030745Z` to `031350Z` on KVM (4 runs, 6 sentinels each, no failure), the sandboxed `vm-nfs-replay` and `test-nfswire` checks green |
-| N6-T01..T04 F2 harnesses | not started | | |
+| N6-T01 XDR field walker | **done** | [the N6 log](#n6-log-f2-harnesses), the decision log's 2027-01-01 N6 entry, `tools/nfsxdr`, `tools/nfsxdr/xdr/`, `tools/nfsreplay/walk_test.go` | the 1,964 program payloads of the seven captures walked to their last byte; `test-nfswire` runs the walker's unit rows and the corpus walk |
+| N6-T02..T04 F2 harnesses | not started | | |
 | N7-T01..T03 syzkaller | not started | | N7-T02 partially answered out of order by N0-T02 |
 | N8-T01..T02 decoder harness | not started | | |
 | N9-T01 first posting | not started | | |
@@ -366,7 +367,88 @@ GETATTR and a recorded grant (decision 4). Four runs on KVM from
 `20270101T030745Z` to `031350Z`: PASS, 6 sentinels, no failure; the
 sandboxed `vm-nfs-replay` and `test-nfswire` checks are green.
 
+## N6 log (F2 harnesses)
+
+- **2027-01-01, N6-T01 — the XDR field walker** is
+  [`tools/nfsxdr`](../../tools/nfsxdr): a parser of the RPC language
+  (RFC 4506 section 6) into type definitions, and a walker that decodes
+  bytes by a type into a tree of fields, each naming where a value lies
+  and how long it is. A walk that fails names the members down to the
+  value and the byte where the bytes stop matching the type, and returns
+  the tree walked so far. The definitions are in
+  [`tools/nfsxdr/xdr/`](../../tools/nfsxdr/xdr/README.md), each from
+  where its protocol's authors wrote it: RFC 5662 for NFSv4.1 and its
+  callbacks, RFC 1813 for NFSv3 and its mount protocol, RFC 1833 for the
+  port mapper, and the kernel's own `nlm4.x` and `fs/lockd/mon.c` for
+  the lock manager and statd. What a file adds to its source is written
+  in the file's header.
+
+  The corpus is the check. `TestCorpusWalk` in `tools/nfsreplay` walks
+  every program payload of the seven captures — 1,964 calls and replies,
+  from the port mapper's GETPORT to NFSv4.1 compounds, clear and
+  integrity-wrapped alike — to its last byte, and checks that the parts
+  of every composite value tile it exactly. Not walked, because they are
+  not program bytes: 64 payloads under the RPCSEC_GSS privacy service,
+  which are encrypted, and 20 messages of a GSS context exchange, whose
+  bytes are tokens. The unit rows are 41 for the parser, 41 for the
+  walker, and 48 for the procedure tables and the constants, the latter
+  checked against numbers known apart from the definitions.
+
+  The corpus walk found four defects in the walker before a unit row
+  existed for any of them, and the unit rows then found four more: a
+  struct's members were all read at one offset, a variable array's
+  elements at its count, an optional's value at its boolean, and
+  `WalkAt` walked from byte 0 whatever offset it was given; a type used
+  before its definition lost its name; a procedure listed by `Procs`
+  came without its definitions; and the language's own types (`int`,
+  `hyper`, ...) could not be walked by name. Each is fixed, with a row
+  that holds it. The sandboxed `test-nfswire` check runs both packages'
+  tests and is green.
+
+  Running the repository's lint gate on the way in found it red on PR
+  #548, and had been since that PR opened: 16 findings in the new replay
+  tool, under `lint-baseline`, which is not one of the three sandboxed
+  checks the N5 log names — unchecked errors, file modes looser than a
+  scratch file needs, two spellings, a variable shadowing a builtin, and
+  listeners without a context. None is in the baseline file: all are fixed
+  in the tool. The walker package met the same gate before it was
+  committed (15 findings of its own, among them one function doing every
+  kind's decoding, now one method per kind), and the gate is green over
+  the whole repository.
+
 ## Decision log
+
+- **2027-01-01, N6-T01 — the walker follows the protocols' own
+  definitions, and the kernel's wire facts where the kernel and the
+  RFCs differ.**
+  1. *Definitions in the RPC language, from their authors, over a schema
+     of our own.* XDR is not self-describing, so a walker needs a
+     statement of every type. RFC 4506 section 6 is the language the
+     protocols are written in, and RFC 5662 and RFC 1813 are complete
+     in it. The files are kept as their sources wrote them, each with a
+     header naming every addition, so that when the walker and the wire
+     disagree the question is about one of the two, not about a
+     hand-written schema.
+  2. *The kernel's numbering where its wire differs from the RFC's.* An
+     RPCSEC_GSS credential carries a procedure and a service. The kernel
+     numbers DATA as 0 and the integrity service as 2; RFC 2203 numbers
+     them 2 and 1. The corpus is the kernel's wire, so the tools follow
+     the kernel — as `tools/nfsreplay` already did for the replay.
+  3. *The corpus is the referee for the walker, as it was for the
+     replay.* Every program payload in the captures has to walk to its
+     last byte, with the parts of every composite value tiling it
+     exactly. What is not program bytes is counted and left alone: a
+     payload under the privacy service, and the tokens of a context
+     exchange, which the kernel sends as the arguments of a NULL call.
+  4. *A failed walk returns the tree walked so far.* One look at a
+     partial tree named the optional-pointer defect — a value that began
+     where its pointer's boolean lay — where reading the bytes by eye had
+     not. The path of a list nested to its limit is abbreviated at the
+     ends of names, not inside one.
+  5. *The lint gate is run before a push, from here on.* A PR can be
+     green on every sandboxed check that was run and still red in CI.
+     `lint-baseline` costs minutes and names its findings by file and
+     line; it is now among the checks a task's "done" names.
 
 - **2027-01-01, N5-T03 — the corpus is the referee, and a reply must
   have the client's operation sequence.**
@@ -859,9 +941,13 @@ seven captures are in `pkg/nfswire/testdata/` with a manifest and an
 index, and `tools/nfsreplay` replays `nfsv3` and `nfsv41-sys` to a
 second guest that mounts them and reads the capture workload's files
 back whole (evidence run `20270101T031350Z`, the sandboxed
-`vm-nfs-replay` check green with 6 sentinels).
-Next is **N6**: reply-side fuzzing from this corpus. Open questions 1, 4 and 5 are
-still open; the netlink corpus owes itself the two kernel.json rule
+`vm-nfs-replay` check green with 6 sentinels). **N6-T01 is done**: the XDR field walker
+(`tools/nfsxdr`) walks the 1,964 program payloads of the corpus to
+their last byte by the protocols' own definitions.
+Next is **N6-T02**: a raw RPC client runner against the kernel's nfsd,
+then the reply-side proxy and the fuzz targets (N6-T03, N6-T04), which
+make reply-side fuzzing of this corpus possible. Open questions 1, 4 and
+5 are still open; the netlink corpus owes itself the two kernel.json rule
 fixes the N3 log flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`)
 plus the queued `kernel/inet-diag-all-netns` flake-check breakage on
 `main` (its `nix/tests/inet-diag-stock-reuse.nix` references a patch
