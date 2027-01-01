@@ -8,7 +8,7 @@ import (
 // delegationArgs is GET_DIR_DELEGATION's opcode and arguments, as the Linux
 // client sends them: all zero.
 func delegationArgs() []byte {
-	args := make([]byte, dirDelegationLen)
+	args := make([]byte, 44)
 	put32(args[0:4], opGetDirDelegation)
 	return args
 }
@@ -34,7 +34,11 @@ func TestDirDelegationAt(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := dirDelegationAt(tc.args); got != tc.want {
+			got, _, ok := dirDelegation(tc.args)
+			if !ok {
+				got = -1
+			}
+			if got != tc.want {
 				t.Fatalf("at %d, want %d", got, tc.want)
 			}
 		})
@@ -55,7 +59,6 @@ func TestMatchKeysDirDelegation(t *testing.T) {
 func servedCompound(xid, sequenceID uint32, results ...[]byte) []byte {
 	out := make([]byte, 24)
 	put32(out[0:4], xid)
-	put32(out[4:8], 1)
 	put32(out[4:8], 1)
 	out = append(out, 0, 0, 0, 0) // the compound's status
 	out = append(out, 0, 0, 0, 0) // the empty tag
@@ -93,7 +96,7 @@ func TestWithDirDelegation(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := withDirDelegation(tc.reply, tc.grant)
+			got := adaptDelegation(tc.reply, tc.grant, true)
 			if (got != nil) != tc.wantOK || !bytes.Equal(got, tc.want) {
 				t.Fatalf("got %d bytes, want %d", len(got), len(tc.want))
 			}
@@ -115,5 +118,27 @@ func TestCorpusDelegation(t *testing.T) {
 		if be32(table.delegation[:4]) != opGetDirDelegation || be32(table.delegation[4:8]) != 0 {
 			t.Fatalf("not a grant: %x", table.delegation[:8])
 		}
+	}
+}
+
+func TestDelegationBitmaps(t *testing.T) {
+	prefix := join(u32(opPutfh), opaque(fh(8, 1)), u32(46), u32(0))
+	for _, tc := range []struct {
+		description string
+		args        []byte
+		expected    bool
+	}{
+		{"empty bitmaps", make([]byte, 36), true},
+		{"variable word counts", join(u32(2), u32(3), u32(4), make([]byte, 24), u32(0), u32(1), u32(5)), true},
+		{"missing delay", make([]byte, 24), false},
+		{"truncated last bitmap", join(make([]byte, 32), u32(1)), false},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			args := compoundWith(prefix, tc.args)
+			_, end, ok := dirDelegation(args)
+			if ok != tc.expected || (ok && end != len(args)) {
+				t.Fatalf("end %d of %d, valid %v", end, len(args), ok)
+			}
+		})
 	}
 }

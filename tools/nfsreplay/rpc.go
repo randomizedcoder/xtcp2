@@ -337,10 +337,10 @@ func compoundKeys(args []byte) (key0, key1 string) {
 	}
 	masked := append([]byte(nil), args...)
 	maskOwners(masked)
-	if g := dirDelegationAt(masked); g >= 0 {
+	if g, end, ok := dirDelegation(masked); ok {
 		// the key is of the compound without the request for a delegation
 		// (delegation.go)
-		masked = append(masked[:g], masked[g+dirDelegationLen:]...)
+		masked = append(masked[:g], masked[end:]...)
 		if n := be32(masked[opsOff-4 : opsOff]); n > 0 {
 			put32(masked[opsOff-4:opsOff], n-1)
 		}
@@ -420,8 +420,7 @@ func compoundObjectEnd(args []byte, opsOff, seqArgs int, minor uint32) int {
 }
 
 // adaptReply copies a recorded reply for a new request: the xid, and for an
-// NFSv4 compound the sequence number in the SEQUENCE result, which the server
-// echoes from the request.
+// NFSv4 compound the session, sequence number and slot in SEQUENCE's result.
 func adaptReply(reply []byte, xid uint32, reqArgs []byte) []byte {
 	out := append([]byte(nil), reply...)
 	put32(out[0:4], xid)
@@ -429,7 +428,7 @@ func adaptReply(reply []byte, xid uint32, reqArgs []byte) []byte {
 		return out
 	}
 	_, seqArgs, _, ok := compoundLayout(reqArgs)
-	if !ok || seqArgs < 0 || seqArgs+20 > len(reqArgs) {
+	if !ok || seqArgs < 0 || seqArgs+32 > len(reqArgs) {
 		return out
 	}
 	verf := int(be32(out[16:20]))
@@ -439,16 +438,17 @@ func adaptReply(reply []byte, xid uint32, reqArgs []byte) []byte {
 	}
 	off += 4
 	// COMPOUND4res: status, tag, number of results, then SEQUENCE's result.
-	if len(out) < off+8 || be32(out[off:off+4]) != 0 {
+	// A later operation can fail after SEQUENCE succeeded.
+	if len(out) < off+12 {
 		return out
 	}
 	tag := int(be32(out[off+4 : off+8]))
 	res := off + 12 + pad4(tag)
-	if tag > 1<<16 || len(out) < res+40 || be32(out[res:res+4]) != opSequence || be32(out[res+4:res+8]) != 0 {
+	if tag > 1<<16 || len(out) < res+44 || be32(out[res-4:res]) == 0 || be32(out[res:res+4]) != opSequence || be32(out[res+4:res+8]) != 0 {
 		return out
 	}
-	// SEQUENCE4res: the status, the session id, then the sequence number
-	copy(out[res+24:res+28], reqArgs[seqArgs+16:seqArgs+20])
+	// Keep the server's slot limits and status flags.
+	copy(out[res+8:res+32], reqArgs[seqArgs:seqArgs+24])
 	return out
 }
 

@@ -41,6 +41,8 @@ type entry struct {
 	key0    string
 	key1    string
 	reply   []byte
+	// grant is this record's directory delegation result, if granted.
+	grant []byte
 	// wrapped is the RPCSEC_GSS service the reply was protected with
 	wrapped string
 }
@@ -53,10 +55,8 @@ type table struct {
 	content map[string]*fileContent
 	// delegation is a recorded, granted directory delegation's result
 	delegation []byte
-	// boundary is the ordinal of the last message recorded before the state
-	// to serve; -1 is the end of the capture.
-	boundary int
-	mu       sync.Mutex
+	snapshot   bool
+	mu         sync.Mutex
 	// served is, for each procedure, the ordinal of the entry it served
 	// last: a call is answered from the capture's next matching record.
 	served map[procID]int
@@ -66,9 +66,32 @@ type table struct {
 // capture, or the ordinal of the last message of a phase, to serve the
 // server's state as it stood at the end of that phase.
 func newTable(c *capture, boundary int) *table {
-	t := &table{byProc: map[procID][]*entry{}, content: map[string]*fileContent{}, boundary: boundary, served: map[procID]int{}}
-	for i, m := range c.messages {
-		if !m.rpc.call || m.reply == nil {
+	t := &table{byProc: map[procID][]*entry{}, content: map[string]*fileContent{}, served: map[procID]int{}}
+	// A snapshot contains only exchanges completed by the boundary.
+	// The call can precede the boundary while its reply follows it.
+	messages := c.messages
+	var completed map[*message]bool
+	if boundary >= 0 {
+		t.snapshot = true
+		messages = messages[:boundary+1]
+		// A message is indexed by its first frame. Its final fragment
+		// must also precede the next phase marker.
+		endFrame := c.frames + 1
+		for _, marker := range c.markers {
+			if marker.frame > messages[boundary].Frame {
+				endFrame = marker.frame
+				break
+			}
+		}
+		completed = make(map[*message]bool)
+		for _, m := range messages {
+			if !m.rpc.call && m.LastFrame < endFrame {
+				completed[m] = true
+			}
+		}
+	}
+	for i, m := range messages {
+		if !m.rpc.call || m.reply == nil || (completed != nil && !completed[m.reply]) {
 			continue
 		}
 		e := &entry{ordinal: i, phase: m.Phase, args: m.rpc.args, reply: m.reply.raw, wrapped: m.rpc.wrapped}
@@ -80,17 +103,32 @@ func newTable(c *capture, boundary int) *table {
 		id := procID{m.rpc.prog, m.rpc.vers, m.rpc.proc}
 		t.byProc[id] = append(t.byProc[id], e)
 		t.addContent(m)
-		if t.delegation == nil && dirDelegationAt(m.rpc.args) >= 0 {
-			t.delegation = delegationResult(m)
+		if id == (procID{progNFS, 4, 1}) {
+			if _, _, ok := dirDelegation(m.rpc.args); ok {
+				e.grant = delegationResult(m)
+				if t.delegation == nil {
+					t.delegation = e.grant
+				}
+			}
 		}
 	}
 	return t
 }
 
-// addContent merges into the table's files the data in the reply to M, when M
-// is a pure read compound that set its file's handle.
+// addContent indexes successful READ replies by file handle.
 func (t *table) addContent(m *message) {
-	if m.rpc.wrapped != "" || m.reply == nil || m.reply.rpc.acceptStat != 0 || m.reply.rpc.resultsLen < 0 {
+	if m.rpc.prog != progNFS || m.rpc.wrapped != "" || m.reply == nil || m.reply.rpc.replyStat != 0 || m.reply.rpc.acceptStat != 0 || m.reply.rpc.resultsLen < 0 {
+		return
+	}
+	if m.rpc.vers == 3 && m.rpc.proc == procRead3 {
+		handle, r, ok := read3Args(m.rpc.args)
+		result, valid := read3Result(m.reply.raw[m.reply.rpc.resultsOff:])
+		if ok && valid {
+			t.file(handle).add(r.off, result.data, result.eof)
+		}
+		return
+	}
+	if m.rpc.vers != 4 || m.rpc.proc != 1 {
 		return
 	}
 	handle, reads, ok := pureReadCompound(m.rpc.args)
@@ -101,14 +139,19 @@ func (t *table) addContent(m *message) {
 	if !ok {
 		return
 	}
+	f := t.file(handle)
+	for i, r := range reads {
+		f.add(r.off, data[i].data, data[i].eof)
+	}
+}
+
+func (t *table) file(handle []byte) *fileContent {
 	f := t.content[string(handle)]
 	if f == nil {
 		f = &fileContent{}
 		t.content[string(handle)] = f
 	}
-	for i, r := range reads {
-		f.add(r.off, data[i])
-	}
+	return f
 }
 
 // matches says whether an entry matches a request at a level: the whole of
@@ -153,15 +196,13 @@ func nextMatching(list []*entry, level matchLevel, key0, key1 string, after int)
 // served to its procedure, or, when no later one matches, the first in the
 // capture, as the capture starts over. A record matches by the whole of the
 // arguments, else by the object it is about, else as any record of the
-// procedure. With a snapshot, the entries recorded before its boundary are
-// searched first at every match level; a reply from after it is served only
-// when nothing before matches at that level, and after is then true.
-func (t *table) answer(req rpcMsg) (reply []byte, level matchLevel, after bool) {
-	reply, level, after, from, _, _ := t.answerFrom(req)
-	if level == matchNone {
-		return reply, level, after
+// procedure. A READ without an exact match needs the requested byte range.
+func (t *table) answer(req rpcMsg) ([]byte, matchLevel) {
+	level, from, _ := t.answerFrom(req)
+	if from == nil {
+		return unavailableReply(req.xid), level
 	}
-	return servedReply(from, req), level, after
+	return servedReply(from, req), level
 }
 
 // servedReply prepares a recorded reply for a request: under the RPCSEC_GSS
@@ -175,14 +216,17 @@ func servedReply(from *entry, req rpcMsg) []byte {
 			reply = plain
 		}
 	}
+	if req.prog != progNFS || req.vers != 4 || req.proc != 1 {
+		return adaptReply(reply, req.xid, nil)
+	}
 	return adaptReply(reply, req.xid, req.args)
 }
 
 // answerFrom is answer before the reply is prepared for the request, naming
 // the entry it came from and the keys the request was matched by, for the
 // server's log.
-func (t *table) answerFrom(req rpcMsg) (reply []byte, level matchLevel, after bool, from *entry, key0, key1 string) {
-	key0, key1 = matchKeys(req.prog, req.vers, req.proc, req.args)
+func (t *table) answerFrom(req rpcMsg) (matchLevel, *entry, string) {
+	key0, key1 := matchKeys(req.prog, req.vers, req.proc, req.args)
 	id := procID{req.prog, req.vers, req.proc}
 	list := t.byProc[id]
 	t.mu.Lock()
@@ -191,22 +235,26 @@ func (t *table) answerFrom(req rpcMsg) (reply []byte, level matchLevel, after bo
 	if !ok {
 		served = -1 // nothing served to the procedure yet
 	}
-	before, later := list, []*entry(nil)
-	if t.boundary >= 0 {
-		split := sort.Search(len(list), func(i int) bool { return list[i].ordinal > t.boundary })
-		before, later = list[:split], list[split:]
+	limit := matchNone
+	if t.snapshot {
+		// A handle first seen later cannot borrow an unrelated file's reply.
+		limit = matchProgram
 	}
-	for level := matchExact; level < matchNone; level++ {
-		if e := nextMatching(before, level, key0, key1, served); e != nil {
-			t.served[id] = e.ordinal
-			return e.reply, level, false, e, key0, key1
-		}
-		if e := nextMatching(later, level, key0, key1, served); e != nil {
-			t.served[id] = e.ordinal
-			return e.reply, level, true, e, key0, key1
+	switch id {
+	case procID{progNFS, 3, procRead3}:
+		limit = matchObject
+	case procID{progNFS, 4, 1}:
+		if _, _, pure := pureReadCompound(req.args); pure {
+			limit = matchObject
 		}
 	}
-	return unavailableReply(req.xid), matchNone, false, nil, key0, key1
+	for level := matchExact; level < limit; level++ {
+		if e := nextMatching(list, level, key0, key1, served); e != nil {
+			t.served[id] = e.ordinal
+			return level, e, key1
+		}
+	}
+	return matchNone, nil, key1
 }
 
 // maxMisses is how many calls answered from another request's record the
@@ -242,13 +290,10 @@ func (s *stats) count(name string) {
 	s.levels[name]++
 }
 
-func (s *stats) add(id procID, level matchLevel, after bool) {
+func (s *stats) add(id procID, level matchLevel) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	name := levelNames[level]
-	if after && level != matchNone {
-		name += "_after"
-	}
 	s.levels[name]++
 	if s.byProc[id] == nil {
 		s.byProc[id] = map[matchLevel]int{}
@@ -308,55 +353,22 @@ type server struct {
 	logf  func(format string, args ...any)
 	// verbose logs every answer that came from another request
 	verbose bool
-	// current is each session's current file handle, which a compound without
-	// PUTFH reads
-	current map[string][]byte
-	mu      sync.Mutex
 }
 
-// readAnswer is the reply to REQ when REQ is a compound of nothing but
-// SEQUENCE, a PUTFH and READs whose every byte the capture's files hold, and
-// whether it is that. Any other compound sets or clears the session's current
-// file handle, as its first operation says.
+// readAnswer assembles a READ from the file's recorded bytes when the
+// client chooses a different offset or count.
 func (s *server) readAnswer(req rpcMsg) ([]byte, bool) {
+	if req.prog == progNFS && req.vers == 3 && req.proc == procRead3 && req.wrapped == "" {
+		return s.table.read3Answer(req)
+	}
 	if req.prog != progNFS || req.vers != 4 || req.proc != 1 || req.wrapped != "" {
 		return nil, false
 	}
-	putfh, reads, pure := pureReadCompound(req.args)
-	opsOff, seqArgs, minor, ok := compoundLayout(req.args)
-	if !ok || seqArgs < 0 || seqArgs+32 > len(req.args) {
+	handle, reads, pure := pureReadCompound(req.args)
+	if !pure || handle == nil {
 		return nil, false
 	}
-	session := string(req.args[seqArgs : seqArgs+16])
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.current == nil {
-		s.current = map[string][]byte{}
-	}
-	handle := putfh
-	if !pure {
-		// a compound that is not a pure read: a PUTFH first sets the
-		// session's current handle, and any other first operation but a
-		// READ may change it, so it clears it
-		first := opsOff + 4 + seqArgsLen(minor)
-		if first+4 > len(req.args) {
-			return nil, false
-		}
-		if op := be32(req.args[first : first+4]); op == opPutfh {
-			if handle, ok = handleAt(req.args, first); ok {
-				s.current[session] = handle
-			}
-		} else if op != opRead {
-			delete(s.current, session)
-		}
-		return nil, false
-	}
-	put := handle != nil
-	if put {
-		s.current[session] = handle
-	} else if handle = s.current[session]; handle == nil {
-		return nil, false
-	}
+	_, seqArgs, _, _ := compoundLayout(req.args)
 	file := s.table.content[string(handle)]
 	if file == nil {
 		return nil, false
@@ -368,7 +380,7 @@ func (s *server) readAnswer(req rpcMsg) ([]byte, bool) {
 			return nil, false
 		}
 	}
-	return readReply(req, seqArgs, put, reads, file), true
+	return readReply(req, seqArgs, true, reads, file), true
 }
 
 // handleAt is the file handle PUTFH's arguments hold at POS, when they hold
@@ -563,7 +575,6 @@ func registrationReply(xid, proc uint32) []byte {
 	return out
 }
 
-// handle answers one RPC message.
 // clearReply serves a reply recorded under the RPCSEC_GSS integrity service
 // to a client that called without it: an accepted reply whose payload is in
 // the clear behind a length and the sequence number, with a checksum after
@@ -592,6 +603,7 @@ func clearReply(reply []byte, wrapped string) ([]byte, bool) {
 	return append(out, reply[off+12:off+8+n]...), true
 }
 
+// handle answers one RPC message.
 func (s *server) handle(raw []byte, send func([]byte) error) {
 	req, err := parseRPC(raw)
 	if err != nil {
@@ -611,36 +623,42 @@ func (s *server) handle(raw []byte, send func([]byte) error) {
 		}
 		return
 	}
-	if reply, ok := s.readAnswer(req); ok {
-		s.stats.add(procID{req.prog, req.vers, req.proc}, matchContent, false)
-		if s.verbose {
-			s.logf("xid %08x: program %d proc %d answered from the files", req.xid, req.prog, req.proc)
+	level, from, key1 := s.table.answerFrom(req)
+	var reply []byte
+	if from == nil {
+		if data, ok := s.readAnswer(req); ok {
+			reply, level = data, matchContent
 		}
-		if err := send(reply); err != nil {
-			s.logf("xid %08x: %v", req.xid, err)
-		}
-		return
-	}
-	reply, level, after, from, _, key1 := s.table.answerFrom(req)
-	if level != matchNone {
+	} else {
 		reply = servedReply(from, req)
-		if dirDelegationAt(req.args) >= 0 {
-			if reply = withDirDelegation(reply, s.table.delegation); reply == nil {
-				level, reply = matchNone, unavailableReply(req.xid)
-			} else {
+		if req.prog == progNFS && req.vers == 4 && req.proc == 1 {
+			_, _, want := dirDelegation(req.args)
+			if want && from.grant == nil {
+				reply = adaptDelegation(reply, s.table.delegation, true)
+			} else if !want && from.grant != nil {
+				reply = adaptDelegation(reply, from.grant, false)
+			}
+			if reply == nil {
+				level = matchNone
+			} else if want {
 				s.stats.count("delegation")
 			}
 		}
 	}
-	s.stats.add(procID{req.prog, req.vers, req.proc}, level, after)
 	if level == matchNone {
+		reply = unavailableReply(req.xid)
+	}
+	s.stats.add(procID{req.prog, req.vers, req.proc}, level)
+	switch {
+	case level == matchNone:
 		s.logf("xid %08x: no record of program %d version %d proc %d", req.xid, req.prog, req.vers, req.proc)
-	} else if s.verbose && level != matchExact {
+	case s.verbose && level == matchContent:
+		s.logf("xid %08x: program %d proc %d answered from the files", req.xid, req.prog, req.proc)
+	case s.verbose && level != matchExact:
 		s.logf("xid %08x: program %d proc %d answered from another request (%s): asked for %x, record %d of phase %s, asked for %x",
 			req.xid, req.prog, req.proc, levelNames[level], key1, from.ordinal, from.phase, from.key1)
 		s.stats.miss(fmt.Sprintf("xid=%08x prog=%d vers=%d proc=%d record=%d phase=%q asked=%x had=%x", req.xid, req.prog, req.vers, req.proc, from.ordinal, from.phase, req.args[:min(1024, len(req.args))], from.args[:min(1024, len(from.args))]))
-	}
-	if s.verbose && level == matchExact {
+	case s.verbose:
 		s.logf("xid %08x: program %d proc %d answered from record %d of phase %s", req.xid, req.prog, req.proc, from.ordinal, from.phase)
 	}
 	if err := send(reply); err != nil {

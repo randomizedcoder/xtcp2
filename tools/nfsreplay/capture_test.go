@@ -129,7 +129,11 @@ func TestIndexCaptureErrors(t *testing.T) {
 			for i, d := range tc.frames {
 				packets[i] = packet{frame: i + 1, data: d}
 			}
-			_, err := indexCapture("bad", packets, linkLinuxSLL)
+			path := filepath.Join(t.TempDir(), "bad.pcap")
+			if err := os.WriteFile(path, pcap(packets...), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := loadCapture(path, "bad")
 			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf("err %v, want one containing %q", err, tc.wantErr)
 			}
@@ -148,6 +152,8 @@ func TestReadMountInfo(t *testing.T) {
 			mount{"127.0.0.1", "/export", "vers=3,proto=tcp,sec=sys"}, false},
 		{"nfs v4.1 by name, RPCSEC_GSS", "/mnt from cap:/\n Flags:\trw,relatime,vers=4.1,rsize=262144,hard,proto=tcp,sec=krb5i\n",
 			mount{"cap", "/", "vers=4.1,proto=tcp,sec=krb5i"}, false},
+		{"v3 without READDIRPLUS", "/mnt from h:/export\n Flags:rw,vers=3,nordirplus,proto=tcp,sec=sys\n",
+			mount{"h", "/export", "vers=3,proto=tcp,sec=sys,nordirplus"}, false},
 		{"no sec flag is AUTH_SYS", "/m from 10.0.0.2:/a/b\n Flags:rw,vers=3,proto=udp\n",
 			mount{"10.0.0.2", "/a/b", "vers=3,proto=udp,sec=sys"}, false},
 		{"spaces between flags", "/m from h:/p\n Flags: rw vers=3 proto=tcp\n",
@@ -311,3 +317,45 @@ func TestRPCSEC_GSS(t *testing.T) {
 }
 
 func intp(v int32) *int32 { return &v }
+
+func TestIndexProvenance(t *testing.T) {
+	for _, tc := range []struct {
+		description string
+		existing    string
+		args        []string
+		expected    string
+	}{
+		{"new corpus needs metadata", "", nil, "supply -kernel"},
+		{"both fields supplied", "", []string{"-kernel", "release", "-source-commit", "commit"}, ""},
+		{"regeneration preserves both fields", `{"kernel":"release","source_commit":"commit"}`, nil, ""},
+		{"override only kernel", `{"kernel":"old","source_commit":"commit"}`, []string{"-kernel", "release"}, ""},
+		{"override only source commit", `{"kernel":"release","source_commit":"old"}`, []string{"-source-commit", "commit"}, ""},
+		{"empty metadata fails check", "{}", []string{"-check"}, "supply -kernel"},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "manifest.json")
+			if tc.existing != "" {
+				if err := os.WriteFile(path, []byte(tc.existing), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := cmdIndex(append([]string{"-dir", dir}, tc.args...))
+			if tc.expected != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.expected) {
+					t.Fatalf("got %v, expected %s", err, tc.expected)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cmdIndex([]string{"-dir", dir, "-check", "-kernel", "release", "-source-commit", "commit"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := cmdIndex([]string{"-dir", dir, "-check", "-kernel", "wrong"}); err == nil {
+				t.Fatal("ignored explicit kernel")
+			}
+		})
+	}
+}

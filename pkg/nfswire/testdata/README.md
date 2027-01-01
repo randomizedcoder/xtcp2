@@ -36,6 +36,7 @@ index is stale against the pcaps.
 | `nfsv3` | `vers=3,sec=sys` | The whole workload under NFSv3 |
 | `nfsv3-readdir` | `vers=3,sec=sys,nordirplus` | The directory steps, with READDIR where the default mount sends READDIRPLUS |
 | `nfsv41` | `vers=4.1,sec=sys` | The whole workload under NFSv4.1 |
+| `nfsv41-sys` | `vers=4.1,sec=sys` | The whole workload with `sec=sys` specified explicitly, used by the replay guest |
 | `nfsv41-krb5i` | `vers=4.1,sec=krb5i` | The whole workload under RPCSEC_GSS integrity |
 | `nfsv41-krb5` | `vers=4.1,sec=krb5` | The directory steps under RPCSEC_GSS authentication only |
 | `nfsv41-krb5p` | `vers=4.1,sec=krb5p` | The directory steps under RPCSEC_GSS privacy |
@@ -60,6 +61,20 @@ manifest with the procedures seen: NFSv3 has portmap, mountd, statd
 and the lock manager (NLM); NFSv4.1 has the callback channel from the
 server to the client (program 1073741824).
 
+## Replay and snapshots
+
+The server first looks for a recorded call with matching arguments.
+When a client's NFSv3 READ or NFSv4.1 read-only compound asks for a
+different range, the server assembles that range from the file's
+captured READ replies. A gap in the capture produces a miss. Only a
+recorded end-of-file indication permits a short final read.
+
+With `serve -snapshot NAME`, the server uses only exchanges completed
+by the end of the named phase. This limit also applies to file content
+and directory delegation grants. A snapshot cannot answer an unknown
+file handle using another file's record. Use `NAME#n` to select a
+particular occurrence of a repeated phase.
+
 ## Regenerating the corpus
 
 1. `nix run .#test-nfs-capture-vm -- --accel=kvm` takes the captures; the
@@ -75,7 +90,10 @@ server to the client (program 1073741824).
    $ nix run .#nfsreplay -- index -dir pkg/nfswire/testdata/7_4_0_rc4 -check
    ```
 
-A new kernel version gets a new directory; the capture guest's kernel is
+For an existing corpus, `index -dir DIR` reuses the kernel version and
+source commit in its manifest. Supply both flags for a new corpus.
+
+A new kernel version gets a new directory. The capture guest's kernel is
 the same pin as everything else in the repository, so the directory name
 and the manifest's `source_commit` follow it.
 

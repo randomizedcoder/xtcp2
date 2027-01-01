@@ -283,7 +283,7 @@ func readMountInfo(r io.Reader) (mount, error) {
 	opts := map[string]string{}
 	for _, f := range strings.FieldsFunc(flags, func(r rune) bool { return r == ',' || r == '\t' || r == ' ' }) {
 		k, v, found := strings.Cut(f, "=")
-		if found {
+		if found || k == "nordirplus" {
 			opts[k] = v
 		}
 	}
@@ -291,6 +291,9 @@ func readMountInfo(r io.Reader) (mount, error) {
 		sec = v
 	}
 	m.Options = "vers=" + opts["vers"] + ",proto=" + opts["proto"] + ",sec=" + sec
+	if _, ok := opts["nordirplus"]; ok {
+		m.Options += ",nordirplus"
+	}
 	return m, sc.Err()
 }
 
@@ -339,8 +342,11 @@ func loadCapture(path, name string) (*capture, error) {
 		return nil, err
 	}
 	c, err := indexCapture(name, packets, linkType)
+	if err != nil {
+		return nil, err
+	}
 	c.path = path
-	return c, err
+	return c, nil
 }
 
 // writeIndex writes a capture's messages, one JSON object per line.

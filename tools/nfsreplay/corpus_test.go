@@ -268,19 +268,184 @@ func TestCorpusSequence(t *testing.T) {
 				continue // sealed
 			}
 			res := m.reply.raw[r.resultsOff : r.resultsOff+r.resultsLen]
-			if be32(res[0:4]) != 0 {
-				continue // the compound failed: its status is the whole of its results
-			}
 			tag := int(be32(res[4:8]))
 			pos := 4 + 4 + pad4(tag) + 4
-			if len(res) < pos+28 || be32(res[pos:pos+4]) != opSequence || be32(res[pos+4:pos+8]) != 0 {
+			if len(res) < pos+32 || be32(res[pos:pos+4]) != opSequence || be32(res[pos+4:pos+8]) != 0 {
 				t.Errorf("%s frame %d: the reply's first result is not a successful SEQUENCE: %d bytes of results %x; call %x", c.name, m.Frame, len(res), res[:min(len(res), 64)], m.rpc.args[:min(len(m.rpc.args), 48)])
 				continue
 			}
-			want := be32(m.rpc.args[seqArgs+16 : seqArgs+20])
-			if got := be32(res[pos+24 : pos+28]); got != want {
-				t.Errorf("%s frame %d: reply sequence number %d, the call's %d", c.name, m.Frame, got, want)
+			if !bytes.Equal(res[pos+8:pos+32], m.rpc.args[seqArgs:seqArgs+24]) {
+				t.Errorf("%s frame %d: SEQUENCE session, sequence number or slot differs", c.name, m.Frame)
 			}
 		}
 	}
+}
+
+// replayCall goes through the same matcher and reply adaptation as a mount.
+func replayCall(t *testing.T, table *table, raw []byte, expected matchLevel) []byte {
+	t.Helper()
+	s := &server{table: table, stats: newStats(), logf: t.Logf}
+	var reply []byte
+	s.handle(raw, func(b []byte) error {
+		reply = b
+		return nil
+	})
+	if s.stats.levels[levelNames[expected]] != 1 || len(reply) < 24 || be32(reply) != be32(raw) {
+		t.Fatalf("expected %s reply, got %d bytes and stats %v", levelNames[expected], len(reply), s.stats.levels)
+	}
+	return reply
+}
+
+func TestReplayCorpus(t *testing.T) {
+	for _, c := range corpusCaptures(t) {
+		switch c.name {
+		case "nfsv3":
+			t.Run(c.name, func(t *testing.T) { checkRead3(t, c) })
+		case "nfsv41-sys":
+			t.Run(c.name, func(t *testing.T) { checkSequence(t, c) })
+			t.Run("delegation", func(t *testing.T) { checkDelegation(t, c) })
+		default:
+			continue
+		}
+		boundary, err := boundaryOf(c, "mount")
+		if err != nil {
+			t.Fatal(err)
+		}
+		snapshot := newTable(c, boundary)
+		if len(snapshot.content) != 0 || snapshot.delegation != nil {
+			t.Fatalf("%s: mount snapshot includes later content or grant", c.name)
+		}
+		for _, m := range c.messages {
+			if !m.rpc.call || m.rpc.prog != progNFS {
+				continue
+			}
+			_, _, pure := pureReadCompound(m.rpc.args)
+			if (m.rpc.vers == 3 && m.rpc.proc == 6) || (m.rpc.vers == 4 && pure) {
+				replayCall(t, snapshot, m.raw, matchNone)
+				break
+			}
+		}
+	}
+}
+
+func checkRead3(t *testing.T, c *capture) {
+	t.Helper()
+	table := newTable(c, -1)
+	var first *message
+	for _, m := range c.messages {
+		if m.rpc.call && m.rpc.prog == progNFS && m.rpc.proc == 6 && m.Phase == "step: read, larger than one reply" {
+			first = m
+			break
+		}
+	}
+	if first == nil {
+		t.Fatal("missing table.txt READ")
+	}
+	if got := replayCall(t, table, first.raw, matchExact); !bytes.Equal(got, first.reply.raw) {
+		t.Fatal("exact READ reply changed")
+	}
+	var file bytes.Buffer
+	for i := 1; i <= 150000; i++ {
+		fmt.Fprintln(&file, i)
+	}
+	for _, tc := range []struct {
+		description   string
+		offset, count int
+		expected      []byte
+		eof           bool
+	}{
+		{"smaller read at a different offset", 4096, 4096, file.Bytes()[4096:8192], false},
+		{"cross a captured reply boundary", 131070, 7, file.Bytes()[131070:131077], false},
+		{"short final read", file.Len() - 3, 4096, file.Bytes()[file.Len()-3:], true},
+		{"past EOF", file.Len() + 1, 4096, nil, true},
+		{"zero count", 3, 0, nil, false},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			raw := bytes.Clone(first.raw)
+			put32(raw[len(raw)-8:], uint32(tc.offset))
+			put32(raw[len(raw)-4:], uint32(tc.count))
+			reply := replayCall(t, table, raw, matchContent)
+			// READ3res with absent post_op_attr.
+			n := len(tc.expected)
+			if len(reply) != 44+pad4(n) || be32(reply[20:]) != 0 || be64(reply[24:]) != 0 ||
+				int(be32(reply[32:])) != n || be32(reply[36:]) != bool32(tc.eof) ||
+				int(be32(reply[40:])) != n || !bytes.Equal(reply[44:44+n], tc.expected) {
+				t.Fatalf("unexpected READ3 reply of %d bytes for %d@%d", len(reply), tc.count, tc.offset)
+			}
+		})
+	}
+	unknown := bytes.Clone(first.raw)
+	unknown[first.rpc.argsOff+4] ^= 1
+	replayCall(t, table, unknown, matchNone)
+}
+
+func checkSequence(t *testing.T, c *capture) {
+	t.Helper()
+	for _, tc := range []struct {
+		description string
+		expected    uint32
+	}{
+		{"successful compound", 0},
+		{"EACCES after successful SEQUENCE", 13},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			for _, m := range c.messages {
+				if m.rpc.prog != progNFS || !m.rpc.call || m.rpc.wrapped != "" || m.reply.Status == nil || uint32(*m.reply.Status) != tc.expected {
+					continue
+				}
+				_, pos, _, ok := compoundLayout(m.rpc.args)
+				if !ok || pos < 0 {
+					continue
+				}
+				args := bytes.Clone(m.rpc.args)
+				put32(args[pos+16:], 77)
+				put32(args[pos+20:], 1)
+				put32(args[pos+24:], 1)
+				reply := replayCall(t, newTable(c, -1), callHeader(5, progNFS, 4, 1, args), matchExact)
+				res := 36 + pad4(int(be32(reply[28:])))
+				if be32(reply[24:]) != tc.expected || be32(reply[res:]) != opSequence ||
+					be32(reply[res+4:]) != 0 || !bytes.Equal(reply[res+8:res+32], args[pos:pos+24]) {
+					t.Fatalf("frame %d: incorrect compound or SEQUENCE result", m.Frame)
+				}
+				return
+			}
+			t.Fatal("no matching compound")
+		})
+	}
+}
+
+func checkDelegation(t *testing.T, c *capture) {
+	t.Helper()
+	for _, m := range c.messages {
+		if m.rpc.prog != progNFS || !m.rpc.call || m.rpc.wrapped != "" {
+			continue
+		}
+		ops, seq, _, ok := compoundLayout(m.rpc.args)
+		if !ok || seq < 0 {
+			continue
+		}
+		args := m.rpc.args
+		g := opaqueEnd(args, seq+32+4)
+		if g+48 > len(args) || be32(args[g:]) != 46 {
+			continue
+		}
+		// The three empty bitmaps on the wire leave GETATTR at byte 44.
+		if be32(args[g+44:]) != 9 {
+			t.Fatalf("frame %d: expected GETATTR", m.Frame)
+		}
+		plain := join(args[:g], args[g+44:])
+		put32(plain[ops-4:], 3)
+		granted := newTable(&capture{messages: []*message{m}}, -1)
+		reply := replayCall(t, granted, callHeader(7, progNFS, 4, 1, plain), matchExact)
+		if be32(reply[32:]) != 3 || be32(reply[88:]) != 9 {
+			t.Fatal("unexpected delegation in plain GETATTR reply")
+		}
+		plainTable := newTable(recorded(rec{"plain", callHeader(7, progNFS, 4, 1, plain), reply}), -1)
+		plainTable.delegation = granted.delegation
+		if got := replayCall(t, plainTable, m.raw, matchExact); !bytes.Equal(got, m.reply.raw) {
+			t.Fatal("inserting the recorded grant did not restore the captured reply")
+		}
+		return
+	}
+	t.Fatal("no directory delegation captured")
 }

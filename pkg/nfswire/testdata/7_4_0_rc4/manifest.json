@@ -14,7 +14,7 @@
       "mount": {
         "server": "127.0.0.1",
         "path": "/export",
-        "options": "vers=3,proto=tcp,sec=sys"
+        "options": "vers=3,proto=tcp,sec=sys,nordirplus"
       },
       "messages": "index/nfsv3-readdir.jsonl",
       "calls": 80,

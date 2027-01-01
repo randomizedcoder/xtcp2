@@ -80,19 +80,18 @@ func TestAnswer(t *testing.T) {
 		call     []byte
 		expected string // the reply's results
 		level    matchLevel
-		after    bool
 	}{
-		{"exact", false, getattr(handleA, 0), "first", matchExact, false},
-		{"the last of several exact ones", false, getattr(handleA, 1, 2), "second", matchExact, false},
-		{"the same file, another bitmap", false, getattr(handleA, 3), "first", matchObject, false},
-		{"another file", false, getattr(fh(32, 0xcc)), "first", matchProgram, false},
-		{"a procedure with no record", false, callHeader(xid(), progNFS, 3, 19, nil), "", matchNone, false},
-		{"snapshot: exact before", true, getattr(handleA, 0), "first", matchExact, false},
-		{"snapshot: the same file, another bitmap, before", true, getattr(handleA, 3), "first", matchObject, false},
-		{"snapshot: a file only seen after", true, getattr(handleB), "later", matchExact, true},
-		{"snapshot: a procedure only seen after", true, callHeader(xid(), progNFS, 3, 7, join(opaque(handleA), u32(0))), "access", matchExact, true},
-		{"snapshot: a file never seen, of a procedure seen before", true, getattr(fh(32, 0xcc)), "first", matchProgram, false},
-		{"snapshot: a procedure with no record at all", true, callHeader(xid(), progNFS, 3, 19, nil), "", matchNone, false},
+		{"exact", false, getattr(handleA, 0), "first", matchExact},
+		{"the last of several exact ones", false, getattr(handleA, 1, 2), "second", matchExact},
+		{"the same file, another bitmap", false, getattr(handleA, 3), "first", matchObject},
+		{"another file", false, getattr(fh(32, 0xcc)), "first", matchProgram},
+		{"a procedure with no record", false, callHeader(xid(), progNFS, 3, 19, nil), "", matchNone},
+		{"snapshot: exact before", true, getattr(handleA, 0), "first", matchExact},
+		{"snapshot: the same file, another bitmap, before", true, getattr(handleA, 3), "first", matchObject},
+		{"snapshot: a file only seen after", true, getattr(handleB), "", matchNone},
+		{"snapshot: a procedure only seen after", true, callHeader(xid(), progNFS, 3, 7, join(opaque(handleA), u32(0))), "", matchNone},
+		{"snapshot: a file never seen, of a procedure seen before", true, getattr(fh(32, 0xcc)), "", matchNone},
+		{"snapshot: a procedure with no record at all", true, callHeader(xid(), progNFS, 3, 19, nil), "", matchNone},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -104,7 +103,7 @@ func TestAnswer(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			reply, level, after := table.answer(req)
+			reply, level := table.answer(req)
 			parsed, err := parseRPC(reply)
 			if err != nil {
 				t.Fatalf("the reply does not parse: %v", err)
@@ -112,8 +111,8 @@ func TestAnswer(t *testing.T) {
 			if parsed.xid != req.xid {
 				t.Fatalf("reply xid %08x, want the request's %08x", parsed.xid, req.xid)
 			}
-			if level != tc.level || after != tc.after {
-				t.Fatalf("level %v after %v, want %v %v", levelNames[level], after, levelNames[tc.level], tc.after)
+			if level != tc.level {
+				t.Fatalf("level %v, want %v", levelNames[level], levelNames[tc.level])
 			}
 			if tc.level == matchNone {
 				if parsed.replyStat != 0 || parsed.acceptStat != 1 {
@@ -137,7 +136,7 @@ func results(t *testing.T, table *table, call []byte) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply, level, _ := table.answer(req)
+	reply, level := table.answer(req)
 	if level == matchNone {
 		return "no record"
 	}
@@ -242,14 +241,14 @@ func TestServe(t *testing.T) {
 	}
 }
 
-func TestStatsAfter(t *testing.T) {
+func TestStatsByProcedure(t *testing.T) {
 	s := newStats()
-	s.add(procID{1, 1, 1}, matchObject, true)
-	s.add(procID{1, 1, 1}, matchExact, false)
-	s.add(procID{2, 1, 1}, matchNone, true)
+	s.add(procID{1, 1, 1}, matchObject)
+	s.add(procID{1, 1, 1}, matchExact)
+	s.add(procID{2, 1, 1}, matchNone)
 	var out strings.Builder
 	s.write(&out)
-	want := "exact=1\nmiss=1\nobject_after=1\ncalls=3\nprogram=1 version=1 proc=1 exact=1 object=1\nprogram=2 version=1 proc=1 miss=1\n"
+	want := "exact=1\nmiss=1\nobject=1\ncalls=3\nprogram=1 version=1 proc=1 exact=1 object=1\nprogram=2 version=1 proc=1 miss=1\n"
 	if out.String() != want {
 		t.Fatalf("stats:\n%s\nwant:\n%s", out.String(), want)
 	}

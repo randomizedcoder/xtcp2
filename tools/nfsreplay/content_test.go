@@ -21,17 +21,17 @@ func dataOf(b byte, n int) []byte {
 // at is DATA at OFF in a file.
 func at(off uint64, data []byte) func(*fileContent) {
 	return func(f *fileContent) {
-		f.add(off, data)
+		f.add(off, data, true)
 	}
 }
 
 func TestFileContentRead(t *testing.T) {
 	// two recorded ranges: [0, 16) and [16, 32)
 	some := func(f *fileContent) {
-		f.add(0, dataOf(0x10, 16))
-		f.add(16, dataOf(0x30, 16))
+		f.add(0, dataOf(0x10, 16), true)
+		f.add(16, dataOf(0x30, 16), true)
 	}
-	later := func(f *fileContent) { f.add(16, dataOf(0x30, 16)) }
+	later := func(f *fileContent) { f.add(16, dataOf(0x30, 16), true) }
 	tests := []struct {
 		name    string
 		build   func(*fileContent)
@@ -63,13 +63,13 @@ func TestFileContentRead(t *testing.T) {
 
 func TestFileContentMergesOutOfOrder(t *testing.T) {
 	f := &fileContent{}
-	f.add(32, dataOf(0x30, 16))
-	f.add(0, dataOf(0x10, 16))
+	f.add(32, dataOf(0x30, 16), true)
+	f.add(0, dataOf(0x10, 16), true)
 	if got, _, ok := f.read(0, 48); ok {
 		t.Fatalf("a gap was served: %x", got)
 	}
 	// a run in the middle arrives, overlapping its neighbors
-	f.add(12, dataOf(0x20, 24))
+	f.add(12, dataOf(0x20, 24), true)
 	if len(f.segs) != 1 {
 		t.Fatalf("%d extents, want 1 merged", len(f.segs))
 	}
@@ -95,7 +95,7 @@ func TestPureReadCompound(t *testing.T) {
 	}{
 		{"SEQUENCE, PUTFH and a READ", compoundWith(join(u32(opPutfh), opaque(handle), read(4096, 8192))), handle, 1, true},
 		{"SEQUENCE, PUTFH and three READs", compoundWith(join(u32(opPutfh), opaque(handle), read(0, 1), read(1, 2), read(3, 4))), handle, 3, true},
-		{"SEQUENCE and a READ, keeping the current handle", compoundWith(read(0, 1)), nil, 1, true},
+		{"SEQUENCE and a READ, no PUTFH", compoundWith(read(0, 1)), nil, 1, true},
 		{"SEQUENCE alone", compoundWith(nil), nil, 0, false},
 		{"a GETATTR follows", compoundWith(join(u32(opPutfh), opaque(handle), read(0, 1), u32(9), u32(0), u32(0))), nil, 0, false},
 		{"two PUTFHs", compoundWith(join(u32(opPutfh), opaque(handle), u32(opPutfh), opaque(handle))), nil, 0, false},
@@ -124,7 +124,7 @@ func compoundWith(ops ...[]byte) []byte {
 
 func TestReadReplyRoundTrip(t *testing.T) {
 	f := &fileContent{}
-	f.add(0, dataOf(0x55, 100))
+	f.add(0, dataOf(0x55, 100), true)
 	args := compoundWith(join(u32(opPutfh), opaque(fh(16, 7)), u32(opRead), fh(16, 0xaa), u32(0), u32(0), u32(60), u32(opRead), fh(16, 0xaa), u32(0), u32(60), u32(60)))
 	req, err := parseRPC(callHeader(0x1234, progNFS, 4, 1, args))
 	if err != nil {
@@ -140,7 +140,7 @@ func TestReadReplyRoundTrip(t *testing.T) {
 		t.Fatalf("not an accepted reply: %+v", parsed)
 	}
 	data, ok := readResults(reply, parsed.resultsOff, 2)
-	if !ok || len(data) != 2 || !bytes.Equal(data[0], dataOf(0x55, 60)) || !bytes.Equal(data[1], dataOf(0x55, 40)) {
+	if !ok || len(data) != 2 || !bytes.Equal(data[0].data, dataOf(0x55, 60)) || !bytes.Equal(data[1].data, dataOf(0x55, 40)) {
 		t.Fatalf("results %v", ok)
 	}
 	// the results' sequence number is the call's
@@ -191,4 +191,35 @@ func TestCorpusContent(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestPartialReadSnapshot(t *testing.T) {
+	handle := opaque(fh(8, 1))
+	call := func(offset uint32) []byte {
+		return callHeader(1, progNFS, 3, 6, join(handle, u32(0), u32(offset), u32(4)))
+	}
+	reply := func(data string, eof bool) []byte {
+		return replyHeader(1, join(u32(0), u32(0), u32(4), u32(bool32(eof)), opaque([]byte(data))))
+	}
+	c := recorded(rec{"first", call(0), reply("abcd", false)}, rec{"last", call(4), reply("efgh", true)})
+	c.markers = []marker{{1, "first"}, {3, "last"}}
+	c.frames = 4
+	for _, tc := range []struct {
+		description string
+		boundary    int
+		offset      uint32
+		expected    matchLevel
+	}{
+		{"no completed reply", 0, 0, matchNone},
+		{"exact record within snapshot", 1, 0, matchExact},
+		{"partial data is not EOF", 1, 2, matchNone},
+		{"call present but reply missing", 2, 4, matchNone},
+		{"both replies available", 3, 2, matchContent},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			replayCall(t, newTable(c, tc.boundary), call(tc.offset), tc.expected)
+		})
+	}
+	c.messages[1].LastFrame = 4
+	replayCall(t, newTable(c, 1), call(0), matchNone)
 }

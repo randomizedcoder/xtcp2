@@ -7,8 +7,8 @@
 //	nfsreplay serve -pcap FILE [-snapshot NAME[#n]] [-stats FILE]
 //
 // index writes the manifest and a JSON-lines index per capture, or with
-// -check fails if the committed ones are stale, taking the kernel's facts
-// from the committed manifest. serve binds the ports the capture's server
+// -check fails if the committed ones are stale. Both modes default to the
+// existing manifest's kernel and commit. serve binds the ports the capture's server
 // used and answers the client's calls from the capture; the mount then
 // needs nothing but this process. It ends on SIGINT or SIGTERM.
 package main
@@ -16,6 +16,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -57,18 +58,28 @@ func cmdIndex(args []string) error {
 	if *dir == "" {
 		return fmt.Errorf("index: -dir is required")
 	}
-	if *check && (*kernel == "" || *commit == "") {
-		// the check compares with the committed files, which hold the
-		// kernel's facts: take them from the committed manifest
+	if *kernel == "" || *commit == "" {
+		// Preserve provenance on regeneration. An explicit override of
+		// either field must still be used when checking a manifest.
 		var m manifest
 		committed, err := os.ReadFile(filepath.Join(*dir, "manifest.json"))
-		if err != nil {
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-		if err := json.Unmarshal(committed, &m); err != nil {
-			return err
+		if err == nil {
+			if err := json.Unmarshal(committed, &m); err != nil {
+				return err
+			}
 		}
-		*kernel, *commit = m.Kernel, m.SourceCommit
+		if *kernel == "" {
+			*kernel = m.Kernel
+		}
+		if *commit == "" {
+			*commit = m.SourceCommit
+		}
+		if *kernel == "" || *commit == "" {
+			return fmt.Errorf("index: supply -kernel and -source-commit when the manifest lacks provenance")
+		}
 	}
 	g, err := generate(*dir, *kernel, *commit)
 	if err != nil {
@@ -156,7 +167,7 @@ func cmdServe(args []string) error {
 		}
 		fmt.Printf("nfsreplay: serving the state at the end of phase %q\n", *snapshot)
 	}
-	s := &server{table: newTable(c, boundary), stats: newStats(), logf: logTo(os.Stderr, *quiet), verbose: *verbose, current: map[string][]byte{}}
+	s := &server{table: newTable(c, boundary), stats: newStats(), logf: logTo(os.Stderr, *quiet), verbose: *verbose}
 	if err := s.listen(c); err != nil {
 		return err
 	}
