@@ -45,7 +45,7 @@ The `protobufList` format is the production wire format: it frames each Envelope
 | Scheme | Example `-dest` | Build tag | File |
 |---|---|---|---|
 | `kafka` | `kafka:127.0.0.1:9092` | `dest_kafka` | `destinations_kafka.go` |
-| `nats` | `nats:nats:8222` | `dest_nats` | `destinations_nats.go` |
+| `nats` | `nats:nats:4222` | `dest_nats` | `destinations_nats.go` |
 | `nsq` | `nsq:nsqd:4150` | `dest_nsq` | `destinations_nsq.go` |
 | `valkey` | `valkey:valkey:6379` | `dest_valkey` | `destinations_valkey.go` |
 | `s3parquet` | `s3parquet:...` | `dest_s3parquet` | `destinations_s3parquet.go` |

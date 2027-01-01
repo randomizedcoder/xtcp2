@@ -49,9 +49,9 @@ func TestNATSDest_initRegistersScheme(t *testing.T) {
 // ───────────────────────────────────────────────────────────────────────
 
 func TestNATSDestConstants(t *testing.T) {
-	// 5 reconnects @ 2s + jitter = bounded recovery window
-	if natsReconnectsCst != 5 {
-		t.Errorf("natsReconnectsCst = %d, want 5", natsReconnectsCst)
+	// Negative = retry forever, so a broker outage of any length heals.
+	if natsReconnectsCst >= 0 {
+		t.Errorf("natsReconnectsCst = %d, want negative", natsReconnectsCst)
 	}
 	// 1s per connection attempt — keeps startup from hanging.
 	if natsTimeoutCst != 1*time.Second {
@@ -73,8 +73,8 @@ func TestNATSDest_CloseNilClient(t *testing.T) {
 
 // (A "newNATSDest returns within natsTimeoutCst on unreachable URL"
 // test would require precise control over nats.go's
-// RetryOnFailedConnect semantics, which vary across versions and can
-// block for MaxReconnect * ReconnectWait = 10s on connection refusal.
+// RetryOnFailedConnect semantics, which vary across versions and may
+// retry in the background on connection refusal.
 // The stripsScheme test below indirectly covers the bounded-time
 // behavior by completing within natsTimeoutCst + 2s grace once the
 // fake listener accepts.)
@@ -360,4 +360,44 @@ func TestNewNATSDest_debugLog(t *testing.T) {
 		t.Fatalf("newNATSDest err = %v", err)
 	}
 	_ = d.Close()
+}
+
+// TestNewNATSDest_options pins the options handed to the NATS client.
+func TestNewNATSDest_options(t *testing.T) {
+	cases := []struct {
+		description string
+		dest        string
+		expected    string
+	}{
+		{"positive: bare host and port", "nats:127.0.0.1:4222", "127.0.0.1:4222"},
+		{"positive: full URL keeps its own scheme", "nats:nats://127.0.0.1:4222", "nats://127.0.0.1:4222"},
+		{"positive: the flavor default uses the client port", LibraryDefaultDest("nats"), "nats:4222"},
+		{"corner: empty address", "nats:", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.description, func(t *testing.T) {
+			var got nats.Options
+			orig := newNATSConnFn
+			newNATSConnFn = func(o nats.Options) (natsPublisher, error) {
+				got = o
+				return &fakeNATSPublisher{}, nil
+			}
+			defer func() { newNATSConnFn = orig }()
+
+			d, err := newNATSDest(context.Background(), newTestXTCP(t, tc.dest))
+			if err != nil {
+				t.Fatalf("newNATSDest err = %v", err)
+			}
+			if err := d.Close(); err != nil {
+				t.Errorf("Close err = %v", err)
+			}
+			if got.Url != tc.expected {
+				t.Errorf("Url = %q, want %q", got.Url, tc.expected)
+			}
+			if !got.AllowReconnect || !got.RetryOnFailedConnect || got.MaxReconnect >= 0 {
+				t.Errorf("must retry forever: AllowReconnect=%v RetryOnFailedConnect=%v MaxReconnect=%d",
+					got.AllowReconnect, got.RetryOnFailedConnect, got.MaxReconnect)
+			}
+		})
+	}
 }
