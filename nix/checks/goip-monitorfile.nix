@@ -38,7 +38,7 @@ let
     subPath = "tools/nlcapgen";
     variant = "default";
   };
-  # iproute2 7.3.0, the parity pin (nix/iproute2-7-3-0.nix).
+  # iproute2 7.3.0, the release the ip730 goldens record (nix/iproute2-7-3-0.nix).
   iproute2_7_3_0 = import ../iproute2-7-3-0.nix { inherit pkgs; };
 in
 pkgs.runCommand "xtcp2-test-goip-monitorfile"

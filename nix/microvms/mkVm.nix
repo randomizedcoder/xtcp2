@@ -73,11 +73,11 @@ let
   netlinkCaptureHelper = import ./netlink-capture.nix {
     pkgs = if isGoipParity then pkgs // { iproute2 = parityIproute2; } else pkgs;
   };
-  # iproute2 7.3.0, the parity pin (nix/upstream-pins.json): the goip-parity
+  # iproute2 7.4.0, the parity pin (nix/upstream-pins.json): the goip-parity
   # guest's `ip`, `bridge` and `ss`, at hiPrio in environment.systemPackages
   # below so it wins system-path over nixpkgs' 7.2.0. Only that guest gets
   # it; overriding pkgs.iproute2 would rebuild everything that depends on it.
-  parityIproute2 = import ../iproute2-7-3-0.nix { inherit pkgs; };
+  parityIproute2 = import ../iproute2-7-4-0.nix { inherit pkgs; };
   # The BPF lwt object (nix/nlcap-lwt-bpf), which the goip-parity guest
   # links at /run/nlcap-ws/lwt_bpf.o, the workbench's path, so its bpf encap
   # rows read as the lwtenc corpus's (NX9-T01 of

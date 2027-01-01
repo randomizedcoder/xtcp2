@@ -1,17 +1,11 @@
 # nix/iproute2-7-3-0.nix
 #
-# iproute2 7.3.0, the netlink parity target (nix/upstream-pins.json,
-# package_pins.iproute2). nixpkgs still ships 7.2.0, and overriding
-# pkgs.iproute2 everywhere would rebuild every package that depends on it,
-# so this is a package of its own, used in two places:
-#
-#   - the goip-parity guest's `ip` and its capture helper (mkVm.nix
-#     parityIproute2), so the matrix runs ip 7.3.0 against goip;
-#   - the workbench's `nlcap-ws batch --ip`, via the flake's
-#     `.#iproute2_7_3_0` (NC0-T01 of docs/netlink/goip-parity-next.md).
-#
-# Every other VM's `ip` stays on nixpkgs'. nixpkgs' recipe has no patches,
-# so only the tarball changes. Drop this file when nixpkgs reaches 7.3.0.
+# iproute2 7.3.0, the parity target before 7.4.0 (nix/iproute2-7-4-0.nix).
+# It stays because the committed corpus was captured with it and is still
+# replayed: the workbench's ws-ip730/ trees (`nlcap-ws batch --ip`, via the
+# flake's `.#iproute2_7_3_0`) and the crafted monitor files
+# (nix/checks/goip-monitorfile.nix). nixpkgs' recipe has no patches, so only
+# the tarball changes.
 { pkgs }:
 pkgs.iproute2.overrideAttrs (_: {
   version = "7.3.0";
