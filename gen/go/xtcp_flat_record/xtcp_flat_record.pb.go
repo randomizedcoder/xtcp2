@@ -256,6 +256,18 @@ type XtcpFlatRecord struct {
 	// Informational only — for debugging which binary produced a row; NOT used for
 	// routing (that is schema_version). Empty when built without ldflags.
 	DaemonVersion string `protobuf:"bytes,2,opt,name=daemon_version,json=daemonVersion,proto3" json:"daemon_version,omitempty"`
+	// ---- metadata: where the row came from (3-4) ------------------------------
+	// Operating system of the host the collector ran on, as Go names it: "linux"
+	// for xtcp2, "darwin" for xtcp2-mac. Stamped on every row, so the tables both
+	// collectors write to can be split by source. Empty on rows written before the
+	// field existed; read those as "linux".
+	Platform string `protobuf:"bytes,3,opt,name=platform,proto3" json:"platform,omitempty"`
+	// Kernel release of that host (the output of `uname -r`), e.g. "6.12.41" or
+	// "27.3.0". This is the version to split on when a payload field means
+	// something different on one kernel than on another; daemon_version is the
+	// build of the collector, not of the kernel it asked. Read once at startup;
+	// empty when uname failed.
+	KernelVersion string `protobuf:"bytes,4,opt,name=kernel_version,json=kernelVersion,proto3" json:"kernel_version,omitempty"`
 	// ---- metadata: time (10) -------------------------------------------------
 	TimestampNs int64 `protobuf:"varint,10,opt,name=timestamp_ns,json=timestampNs,proto3" json:"timestamp_ns,omitempty"` // time.Now().UnixNano() at record build
 	// ---- metadata: host identity (20s) ---------------------------------------
@@ -595,6 +607,20 @@ func (x *XtcpFlatRecord) GetSchemaVersion() uint32 {
 func (x *XtcpFlatRecord) GetDaemonVersion() string {
 	if x != nil {
 		return x.DaemonVersion
+	}
+	return ""
+}
+
+func (x *XtcpFlatRecord) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *XtcpFlatRecord) GetKernelVersion() string {
+	if x != nil {
+		return x.KernelVersion
 	}
 	return ""
 }
@@ -2019,10 +2045,12 @@ const file_xtcp_flat_record_v1_xtcp_flat_record_proto_rawDesc = "" +
 	"*xtcp_flat_record/v1/xtcp_flat_record.proto\x12\x13xtcp_flat_record.v1\"A\n" +
 	"\bEnvelope\x125\n" +
 	"\x03row\x18\n" +
-	" \x03(\v2#.xtcp_flat_record.v1.XtcpFlatRecordR\x03row\"\xebL\n" +
+	" \x03(\v2#.xtcp_flat_record.v1.XtcpFlatRecordR\x03row\"\xaeM\n" +
 	"\x0eXtcpFlatRecord\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\rR\rschemaVersion\x12%\n" +
-	"\x0edaemon_version\x18\x02 \x01(\tR\rdaemonVersion\x12!\n" +
+	"\x0edaemon_version\x18\x02 \x01(\tR\rdaemonVersion\x12\x1a\n" +
+	"\bplatform\x18\x03 \x01(\tR\bplatform\x12%\n" +
+	"\x0ekernel_version\x18\x04 \x01(\tR\rkernelVersion\x12!\n" +
 	"\ftimestamp_ns\x18\n" +
 	" \x01(\x03R\vtimestampNs\x12\x1a\n" +
 	"\bhostname\x18\x14 \x01(\tR\bhostname\x12\x1a\n" +

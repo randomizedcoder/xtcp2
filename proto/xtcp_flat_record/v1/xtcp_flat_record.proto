@@ -88,7 +88,7 @@ message XtcpFlatRecord {
 		"class_id", "sock_opt", "c_group";
 
 	// ==== metadata (1-299) =====================================================
-	// Free: 3-9, 11-19, 33-39, 44-49, 52-59, 63-99, 108-119, 125-199,
+	// Free: 5-9, 11-19, 33-39, 44-49, 52-59, 63-99, 108-119, 125-199,
 	// 208-219, 225-299. Uplink slots are fixed at two (100s, 200s); a third slot
 	// would take 250-274, NOT 300 (that is the enrichment block).
 
@@ -105,6 +105,20 @@ message XtcpFlatRecord {
 	// Informational only — for debugging which binary produced a row; NOT used for
 	// routing (that is schema_version). Empty when built without ldflags.
 	string daemon_version                           = 2;
+
+	// ---- metadata: where the row came from (3-4) ------------------------------
+	// Operating system of the host the collector ran on, as Go names it: "linux"
+	// for xtcp2, "darwin" for xtcp2-mac. Stamped on every row, so the tables both
+	// collectors write to can be split by source. Empty on rows written before the
+	// field existed; read those as "linux".
+	string platform                                 = 3;
+	// Kernel release of that host (the output of `uname -r`), e.g. "6.12.41" or
+	// "27.3.0". This is the version to split on when a payload field means
+	// something different on one kernel than on another; daemon_version is the
+	// build of the collector, not of the kernel it asked. Read once at startup;
+	// empty when uname failed.
+	string kernel_version                           = 4;
+
 
 	// ---- metadata: time (10) -------------------------------------------------
 	int64 timestamp_ns                              = 10; // time.Now().UnixNano() at record build
