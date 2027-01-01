@@ -7,12 +7,20 @@ import "strconv"
 type NetnsView struct {
 	Name string `json:"name"`
 	ID   *int32 `json:"id,omitempty"`
+	// Cookie is nil where the kernel has no NS_GET_ID (before Linux 6.18).
+	Cookie *uint64 `json:"cookie,omitempty"`
+	// Details is -d, under which the line has the cookie; -j always does.
+	Details bool `json:"-"`
 }
 
 // Text is the entry's line.
 func (v *NetnsView) Text() string {
-	if v.ID == nil {
-		return v.Name + "\n"
+	s := v.Name
+	if v.ID != nil {
+		s += " (id: " + strconv.FormatInt(int64(*v.ID), 10) + ")"
 	}
-	return v.Name + " (id: " + strconv.FormatInt(int64(*v.ID), 10) + ")\n"
+	if v.Details && v.Cookie != nil {
+		s += " (cookie: " + strconv.FormatUint(*v.Cookie, 10) + ")"
+	}
+	return s + "\n"
 }

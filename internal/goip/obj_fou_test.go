@@ -124,9 +124,6 @@ func TestFouMatchesIp(t *testing.T) {
 			row: "fou_add_dev_no_local", args: "add port 5555 ipproto 4 dev d0"},
 		{description: "negative: a port in use, the same request", row: "fou_add_dup", args: "add port 5555 gue"},
 		{description: "positive: the same port over IPv6", row: "fou_add_same_port_v6", args: "add port 5555 gue -6"},
-		{description: "corner: no port, its message and a request with no attribute", row: "fou_add_no_port",
-			args: "add ipproto 4"},
-		{description: "corner: no type, likewise", row: "fou_add_no_type", args: "add port 5555"},
 		{description: "negative: port 0 is invarg's, exit 255, nothing sent", row: "fou_add_port_zero", args: "add port 0 gue",
 			exit: ExitMinusOne},
 		{description: "negative: an unknown device, exit 1, nothing sent", row: "fou_add_unknown_dev",
@@ -203,8 +200,7 @@ func TestFouMatchesIp(t *testing.T) {
 }
 
 // TestFouStderr pins what goes to stderr beside the corpus's exit
-// statuses: a check after the loop prints fou_parse_opt's message and
-// still writes, and nothing else prints.
+// statuses: a write that is sent and a show print nothing.
 //
 // go test ./internal/goip/ -run TestFouStderr
 func TestFouStderr(t *testing.T) {
@@ -214,8 +210,6 @@ func TestFouStderr(t *testing.T) {
 		args        string
 		expected    string
 	}{
-		{description: "negative: no port", row: "fou_add_no_port", args: "add ipproto 4", expected: "fou: missing port\n"},
-		{description: "negative: no type", row: "fou_add_no_type", args: "add port 5555", expected: "fou: must set ipproto or gue\n"},
 		{description: "positive: a write that passes its checks prints nothing", row: "fou_add", args: "add port 5555 ipproto 4"},
 		{description: "boundary: an empty show prints nothing", row: "fou_show_empty", args: "show"},
 	}
@@ -234,8 +228,7 @@ func TestFouStderr(t *testing.T) {
 
 // TestFouArgs runs the refusals over fou_show_empty's capture, whose
 // lookup each one makes: the exit status, a fragment of the error or of
-// stderr, and the attributes of what was written, "-" for nothing. A check
-// fou_parse_opt fails after its loop still writes, with no attribute.
+// stderr, and the attributes of what was written, "-" for nothing..
 //
 // go test ./internal/goip/ -run TestFouArgs
 func TestFouArgs(t *testing.T) {
@@ -246,13 +239,15 @@ func TestFouArgs(t *testing.T) {
 		text        string // in the error, or on stderr for a write
 		attrs       string // the written request's attributes in hex, "-" for none written
 	}{
-		{"negative: no port on del too", "del", 0, "fou: missing port", ""},
-		{"negative: ipproto and gue", "add port 5555 ipproto 4 gue", 0, "cannot set ipproto and gue", ""},
-		{"corner: ipproto and gue on del too", "del port 5555 gue ipproto 4", 0, "cannot set ipproto and gue", ""},
-		{"negative: a peer with no peer port", "add port 5555 gue peer 192.0.2.2", 0, "both peer and peer port", ""},
-		{"negative: a peer port with no peer", "add port 5555 gue peer_port 5556", 0, "both peer and peer port", ""},
-		{"corner: a failed check comes before the address it would read", "add ipproto 4 local bogus", 0,
-			"fou: missing port", ""},
+		{"negative: no port on del too", "del", ExitUsage, "fou: missing port", "-"},
+		{"negative: ipproto and gue", "add port 5555 ipproto 4 gue", ExitUsage, "cannot set ipproto and gue", "-"},
+		{"negative: FO6, no port on add", "add ipproto 4", ExitUsage, "fou: missing port", "-"},
+		{"negative: FO6, no type", "add port 5555", ExitUsage, "fou: must set ipproto or gue", "-"},
+		{"corner: ipproto and gue on del too", "del port 5555 gue ipproto 4", ExitUsage, "cannot set ipproto and gue", "-"},
+		{"negative: a peer with no peer port", "add port 5555 gue peer 192.0.2.2", ExitUsage, "both peer and peer port", "-"},
+		{"negative: a peer port with no peer", "add port 5555 gue peer_port 5556", ExitUsage, "both peer and peer port", "-"},
+		{"corner: a failed check comes before the address it would read", "add ipproto 4 local bogus", ExitUsage,
+			"fou: missing port", "-"},
 		{"positive: del needs no type, and sends DIRECT", "del port 5555", 0, "",
 			"060001001" + "5b3000005000400010000000500020002000000"},
 		{"boundary: port 65535", "del port 65535", 0, "", "06000100ffff000005000400010000000500020002000000"},

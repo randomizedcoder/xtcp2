@@ -77,6 +77,7 @@ type wsGenlCase struct {
 	description string
 	row         string
 	expected    string // "" is ip's stdout, empty stderr; else a fragment of goip's stderr
+	stdout740   string // 7.4.0's stdout, where the captured ip's is another
 }
 
 // wsGenlCheck replays every case of the ws space in spaceDir and holds
@@ -104,7 +105,11 @@ func wsGenlCheck(t *testing.T, spaceDir, obj, family string, run func(*runCtx, [
 			if r.rc != row.Result.RC {
 				t.Fatalf("%s: exit %d, ip's %d\nstderr %q", row.Cmd, r.rc, row.Result.RC, r.stderr)
 			}
-			if stdout := mustReadFile(t, filepath.Join(dir, "ip.out")); r.stdout != stdout {
+			stdout := mustReadFile(t, filepath.Join(dir, "ip.out"))
+			if tc.stdout740 != "" {
+				stdout = tc.stdout740
+			}
+			if r.stdout != stdout {
 				t.Errorf("%s: stdout\n got %q\nwant %q", row.Cmd, r.stdout, stdout)
 			}
 			if tc.expected == "" {

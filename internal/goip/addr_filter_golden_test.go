@@ -33,7 +33,9 @@ var addrFilterGoldens = []struct {
 	// from ioctl(SIOCGIFTXQLEN) when an AF_INET6 link reply has no
 	// IFLA_TXQLEN; see sidecarWithoutIoctlQlen.
 	dropIoctlQlen bool
-	expected      string
+	// from is where 7.4.0's output starts in the sidecar, "" its start.
+	from     string
+	expected string
 }{
 	{description: "positive: secondary", state: "v4_secondary", suffix: "_secondary",
 		args: []string{"addr", "show", "secondary"}, expected: "only the secondary address under d0"},
@@ -51,8 +53,8 @@ var addrFilterGoldens = []struct {
 		args: []string{"addr", "show", "label", "d0:*"}, expected: "address lines only"},
 	{description: "positive: label in JSON is {\"addr_info\":[...]} per link", state: "v4_label", suffix: "_label_json",
 		args: []string{"-j", "addr", "show", "label", "d0:*"}, expected: "byte-identical to the captured -j output"},
-	{description: "positive: proto keeps addresses with no IFA_PROTO and rescues address-less links", state: "v4_proto", suffix: "_proto",
-		args: []string{"addr", "show", "proto", "99"}, expected: "lo keeps 127.0.0.1, drops ::1; nlmon0 header; d0's 0x63 address"},
+	{description: "positive: proto drops lo, its addresses of no IFA_PROTO, and rescues address-less links", state: "v4_proto", suffix: "_proto",
+		args: []string{"addr", "show", "proto", "99"}, from: "2: nlmon0:", expected: "no lo; nlmon0 header; d0's 0x63 address"},
 	{description: "positive: dynamic", state: "v4_lifetimes", suffix: "_dynamic",
 		args: []string{"addr", "show", "dynamic"}, expected: "byte-identical"},
 	{description: "positive: permanent", state: "v4_lifetimes", suffix: "_permanent",
@@ -176,6 +178,13 @@ func TestAddrFilter(t *testing.T) {
 			}
 			if tc.dropIoctlQlen {
 				want = []byte(sidecarWithoutIoctlQlen(t, string(want)))
+			}
+			if tc.from != "" {
+				i := bytes.Index(want, []byte(tc.from))
+				if i < 0 {
+					t.Fatalf("%q is not in the sidecar", tc.from)
+				}
+				want = want[i:]
 			}
 			firstByteDiff(t, stdout.Bytes(), want)
 		})

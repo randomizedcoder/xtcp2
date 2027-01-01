@@ -6,13 +6,14 @@ import (
 	"os"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip/render"
+	"github.com/randomizedcoder/xtcp2/internal/jsonw"
 )
 
 // The GOIP_IP730 seam: one environment variable that sets the whole
 // release-knob set from outside the binary, so a check or a shell can pin
 // which iproute2 goip renders as without rebuilding.
 //
-// GOIP_IP730=1 is 7.3.0, the parity target and the default; GOIP_IP730=0 is
+// GOIP_IP730=1 is the parity target, 7.4.0, and the default; GOIP_IP730=0 is
 // 7.2.0 and earlier, for the corpora captured with them. Any other
 // non-empty value is refused rather than ignored: a check that means to pin
 // a release and mistypes the value must fail loudly, not silently render the
@@ -20,7 +21,7 @@ import (
 //
 // The set is useWsO5Release's list (ws_differential_test.go), which keeps the
 // harness and the binary on the same knobs: Keywords730, LLAddrStrict,
-// RenderBondLacpStrict, RenderNhDstPort, RenderOvpnMode, and
+// RenderBondLacpStrict, RenderNhDstPort, RenderOvpnMode, jsonw.ArrayLines, and
 // RenderBondPartnerU8 — the last with its polarity inverted, because the
 // knob names the older behavior it switches on.
 
@@ -45,5 +46,6 @@ func applyReleaseEnv(stderr io.Writer) int {
 	render.RenderNhDstPort = ip730
 	render.RenderOvpnMode = ip730
 	render.RenderBondPartnerU8 = !ip730
+	jsonw.ArrayLines = ip730
 	return 0
 }

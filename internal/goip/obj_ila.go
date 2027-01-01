@@ -42,8 +42,9 @@ var (
 	// ErrIlaUsage is a refusal ipila.c ends with exit(-1), 255: usage, an
 	// unknown command or argument and, in NEXT_ARG, incomplete_command.
 	ErrIlaUsage = errors.New("ila")
-	// ErrIlaShowArgs is a show given arguments, do_list's -1: exit 1.
-	ErrIlaShowArgs = errors.New("ila show")
+	// ErrIlaRefused is a value or a check ila_parse_opt refuses, or a show
+	// given arguments, do_list's, each -1: exit 1.
+	ErrIlaRefused = errors.New("ila refused")
 	// ErrIlaDumpTerminated is a dump the kernel refuses or an answer
 	// print_ila_mapping refuses: "Dump terminated", do_list's 1, exit 255.
 	ErrIlaDumpTerminated = errors.New("dump terminated")
@@ -77,7 +78,7 @@ func runIla(c *runCtx, args []string) error {
 // under -j in one array, closed however the dump ends.
 func ilaList(c *runCtx, id uint16, args []string) error {
 	if len(args) != 0 {
-		return fmt.Errorf("%w: \"ip ila show\" does not take any arguments", ErrIlaShowArgs)
+		return fmt.Errorf("%w: \"ip ila show\" does not take any arguments", ErrIlaRefused)
 	}
 	gs, err := genlSource(c)
 	if err != nil {

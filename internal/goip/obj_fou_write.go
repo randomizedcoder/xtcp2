@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
 
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 	"golang.org/x/sys/unix"
@@ -61,9 +60,7 @@ type fouOpt struct {
 }
 
 // fouParseOpt is fou_parse_opt: the family, -4 and -6 or AF_INET, the
-// argument loop, then the checks after it, whose failure prints its
-// message and leaves the request without attributes, then the attributes
-// in its order.
+// argument loop, the checks after it, then the attributes in its order.
 func fouParseOpt(c *runCtx, adding bool, args []string) ([]byte, error) {
 	o := fouOpt{adding: adding, family: c.family}
 	if o.family == unix.AF_UNSPEC {
@@ -75,17 +72,14 @@ func fouParseOpt(c *runCtx, adding bool, args []string) ([]byte, error) {
 			return nil, err
 		}
 	}
-	return o.request(c.errOut)
+	return o.request()
 }
 
-// request is fou_parse_opt after the loop (ip/ipfou.c:127): a check that
-// fails prints its message and returns -1 with the request still bare,
-// which do_add and do_del ignore and send (ip/ipfou.c:195 and 207, FO6),
-// else the attributes.
-func (o *fouOpt) request(errOut io.Writer) ([]byte, error) {
+// request is fou_parse_opt after the loop: a check that fails is -1, with
+// nothing sent, else the attributes.
+func (o *fouOpt) request() ([]byte, error) {
 	if msg := o.check(); msg != "" {
-		_, err := fmt.Fprintf(errOut, "fou: %s\n", msg)
-		return nil, err
+		return nil, fmt.Errorf("%w: fou: %s", ErrFouRefused, msg)
 	}
 	return o.attrs()
 }

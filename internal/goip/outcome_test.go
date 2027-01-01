@@ -135,5 +135,5 @@ var returningErrors = []error{
 	ErrInvalidArgument, ErrFlushIncomplete, ErrAddrLabelFlushTerminated, ErrAddrLabelDumpTerminated,
 	ErrNexthopFlushTerminated, ErrRuleDumpTerminated, ErrRuleInval, ErrRouteDumpFile, ErrStatsInval, ErrStatsShow,
 	ErrMptcpReply, ErrMptcpDumpTerminated, ErrMptcpSubscribe, ErrMptcpListen, ErrFouRefused, ErrFouDumpTerminated,
-	ErrIlaShowArgs, ErrIlaDumpTerminated, ErrMacsecRefused, ErrTunnelRefused, ErrVrfInvalid, ErrMonitorFile,
+	ErrIlaRefused, ErrIlaDumpTerminated, ErrSrSecretLen, ErrMacsecRefused, ErrTunnelRefused, ErrVrfInvalid, ErrMonitorFile,
 }

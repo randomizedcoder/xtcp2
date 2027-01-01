@@ -50,7 +50,7 @@ usage: xtcp2-nlcap-ws <command> [args]
                           DIR (default pkg/xtcpnl/testdata/<kernel>/ws).
                           --ip: an iproute2 store path whose bin/ip every
                           row runs, e.g. nix build --print-out-paths
-                          '.#iproute2_7_3_0^out' (^out: not the man output)
+                          '.#iproute2_7_4_0^out' (^out: not the man output)
                           --bpf: a BPF object the guest links at
                           /run/nlcap-ws/lwt_bpf.o, which bpf encap rows
                           name, e.g. \$(nix build --print-out-paths

@@ -249,9 +249,9 @@ func exitCodeOf(err error) int {
 		errors.Is(err, ErrWriteNotApplied), errors.Is(err, ErrWriteNotCompiled), errors.Is(err, ErrSaveTerminated),
 		errors.Is(err, ErrDumpTerminated), errors.Is(err, ErrNeighFlushTerminated),
 		errors.Is(err, ErrTCPMetricsDumpTerminated), errors.Is(err, ErrGenlResolve),
-		errors.Is(err, ErrSrReply), errors.Is(err, ErrSrDumpTerminated),
+		errors.Is(err, ErrSrReply), errors.Is(err, ErrSrDumpTerminated), errors.Is(err, ErrSrSecretLen),
 		errors.Is(err, ErrIoamDumpTerminated), errors.Is(err, ErrIoamMonitor),
-		errors.Is(err, ErrMptcpReply), errors.Is(err, ErrFouRefused), errors.Is(err, ErrIlaShowArgs),
+		errors.Is(err, ErrMptcpReply), errors.Is(err, ErrFouRefused), errors.Is(err, ErrIlaRefused),
 		errors.Is(err, ErrL2tpDumpTerminated), errors.Is(err, ErrMacsecRefused),
 		errors.Is(err, ErrMacsecDumpTerminated), errors.Is(err, ErrXfrmRefused),
 		errors.Is(err, ErrXfrmDumpTerminated), errors.Is(err, ErrTunnelRefused):

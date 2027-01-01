@@ -20,8 +20,20 @@ import (
 // procDir is /proc, a variable so the tests can point it at a directory.
 var procDir = "/proc"
 
-// netnsList is netns_list: each name in directory order, and its nsid when
-// this namespace has given it one. Its arguments are ignored (BT10). No
+// netnsCookie is netns_get_cookie: NS_GET_ID on the namespace file. A test
+// replaces it.
+var netnsCookie = func(path string) (cookie uint64, ok bool) {
+	fd, err := netnsOpen(path)
+	if err != nil {
+		return 0, false
+	}
+	n, err := unix.IoctlGetInt(fd, unix.NS_GET_ID)
+	err = errors.Join(err, unix.Close(fd))
+	return uint64(n), err == nil
+}
+
+// netnsList is netns_list: each name in directory order, its nsid when this
+// namespace has given it one, and its cookie. Its arguments are ignored (BT10). No
 // directory is no output, not even -j's array.
 func netnsList(c *runCtx) error {
 	svc := service.New(c.src, c.nextSeq)
@@ -32,9 +44,13 @@ func netnsList(c *runCtx) error {
 	}
 	views := make([]render.NetnsView, len(names))
 	for i, name := range names {
-		views[i].Name = name
-		if id, ok := netnsNsid(svc, filepath.Join(netnsRunDir, name)); ok && id >= 0 {
+		views[i].Name, views[i].Details = name, c.showDetails > 0
+		path := filepath.Join(netnsRunDir, name)
+		if id, ok := netnsNsid(svc, path); ok && id >= 0 {
 			views[i].ID = &id
+		}
+		if cookie, ok := netnsCookie(path); ok {
+			views[i].Cookie = &cookie
 		}
 	}
 	return writeViews(c, views)

@@ -49,7 +49,8 @@ var (
 	// incomplete_command.
 	ErrFouUsage = errors.New("fou")
 	// ErrFouRefused is a dev argument fou_parse_opt refuses, its
-	// exit(EXIT_FAILURE), or a show given arguments, do_show's -1: exit 1.
+	// exit(EXIT_FAILURE), a check after its loop, or a show given arguments,
+	// each -1: exit 1.
 	ErrFouRefused = errors.New("fou refused")
 	// ErrFouDumpTerminated is a dump the kernel refuses or an answer
 	// print_fou_mapping refuses: "Dump terminated", do_show's 1, exit 255.

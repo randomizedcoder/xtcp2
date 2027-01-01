@@ -261,7 +261,7 @@ func flushDone(w io.Writer, stats bool, round int64) error {
 }
 
 // matchFlush is print_addrinfo's filter as ipaddr_flush runs it
-// (ip/ipaddress.c:1537-1553): the device, then matchCommon, then proto.
+// (ip/ipaddress.c:1537-1553): the device, then matchCommon.
 // Nothing else applies. A flush calls neither ipaddr_filter nor
 // print_linkinfo, so `up`, `down`, `group`, `master` and `type` are parsed,
 // and `master`'s lookup is sent, but no address is kept or dropped by them.
@@ -269,8 +269,5 @@ func (f *addrFilter) matchFlush(ai *xtcpnl.AddrInfo, devName func(int32) string)
 	if f.ifindex != 0 && int64(ai.Index) != int64(f.ifindex) {
 		return false
 	}
-	if !f.matchCommon(ai, devName) {
-		return false
-	}
-	return !f.haveProto || !ai.HasProto || ai.Proto == f.proto
+	return f.matchCommon(ai, devName)
 }

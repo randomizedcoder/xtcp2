@@ -368,8 +368,8 @@ func wsGenlReplay(t *testing.T, space, row, pcap string) *wsGenlLinks {
 // hold: a refused dump, an answer the parse refuses, and get_response's
 // one struct, which keeps what an answer does not carry from the answer
 // before it, or from the arguments. The rows with a W4 row replay its
-// capture instead: L2-2's cookie carried into the next session and L2-1's
-// filters ignored (docs/netlink/upstream/iproute2-l2tp.md), their stdout
+// capture instead: L2-2's cookie, not carried from 7.4.0, and L2-1's
+// filters ignored (docs/netlink/upstream/iproute2-l2tp.md), their stdout but for the cookie
 // ip's ip.out.
 //
 // go test ./internal/goip/ -run TestL2tpShow
@@ -419,16 +419,15 @@ func TestL2tpShow(t *testing.T) {
 		mustNil(b.PutBytes(xtcpnl.L2TPAttrCookie, []byte{0xaa, 0xbb, 0xcc, 0xdd}))
 	})
 	const (
-		// carryText is ws/l2tp/cookie-carry's ip.out: session 2 has no
-		// cookie, and prints session 1's (L2-2).
+		// carryText is ws/l2tp/cookie-carry's two sessions as 7.4.0 prints
+		// them: session 2 has no cookie, where 7.3.0 printed session 1's (L2-2).
 		carryText = "Session 1 in tunnel 1\n  Peer session 1, tunnel 1\n  interface name: l2tpeth0\n" +
 			"  offset 0, peer offset 0\n  cookie 0102030405060708  peer cookie 11121314\n" +
 			"Session 2 in tunnel 1\n  Peer session 2, tunnel 1\n  interface name: l2tpeth1\n" +
-			"  offset 0, peer offset 0\n  cookie 0102030405060708  peer cookie 11121314\n"
+			"  offset 0, peer offset 0\n\n"
 		carryJSON = `[{"session_id":1,"tunnel_id":1,"peer_session_id":1,"peer_tunnel_id":1,"interface":"l2tpeth0",` +
 			`"cookie":"0102030405060708","peer_cookie":"11121314"},{"session_id":2,"tunnel_id":1,` +
-			`"peer_session_id":2,"peer_tunnel_id":1,"interface":"l2tpeth1","cookie":"0102030405060708",` +
-			`"peer_cookie":"11121314"}]` + "\n"
+			`"peer_session_id":2,"peer_tunnel_id":1,"interface":"l2tpeth1"}]` + "\n"
 		cookieText = "  offset 0, peer offset 0\n  cookie 0102030405060708  peer cookie 11121314\n"
 		v4Text     = "Tunnel 1, encap IP\n  From 192.0.2.1 to 192.0.2.2\n  Peer tunnel 0\n"
 		fullText   = "Session 10 in tunnel 0\n  Peer session 0, tunnel 0\n  interface name: e0\n" +
@@ -444,25 +443,23 @@ func TestL2tpShow(t *testing.T) {
 		stdout      string
 		exit        int
 	}{
-		{description: "positive: L2-2, ip's two sessions, the second printing the first's cookies",
+		{description: "positive: L2-2, two sessions, the second without the first's cookies",
 			row: "cookie-carry", args: "show session", stdout: carryText},
-		{description: "positive: L2-2 under -j, the cookies carried into the second object",
+		{description: "positive: L2-2 under -j, no cookie in the second object",
 			row: "cookie-carry-json", args: "show session", json: true, stdout: carryJSON},
 		{description: "corner: L2-1, show session's ids filter nothing, ip's two sessions",
 			row: "show-filter", args: "show session session_id 2 tunnel_id 1", stdout: carryText},
-		{description: "corner: L2-2, the cookies carried through two sessions with none, the reorder " +
-			"timeout on the cookie line, as print_session has no newline after a cookie",
+		{description: "corner: L2-2, two sessions with no cookie after one with, the last with a reorder timeout",
 			args: "show session", dump: [][]byte{cookieSess, thin, timeout},
 			stdout: "Session 20 in tunnel 0\n  Peer session 0, tunnel 0\n" + cookieText +
-				"Session 11 in tunnel 0\n  Peer session 0, tunnel 0\n" + cookieText +
-				"Session 12 in tunnel 0\n  Peer session 0, tunnel 0\n" + strings.TrimSuffix(cookieText, "\n") +
+				"Session 11 in tunnel 0\n  Peer session 0, tunnel 0\n  offset 0, peer offset 0\n\n" +
+				"Session 12 in tunnel 0\n  Peer session 0, tunnel 0\n  offset 0, peer offset 0\n" +
 				"  reorder timeout: 4294967295\n"},
-		{description: "boundary: L2-2, a later session's own 4-byte cookie replaces the carried one, " +
-			"the peer cookie still carried",
+		{description: "boundary: L2-2, a later session's own 4-byte cookie, no peer cookie",
 			args: "show session", dump: [][]byte{cookieSess, ownCookie},
 			stdout: "Session 20 in tunnel 0\n  Peer session 0, tunnel 0\n" + cookieText +
 				"Session 22 in tunnel 0\n  Peer session 0, tunnel 0\n  offset 0, peer offset 0\n" +
-				"  cookie aabbccdd  peer cookie 11121314\n"},
+				"  cookie aabbccdd\n"},
 		{description: "negative: a refused dump prints nothing, exit 1", args: "show tunnel", dumpErr: unix.EPERM,
 			exit: ExitUsage},
 		{description: "negative: under -j it closes the empty array", args: "show tunnel", dumpErr: unix.EPERM,
@@ -491,12 +488,13 @@ func TestL2tpShow(t *testing.T) {
 			args: "show tunnel", dump: [][]byte{v6tx}, json: true,
 			stdout: `[{"tunnel_id":3,"encap":"UDP","local":"::","peer":"::","peer_tunnel":0,"local_port":0,` +
 				`"peer_port":0,"checksum_tx":false,"checksum_rx":true}]` + "\n"},
-		{description: "corner: a session keeps the last one's name, cookie and sequencing",
+		{description: "corner: a session keeps the last one's sequencing, not its name or cookie",
 			args: "show session", dump: [][]byte{full, thin},
-			stdout: fullText + strings.Replace(fullText, "Session 10", "Session 11", 1)},
-		{description: "corner: the arguments' tunnel id and name are the state the first answer is read over",
+			stdout: fullText + "Session 11 in tunnel 0\n  Peer session 0, tunnel 0\n  offset 0, peer offset 0\n\n" +
+				"  sequence numbering: recv\n"},
+		{description: "corner: the arguments' tunnel id is the state the first answer is read over, their name is not",
 			args: "show session tid 5 name n0", dump: [][]byte{thin},
-			stdout: "Session 11 in tunnel 5\n  Peer session 0, tunnel 0\n  interface name: n0\n" +
+			stdout: "Session 11 in tunnel 5\n  Peer session 0, tunnel 0\n" +
 				"  offset 0, peer offset 0\n\n"},
 		{description: "boundary: a reorder timeout of 2^32+0xffffffff ms is the int -1, printed as %u",
 			args: "show session", dump: [][]byte{timeout},

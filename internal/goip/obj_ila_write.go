@@ -65,9 +65,8 @@ type ilaOpt struct {
 	csumModeSet, identTypeSet bool
 }
 
-// ilaParseOpt is ila_parse_opt: the argument loop, whose refusal of a
-// value prints its message and leaves the request without attributes, as
-// does a check after it on add, then the attributes in its order. A word
+// ilaParseOpt is ila_parse_opt: the argument loop, the checks after
+// it on add, then the attributes in its order. A word
 // it does not know is usage's exit(-1).
 func ilaParseOpt(c *runCtx, adding bool, args []string) ([]byte, error) {
 	var o ilaOpt
@@ -78,23 +77,22 @@ func ilaParseOpt(c *runCtx, adding bool, args []string) ([]byte, error) {
 			return nil, err
 		}
 		if msg != "" {
-			return nil, ilaComplain(c, msg)
+			return nil, ilaRefused(msg)
 		}
 	}
 	switch {
 	case adding && !o.locSet:
-		return nil, ilaComplain(c, "ila: missing locator")
+		return nil, ilaRefused("ila: missing locator")
 	case adding && !o.locMatchSet:
-		return nil, ilaComplain(c, "ila: missing locator0match")
+		return nil, ilaRefused("ila: missing locator0match")
 	}
 	return o.attrs()
 }
 
-// ilaComplain prints one of ila_parse_opt's messages; the request then
-// goes out with no attribute.
-func ilaComplain(c *runCtx, msg string) error {
-	_, err := fmt.Fprintln(c.errOut, msg)
-	return err
+// ilaRefused is one of ila_parse_opt's messages and its -1, which sends
+// nothing.
+func ilaRefused(msg string) error {
+	return fmt.Errorf("%w: %s", ErrIlaRefused, msg)
 }
 
 // parseArg is one turn of the loop, each word by prefix in its order, loc

@@ -17,7 +17,8 @@ const batxSlugPrefixCst = "batx_"
 // batxNoCorpus are the matrix rows with no capture. What most read is not
 // netlink, or a namespace the workbench hides.
 var batxNoCorpus = []string{"netns_list", "netns_json", "netns_identify", "vrf_identify", "rcvbuf",
-	"inside_link", "inside_addr_6", "inside_routes", "family_reset"}
+	"inside_link", "inside_addr_6", "inside_routes", "family_reset", "netns_details",
+	"refused_seg6"}
 
 // batxReplayOnly are the corpus rows the matrix leaves to TestWsBatx: no
 // request to hold, a file argument, a pipe of another shape, or (stats-bare)
@@ -82,8 +83,8 @@ func TestBatxMatrixRows(t *testing.T) {
 			t.Errorf("positive: %s is not in the matrix", s)
 		}
 	}
-	if len(dirs) != 36 || seen+len(batxNoCorpus) != len(mine) || len(mine) != 37 {
-		t.Errorf("corner: %d corpus rows, %d of them and %d others in the matrix's %d; expected 36 and 37",
+	if len(dirs) != 36 || seen+len(batxNoCorpus) != len(mine) || len(mine) != 39 {
+		t.Errorf("corner: %d corpus rows, %d of them and %d others in the matrix's %d; expected 36 and 39",
 			len(dirs), seen, len(batxNoCorpus), len(mine))
 	}
 	if gated != len(mine) {

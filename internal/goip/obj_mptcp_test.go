@@ -178,8 +178,8 @@ func TestMptcpMatchesIp(t *testing.T) {
 			stdout: `[{"address":"192.0.2.2","port":10100,"id":1,"signal":true}]` + "\n"},
 		{description: "boundary: -j endpoint show with none, an empty array", row: "mptcp_endpoint_show_empty", json: true,
 			args: "endpoint show", stdout: "[]\n"},
-		{description: "corner: -j limits show is text", row: "mptcp_limits_show", json: true, args: "limits show",
-			stdout: "add_addr_accepted 0 subflows 2 \n"},
+		{description: "corner: -j limits show is one object, in no array", row: "mptcp_limits_show", json: true, args: "limits show",
+			stdout: `{"add_addr_accepted":0,"subflows":2}` + "\n"},
 		{description: "negative: -j, a refused GET prints nothing", row: "mptcp_endpoint_get_missing", json: true,
 			args: "endpoint show id 9", exit: ExitFailure},
 	}

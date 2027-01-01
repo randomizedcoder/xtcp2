@@ -272,7 +272,8 @@ func xfrmUpspecKey(v string, sel *xfrmSel) error {
 		uval = n
 	}
 	sel.sport, sel.dport = uint16(uval>>16), uint16(uval)
-	sel.sportMask, sel.dportMask, sel.dportSet = 0xffff, 0xffff, true
+	sel.sportMask, sel.dportMask = 0xffff, 0xffff
+	sel.sportSet, sel.dportSet = true, true
 	return nil
 }
 

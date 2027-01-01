@@ -98,6 +98,18 @@ func MptcpLimitsText(m *xtcpnl.MPTCPPM) string {
 	return b.String()
 }
 
+// MptcpLimitsJSON is print_mptcp_limit's object, its values unsigned.
+func MptcpLimitsJSON(m *xtcpnl.MPTCPPM) []byte {
+	var o genlOut
+	if m.RcvAddAddrs != nil {
+		o.uint("add_addr_accepted", "", uint64(*m.RcvAddAddrs))
+	}
+	if m.Subflows != nil {
+		o.uint("subflows", "", uint64(*m.Subflows))
+	}
+	return o.object()
+}
+
 // mptcpEventNames is event_to_str, by MPTCP_EVENT_* number.
 var mptcpEventNames = map[uint8]string{
 	xtcpnl.MPTCPEventCreated:         "CREATED",

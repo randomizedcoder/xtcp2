@@ -1344,10 +1344,11 @@ else
         # isNlcapWorkbench), so this builds nothing new after a Go edit.
         microvm-x86_64-nlcap-workbench = microvms.vmsNlcapWorkbench.x86_64;
         nlcap-ws = microvms.nlcapWorkbench.x86_64.cli;
-        # iproute2 7.3.0, the parity pin (nix/iproute2-7-3-0.nix): the
-        # goip-parity guest's ip, and the workbench's `nlcap-ws batch --ip
-        # $(nix build --print-out-paths .#iproute2_7_3_0)`. Every other VM's ip
-        # stays on nixpkgs' iproute2.
+        # iproute2 7.4.0, the parity pin (nix/iproute2-7-4-0.nix): the
+        # goip-parity guest's ip. 7.3.0 stays for the corpus captured with it:
+        # the workbench's `nlcap-ws batch --ip $(nix build --print-out-paths
+        # .#iproute2_7_3_0)`. Every other VM's ip stays on nixpkgs' iproute2.
+        iproute2_7_4_0 = import ./iproute2-7-4-0.nix { inherit pkgs; };
         iproute2_7_3_0 = import ./iproute2-7-3-0.nix { inherit pkgs; };
         # The workbench's BPF lwt object, for `nlcap-ws batch --bpf` (NC8-T02).
         nlcap-lwt-bpf = import ./nlcap-lwt-bpf { inherit pkgs; };

@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -20,14 +21,29 @@ func TestNetnsList(t *testing.T) {
 		lines string // sorted, since readdir's order is the file system's
 		err   error
 	}
-	ids := map[string]int32{"a": 7, "b": 0, "c": -1}
+	ids := map[string]int32{"a": 7, "b": 0, "c": -1, "d": 9, "e": -1}
+	cookies := map[string]uint64{"d": 1<<64 - 1, "e": 0}
+	prev := netnsCookie
+	t.Cleanup(func() { netnsCookie = prev })
+	netnsCookie = func(path string) (uint64, bool) {
+		v, ok := cookies[filepath.Base(path)]
+		return v, ok
+	}
 	tests := []struct {
 		description string
 		names       []string
 		noDir, json bool
+		details     bool
 		args        string
 		expected    result
 	}{
+		{description: "positive: -j has the cookie, after the id", names: []string{"a", "d"}, json: true, args: "list",
+			expected: result{lines: `[{"name":"a","id":7},{"name":"d","id":9,"cookie":18446744073709551615}]`}},
+		{description: "positive: -d has it in the text", names: []string{"d", "e"}, details: true, args: "list",
+			expected: result{lines: "d (id: 9) (cookie: 18446744073709551615)|e (cookie: 0)"}},
+		{description: "negative: the text without -d does not", names: []string{"d"}, args: "list", expected: result{lines: "d (id: 9)"}},
+		{description: "negative: -d on a kernel with no cookie", names: []string{"a"}, details: true, args: "list",
+			expected: result{lines: "a (id: 7)"}},
 		{description: "positive: an id is shown", names: []string{"a"}, args: "list", expected: result{lines: "a (id: 7)"}},
 		{description: "positive: -j", names: []string{"a"}, json: true, args: "list", expected: result{lines: `[{"name":"a","id":7}]`}},
 		{description: "negative: no directory prints nothing", noDir: true, args: "list"},
@@ -47,7 +63,7 @@ func TestNetnsList(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			out, err := runNetnsCtx(&nsidFake{ids: ids}, tc.json, tc.args)
+			out, err := runNetnsDetails(&nsidFake{ids: ids}, tc.json, tc.details, tc.args)
 			lines := strings.Split(strings.TrimSpace(out), "\n")
 			for i := range lines {
 				lines[i] = strings.TrimSpace(lines[i])
@@ -55,6 +71,49 @@ func TestNetnsList(t *testing.T) {
 			sort.Strings(lines)
 			if got := (result{strings.Join(lines, "|"), err}); got != tc.expected {
 				t.Errorf("got %+v, want %+v", got, tc.expected)
+			}
+		})
+	}
+}
+
+// Exercise the real cookie lookup. Like the nsid lookup, it must not wait
+// for a writer when a directory entry happens to be a FIFO.
+func TestNetnsListFIFO(t *testing.T) {
+	for _, tc := range []struct {
+		description   string
+		json, details bool
+		expected      string
+	}{
+		{"plain list", false, false, "pipe\n"},
+		{"details omit the unavailable cookie", false, true, "pipe\n"},
+		{"JSON omits the unavailable cookie", true, false, "[{\"name\":\"pipe\"}]\n"},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			path := filepath.Join(netnsDir(t), "pipe")
+			if err := unix.Mkfifo(path, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan struct{})
+			var out string
+			var err error
+			go func() {
+				defer close(done)
+				out, err = runNetnsDetails(&nsidFake{}, tc.json, tc.details, "list")
+			}()
+			select {
+			case <-done:
+				if err != nil || out != tc.expected {
+					t.Fatalf("got %q, %v, want %q, nil", out, err, tc.expected)
+				}
+			case <-time.After(3 * time.Second):
+				// Release a blocked open before restoring netnsRunDir.
+				fd, openErr := unix.Open(path, unix.O_RDWR|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+				if openErr != nil {
+					t.Fatal(openErr)
+				}
+				<-done
+				_ = unix.Close(fd)
+				t.Fatal("netns list waited for a FIFO writer")
 			}
 		})
 	}

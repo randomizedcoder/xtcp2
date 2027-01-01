@@ -7693,11 +7693,6 @@ var commands = slices.Concat(withArgs([]Command{
 		Floor: 4, Implemented: true, Write: true, Setup: gwWsSetupD0,
 	},
 	{
-		Name: "-6 route add 2001:db8:2::/64 encap seg6 mode encap segs 2001:db8:9::1 hmac x dev d0", Slug: "gw_seg6route6_ec_009",
-		// seg6route6/ec-009: hmac-x (rc 0).
-		Floor: 4, Implemented: true, Write: true, Setup: gwWsSetupD0,
-	},
-	{
 		Name: "-6 route add 2001:db8:2::/64 encap seg6 hmac 1 dev d0", Slug: "gw_seg6route6_ng_001",
 		// seg6route6/ng-001: no-mode (rc 2).
 		Floor: 4, Implemented: true, Write: true, Setup: gwWsSetupD0,
@@ -10469,8 +10464,6 @@ var commands = slices.Concat(withArgs([]Command{
 		Proto: ProtoGenericCst, Setup: srHmacTwoSetup, Stdin: stdinLine("")},
 	{Name: "sr hmac set 9 sha256", Slug: "sr_hmac_delete_missing", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst, Stdin: stdinLine("")},
-	{Name: "sr hmac set 3 sha256", Slug: "sr_hmac_set_long", Floor: 4, Implemented: true, Write: true,
-		Proto: ProtoGenericCst, Stdin: stdinLine(strings.Repeat("x", 65))},
 	{Name: "sr tunsrc set 2001:db8::1", Slug: "sr_tunsrc_set", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst},
 
@@ -10624,10 +10617,8 @@ var commands = slices.Concat(withArgs([]Command{
 		Proto: ProtoGenericCst, Setup: fou1Setup},
 	{Name: "fou a port 5555 gue -6", Slug: "fou_add_same_port_v6", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst, Setup: fou1Setup},
-	{Name: "fou add ipproto 4", Slug: "fou_add_no_port", Floor: 4, Implemented: true, Write: true,
-		Proto: ProtoGenericCst},
-	{Name: "fou add port 5555", Slug: "fou_add_no_type", Floor: 4, Implemented: true, Write: true,
-		Proto: ProtoGenericCst},
+	generic(batchRow("fou_refused", "-force", 2, nil, "fou add ipproto 4", "fou add port 5555", "fou del",
+		"fou add port 5555 gue ipproto 4")), // 7.4.0 sends none of them
 	{Name: "fou del port 5555", Slug: "fou_del", Floor: 4, Implemented: true, Write: true, Proto: ProtoGenericCst,
 		Setup: fou1Setup},
 	{Name: "fou d port 5555", Slug: "fou_del_missing", Floor: 4, Implemented: true, Write: true,
@@ -10675,8 +10666,8 @@ var commands = slices.Concat(withArgs([]Command{
 		Proto: ProtoGenericCst, Setup: ila1Setup},
 	{Name: "ila a loc_match 2001:db8:1:2 loc 2001:db8:3:4 dev d0", Slug: "ila_add_same_match_dev", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst, Setup: ilaAddrsSetup},
-	{Name: "ila add loc_match 2001:db8:1:2", Slug: "ila_add_no_loc", Floor: 4, Implemented: true, Write: true,
-		Proto: ProtoGenericCst},
+	generic(batchRow("ila_refused", "-force", 2, nil, "ila add loc_match 2001:db8:1:2", "ila add loc 2001:db8:3:4",
+		"ila add loc bogus")), // nor these
 	{Name: "ila del loc_match 2001:db8:1:2", Slug: "ila_del", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst, Setup: ila1Setup},
 	{Name: "ila d loc_match 2001:db8:1:2", Slug: "ila_del_missing", Floor: 4, Implemented: true, Write: true,

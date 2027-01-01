@@ -171,8 +171,15 @@ func rdNotSame(t *testing.T) map[string]bool {
 			out[strings.TrimSuffix(w[0], "/ip")] = true
 		}
 	}
+	for _, id := range rd740 {
+		delete(out, id)
+	}
 	return out
 }
+
+// rd740 are the rows 7.4.0 runs another way than the ip that captured them,
+// and goip with it: they stay in the matrix, whose ip is 7.4.0.
+var rd740 = []string{"l2tp/show-filter", "l2tp/show-stats", "xfrm/ng-001", "xfrmobj/gre-key-filter", "xfrmobj/output-mark-0"}
 
 // rdSetup is a row's modules and pre as Setup: a `modules` step first,
 // then each pre entry's steps (rdEntry). A list-form entry, `[cmd, rcs]`,
