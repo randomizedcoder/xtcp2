@@ -185,9 +185,9 @@ A few columns are stored as machine values for fidelity/size and need decoding f
 
 ## Full schema and column types
 
-The complete column list (162 columns, in proto field-number order) groups as follows; column names are the proto's snake_case names, identical to the ClickHouse `_v2` table columns — the one exception is `event_date`, a Parquet-only derived column with no proto/ClickHouse counterpart:
+The complete column list (184 columns, in proto field-number order) groups as follows; column names are the proto's snake_case names, identical to the ClickHouse `_v2` table columns — the one exception is `event_date`, a Parquet-only derived column with no proto/ClickHouse counterpart:
 
-- **Metadata** — `schema_version`, `daemon_version`, `timestamp_ns` (int64), `event_date` (string, derived — UTC date of `timestamp_ns`), `hostname`, `location`, `netns`, `netns_inode`, `nsid`, `container_*`, `label`, `tag`, `record_counter`, `socket_fd`, `netlinker_id`, and the two host-uplink blocks `uplink1_*` / `uplink2_*` (NIC + LLDP neighbour).
+- **Metadata** — `schema_version`, `daemon_version`, `platform`, `kernel_version`, `timestamp_ns` (int64), `event_date` (string, derived — UTC date of `timestamp_ns`), `hostname`, `location`, `netns`, `netns_inode`, `nsid`, `container_*`, `label`, `tag`, `record_counter`, `socket_fd`, `netlinker_id`, and the two host-uplink blocks `uplink1_*` / `uplink2_*` (NIC + LLDP neighbour).
 - **`enrich_*`** — daemon-computed: bound interface name, destination locality (`int32` enum: `0`=UNSPECIFIED, `1`=SELF, `2`=LOCAL_SUBNET, `3`=REMOTE), egress interface, destination ASN / next-hop ASN / network owner.
 - **`inet_diag_msg_*`** — the socket id/4-tuple, state, queues, uid/inode (kernel `struct inet_diag_msg`).
 - **`mem_info_*` / `sk_mem_info_*`** — socket memory accounting.

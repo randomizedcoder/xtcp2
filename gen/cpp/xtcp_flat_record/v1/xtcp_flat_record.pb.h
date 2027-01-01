@@ -408,6 +408,8 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED XtcpFlatRecord final : public ::goo
   // accessors -------------------------------------------------------
   enum : int {
     kDaemonVersionFieldNumber = 2,
+    kPlatformFieldNumber = 3,
+    kKernelVersionFieldNumber = 4,
     kHostnameFieldNumber = 20,
     kLocationFieldNumber = 21,
     kAgentIdFieldNumber = 22,
@@ -602,6 +604,36 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED XtcpFlatRecord final : public ::goo
   const ::std::string& _internal_daemon_version() const;
   PROTOBUF_ALWAYS_INLINE void _internal_set_daemon_version(const ::std::string& value);
   ::std::string* PROTOBUF_NONNULL _internal_mutable_daemon_version();
+
+  public:
+  // string platform = 3 [json_name = "platform"];
+  void clear_platform() ;
+  [[nodiscard]] const ::std::string& platform() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_platform(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_platform();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_platform();
+  void set_allocated_platform(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_platform() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_platform(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_platform();
+
+  public:
+  // string kernel_version = 4 [json_name = "kernelVersion"];
+  void clear_kernel_version() ;
+  [[nodiscard]] const ::std::string& kernel_version() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_kernel_version(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_kernel_version();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_kernel_version();
+  void set_allocated_kernel_version(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_kernel_version() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_kernel_version(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_kernel_version();
 
   public:
   // string hostname = 20 [json_name = "hostname"];
@@ -2603,8 +2635,8 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED XtcpFlatRecord final : public ::goo
  private:
   class _Internal;
   using ParseTableT_ =
-      ::google::protobuf::internal::TcParseTable<5, 181,
-                          0, 886,
+      ::google::protobuf::internal::TcParseTable<5, 183,
+                          0, 908,
                           112>;
   static constexpr ParseTableT_ InternalGenerateParseTable_(
       const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL class_data);
@@ -2633,6 +2665,8 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED XtcpFlatRecord final : public ::goo
     ::google::protobuf::internal::HasBits<6> _has_bits_;
     ::google::protobuf::internal::CachedSize _cached_size_;
     ::google::protobuf::internal::ArenaStringPtr daemon_version_;
+    ::google::protobuf::internal::ArenaStringPtr platform_;
+    ::google::protobuf::internal::ArenaStringPtr kernel_version_;
     ::google::protobuf::internal::ArenaStringPtr hostname_;
     ::google::protobuf::internal::ArenaStringPtr location_;
     ::google::protobuf::internal::ArenaStringPtr agent_id_;
@@ -3797,7 +3831,7 @@ Envelope::_internal_mutable_row() {
 inline void XtcpFlatRecord::clear_schema_version() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.schema_version_ = 0u;
-  ClearHasBit(_impl_._has_bits_[0], 0x00000800U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00002000U);
 }
 inline ::uint32_t XtcpFlatRecord::schema_version() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.schema_version)
@@ -3805,7 +3839,7 @@ inline ::uint32_t XtcpFlatRecord::schema_version() const {
 }
 inline void XtcpFlatRecord::set_schema_version(::uint32_t value) {
   _internal_set_schema_version(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000800U);
+  SetHasBit(_impl_._has_bits_[0], 0x00002000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.schema_version)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_schema_version() const {
@@ -3881,11 +3915,139 @@ inline void XtcpFlatRecord::set_allocated_daemon_version(::std::string* PROTOBUF
   // @@protoc_insertion_point(field_set_allocated:xtcp_flat_record.v1.XtcpFlatRecord.daemon_version)
 }
 
+// string platform = 3 [json_name = "platform"];
+inline void XtcpFlatRecord::clear_platform() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.platform_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+}
+inline const ::std::string& XtcpFlatRecord::platform() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.platform)
+  return _internal_platform();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_platform(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  _impl_.platform_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.platform)
+}
+inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_platform()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::std::string* _s = _internal_mutable_platform();
+  // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.platform)
+  return _s;
+}
+inline const ::std::string& XtcpFlatRecord::_internal_platform() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.platform_.Get();
+}
+inline void XtcpFlatRecord::_internal_set_platform(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.platform_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_platform() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.platform_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_platform() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.platform)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000002U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  auto* released = _impl_.platform_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.platform_.Set("", GetArena());
+  }
+  return released;
+}
+inline void XtcpFlatRecord::set_allocated_platform(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  _impl_.platform_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.platform_.IsDefault()) {
+    _impl_.platform_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:xtcp_flat_record.v1.XtcpFlatRecord.platform)
+}
+
+// string kernel_version = 4 [json_name = "kernelVersion"];
+inline void XtcpFlatRecord::clear_kernel_version() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.kernel_version_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+}
+inline const ::std::string& XtcpFlatRecord::kernel_version() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.kernel_version)
+  return _internal_kernel_version();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_kernel_version(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  _impl_.kernel_version_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.kernel_version)
+}
+inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_kernel_version()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  ::std::string* _s = _internal_mutable_kernel_version();
+  // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.kernel_version)
+  return _s;
+}
+inline const ::std::string& XtcpFlatRecord::_internal_kernel_version() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.kernel_version_.Get();
+}
+inline void XtcpFlatRecord::_internal_set_kernel_version(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.kernel_version_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_kernel_version() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.kernel_version_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_kernel_version() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.kernel_version)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000004U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+  auto* released = _impl_.kernel_version_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.kernel_version_.Set("", GetArena());
+  }
+  return released;
+}
+inline void XtcpFlatRecord::set_allocated_kernel_version(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+  }
+  _impl_.kernel_version_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.kernel_version_.IsDefault()) {
+    _impl_.kernel_version_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:xtcp_flat_record.v1.XtcpFlatRecord.kernel_version)
+}
+
 // int64 timestamp_ns = 10 [json_name = "timestampNs"];
 inline void XtcpFlatRecord::clear_timestamp_ns() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.timestamp_ns_ = ::int64_t{0};
-  ClearHasBit(_impl_._has_bits_[0], 0x00000400U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00001000U);
 }
 inline ::int64_t XtcpFlatRecord::timestamp_ns() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.timestamp_ns)
@@ -3893,7 +4055,7 @@ inline ::int64_t XtcpFlatRecord::timestamp_ns() const {
 }
 inline void XtcpFlatRecord::set_timestamp_ns(::int64_t value) {
   _internal_set_timestamp_ns(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000400U);
+  SetHasBit(_impl_._has_bits_[0], 0x00001000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.timestamp_ns)
 }
 inline ::int64_t XtcpFlatRecord::_internal_timestamp_ns() const {
@@ -3909,7 +4071,7 @@ inline void XtcpFlatRecord::_internal_set_timestamp_ns(::int64_t value) {
 inline void XtcpFlatRecord::clear_hostname() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.hostname_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
 }
 inline const ::std::string& XtcpFlatRecord::hostname() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -3919,13 +4081,13 @@ inline const ::std::string& XtcpFlatRecord::hostname() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_hostname(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
   _impl_.hostname_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.hostname)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_hostname()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
   ::std::string* _s = _internal_mutable_hostname();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.hostname)
   return _s;
@@ -3945,10 +4107,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_hostnam
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_hostname() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.hostname)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000002U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000008U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
   auto* released = _impl_.hostname_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.hostname_.Set("", GetArena());
@@ -3958,9 +4120,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_hostname() {
 inline void XtcpFlatRecord::set_allocated_hostname(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+    SetHasBit(_impl_._has_bits_[0], 0x00000008U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
   }
   _impl_.hostname_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.hostname_.IsDefault()) {
@@ -3973,7 +4135,7 @@ inline void XtcpFlatRecord::set_allocated_hostname(::std::string* PROTOBUF_NULLA
 inline void XtcpFlatRecord::clear_location() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.location_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000010U);
 }
 inline const ::std::string& XtcpFlatRecord::location() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -3983,13 +4145,13 @@ inline const ::std::string& XtcpFlatRecord::location() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_location(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
   _impl_.location_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.location)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_location()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
   ::std::string* _s = _internal_mutable_location();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.location)
   return _s;
@@ -4009,10 +4171,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_locatio
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_location() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.location)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000004U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000010U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000010U);
   auto* released = _impl_.location_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.location_.Set("", GetArena());
@@ -4022,9 +4184,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_location() {
 inline void XtcpFlatRecord::set_allocated_location(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+    SetHasBit(_impl_._has_bits_[0], 0x00000010U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00000010U);
   }
   _impl_.location_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.location_.IsDefault()) {
@@ -4037,7 +4199,7 @@ inline void XtcpFlatRecord::set_allocated_location(::std::string* PROTOBUF_NULLA
 inline void XtcpFlatRecord::clear_agent_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.agent_id_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000020U);
 }
 inline const ::std::string& XtcpFlatRecord::agent_id() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4047,13 +4209,13 @@ inline const ::std::string& XtcpFlatRecord::agent_id() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_agent_id(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000020U);
   _impl_.agent_id_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.agent_id)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_agent_id()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000020U);
   ::std::string* _s = _internal_mutable_agent_id();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.agent_id)
   return _s;
@@ -4073,10 +4235,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_agent_i
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_agent_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.agent_id)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000008U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000020U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000020U);
   auto* released = _impl_.agent_id_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.agent_id_.Set("", GetArena());
@@ -4086,9 +4248,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_agent_id() {
 inline void XtcpFlatRecord::set_allocated_agent_id(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+    SetHasBit(_impl_._has_bits_[0], 0x00000020U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00000020U);
   }
   _impl_.agent_id_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.agent_id_.IsDefault()) {
@@ -4101,7 +4263,7 @@ inline void XtcpFlatRecord::set_allocated_agent_id(::std::string* PROTOBUF_NULLA
 inline void XtcpFlatRecord::clear_host_boot_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.host_boot_id_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00000010U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000040U);
 }
 inline const ::std::string& XtcpFlatRecord::host_boot_id() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4111,13 +4273,13 @@ inline const ::std::string& XtcpFlatRecord::host_boot_id() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_host_boot_id(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000040U);
   _impl_.host_boot_id_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.host_boot_id)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_host_boot_id()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000040U);
   ::std::string* _s = _internal_mutable_host_boot_id();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.host_boot_id)
   return _s;
@@ -4137,10 +4299,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_host_bo
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_host_boot_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.host_boot_id)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000010U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000040U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00000010U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000040U);
   auto* released = _impl_.host_boot_id_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.host_boot_id_.Set("", GetArena());
@@ -4150,9 +4312,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_host_boot_id() {
 inline void XtcpFlatRecord::set_allocated_host_boot_id(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+    SetHasBit(_impl_._has_bits_[0], 0x00000040U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00000010U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00000040U);
   }
   _impl_.host_boot_id_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.host_boot_id_.IsDefault()) {
@@ -4165,7 +4327,7 @@ inline void XtcpFlatRecord::set_allocated_host_boot_id(::std::string* PROTOBUF_N
 inline void XtcpFlatRecord::clear_collection_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.collection_id_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00000020U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000080U);
 }
 inline const ::std::string& XtcpFlatRecord::collection_id() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4175,13 +4337,13 @@ inline const ::std::string& XtcpFlatRecord::collection_id() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_collection_id(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00000020U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000080U);
   _impl_.collection_id_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.collection_id)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_collection_id()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00000020U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000080U);
   ::std::string* _s = _internal_mutable_collection_id();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.collection_id)
   return _s;
@@ -4201,10 +4363,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_collect
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_collection_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.collection_id)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000020U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000080U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00000020U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000080U);
   auto* released = _impl_.collection_id_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.collection_id_.Set("", GetArena());
@@ -4214,9 +4376,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_collection_id() 
 inline void XtcpFlatRecord::set_allocated_collection_id(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00000020U);
+    SetHasBit(_impl_._has_bits_[0], 0x00000080U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00000020U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00000080U);
   }
   _impl_.collection_id_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.collection_id_.IsDefault()) {
@@ -4229,7 +4391,7 @@ inline void XtcpFlatRecord::set_allocated_collection_id(::std::string* PROTOBUF_
 inline void XtcpFlatRecord::clear_treatment_state_revision() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.treatment_state_revision_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[0], 0x00004000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00010000U);
 }
 inline ::uint64_t XtcpFlatRecord::treatment_state_revision() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.treatment_state_revision)
@@ -4237,7 +4399,7 @@ inline ::uint64_t XtcpFlatRecord::treatment_state_revision() const {
 }
 inline void XtcpFlatRecord::set_treatment_state_revision(::uint64_t value) {
   _internal_set_treatment_state_revision(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00004000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00010000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.treatment_state_revision)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_treatment_state_revision() const {
@@ -4253,7 +4415,7 @@ inline void XtcpFlatRecord::_internal_set_treatment_state_revision(::uint64_t va
 inline void XtcpFlatRecord::clear_treatment_assignment_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.treatment_assignment_id_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00000040U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000100U);
 }
 inline const ::std::string& XtcpFlatRecord::treatment_assignment_id() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4263,13 +4425,13 @@ inline const ::std::string& XtcpFlatRecord::treatment_assignment_id() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_treatment_assignment_id(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00000040U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000100U);
   _impl_.treatment_assignment_id_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.treatment_assignment_id)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_treatment_assignment_id()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00000040U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000100U);
   ::std::string* _s = _internal_mutable_treatment_assignment_id();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.treatment_assignment_id)
   return _s;
@@ -4289,10 +4451,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_treatme
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_treatment_assignment_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.treatment_assignment_id)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000040U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000100U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00000040U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000100U);
   auto* released = _impl_.treatment_assignment_id_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.treatment_assignment_id_.Set("", GetArena());
@@ -4302,9 +4464,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_treatment_assign
 inline void XtcpFlatRecord::set_allocated_treatment_assignment_id(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00000040U);
+    SetHasBit(_impl_._has_bits_[0], 0x00000100U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00000040U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00000100U);
   }
   _impl_.treatment_assignment_id_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.treatment_assignment_id_.IsDefault()) {
@@ -4317,7 +4479,7 @@ inline void XtcpFlatRecord::set_allocated_treatment_assignment_id(::std::string*
 inline void XtcpFlatRecord::clear_treatment_generation() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.treatment_generation_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[0], 0x00008000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00020000U);
 }
 inline ::uint64_t XtcpFlatRecord::treatment_generation() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.treatment_generation)
@@ -4325,7 +4487,7 @@ inline ::uint64_t XtcpFlatRecord::treatment_generation() const {
 }
 inline void XtcpFlatRecord::set_treatment_generation(::uint64_t value) {
   _internal_set_treatment_generation(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00008000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00020000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.treatment_generation)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_treatment_generation() const {
@@ -4341,7 +4503,7 @@ inline void XtcpFlatRecord::_internal_set_treatment_generation(::uint64_t value)
 inline void XtcpFlatRecord::clear_treatment_applied_timestamp_ns() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.treatment_applied_timestamp_ns_ = ::int64_t{0};
-  ClearHasBit(_impl_._has_bits_[0], 0x00010000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00040000U);
 }
 inline ::int64_t XtcpFlatRecord::treatment_applied_timestamp_ns() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.treatment_applied_timestamp_ns)
@@ -4349,7 +4511,7 @@ inline ::int64_t XtcpFlatRecord::treatment_applied_timestamp_ns() const {
 }
 inline void XtcpFlatRecord::set_treatment_applied_timestamp_ns(::int64_t value) {
   _internal_set_treatment_applied_timestamp_ns(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00010000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00040000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.treatment_applied_timestamp_ns)
 }
 inline ::int64_t XtcpFlatRecord::_internal_treatment_applied_timestamp_ns() const {
@@ -4365,7 +4527,7 @@ inline void XtcpFlatRecord::_internal_set_treatment_applied_timestamp_ns(::int64
 inline void XtcpFlatRecord::clear_treatment_algorithm_exposed() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.treatment_algorithm_exposed_ = false;
-  ClearHasBit(_impl_._has_bits_[0], 0x00001000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00004000U);
 }
 inline bool XtcpFlatRecord::treatment_algorithm_exposed() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.treatment_algorithm_exposed)
@@ -4373,7 +4535,7 @@ inline bool XtcpFlatRecord::treatment_algorithm_exposed() const {
 }
 inline void XtcpFlatRecord::set_treatment_algorithm_exposed(bool value) {
   _internal_set_treatment_algorithm_exposed(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00001000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00004000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.treatment_algorithm_exposed)
 }
 inline bool XtcpFlatRecord::_internal_treatment_algorithm_exposed() const {
@@ -4389,7 +4551,7 @@ inline void XtcpFlatRecord::_internal_set_treatment_algorithm_exposed(bool value
 inline void XtcpFlatRecord::clear_netns() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.netns_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00000080U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000200U);
 }
 inline const ::std::string& XtcpFlatRecord::netns() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4399,13 +4561,13 @@ inline const ::std::string& XtcpFlatRecord::netns() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_netns(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00000080U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000200U);
   _impl_.netns_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.netns)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_netns()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00000080U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000200U);
   ::std::string* _s = _internal_mutable_netns();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.netns)
   return _s;
@@ -4425,10 +4587,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_netns()
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_netns() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.netns)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000080U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000200U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00000080U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000200U);
   auto* released = _impl_.netns_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.netns_.Set("", GetArena());
@@ -4438,9 +4600,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_netns() {
 inline void XtcpFlatRecord::set_allocated_netns(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00000080U);
+    SetHasBit(_impl_._has_bits_[0], 0x00000200U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00000080U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00000200U);
   }
   _impl_.netns_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.netns_.IsDefault()) {
@@ -4453,7 +4615,7 @@ inline void XtcpFlatRecord::set_allocated_netns(::std::string* PROTOBUF_NULLABLE
 inline void XtcpFlatRecord::clear_netns_inode() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.netns_inode_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[0], 0x00020000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00080000U);
 }
 inline ::uint64_t XtcpFlatRecord::netns_inode() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.netns_inode)
@@ -4461,7 +4623,7 @@ inline ::uint64_t XtcpFlatRecord::netns_inode() const {
 }
 inline void XtcpFlatRecord::set_netns_inode(::uint64_t value) {
   _internal_set_netns_inode(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00020000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00080000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.netns_inode)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_netns_inode() const {
@@ -4477,7 +4639,7 @@ inline void XtcpFlatRecord::_internal_set_netns_inode(::uint64_t value) {
 inline void XtcpFlatRecord::clear_nsid() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.nsid_ = 0u;
-  ClearHasBit(_impl_._has_bits_[0], 0x00040000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00100000U);
 }
 inline ::uint32_t XtcpFlatRecord::nsid() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.nsid)
@@ -4485,7 +4647,7 @@ inline ::uint32_t XtcpFlatRecord::nsid() const {
 }
 inline void XtcpFlatRecord::set_nsid(::uint32_t value) {
   _internal_set_nsid(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00040000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00100000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.nsid)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_nsid() const {
@@ -4501,7 +4663,7 @@ inline void XtcpFlatRecord::_internal_set_nsid(::uint32_t value) {
 inline void XtcpFlatRecord::clear_nsid_assigned() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.nsid_assigned_ = false;
-  ClearHasBit(_impl_._has_bits_[0], 0x00002000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00008000U);
 }
 inline bool XtcpFlatRecord::nsid_assigned() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.nsid_assigned)
@@ -4509,7 +4671,7 @@ inline bool XtcpFlatRecord::nsid_assigned() const {
 }
 inline void XtcpFlatRecord::set_nsid_assigned(bool value) {
   _internal_set_nsid_assigned(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00002000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00008000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.nsid_assigned)
 }
 inline bool XtcpFlatRecord::_internal_nsid_assigned() const {
@@ -4525,7 +4687,7 @@ inline void XtcpFlatRecord::_internal_set_nsid_assigned(bool value) {
 inline void XtcpFlatRecord::clear_container_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.container_id_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00080000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00200000U);
 }
 inline const ::std::string& XtcpFlatRecord::container_id() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4535,13 +4697,13 @@ inline const ::std::string& XtcpFlatRecord::container_id() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_container_id(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00080000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00200000U);
   _impl_.container_id_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.container_id)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_container_id()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00080000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00200000U);
   ::std::string* _s = _internal_mutable_container_id();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.container_id)
   return _s;
@@ -4561,10 +4723,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_contain
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_container_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.container_id)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00080000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00200000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00080000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00200000U);
   auto* released = _impl_.container_id_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.container_id_.Set("", GetArena());
@@ -4574,9 +4736,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_container_id() {
 inline void XtcpFlatRecord::set_allocated_container_id(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00080000U);
+    SetHasBit(_impl_._has_bits_[0], 0x00200000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00080000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00200000U);
   }
   _impl_.container_id_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.container_id_.IsDefault()) {
@@ -4589,7 +4751,7 @@ inline void XtcpFlatRecord::set_allocated_container_id(::std::string* PROTOBUF_N
 inline void XtcpFlatRecord::clear_container_runtime() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.container_runtime_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00100000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00400000U);
 }
 inline const ::std::string& XtcpFlatRecord::container_runtime() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4599,13 +4761,13 @@ inline const ::std::string& XtcpFlatRecord::container_runtime() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_container_runtime(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00100000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00400000U);
   _impl_.container_runtime_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.container_runtime)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_container_runtime()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00100000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00400000U);
   ::std::string* _s = _internal_mutable_container_runtime();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.container_runtime)
   return _s;
@@ -4625,10 +4787,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_contain
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_container_runtime() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.container_runtime)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00100000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00400000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00100000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00400000U);
   auto* released = _impl_.container_runtime_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.container_runtime_.Set("", GetArena());
@@ -4638,9 +4800,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_container_runtim
 inline void XtcpFlatRecord::set_allocated_container_runtime(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00100000U);
+    SetHasBit(_impl_._has_bits_[0], 0x00400000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00100000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00400000U);
   }
   _impl_.container_runtime_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.container_runtime_.IsDefault()) {
@@ -4653,7 +4815,7 @@ inline void XtcpFlatRecord::set_allocated_container_runtime(::std::string* PROTO
 inline void XtcpFlatRecord::clear_container_name() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.container_name_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00200000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00800000U);
 }
 inline const ::std::string& XtcpFlatRecord::container_name() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4663,13 +4825,13 @@ inline const ::std::string& XtcpFlatRecord::container_name() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_container_name(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00200000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00800000U);
   _impl_.container_name_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.container_name)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_container_name()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00200000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00800000U);
   ::std::string* _s = _internal_mutable_container_name();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.container_name)
   return _s;
@@ -4689,10 +4851,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_contain
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_container_name() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.container_name)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00200000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00800000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00200000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00800000U);
   auto* released = _impl_.container_name_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.container_name_.Set("", GetArena());
@@ -4702,9 +4864,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_container_name()
 inline void XtcpFlatRecord::set_allocated_container_name(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00200000U);
+    SetHasBit(_impl_._has_bits_[0], 0x00800000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00200000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00800000U);
   }
   _impl_.container_name_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.container_name_.IsDefault()) {
@@ -4717,7 +4879,7 @@ inline void XtcpFlatRecord::set_allocated_container_name(::std::string* PROTOBUF
 inline void XtcpFlatRecord::clear_container_image() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.container_image_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00400000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x01000000U);
 }
 inline const ::std::string& XtcpFlatRecord::container_image() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4727,13 +4889,13 @@ inline const ::std::string& XtcpFlatRecord::container_image() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_container_image(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00400000U);
+  SetHasBit(_impl_._has_bits_[0], 0x01000000U);
   _impl_.container_image_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.container_image)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_container_image()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00400000U);
+  SetHasBit(_impl_._has_bits_[0], 0x01000000U);
   ::std::string* _s = _internal_mutable_container_image();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.container_image)
   return _s;
@@ -4753,10 +4915,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_contain
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_container_image() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.container_image)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00400000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x01000000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00400000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x01000000U);
   auto* released = _impl_.container_image_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.container_image_.Set("", GetArena());
@@ -4766,9 +4928,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_container_image(
 inline void XtcpFlatRecord::set_allocated_container_image(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00400000U);
+    SetHasBit(_impl_._has_bits_[0], 0x01000000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00400000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x01000000U);
   }
   _impl_.container_image_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.container_image_.IsDefault()) {
@@ -4781,7 +4943,7 @@ inline void XtcpFlatRecord::set_allocated_container_image(::std::string* PROTOBU
 inline void XtcpFlatRecord::clear_label() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.label_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00000100U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000400U);
 }
 inline const ::std::string& XtcpFlatRecord::label() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4791,13 +4953,13 @@ inline const ::std::string& XtcpFlatRecord::label() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_label(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00000100U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000400U);
   _impl_.label_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.label)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_label()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00000100U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000400U);
   ::std::string* _s = _internal_mutable_label();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.label)
   return _s;
@@ -4817,10 +4979,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_label()
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_label() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.label)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000100U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000400U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00000100U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000400U);
   auto* released = _impl_.label_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.label_.Set("", GetArena());
@@ -4830,9 +4992,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_label() {
 inline void XtcpFlatRecord::set_allocated_label(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00000100U);
+    SetHasBit(_impl_._has_bits_[0], 0x00000400U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00000100U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00000400U);
   }
   _impl_.label_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.label_.IsDefault()) {
@@ -4845,7 +5007,7 @@ inline void XtcpFlatRecord::set_allocated_label(::std::string* PROTOBUF_NULLABLE
 inline void XtcpFlatRecord::clear_tag() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tag_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00000200U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000800U);
 }
 inline const ::std::string& XtcpFlatRecord::tag() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4855,13 +5017,13 @@ inline const ::std::string& XtcpFlatRecord::tag() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_tag(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00000200U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000800U);
   _impl_.tag_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tag)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_tag()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00000200U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000800U);
   ::std::string* _s = _internal_mutable_tag();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.tag)
   return _s;
@@ -4881,10 +5043,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_tag() {
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_tag() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.tag)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000200U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000800U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00000200U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00000800U);
   auto* released = _impl_.tag_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.tag_.Set("", GetArena());
@@ -4894,9 +5056,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_tag() {
 inline void XtcpFlatRecord::set_allocated_tag(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00000200U);
+    SetHasBit(_impl_._has_bits_[0], 0x00000800U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00000200U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00000800U);
   }
   _impl_.tag_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.tag_.IsDefault()) {
@@ -4909,7 +5071,7 @@ inline void XtcpFlatRecord::set_allocated_tag(::std::string* PROTOBUF_NULLABLE v
 inline void XtcpFlatRecord::clear_record_counter() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.record_counter_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[1], 0x00020000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00080000U);
 }
 inline ::uint64_t XtcpFlatRecord::record_counter() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.record_counter)
@@ -4917,7 +5079,7 @@ inline ::uint64_t XtcpFlatRecord::record_counter() const {
 }
 inline void XtcpFlatRecord::set_record_counter(::uint64_t value) {
   _internal_set_record_counter(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00020000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00080000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.record_counter)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_record_counter() const {
@@ -4933,7 +5095,7 @@ inline void XtcpFlatRecord::_internal_set_record_counter(::uint64_t value) {
 inline void XtcpFlatRecord::clear_socket_fd() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.socket_fd_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[1], 0x00040000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00100000U);
 }
 inline ::uint64_t XtcpFlatRecord::socket_fd() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.socket_fd)
@@ -4941,7 +5103,7 @@ inline ::uint64_t XtcpFlatRecord::socket_fd() const {
 }
 inline void XtcpFlatRecord::set_socket_fd(::uint64_t value) {
   _internal_set_socket_fd(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00040000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00100000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.socket_fd)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_socket_fd() const {
@@ -4957,7 +5119,7 @@ inline void XtcpFlatRecord::_internal_set_socket_fd(::uint64_t value) {
 inline void XtcpFlatRecord::clear_netlinker_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.netlinker_id_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[1], 0x00080000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00200000U);
 }
 inline ::uint64_t XtcpFlatRecord::netlinker_id() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.netlinker_id)
@@ -4965,7 +5127,7 @@ inline ::uint64_t XtcpFlatRecord::netlinker_id() const {
 }
 inline void XtcpFlatRecord::set_netlinker_id(::uint64_t value) {
   _internal_set_netlinker_id(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00080000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00200000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.netlinker_id)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_netlinker_id() const {
@@ -4981,7 +5143,7 @@ inline void XtcpFlatRecord::_internal_set_netlinker_id(::uint64_t value) {
 inline void XtcpFlatRecord::clear_uplink1_ifname() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_ifname_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x00800000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x02000000U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink1_ifname() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -4991,13 +5153,13 @@ inline const ::std::string& XtcpFlatRecord::uplink1_ifname() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink1_ifname(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x00800000U);
+  SetHasBit(_impl_._has_bits_[0], 0x02000000U);
   _impl_.uplink1_ifname_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_ifname)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink1_ifname()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00800000U);
+  SetHasBit(_impl_._has_bits_[0], 0x02000000U);
   ::std::string* _s = _internal_mutable_uplink1_ifname();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_ifname)
   return _s;
@@ -5017,10 +5179,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink1
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_ifname() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_ifname)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x00800000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x02000000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x00800000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x02000000U);
   auto* released = _impl_.uplink1_ifname_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink1_ifname_.Set("", GetArena());
@@ -5030,9 +5192,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_ifname()
 inline void XtcpFlatRecord::set_allocated_uplink1_ifname(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00800000U);
+    SetHasBit(_impl_._has_bits_[0], 0x02000000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00800000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x02000000U);
   }
   _impl_.uplink1_ifname_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink1_ifname_.IsDefault()) {
@@ -5045,7 +5207,7 @@ inline void XtcpFlatRecord::set_allocated_uplink1_ifname(::std::string* PROTOBUF
 inline void XtcpFlatRecord::clear_uplink1_nic_driver() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_nic_driver_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x01000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x04000000U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink1_nic_driver() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5055,13 +5217,13 @@ inline const ::std::string& XtcpFlatRecord::uplink1_nic_driver() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink1_nic_driver(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x01000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x04000000U);
   _impl_.uplink1_nic_driver_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_driver)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink1_nic_driver()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x01000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x04000000U);
   ::std::string* _s = _internal_mutable_uplink1_nic_driver();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_driver)
   return _s;
@@ -5081,10 +5243,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink1
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_nic_driver() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_driver)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x01000000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x04000000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x01000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x04000000U);
   auto* released = _impl_.uplink1_nic_driver_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink1_nic_driver_.Set("", GetArena());
@@ -5094,9 +5256,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_nic_driv
 inline void XtcpFlatRecord::set_allocated_uplink1_nic_driver(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x01000000U);
+    SetHasBit(_impl_._has_bits_[0], 0x04000000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x01000000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x04000000U);
   }
   _impl_.uplink1_nic_driver_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink1_nic_driver_.IsDefault()) {
@@ -5109,7 +5271,7 @@ inline void XtcpFlatRecord::set_allocated_uplink1_nic_driver(::std::string* PROT
 inline void XtcpFlatRecord::clear_uplink1_nic_model() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_nic_model_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x02000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x08000000U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink1_nic_model() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5119,13 +5281,13 @@ inline const ::std::string& XtcpFlatRecord::uplink1_nic_model() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink1_nic_model(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x02000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x08000000U);
   _impl_.uplink1_nic_model_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_model)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink1_nic_model()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x02000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x08000000U);
   ::std::string* _s = _internal_mutable_uplink1_nic_model();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_model)
   return _s;
@@ -5145,10 +5307,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink1
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_nic_model() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_model)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x02000000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x08000000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x02000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x08000000U);
   auto* released = _impl_.uplink1_nic_model_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink1_nic_model_.Set("", GetArena());
@@ -5158,9 +5320,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_nic_mode
 inline void XtcpFlatRecord::set_allocated_uplink1_nic_model(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x02000000U);
+    SetHasBit(_impl_._has_bits_[0], 0x08000000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x02000000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x08000000U);
   }
   _impl_.uplink1_nic_model_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink1_nic_model_.IsDefault()) {
@@ -5173,7 +5335,7 @@ inline void XtcpFlatRecord::set_allocated_uplink1_nic_model(::std::string* PROTO
 inline void XtcpFlatRecord::clear_uplink1_nic_pci_vendor() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_nic_pci_vendor_ = 0u;
-  ClearHasBit(_impl_._has_bits_[1], 0x00100000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00400000U);
 }
 inline ::uint32_t XtcpFlatRecord::uplink1_nic_pci_vendor() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_pci_vendor)
@@ -5181,7 +5343,7 @@ inline ::uint32_t XtcpFlatRecord::uplink1_nic_pci_vendor() const {
 }
 inline void XtcpFlatRecord::set_uplink1_nic_pci_vendor(::uint32_t value) {
   _internal_set_uplink1_nic_pci_vendor(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00100000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00400000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_pci_vendor)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_uplink1_nic_pci_vendor() const {
@@ -5197,7 +5359,7 @@ inline void XtcpFlatRecord::_internal_set_uplink1_nic_pci_vendor(::uint32_t valu
 inline void XtcpFlatRecord::clear_uplink1_nic_pci_device() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_nic_pci_device_ = 0u;
-  ClearHasBit(_impl_._has_bits_[1], 0x00200000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00800000U);
 }
 inline ::uint32_t XtcpFlatRecord::uplink1_nic_pci_device() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_pci_device)
@@ -5205,7 +5367,7 @@ inline ::uint32_t XtcpFlatRecord::uplink1_nic_pci_device() const {
 }
 inline void XtcpFlatRecord::set_uplink1_nic_pci_device(::uint32_t value) {
   _internal_set_uplink1_nic_pci_device(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00200000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00800000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_pci_device)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_uplink1_nic_pci_device() const {
@@ -5221,7 +5383,7 @@ inline void XtcpFlatRecord::_internal_set_uplink1_nic_pci_device(::uint32_t valu
 inline void XtcpFlatRecord::clear_uplink1_nic_bus_info() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_nic_bus_info_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x04000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x10000000U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink1_nic_bus_info() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5231,13 +5393,13 @@ inline const ::std::string& XtcpFlatRecord::uplink1_nic_bus_info() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink1_nic_bus_info(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x04000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x10000000U);
   _impl_.uplink1_nic_bus_info_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_bus_info)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink1_nic_bus_info()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x04000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x10000000U);
   ::std::string* _s = _internal_mutable_uplink1_nic_bus_info();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_bus_info)
   return _s;
@@ -5257,10 +5419,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink1
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_nic_bus_info() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_bus_info)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x04000000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x10000000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x04000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x10000000U);
   auto* released = _impl_.uplink1_nic_bus_info_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink1_nic_bus_info_.Set("", GetArena());
@@ -5270,9 +5432,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_nic_bus_
 inline void XtcpFlatRecord::set_allocated_uplink1_nic_bus_info(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x04000000U);
+    SetHasBit(_impl_._has_bits_[0], 0x10000000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x04000000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x10000000U);
   }
   _impl_.uplink1_nic_bus_info_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink1_nic_bus_info_.IsDefault()) {
@@ -5285,7 +5447,7 @@ inline void XtcpFlatRecord::set_allocated_uplink1_nic_bus_info(::std::string* PR
 inline void XtcpFlatRecord::clear_uplink1_nic_speed_mbps() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_nic_speed_mbps_ = 0u;
-  ClearHasBit(_impl_._has_bits_[1], 0x00400000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x01000000U);
 }
 inline ::uint32_t XtcpFlatRecord::uplink1_nic_speed_mbps() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_speed_mbps)
@@ -5293,7 +5455,7 @@ inline ::uint32_t XtcpFlatRecord::uplink1_nic_speed_mbps() const {
 }
 inline void XtcpFlatRecord::set_uplink1_nic_speed_mbps(::uint32_t value) {
   _internal_set_uplink1_nic_speed_mbps(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00400000U);
+  SetHasBit(_impl_._has_bits_[1], 0x01000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_speed_mbps)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_uplink1_nic_speed_mbps() const {
@@ -5309,7 +5471,7 @@ inline void XtcpFlatRecord::_internal_set_uplink1_nic_speed_mbps(::uint32_t valu
 inline void XtcpFlatRecord::clear_uplink1_nic_fw_version() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_nic_fw_version_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x08000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x20000000U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink1_nic_fw_version() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5319,13 +5481,13 @@ inline const ::std::string& XtcpFlatRecord::uplink1_nic_fw_version() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink1_nic_fw_version(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x08000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x20000000U);
   _impl_.uplink1_nic_fw_version_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_fw_version)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink1_nic_fw_version()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x08000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x20000000U);
   ::std::string* _s = _internal_mutable_uplink1_nic_fw_version();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_fw_version)
   return _s;
@@ -5345,10 +5507,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink1
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_nic_fw_version() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_nic_fw_version)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x08000000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x20000000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x08000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x20000000U);
   auto* released = _impl_.uplink1_nic_fw_version_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink1_nic_fw_version_.Set("", GetArena());
@@ -5358,9 +5520,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_nic_fw_v
 inline void XtcpFlatRecord::set_allocated_uplink1_nic_fw_version(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x08000000U);
+    SetHasBit(_impl_._has_bits_[0], 0x20000000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x08000000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x20000000U);
   }
   _impl_.uplink1_nic_fw_version_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink1_nic_fw_version_.IsDefault()) {
@@ -5373,7 +5535,7 @@ inline void XtcpFlatRecord::set_allocated_uplink1_nic_fw_version(::std::string* 
 inline void XtcpFlatRecord::clear_uplink1_lldp_chassis_name() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_lldp_chassis_name_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x10000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x40000000U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink1_lldp_chassis_name() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5383,13 +5545,13 @@ inline const ::std::string& XtcpFlatRecord::uplink1_lldp_chassis_name() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink1_lldp_chassis_name(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x10000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x40000000U);
   _impl_.uplink1_lldp_chassis_name_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_chassis_name)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink1_lldp_chassis_name()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x10000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x40000000U);
   ::std::string* _s = _internal_mutable_uplink1_lldp_chassis_name();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_chassis_name)
   return _s;
@@ -5409,10 +5571,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink1
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_lldp_chassis_name() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_chassis_name)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x10000000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x40000000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x10000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x40000000U);
   auto* released = _impl_.uplink1_lldp_chassis_name_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink1_lldp_chassis_name_.Set("", GetArena());
@@ -5422,9 +5584,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_lldp_cha
 inline void XtcpFlatRecord::set_allocated_uplink1_lldp_chassis_name(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x10000000U);
+    SetHasBit(_impl_._has_bits_[0], 0x40000000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x10000000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x40000000U);
   }
   _impl_.uplink1_lldp_chassis_name_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink1_lldp_chassis_name_.IsDefault()) {
@@ -5437,7 +5599,7 @@ inline void XtcpFlatRecord::set_allocated_uplink1_lldp_chassis_name(::std::strin
 inline void XtcpFlatRecord::clear_uplink1_lldp_chassis_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_lldp_chassis_id_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x20000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x80000000U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink1_lldp_chassis_id() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5447,13 +5609,13 @@ inline const ::std::string& XtcpFlatRecord::uplink1_lldp_chassis_id() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink1_lldp_chassis_id(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x20000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x80000000U);
   _impl_.uplink1_lldp_chassis_id_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_chassis_id)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink1_lldp_chassis_id()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x20000000U);
+  SetHasBit(_impl_._has_bits_[0], 0x80000000U);
   ::std::string* _s = _internal_mutable_uplink1_lldp_chassis_id();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_chassis_id)
   return _s;
@@ -5473,10 +5635,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink1
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_lldp_chassis_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_chassis_id)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x20000000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x80000000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x20000000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x80000000U);
   auto* released = _impl_.uplink1_lldp_chassis_id_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink1_lldp_chassis_id_.Set("", GetArena());
@@ -5486,9 +5648,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_lldp_cha
 inline void XtcpFlatRecord::set_allocated_uplink1_lldp_chassis_id(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x20000000U);
+    SetHasBit(_impl_._has_bits_[0], 0x80000000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x20000000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x80000000U);
   }
   _impl_.uplink1_lldp_chassis_id_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink1_lldp_chassis_id_.IsDefault()) {
@@ -5501,7 +5663,7 @@ inline void XtcpFlatRecord::set_allocated_uplink1_lldp_chassis_id(::std::string*
 inline void XtcpFlatRecord::clear_uplink1_lldp_mgmt_ip() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_lldp_mgmt_ip_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x40000000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000001U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink1_lldp_mgmt_ip() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5511,13 +5673,13 @@ inline const ::std::string& XtcpFlatRecord::uplink1_lldp_mgmt_ip() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink1_lldp_mgmt_ip(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x40000000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000001U);
   _impl_.uplink1_lldp_mgmt_ip_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_mgmt_ip)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink1_lldp_mgmt_ip()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x40000000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000001U);
   ::std::string* _s = _internal_mutable_uplink1_lldp_mgmt_ip();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_mgmt_ip)
   return _s;
@@ -5537,10 +5699,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink1
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_lldp_mgmt_ip() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_mgmt_ip)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x40000000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000001U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x40000000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000001U);
   auto* released = _impl_.uplink1_lldp_mgmt_ip_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink1_lldp_mgmt_ip_.Set("", GetArena());
@@ -5550,9 +5712,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_lldp_mgm
 inline void XtcpFlatRecord::set_allocated_uplink1_lldp_mgmt_ip(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x40000000U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000001U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x40000000U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000001U);
   }
   _impl_.uplink1_lldp_mgmt_ip_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink1_lldp_mgmt_ip_.IsDefault()) {
@@ -5565,7 +5727,7 @@ inline void XtcpFlatRecord::set_allocated_uplink1_lldp_mgmt_ip(::std::string* PR
 inline void XtcpFlatRecord::clear_uplink1_lldp_port_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_lldp_port_id_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[0], 0x80000000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000002U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink1_lldp_port_id() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5575,13 +5737,13 @@ inline const ::std::string& XtcpFlatRecord::uplink1_lldp_port_id() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink1_lldp_port_id(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[0], 0x80000000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000002U);
   _impl_.uplink1_lldp_port_id_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_port_id)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink1_lldp_port_id()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x80000000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000002U);
   ::std::string* _s = _internal_mutable_uplink1_lldp_port_id();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_port_id)
   return _s;
@@ -5601,10 +5763,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink1
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_lldp_port_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_port_id)
-  if (!CheckHasBit(_impl_._has_bits_[0], 0x80000000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000002U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[0], 0x80000000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000002U);
   auto* released = _impl_.uplink1_lldp_port_id_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink1_lldp_port_id_.Set("", GetArena());
@@ -5614,9 +5776,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_lldp_por
 inline void XtcpFlatRecord::set_allocated_uplink1_lldp_port_id(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x80000000U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000002U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x80000000U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000002U);
   }
   _impl_.uplink1_lldp_port_id_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink1_lldp_port_id_.IsDefault()) {
@@ -5629,7 +5791,7 @@ inline void XtcpFlatRecord::set_allocated_uplink1_lldp_port_id(::std::string* PR
 inline void XtcpFlatRecord::clear_uplink1_lldp_port_descr() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink1_lldp_port_descr_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000001U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000004U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink1_lldp_port_descr() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5639,13 +5801,13 @@ inline const ::std::string& XtcpFlatRecord::uplink1_lldp_port_descr() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink1_lldp_port_descr(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000001U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000004U);
   _impl_.uplink1_lldp_port_descr_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_port_descr)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink1_lldp_port_descr()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000001U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000004U);
   ::std::string* _s = _internal_mutable_uplink1_lldp_port_descr();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_port_descr)
   return _s;
@@ -5665,10 +5827,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink1
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_lldp_port_descr() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink1_lldp_port_descr)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000001U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000004U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000001U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000004U);
   auto* released = _impl_.uplink1_lldp_port_descr_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink1_lldp_port_descr_.Set("", GetArena());
@@ -5678,9 +5840,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink1_lldp_por
 inline void XtcpFlatRecord::set_allocated_uplink1_lldp_port_descr(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000001U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000004U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000001U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000004U);
   }
   _impl_.uplink1_lldp_port_descr_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink1_lldp_port_descr_.IsDefault()) {
@@ -5693,7 +5855,7 @@ inline void XtcpFlatRecord::set_allocated_uplink1_lldp_port_descr(::std::string*
 inline void XtcpFlatRecord::clear_uplink2_ifname() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_ifname_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000002U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000008U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink2_ifname() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5703,13 +5865,13 @@ inline const ::std::string& XtcpFlatRecord::uplink2_ifname() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink2_ifname(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000008U);
   _impl_.uplink2_ifname_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_ifname)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink2_ifname()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000008U);
   ::std::string* _s = _internal_mutable_uplink2_ifname();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_ifname)
   return _s;
@@ -5729,10 +5891,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink2
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_ifname() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_ifname)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000002U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000008U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000002U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000008U);
   auto* released = _impl_.uplink2_ifname_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink2_ifname_.Set("", GetArena());
@@ -5742,9 +5904,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_ifname()
 inline void XtcpFlatRecord::set_allocated_uplink2_ifname(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000002U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000008U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000002U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000008U);
   }
   _impl_.uplink2_ifname_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink2_ifname_.IsDefault()) {
@@ -5757,7 +5919,7 @@ inline void XtcpFlatRecord::set_allocated_uplink2_ifname(::std::string* PROTOBUF
 inline void XtcpFlatRecord::clear_uplink2_nic_driver() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_nic_driver_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000004U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000010U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink2_nic_driver() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5767,13 +5929,13 @@ inline const ::std::string& XtcpFlatRecord::uplink2_nic_driver() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink2_nic_driver(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000010U);
   _impl_.uplink2_nic_driver_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_driver)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink2_nic_driver()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000010U);
   ::std::string* _s = _internal_mutable_uplink2_nic_driver();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_driver)
   return _s;
@@ -5793,10 +5955,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink2
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_nic_driver() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_driver)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000004U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000010U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000004U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000010U);
   auto* released = _impl_.uplink2_nic_driver_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink2_nic_driver_.Set("", GetArena());
@@ -5806,9 +5968,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_nic_driv
 inline void XtcpFlatRecord::set_allocated_uplink2_nic_driver(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000004U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000010U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000004U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000010U);
   }
   _impl_.uplink2_nic_driver_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink2_nic_driver_.IsDefault()) {
@@ -5821,7 +5983,7 @@ inline void XtcpFlatRecord::set_allocated_uplink2_nic_driver(::std::string* PROT
 inline void XtcpFlatRecord::clear_uplink2_nic_model() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_nic_model_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000008U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000020U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink2_nic_model() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5831,13 +5993,13 @@ inline const ::std::string& XtcpFlatRecord::uplink2_nic_model() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink2_nic_model(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000020U);
   _impl_.uplink2_nic_model_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_model)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink2_nic_model()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000020U);
   ::std::string* _s = _internal_mutable_uplink2_nic_model();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_model)
   return _s;
@@ -5857,10 +6019,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink2
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_nic_model() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_model)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000008U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000020U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000008U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000020U);
   auto* released = _impl_.uplink2_nic_model_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink2_nic_model_.Set("", GetArena());
@@ -5870,9 +6032,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_nic_mode
 inline void XtcpFlatRecord::set_allocated_uplink2_nic_model(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000008U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000020U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000008U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000020U);
   }
   _impl_.uplink2_nic_model_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink2_nic_model_.IsDefault()) {
@@ -5885,7 +6047,7 @@ inline void XtcpFlatRecord::set_allocated_uplink2_nic_model(::std::string* PROTO
 inline void XtcpFlatRecord::clear_uplink2_nic_pci_vendor() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_nic_pci_vendor_ = 0u;
-  ClearHasBit(_impl_._has_bits_[1], 0x00800000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x02000000U);
 }
 inline ::uint32_t XtcpFlatRecord::uplink2_nic_pci_vendor() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_pci_vendor)
@@ -5893,7 +6055,7 @@ inline ::uint32_t XtcpFlatRecord::uplink2_nic_pci_vendor() const {
 }
 inline void XtcpFlatRecord::set_uplink2_nic_pci_vendor(::uint32_t value) {
   _internal_set_uplink2_nic_pci_vendor(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00800000U);
+  SetHasBit(_impl_._has_bits_[1], 0x02000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_pci_vendor)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_uplink2_nic_pci_vendor() const {
@@ -5909,7 +6071,7 @@ inline void XtcpFlatRecord::_internal_set_uplink2_nic_pci_vendor(::uint32_t valu
 inline void XtcpFlatRecord::clear_uplink2_nic_pci_device() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_nic_pci_device_ = 0u;
-  ClearHasBit(_impl_._has_bits_[1], 0x01000000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x04000000U);
 }
 inline ::uint32_t XtcpFlatRecord::uplink2_nic_pci_device() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_pci_device)
@@ -5917,7 +6079,7 @@ inline ::uint32_t XtcpFlatRecord::uplink2_nic_pci_device() const {
 }
 inline void XtcpFlatRecord::set_uplink2_nic_pci_device(::uint32_t value) {
   _internal_set_uplink2_nic_pci_device(value);
-  SetHasBit(_impl_._has_bits_[1], 0x01000000U);
+  SetHasBit(_impl_._has_bits_[1], 0x04000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_pci_device)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_uplink2_nic_pci_device() const {
@@ -5933,7 +6095,7 @@ inline void XtcpFlatRecord::_internal_set_uplink2_nic_pci_device(::uint32_t valu
 inline void XtcpFlatRecord::clear_uplink2_nic_bus_info() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_nic_bus_info_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000010U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink2_nic_bus_info() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -5943,13 +6105,13 @@ inline const ::std::string& XtcpFlatRecord::uplink2_nic_bus_info() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink2_nic_bus_info(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000010U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000040U);
   _impl_.uplink2_nic_bus_info_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_bus_info)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink2_nic_bus_info()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000010U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000040U);
   ::std::string* _s = _internal_mutable_uplink2_nic_bus_info();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_bus_info)
   return _s;
@@ -5969,10 +6131,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink2
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_nic_bus_info() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_bus_info)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000010U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000040U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000010U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
   auto* released = _impl_.uplink2_nic_bus_info_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink2_nic_bus_info_.Set("", GetArena());
@@ -5982,9 +6144,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_nic_bus_
 inline void XtcpFlatRecord::set_allocated_uplink2_nic_bus_info(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000010U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000040U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000010U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
   }
   _impl_.uplink2_nic_bus_info_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink2_nic_bus_info_.IsDefault()) {
@@ -5997,7 +6159,7 @@ inline void XtcpFlatRecord::set_allocated_uplink2_nic_bus_info(::std::string* PR
 inline void XtcpFlatRecord::clear_uplink2_nic_speed_mbps() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_nic_speed_mbps_ = 0u;
-  ClearHasBit(_impl_._has_bits_[1], 0x02000000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x08000000U);
 }
 inline ::uint32_t XtcpFlatRecord::uplink2_nic_speed_mbps() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_speed_mbps)
@@ -6005,7 +6167,7 @@ inline ::uint32_t XtcpFlatRecord::uplink2_nic_speed_mbps() const {
 }
 inline void XtcpFlatRecord::set_uplink2_nic_speed_mbps(::uint32_t value) {
   _internal_set_uplink2_nic_speed_mbps(value);
-  SetHasBit(_impl_._has_bits_[1], 0x02000000U);
+  SetHasBit(_impl_._has_bits_[1], 0x08000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_speed_mbps)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_uplink2_nic_speed_mbps() const {
@@ -6021,7 +6183,7 @@ inline void XtcpFlatRecord::_internal_set_uplink2_nic_speed_mbps(::uint32_t valu
 inline void XtcpFlatRecord::clear_uplink2_nic_fw_version() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_nic_fw_version_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000020U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink2_nic_fw_version() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -6031,13 +6193,13 @@ inline const ::std::string& XtcpFlatRecord::uplink2_nic_fw_version() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink2_nic_fw_version(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000020U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000080U);
   _impl_.uplink2_nic_fw_version_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_fw_version)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink2_nic_fw_version()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000020U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000080U);
   ::std::string* _s = _internal_mutable_uplink2_nic_fw_version();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_fw_version)
   return _s;
@@ -6057,10 +6219,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink2
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_nic_fw_version() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_nic_fw_version)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000020U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000080U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000020U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
   auto* released = _impl_.uplink2_nic_fw_version_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink2_nic_fw_version_.Set("", GetArena());
@@ -6070,9 +6232,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_nic_fw_v
 inline void XtcpFlatRecord::set_allocated_uplink2_nic_fw_version(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000020U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000080U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000020U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
   }
   _impl_.uplink2_nic_fw_version_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink2_nic_fw_version_.IsDefault()) {
@@ -6085,7 +6247,7 @@ inline void XtcpFlatRecord::set_allocated_uplink2_nic_fw_version(::std::string* 
 inline void XtcpFlatRecord::clear_uplink2_lldp_chassis_name() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_lldp_chassis_name_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink2_lldp_chassis_name() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -6095,13 +6257,13 @@ inline const ::std::string& XtcpFlatRecord::uplink2_lldp_chassis_name() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink2_lldp_chassis_name(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000040U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000100U);
   _impl_.uplink2_lldp_chassis_name_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_chassis_name)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink2_lldp_chassis_name()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000040U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000100U);
   ::std::string* _s = _internal_mutable_uplink2_lldp_chassis_name();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_chassis_name)
   return _s;
@@ -6121,10 +6283,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink2
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_lldp_chassis_name() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_chassis_name)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000040U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000100U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
   auto* released = _impl_.uplink2_lldp_chassis_name_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink2_lldp_chassis_name_.Set("", GetArena());
@@ -6134,9 +6296,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_lldp_cha
 inline void XtcpFlatRecord::set_allocated_uplink2_lldp_chassis_name(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000040U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000100U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
   }
   _impl_.uplink2_lldp_chassis_name_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink2_lldp_chassis_name_.IsDefault()) {
@@ -6149,7 +6311,7 @@ inline void XtcpFlatRecord::set_allocated_uplink2_lldp_chassis_name(::std::strin
 inline void XtcpFlatRecord::clear_uplink2_lldp_chassis_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_lldp_chassis_id_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink2_lldp_chassis_id() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -6159,13 +6321,13 @@ inline const ::std::string& XtcpFlatRecord::uplink2_lldp_chassis_id() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink2_lldp_chassis_id(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000080U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000200U);
   _impl_.uplink2_lldp_chassis_id_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_chassis_id)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink2_lldp_chassis_id()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000080U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000200U);
   ::std::string* _s = _internal_mutable_uplink2_lldp_chassis_id();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_chassis_id)
   return _s;
@@ -6185,10 +6347,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink2
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_lldp_chassis_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_chassis_id)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000080U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000200U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
   auto* released = _impl_.uplink2_lldp_chassis_id_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink2_lldp_chassis_id_.Set("", GetArena());
@@ -6198,9 +6360,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_lldp_cha
 inline void XtcpFlatRecord::set_allocated_uplink2_lldp_chassis_id(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000080U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000200U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
   }
   _impl_.uplink2_lldp_chassis_id_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink2_lldp_chassis_id_.IsDefault()) {
@@ -6213,7 +6375,7 @@ inline void XtcpFlatRecord::set_allocated_uplink2_lldp_chassis_id(::std::string*
 inline void XtcpFlatRecord::clear_uplink2_lldp_mgmt_ip() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_lldp_mgmt_ip_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000400U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink2_lldp_mgmt_ip() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -6223,13 +6385,13 @@ inline const ::std::string& XtcpFlatRecord::uplink2_lldp_mgmt_ip() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink2_lldp_mgmt_ip(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000100U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000400U);
   _impl_.uplink2_lldp_mgmt_ip_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_mgmt_ip)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink2_lldp_mgmt_ip()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000100U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000400U);
   ::std::string* _s = _internal_mutable_uplink2_lldp_mgmt_ip();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_mgmt_ip)
   return _s;
@@ -6249,10 +6411,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink2
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_lldp_mgmt_ip() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_mgmt_ip)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000100U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000400U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000400U);
   auto* released = _impl_.uplink2_lldp_mgmt_ip_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink2_lldp_mgmt_ip_.Set("", GetArena());
@@ -6262,9 +6424,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_lldp_mgm
 inline void XtcpFlatRecord::set_allocated_uplink2_lldp_mgmt_ip(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000100U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000400U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000400U);
   }
   _impl_.uplink2_lldp_mgmt_ip_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink2_lldp_mgmt_ip_.IsDefault()) {
@@ -6277,7 +6439,7 @@ inline void XtcpFlatRecord::set_allocated_uplink2_lldp_mgmt_ip(::std::string* PR
 inline void XtcpFlatRecord::clear_uplink2_lldp_port_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_lldp_port_id_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000800U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink2_lldp_port_id() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -6287,13 +6449,13 @@ inline const ::std::string& XtcpFlatRecord::uplink2_lldp_port_id() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink2_lldp_port_id(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000200U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000800U);
   _impl_.uplink2_lldp_port_id_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_port_id)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink2_lldp_port_id()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000200U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000800U);
   ::std::string* _s = _internal_mutable_uplink2_lldp_port_id();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_port_id)
   return _s;
@@ -6313,10 +6475,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink2
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_lldp_port_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_port_id)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000200U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000800U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000800U);
   auto* released = _impl_.uplink2_lldp_port_id_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink2_lldp_port_id_.Set("", GetArena());
@@ -6326,9 +6488,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_lldp_por
 inline void XtcpFlatRecord::set_allocated_uplink2_lldp_port_id(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000200U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000800U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000800U);
   }
   _impl_.uplink2_lldp_port_id_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink2_lldp_port_id_.IsDefault()) {
@@ -6341,7 +6503,7 @@ inline void XtcpFlatRecord::set_allocated_uplink2_lldp_port_id(::std::string* PR
 inline void XtcpFlatRecord::clear_uplink2_lldp_port_descr() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.uplink2_lldp_port_descr_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000400U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00001000U);
 }
 inline const ::std::string& XtcpFlatRecord::uplink2_lldp_port_descr() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -6351,13 +6513,13 @@ inline const ::std::string& XtcpFlatRecord::uplink2_lldp_port_descr() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_uplink2_lldp_port_descr(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000400U);
+  SetHasBit(_impl_._has_bits_[1], 0x00001000U);
   _impl_.uplink2_lldp_port_descr_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_port_descr)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_uplink2_lldp_port_descr()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000400U);
+  SetHasBit(_impl_._has_bits_[1], 0x00001000U);
   ::std::string* _s = _internal_mutable_uplink2_lldp_port_descr();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_port_descr)
   return _s;
@@ -6377,10 +6539,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_uplink2
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_lldp_port_descr() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.uplink2_lldp_port_descr)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000400U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00001000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000400U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00001000U);
   auto* released = _impl_.uplink2_lldp_port_descr_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.uplink2_lldp_port_descr_.Set("", GetArena());
@@ -6390,9 +6552,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_uplink2_lldp_por
 inline void XtcpFlatRecord::set_allocated_uplink2_lldp_port_descr(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000400U);
+    SetHasBit(_impl_._has_bits_[1], 0x00001000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000400U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00001000U);
   }
   _impl_.uplink2_lldp_port_descr_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.uplink2_lldp_port_descr_.IsDefault()) {
@@ -6405,7 +6567,7 @@ inline void XtcpFlatRecord::set_allocated_uplink2_lldp_port_descr(::std::string*
 inline void XtcpFlatRecord::clear_enrich_socket_interface_name() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.enrich_socket_interface_name_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00000800U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00002000U);
 }
 inline const ::std::string& XtcpFlatRecord::enrich_socket_interface_name() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -6415,13 +6577,13 @@ inline const ::std::string& XtcpFlatRecord::enrich_socket_interface_name() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_enrich_socket_interface_name(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000800U);
+  SetHasBit(_impl_._has_bits_[1], 0x00002000U);
   _impl_.enrich_socket_interface_name_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_interface_name)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_enrich_socket_interface_name()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000800U);
+  SetHasBit(_impl_._has_bits_[1], 0x00002000U);
   ::std::string* _s = _internal_mutable_enrich_socket_interface_name();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_interface_name)
   return _s;
@@ -6441,10 +6603,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_enrich_
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_enrich_socket_interface_name() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_interface_name)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000800U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00002000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000800U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00002000U);
   auto* released = _impl_.enrich_socket_interface_name_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.enrich_socket_interface_name_.Set("", GetArena());
@@ -6454,9 +6616,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_enrich_socket_in
 inline void XtcpFlatRecord::set_allocated_enrich_socket_interface_name(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000800U);
+    SetHasBit(_impl_._has_bits_[1], 0x00002000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000800U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00002000U);
   }
   _impl_.enrich_socket_interface_name_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.enrich_socket_interface_name_.IsDefault()) {
@@ -6469,7 +6631,7 @@ inline void XtcpFlatRecord::set_allocated_enrich_socket_interface_name(::std::st
 inline void XtcpFlatRecord::clear_enrich_socket_dest_locality() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.enrich_socket_dest_locality_ = 0;
-  ClearHasBit(_impl_._has_bits_[1], 0x04000000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x10000000U);
 }
 inline ::xtcp_flat_record::v1::XtcpFlatRecord_Locality XtcpFlatRecord::enrich_socket_dest_locality() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_locality)
@@ -6477,7 +6639,7 @@ inline ::xtcp_flat_record::v1::XtcpFlatRecord_Locality XtcpFlatRecord::enrich_so
 }
 inline void XtcpFlatRecord::set_enrich_socket_dest_locality(::xtcp_flat_record::v1::XtcpFlatRecord_Locality value) {
   _internal_set_enrich_socket_dest_locality(value);
-  SetHasBit(_impl_._has_bits_[1], 0x04000000U);
+  SetHasBit(_impl_._has_bits_[1], 0x10000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_locality)
 }
 inline ::xtcp_flat_record::v1::XtcpFlatRecord_Locality XtcpFlatRecord::_internal_enrich_socket_dest_locality() const {
@@ -6493,7 +6655,7 @@ inline void XtcpFlatRecord::_internal_set_enrich_socket_dest_locality(::xtcp_fla
 inline void XtcpFlatRecord::clear_enrich_socket_dest_egress_ifindex() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.enrich_socket_dest_egress_ifindex_ = 0u;
-  ClearHasBit(_impl_._has_bits_[1], 0x08000000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x20000000U);
 }
 inline ::uint32_t XtcpFlatRecord::enrich_socket_dest_egress_ifindex() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_egress_ifindex)
@@ -6501,7 +6663,7 @@ inline ::uint32_t XtcpFlatRecord::enrich_socket_dest_egress_ifindex() const {
 }
 inline void XtcpFlatRecord::set_enrich_socket_dest_egress_ifindex(::uint32_t value) {
   _internal_set_enrich_socket_dest_egress_ifindex(value);
-  SetHasBit(_impl_._has_bits_[1], 0x08000000U);
+  SetHasBit(_impl_._has_bits_[1], 0x20000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_egress_ifindex)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_enrich_socket_dest_egress_ifindex() const {
@@ -6517,7 +6679,7 @@ inline void XtcpFlatRecord::_internal_set_enrich_socket_dest_egress_ifindex(::ui
 inline void XtcpFlatRecord::clear_enrich_socket_dest_egress_ifname() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.enrich_socket_dest_egress_ifname_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00001000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00004000U);
 }
 inline const ::std::string& XtcpFlatRecord::enrich_socket_dest_egress_ifname() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -6527,13 +6689,13 @@ inline const ::std::string& XtcpFlatRecord::enrich_socket_dest_egress_ifname() c
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_enrich_socket_dest_egress_ifname(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00001000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00004000U);
   _impl_.enrich_socket_dest_egress_ifname_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_egress_ifname)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_enrich_socket_dest_egress_ifname()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00001000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00004000U);
   ::std::string* _s = _internal_mutable_enrich_socket_dest_egress_ifname();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_egress_ifname)
   return _s;
@@ -6553,10 +6715,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_enrich_
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_enrich_socket_dest_egress_ifname() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_egress_ifname)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00001000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00004000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00001000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00004000U);
   auto* released = _impl_.enrich_socket_dest_egress_ifname_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.enrich_socket_dest_egress_ifname_.Set("", GetArena());
@@ -6566,9 +6728,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_enrich_socket_de
 inline void XtcpFlatRecord::set_allocated_enrich_socket_dest_egress_ifname(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00001000U);
+    SetHasBit(_impl_._has_bits_[1], 0x00004000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00001000U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00004000U);
   }
   _impl_.enrich_socket_dest_egress_ifname_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.enrich_socket_dest_egress_ifname_.IsDefault()) {
@@ -6581,7 +6743,7 @@ inline void XtcpFlatRecord::set_allocated_enrich_socket_dest_egress_ifname(::std
 inline void XtcpFlatRecord::clear_enrich_socket_dest_asn() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.enrich_socket_dest_asn_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[1], 0x10000000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x40000000U);
 }
 inline ::uint64_t XtcpFlatRecord::enrich_socket_dest_asn() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_asn)
@@ -6589,7 +6751,7 @@ inline ::uint64_t XtcpFlatRecord::enrich_socket_dest_asn() const {
 }
 inline void XtcpFlatRecord::set_enrich_socket_dest_asn(::uint64_t value) {
   _internal_set_enrich_socket_dest_asn(value);
-  SetHasBit(_impl_._has_bits_[1], 0x10000000U);
+  SetHasBit(_impl_._has_bits_[1], 0x40000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_asn)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_enrich_socket_dest_asn() const {
@@ -6605,7 +6767,7 @@ inline void XtcpFlatRecord::_internal_set_enrich_socket_dest_asn(::uint64_t valu
 inline void XtcpFlatRecord::clear_enrich_socket_dest_next_hop_asn() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.enrich_socket_dest_next_hop_asn_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[1], 0x20000000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x80000000U);
 }
 inline ::uint64_t XtcpFlatRecord::enrich_socket_dest_next_hop_asn() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_next_hop_asn)
@@ -6613,7 +6775,7 @@ inline ::uint64_t XtcpFlatRecord::enrich_socket_dest_next_hop_asn() const {
 }
 inline void XtcpFlatRecord::set_enrich_socket_dest_next_hop_asn(::uint64_t value) {
   _internal_set_enrich_socket_dest_next_hop_asn(value);
-  SetHasBit(_impl_._has_bits_[1], 0x20000000U);
+  SetHasBit(_impl_._has_bits_[1], 0x80000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_next_hop_asn)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_enrich_socket_dest_next_hop_asn() const {
@@ -6629,7 +6791,7 @@ inline void XtcpFlatRecord::_internal_set_enrich_socket_dest_next_hop_asn(::uint
 inline void XtcpFlatRecord::clear_enrich_socket_dest_network_owner() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.enrich_socket_dest_network_owner_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00002000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00008000U);
 }
 inline const ::std::string& XtcpFlatRecord::enrich_socket_dest_network_owner() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -6639,13 +6801,13 @@ inline const ::std::string& XtcpFlatRecord::enrich_socket_dest_network_owner() c
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_enrich_socket_dest_network_owner(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00002000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00008000U);
   _impl_.enrich_socket_dest_network_owner_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_network_owner)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_enrich_socket_dest_network_owner()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00002000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00008000U);
   ::std::string* _s = _internal_mutable_enrich_socket_dest_network_owner();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_network_owner)
   return _s;
@@ -6665,10 +6827,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_enrich_
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_enrich_socket_dest_network_owner() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.enrich_socket_dest_network_owner)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00002000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00008000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00002000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00008000U);
   auto* released = _impl_.enrich_socket_dest_network_owner_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.enrich_socket_dest_network_owner_.Set("", GetArena());
@@ -6678,9 +6840,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_enrich_socket_de
 inline void XtcpFlatRecord::set_allocated_enrich_socket_dest_network_owner(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00002000U);
+    SetHasBit(_impl_._has_bits_[1], 0x00008000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00002000U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00008000U);
   }
   _impl_.enrich_socket_dest_network_owner_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.enrich_socket_dest_network_owner_.IsDefault()) {
@@ -6693,7 +6855,7 @@ inline void XtcpFlatRecord::set_allocated_enrich_socket_dest_network_owner(::std
 inline void XtcpFlatRecord::clear_inet_diag_msg_family() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_family_ = 0u;
-  ClearHasBit(_impl_._has_bits_[1], 0x40000000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000001U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_family() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_family)
@@ -6701,7 +6863,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_family() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_family(::uint32_t value) {
   _internal_set_inet_diag_msg_family(value);
-  SetHasBit(_impl_._has_bits_[1], 0x40000000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000001U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_family)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_family() const {
@@ -6717,7 +6879,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_family(::uint32_t value)
 inline void XtcpFlatRecord::clear_inet_diag_msg_state() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_state_ = 0u;
-  ClearHasBit(_impl_._has_bits_[1], 0x80000000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000002U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_state() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_state)
@@ -6725,7 +6887,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_state() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_state(::uint32_t value) {
   _internal_set_inet_diag_msg_state(value);
-  SetHasBit(_impl_._has_bits_[1], 0x80000000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000002U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_state)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_state() const {
@@ -6741,7 +6903,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_state(::uint32_t value) 
 inline void XtcpFlatRecord::clear_inet_diag_msg_timer() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_timer_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00000001U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000004U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_timer() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_timer)
@@ -6749,7 +6911,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_timer() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_timer(::uint32_t value) {
   _internal_set_inet_diag_msg_timer(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000001U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000004U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_timer)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_timer() const {
@@ -6765,7 +6927,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_timer(::uint32_t value) 
 inline void XtcpFlatRecord::clear_inet_diag_msg_retrans() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_retrans_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00000002U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000008U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_retrans() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_retrans)
@@ -6773,7 +6935,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_retrans() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_retrans(::uint32_t value) {
   _internal_set_inet_diag_msg_retrans(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000008U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_retrans)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_retrans() const {
@@ -6789,7 +6951,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_retrans(::uint32_t value
 inline void XtcpFlatRecord::clear_inet_diag_msg_socket_source_port() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_socket_source_port_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00000004U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000010U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_socket_source_port() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_source_port)
@@ -6797,7 +6959,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_socket_source_port() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_socket_source_port(::uint32_t value) {
   _internal_set_inet_diag_msg_socket_source_port(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000010U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_source_port)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_socket_source_port() const {
@@ -6813,7 +6975,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_socket_source_port(::uin
 inline void XtcpFlatRecord::clear_inet_diag_msg_socket_destination_port() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_socket_destination_port_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00000008U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000020U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_socket_destination_port() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_destination_port)
@@ -6821,7 +6983,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_socket_destination_port() const 
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_socket_destination_port(::uint32_t value) {
   _internal_set_inet_diag_msg_socket_destination_port(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000020U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_destination_port)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_socket_destination_port() const {
@@ -6837,7 +6999,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_socket_destination_port(
 inline void XtcpFlatRecord::clear_inet_diag_msg_socket_source() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_socket_source_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00004000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00010000U);
 }
 inline const ::std::string& XtcpFlatRecord::inet_diag_msg_socket_source() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -6847,13 +7009,13 @@ inline const ::std::string& XtcpFlatRecord::inet_diag_msg_socket_source() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_inet_diag_msg_socket_source(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00004000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00010000U);
   _impl_.inet_diag_msg_socket_source_.SetBytes(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_source)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_inet_diag_msg_socket_source()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00004000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00010000U);
   ::std::string* _s = _internal_mutable_inet_diag_msg_socket_source();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_source)
   return _s;
@@ -6873,10 +7035,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_inet_di
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_inet_diag_msg_socket_source() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_source)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00004000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00010000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00004000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00010000U);
   auto* released = _impl_.inet_diag_msg_socket_source_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.inet_diag_msg_socket_source_.Set("", GetArena());
@@ -6886,9 +7048,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_inet_diag_msg_so
 inline void XtcpFlatRecord::set_allocated_inet_diag_msg_socket_source(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00004000U);
+    SetHasBit(_impl_._has_bits_[1], 0x00010000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00004000U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00010000U);
   }
   _impl_.inet_diag_msg_socket_source_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.inet_diag_msg_socket_source_.IsDefault()) {
@@ -6901,7 +7063,7 @@ inline void XtcpFlatRecord::set_allocated_inet_diag_msg_socket_source(::std::str
 inline void XtcpFlatRecord::clear_inet_diag_msg_socket_destination() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_socket_destination_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00008000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00020000U);
 }
 inline const ::std::string& XtcpFlatRecord::inet_diag_msg_socket_destination() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -6911,13 +7073,13 @@ inline const ::std::string& XtcpFlatRecord::inet_diag_msg_socket_destination() c
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_inet_diag_msg_socket_destination(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00008000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00020000U);
   _impl_.inet_diag_msg_socket_destination_.SetBytes(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_destination)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_inet_diag_msg_socket_destination()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00008000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00020000U);
   ::std::string* _s = _internal_mutable_inet_diag_msg_socket_destination();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_destination)
   return _s;
@@ -6937,10 +7099,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_inet_di
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_inet_diag_msg_socket_destination() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_destination)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00008000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00020000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00008000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00020000U);
   auto* released = _impl_.inet_diag_msg_socket_destination_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.inet_diag_msg_socket_destination_.Set("", GetArena());
@@ -6950,9 +7112,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_inet_diag_msg_so
 inline void XtcpFlatRecord::set_allocated_inet_diag_msg_socket_destination(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00008000U);
+    SetHasBit(_impl_._has_bits_[1], 0x00020000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00008000U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00020000U);
   }
   _impl_.inet_diag_msg_socket_destination_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.inet_diag_msg_socket_destination_.IsDefault()) {
@@ -6965,7 +7127,7 @@ inline void XtcpFlatRecord::set_allocated_inet_diag_msg_socket_destination(::std
 inline void XtcpFlatRecord::clear_inet_diag_msg_socket_interface() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_socket_interface_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00000020U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000080U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_socket_interface() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_interface)
@@ -6973,7 +7135,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_socket_interface() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_socket_interface(::uint32_t value) {
   _internal_set_inet_diag_msg_socket_interface(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000020U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000080U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_interface)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_socket_interface() const {
@@ -6989,7 +7151,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_socket_interface(::uint3
 inline void XtcpFlatRecord::clear_inet_diag_msg_socket_cookie() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_socket_cookie_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[2], 0x00000010U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000040U);
 }
 inline ::uint64_t XtcpFlatRecord::inet_diag_msg_socket_cookie() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_cookie)
@@ -6997,7 +7159,7 @@ inline ::uint64_t XtcpFlatRecord::inet_diag_msg_socket_cookie() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_socket_cookie(::uint64_t value) {
   _internal_set_inet_diag_msg_socket_cookie(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000010U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000040U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_socket_cookie)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_inet_diag_msg_socket_cookie() const {
@@ -7013,7 +7175,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_socket_cookie(::uint64_t
 inline void XtcpFlatRecord::clear_inet_diag_msg_expires() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_expires_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00000040U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000100U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_expires() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_expires)
@@ -7021,7 +7183,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_expires() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_expires(::uint32_t value) {
   _internal_set_inet_diag_msg_expires(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000040U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000100U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_expires)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_expires() const {
@@ -7037,7 +7199,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_expires(::uint32_t value
 inline void XtcpFlatRecord::clear_inet_diag_msg_rqueue() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_rqueue_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00000080U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000200U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_rqueue() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_rqueue)
@@ -7045,7 +7207,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_rqueue() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_rqueue(::uint32_t value) {
   _internal_set_inet_diag_msg_rqueue(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000080U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000200U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_rqueue)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_rqueue() const {
@@ -7061,7 +7223,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_rqueue(::uint32_t value)
 inline void XtcpFlatRecord::clear_inet_diag_msg_wqueue() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_wqueue_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00000100U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000400U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_wqueue() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_wqueue)
@@ -7069,7 +7231,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_wqueue() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_wqueue(::uint32_t value) {
   _internal_set_inet_diag_msg_wqueue(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000100U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000400U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_wqueue)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_wqueue() const {
@@ -7085,7 +7247,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_wqueue(::uint32_t value)
 inline void XtcpFlatRecord::clear_inet_diag_msg_uid() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_uid_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00000200U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00000800U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_uid() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_uid)
@@ -7093,7 +7255,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_uid() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_uid(::uint32_t value) {
   _internal_set_inet_diag_msg_uid(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000200U);
+  SetHasBit(_impl_._has_bits_[2], 0x00000800U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_uid)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_uid() const {
@@ -7109,7 +7271,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_uid(::uint32_t value) {
 inline void XtcpFlatRecord::clear_inet_diag_msg_inode() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_msg_inode_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00000400U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00001000U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_msg_inode() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_inode)
@@ -7117,7 +7279,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_msg_inode() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_msg_inode(::uint32_t value) {
   _internal_set_inet_diag_msg_inode(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000400U);
+  SetHasBit(_impl_._has_bits_[2], 0x00001000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_msg_inode)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_msg_inode() const {
@@ -7133,7 +7295,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_msg_inode(::uint32_t value) 
 inline void XtcpFlatRecord::clear_mem_info_rmem() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.mem_info_rmem_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00000800U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00002000U);
 }
 inline ::uint32_t XtcpFlatRecord::mem_info_rmem() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.mem_info_rmem)
@@ -7141,7 +7303,7 @@ inline ::uint32_t XtcpFlatRecord::mem_info_rmem() const {
 }
 inline void XtcpFlatRecord::set_mem_info_rmem(::uint32_t value) {
   _internal_set_mem_info_rmem(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00000800U);
+  SetHasBit(_impl_._has_bits_[2], 0x00002000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.mem_info_rmem)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_mem_info_rmem() const {
@@ -7157,7 +7319,7 @@ inline void XtcpFlatRecord::_internal_set_mem_info_rmem(::uint32_t value) {
 inline void XtcpFlatRecord::clear_mem_info_wmem() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.mem_info_wmem_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00001000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00004000U);
 }
 inline ::uint32_t XtcpFlatRecord::mem_info_wmem() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.mem_info_wmem)
@@ -7165,7 +7327,7 @@ inline ::uint32_t XtcpFlatRecord::mem_info_wmem() const {
 }
 inline void XtcpFlatRecord::set_mem_info_wmem(::uint32_t value) {
   _internal_set_mem_info_wmem(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00001000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00004000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.mem_info_wmem)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_mem_info_wmem() const {
@@ -7181,7 +7343,7 @@ inline void XtcpFlatRecord::_internal_set_mem_info_wmem(::uint32_t value) {
 inline void XtcpFlatRecord::clear_mem_info_fmem() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.mem_info_fmem_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00002000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00008000U);
 }
 inline ::uint32_t XtcpFlatRecord::mem_info_fmem() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.mem_info_fmem)
@@ -7189,7 +7351,7 @@ inline ::uint32_t XtcpFlatRecord::mem_info_fmem() const {
 }
 inline void XtcpFlatRecord::set_mem_info_fmem(::uint32_t value) {
   _internal_set_mem_info_fmem(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00002000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00008000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.mem_info_fmem)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_mem_info_fmem() const {
@@ -7205,7 +7367,7 @@ inline void XtcpFlatRecord::_internal_set_mem_info_fmem(::uint32_t value) {
 inline void XtcpFlatRecord::clear_mem_info_tmem() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.mem_info_tmem_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00004000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00010000U);
 }
 inline ::uint32_t XtcpFlatRecord::mem_info_tmem() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.mem_info_tmem)
@@ -7213,7 +7375,7 @@ inline ::uint32_t XtcpFlatRecord::mem_info_tmem() const {
 }
 inline void XtcpFlatRecord::set_mem_info_tmem(::uint32_t value) {
   _internal_set_mem_info_tmem(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00004000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00010000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.mem_info_tmem)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_mem_info_tmem() const {
@@ -7229,7 +7391,7 @@ inline void XtcpFlatRecord::_internal_set_mem_info_tmem(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_state() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_state_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00008000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00020000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_state() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_state)
@@ -7237,7 +7399,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_state() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_state(::uint32_t value) {
   _internal_set_tcp_info_state(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00008000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00020000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_state)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_state() const {
@@ -7253,7 +7415,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_state(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_ca_state() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_ca_state_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00010000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00040000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_ca_state() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_ca_state)
@@ -7261,7 +7423,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_ca_state() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_ca_state(::uint32_t value) {
   _internal_set_tcp_info_ca_state(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00010000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00040000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_ca_state)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_ca_state() const {
@@ -7277,7 +7439,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_ca_state(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_retransmits() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_retransmits_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00020000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00080000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_retransmits() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_retransmits)
@@ -7285,7 +7447,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_retransmits() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_retransmits(::uint32_t value) {
   _internal_set_tcp_info_retransmits(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00020000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00080000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_retransmits)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_retransmits() const {
@@ -7301,7 +7463,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_retransmits(::uint32_t value)
 inline void XtcpFlatRecord::clear_tcp_info_probes() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_probes_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00040000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00100000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_probes() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_probes)
@@ -7309,7 +7471,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_probes() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_probes(::uint32_t value) {
   _internal_set_tcp_info_probes(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00040000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00100000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_probes)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_probes() const {
@@ -7325,7 +7487,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_probes(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_backoff() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_backoff_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00080000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00200000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_backoff() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_backoff)
@@ -7333,7 +7495,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_backoff() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_backoff(::uint32_t value) {
   _internal_set_tcp_info_backoff(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00080000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00200000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_backoff)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_backoff() const {
@@ -7349,7 +7511,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_backoff(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_options() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_options_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00100000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00400000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_options() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_options)
@@ -7357,7 +7519,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_options() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_options(::uint32_t value) {
   _internal_set_tcp_info_options(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00100000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00400000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_options)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_options() const {
@@ -7373,7 +7535,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_options(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_snd_wscale() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_snd_wscale_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00200000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x00800000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_snd_wscale() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_snd_wscale)
@@ -7381,7 +7543,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_snd_wscale() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_snd_wscale(::uint32_t value) {
   _internal_set_tcp_info_snd_wscale(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00200000U);
+  SetHasBit(_impl_._has_bits_[2], 0x00800000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_snd_wscale)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_snd_wscale() const {
@@ -7397,7 +7559,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_snd_wscale(::uint32_t value) 
 inline void XtcpFlatRecord::clear_tcp_info_rcv_wscale() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rcv_wscale_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00400000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x01000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_wscale() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_wscale)
@@ -7405,7 +7567,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_wscale() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rcv_wscale(::uint32_t value) {
   _internal_set_tcp_info_rcv_wscale(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00400000U);
+  SetHasBit(_impl_._has_bits_[2], 0x01000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_wscale)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_rcv_wscale() const {
@@ -7421,7 +7583,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rcv_wscale(::uint32_t value) 
 inline void XtcpFlatRecord::clear_tcp_info_delivery_rate_app_limited() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_delivery_rate_app_limited_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x00800000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x02000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_delivery_rate_app_limited() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivery_rate_app_limited)
@@ -7429,7 +7591,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_delivery_rate_app_limited() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_delivery_rate_app_limited(::uint32_t value) {
   _internal_set_tcp_info_delivery_rate_app_limited(value);
-  SetHasBit(_impl_._has_bits_[2], 0x00800000U);
+  SetHasBit(_impl_._has_bits_[2], 0x02000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivery_rate_app_limited)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_delivery_rate_app_limited() const {
@@ -7445,7 +7607,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_delivery_rate_app_limited(::u
 inline void XtcpFlatRecord::clear_tcp_info_fastopen_client_fail() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_fastopen_client_fail_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x01000000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x04000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_fastopen_client_fail() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_fastopen_client_fail)
@@ -7453,7 +7615,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_fastopen_client_fail() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_fastopen_client_fail(::uint32_t value) {
   _internal_set_tcp_info_fastopen_client_fail(value);
-  SetHasBit(_impl_._has_bits_[2], 0x01000000U);
+  SetHasBit(_impl_._has_bits_[2], 0x04000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_fastopen_client_fail)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_fastopen_client_fail() const {
@@ -7469,7 +7631,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_fastopen_client_fail(::uint32
 inline void XtcpFlatRecord::clear_tcp_info_rto() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rto_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x02000000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x08000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_rto() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rto)
@@ -7477,7 +7639,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_rto() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rto(::uint32_t value) {
   _internal_set_tcp_info_rto(value);
-  SetHasBit(_impl_._has_bits_[2], 0x02000000U);
+  SetHasBit(_impl_._has_bits_[2], 0x08000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rto)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_rto() const {
@@ -7493,7 +7655,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rto(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_ato() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_ato_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x04000000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x10000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_ato() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_ato)
@@ -7501,7 +7663,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_ato() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_ato(::uint32_t value) {
   _internal_set_tcp_info_ato(value);
-  SetHasBit(_impl_._has_bits_[2], 0x04000000U);
+  SetHasBit(_impl_._has_bits_[2], 0x10000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_ato)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_ato() const {
@@ -7517,7 +7679,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_ato(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_snd_mss() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_snd_mss_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x08000000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x20000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_snd_mss() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_snd_mss)
@@ -7525,7 +7687,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_snd_mss() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_snd_mss(::uint32_t value) {
   _internal_set_tcp_info_snd_mss(value);
-  SetHasBit(_impl_._has_bits_[2], 0x08000000U);
+  SetHasBit(_impl_._has_bits_[2], 0x20000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_snd_mss)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_snd_mss() const {
@@ -7541,7 +7703,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_snd_mss(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_rcv_mss() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rcv_mss_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x10000000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x40000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_mss() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_mss)
@@ -7549,7 +7711,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_mss() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rcv_mss(::uint32_t value) {
   _internal_set_tcp_info_rcv_mss(value);
-  SetHasBit(_impl_._has_bits_[2], 0x10000000U);
+  SetHasBit(_impl_._has_bits_[2], 0x40000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_mss)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_rcv_mss() const {
@@ -7565,7 +7727,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rcv_mss(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_unacked() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_unacked_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x20000000U);
+  ClearHasBit(_impl_._has_bits_[2], 0x80000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_unacked() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_unacked)
@@ -7573,7 +7735,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_unacked() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_unacked(::uint32_t value) {
   _internal_set_tcp_info_unacked(value);
-  SetHasBit(_impl_._has_bits_[2], 0x20000000U);
+  SetHasBit(_impl_._has_bits_[2], 0x80000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_unacked)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_unacked() const {
@@ -7589,7 +7751,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_unacked(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_sacked() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_sacked_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x40000000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000001U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_sacked() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_sacked)
@@ -7597,7 +7759,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_sacked() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_sacked(::uint32_t value) {
   _internal_set_tcp_info_sacked(value);
-  SetHasBit(_impl_._has_bits_[2], 0x40000000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000001U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_sacked)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_sacked() const {
@@ -7613,7 +7775,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_sacked(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_lost() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_lost_ = 0u;
-  ClearHasBit(_impl_._has_bits_[2], 0x80000000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000002U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_lost() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_lost)
@@ -7621,7 +7783,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_lost() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_lost(::uint32_t value) {
   _internal_set_tcp_info_lost(value);
-  SetHasBit(_impl_._has_bits_[2], 0x80000000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000002U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_lost)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_lost() const {
@@ -7637,7 +7799,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_lost(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_retrans() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_retrans_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000001U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000004U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_retrans() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_retrans)
@@ -7645,7 +7807,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_retrans() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_retrans(::uint32_t value) {
   _internal_set_tcp_info_retrans(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000001U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000004U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_retrans)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_retrans() const {
@@ -7661,7 +7823,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_retrans(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_fackets() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_fackets_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000002U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000008U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_fackets() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_fackets)
@@ -7669,7 +7831,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_fackets() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_fackets(::uint32_t value) {
   _internal_set_tcp_info_fackets(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000008U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_fackets)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_fackets() const {
@@ -7685,7 +7847,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_fackets(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_last_data_sent() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_last_data_sent_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000004U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000010U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_last_data_sent() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_last_data_sent)
@@ -7693,7 +7855,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_last_data_sent() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_last_data_sent(::uint32_t value) {
   _internal_set_tcp_info_last_data_sent(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000010U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_last_data_sent)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_last_data_sent() const {
@@ -7709,7 +7871,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_last_data_sent(::uint32_t val
 inline void XtcpFlatRecord::clear_tcp_info_last_ack_sent() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_last_ack_sent_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000008U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000020U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_last_ack_sent() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_last_ack_sent)
@@ -7717,7 +7879,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_last_ack_sent() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_last_ack_sent(::uint32_t value) {
   _internal_set_tcp_info_last_ack_sent(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000020U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_last_ack_sent)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_last_ack_sent() const {
@@ -7733,7 +7895,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_last_ack_sent(::uint32_t valu
 inline void XtcpFlatRecord::clear_tcp_info_last_data_recv() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_last_data_recv_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000010U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000040U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_last_data_recv() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_last_data_recv)
@@ -7741,7 +7903,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_last_data_recv() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_last_data_recv(::uint32_t value) {
   _internal_set_tcp_info_last_data_recv(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000010U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000040U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_last_data_recv)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_last_data_recv() const {
@@ -7757,7 +7919,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_last_data_recv(::uint32_t val
 inline void XtcpFlatRecord::clear_tcp_info_last_ack_recv() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_last_ack_recv_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000020U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000080U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_last_ack_recv() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_last_ack_recv)
@@ -7765,7 +7927,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_last_ack_recv() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_last_ack_recv(::uint32_t value) {
   _internal_set_tcp_info_last_ack_recv(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000020U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000080U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_last_ack_recv)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_last_ack_recv() const {
@@ -7781,7 +7943,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_last_ack_recv(::uint32_t valu
 inline void XtcpFlatRecord::clear_tcp_info_pmtu() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_pmtu_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000040U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000100U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_pmtu() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_pmtu)
@@ -7789,7 +7951,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_pmtu() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_pmtu(::uint32_t value) {
   _internal_set_tcp_info_pmtu(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000040U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000100U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_pmtu)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_pmtu() const {
@@ -7805,7 +7967,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_pmtu(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_rcv_ssthresh() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rcv_ssthresh_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000080U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000200U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_ssthresh() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_ssthresh)
@@ -7813,7 +7975,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_ssthresh() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rcv_ssthresh(::uint32_t value) {
   _internal_set_tcp_info_rcv_ssthresh(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000080U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000200U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_ssthresh)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_rcv_ssthresh() const {
@@ -7829,7 +7991,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rcv_ssthresh(::uint32_t value
 inline void XtcpFlatRecord::clear_tcp_info_rtt() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rtt_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000100U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000400U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_rtt() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rtt)
@@ -7837,7 +7999,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_rtt() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rtt(::uint32_t value) {
   _internal_set_tcp_info_rtt(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000100U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000400U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rtt)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_rtt() const {
@@ -7853,7 +8015,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rtt(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_rttvar() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rttvar_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000200U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00000800U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_rttvar() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rttvar)
@@ -7861,7 +8023,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_rttvar() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rttvar(::uint32_t value) {
   _internal_set_tcp_info_rttvar(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000200U);
+  SetHasBit(_impl_._has_bits_[3], 0x00000800U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rttvar)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_rttvar() const {
@@ -7877,7 +8039,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rttvar(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_snd_ssthresh() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_snd_ssthresh_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000400U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00001000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_snd_ssthresh() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_snd_ssthresh)
@@ -7885,7 +8047,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_snd_ssthresh() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_snd_ssthresh(::uint32_t value) {
   _internal_set_tcp_info_snd_ssthresh(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000400U);
+  SetHasBit(_impl_._has_bits_[3], 0x00001000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_snd_ssthresh)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_snd_ssthresh() const {
@@ -7901,7 +8063,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_snd_ssthresh(::uint32_t value
 inline void XtcpFlatRecord::clear_tcp_info_snd_cwnd() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_snd_cwnd_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00000800U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00002000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_snd_cwnd() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_snd_cwnd)
@@ -7909,7 +8071,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_snd_cwnd() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_snd_cwnd(::uint32_t value) {
   _internal_set_tcp_info_snd_cwnd(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00000800U);
+  SetHasBit(_impl_._has_bits_[3], 0x00002000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_snd_cwnd)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_snd_cwnd() const {
@@ -7925,7 +8087,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_snd_cwnd(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_advmss() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_advmss_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00001000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00004000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_advmss() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_advmss)
@@ -7933,7 +8095,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_advmss() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_advmss(::uint32_t value) {
   _internal_set_tcp_info_advmss(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00001000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00004000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_advmss)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_advmss() const {
@@ -7949,7 +8111,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_advmss(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_reordering() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_reordering_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00002000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00008000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_reordering() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_reordering)
@@ -7957,7 +8119,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_reordering() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_reordering(::uint32_t value) {
   _internal_set_tcp_info_reordering(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00002000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00008000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_reordering)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_reordering() const {
@@ -7973,7 +8135,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_reordering(::uint32_t value) 
 inline void XtcpFlatRecord::clear_tcp_info_rcv_rtt() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rcv_rtt_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00004000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00010000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_rtt() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_rtt)
@@ -7981,7 +8143,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_rtt() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rcv_rtt(::uint32_t value) {
   _internal_set_tcp_info_rcv_rtt(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00004000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00010000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_rtt)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_rcv_rtt() const {
@@ -7997,7 +8159,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rcv_rtt(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_rcv_space() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rcv_space_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00008000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00020000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_space() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_space)
@@ -8005,7 +8167,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_space() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rcv_space(::uint32_t value) {
   _internal_set_tcp_info_rcv_space(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00008000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00020000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_space)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_rcv_space() const {
@@ -8021,7 +8183,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rcv_space(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_total_retrans() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_total_retrans_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00010000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00040000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_total_retrans() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_total_retrans)
@@ -8029,7 +8191,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_total_retrans() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_total_retrans(::uint32_t value) {
   _internal_set_tcp_info_total_retrans(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00010000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00040000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_total_retrans)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_total_retrans() const {
@@ -8045,7 +8207,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_total_retrans(::uint32_t valu
 inline void XtcpFlatRecord::clear_tcp_info_pacing_rate() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_pacing_rate_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[3], 0x00020000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00080000U);
 }
 inline ::uint64_t XtcpFlatRecord::tcp_info_pacing_rate() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_pacing_rate)
@@ -8053,7 +8215,7 @@ inline ::uint64_t XtcpFlatRecord::tcp_info_pacing_rate() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_pacing_rate(::uint64_t value) {
   _internal_set_tcp_info_pacing_rate(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00020000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00080000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_pacing_rate)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_tcp_info_pacing_rate() const {
@@ -8069,7 +8231,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_pacing_rate(::uint64_t value)
 inline void XtcpFlatRecord::clear_tcp_info_max_pacing_rate() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_max_pacing_rate_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[3], 0x00040000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00100000U);
 }
 inline ::uint64_t XtcpFlatRecord::tcp_info_max_pacing_rate() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_max_pacing_rate)
@@ -8077,7 +8239,7 @@ inline ::uint64_t XtcpFlatRecord::tcp_info_max_pacing_rate() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_max_pacing_rate(::uint64_t value) {
   _internal_set_tcp_info_max_pacing_rate(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00040000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00100000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_max_pacing_rate)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_tcp_info_max_pacing_rate() const {
@@ -8093,7 +8255,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_max_pacing_rate(::uint64_t va
 inline void XtcpFlatRecord::clear_tcp_info_bytes_acked() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_bytes_acked_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[3], 0x00080000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00200000U);
 }
 inline ::uint64_t XtcpFlatRecord::tcp_info_bytes_acked() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_bytes_acked)
@@ -8101,7 +8263,7 @@ inline ::uint64_t XtcpFlatRecord::tcp_info_bytes_acked() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_bytes_acked(::uint64_t value) {
   _internal_set_tcp_info_bytes_acked(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00080000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00200000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_bytes_acked)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_tcp_info_bytes_acked() const {
@@ -8117,7 +8279,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_bytes_acked(::uint64_t value)
 inline void XtcpFlatRecord::clear_tcp_info_bytes_received() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_bytes_received_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[3], 0x00100000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00400000U);
 }
 inline ::uint64_t XtcpFlatRecord::tcp_info_bytes_received() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_bytes_received)
@@ -8125,7 +8287,7 @@ inline ::uint64_t XtcpFlatRecord::tcp_info_bytes_received() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_bytes_received(::uint64_t value) {
   _internal_set_tcp_info_bytes_received(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00100000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00400000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_bytes_received)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_tcp_info_bytes_received() const {
@@ -8141,7 +8303,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_bytes_received(::uint64_t val
 inline void XtcpFlatRecord::clear_tcp_info_segs_out() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_segs_out_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00200000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x00800000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_segs_out() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_segs_out)
@@ -8149,7 +8311,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_segs_out() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_segs_out(::uint32_t value) {
   _internal_set_tcp_info_segs_out(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00200000U);
+  SetHasBit(_impl_._has_bits_[3], 0x00800000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_segs_out)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_segs_out() const {
@@ -8165,7 +8327,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_segs_out(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_segs_in() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_segs_in_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00400000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x01000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_segs_in() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_segs_in)
@@ -8173,7 +8335,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_segs_in() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_segs_in(::uint32_t value) {
   _internal_set_tcp_info_segs_in(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00400000U);
+  SetHasBit(_impl_._has_bits_[3], 0x01000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_segs_in)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_segs_in() const {
@@ -8189,7 +8351,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_segs_in(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_notsent_bytes() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_notsent_bytes_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x00800000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x02000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_notsent_bytes() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_notsent_bytes)
@@ -8197,7 +8359,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_notsent_bytes() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_notsent_bytes(::uint32_t value) {
   _internal_set_tcp_info_notsent_bytes(value);
-  SetHasBit(_impl_._has_bits_[3], 0x00800000U);
+  SetHasBit(_impl_._has_bits_[3], 0x02000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_notsent_bytes)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_notsent_bytes() const {
@@ -8213,7 +8375,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_notsent_bytes(::uint32_t valu
 inline void XtcpFlatRecord::clear_tcp_info_min_rtt() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_min_rtt_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x01000000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x04000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_min_rtt() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_min_rtt)
@@ -8221,7 +8383,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_min_rtt() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_min_rtt(::uint32_t value) {
   _internal_set_tcp_info_min_rtt(value);
-  SetHasBit(_impl_._has_bits_[3], 0x01000000U);
+  SetHasBit(_impl_._has_bits_[3], 0x04000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_min_rtt)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_min_rtt() const {
@@ -8237,7 +8399,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_min_rtt(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_data_segs_in() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_data_segs_in_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x02000000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x08000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_data_segs_in() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_data_segs_in)
@@ -8245,7 +8407,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_data_segs_in() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_data_segs_in(::uint32_t value) {
   _internal_set_tcp_info_data_segs_in(value);
-  SetHasBit(_impl_._has_bits_[3], 0x02000000U);
+  SetHasBit(_impl_._has_bits_[3], 0x08000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_data_segs_in)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_data_segs_in() const {
@@ -8261,7 +8423,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_data_segs_in(::uint32_t value
 inline void XtcpFlatRecord::clear_tcp_info_data_segs_out() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_data_segs_out_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x04000000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x10000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_data_segs_out() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_data_segs_out)
@@ -8269,7 +8431,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_data_segs_out() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_data_segs_out(::uint32_t value) {
   _internal_set_tcp_info_data_segs_out(value);
-  SetHasBit(_impl_._has_bits_[3], 0x04000000U);
+  SetHasBit(_impl_._has_bits_[3], 0x10000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_data_segs_out)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_data_segs_out() const {
@@ -8285,7 +8447,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_data_segs_out(::uint32_t valu
 inline void XtcpFlatRecord::clear_tcp_info_delivery_rate() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_delivery_rate_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[3], 0x08000000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x20000000U);
 }
 inline ::uint64_t XtcpFlatRecord::tcp_info_delivery_rate() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivery_rate)
@@ -8293,7 +8455,7 @@ inline ::uint64_t XtcpFlatRecord::tcp_info_delivery_rate() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_delivery_rate(::uint64_t value) {
   _internal_set_tcp_info_delivery_rate(value);
-  SetHasBit(_impl_._has_bits_[3], 0x08000000U);
+  SetHasBit(_impl_._has_bits_[3], 0x20000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivery_rate)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_tcp_info_delivery_rate() const {
@@ -8309,7 +8471,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_delivery_rate(::uint64_t valu
 inline void XtcpFlatRecord::clear_tcp_info_busy_time() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_busy_time_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[3], 0x10000000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x40000000U);
 }
 inline ::uint64_t XtcpFlatRecord::tcp_info_busy_time() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_busy_time)
@@ -8317,7 +8479,7 @@ inline ::uint64_t XtcpFlatRecord::tcp_info_busy_time() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_busy_time(::uint64_t value) {
   _internal_set_tcp_info_busy_time(value);
-  SetHasBit(_impl_._has_bits_[3], 0x10000000U);
+  SetHasBit(_impl_._has_bits_[3], 0x40000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_busy_time)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_tcp_info_busy_time() const {
@@ -8333,7 +8495,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_busy_time(::uint64_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_rwnd_limited() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rwnd_limited_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[3], 0x20000000U);
+  ClearHasBit(_impl_._has_bits_[3], 0x80000000U);
 }
 inline ::uint64_t XtcpFlatRecord::tcp_info_rwnd_limited() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rwnd_limited)
@@ -8341,7 +8503,7 @@ inline ::uint64_t XtcpFlatRecord::tcp_info_rwnd_limited() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rwnd_limited(::uint64_t value) {
   _internal_set_tcp_info_rwnd_limited(value);
-  SetHasBit(_impl_._has_bits_[3], 0x20000000U);
+  SetHasBit(_impl_._has_bits_[3], 0x80000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rwnd_limited)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_tcp_info_rwnd_limited() const {
@@ -8357,7 +8519,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rwnd_limited(::uint64_t value
 inline void XtcpFlatRecord::clear_tcp_info_sndbuf_limited() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_sndbuf_limited_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[3], 0x40000000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000001U);
 }
 inline ::uint64_t XtcpFlatRecord::tcp_info_sndbuf_limited() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_sndbuf_limited)
@@ -8365,7 +8527,7 @@ inline ::uint64_t XtcpFlatRecord::tcp_info_sndbuf_limited() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_sndbuf_limited(::uint64_t value) {
   _internal_set_tcp_info_sndbuf_limited(value);
-  SetHasBit(_impl_._has_bits_[3], 0x40000000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000001U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_sndbuf_limited)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_tcp_info_sndbuf_limited() const {
@@ -8381,7 +8543,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_sndbuf_limited(::uint64_t val
 inline void XtcpFlatRecord::clear_tcp_info_delivered() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_delivered_ = 0u;
-  ClearHasBit(_impl_._has_bits_[3], 0x80000000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000002U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_delivered() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivered)
@@ -8389,7 +8551,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_delivered() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_delivered(::uint32_t value) {
   _internal_set_tcp_info_delivered(value);
-  SetHasBit(_impl_._has_bits_[3], 0x80000000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000002U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivered)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_delivered() const {
@@ -8405,7 +8567,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_delivered(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_delivered_ce() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_delivered_ce_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00000001U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000004U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_delivered_ce() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivered_ce)
@@ -8413,7 +8575,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_delivered_ce() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_delivered_ce(::uint32_t value) {
   _internal_set_tcp_info_delivered_ce(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000001U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000004U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivered_ce)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_delivered_ce() const {
@@ -8429,7 +8591,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_delivered_ce(::uint32_t value
 inline void XtcpFlatRecord::clear_tcp_info_bytes_sent() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_bytes_sent_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[4], 0x00000002U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000008U);
 }
 inline ::uint64_t XtcpFlatRecord::tcp_info_bytes_sent() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_bytes_sent)
@@ -8437,7 +8599,7 @@ inline ::uint64_t XtcpFlatRecord::tcp_info_bytes_sent() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_bytes_sent(::uint64_t value) {
   _internal_set_tcp_info_bytes_sent(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000008U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_bytes_sent)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_tcp_info_bytes_sent() const {
@@ -8453,7 +8615,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_bytes_sent(::uint64_t value) 
 inline void XtcpFlatRecord::clear_tcp_info_bytes_retrans() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_bytes_retrans_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[4], 0x00000004U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000010U);
 }
 inline ::uint64_t XtcpFlatRecord::tcp_info_bytes_retrans() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_bytes_retrans)
@@ -8461,7 +8623,7 @@ inline ::uint64_t XtcpFlatRecord::tcp_info_bytes_retrans() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_bytes_retrans(::uint64_t value) {
   _internal_set_tcp_info_bytes_retrans(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000010U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_bytes_retrans)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_tcp_info_bytes_retrans() const {
@@ -8477,7 +8639,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_bytes_retrans(::uint64_t valu
 inline void XtcpFlatRecord::clear_tcp_info_dsack_dups() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_dsack_dups_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00000008U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000020U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_dsack_dups() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_dsack_dups)
@@ -8485,7 +8647,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_dsack_dups() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_dsack_dups(::uint32_t value) {
   _internal_set_tcp_info_dsack_dups(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000020U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_dsack_dups)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_dsack_dups() const {
@@ -8501,7 +8663,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_dsack_dups(::uint32_t value) 
 inline void XtcpFlatRecord::clear_tcp_info_reord_seen() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_reord_seen_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00000010U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000040U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_reord_seen() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_reord_seen)
@@ -8509,7 +8671,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_reord_seen() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_reord_seen(::uint32_t value) {
   _internal_set_tcp_info_reord_seen(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000010U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000040U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_reord_seen)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_reord_seen() const {
@@ -8525,7 +8687,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_reord_seen(::uint32_t value) 
 inline void XtcpFlatRecord::clear_tcp_info_rcv_ooopack() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rcv_ooopack_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00000020U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000080U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_ooopack() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_ooopack)
@@ -8533,7 +8695,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_ooopack() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rcv_ooopack(::uint32_t value) {
   _internal_set_tcp_info_rcv_ooopack(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000020U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000080U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_ooopack)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_rcv_ooopack() const {
@@ -8549,7 +8711,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rcv_ooopack(::uint32_t value)
 inline void XtcpFlatRecord::clear_tcp_info_snd_wnd() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_snd_wnd_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00000040U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000100U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_snd_wnd() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_snd_wnd)
@@ -8557,7 +8719,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_snd_wnd() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_snd_wnd(::uint32_t value) {
   _internal_set_tcp_info_snd_wnd(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000040U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000100U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_snd_wnd)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_snd_wnd() const {
@@ -8573,7 +8735,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_snd_wnd(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_rcv_wnd() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rcv_wnd_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00000080U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000200U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_wnd() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_wnd)
@@ -8581,7 +8743,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_rcv_wnd() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rcv_wnd(::uint32_t value) {
   _internal_set_tcp_info_rcv_wnd(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000080U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000200U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rcv_wnd)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_rcv_wnd() const {
@@ -8597,7 +8759,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rcv_wnd(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_rehash() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_rehash_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00000100U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000400U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_rehash() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rehash)
@@ -8605,7 +8767,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_rehash() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_rehash(::uint32_t value) {
   _internal_set_tcp_info_rehash(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000100U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000400U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_rehash)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_rehash() const {
@@ -8621,7 +8783,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_rehash(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_total_rto() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_total_rto_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00000200U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00000800U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_total_rto() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_total_rto)
@@ -8629,7 +8791,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_total_rto() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_total_rto(::uint32_t value) {
   _internal_set_tcp_info_total_rto(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000200U);
+  SetHasBit(_impl_._has_bits_[4], 0x00000800U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_total_rto)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_total_rto() const {
@@ -8645,7 +8807,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_total_rto(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_total_rto_recoveries() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_total_rto_recoveries_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00000400U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00001000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_total_rto_recoveries() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_total_rto_recoveries)
@@ -8653,7 +8815,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_total_rto_recoveries() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_total_rto_recoveries(::uint32_t value) {
   _internal_set_tcp_info_total_rto_recoveries(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000400U);
+  SetHasBit(_impl_._has_bits_[4], 0x00001000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_total_rto_recoveries)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_total_rto_recoveries() const {
@@ -8669,7 +8831,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_total_rto_recoveries(::uint32
 inline void XtcpFlatRecord::clear_tcp_info_total_rto_time() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_total_rto_time_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00000800U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00002000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_total_rto_time() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_total_rto_time)
@@ -8677,7 +8839,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_total_rto_time() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_total_rto_time(::uint32_t value) {
   _internal_set_tcp_info_total_rto_time(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00000800U);
+  SetHasBit(_impl_._has_bits_[4], 0x00002000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_total_rto_time)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_total_rto_time() const {
@@ -8693,7 +8855,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_total_rto_time(::uint32_t val
 inline void XtcpFlatRecord::clear_tcp_info_received_ce() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_received_ce_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00001000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00004000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_received_ce() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_received_ce)
@@ -8701,7 +8863,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_received_ce() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_received_ce(::uint32_t value) {
   _internal_set_tcp_info_received_ce(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00001000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00004000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_received_ce)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_received_ce() const {
@@ -8717,7 +8879,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_received_ce(::uint32_t value)
 inline void XtcpFlatRecord::clear_tcp_info_delivered_e1_bytes() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_delivered_e1_bytes_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00002000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00008000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_delivered_e1_bytes() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivered_e1_bytes)
@@ -8725,7 +8887,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_delivered_e1_bytes() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_delivered_e1_bytes(::uint32_t value) {
   _internal_set_tcp_info_delivered_e1_bytes(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00002000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00008000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivered_e1_bytes)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_delivered_e1_bytes() const {
@@ -8741,7 +8903,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_delivered_e1_bytes(::uint32_t
 inline void XtcpFlatRecord::clear_tcp_info_delivered_e0_bytes() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_delivered_e0_bytes_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00004000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00010000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_delivered_e0_bytes() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivered_e0_bytes)
@@ -8749,7 +8911,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_delivered_e0_bytes() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_delivered_e0_bytes(::uint32_t value) {
   _internal_set_tcp_info_delivered_e0_bytes(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00004000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00010000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivered_e0_bytes)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_delivered_e0_bytes() const {
@@ -8765,7 +8927,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_delivered_e0_bytes(::uint32_t
 inline void XtcpFlatRecord::clear_tcp_info_delivered_ce_bytes() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_delivered_ce_bytes_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00008000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00020000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_delivered_ce_bytes() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivered_ce_bytes)
@@ -8773,7 +8935,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_delivered_ce_bytes() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_delivered_ce_bytes(::uint32_t value) {
   _internal_set_tcp_info_delivered_ce_bytes(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00008000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00020000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_delivered_ce_bytes)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_delivered_ce_bytes() const {
@@ -8789,7 +8951,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_delivered_ce_bytes(::uint32_t
 inline void XtcpFlatRecord::clear_tcp_info_received_e1_bytes() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_received_e1_bytes_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00010000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00040000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_received_e1_bytes() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_received_e1_bytes)
@@ -8797,7 +8959,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_received_e1_bytes() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_received_e1_bytes(::uint32_t value) {
   _internal_set_tcp_info_received_e1_bytes(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00010000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00040000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_received_e1_bytes)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_received_e1_bytes() const {
@@ -8813,7 +8975,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_received_e1_bytes(::uint32_t 
 inline void XtcpFlatRecord::clear_tcp_info_received_e0_bytes() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_received_e0_bytes_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00020000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00080000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_received_e0_bytes() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_received_e0_bytes)
@@ -8821,7 +8983,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_received_e0_bytes() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_received_e0_bytes(::uint32_t value) {
   _internal_set_tcp_info_received_e0_bytes(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00020000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00080000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_received_e0_bytes)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_received_e0_bytes() const {
@@ -8837,7 +8999,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_received_e0_bytes(::uint32_t 
 inline void XtcpFlatRecord::clear_tcp_info_received_ce_bytes() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_received_ce_bytes_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00040000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00100000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_received_ce_bytes() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_received_ce_bytes)
@@ -8845,7 +9007,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_received_ce_bytes() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_received_ce_bytes(::uint32_t value) {
   _internal_set_tcp_info_received_ce_bytes(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00040000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00100000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_received_ce_bytes)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_received_ce_bytes() const {
@@ -8861,7 +9023,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_received_ce_bytes(::uint32_t 
 inline void XtcpFlatRecord::clear_tcp_info_ecn_mode() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_ecn_mode_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00080000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00200000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_ecn_mode() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_ecn_mode)
@@ -8869,7 +9031,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_ecn_mode() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_ecn_mode(::uint32_t value) {
   _internal_set_tcp_info_ecn_mode(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00080000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00200000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_ecn_mode)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_ecn_mode() const {
@@ -8885,7 +9047,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_ecn_mode(::uint32_t value) {
 inline void XtcpFlatRecord::clear_tcp_info_accecn_opt_seen() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_accecn_opt_seen_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00100000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00400000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_accecn_opt_seen() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_accecn_opt_seen)
@@ -8893,7 +9055,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_accecn_opt_seen() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_accecn_opt_seen(::uint32_t value) {
   _internal_set_tcp_info_accecn_opt_seen(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00100000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00400000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_accecn_opt_seen)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_accecn_opt_seen() const {
@@ -8909,7 +9071,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_accecn_opt_seen(::uint32_t va
 inline void XtcpFlatRecord::clear_tcp_info_accecn_fail_mode() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_accecn_fail_mode_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00200000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x00800000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_accecn_fail_mode() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_accecn_fail_mode)
@@ -8917,7 +9079,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_accecn_fail_mode() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_accecn_fail_mode(::uint32_t value) {
   _internal_set_tcp_info_accecn_fail_mode(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00200000U);
+  SetHasBit(_impl_._has_bits_[4], 0x00800000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_accecn_fail_mode)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_accecn_fail_mode() const {
@@ -8933,7 +9095,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_accecn_fail_mode(::uint32_t v
 inline void XtcpFlatRecord::clear_tcp_info_options2() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.tcp_info_options2_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x00400000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x01000000U);
 }
 inline ::uint32_t XtcpFlatRecord::tcp_info_options2() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_options2)
@@ -8941,7 +9103,7 @@ inline ::uint32_t XtcpFlatRecord::tcp_info_options2() const {
 }
 inline void XtcpFlatRecord::set_tcp_info_options2(::uint32_t value) {
   _internal_set_tcp_info_options2(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00400000U);
+  SetHasBit(_impl_._has_bits_[4], 0x01000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.tcp_info_options2)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_tcp_info_options2() const {
@@ -8957,7 +9119,7 @@ inline void XtcpFlatRecord::_internal_set_tcp_info_options2(::uint32_t value) {
 inline void XtcpFlatRecord::clear_inet_diag_cong() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_cong_.ClearToEmpty();
-  ClearHasBit(_impl_._has_bits_[1], 0x00010000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00040000U);
 }
 inline const ::std::string& XtcpFlatRecord::inet_diag_cong() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -8967,13 +9129,13 @@ inline const ::std::string& XtcpFlatRecord::inet_diag_cong() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void XtcpFlatRecord::set_inet_diag_cong(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00010000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00040000U);
   _impl_.inet_diag_cong_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_cong)
 }
 inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::mutable_inet_diag_cong()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00010000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00040000U);
   ::std::string* _s = _internal_mutable_inet_diag_cong();
   // @@protoc_insertion_point(field_mutable:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_cong)
   return _s;
@@ -8993,10 +9155,10 @@ inline ::std::string* PROTOBUF_NONNULL XtcpFlatRecord::_internal_mutable_inet_di
 inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_inet_diag_cong() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_cong)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00010000U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00040000U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00010000U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00040000U);
   auto* released = _impl_.inet_diag_cong_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.inet_diag_cong_.Set("", GetArena());
@@ -9006,9 +9168,9 @@ inline ::std::string* PROTOBUF_NULLABLE XtcpFlatRecord::release_inet_diag_cong()
 inline void XtcpFlatRecord::set_allocated_inet_diag_cong(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00010000U);
+    SetHasBit(_impl_._has_bits_[1], 0x00040000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00010000U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00040000U);
   }
   _impl_.inet_diag_cong_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.inet_diag_cong_.IsDefault()) {
@@ -9021,7 +9183,7 @@ inline void XtcpFlatRecord::set_allocated_inet_diag_cong(::std::string* PROTOBUF
 inline void XtcpFlatRecord::clear_inet_diag_cong_enum() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_cong_enum_ = 0;
-  ClearHasBit(_impl_._has_bits_[4], 0x00800000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x02000000U);
 }
 inline ::xtcp_flat_record::v1::XtcpFlatRecord_CongestionAlgorithm XtcpFlatRecord::inet_diag_cong_enum() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_cong_enum)
@@ -9029,7 +9191,7 @@ inline ::xtcp_flat_record::v1::XtcpFlatRecord_CongestionAlgorithm XtcpFlatRecord
 }
 inline void XtcpFlatRecord::set_inet_diag_cong_enum(::xtcp_flat_record::v1::XtcpFlatRecord_CongestionAlgorithm value) {
   _internal_set_inet_diag_cong_enum(value);
-  SetHasBit(_impl_._has_bits_[4], 0x00800000U);
+  SetHasBit(_impl_._has_bits_[4], 0x02000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_cong_enum)
 }
 inline ::xtcp_flat_record::v1::XtcpFlatRecord_CongestionAlgorithm XtcpFlatRecord::_internal_inet_diag_cong_enum() const {
@@ -9045,7 +9207,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_cong_enum(::xtcp_flat_record
 inline void XtcpFlatRecord::clear_inet_diag_tos() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_tos_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x01000000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x04000000U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_tos() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_tos)
@@ -9053,7 +9215,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_tos() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_tos(::uint32_t value) {
   _internal_set_inet_diag_tos(value);
-  SetHasBit(_impl_._has_bits_[4], 0x01000000U);
+  SetHasBit(_impl_._has_bits_[4], 0x04000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_tos)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_tos() const {
@@ -9069,7 +9231,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_tos(::uint32_t value) {
 inline void XtcpFlatRecord::clear_inet_diag_tclass() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_tclass_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x02000000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x08000000U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_tclass() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_tclass)
@@ -9077,7 +9239,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_tclass() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_tclass(::uint32_t value) {
   _internal_set_inet_diag_tclass(value);
-  SetHasBit(_impl_._has_bits_[4], 0x02000000U);
+  SetHasBit(_impl_._has_bits_[4], 0x08000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_tclass)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_tclass() const {
@@ -9093,7 +9255,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_tclass(::uint32_t value) {
 inline void XtcpFlatRecord::clear_sk_mem_info_rmem_alloc() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.sk_mem_info_rmem_alloc_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x04000000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x10000000U);
 }
 inline ::uint32_t XtcpFlatRecord::sk_mem_info_rmem_alloc() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_rmem_alloc)
@@ -9101,7 +9263,7 @@ inline ::uint32_t XtcpFlatRecord::sk_mem_info_rmem_alloc() const {
 }
 inline void XtcpFlatRecord::set_sk_mem_info_rmem_alloc(::uint32_t value) {
   _internal_set_sk_mem_info_rmem_alloc(value);
-  SetHasBit(_impl_._has_bits_[4], 0x04000000U);
+  SetHasBit(_impl_._has_bits_[4], 0x10000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_rmem_alloc)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_sk_mem_info_rmem_alloc() const {
@@ -9117,7 +9279,7 @@ inline void XtcpFlatRecord::_internal_set_sk_mem_info_rmem_alloc(::uint32_t valu
 inline void XtcpFlatRecord::clear_sk_mem_info_rcvbuf() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.sk_mem_info_rcvbuf_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x08000000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x20000000U);
 }
 inline ::uint32_t XtcpFlatRecord::sk_mem_info_rcvbuf() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_rcvbuf)
@@ -9125,7 +9287,7 @@ inline ::uint32_t XtcpFlatRecord::sk_mem_info_rcvbuf() const {
 }
 inline void XtcpFlatRecord::set_sk_mem_info_rcvbuf(::uint32_t value) {
   _internal_set_sk_mem_info_rcvbuf(value);
-  SetHasBit(_impl_._has_bits_[4], 0x08000000U);
+  SetHasBit(_impl_._has_bits_[4], 0x20000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_rcvbuf)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_sk_mem_info_rcvbuf() const {
@@ -9141,7 +9303,7 @@ inline void XtcpFlatRecord::_internal_set_sk_mem_info_rcvbuf(::uint32_t value) {
 inline void XtcpFlatRecord::clear_sk_mem_info_wmem_alloc() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.sk_mem_info_wmem_alloc_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x10000000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x40000000U);
 }
 inline ::uint32_t XtcpFlatRecord::sk_mem_info_wmem_alloc() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_wmem_alloc)
@@ -9149,7 +9311,7 @@ inline ::uint32_t XtcpFlatRecord::sk_mem_info_wmem_alloc() const {
 }
 inline void XtcpFlatRecord::set_sk_mem_info_wmem_alloc(::uint32_t value) {
   _internal_set_sk_mem_info_wmem_alloc(value);
-  SetHasBit(_impl_._has_bits_[4], 0x10000000U);
+  SetHasBit(_impl_._has_bits_[4], 0x40000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_wmem_alloc)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_sk_mem_info_wmem_alloc() const {
@@ -9165,7 +9327,7 @@ inline void XtcpFlatRecord::_internal_set_sk_mem_info_wmem_alloc(::uint32_t valu
 inline void XtcpFlatRecord::clear_sk_mem_info_sndbuf() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.sk_mem_info_sndbuf_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x20000000U);
+  ClearHasBit(_impl_._has_bits_[4], 0x80000000U);
 }
 inline ::uint32_t XtcpFlatRecord::sk_mem_info_sndbuf() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_sndbuf)
@@ -9173,7 +9335,7 @@ inline ::uint32_t XtcpFlatRecord::sk_mem_info_sndbuf() const {
 }
 inline void XtcpFlatRecord::set_sk_mem_info_sndbuf(::uint32_t value) {
   _internal_set_sk_mem_info_sndbuf(value);
-  SetHasBit(_impl_._has_bits_[4], 0x20000000U);
+  SetHasBit(_impl_._has_bits_[4], 0x80000000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_sndbuf)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_sk_mem_info_sndbuf() const {
@@ -9189,7 +9351,7 @@ inline void XtcpFlatRecord::_internal_set_sk_mem_info_sndbuf(::uint32_t value) {
 inline void XtcpFlatRecord::clear_sk_mem_info_fwd_alloc() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.sk_mem_info_fwd_alloc_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x40000000U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000001U);
 }
 inline ::uint32_t XtcpFlatRecord::sk_mem_info_fwd_alloc() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_fwd_alloc)
@@ -9197,7 +9359,7 @@ inline ::uint32_t XtcpFlatRecord::sk_mem_info_fwd_alloc() const {
 }
 inline void XtcpFlatRecord::set_sk_mem_info_fwd_alloc(::uint32_t value) {
   _internal_set_sk_mem_info_fwd_alloc(value);
-  SetHasBit(_impl_._has_bits_[4], 0x40000000U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000001U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_fwd_alloc)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_sk_mem_info_fwd_alloc() const {
@@ -9213,7 +9375,7 @@ inline void XtcpFlatRecord::_internal_set_sk_mem_info_fwd_alloc(::uint32_t value
 inline void XtcpFlatRecord::clear_sk_mem_info_wmem_queued() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.sk_mem_info_wmem_queued_ = 0u;
-  ClearHasBit(_impl_._has_bits_[4], 0x80000000U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000002U);
 }
 inline ::uint32_t XtcpFlatRecord::sk_mem_info_wmem_queued() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_wmem_queued)
@@ -9221,7 +9383,7 @@ inline ::uint32_t XtcpFlatRecord::sk_mem_info_wmem_queued() const {
 }
 inline void XtcpFlatRecord::set_sk_mem_info_wmem_queued(::uint32_t value) {
   _internal_set_sk_mem_info_wmem_queued(value);
-  SetHasBit(_impl_._has_bits_[4], 0x80000000U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000002U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_wmem_queued)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_sk_mem_info_wmem_queued() const {
@@ -9237,7 +9399,7 @@ inline void XtcpFlatRecord::_internal_set_sk_mem_info_wmem_queued(::uint32_t val
 inline void XtcpFlatRecord::clear_sk_mem_info_optmem() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.sk_mem_info_optmem_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000001U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000004U);
 }
 inline ::uint32_t XtcpFlatRecord::sk_mem_info_optmem() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_optmem)
@@ -9245,7 +9407,7 @@ inline ::uint32_t XtcpFlatRecord::sk_mem_info_optmem() const {
 }
 inline void XtcpFlatRecord::set_sk_mem_info_optmem(::uint32_t value) {
   _internal_set_sk_mem_info_optmem(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000001U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000004U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_optmem)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_sk_mem_info_optmem() const {
@@ -9261,7 +9423,7 @@ inline void XtcpFlatRecord::_internal_set_sk_mem_info_optmem(::uint32_t value) {
 inline void XtcpFlatRecord::clear_sk_mem_info_backlog() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.sk_mem_info_backlog_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000002U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000008U);
 }
 inline ::uint32_t XtcpFlatRecord::sk_mem_info_backlog() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_backlog)
@@ -9269,7 +9431,7 @@ inline ::uint32_t XtcpFlatRecord::sk_mem_info_backlog() const {
 }
 inline void XtcpFlatRecord::set_sk_mem_info_backlog(::uint32_t value) {
   _internal_set_sk_mem_info_backlog(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000008U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_backlog)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_sk_mem_info_backlog() const {
@@ -9285,7 +9447,7 @@ inline void XtcpFlatRecord::_internal_set_sk_mem_info_backlog(::uint32_t value) 
 inline void XtcpFlatRecord::clear_sk_mem_info_drops() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.sk_mem_info_drops_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000004U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000010U);
 }
 inline ::uint32_t XtcpFlatRecord::sk_mem_info_drops() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_drops)
@@ -9293,7 +9455,7 @@ inline ::uint32_t XtcpFlatRecord::sk_mem_info_drops() const {
 }
 inline void XtcpFlatRecord::set_sk_mem_info_drops(::uint32_t value) {
   _internal_set_sk_mem_info_drops(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000010U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.sk_mem_info_drops)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_sk_mem_info_drops() const {
@@ -9309,7 +9471,7 @@ inline void XtcpFlatRecord::_internal_set_sk_mem_info_drops(::uint32_t value) {
 inline void XtcpFlatRecord::clear_inet_diag_shutdown() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_shutdown_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000008U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000020U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_shutdown() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_shutdown)
@@ -9317,7 +9479,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_shutdown() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_shutdown(::uint32_t value) {
   _internal_set_inet_diag_shutdown(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000020U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_shutdown)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_shutdown() const {
@@ -9333,7 +9495,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_shutdown(::uint32_t value) {
 inline void XtcpFlatRecord::clear_vegas_info_enabled() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.vegas_info_enabled_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000010U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000040U);
 }
 inline ::uint32_t XtcpFlatRecord::vegas_info_enabled() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.vegas_info_enabled)
@@ -9341,7 +9503,7 @@ inline ::uint32_t XtcpFlatRecord::vegas_info_enabled() const {
 }
 inline void XtcpFlatRecord::set_vegas_info_enabled(::uint32_t value) {
   _internal_set_vegas_info_enabled(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000010U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000040U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.vegas_info_enabled)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_vegas_info_enabled() const {
@@ -9357,7 +9519,7 @@ inline void XtcpFlatRecord::_internal_set_vegas_info_enabled(::uint32_t value) {
 inline void XtcpFlatRecord::clear_vegas_info_rttcnt() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.vegas_info_rttcnt_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000020U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000080U);
 }
 inline ::uint32_t XtcpFlatRecord::vegas_info_rttcnt() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.vegas_info_rttcnt)
@@ -9365,7 +9527,7 @@ inline ::uint32_t XtcpFlatRecord::vegas_info_rttcnt() const {
 }
 inline void XtcpFlatRecord::set_vegas_info_rttcnt(::uint32_t value) {
   _internal_set_vegas_info_rttcnt(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000020U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000080U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.vegas_info_rttcnt)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_vegas_info_rttcnt() const {
@@ -9381,7 +9543,7 @@ inline void XtcpFlatRecord::_internal_set_vegas_info_rttcnt(::uint32_t value) {
 inline void XtcpFlatRecord::clear_vegas_info_rtt() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.vegas_info_rtt_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000040U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000100U);
 }
 inline ::uint32_t XtcpFlatRecord::vegas_info_rtt() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.vegas_info_rtt)
@@ -9389,7 +9551,7 @@ inline ::uint32_t XtcpFlatRecord::vegas_info_rtt() const {
 }
 inline void XtcpFlatRecord::set_vegas_info_rtt(::uint32_t value) {
   _internal_set_vegas_info_rtt(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000040U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000100U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.vegas_info_rtt)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_vegas_info_rtt() const {
@@ -9405,7 +9567,7 @@ inline void XtcpFlatRecord::_internal_set_vegas_info_rtt(::uint32_t value) {
 inline void XtcpFlatRecord::clear_vegas_info_minrtt() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.vegas_info_minrtt_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000080U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000200U);
 }
 inline ::uint32_t XtcpFlatRecord::vegas_info_minrtt() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.vegas_info_minrtt)
@@ -9413,7 +9575,7 @@ inline ::uint32_t XtcpFlatRecord::vegas_info_minrtt() const {
 }
 inline void XtcpFlatRecord::set_vegas_info_minrtt(::uint32_t value) {
   _internal_set_vegas_info_minrtt(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000080U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000200U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.vegas_info_minrtt)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_vegas_info_minrtt() const {
@@ -9429,7 +9591,7 @@ inline void XtcpFlatRecord::_internal_set_vegas_info_minrtt(::uint32_t value) {
 inline void XtcpFlatRecord::clear_dctcp_info_enabled() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.dctcp_info_enabled_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000100U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000400U);
 }
 inline ::uint32_t XtcpFlatRecord::dctcp_info_enabled() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.dctcp_info_enabled)
@@ -9437,7 +9599,7 @@ inline ::uint32_t XtcpFlatRecord::dctcp_info_enabled() const {
 }
 inline void XtcpFlatRecord::set_dctcp_info_enabled(::uint32_t value) {
   _internal_set_dctcp_info_enabled(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000100U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000400U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.dctcp_info_enabled)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_dctcp_info_enabled() const {
@@ -9453,7 +9615,7 @@ inline void XtcpFlatRecord::_internal_set_dctcp_info_enabled(::uint32_t value) {
 inline void XtcpFlatRecord::clear_dctcp_info_ce_state() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.dctcp_info_ce_state_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000200U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00000800U);
 }
 inline ::uint32_t XtcpFlatRecord::dctcp_info_ce_state() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.dctcp_info_ce_state)
@@ -9461,7 +9623,7 @@ inline ::uint32_t XtcpFlatRecord::dctcp_info_ce_state() const {
 }
 inline void XtcpFlatRecord::set_dctcp_info_ce_state(::uint32_t value) {
   _internal_set_dctcp_info_ce_state(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000200U);
+  SetHasBit(_impl_._has_bits_[5], 0x00000800U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.dctcp_info_ce_state)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_dctcp_info_ce_state() const {
@@ -9477,7 +9639,7 @@ inline void XtcpFlatRecord::_internal_set_dctcp_info_ce_state(::uint32_t value) 
 inline void XtcpFlatRecord::clear_dctcp_info_alpha() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.dctcp_info_alpha_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000400U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00001000U);
 }
 inline ::uint32_t XtcpFlatRecord::dctcp_info_alpha() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.dctcp_info_alpha)
@@ -9485,7 +9647,7 @@ inline ::uint32_t XtcpFlatRecord::dctcp_info_alpha() const {
 }
 inline void XtcpFlatRecord::set_dctcp_info_alpha(::uint32_t value) {
   _internal_set_dctcp_info_alpha(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000400U);
+  SetHasBit(_impl_._has_bits_[5], 0x00001000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.dctcp_info_alpha)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_dctcp_info_alpha() const {
@@ -9501,7 +9663,7 @@ inline void XtcpFlatRecord::_internal_set_dctcp_info_alpha(::uint32_t value) {
 inline void XtcpFlatRecord::clear_dctcp_info_ab_ecn() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.dctcp_info_ab_ecn_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00000800U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00002000U);
 }
 inline ::uint32_t XtcpFlatRecord::dctcp_info_ab_ecn() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.dctcp_info_ab_ecn)
@@ -9509,7 +9671,7 @@ inline ::uint32_t XtcpFlatRecord::dctcp_info_ab_ecn() const {
 }
 inline void XtcpFlatRecord::set_dctcp_info_ab_ecn(::uint32_t value) {
   _internal_set_dctcp_info_ab_ecn(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00000800U);
+  SetHasBit(_impl_._has_bits_[5], 0x00002000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.dctcp_info_ab_ecn)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_dctcp_info_ab_ecn() const {
@@ -9525,7 +9687,7 @@ inline void XtcpFlatRecord::_internal_set_dctcp_info_ab_ecn(::uint32_t value) {
 inline void XtcpFlatRecord::clear_dctcp_info_ab_tot() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.dctcp_info_ab_tot_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00001000U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00004000U);
 }
 inline ::uint32_t XtcpFlatRecord::dctcp_info_ab_tot() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.dctcp_info_ab_tot)
@@ -9533,7 +9695,7 @@ inline ::uint32_t XtcpFlatRecord::dctcp_info_ab_tot() const {
 }
 inline void XtcpFlatRecord::set_dctcp_info_ab_tot(::uint32_t value) {
   _internal_set_dctcp_info_ab_tot(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00001000U);
+  SetHasBit(_impl_._has_bits_[5], 0x00004000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.dctcp_info_ab_tot)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_dctcp_info_ab_tot() const {
@@ -9549,7 +9711,7 @@ inline void XtcpFlatRecord::_internal_set_dctcp_info_ab_tot(::uint32_t value) {
 inline void XtcpFlatRecord::clear_bbr_info_bw_lo() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.bbr_info_bw_lo_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00002000U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00008000U);
 }
 inline ::uint32_t XtcpFlatRecord::bbr_info_bw_lo() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.bbr_info_bw_lo)
@@ -9557,7 +9719,7 @@ inline ::uint32_t XtcpFlatRecord::bbr_info_bw_lo() const {
 }
 inline void XtcpFlatRecord::set_bbr_info_bw_lo(::uint32_t value) {
   _internal_set_bbr_info_bw_lo(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00002000U);
+  SetHasBit(_impl_._has_bits_[5], 0x00008000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.bbr_info_bw_lo)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_bbr_info_bw_lo() const {
@@ -9573,7 +9735,7 @@ inline void XtcpFlatRecord::_internal_set_bbr_info_bw_lo(::uint32_t value) {
 inline void XtcpFlatRecord::clear_bbr_info_bw_hi() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.bbr_info_bw_hi_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00004000U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00010000U);
 }
 inline ::uint32_t XtcpFlatRecord::bbr_info_bw_hi() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.bbr_info_bw_hi)
@@ -9581,7 +9743,7 @@ inline ::uint32_t XtcpFlatRecord::bbr_info_bw_hi() const {
 }
 inline void XtcpFlatRecord::set_bbr_info_bw_hi(::uint32_t value) {
   _internal_set_bbr_info_bw_hi(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00004000U);
+  SetHasBit(_impl_._has_bits_[5], 0x00010000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.bbr_info_bw_hi)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_bbr_info_bw_hi() const {
@@ -9597,7 +9759,7 @@ inline void XtcpFlatRecord::_internal_set_bbr_info_bw_hi(::uint32_t value) {
 inline void XtcpFlatRecord::clear_bbr_info_min_rtt() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.bbr_info_min_rtt_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00008000U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00020000U);
 }
 inline ::uint32_t XtcpFlatRecord::bbr_info_min_rtt() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.bbr_info_min_rtt)
@@ -9605,7 +9767,7 @@ inline ::uint32_t XtcpFlatRecord::bbr_info_min_rtt() const {
 }
 inline void XtcpFlatRecord::set_bbr_info_min_rtt(::uint32_t value) {
   _internal_set_bbr_info_min_rtt(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00008000U);
+  SetHasBit(_impl_._has_bits_[5], 0x00020000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.bbr_info_min_rtt)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_bbr_info_min_rtt() const {
@@ -9621,7 +9783,7 @@ inline void XtcpFlatRecord::_internal_set_bbr_info_min_rtt(::uint32_t value) {
 inline void XtcpFlatRecord::clear_bbr_info_pacing_gain() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.bbr_info_pacing_gain_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00010000U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00040000U);
 }
 inline ::uint32_t XtcpFlatRecord::bbr_info_pacing_gain() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.bbr_info_pacing_gain)
@@ -9629,7 +9791,7 @@ inline ::uint32_t XtcpFlatRecord::bbr_info_pacing_gain() const {
 }
 inline void XtcpFlatRecord::set_bbr_info_pacing_gain(::uint32_t value) {
   _internal_set_bbr_info_pacing_gain(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00010000U);
+  SetHasBit(_impl_._has_bits_[5], 0x00040000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.bbr_info_pacing_gain)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_bbr_info_pacing_gain() const {
@@ -9645,7 +9807,7 @@ inline void XtcpFlatRecord::_internal_set_bbr_info_pacing_gain(::uint32_t value)
 inline void XtcpFlatRecord::clear_bbr_info_cwnd_gain() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.bbr_info_cwnd_gain_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00020000U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00080000U);
 }
 inline ::uint32_t XtcpFlatRecord::bbr_info_cwnd_gain() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.bbr_info_cwnd_gain)
@@ -9653,7 +9815,7 @@ inline ::uint32_t XtcpFlatRecord::bbr_info_cwnd_gain() const {
 }
 inline void XtcpFlatRecord::set_bbr_info_cwnd_gain(::uint32_t value) {
   _internal_set_bbr_info_cwnd_gain(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00020000U);
+  SetHasBit(_impl_._has_bits_[5], 0x00080000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.bbr_info_cwnd_gain)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_bbr_info_cwnd_gain() const {
@@ -9669,7 +9831,7 @@ inline void XtcpFlatRecord::_internal_set_bbr_info_cwnd_gain(::uint32_t value) {
 inline void XtcpFlatRecord::clear_inet_diag_class_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_class_id_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00040000U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00100000U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_class_id() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_class_id)
@@ -9677,7 +9839,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_class_id() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_class_id(::uint32_t value) {
   _internal_set_inet_diag_class_id(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00040000U);
+  SetHasBit(_impl_._has_bits_[5], 0x00100000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_class_id)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_class_id() const {
@@ -9693,7 +9855,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_class_id(::uint32_t value) {
 inline void XtcpFlatRecord::clear_inet_diag_sockopt() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_sockopt_ = 0u;
-  ClearHasBit(_impl_._has_bits_[5], 0x00100000U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00400000U);
 }
 inline ::uint32_t XtcpFlatRecord::inet_diag_sockopt() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_sockopt)
@@ -9701,7 +9863,7 @@ inline ::uint32_t XtcpFlatRecord::inet_diag_sockopt() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_sockopt(::uint32_t value) {
   _internal_set_inet_diag_sockopt(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00100000U);
+  SetHasBit(_impl_._has_bits_[5], 0x00400000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_sockopt)
 }
 inline ::uint32_t XtcpFlatRecord::_internal_inet_diag_sockopt() const {
@@ -9717,7 +9879,7 @@ inline void XtcpFlatRecord::_internal_set_inet_diag_sockopt(::uint32_t value) {
 inline void XtcpFlatRecord::clear_inet_diag_cgroup_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.inet_diag_cgroup_id_ = ::uint64_t{0u};
-  ClearHasBit(_impl_._has_bits_[5], 0x00080000U);
+  ClearHasBit(_impl_._has_bits_[5], 0x00200000U);
 }
 inline ::uint64_t XtcpFlatRecord::inet_diag_cgroup_id() const {
   // @@protoc_insertion_point(field_get:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_cgroup_id)
@@ -9725,7 +9887,7 @@ inline ::uint64_t XtcpFlatRecord::inet_diag_cgroup_id() const {
 }
 inline void XtcpFlatRecord::set_inet_diag_cgroup_id(::uint64_t value) {
   _internal_set_inet_diag_cgroup_id(value);
-  SetHasBit(_impl_._has_bits_[5], 0x00080000U);
+  SetHasBit(_impl_._has_bits_[5], 0x00200000U);
   // @@protoc_insertion_point(field_set:xtcp_flat_record.v1.XtcpFlatRecord.inet_diag_cgroup_id)
 }
 inline ::uint64_t XtcpFlatRecord::_internal_inet_diag_cgroup_id() const {
