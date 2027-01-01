@@ -293,7 +293,7 @@ func addrFilterType(f *addrFilter, v string, _ addrLookups) error {
 }
 
 func addrFilterProto(f *addrFilter, v string, _ addrLookups) error {
-	p, ok := getU8(v, 0)
+	p, ok := rtnlNameA2N8(addrProtoNames, v)
 	if !ok {
 		return invargErr(`"proto" value is invalid`, v)
 	}

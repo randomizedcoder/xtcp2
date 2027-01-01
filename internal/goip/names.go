@@ -22,13 +22,16 @@ func llIdxA2N(name string) uint32 {
 	return cint.Low32(r.val)
 }
 
+// rtUnspecCst is the name of 0 in the rtnl name tables.
+const rtUnspecCst = "unspec"
+
 // The names rtnl_rtprot_a2n, rtnl_rtscope_a2n and rtnl_rttable_a2n know:
 // iproute2's built-in tables plus the rt_protos, rt_scopes and rt_tables
 // files it ships (etc/iproute2). A name added in a local file, or under
 // rt_*.d, is not known here and is refused as an invalid value.
 var (
 	routeProtoNames = map[string]uint32{
-		"unspec": 0, "redirect": 1, "kernel": 2, "boot": 3, "static": 4,
+		rtUnspecCst: 0, "redirect": 1, "kernel": 2, "boot": 3, "static": 4,
 		"gated": 8, "ra": 9, "mrt": 10, "zebra": 11, "bird": 12, "dnrouted": 13,
 		"xorp": 14, "ntk": 15, "dhcp": 16, "keepalived": 18, "babel": 42,
 		"ovn": 84, "openr": 99, "bgp": 186, "isis": 187, "ospf": 188,
@@ -38,8 +41,11 @@ var (
 		"global": 0, "site": 200, "link": 253, "host": 254, "nowhere": 255,
 	}
 	routeTableNames = map[string]uint32{
-		"unspec": 0, "default": 253, "main": 254, "local": 255,
+		rtUnspecCst: 0, "default": 253, "main": 254, "local": 255,
 	}
+
+	// addrProtoNames is rtnl_addrprot_tab; iproute2 ships no rt_addrprotos file.
+	addrProtoNames = map[string]uint32{rtUnspecCst: 0, "kernel_lo": 1, "kernel_ra": 2, "kernel_ll": 3}
 )
 
 // rtnlNameA2N is the shape the three a2n functions share: the name by
