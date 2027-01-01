@@ -79,7 +79,7 @@ This is the exported TCP data. Two core messages:
   input format. See [protobuflist-migration.md](protobuflist-migration.md) for the wire-format
   deep dive and [output-and-destinations.md](output-and-destinations.md) for the marshallers.
 
-Every record carries two provenance fields at the low field numbers:
+Every record carries the provenance fields at the low field numbers:
 
 - **`schema_version` (field 1)** — the record *format epoch*, stamped unconditionally from the
   daemon constant `XtcpFlatRecordSchemaVersion` (currently `2`). Bump it whenever a field is
@@ -89,6 +89,11 @@ Every record carries two provenance fields at the low field numbers:
 - **`daemon_version` (field 2)** — build provenance (git commit / date / version from
   `-ldflags`), for debugging which binary produced a row. Informational only; not used for
   routing.
+- **`platform` (field 3)** and **`kernel_version` (field 4)** — the operating system of the
+  host the collector ran on (`linux` for xtcp2, `darwin` for xtcp2-mac) and its kernel release
+  (`uname -r`), both stamped on every row. They tell rows of the collectors that share the
+  ClickHouse tables apart, and name the kernel when a payload field means something different
+  on one kernel than on another. Informational only; not used for routing.
 
 ### Field layout policy
 
@@ -98,8 +103,8 @@ authoritative copy of this policy):
 
 | Range | Contents | Notes |
 |---|---|---|
-| 1–2 | `schema_version`, `daemon_version` | single-byte tags |
-| 3–299 | metadata (host, netns, container, labels, bookkeeping, uplink slots 100s/200s) | numbers frozen; free sub-ranges listed in the proto |
+| 1–4 | `schema_version`, `daemon_version`, `platform`, `kernel_version` | single-byte tags |
+| 5–299 | metadata (host, netns, container, labels, bookkeeping, uplink slots 100s/200s) | numbers frozen; free sub-ranges listed in the proto |
 | 300–399 | enrichment (daemon-computed, not from the kernel) | 300 socket-side · 310–349 destination-side · 350–389 reserved for future source-side |
 | 400–999 | spare | |
 | 1000+ | payload, one hundred-block per kernel subsystem | `inet_diag_msg` 1000s · `meminfo` 1100s (deprecated) · `tcp_info` 1200s · `cong` 1300s · `tos/tclass` 1400s · `skmeminfo` 1500s · `shutdown` 1600s · `vegas` 1700s · `dctcp` 1800s · `bbr` 1900s · `class_id/sockopt/cgroup_id` 2000s; next free block 2100 |

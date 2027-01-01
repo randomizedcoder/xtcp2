@@ -6,15 +6,17 @@ incrementally, at any moment the Kafka stream is a **mix of record formats** —
 daemons and new daemons producing side by side. To keep that tractable, every
 record is self-describing and ClickHouse routes each row to a per-version table.
 
-## The two provenance fields
+## The provenance fields
 
-Both live in `proto/xtcp_flat_record/v1/xtcp_flat_record.proto` at the lowest
+They live in `proto/xtcp_flat_record/v1/xtcp_flat_record.proto` at the lowest
 (single-byte-tag) field numbers, and are stamped in `pkg/xtcp/deserialize.go`:
 
 | Field | # | Meaning |
 |---|---|---|
 | `schema_version` | 1 | Format **epoch**. Stamped unconditionally from the daemon constant `XtcpFlatRecordSchemaVersion` (`pkg/xtcp/schema_version.go`). Used for routing. |
 | `daemon_version` | 2 | Build provenance (commit/date/version, from `-ldflags`), plumbed via `XtcpConfig.daemon_version`. Informational only. The `version` component is the hand-bumped semver in the repo-root [`./VERSION`](../VERSION) file (read by `nix/binaries.nix`); `commit`/`date` are filled by the build (the fleet build overrides all three). |
+| `platform` | 3 | Operating system of the host the collector ran on: `linux` for xtcp2, `darwin` for xtcp2-mac. Stamped from a constant, so the tables both collectors write to can be split by source. Empty on rows written before the field existed; read those as `linux`. |
+| `kernel_version` | 4 | Kernel release of that host (`uname -r`), read once at startup. Informational: the version to split on when a payload field means something different on one kernel than on another. |
 
 `schema_version = 0` is reserved for **pre-versioning daemons**: they never set the
 field, so proto3 decodes it to zero. That makes `0` a free "legacy" bucket — no
