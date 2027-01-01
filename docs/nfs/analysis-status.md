@@ -23,7 +23,7 @@ run, with the evidence ID recorded here.
 | N3-T01..T03 adjudication | **done** | [the N3 log](#n3-log-adjudication), the postfilter + selftest diffs, [upstream/kernel-try-migration-fattr-leak](upstream/kernel-try-migration-fattr-leak/) | queue 73 → 11: 1 real finding (C1, the corpus's first), 10 documented-by-design rows; 13 proven FP shapes added to the shared postfilter + 1 rules fix, every shape pinned by a synthetic fixture row, all three corpora's selftests green |
 | N4-T01 fuzz kernel | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's trap entries 1-11, `nix/kernel/nfs-fuzz.nix` | kernel7 (torvalds v7.4-rc4, allmodconfig minus 11 evidence-pinned traps, KASAN/KCOV/full NFS on) boots in the microVM; the reproducer's splat is collected via serial; `vm-nfs-fuzz-boot` check green in the sandbox (5 sentinels; evidence run 20261222T114429Z) |
 | N4-T02 crasher-collection loop | **done** | [the N4 log](#n4-log-fuzz-kernel), the decision log's 2026-12-31 entry, `nix/kernel/nfs-fuzz.nix`, `nix/checks/nfs-fuzz-loop-harness.nix` | the loop boots the guest once per row of its case table, classifies each run from its serial log (`kasan`, `oops`, `panic`, `timeout`, `ok`), records each crash signature once with a hit count and the kernel config's sha256, and boots the next run whatever the last did; KVM evidence run `20261231T021833Z` (7 runs, 5 crash runs into 4 records, the run after the panic booted, the hang cut off at its budget); the stub-guest harness check is 13 rows and needs no kernel; the sandboxed `vm-nfs-fuzz-loop` check is green |
-| N5-T01..T03 capture corpus | not started | | |
+| N5-T01..T03 capture corpus | **T01, T02 done**, T03 next | [the N5 log](#n5-log-capture-vm), the decision log's two 2026-12-31 N5 entries, `nix/kernel/nfs-capture.nix` | the capture VM brings up nfsd and a client in one guest on the stock kernel, runs the workload on an NFSv3 mount, an NFSv4.1 mount, an NFSv3 `nordirplus` mount and NFSv4.1 mounts under krb5i, krb5 and krb5p, and returns six pcaps with the nfsstat counters; every NFSv3 procedure and the NFSv4.1 client and callback operations are decoded from the captures with tshark, under krb5i with the GSS header and checksum around each call; the KDC and the GSS daemons run in the guest; evidence run `20261231T193649Z` (14 sentinels), the sandboxed `vm-nfs-capture` check green |
 | N6-T01..T04 F2 harnesses | not started | | |
 | N7-T01..T03 syzkaller | not started | | N7-T02 partially answered out of order by N0-T02 |
 | N8-T01..T02 decoder harness | not started | | |
@@ -273,8 +273,197 @@ checks: `nfs-fuzz-loop-harness` drives the loop with a stub guest —
 script on the real guest, sandboxed. The decisions behind the shape
 are in [the decision log](#decision-log), 2026-12-31.
 
+## N5 log (capture VM)
+
+**N5-T01** — done 2026-12-31. The capture guest
+([nix/kernel/nfs-capture.nix](../../nix/kernel/nfs-capture.nix)) is a
+stock kernel from the pin — tinyconfig plus the NFS client and server,
+ext4, virtio and packet sockets — with one guest running nfsd and the
+client on its own loopback, so the server's seeded files and the
+client's mount share a tree. The export is ext4 on a virtio disk
+(`rw,async,no_subtree_check,no_root_squash,fsid=0`), with a second,
+tmpfs export at `/export/seed/other` (fsid=1). Three captures, each on
+lo from before the mount to after the unmount: NFSv3 over AUTH_SYS,
+NFSv4.1 over AUTH_SYS, and the NFSv3 mount again with `nordirplus`, the
+option that makes the client send READDIR where its default is
+READDIRPLUS. The workload
+([workload.sh](../../nix/kernel/nfs-capture/workload.sh)) is 84 checked
+steps in its full profile: uncached reads of server-seeded files (one
+larger than a reply, a sparse one, a symlink, a directory of many
+entries, a file the caller may not open), writes stable and unstable
+with the COMMIT of the unstable ones, re-reads after a cache drop,
+every metadata change, links and renames, removals, a FIFO, ACCESS as
+an unprivileged caller, and record locks after a delegation recall.
+Each step prints `ok` or a `NFS_WORKLOAD_FAIL` line, and a step whose
+failure is the protocol's answer is checked to fail. The captures
+were verified with tshark, not from the guest's own account: NFSv3
+carries all 22 procedures across its two captures (READDIR only in the
+`nordirplus` one), with 8 FILE_SYNC WRITEs, 2 UNSTABLE ones and the
+COMMIT of those; NFSv4.1 carries SEQUENCE, PUTFH, GETATTR, ACCESS,
+GETFH, OPEN, LOOKUP, READ, WRITE, COMMIT, DELEGRETURN, CLOSE, REMOVE,
+RENAME, LINK, CREATE, SETATTR, READLINK, READDIR, LOCK, LOCKU,
+FREE_STATEID, EXCHANGE_ID, CREATE_SESSION, DESTROY_SESSION,
+DESTROY_CLIENTID, RECLAIM_COMPLETE and SECINFO_NO_NAME, and the
+callback channel carries CB_SEQUENCE, CB_RECALL and CB_RECALL_ANY; the NLM and statd
+programs are on the wire for the record locks. Evidence run
+`20261231T111612Z` on KVM, about two minutes; the sandboxed
+`vm-nfs-capture` check is green with 8 sentinels. The decisions are
+in [the decision log](#decision-log), 2026-12-31.
+
+**N5-T02** — done 2026-12-31. The same guest now takes three captures
+under RPCSEC_GSS: NFSv4.1 with `sec=krb5i` (the whole workload), and
+with `sec=krb5` and `sec=krb5p` (the directory steps only, about 45 KB
+each). The decision the plan left open is settled as a keytab in the
+guest: the guest runs its own KDC (`krb5kdc`, realm `NFSCAP.TEST`), the
+server's keytab holds the machine principal `nfs/cap`, and the two
+legacy daemons `rpc.svcgssd` (server) and `rpc.gssd` (client) do the
+GSS work; no gssproxy is needed, and the capture kernel needed no
+option added. The workload has a third profile, `gss`, in which two
+steps have the other outcome from AUTH_SYS: a user with no ticket is
+refused even a world-readable file, and a chown names a user that
+exists, because owners travel as names. Verified with tshark: the krb5i
+capture is 208 RPCSEC_GSS calls under the integrity service with the
+operations readable by name (the same set as the AUTH_SYS walk); krb5
+has 35 calls under the authentication-only service and krb5p has 33
+under privacy, where no payload is readable; both carry the same 14
+integrity-protected calls, the ones the protocol protects whatever the
+mount's service. The AUTH_SYS NFSv4.1 capture changed shape with the
+GSS export: the client now opens its session under krb5i, asks
+`SECINFO_NO_NAME` and continues under AUTH_SYS (decision 7). Evidence
+run `20261231T193649Z` on KVM, about two and a half minutes; the
+sandboxed `vm-nfs-capture` check is green with 14 sentinels.
+
 ## Decision log
 
+- **2026-12-31, N5-T02 — RPCSEC_GSS is brought up inside the guest, and
+  its rules are learned from the wire.**
+  1. *A keytab in the guest, not gssproxy and not injected tokens.* The
+     kernel keeps its legacy upcall unless gssproxy's daemon asks for
+     control, and nixpkgs' `krb5` ships the KDC, so the realm, the KDC
+     and the machine principal's keytab all live in the guest: nothing
+     leaves it, the run is deterministic, and no committed file holds a
+     ticket that expires. The init writes the realm's configuration,
+     creates the database, adds `nfs/cap` with a random key, starts the
+     KDC and checks it with a `kinit` before either GSS daemon starts.
+  2. *The mount names the server by hostname.* The client derives the
+     server's principal from the name it mounts (nfs-utils 3.1.1 has no
+     `servergss` option), so the guest's hostname is `cap` and the three
+     mounts are `cap:/`. The path is `/` because the export is the
+     pseudoroot (`fsid=0`); `cap:/export` is answered ENOENT.
+  3. *The machine principal is root on the server.* libnfsidmap's nss
+     plugin has no rule for `nfs/cap` and falls back to `nobody`, so at
+     first every krb5i request ran unprivileged: root could not create
+     a file. A `[Static]` entry, `nfs/cap@NFSCAP.TEST = root`, tried
+     first through `GSS-Methods = static, nsswitch`, fixes it.
+  4. *Every export lists all four flavours.* The second export took only
+     AUTH_SYS at first, and the client was refused when it crossed into
+     it under krb5i (`Operation not permitted`).
+  5. *Under RPCSEC_GSS a user with no ticket gets nothing.* rpc.gssd
+     starts a context with the caller's own credentials, or with the
+     machine's for root; it has none for `nobody`, which is therefore
+     refused even a world-readable file. The first `gss` profile assumed
+     the opposite (that `nobody` would arrive as root); the run showed
+     the truth, and the profile now flips the *allowed* step and leaves
+     the two *denied* ones as they are.
+  6. *Owners travel as names under GSS.* With AUTH_SYS alone the client
+     sends numeric owners; under GSS it idmaps, which takes the client's
+     keyring upcall (`/sbin/request-key` running
+     `nfsidmap -t 600 %k %d`) and the server's `rpc.idmapd`, started
+     before the krb5 captures only so the AUTH_SYS captures stay as they
+     are. A chown target has to exist on the client, so the `gss` profile
+     chowns to `nobody:nogroup`; uid 1234 has no name and the server
+     answered EINVAL. Two traps: `request-key` does not skip leading
+     whitespace in its rules, so a rule indented inside the Nix string
+     matched nothing (`No matching action`); and `nfsidmap -c` *clears* a
+     mapping, where the upcall needs `-t`.
+  7. *The AUTH_SYS NFSv4.1 capture now opens its session under krb5i.*
+     With the export listing the GSS flavours and rpc.gssd running, a
+     mount with no `sec=` option sends `EXCHANGE_ID`,
+     `CREATE_SESSION` and `RECLAIM_COMPLETE` under krb5i, asks
+     `SECINFO_NO_NAME`, and continues under AUTH_SYS on the same
+     session; its state and teardown operations (`FREE_STATEID`, `LOCKU`,
+     `DESTROY_SESSION`, `DESTROY_CLIENTID`) are sent under krb5i. That is
+     the pinned kernel's behaviour for an ordinary NFSv4 mount, so it
+     stays, as a session that changes security flavour mid-flight.
+  8. *Three services, two profiles.* The corpus needs the GSS wrappers
+     in each service, not three full walks: krb5i carries the whole
+     workload (integrity leaves the payload readable, so every operation
+     can be checked), krb5 and krb5p the directory steps. Fourteen calls
+     are integrity-protected in all three, whatever the mount's service.
+  9. *Every line of the init is indented to the same level.* Nix strips
+     the common indentation of the string; a heredoc body written at
+     column 0 removed the strip for the whole script, the kernel found
+     four spaces before `#!`, and the boot ended with
+     `Failed to execute /init (error -8)`.
+  10. *The `dirs` profile puts the tree back.* It now removes and
+      rmdir's what it created, because the full walk runs after it on the
+      same export and creates the same directory.
+
+- **2026-12-31, N5-T01 — the capture guest is the stock kernel, every
+  request is on the wire, and the export is a real filesystem.**
+  1. *Stock kernel, no localio.* The capture deliberately uses the stock
+     guest (the plan's rule), and the client is built without
+     `NFS_LOCALIO`: with it, a client and a server in one guest read and
+     write through nfsd without the RPC wire, and the capture would miss
+     exactly what it exists to record. The option defaults to n in the
+     pin; the init fails if `/sys/module/nfs/parameters/localio_enabled`
+     exists, so a config change cannot bring it back silently.
+  2. *The export is ext4, exported async.* A tmpfs export makes every
+     WRITE reply already stable (there is nothing to lose), which removes
+     the unstable WRITE and the COMMIT from the capture. On ext4 with
+     `async` an unstable WRITE is answered UNSTABLE and committed later.
+  3. *The conditions the protocol needs are made on the server.* Files
+     seeded in the export before the mount are not in the client's
+     cache, so their reads are on the wire; opening one on the server
+     recalls the delegation the client holds; a 0600 file under
+     `no_root_squash` stays denied to `nobody`. A cache drop
+     (`/proc/sys/vm/drop_caches`) precedes each re-read of a file the
+     client itself wrote.
+  4. *Stable and unstable writes come from different paths.* A flush
+     caused by `close()` or `fsync()` asks for FILE_SYNC and leaves
+     nothing to commit; only the background flusher writes UNSTABLE,
+     and commits afterwards. Busybox's `dd` fsyncs its output at exit,
+     so writes through it are all stable (the first capture had no
+     COMMIT and no unstable WRITE for exactly this reason). The step now
+     shortens the flusher's timers, writes through a descriptor kept
+     open, waits for `Dirty` to reach zero, and fsyncs the file: the
+     flusher's WRITEs are UNSTABLE and the fsync is the COMMIT. A plain
+     `sync` was not enough: it produced the COMMIT on the NFSv4.1 mount
+     and not on the NFSv3 one (a sync reaches the commit through the
+     inode's dirty-metadata path); `fsync` of the file always does.
+  5. *READDIR needs a second mount.* The NFSv3 client asks for
+     READDIRPLUS unless mounted `nordirplus`, so the mount is captured
+     twice: fully with the default, and once more with `nordirplus`
+     running only the directory steps (the workload's `dirs` profile,
+     a 40 KB third pcap).
+  6. *A `crossmnt` export is left out: rpc.mountd 3.1.1 crashes on it.*
+     With `crossmnt` on `/export`, the mount is granted and the daemon
+     segfaults on the client's first lookups (`rpc.mountd[96]: segfault
+     at 0 ip 00007fc20a66aab3 ... error 4 in libc.so.6`, reproduced
+     2026-12-31, run `20261231T105253Z`, stopped by hand at the
+     client's hang); with `--no-netlink` it never answers the kernel's
+     filehandle lookup instead. It is an nfs-utils bug, recorded as a
+     [lead](upstream/summary.md#leads), and the export stays without
+     `crossmnt`; the refused lookup itself is kept in the capture.
+  7. *The captures come back on a raw disk.* The guest tars `/captures`
+     onto a second virtio disk and the launcher unpacks it into the
+     evidence directory; the check verifies each pcap by its magic
+     number, so a capture that ended empty fails the check.
+  8. *The verification is the decode.* A passing run is not evidence
+     until the procedures are counted from the pcap (tshark, one call
+     per XID): the first full pass had every WRITE stable and no COMMIT,
+     which only the decode showed. NFSv3 procedure numbers are the
+     RFC's (COMMIT is 21); the v4.1 dissector's opcode numbers are one
+     off the RFC's from PUTFH on, so v4.1 operations are recorded by
+     name.
+  9. *The workload is a checked derivation.* It is packaged with
+     `writeShellApplication` (shellcheck at build time, strict mode), as
+     the repo's other shell scripts are, and runs in the guest by its
+     store path: the initrd is cut from the same store, so the
+     interpreter is there. The three findings shellcheck raised were
+     fixed by removing the nested shells (`sh -c` bodies quoting their
+     own positional parameters, and one step that needed a loop counter)
+     rather than by quoting around them.
 - **2026-12-31, N4-T02 — the crasher-collection loop: the loop owns the
   verdict, the guest's init records through `/dev/kmsg`, and the kernel's
   outputs are pinned.**
@@ -586,10 +775,16 @@ from its serial log, records every crash signature once (with the
 kernel config's sha256) and boots the next run whatever the last did,
 a panic included — evidence run `20261231T021833Z` on KVM, the
 `nfs-fuzz-loop-harness` check (13 rows, a stub for the guest) and the
-sandboxed `vm-nfs-fuzz-loop` check green. Next is **N5-T01..T03**, the
-capture corpus: the server bring-up, client mounts and workload script
-in a VM, with NFSv3 and one NFSv4 minor version captured into
-`pkg/nfswire/testdata/`. Open questions 1, 4 and 5 are
+sandboxed `vm-nfs-fuzz-loop` check green. **N5-T01 and N5-T02 are done**:
+the capture VM brings up nfsd and a client in one stock-kernel guest,
+runs the workload on an NFSv3 mount, an NFSv4.1 mount, an NFSv3
+`nordirplus` mount and NFSv4.1 mounts under krb5i, krb5 and krb5p, and
+returns six pcaps with every NFSv3 procedure and the NFSv4.1 client and
+callback operations on the wire, the last three with the guest's own
+KDC and GSS daemons (evidence run `20261231T193649Z`, the sandboxed
+`vm-nfs-capture` check green with 14 sentinels).
+Next is **N5-T03**: the corpus and its manifest into
+`pkg/nfswire/testdata/`, with the captures replayed into a mount. Open questions 1, 4 and 5 are
 still open; the netlink corpus owes itself the two kernel.json rule
 fixes the N3 log flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`)
 plus the queued `kernel/inet-diag-all-netns` flake-check breakage on

@@ -246,6 +246,21 @@ let
         apps = { };
       };
 
+  # The NFS capture guest (nix/kernel/nfs-capture.nix, docs/nfs/analysis-plan.md
+  # N5): a stock kernel from the same pin, a server and a client on loopback,
+  # tcpdump on lo; the seed corpus for the reply-side fuzzing.
+  nfsCapture =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/nfs-capture.nix {
+        inherit pkgs lib linuxSrc;
+      }
+    else
+      {
+        packages = { };
+        checks = { };
+        apps = { };
+      };
+
   # Behavioral test runners
   tests = import ./tests {
     inherit
@@ -1263,6 +1278,7 @@ else
       # borrIR reports + compilation databases (nix/borrir/default.nix).
       // borrirAnalysis.packages
       // nfsFuzz.packages
+      // nfsCapture.packages
       // netLeak.packages
       // {
         # IA4-T01 of cmd/go-link-monitor/IP-ARGV-PATHS-IMPLEMENTATION-PLAN.md:
@@ -1433,6 +1449,7 @@ else
       checks
       // borrirAnalysis.checks
       // nfsFuzz.checks
+      // nfsCapture.checks
       // netLeak.checks
       // {
         # Microvm lifecycle per arch shows up alongside the rest of the checks.
@@ -2044,6 +2061,7 @@ else
     // inetDiagBounded.apps
     // inetDiagSnapshot.apps
     // nfsFuzz.apps
+    // nfsCapture.apps
     // linkmonitorPerformance.apps
     # The five tiers as apps too, so `nix run .#lint-quick` works without
     # entering the dev shell. Each derivation's single binary is named for the
