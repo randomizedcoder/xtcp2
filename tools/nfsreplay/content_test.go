@@ -68,7 +68,7 @@ func TestFileContentMergesOutOfOrder(t *testing.T) {
 	if got, _, ok := f.read(0, 48); ok {
 		t.Fatalf("a gap was served: %x", got)
 	}
-	// a run in the middle arrives, overlapping its neighbours
+	// a run in the middle arrives, overlapping its neighbors
 	f.add(12, dataOf(0x20, 24))
 	if len(f.segs) != 1 {
 		t.Fatalf("%d extents, want 1 merged", len(f.segs))

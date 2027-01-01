@@ -6,6 +6,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -120,6 +121,10 @@ func (e *entry) matches(level matchLevel, key0, key1 string) bool {
 		return e.key1 == key1
 	case matchProgram:
 		return true
+	case matchContent, matchNone:
+		// the file's bytes answer content, and nothing answers none: no
+		// entry matches at either level
+		return false
 	}
 	return false
 }
@@ -166,8 +171,8 @@ func (t *table) answer(req rpcMsg) (reply []byte, level matchLevel, after bool) 
 func servedReply(from *entry, req rpcMsg) []byte {
 	reply := from.reply
 	if from.wrapped == wrappedIntegrity && req.wrapped == "" {
-		if clear, ok := clearReply(reply, from.wrapped); ok {
-			reply = clear
+		if plain, ok := clearReply(reply, from.wrapped); ok {
+			reply = plain
 		}
 	}
 	return adaptReply(reply, req.xid, req.args)
@@ -453,7 +458,7 @@ func (s *server) listen(c *capture) error {
 		for port := range set {
 			addr := fmt.Sprintf(":%d", port)
 			if transport == "tcp" {
-				ln, err := net.Listen("tcp", addr)
+				ln, err := new(net.ListenConfig).Listen(context.Background(), "tcp", addr)
 				if err != nil {
 					return err
 				}
@@ -468,7 +473,7 @@ func (s *server) listen(c *capture) error {
 				}()
 				continue
 			}
-			pc, err := net.ListenPacket("udp", addr)
+			pc, err := new(net.ListenConfig).ListenPacket(context.Background(), "udp", addr)
 			if err != nil {
 				return err
 			}
@@ -481,7 +486,11 @@ func (s *server) listen(c *capture) error {
 // serveTCP reads RPC records from a connection and answers each call on it.
 // A reply from the client, which is its answer to a callback, is dropped.
 func (s *server) serveTCP(conn net.Conn) {
-	defer conn.Close()
+	defer func() {
+		if err := conn.Close(); err != nil {
+			s.logf("%s: close: %v", conn.RemoteAddr(), err)
+		}
+	}()
 	r := bufio.NewReader(conn)
 	for {
 		var body []byte

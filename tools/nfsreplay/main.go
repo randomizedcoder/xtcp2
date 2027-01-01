@@ -126,10 +126,10 @@ func writeOrCheck(dir, name string, content []byte, check bool) error {
 		}
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
-	return os.WriteFile(path, content, 0o644)
+	return os.WriteFile(path, content, 0o600)
 }
 
 func cmdServe(args []string) error {
@@ -175,7 +175,7 @@ func cmdServe(args []string) error {
 	if *statsFile != "" {
 		var buf bytes.Buffer
 		s.stats.write(&buf)
-		if err := os.WriteFile(*statsFile, buf.Bytes(), 0o644); err != nil {
+		if err := os.WriteFile(*statsFile, buf.Bytes(), 0o600); err != nil {
 			return err
 		}
 	}
@@ -189,7 +189,7 @@ func writeStatsFile(path string, st *stats, ticks <-chan time.Time) {
 	for range ticks {
 		var buf bytes.Buffer
 		st.write(&buf)
-		if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		if err := os.WriteFile(path, buf.Bytes(), 0o600); err != nil {
 			fmt.Fprintln(os.Stderr, "nfsreplay: "+err.Error())
 			return
 		}

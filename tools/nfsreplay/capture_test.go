@@ -190,11 +190,11 @@ func TestManifestRoundTrip(t *testing.T) {
 		{6, sll(udp(nfsd, client, replyHeader(2, u32(5))))},
 	}
 	pcapPath := filepath.Join(dir, "captures", "one.pcap")
-	if err := os.WriteFile(pcapPath, pcap(frames...), 0o644); err != nil {
+	if err := os.WriteFile(pcapPath, pcap(frames...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	mountText := "/mnt from 127.0.0.1:/export\n Flags:rw,vers=3,proto=udp\n"
-	if err := os.WriteFile(filepath.Join(dir, "mounts", "one.txt"), []byte(mountText), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "mounts", "one.txt"), []byte(mountText), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -255,7 +255,7 @@ func TestManifestRoundTrip(t *testing.T) {
 	if err != nil || !bytes.Contains(index, []byte(`"phase":"workload"`)) || !bytes.HasPrefix(index, []byte("{\"transport\":\"udp\"")) {
 		t.Fatalf("index %s, err %v", index, err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte("{}\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := run(true); err == nil || !strings.Contains(err.Error(), "stale") {

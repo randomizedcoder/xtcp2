@@ -44,7 +44,7 @@ func getattr(handle []byte, bitmap ...uint32) []byte {
 }
 
 func bitmapBytes(bitmap []uint32) []byte {
-	var b []byte
+	b := make([]byte, 0, 4*len(bitmap))
 	for _, v := range bitmap {
 		b = append(b, u32(v)...)
 	}
@@ -294,18 +294,18 @@ func TestRegistration(t *testing.T) {
 
 func TestClearReply(t *testing.T) {
 	results := join(u32(0), []byte("results"))
-	clear := string(join(u32(0), u32(1), u32(0), u32(0), u32(0), u32(0), results))
+	plain := string(join(u32(0), u32(1), u32(0), u32(0), u32(0), u32(0), results))
 	tests := []struct {
 		description string
 		wrapped     string
 		reply       func(x uint32) []byte
 		expected    string
 	}{
-		{"an integrity reply", wrappedIntegrity, func(x uint32) []byte { return gssReply(x, gssSvcIntegrity, 7, results) }, clear},
+		{"an integrity reply", wrappedIntegrity, func(x uint32) []byte { return gssReply(x, gssSvcIntegrity, 7, results) }, plain},
 		{"an integrity reply with a long verifier", wrappedIntegrity, func(x uint32) []byte {
 			// a verifier of 30 bytes, padded to 32 as XDR pads an opaque
 			return join(u32(x), u32(1), u32(0), u32(rpcGSS), u32(30), fh(32, 0x66), u32(0), u32(uint32(4+len(results))), u32(3), results, opaque(fh(20, 0x5c)))
-		}, clear},
+		}, plain},
 		{"a sealed reply", wrappedPrivacy, func(x uint32) []byte { return gssReply(x, gssSvcPrivacy, 8, results) }, ""},
 		{"an integrity reply refused by the acceptor", wrappedIntegrity, func(x uint32) []byte {
 			return join(u32(x), u32(1), u32(0), u32(rpcGSS), u32(4), u32(1), u32(0))

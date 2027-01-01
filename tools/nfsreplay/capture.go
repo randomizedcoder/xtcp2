@@ -355,7 +355,7 @@ func writeIndex(w io.Writer, c *capture) error {
 	return bw.Flush()
 }
 
-// describe summarises a capture for the manifest.
+// describe summarizes a capture for the manifest.
 func describe(c *capture) (manifestCapture, error) {
 	d := manifestCapture{Name: c.name, Frames: c.frames, LinkType: c.linkType, Messages: "index/" + c.name + ".jsonl", Programs: map[string]programStat{}, OtherStreams: c.other}
 	for _, m := range c.messages {
@@ -410,7 +410,9 @@ func buildManifest(dir, kernel, commit string) (*manifest, []*capture, error) {
 			return nil, nil, err
 		}
 		mi, err := readMountInfo(mountFile)
-		mountFile.Close()
+		if closeErr := mountFile.Close(); err == nil {
+			err = closeErr
+		}
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", name, err)
 		}
