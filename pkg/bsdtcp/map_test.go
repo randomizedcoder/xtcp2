@@ -334,8 +334,7 @@ func TestMapperUnits(t *testing.T) {
 			set(baseFields(), "tcp_info_rttvar", "8000")},
 		{"t_rxtcur 305 is 305000 us", func(s *Socket) { s.TCP.Rxtcur = 305 },
 			set(baseFields(), "tcp_info_rto", "305000")},
-		{"t_rttmin 5 is 5000 us", func(s *Socket) { s.TCP.Rttmin = 5 },
-			set(baseFields(), "tcp_info_min_rtt", "5000")},
+		{"RTO floor leaves minimum RTT unset", func(s *Socket) { s.TCP.Rttmin = 5 }, baseFields()},
 	}
 	for _, tc := range cases {
 		t.Run(tc.description, func(t *testing.T) {
@@ -436,42 +435,74 @@ func TestMapperBuffers(t *testing.T) {
 	}
 }
 
-func TestMapperCounters(t *testing.T) {
-	m := &Mapper{Meta: testMeta}
-	s := one(testBase, func(s *Socket) {
-		s.Buffers.Snd.CC = 100
-		s.TCP.MaxSeg = 10
-		s.TCStats[0] = DataStats{RxPackets: 1, RxBytes: 10, TxPackets: 2, TxBytes: 20}
-		s.TCStats[3] = DataStats{RxPackets: 3, RxBytes: 30, TxPackets: 4, TxBytes: 40}
-	})
-	r, err := m.Map(s, testAt, 7, testNow)
-	if err != nil {
-		t.Fatal(err)
+func TestMapperQueues(t *testing.T) {
+	type queues struct{ receive, send uint32 }
+	for _, tc := range []struct {
+		description              string
+		state                    int32
+		total, incomplete, limit int16
+		expected                 queues
+	}{
+		{"empty", TCPSListen, 0, 0, 128, queues{0, 128}},
+		{"partly occupied", TCPSListen, 12, 0, 128, queues{12, 128}},
+		{"full", TCPSListen, 128, 0, 128, queues{128, 128}},
+		{"incomplete connections", TCPSListen, 12, 5, 128, queues{7, 128}},
+		{"inconsistent counts", TCPSListen, 2, 5, 128, queues{0, 128}},
+		{"negative count and limit", TCPSListen, -1, 0, -1, queues{}},
+		{"negative incomplete count", TCPSListen, 32767, -1, 32767, queues{32767, 32767}},
+		{"connected socket uses bytes", TCPSEstablished, 12, 5, 128, queues{20, 30}},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			s := one(testBase, func(s *Socket) {
+				s.TCP.State = tc.state
+				s.SoQlen, s.SoIncqlen, s.SoQlimit = tc.total, tc.incomplete, tc.limit
+				s.Buffers.Rcv.CC, s.Buffers.Snd.CC = 20, 30
+			})
+			r, err := new(Mapper).Map(s, testAt, 1, testNow)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := (queues{r.GetInetDiagMsgRqueue(), r.GetInetDiagMsgWqueue()}); got != tc.expected {
+				t.Fatalf("queues = %+v, want %+v", got, tc.expected)
+			}
+		})
 	}
-	// tx 60 - sb_cc 100 is below 0: 0. tx 60 - unsent (100 - inflight 0 = 100) is below 0: 0.
-	checkFields(t, r, set(baseFields(), "tcp_info_snd_mss", "10", "tcp_info_advmss", "10",
-		"tcp_info_bytes_received", "40", "tcp_info_segs_out", "6", "tcp_info_segs_in", "4",
-		"inet_diag_msg_wqueue", "100", "sk_mem_info_wmem_queued", "100", "tcp_info_notsent_bytes", "100"))
 }
 
-func TestMapperCountersPositive(t *testing.T) {
-	m := &Mapper{Meta: testMeta}
-	s := one(testBase, func(s *Socket) {
-		s.TCP.MaxSeg = 10
-		s.TCP.SndUna = 0
-		s.TCP.SndNxt = 0x14   // inflight 20
-		s.Buffers.Snd.CC = 50 // unsent 30
-		s.TCStats[1] = DataStats{RxPackets: 5, RxBytes: 500, TxPackets: 7, TxBytes: 700}
-	})
-	r, err := m.Map(s, testAt, 7, testNow)
-	if err != nil {
-		t.Fatal(err)
+func TestMapperCounters(t *testing.T) {
+	type slots [TrafficClasses]DataStats
+	data := DataStats{RxPackets: 5, RxBytes: 500, TxPackets: 7, TxBytes: 700}
+	other := DataStats{RxPackets: 1, RxBytes: 10, TxPackets: 2, TxBytes: 20}
+	// 50 bytes queued, including 20 in flight. Only 30 are unsent.
+	base := set(baseFields(), "tcp_info_snd_mss", "10", "tcp_info_advmss", "10", "tcp_info_unacked", "2",
+		"tcp_info_notsent_bytes", "30", "inet_diag_msg_wqueue", "50", "sk_mem_info_wmem_queued", "50")
+	positive := set(clone(base), "tcp_info_bytes_received", "500", "tcp_info_bytes_acked", "650", "tcp_info_bytes_sent", "670")
+	for _, tc := range []struct {
+		description string
+		stats       slots
+		expected    map[string]string
+	}{
+		{"data slot excludes packet counts", slots{data}, positive},
+		{"buffer space failures only", slots{1: other}, base},
+		{"all slots populated", slots{data, other, other, other}, positive},
+		{"empty slots", slots{}, base},
+		{"sent and acked clamp at zero", slots{other}, set(clone(base), "tcp_info_bytes_received", "10")},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			s := one(testBase, func(s *Socket) {
+				s.TCP.MaxSeg = 10
+				s.TCP.SndNxt = 20
+				s.Buffers.Snd.CC = 50
+				s.TCStats = tc.stats
+			})
+			m := &Mapper{Meta: testMeta}
+			r, err := m.Map(s, testAt, 7, testNow)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkFields(t, r, tc.expected)
+		})
 	}
-	// acked = 700 - 50; sent = 700 - 30.
-	checkFields(t, r, set(baseFields(), "tcp_info_snd_mss", "10", "tcp_info_advmss", "10", "tcp_info_unacked", "2",
-		"tcp_info_bytes_received", "500", "tcp_info_segs_out", "7", "tcp_info_segs_in", "5",
-		"tcp_info_bytes_acked", "650", "tcp_info_bytes_sent", "670", "tcp_info_notsent_bytes", "30",
-		"inet_diag_msg_wqueue", "50", "sk_mem_info_wmem_queued", "50"))
 }
 
 func TestMapperOptions(t *testing.T) {
@@ -735,7 +766,13 @@ func TestMapperFixture(t *testing.T) {
 		if err != nil {
 			t.Fatalf("socket %d: %v", i, err)
 		}
+		if r.GetTcpInfoMinRtt() != 0 || r.GetTcpInfoSegsIn() != 0 || r.GetTcpInfoSegsOut() != 0 {
+			t.Fatalf("socket %d reports unsupported minimum RTT or segment counts", i)
+		}
 		if s.IsListener() {
+			if r.GetInetDiagMsgRqueue() != 0 || r.GetInetDiagMsgWqueue() != 128 {
+				t.Fatalf("listener %d queues = %d/%d, want 0/128", i, r.GetInetDiagMsgRqueue(), r.GetInetDiagMsgWqueue())
+			}
 			listeners[s.LocalPort] = true
 			if r.GetInetDiagMsgState() != LinuxTCPListen {
 				t.Fatalf("listener on port %d maps to state %d, want TCP_LISTEN", s.LocalPort, r.GetInetDiagMsgState())

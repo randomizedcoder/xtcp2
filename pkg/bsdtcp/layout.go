@@ -35,7 +35,7 @@ const (
 	KindSocket = 0x001 // struct xsocket_n
 	KindRcvBuf = 0x002 // struct xsockbuf_n, the receive buffer
 	KindSndBuf = 0x004 // struct xsockbuf_n, the send buffer
-	KindStats  = 0x008 // struct xsockstat_n, per-traffic-class counters
+	KindStats  = 0x008 // struct xsockstat_n, socket statistics
 	KindInpcb  = 0x010 // struct xinpcb_n
 	KindTCPCB  = 0x020 // struct xtcpcb_n
 )
@@ -51,8 +51,9 @@ const (
 	SizeofXtcpcbN    = 204
 	SizeofDataStats  = 32
 	SizeofXgnHdr     = 8 // length + kind, at the start of every record
-	// Traffic classes with per-class counters in xsockstat_n (SO_TC_STATS_MAX).
+	// Number of statistics slots in xsockstat_n (SO_TC_STATS_MAX).
 	TrafficClasses = 4
+	soStatsData    = 0 // SO_STATS_DATA in XNU bsd/sys/socketvar.h
 )
 
 // Field offsets. Names follow the C struct member, so they can be checked

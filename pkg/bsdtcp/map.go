@@ -112,11 +112,21 @@ func (m *Mapper) Map(s *Socket, at time.Time, counter uint64, tcpNowMS uint32) (
 
 	mss := t.MaxSeg
 	inflight := t.SndNxt - t.SndUna
-	rxBytes, txBytes, rxPackets, txPackets := traffic(s)
+	// SO_STATS_DATA counts socket bytes. Its packet counters measure
+	// buffer operations, so TCP segment counts stay unset.
+	data := s.TCStats[soStatsData]
 	unsent := s.Buffers.Snd.CC - min(s.Buffers.Snd.CC, inflight)
 
-	r.InetDiagMsgRqueue = s.Buffers.Rcv.CC
-	r.InetDiagMsgWqueue = s.Buffers.Snd.CC
+	if state == LinuxTCPListen {
+		// Linux reports completed connections and the backlog limit.
+		// XNU includes incomplete connections in so_qlen.
+		completed := int32(s.SoQlen) - max(0, int32(s.SoIncqlen))
+		r.InetDiagMsgRqueue = nonNegative(completed)
+		r.InetDiagMsgWqueue = nonNegative(int32(s.SoQlimit))
+	} else {
+		r.InetDiagMsgRqueue = s.Buffers.Rcv.CC
+		r.InetDiagMsgWqueue = s.Buffers.Snd.CC
+	}
 	r.TcpInfoState = state
 	r.TcpInfoCaState = caState(t.Rxtshift, t.Dupacks)
 	r.TcpInfoRetransmits = nonNegative(t.Rxtshift)
@@ -133,13 +143,11 @@ func (m *Mapper) Map(s *Socket, at time.Time, counter uint64, tcpNowMS uint32) (
 	r.TcpInfoSndCwnd = segments(t.SndCwnd, mss)
 	r.TcpInfoAdvmss = mss
 	r.TcpInfoRcvSpace = s.Buffers.Rcv.Hiwat - min(s.Buffers.Rcv.Hiwat, s.Buffers.Rcv.CC)
-	r.TcpInfoBytesAcked = txBytes - min(txBytes, uint64(s.Buffers.Snd.CC))
-	r.TcpInfoBytesReceived = rxBytes
-	r.TcpInfoSegsOut = uint32(txPackets)
-	r.TcpInfoSegsIn = uint32(rxPackets)
+	r.TcpInfoBytesAcked = data.TxBytes - min(data.TxBytes, uint64(s.Buffers.Snd.CC))
+	r.TcpInfoBytesReceived = data.RxBytes
 	r.TcpInfoNotsentBytes = unsent
-	r.TcpInfoMinRtt = msToMicros(t.Rttmin)
-	r.TcpInfoBytesSent = txBytes - min(txBytes, uint64(unsent))
+	// XNU's t_rttmin is the RTO floor. Leave TcpInfoMinRtt unset.
+	r.TcpInfoBytesSent = data.TxBytes - min(data.TxBytes, uint64(unsent))
 	r.TcpInfoSndWnd = t.SndWnd
 	r.TcpInfoRcvWnd = t.RcvWnd
 
@@ -245,18 +253,6 @@ func (m *Mapper) cookie(s *Socket) uint64 {
 		return sum
 	}
 	return 1
-}
-
-// traffic sums the four traffic-class slots of xsockstat_n: a socket
-// counts in one slot, and which one is not exported.
-func traffic(s *Socket) (rxBytes, txBytes, rxPackets, txPackets uint64) {
-	for _, tc := range s.TCStats {
-		rxBytes += tc.RxBytes
-		txBytes += tc.TxBytes
-		rxPackets += tc.RxPackets
-		txPackets += tc.TxPackets
-	}
-	return rxBytes, txBytes, rxPackets, txPackets
 }
 
 // nonNegative reads an int32 counter as uint32; a negative value (not a
