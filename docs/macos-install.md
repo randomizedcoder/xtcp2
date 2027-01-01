@@ -103,6 +103,30 @@ $ tail /var/log/xtcp2-macd.log
 Without `-daemon`, `xtcp2-mac` still reads the sysctl itself and needs
 root (`sudo xtcp2-mac`), which is fine for testing.
 
+## Records
+
+`xtcp2-mac` prints the records the Linux `xtcp2` daemon produces, one row
+per TCP socket, so Mac rows and Linux rows go into the same table
+(`docs/design-macos-record-mapping.md`):
+
+```console
+$ xtcp2-mac -daemon /var/run/xtcp2-macd.sock -count 1 | head -1   # JSON lines, one record per row (the default)
+$ xtcp2-mac -daemon /var/run/xtcp2-macd.sock -count 1 -marshal csv | head -3
+$ xtcp2-mac -daemon /var/run/xtcp2-macd.sock -count 0 -marshal protobuflist -dest file:poll.pb
+$ xtcp2-mac -daemon /var/run/xtcp2-macd.sock -count 1 -marshal socket   # each socket's kernel fields, as before
+```
+
+- Every record is stamped `platform = "darwin"` and `kernel_version` (the
+  kernel's release), which is what tells the two collectors' rows apart.
+- The cookie is a hash of the socket's kernel address, salted with the boot
+  session UUID, so no kernel address reaches a record. `-cookie raw` writes
+  the address itself; the log line at startup says which one is in use.
+- `-capture FILE` keeps the raw reply in `FILE` and writes `FILE.meta.json`
+  beside it, with the read time and the kernel clock. `-replay FILE` reads
+  that sidecar to date the timer deadlines; without it
+  `inet_diag_msg_expires` is 0 and the log says so. Both files name the host
+  and the capture holds its addresses, so keep them out of git.
+
 ## Who may fetch
 
 The socket is `root:admin`, mode `0660`. The daemon checks the caller's
