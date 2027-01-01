@@ -64,16 +64,17 @@ const (
 	offXigGen   = 8
 	offXigSogen = 16
 	// struct xsocket_n
-	offXsoLen         = 0
-	offXsoKind        = 4
-	offXsoSo          = 8
-	offSoType         = 16
-	offSoOptions      = 20
-	offSoLinger       = 24
-	offSoState        = 26
-	offSoPcb          = 28
-	offXsoProtocol    = 36
-	offXsoFamily      = 40
+	offXsoLen      = 0
+	offXsoKind     = 4
+	offXsoSo       = 8
+	offSoType      = 16
+	offSoOptions   = 20
+	offSoLinger    = 24
+	offSoState     = 26
+	offSoPcb       = 28
+	offXsoProtocol = 36
+	// OffXsoFamily is exported for the tests that build replies by hand.
+	OffXsoFamily      = 40
 	offSoQlen         = 44
 	offSoIncqlen      = 46
 	offSoQlimit       = 48
@@ -262,7 +263,7 @@ var layoutFields = []layoutField{
 	{structXsocket, "so_state", offSoState, 2},
 	{structXsocket, "so_pcb", offSoPcb, 8},
 	{structXsocket, "xso_protocol", offXsoProtocol, 4},
-	{structXsocket, "xso_family", offXsoFamily, 4},
+	{structXsocket, "xso_family", OffXsoFamily, 4},
 	{structXsocket, "so_qlen", offSoQlen, 2},
 	{structXsocket, "so_incqlen", offSoIncqlen, 2},
 	{structXsocket, "so_qlimit", offSoQlimit, 2},
