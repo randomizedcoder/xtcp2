@@ -419,8 +419,7 @@ sandboxed `vm-nfs-replay` and `test-nfswire` checks are green.
 ## Decision log
 
 - **2027-01-01, N6-T01 — the walker follows the protocols' own
-  definitions, and the kernel's wire facts where the kernel and the
-  RFCs differ.**
+  definitions.**
   1. *Definitions in the RPC language, from their authors, over a schema
      of our own.* XDR is not self-describing, so a walker needs a
      statement of every type. RFC 4506 section 6 is the language the
@@ -429,11 +428,8 @@ sandboxed `vm-nfs-replay` and `test-nfswire` checks are green.
      header naming every addition, so that when the walker and the wire
      disagree the question is about one of the two, not about a
      hand-written schema.
-  2. *The kernel's numbering where its wire differs from the RFC's.* An
-     RPCSEC_GSS credential carries a procedure and a service. The kernel
-     numbers DATA as 0 and the integrity service as 2; RFC 2203 numbers
-     them 2 and 1. The corpus is the kernel's wire, so the tools follow
-     the kernel — as `tools/nfsreplay` already did for the replay.
+  2. *RPCSEC_GSS numbering.* RFC 2203 section 5 assigns 0 to the DATA
+     procedure and 2 to the integrity service. Linux uses the same values.
   3. *The corpus is the referee for the walker, as it was for the
      replay.* Every program payload in the captures has to walk to its
      last byte, with the parts of every composite value tiling it

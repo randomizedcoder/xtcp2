@@ -7,8 +7,8 @@
  * implementation or to other protocols. The four integer typedefs are the
  * ones the RFC has in a comment; the constants are the ones it uses
  * without declaring (RFC 5531 for the flavours, RFC 2203 for
- * RPCSEC_GSS); authsys_parms is AUTH_SYS's credential, RFC 1831 section
- * 3.4, which the RFC passes to the implementation.
+ * RPCSEC_GSS). RFC 1831 Appendix A defines authsys_parms, the AUTH_SYS
+ * credential that RFC 5662 leaves to the implementation.
  */
 
 /* Basic typedefs for RFC 1832 data type definitions */
@@ -17,7 +17,7 @@ typedef unsigned int         uint32_t;
 typedef hyper                int64_t;
 typedef unsigned hyper       uint64_t;
 
-/* AUTH_SYS's credential and verifier, RFC 1831 section 3.4 */
+/* AUTH_SYS's credential and verifier, RFC 1831 Appendix A */
 const AUTH_SYS_MAX_MACHINENAME = 255;
 const AUTH_SYS_MAX_GIDS        = 16;
 

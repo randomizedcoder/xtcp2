@@ -35,7 +35,7 @@ as its prose.
       | awk '/^struct mountres3_ok \{/ { exit } { print }'
 
 and the result replaces the body of `nfs3.x`, below its header and the
-three size constants.
+four size constants.
 
 RFC 5662 marks every line of its language with `///`:
 
