@@ -1589,6 +1589,7 @@ let
 
 in
 {
+  clickPipeVerdictCheck = microvmLib.clickPipeVerdictCheck;
   inherit
     vms
     vmsUdsSecurity

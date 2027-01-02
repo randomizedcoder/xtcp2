@@ -15,6 +15,25 @@
 }:
 
 rec {
+  clickPipeVerdict = pkgs.writeShellApplication {
+    name = "xtcp2-clickpipe-verdict";
+    runtimeInputs = with pkgs; [ coreutils gnugrep gawk ];
+    text = builtins.readFile ./clickpipe-verdict.sh;
+  };
+
+  clickPipeVerdictTest = pkgs.writeShellApplication {
+    name = "xtcp2-clickpipe-verdict-test";
+    runtimeInputs = with pkgs; [ coreutils gnugrep clickPipeVerdict ];
+    text = builtins.readFile ./clickpipe-verdict-test.sh;
+  };
+
+  clickPipeVerdictCheck = pkgs.runCommand "xtcp2-clickpipe-verdict-check" {
+    nativeBuildInputs = [ clickPipeVerdictTest ];
+  } ''
+    xtcp2-clickpipe-verdict-test
+    touch $out
+  '';
+
   # Build the tcp-stress smoke runner for a given arch. Boots the
   # docker-in-VM flavor, tails its serial console for `--duration`
   # seconds, then powers off. Reports key signals scraped from the
@@ -256,10 +275,8 @@ rec {
     let
       cfg = constants.architectures.${arch};
       isNats = broker == "nats";
-      brokerContainer = if isNats then "nats" else "redpanda-0";
       flavor = if isNats then "nats-pipeline" else "clickhouse-pipeline";
       runnerName = if isNats then "natspipe" else "clickpipe";
-      readField = if isNats then "js_acked" else "msgs";
     in
     pkgs.writeShellApplication {
       name = "xtcp2-${runnerName}-stress-runner-${arch}";
@@ -269,6 +286,7 @@ rec {
         gawk
         netcat-gnu
         procps
+        clickPipeVerdict
       ];
       text = ''
         set -u
@@ -398,107 +416,8 @@ rec {
         echo " ${flavor} stress summary"
         echo "================================================"
 
-        stack_fatal=$(grep -cE "$STACK_FATAL" "$LOG" 2>/dev/null || true)
-        broker_up=$(grep -cE '${brokerContainer}: started' "$LOG" 2>/dev/null || true)
-        spawned=$(grep -cE 'stress-[0-9]+: started' "$LOG" 2>/dev/null || true)
-        cfailed=$(grep -cE 'stress-[0-9]+: FAILED' "$LOG" 2>/dev/null || true)
-        panics=$(grep -cE 'panic:|fatal error:' "$LOG" 2>/dev/null || true)
-
-        first_line=$(grep -am1 'XTCP2_CLICKPIPE_ROWS' "$LOG" 2>/dev/null || true)
-        last_line=$(latest_rows)
-        rows_first=$(printf '%s' "$first_line" | grep -oE 'rows=[0-9]+' | cut -d= -f2 || true)
-        rows_last=$(printf '%s' "$last_line" | grep -oE 'rows=[0-9]+' | cut -d= -f2 || true)
-        # Messages ClickHouse has read. Rows expire after 1 h and can be left
-        # over from an earlier run's disk; this only goes up.
-        read_first=$(printf '%s' "$first_line" | grep -oE ' ${readField}=[0-9]+' | cut -d= -f2 || true)
-        read_last=$(printf '%s' "$last_line" | grep -oE ' ${readField}=[0-9]+' | cut -d= -f2 || true)
-        netns_last=$(printf '%s' "$last_line" | grep -oE 'netns=[0-9]+' | cut -d= -f2 || true)
-        cid_last=$(printf '%s' "$last_line" | grep -oE 'container_id=[0-9]+' | cut -d= -f2 || true)
-        kexc_last=$(printf '%s' "$last_line" | grep -oE '(kafka|ingest)_exc=[0-9]+' | cut -d= -f2 || true)
-        disk_last=$(printf '%s' "$last_line" | grep -oE 'disk=[0-9]+' | cut -d= -f2 || true)
-        # Peak disk seen across the whole run, not just the last sample —
-        # a saturation event can recover (TTL delete / redpanda retention)
-        # yet still have frozen ingestion earlier, so assert on the max.
-        disk_peak=$(grep -oE 'disk=[0-9]+' "$LOG" 2>/dev/null | cut -d= -f2 | sort -n | tail -1 || true)
-        rows_first=''${rows_first:-0}
-        rows_last=''${rows_last:-0}
-        read_first=''${read_first:-0}
-        read_last=''${read_last:-0}
-        netns_last=''${netns_last:-0}
-        cid_last=''${cid_last:-0}
-        kexc_last=''${kexc_last:-0}
-        disk_last=''${disk_last:-0}
-        disk_peak=''${disk_peak:-0}
-
-        echo "  ${broker}/clickhouse FATAL: $stack_fatal"
-        echo "  ${broker} started: $broker_up"
-        echo "  stress containers spawned:     $spawned"
-        echo "  stress containers FAILED:      $cfailed"
-        echo "  clickhouse rows first -> last: $rows_first -> $rows_last"
-        echo "  messages ClickHouse read:      $((read_last - read_first))"
-        echo "  distinct netns (last sample):  $netns_last"
-        echo "  distinct container_id (last):  $cid_last"
-        echo "  ingest exceptions:             $kexc_last"
-        echo "  docker disk % (last / peak):    $disk_last / $disk_peak"
-        echo "  panics in transcript:          $panics"
-
-        ${lib.optionalString isNats ''
-          # field NAME → its value in the last sample, or 0.
-          field() { printf '%s' "$last_line" | grep -oE "$1=[0-9]+" | cut -d= -f2 || echo 0; }
-          js_sent=$(field js_sent)
-          js_stored=$(field js_stored)
-          js_expired=$(field js_expired)
-          js_lost=$((js_sent - js_stored))
-          outage_pass=$(grep -acE 'XTCP2_NATS_OUTAGE_PASS' "$LOG" || true)
-          outage_fail=$(grep -acE 'XTCP2_NATS_OUTAGE_FAIL' "$LOG" || true)
-          echo "  NATS messages sent -> stored:  $js_sent -> $js_stored (lost: $js_lost)"
-          echo "  refused during outages:        $(field js_refused)"
-          echo "  expired before ClickHouse:     $js_expired"
-          echo "  redelivered (last sample):     $(field js_redelivered)"
-          echo "  NATS outages recovered/failed: $outage_pass / $outage_fail"
-        ''}
-        # RSS/thread trend (leak check) — first/last XTCP2_RES_SNAPSHOT.
-        first_res=$(grep -am1 'XTCP2_RES_SNAPSHOT' "$LOG" 2>/dev/null || true)
-        last_res=$(tac "$LOG" 2>/dev/null | grep -am1 'XTCP2_RES_SNAPSHOT' || true)
-        if [ -n "$first_res" ] && [ -n "$last_res" ]; then
-          rss0=$(printf '%s' "$first_res" | grep -oE '"rss_kb":[0-9]+' | cut -d: -f2 || echo 0)
-          rss1=$(printf '%s' "$last_res"  | grep -oE '"rss_kb":[0-9]+' | cut -d: -f2 || echo 0)
-          thr0=$(printf '%s' "$first_res" | grep -oE '"threads":[0-9]+' | cut -d: -f2 || echo 0)
-          thr1=$(printf '%s' "$last_res"  | grep -oE '"threads":[0-9]+' | cut -d: -f2 || echo 0)
-          echo "  rss_kb trend:                  ''${rss0:-?} -> ''${rss1:-?}"
-          echo "  threads trend:                 ''${thr0:-?} -> ''${thr1:-?}"
-        fi
-        echo ""
-
         rc=0
-        [ "$stack_fatal" -ne 0 ] && { echo "FAIL: ${broker}/clickhouse startup failed — pipeline never came up"; rc=1; }
-        [ "$spawned" -lt 1 ] && { echo "FAIL: no stress containers spawned"; rc=1; }
-        [ "$rows_last" -lt 1 ] && { echo "FAIL: 0 rows reached ClickHouse — no records made it end-to-end"; rc=1; }
-        [ "$read_last" -le "$read_first" ] && { echo "FAIL: ClickHouse read no new messages ($read_first -> $read_last) — records stopped flowing"; rc=1; }
-        [ "$netns_last" -lt 2 ] && { echo "FAIL: records from only $netns_last distinct netns — per-container discovery not proven end-to-end"; rc=1; }
-        [ "$cid_last" -lt 1 ] && { echo "FAIL: 0 distinct container_id — container-id enrichment (-resolveContainerId) not proven end-to-end"; rc=1; }
-        [ "$kexc_last" -ne 0 ] && { echo "FAIL: $kexc_last ingest exception(s) — see XTCP2_CLICKPIPE_ROWS and the lines after it"; rc=1; }
-        ${lib.optionalString isNats ''
-          # xtcp2 does not wait for JetStream to confirm, so a little loss around
-          # an outage is expected. More than 1% means something else is wrong.
-          [ "$js_lost" -gt $((js_sent / 100)) ] && { echo "FAIL: JetStream never stored $js_lost of $js_sent messages xtcp2 counted as sent"; rc=1; }
-          [ "$js_expired" -ne 0 ] && { echo "FAIL: $js_expired message(s) expired before ClickHouse read them"; rc=1; }
-          [ "$outage_fail" -ne 0 ] && { echo "FAIL: ingestion did not resume after $outage_fail NATS outage(s)"; rc=1; }
-          # The first outage starts 15 min in and takes up to 5 min to judge.
-          [ "$DURATION_SEC" -ge 1800 ] && [ "$outage_pass" -lt 1 ] && { echo "FAIL: no NATS outage was recovered from"; rc=1; }
-        ''}
-        # Disk saturation on /var/lib/docker freezes offset commits and back-
-        # pressures the producer — ingestion plateaus while looking like a
-        # decode/consumer bug. FAIL hard at >=95%; WARN early at >=85% so a
-        # 24h soak that is trending toward full is visible before it stalls.
-        [ "$disk_peak" -ge 95 ] && { echo "FAIL: docker disk hit ''${disk_peak}% — /var/lib/docker saturated, ingestion back-pressured (grow the volume or shorten TTL/retention)"; rc=1; }
-        [ "$disk_peak" -ge 85 ] && [ "$disk_peak" -lt 95 ] && echo "WARN: docker disk peaked at ''${disk_peak}% — approaching saturation; a longer soak may stall"
-        [ "$panics" -ne 0 ] && { echo "FAIL: $panics panic(s) in transcript"; rc=1; }
-
-        if [ "$rc" -eq 0 ]; then
-          echo "PASS: ClickHouse read $((read_last - read_first)) messages over ''${DURATION_SEC}s ($rows_last rows from $netns_last netns held at the end), $spawned containers, 0 panics"
-        fi
-        echo ""
+        xtcp2-clickpipe-verdict "$LOG" "$DURATION_SEC" "${broker}" || rc=$?
         echo "Full transcript kept at: $LOG"
 
         if [ "$KEEP_ALIVE" -eq 1 ]; then

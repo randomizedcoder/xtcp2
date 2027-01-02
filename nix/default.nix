@@ -1458,6 +1458,7 @@ else
       // nfsCapture.checks
       // netLeak.checks
       // {
+        clickpipe-verdict = microvms.clickPipeVerdictCheck;
         # Microvm lifecycle per arch shows up alongside the rest of the checks.
         microvm-lifecycle-x86_64 = microvms.checks.x86_64;
         # Namespace discovery on the other side of listns(2): Linux 6.18 (no

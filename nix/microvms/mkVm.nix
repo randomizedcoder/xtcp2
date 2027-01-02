@@ -1800,9 +1800,15 @@ let
       sleep 900
       while true; do
         echo "XTCP2_NATS_OUTAGE_START $(date -u +%FT%TZ)"
-        docker stop nats >/dev/null
+        if ! docker stop nats >/dev/null; then
+          echo "XTCP2_NATS_OUTAGE_FAIL  (docker stop failed)"
+          exit 1
+        fi
         sleep 60
-        docker start nats >/dev/null
+        if ! docker start nats >/dev/null; then
+          echo "XTCP2_NATS_OUTAGE_FAIL  (docker start failed)"
+          exit 1
+        fi
         up=$(date +%s)
         # Everything stored before the outage; an ack beyond it is new data.
         last=0
