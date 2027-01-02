@@ -13,7 +13,7 @@ They live in `proto/xtcp_flat_record/v1/xtcp_flat_record.proto` at the lowest
 
 | Field | # | Meaning |
 |---|---|---|
-| `schema_version` | 1 | Format **epoch**. Stamped unconditionally from the daemon constant `XtcpFlatRecordSchemaVersion` (`pkg/xtcp/schema_version.go`). Used for routing. |
+| `schema_version` | 1 | Format **epoch**. Stamped unconditionally from the collector constant `XtcpFlatRecordSchemaVersion` (`pkg/recordfmt/schema_version.go`). Used for routing. |
 | `daemon_version` | 2 | Build provenance (commit/date/version, from `-ldflags`), plumbed via `XtcpConfig.daemon_version`. Informational only. The `version` component is the hand-bumped semver in the repo-root [`./VERSION`](../VERSION) file (read by `nix/binaries.nix`); `commit`/`date` are filled by the build (the fleet build overrides all three). |
 | `platform` | 3 | Collector OS. xtcp2 stamps `linux`. Treat older empty values as `linux`. The planned xtcp2-mac flat record output will use `darwin`. |
 | `kernel_version` | 4 | Kernel release of that host (`uname -r`), read once at startup. Informational: the version to split on when a payload field means something different on one kernel than on another. |
@@ -191,7 +191,7 @@ It exercises both readers with a private Redpanda broker.
 1. Change the record format in the proto; `nix run .#regen-protos`.
    Every payload field (tag ≥ 1000) must carry its kernel-source trailing comment
    (`go run ./tools/proto-field-audit` enforces this).
-2. Bump `XtcpFlatRecordSchemaVersion` in `pkg/xtcp/schema_version.go` (append to its
+2. Bump `XtcpFlatRecordSchemaVersion` in `pkg/recordfmt/schema_version.go` (append to its
    history comment) and the guard in `pkg/xtcp/deserialize_test.go`.
 3. In `build/containers/clickhouse/initdb.d/sql/`:
    - `xtcp_xtcp_flat_records_kafka.sql`: Kafka table = the new column set, in proto

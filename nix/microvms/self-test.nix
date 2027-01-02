@@ -2239,7 +2239,7 @@ pkgs.writeShellApplication {
       # ─── SCHEMA_VERSION: per-version routing + provenance ─────────────
       # The VM daemon is the current binary, so every record carries the
       # current epoch N (XtcpFlatRecordSchemaVersion, read at eval time from
-      # pkg/xtcp/schema_version.go) and routes to xtcp.xtcp_flat_records_vN;
+      # pkg/recordfmt/schema_version.go) and routes to xtcp.xtcp_flat_records_vN;
       # the earlier epochs' tables stay empty. xtcp.xtcp_flat_records is a
       # Merge view spanning every physical version table. PASS requires:
       #   * epoch-N rows > 0, and no row of any other epoch

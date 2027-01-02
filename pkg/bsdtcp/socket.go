@@ -3,11 +3,11 @@ package bsdtcp
 import "net"
 
 // Socket is one TCP control block decoded from a pcblist_n reply: the socket
-// (xsocket_n), its two buffers (xsockbuf_n), its per-traffic-class counters
+// (xsocket_n), its two buffers (xsockbuf_n), its statistics
 // (xsockstat_n), the Internet PCB (xinpcb_n) and the TCP PCB (xtcpcb_n).
 //
 // Field names follow the C members so they can be checked against the kernel
-// headers; the JSON tags are what `xtcp2-mac -marshal jsonl` emits. Values
+// headers; the JSON tags are what `xtcp2-mac -marshal socket` emits. Values
 // are raw kernel units (bytes, ticks, fixed-point shifts) — the conversions
 // into xtcp2 record fields live in the mapper, not here.
 type Socket struct {
@@ -41,7 +41,7 @@ type Socket struct {
 	// had no socket.
 	Buffers SockBufs `json:"buffers"`
 
-	// xsockstat_n: counters per traffic class (SO_TC_STATS_MAX = 4).
+	// xsockstat_n: socket statistics (SO_TC_STATS_MAX = 4).
 	TCStats [TrafficClasses]DataStats `json:"tc_stats"`
 
 	// xinpcb_n
@@ -78,7 +78,7 @@ type SockBuf struct {
 	Timeo int16  `json:"timeo"` // sb_timeo
 }
 
-// DataStats is one struct data_stats, a per-traffic-class byte/packet tally.
+// DataStats is one struct data_stats, a byte/packet tally.
 type DataStats struct {
 	RxPackets uint64 `json:"rxpackets"`
 	RxBytes   uint64 `json:"rxbytes"`
