@@ -9,7 +9,8 @@ It requires [process fields](design-process-fields.md) in the record first.
 
 It follows the design of the macOS collector,
 [design-macos-tcp-collection.md](design-macos-tcp-collection.md), and this
-document describes only where Windows differs.
+document describes only where Windows differs. The process fields are stage 1
+of [design-process-fields.md](design-process-fields.md).
 
 ## Table of contents
 
@@ -324,17 +325,26 @@ Windows reports no socket timer, so `inet_diag_msg_timer` and
 
 ## Process fields
 
-The fields are defined in [design-process-fields.md](design-process-fields.md).
-On Windows:
+The fields and their meaning on every system are defined in
+[design-process-fields.md](design-process-fields.md). Windows fills all three
+in stage 1, because each is cheap there:
 
 - **PID.** `dwOwningPid` of the row.
-- **Name.** One Tool Help process snapshot per poll (`CreateToolhelp32Snapshot`
-  with `TH32CS_SNAPPROCESS`) maps PID to the file name part of `szExePath`.
-  PID 0 and PID 4 have no entry; they are reported as `System Idle Process`
-  and `System`, as Task Manager names them.
-- **Start time.** `GetProcessTimes` on a handle opened with
-  `PROCESS_QUERY_LIMITED_INFORMATION`; zero when the handle is refused.
+- **Name and start time.** One Tool Help process snapshot per poll
+  (`CreateToolhelp32Snapshot` with `TH32CS_SNAPPROCESS`) maps PID to the file
+  name part of `szExePath`, and `GetProcessTimes` on a handle opened with
+  `PROCESS_QUERY_LIMITED_INFORMATION` gives the start time. Its cost grows
+  with the number of processes, not of connections. Check 13 measures it.
+- **Names without a path.** The file name part only: `chrome.exe`, not
+  `C:\Program Files\...\chrome.exe`, by the rule that a name is never a
+  path.
+- **PID 0 and PID 4.** They have no entry in the snapshot, and are reported
+  as `System Idle Process` and `System`, as Task Manager names them.
+- **A start time that cannot be read.** Zero, with the PID and name kept.
 - **`TIME_WAIT` rows.** They have PID 0 and no process fields.
+
+An accepted connection reports the process that accepted it. Check 12
+confirms that on the machine.
 
 ## Build, CI and running it
 
@@ -349,6 +359,25 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/xtcp2-win
 - **Linux CI.** `lint-baseline` gains `go vet` with `GOOS=windows` for
   `pkg/wintcp` and `cmd/xtcp2-win`, and a cross-build check. The pure tests
   run with the other Go tests.
+- **The ABI table test.** The Go copies of the Windows structures are checked
+  against the Windows headers by one table-driven test,
+  `pkg/wintcp/abi_table_test.go`. Each row has a `description`, a Go structure
+  and field, the C structure and field it mirrors, and `expected`: the field's
+  offset, or for one row per structure its size. For every row the test checks
+  that `unsafe.Offsetof` on the Go copy equals `expected`, and that the C
+  compiler agrees: it writes one `_Static_assert` per row into a small C
+  program and compiles it. A wrong row fails to compile and names its
+  description. The rows cover the four kinds of case: every field
+  (positive), a row with a deliberately wrong value that must fail
+  (negative), the first and last field and the exact size of each structure,
+  including trailing padding (boundary), and fields of different widths side
+  by side (corner).
+- **The compiler comes from the flake.** `pkgs.pkgsCross.mingwW64.stdenv.cc`
+  in the locked nixpkgs is `x86_64-w64-mingw32-gcc-wrapper-16.2.0`, the
+  headers and compiler these sizes were checked with. A `wintcp-abi` check
+  in `nix/checks/` puts it on `PATH` and does not allow the C half to be
+  skipped. Outside nix, `go test` skips only the C half when the compiler is
+  absent, and says so.
 - **Windows CI.** A GitHub-hosted `windows-latest` runner runs the Windows
   tests that need no elevation. Tests that enable EStats skip themselves
   when the process is not elevated.
@@ -385,6 +414,8 @@ the [progress document](progress-windows-tcp-collection.md).
 | 9 | Which EStats categories this Windows version supports | Read each category | Data, SndCong and Path at least |
 | 10 | Agreement with the system's own tools | Compare one poll with `netstat -ano` | Same endpoints, states and PIDs |
 | 11 | Offload effects on counters | Compare `SegsOut` with a packet capture of one transfer | Equal within resegmentation |
+| 12 | Which process an accepted connection reports | A listener in one process, accepted in another | The accepting process's PID |
+| 13 | The cost of the process snapshot | Time one Tool Help snapshot on the laptop | A few milliseconds |
 
 ## References
 
