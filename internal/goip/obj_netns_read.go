@@ -29,7 +29,7 @@ var nsGetID = func(fd int) (uint64, error) {
 // netnsCookie is netns_get_cookie: NS_GET_ID on the namespace file. A test
 // replaces it.
 var netnsCookie = func(path string) (cookie uint64, ok bool) {
-	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_CLOEXEC, 0)
+	fd, err := netnsOpen(path)
 	if err != nil {
 		return 0, false
 	}

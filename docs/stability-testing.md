@@ -163,7 +163,7 @@ read), and `disk` (percent-used of the persistent `/var/lib/docker`). A separate
 `xtcp2-resource-snapshot` service samples `rss_kb`/`threads` every 30 s for the
 leak signal. The host runner taps the serial port (`--duration <Nh>` /
 `--keep-alive`), echoes a heartbeat, and at the end **asserts**: containers
-spawned, rows grew, `kafka_exc == 0`, no panics, distinct netns ≥ 2, and — added
+spawned, rows grew, `kafka_exc == 0` in every sample, no panics, distinct netns ≥ 2, and — added
 after this campaign — **docker disk peak `< 95%` (WARN ≥ 85%)**. Deep-dive
 consumer + ClickHouse-Kafka-log dumps are emitted **only on trouble** (a consumer
 exception, or `msgs` not advancing between samples), so a healthy multi-hour run
@@ -343,7 +343,7 @@ nix run .#microvm-x86_64-clickhouse-pipeline-stress -- --duration 24h   # combin
 > *persistent* docker disk, so ClickHouse skips initdb once its data volume
 > exists and your edited schema won't take effect. `rm -f
 > /tmp/xtcp2-microvm-clickhouse-pipeline-docker.img` before re-running to force a
-> clean initdb (bug #8 above).
+> clean initdb (bug #8 above), or pass `--fresh-disk` to the stress runner.
 
 The `soak` flavor runs xtcp2 on its binary defaults (`-netlinkers 4`,
 `-maxThreads 2000`) via `xtcp2BasicArgs` in `nix/microvms/mkVm.nix` — that is the

@@ -144,3 +144,16 @@ func ReadHost() (Host, error) {
 	}
 	return h, nil
 }
+
+// UptimeMS reads CLOCK_UPTIME_RAW in whole milliseconds, truncated to 32
+// bits: the kernel's tcp_now. XNU stamps every TCP timer deadline in
+// xtcpcb_n from tcp_now = microuptime(), in milliseconds
+// (TCP_RETRANSHZ), so a deadline compared with a value read here, right
+// after the PCB list arrived, gives the time left on it.
+func UptimeMS() (uint32, error) {
+	var ts unix.Timespec
+	if err := unix.ClockGettime(unix.CLOCK_UPTIME_RAW, &ts); err != nil {
+		return 0, fmt.Errorf("clock_gettime(CLOCK_UPTIME_RAW): %w", err)
+	}
+	return uint32(ts.Sec*1000 + ts.Nsec/1_000_000), nil
+}

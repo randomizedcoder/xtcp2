@@ -32,6 +32,8 @@ Redpanda ships an admin console for inspecting the Kafka topic xtcp2 produces to
 - Console: <http://localhost:8085/>
 - The `xtcp` topic: <http://localhost:8085/topics/xtcp?p=-1&s=50&o=-1#messages>
 
+Redpanda keeps messages for 7 days by default, which can fill the disk. See [message bus retention](message-bus-retention.md) for shorter settings.
+
 ## ClickHouse
 
 Open a client shell in the ClickHouse container:

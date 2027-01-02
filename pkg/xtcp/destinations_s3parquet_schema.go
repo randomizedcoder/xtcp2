@@ -29,6 +29,10 @@ type ParquetRow struct {
 	SchemaVersion uint32 `parquet:"schema_version,snappy"`
 	DaemonVersion string `parquet:"daemon_version,zstd"`
 
+	// ---- metadata: where the row came from (3-4)
+	Platform      string `parquet:"platform,zstd"`
+	KernelVersion string `parquet:"kernel_version,zstd"`
+
 	// ---- metadata: time (10)
 	TimestampNs int64 `parquet:"timestamp_ns,snappy"`
 

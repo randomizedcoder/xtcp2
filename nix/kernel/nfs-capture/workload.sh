@@ -16,8 +16,10 @@
 # without a ticket of their own cannot use the mount at all, not even for a
 # world-readable file: one step's outcome differs).
 #
-# Prints NFS_WORKLOAD_DONE and exits 0, or prints NFS_WORKLOAD_FAIL for each
-# unexpected outcome and exits 1.
+# Every step first sends one UDP datagram to the capture's marker port,
+# naming the step, so the capture itself says which step the requests around
+# it belong to. Prints NFS_WORKLOAD_DONE and exits 0, or prints
+# NFS_WORKLOAD_FAIL for each unexpected outcome and exits 1.
 m=$1
 server=$2
 vers=$3
@@ -33,6 +35,13 @@ finish() {
 	exit 0
 }
 
+# mark TEXT  one datagram to the marker port (65530, above the kernel's
+# ephemeral port range); nothing listens there, and the capture takes it on
+# lo
+mark() {
+	printf '%s' "$1" > /dev/udp/127.0.0.1/65530
+}
+
 step_ok() {
 	printf 'ok   %s\n' "$1"
 }
@@ -46,6 +55,7 @@ step_bad() {
 expect_ok() {
 	name=$1
 	shift
+	mark "step: $name"
 	if out=$("$@" 2>&1); then
 		step_ok "$name"
 	else
@@ -70,6 +80,7 @@ expect_world_readable() {
 expect_fail() {
 	name=$1
 	shift
+	mark "step: $name"
 	if "$@" >/dev/null 2>&1; then
 		step_bad "$name" "succeeded where the protocol says it must fail"
 	else
@@ -90,6 +101,7 @@ fi
 case "$profile" in
 full | gss) ;;
 dirs)
+	mark 'step: readdir, many entries'
 	mkdir dir || exit 1
 	touch dir/a dir/b dir/.hidden || exit 1
 	expect_ok 'readdir, many entries' ls -l seed/many
@@ -130,6 +142,7 @@ expect_fail 'open, EACCES' su nobody -s /bin/sh -c 'cat seed/denied'
 
 # WRITE (the server exports async on ext4, so each reply is UNSTABLE and the
 # client follows with COMMIT), READ, READDIRPLUS / READDIR.
+mark 'step: readdir plus'
 printf 'hello from the capture workload\n' > hello.txt || exit 1
 seq 1 9000 > table.txt || exit 1
 mkdir dir || exit 1
@@ -159,6 +172,7 @@ expect_ok 'open O_TRUNC' sh -c ': > table.txt'
 # write without an fsync (busybox's dd fsyncs at exit), keep the file open
 # until the flusher has written the pages, then fsync the file, which is a
 # COMMIT of what the flusher wrote.
+mark 'step: write, held open for the flusher'
 echo 50 > /proc/sys/vm/dirty_writeback_centisecs
 echo 50 > /proc/sys/vm/dirty_expire_centisecs
 # the unstable-write step: a descriptor kept open until the flusher has
@@ -178,6 +192,7 @@ expect_ok 'sync' sync
 
 # READ of a file this client wrote: drop the caches first, or the page cache
 # answers and nothing reaches the server
+mark 'step: read after a cache drop'
 echo 3 > /proc/sys/vm/drop_caches
 expect_ok 'read after a cache drop' sha256sum table.txt
 expect_ok 'write, read again after a cache drop' sh -c 'echo again >> moved.txt; echo 3 > /proc/sys/vm/drop_caches; cat moved.txt > /dev/null'
@@ -196,6 +211,7 @@ expect_ok 'remove the rest' rm fifo hard link moved.txt table.txt
 
 # ACCESS, which only a caller without capabilities triggers: the server is
 # exported no_root_squash, so the 0600 file stays root's and nobody is denied.
+mark 'step: access, allowed'
 printf 'world readable\n' > world.txt || exit 1
 printf 'root only\n' > secret.txt || exit 1
 chmod 0644 world.txt || exit 1
@@ -208,6 +224,7 @@ expect_ok 'remove' rm world.txt secret.txt
 # client, which then locks locally: the server-side open in the pipeline
 # recalls the delegation (a callback, a DELEGRETURN), and the locks that follow
 # go to the server. The blocking one comes last.
+mark 'step: record lock, after a delegation recall'
 printf 'lock\n' > lockfile || exit 1
 expect_ok 'record lock, after a delegation recall' \
 	sh -c "( : >> '$server/lockfile'; echo go ) | nfs-lock '$m/lockfile' recalled"

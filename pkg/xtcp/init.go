@@ -89,6 +89,7 @@ func (x *XTCP) Init(ctx context.Context) {
 	x.initNetlinkRequests()
 
 	x.initHostname()
+	x.initKernelVersion()
 	x.initContainerResolver()
 
 	// The -eventsEnable producer (docs/netlink/events-export.md, Tier EXD).
@@ -162,6 +163,32 @@ func (x *XTCP) initHostname() {
 		return
 	}
 	x.hostname = hostname
+}
+
+// platformName is stamped on every record as platform (proto field 3): the
+// operating system this collector ran on, using Go names.
+const platformName = "linux"
+
+// unameRelease is the indirection point for x.initKernelVersion, so tests can
+// inject a failure. Production calls uname(2).
+var unameRelease = func() (string, error) {
+	var u unix.Utsname
+	if err := unix.Uname(&u); err != nil {
+		return "", err
+	}
+	return unix.ByteSliceToString(u.Release[:]), nil
+}
+
+// initKernelVersion reads the kernel release once (the output of `uname -r`)
+// for the kernel_version field on every record. The field is informational,
+// so a failure is logged and leaves it empty.
+func (x *XTCP) initKernelVersion() {
+	release, err := unameRelease()
+	if err != nil {
+		log.Printf("initKernelVersion: uname err: %v", err)
+		return
+	}
+	x.kernelVersion = release
 }
 
 // callFatalf invokes x.fatalf when set, falling back to log.Fatalf when

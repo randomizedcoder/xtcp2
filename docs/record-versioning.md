@@ -6,15 +6,17 @@ incrementally, at any moment the Kafka stream is a **mix of record formats** —
 daemons and new daemons producing side by side. To keep that tractable, every
 record is self-describing and ClickHouse routes each row to a per-version table.
 
-## The two provenance fields
+## The provenance fields
 
-Both live in `proto/xtcp_flat_record/v1/xtcp_flat_record.proto` at the lowest
+They live in `proto/xtcp_flat_record/v1/xtcp_flat_record.proto` at the lowest
 (single-byte-tag) field numbers, and are stamped in `pkg/xtcp/deserialize.go`:
 
 | Field | # | Meaning |
 |---|---|---|
-| `schema_version` | 1 | Format **epoch**. Stamped unconditionally from the daemon constant `XtcpFlatRecordSchemaVersion` (`pkg/xtcp/schema_version.go`). Used for routing. |
+| `schema_version` | 1 | Format **epoch**. Stamped unconditionally from the collector constant `XtcpFlatRecordSchemaVersion` (`pkg/recordfmt/schema_version.go`). Used for routing. |
 | `daemon_version` | 2 | Build provenance (commit/date/version, from `-ldflags`), plumbed via `XtcpConfig.daemon_version`. Informational only. The `version` component is the hand-bumped semver in the repo-root [`./VERSION`](../VERSION) file (read by `nix/binaries.nix`); `commit`/`date` are filled by the build (the fleet build overrides all three). |
+| `platform` | 3 | Collector OS. xtcp2 stamps `linux`. Treat older empty values as `linux`. The planned xtcp2-mac flat record output will use `darwin`. |
+| `kernel_version` | 4 | Kernel release of that host (`uname -r`), read once at startup. Informational: the version to split on when a payload field means something different on one kernel than on another. |
 
 `schema_version = 0` is reserved for **pre-versioning daemons**: they never set the
 field, so proto3 decodes it to zero. That makes `0` a free "legacy" bucket — no
@@ -122,12 +124,74 @@ The Kafka table decodes against the epoch-2 schema
   produced after the ClickHouse migration until the daemon fleet is on epoch 2.
   Roll daemons promptly after migrating ClickHouse.
 
+## Adding platform and kernel_version to epoch 2
+
+Fresh installs already have both columns. For existing installations use
+[platform-columns.sql](../build/containers/clickhouse/sql/migrations/platform-columns.sql).
+It keeps the four materialized views attached, adds columns to the epoch-2 and
+Merge tables, and atomically exchanges the Kafka table. The old rows retain
+empty strings. The migration requires an Atomic database, the shipped views
+(including the error view), and the AccECN, treatment and `nsid_assigned`
+columns. Check that the epoch-2 view still selects `* EXCEPT (timestamp_ns)`.
+
+1. Save the current format schema and `SHOW CREATE TABLE xtcp.xtcp_flat_records_kafka`.
+   Copy its full `SETTINGS` clause into a working copy of the migration if it
+   differs, preserving the broker, topic, group and setting order. The migration
+   compares both engines before switching. Run it once per server.
+2. Pause all producers. Use `rpk group describe xtcp` with the actual consumer
+   group and check that every partition has a committed offset equal to its
+   log end. Keep producers paused if any partition has lag or no committed offset.
+3. Install the new `xtcp_flat_record.proto` in the server's `format_schemas`
+   directory. ClickHouse 26.7 reads the generated file from
+   `build/containers/clickhouse/format_schemas/`. **ClickHouse 25.3** expects
+   the row type inside `Envelope`. Generate its server-only copy from the same
+   file, including on fresh installs. The wire tags stay the same.
+
+   ```sh
+   cd build/containers/clickhouse
+   sed -f sql/migrations/protobuf-list-25.3.sed format_schemas/xtcp_flat_record.proto > xtcp_flat_record.proto
+   ```
+
+4. From the repository root run the following command, substituting your
+   working copy if needed. Stop at the first error. The SQL clears the server's
+   Protobuf descriptor cache before the exchange.
+
+   ```sh
+   clickhouse-client --multiquery < build/containers/clickhouse/sql/migrations/platform-columns.sql
+   ```
+
+5. Verify the query below returns six rows across the three tables. Wait for
+   the consumer group to stabilize, then resume one upgraded producer. Check
+   that its new rows show `linux` and the host's kernel release, the error
+   table has no new failures, and lag returns to zero before resuming the fleet.
+
+   ```sql
+   SELECT table, name, type FROM system.columns
+   WHERE database = 'xtcp' AND name IN ('platform', 'kernel_version')
+     AND table IN ('xtcp_flat_records', 'xtcp_flat_records_kafka', 'xtcp_flat_records_v2');
+   SELECT timestamp_ns, hostname, platform, kernel_version
+   FROM xtcp.xtcp_flat_records_v2 ORDER BY timestamp_ns DESC LIMIT 10;
+   ```
+
+**Recovery.** Keep producers paused. Check the live Kafka table's columns,
+settings and four view dependencies in `system.tables` and `system.columns`.
+If `xtcp.xtcp_flat_records_kafka_platform_swap` remains after a failed run,
+verify it is the unused Kafka staging table with no dependencies before
+dropping just that table. Correct the reported prerequisite or settings and
+rerun. The additive column changes can safely remain in place. Never reset
+consumer offsets. If reverting the schema file, also run
+`SYSTEM DROP FORMAT SCHEMA CACHE FOR Protobuf`.
+
+Run the isolated Docker regression test with
+`go test -count=1 -timeout=15m -tags clickhouse_integration ./build/containers/clickhouse`.
+It exercises both readers with a private Redpanda broker.
+
 ## Adding a new epoch
 
 1. Change the record format in the proto; `nix run .#regen-protos`.
    Every payload field (tag ≥ 1000) must carry its kernel-source trailing comment
    (`go run ./tools/proto-field-audit` enforces this).
-2. Bump `XtcpFlatRecordSchemaVersion` in `pkg/xtcp/schema_version.go` (append to its
+2. Bump `XtcpFlatRecordSchemaVersion` in `pkg/recordfmt/schema_version.go` (append to its
    history comment) and the guard in `pkg/xtcp/deserialize_test.go`.
 3. In `build/containers/clickhouse/initdb.d/sql/`:
    - `xtcp_xtcp_flat_records_kafka.sql`: Kafka table = the new column set, in proto

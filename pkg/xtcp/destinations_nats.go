@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	natsReconnectsCst = 5
+	// Negative means retry forever; a positive limit closes the connection for good.
+	natsReconnectsCst = -1
 	natsTimeoutCst    = 1 * time.Second
 )
 
@@ -102,5 +103,5 @@ func (d *natsDest) Close() error {
 
 func init() {
 	RegisterDestination("nats", newNATSDest)
-	RegisterLibraryDefaultDest("nats", "nats:nats:8222")
+	RegisterLibraryDefaultDest("nats", "nats:nats:4222")
 }
