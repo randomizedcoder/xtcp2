@@ -866,11 +866,8 @@ lassign [nlcap inventory] inv_rc inventory
 vmlib::log "captured [llength [split [string trim $inventory] "\n"]] files"
 
 vmlib::log "=== packing ==="
-# 600 s: the blob is a few thousand wrapped base64 lines and expect matches
-# one line at a time.
-lassign [vmlib::run_out "xtcp2-nlcap pack" 600] pack_rc blob
-if {$pack_rc != 0} {
-    vmlib::log "FATAL: pack failed (rc=$pack_rc)"
+if {[catch {vmlib::fetch_pack} blob]} {
+    vmlib::log "FATAL: $blob"
     puts "NLCAP_DRIVER_FAIL"
     exit 3
 }

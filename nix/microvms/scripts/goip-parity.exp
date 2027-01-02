@@ -520,11 +520,8 @@ vmlib::log "captured [llength [split [string trim $inventory] "\n"]] files"
 
 vmlib::log "=== packing ==="
 timing_mark pack
-# 600 s: the blob is a few thousand wrapped base64 lines and expect matches
-# one line at a time.
-lassign [vmlib::run_out "xtcp2-nlcap pack" 600] pack_rc blob
-if {$pack_rc != 0} {
-    vmlib::log "WARNING: pack failed (rc=$pack_rc); the verdict below still stands"
+if {[catch {vmlib::fetch_pack} blob]} {
+    vmlib::log "WARNING: $blob; the verdict below still stands"
 } else {
     set fh [open $blob_out w]
     puts $fh $blob
