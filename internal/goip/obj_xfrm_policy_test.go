@@ -227,7 +227,7 @@ func TestXfrmPolicyArgs(t *testing.T) {
 	p1Get := "c0000202" + strings.Repeat("00", 12) + "c0000201" + strings.Repeat("00", 12) + "00000000" +
 		"00000000" + "0200" + "20" + "20" + "00" + "000000" + "00000000" + "00000000" + "00000000" + "01000000"
 	idxGet := strings.Repeat("00", 40) + "0200" + strings.Repeat("00", 14) + "09000000" + "01000000"
-	tests := []struct {
+	type policyCase struct {
 		description string
 		args        string
 		family      uint8
@@ -240,7 +240,8 @@ func TestXfrmPolicyArgs(t *testing.T) {
 		printed     string // the priorities printed, in order
 		text        string // in the error, or in stderr
 		stdout      string // in stdout
-	}{
+	}
+	tests := []policyCase{
 		{description: "positive: list, all four, a dump with no header", args: "policy list", dump: pols,
 			reqs: dump, printed: all},
 		{description: "positive: dir in", args: "policy list dir in", dump: pols, reqs: dump, printed: "10"},
@@ -408,6 +409,27 @@ func TestXfrmPolicyArgs(t *testing.T) {
 			text: "DIR is required"},
 		{description: "corner: a is add, DIR required", args: "policy a", exit: ExitUsage, reqs: "-",
 			text: "DIR is required"},
+	}
+	flagPolicies := []xfrmMsg{
+		any4(xfrmPol{priority: 10, dir: 0, flags: 0x01}), // in, localok
+		any4(xfrmPol{priority: 20, dir: 1, flags: 0x04}), // out, cpu-acquire
+		any4(xfrmPol{priority: 30, dir: 0, flags: 0x06}), // in, cpu-acquire and icmp
+		any4(xfrmPol{priority: 40, dir: 0}),              // in, no flags
+	}
+	for _, row := range []struct {
+		description string
+		filter      string
+		expected    string
+	}{
+		{description: "positive: cpu-acquire alone or with icmp", filter: "cpu-acquire", expected: "20 30"},
+		{description: "positive: inbound cpu-acquire", filter: "cpu-acquire dir in", expected: "30"},
+		{description: "positive: outbound cpu-acquire", filter: "cpu-acquire dir out", expected: "20"},
+		{description: "corner: either flag matches", filter: "cpu-acquire localok", expected: "10 20 30"},
+		{description: "boundary: numeric cpu-acquire bit", filter: "0x4", expected: "20 30"},
+		{description: "negative: no forwarded cpu-acquire policy", filter: "cpu-acquire dir fwd", expected: ""},
+	} {
+		tests = append(tests, policyCase{description: row.description, args: "policy list flag " + row.filter,
+			dump: flagPolicies, reqs: dump, printed: row.expected})
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
