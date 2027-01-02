@@ -54,8 +54,8 @@ type Mapper struct {
 	NoTCB uint64
 }
 
-// Map converts one decoded socket into a record. at is the poll's start
-// time, the same on every row of a poll, and counter the socket's 1-based
+// Map converts one decoded socket into a record. at is the read time of
+// the poll, the same on every row of a poll, and counter the socket's 1-based
 // position in the poll. tcpNowMS is the kernel's tcp_now (milliseconds of
 // uptime, truncated to 32 bits) read just after the bytes arrived; 0 when
 // unknown, which leaves inet_diag_msg_expires zero.
