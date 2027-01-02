@@ -407,6 +407,11 @@ type server struct {
 	logf  func(format string, args ...any)
 	// verbose logs every answer that came from another request
 	verbose bool
+	// mutator changes replies before the client reads them; nil when no
+	// reply is changed
+	mutator *mutator
+	// trace writes each call and the reply it got, for triage; nil for none
+	trace *trace
 }
 
 // readAnswer assembles a READ from the file's recorded bytes when the
@@ -715,7 +720,10 @@ func (s *server) handle(raw []byte, send func([]byte) error) {
 	case s.verbose:
 		s.logf("xid %08x: program %d proc %d answered from record %d of phase %s", req.xid, req.prog, req.proc, from.ordinal, from.phase)
 	}
-	if err := send(reply); err != nil {
+	if s.trace != nil {
+		s.trace.write(req, reply, level)
+	}
+	if err := send(s.mutator.apply(req, reply)); err != nil {
 		s.logf("xid %08x: %v", req.xid, err)
 	}
 }
@@ -772,3 +780,32 @@ func uniq(names []string) []string {
 	}
 	return out
 }
+
+// trace is the server's record of each call and the reply it got (-trace):
+// the arguments in full, and the reply's length and first words.
+type trace struct {
+	mu  sync.Mutex
+	w   io.Writer
+	err error
+}
+
+// traceHead is how much of each reply the trace holds: the RPC header, the
+// results' status and what follows, short of a reply's data.
+const traceHead = 136
+
+func newTrace(w io.Writer) *trace { return &trace{w: w} }
+
+// write records one call.
+func (t *trace) write(req rpcMsg, reply []byte, level matchLevel) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	head := reply
+	if len(head) > traceHead {
+		head = head[:traceHead]
+	}
+	_, t.err = fmt.Fprintf(t.w, "xid=%08x prog=%d vers=%d proc=%d level=%s args=%x reply=%d bytes, head=%x\n",
+		req.xid, req.prog, req.vers, req.proc, levelNames[level], req.args, len(reply), head)
+}
+
+// err reports the first write that failed.
+func (t *trace) failed() error { return t.err }

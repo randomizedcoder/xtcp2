@@ -293,6 +293,20 @@ let
         apps = { };
       };
 
+  # The NFS client fuzz guest (nix/kernel/nfs-client-fuzz.nix): the fuzz
+  # kernel as the replay server's client, with the replies changed.
+  nfsClientFuzz =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/nfs-client-fuzz.nix {
+        inherit pkgs lib linuxSrc;
+        nfsreplay = nfswireReplay;
+      }
+    else
+      {
+        checks = { };
+        apps = { };
+      };
+
   # The nfsd fuzz guest (nix/kernel/nfsd-fuzz.nix): the fuzz kernel's nfsd
   # under the runner's requests.
   nfsdFuzz =
@@ -1504,6 +1518,7 @@ else
       // nfsCapture.checks
       // nfswireReplay.checks
       // nfsReplay.checks
+      // nfsClientFuzz.checks
       // nfsdFuzz.checks
       // netLeak.checks
       // {
@@ -2118,6 +2133,7 @@ else
     // nfsFuzz.apps
     // nfsCapture.apps
     // nfsReplay.apps
+    // nfsClientFuzz.apps
     // nfsdFuzz.apps
     // linkmonitorPerformance.apps
     # The five tiers as apps too, so `nix run .#lint-quick` works without

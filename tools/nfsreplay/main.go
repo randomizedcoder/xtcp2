@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -150,7 +151,12 @@ func cmdServe(args []string) error {
 	pcap := fs.String("pcap", "", "capture to serve")
 	snapshot := fs.String("snapshot", "", "serve the state at the end of this phase, not the end of the capture")
 	statsFile := fs.String("stats", "", "write the counts of replies served to this file every 5 seconds")
+	shape := fs.String("mutate", "", "change replies on their way to the client by this shape: one of "+strings.Join(shapes, ", "))
+	mutSeed := fs.Uint64("mutate-seed", 0, "the seed of the seeded reply changes; 0: the default")
+	mutRate := fs.Uint64("mutate-rate", 0, "change one reply in this many by the seeded generator; 0 for none")
+	mutArm := fs.String("mutate-arm", "", "change nothing until a request's arguments hold this token; empty: from the first reply")
 	quiet := fs.Bool("q", false, "log neither misses nor errors")
+	traceFile := fs.String("trace", "", "write each call and the reply it got to this file, for triage")
 	verbose := fs.Bool("v", false, "log the answers that come from another request")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -169,9 +175,28 @@ func cmdServe(args []string) error {
 		}
 		fmt.Printf("nfsreplay: serving the state at the end of phase %q\n", *snapshot)
 	}
-	s := &server{table: newTable(c, boundary), stats: newStats(), logf: logTo(os.Stderr, *quiet), verbose: *verbose}
+	var tr *trace
+	if *traceFile != "" {
+		f, err := os.Create(*traceFile)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		tr = newTrace(f)
+	}
+	s := &server{table: newTable(c, boundary), stats: newStats(), logf: logTo(os.Stderr, *quiet), verbose: *verbose, trace: tr}
+	seed := seedFor(*mutSeed, *mutRate)
+	s.mutator, err = newMutator(mutationOptions{Shape: *shape, Seed: seed, Rate: *mutRate, Arm: *mutArm}, s.stats.count, s.logf, *verbose)
+	if err != nil {
+		return fmt.Errorf("serve: %w", err)
+	}
 	if err := s.listen(c); err != nil {
 		return err
+	}
+	if tr != nil {
+		if err := tr.failed(); err != nil {
+			return fmt.Errorf("trace: %w", err)
+		}
 	}
 	for transport, ports := range serverPorts(c) {
 		for port := range ports {
