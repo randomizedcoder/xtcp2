@@ -13,7 +13,7 @@ is in [plan-windows-tcp-collection.md](plan-windows-tcp-collection.md).
 
 | PR | Name | Status | Branch, PR | Notes |
 |---|---|---|---|---|
-| 1 | Process fields in the record, and the macOS PID | Ready to start: accepted 2027-01-02 | | Design in #561 |
+| 1 | Process fields in the record, and the macOS PID | In review, 2027-01-02 | `feat/record-process-fields`, #563 | Design in #561; the fields take slots 303–305 |
 | 2 | Windows TCP table (`pkg/wintcp`, ABI table test, `-dump`) | Not started | | Needs the Windows machine for one day |
 | 3 | Windows records (`cmd/xtcp2-win`) | Not started | | |
 | 4 | Linux process scan, off by default | Not started | | Needs its performance tests |
