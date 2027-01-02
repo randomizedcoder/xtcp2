@@ -4457,6 +4457,7 @@ func TestAllowlistCommitted(t *testing.T) {
 		"-j -batch - < addr show proto kernel_lo; addr show proto kernel_ll",
 		"-force -batch - < link show dev d0; addr show proto kernel",
 		"-force -batch - < link show dev d0; xfrm frob",
+		"l2tp del tunnel tunnel_id 1 session_id 10",
 		"link add link d0 ms0 type macsec port 1 replay on window 4294967295",
 		"-d -batch - < link show dev ms0",
 		"-d -j -batch - < link show dev ms0",

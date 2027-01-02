@@ -147,8 +147,9 @@ func TestL2tpWrite(t *testing.T) {
 		{description: "boundary: tunnel_id 0 is unset, missarg", row: "err-cookie-len",
 			args:     "add tunnel tunnel_id 0 peer_tunnel_id 1 encap ip local 127.0.0.1 remote 127.0.0.1",
 			expected: wsWriteOutcome{exit: ExitMinusOne, err: `"tunnel_id" is required`, cmds: "-"}},
-		{description: "corner: L2-3, del tunnel with a session_id deletes the session, SESSION_DELETE",
-			row: "del-tunnel-session", expected: wsWriteOutcome{cmds: "6"}},
+		{description: "negative: L2-3, del tunnel with a session_id is refused since 7.4.0, nothing sent",
+			row: "del-tunnel-session", expected: wsWriteOutcome{exit: ExitUsage,
+				err: `Error: "del tunnel" does not take a session_id`, cmds: "-", refused740: true}},
 		{description: "corner: add a tunnel and its session in one run, both requests", row: "err-cookie-len",
 			args: "add tunnel session tunnel_id 1 peer_tunnel_id 1 session_id 2 peer_session_id 2 encap ip " +
 				"local 127.0.0.1 remote 127.0.0.1",
@@ -162,6 +163,38 @@ func TestL2tpWrite(t *testing.T) {
 			}
 			r := l2tpRunArgs(t, wsGenlReplay(t, "l2tp", row, ""), false, args)
 			wsWriteCheck(t, r, wsIPPcap("l2tp", tc.row, tc.args), tc.expected)
+		})
+	}
+}
+
+func TestL2tpDelTunnelSessionID(t *testing.T) {
+	const (
+		command    = "l2tp del tunnel tunnel_id 1 session_id 10"
+		batch      = command + "\nnetns identify 10\n"
+		diagnostic = "Error: \"del tunnel\" does not take a session_id\n"
+		failed     = diagnostic + "Command failed -:1\n"
+	)
+	type result struct {
+		exit           int
+		stdout, stderr string
+	}
+	for _, tc := range []struct {
+		description string
+		args, stdin string
+		expected    result
+	}{
+		{"refusal returns 1", command, "", result{ExitUsage, "", diagnostic}},
+		{"batch stops at the refusal", "-batch -", batch, result{ExitUsage, "", failed}},
+		{"force continues after the refusal", "-force -batch -", batch, result{ExitUsage, "blue\n", failed}},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			batchProc(t)
+			t.Setenv("GOIP_REPLAY", filepath.Join(tdGenl, "l2tp_session_add_no_peer", "ip.pcap"))
+			var stdout, stderr bytes.Buffer
+			rc := run(strings.Fields(tc.args), strings.NewReader(tc.stdin), &stdout, &stderr)
+			if got := (result{rc, stdout.String(), stderr.String()}); got != tc.expected {
+				t.Errorf("got %+v, want %+v", got, tc.expected)
+			}
 		})
 	}
 }
