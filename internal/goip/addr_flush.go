@@ -54,7 +54,11 @@ type flushBuf struct {
 func newFlushBuf() flushBuf      { return flushBuf{size: addrFlushBufCst} }
 func newRouteFlushBuf() flushBuf { return flushBuf{size: routeFlushBufCst} }
 
-func (b *flushBuf) add(msg []byte) {
+func (b *flushBuf) add(msg []byte) error {
+	// ip checks a single message before flushing any pending datagram.
+	if len(msg) > b.size {
+		return fmt.Errorf("message of %d bytes is too big to delete", len(msg))
+	}
 	if p := nlmsgAlign(len(b.cur)); len(b.cur) > 0 && p+len(msg) > b.size {
 		b.end()
 	}
@@ -62,6 +66,14 @@ func (b *flushBuf) add(msg []byte) {
 		b.cur = append(b.cur, make([]byte, pad)...)
 	}
 	b.cur = append(b.cur, msg...)
+	return nil
+}
+
+func flushTooBig(kind string, err, cause error) error {
+	return &ipDiagnostic{
+		message: kind + " " + err.Error() + "\nFlush terminated",
+		cause:   errors.Join(cause, err),
+	}
 }
 
 // end is flush_update: whatever the buffer holds goes out as one datagram.
@@ -216,7 +228,9 @@ func flushRound(c *runCtx, f *addrFilter, bodies [][]byte, copied map[flushKey]b
 		if err != nil {
 			return 0, nil, fmt.Errorf("goip: build address flush: %w", err)
 		}
-		buf.add(msg)
+		if err := buf.add(msg); err != nil {
+			return 0, nil, flushTooBig("Address", err, ErrAddrFlushTerminated)
+		}
 		seen[k] = true
 		n++
 		if c.printsFlushed() {

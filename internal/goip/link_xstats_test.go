@@ -293,7 +293,7 @@ func TestLinkAfstats(t *testing.T) {
 		src         Source
 		expected    string
 		stderr      string
-		errText     string
+		cause       error
 		code        int
 	}{
 		{description: "positive: an mpls member under its device's name",
@@ -320,11 +320,11 @@ func TestLinkAfstats(t *testing.T) {
 			json: true, src: typedStatsSource{unix.RTM_NEWSTATS: {slices.Concat(hdr(3), spec())}}, expected: "[]\n"},
 		{description: "negative: a short reply ends the dump, which still closes the array",
 			json: true, src: typedStatsSource{unix.RTM_NEWSTATS: {make([]byte, xtcpnl.IfStatsMsgSizeCst-1)}},
-			expected: "[]\n", errText: "Dump terminated: BUG: wrong nlmsg len -1", code: ExitUsage},
+			expected: "[]\n", stderr: "BUG: wrong nlmsg len -1\nDump terminated\n", cause: ErrAfstatsDumpTerminated, code: ExitUsage},
 		{description: "negative: a failed dump is the same",
-			json: true, src: &failSource{}, expected: "[]\n", errText: "Dump terminated: source refused", code: ExitUsage},
+			json: true, src: &failSource{}, expected: "[]\n", stderr: "source refused\nDump terminated\n", cause: errFailSource, code: ExitUsage},
 		{description: "negative: a `dev` the kernel has no device for is refused with no dump", args: "dev nosuch",
-			src: &enodevSource{}, errText: `Device "nosuch" does not exist`, code: ExitUsage},
+			src: &enodevSource{}, stderr: "Device \"nosuch\" does not exist.\n", cause: ErrInvalidArgument, code: ExitUsage},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
@@ -332,12 +332,13 @@ func TestLinkAfstats(t *testing.T) {
 			c := &runCtx{out: &out, errOut: &errOut, lltab: NewLLTab(), json: tc.json, family: tc.family, src: tc.src}
 			c.lltab.Fill([]xtcpnl.LinkInfo{{Index: 3, Name: "if3"}, {Index: 4, Name: "if4"}})
 			err := linkAfstats(c, strings.Fields(tc.args))
-			code, errText := ExitOK, ""
+			code := ExitOK
 			if err != nil {
-				code, errText = exitCodeOf(err), err.Error()
+				c.report(err)
+				code = exitCodeOf(err)
 			}
-			if code != tc.code || exitsProcess(err) || (errText == "") != (tc.errText == "") || !strings.Contains(errText, tc.errText) || out.String() != tc.expected || errOut.String() != tc.stderr {
-				t.Errorf("stdout %q\nstderr %q\nerr %v, exit %d\nwant %q, %q, %q, exit %d", out.String(), errOut.String(), err, code, tc.expected, tc.stderr, tc.errText, tc.code)
+			if code != tc.code || exitsProcess(err) || !errors.Is(err, tc.cause) || out.String() != tc.expected || errOut.String() != tc.stderr {
+				t.Errorf("stdout %q\nstderr %q\nerr %v, exit %d\nwant %q, %q, %v, exit %d", out.String(), errOut.String(), err, code, tc.expected, tc.stderr, tc.cause, tc.code)
 			}
 		})
 	}

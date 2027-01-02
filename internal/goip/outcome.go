@@ -50,7 +50,7 @@ var (
 		ErrMacsecUsage, ErrXfrmUsage, ErrVrfUsage, ErrMaddrUsage, ErrStatsUsage, ErrTunnelUsage, ErrMrouteUsage,
 		ErrRuleUsage, ErrRouteGetUsage, ErrLinkUsage, ErrMruleFamily, ErrRouteNexthops, ErrMonitorAbort, ErrDumpFile,
 		// A dump or socket failing: exit(1).
-		ErrDumpTerminated, ErrSaveTerminated, ErrNeighFlushTerminated, ErrTCPMetricsDumpTerminated, ErrGenlResolve,
+		ErrDumpTerminated, ErrSaveTerminated, ErrAddrFlushTerminated, ErrNeighFlushTerminated, ErrTCPMetricsDumpTerminated, ErrGenlResolve,
 		ErrSrReply, ErrSrDumpTerminated, ErrIoamDumpTerminated, ErrIoamMonitor, ErrL2tpDumpTerminated,
 		ErrMacsecDumpTerminated, ErrXfrmRefused, ErrXfrmDumpTerminated, ErrMonitorSetup,
 	}

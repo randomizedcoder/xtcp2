@@ -4179,8 +4179,8 @@ func srCorpusStdin(t *testing.T, slug string) *string {
 	return nil
 }
 
-// srShowOut is `ip sr hmac show`'s stdout and stderr for the keys a Setup
-// made, each secret cut at print_dumphmac's 63 bytes with its warning.
+// srShowOut reproduces the historical corpus, where ip truncated secrets
+// to 63 bytes. The live 7.4.0 row checks all 64 bytes with Exact.
 func srShowOut(setup []string) (string, string) {
 	var out, errOut strings.Builder
 	for _, s := range setup {
@@ -4209,11 +4209,13 @@ func TestSrRows(t *testing.T) {
 		t.Fatalf("EmbeddedAllowlist: %v", err)
 	}
 	type want struct {
-		implemented, write, topology, stdin, output, gated bool
-		proto                                              string
-		floor, entries                                     int
+		implemented, write, topology, stdin, output, gated, exact bool
+		proto                                                     string
+		floor, entries                                            int
 	}
 	read := want{implemented: true, topology: true, stdin: true, output: true, gated: true, proto: ProtoGenericCst, floor: 4}
+	read64 := read
+	read64.exact = true
 	set := read
 	set.write = true
 	rows := []struct {
@@ -4224,7 +4226,7 @@ func TestSrRows(t *testing.T) {
 	}{
 		{"boundary: show of no key, the dump topology's", "sr hmac s", "sr_hmac_show_empty", read},
 		{"positive: show of PRE_HMAC2's two keys", "sr hmac show", "sr_hmac_show", read},
-		{"boundary: show of a 64-byte secret, printed as 63", "sr hm show", "sr_hmac_show_64", read},
+		{"boundary: show of a 64-byte secret requires exact live output", "sr hm show", "sr_hmac_show_64", read64},
 		{"positive: tunsrc show, the dump topology's ::", "sr tunsrc show", "sr_tunsrc_show", read},
 		{"positive: set, sha256, its secret on stdin", "sr hmac set 1 sha256", "sr_hmac_set", set},
 		{"positive: set, sha1", "sr hmac set 2 sha1", "sr_hmac_set_sha1", set},
@@ -4250,7 +4252,7 @@ func TestSrRows(t *testing.T) {
 				got = want{implemented: c.Implemented, write: c.Write, proto: c.Proto, floor: c.Floor,
 					topology: slices.Equal(srTopology(c.Setup), srCorpusTopology(t, r.corpus)),
 					stdin:    (c.Stdin == nil) == (corpusStdin == nil) && (c.Stdin == nil || *c.Stdin == *corpusStdin),
-					output:   out}
+					output:   out, exact: c.Exact}
 			}
 			got.gated = al.IsGated(r.command)
 			got.entries = len(al.EntriesFor(r.command))

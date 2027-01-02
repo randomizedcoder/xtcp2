@@ -147,7 +147,10 @@ func neighFlushRound(c *runCtx, bodies [][]byte, sel *neighSelectors, index uint
 		if err != nil {
 			return 0, nil, fmt.Errorf("goip: build neigh flush: %w", err)
 		}
-		buf.add(msg)
+		if err := buf.add(msg); err != nil {
+			// ipneigh.c uses the British spelling in this diagnostic.
+			return 0, nil, flushTooBig("Neigh"+"bour", err, ErrNeighFlushTerminated)
+		}
 		seen[k] = true
 		n++
 		if c.printsFlushed() {

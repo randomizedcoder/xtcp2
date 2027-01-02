@@ -35,6 +35,9 @@ var ErrLinkUsage = errors.New("link")
 // the loop is not one: addattr_l's -1 is returned and do_cmd makes it 1.
 var ErrRouteNexthops = errors.New("route nexthops")
 
+// ErrAddrFlushTerminated marks a failed address flush dump, which exits 1.
+var ErrAddrFlushTerminated = errors.New("address flush terminated")
+
 // ErrNeighFlushTerminated is a neighbor dump failing inside `ip neigh flush`:
 // `ip` prints "Flush terminated" and exits 1 (ip/ipneigh.c:621-623).
 var ErrNeighFlushTerminated = errors.New("flush terminated")

@@ -152,7 +152,9 @@ func routeFlushRound(c *runCtx, bodies [][]byte, sel *routeSelectors, oif uint32
 		if err != nil {
 			return 0, nil, fmt.Errorf("goip: build route flush: %w", err)
 		}
-		buf.add(msg)
+		if err := buf.add(msg); err != nil {
+			return 0, nil, flushTooBig("Route", err, nil)
+		}
 		seen[k] = true
 		n++
 		if c.printsFlushed() {

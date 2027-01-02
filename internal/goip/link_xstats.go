@@ -267,14 +267,17 @@ func linkAfstats(c *runCtx, args []string) error {
 			return fmt.Errorf("link afstats: cannot find device %q: %w", dev, err)
 		}
 		if ifindex <= 0 {
-			return returns(fmt.Errorf("%w: Device %q does not exist", ErrInvalidArgument, dev))
+			return returns(&ipDiagnostic{
+				message: fmt.Sprintf(`Device "%s" does not exist.`, dev),
+				cause:   ErrInvalidArgument,
+			})
 		}
 	}
 	p := c.newPrinter()
 	p.NewObj()
 	bodies, err := c.src.Dump(req.LinkAfstatsDump(c.nextSeq()), uint16(unix.RTM_NEWSTATS))
 	if err != nil {
-		err = fmt.Errorf("%w: %w", ErrAfstatsDumpTerminated, err)
+		err = afstatsDumpError(err)
 	} else {
 		err = printAfStats(c, p, bodies, ifindex)
 	}
@@ -288,6 +291,13 @@ func linkAfstats(c *runCtx, args []string) error {
 	return returns(err)
 }
 
+func afstatsDumpError(err error) error {
+	return &ipDiagnostic{
+		message: err.Error() + "\nDump terminated",
+		cause:   errors.Join(ErrAfstatsDumpTerminated, err),
+	}
+}
+
 // printAfStats is print_af_stats and print_af_stats_attr over the replies:
 // a record of another device than `dev` is skipped; otherwise each AF_SPEC
 // member of the -4/-6/-M family, or of any family when none was given,
@@ -298,7 +308,7 @@ func linkAfstats(c *runCtx, args []string) error {
 func printAfStats(c *runCtx, p *render.Printer, bodies [][]byte, ifindex int32) error {
 	for _, body := range bodies {
 		if len(body) < xtcpnl.IfStatsMsgSizeCst {
-			return fmt.Errorf("%w: BUG: wrong nlmsg len %d", ErrAfstatsDumpTerminated, len(body)-xtcpnl.IfStatsMsgSizeCst)
+			return afstatsDumpError(fmt.Errorf("BUG: wrong nlmsg len %d", len(body)-xtcpnl.IfStatsMsgSizeCst))
 		}
 		idx := cint.Int(binary.NativeEndian.Uint32(body[4:8]))
 		if ifindex != 0 && idx != ifindex {

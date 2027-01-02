@@ -262,7 +262,7 @@ func exitCodeOf(err error) int {
 		return ExitUsage
 	case errors.Is(err, ErrNotImplemented), errors.Is(err, ErrInvalidArgument),
 		errors.Is(err, ErrWriteNotApplied), errors.Is(err, ErrWriteNotCompiled), errors.Is(err, ErrSaveTerminated),
-		errors.Is(err, ErrDumpTerminated), errors.Is(err, ErrNeighFlushTerminated),
+		errors.Is(err, ErrDumpTerminated), errors.Is(err, ErrAddrFlushTerminated), errors.Is(err, ErrNeighFlushTerminated),
 		errors.Is(err, ErrTCPMetricsDumpTerminated), errors.Is(err, ErrGenlResolve),
 		errors.Is(err, ErrSrReply), errors.Is(err, ErrSrDumpTerminated), errors.Is(err, ErrSrSecretLen),
 		errors.Is(err, ErrIoamDumpTerminated), errors.Is(err, ErrIoamMonitor),

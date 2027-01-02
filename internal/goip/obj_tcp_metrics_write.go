@@ -56,7 +56,9 @@ func tcpmFlush(c *runCtx, id uint16, f *tcpmFilter) error {
 			if err != nil {
 				return err
 			}
-			buf.add(del)
+			if err := buf.add(del); err != nil {
+				return fmt.Errorf("%w: Flush terminated: %w", ErrTCPMetricsDumpTerminated, err)
+			}
 			copied[key] = true
 			flushed++
 			if c.printsFlushed() {
