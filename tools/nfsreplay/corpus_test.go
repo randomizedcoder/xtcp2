@@ -365,11 +365,19 @@ func checkRead3(t *testing.T, c *capture) {
 			put32(raw[len(raw)-8:], uint32(tc.offset))
 			put32(raw[len(raw)-4:], uint32(tc.count))
 			reply := replayCall(t, table, raw, matchContent)
-			// READ3res with absent post_op_attr.
+			// READ3res with the attributes the capture recorded for the file:
+			// its head as large as a captured reply's, as the client expects
+			// every READ reply's to be the size of the first one's
+			recorded, ok := read3Result(first.reply.raw[first.reply.rpc.resultsOff:])
+			if !ok || len(recorded.attrs) != 88 {
+				t.Fatalf("the recorded READ3 reply holds %d bytes of post-op attributes", len(recorded.attrs))
+			}
 			n := len(tc.expected)
-			if len(reply) != 44+pad4(n) || be32(reply[20:]) != 0 || be64(reply[24:]) != 0 ||
-				int(be32(reply[32:])) != n || be32(reply[36:]) != bool32(tc.eof) ||
-				int(be32(reply[40:])) != n || !bytes.Equal(reply[44:44+n], tc.expected) {
+			if len(reply) != 128+pad4(n) || be32(reply[20:]) != 0 || be32(reply[24:]) != 0 ||
+				!bytes.Equal(reply[28:116], recorded.attrs) ||
+				int(be32(reply[116:])) != n || be32(reply[120:]) != bool32(tc.eof) ||
+				int(be32(reply[124:])) != n || !bytes.Equal(reply[128:128+n], tc.expected) {
+
 				t.Fatalf("unexpected READ3 reply of %d bytes for %d@%d", len(reply), tc.count, tc.offset)
 			}
 		})

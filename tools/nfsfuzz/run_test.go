@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/randomizedcoder/xtcp2/tools/nfsmutate"
 	"github.com/randomizedcoder/xtcp2/tools/nfsrpc"
 )
 
@@ -78,7 +79,7 @@ func TestStats(t *testing.T) {
 				st.add(errorNFS, 10001, "two")
 				st.add(errorNFS, 10001, "three")
 				st.add(errorNFS, 2, "")
-				st.byOp[opSwap] = 2
+				st.byOp[nfsmutate.OpSwap] = 2
 			},
 			"class counts: ok=1 error=3 garbage=0 unavailable=0 denied=0 malformed=0 dropped=0\n" +
 				"status 2: 1\nstatus 10001: 2\nmutation byte-swap  2\n" +

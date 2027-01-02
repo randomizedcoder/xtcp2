@@ -26,6 +26,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/randomizedcoder/xtcp2/tools/nfsmutate"
 	"github.com/randomizedcoder/xtcp2/tools/nfsrpc"
 	"github.com/randomizedcoder/xtcp2/tools/nfsxdr"
 )
@@ -86,10 +87,6 @@ func classify(r nfsrpc.Reply, err error) (class, uint32) {
 
 func be32(b []byte) uint32 {
 	return uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
-}
-
-func put32(b []byte, v uint32) {
-	b[0], b[1], b[2], b[3] = byte(v>>24), byte(v>>16), byte(v>>8), byte(v)
 }
 
 // stats counts what nfsd did, per class, with the NFS statuses seen, the
@@ -317,9 +314,9 @@ func runMutate(ctx context.Context, s *sender, dir string, n int, seed uint64, s
 	if err != nil {
 		return err
 	}
-	r := newRng(seed)
+	r := nfsmutate.New(seed)
 	for i := 0; i < n; i++ {
-		m := mutate(r, schemas, seeds[r.nextN(uint64(len(seeds)))].call)
+		m := mutate(r, schemas, seeds[r.NextN(uint64(len(seeds)))].call)
 		cl, status := s.send(ctx, m.call)
 		st.add(cl, status, "")
 		st.byOp[m.op]++

@@ -14,6 +14,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/randomizedcoder/xtcp2/tools/nfsmutate"
+	"github.com/randomizedcoder/xtcp2/tools/nfsxdr"
 )
 
 // matchLevel says how far a call had to be matched to a recorded one.
@@ -124,7 +127,9 @@ func (t *table) addContent(m *message) {
 		handle, r, ok := read3Args(m.rpc.args)
 		result, valid := read3Result(m.reply.raw[m.reply.rpc.resultsOff:])
 		if ok && valid {
-			t.file(handle).add(r.off, result.data, result.eof)
+			f := t.file(handle)
+			f.add(r.off, result.data, result.eof)
+			f.attrs = result.attrs
 		}
 		return
 	}
@@ -240,6 +245,12 @@ func (t *table) answerFrom(req rpcMsg) (matchLevel, *entry, string) {
 		// A handle first seen later cannot borrow an unrelated file's reply.
 		limit = matchProgram
 	}
+	if selective(req.prog, req.vers, req.proc, req.args) {
+		// a name or a directory page selects the object the reply is about:
+		// no other request's record is about it (the limit is the first
+		// level not tried)
+		limit = matchObject
+	}
 	switch id {
 	case procID{progNFS, 3, procRead3}:
 		limit = matchObject
@@ -255,6 +266,49 @@ func (t *table) answerFrom(req rpcMsg) (matchLevel, *entry, string) {
 		}
 	}
 	return matchNone, nil, key1
+}
+
+// selector types, by the protocols' own definitions (tools/nfsxdr/xdr):
+// a name picks an object out of a directory, a cookie a page of one.
+var selectorTypes = map[string]bool{
+	"filename3":   true, // NFSv3: LOOKUP, CREATE, MKDIR, SYMLINK, MKNOD, REMOVE, RMDIR, RENAME, LINK
+	"cookie3":     true, // NFSv3: READDIR, READDIRPLUS
+	"component4":  true, // NFSv4: LOOKUP, CREATE, MKDIR, SYMLINK, MKNOD, REMOVE, RENAME, LINK, OPEN's file, SEC_LABEL
+	"nfs_cookie4": true, // NFSv4: READDIR, READDIRPLUS
+}
+
+// schemas are the wire definitions the selector rule is read by, loaded
+// once.
+var schemas = sync.OnceValue(func() *nfsxdr.Schemas {
+	s, err := nfsxdr.Load()
+	if err != nil {
+		return nil
+	}
+	return s
+})
+
+// selective says whether the arguments of a call select an object beyond
+// their file handle: a name in a directory, or a page of a directory. Such
+// a call is answered from a record of itself alone -- a lookup of one name
+// answered with another's has the client find an inode whose file id is
+// not the one its handle names (fs/nfs/inode.c: "fileid changed"). The
+// rule rests on a selector the definitions find; arguments they cannot
+// read are matched as they were.
+func selective(prog, vers, proc uint32, args []byte) bool {
+	s := schemas()
+	if s == nil {
+		return false
+	}
+	tree := nfsmutate.Walk(s, nfsmutate.Target{Program: prog, Version: vers, Proc: proc, Bytes: args})
+	if tree == nil {
+		return false
+	}
+	for _, f := range nfsmutate.Flatten(tree) {
+		if selectorTypes[f.Type] {
+			return true
+		}
+	}
+	return false
 }
 
 // maxMisses is how many calls answered from another request's record the
@@ -353,6 +407,11 @@ type server struct {
 	logf  func(format string, args ...any)
 	// verbose logs every answer that came from another request
 	verbose bool
+	// mutator changes replies before the client reads them; nil when no
+	// reply is changed
+	mutator *mutator
+	// trace writes each call and the reply it got, for triage; nil for none
+	trace *trace
 }
 
 // readAnswer assembles a READ from the file's recorded bytes when the
@@ -661,7 +720,10 @@ func (s *server) handle(raw []byte, send func([]byte) error) {
 	case s.verbose:
 		s.logf("xid %08x: program %d proc %d answered from record %d of phase %s", req.xid, req.prog, req.proc, from.ordinal, from.phase)
 	}
-	if err := send(reply); err != nil {
+	if s.trace != nil {
+		s.trace.write(req, reply, level)
+	}
+	if err := send(s.mutator.apply(req, reply)); err != nil {
 		s.logf("xid %08x: %v", req.xid, err)
 	}
 }
@@ -718,3 +780,32 @@ func uniq(names []string) []string {
 	}
 	return out
 }
+
+// trace is the server's record of each call and the reply it got (-trace):
+// the arguments in full, and the reply's length and first words.
+type trace struct {
+	mu  sync.Mutex
+	w   io.Writer
+	err error
+}
+
+// traceHead is how much of each reply the trace holds: the RPC header, the
+// results' status and what follows, short of a reply's data.
+const traceHead = 136
+
+func newTrace(w io.Writer) *trace { return &trace{w: w} }
+
+// write records one call.
+func (t *trace) write(req rpcMsg, reply []byte, level matchLevel) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	head := reply
+	if len(head) > traceHead {
+		head = head[:traceHead]
+	}
+	_, t.err = fmt.Fprintf(t.w, "xid=%08x prog=%d vers=%d proc=%d level=%s args=%x reply=%d bytes, head=%x\n",
+		req.xid, req.prog, req.vers, req.proc, levelNames[level], req.args, len(reply), head)
+}
+
+// err reports the first write that failed.
+func (t *trace) failed() error { return t.err }
