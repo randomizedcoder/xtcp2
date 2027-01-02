@@ -132,6 +132,9 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
     $core.String? uplink2LldpPortId,
     $core.String? uplink2LldpPortDescr,
     $core.String? enrichSocketInterfaceName,
+    $core.int? procPid,
+    $core.String? procName,
+    $fixnum.Int64? procStartTimeNs,
     XtcpFlatRecord_Locality? enrichSocketDestLocality,
     $core.int? enrichSocketDestEgressIfindex,
     $core.String? enrichSocketDestEgressIfname,
@@ -337,6 +340,9 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
       result.uplink2LldpPortDescr = uplink2LldpPortDescr;
     if (enrichSocketInterfaceName != null)
       result.enrichSocketInterfaceName = enrichSocketInterfaceName;
+    if (procPid != null) result.procPid = procPid;
+    if (procName != null) result.procName = procName;
+    if (procStartTimeNs != null) result.procStartTimeNs = procStartTimeNs;
     if (enrichSocketDestLocality != null)
       result.enrichSocketDestLocality = enrichSocketDestLocality;
     if (enrichSocketDestEgressIfindex != null)
@@ -603,6 +609,9 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
     ..aOS(223, _omitFieldNames ? '' : 'uplink2LldpPortId')
     ..aOS(224, _omitFieldNames ? '' : 'uplink2LldpPortDescr')
     ..aOS(300, _omitFieldNames ? '' : 'enrichSocketInterfaceName')
+    ..aI(303, _omitFieldNames ? '' : 'procPid', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(304, _omitFieldNames ? '' : 'procName')
+    ..aInt64(305, _omitFieldNames ? '' : 'procStartTimeNs')
     ..aE<XtcpFlatRecord_Locality>(
         310, _omitFieldNames ? '' : 'enrichSocketDestLocality',
         enumValues: XtcpFlatRecord_Locality.values)
@@ -1462,13 +1471,50 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   @$pb.TagNumber(300)
   void clearEnrichSocketInterfaceName() => $_clearField(300);
 
+  /// The process that owns this socket, as the collector's operating system
+  /// reports it. proc_pid is the PID. proc_name is a short name (Linux comm,
+  /// macOS pbi_name, the Windows image file name) and never a path.
+  /// proc_start_time_ns is when that process started, which tells apart two
+  /// processes that had the same PID. The three are independent: a collector
+  /// may know the PID without the name. Zero/empty means not exported: no
+  /// owner (a TIME_WAIT connection) or a collector that does not report it.
+  /// Linux finds the owner by matching the socket inode (1017) in /proc;
+  /// macOS reads the PID from the kernel's socket list (so_e_pid, else
+  /// so_last_pid); Windows reads the PID from its TCP table.
+  @$pb.TagNumber(303)
+  $core.int get procPid => $_getIZ(55);
+  @$pb.TagNumber(303)
+  set procPid($core.int value) => $_setUnsignedInt32(55, value);
+  @$pb.TagNumber(303)
+  $core.bool hasProcPid() => $_has(55);
+  @$pb.TagNumber(303)
+  void clearProcPid() => $_clearField(303);
+
+  @$pb.TagNumber(304)
+  $core.String get procName => $_getSZ(56);
+  @$pb.TagNumber(304)
+  set procName($core.String value) => $_setString(56, value);
+  @$pb.TagNumber(304)
+  $core.bool hasProcName() => $_has(56);
+  @$pb.TagNumber(304)
+  void clearProcName() => $_clearField(304);
+
+  @$pb.TagNumber(305)
+  $fixnum.Int64 get procStartTimeNs => $_getI64(57);
+  @$pb.TagNumber(305)
+  set procStartTimeNs($fixnum.Int64 value) => $_setInt64(57, value);
+  @$pb.TagNumber(305)
+  $core.bool hasProcStartTimeNs() => $_has(57);
+  @$pb.TagNumber(305)
+  void clearProcStartTimeNs() => $_clearField(305);
+
   @$pb.TagNumber(310)
-  XtcpFlatRecord_Locality get enrichSocketDestLocality => $_getN(55);
+  XtcpFlatRecord_Locality get enrichSocketDestLocality => $_getN(58);
   @$pb.TagNumber(310)
   set enrichSocketDestLocality(XtcpFlatRecord_Locality value) =>
       $_setField(310, value);
   @$pb.TagNumber(310)
-  $core.bool hasEnrichSocketDestLocality() => $_has(55);
+  $core.bool hasEnrichSocketDestLocality() => $_has(58);
   @$pb.TagNumber(310)
   void clearEnrichSocketDestLocality() => $_clearField(310);
 
@@ -1479,22 +1525,22 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// on". ifindex is the raw kernel index; ifname is it resolved via RTM_GETLINK.
   /// 0 / empty when the locality enricher is disabled or no route matched.
   @$pb.TagNumber(311)
-  $core.int get enrichSocketDestEgressIfindex => $_getIZ(56);
+  $core.int get enrichSocketDestEgressIfindex => $_getIZ(59);
   @$pb.TagNumber(311)
   set enrichSocketDestEgressIfindex($core.int value) =>
-      $_setUnsignedInt32(56, value);
+      $_setUnsignedInt32(59, value);
   @$pb.TagNumber(311)
-  $core.bool hasEnrichSocketDestEgressIfindex() => $_has(56);
+  $core.bool hasEnrichSocketDestEgressIfindex() => $_has(59);
   @$pb.TagNumber(311)
   void clearEnrichSocketDestEgressIfindex() => $_clearField(311);
 
   @$pb.TagNumber(312)
-  $core.String get enrichSocketDestEgressIfname => $_getSZ(57);
+  $core.String get enrichSocketDestEgressIfname => $_getSZ(60);
   @$pb.TagNumber(312)
   set enrichSocketDestEgressIfname($core.String value) =>
-      $_setString(57, value);
+      $_setString(60, value);
   @$pb.TagNumber(312)
-  $core.bool hasEnrichSocketDestEgressIfname() => $_has(57);
+  $core.bool hasEnrichSocketDestEgressIfname() => $_has(60);
   @$pb.TagNumber(312)
   void clearEnrichSocketDestEgressIfname() => $_clearField(312);
 
@@ -1504,30 +1550,30 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// dest_next_hop_asn is the first-hop transit ASN toward dest; currently
   /// always 0 (no BGP RIB source yet) — reserved for that feed.
   @$pb.TagNumber(320)
-  $fixnum.Int64 get enrichSocketDestAsn => $_getI64(58);
+  $fixnum.Int64 get enrichSocketDestAsn => $_getI64(61);
   @$pb.TagNumber(320)
-  set enrichSocketDestAsn($fixnum.Int64 value) => $_setInt64(58, value);
+  set enrichSocketDestAsn($fixnum.Int64 value) => $_setInt64(61, value);
   @$pb.TagNumber(320)
-  $core.bool hasEnrichSocketDestAsn() => $_has(58);
+  $core.bool hasEnrichSocketDestAsn() => $_has(61);
   @$pb.TagNumber(320)
   void clearEnrichSocketDestAsn() => $_clearField(320);
 
   @$pb.TagNumber(321)
-  $fixnum.Int64 get enrichSocketDestNextHopAsn => $_getI64(59);
+  $fixnum.Int64 get enrichSocketDestNextHopAsn => $_getI64(62);
   @$pb.TagNumber(321)
-  set enrichSocketDestNextHopAsn($fixnum.Int64 value) => $_setInt64(59, value);
+  set enrichSocketDestNextHopAsn($fixnum.Int64 value) => $_setInt64(62, value);
   @$pb.TagNumber(321)
-  $core.bool hasEnrichSocketDestNextHopAsn() => $_has(59);
+  $core.bool hasEnrichSocketDestNextHopAsn() => $_has(62);
   @$pb.TagNumber(321)
   void clearEnrichSocketDestNextHopAsn() => $_clearField(321);
 
   @$pb.TagNumber(322)
-  $core.String get enrichSocketDestNetworkOwner => $_getSZ(60);
+  $core.String get enrichSocketDestNetworkOwner => $_getSZ(63);
   @$pb.TagNumber(322)
   set enrichSocketDestNetworkOwner($core.String value) =>
-      $_setString(60, value);
+      $_setString(63, value);
   @$pb.TagNumber(322)
-  $core.bool hasEnrichSocketDestNetworkOwner() => $_has(60);
+  $core.bool hasEnrichSocketDestNetworkOwner() => $_has(63);
   @$pb.TagNumber(322)
   void clearEnrichSocketDestNetworkOwner() => $_clearField(322);
 
@@ -1535,142 +1581,142 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// The fixed header of every SOCK_DIAG_BY_FAMILY reply (inet_diag.h).
   /// Free: 1000, 1018-1099 (1011/1012/1018/1019 retired, see reserved).
   @$pb.TagNumber(1001)
-  $core.int get inetDiagMsgFamily => $_getIZ(61);
+  $core.int get inetDiagMsgFamily => $_getIZ(64);
   @$pb.TagNumber(1001)
-  set inetDiagMsgFamily($core.int value) => $_setUnsignedInt32(61, value);
+  set inetDiagMsgFamily($core.int value) => $_setUnsignedInt32(64, value);
   @$pb.TagNumber(1001)
-  $core.bool hasInetDiagMsgFamily() => $_has(61);
+  $core.bool hasInetDiagMsgFamily() => $_has(64);
   @$pb.TagNumber(1001)
   void clearInetDiagMsgFamily() => $_clearField(1001);
 
   @$pb.TagNumber(1002)
-  $core.int get inetDiagMsgState => $_getIZ(62);
+  $core.int get inetDiagMsgState => $_getIZ(65);
   @$pb.TagNumber(1002)
-  set inetDiagMsgState($core.int value) => $_setUnsignedInt32(62, value);
+  set inetDiagMsgState($core.int value) => $_setUnsignedInt32(65, value);
   @$pb.TagNumber(1002)
-  $core.bool hasInetDiagMsgState() => $_has(62);
+  $core.bool hasInetDiagMsgState() => $_has(65);
   @$pb.TagNumber(1002)
   void clearInetDiagMsgState() => $_clearField(1002);
 
   @$pb.TagNumber(1003)
-  $core.int get inetDiagMsgTimer => $_getIZ(63);
+  $core.int get inetDiagMsgTimer => $_getIZ(66);
   @$pb.TagNumber(1003)
-  set inetDiagMsgTimer($core.int value) => $_setUnsignedInt32(63, value);
+  set inetDiagMsgTimer($core.int value) => $_setUnsignedInt32(66, value);
   @$pb.TagNumber(1003)
-  $core.bool hasInetDiagMsgTimer() => $_has(63);
+  $core.bool hasInetDiagMsgTimer() => $_has(66);
   @$pb.TagNumber(1003)
   void clearInetDiagMsgTimer() => $_clearField(1003);
 
   @$pb.TagNumber(1004)
-  $core.int get inetDiagMsgRetrans => $_getIZ(64);
+  $core.int get inetDiagMsgRetrans => $_getIZ(67);
   @$pb.TagNumber(1004)
-  set inetDiagMsgRetrans($core.int value) => $_setUnsignedInt32(64, value);
+  set inetDiagMsgRetrans($core.int value) => $_setUnsignedInt32(67, value);
   @$pb.TagNumber(1004)
-  $core.bool hasInetDiagMsgRetrans() => $_has(64);
+  $core.bool hasInetDiagMsgRetrans() => $_has(67);
   @$pb.TagNumber(1004)
   void clearInetDiagMsgRetrans() => $_clearField(1004);
 
   @$pb.TagNumber(1005)
-  $core.int get inetDiagMsgSocketSourcePort => $_getIZ(65);
+  $core.int get inetDiagMsgSocketSourcePort => $_getIZ(68);
   @$pb.TagNumber(1005)
   set inetDiagMsgSocketSourcePort($core.int value) =>
-      $_setUnsignedInt32(65, value);
+      $_setUnsignedInt32(68, value);
   @$pb.TagNumber(1005)
-  $core.bool hasInetDiagMsgSocketSourcePort() => $_has(65);
+  $core.bool hasInetDiagMsgSocketSourcePort() => $_has(68);
   @$pb.TagNumber(1005)
   void clearInetDiagMsgSocketSourcePort() => $_clearField(1005);
 
   @$pb.TagNumber(1006)
-  $core.int get inetDiagMsgSocketDestinationPort => $_getIZ(66);
+  $core.int get inetDiagMsgSocketDestinationPort => $_getIZ(69);
   @$pb.TagNumber(1006)
   set inetDiagMsgSocketDestinationPort($core.int value) =>
-      $_setUnsignedInt32(66, value);
+      $_setUnsignedInt32(69, value);
   @$pb.TagNumber(1006)
-  $core.bool hasInetDiagMsgSocketDestinationPort() => $_has(66);
+  $core.bool hasInetDiagMsgSocketDestinationPort() => $_has(69);
   @$pb.TagNumber(1006)
   void clearInetDiagMsgSocketDestinationPort() => $_clearField(1006);
 
   @$pb.TagNumber(1007)
-  $core.List<$core.int> get inetDiagMsgSocketSource => $_getN(67);
+  $core.List<$core.int> get inetDiagMsgSocketSource => $_getN(70);
   @$pb.TagNumber(1007)
   set inetDiagMsgSocketSource($core.List<$core.int> value) =>
-      $_setBytes(67, value);
+      $_setBytes(70, value);
   @$pb.TagNumber(1007)
-  $core.bool hasInetDiagMsgSocketSource() => $_has(67);
+  $core.bool hasInetDiagMsgSocketSource() => $_has(70);
   @$pb.TagNumber(1007)
   void clearInetDiagMsgSocketSource() => $_clearField(1007);
 
   @$pb.TagNumber(1008)
-  $core.List<$core.int> get inetDiagMsgSocketDestination => $_getN(68);
+  $core.List<$core.int> get inetDiagMsgSocketDestination => $_getN(71);
   @$pb.TagNumber(1008)
   set inetDiagMsgSocketDestination($core.List<$core.int> value) =>
-      $_setBytes(68, value);
+      $_setBytes(71, value);
   @$pb.TagNumber(1008)
-  $core.bool hasInetDiagMsgSocketDestination() => $_has(68);
+  $core.bool hasInetDiagMsgSocketDestination() => $_has(71);
   @$pb.TagNumber(1008)
   void clearInetDiagMsgSocketDestination() => $_clearField(1008);
 
   @$pb.TagNumber(1009)
-  $core.int get inetDiagMsgSocketInterface => $_getIZ(69);
+  $core.int get inetDiagMsgSocketInterface => $_getIZ(72);
   @$pb.TagNumber(1009)
   set inetDiagMsgSocketInterface($core.int value) =>
-      $_setUnsignedInt32(69, value);
+      $_setUnsignedInt32(72, value);
   @$pb.TagNumber(1009)
-  $core.bool hasInetDiagMsgSocketInterface() => $_has(69);
+  $core.bool hasInetDiagMsgSocketInterface() => $_has(72);
   @$pb.TagNumber(1009)
   void clearInetDiagMsgSocketInterface() => $_clearField(1009);
 
   @$pb.TagNumber(1010)
-  $fixnum.Int64 get inetDiagMsgSocketCookie => $_getI64(70);
+  $fixnum.Int64 get inetDiagMsgSocketCookie => $_getI64(73);
   @$pb.TagNumber(1010)
-  set inetDiagMsgSocketCookie($fixnum.Int64 value) => $_setInt64(70, value);
+  set inetDiagMsgSocketCookie($fixnum.Int64 value) => $_setInt64(73, value);
   @$pb.TagNumber(1010)
-  $core.bool hasInetDiagMsgSocketCookie() => $_has(70);
+  $core.bool hasInetDiagMsgSocketCookie() => $_has(73);
   @$pb.TagNumber(1010)
   void clearInetDiagMsgSocketCookie() => $_clearField(1010);
 
   @$pb.TagNumber(1013)
-  $core.int get inetDiagMsgExpires => $_getIZ(71);
+  $core.int get inetDiagMsgExpires => $_getIZ(74);
   @$pb.TagNumber(1013)
-  set inetDiagMsgExpires($core.int value) => $_setUnsignedInt32(71, value);
+  set inetDiagMsgExpires($core.int value) => $_setUnsignedInt32(74, value);
   @$pb.TagNumber(1013)
-  $core.bool hasInetDiagMsgExpires() => $_has(71);
+  $core.bool hasInetDiagMsgExpires() => $_has(74);
   @$pb.TagNumber(1013)
   void clearInetDiagMsgExpires() => $_clearField(1013);
 
   @$pb.TagNumber(1014)
-  $core.int get inetDiagMsgRqueue => $_getIZ(72);
+  $core.int get inetDiagMsgRqueue => $_getIZ(75);
   @$pb.TagNumber(1014)
-  set inetDiagMsgRqueue($core.int value) => $_setUnsignedInt32(72, value);
+  set inetDiagMsgRqueue($core.int value) => $_setUnsignedInt32(75, value);
   @$pb.TagNumber(1014)
-  $core.bool hasInetDiagMsgRqueue() => $_has(72);
+  $core.bool hasInetDiagMsgRqueue() => $_has(75);
   @$pb.TagNumber(1014)
   void clearInetDiagMsgRqueue() => $_clearField(1014);
 
   @$pb.TagNumber(1015)
-  $core.int get inetDiagMsgWqueue => $_getIZ(73);
+  $core.int get inetDiagMsgWqueue => $_getIZ(76);
   @$pb.TagNumber(1015)
-  set inetDiagMsgWqueue($core.int value) => $_setUnsignedInt32(73, value);
+  set inetDiagMsgWqueue($core.int value) => $_setUnsignedInt32(76, value);
   @$pb.TagNumber(1015)
-  $core.bool hasInetDiagMsgWqueue() => $_has(73);
+  $core.bool hasInetDiagMsgWqueue() => $_has(76);
   @$pb.TagNumber(1015)
   void clearInetDiagMsgWqueue() => $_clearField(1015);
 
   @$pb.TagNumber(1016)
-  $core.int get inetDiagMsgUid => $_getIZ(74);
+  $core.int get inetDiagMsgUid => $_getIZ(77);
   @$pb.TagNumber(1016)
-  set inetDiagMsgUid($core.int value) => $_setUnsignedInt32(74, value);
+  set inetDiagMsgUid($core.int value) => $_setUnsignedInt32(77, value);
   @$pb.TagNumber(1016)
-  $core.bool hasInetDiagMsgUid() => $_has(74);
+  $core.bool hasInetDiagMsgUid() => $_has(77);
   @$pb.TagNumber(1016)
   void clearInetDiagMsgUid() => $_clearField(1016);
 
   @$pb.TagNumber(1017)
-  $core.int get inetDiagMsgInode => $_getIZ(75);
+  $core.int get inetDiagMsgInode => $_getIZ(78);
   @$pb.TagNumber(1017)
-  set inetDiagMsgInode($core.int value) => $_setUnsignedInt32(75, value);
+  set inetDiagMsgInode($core.int value) => $_setUnsignedInt32(78, value);
   @$pb.TagNumber(1017)
-  $core.bool hasInetDiagMsgInode() => $_has(75);
+  $core.bool hasInetDiagMsgInode() => $_has(78);
   @$pb.TagNumber(1017)
   void clearInetDiagMsgInode() => $_clearField(1017);
 
@@ -1686,38 +1732,38 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// (Not marked `[deprecated = true]` so the still-supported opt-in decode path
   /// and tests don't trip staticcheck SA1019.) Free: 1100, 1105-1199.
   @$pb.TagNumber(1101)
-  $core.int get memInfoRmem => $_getIZ(76);
+  $core.int get memInfoRmem => $_getIZ(79);
   @$pb.TagNumber(1101)
-  set memInfoRmem($core.int value) => $_setUnsignedInt32(76, value);
+  set memInfoRmem($core.int value) => $_setUnsignedInt32(79, value);
   @$pb.TagNumber(1101)
-  $core.bool hasMemInfoRmem() => $_has(76);
+  $core.bool hasMemInfoRmem() => $_has(79);
   @$pb.TagNumber(1101)
   void clearMemInfoRmem() => $_clearField(1101);
 
   @$pb.TagNumber(1102)
-  $core.int get memInfoWmem => $_getIZ(77);
+  $core.int get memInfoWmem => $_getIZ(80);
   @$pb.TagNumber(1102)
-  set memInfoWmem($core.int value) => $_setUnsignedInt32(77, value);
+  set memInfoWmem($core.int value) => $_setUnsignedInt32(80, value);
   @$pb.TagNumber(1102)
-  $core.bool hasMemInfoWmem() => $_has(77);
+  $core.bool hasMemInfoWmem() => $_has(80);
   @$pb.TagNumber(1102)
   void clearMemInfoWmem() => $_clearField(1102);
 
   @$pb.TagNumber(1103)
-  $core.int get memInfoFmem => $_getIZ(78);
+  $core.int get memInfoFmem => $_getIZ(81);
   @$pb.TagNumber(1103)
-  set memInfoFmem($core.int value) => $_setUnsignedInt32(78, value);
+  set memInfoFmem($core.int value) => $_setUnsignedInt32(81, value);
   @$pb.TagNumber(1103)
-  $core.bool hasMemInfoFmem() => $_has(78);
+  $core.bool hasMemInfoFmem() => $_has(81);
   @$pb.TagNumber(1103)
   void clearMemInfoFmem() => $_clearField(1103);
 
   @$pb.TagNumber(1104)
-  $core.int get memInfoTmem => $_getIZ(79);
+  $core.int get memInfoTmem => $_getIZ(82);
   @$pb.TagNumber(1104)
-  set memInfoTmem($core.int value) => $_setUnsignedInt32(79, value);
+  set memInfoTmem($core.int value) => $_setUnsignedInt32(82, value);
   @$pb.TagNumber(1104)
-  $core.bool hasMemInfoTmem() => $_has(79);
+  $core.bool hasMemInfoTmem() => $_has(82);
   @$pb.TagNumber(1104)
   void clearMemInfoTmem() => $_clearField(1104);
 
@@ -1727,558 +1773,558 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// members newer than the running kernel decode as 0.
   /// Free: 1200, 1211-1214, 1277-1299. 1266-1276 are PRE-ASSIGNED (see below).
   @$pb.TagNumber(1201)
-  $core.int get tcpInfoState => $_getIZ(80);
+  $core.int get tcpInfoState => $_getIZ(83);
   @$pb.TagNumber(1201)
-  set tcpInfoState($core.int value) => $_setUnsignedInt32(80, value);
+  set tcpInfoState($core.int value) => $_setUnsignedInt32(83, value);
   @$pb.TagNumber(1201)
-  $core.bool hasTcpInfoState() => $_has(80);
+  $core.bool hasTcpInfoState() => $_has(83);
   @$pb.TagNumber(1201)
   void clearTcpInfoState() => $_clearField(1201);
 
   @$pb.TagNumber(1202)
-  $core.int get tcpInfoCaState => $_getIZ(81);
+  $core.int get tcpInfoCaState => $_getIZ(84);
   @$pb.TagNumber(1202)
-  set tcpInfoCaState($core.int value) => $_setUnsignedInt32(81, value);
+  set tcpInfoCaState($core.int value) => $_setUnsignedInt32(84, value);
   @$pb.TagNumber(1202)
-  $core.bool hasTcpInfoCaState() => $_has(81);
+  $core.bool hasTcpInfoCaState() => $_has(84);
   @$pb.TagNumber(1202)
   void clearTcpInfoCaState() => $_clearField(1202);
 
   @$pb.TagNumber(1203)
-  $core.int get tcpInfoRetransmits => $_getIZ(82);
+  $core.int get tcpInfoRetransmits => $_getIZ(85);
   @$pb.TagNumber(1203)
-  set tcpInfoRetransmits($core.int value) => $_setUnsignedInt32(82, value);
+  set tcpInfoRetransmits($core.int value) => $_setUnsignedInt32(85, value);
   @$pb.TagNumber(1203)
-  $core.bool hasTcpInfoRetransmits() => $_has(82);
+  $core.bool hasTcpInfoRetransmits() => $_has(85);
   @$pb.TagNumber(1203)
   void clearTcpInfoRetransmits() => $_clearField(1203);
 
   @$pb.TagNumber(1204)
-  $core.int get tcpInfoProbes => $_getIZ(83);
+  $core.int get tcpInfoProbes => $_getIZ(86);
   @$pb.TagNumber(1204)
-  set tcpInfoProbes($core.int value) => $_setUnsignedInt32(83, value);
+  set tcpInfoProbes($core.int value) => $_setUnsignedInt32(86, value);
   @$pb.TagNumber(1204)
-  $core.bool hasTcpInfoProbes() => $_has(83);
+  $core.bool hasTcpInfoProbes() => $_has(86);
   @$pb.TagNumber(1204)
   void clearTcpInfoProbes() => $_clearField(1204);
 
   @$pb.TagNumber(1205)
-  $core.int get tcpInfoBackoff => $_getIZ(84);
+  $core.int get tcpInfoBackoff => $_getIZ(87);
   @$pb.TagNumber(1205)
-  set tcpInfoBackoff($core.int value) => $_setUnsignedInt32(84, value);
+  set tcpInfoBackoff($core.int value) => $_setUnsignedInt32(87, value);
   @$pb.TagNumber(1205)
-  $core.bool hasTcpInfoBackoff() => $_has(84);
+  $core.bool hasTcpInfoBackoff() => $_has(87);
   @$pb.TagNumber(1205)
   void clearTcpInfoBackoff() => $_clearField(1205);
 
   @$pb.TagNumber(1206)
-  $core.int get tcpInfoOptions => $_getIZ(85);
+  $core.int get tcpInfoOptions => $_getIZ(88);
   @$pb.TagNumber(1206)
-  set tcpInfoOptions($core.int value) => $_setUnsignedInt32(85, value);
+  set tcpInfoOptions($core.int value) => $_setUnsignedInt32(88, value);
   @$pb.TagNumber(1206)
-  $core.bool hasTcpInfoOptions() => $_has(85);
+  $core.bool hasTcpInfoOptions() => $_has(88);
   @$pb.TagNumber(1206)
   void clearTcpInfoOptions() => $_clearField(1206);
 
   @$pb.TagNumber(1207)
-  $core.int get tcpInfoSndWscale => $_getIZ(86);
+  $core.int get tcpInfoSndWscale => $_getIZ(89);
   @$pb.TagNumber(1207)
-  set tcpInfoSndWscale($core.int value) => $_setUnsignedInt32(86, value);
+  set tcpInfoSndWscale($core.int value) => $_setUnsignedInt32(89, value);
   @$pb.TagNumber(1207)
-  $core.bool hasTcpInfoSndWscale() => $_has(86);
+  $core.bool hasTcpInfoSndWscale() => $_has(89);
   @$pb.TagNumber(1207)
   void clearTcpInfoSndWscale() => $_clearField(1207);
 
   @$pb.TagNumber(1208)
-  $core.int get tcpInfoRcvWscale => $_getIZ(87);
+  $core.int get tcpInfoRcvWscale => $_getIZ(90);
   @$pb.TagNumber(1208)
-  set tcpInfoRcvWscale($core.int value) => $_setUnsignedInt32(87, value);
+  set tcpInfoRcvWscale($core.int value) => $_setUnsignedInt32(90, value);
   @$pb.TagNumber(1208)
-  $core.bool hasTcpInfoRcvWscale() => $_has(87);
+  $core.bool hasTcpInfoRcvWscale() => $_has(90);
   @$pb.TagNumber(1208)
   void clearTcpInfoRcvWscale() => $_clearField(1208);
 
   @$pb.TagNumber(1209)
-  $core.int get tcpInfoDeliveryRateAppLimited => $_getIZ(88);
+  $core.int get tcpInfoDeliveryRateAppLimited => $_getIZ(91);
   @$pb.TagNumber(1209)
   set tcpInfoDeliveryRateAppLimited($core.int value) =>
-      $_setUnsignedInt32(88, value);
+      $_setUnsignedInt32(91, value);
   @$pb.TagNumber(1209)
-  $core.bool hasTcpInfoDeliveryRateAppLimited() => $_has(88);
+  $core.bool hasTcpInfoDeliveryRateAppLimited() => $_has(91);
   @$pb.TagNumber(1209)
   void clearTcpInfoDeliveryRateAppLimited() => $_clearField(1209);
 
   @$pb.TagNumber(1210)
-  $core.int get tcpInfoFastopenClientFail => $_getIZ(89);
+  $core.int get tcpInfoFastopenClientFail => $_getIZ(92);
   @$pb.TagNumber(1210)
   set tcpInfoFastopenClientFail($core.int value) =>
-      $_setUnsignedInt32(89, value);
+      $_setUnsignedInt32(92, value);
   @$pb.TagNumber(1210)
-  $core.bool hasTcpInfoFastopenClientFail() => $_has(89);
+  $core.bool hasTcpInfoFastopenClientFail() => $_has(92);
   @$pb.TagNumber(1210)
   void clearTcpInfoFastopenClientFail() => $_clearField(1210);
 
   @$pb.TagNumber(1215)
-  $core.int get tcpInfoRto => $_getIZ(90);
+  $core.int get tcpInfoRto => $_getIZ(93);
   @$pb.TagNumber(1215)
-  set tcpInfoRto($core.int value) => $_setUnsignedInt32(90, value);
+  set tcpInfoRto($core.int value) => $_setUnsignedInt32(93, value);
   @$pb.TagNumber(1215)
-  $core.bool hasTcpInfoRto() => $_has(90);
+  $core.bool hasTcpInfoRto() => $_has(93);
   @$pb.TagNumber(1215)
   void clearTcpInfoRto() => $_clearField(1215);
 
   @$pb.TagNumber(1216)
-  $core.int get tcpInfoAto => $_getIZ(91);
+  $core.int get tcpInfoAto => $_getIZ(94);
   @$pb.TagNumber(1216)
-  set tcpInfoAto($core.int value) => $_setUnsignedInt32(91, value);
+  set tcpInfoAto($core.int value) => $_setUnsignedInt32(94, value);
   @$pb.TagNumber(1216)
-  $core.bool hasTcpInfoAto() => $_has(91);
+  $core.bool hasTcpInfoAto() => $_has(94);
   @$pb.TagNumber(1216)
   void clearTcpInfoAto() => $_clearField(1216);
 
   @$pb.TagNumber(1217)
-  $core.int get tcpInfoSndMss => $_getIZ(92);
+  $core.int get tcpInfoSndMss => $_getIZ(95);
   @$pb.TagNumber(1217)
-  set tcpInfoSndMss($core.int value) => $_setUnsignedInt32(92, value);
+  set tcpInfoSndMss($core.int value) => $_setUnsignedInt32(95, value);
   @$pb.TagNumber(1217)
-  $core.bool hasTcpInfoSndMss() => $_has(92);
+  $core.bool hasTcpInfoSndMss() => $_has(95);
   @$pb.TagNumber(1217)
   void clearTcpInfoSndMss() => $_clearField(1217);
 
   @$pb.TagNumber(1218)
-  $core.int get tcpInfoRcvMss => $_getIZ(93);
+  $core.int get tcpInfoRcvMss => $_getIZ(96);
   @$pb.TagNumber(1218)
-  set tcpInfoRcvMss($core.int value) => $_setUnsignedInt32(93, value);
+  set tcpInfoRcvMss($core.int value) => $_setUnsignedInt32(96, value);
   @$pb.TagNumber(1218)
-  $core.bool hasTcpInfoRcvMss() => $_has(93);
+  $core.bool hasTcpInfoRcvMss() => $_has(96);
   @$pb.TagNumber(1218)
   void clearTcpInfoRcvMss() => $_clearField(1218);
 
   @$pb.TagNumber(1219)
-  $core.int get tcpInfoUnacked => $_getIZ(94);
+  $core.int get tcpInfoUnacked => $_getIZ(97);
   @$pb.TagNumber(1219)
-  set tcpInfoUnacked($core.int value) => $_setUnsignedInt32(94, value);
+  set tcpInfoUnacked($core.int value) => $_setUnsignedInt32(97, value);
   @$pb.TagNumber(1219)
-  $core.bool hasTcpInfoUnacked() => $_has(94);
+  $core.bool hasTcpInfoUnacked() => $_has(97);
   @$pb.TagNumber(1219)
   void clearTcpInfoUnacked() => $_clearField(1219);
 
   @$pb.TagNumber(1220)
-  $core.int get tcpInfoSacked => $_getIZ(95);
+  $core.int get tcpInfoSacked => $_getIZ(98);
   @$pb.TagNumber(1220)
-  set tcpInfoSacked($core.int value) => $_setUnsignedInt32(95, value);
+  set tcpInfoSacked($core.int value) => $_setUnsignedInt32(98, value);
   @$pb.TagNumber(1220)
-  $core.bool hasTcpInfoSacked() => $_has(95);
+  $core.bool hasTcpInfoSacked() => $_has(98);
   @$pb.TagNumber(1220)
   void clearTcpInfoSacked() => $_clearField(1220);
 
   @$pb.TagNumber(1221)
-  $core.int get tcpInfoLost => $_getIZ(96);
+  $core.int get tcpInfoLost => $_getIZ(99);
   @$pb.TagNumber(1221)
-  set tcpInfoLost($core.int value) => $_setUnsignedInt32(96, value);
+  set tcpInfoLost($core.int value) => $_setUnsignedInt32(99, value);
   @$pb.TagNumber(1221)
-  $core.bool hasTcpInfoLost() => $_has(96);
+  $core.bool hasTcpInfoLost() => $_has(99);
   @$pb.TagNumber(1221)
   void clearTcpInfoLost() => $_clearField(1221);
 
   @$pb.TagNumber(1222)
-  $core.int get tcpInfoRetrans => $_getIZ(97);
+  $core.int get tcpInfoRetrans => $_getIZ(100);
   @$pb.TagNumber(1222)
-  set tcpInfoRetrans($core.int value) => $_setUnsignedInt32(97, value);
+  set tcpInfoRetrans($core.int value) => $_setUnsignedInt32(100, value);
   @$pb.TagNumber(1222)
-  $core.bool hasTcpInfoRetrans() => $_has(97);
+  $core.bool hasTcpInfoRetrans() => $_has(100);
   @$pb.TagNumber(1222)
   void clearTcpInfoRetrans() => $_clearField(1222);
 
   @$pb.TagNumber(1223)
-  $core.int get tcpInfoFackets => $_getIZ(98);
+  $core.int get tcpInfoFackets => $_getIZ(101);
   @$pb.TagNumber(1223)
-  set tcpInfoFackets($core.int value) => $_setUnsignedInt32(98, value);
+  set tcpInfoFackets($core.int value) => $_setUnsignedInt32(101, value);
   @$pb.TagNumber(1223)
-  $core.bool hasTcpInfoFackets() => $_has(98);
+  $core.bool hasTcpInfoFackets() => $_has(101);
   @$pb.TagNumber(1223)
   void clearTcpInfoFackets() => $_clearField(1223);
 
   /// Times
   @$pb.TagNumber(1224)
-  $core.int get tcpInfoLastDataSent => $_getIZ(99);
+  $core.int get tcpInfoLastDataSent => $_getIZ(102);
   @$pb.TagNumber(1224)
-  set tcpInfoLastDataSent($core.int value) => $_setUnsignedInt32(99, value);
+  set tcpInfoLastDataSent($core.int value) => $_setUnsignedInt32(102, value);
   @$pb.TagNumber(1224)
-  $core.bool hasTcpInfoLastDataSent() => $_has(99);
+  $core.bool hasTcpInfoLastDataSent() => $_has(102);
   @$pb.TagNumber(1224)
   void clearTcpInfoLastDataSent() => $_clearField(1224);
 
   @$pb.TagNumber(1225)
-  $core.int get tcpInfoLastAckSent => $_getIZ(100);
+  $core.int get tcpInfoLastAckSent => $_getIZ(103);
   @$pb.TagNumber(1225)
-  set tcpInfoLastAckSent($core.int value) => $_setUnsignedInt32(100, value);
+  set tcpInfoLastAckSent($core.int value) => $_setUnsignedInt32(103, value);
   @$pb.TagNumber(1225)
-  $core.bool hasTcpInfoLastAckSent() => $_has(100);
+  $core.bool hasTcpInfoLastAckSent() => $_has(103);
   @$pb.TagNumber(1225)
   void clearTcpInfoLastAckSent() => $_clearField(1225);
 
   @$pb.TagNumber(1226)
-  $core.int get tcpInfoLastDataRecv => $_getIZ(101);
+  $core.int get tcpInfoLastDataRecv => $_getIZ(104);
   @$pb.TagNumber(1226)
-  set tcpInfoLastDataRecv($core.int value) => $_setUnsignedInt32(101, value);
+  set tcpInfoLastDataRecv($core.int value) => $_setUnsignedInt32(104, value);
   @$pb.TagNumber(1226)
-  $core.bool hasTcpInfoLastDataRecv() => $_has(101);
+  $core.bool hasTcpInfoLastDataRecv() => $_has(104);
   @$pb.TagNumber(1226)
   void clearTcpInfoLastDataRecv() => $_clearField(1226);
 
   @$pb.TagNumber(1227)
-  $core.int get tcpInfoLastAckRecv => $_getIZ(102);
+  $core.int get tcpInfoLastAckRecv => $_getIZ(105);
   @$pb.TagNumber(1227)
-  set tcpInfoLastAckRecv($core.int value) => $_setUnsignedInt32(102, value);
+  set tcpInfoLastAckRecv($core.int value) => $_setUnsignedInt32(105, value);
   @$pb.TagNumber(1227)
-  $core.bool hasTcpInfoLastAckRecv() => $_has(102);
+  $core.bool hasTcpInfoLastAckRecv() => $_has(105);
   @$pb.TagNumber(1227)
   void clearTcpInfoLastAckRecv() => $_clearField(1227);
 
   /// Metrics
   @$pb.TagNumber(1228)
-  $core.int get tcpInfoPmtu => $_getIZ(103);
+  $core.int get tcpInfoPmtu => $_getIZ(106);
   @$pb.TagNumber(1228)
-  set tcpInfoPmtu($core.int value) => $_setUnsignedInt32(103, value);
+  set tcpInfoPmtu($core.int value) => $_setUnsignedInt32(106, value);
   @$pb.TagNumber(1228)
-  $core.bool hasTcpInfoPmtu() => $_has(103);
+  $core.bool hasTcpInfoPmtu() => $_has(106);
   @$pb.TagNumber(1228)
   void clearTcpInfoPmtu() => $_clearField(1228);
 
   @$pb.TagNumber(1229)
-  $core.int get tcpInfoRcvSsthresh => $_getIZ(104);
+  $core.int get tcpInfoRcvSsthresh => $_getIZ(107);
   @$pb.TagNumber(1229)
-  set tcpInfoRcvSsthresh($core.int value) => $_setUnsignedInt32(104, value);
+  set tcpInfoRcvSsthresh($core.int value) => $_setUnsignedInt32(107, value);
   @$pb.TagNumber(1229)
-  $core.bool hasTcpInfoRcvSsthresh() => $_has(104);
+  $core.bool hasTcpInfoRcvSsthresh() => $_has(107);
   @$pb.TagNumber(1229)
   void clearTcpInfoRcvSsthresh() => $_clearField(1229);
 
   @$pb.TagNumber(1230)
-  $core.int get tcpInfoRtt => $_getIZ(105);
+  $core.int get tcpInfoRtt => $_getIZ(108);
   @$pb.TagNumber(1230)
-  set tcpInfoRtt($core.int value) => $_setUnsignedInt32(105, value);
+  set tcpInfoRtt($core.int value) => $_setUnsignedInt32(108, value);
   @$pb.TagNumber(1230)
-  $core.bool hasTcpInfoRtt() => $_has(105);
+  $core.bool hasTcpInfoRtt() => $_has(108);
   @$pb.TagNumber(1230)
   void clearTcpInfoRtt() => $_clearField(1230);
 
   @$pb.TagNumber(1231)
-  $core.int get tcpInfoRttvar => $_getIZ(106);
+  $core.int get tcpInfoRttvar => $_getIZ(109);
   @$pb.TagNumber(1231)
-  set tcpInfoRttvar($core.int value) => $_setUnsignedInt32(106, value);
+  set tcpInfoRttvar($core.int value) => $_setUnsignedInt32(109, value);
   @$pb.TagNumber(1231)
-  $core.bool hasTcpInfoRttvar() => $_has(106);
+  $core.bool hasTcpInfoRttvar() => $_has(109);
   @$pb.TagNumber(1231)
   void clearTcpInfoRttvar() => $_clearField(1231);
 
   @$pb.TagNumber(1232)
-  $core.int get tcpInfoSndSsthresh => $_getIZ(107);
+  $core.int get tcpInfoSndSsthresh => $_getIZ(110);
   @$pb.TagNumber(1232)
-  set tcpInfoSndSsthresh($core.int value) => $_setUnsignedInt32(107, value);
+  set tcpInfoSndSsthresh($core.int value) => $_setUnsignedInt32(110, value);
   @$pb.TagNumber(1232)
-  $core.bool hasTcpInfoSndSsthresh() => $_has(107);
+  $core.bool hasTcpInfoSndSsthresh() => $_has(110);
   @$pb.TagNumber(1232)
   void clearTcpInfoSndSsthresh() => $_clearField(1232);
 
   @$pb.TagNumber(1233)
-  $core.int get tcpInfoSndCwnd => $_getIZ(108);
+  $core.int get tcpInfoSndCwnd => $_getIZ(111);
   @$pb.TagNumber(1233)
-  set tcpInfoSndCwnd($core.int value) => $_setUnsignedInt32(108, value);
+  set tcpInfoSndCwnd($core.int value) => $_setUnsignedInt32(111, value);
   @$pb.TagNumber(1233)
-  $core.bool hasTcpInfoSndCwnd() => $_has(108);
+  $core.bool hasTcpInfoSndCwnd() => $_has(111);
   @$pb.TagNumber(1233)
   void clearTcpInfoSndCwnd() => $_clearField(1233);
 
   @$pb.TagNumber(1234)
-  $core.int get tcpInfoAdvmss => $_getIZ(109);
+  $core.int get tcpInfoAdvmss => $_getIZ(112);
   @$pb.TagNumber(1234)
-  set tcpInfoAdvmss($core.int value) => $_setUnsignedInt32(109, value);
+  set tcpInfoAdvmss($core.int value) => $_setUnsignedInt32(112, value);
   @$pb.TagNumber(1234)
-  $core.bool hasTcpInfoAdvmss() => $_has(109);
+  $core.bool hasTcpInfoAdvmss() => $_has(112);
   @$pb.TagNumber(1234)
   void clearTcpInfoAdvmss() => $_clearField(1234);
 
   @$pb.TagNumber(1235)
-  $core.int get tcpInfoReordering => $_getIZ(110);
+  $core.int get tcpInfoReordering => $_getIZ(113);
   @$pb.TagNumber(1235)
-  set tcpInfoReordering($core.int value) => $_setUnsignedInt32(110, value);
+  set tcpInfoReordering($core.int value) => $_setUnsignedInt32(113, value);
   @$pb.TagNumber(1235)
-  $core.bool hasTcpInfoReordering() => $_has(110);
+  $core.bool hasTcpInfoReordering() => $_has(113);
   @$pb.TagNumber(1235)
   void clearTcpInfoReordering() => $_clearField(1235);
 
   @$pb.TagNumber(1236)
-  $core.int get tcpInfoRcvRtt => $_getIZ(111);
+  $core.int get tcpInfoRcvRtt => $_getIZ(114);
   @$pb.TagNumber(1236)
-  set tcpInfoRcvRtt($core.int value) => $_setUnsignedInt32(111, value);
+  set tcpInfoRcvRtt($core.int value) => $_setUnsignedInt32(114, value);
   @$pb.TagNumber(1236)
-  $core.bool hasTcpInfoRcvRtt() => $_has(111);
+  $core.bool hasTcpInfoRcvRtt() => $_has(114);
   @$pb.TagNumber(1236)
   void clearTcpInfoRcvRtt() => $_clearField(1236);
 
   @$pb.TagNumber(1237)
-  $core.int get tcpInfoRcvSpace => $_getIZ(112);
+  $core.int get tcpInfoRcvSpace => $_getIZ(115);
   @$pb.TagNumber(1237)
-  set tcpInfoRcvSpace($core.int value) => $_setUnsignedInt32(112, value);
+  set tcpInfoRcvSpace($core.int value) => $_setUnsignedInt32(115, value);
   @$pb.TagNumber(1237)
-  $core.bool hasTcpInfoRcvSpace() => $_has(112);
+  $core.bool hasTcpInfoRcvSpace() => $_has(115);
   @$pb.TagNumber(1237)
   void clearTcpInfoRcvSpace() => $_clearField(1237);
 
   @$pb.TagNumber(1238)
-  $core.int get tcpInfoTotalRetrans => $_getIZ(113);
+  $core.int get tcpInfoTotalRetrans => $_getIZ(116);
   @$pb.TagNumber(1238)
-  set tcpInfoTotalRetrans($core.int value) => $_setUnsignedInt32(113, value);
+  set tcpInfoTotalRetrans($core.int value) => $_setUnsignedInt32(116, value);
   @$pb.TagNumber(1238)
-  $core.bool hasTcpInfoTotalRetrans() => $_has(113);
+  $core.bool hasTcpInfoTotalRetrans() => $_has(116);
   @$pb.TagNumber(1238)
   void clearTcpInfoTotalRetrans() => $_clearField(1238);
 
   @$pb.TagNumber(1239)
-  $fixnum.Int64 get tcpInfoPacingRate => $_getI64(114);
+  $fixnum.Int64 get tcpInfoPacingRate => $_getI64(117);
   @$pb.TagNumber(1239)
-  set tcpInfoPacingRate($fixnum.Int64 value) => $_setInt64(114, value);
+  set tcpInfoPacingRate($fixnum.Int64 value) => $_setInt64(117, value);
   @$pb.TagNumber(1239)
-  $core.bool hasTcpInfoPacingRate() => $_has(114);
+  $core.bool hasTcpInfoPacingRate() => $_has(117);
   @$pb.TagNumber(1239)
   void clearTcpInfoPacingRate() => $_clearField(1239);
 
   @$pb.TagNumber(1240)
-  $fixnum.Int64 get tcpInfoMaxPacingRate => $_getI64(115);
+  $fixnum.Int64 get tcpInfoMaxPacingRate => $_getI64(118);
   @$pb.TagNumber(1240)
-  set tcpInfoMaxPacingRate($fixnum.Int64 value) => $_setInt64(115, value);
+  set tcpInfoMaxPacingRate($fixnum.Int64 value) => $_setInt64(118, value);
   @$pb.TagNumber(1240)
-  $core.bool hasTcpInfoMaxPacingRate() => $_has(115);
+  $core.bool hasTcpInfoMaxPacingRate() => $_has(118);
   @$pb.TagNumber(1240)
   void clearTcpInfoMaxPacingRate() => $_clearField(1240);
 
   @$pb.TagNumber(1241)
-  $fixnum.Int64 get tcpInfoBytesAcked => $_getI64(116);
+  $fixnum.Int64 get tcpInfoBytesAcked => $_getI64(119);
   @$pb.TagNumber(1241)
-  set tcpInfoBytesAcked($fixnum.Int64 value) => $_setInt64(116, value);
+  set tcpInfoBytesAcked($fixnum.Int64 value) => $_setInt64(119, value);
   @$pb.TagNumber(1241)
-  $core.bool hasTcpInfoBytesAcked() => $_has(116);
+  $core.bool hasTcpInfoBytesAcked() => $_has(119);
   @$pb.TagNumber(1241)
   void clearTcpInfoBytesAcked() => $_clearField(1241);
 
   @$pb.TagNumber(1242)
-  $fixnum.Int64 get tcpInfoBytesReceived => $_getI64(117);
+  $fixnum.Int64 get tcpInfoBytesReceived => $_getI64(120);
   @$pb.TagNumber(1242)
-  set tcpInfoBytesReceived($fixnum.Int64 value) => $_setInt64(117, value);
+  set tcpInfoBytesReceived($fixnum.Int64 value) => $_setInt64(120, value);
   @$pb.TagNumber(1242)
-  $core.bool hasTcpInfoBytesReceived() => $_has(117);
+  $core.bool hasTcpInfoBytesReceived() => $_has(120);
   @$pb.TagNumber(1242)
   void clearTcpInfoBytesReceived() => $_clearField(1242);
 
   @$pb.TagNumber(1243)
-  $core.int get tcpInfoSegsOut => $_getIZ(118);
+  $core.int get tcpInfoSegsOut => $_getIZ(121);
   @$pb.TagNumber(1243)
-  set tcpInfoSegsOut($core.int value) => $_setUnsignedInt32(118, value);
+  set tcpInfoSegsOut($core.int value) => $_setUnsignedInt32(121, value);
   @$pb.TagNumber(1243)
-  $core.bool hasTcpInfoSegsOut() => $_has(118);
+  $core.bool hasTcpInfoSegsOut() => $_has(121);
   @$pb.TagNumber(1243)
   void clearTcpInfoSegsOut() => $_clearField(1243);
 
   @$pb.TagNumber(1244)
-  $core.int get tcpInfoSegsIn => $_getIZ(119);
+  $core.int get tcpInfoSegsIn => $_getIZ(122);
   @$pb.TagNumber(1244)
-  set tcpInfoSegsIn($core.int value) => $_setUnsignedInt32(119, value);
+  set tcpInfoSegsIn($core.int value) => $_setUnsignedInt32(122, value);
   @$pb.TagNumber(1244)
-  $core.bool hasTcpInfoSegsIn() => $_has(119);
+  $core.bool hasTcpInfoSegsIn() => $_has(122);
   @$pb.TagNumber(1244)
   void clearTcpInfoSegsIn() => $_clearField(1244);
 
   @$pb.TagNumber(1245)
-  $core.int get tcpInfoNotsentBytes => $_getIZ(120);
+  $core.int get tcpInfoNotsentBytes => $_getIZ(123);
   @$pb.TagNumber(1245)
-  set tcpInfoNotsentBytes($core.int value) => $_setUnsignedInt32(120, value);
+  set tcpInfoNotsentBytes($core.int value) => $_setUnsignedInt32(123, value);
   @$pb.TagNumber(1245)
-  $core.bool hasTcpInfoNotsentBytes() => $_has(120);
+  $core.bool hasTcpInfoNotsentBytes() => $_has(123);
   @$pb.TagNumber(1245)
   void clearTcpInfoNotsentBytes() => $_clearField(1245);
 
   @$pb.TagNumber(1246)
-  $core.int get tcpInfoMinRtt => $_getIZ(121);
+  $core.int get tcpInfoMinRtt => $_getIZ(124);
   @$pb.TagNumber(1246)
-  set tcpInfoMinRtt($core.int value) => $_setUnsignedInt32(121, value);
+  set tcpInfoMinRtt($core.int value) => $_setUnsignedInt32(124, value);
   @$pb.TagNumber(1246)
-  $core.bool hasTcpInfoMinRtt() => $_has(121);
+  $core.bool hasTcpInfoMinRtt() => $_has(124);
   @$pb.TagNumber(1246)
   void clearTcpInfoMinRtt() => $_clearField(1246);
 
   @$pb.TagNumber(1247)
-  $core.int get tcpInfoDataSegsIn => $_getIZ(122);
+  $core.int get tcpInfoDataSegsIn => $_getIZ(125);
   @$pb.TagNumber(1247)
-  set tcpInfoDataSegsIn($core.int value) => $_setUnsignedInt32(122, value);
+  set tcpInfoDataSegsIn($core.int value) => $_setUnsignedInt32(125, value);
   @$pb.TagNumber(1247)
-  $core.bool hasTcpInfoDataSegsIn() => $_has(122);
+  $core.bool hasTcpInfoDataSegsIn() => $_has(125);
   @$pb.TagNumber(1247)
   void clearTcpInfoDataSegsIn() => $_clearField(1247);
 
   @$pb.TagNumber(1248)
-  $core.int get tcpInfoDataSegsOut => $_getIZ(123);
+  $core.int get tcpInfoDataSegsOut => $_getIZ(126);
   @$pb.TagNumber(1248)
-  set tcpInfoDataSegsOut($core.int value) => $_setUnsignedInt32(123, value);
+  set tcpInfoDataSegsOut($core.int value) => $_setUnsignedInt32(126, value);
   @$pb.TagNumber(1248)
-  $core.bool hasTcpInfoDataSegsOut() => $_has(123);
+  $core.bool hasTcpInfoDataSegsOut() => $_has(126);
   @$pb.TagNumber(1248)
   void clearTcpInfoDataSegsOut() => $_clearField(1248);
 
   @$pb.TagNumber(1249)
-  $fixnum.Int64 get tcpInfoDeliveryRate => $_getI64(124);
+  $fixnum.Int64 get tcpInfoDeliveryRate => $_getI64(127);
   @$pb.TagNumber(1249)
-  set tcpInfoDeliveryRate($fixnum.Int64 value) => $_setInt64(124, value);
+  set tcpInfoDeliveryRate($fixnum.Int64 value) => $_setInt64(127, value);
   @$pb.TagNumber(1249)
-  $core.bool hasTcpInfoDeliveryRate() => $_has(124);
+  $core.bool hasTcpInfoDeliveryRate() => $_has(127);
   @$pb.TagNumber(1249)
   void clearTcpInfoDeliveryRate() => $_clearField(1249);
 
   @$pb.TagNumber(1250)
-  $fixnum.Int64 get tcpInfoBusyTime => $_getI64(125);
+  $fixnum.Int64 get tcpInfoBusyTime => $_getI64(128);
   @$pb.TagNumber(1250)
-  set tcpInfoBusyTime($fixnum.Int64 value) => $_setInt64(125, value);
+  set tcpInfoBusyTime($fixnum.Int64 value) => $_setInt64(128, value);
   @$pb.TagNumber(1250)
-  $core.bool hasTcpInfoBusyTime() => $_has(125);
+  $core.bool hasTcpInfoBusyTime() => $_has(128);
   @$pb.TagNumber(1250)
   void clearTcpInfoBusyTime() => $_clearField(1250);
 
   @$pb.TagNumber(1251)
-  $fixnum.Int64 get tcpInfoRwndLimited => $_getI64(126);
+  $fixnum.Int64 get tcpInfoRwndLimited => $_getI64(129);
   @$pb.TagNumber(1251)
-  set tcpInfoRwndLimited($fixnum.Int64 value) => $_setInt64(126, value);
+  set tcpInfoRwndLimited($fixnum.Int64 value) => $_setInt64(129, value);
   @$pb.TagNumber(1251)
-  $core.bool hasTcpInfoRwndLimited() => $_has(126);
+  $core.bool hasTcpInfoRwndLimited() => $_has(129);
   @$pb.TagNumber(1251)
   void clearTcpInfoRwndLimited() => $_clearField(1251);
 
   @$pb.TagNumber(1252)
-  $fixnum.Int64 get tcpInfoSndbufLimited => $_getI64(127);
+  $fixnum.Int64 get tcpInfoSndbufLimited => $_getI64(130);
   @$pb.TagNumber(1252)
-  set tcpInfoSndbufLimited($fixnum.Int64 value) => $_setInt64(127, value);
+  set tcpInfoSndbufLimited($fixnum.Int64 value) => $_setInt64(130, value);
   @$pb.TagNumber(1252)
-  $core.bool hasTcpInfoSndbufLimited() => $_has(127);
+  $core.bool hasTcpInfoSndbufLimited() => $_has(130);
   @$pb.TagNumber(1252)
   void clearTcpInfoSndbufLimited() => $_clearField(1252);
 
   /// 4.15 kernel tcp_info ends here (192 bytes); 4.19+ below
   @$pb.TagNumber(1253)
-  $core.int get tcpInfoDelivered => $_getIZ(128);
+  $core.int get tcpInfoDelivered => $_getIZ(131);
   @$pb.TagNumber(1253)
-  set tcpInfoDelivered($core.int value) => $_setUnsignedInt32(128, value);
+  set tcpInfoDelivered($core.int value) => $_setUnsignedInt32(131, value);
   @$pb.TagNumber(1253)
-  $core.bool hasTcpInfoDelivered() => $_has(128);
+  $core.bool hasTcpInfoDelivered() => $_has(131);
   @$pb.TagNumber(1253)
   void clearTcpInfoDelivered() => $_clearField(1253);
 
   @$pb.TagNumber(1254)
-  $core.int get tcpInfoDeliveredCe => $_getIZ(129);
+  $core.int get tcpInfoDeliveredCe => $_getIZ(132);
   @$pb.TagNumber(1254)
-  set tcpInfoDeliveredCe($core.int value) => $_setUnsignedInt32(129, value);
+  set tcpInfoDeliveredCe($core.int value) => $_setUnsignedInt32(132, value);
   @$pb.TagNumber(1254)
-  $core.bool hasTcpInfoDeliveredCe() => $_has(129);
+  $core.bool hasTcpInfoDeliveredCe() => $_has(132);
   @$pb.TagNumber(1254)
   void clearTcpInfoDeliveredCe() => $_clearField(1254);
 
   /// https://tools.ietf.org/html/rfc4898 TCP Extended Statistics MIB
   @$pb.TagNumber(1255)
-  $fixnum.Int64 get tcpInfoBytesSent => $_getI64(130);
+  $fixnum.Int64 get tcpInfoBytesSent => $_getI64(133);
   @$pb.TagNumber(1255)
-  set tcpInfoBytesSent($fixnum.Int64 value) => $_setInt64(130, value);
+  set tcpInfoBytesSent($fixnum.Int64 value) => $_setInt64(133, value);
   @$pb.TagNumber(1255)
-  $core.bool hasTcpInfoBytesSent() => $_has(130);
+  $core.bool hasTcpInfoBytesSent() => $_has(133);
   @$pb.TagNumber(1255)
   void clearTcpInfoBytesSent() => $_clearField(1255);
 
   @$pb.TagNumber(1256)
-  $fixnum.Int64 get tcpInfoBytesRetrans => $_getI64(131);
+  $fixnum.Int64 get tcpInfoBytesRetrans => $_getI64(134);
   @$pb.TagNumber(1256)
-  set tcpInfoBytesRetrans($fixnum.Int64 value) => $_setInt64(131, value);
+  set tcpInfoBytesRetrans($fixnum.Int64 value) => $_setInt64(134, value);
   @$pb.TagNumber(1256)
-  $core.bool hasTcpInfoBytesRetrans() => $_has(131);
+  $core.bool hasTcpInfoBytesRetrans() => $_has(134);
   @$pb.TagNumber(1256)
   void clearTcpInfoBytesRetrans() => $_clearField(1256);
 
   @$pb.TagNumber(1257)
-  $core.int get tcpInfoDsackDups => $_getIZ(132);
+  $core.int get tcpInfoDsackDups => $_getIZ(135);
   @$pb.TagNumber(1257)
-  set tcpInfoDsackDups($core.int value) => $_setUnsignedInt32(132, value);
+  set tcpInfoDsackDups($core.int value) => $_setUnsignedInt32(135, value);
   @$pb.TagNumber(1257)
-  $core.bool hasTcpInfoDsackDups() => $_has(132);
+  $core.bool hasTcpInfoDsackDups() => $_has(135);
   @$pb.TagNumber(1257)
   void clearTcpInfoDsackDups() => $_clearField(1257);
 
   @$pb.TagNumber(1258)
-  $core.int get tcpInfoReordSeen => $_getIZ(133);
+  $core.int get tcpInfoReordSeen => $_getIZ(136);
   @$pb.TagNumber(1258)
-  set tcpInfoReordSeen($core.int value) => $_setUnsignedInt32(133, value);
+  set tcpInfoReordSeen($core.int value) => $_setUnsignedInt32(136, value);
   @$pb.TagNumber(1258)
-  $core.bool hasTcpInfoReordSeen() => $_has(133);
+  $core.bool hasTcpInfoReordSeen() => $_has(136);
   @$pb.TagNumber(1258)
   void clearTcpInfoReordSeen() => $_clearField(1258);
 
   @$pb.TagNumber(1259)
-  $core.int get tcpInfoRcvOoopack => $_getIZ(134);
+  $core.int get tcpInfoRcvOoopack => $_getIZ(137);
   @$pb.TagNumber(1259)
-  set tcpInfoRcvOoopack($core.int value) => $_setUnsignedInt32(134, value);
+  set tcpInfoRcvOoopack($core.int value) => $_setUnsignedInt32(137, value);
   @$pb.TagNumber(1259)
-  $core.bool hasTcpInfoRcvOoopack() => $_has(134);
+  $core.bool hasTcpInfoRcvOoopack() => $_has(137);
   @$pb.TagNumber(1259)
   void clearTcpInfoRcvOoopack() => $_clearField(1259);
 
   @$pb.TagNumber(1260)
-  $core.int get tcpInfoSndWnd => $_getIZ(135);
+  $core.int get tcpInfoSndWnd => $_getIZ(138);
   @$pb.TagNumber(1260)
-  set tcpInfoSndWnd($core.int value) => $_setUnsignedInt32(135, value);
+  set tcpInfoSndWnd($core.int value) => $_setUnsignedInt32(138, value);
   @$pb.TagNumber(1260)
-  $core.bool hasTcpInfoSndWnd() => $_has(135);
+  $core.bool hasTcpInfoSndWnd() => $_has(138);
   @$pb.TagNumber(1260)
   void clearTcpInfoSndWnd() => $_clearField(1260);
 
   @$pb.TagNumber(1261)
-  $core.int get tcpInfoRcvWnd => $_getIZ(136);
+  $core.int get tcpInfoRcvWnd => $_getIZ(139);
   @$pb.TagNumber(1261)
-  set tcpInfoRcvWnd($core.int value) => $_setUnsignedInt32(136, value);
+  set tcpInfoRcvWnd($core.int value) => $_setUnsignedInt32(139, value);
   @$pb.TagNumber(1261)
-  $core.bool hasTcpInfoRcvWnd() => $_has(136);
+  $core.bool hasTcpInfoRcvWnd() => $_has(139);
   @$pb.TagNumber(1261)
   void clearTcpInfoRcvWnd() => $_clearField(1261);
 
   @$pb.TagNumber(1262)
-  $core.int get tcpInfoRehash => $_getIZ(137);
+  $core.int get tcpInfoRehash => $_getIZ(140);
   @$pb.TagNumber(1262)
-  set tcpInfoRehash($core.int value) => $_setUnsignedInt32(137, value);
+  set tcpInfoRehash($core.int value) => $_setUnsignedInt32(140, value);
   @$pb.TagNumber(1262)
-  $core.bool hasTcpInfoRehash() => $_has(137);
+  $core.bool hasTcpInfoRehash() => $_has(140);
   @$pb.TagNumber(1262)
   void clearTcpInfoRehash() => $_clearField(1262);
 
   @$pb.TagNumber(1263)
-  $core.int get tcpInfoTotalRto => $_getIZ(138);
+  $core.int get tcpInfoTotalRto => $_getIZ(141);
   @$pb.TagNumber(1263)
-  set tcpInfoTotalRto($core.int value) => $_setUnsignedInt32(138, value);
+  set tcpInfoTotalRto($core.int value) => $_setUnsignedInt32(141, value);
   @$pb.TagNumber(1263)
-  $core.bool hasTcpInfoTotalRto() => $_has(138);
+  $core.bool hasTcpInfoTotalRto() => $_has(141);
   @$pb.TagNumber(1263)
   void clearTcpInfoTotalRto() => $_clearField(1263);
 
   @$pb.TagNumber(1264)
-  $core.int get tcpInfoTotalRtoRecoveries => $_getIZ(139);
+  $core.int get tcpInfoTotalRtoRecoveries => $_getIZ(142);
   @$pb.TagNumber(1264)
   set tcpInfoTotalRtoRecoveries($core.int value) =>
-      $_setUnsignedInt32(139, value);
+      $_setUnsignedInt32(142, value);
   @$pb.TagNumber(1264)
-  $core.bool hasTcpInfoTotalRtoRecoveries() => $_has(139);
+  $core.bool hasTcpInfoTotalRtoRecoveries() => $_has(142);
   @$pb.TagNumber(1264)
   void clearTcpInfoTotalRtoRecoveries() => $_clearField(1264);
 
   @$pb.TagNumber(1265)
-  $core.int get tcpInfoTotalRtoTime => $_getIZ(140);
+  $core.int get tcpInfoTotalRtoTime => $_getIZ(143);
   @$pb.TagNumber(1265)
-  set tcpInfoTotalRtoTime($core.int value) => $_setUnsignedInt32(140, value);
+  set tcpInfoTotalRtoTime($core.int value) => $_setUnsignedInt32(143, value);
   @$pb.TagNumber(1265)
-  $core.bool hasTcpInfoTotalRtoTime() => $_has(140);
+  $core.bool hasTcpInfoTotalRtoTime() => $_has(143);
   @$pb.TagNumber(1265)
   void clearTcpInfoTotalRtoTime() => $_clearField(1265);
 
@@ -2289,104 +2335,104 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// fixtures are testdata/7_0_3/*_info (284-byte INET_DIAG_INFO attributes).
   /// Numbers 1266-1276 were pre-assigned for exactly these members.
   @$pb.TagNumber(1266)
-  $core.int get tcpInfoReceivedCe => $_getIZ(141);
+  $core.int get tcpInfoReceivedCe => $_getIZ(144);
   @$pb.TagNumber(1266)
-  set tcpInfoReceivedCe($core.int value) => $_setUnsignedInt32(141, value);
+  set tcpInfoReceivedCe($core.int value) => $_setUnsignedInt32(144, value);
   @$pb.TagNumber(1266)
-  $core.bool hasTcpInfoReceivedCe() => $_has(141);
+  $core.bool hasTcpInfoReceivedCe() => $_has(144);
   @$pb.TagNumber(1266)
   void clearTcpInfoReceivedCe() => $_clearField(1266);
 
   @$pb.TagNumber(1267)
-  $core.int get tcpInfoDeliveredE1Bytes => $_getIZ(142);
+  $core.int get tcpInfoDeliveredE1Bytes => $_getIZ(145);
   @$pb.TagNumber(1267)
   set tcpInfoDeliveredE1Bytes($core.int value) =>
-      $_setUnsignedInt32(142, value);
+      $_setUnsignedInt32(145, value);
   @$pb.TagNumber(1267)
-  $core.bool hasTcpInfoDeliveredE1Bytes() => $_has(142);
+  $core.bool hasTcpInfoDeliveredE1Bytes() => $_has(145);
   @$pb.TagNumber(1267)
   void clearTcpInfoDeliveredE1Bytes() => $_clearField(1267);
 
   @$pb.TagNumber(1268)
-  $core.int get tcpInfoDeliveredE0Bytes => $_getIZ(143);
+  $core.int get tcpInfoDeliveredE0Bytes => $_getIZ(146);
   @$pb.TagNumber(1268)
   set tcpInfoDeliveredE0Bytes($core.int value) =>
-      $_setUnsignedInt32(143, value);
+      $_setUnsignedInt32(146, value);
   @$pb.TagNumber(1268)
-  $core.bool hasTcpInfoDeliveredE0Bytes() => $_has(143);
+  $core.bool hasTcpInfoDeliveredE0Bytes() => $_has(146);
   @$pb.TagNumber(1268)
   void clearTcpInfoDeliveredE0Bytes() => $_clearField(1268);
 
   @$pb.TagNumber(1269)
-  $core.int get tcpInfoDeliveredCeBytes => $_getIZ(144);
+  $core.int get tcpInfoDeliveredCeBytes => $_getIZ(147);
   @$pb.TagNumber(1269)
   set tcpInfoDeliveredCeBytes($core.int value) =>
-      $_setUnsignedInt32(144, value);
+      $_setUnsignedInt32(147, value);
   @$pb.TagNumber(1269)
-  $core.bool hasTcpInfoDeliveredCeBytes() => $_has(144);
+  $core.bool hasTcpInfoDeliveredCeBytes() => $_has(147);
   @$pb.TagNumber(1269)
   void clearTcpInfoDeliveredCeBytes() => $_clearField(1269);
 
   @$pb.TagNumber(1270)
-  $core.int get tcpInfoReceivedE1Bytes => $_getIZ(145);
+  $core.int get tcpInfoReceivedE1Bytes => $_getIZ(148);
   @$pb.TagNumber(1270)
-  set tcpInfoReceivedE1Bytes($core.int value) => $_setUnsignedInt32(145, value);
+  set tcpInfoReceivedE1Bytes($core.int value) => $_setUnsignedInt32(148, value);
   @$pb.TagNumber(1270)
-  $core.bool hasTcpInfoReceivedE1Bytes() => $_has(145);
+  $core.bool hasTcpInfoReceivedE1Bytes() => $_has(148);
   @$pb.TagNumber(1270)
   void clearTcpInfoReceivedE1Bytes() => $_clearField(1270);
 
   @$pb.TagNumber(1271)
-  $core.int get tcpInfoReceivedE0Bytes => $_getIZ(146);
+  $core.int get tcpInfoReceivedE0Bytes => $_getIZ(149);
   @$pb.TagNumber(1271)
-  set tcpInfoReceivedE0Bytes($core.int value) => $_setUnsignedInt32(146, value);
+  set tcpInfoReceivedE0Bytes($core.int value) => $_setUnsignedInt32(149, value);
   @$pb.TagNumber(1271)
-  $core.bool hasTcpInfoReceivedE0Bytes() => $_has(146);
+  $core.bool hasTcpInfoReceivedE0Bytes() => $_has(149);
   @$pb.TagNumber(1271)
   void clearTcpInfoReceivedE0Bytes() => $_clearField(1271);
 
   @$pb.TagNumber(1272)
-  $core.int get tcpInfoReceivedCeBytes => $_getIZ(147);
+  $core.int get tcpInfoReceivedCeBytes => $_getIZ(150);
   @$pb.TagNumber(1272)
-  set tcpInfoReceivedCeBytes($core.int value) => $_setUnsignedInt32(147, value);
+  set tcpInfoReceivedCeBytes($core.int value) => $_setUnsignedInt32(150, value);
   @$pb.TagNumber(1272)
-  $core.bool hasTcpInfoReceivedCeBytes() => $_has(147);
+  $core.bool hasTcpInfoReceivedCeBytes() => $_has(150);
   @$pb.TagNumber(1272)
   void clearTcpInfoReceivedCeBytes() => $_clearField(1272);
 
   @$pb.TagNumber(1273)
-  $core.int get tcpInfoEcnMode => $_getIZ(148);
+  $core.int get tcpInfoEcnMode => $_getIZ(151);
   @$pb.TagNumber(1273)
-  set tcpInfoEcnMode($core.int value) => $_setUnsignedInt32(148, value);
+  set tcpInfoEcnMode($core.int value) => $_setUnsignedInt32(151, value);
   @$pb.TagNumber(1273)
-  $core.bool hasTcpInfoEcnMode() => $_has(148);
+  $core.bool hasTcpInfoEcnMode() => $_has(151);
   @$pb.TagNumber(1273)
   void clearTcpInfoEcnMode() => $_clearField(1273);
 
   @$pb.TagNumber(1274)
-  $core.int get tcpInfoAccecnOptSeen => $_getIZ(149);
+  $core.int get tcpInfoAccecnOptSeen => $_getIZ(152);
   @$pb.TagNumber(1274)
-  set tcpInfoAccecnOptSeen($core.int value) => $_setUnsignedInt32(149, value);
+  set tcpInfoAccecnOptSeen($core.int value) => $_setUnsignedInt32(152, value);
   @$pb.TagNumber(1274)
-  $core.bool hasTcpInfoAccecnOptSeen() => $_has(149);
+  $core.bool hasTcpInfoAccecnOptSeen() => $_has(152);
   @$pb.TagNumber(1274)
   void clearTcpInfoAccecnOptSeen() => $_clearField(1274);
 
   @$pb.TagNumber(1275)
-  $core.int get tcpInfoAccecnFailMode => $_getIZ(150);
+  $core.int get tcpInfoAccecnFailMode => $_getIZ(153);
   @$pb.TagNumber(1275)
-  set tcpInfoAccecnFailMode($core.int value) => $_setUnsignedInt32(150, value);
+  set tcpInfoAccecnFailMode($core.int value) => $_setUnsignedInt32(153, value);
   @$pb.TagNumber(1275)
-  $core.bool hasTcpInfoAccecnFailMode() => $_has(150);
+  $core.bool hasTcpInfoAccecnFailMode() => $_has(153);
   @$pb.TagNumber(1275)
   void clearTcpInfoAccecnFailMode() => $_clearField(1275);
 
   @$pb.TagNumber(1276)
-  $core.int get tcpInfoOptions2 => $_getIZ(151);
+  $core.int get tcpInfoOptions2 => $_getIZ(154);
   @$pb.TagNumber(1276)
-  set tcpInfoOptions2($core.int value) => $_setUnsignedInt32(151, value);
+  set tcpInfoOptions2($core.int value) => $_setUnsignedInt32(154, value);
   @$pb.TagNumber(1276)
-  $core.bool hasTcpInfoOptions2() => $_has(151);
+  $core.bool hasTcpInfoOptions2() => $_has(154);
   @$pb.TagNumber(1276)
   void clearTcpInfoOptions2() => $_clearField(1276);
 
@@ -2396,41 +2442,41 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// It's recommended to use the enum for efficiency, but the string is kept so
   /// an algorithm the enum does not know yet is still visible. Free: 1302-1399.
   @$pb.TagNumber(1300)
-  $core.String get inetDiagCong => $_getSZ(152);
+  $core.String get inetDiagCong => $_getSZ(155);
   @$pb.TagNumber(1300)
-  set inetDiagCong($core.String value) => $_setString(152, value);
+  set inetDiagCong($core.String value) => $_setString(155, value);
   @$pb.TagNumber(1300)
-  $core.bool hasInetDiagCong() => $_has(152);
+  $core.bool hasInetDiagCong() => $_has(155);
   @$pb.TagNumber(1300)
   void clearInetDiagCong() => $_clearField(1300);
 
   @$pb.TagNumber(1301)
-  XtcpFlatRecord_CongestionAlgorithm get inetDiagCongEnum => $_getN(153);
+  XtcpFlatRecord_CongestionAlgorithm get inetDiagCongEnum => $_getN(156);
   @$pb.TagNumber(1301)
   set inetDiagCongEnum(XtcpFlatRecord_CongestionAlgorithm value) =>
       $_setField(1301, value);
   @$pb.TagNumber(1301)
-  $core.bool hasInetDiagCongEnum() => $_has(153);
+  $core.bool hasInetDiagCongEnum() => $_has(156);
   @$pb.TagNumber(1301)
   void clearInetDiagCongEnum() => $_clearField(1301);
 
   /// ---- payload: INET_DIAG_TOS 5 / INET_DIAG_TCLASS 6 (1400s) ----------------
   /// Free: 1400, 1403-1499.
   @$pb.TagNumber(1401)
-  $core.int get inetDiagTos => $_getIZ(154);
+  $core.int get inetDiagTos => $_getIZ(157);
   @$pb.TagNumber(1401)
-  set inetDiagTos($core.int value) => $_setUnsignedInt32(154, value);
+  set inetDiagTos($core.int value) => $_setUnsignedInt32(157, value);
   @$pb.TagNumber(1401)
-  $core.bool hasInetDiagTos() => $_has(154);
+  $core.bool hasInetDiagTos() => $_has(157);
   @$pb.TagNumber(1401)
   void clearInetDiagTos() => $_clearField(1401);
 
   @$pb.TagNumber(1402)
-  $core.int get inetDiagTclass => $_getIZ(155);
+  $core.int get inetDiagTclass => $_getIZ(158);
   @$pb.TagNumber(1402)
-  set inetDiagTclass($core.int value) => $_setUnsignedInt32(155, value);
+  set inetDiagTclass($core.int value) => $_setUnsignedInt32(158, value);
   @$pb.TagNumber(1402)
-  $core.bool hasInetDiagTclass() => $_has(155);
+  $core.bool hasInetDiagTclass() => $_has(158);
   @$pb.TagNumber(1402)
   void clearInetDiagTclass() => $_clearField(1402);
 
@@ -2438,94 +2484,94 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// __u32 mem[SK_MEMINFO_VARS] filled by sk_get_meminfo (net/core/sock.c),
   /// indexed by enum sock_diag.h SK_MEMINFO_*. Free: 1500, 1510-1599.
   @$pb.TagNumber(1501)
-  $core.int get skMemInfoRmemAlloc => $_getIZ(156);
+  $core.int get skMemInfoRmemAlloc => $_getIZ(159);
   @$pb.TagNumber(1501)
-  set skMemInfoRmemAlloc($core.int value) => $_setUnsignedInt32(156, value);
+  set skMemInfoRmemAlloc($core.int value) => $_setUnsignedInt32(159, value);
   @$pb.TagNumber(1501)
-  $core.bool hasSkMemInfoRmemAlloc() => $_has(156);
+  $core.bool hasSkMemInfoRmemAlloc() => $_has(159);
   @$pb.TagNumber(1501)
   void clearSkMemInfoRmemAlloc() => $_clearField(1501);
 
   @$pb.TagNumber(1502)
-  $core.int get skMemInfoRcvbuf => $_getIZ(157);
+  $core.int get skMemInfoRcvbuf => $_getIZ(160);
   @$pb.TagNumber(1502)
-  set skMemInfoRcvbuf($core.int value) => $_setUnsignedInt32(157, value);
+  set skMemInfoRcvbuf($core.int value) => $_setUnsignedInt32(160, value);
   @$pb.TagNumber(1502)
-  $core.bool hasSkMemInfoRcvbuf() => $_has(157);
+  $core.bool hasSkMemInfoRcvbuf() => $_has(160);
   @$pb.TagNumber(1502)
   void clearSkMemInfoRcvbuf() => $_clearField(1502);
 
   @$pb.TagNumber(1503)
-  $core.int get skMemInfoWmemAlloc => $_getIZ(158);
+  $core.int get skMemInfoWmemAlloc => $_getIZ(161);
   @$pb.TagNumber(1503)
-  set skMemInfoWmemAlloc($core.int value) => $_setUnsignedInt32(158, value);
+  set skMemInfoWmemAlloc($core.int value) => $_setUnsignedInt32(161, value);
   @$pb.TagNumber(1503)
-  $core.bool hasSkMemInfoWmemAlloc() => $_has(158);
+  $core.bool hasSkMemInfoWmemAlloc() => $_has(161);
   @$pb.TagNumber(1503)
   void clearSkMemInfoWmemAlloc() => $_clearField(1503);
 
   @$pb.TagNumber(1504)
-  $core.int get skMemInfoSndbuf => $_getIZ(159);
+  $core.int get skMemInfoSndbuf => $_getIZ(162);
   @$pb.TagNumber(1504)
-  set skMemInfoSndbuf($core.int value) => $_setUnsignedInt32(159, value);
+  set skMemInfoSndbuf($core.int value) => $_setUnsignedInt32(162, value);
   @$pb.TagNumber(1504)
-  $core.bool hasSkMemInfoSndbuf() => $_has(159);
+  $core.bool hasSkMemInfoSndbuf() => $_has(162);
   @$pb.TagNumber(1504)
   void clearSkMemInfoSndbuf() => $_clearField(1504);
 
   @$pb.TagNumber(1505)
-  $core.int get skMemInfoFwdAlloc => $_getIZ(160);
+  $core.int get skMemInfoFwdAlloc => $_getIZ(163);
   @$pb.TagNumber(1505)
-  set skMemInfoFwdAlloc($core.int value) => $_setUnsignedInt32(160, value);
+  set skMemInfoFwdAlloc($core.int value) => $_setUnsignedInt32(163, value);
   @$pb.TagNumber(1505)
-  $core.bool hasSkMemInfoFwdAlloc() => $_has(160);
+  $core.bool hasSkMemInfoFwdAlloc() => $_has(163);
   @$pb.TagNumber(1505)
   void clearSkMemInfoFwdAlloc() => $_clearField(1505);
 
   @$pb.TagNumber(1506)
-  $core.int get skMemInfoWmemQueued => $_getIZ(161);
+  $core.int get skMemInfoWmemQueued => $_getIZ(164);
   @$pb.TagNumber(1506)
-  set skMemInfoWmemQueued($core.int value) => $_setUnsignedInt32(161, value);
+  set skMemInfoWmemQueued($core.int value) => $_setUnsignedInt32(164, value);
   @$pb.TagNumber(1506)
-  $core.bool hasSkMemInfoWmemQueued() => $_has(161);
+  $core.bool hasSkMemInfoWmemQueued() => $_has(164);
   @$pb.TagNumber(1506)
   void clearSkMemInfoWmemQueued() => $_clearField(1506);
 
   @$pb.TagNumber(1507)
-  $core.int get skMemInfoOptmem => $_getIZ(162);
+  $core.int get skMemInfoOptmem => $_getIZ(165);
   @$pb.TagNumber(1507)
-  set skMemInfoOptmem($core.int value) => $_setUnsignedInt32(162, value);
+  set skMemInfoOptmem($core.int value) => $_setUnsignedInt32(165, value);
   @$pb.TagNumber(1507)
-  $core.bool hasSkMemInfoOptmem() => $_has(162);
+  $core.bool hasSkMemInfoOptmem() => $_has(165);
   @$pb.TagNumber(1507)
   void clearSkMemInfoOptmem() => $_clearField(1507);
 
   @$pb.TagNumber(1508)
-  $core.int get skMemInfoBacklog => $_getIZ(163);
+  $core.int get skMemInfoBacklog => $_getIZ(166);
   @$pb.TagNumber(1508)
-  set skMemInfoBacklog($core.int value) => $_setUnsignedInt32(163, value);
+  set skMemInfoBacklog($core.int value) => $_setUnsignedInt32(166, value);
   @$pb.TagNumber(1508)
-  $core.bool hasSkMemInfoBacklog() => $_has(163);
+  $core.bool hasSkMemInfoBacklog() => $_has(166);
   @$pb.TagNumber(1508)
   void clearSkMemInfoBacklog() => $_clearField(1508);
 
   @$pb.TagNumber(1509)
-  $core.int get skMemInfoDrops => $_getIZ(164);
+  $core.int get skMemInfoDrops => $_getIZ(167);
   @$pb.TagNumber(1509)
-  set skMemInfoDrops($core.int value) => $_setUnsignedInt32(164, value);
+  set skMemInfoDrops($core.int value) => $_setUnsignedInt32(167, value);
   @$pb.TagNumber(1509)
-  $core.bool hasSkMemInfoDrops() => $_has(164);
+  $core.bool hasSkMemInfoDrops() => $_has(167);
   @$pb.TagNumber(1509)
   void clearSkMemInfoDrops() => $_clearField(1509);
 
   /// ---- payload: INET_DIAG_SHUTDOWN 8 (1600s) --------------------------------
   /// Free: 1601-1699.
   @$pb.TagNumber(1600)
-  $core.int get inetDiagShutdown => $_getIZ(165);
+  $core.int get inetDiagShutdown => $_getIZ(168);
   @$pb.TagNumber(1600)
-  set inetDiagShutdown($core.int value) => $_setUnsignedInt32(165, value);
+  set inetDiagShutdown($core.int value) => $_setUnsignedInt32(168, value);
   @$pb.TagNumber(1600)
-  $core.bool hasInetDiagShutdown() => $_has(165);
+  $core.bool hasInetDiagShutdown() => $_has(168);
   @$pb.TagNumber(1600)
   void clearInetDiagShutdown() => $_clearField(1600);
 
@@ -2533,38 +2579,38 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// Only present when the socket's CC module is vegas (tcp_vegas.c
   /// tcp_vegas_get_info). Free: 1700, 1705-1799.
   @$pb.TagNumber(1701)
-  $core.int get vegasInfoEnabled => $_getIZ(166);
+  $core.int get vegasInfoEnabled => $_getIZ(169);
   @$pb.TagNumber(1701)
-  set vegasInfoEnabled($core.int value) => $_setUnsignedInt32(166, value);
+  set vegasInfoEnabled($core.int value) => $_setUnsignedInt32(169, value);
   @$pb.TagNumber(1701)
-  $core.bool hasVegasInfoEnabled() => $_has(166);
+  $core.bool hasVegasInfoEnabled() => $_has(169);
   @$pb.TagNumber(1701)
   void clearVegasInfoEnabled() => $_clearField(1701);
 
   @$pb.TagNumber(1702)
-  $core.int get vegasInfoRttcnt => $_getIZ(167);
+  $core.int get vegasInfoRttcnt => $_getIZ(170);
   @$pb.TagNumber(1702)
-  set vegasInfoRttcnt($core.int value) => $_setUnsignedInt32(167, value);
+  set vegasInfoRttcnt($core.int value) => $_setUnsignedInt32(170, value);
   @$pb.TagNumber(1702)
-  $core.bool hasVegasInfoRttcnt() => $_has(167);
+  $core.bool hasVegasInfoRttcnt() => $_has(170);
   @$pb.TagNumber(1702)
   void clearVegasInfoRttcnt() => $_clearField(1702);
 
   @$pb.TagNumber(1703)
-  $core.int get vegasInfoRtt => $_getIZ(168);
+  $core.int get vegasInfoRtt => $_getIZ(171);
   @$pb.TagNumber(1703)
-  set vegasInfoRtt($core.int value) => $_setUnsignedInt32(168, value);
+  set vegasInfoRtt($core.int value) => $_setUnsignedInt32(171, value);
   @$pb.TagNumber(1703)
-  $core.bool hasVegasInfoRtt() => $_has(168);
+  $core.bool hasVegasInfoRtt() => $_has(171);
   @$pb.TagNumber(1703)
   void clearVegasInfoRtt() => $_clearField(1703);
 
   @$pb.TagNumber(1704)
-  $core.int get vegasInfoMinrtt => $_getIZ(169);
+  $core.int get vegasInfoMinrtt => $_getIZ(172);
   @$pb.TagNumber(1704)
-  set vegasInfoMinrtt($core.int value) => $_setUnsignedInt32(169, value);
+  set vegasInfoMinrtt($core.int value) => $_setUnsignedInt32(172, value);
   @$pb.TagNumber(1704)
-  $core.bool hasVegasInfoMinrtt() => $_has(169);
+  $core.bool hasVegasInfoMinrtt() => $_has(172);
   @$pb.TagNumber(1704)
   void clearVegasInfoMinrtt() => $_clearField(1704);
 
@@ -2572,47 +2618,47 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// Only present when the socket's CC module is dctcp (tcp_dctcp.c
   /// dctcp_get_info); requested via the VEGASINFO bit. Free: 1800, 1806-1899.
   @$pb.TagNumber(1801)
-  $core.int get dctcpInfoEnabled => $_getIZ(170);
+  $core.int get dctcpInfoEnabled => $_getIZ(173);
   @$pb.TagNumber(1801)
-  set dctcpInfoEnabled($core.int value) => $_setUnsignedInt32(170, value);
+  set dctcpInfoEnabled($core.int value) => $_setUnsignedInt32(173, value);
   @$pb.TagNumber(1801)
-  $core.bool hasDctcpInfoEnabled() => $_has(170);
+  $core.bool hasDctcpInfoEnabled() => $_has(173);
   @$pb.TagNumber(1801)
   void clearDctcpInfoEnabled() => $_clearField(1801);
 
   @$pb.TagNumber(1802)
-  $core.int get dctcpInfoCeState => $_getIZ(171);
+  $core.int get dctcpInfoCeState => $_getIZ(174);
   @$pb.TagNumber(1802)
-  set dctcpInfoCeState($core.int value) => $_setUnsignedInt32(171, value);
+  set dctcpInfoCeState($core.int value) => $_setUnsignedInt32(174, value);
   @$pb.TagNumber(1802)
-  $core.bool hasDctcpInfoCeState() => $_has(171);
+  $core.bool hasDctcpInfoCeState() => $_has(174);
   @$pb.TagNumber(1802)
   void clearDctcpInfoCeState() => $_clearField(1802);
 
   @$pb.TagNumber(1803)
-  $core.int get dctcpInfoAlpha => $_getIZ(172);
+  $core.int get dctcpInfoAlpha => $_getIZ(175);
   @$pb.TagNumber(1803)
-  set dctcpInfoAlpha($core.int value) => $_setUnsignedInt32(172, value);
+  set dctcpInfoAlpha($core.int value) => $_setUnsignedInt32(175, value);
   @$pb.TagNumber(1803)
-  $core.bool hasDctcpInfoAlpha() => $_has(172);
+  $core.bool hasDctcpInfoAlpha() => $_has(175);
   @$pb.TagNumber(1803)
   void clearDctcpInfoAlpha() => $_clearField(1803);
 
   @$pb.TagNumber(1804)
-  $core.int get dctcpInfoAbEcn => $_getIZ(173);
+  $core.int get dctcpInfoAbEcn => $_getIZ(176);
   @$pb.TagNumber(1804)
-  set dctcpInfoAbEcn($core.int value) => $_setUnsignedInt32(173, value);
+  set dctcpInfoAbEcn($core.int value) => $_setUnsignedInt32(176, value);
   @$pb.TagNumber(1804)
-  $core.bool hasDctcpInfoAbEcn() => $_has(173);
+  $core.bool hasDctcpInfoAbEcn() => $_has(176);
   @$pb.TagNumber(1804)
   void clearDctcpInfoAbEcn() => $_clearField(1804);
 
   @$pb.TagNumber(1805)
-  $core.int get dctcpInfoAbTot => $_getIZ(174);
+  $core.int get dctcpInfoAbTot => $_getIZ(177);
   @$pb.TagNumber(1805)
-  set dctcpInfoAbTot($core.int value) => $_setUnsignedInt32(174, value);
+  set dctcpInfoAbTot($core.int value) => $_setUnsignedInt32(177, value);
   @$pb.TagNumber(1805)
-  $core.bool hasDctcpInfoAbTot() => $_has(174);
+  $core.bool hasDctcpInfoAbTot() => $_has(177);
   @$pb.TagNumber(1805)
   void clearDctcpInfoAbTot() => $_clearField(1805);
 
@@ -2620,47 +2666,47 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// Only present when the socket's CC module is bbr (tcp_bbr.c bbr_get_info);
   /// requested via the VEGASINFO bit. Free: 1900, 1906-1999.
   @$pb.TagNumber(1901)
-  $core.int get bbrInfoBwLo => $_getIZ(175);
+  $core.int get bbrInfoBwLo => $_getIZ(178);
   @$pb.TagNumber(1901)
-  set bbrInfoBwLo($core.int value) => $_setUnsignedInt32(175, value);
+  set bbrInfoBwLo($core.int value) => $_setUnsignedInt32(178, value);
   @$pb.TagNumber(1901)
-  $core.bool hasBbrInfoBwLo() => $_has(175);
+  $core.bool hasBbrInfoBwLo() => $_has(178);
   @$pb.TagNumber(1901)
   void clearBbrInfoBwLo() => $_clearField(1901);
 
   @$pb.TagNumber(1902)
-  $core.int get bbrInfoBwHi => $_getIZ(176);
+  $core.int get bbrInfoBwHi => $_getIZ(179);
   @$pb.TagNumber(1902)
-  set bbrInfoBwHi($core.int value) => $_setUnsignedInt32(176, value);
+  set bbrInfoBwHi($core.int value) => $_setUnsignedInt32(179, value);
   @$pb.TagNumber(1902)
-  $core.bool hasBbrInfoBwHi() => $_has(176);
+  $core.bool hasBbrInfoBwHi() => $_has(179);
   @$pb.TagNumber(1902)
   void clearBbrInfoBwHi() => $_clearField(1902);
 
   @$pb.TagNumber(1903)
-  $core.int get bbrInfoMinRtt => $_getIZ(177);
+  $core.int get bbrInfoMinRtt => $_getIZ(180);
   @$pb.TagNumber(1903)
-  set bbrInfoMinRtt($core.int value) => $_setUnsignedInt32(177, value);
+  set bbrInfoMinRtt($core.int value) => $_setUnsignedInt32(180, value);
   @$pb.TagNumber(1903)
-  $core.bool hasBbrInfoMinRtt() => $_has(177);
+  $core.bool hasBbrInfoMinRtt() => $_has(180);
   @$pb.TagNumber(1903)
   void clearBbrInfoMinRtt() => $_clearField(1903);
 
   @$pb.TagNumber(1904)
-  $core.int get bbrInfoPacingGain => $_getIZ(178);
+  $core.int get bbrInfoPacingGain => $_getIZ(181);
   @$pb.TagNumber(1904)
-  set bbrInfoPacingGain($core.int value) => $_setUnsignedInt32(178, value);
+  set bbrInfoPacingGain($core.int value) => $_setUnsignedInt32(181, value);
   @$pb.TagNumber(1904)
-  $core.bool hasBbrInfoPacingGain() => $_has(178);
+  $core.bool hasBbrInfoPacingGain() => $_has(181);
   @$pb.TagNumber(1904)
   void clearBbrInfoPacingGain() => $_clearField(1904);
 
   @$pb.TagNumber(1905)
-  $core.int get bbrInfoCwndGain => $_getIZ(179);
+  $core.int get bbrInfoCwndGain => $_getIZ(182);
   @$pb.TagNumber(1905)
-  set bbrInfoCwndGain($core.int value) => $_setUnsignedInt32(179, value);
+  set bbrInfoCwndGain($core.int value) => $_setUnsignedInt32(182, value);
   @$pb.TagNumber(1905)
-  $core.bool hasBbrInfoCwndGain() => $_has(179);
+  $core.bool hasBbrInfoCwndGain() => $_has(182);
   @$pb.TagNumber(1905)
   void clearBbrInfoCwndGain() => $_clearField(1905);
 
@@ -2669,29 +2715,29 @@ class XtcpFlatRecord extends $pb.GeneratedMessage {
   /// per-socket scalars inet_diag_msg_attrs_fill emits after the CC extensions.
   /// Free: 2000, 2004-2099. Next free block: 2100.
   @$pb.TagNumber(2001)
-  $core.int get inetDiagClassId => $_getIZ(180);
+  $core.int get inetDiagClassId => $_getIZ(183);
   @$pb.TagNumber(2001)
-  set inetDiagClassId($core.int value) => $_setUnsignedInt32(180, value);
+  set inetDiagClassId($core.int value) => $_setUnsignedInt32(183, value);
   @$pb.TagNumber(2001)
-  $core.bool hasInetDiagClassId() => $_has(180);
+  $core.bool hasInetDiagClassId() => $_has(183);
   @$pb.TagNumber(2001)
   void clearInetDiagClassId() => $_clearField(2001);
 
   @$pb.TagNumber(2002)
-  $core.int get inetDiagSockopt => $_getIZ(181);
+  $core.int get inetDiagSockopt => $_getIZ(184);
   @$pb.TagNumber(2002)
-  set inetDiagSockopt($core.int value) => $_setUnsignedInt32(181, value);
+  set inetDiagSockopt($core.int value) => $_setUnsignedInt32(184, value);
   @$pb.TagNumber(2002)
-  $core.bool hasInetDiagSockopt() => $_has(181);
+  $core.bool hasInetDiagSockopt() => $_has(184);
   @$pb.TagNumber(2002)
   void clearInetDiagSockopt() => $_clearField(2002);
 
   @$pb.TagNumber(2003)
-  $fixnum.Int64 get inetDiagCgroupId => $_getI64(182);
+  $fixnum.Int64 get inetDiagCgroupId => $_getI64(185);
   @$pb.TagNumber(2003)
-  set inetDiagCgroupId($fixnum.Int64 value) => $_setInt64(182, value);
+  set inetDiagCgroupId($fixnum.Int64 value) => $_setInt64(185, value);
   @$pb.TagNumber(2003)
-  $core.bool hasInetDiagCgroupId() => $_has(182);
+  $core.bool hasInetDiagCgroupId() => $_has(185);
   @$pb.TagNumber(2003)
   void clearInetDiagCgroupId() => $_clearField(2003);
 }

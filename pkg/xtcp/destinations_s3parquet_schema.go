@@ -105,6 +105,9 @@ type ParquetRow struct {
 
 	// ---- enrichment: daemon-computed (300-399)
 	EnrichSocketInterfaceName     string `parquet:"enrich_socket_interface_name,zstd"`
+	ProcPid                       uint32 `parquet:"proc_pid,snappy"`
+	ProcName                      string `parquet:"proc_name,zstd"`
+	ProcStartTimeNs               int64  `parquet:"proc_start_time_ns,snappy"`
 	EnrichSocketDestLocality      int32  `parquet:"enrich_socket_dest_locality,snappy"`
 	EnrichSocketDestEgressIfindex uint32 `parquet:"enrich_socket_dest_egress_ifindex,snappy"`
 	EnrichSocketDestEgressIfname  string `parquet:"enrich_socket_dest_egress_ifname,zstd"`

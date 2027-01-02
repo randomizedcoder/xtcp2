@@ -123,6 +123,12 @@ CREATE TABLE IF NOT EXISTS xtcp.xtcp_flat_records_kafka
     -- 300     socket-side (bound interface, from idiag_if)
     -- 310-322 destination-side (locality/egress, ASN)
     enrich_socket_interface_name                                LowCardinality(String),
+    -- 303-305 the process that owns the socket: its PID, a short name (never a
+    --        path) and when it started. Zero/empty when the collector does not
+    --        report it: no owner, or a collector without the process lookup.
+    proc_pid                                                   UInt32 CODEC(LZ4),
+    proc_name                                                  LowCardinality(String),
+    proc_start_time_ns                                         Int64 CODEC(LZ4),
     enrich_socket_dest_locality                                 Enum('unspecified'  = 0,
                                                                      'self'         = 1,
                                                                      'local_subnet' = 2,

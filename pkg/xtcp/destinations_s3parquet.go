@@ -948,6 +948,9 @@ func rowFromProto(r *xtcp_flat_record.XtcpFlatRecord) ParquetRow {
 		Uplink2LldpPortDescr:   r.Uplink2LldpPortDescr,
 
 		EnrichSocketInterfaceName:     r.EnrichSocketInterfaceName,
+		ProcPid:                       r.ProcPid,
+		ProcName:                      r.ProcName,
+		ProcStartTimeNs:               r.ProcStartTimeNs,
 		EnrichSocketDestLocality:      int32(r.EnrichSocketDestLocality),
 		EnrichSocketDestEgressIfindex: r.EnrichSocketDestEgressIfindex,
 		EnrichSocketDestEgressIfname:  r.EnrichSocketDestEgressIfname,

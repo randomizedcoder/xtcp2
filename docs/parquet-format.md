@@ -185,10 +185,11 @@ A few columns are stored as machine values for fidelity/size and need decoding f
 
 ## Full schema and column types
 
-The complete column list (184 columns, in proto field-number order) groups as follows; column names are the proto's snake_case names, identical to the ClickHouse `_v2` table columns — the one exception is `event_date`, a Parquet-only derived column with no proto/ClickHouse counterpart:
+The complete column list (187 columns, in proto field-number order) groups as follows; column names are the proto's snake_case names, identical to the ClickHouse `_v2` table columns — the one exception is `event_date`, a Parquet-only derived column with no proto/ClickHouse counterpart:
 
 - **Metadata** — `schema_version`, `daemon_version`, `platform`, `kernel_version`, `timestamp_ns` (int64), `event_date` (string, derived — UTC date of `timestamp_ns`), `hostname`, `location`, `netns`, `netns_inode`, `nsid`, `container_*`, `label`, `tag`, `record_counter`, `socket_fd`, `netlinker_id`, and the two host-uplink blocks `uplink1_*` / `uplink2_*` (NIC + LLDP neighbour).
 - **`enrich_*`** — daemon-computed: bound interface name, destination locality (`int32` enum: `0`=UNSPECIFIED, `1`=SELF, `2`=LOCAL_SUBNET, `3`=REMOTE), egress interface, destination ASN / next-hop ASN / network owner.
+- **`proc_*`** — the process that owns the socket: `proc_pid` (`uint32`), `proc_name` (a short name, never a path) and `proc_start_time_ns` (`int64`, nanoseconds since the epoch). Zero or empty means not exported: no owner, or a collector that does not report it. The macOS collector writes the PID; the Windows collector will write all three. See [design-process-fields.md](design-process-fields.md).
 - **`inet_diag_msg_*`** — the socket id/4-tuple, state, queues, uid/inode (kernel `struct inet_diag_msg`).
 - **`mem_info_*` / `sk_mem_info_*`** — socket memory accounting.
 - **`tcp_info_*`** — the bulk of the data: RTT, cwnd, ssthresh, MSS, windows, segment and byte counters, pacing/delivery rates, RTO stats, busy/limited times (kernel `struct tcp_info`, member names preserved).
@@ -197,7 +198,7 @@ The complete column list (184 columns, in proto field-number order) groups as fo
 - **Per-algorithm blocks** — `vegas_info_*`, `dctcp_info_*`, `bbr_info_*` (only meaningful when that algorithm is in use).
 - **`inet_diag_class_id` / `inet_diag_sockopt` / `inet_diag_cgroup_id`** — traffic class id, socket option bits, cgroup id.
 
-Column types are: `int64` (timestamp only), `string` (hostname/netns/labels/uplink strings/congestion string), `bytes` (the two IP-address columns), `int32` (the two enums), and `uint32`/`uint64` for everything else. The authoritative, field-by-field list with types and compression is the [`ParquetRow` struct](../pkg/xtcp/destinations_s3parquet_schema.go); field meanings are in the [protobuf schema](../proto/xtcp_flat_record/v1/xtcp_flat_record.proto) and [protobuf-formats.md](protobuf-formats.md).
+Column types are: `int64` (`timestamp_ns` and `proc_start_time_ns`), `string` (hostname/netns/labels/uplink strings/congestion string), `bytes` (the two IP-address columns), `int32` (the two enums), and `uint32`/`uint64` for everything else. The authoritative, field-by-field list with types and compression is the [`ParquetRow` struct](../pkg/xtcp/destinations_s3parquet_schema.go); field meanings are in the [protobuf schema](../proto/xtcp_flat_record/v1/xtcp_flat_record.proto) and [protobuf-formats.md](protobuf-formats.md).
 
 ## Types, nulls, and gotchas
 

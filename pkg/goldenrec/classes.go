@@ -219,6 +219,7 @@ var Columns = Table{
 	{Ordinal, []string{
 		"netns_inode", "nsid", "container_id", "socket_fd",
 		"inet_diag_msg_socket_cookie", "inet_diag_msg_inode", "inet_diag_cgroup_id",
+		"proc_pid",
 	}},
 	{Address, []string{
 		"inet_diag_msg_socket_source", "inet_diag_msg_socket_destination",
@@ -243,7 +244,7 @@ var Columns = Table{
 	{Volatile, []string{
 		"daemon_version", "timestamp_ns", "event_date", "agent_id", "host_boot_id", "collection_id",
 		"treatment_applied_timestamp_ns", "record_counter", "netlinker_id", "inet_diag_msg_expires",
-		"tcp_info_busy_time", "tcp_info_rcv_rtt",
+		"tcp_info_busy_time", "tcp_info_rcv_rtt", "proc_start_time_ns",
 	}},
 	{Host, []string{
 		"hostname",
@@ -251,6 +252,7 @@ var Columns = Table{
 		"uplink1_lldp_chassis_name", "uplink1_lldp_chassis_id", "uplink1_lldp_port_id", "uplink1_lldp_port_descr",
 		"uplink2_ifname", "uplink2_nic_bus_info", "uplink2_nic_fw_version",
 		"uplink2_lldp_chassis_name", "uplink2_lldp_chassis_id", "uplink2_lldp_port_id", "uplink2_lldp_port_descr",
+		"proc_name",
 	}},
 	{Netns, []string{"netns"}},
 }

@@ -367,8 +367,21 @@ type XtcpFlatRecord struct {
 	// of inet_diag_msg_socket_interface (1009, the kernel idiag_if index) via the
 	// namespace's RTM_GETLINK dump. Empty when idiag_if is 0 (the common case —
 	// most sockets are not SO_BINDTODEVICE-bound) or the index is unknown.
-	EnrichSocketInterfaceName string                  `protobuf:"bytes,300,opt,name=enrich_socket_interface_name,json=enrichSocketInterfaceName,proto3" json:"enrich_socket_interface_name,omitempty"` // 301-309 free (301/302 retired, see reserved).
-	EnrichSocketDestLocality  XtcpFlatRecord_Locality `protobuf:"varint,310,opt,name=enrich_socket_dest_locality,json=enrichSocketDestLocality,proto3,enum=xtcp_flat_record.v1.XtcpFlatRecord_Locality" json:"enrich_socket_dest_locality,omitempty"`
+	EnrichSocketInterfaceName string `protobuf:"bytes,300,opt,name=enrich_socket_interface_name,json=enrichSocketInterfaceName,proto3" json:"enrich_socket_interface_name,omitempty"` // 301-302 retired (see reserved).
+	// The process that owns this socket, as the collector's operating system
+	// reports it. proc_pid is the PID. proc_name is a short name (Linux comm,
+	// macOS pbi_name, the Windows image file name) and never a path.
+	// proc_start_time_ns is when that process started, which tells apart two
+	// processes that had the same PID. The three are independent: a collector
+	// may know the PID without the name. Zero/empty means not exported: no
+	// owner (a TIME_WAIT connection) or a collector that does not report it.
+	// Linux finds the owner by matching the socket inode (1017) in /proc;
+	// macOS reads the PID from the kernel's socket list (so_e_pid, else
+	// so_last_pid); Windows reads the PID from its TCP table.
+	ProcPid                  uint32                  `protobuf:"varint,303,opt,name=proc_pid,json=procPid,proto3" json:"proc_pid,omitempty"`
+	ProcName                 string                  `protobuf:"bytes,304,opt,name=proc_name,json=procName,proto3" json:"proc_name,omitempty"`
+	ProcStartTimeNs          int64                   `protobuf:"varint,305,opt,name=proc_start_time_ns,json=procStartTimeNs,proto3" json:"proc_start_time_ns,omitempty"` // 306-309 free.
+	EnrichSocketDestLocality XtcpFlatRecord_Locality `protobuf:"varint,310,opt,name=enrich_socket_dest_locality,json=enrichSocketDestLocality,proto3,enum=xtcp_flat_record.v1.XtcpFlatRecord_Locality" json:"enrich_socket_dest_locality,omitempty"`
 	// The EGRESS interface for the destination, derived from the socket's own
 	// namespace routing table: the Oif of the route the destination longest-prefix
 	// matches (pkg/localnet). Unlike interface_name (1009/300) this is populated
@@ -980,6 +993,27 @@ func (x *XtcpFlatRecord) GetEnrichSocketInterfaceName() string {
 		return x.EnrichSocketInterfaceName
 	}
 	return ""
+}
+
+func (x *XtcpFlatRecord) GetProcPid() uint32 {
+	if x != nil {
+		return x.ProcPid
+	}
+	return 0
+}
+
+func (x *XtcpFlatRecord) GetProcName() string {
+	if x != nil {
+		return x.ProcName
+	}
+	return ""
+}
+
+func (x *XtcpFlatRecord) GetProcStartTimeNs() int64 {
+	if x != nil {
+		return x.ProcStartTimeNs
+	}
+	return 0
 }
 
 func (x *XtcpFlatRecord) GetEnrichSocketDestLocality() XtcpFlatRecord_Locality {
@@ -2045,7 +2079,7 @@ const file_xtcp_flat_record_v1_xtcp_flat_record_proto_rawDesc = "" +
 	"*xtcp_flat_record/v1/xtcp_flat_record.proto\x12\x13xtcp_flat_record.v1\"A\n" +
 	"\bEnvelope\x125\n" +
 	"\x03row\x18\n" +
-	" \x03(\v2#.xtcp_flat_record.v1.XtcpFlatRecordR\x03row\"\xaeM\n" +
+	" \x03(\v2#.xtcp_flat_record.v1.XtcpFlatRecordR\x03row\"\x96N\n" +
 	"\x0eXtcpFlatRecord\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\rR\rschemaVersion\x12%\n" +
 	"\x0edaemon_version\x18\x02 \x01(\tR\rdaemonVersion\x12\x1a\n" +
@@ -2104,7 +2138,10 @@ const file_xtcp_flat_record_v1_xtcp_flat_record_proto_rawDesc = "" +
 	"\x14uplink2_lldp_mgmt_ip\x18\xde\x01 \x01(\tR\x11uplink2LldpMgmtIp\x120\n" +
 	"\x14uplink2_lldp_port_id\x18\xdf\x01 \x01(\tR\x11uplink2LldpPortId\x126\n" +
 	"\x17uplink2_lldp_port_descr\x18\xe0\x01 \x01(\tR\x14uplink2LldpPortDescr\x12@\n" +
-	"\x1cenrich_socket_interface_name\x18\xac\x02 \x01(\tR\x19enrichSocketInterfaceName\x12l\n" +
+	"\x1cenrich_socket_interface_name\x18\xac\x02 \x01(\tR\x19enrichSocketInterfaceName\x12\x1a\n" +
+	"\bproc_pid\x18\xaf\x02 \x01(\rR\aprocPid\x12\x1c\n" +
+	"\tproc_name\x18\xb0\x02 \x01(\tR\bprocName\x12,\n" +
+	"\x12proc_start_time_ns\x18\xb1\x02 \x01(\x03R\x0fprocStartTimeNs\x12l\n" +
 	"\x1benrich_socket_dest_locality\x18\xb6\x02 \x01(\x0e2,.xtcp_flat_record.v1.XtcpFlatRecord.LocalityR\x18enrichSocketDestLocality\x12I\n" +
 	"!enrich_socket_dest_egress_ifindex\x18\xb7\x02 \x01(\rR\x1denrichSocketDestEgressIfindex\x12G\n" +
 	" enrich_socket_dest_egress_ifname\x18\xb8\x02 \x01(\tR\x1cenrichSocketDestEgressIfname\x124\n" +

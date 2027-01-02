@@ -93,6 +93,7 @@ func (m *Mapper) Map(s *Socket, at time.Time, counter uint64, tcpNowMS uint32) (
 		InetDiagMsgSocketDestination:     dst,
 		InetDiagMsgSocketCookie:          m.cookie(s),
 		InetDiagMsgUid:                   s.UID,
+		ProcPid:                          ownerPID(s),
 	}
 
 	t := s.TCP
@@ -262,6 +263,20 @@ func nonNegative(v int32) uint32 {
 		return 0
 	}
 	return uint32(v)
+}
+
+// ownerPID is the process that owns the socket as XNU reports it: so_e_pid
+// for a socket created on behalf of another process, otherwise so_last_pid,
+// the creating process, which a socket accepted from a listener inherits.
+// XNU stores both as positive PIDs; anything else means no owner.
+func ownerPID(s *Socket) uint32 {
+	if s.EPID > 0 {
+		return uint32(s.EPID)
+	}
+	if s.LastPID > 0 {
+		return uint32(s.LastPID)
+	}
+	return 0
 }
 
 // msToMicros converts whole milliseconds to microseconds, stopping at the
