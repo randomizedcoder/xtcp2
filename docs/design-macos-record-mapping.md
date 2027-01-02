@@ -1,11 +1,11 @@
 # macOS to `XtcpFlatRecord`: the mapping
 
 Status: **approved** 2026-12-31, **implemented** in `pkg/bsdtcp/map.go` and
-`tables.go` and in `cmd/xtcp2-mac` (PR 3). The table below has replaced "The
-mapping table", "Conversions" and the checklist in
-[design-macos-tcp-collection.md](design-macos-tcp-collection.md).
+`tables.go` and in `cmd/xtcp2-mac`, and merged as #551 on 2027-01-02. The
+table below has replaced "The mapping table", "Conversions" and the
+checklist in [design-macos-tcp-collection.md](design-macos-tcp-collection.md).
 
-Goal of the PR: `xtcp2-mac` turns each decoded socket into the same
+Goal of the change: `xtcp2-mac` turns each decoded socket into the same
 `XtcpFlatRecord` the Linux daemon produces, so Mac rows and Linux rows land in
 one `xtcp.xtcp_flat_records` table with nothing downstream changed.
 
@@ -187,7 +187,7 @@ func (m *Mapper) Map(s *Socket, at time.Time, counter uint64, tcpNowMS uint32) (
   daemon protocol is unchanged. It travels with the poll's host facts, and a
   replay takes it from the sidecar.
 - `XtcpFlatRecordSchemaVersion` moved from `pkg/xtcp` to `pkg/recordfmt` here,
-  not in PR 2: `pkg/xtcp` does not build on Darwin. `pkg/xtcp` keeps an alias
+  not in #547: `pkg/xtcp` does not build on Darwin. `pkg/xtcp` keeps an alias
   and `nix/lib/xtcp2-schema-version.nix` reads the new file.
 - `xtcp2-mac` gains record output through `pkg/recordfmt`: `-marshal jsonl`
   and `csv` print the same columns `xtcp2` prints, and
@@ -237,8 +237,8 @@ Table-driven, each row with `description` and `expected`, on Linux.
 | PR | Content | After |
 |---|---|---|
 | 1. Port fix | `parse.go` reads both ports big-endian; the tests encode ports in network order; a fixture test asserts ports 22 and 53. | #541, merged; `inp_flow` in #543 |
-| 2. Platform fields | Proto fields 3 and 4, `buf generate`, Linux stamps `platform` and `kernel_version`, the ClickHouse migration and `format_schemas` copy. | #547 |
-| 3. This mapping | `map.go`, `tables.go`, the tests, the record output and the capture sidecar; the constant move; the two design documents updated. | 1 and 2 |
+| 2. Platform fields | Proto fields 3 and 4, `buf generate`, Linux stamps `platform` and `kernel_version`, the ClickHouse migration and `format_schemas` copy. | #547, merged |
+| 3. This mapping | `map.go`, `tables.go`, the tests, the record output and the capture sidecar; the constant move; the two design documents updated. | #551, merged |
 
 ## Decisions
 
@@ -273,7 +273,7 @@ Settled 2026-12-31.
 
 ## Changes to design-macos-tcp-collection.md
 
-Applied with PR 3:
+Applied with #551:
 
 - Rows 1001, 1003, 1004, 1007, 1008, 1013, 1202, 1229, 1232, 1241-1244, 1255,
   1501-1506 and the counters' "candidate" labels, as in this table.
