@@ -254,6 +254,15 @@ let
     inherit (versions) go;
   };
 
+  # nfsfuzz (nix/nfsfuzz.nix, tools/nfsfuzz): the server-side fuzzing
+  # runner of the NFS wire (docs/nfs/analysis-plan.md N6-T02), built with
+  # the RPC client and the walker; its seeds are the corpus's calls.
+  nfsFuzzRunner = import ./nfsfuzz.nix {
+    inherit pkgs src;
+    inherit (versions) go;
+    nfsreplay = nfswireReplay;
+  };
+
   # The NFS capture guest (nix/kernel/nfs-capture.nix, docs/nfs/analysis-plan.md
   # N5): a stock kernel from the same pin, a server and a client on loopback,
   # tcpdump on lo; the seed corpus for the reply-side fuzzing.
@@ -277,6 +286,20 @@ let
       import ./kernel/nfs-replay.nix {
         inherit pkgs lib linuxSrc;
         nfsreplay = nfswireReplay;
+      }
+    else
+      {
+        checks = { };
+        apps = { };
+      };
+
+  # The nfsd fuzz guest (nix/kernel/nfsd-fuzz.nix): the fuzz kernel's nfsd
+  # under the runner's requests.
+  nfsdFuzz =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/nfsd-fuzz.nix {
+        inherit pkgs lib linuxSrc;
+        nfsfuzz = nfsFuzzRunner;
       }
     else
       {
@@ -1303,6 +1326,10 @@ else
       // nfsFuzz.packages
       // nfsCapture.packages
       // nfswireReplay.packages
+      // {
+        nfsfuzz = nfsFuzzRunner.bin;
+        nfsfuzz-seeds = nfsFuzzRunner.seeds;
+      }
       // netLeak.packages
       // {
         # IA4-T01 of cmd/go-link-monitor/IP-ARGV-PATHS-IMPLEMENTATION-PLAN.md:
@@ -1477,6 +1504,7 @@ else
       // nfsCapture.checks
       // nfswireReplay.checks
       // nfsReplay.checks
+      // nfsdFuzz.checks
       // netLeak.checks
       // {
         # Microvm lifecycle per arch shows up alongside the rest of the checks.
@@ -2090,6 +2118,7 @@ else
     // nfsFuzz.apps
     // nfsCapture.apps
     // nfsReplay.apps
+    // nfsdFuzz.apps
     // linkmonitorPerformance.apps
     # The five tiers as apps too, so `nix run .#lint-quick` works without
     # entering the dev shell. Each derivation's single binary is named for the

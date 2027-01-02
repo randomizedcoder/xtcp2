@@ -35,13 +35,15 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: nfsreplay index -dir DIR [-check] | serve -pcap FILE [-snapshot NAME]")
+		return fmt.Errorf("usage: nfsreplay index -dir DIR [-check] | serve -pcap FILE [-snapshot NAME] | seeds -dir DIR -out DIR")
 	}
 	switch args[0] {
 	case "index":
 		return cmdIndex(args[1:])
 	case "serve":
 		return cmdServe(args[1:])
+	case "seeds":
+		return cmdSeeds(args[1:])
 	}
 	return fmt.Errorf("unknown command %q", args[0])
 }
@@ -214,4 +216,31 @@ func logTo(w *os.File, quiet bool) func(string, ...any) {
 	return func(format string, args ...any) {
 		fmt.Fprintf(w, "nfsreplay: "+format+"\n", args...)
 	}
+}
+
+// cmdSeeds writes the corpus's NFS calls, each to its own file, for the raw
+// RPC runner to send to a kernel nfsd (tools/nfsfuzz).
+func cmdSeeds(args []string) error {
+	fs := flag.NewFlagSet("seeds", flag.ContinueOnError)
+	dir := fs.String("dir", "", "corpus directory, with captures/ and mounts/ under it")
+	out := fs.String("out", "", "directory to write the seeds to")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *dir == "" || *out == "" {
+		return fmt.Errorf("seeds: -dir and -out are required")
+	}
+	_, captures, err := buildManifest(*dir, "", "")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(*out, 0o750); err != nil {
+		return err
+	}
+	n, err := writeSeeds(captures, *out)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("seeds: %d NFS calls written to %s\n", n, *out)
+	return nil
 }
