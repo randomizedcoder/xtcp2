@@ -13,7 +13,7 @@ is in [plan-windows-tcp-collection.md](plan-windows-tcp-collection.md).
 
 | PR | Name | Status | Branch, PR | Notes |
 |---|---|---|---|---|
-| 1 | Process fields in the record, and the macOS PID | Not started | | Design proposed in #561 |
+| 1 | Process fields in the record, and the macOS PID | Ready to start: accepted 2027-01-02 | | Design in #561 |
 | 2 | Windows TCP table (`pkg/wintcp`, ABI table test, `-dump`) | Not started | | Needs the Windows machine for one day |
 | 3 | Windows records (`cmd/xtcp2-win`) | Not started | | |
 | 4 | Linux process scan, off by default | Not started | | Needs its performance tests |
@@ -85,6 +85,7 @@ measured value with the host and the date.
 | Date | Decision | Where |
 |---|---|---|
 | 2027-01-02 | Process fields go into the record first, with short names: `proc_pid` 330, `proc_name` 331 and `proc_start_time_ns` 332. No schema epoch bump. | design-process-fields.md |
+| 2027-01-02 | The schema is changed once, in PR 1: the three fields cover every later stage. Windows fills the name and start time in PR 3; macOS adds the PID in PR 1. | design-process-fields.md |
 | 2027-01-02 | One meaning on every system; the two real differences, accepted connections and shared sockets, are recorded. | design-process-fields.md |
 | 2027-01-02 | Work is staged: what is free first, the Linux scan second, macOS names third. | design-process-fields.md |
 | 2027-01-02 | `xtcp2-macd` is extended to resolve PIDs for the collector. | design-process-fields.md |

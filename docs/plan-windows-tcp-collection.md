@@ -1,6 +1,8 @@
 # Plan: Windows TCP collection for xtcp2
 
-Status: **proposed** 2027-01-02. Nothing in it has started. The designs are
+Status: **proposed** 2027-01-02. PR 1 is accepted and is the next work:
+the schema is changed once, now, so that no later stage needs another change.
+Nothing has started. The designs are
 [design-windows-tcp-collection.md](design-windows-tcp-collection.md),
 [design-process-fields.md](design-process-fields.md) and
 [design-linux-proc-scan.md](design-linux-proc-scan.md). The state of the work
@@ -39,30 +41,39 @@ not at all.
 
 ## PR 1: process fields in the shared record
 
-Goal: the record can name the process that owns its socket, and macOS rows do.
+Goal: the record can name the process that owns its socket, on every output
+and in ClickHouse, and macOS rows carry the PID. Windows fills the other two
+fields in PR 3; the schema for them is created here.
 
 Tasks:
 
 - Three fields in `proto/xtcp_flat_record/v1/xtcp_flat_record.proto`:
   `proc_pid` 330, `proc_name` 331, `proc_start_time_ns` 332, then
-  `nix run .#regen-protos`.
-- The Parquet schema and `recordfmt.AllColumns()`.
-- Fresh-install ClickHouse DDL and the migration `process-columns.sql`,
-  modelled on `platform-columns.sql`.
+  `nix run .#regen-protos`, which also regenerates the other languages'
+  bindings under `gen/` and the two copies of the schema.
+- The Parquet schema and its conversion, and `recordfmt.AllColumns()` so CSV
+  gains the three columns.
+- The fresh-install DDL: `xtcp_xtcp_flat_records.sql` and
+  `xtcp_xtcp_flat_records_kafka.sql` under `build/containers/clickhouse/initdb.d/`.
+- The migration `build/containers/clickhouse/sql/migrations/process-columns.sql`
+  and its test `process_columns_test.go`, both modelled on the `platform`
+  versions.
 - `pkg/bsdtcp.Map` fills `proc_pid` from `so_e_pid`, else `so_last_pid`.
-- Coverage entries in the golden fixture for the new fields.
+- The three fields in the golden coverage table in `pkg/goldenrec`, and the
+  fixture under `pkg/xtcp/testdata/golden` captured again.
 - `docs/record-versioning.md`, `docs/parquet-format.md`,
   `docs/protobuf-formats.md` and a CHANGELOG entry.
 
 Verification: the table-driven tests for the macOS PID (positive, negative,
-boundary, corner); `go test` for `pkg/bsdtcp`, `pkg/recordfmt` and `pkg/xtcp`,
-with and without `dest_s3parquet`; the schema-version and proto checks; the
-migration applied once against a local ClickHouse 25.3 container and then a
-second time to prove it is idempotent; record size and encode time measured
-before and after for each output format.
+boundary, corner) and for the migration; `go test` for `pkg/bsdtcp`,
+`pkg/recordfmt` and `pkg/xtcp`, with and without `dest_s3parquet`; the
+schema-version and proto checks; the migration applied once against a local
+ClickHouse 25.3 container and then a second time to prove it is idempotent;
+record size and encode time measured before and after for each output format.
 
-Done when a macOS poll writes a PID on every row that has an owner, and a
-ClickHouse query groups rows by `platform` and `proc_name`.
+Done when a macOS poll writes a PID on every row that has an owner, a
+ClickHouse query groups rows by `platform`, `proc_pid` and `proc_name`, and
+the schema is final for the later stages.
 
 ## PR 2: the Windows TCP table
 
@@ -112,7 +123,8 @@ empty.
 
 ## PR 4: the Linux process scan
 
-Goal: PID, name and start time on Linux rows, switched off by default.
+Goal: PID, name and start time on Linux rows, switched off by default. No
+schema change: the fields exist from PR 1.
 
 Tasks, in the order of the [scan design](design-linux-proc-scan.md):
 
@@ -134,7 +146,8 @@ PR 4b switches the default only when all ten pass.
 
 ## PR 5: macOS names through the daemon
 
-Goal: names and start times on macOS rows, for every process.
+Goal: names and start times on macOS rows, for every process. No schema
+change: the fields exist from PR 1.
 
 Tasks:
 

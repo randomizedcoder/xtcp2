@@ -12,6 +12,9 @@ Decisions taken on 2027-01-02:
 - `xtcp2-macd` is extended to resolve process names for the macOS collector.
 - Work is staged, simplest first. The Linux scan is not enabled by default
   until its performance tests pass.
+- **Stage 1 is the next work:** the schema change, the macOS PID and the
+  Windows values. The schema is changed once, now, so that no later stage
+  needs another change.
 
 ## Why
 
@@ -124,8 +127,14 @@ Adding fields in free slots does not bump the schema epoch, by the rule in
 [record-versioning.md](record-versioning.md). Rows written before carry zero,
 an empty name and zero.
 
+**No later stage adds a field.** macOS names and the Linux scan write
+`proc_name` and `proc_start_time_ns`. The Windows statistics were checked
+against the record field by field, and every one of them maps onto a payload
+field that exists today; what Windows cannot supply stays zero. So this is
+the only schema change the whole plan needs.
+
 The work is the same as for `platform` and `kernel_version` in #547, plus one
-new migration:
+new migration. The list was made by tracing where those two fields live:
 
 1. `proto/xtcp_flat_record/v1/xtcp_flat_record.proto`: three fields, then
    `nix run .#regen-protos`, which also rewrites the copies under `cmd/xtcp2/`
@@ -137,11 +146,27 @@ new migration:
    `proc_start_time_ns Int64` on the epoch-2 and Merge tables and the Kafka
    table.
 5. `build/containers/clickhouse/sql/migrations/process-columns.sql`, modelled
-   on `platform-columns.sql`: the precondition checks, columns added to the
-   MergeTree tables, the Kafka table exchanged atomically. It requires
-   `platform-columns.sql` to have been applied.
+   on `platform-columns.sql`: the precondition checks, the Kafka table
+   exchanged atomically, columns added to the MergeTree tables. It requires
+   `platform-columns.sql` to have been applied. It comes with
+   `process_columns_test.go`, modelled on `platform_columns_test.go`.
 6. `docs/record-versioning.md`, `docs/parquet-format.md` and
    `docs/protobuf-formats.md`.
+
+Three things in that list are easy to miss:
+
+- **`regen-protos` does more than Go.** It regenerates the bindings for the
+  other languages under `gen/`, the daemon's copy of the schema under
+  `cmd/xtcp2/`, and the copy ClickHouse reads under `format_schemas/`.
+- **The views that move rows from Kafka into storage need no change.** The
+  current one selects every column, so a new column flows once the Kafka
+  table and the storage table both have it. That is why the migration
+  exchanges the Kafka table and leaves the views attached.
+- **Two checks guard the schema.** The golden fixture classifies every
+  column, so the three fields are added to its table and the fixture is
+  captured again. `proto-field-audit` requires a Go writer for every field;
+  the macOS mapper is one for the PID, and the Parquet conversion is one for
+  all three.
 
 Process names identify a host's software as hostnames do. They are no more
 sensitive than what the record already carries, and they are not paths.
