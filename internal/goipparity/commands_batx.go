@@ -76,6 +76,11 @@ func batxCommands() []Command {
 		batchRow("batx_addr_proto_name", "", 16, addrs, "addr show proto kernel_lo", "addr show proto kernel_ll", "addr show proto unspec", "addr show proto 0x1"),
 		batchRow("batx_addr_proto_json", "-j", 8, addrs, "addr show proto kernel_lo", "addr show proto kernel_ll"),
 		batchRow("batx_addr_proto_refused", force, 2, links, "link show dev d0", "addr show proto kernel"),
+		// The window is unsigned, and a macsec address needs a port.
+		batchRow("batx_macsec_window", "-d", 2, macsecWindowSetup, "link show dev ms0"),
+		batchRow("batx_macsec_window_json", "-d -j", 2, macsecWindowSetup, "link show dev ms0"),
+		batchRow("batx_macsec_address", force, 2, macsecDummySetup, "link show dev d0",
+			"link add link d0 ms0 type macsec address 02:00:00:00:00:09"),
 		batchRow("batx_nh_dev", "", 4, nhs, "nexthop show dev d0", "nexthop show"),
 		batchRow("batx_nh_groups", "", 4, nhs, "nexthop show groups", "nexthop show dev d0"),
 		batchRow("batx_nh_vrf", "", 4, nhs, "nexthop show vrf red", "nexthop show"),

@@ -3689,6 +3689,11 @@ var commands = slices.Concat(withArgs([]Command{
 		// linkattr/parentdev: parentdev (rc 0).
 		Floor: 4, Implemented: true, Write: true, Setup: gwWsLinkBrVrf,
 	},
+	{
+		// 7.4.0 sends the largest window (86a349b5).
+		Name: "link add link d0 ms0 type macsec port 1 replay on window 4294967295", Slug: "link_macsec_add_window_max",
+		Floor: 4, Implemented: true, Write: true, Setup: macsecDummySetup,
+	},
 	// NX2 (goip-parity-next.md): `link set … netns`, IFLA_NET_NS_FD in the
 	// keyword's place, the descriptor of the namespace netns_get_fd opened.
 	// Each side meets a new peer c1mv; ip moves d0 into it, goip writes the
@@ -11222,6 +11227,13 @@ var macsecSetup = append(slices.Clone(tcpmAddrsSetup), macsecLinkCst)
 
 // macsec2Setup is PRE_MACSEC2: PRE_MACSEC and macsec1.
 var macsec2Setup = append(slices.Clone(macsecSetup), "link add link d0 macsec1 type macsec sci 0102030405060002")
+
+// macsecDummySetup is a d0 to put a macsec link over, and macsecWindowSetup
+// one with the largest replay window.
+var (
+	macsecDummySetup  = []string{"link add d0 address 02:00:00:00:00:10 type dummy"}
+	macsecWindowSetup = append(slices.Clone(macsecDummySetup), "link add link d0 ms0 type macsec port 1 replay on window 4294967295")
+)
 
 // macsecXpnSetup is PRE_MACSEC_XPN: PRE_ADDRS and an XPN macsec0.
 var macsecXpnSetup = append(slices.Clone(tcpmAddrsSetup), macsecLinkCst+" cipher gcm-aes-xpn-128")

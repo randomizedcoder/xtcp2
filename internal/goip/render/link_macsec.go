@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/randomizedcoder/xtcp2/pkg/cint"
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 )
 
@@ -31,9 +30,7 @@ func macsecLinkU8(v []byte) uint8 {
 // protect, cipher, icvlen, encodingsa, validate, offload, then the five
 // flags and the window, each when present. The text and the JSON name
 // three flags differently (send_sci/inc_sci, end_station/es,
-// replay/replay_protect), and the window is print_int's %d of a u32, so
-// one above INT_MAX prints negative (MS4, docs/netlink/upstream/
-// iproute2-macsec.md).
+// replay/replay_protect).
 func macsecLinkData(m *xtcpnl.MacsecLinkInfo) *KindData {
 	k := &KindData{}
 	if m == nil {
@@ -76,8 +73,8 @@ func macsecLinkData(m *xtcpnl.MacsecLinkInfo) *KindData {
 	macsecLinkFlag(k, "replay_protect", "replay", a[xtcpnl.IflaMacsecReplayProtect])
 	if v := a[xtcpnl.IflaMacsecWindow]; v != nil {
 		b := macsecLinkBytes(v)
-		w := cint.Int(binary.LittleEndian.Uint32(b[:4]))
-		k.add("window", fmt.Sprintf("window %d ", w), int64(w))
+		w := binary.LittleEndian.Uint32(b[:4])
+		k.add("window", fmt.Sprintf("window %d ", w), uint64(w))
 	}
 	return k
 }
