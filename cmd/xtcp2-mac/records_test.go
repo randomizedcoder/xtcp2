@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_flat_record"
@@ -120,19 +121,53 @@ func TestMixedPollWithSocketlessTimeWait(t *testing.T) {
 	}
 }
 
-// TestReplayWrittenOnce: a replay is one fixed reply, whatever -count says.
+// The fixture fits in one envelope. Fail immediately if -count 0 loops.
+type singleEnvelopeWriter struct {
+	out bytes.Buffer
+}
+
+func (w *singleEnvelopeWriter) Write(b []byte) (int, error) {
+	if w.out.Len() != 0 {
+		return 0, fmt.Errorf("unexpected second envelope")
+	}
+	return w.out.Write(b)
+}
+
 func TestReplayWrittenOnce(t *testing.T) {
-	var out, errOut bytes.Buffer
-	if code := run([]string{"-replay", rootCapture, "-count", "3", "-frequency", "0", "-marshal", "protobuflist"}, &out, &errOut); code != exitOK {
-		t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut.String())
-	}
-	b := out.Bytes()
-	_, rest, err := recordfmt.NextDelimited(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rest) != 0 {
-		t.Fatalf("%d bytes follow the Envelope: a replay was written more than once", len(rest))
+	for _, tc := range []struct {
+		description string
+		count       string
+		expected    int
+	}{
+		{"unlimited live count", "0", 89},
+		{"one poll", "1", 89},
+		{"multiple live polls", "3", 89},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var out singleEnvelopeWriter
+				var errOut bytes.Buffer
+				start := time.Now()
+				args := []string{"-replay", rootCapture, "-count", tc.count, "-frequency", "1h", "-marshal", "protobuflist"}
+				if code := run(args, &out, &errOut); code != exitOK {
+					t.Fatalf("exit = %d, want %d (stderr: %s)", code, exitOK, errOut.String())
+				}
+				if elapsed := time.Since(start); elapsed != 0 {
+					t.Fatalf("replay slept for %s", elapsed)
+				}
+				msg, rest, err := recordfmt.NextDelimited(out.out.Bytes())
+				if err != nil {
+					t.Fatal(err)
+				}
+				var env xtcp_flat_record.Envelope
+				if err := proto.Unmarshal(msg, &env); err != nil {
+					t.Fatal(err)
+				}
+				if len(rest) != 0 || len(env.GetRow()) != tc.expected {
+					t.Fatalf("got %d rows and %d trailing bytes, want one envelope of %d rows", len(env.GetRow()), len(rest), tc.expected)
+				}
+			})
+		})
 	}
 }
 
@@ -159,13 +194,17 @@ func TestReplaySidecar(t *testing.T) {
 		description string
 		sidecar     *bsdtcp.CaptureMeta
 		malformed   bool
-		wantExit    int
+		expected    int
 		wantOut     []string
 		wantNoOut   []string
 		wantErr     string
 	}{
 		{"with the sidecar, the timers are dated and the host is stamped", &sidecar, false,
 			exitOK, []string{`"inetDiagMsgExpires":`, `"hostname":"mac"`, `"kernelVersion":"27.3.0"`, `"hostBootId":"BOOT"`, `"timestampNs":"1700000000000000000"`}, nil, ""},
+		{"uptime only dates timers using the replay timestamp", &bsdtcp.CaptureMeta{UptimeMS: 7}, false,
+			exitOK, []string{`"inetDiagMsgExpires":`}, nil, ""},
+		{"host metadata without a timestamp", &bsdtcp.CaptureMeta{Hostname: "partial"}, false,
+			exitOK, []string{`"hostname":"partial"`}, []string{`"inetDiagMsgExpires":`}, ""},
 		{"without the sidecar, no timer is dated and the log says why", nil, false,
 			exitOK, []string{`"recordCounter":"89"`}, []string{`"inetDiagMsgExpires":`, `"hostname":"mac"`}, "inet_diag_msg_expires is 0"},
 		{"a malformed sidecar is an error, not an undated record", &sidecar, true,
@@ -189,9 +228,22 @@ func TestReplaySidecar(t *testing.T) {
 				}
 			}
 			out, errOut := new(bytes.Buffer), new(bytes.Buffer)
+			before := time.Now().UnixNano()
 			code := run([]string{"-replay", capture}, out, errOut)
-			if code != tc.wantExit {
-				t.Fatalf("exit = %d, want %d (stderr: %s)", code, tc.wantExit, errOut.String())
+			after := time.Now().UnixNano()
+			if code == exitOK && (tc.sidecar == nil || tc.sidecar.ReadTimeNS == 0) {
+				var first struct {
+					TimestampNs int64 `json:"timestampNs,string"`
+				}
+				if err := json.NewDecoder(bytes.NewReader(out.Bytes())).Decode(&first); err != nil {
+					t.Fatal(err)
+				}
+				if first.TimestampNs < before || first.TimestampNs > after {
+					t.Errorf("timestamp %d outside replay interval [%d, %d]", first.TimestampNs, before, after)
+				}
+			}
+			if code != tc.expected {
+				t.Fatalf("exit = %d, want %d (stderr: %s)", code, tc.expected, errOut.String())
 			}
 			for _, want := range tc.wantOut {
 				if !strings.Contains(out.String(), want) {

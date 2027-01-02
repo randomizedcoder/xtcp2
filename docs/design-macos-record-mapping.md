@@ -11,9 +11,8 @@ one `xtcp.xtcp_flat_records` table with nothing downstream changed.
 
 ## Summary
 
-- The mapping is defined for all 122 payload fields: 23 exact, 17 derived,
-  6 with a unit conversion, 1 candidate, 75 left zero. Zero still means
-  "not exported".
+- Of 122 payload fields, 21 are exact, 16 are derived, 5 need unit conversion,
+  1 is a candidate and 79 stay zero because XNU lacks an equivalent.
 - The socket's kernel address is never written to a record. The cookie is a
   hash of it, salted with the boot session UUID; `-cookie raw` turns that
   off.
@@ -36,9 +35,9 @@ one `xtcp.xtcp_flat_records` table with nothing downstream changed.
 - `inflight = snd_nxt - snd_una` and all other sequence and timer
   arithmetic is 32-bit unsigned wrap-safe, as in the kernel.
 - `unsent = max(0, so_snd.sb_cc - inflight)`.
-- `tx_bytes`, `rx_bytes`, `tx_packets`, `rx_packets` are the sums of the four
-  traffic-class slots of `xsockstat_n` (a socket uses one slot; which one is
-  not exported).
+- `tx_bytes` and `rx_bytes` come from `SO_STATS_DATA` (slot 0 of
+  `xsockstat_n`). Slot 1 counts buffer space failures. The mapper ignores
+  all slots except 0.
 - `idle(v)` converts a `tcp_now`-based value: `max(0, int32(v - tcp_now))`
   milliseconds.
 
@@ -57,7 +56,7 @@ one `xtcp.xtcp_flat_records` table with nothing downstream changed.
 | `schema_version` (1) | `recordfmt.XtcpFlatRecordSchemaVersion` (2). The constant moves from `pkg/xtcp` to `pkg/recordfmt`, which builds on Darwin; `pkg/xtcp` keeps an alias. |
 | `daemon_version` (2) | The `version` string from `-ldflags`, stamped as the other binaries stamp it. |
 | `platform` (3, new), `kernel_version` (4, new) | `"darwin"` and `uname -r` (`27.3.0`). Linux stamps `"linux"` and its own `uname -r`. |
-| `timestamp_ns` (10) | The poll's start time, the same on every row of a poll. |
+| `timestamp_ns` (10) | The read time for the whole poll. Replay uses the current time if `read_time_ns` is absent or zero. |
 | `hostname` (20), `location` (21), `label` (50), `tag` (51) | As collected today. |
 | `host_boot_id` (23) | `kern.bootsessionuuid`, already collected. It also salts the cookie hash. On Linux only the treatment attribution stamper fills this field (`pkg/treatment/attribution/index.go:114`, from `/proc/sys/kernel/random/boot_id`); the plain daemon leaves it empty. |
 | `record_counter` (60) | 1-based position of the socket in the poll, as on Linux. |
@@ -69,7 +68,7 @@ one `xtcp.xtcp_flat_records` table with nothing downstream changed.
 
 | Field | # | Source | Rule | Fidelity |
 |---|---|---|---|---|
-| `inet_diag_msg_family` | 1001 | `xso_family` | `AF_INET` (2) or `AF_INET6` (10), the socket's family. `inp_vflag` is not used: see the dual-stack row below. | exact |
+| `inet_diag_msg_family` | 1001 | `xso_family` | `AF_INET` (2) or `AF_INET6` (10), the socket's family. For socketless TIME_WAIT with family zero, use the single IPv4 or IPv6 flag in `inp_vflag`. Missing or ambiguous flags return `ErrFamily`. | exact |
 | `inet_diag_msg_state` | 1002 | `t_state` | `TCPS_*` to `TCP_*`: CLOSED 7, LISTEN 10, SYN_SENT 2, SYN_RECEIVED 3, ESTABLISHED 1, CLOSE_WAIT 8, FIN_WAIT_1 4, FIN_WAIT_2 5, CLOSING 11, LAST_ACK 9, TIME_WAIT 6. Any other value maps to `TCP_CLOSE` and increments `state_unknown`. | exact |
 | `inet_diag_msg_timer` | 1003 | `t_timer[]`, `so_options` | First rule that matches, which is Linux's own order: `TCPT_REXMT` armed gives 1; `TCPT_PERSIST` armed gives 4 (the zero-window probe); `TCPT_KEEP` armed **and** `SO_KEEPALIVE` set gives 2; `TCPT_2MSL` armed gives 3; otherwise 0. XNU arms the keep timer on every established socket, Linux only with `SO_KEEPALIVE`, so the option is part of the test. | derived |
 | `inet_diag_msg_retrans` | 1004 | `t_rxtshift` | `t_rxtshift` when the timer is 1, else 0. Linux reports `icsk_probes_out` for timers 2 and 4, which XNU does not export. | derived |
@@ -78,8 +77,8 @@ one `xtcp.xtcp_flat_records` table with nothing downstream changed.
 | `inet_diag_msg_socket_interface` | 1009 | | Linux reports the socket's bound device index, which XNU does not export. | zero |
 | `inet_diag_msg_socket_cookie` | 1010 | `xso_so` | Per-boot socket identity, the role of `sock_gen_cookie`: FNV-1a-64 over the boot session UUID, then the 8 address bytes. A result of 0 reads as 1, so 0 still means no address. `-cookie raw` writes the address itself. The address is non-zero on every socket of a root read (88 of 88). | derived |
 | `inet_diag_msg_expires` | 1013 | the slot that set `timer` | `idle(t_timer[slot])`, in ms as on Linux. `t_timer[]` holds absolute deadlines in `tcp_now` units, so the collector reads `CLOCK_UPTIME_RAW` (ms of uptime, truncated to 32 bits) right after the bytes arrive. | derived |
-| `inet_diag_msg_rqueue` | 1014 | `so_rcv.sb_cc` | Bytes received and not yet read. | exact |
-| `inet_diag_msg_wqueue` | 1015 | `so_snd.sb_cc` | XNU keeps unacknowledged data in the send buffer, which is what Linux's `write_seq - snd_una` counts. | exact |
+| `inet_diag_msg_rqueue` | 1014 | `so_rcv.sb_cc` or listener backlog | Unread bytes. LISTEN reports completed connections, computed as `so_qlen - so_incqlen` with negative inputs and results clamped to zero. | exact |
+| `inet_diag_msg_wqueue` | 1015 | `so_snd.sb_cc` or `so_qlimit` | Buffered bytes including unacknowledged data. LISTEN reports the backlog limit clamped to zero or above. | exact |
 | `inet_diag_msg_uid` | 1016 | `so_uid` | Direct. | exact |
 | `inet_diag_msg_inode` | 1017 | | macOS sockets have no inode. | zero |
 
@@ -112,15 +111,14 @@ the socket and building the mapped address gives the same row; the old rule
 | `tcp_info_rcv_space` | 1237 | `so_rcv` | `sb_hiwat - sb_cc`, not below 0. | derived |
 | `tcp_info_bytes_acked` | 1241 | `tx_bytes`, `so_snd.sb_cc` | `tx_bytes - sb_cc`: bytes handed to the socket minus the ones still unacknowledged. | derived |
 | `tcp_info_bytes_received` | 1242 | `rx_bytes` | Direct. | exact |
-| `tcp_info_segs_out`, `tcp_info_segs_in` | 1243, 1244 | `tx_packets`, `rx_packets` | Direct. | exact |
+| `tcp_info_segs_out`, `tcp_info_segs_in` | 1243, 1244 |  | Socket buffer operations do not measure TCP segments. | zero |
 | `tcp_info_notsent_bytes` | 1245 | `so_snd.sb_cc`, `inflight` | `unsent`. | derived |
-| `tcp_info_min_rtt` | 1246 | `t_rttmin` | ms to us. | unit |
+| `tcp_info_min_rtt` | 1246 |  | XNU uses `t_rttmin` as the RTO floor. The minimum observed RTT is unavailable. | zero |
 | `tcp_info_bytes_sent` | 1255 | `tx_bytes`, `unsent` | `tx_bytes - unsent`. Linux's counter includes retransmitted bytes; this one cannot. | derived |
 | `tcp_info_snd_wnd`, `tcp_info_rcv_wnd` | 1260, 1261 | `snd_wnd`, `rcv_wnd` | Direct, bytes. | exact |
 | `tcp_info_probes`, `ato`, `rcv_mss`, `sacked`, `lost`, `retrans`, `fackets`, `last_*`, `pmtu`, `reordering`, `rcv_rtt`, `total_retrans`, `pacing_rate`, `max_pacing_rate`, `delivery_rate_app_limited`, `fastopen_client_fail`, `data_segs_*`, `delivery_rate`, `busy_time`, `rwnd_limited`, `sndbuf_limited`, `delivered`, `delivered_ce`, `bytes_retrans`, `dsack_dups`, `reord_seen`, `rcv_ooopack`, `rehash`, `total_rto*`, the Accurate-ECN fields, `ecn_mode`, `options2` | the other 46 | | Not in `xtcpcb_n`. | zero |
 
-The counters (1241-1244, 1255) were "candidates" in the old table; check 5
-settled that `xsockstat_n` carries live values, so they are filled.
+The derived byte counts (1241 and 1255) clamp subtraction at zero.
 
 ### Memory, options and classification (1100s-2000s)
 
@@ -146,7 +144,7 @@ All conversions are pure functions in `pkg/bsdtcp/tables.go`.
 | From | To | Rule |
 |---|---|---|
 | `t_srtt`, `t_rttvar` | us | `(v >> TCP_RTT_SHIFT) * 1000`, `(v >> TCP_RTTVAR_SHIFT) * 1000` (shifts 5 and 4). `t_srtt` 985 reads 30 ms. |
-| `t_rxtcur`, `t_rttmin` | us | `v * 1000`. |
+| `t_rxtcur` | us | `v * 1000`. |
 | `t_timer[slot]` | ms | `idle(v)` against `tcp_now`. |
 | `t_snd_cwnd`, `t_snd_ssthresh`, `inflight` | segments | Divide by `mss`. |
 | `inp_lport`, `inp_fport` | host order | `binary.BigEndian.Uint16`. |
@@ -203,8 +201,10 @@ func (m *Mapper) Map(s *Socket, at time.Time, counter uint64, tcpNowMS uint32) (
   which one at startup.
 - `-capture` also writes `<capture>.meta.json` next to the raw bytes, with
   `read_time_ns`, `uptime_ms`, `hostname`, `kernel_version`,
-  `os_version` and `boot_session`, which salts the cookie hash. `-replay` reads it when present; without it `expires` is 0
-  and one log line says why. A capture is the kernel's raw reply and holds
+  `os_version` and `boot_session`, which salts the cookie hash.
+  `-replay` emits a single poll regardless of `-count` or `-frequency`.
+  Uptime dates timers independently of the wall clock. Without a sidecar,
+  `expires` stays zero and the command logs why. A capture is the kernel's raw reply and holds
   the addresses, so captures stay out of the repository unless sanitized,
   as today.
 
@@ -221,13 +221,14 @@ Table-driven, each row with `description` and `expected`, on Linux.
 | Division | `mss` 0 gives 0 for the three segment fields; cwnd 165411 with `mss` 1461 gives 113; ssthresh 1073725440 gives 4294967295; ssthresh 24560 with `mss` 1228 gives 20. |
 | Sequence wrap | `snd_nxt` below `snd_una` after a wrap gives the right `inflight`. |
 | Buffers | `sb_cc` below `inflight` gives `notsent_bytes` 0; `sb_hiwat` below `sb_cc` gives `rcv_space` 0. |
-| Counters | Values spread over the four slots are summed. |
+| Counters | Only slot 0 contributes bytes. Segment counts and minimum RTT stay zero. |
+| Queues | Empty, partial and full backlogs, incomplete connections, inconsistent counts, negative values and connected socket buffers. |
 | Options | Each `TF_*` bit alone and all three together. |
-| Row rules | A `TIME_WAIT` socket fills only the `inet_diag_msg` fields; a socket without a control block returns `ErrNoTCB`. |
+| Row rules | Socketless IPv4 and IPv6 TIME_WAIT rows retain only identity and diagnostic fields. A mixed poll retains both rows. A socket without a control block returns `ErrNoTCB`. |
 | Zero fields | Every test row compares its record with one holding only the `expected` fields, so a field that should be zero and is not fails the test. |
 | Metadata | `schema_version` 2, `platform`, `kernel_version`, the same `timestamp_ns` for a poll, counters 1 to n. |
 | Cookie | The same address and salt give the same cookie; another salt gives another; an address of 0 gives 0; raw mode gives the address; no record in any test contains a raw address. |
-| Sidecar | A replay with the sidecar fills `expires`; without it `expires` is 0 and the log line is written; a malformed sidecar is an error. |
+| Replay | Counts 0, 1 and 3 each emit one poll without sleeping. Complete, partial and absent sidecars exercise timer and timestamp handling. Malformed JSON fails. |
 | Fixture | `testdata/macos-27.3-arm64-root.bin` decodes to 89 rows, with the sshd and DNS listeners on ports 22 and 53, which also pins the port fix. |
 | End to end | `-replay fixture -dest file:poll.pb -marshal protobuflist`, then `recordfmt.NextDelimited`, gives one envelope with 89 rows. |
 
@@ -243,8 +244,7 @@ Table-driven, each row with `description` and `expected`, on Linux.
 
 Settled 2026-12-31.
 
-1. **Family and addresses come from the socket's family**, not `inp_vflag`,
-   which reproduces Linux's row for the same connection.
+1. **Use the socket family** for dual-stack connections. A socketless TIME_WAIT PCB supplies the family through `inp_vflag`.
 2. **`tcp_info_rcv_ssthresh` is 0**, by the table's rule that a filled field
    means the same quantity.
 3. **`-marshal jsonl` and `csv` print records**; the socket dump is

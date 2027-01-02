@@ -241,17 +241,15 @@ func pollLoop(opts options, raw []byte, live liveSource, replayMeta *bsdtcp.Capt
 		rw = newRecordWriter(opts.marshal)
 		mapper = &bsdtcp.Mapper{RawCookie: opts.cookie == "raw"}
 	}
+	if live == nil {
+		// A replay emits one poll and never waits for another.
+		opts.count = 1
+	}
 	for poll := 1; opts.count == 0 || poll <= opts.count; poll++ {
 		var (
 			readAt time.Time
 			host   hostMeta
 		)
-		// A replay is one fixed reply: -count repeats it verbatim, which is
-		// only useful with -frequency to exercise a consumer.
-		// A replay is one fixed reply: it is written once, whatever -count is.
-		if live == nil && poll > 1 && opts.count != 0 {
-			break
-		}
 		ts := time.Now().UTC()
 		switch {
 		case live != nil:
@@ -264,8 +262,10 @@ func pollLoop(opts options, raw []byte, live liveSource, replayMeta *bsdtcp.Capt
 			// this process got to it.
 			ts = readAt.UTC()
 		case replayMeta != nil:
-			// A replay with its sidecar is stamped as the live poll was.
-			ts = time.Unix(0, replayMeta.ReadTimeNS).UTC()
+			// Older captures can supply uptime without a wall clock.
+			if replayMeta.ReadTimeNS != 0 {
+				ts = time.Unix(0, replayMeta.ReadTimeNS).UTC()
+			}
 			host = hostMeta{
 				Hostname:      replayMeta.Hostname,
 				KernelVersion: replayMeta.KernelVersion,
@@ -380,13 +380,13 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 func newFlagSet(o *options, w io.Writer) (*flag.FlagSet, func()) {
 	fs := flag.NewFlagSet("xtcp2-mac", flag.ContinueOnError)
 	fs.SetOutput(w)
-	fs.IntVar(&o.count, "count", 1, "polls to take; 0 means until interrupted")
-	fs.DurationVar(&o.frequency, "frequency", 10*time.Second, "time between polls")
+	fs.IntVar(&o.count, "count", 1, "live polls to take (0 means until interrupted)")
+	fs.DurationVar(&o.frequency, "frequency", 10*time.Second, "time between live polls")
 	fs.StringVar(&o.dest, "dest", "stdout", "stdout, null, a file path or file:<path> (overwritten)")
 	fs.StringVar(&o.marshal, "marshal", marshalJSONL, "jsonl, csv or protobuflist print XtcpFlatRecord rows; socket prints each socket's kernel fields; summary prints a netstat-like table")
 	fs.StringVar(&o.cookie, "cookie", "hash", "record cookie: hash of the socket's kernel address (default) or raw (the address itself)")
 	fs.StringVar(&o.capture, "capture", "", "also write each raw sysctl reply to this file")
-	fs.StringVar(&o.replay, "replay", "", "decode this captured reply instead of reading the sysctl")
+	fs.StringVar(&o.replay, "replay", "", "decode this captured reply once, ignoring -count and -frequency")
 	fs.StringVar(&o.daemon, "daemon", "", "fetch each reply from xtcp2-macd on this unix socket path (no root needed)")
 	fs.BoolVar(&o.layout, "layout", false, "print the record layout the decoder expects and exit")
 	fs.BoolVar(&o.verbose, "verbose", false, "log per-poll counts to stderr")

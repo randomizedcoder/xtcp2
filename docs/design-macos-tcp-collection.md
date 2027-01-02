@@ -31,7 +31,7 @@
 
 macOS has no `inet_diag` and no `ss`. Its kernel, XNU, is BSD: the same `struct tcpcb`/`struct inpcb` lineage as FreeBSD, and the same bulk-export sysctl that BSD `netstat` uses. Apple's `netstat -an` is built on `net.inet.tcp.pcblist_n`, which returns every TCP protocol control block on the host in one call, as a stream of fixed-size, pointer-free PCB items (616 bytes each on arm64: `xinpcb_n`, `xsocket_n`, two `xsockbuf_n`, `xsockstat_n`, `xtcpcb_n` in 8-byte-rounded slots), each record tagged with its length and kind. It carries the TCP state, sequence numbers, congestion window, ssthresh, send/receive windows and window scale, smoothed RTT and its variance, RTO, MSS, the active timer, the socket's buffers, the owning UID and PID — and it needs no kernel extension. On macOS 27 it does need root: the kernel lists nothing for an unprivileged caller (see *Privilege* below). The Rust `tcpstats-reader` reads it today and was run on a macOS 11 host (its `docs/status/macos.md`).
 
-What the BSD stack does **not** export in that sysctl: the per-socket retransmit/byte/segment counters, SACK/DSACK state, pacing and delivery rates, busy/rwnd/sndbuf-limited time, the congestion-control algorithm name, TOS/TCLASS, and anything cgroup- or namespace-related. Those fields ship as zero, exactly as the Accurate-ECN trailer ships as zero on a pre-7.0 Linux kernel, and consumers disambiguate with the new `platform` field.
+What the BSD stack does **not** export in that sysctl: per-socket retransmitted byte counts, TCP segment counts, minimum measured RTT, SACK/DSACK state, pacing and delivery rates, busy/rwnd/sndbuf-limited time, the congestion-control algorithm name, and anything cgroup- or namespace-related. Those fields ship as zero, exactly as the Accurate-ECN trailer ships as zero on a pre-7.0 Linux kernel, and consumers disambiguate with the new `platform` field.
 
 ## Goals and non-goals
 
@@ -86,7 +86,7 @@ What each struct contributes:
 |---|---|---|
 | `xsocket_n` | `xso_so` (socket address), `xso_state`, `xso_priority`, `so_uid` | cookie, shutdown state, class id, uid |
 | `xsockbuf_n` ×2 | `sb_cc`, `sb_hiwat`, `sb_mbcnt` | rqueue/wqueue, skmeminfo, rcv_ssthresh |
-| `xsockstat_n` | `sox_stat` packet/byte counters, **if the SDK header exports them** (see the checklist) | bytes/segs counters |
+| `xsockstat_n` | `SO_STATS_DATA` byte counts | received, acknowledged and sent bytes |
 | `xinpcb_n` | `inp_vflag`, `inp_lport`, `inp_fport`, the `inp_dependladdr`/`inp_dependfaddr` address union (`union in_dependaddr`), `inp_gencnt` | family, ports, addresses |
 | `xtcpcb_n` | `t_state`, `t_timer[]`, `t_rxtshift`, `t_rxtcur`, `t_dupacks`, `t_maxseg`, `t_flags`, `t_snd_wnd`, `t_rcv_wnd`, `t_snd_cwnd`, `t_snd_ssthresh`, `t_srtt`, `t_rttvar`, `t_rttmin`, `snd_una`, `snd_nxt`, `snd_max`, `snd_scale`, `rcv_scale` | state, timer, `tcp_info` |
 
@@ -163,15 +163,16 @@ type Meta struct { // constant for the life of the process; stamped on every row
 
 ### The mapping table
 
-The mapping is [design-macos-record-mapping.md](design-macos-record-mapping.md), which is what `pkg/bsdtcp/map.go` and `tables.go` implement. That document replaces the table and the conversions that were here: 23 exact fields, 17 derived, 6 with a unit conversion, 1 candidate and 75 left zero, and zero still means "not exported". Against the table this document started with, it changes these rows:
+The mapping is [design-macos-record-mapping.md](design-macos-record-mapping.md), which is what `pkg/bsdtcp/map.go` and `tables.go` implement. Of the 122 payload fields, 21 are exact, 16 are derived, 5 need unit conversion, 1 is a candidate and 79 stay zero. The following rules apply.
 
-- **Family and addresses (1001, 1007, 1008)** come from the socket's family, not `inp_vflag`. A socket accepted from a dual-stack listener by an IPv4 peer is an `AF_INET6` socket with an IPv4-only PCB, and it is reported as Linux reports it: family 10 with a `::ffff:` address.
+- **Family and addresses (1001, 1007, 1008)** use the socket family. A socketless TIME_WAIT PCB with family zero uses `inp_vflag`. A socket accepted from a dual-stack listener by an IPv4 peer is an `AF_INET6` socket with an IPv4-only PCB, and it is reported as Linux reports it: family 10 with a `::ffff:` address.
 - **`inet_diag_msg_timer` (1003)** counts the keep timer only when `SO_KEEPALIVE` is set, because XNU arms it on every established socket and Linux does not. **`inet_diag_msg_retrans` (1004)** is `t_rxtshift` only while the retransmit timer is armed.
 - **`inet_diag_msg_expires` (1013)** is the deadline against `tcp_now`, read as `CLOCK_UPTIME_RAW` right after the reply arrives.
 - **`tcp_info_snd_ssthresh` (1232)** is in bytes and is divided by the MSS; XNU's "not reduced yet" value is reported as unlimited, as Linux reports it.
 - **`tcp_info_rcv_ssthresh` (1229)** is zero: `sb_hiwat` is a fixed buffer limit, not a threshold that grows with the connection.
 - **`tcp_info_ca_state` (1202)** comes from `t_rxtshift` and `t_dupacks`.
-- **The byte and segment counters (1241–1244, 1255)** are filled from `xsockstat_n`, summed over its four traffic-class slots. They were candidates until check 5 settled that the counters are live.
+- **Byte counters (1241, 1242, 1255)** use only slot 0 of `xsockstat_n`. Segment counts (1243, 1244) and minimum RTT (1246) stay zero because the socket operation counters and RTO floor measure different quantities.
+- **Listener queues (1014, 1015)** hold the completed connection count and backlog limit.
 - **`sk_mem_info_*` (1501–1506)** come from the socket buffers' mbuf byte counts, limits and queues.
 - **`inet_diag_tclass` (1402)** is bits 20–27 of `inp_flow`, which is in network byte order.
 - **`inet_diag_class_id` (2001)** is zero: `xsocket_n` has no priority to read.
@@ -185,6 +186,7 @@ src := newLiveSource()                          // darwin: the sysctl; -daemon: 
 sidecar := bsdtcp.ReadCaptureMeta(flags.Replay) // beside a replay; nil leaves inet_diag_msg_expires 0
 mapper := &bsdtcp.Mapper{Meta: meta, RawCookie: flags.Cookie == "raw"}
 writer := newRecordWriter(flags.Marshal)        // jsonl, csv or protobuflist; -marshal socket is the field dump
+if flags.Replay != "" { flags.Count = 1 }
 for poll := 1; flags.Count == 0 || poll <= flags.Count; poll++ {
     raw, readAt, host := readStable(src)        // re-read while the header and trailer generations disagree
     uptime := host.UptimeMS                     // CLOCK_UPTIME_RAW in ms, read by the source after the bytes arrived
@@ -207,7 +209,7 @@ inflight := s.TCP.SndNxt - s.TCP.SndUna         // 32-bit wrap-safe
 // the tcp_info, memory, tos/tclass and shutdown rows of the mapping, in segments where Linux reports segments
 ```
 
-`-capture` writes the raw reply and, beside it, `<capture>.meta.json` with `read_time_ns`, `uptime_ms`, `hostname`, `kernel_version`, `os_version` and `boot_session`; `-replay` reads it when present, and logs once when it is missing. A capture is the kernel's raw reply and holds the host's addresses, so captures stay out of the repository unless sanitized.
+`-capture` writes the raw reply and, beside it, `<capture>.meta.json` with `read_time_ns`, `uptime_ms`, `hostname`, `kernel_version`, `os_version` and `boot_session`. `-replay` emits one poll, reading the sidecar when present and logging once when it is missing. A missing or zero `read_time_ns` uses replay time. The collector uses `uptime_ms` independently to date timers. A capture is the kernel's raw reply and holds the host's addresses, so captures stay out of the repository unless sanitized.
 ### New and extended libraries
 
 **New**
@@ -481,7 +483,7 @@ Items to confirm on a real Mac before the corresponding mapping row is trusted. 
 | 2 | ~~Unit of `t_srtt`/`t_rttvar`/`t_rxtcur`/`t_rttmin` on current XNU~~ **Settled: milliseconds.** `TCP_RETRANSHZ = 1000` (`tcp_var.h:91`), and `tcp_now` is `microuptime()` in ms (`tcp_subr.c:651`). On the Mac, 40 keepalive deadlines read 5.6 s to 7,199,987 ms left against `CLOCK_UPTIME_RAW`, inside the 7,200,000 ms idle time. | — | `TestMapperUnits`, `TestMapperTimers` |
 | 3 | ~~Unit of `t_snd_cwnd`~~ **Settled: bytes.** macOS 27.3 root capture: 165 411 on a 1461-byte-MSS connection, 5120 on every listener. | — | `SndCwnd()` |
 | 4 | ~~IPv4-mapped sockets: which half of the union holds the v4 address~~ **Settled:** `struct in_addr_4in6` pads with three words and puts the address last (offset 12). Measured 2026-12-30 on macOS 27.3.1 with a `::` listener and an IPv4 client: the listener has `xso_family = AF_INET6`, `inp_vflag = 3`; the socket it accepted has `xso_family = AF_INET6` and `inp_vflag = INP_IPV4` only. The record takes the family from the socket and builds the mapped address. | — | `TestMapperFamilyAndAddresses` |
-| 5 | ~~Whether `xsockstat_n` carries live counters~~ **Settled: yes.** 69 of the 89 PCBs in the root capture have non-zero `sox_*` counters; the 20 without are the listeners. The six `candidate` rows become `exact`. The per-traffic-class split (4 slots) needs one transfer under network QoS marking to name. | — | the six counter rows |
+| 5 | ~~Whether `xsockstat_n` carries live counters~~ **Settled: yes.** 69 of the 89 PCBs in the root capture have non-zero `sox_*` counters; the 20 without are the listeners. Only `SO_STATS_DATA` contributes bytes. | — | `TestMapperCounters` |
 | 6 | ~~Whether `xinpcb_n` exports TOS/TCLASS~~ **Settled: TOS yes** (`inp4_ip_tos`: 184 on the interactive ssh flow, 0 elsewhere in the capture). TCLASS: none in the capture. `inp_flow` is the IPv6 flow field in network byte order, and the 26 sockets that have one in the capture hold a flow label with zero traffic-class bits: 16 of the 22 IPv6 PCBs and 10 IPv4-mapped sockets. | — | rows 1401/1402 |
 | 7 | ~~Whether the per-socket congestion-control name is reachable at all~~ **Settled: not exported.** `xtcpcb_n` has `cc_send` and `cc_recv`, but `in_pcblist.c:284` zeroes both on the way out, and a system default would be wrong for background sockets, which use another algorithm. `inet_diag_cong` stays 0. | — | `TestMapperSocketFields` |
 | 8 | ~~Non-root visibility of `pcblist_n`~~ **Settled:** hidden on macOS 27.3.1 — zero records for a non-root caller, with the count still reported (`testdata/macos-27.3-arm64-unprivileged-empty.bin`). `xso_so` is non-zero on 88 of 88 sockets of a root capture; the record carries a hash of it, never the address. | `sudo ./xtcp2-mac -count 1 -capture` and read `xso_so` | the cookie row; the privilege note |

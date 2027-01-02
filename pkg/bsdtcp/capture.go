@@ -22,7 +22,7 @@ import (
 // CaptureMeta is the sidecar's content.
 type CaptureMeta struct {
 	// ReadTimeNS is when the reply arrived, nanoseconds since the epoch:
-	// the timestamp of every record of a replay.
+	// the timestamp of every record of a replay. Zero uses replay time.
 	ReadTimeNS int64 `json:"read_time_ns"`
 	// UptimeMS is CLOCK_UPTIME_RAW at the read, in milliseconds truncated to
 	// 32 bits: the kernel's tcp_now the deadlines are counted against.
