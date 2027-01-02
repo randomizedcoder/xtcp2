@@ -7,36 +7,51 @@ import (
 	"fmt"
 
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
+	"golang.org/x/sys/unix"
 )
 
 // The buffers iproute_modify and parse_nexthops build an encap in
 // (ip/iproute.c:1518 and :1103), and the headers before it.
 const (
-	routeEncapBufCst  = 1024 // char buf[1024], and addraw_l's bound
+	routeEncapBufCst  = 1024 // an encap's char buf[1024]
 	routeNhBufCst     = 4096 // parse_nexthops' char buf[4096]
 	routeReqHdrLenCst = xtcpnl.NlMsgHdrSizeCst + xtcpnl.RtMsgSizeCst
-	rtnexthopLenCst   = 8 // struct rtnexthop
+	rtnexthopLenCst   = 8                        // struct rtnexthop
+	routeReqLenCst    = routeReqHdrLenCst + 4096 // sizeof(req), iproute_modify's
 )
 
-// encap is iproute_modify's encap: lwt_parse_encap into buf[1024], then
-// addraw_l into the request, where the keyword is. addraw_l's bound is the
-// request so far plus the encap; ip prints its error and sends the route
-// without the encap, which goip refuses rather than do.
+// encap is iproute_modify's encap, where the keyword is.
 func (st *routeParseState) encap(args []string, i int) (int, error) {
 	e, i, err := lwtEncapArgs(args, i, st.resolve)
 	if err != nil {
 		return i, err
 	}
-	room := min(routeEncapBufCst-xtcpnl.RTAttrSizeCst, routeEncapBufCst-routeReqHdrLenCst-routeAttrsLen(st.w.Attrs))
-	as, err := xtcpnl.EncodeLwtEncap(e, room)
-	if errors.Is(err, xtcpnl.ErrAttrNoSpace) {
-		return i, fmt.Errorf("%w: addraw_l ERROR: message exceeded bound of %d", ErrInvalidArgument, routeEncapBufCst)
-	}
+	as, err := requestEncap(e, unix.RTA_ENCAP, unix.RTA_ENCAP_TYPE, routeReqHdrLenCst+routeAttrsLen(st.w.Attrs), routeReqLenCst)
 	if err != nil {
 		return i, err
 	}
 	st.w.Attrs = append(st.w.Attrs, as...)
 	return i, nil
+}
+
+// requestEncap is lwt_parse_encap into buf[1024], then addraw_l into a request
+// of reqLen bytes, used so far. Over buf, ip sends a cut encap; goip refuses.
+func requestEncap(e xtcpnl.LwtEncap, encapAttr, typeAttr uint16, used, reqLen int) ([]xtcpnl.RouteAttr, error) {
+	as, err := xtcpnl.EncodeLwtEncapAs(e, encapAttr, typeAttr, routeEncapBufCst-xtcpnl.RTAttrSizeCst)
+	if errors.Is(err, xtcpnl.ErrAttrNoSpace) {
+		return nil, encapBufErr()
+	}
+	if err != nil {
+		return nil, err
+	}
+	if used+routeAttrsLen(as) > reqLen {
+		return nil, fmt.Errorf("%w: addraw_l ERROR: message exceeded bound of %d", ErrInvalidArgument, reqLen)
+	}
+	return as, nil
+}
+
+func encapBufErr() error {
+	return fmt.Errorf("%w: rta_addattr_l: Error! max allowed bound %d exceeded", ErrInvalidArgument, routeEncapBufCst)
 }
 
 // nhEncap is parse_one_nh's encap: lwt_parse_encap into what is left of

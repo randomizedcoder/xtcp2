@@ -9,9 +9,8 @@ import (
 	"github.com/randomizedcoder/xtcp2/pkg/xtcpnl"
 )
 
-// srSecretMaxCst is print_dumphmac's cap: a 64-byte buffer, its last byte
-// the terminating NUL.
-const srSecretMaxCst = 63
+// srSecretMaxCst is print_dumphmac's cap, SEG6_HMAC_SECRET_LEN.
+const srSecretMaxCst = 64
 
 // SrHmacView is one key of `ip sr hmac show`, print_dumphmac
 // (ip/ipseg6.c): the line, and in JSON the object.
@@ -19,14 +18,14 @@ type SrHmacView struct {
 	keyID  uint32
 	algo   string
 	secret []byte
-	// Truncated is print_dumphmac's stderr line when SECRETLEN is over 63,
+	// Truncated is print_dumphmac's stderr line when SECRETLEN is over 64,
 	// empty otherwise. It is printed before the key, -j or not.
 	Truncated string
 }
 
 // SrHmacViewOf is print_dumphmac over a decoded DUMPHMAC reply. An absent
 // key id, length or algorithm reads as 0, where rta_getattr_* would read
-// through a NULL attribute. The secret is SECRETLEN bytes, at most 63, of
+// through a NULL attribute. The secret is SECRETLEN bytes, at most 64, of
 // SECRET, as memcpy copies them, cut at the first NUL as %s prints them;
 // where SECRET is shorter than SECRETLEN, only its own bytes are read.
 func SrHmacViewOf(m *xtcpnl.Seg6) SrHmacView {

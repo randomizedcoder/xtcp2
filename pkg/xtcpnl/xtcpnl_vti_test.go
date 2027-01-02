@@ -299,11 +299,11 @@ func TestEncodeVtiInfoData(t *testing.T) {
 			expected:    slices.Concat(be(IflaVtiIKey, 6), be(IflaVtiOKey, 5), remote, le(IflaVtiFwMark, 0)),
 		},
 		{
-			description: "corner: the prefetched link keeps its low byte",
+			description: "corner: the prefetched link is kept whole",
 			settings:    vtiArgs(t, "fwmark 1", nil),
 			cur:         &VtiInfo{Remote: netip.MustParseAddr("10.0.0.1"), Link: 258, HasLink: true},
 			expected: slices.Concat(be(IflaVtiIKey, 0), be(IflaVtiOKey, 0), remote, le(IflaVtiFwMark, 1),
-				le(IflaVtiLink, 2)),
+				le(IflaVtiLink, 258)),
 		},
 		{
 			description: "corner: remote any drops a prefetched remote",

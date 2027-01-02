@@ -37,7 +37,7 @@ func TestNexthopWriteEncapIP(t *testing.T) {
 			fraOf(xtcpnl.LwtunnelIPOptGeneveData, make([]byte, n)...))))
 	}
 	geneveArgs := func(n int) string { return "encap ip geneve_opts 0:0:" + strings.Repeat("00", n) }
-	const bound = "addraw_l ERROR: message exceeded bound of 1024"
+	const bound = "addraw_l ERROR: message exceeded bound of 1048"
 	runNexthopKeywordRows(t, []nexthopKeywordRow{
 		{description: "positive: ip's id and dst, then the gateway and dev", args: "id 1 encap ip id 1 dst 10.0.0.1 via 172.16.1.2 dev d0",
 			nhm:      v4,
@@ -58,11 +58,11 @@ func TestNexthopWriteEncapIP(t *testing.T) {
 			errMsg: "inet6 address is expected"},
 		{description: "negative: bpf's mode word is obj, not the file", args: "encap bpf in obj.o", err: ErrBpfLoad,
 			errMsg: `What mode is "obj.o"?`},
-		{description: "boundary: an encap that fills addraw_l's 1024 bytes", args: geneveArgs(960) + " via 172.16.1.2",
-			nhm: v4, attrs: cat(geneve(960), gw4)},
-		{description: "boundary: four bytes more is over the bound", args: geneveArgs(964) + " via 172.16.1.2",
-			err: ErrInvalidArgument, errMsg: bound},
-		{description: "corner: the attributes before the encap count to its bound", args: "id 1 " + geneveArgs(960),
+		{description: "boundary: an encap and a gateway that fill the 1048-byte request", args: geneveArgs(976) + " via 172.16.1.2",
+			nhm: v4, attrs: cat(geneve(976), gw4)},
+		{description: "boundary: an encap four bytes over its 1024-byte buffer", args: geneveArgs(984) + " via 172.16.1.2",
+			err: ErrInvalidArgument, errMsg: "rta_addattr_l: Error! max allowed bound 1024 exceeded"},
+		{description: "corner: the attributes before the encap count to its bound", args: "id 1 " + geneveArgs(980),
 			err: ErrInvalidArgument, errMsg: bound},
 	})
 }

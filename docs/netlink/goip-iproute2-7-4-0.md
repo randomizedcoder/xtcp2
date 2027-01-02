@@ -1,15 +1,18 @@
 # goip and iproute2 7.4.0: the failures and the plan
 
-The last full run on 2026-12-31 passed all 3,866 rows after the nine fixes.
-The current matrix has 3,880 rows and still needs a full run. Three targeted runs
-passed against iproute2 7.4.0. PR #552 passed all 151 `batch,xfrm` rows,
+The full run on 2026-12-31 passed all 3,866 rows after the nine fixes.
+On 2027-01-01 the full run after step 6 passed all 3,886 rows. The one l2tp
+change goip cannot observe is [listed below](#changes-no-row-covers).
+
+Three targeted runs passed against iproute2 7.4.0. PR #552 passed all 151 `batch,xfrm` rows,
 PR #553 passed all 89 `batch,macsec,link_macsec_` rows, and PR #554 passed all 35 `l2tp` rows.
 
 The 14 new rows cover `ip netns cookie`, `addr show proto NAME` (`41fdaa42`, `f3b3f5f9`),
 the xfrm policy flag `cpu-acquire` (`00c996fa`), the error for an unknown `ip xfrm` object
 (`b738a581`), the MACsec window and address fixes (`ffa34618`, `86a349b5`, `29e8e5d6`),
 and the `l2tp del tunnel` refusal (`91f3ba52`).
-Step 6 tracks the remaining changes without coverage.
+The six additional rows cover VTI and VTI6 link indices, SEG6LOCAL argument order,
+route and nexthop encapsulation sizes, and the status of `link afstats` in a batch.
 
 The parity guest's `ip` moves from 7.3.0 to 7.4.0. This lists what differed from a goip
 that copied 7.3.0, and how it was closed.
@@ -35,6 +38,21 @@ missing, `GOIP_PARITY_OVERALL_PASS`.
 The total is one lower because five rows went (F9) and four came: `fou_refused`, `ila_refused` and
 `batx_refused_seg6`, which run refused commands in a batch beside a read, and `batx_netns_details` for the
 `-d` cookie. No row covers the refused 65-byte secret (`c96b667d`); a unit test does.
+
+## The run after step 6
+
+2027-01-01 on `l2`, `ip` 7.4.0 against goip with every step in, 1 h 20 min 31 s: 3886 of 3886 rows pass, none
+missing, `GOIP_PARITY_OVERALL_PASS`.
+
+The gate compares facets, not raw text, unless a row is `Exact`. That hid one bug: `sr_hmac_show_64` passed while `ip`
+printed 64 characters of the secret and goip 63. The row is `Exact` now. So the raw stdout of all 3886 rows was compared
+too. In 46, `ip` differs from itself. 13 more differ from goip, none of them a goip bug:
+
+| Rows | Why |
+|---|---|
+| `batx_neigh_dev`, `neigh_show`, `_dev`, `_details`, `_json`, `_v4`, `selx_neigh_nomaster`, `_unused` | same entries; goip sorts them |
+| `monitor_link_carrier`, `monitor_rule_v4`, `monitor_stats_l3` | a multicast address expired during one run and not the other |
+| `monitor_file_bond_partner_hibyte`, `_hionly` | goip runs these with the older release's setting, on purpose |
 
 ## The failures
 
@@ -107,13 +125,8 @@ The matrix passes on these because it never asks. From reading the 7.3.0 to 7.4.
 | Change | Commit |
 |---|---|
 | l2tp: stop after a failed tunnel add. goip hands its writes over and never sees the kernel refuse one, so it writes the session too | `e416a3e5` |
-| sr: a 64-byte secret shown whole | `c9cfed2b` |
-| seg6local: `lblen` and `nflen` in either order | `a76accee`, `14efb096` |
-| vti: the device kept on change | `7685d52f` |
-| `link afstats` exit status | `4445da1b` |
 | xfrm: a truncated key prints `(ERROR truncated)` (no stock kernel sends one, so no row can) | `a631d8ba` |
-| route: larger encap limit and flush buffer; congctl lock with no name | `e31bab0d`, `2ff6b6f0`, `2db51260`, `8d8b001c` |
-| usage text of `ip` | `469ee542` |
+| route: a 65024-byte flush buffer (the driver joins the datagrams) and a congctl lock with no name (`ip` cannot make one). goip has both, with unit tests | `2db51260`, `8d8b001c` |
 
 ## Plan
 
@@ -128,13 +141,13 @@ that section.
 | 3 | Request changes: encap xfrm, GRE key, output-mark | F5, F7, F8: 3 rows, done |
 | 4 | Refusals: goip refuses, and the 5 rows moved to batches or dropped | F9: 5 rows, done |
 | 5 | netns cookies in `list`, and the new `ip netns cookie` command (`3f172fad`) | F6: 1 row, and 3 new, done |
-| 6 | The uncovered changes, one PR per object, rows first | address: 3 new, xfrm: 3 new, macsec: 4 new, l2tp: 1 new, done |
-| 7 | Full run clean; then the pin test, the manifest note and [coverage-status.md](coverage-status.md) | done for steps 1 to 5 |
+| 6 | The uncovered changes, rows first | address: 3 new, xfrm: 3 new, macsec: 4 new, l2tp: 1 new, vti: 2 new, route and nexthop: 3 new, `link afstats`: 1 new, done |
+| 7 | Full run clean; then the pin test, the manifest note and [coverage-status.md](coverage-status.md) | done |
 
 The netns cookie rows need no mask: goip and both `ip` runs read the same namespaces.
 
-Also seen: a guest kernel message (`watchdog: BUG: soft lockup`) landed inside the capture blob on the serial
-console, so the driver could not decode it. Removing that line by hand recovered it. The driver should quiet the
+Seen twice: a guest kernel message (`watchdog: BUG: soft lockup`) landed inside the capture blob on the serial
+console, so the driver could not decode it. Removing those lines by hand recovered it. The driver should quiet the
 console, or drop such lines, before the dump.
 
 ## Coverage beyond the matrix

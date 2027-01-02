@@ -26,9 +26,10 @@ import (
 // (decision 5).
 
 const (
-	// addrFlushBufCst is ipaddr_flush's `char flushb[4096-512]`
-	// (ip/ipaddress.c:1966).
-	addrFlushBufCst = 4096 - 512
+	// addrFlushBufCst is FLUSH_BUF_SIZE, and routeFlushBufCst
+	// ROUTE_FLUSH_BUF_SIZE (ip/ip_common.h).
+	addrFlushBufCst  = 4096 - 512
+	routeFlushBufCst = 2*32*1024 - 512
 	// addrFlushLoopsCst is max_flush_loops' default (ip/ip.c:38).
 	addrFlushLoopsCst = 10
 )
@@ -45,18 +46,34 @@ func (c *runCtx) maxFlushLoops() int64 {
 // one that would overflow the buffer sends it first (ip/ipaddress.c:1558).
 // The datagrams are kept rather than sent.
 type flushBuf struct {
+	size      int
 	cur       []byte
 	datagrams [][]byte
 }
 
-func (b *flushBuf) add(msg []byte) {
-	if p := nlmsgAlign(len(b.cur)); len(b.cur) > 0 && p+len(msg) > addrFlushBufCst {
+func newFlushBuf() flushBuf      { return flushBuf{size: addrFlushBufCst} }
+func newRouteFlushBuf() flushBuf { return flushBuf{size: routeFlushBufCst} }
+
+func (b *flushBuf) add(msg []byte) error {
+	// ip checks a single message before flushing any pending datagram.
+	if len(msg) > b.size {
+		return fmt.Errorf("message of %d bytes is too big to delete", len(msg))
+	}
+	if p := nlmsgAlign(len(b.cur)); len(b.cur) > 0 && p+len(msg) > b.size {
 		b.end()
 	}
 	if pad := nlmsgAlign(len(b.cur)) - len(b.cur); pad > 0 {
 		b.cur = append(b.cur, make([]byte, pad)...)
 	}
 	b.cur = append(b.cur, msg...)
+	return nil
+}
+
+func flushTooBig(kind string, err, cause error) error {
+	return &ipDiagnostic{
+		message: kind + " " + err.Error() + "\nFlush terminated",
+		cause:   errors.Join(cause, err),
+	}
 }
 
 // end is flush_update: whatever the buffer holds goes out as one datagram.
@@ -147,7 +164,7 @@ func runAddrFlush(c *runCtx, args []string) (addrFlushResult, error) {
 	}
 
 	copied := map[flushKey]bool{}
-	var buf flushBuf
+	buf := newFlushBuf()
 	loops := c.maxFlushLoops()
 	for round := int64(0); loops == 0 || round < loops; {
 		bodies, derr := svc.AddressBodies(f.family, ifindex)
@@ -211,7 +228,9 @@ func flushRound(c *runCtx, f *addrFilter, bodies [][]byte, copied map[flushKey]b
 		if err != nil {
 			return 0, nil, fmt.Errorf("goip: build address flush: %w", err)
 		}
-		buf.add(msg)
+		if err := buf.add(msg); err != nil {
+			return 0, nil, flushTooBig("Address", err, ErrAddrFlushTerminated)
+		}
 		seen[k] = true
 		n++
 		if c.printsFlushed() {

@@ -388,3 +388,27 @@ func linkMapRequests(t *testing.T) (mapDump func(seq uint32) []byte, other []byt
 	}
 	return func(seq uint32) []byte { return build(req.ExtMaskLLInitMap(), seq) }, build(0, 1)
 }
+
+func TestBatchAfstats(t *testing.T) {
+	const diagnostic = "Device \"nosuch\" does not exist.\nCommand failed -:1\n"
+	for _, tc := range []struct {
+		description string
+		force       bool
+		expected    string
+	}{
+		{"negative: stop after the missing device", false, ""},
+		{"positive: -force runs the next line", true, "blue\n"},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			batchProc(t)
+			var out, stderr bytes.Buffer
+			c := newRunCtx(nil, &out, &stderr)
+			c.src = &enodevSource{}
+			lines := cmdbatch.NewReader(strings.NewReader("link afstats dev nosuch\nnetns identify 10\n"))
+			rc := c.batchLines(&options{force: tc.force, batchFile: "-"}, lines)
+			if rc != ExitUsage || out.String() != tc.expected || stderr.String() != diagnostic {
+				t.Errorf("exit %d, stdout %q, stderr %q, want 1, %q, %q", rc, out.String(), stderr.String(), tc.expected, diagnostic)
+			}
+		})
+	}
+}

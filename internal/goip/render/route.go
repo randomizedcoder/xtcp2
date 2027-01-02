@@ -519,11 +519,13 @@ func RouteMetricsViewOf(m *xtcpnl.RouteMetrics) *RouteMetricsView {
 			}
 			e.JSON = []RouteMetricKV{{Key: mxNames[i], Val: val}}
 		case unix.RTAX_CC_ALGO:
-			fmt.Fprintf(&text, "%s ", m.CcAlgo)
 			// The JSON key is "congestion" while the text name is "congctl".
 			// They are two different strings in the same call
 			// (ip/iproute.c:687-688), not a transcription slip.
-			e.JSON = []RouteMetricKV{{Key: "congestion", Val: m.CcAlgo}}
+			if present { // not when only its lock bit is set
+				fmt.Fprintf(&text, "%s ", m.CcAlgo)
+				e.JSON = []RouteMetricKV{{Key: "congestion", Val: m.CcAlgo}}
+			}
 		default:
 			fmt.Fprintf(&text, "%d ", val)
 			e.JSON = []RouteMetricKV{{Key: mxNames[i], Val: val}}

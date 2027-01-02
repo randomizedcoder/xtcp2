@@ -4,7 +4,6 @@ package goip
 
 import (
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -35,6 +34,7 @@ import (
 const (
 	// nexthopModifyBufCst is ipnh_modify's `char buf[1024]` after the header.
 	nexthopModifyBufCst = 1024
+	nexthopReqHdrLenCst = xtcpnl.NlMsgHdrSizeCst + xtcpnl.NhMsgSizeCst
 	// nexthopWeightMaxCst is the largest group weight add_nh_group_attr takes.
 	nexthopWeightMaxCst = 65536
 	// nexthopTimerMaxCst is UINT32_MAX / 100: a resilient group's timers are
@@ -199,19 +199,13 @@ func (w *nexthopWrite) u32Arg(args []string, i int, typ uint16, msg string) (int
 }
 
 // encap is ipnh_modify's encap (ip/ipnexthop.c:1095): lwt_parse_encap into
-// NHA_ENCAP and NHA_ENCAP_TYPE in buf[1024], then addraw_l into the
-// request, whose bound counts the request so far, as a route's does.
+// NHA_ENCAP and NHA_ENCAP_TYPE, as a route's is.
 func (w *nexthopWrite) encap(args []string, i int) (int, error) {
 	e, i, err := lwtEncapArgs(args, i, w.resolve)
 	if err != nil {
 		return i, err
 	}
-	room := min(routeEncapBufCst-xtcpnl.RTAttrSizeCst,
-		routeEncapBufCst-xtcpnl.NlMsgHdrSizeCst-xtcpnl.NhMsgSizeCst-w.attrs.Len())
-	as, err := xtcpnl.EncodeLwtEncapAs(e, xtcpnl.NhaEncap, xtcpnl.NhaEncapType, room)
-	if errors.Is(err, xtcpnl.ErrAttrNoSpace) {
-		return i, fmt.Errorf("%w: addraw_l ERROR: message exceeded bound of %d", ErrInvalidArgument, routeEncapBufCst)
-	}
+	as, err := requestEncap(e, xtcpnl.NhaEncap, xtcpnl.NhaEncapType, nexthopReqHdrLenCst+w.attrs.Len(), nexthopReqHdrLenCst+nexthopModifyBufCst)
 	if err != nil {
 		return i, err
 	}
