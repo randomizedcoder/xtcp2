@@ -37,5 +37,12 @@ func (s *daemonSource) Read() ([]byte, time.Time, hostMeta, error) {
 	if err != nil {
 		return nil, readAt, s.host, err
 	}
+	// Read here, on this machine, rather than in the daemon: the protocol
+	// stays as it is, and the clock is the one the records are dated with.
+	uptime, err := uptimeMS()
+	if err != nil {
+		return nil, readAt, s.host, err
+	}
+	s.host.UptimeMS = uptime
 	return raw, readAt, s.host, nil
 }

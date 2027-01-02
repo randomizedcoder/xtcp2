@@ -44,6 +44,38 @@ func TestMacsecExitCodes(t *testing.T) {
 // macsecWsDir is the workbench's W3 macsec rows.
 var macsecWsDir = filepath.Join(wsCorpusDir731, "macsec")
 
+// The W3 capture predates the 7.4.0 address and replay window checks.
+// Reuse its link lookup and check the new diagnostics directly.
+func TestMacsecLinkDiagnostics(t *testing.T) {
+	useLLMap720(t)
+	useQlen720(t)
+	pcap := filepath.Join(macsecWsDir, "address-noport", "ip.pcap")
+	const missingPort = "Error: argument \"02:00:00:00:00:09\" is wrong: expected port after address\n"
+	for _, tc := range []struct {
+		description string
+		args        string
+		exit        int
+		expected    string
+	}{
+		{"address alone", "address 02:00:00:00:00:09", ExitMinusOne, missingPort},
+		{"address before another option", "address 02:00:00:00:00:09 encrypt on", ExitMinusOne, missingPort},
+		{"zero window without replay", "window 0", ExitUsage,
+			"replay window set, but replay protection not enabled. did you mean 'replay on window 0'?\n"},
+		{"maximum window without replay", "port 1 window 4294967295", ExitUsage,
+			"replay window set, but replay protection not enabled. did you mean 'replay on window 4294967295'?\n"},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			r := wsObjReplay(t, pcap, "ip link add link d0 ms0 type macsec "+tc.args, 0)
+			if r.rc != tc.exit || r.stderr != tc.expected {
+				t.Errorf("exit %d, stderr %q, want %d and %q", r.rc, r.stderr, tc.exit, tc.expected)
+			}
+			if r.stdout != "" || len(r.writes) != 0 {
+				t.Errorf("unexpected stdout %q and %d writes", r.stdout, len(r.writes))
+			}
+		})
+	}
+}
+
 // TestMacsecWrite replays W3 rows' commands (tools/nlcapgen matrix_w3.go)
 // through Run and holds goip to ip's capture: the exit, ip's stderr line
 // within goip's (goip prefixes its own), and the requests written, byte for
@@ -74,11 +106,7 @@ func TestMacsecWrite(t *testing.T) {
 		{description: "boundary: sa 3, get_an's last, is accepted", row: "sa-3", expected: ExitOK},
 		{description: "boundary: replay on window 2147483648, the window's u32 as written", row: "window-big",
 			extra: "08000500" + "00000080", expected: ExitOK},
-		{description: "boundary: window 4294967295 is the unset -1, replay on refused, exit 1", row: "window-max",
-			expected: ExitUsage},
-		{description: "corner: address with no port sends IFLA_MACSEC_PORT 0, the address dropped (MS2)",
-			row: "address-noport", extra: "06000200" + "0000", expected: ExitOK},
-		{description: "corner: replay off window 32 sends replay 0 and no window (MS3)", row: "replay-off-window",
+		{description: "corner: replay off window 32 sends replay 0 and no window", row: "replay-off-window",
 			extra: "05000c00" + "00", expected: ExitOK},
 	}
 	useLLMap720(t)

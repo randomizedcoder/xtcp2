@@ -14,6 +14,12 @@
   # Polling cadence used by lifecycle scripts (seconds between probes)
   pollInterval = 2;
 
+  # Host image behind /var/lib/docker in every clickhouse-pipeline flavor. It
+  # outlives the VM, so a later boot reuses its topic and ClickHouse tables
+  # unless the runner deletes it first.
+  clickPipeDockerImg = "/tmp/xtcp2-microvm-clickhouse-pipeline-docker.img";
+  natsPipeDockerImg = "/tmp/xtcp2-microvm-nats-pipeline-docker.img";
+
   architectures = {
     x86_64 = {
       hostname = "xtcp2-vm-x86_64";

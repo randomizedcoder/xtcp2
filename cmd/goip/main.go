@@ -18,6 +18,7 @@ import (
 	"runtime"
 
 	"github.com/randomizedcoder/xtcp2/internal/goip"
+	"github.com/randomizedcoder/xtcp2/internal/jsonw"
 )
 
 // init keeps main on the process's first thread: -netns moves one thread, and
@@ -25,5 +26,6 @@ import (
 func init() { runtime.LockOSThread() }
 
 func main() {
+	jsonw.ArrayLines = true // iproute2 7.4.0's -p, the parity target
 	os.Exit(goip.Run(os.Args[1:], os.Stdout, os.Stderr))
 }

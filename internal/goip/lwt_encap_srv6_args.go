@@ -120,7 +120,7 @@ func lwtSegs(v string) (int, [][16]byte, error) {
 }
 
 // lwtSRH is parse_srh: nsegs slots, one more unless encap, and the HMAC
-// TLV for a non-zero key. A header past hdrlen's u8 is past the route's
+// TLV for a non-zero key. A header past hdrlen's u8 is past an encap's
 // 1024 bytes too, and refused.
 func lwtSRH(segbuf string, hmac uint32, encap bool) ([]byte, error) {
 	nsegs, segs, err := lwtSegs(segbuf)
@@ -132,7 +132,7 @@ func lwtSRH(segbuf string, hmac uint32, encap bool) ([]byte, error) {
 	}
 	b, err := xtcpnl.SRH(nsegs, segs, hmac)
 	if errors.Is(err, xtcpnl.ErrSRH) {
-		return nil, fmt.Errorf("%w: addraw_l ERROR: message exceeded bound of %d", ErrInvalidArgument, routeEncapBufCst)
+		return nil, encapBufErr()
 	}
 	return b, err
 }
@@ -155,8 +155,7 @@ func lwtResolve(resolve linkResolver, name string) (uint32, error) {
 
 // seg6EncapArgs is parse_encap_seg6 (ip/iproute_lwtunnel.c:955) from
 // args[i]: mode, tunsrc, segs and hmac, and from 7.3.0 lookup, in any
-// order, but tunsrc and segs after mode, until a word it doesn't know. hmac's get_u32 isn't checked,
-// so a bad one is 0. With no mode, the mode is -1 and the SRH has one more
+// order, but tunsrc and segs after mode, until a word it doesn't know. With no mode, the mode is -1 and the SRH has one more
 // slot, as parse_srh's encap is the mode.
 func seg6EncapArgs(args []string, i int) (xtcpnl.LwtEncap, int, error) {
 	e := xtcpnl.Seg6Encap{Mode: -1}
@@ -195,7 +194,10 @@ func seg6EncapArgs(args []string, i int) (xtcpnl.LwtEncap, int, error) {
 			if i, v, err = lwtValued(args, i, seen); err != nil {
 				return xtcpnl.LwtEncap{}, i, err
 			}
-			hmac, _ = getU32(v, 0)
+			var ok bool
+			if hmac, ok = getU32(v, 0); !ok {
+				return xtcpnl.LwtEncap{}, i, invargErr("\"hmac\" value is invalid\n", v)
+			}
 		case lwtKeyLookup:
 			if !Keywords730 {
 				return seg6EncapDone(&e, segbuf, hmac, i-1)
@@ -396,12 +398,9 @@ func (p *seg6LocalParse) valued(args []string, i int) (int, error) {
 	return i, nil
 }
 
-// flavors is seg6local_parse_flavors (ip/iproute_lwtunnel.c:1393): the
-// list, then with next-csid `lblen` and `nflen`, each once and in that
-// order. It looks at the word after the list, and after lblen's value,
-// with NEXT_ARG_FWD, unchecked, then steps back with PREV_ARG. With no word
-// there, ip reads past argv's end and crashes, which goip refuses as an
-// incomplete command; after nflen's value it reads nothing.
+// flavors is seg6local_parse_flavors (ip/iproute_lwtunnel.c:1416): the
+// list, then with next-csid `lblen` and `nflen`, each at most once and in
+// either order, up to the first other word.
 func (p *seg6LocalParse) flavors(args []string, i int) (int, error) {
 	i, v, err := lwtValued(args, i, p.seen)
 	if err != nil {
@@ -412,30 +411,37 @@ func (p *seg6LocalParse) flavors(args []string, i int) (int, error) {
 		return i, invargErr("invalid \"flavors\" attribute\n", v)
 	}
 	if f.Ops&(1<<xtcpnl.Seg6LocalFlvOpNextCSID) != 0 {
-		for _, l := range []struct {
-			word, msg string
-			val       *uint8
-			has       *bool
-		}{
-			{lwtKeyLblen, "\"locator-block length\" value is invalid\n", &f.LcblockBits, &f.HasLcblock},
-			{lwtKeyNflen, "\"locator-node function length\" value is invalid\n", &f.LcnodeFnBits, &f.HasLcnodeFn},
-		} {
-			if i+1 >= len(args) {
-				return i, incompleteErr()
-			}
-			if args[i+1] != l.word {
-				continue
-			}
-			if i, v, err = lwtValued(args, i+1, p.seen); err != nil {
-				return i, err
-			}
-			if *l.val, ok = getU8(v, 0); !ok {
-				return i, invargErr(l.msg, v)
-			}
-			*l.has = true
+		if i, err = p.csidLengths(args, i, &f); err != nil {
+			return i, err
 		}
 	}
 	p.e.Items = append(p.e.Items, xtcpnl.Seg6LocalItem{Kind: xtcpnl.Seg6LocalFlavors, Flavors: f})
+	return i, nil
+}
+
+// csidLengths is the lblen and nflen loop; i is the last word it used.
+func (p *seg6LocalParse) csidLengths(args []string, i int, f *xtcpnl.Seg6LocalFlavorSet) (int, error) {
+	for i+1 < len(args) {
+		val, has, msg := &f.LcblockBits, &f.HasLcblock, "\"locator-block length\" value is invalid\n"
+		switch args[i+1] {
+		case lwtKeyLblen:
+		case lwtKeyNflen:
+			f.NflenFirst = !f.HasLcblock
+			val, has, msg = &f.LcnodeFnBits, &f.HasLcnodeFn, "\"locator-node function length\" value is invalid\n"
+		default:
+			return i, nil
+		}
+		var v string
+		var err error
+		if i, v, err = lwtValued(args, i+1, p.seen); err != nil {
+			return i, err
+		}
+		var ok bool
+		if *val, ok = getU8(v, 0); !ok {
+			return i, invargErr(msg, v)
+		}
+		*has = true
+	}
 	return i, nil
 }
 
@@ -482,7 +488,10 @@ func (p *seg6LocalParse) srhArgs(args []string, i int) (int, bool, bool, error) 
 	if i, v, err = lwtValued(args, i, p.seen); err != nil {
 		return i, false, false, err
 	}
-	p.hmac, _ = getU32(v, 0)
+	var ok bool
+	if p.hmac, ok = getU32(v, 0); !ok {
+		return i, false, false, invargErr("\"hmac\" value is invalid\n", v)
+	}
 	return i, false, false, nil
 }
 
@@ -525,12 +534,11 @@ func ilaEncapArgs(args []string, i int) (xtcpnl.LwtEncap, int, error) {
 }
 
 // xfrmEncapArgs is parse_encap_xfrm (ip/iproute_lwtunnel.c:2229): if_id
-// and link_dev. Its loop has no else, so a word it doesn't know is skipped
-// and the loop runs to the end of argv: the rest of the command is the
-// encap's. With no if_id, lwt_xfrm_usage is exit 255.
+// and link_dev, until a word it doesn't know. With no if_id, lwt_xfrm_usage is exit 255.
 func xfrmEncapArgs(args []string, i int, resolve linkResolver) (xtcpnl.LwtEncap, int, error) {
 	e := xtcpnl.XfrmEncap{}
 	seen := map[string]bool{}
+words:
 	for ; i < len(args); i++ {
 		var v string
 		var err error
@@ -555,12 +563,14 @@ func xfrmEncapArgs(args []string, i int, resolve linkResolver) (xtcpnl.LwtEncap,
 			e.Items = append(e.Items, xtcpnl.XfrmItem{Kind: xtcpnl.LwtXfrmLink, U32: idx})
 		case addrHelpKeywordCst:
 			return xtcpnl.LwtEncap{}, i, lwtXfrmUsageErr()
+		default:
+			break words
 		}
 	}
 	if !seen[xfrmIfIDCst] {
-		return xtcpnl.LwtEncap{}, len(args) - 1, lwtXfrmUsageErr()
+		return xtcpnl.LwtEncap{}, i - 1, lwtXfrmUsageErr()
 	}
-	return xtcpnl.LwtEncap{Xfrm: &e}, len(args) - 1, nil
+	return xtcpnl.LwtEncap{Xfrm: &e}, i - 1, nil
 }
 
 func lwtXfrmUsageErr() error {
@@ -774,7 +784,7 @@ func rplEncapArgs(args []string, i int) (xtcpnl.LwtEncap, int, error) {
 		return xtcpnl.LwtEncap{}, last, err
 	}
 	if _, err := xtcpnl.RplSRH(nsegs, segs); err != nil {
-		return xtcpnl.LwtEncap{}, last, fmt.Errorf("%w: addraw_l ERROR: message exceeded bound of %d", ErrInvalidArgument, routeEncapBufCst)
+		return xtcpnl.LwtEncap{}, last, encapBufErr()
 	}
 	return xtcpnl.LwtEncap{Rpl: &xtcpnl.RplEncap{NSegs: nsegs, Segs: segs}}, last, nil
 }

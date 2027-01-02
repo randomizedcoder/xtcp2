@@ -34,8 +34,8 @@ where  OBJECT := { address | addrlabel | fou | help | ila | ioam | l2tp | link |
                    neighbor | netconf | netns | nexthop | ntable | ntbl |
                    route | rule | sr | stats | tap | tcpmetrics |
                    token | tunnel | tuntap | vrf | xfrm }
-       OPTIONS := { -l[oops] COUNT | -4 | -6 | -0 | -j[son] | -s[tats] |
-                    -d[etails] | -br[ief] | -o[neline] | -p[retty] |
+       OPTIONS := { -he[lp] | -l[oops] COUNT | -4 | -6 | -0 | -j[son] |
+                    -s[tats] | -d[etails] | -br[ief] | -o[neline] | -p[retty] |
                     -h[uman-readable] | -iec | -N[umeric] |
                     -b[atch] FILENAME | -force | -rc[vbuf] SIZE |
                     -n[etns] NAME }
@@ -116,8 +116,23 @@ func optionStatus(stderr io.Writer, err error) int {
 	return ExitMinusOne
 }
 
-// report prints err as every goip failure is printed.
+// ipDiagnostic carries a complete iproute2 diagnostic while retaining the
+// underlying error for exit status and usage classification.
+type ipDiagnostic struct {
+	message string
+	cause   error
+}
+
+func (d *ipDiagnostic) Error() string { return d.message }
+func (d *ipDiagnostic) Unwrap() error { return d.cause }
+
+// report prints complete iproute2 diagnostics verbatim.
 func (c *runCtx) report(err error) {
+	var diagnostic *ipDiagnostic
+	if errors.As(err, &diagnostic) {
+		fmt.Fprintln(c.errOut, diagnostic)
+		return
+	}
 	fmt.Fprintf(c.errOut, "goip: %v\n", err)
 }
 
@@ -247,14 +262,15 @@ func exitCodeOf(err error) int {
 		return ExitUsage
 	case errors.Is(err, ErrNotImplemented), errors.Is(err, ErrInvalidArgument),
 		errors.Is(err, ErrWriteNotApplied), errors.Is(err, ErrWriteNotCompiled), errors.Is(err, ErrSaveTerminated),
-		errors.Is(err, ErrDumpTerminated), errors.Is(err, ErrNeighFlushTerminated),
+		errors.Is(err, ErrDumpTerminated), errors.Is(err, ErrAddrFlushTerminated), errors.Is(err, ErrNeighFlushTerminated),
 		errors.Is(err, ErrTCPMetricsDumpTerminated), errors.Is(err, ErrGenlResolve),
-		errors.Is(err, ErrSrReply), errors.Is(err, ErrSrDumpTerminated),
+		errors.Is(err, ErrSrReply), errors.Is(err, ErrSrDumpTerminated), errors.Is(err, ErrSrSecretLen),
 		errors.Is(err, ErrIoamDumpTerminated), errors.Is(err, ErrIoamMonitor),
-		errors.Is(err, ErrMptcpReply), errors.Is(err, ErrFouRefused), errors.Is(err, ErrIlaShowArgs),
+		errors.Is(err, ErrMptcpReply), errors.Is(err, ErrFouRefused), errors.Is(err, ErrIlaRefused),
 		errors.Is(err, ErrL2tpDumpTerminated), errors.Is(err, ErrMacsecRefused),
 		errors.Is(err, ErrMacsecDumpTerminated), errors.Is(err, ErrXfrmRefused),
-		errors.Is(err, ErrXfrmDumpTerminated), errors.Is(err, ErrTunnelRefused):
+		errors.Is(err, ErrXfrmDumpTerminated), errors.Is(err, ErrTunnelRefused),
+		errors.Is(err, ErrAfstatsDumpTerminated):
 		return ExitUsage
 	}
 	return ExitFailure

@@ -3,33 +3,11 @@
 package goip
 
 import (
-	"path/filepath"
-	"strings"
-
 	"golang.org/x/sys/unix"
 )
 
-// netns_get_fd (lib/namespace.c) for `ip link … netns`: the namespace's
-// descriptor, which the request carries as IFLA_NET_NS_FD.
-
-// netnsGetFd is netns_get_fd: a word with no slash is a name under
-// NETNS_RUN_DIR, otherwise a path; when that doesn't open, a word that
-// get_integer reads is a pid, /proc/PID/ns/net. It doesn't check that what
-// opened is a namespace; the kernel refuses one that isn't.
-func netnsGetFd(s string) (int, bool) {
-	path := s
-	if !strings.Contains(s, "/") {
-		path = filepath.Join(netnsRunDir, s)
-	}
-	if fd, err := netnsOpen(path); err == nil {
-		return fd, true
-	}
-	if _, ok := getInteger(s, 0); !ok {
-		return -1, false
-	}
-	fd, err := netnsOpen("/proc/" + s + "/ns/net")
-	return fd, err == nil
-}
+// The descriptors `ip link … netns` opens with netnsGetFd, which the request
+// carries as IFLA_NET_NS_FD.
 
 // openFds is ip's open_fds: the descriptors a command opened for its
 // request, closed once it is written.

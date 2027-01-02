@@ -271,7 +271,7 @@ func decodeSocket(rec []byte, s *Socket) {
 	s.XsoSo = d.u64(offXsoSo)
 	s.SoPcb = d.u64(offSoPcb)
 	s.Protocol = d.i32(offXsoProtocol)
-	s.Family = d.i32(offXsoFamily)
+	s.Family = d.i32(OffXsoFamily)
 	s.SoQlen = d.i16(offSoQlen)
 	s.SoIncqlen = d.i16(offSoIncqlen)
 	s.SoQlimit = d.i16(offSoQlimit)

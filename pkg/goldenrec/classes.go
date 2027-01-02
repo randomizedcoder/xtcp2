@@ -173,6 +173,9 @@ func checkAssigned(name string, have map[string]reflect.Type, idx map[string]Cla
 var Columns = Table{
 	{Strict, []string{
 		"schema_version", "location", "label", "tag",
+		// The collector's OS and kernel: the same in every capture of one
+		// fixture, which is named after the guest kernel.
+		"platform", "kernel_version",
 		"treatment_state_revision", "treatment_assignment_id", "treatment_generation", "treatment_algorithm_exposed",
 		"container_runtime", "container_name", "container_image",
 		"uplink1_nic_driver", "uplink1_nic_model", "uplink1_nic_pci_vendor", "uplink1_nic_pci_device", "uplink1_nic_speed_mbps",

@@ -689,8 +689,8 @@ func (st *linkParseState) netns(v string) error {
 	if st.moveNetns {
 		return linkUsage(dupargErr("netns", v))
 	}
-	fd, ok := netnsGetFd(v)
-	if !ok {
+	fd, err := netnsGetFd(v)
+	if err != nil {
 		return linkUsage(invargErr("Invalid \"netns\" value\n", v))
 	}
 	st.fds.add(fd)

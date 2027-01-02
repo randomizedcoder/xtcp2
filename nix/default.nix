@@ -246,6 +246,23 @@ let
         apps = { };
       };
 
+  # nfsreplay (nix/nfswire-replay.nix, tools/nfsreplay): the index and the
+  # replay server of the NFS capture corpus (pkg/nfswire/testdata), and the
+  # check over the tool's tests and the committed corpus.
+  nfswireReplay = import ./nfswire-replay.nix {
+    inherit pkgs src;
+    inherit (versions) go;
+  };
+
+  # nfsfuzz (nix/nfsfuzz.nix, tools/nfsfuzz): the server-side fuzzing
+  # runner of the NFS wire (docs/nfs/analysis-plan.md N6-T02), built with
+  # the RPC client and the walker; its seeds are the corpus's calls.
+  nfsFuzzRunner = import ./nfsfuzz.nix {
+    inherit pkgs src;
+    inherit (versions) go;
+    nfsreplay = nfswireReplay;
+  };
+
   # The NFS capture guest (nix/kernel/nfs-capture.nix, docs/nfs/analysis-plan.md
   # N5): a stock kernel from the same pin, a server and a client on loopback,
   # tcpdump on lo; the seed corpus for the reply-side fuzzing.
@@ -257,6 +274,35 @@ let
     else
       {
         packages = { };
+        checks = { };
+        apps = { };
+      };
+
+  # The NFS replay guest (nix/kernel/nfs-replay.nix): the capture guest's
+  # kernel with the replay server in place of the server; the captures
+  # replayed into a mount.
+  nfsReplay =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/nfs-replay.nix {
+        inherit pkgs lib linuxSrc;
+        nfsreplay = nfswireReplay;
+      }
+    else
+      {
+        checks = { };
+        apps = { };
+      };
+
+  # The nfsd fuzz guest (nix/kernel/nfsd-fuzz.nix): the fuzz kernel's nfsd
+  # under the runner's requests.
+  nfsdFuzz =
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      import ./kernel/nfsd-fuzz.nix {
+        inherit pkgs lib linuxSrc;
+        nfsfuzz = nfsFuzzRunner;
+      }
+    else
+      {
         checks = { };
         apps = { };
       };
@@ -1284,6 +1330,11 @@ else
       // borrirAnalysis.packages
       // nfsFuzz.packages
       // nfsCapture.packages
+      // nfswireReplay.packages
+      // {
+        nfsfuzz = nfsFuzzRunner.bin;
+        nfsfuzz-seeds = nfsFuzzRunner.seeds;
+      }
       // netLeak.packages
       // {
         # IA4-T01 of cmd/go-link-monitor/IP-ARGV-PATHS-IMPLEMENTATION-PLAN.md:
@@ -1350,10 +1401,11 @@ else
         # isNlcapWorkbench), so this builds nothing new after a Go edit.
         microvm-x86_64-nlcap-workbench = microvms.vmsNlcapWorkbench.x86_64;
         nlcap-ws = microvms.nlcapWorkbench.x86_64.cli;
-        # iproute2 7.3.0, the parity pin (nix/iproute2-7-3-0.nix): the
-        # goip-parity guest's ip, and the workbench's `nlcap-ws batch --ip
-        # $(nix build --print-out-paths .#iproute2_7_3_0)`. Every other VM's ip
-        # stays on nixpkgs' iproute2.
+        # iproute2 7.4.0, the parity pin (nix/iproute2-7-4-0.nix): the
+        # goip-parity guest's ip. 7.3.0 stays for the corpus captured with it:
+        # the workbench's `nlcap-ws batch --ip $(nix build --print-out-paths
+        # .#iproute2_7_3_0)`. Every other VM's ip stays on nixpkgs' iproute2.
+        iproute2_7_4_0 = import ./iproute2-7-4-0.nix { inherit pkgs; };
         iproute2_7_3_0 = import ./iproute2-7-3-0.nix { inherit pkgs; };
         # The workbench's BPF lwt object, for `nlcap-ws batch --bpf` (NC8-T02).
         nlcap-lwt-bpf = import ./nlcap-lwt-bpf { inherit pkgs; };
@@ -1456,6 +1508,9 @@ else
       // borrirAnalysis.checks
       // nfsFuzz.checks
       // nfsCapture.checks
+      // nfswireReplay.checks
+      // nfsReplay.checks
+      // nfsdFuzz.checks
       // netLeak.checks
       // {
         clickpipe-verdict = microvms.clickPipeVerdictCheck;
@@ -2076,6 +2131,8 @@ else
     // inetDiagSnapshot.apps
     // nfsFuzz.apps
     // nfsCapture.apps
+    // nfsReplay.apps
+    // nfsdFuzz.apps
     // linkmonitorPerformance.apps
     # The five tiers as apps too, so `nix run .#lint-quick` works without
     # entering the dev shell. Each derivation's single binary is named for the

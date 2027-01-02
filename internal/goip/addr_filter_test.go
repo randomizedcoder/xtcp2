@@ -278,9 +278,39 @@ func TestParseAddrShowArgs(t *testing.T) {
 			expected:    invalid(`argument "nosuch" is wrong: Not a valid VRF name`, "index nosuch"),
 		},
 		{
-			description: "negative: proto names are not accepted, get_u8 only",
+			description: "positive: proto takes a name",
 			args:        []string{"proto", "kernel_lo"},
-			expected:    invalid(`argument "kernel_lo" is wrong: "proto" value is invalid`),
+			expected:    with(unspec, func(f *addrFilter) { f.proto, f.haveProto = 1, true }),
+		},
+		{
+			description: "positive: proto kernel_ra selects protocol 2",
+			args:        []string{"proto", "kernel_ra"},
+			expected:    with(unspec, func(f *addrFilter) { f.proto, f.haveProto = 2, true }),
+		},
+		{
+			description: "positive: the last built-in proto name",
+			args:        []string{"proto", "kernel_ll"},
+			expected:    with(unspec, func(f *addrFilter) { f.proto, f.haveProto = 3, true }),
+		},
+		{
+			description: "boundary: proto unspec is 0 and still filters",
+			args:        []string{"proto", "unspec"},
+			expected:    with(unspec, func(f *addrFilter) { f.proto, f.haveProto = 0, true }),
+		},
+		{
+			description: "corner: proto takes strtoul base 0",
+			args:        []string{"proto", "0x63"},
+			expected:    with(unspec, func(f *addrFilter) { f.proto, f.haveProto = 99, true }),
+		},
+		{
+			description: "negative: a proto name is matched whole",
+			args:        []string{"proto", "kernel"},
+			expected:    invalid(`argument "kernel" is wrong: "proto" value is invalid`),
+		},
+		{
+			description: "negative: a route proto is not an address proto",
+			args:        []string{"proto", "static"},
+			expected:    invalid(`argument "static" is wrong: "proto" value is invalid`),
 		},
 		{
 			description: "negative: two devices",

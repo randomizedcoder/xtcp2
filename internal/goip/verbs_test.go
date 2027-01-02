@@ -55,8 +55,8 @@ var iproute2Verbs = map[string][]string{
 	"mroute": {"list", "show", "lst", "help"},
 	// ip/iprule.c:1262-1283, do_multirule, is do_iprule's chain.
 	"mrule": {"list", "lst", "show", "save", "restore", "add", "delete", "flush", "help"},
-	// ip/ipnetns.c:990-1044
-	"netns": {"list", "show", "lst", "list-id", "help", "add", "set", "delete", "identify", "pids", "exec", "monitor", "attach"},
+	// ip/ipnetns.c:1058-1115
+	"netns": {"list", "show", "lst", "list-id", "help", "add", "set", "delete", "identify", "pids", "cookie=", "exec", "monitor", "attach"},
 	// ip/ipseg6.c:205-249
 	"sr": {"help", "hmac", "tunsrc"},
 	// ip/ipmptcp.c:621-680

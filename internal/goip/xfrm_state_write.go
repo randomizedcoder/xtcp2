@@ -325,7 +325,7 @@ func (m *xfrmModify) replayAttr() error {
 func (m *xfrmModify) lastAttrs() error {
 	r := &m.req
 	var errs []error
-	if m.outputMark[0] != 0 {
+	if m.outputMark != [2]uint32{} {
 		errs = append(errs, r.add32(xtcpnl.XfrmAttrSetMark, m.outputMark[0]))
 	}
 	if m.outputMark[1] != 0 {

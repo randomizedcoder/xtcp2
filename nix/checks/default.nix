@@ -88,7 +88,7 @@ in
   # The xtcp2 unit's ExecStart quoting (nix/lib/xtcp2-exec-start.nix), checked
   # at evaluation time.
   xtcp2-exec = import ./xtcp2-exec.nix { inherit pkgs lib; };
-  # The record epoch read from pkg/xtcp/schema_version.go
+  # The record epoch read from pkg/recordfmt/schema_version.go
   # (nix/lib/xtcp2-schema-version.nix) and the DDL that must match it.
   xtcp2-schema-version = import ./xtcp2-schema-version.nix { inherit pkgs lib; };
 

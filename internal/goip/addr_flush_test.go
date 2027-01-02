@@ -358,23 +358,32 @@ func TestFlushBuf(t *testing.T) {
 	tests := []struct {
 		description string
 		lengths     []uint32
+		route       bool   // iproute_flush's larger buffer
 		expected    string // messages per datagram
 	}{
 		{description: "positive: 47 IPv4 DELs fit in 3572 bytes", lengths: sizes(47, 76), expected: "[47]"},
 		{description: "boundary: the 48th spills into a second datagram", lengths: sizes(48, 76), expected: "[47 1]"},
 		{description: "boundary: exactly 3584 bytes stays one datagram", lengths: sizes(7, 512), expected: "[7]"},
-		{description: "boundary: 4 bytes over sends the full buffer first", lengths: append(sizes(7, 512), 16), expected: "[7 1]"},
+		{description: "boundary: 16 bytes over sends the full buffer first", lengths: append(sizes(7, 512), 16), expected: "[7 1]"},
 		{description: "corner: the aligned offset counts, not the sum", lengths: sizes(3, 1194), expected: "[2 1]"},
 		{description: "positive: flush_many's 120 is 47, 47 and 26", lengths: sizes(120, 76), expected: "[47 47 26]"},
 		{description: "corner: no messages, no datagram", lengths: nil, expected: "[]"},
+		{description: "positive: a route flush sends 120 together", route: true, lengths: sizes(120, 76), expected: "[120]"},
+		{description: "boundary: exactly 65024 bytes stays one datagram", route: true, lengths: sizes(127, 512), expected: "[127]"},
+		{description: "boundary: 16 bytes over a route buffer sends it first", route: true, lengths: append(sizes(127, 512), 16), expected: "[127 1]"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.description, func(t *testing.T) {
-			var b flushBuf
+			b := newFlushBuf()
+			if tc.route {
+				b = newRouteFlushBuf()
+			}
 			for _, l := range tc.lengths {
 				msg := make([]byte, int(l))
 				binary.LittleEndian.PutUint32(msg, l)
-				b.add(msg)
+				if err := b.add(msg); err != nil {
+					t.Fatal(err)
+				}
 			}
 			b.end()
 			counts := make([]int, 0, len(b.datagrams))
@@ -473,4 +482,68 @@ func addrString(b []byte) string {
 	}
 	a, _ := netip.AddrFromSlice(b)
 	return a.String()
+}
+
+// TestFlushMessageLimit pads otherwise valid replies with an ignored attribute.
+// The limit includes the netlink header. A rejected copy must never reach the capture.
+func TestFlushMessageLimit(t *testing.T) {
+	type result struct {
+		code    int
+		exits   bool
+		stderr  string
+		written int
+	}
+	tests := []struct {
+		description, command string
+		typ                  uint16
+		body                 []byte
+		size                 int
+		expected             result
+	}{
+		{"boundary: address fits", "addr flush scope global", unix.RTM_NEWADDR, monAddrBody(3), 3584, result{written: 3584}},
+		{"negative: address too large", "addr flush scope global", unix.RTM_NEWADDR, monAddrBody(3), 3588,
+			result{ExitUsage, true, "Address message of 3588 bytes is too big to delete\nFlush terminated\n", 0}},
+		{"boundary: neighbor fits", "neigh flush nud all", unix.RTM_NEWNEIGH, monNeighBody(unix.AF_INET, 3), 3584, result{written: 3584}},
+		{"negative: neighbor too large", "neigh flush nud all", unix.RTM_NEWNEIGH, monNeighBody(unix.AF_INET, 3), 3588,
+			result{ExitUsage, true, "Neigh" + "bour message of 3588 bytes is too big to delete\nFlush terminated\n", 0}},
+		{"boundary: route fits", "route flush table main", unix.RTM_NEWROUTE, monRouteBody(unix.AF_INET, 0, 3), 65024, result{written: 65024}},
+		{"negative: route too large", "route flush table main", unix.RTM_NEWROUTE, monRouteBody(unix.AF_INET, 0, 3), 65028,
+			result{ExitFailure, false, "Route message of 65028 bytes is too big to delete\nFlush terminated\n", 0}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			padding := tc.size - unix.NLMSG_HDRLEN - len(tc.body) - unix.SizeofRtAttr
+			body := catBytes(tc.body, nla(0, make([]byte, padding)))
+			var out, stderr, capture bytes.Buffer
+			c := newRunCtx(nil, &out, &stderr)
+			c.src = typedStatsSource{tc.typ: {body}}
+			c.capture = &capture
+			code, exits := c.runLine(strings.Fields(tc.command))
+			if got := (result{code, exits, stderr.String(), capture.Len()}); got != tc.expected || out.Len() != 0 {
+				t.Errorf("got %+v, stdout %q, want %+v and empty stdout", got, out.String(), tc.expected)
+			}
+		})
+	}
+}
+
+func TestFlushBufRejectsBeforeRollover(t *testing.T) {
+	for _, tc := range []struct {
+		description string
+		buf         flushBuf
+		expected    int
+	}{
+		{"boundary: one byte over the address buffer", newFlushBuf(), 3584},
+		{"boundary: one byte over the route buffer", newRouteFlushBuf(), 65024},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			b := tc.buf
+			pending := []byte{1, 2, 3}
+			if err := b.add(pending); err != nil {
+				t.Fatal(err)
+			}
+			if err := b.add(make([]byte, tc.expected+1)); err == nil || !bytes.Equal(b.cur, pending) || len(b.datagrams) != 0 {
+				t.Errorf("err %v, pending bytes %d, datagrams %d", err, len(b.cur), len(b.datagrams))
+			}
+		})
+	}
 }

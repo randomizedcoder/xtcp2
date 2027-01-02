@@ -29,6 +29,7 @@ import (
 
 const (
 	netnsListIDVerbCst = "list-id"
+	netnsCookieVerbCst = "cookie"
 	netnsHelpVerbCst   = "help"
 	netnsAddVerbCst    = "add"
 	netnsSetVerbCst    = "set"
@@ -55,6 +56,7 @@ const netnsUsageCst = "Usage:\tip netns list\n" +
 	"\tip [-all] netns delete [NAME]\n" +
 	"\tip netns identify [PID]\n" +
 	"\tip netns pids NAME\n" +
+	"\tip netns cookie [NAME | PID]\n" +
 	"\tip [-all] netns exec [NAME] cmd ...\n" +
 	"\tip netns monitor\n" +
 	"\tip netns list-id [target-nsid POSITIVE-INT] [nsid POSITIVE-INT]\n" +
@@ -98,6 +100,8 @@ func runNetns(c *runCtx, args []string) error {
 		return netnsIdentify(c, args[1:])
 	case matchesPrefix(v, pidsVerbCst):
 		return netnsPids(c, args[1:])
+	case v == netnsCookieVerbCst:
+		return netnsCookieOf(c, args[1:])
 	case matchesPrefix(v, execVerbCst):
 		return fmt.Errorf("netns %s: %w", v, ErrNotImplemented)
 	case matchesPrefix(v, monitorVerbCst):

@@ -1,5 +1,6 @@
-# macsec: 105 same, 13 differ, 0 not replayed
+# macsec: 103 same, 15 differ, 0 not replayed
 # vrf: 14 same, 5 differ, 0 not replayed
+macsec/address-noport/ip rc 255/0, stderr, writes 0/1 | ip link add link d0 ms0 type macsec address 02:00:00:00:00:09
 macsec/bare/ip stderr | ip macsec
 macsec/err-cipher/ip stderr | ip link add link d0 ms0 type macsec port 1 cipher frob
 macsec/err-end-station/ip stderr | ip link add link d0 ms0 type macsec port 1 end_station on send_sci on
@@ -10,7 +11,8 @@ macsec/err-sa-4/ip stderr | ip macsec add ms0 tx sa 4 pn 1 on key 01 81818181818
 macsec/err-show-dev/ip stderr | ip macsec show nosuch
 macsec/err-verb/ip stderr | ip macsec frob
 macsec/help/ip stderr | ip macsec help
-macsec/window-max/ip stderr | ip link add link d0 ms0 type macsec port 1 replay on window 4294967295
+macsec/window-big/link stdout lacks "-2147483648" | ip -d link show ms0
+macsec/window-max/ip rc 0/1, stderr, writes 1/0 | ip link add link d0 ms0 type macsec port 1 replay on window 4294967295
 macsec/window-max/show rc 1/0, stderr | ip macsec show ms0
 macsec/window-max/link rc 2/0, stderr | ip -d link show ms0
 vrf/err-nosuch/ip stderr | ip vrf show nosuch

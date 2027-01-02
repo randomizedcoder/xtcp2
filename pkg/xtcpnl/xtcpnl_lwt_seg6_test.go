@@ -137,6 +137,10 @@ func TestPutSeg6Encap(t *testing.T) {
 			e: local(nil, action(1), Seg6LocalItem{Kind: Seg6LocalFlavors, Flavors: Seg6LocalFlavorSet{
 				Ops: 1 << Seg6LocalFlvOpNextCSID, LcblockBits: 32, LcnodeFnBits: 16, HasLcblock: true, HasLcnodeFn: true}}),
 			expected: "28000880" + "0800010001000000" + "1c000b80" + "0800010010000000" + "0500020020000000" + "0500030010000000" + localType},
+		{description: "corner: nflen typed first goes first",
+			e: local(nil, action(1), Seg6LocalItem{Kind: Seg6LocalFlavors, Flavors: Seg6LocalFlavorSet{
+				Ops: 1 << Seg6LocalFlvOpNextCSID, LcblockBits: 32, LcnodeFnBits: 16, HasLcblock: true, HasLcnodeFn: true, NflenFirst: true}}),
+			expected: "28000880" + "0800010001000000" + "1c000b80" + "0800010010000000" + "0500030010000000" + "0500020020000000" + localType},
 		{description: "negative: no tunsrc, no SRC", e: seg6(Seg6ModeL2Encap, srh(1, 0, s1), nil),
 			expected: "24000880" + "20000100" + "02000000" + "0002040000000000" + seg6S1Hex + seg6Type},
 		{description: "negative: a tunsrc of four bytes", e: seg6(Seg6ModeEncap, srh(1, 0, s1), []byte{192, 0, 2, 1}), err: ErrSeg6Encap},

@@ -500,7 +500,7 @@ func TestNeighFlushRoundSkipsCopied(t *testing.T) {
 				copied[neighFlushKey{family: unix.AF_INET, ifindex: 4, dst: string([]byte{192, 0, 2, o})}] = true
 			}
 			c := &runCtx{}
-			var buf flushBuf
+			buf := newFlushBuf()
 			n, _, err := neighFlushRound(c, tc.bodies, &all, 0, copied, &buf)
 			if err != nil || n != tc.expected {
 				t.Errorf("copied %d, err %v; want %d", n, err, tc.expected)
@@ -509,14 +509,14 @@ func TestNeighFlushRoundSkipsCopied(t *testing.T) {
 	}
 
 	t.Run("corner: with dev, a reply on another device is left, as print_neigh filters it", func(t *testing.T) {
-		var buf flushBuf
+		buf := newFlushBuf()
 		n, _, err := neighFlushRound(&runCtx{}, [][]byte{stale(4, 3), stale(5, 4)}, &all, 4, map[neighFlushKey]bool{}, &buf)
 		if err != nil || n != 1 {
 			t.Errorf("copied %d, err %v; want 1", n, err)
 		}
 	})
 	t.Run("negative: a body shorter than struct ndmsg is refused", func(t *testing.T) {
-		var buf flushBuf
+		buf := newFlushBuf()
 		if _, _, err := neighFlushRound(&runCtx{}, [][]byte{{2, 0, 0}}, &all, 0, map[neighFlushKey]bool{}, &buf); err == nil {
 			t.Error("want an error")
 		}

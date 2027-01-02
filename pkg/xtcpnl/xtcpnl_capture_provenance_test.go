@@ -300,7 +300,7 @@ func TestIProute2VersionFromSidecar(t *testing.T) {
 // release it expects. The 7_1_4 corpora say 7.1.0 and the 7_3_0 ones 7.2.0,
 // the pin each was captured under; goip's tests replay them with their
 // release's knobs (internal/goip/main_test.go), and goip's defaults follow the
-// pin, 7.3.0 since NX4d. A pin past 7.3.0 fails the first check, which is the
+// pin, now 7.4.0. A pin past 7.4.0 fails the first check, which is the
 // prompt to move goip with it.
 //
 // go test ./pkg/xtcpnl/ -run TestIPVersionMatchesUpstreamPin
@@ -308,7 +308,7 @@ func TestIPVersionMatchesUpstreamPin(t *testing.T) {
 	// The release goip's defaults follow (render.RenderBondLacpStrict,
 	// goip.LLAddrStrict), and the ones that rendered the committed corpora.
 	const (
-		goipIPRoute2      = "7.3.0"
+		goipIPRoute2      = "7.4.0"
 		corpus730IPRoute2 = "7.2.0"
 		corpusIPRoute2    = "7.1.0"
 	)

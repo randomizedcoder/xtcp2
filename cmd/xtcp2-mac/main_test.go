@@ -42,7 +42,9 @@ func TestParseArgs(t *testing.T) {
 				t.Errorf("marshal = %q", o.marshal)
 			}
 		}},
-		{"unknown marshal", []string{"-marshal", "csv"}, "-marshal must be jsonl or summary", nil},
+		{"unknown marshal", []string{"-marshal", "nope"}, "-marshal must be socket, summary, jsonl, csv or protobuflist", nil},
+		{"unknown cookie", []string{"-cookie", "nope"}, "-cookie must be hash or raw", nil},
+		{"cookie with a non-record format", []string{"-marshal", "socket", "-cookie", "raw"}, "-cookie applies to the record formats", nil},
 		{"positional argument", []string{"extra"}, `unexpected argument "extra"`, nil},
 		{"capture with replay", []string{"-replay", "a", "-capture", "b"}, "-capture needs a live poll", nil},
 		{"replay alone", []string{"-replay", "a"}, "", func(t *testing.T, o options) {
@@ -90,8 +92,16 @@ func TestRunReplay(t *testing.T) {
 		wantNoOut   []string
 		wantErr     string
 	}{
-		{"jsonl: one line per socket", []string{"-replay", path, "-marshal", "jsonl"},
-			exitOK, []string{`"local_port":52341`, `"remote_port":443`, `"state":4`, `"replay":true`, `"kernel_version"`, `"hz":0`}, nil, ""},
+		{"socket: one line per socket, the kernel's fields", []string{"-replay", path, "-marshal", "socket"},
+			exitOK, []string{`"local_port":52341`, `"remote_port":443`, `"state":4`, `"replay":true`, `"kernel_version"`, `"hz":0`, `"uptime_ms":0`}, []string{`"platform"`}, ""},
+		{"jsonl: one record per row, by default", []string{"-replay", path},
+			exitOK, []string{`"platform":"darwin"`, `"schemaVersion":2`, `"inetDiagMsgState":1`, `"inetDiagMsgSocketDestinationPort":443`, `"recordCounter":"1"`, `"recordCounter":"2"`, `"tcpInfoState":1`}, []string{`"local_port"`}, "cookie: a hash of the socket's kernel address"},
+		{"csv: the record columns, the header once", []string{"-replay", path, "-marshal", "csv"},
+			exitOK, []string{"schemaVersion,daemonVersion,platform,kernelVersion,timestampNs,", ",2,ESTABLISHED,0,0,52341,443,"}, nil, ""},
+		{"raw cookie: the kernel address itself", []string{"-replay", path, "-cookie", "raw"},
+			exitOK, nil, nil, "cookie: the socket's kernel address (-cookie raw)"},
+		{"replay without a sidecar dates no timer", []string{"-replay", path},
+			exitOK, []string{`"recordCounter":"1"`}, nil, ".meta.json beside "},
 		{"summary: table and histogram", []string{"-replay", path, "-marshal", "summary"},
 			exitOK, []string{"ESTABLISHED", "192.168.1.5:52341", "17.57.145.42:443", "bytes 1280  2 sockets", "ESTABLISHED=1", "LISTEN=1"}, nil, ""},
 		{"empty reply decodes to no output", []string{"-replay", empty},
@@ -167,8 +177,10 @@ func TestRunDaemon(t *testing.T) {
 	}{
 		{"summary through the daemon", []string{"-daemon", socket, "-marshal", "summary", "-count", "1"},
 			exitOK, []string{"states: 89 sockets", "bytes 54872  89 sockets", "LISTEN=20", "ESTABLISHED=49"}, ""},
-		{"jsonl through the daemon", []string{"-daemon", socket, "-count", "1"},
+		{"socket dump through the daemon", []string{"-daemon", socket, "-marshal", "socket", "-count", "1"},
 			exitOK, []string{`"local_port":`, `"replay":false`}, ""},
+		{"records through the daemon", []string{"-daemon", socket, "-count", "1"},
+			exitOK, []string{`"platform":"darwin"`, `"recordCounter":"89"`}, ""},
 		{"-replay and -daemon together", []string{"-daemon", socket, "-replay", "x"},
 			exitUsage, nil, "two different sources"},
 	}
@@ -328,8 +340,9 @@ func buildReply(t *testing.T, n int) []byte {
 		copy(it[bsdtcp.SlotInpcb+64+12:], []byte{192, 168, 1, 5})
 
 		tag(bsdtcp.SlotSocket, bsdtcp.SizeofXsocketN, bsdtcp.KindSocket)
-		copy(it[bsdtcp.SlotSocket+64:], u32(501))             // so_uid
-		copy(it[bsdtcp.SlotSocket+8:], u64(uint64(0x1234+i))) // xso_so
+		copy(it[bsdtcp.SlotSocket+bsdtcp.OffXsoFamily:], u32(2)) // xso_family: AF_INET
+		copy(it[bsdtcp.SlotSocket+64:], u32(501))                // so_uid
+		copy(it[bsdtcp.SlotSocket+8:], u64(uint64(0x1234+i)))    // xso_so
 
 		tag(bsdtcp.SlotRcvBuf, bsdtcp.SizeofXsockbufN, bsdtcp.KindRcvBuf)
 		tag(bsdtcp.SlotSndBuf, bsdtcp.SizeofXsockbufN, bsdtcp.KindSndBuf)

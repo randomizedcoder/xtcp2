@@ -265,6 +265,7 @@ rec {
   #   nix run .#microvm-x86_64-clickhouse-pipeline-stress                  # default 1h
   #   nix run .#microvm-x86_64-clickhouse-pipeline-stress -- --duration 24h
   #   nix run .#microvm-x86_64-clickhouse-pipeline-stress -- --keep-alive  # poke it by hand
+  #   nix run .#microvm-x86_64-clickhouse-pipeline-stress -- --fresh-disk  # discard the old docker disk
   mkClickPipeStressRunner =
     {
       arch,
@@ -295,6 +296,8 @@ rec {
                            # clickhouse, bring the stack up, then let rows
                            # accumulate; 24h is the production stress run.
         KEEP_ALIVE=0
+        FRESH_DISK=0
+        DOCKER_IMG=${if isNats then constants.natsPipeDockerImg else constants.clickPipeDockerImg}
         while [ $# -gt 0 ]; do
           case "$1" in
             --duration)
@@ -314,12 +317,16 @@ rec {
             --duration=*) d="''${1#--duration=}"; set -- --duration "$d" "''${@:2}" ;;
             --keep-alive)
               KEEP_ALIVE=1; shift ;;
+            --fresh-disk)
+              FRESH_DISK=1; shift ;;
             -h|--help)
-              echo "usage: $0 [--duration <Nh|Nm|Ns>] [--keep-alive]"
+              echo "usage: $0 [--duration <Nh|Nm|Ns>] [--keep-alive] [--fresh-disk]"
               echo "  --duration   how long to run before the summary (default 1h)"
               echo "  --keep-alive don't power off after the summary — leave the VM"
               echo "               up so you can 'docker exec clickhouse clickhouse-client'"
               echo "               via the serial console. Ctrl-C to terminate."
+              echo "  --fresh-disk delete $DOCKER_IMG first, so ClickHouse"
+              echo "               and ${broker} start empty (pulls the images again)"
               exit 0 ;;
             *) echo "unknown arg: $1" >&2; exit 1 ;;
           esac
@@ -340,6 +347,16 @@ rec {
         echo " transcript: $LOG"
         echo "================================================"
 
+        DISK_REUSED=0
+        if [ -e "$DOCKER_IMG" ]; then
+          if [ "$FRESH_DISK" -eq 1 ]; then
+            echo "deleting old docker disk: $DOCKER_IMG"
+            rm -f "$DOCKER_IMG"
+          else
+            echo "reusing docker disk: $DOCKER_IMG (--fresh-disk starts empty)"
+            DISK_REUSED=1
+          fi
+        fi
         QEMU_LOG="''${LOG}.qemu"
         ${vm}/bin/microvm-run > "$QEMU_LOG" 2>&1 &
         vm_pid=$!
@@ -378,7 +395,26 @@ rec {
           fi
         ' EXIT
 
-        STACK_FATAL='FATAL: (docker (pull|not ready)|clickhouse initdb|redpanda topic config|nats stream setup)'
+        STACK_FATAL='FATAL: (docker (pull|not ready)|clickhouse (initdb|stress TTL)|redpanda topic config|nats stream setup)'
+
+        # Sleep $1 seconds. Until the stack is up, look for a startup FATAL
+        # every 10 s and return 1 on one; afterwards the (potentially huge)
+        # transcript is not scanned.
+        stack_up=0
+        wait_step() {
+          local left=$1 nap
+          while [ "$left" -gt 0 ]; do
+            nap=$left
+            if [ "$stack_up" -eq 0 ] && [ "$nap" -gt 10 ]; then nap=10; fi
+            sleep "$nap"
+            left=$((left - nap))
+            if [ "$stack_up" -eq 0 ]; then
+              if grep -qE "$STACK_FATAL" "$LOG" 2>/dev/null; then return 1; fi
+              if grep -q 'clickpipe-up: complete' "$LOG" 2>/dev/null; then stack_up=1; fi
+            fi
+          done
+          return 0
+        }
 
         # Latest ClickHouse row/netns count, read cheaply from the tail of
         # the (potentially huge) transcript — never a full scan.
@@ -393,21 +429,20 @@ rec {
           remaining=$((DURATION_SEC - elapsed))
           step=$heartbeat_period
           if [ "$step" -gt "$remaining" ]; then step=$remaining; fi
-          sleep "$step"
+          # The stack never came up: nothing to soak, so stop here.
+          if ! wait_step "$step"; then
+            echo "  stack startup failed — stopping early"
+            break
+          fi
           elapsed=$((elapsed + step))
           if [ "$elapsed" -lt "$DURATION_SEC" ]; then
             line=$(latest_rows)
             rows=$(printf '%s' "$line" | grep -oE 'rows=[0-9]+' | cut -d= -f2 || true)
             nsc=$(printf '%s' "$line" | grep -oE 'netns=[0-9]+' | cut -d= -f2 || true)
-            kexc=$(printf '%s' "$line" | grep -oE '(kafka|ingest)_exc=[0-9]+' | cut -d= -f2 || true)
+            kexc=$(printf '%s' "$line" | grep -oE '(kafka|ingest)_exc=([0-9]+|err)' | cut -d= -f2 || true)
             disk=$(printf '%s' "$line" | grep -oE 'disk=[0-9]+' | cut -d= -f2 || true)
             pnc=$(grep -cE 'panic:|fatal error:' "$LOG" 2>/dev/null || true)
             echo "  [t=$(printf %6d "$elapsed")s/$DURATION_SEC] clickhouse rows=''${rows:-?} netns=''${nsc:-?} ingest_exc=''${kexc:-?} disk=''${disk:-?}% panics=''${pnc:-0}"
-            # The stack never came up: nothing to soak, so stop here.
-            if grep -qE "$STACK_FATAL" "$LOG" 2>/dev/null; then
-              echo "  stack startup failed — stopping early"
-              break
-            fi
           fi
         done
 
@@ -418,6 +453,9 @@ rec {
 
         rc=0
         xtcp2-clickpipe-verdict "$LOG" "$DURATION_SEC" "${broker}" || rc=$?
+        if [ "$DISK_REUSED" -eq 1 ] && grep -aqE "$STACK_FATAL" "$LOG"; then
+          echo "HINT: this run reused $DOCKER_IMG. If its data is the cause, retry with --fresh-disk"
+        fi
         echo "Full transcript kept at: $LOG"
 
         if [ "$KEEP_ALIVE" -eq 1 ]; then

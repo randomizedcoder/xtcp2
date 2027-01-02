@@ -173,7 +173,7 @@ func (r *Runner) readRow(c goipparity.Command) error {
 		{goipparity.SideIPB, "ip " + argv, c.Floor},
 	} {
 		name := c.Slug + "." + s.name
-		command := readCommand(c, s.command, name+".berr")
+		command := readCommand(c, s)
 		ok, err := r.capture(name, fmt.Sprintf("%s capio --proto %s %s %s %s %d '%s' %s.out",
 			nlcap, c.Protocol(), ns, subdir, name, s.floor, command, name), commandLimit)
 		if err != nil {
@@ -191,19 +191,28 @@ func (r *Runner) readRow(c goipparity.Command) error {
 // on stdin, and its status and "Command failed" lines to stdout after
 // "batch: ", where the comparator reads them. It holds no single quote: the
 // helper gets it inside a pair.
-func readCommand(c goipparity.Command, command, errFile string) string {
+func readCommand(c goipparity.Command, s side) string {
 	if c.From != "" {
-		return "ip netns exec " + c.From + " " + command
+		return "ip netns exec " + c.From + " " + s.command
 	}
 	if c.Batch == nil {
-		return command
+		return s.command
 	}
 	quoted := make([]string, len(c.Batch))
 	for i, line := range c.Batch {
 		quoted[i] = `"` + strings.ReplaceAll(line, `\`, `\\`) + `"`
 	}
-	return fmt.Sprintf(`printf "%%s\n" %s | %s 2>%s; echo "batch: rc $?"; sed -n "s/^Command failed/batch: &/p" %s`,
-		strings.Join(quoted, " "), command, errFile, errFile)
+	errFile := c.Slug + "." + s.name + ".berr"
+	batch := fmt.Sprintf(`printf "%%s\n" %s | %s 2>%s; echo "batch: rc $?"; sed -n "s/^Command failed/batch: &/p" %s`,
+		strings.Join(quoted, " "), s.command, errFile, errFile)
+	if s.name != goipparity.SideGoip || c.IPStandIn {
+		return batch
+	}
+	// Without a write destination, a dry run fails just like a parse
+	// refusal. Start each attempt with an empty file and surface any
+	// request in the batch's exact stdout comparison, even on failure.
+	return `export GOIP_WRITE_OUT=` + c.WriteName() + `; : >"$GOIP_WRITE_OUT" || exit 1; ` + batch +
+		`; if [ -s "$GOIP_WRITE_OUT" ]; then echo "batch: unexpected write"; fi`
 }
 
 // writeRow captures ip, goip, ip, each in a new namespace, so that ip_b does

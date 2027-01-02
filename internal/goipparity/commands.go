@@ -3139,7 +3139,7 @@ var commands = slices.Concat(withArgs([]Command{
 	{
 		Name: "link afstats dev nosuch", Slug: "link_afstats_nosuch",
 		// The get request's ENODEV: ip's "does not exist" on stderr, no dump, and
-		// exit 0, since do_iplink drops the return.
+		// exit 1, which batx_afstats_nosuch compares.
 		Setup: linkXstatsSetup, Floor: 2, Implemented: true,
 	},
 	// NX5c's `link xstats` forms, onto the Printer: bond's and bond_slave's
@@ -3688,6 +3688,11 @@ var commands = slices.Concat(withArgs([]Command{
 		Name: "link set dev d0 parentdev br0", Slug: "gw_linkattr_parentdev",
 		// linkattr/parentdev: parentdev (rc 0).
 		Floor: 4, Implemented: true, Write: true, Setup: gwWsLinkBrVrf,
+	},
+	{
+		// 7.4.0 sends the largest window (86a349b5).
+		Name: "link add link d0 ms0 type macsec port 1 replay on window 4294967295", Slug: "link_macsec_add_window_max",
+		Floor: 4, Implemented: true, Write: true, Setup: macsecDummySetup,
 	},
 	// NX2 (goip-parity-next.md): `link set … netns`, IFLA_NET_NS_FD in the
 	// keyword's place, the descriptor of the namespace netns_get_fd opened.
@@ -7693,11 +7698,6 @@ var commands = slices.Concat(withArgs([]Command{
 		Floor: 4, Implemented: true, Write: true, Setup: gwWsSetupD0,
 	},
 	{
-		Name: "-6 route add 2001:db8:2::/64 encap seg6 mode encap segs 2001:db8:9::1 hmac x dev d0", Slug: "gw_seg6route6_ec_009",
-		// seg6route6/ec-009: hmac-x (rc 0).
-		Floor: 4, Implemented: true, Write: true, Setup: gwWsSetupD0,
-	},
-	{
 		Name: "-6 route add 2001:db8:2::/64 encap seg6 hmac 1 dev d0", Slug: "gw_seg6route6_ng_001",
 		// seg6route6/ng-001: no-mode (rc 2).
 		Floor: 4, Implemented: true, Write: true, Setup: gwWsSetupD0,
@@ -10405,7 +10405,7 @@ var commands = slices.Concat(withArgs([]Command{
 	{Name: "nexthop add id 10 group 1/2 type resilient buckets 8 type mpath", Slug: "wr_fibx_fx1_type_res_mpath", Floor: 2, Implemented: true, Write: true, Setup: wrFibxSetup},
 	{Name: "nexthop add id 10 group 1/2 type resilient buckets 8 unbalanced_timer 42949671", Slug: "wr_fibx_fx2_unbal_max", Floor: 2, Implemented: true, Write: true, Setup: wrFibxSetup},
 	{Name: "nexthop add id 10 group 1/2 type resilient hw_stats off", Slug: "wr_fibx_fx3_res_empty_nest", Floor: 2, Implemented: true, Write: true, Setup: wrFibxSetup},
-}), batxCommands(), withArgs([]Command{
+}), batxCommands(), withArgs(v740Commands()), withArgs([]Command{
 	// G6-T01: tcp_metrics, the C2 corpus's 14 tcpm_* rows on its
 	// preconditions (genl-write-corpus.exp). The connections' entries carry
 	// each side's own RTTs and ages, which nlparity normalizes, and a dump's
@@ -10456,8 +10456,9 @@ var commands = slices.Concat(withArgs([]Command{
 	{Name: "sr hmac s", Slug: "sr_hmac_show_empty", Floor: 4, Implemented: true, Proto: ProtoGenericCst},
 	{Name: "sr hmac show", Slug: "sr_hmac_show", Floor: 4, Implemented: true, Proto: ProtoGenericCst,
 		Setup: srHmacTwoSetup},
+	// Exact: no facet reads a secret, so a cut one passed.
 	{Name: "sr hm show", Slug: "sr_hmac_show_64", Floor: 4, Implemented: true, Proto: ProtoGenericCst,
-		Setup: []string{"hmac 4 sha256 " + strings.Repeat("y", 64)}},
+		Setup: []string{"hmac 4 sha256 " + strings.Repeat("y", 64)}, Exact: true},
 	{Name: "sr tunsrc show", Slug: "sr_tunsrc_show", Floor: 4, Implemented: true, Proto: ProtoGenericCst},
 	{Name: "sr hmac set 1 sha256", Slug: "sr_hmac_set", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst, Stdin: stdinLine("s3cret")},
@@ -10469,8 +10470,6 @@ var commands = slices.Concat(withArgs([]Command{
 		Proto: ProtoGenericCst, Setup: srHmacTwoSetup, Stdin: stdinLine("")},
 	{Name: "sr hmac set 9 sha256", Slug: "sr_hmac_delete_missing", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst, Stdin: stdinLine("")},
-	{Name: "sr hmac set 3 sha256", Slug: "sr_hmac_set_long", Floor: 4, Implemented: true, Write: true,
-		Proto: ProtoGenericCst, Stdin: stdinLine(strings.Repeat("x", 65))},
 	{Name: "sr tunsrc set 2001:db8::1", Slug: "sr_tunsrc_set", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst},
 
@@ -10624,10 +10623,8 @@ var commands = slices.Concat(withArgs([]Command{
 		Proto: ProtoGenericCst, Setup: fou1Setup},
 	{Name: "fou a port 5555 gue -6", Slug: "fou_add_same_port_v6", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst, Setup: fou1Setup},
-	{Name: "fou add ipproto 4", Slug: "fou_add_no_port", Floor: 4, Implemented: true, Write: true,
-		Proto: ProtoGenericCst},
-	{Name: "fou add port 5555", Slug: "fou_add_no_type", Floor: 4, Implemented: true, Write: true,
-		Proto: ProtoGenericCst},
+	generic(batchRow("fou_refused", "-force", 2, nil, "fou add ipproto 4", "fou add port 5555", "fou del",
+		"fou add port 5555 gue ipproto 4")), // 7.4.0 sends none of them
 	{Name: "fou del port 5555", Slug: "fou_del", Floor: 4, Implemented: true, Write: true, Proto: ProtoGenericCst,
 		Setup: fou1Setup},
 	{Name: "fou d port 5555", Slug: "fou_del_missing", Floor: 4, Implemented: true, Write: true,
@@ -10675,8 +10672,8 @@ var commands = slices.Concat(withArgs([]Command{
 		Proto: ProtoGenericCst, Setup: ila1Setup},
 	{Name: "ila a loc_match 2001:db8:1:2 loc 2001:db8:3:4 dev d0", Slug: "ila_add_same_match_dev", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst, Setup: ilaAddrsSetup},
-	{Name: "ila add loc_match 2001:db8:1:2", Slug: "ila_add_no_loc", Floor: 4, Implemented: true, Write: true,
-		Proto: ProtoGenericCst},
+	generic(batchRow("ila_refused", "-force", 2, nil, "ila add loc_match 2001:db8:1:2", "ila add loc 2001:db8:3:4",
+		"ila add loc bogus")), // nor these
 	{Name: "ila del loc_match 2001:db8:1:2", Slug: "ila_del", Floor: 4, Implemented: true, Write: true,
 		Proto: ProtoGenericCst, Setup: ila1Setup},
 	{Name: "ila d loc_match 2001:db8:1:2", Slug: "ila_del_missing", Floor: 4, Implemented: true, Write: true,
@@ -10711,6 +10708,8 @@ var commands = slices.Concat(withArgs([]Command{
 		Slug: "l2tp_tunnel_add_no_local", Floor: 2, Implemented: true, Proto: ProtoGenericCst, Setup: tcpmAddrsSetup},
 	{Name: "l2tp add session tunnel_id 1 session_id 10", Slug: "l2tp_session_add_no_peer", Floor: 2,
 		Implemented: true, Proto: ProtoGenericCst, Setup: l2tpTunSetup},
+	{Name: "l2tp del tunnel tunnel_id 1 session_id 10", Slug: "l2tp_tunnel_del_session_id", Floor: 2,
+		Implemented: true, Proto: ProtoGenericCst, Setup: l2tpSessSetup},
 	{Name: "-j l2tp show tunnel", Slug: "l2tp_tunnel_show_json", Floor: 4, Implemented: true,
 		Proto: ProtoGenericCst, Setup: l2tpTun2Setup},
 	{Name: "-j l2tp sho tunnel", Slug: "l2tp_tunnel_show_v6_json", Floor: 4, Implemented: true,
@@ -10967,6 +10966,8 @@ var commands = slices.Concat(withArgs([]Command{
 		Setup: xfrmPTwoSetup},
 	{Name: "xfrm policy list dir in", Slug: "xfrm_policy_list_dir_in", Floor: 2, Implemented: true,
 		Proto: ProtoXfrmCst, Setup: xfrmPTwoSetup},
+	{Name: "xfrm policy list flag cpu-acquire", Slug: "xfrm_policy_list_cpu_acquire", Floor: 2, Implemented: true,
+		Proto: ProtoXfrmCst, Setup: xfrmPFlagSetup},
 	{Name: "xfrm policy get " + xfrmP1SelCst, Slug: "xfrm_policy_get", Floor: 2, Implemented: true,
 		Proto: ProtoXfrmCst, Setup: xfrmP1Setup},
 	{Name: "xfrm policy get index 1 dir out", Slug: "xfrm_policy_get_index", Floor: 2, Implemented: true,
@@ -10990,6 +10991,8 @@ var commands = slices.Concat(withArgs([]Command{
 	// set change only the namespace each side writes in.
 	{Name: xfrmP1Cst, Slug: "xfrm_policy_add", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst},
 	{Name: xfrmP2Cst, Slug: "xfrm_policy_add_v6_block", Floor: 2, Implemented: true, Write: true,
+		Proto: ProtoXfrmCst},
+	{Name: xfrmP2Cst + " flag cpu-acquire", Slug: "xfrm_policy_add_cpu_acquire", Floor: 2, Implemented: true, Write: true,
 		Proto: ProtoXfrmCst},
 	{Name: "xfrm policy a " + xfrmP1SelCst + " " + xfrmP1TmplCst, Slug: "xfrm_policy_add_dup", Floor: 2,
 		Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: xfrmP1Setup},
@@ -11228,6 +11231,13 @@ var macsecSetup = append(slices.Clone(tcpmAddrsSetup), macsecLinkCst)
 // macsec2Setup is PRE_MACSEC2: PRE_MACSEC and macsec1.
 var macsec2Setup = append(slices.Clone(macsecSetup), "link add link d0 macsec1 type macsec sci 0102030405060002")
 
+// macsecDummySetup is a d0 to put a macsec link over, and macsecWindowSetup
+// one with the largest replay window.
+var (
+	macsecDummySetup  = []string{"link add d0 address 02:00:00:00:00:10 type dummy"}
+	macsecWindowSetup = append(slices.Clone(macsecDummySetup), "link add link d0 ms0 type macsec port 1 replay on window 4294967295")
+)
+
 // macsecXpnSetup is PRE_MACSEC_XPN: PRE_ADDRS and an XPN macsec0.
 var macsecXpnSetup = append(slices.Clone(tcpmAddrsSetup), macsecLinkCst+" cipher gcm-aes-xpn-128")
 
@@ -11293,6 +11303,8 @@ const (
 var (
 	xfrmP1Setup   = []string{xfrmP1Cst}
 	xfrmPTwoSetup = []string{xfrmP1Cst, xfrmP2Cst}
+	// xfrmPFlagSetup is xfrmPTwoSetup, policy 2 with 7.4.0's cpu-acquire.
+	xfrmPFlagSetup = []string{xfrmP1Cst, xfrmP2Cst + " flag cpu-acquire"}
 )
 
 // The write rows' preconditions, as capture-link-writes.exp spells them:

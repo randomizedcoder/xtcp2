@@ -28,7 +28,7 @@ func (a *L2tpAddr) String() string {
 
 // L2tpParm is struct l2tp_parm as `ip l2tp show` prints it: parse_args'
 // state, then each answer's attributes over it, one struct for the whole
-// dump, so a field an answer does not carry keeps the last value it had.
+// dump, so most fields an answer does not carry keep the last value they had.
 type L2tpParm struct {
 	TunnelID, PeerTunnelID, SessionID, PeerSessionID uint32
 	Encap                                            uint16

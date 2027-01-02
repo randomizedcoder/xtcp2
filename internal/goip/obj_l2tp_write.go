@@ -14,7 +14,8 @@ import (
 const l2tpProtoVersionCst = 3
 
 // l2tpAdd is do_add: the missargs in its order, then the tunnel's request
-// and the session's, each when asked for.
+// and the session's, each when asked for. ip stops when the kernel refuses
+// the tunnel. goip writes both because it never sees the answer.
 func l2tpAdd(c *runCtx, id uint16, args []string) error {
 	o, err := l2tpParseArgs(c, args)
 	if err != nil {
@@ -173,9 +174,7 @@ func (o *l2tpOpt) sessionAttrs() ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// l2tpDel is do_del: tunnel or session, the id each needs, then
-// SESSION_DELETE of the tunnel's session when a session id was given,
-// else TUNNEL_DELETE.
+// l2tpDel follows do_del's validation order before building the delete request.
 func l2tpDel(c *runCtx, id uint16, args []string) error {
 	o, err := l2tpParseArgs(c, args)
 	if err != nil {
@@ -188,12 +187,18 @@ func l2tpDel(c *runCtx, id uint16, args []string) error {
 		return l2tpMissarg("tunnel_id")
 	case o.session && o.SessionID == 0:
 		return l2tpMissarg("session_id")
+	case !o.session && o.SessionID != 0:
+		// do_del returns -1 here, so do_cmd reports 1 and -force continues.
+		return &ipDiagnostic{
+			message: `Error: "del tunnel" does not take a session_id`,
+			cause:   ErrInvalidArgument,
+		}
 	}
 	var raw [l2tpReqBufCst]byte
 	b := xtcpnl.NewAttrBuilder(raw[:])
 	cmd := xtcpnl.L2TPCmdTunnelDelete
 	errs := []error{b.PutU32(xtcpnl.L2TPAttrConnID, o.TunnelID)}
-	if o.SessionID != 0 {
+	if o.session {
 		cmd = xtcpnl.L2TPCmdSessionDelete
 		errs = append(errs, b.PutU32(xtcpnl.L2TPAttrSessionID, o.SessionID))
 	}

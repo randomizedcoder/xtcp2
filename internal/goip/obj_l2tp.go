@@ -21,8 +21,9 @@ import (
 //   - add: its missargs, then TUNNEL_CREATE for a tunnel and
 //     SESSION_CREATE for a session, both for both, each rtnl_talk's with
 //     NLM_F_ACK;
-//   - delete: SESSION_DELETE when a session id was given, else
-//     TUNNEL_DELETE;
+//   - delete: the session keyword selects SESSION_DELETE even when tunnel
+//     is also present. A tunnel alone rejects a nonzero session id and
+//     otherwise selects TUNNEL_DELETE.
 //   - show: SESSION_GET for a session, else TUNNEL_GET, always a dump, the
 //     ids in the request, each answer read by get_response over one struct
 //     that starts as the arguments' and printed, under -j as one array.
@@ -425,7 +426,8 @@ func l2tpPrint(c *runCtx, p *render.L2tpParm, session bool, body []byte, arr *[]
 }
 
 // l2tpGetResponse is get_response's reading of one answer into p: each
-// attribute present sets its field, but the IPv6 checksums, which are on
+// attribute present sets its field over the last answer's, but the cookies,
+// the reorder timeout and the name, which are cleared first, the IPv6 checksums, which are on
 // unless their zero-checksum flag is present, and the addresses, whose
 // family is AF_INET when the IPv4 attribute is present and AF_INET6
 // otherwise, over the data the last answer left when neither is.
@@ -440,6 +442,7 @@ func l2tpGetResponse(p *render.L2tpParm, m *xtcpnl.L2TP) {
 			*dst = *v != 0
 		}
 	}
+	p.CookieLen, p.PeerCookieLen, p.ReorderTimeout, p.Ifname = 0, 0, 0, nil
 	if m.EncapType != nil {
 		p.Encap = *m.EncapType
 	}

@@ -293,7 +293,7 @@ func addrFilterType(f *addrFilter, v string, _ addrLookups) error {
 }
 
 func addrFilterProto(f *addrFilter, v string, _ addrLookups) error {
-	p, ok := getU8(v, 0)
+	p, ok := rtnlNameA2N8(addrProtoNames, v)
 	if !ok {
 		return invargErr(`"proto" value is invalid`, v)
 	}
@@ -456,8 +456,7 @@ func addrLocal(ai *xtcpnl.AddrInfo) []byte {
 // the message, so only their conjunction is observable, not their order.
 //
 // ai.Flags is already get_ifa_flags' word: IFA_FLAGS when present, the
-// header's ifa_flags otherwise. proto is tested only when the address carries
-// IFA_PROTO, so `proto 99` keeps an address with none. devName is
+// header's ifa_flags otherwise. devName is
 // ll_index_to_name, the label an address without IFA_LABEL is matched as.
 func (f *addrFilter) matchAddr(ai *xtcpnl.AddrInfo, li *xtcpnl.LinkInfo, devName func(int32) string) bool {
 	// ifa_index and ifi_index compare as C ints.
@@ -467,26 +466,18 @@ func (f *addrFilter) matchAddr(ai *xtcpnl.AddrInfo, li *xtcpnl.LinkInfo, devName
 	if f.ifindex != 0 && cint.Int(ai.Index) != f.ifindex {
 		return false
 	}
-	if !f.matchCommon(ai, devName) {
-		return false
-	}
-	return !f.haveProto || !ai.HasProto || ai.Proto == f.proto
-}
-
-// opensAddrObject is print_selected_addrinfo's own test in 7.3.0: an address
-// of this link and family gets a JSON object, whatever print_addrinfo does.
-func (f *addrFilter) opensAddrObject(ai *xtcpnl.AddrInfo, li *xtcpnl.LinkInfo) bool {
-	return cint.Int(ai.Index) == li.Index && (f.family == unix.AF_UNSPEC || f.family == ai.Family)
+	return f.matchCommon(ai, devName)
 }
 
 // matchCommon is the test ipaddr_filter and print_addrinfo share: family,
-// scope, flags, label and prefix. ipaddr_filter has no proto test, which is
-// why it is not here.
+// scope, flags, proto, label and prefix. An address with no IFA_PROTO has
+// proto 0, IFAPROT_UNSPEC.
 func (f *addrFilter) matchCommon(ai *xtcpnl.AddrInfo, devName func(int32) string) bool {
 	switch {
 	case f.family != unix.AF_UNSPEC && f.family != ai.Family,
 		int32(f.scope^ai.Scope)&f.scopemask != 0,
-		(f.flags^ai.Flags)&f.flagmask != 0:
+		(f.flags^ai.Flags)&f.flagmask != 0,
+		f.haveProto && ai.Proto != f.proto:
 		return false
 	}
 	if f.haveLabel {

@@ -1,7 +1,7 @@
 # nix/lib/xtcp2-schema-version.nix
 #
 # The record format epoch, read from the Go constant the daemon stamps into
-# every record's schema_version (pkg/xtcp/schema_version.go), so nix code that
+# every record's schema_version (pkg/recordfmt/schema_version.go), so nix code that
 # asserts the epoch cannot drift from the daemon.
 #
 # It did drift: self-test check SCHEMA_VERSION hard-coded epoch 1 and the
@@ -28,5 +28,5 @@ let
 in
 {
   inherit parse;
-  current = parse (builtins.readFile ../../pkg/xtcp/schema_version.go);
+  current = parse (builtins.readFile ../../pkg/recordfmt/schema_version.go);
 }

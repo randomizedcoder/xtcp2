@@ -26,7 +26,7 @@
 # The manifest's `package_pins` key is a different shape and is checked here
 # too, on better evidence than the git pins get. A package version is known
 # at EVAL time, so `parityIproute2.version` below is by construction the
-# version the goip-parity guest runs (nix/iproute2-7-3-0.nix, which
+# version the goip-parity guest runs (nix/iproute2-7-4-0.nix, which
 # mkVm.nix gives that guest) — there is no lockfile to read and no way for
 # the answer to be stale. The networked runner has nothing to add for that key,
 # since there is no remote ref to ask about.
@@ -44,7 +44,7 @@ let
   ernicPin = import ../lib/ernic-pin.nix { inherit (pkgs) lib; };
   ernicProblems = ernicPin.verify (ernicPin.inputsFrom src);
   ernicRev = (pkgs.lib.importJSON (src + "/flake.lock")).nodes.rocm-ernic.locked.rev or "ABSENT";
-  parityIproute2 = import ../iproute2-7-3-0.nix { inherit pkgs; };
+  parityIproute2 = import ../iproute2-7-4-0.nix { inherit pkgs; };
 in
 pkgs.runCommand "xtcp2-upstream-pins"
   {

@@ -12,8 +12,8 @@ import (
 const wsMptcpDir = "../../pkg/xtcpnl/testdata/7_3_1/ws/mptcp"
 
 // TestWsMptcpCorpus replays every row of the mptcp ws space through goip
-// (genl-clones 4R): a show prints ip's stdout byte for byte, the -j
-// limits' text included, and nothing on stderr; every row exits as ip
+// (genl-clones 4R): a show prints ip's stdout byte for byte, but the -j
+// limits, which 7.4.0 made JSON, and nothing on stderr; every row exits as ip
 // did; goip makes ip's genl exchanges, every one of them and no write, and
 // ip's route requests, the ll_init_map link dump, byte for byte with seq
 // and pid zeroed. A refusal is goip's own text, ip's message inside it
@@ -23,6 +23,7 @@ const wsMptcpDir = "../../pkg/xtcpnl/testdata/7_3_1/ws/mptcp"
 // go test ./internal/goip/ -run TestWsMptcpCorpus
 func TestWsMptcpCorpus(t *testing.T) {
 	useLLMap720(t) // the rows ran ip 7.2.0, whose link dump asks for names alone
+	const limits = `{"add_addr_accepted":0,"subflows":2}` + "\n"
 	tests := []wsGenlCase{
 		{description: "boundary: no endpoints, NLMSG_DONE alone and no link dump", row: "ec-001"},
 		{description: "boundary: -j no endpoints, an empty array", row: "pw-002"},
@@ -35,13 +36,14 @@ func TestWsMptcpCorpus(t *testing.T) {
 		{description: "corner: bare endpoint is the dump", row: "ec-005"},
 		{description: "corner: -j bare endpoint", row: "pw-005"},
 		{description: "boundary: the namespace's default limits", row: "ec-006"},
-		{description: "corner: -j default limits print text", row: "pw-006"},
+		{description: "corner: -j default limits, 7.4.0's object", row: "pw-006", stdout740: limits},
 		{description: "positive: limits set in pre, read back", row: "ec-007"},
-		{description: "corner: -j limits set in pre, text", row: "pw-007"},
+		{description: "corner: -j limits set in pre", row: "pw-007",
+			stdout740: `{"add_addr_accepted":3,"subflows":4}` + "\n"},
 		{description: "corner: bare limits is show", row: "ec-008"},
-		{description: "corner: -j bare limits, text", row: "pw-008"},
+		{description: "corner: -j bare limits", row: "pw-008", stdout740: limits},
 		{description: "corner: limits show with a set's attribute, the same limits", row: "ec-009"},
-		{description: "corner: -j limits show with a set's attribute, text", row: "pw-009"},
+		{description: "corner: -j limits show with a set's attribute", row: "pw-009", stdout740: limits},
 		{description: "negative: help, usage before the lookup", row: "ng-001", expected: "Usage:\tip mptcp endpoint add ADDRESS"},
 		{description: "negative: an unknown object after the lookup", row: "ng-002",
 			expected: `Command "badobj" is unknown, try "ip mptcp help"`},

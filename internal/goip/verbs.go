@@ -258,13 +258,14 @@ var (
 	tokenVerbs = chain(listLstShow, []verb{setVerb, addVerb, deleteVerb, getVerb, helpVerb})
 	// mrouteVerbs is do_multiroute (ip/ipmroute.c:314-326).
 	mrouteVerbs = chain(listShowLst, []verb{helpVerb})
-	// netnsVerbs is do_netns (ip/ipnetns.c:990-1044). Its listing is the
+	// netnsVerbs is do_netns (ip/ipnetns.c:1058-1115). Its listing is the
 	// names under NETNS_RUN_DIR, the host's and not the kernel's, so Show does
 	// not serve it: list, show and lst are verbOther, and list-id is.
 	netnsVerbs = []verb{
 		{name: listVerbCst, kind: verbOther}, {name: showVerbCst, kind: verbOther}, {name: lstVerbCst, kind: verbOther},
 		{name: netnsListIDVerbCst, kind: verbShow}, helpVerb, addVerb, setVerb, deleteVerb,
-		{name: identifyVerbCst, kind: verbOther}, {name: pidsVerbCst, kind: verbOther}, {name: execVerbCst, kind: verbWrite},
+		{name: identifyVerbCst, kind: verbOther}, {name: pidsVerbCst, kind: verbOther},
+		{name: netnsCookieVerbCst, kind: verbOther, exact: true}, {name: execVerbCst, kind: verbWrite},
 		monitorVerb, {name: "attach", kind: verbWrite},
 	}
 	// srVerbs is do_seg6 (ip/ipseg6.c:205-249).

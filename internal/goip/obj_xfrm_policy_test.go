@@ -227,7 +227,7 @@ func TestXfrmPolicyArgs(t *testing.T) {
 	p1Get := "c0000202" + strings.Repeat("00", 12) + "c0000201" + strings.Repeat("00", 12) + "00000000" +
 		"00000000" + "0200" + "20" + "20" + "00" + "000000" + "00000000" + "00000000" + "00000000" + "01000000"
 	idxGet := strings.Repeat("00", 40) + "0200" + strings.Repeat("00", 14) + "09000000" + "01000000"
-	tests := []struct {
+	type policyCase struct {
 		description string
 		args        string
 		family      uint8
@@ -240,7 +240,18 @@ func TestXfrmPolicyArgs(t *testing.T) {
 		printed     string // the priorities printed, in order
 		text        string // in the error, or in stderr
 		stdout      string // in stdout
-	}{
+	}
+	flagPolicies := []xfrmMsg{
+		any4(xfrmPol{priority: 10, dir: 0, flags: 0x01}), // in, localok
+		any4(xfrmPol{priority: 20, dir: 1, flags: 0x04}), // out, cpu-acquire
+		any4(xfrmPol{priority: 30, dir: 0, flags: 0x06}), // in, cpu-acquire and icmp
+		any4(xfrmPol{priority: 40, dir: 0}),              // in, no flags
+	}
+	flagCase := func(description, filter, expected string) policyCase {
+		return policyCase{description: description, args: "policy list flag " + filter,
+			dump: flagPolicies, reqs: dump, printed: expected}
+	}
+	tests := []policyCase{
 		{description: "positive: list, all four, a dump with no header", args: "policy list", dump: pols,
 			reqs: dump, printed: all},
 		{description: "positive: dir in", args: "policy list dir in", dump: pols, reqs: dump, printed: "10"},
@@ -259,6 +270,17 @@ func TestXfrmPolicyArgs(t *testing.T) {
 		{description: "positive: flag localok", args: "policy list flag localok", dump: pols, reqs: dump,
 			printed: "10"},
 		{description: "negative: flag icmp, none", args: "policy list flag icmp", dump: pols, reqs: dump},
+		{description: "negative: flag cpu-acquire, none", args: "policy list flag cpu-acquire", dump: pols, reqs: dump},
+		{description: "positive: flag cpu-acquire, then dir in, read on, none", args: "policy list flag cpu-acquire dir in",
+			dump: pols, reqs: dump},
+		{description: "positive: flag cpu-acquire localok, either one matches", args: "policy list flag cpu-acquire localok",
+			dump: pols, reqs: dump, printed: "10"},
+		flagCase("positive: cpu-acquire alone or with icmp", "cpu-acquire", "20 30"),
+		flagCase("positive: inbound cpu-acquire", "cpu-acquire dir in", "30"),
+		flagCase("positive: outbound cpu-acquire", "cpu-acquire dir out", "20"),
+		flagCase("corner: either flag matches", "cpu-acquire localok", "10 20 30"),
+		flagCase("boundary: numeric cpu-acquire bit", "0x4", "20 30"),
+		flagCase("negative: no forwarded cpu-acquire policy", "cpu-acquire dir fwd", ""),
 		{description: "positive: flag 0x1", args: "policy list flag 0x1", dump: pols, reqs: dump, printed: "10"},
 		{description: "corner: flag then a word not a flag, the flag mask matching none", dump: pols, reqs: dump,
 			args: "policy list flag nosock"},
@@ -270,8 +292,10 @@ func TestXfrmPolicyArgs(t *testing.T) {
 			printed: "20"},
 		{description: "positive: flag localok, then dir in, read on", args: "policy list flag localok dir in",
 			dump: pols, reqs: dump, printed: "10"},
-		{description: "corner: a GRE key filters on its dport half alone, as ip's mask does",
-			args: "policy list proto gre key 2", dump: gre, reqs: dump, printed: "60"},
+		{description: "negative: a GRE key filters on both halves, so 2 is not 0x90002",
+			args: "policy list proto gre key 2", dump: gre, reqs: dump, printed: ""},
+		{description: "positive: the whole GRE key", args: "policy list proto gre key 0x90002", dump: gre,
+			reqs: dump, printed: "60"},
 		{description: "positive: an ICMP type, its sport", args: "policy list proto icmp type 8", dump: icmp,
 			reqs: dump, printed: "70"},
 		{description: "positive: dev none drops a policy on a device", args: "policy list dev none", dump: dev,

@@ -14,7 +14,7 @@ import (
 func TestSrHmacView(t *testing.T) {
 	u8 := func(v uint8) *uint8 { return &v }
 	u32 := func(v uint32) *uint32 { return &v }
-	y63 := strings.Repeat("y", 63)
+	y64 := strings.Repeat("y", 64)
 	tests := []struct {
 		description string
 		m           xtcpnl.Seg6
@@ -25,15 +25,20 @@ func TestSrHmacView(t *testing.T) {
 		{description: "positive: a sha1 key",
 			m:    xtcpnl.Seg6{HmacKeyID: u32(2), AlgID: u8(1), SecretLen: u8(5), Secret: []byte("0ther")},
 			text: "hmac 2 algo sha1 secret \"0ther\"\n", json: `{"hmac":2,"algo":"sha1","secret":"0ther"}`},
-		{description: "boundary: SECRETLEN 63 prints 63 bytes, no warning",
-			m:    xtcpnl.Seg6{HmacKeyID: u32(4294967295), AlgID: u8(2), SecretLen: u8(63), Secret: []byte(y63)},
-			text: "hmac 4294967295 algo sha256 secret \"" + y63 + "\"\n",
-			json: `{"hmac":4294967295,"algo":"sha256","secret":"` + y63 + `"}`},
-		{description: "boundary: SECRETLEN 255 warns and prints 63",
+		{description: "boundary: SECRETLEN 64 prints 64 bytes, no warning",
+			m:    xtcpnl.Seg6{HmacKeyID: u32(4294967295), AlgID: u8(2), SecretLen: u8(64), Secret: []byte(y64)},
+			text: "hmac 4294967295 algo sha256 secret \"" + y64 + "\"\n",
+			json: `{"hmac":4294967295,"algo":"sha256","secret":"` + y64 + `"}`},
+		{description: "boundary: SECRETLEN 65 warns and prints 64",
+			m:         xtcpnl.Seg6{HmacKeyID: u32(1), AlgID: u8(2), SecretLen: u8(65), Secret: []byte(y64 + "z")},
+			text:      "hmac 1 algo sha256 secret \"" + y64 + "\"\n",
+			json:      `{"hmac":1,"algo":"sha256","secret":"` + y64 + `"}`,
+			truncated: "HMAC secret length 65 > 64, truncated\n"},
+		{description: "boundary: SECRETLEN 255 warns and prints no more than SECRET holds",
 			m:         xtcpnl.Seg6{HmacKeyID: u32(1), AlgID: u8(2), SecretLen: u8(255), Secret: []byte("short")},
 			text:      "hmac 1 algo sha256 secret \"short\"\n",
 			json:      `{"hmac":1,"algo":"sha256","secret":"short"}`,
-			truncated: "HMAC secret length 255 > 63, truncated\n"},
+			truncated: "HMAC secret length 255 > 64, truncated\n"},
 		{description: "corner: every attribute absent reads as 0",
 			m:    xtcpnl.Seg6{},
 			text: "hmac 0 algo <unknown> secret \"\"\n", json: `{"hmac":0,"algo":"<unknown>","secret":""}`},

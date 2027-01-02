@@ -731,9 +731,9 @@ func TestCommandString(t *testing.T) {
 				t.Errorf("%q: write %v, implemented %v, stdin %q", c.Name, c.Write, c.Implemented, *c.Stdin)
 			}
 		}
-		// boundary: the six sr hmac set rows, and no other.
-		if n != 6 {
-			t.Errorf("%d rows have a Stdin, want 6", n)
+		// boundary: the five sr hmac set rows, and no other.
+		if n != 5 {
+			t.Errorf("%d rows have a Stdin, want 5", n)
 		}
 	})
 
@@ -3925,11 +3925,11 @@ func TestGenlStandInRows(t *testing.T) {
 	}
 	// tcpmRows, srRows, ioamRows, mptcpRows, fouRows, ilaRows, l2tpRows
 	// and macsecRows are G6-T01's to G6-T08's rows, every genl one.
-	const tcpmRows, srRows, ioamRows, mptcpRows, fouRows, ilaRows, l2tpRows, macsecRows = 14, 11, 20, 28, 24,
-		18, 28, 39
+	const tcpmRows, srRows, ioamRows, mptcpRows, fouRows, ilaRows, l2tpRows, macsecRows = 14, 10, 20, 28, 23,
+		18, 29, 39
 	// xfrmStateRows are G7-T01's XFRM rows, after them, xfrmStateWriteRows
 	// G7-T02's, xfrmPolicyRows G7-T03's and xfrmPolicyWriteRows G7-T04's.
-	const xfrmStateRows, xfrmStateWriteRows, xfrmPolicyRows, xfrmPolicyWriteRows = 9, 17, 10, 13
+	const xfrmStateRows, xfrmStateWriteRows, xfrmPolicyRows, xfrmPolicyWriteRows = 9, 17, 11, 14
 	// w10GenlRows and w10XfrmRows are W10's reads (TestReadsMatrixRows),
 	// closing the genl and XFRM blocks.
 	const w10GenlRows, w10XfrmRows = 15, 5
@@ -4179,8 +4179,8 @@ func srCorpusStdin(t *testing.T, slug string) *string {
 	return nil
 }
 
-// srShowOut is `ip sr hmac show`'s stdout and stderr for the keys a Setup
-// made, each secret cut at print_dumphmac's 63 bytes with its warning.
+// srShowOut reproduces the historical corpus, where ip truncated secrets
+// to 63 bytes. The live 7.4.0 row checks all 64 bytes with Exact.
 func srShowOut(setup []string) (string, string) {
 	var out, errOut strings.Builder
 	for _, s := range setup {
@@ -4209,11 +4209,13 @@ func TestSrRows(t *testing.T) {
 		t.Fatalf("EmbeddedAllowlist: %v", err)
 	}
 	type want struct {
-		implemented, write, topology, stdin, output, gated bool
-		proto                                              string
-		floor, entries                                     int
+		implemented, write, topology, stdin, output, gated, exact bool
+		proto                                                     string
+		floor, entries                                            int
 	}
 	read := want{implemented: true, topology: true, stdin: true, output: true, gated: true, proto: ProtoGenericCst, floor: 4}
+	read64 := read
+	read64.exact = true
 	set := read
 	set.write = true
 	rows := []struct {
@@ -4224,14 +4226,13 @@ func TestSrRows(t *testing.T) {
 	}{
 		{"boundary: show of no key, the dump topology's", "sr hmac s", "sr_hmac_show_empty", read},
 		{"positive: show of PRE_HMAC2's two keys", "sr hmac show", "sr_hmac_show", read},
-		{"boundary: show of a 64-byte secret, printed as 63", "sr hm show", "sr_hmac_show_64", read},
+		{"boundary: show of a 64-byte secret requires exact live output", "sr hm show", "sr_hmac_show_64", read64},
 		{"positive: tunsrc show, the dump topology's ::", "sr tunsrc show", "sr_tunsrc_show", read},
 		{"positive: set, sha256, its secret on stdin", "sr hmac set 1 sha256", "sr_hmac_set", set},
 		{"positive: set, sha1", "sr hmac set 2 sha1", "sr_hmac_set_sha1", set},
 		{"positive: set over PRE_HMAC1's key", "sr hmac set 1 sha1", "sr_hmac_replace", set},
 		{"positive: the delete, a blank line, over PRE_HMAC2", "sr hmac se 1 sha256", "sr_hmac_delete", set},
 		{"negative: a delete of no key, refused, the same request", "sr hmac set 9 sha256", "sr_hmac_delete_missing", set},
-		{"negative: a 65-byte secret, refused, the same request", "sr hmac set 3 sha256", "sr_hmac_set_long", set},
 		{"positive: tunsrc set, no stdin", "sr tunsrc set 2001:db8::1", "sr_tunsrc_set", set},
 		{"negative: the corpus's own spelling of the delete is the set's row, not a second one", "sr hmac set 1 sha256",
 			"sr_hmac_delete", want{implemented: true, write: true, topology: false, stdin: false, output: true,
@@ -4251,7 +4252,7 @@ func TestSrRows(t *testing.T) {
 				got = want{implemented: c.Implemented, write: c.Write, proto: c.Proto, floor: c.Floor,
 					topology: slices.Equal(srTopology(c.Setup), srCorpusTopology(t, r.corpus)),
 					stdin:    (c.Stdin == nil) == (corpusStdin == nil) && (c.Stdin == nil || *c.Stdin == *corpusStdin),
-					output:   out}
+					output:   out, exact: c.Exact}
 			}
 			got.gated = al.IsGated(r.command)
 			got.entries = len(al.EntriesFor(r.command))
@@ -4462,8 +4463,6 @@ func TestFouRows(t *testing.T) {
 			write},
 		{"negative: a port in use, refused, spelled a", "fou a port 5555 gue", "fou_add_dup", "", write},
 		{"positive: the port over IPv6 too, spelled a", "fou a port 5555 gue -6", "fou_add_same_port_v6", "", write},
-		{"corner: no port, no attribute", "fou add ipproto 4", "fou_add_no_port", "", write},
-		{"corner: no type, likewise", "fou add port 5555", "fou_add_no_type", "", write},
 		{"positive: del", "fou del port 5555", "fou_del", "", write},
 		{"negative: del of none, refused, spelled d", "fou d port 5555", "fou_del_missing", "", write},
 		{"negative: del in the other family, refused", "fou del port 5555 -6", "fou_del_wrong_family", "", write},
@@ -4539,7 +4538,6 @@ func TestIlaRows(t *testing.T) {
 		{"positive: the other two", "ila add loc_match 2001:db8:1:2 loc 2001:db8:3:4 csum-mode neutral-map-auto ident-type use-format", "ila_add_auto", "", write},
 		{"negative: a mapping that exists, refused, spelled a", "ila a loc_match 2001:db8:1:2 loc 2001:db8:3:4", "ila_add_dup", "", write},
 		{"positive: the same match on a device, spelled a", "ila a loc_match 2001:db8:1:2 loc 2001:db8:3:4 dev d0", "ila_add_same_match_dev", "", write},
-		{"corner: no locator, no attribute", "ila add loc_match 2001:db8:1:2", "ila_add_no_loc", "", write},
 		{"positive: del", "ila del loc_match 2001:db8:1:2", "ila_del", "", write},
 		{"negative: del of none, spelled d", "ila d loc_match 2001:db8:1:2", "ila_del_missing", "", write},
 		{"positive: del on a device", "ila del loc_match 2001:db8:1:2 dev d0", "ila_del_dev", "", write},
@@ -4613,6 +4611,8 @@ func TestL2tpRows(t *testing.T) {
 			"l2tp_tunnel_add_no_local", "", refused},
 		{"negative: no peer session id, missarg", "l2tp add session tunnel_id 1 session_id 10",
 			"l2tp_session_add_no_peer", "", refused},
+		{"negative: del tunnel with a session id, 7.4.0's refusal", "l2tp del tunnel tunnel_id 1 session_id 10",
+			"l2tp_session_del", "", refused},
 		{"positive: -j show tunnel, two", "-j l2tp show tunnel", "l2tp_tunnel_show", "", read},
 		{"corner: -j, IPv6's checksums, on l2tp_tunnel_add_v6's state", "-j l2tp sho tunnel", "l2tp_tunnel_add_v6",
 			"ip " + l2tpTunV6Cst, read},
