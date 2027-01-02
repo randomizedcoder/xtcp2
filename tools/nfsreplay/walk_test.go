@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -158,33 +159,54 @@ func TestCorpusWalk(t *testing.T) {
 	}
 }
 
-// TestSequenceArgsLenAgainstDefinition checks the replay's one hand-written
-// layout constant against the protocol's definition of it: SEQUENCE4args, as
-// RFC 5662 states it, walks to seqArgsLen bytes, in every minor version. An
-// earlier version of the replay — and of its fixtures — had minor version 2
-// append a client id and flags; no protocol or kernel does, and the fixtures
-// agreed with the tool because they were built by the same belief.
+// TestSequenceArgsLenAgainstDefinition checks the replay's hand-written
+// layout constant against both protocol definitions: RFC 5662's NFSv4.1
+// SEQUENCE4args and RFC 7863's NFSv4.2 SEQUENCE4args. The separate v4.2
+// definition matters because the earlier fixture repeated the replay's
+// mistaken belief that v4.2 appended a client id and flags.
 func TestSequenceArgsLenAgainstDefinition(t *testing.T) {
 	schemas, err := nfsxdr.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, minor := range []uint32{1, 2} {
-		args := compoundMinor(minor, 5, fh(32, 0xaa))
-		_, seqArgs, _, ok := compoundLayout(args)
-		if !ok || seqArgs < 0 {
-			t.Fatalf("compound of minor version %d: no SEQUENCE in it", minor)
-		}
-		f, err := schemas.NFS4.WalkAt("SEQUENCE4args", args, seqArgs)
-		if err != nil {
-			t.Fatalf("minor version %d: %v", minor, err)
-		}
-		if f.Len != seqArgsLen {
-			t.Errorf("minor version %d: SEQUENCE4args is %d bytes by its definition, %d by the replay",
-				minor, f.Len, seqArgsLen)
-		}
-		if next := seqArgs + seqArgsLen; next+4 > len(args) || be32(args[next:next+4]) != opPutfh {
-			t.Errorf("minor version %d: PUTFH does not follow SEQUENCE's arguments by the replay's length", minor)
-		}
+	v42XDR, err := os.ReadFile("testdata/rfc7863-sequence.x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v42 := nfsxdr.NewSpec("nfs4.2 sequence")
+	if err := v42.Parse(string(v42XDR)); err != nil {
+		t.Fatal(err)
+	}
+	rows := []struct {
+		description string
+		minor       uint32
+		definition  *nfsxdr.Spec
+		expected    int
+	}{
+		{"NFSv4.1 from RFC 5662", 1, schemas.NFS4, 32},
+		{"NFSv4.2 from RFC 7863", 2, v42, 32},
+	}
+	for _, row := range rows {
+		t.Run(row.description, func(t *testing.T) {
+			args := compoundMinor(row.minor, 5, fh(32, 0xaa))
+			_, seqArgs, _, ok := compoundLayout(args)
+			if !ok || seqArgs < 0 {
+				t.Fatal("no SEQUENCE in the compound")
+			}
+			f, err := row.definition.WalkAt("SEQUENCE4args", args, seqArgs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f.Len != row.expected || seqArgsLen != row.expected {
+				t.Errorf("SEQUENCE4args length = %d by definition, %d by replay; want %d",
+					f.Len, seqArgsLen, row.expected)
+			}
+			if next := seqArgs + f.Len; next+4 > len(args) || be32(args[next:next+4]) != opPutfh {
+				t.Error("PUTFH does not follow SEQUENCE by the definition's length")
+			}
+			if next := seqArgs + seqArgsLen; next+4 > len(args) || be32(args[next:next+4]) != opPutfh {
+				t.Error("PUTFH does not follow SEQUENCE by the replay's length")
+			}
+		})
 	}
 }

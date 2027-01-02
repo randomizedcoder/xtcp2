@@ -439,7 +439,7 @@ sandboxed `vm-nfs-replay` and `test-nfswire` checks are green.
   bytes in minor version 2 — "minor version 1's, then the client id and
   the flags" — citing RFC 5661 section 2.10.1 and RFC 7862. RFC 5661
   section 18.46.1 defines `SEQUENCE4args` as the session id and four
-  words, 32 bytes; RFC 8881 keeps that for minor version 2; the kernel's
+  words, 32 bytes; RFC 7863 keeps that for minor version 2; the kernel's
   `encode_sequence` writes 32 bytes and has no branch on the minor
   version. No protocol or kernel has the longer form.
 
@@ -454,9 +454,9 @@ sandboxed `vm-nfs-replay` and `test-nfswire` checks are green.
   `seqArgsLen` is now 32 for every minor version; the fixture and the
   test row that asserted the longer form are gone; and a new test,
   `TestSequenceArgsLenAgainstDefinition`, walks a SEQUENCE through the
-  walker by the RFC's own definition and checks the tool's constant
-  against the length that gives, in minor versions 1 and 2. On the
-  changed tree the sandboxed `test-nfswire`, `test-nfs-docs`,
+  walker by RFC 5662's NFSv4.1 definition and an excerpt of RFC 7863's
+  NFSv4.2 definition, checking the tool's constant against both lengths.
+  On the changed tree the sandboxed `test-nfswire`, `test-nfs-docs`,
   `lint-baseline` (no added finding in any gated tier) and `vm-nfs-replay`
   (6 sentinels) checks are green.
 

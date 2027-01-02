@@ -46,7 +46,7 @@ const (
 // seqArgsLen is the length of SEQUENCE4args, the same in every minor
 // version: the session id, which is a fixed 16 bytes on the wire with no
 // length, and four words — the sequence number, the slot, the highest slot
-// and cachethis (RFC 5661 section 18.46.1; RFC 8881 keeps it for minor
+// and cachethis (RFC 5661 section 18.46.1; RFC 7863 keeps it for minor
 // version 2, and the kernel's encode_sequence writes the same). An earlier
 // version of the replay, and its fixtures, had minor version 2 appending a
 // client id and flags; no protocol or kernel does.
