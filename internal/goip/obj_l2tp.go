@@ -21,8 +21,9 @@ import (
 //   - add: its missargs, then TUNNEL_CREATE for a tunnel and
 //     SESSION_CREATE for a session, both for both, each rtnl_talk's with
 //     NLM_F_ACK;
-//   - delete: SESSION_DELETE when a session id was given, else
-//     TUNNEL_DELETE;
+//   - delete: the session keyword selects SESSION_DELETE even when tunnel
+//     is also present. A tunnel alone rejects a nonzero session id and
+//     otherwise selects TUNNEL_DELETE.
 //   - show: SESSION_GET for a session, else TUNNEL_GET, always a dump, the
 //     ids in the request, each answer read by get_response over one struct
 //     that starts as the arguments' and printed, under -j as one array.

@@ -253,7 +253,7 @@ func TestL2tpArgs(t *testing.T) {
 			`"session_id" is required`, "-", ""},
 		{"negative: del with neither", "del tid 1", ExitMinusOne, `"tunnel or session" is required`, "-", ""},
 		{"negative: del tunnel with no id", "del tunnel", ExitMinusOne, `"tunnel_id" is required`, "-", ""},
-		{"negative: del tunnel with a session id, refused since 7.4.0", "del tunnel tunnel_id 1 session_id 10", ExitMinusOne,
+		{"negative: del tunnel with a session id, refused since 7.4.0", "del tunnel tunnel_id 1 session_id 10", ExitUsage,
 			`Error: "del tunnel" does not take a session_id`, "-", ""},
 		{"boundary: session id 0 is as none given", "del tunnel tunnel_id 7 session_id 0", 0, "", "2", "08000900" + "07000000"},
 		{"negative: del session with no id", "del session tid 1", ExitMinusOne, `"session_id" is required`, "-", ""},
