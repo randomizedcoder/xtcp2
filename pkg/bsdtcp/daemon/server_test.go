@@ -306,8 +306,11 @@ func TestBadRequestAndNotADaemon(t *testing.T) {
 				if err != nil {
 					return
 				}
-				// Answers with a full header of some other protocol.
-				if _, err := c.Write([]byte("NOPE NOPE NOPE NOPE NOPE NOPE")); err != nil {
+				// Wait for the request so closing the connection cannot race
+				// the client's write and hide the invalid reply header.
+				if err := ReadRequest(c); err != nil {
+					t.Errorf("read request: %v", err)
+				} else if _, err := c.Write([]byte("NOPE NOPE NOPE NOPE NOPE NOPE")); err != nil {
 					t.Errorf("write: %v", err)
 				}
 				if err := c.Close(); err != nil {

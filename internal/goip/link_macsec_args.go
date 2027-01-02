@@ -265,8 +265,11 @@ func (o *macsecLinkOpts) finish() ([]xtcpnl.MacsecLinkAttr, error) {
 	}
 	switch {
 	case o.windowSet && o.replay == -1:
-		return nil, fmt.Errorf("%w: replay window set, but replay protection not enabled. "+
-			"did you mean 'replay on window %d'?", ErrInvalidArgument, o.window)
+		return nil, &ipDiagnostic{
+			message: fmt.Sprintf("replay window set, but replay protection not enabled. "+
+				"did you mean 'replay on window %d'?", o.window),
+			cause: ErrInvalidArgument,
+		}
 	case !o.windowSet && o.replay == 1:
 		return nil, fmt.Errorf("%w: replay protection enabled, but no window set. "+
 			"did you mean 'replay on window VALUE'?", ErrInvalidArgument)
@@ -340,7 +343,10 @@ loop:
 		}
 	}
 	if a && !p {
-		return nil, nil, macsecInvarg(invargErr("expected port after address", addrWord))
+		return nil, nil, &ipDiagnostic{
+			message: fmt.Sprintf(`Error: argument "%s" is wrong: expected port after address`, addrWord),
+			cause:   macsecInvarg(exitsMinusOne(ErrInvalidArgument)),
+		}
 	}
 	return macsecLinkSciAttr(sci, addr, port, s, p, a), args[i:], nil
 }

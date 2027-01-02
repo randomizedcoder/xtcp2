@@ -42,6 +42,8 @@ const (
 // column missing here is a test failure, so each new one gets a decision.
 var profileListed = map[string]bool{
 	"schema_version":                true,
+	"platform":                      true,
+	"kernel_version":                true,
 	"container_runtime":             true,
 	"uplink1_nic_driver":            true,
 	"uplink1_nic_pci_vendor":        true,

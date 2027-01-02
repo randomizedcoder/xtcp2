@@ -38,6 +38,10 @@ CREATE TABLE IF NOT EXISTS xtcp.xtcp_flat_records_kafka
     -- is build provenance.
     schema_version                                              UInt32 CODEC(LZ4),
     daemon_version                                              LowCardinality(String),
+    -- platform is the collector's OS ("linux" today) and
+    -- kernel_version its uname -r: which kernel the payload fields came from.
+    platform                                                    LowCardinality(String),
+    kernel_version                                              LowCardinality(String),
     -- Raw int64 epoch nanoseconds straight off the protobuf (the daemon
     -- stamps true UnixNano()). The MVs convert this to DateTime64(9) via
     -- fromUnixTimestamp64Nano when landing rows in the _vN tables; ingesting a

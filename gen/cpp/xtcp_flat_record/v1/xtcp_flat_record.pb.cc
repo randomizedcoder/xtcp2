@@ -60,9 +60,9 @@ constexpr XtcpFlatRecord::ParseTableT_ XtcpFlatRecord::InternalGenerateParseTabl
       0, // no _extensions_
       2003, 248,  // max_field_number, fast_idx_mask
       offsetof(ParseTableT_, field_lookup_table),
-      523772,  // skipmap
+      523760,  // skipmap
       offsetof(ParseTableT_, field_entries),
-      181,  // num_field_entries
+      183,  // num_field_entries
       0,  // num_aux_entries
       offsetof(ParseTableT_, field_names),  // no aux_entries
       class_data,
@@ -74,23 +74,29 @@ constexpr XtcpFlatRecord::ParseTableT_ XtcpFlatRecord::InternalGenerateParseTabl
     }, {{
       {::_pbi::TcParser::MiniParse, {}},
       // uint32 schema_version = 1 [json_name = "schemaVersion"];
-      {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(XtcpFlatRecord, _impl_.schema_version_), 11>(),
-       {8, 11, 0,
+      {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(XtcpFlatRecord, _impl_.schema_version_), 13>(),
+       {8, 13, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.schema_version_)}},
       // string daemon_version = 2 [json_name = "daemonVersion"];
       {::_pbi::TcParser::FastUS1,
        {18, 0, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.daemon_version_)}},
-      {::_pbi::TcParser::MiniParse, {}},
-      {::_pbi::TcParser::MiniParse, {}},
+      // string platform = 3 [json_name = "platform"];
+      {::_pbi::TcParser::FastUS1,
+       {26, 1, 0,
+        PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.platform_)}},
+      // string kernel_version = 4 [json_name = "kernelVersion"];
+      {::_pbi::TcParser::FastUS1,
+       {34, 2, 0,
+        PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.kernel_version_)}},
       {::_pbi::TcParser::MiniParse, {}},
       {::_pbi::TcParser::MiniParse, {}},
       {::_pbi::TcParser::MiniParse, {}},
       {::_pbi::TcParser::MiniParse, {}},
       {::_pbi::TcParser::MiniParse, {}},
       // int64 timestamp_ns = 10 [json_name = "timestampNs"];
-      {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(XtcpFlatRecord, _impl_.timestamp_ns_), 10>(),
-       {80, 10, 0,
+      {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(XtcpFlatRecord, _impl_.timestamp_ns_), 12>(),
+       {80, 12, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.timestamp_ns_)}},
       {::_pbi::TcParser::MiniParse, {}},
       {::_pbi::TcParser::MiniParse, {}},
@@ -99,489 +105,495 @@ constexpr XtcpFlatRecord::ParseTableT_ XtcpFlatRecord::InternalGenerateParseTabl
       {::_pbi::TcParser::MiniParse, {}},
       // uint32 nsid = 32 [json_name = "nsid"];
       {::_pbi::TcParser::FastV32S2,
-       {640, 18, 0,
+       {640, 20, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.nsid_)}},
       // bool nsid_assigned = 33 [json_name = "nsidAssigned"];
       {::_pbi::TcParser::FastV8S2,
-       {648, 13, 0,
+       {648, 15, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.nsid_assigned_)}},
       // string label = 50 [json_name = "label"];
       {::_pbi::TcParser::FastUS2,
-       {914, 8, 0,
+       {914, 10, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.label_)}},
       // string tag = 51 [json_name = "tag"];
       {::_pbi::TcParser::FastUS2,
-       {922, 9, 0,
+       {922, 11, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tag_)}},
       // string hostname = 20 [json_name = "hostname"];
       {::_pbi::TcParser::FastUS2,
-       {418, 1, 0,
+       {418, 3, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.hostname_)}},
       // string location = 21 [json_name = "location"];
       {::_pbi::TcParser::FastUS2,
-       {426, 2, 0,
+       {426, 4, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.location_)}},
       // string agent_id = 22 [json_name = "agentId"];
       {::_pbi::TcParser::FastUS2,
-       {434, 3, 0,
+       {434, 5, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.agent_id_)}},
       // string host_boot_id = 23 [json_name = "hostBootId"];
       {::_pbi::TcParser::FastUS2,
-       {442, 4, 0,
+       {442, 6, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.host_boot_id_)}},
       // string collection_id = 24 [json_name = "collectionId"];
       {::_pbi::TcParser::FastUS2,
-       {450, 5, 0,
+       {450, 7, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.collection_id_)}},
       // uint64 treatment_state_revision = 25 [json_name = "treatmentStateRevision"];
       {::_pbi::TcParser::FastV64S2,
-       {456, 14, 0,
+       {456, 16, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_state_revision_)}},
       // string treatment_assignment_id = 26 [json_name = "treatmentAssignmentId"];
       {::_pbi::TcParser::FastUS2,
-       {466, 6, 0,
+       {466, 8, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_assignment_id_)}},
       // uint64 treatment_generation = 27 [json_name = "treatmentGeneration"];
       {::_pbi::TcParser::FastV64S2,
-       {472, 15, 0,
+       {472, 17, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_generation_)}},
       // int64 treatment_applied_timestamp_ns = 28 [json_name = "treatmentAppliedTimestampNs"];
       {::_pbi::TcParser::FastV64S2,
-       {480, 16, 0,
+       {480, 18, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_applied_timestamp_ns_)}},
       // bool treatment_algorithm_exposed = 29 [json_name = "treatmentAlgorithmExposed"];
       {::_pbi::TcParser::FastV8S2,
-       {488, 12, 0,
+       {488, 14, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_algorithm_exposed_)}},
       // string netns = 30 [json_name = "netns"];
       {::_pbi::TcParser::FastUS2,
-       {498, 7, 0,
+       {498, 9, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.netns_)}},
       // uint64 netns_inode = 31 [json_name = "netnsInode"];
       {::_pbi::TcParser::FastV64S2,
-       {504, 17, 0,
+       {504, 19, 0,
         PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.netns_inode_)}},
     }}, {{
       33, 0, 19,
-      63614, 16,
-      51193, 21,
-      65535, 26,
-      65535, 26,
-      63495, 26,
-      61567, 34,
-      65535, 39,
-      65535, 39,
-      65535, 39,
-      65535, 39,
-      32895, 39,
-      2047, 47,
-      65535, 52,
-      65535, 52,
-      65535, 52,
-      65535, 52,
-      63487, 52,
-      32543, 53,
-      65532, 57,
+      63614, 18,
+      51193, 23,
+      65535, 28,
+      65535, 28,
+      63495, 28,
+      61567, 36,
+      65535, 41,
+      65535, 41,
+      65535, 41,
+      65535, 41,
+      32895, 41,
+      2047, 49,
+      65535, 54,
+      65535, 54,
+      65535, 54,
+      65535, 54,
+      63487, 54,
+      32543, 55,
+      65532, 59,
       1001, 0, 7,
-      3072, 59,
-      65534, 73,
-      65535, 74,
-      65535, 74,
-      65535, 74,
-      65535, 74,
-      65295, 74,
+      3072, 61,
+      65534, 75,
+      65535, 76,
+      65535, 76,
+      65535, 76,
+      65535, 76,
+      65295, 76,
       1201, 0, 7,
-      15360, 78,
-      0, 90,
-      0, 106,
-      0, 122,
-      61440, 138,
-      65535, 150,
-      65511, 150,
+      15360, 80,
+      0, 92,
+      0, 108,
+      0, 124,
+      61440, 140,
+      65535, 152,
+      65511, 152,
       1401, 0, 1,
-      65532, 152,
+      65532, 154,
       1501, 0, 1,
-      65024, 154,
+      65024, 156,
       1600, 0, 1,
-      65534, 163,
+      65534, 165,
       1701, 0, 1,
-      65520, 164,
+      65520, 166,
       1801, 0, 1,
-      65504, 168,
+      65504, 170,
       1901, 0, 1,
-      65504, 173,
+      65504, 175,
       2001, 0, 1,
-      65528, 178,
+      65528, 180,
       65535, 65535
     }}, {{
       // uint32 schema_version = 1 [json_name = "schemaVersion"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.schema_version_), _Internal::kHasBitsOffset + 11, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.schema_version_), _Internal::kHasBitsOffset + 13, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // string daemon_version = 2 [json_name = "daemonVersion"];
       {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.daemon_version_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      // string platform = 3 [json_name = "platform"];
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.platform_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      // string kernel_version = 4 [json_name = "kernelVersion"];
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.kernel_version_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // int64 timestamp_ns = 10 [json_name = "timestampNs"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.timestamp_ns_), _Internal::kHasBitsOffset + 10, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.timestamp_ns_), _Internal::kHasBitsOffset + 12, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt64)},
       // string hostname = 20 [json_name = "hostname"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.hostname_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.hostname_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string location = 21 [json_name = "location"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.location_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.location_), _Internal::kHasBitsOffset + 4, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string agent_id = 22 [json_name = "agentId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.agent_id_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.agent_id_), _Internal::kHasBitsOffset + 5, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string host_boot_id = 23 [json_name = "hostBootId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.host_boot_id_), _Internal::kHasBitsOffset + 4, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.host_boot_id_), _Internal::kHasBitsOffset + 6, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string collection_id = 24 [json_name = "collectionId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.collection_id_), _Internal::kHasBitsOffset + 5, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.collection_id_), _Internal::kHasBitsOffset + 7, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // uint64 treatment_state_revision = 25 [json_name = "treatmentStateRevision"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_state_revision_), _Internal::kHasBitsOffset + 14, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_state_revision_), _Internal::kHasBitsOffset + 16, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // string treatment_assignment_id = 26 [json_name = "treatmentAssignmentId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_assignment_id_), _Internal::kHasBitsOffset + 6, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_assignment_id_), _Internal::kHasBitsOffset + 8, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // uint64 treatment_generation = 27 [json_name = "treatmentGeneration"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_generation_), _Internal::kHasBitsOffset + 15, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_generation_), _Internal::kHasBitsOffset + 17, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // int64 treatment_applied_timestamp_ns = 28 [json_name = "treatmentAppliedTimestampNs"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_applied_timestamp_ns_), _Internal::kHasBitsOffset + 16, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_applied_timestamp_ns_), _Internal::kHasBitsOffset + 18, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt64)},
       // bool treatment_algorithm_exposed = 29 [json_name = "treatmentAlgorithmExposed"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_algorithm_exposed_), _Internal::kHasBitsOffset + 12, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.treatment_algorithm_exposed_), _Internal::kHasBitsOffset + 14, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
       // string netns = 30 [json_name = "netns"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.netns_), _Internal::kHasBitsOffset + 7, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.netns_), _Internal::kHasBitsOffset + 9, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // uint64 netns_inode = 31 [json_name = "netnsInode"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.netns_inode_), _Internal::kHasBitsOffset + 17, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.netns_inode_), _Internal::kHasBitsOffset + 19, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint32 nsid = 32 [json_name = "nsid"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.nsid_), _Internal::kHasBitsOffset + 18, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.nsid_), _Internal::kHasBitsOffset + 20, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // bool nsid_assigned = 33 [json_name = "nsidAssigned"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.nsid_assigned_), _Internal::kHasBitsOffset + 13, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.nsid_assigned_), _Internal::kHasBitsOffset + 15, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
       // string container_id = 40 [json_name = "containerId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.container_id_), _Internal::kHasBitsOffset + 19, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.container_id_), _Internal::kHasBitsOffset + 21, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string container_runtime = 41 [json_name = "containerRuntime"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.container_runtime_), _Internal::kHasBitsOffset + 20, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.container_runtime_), _Internal::kHasBitsOffset + 22, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string container_name = 42 [json_name = "containerName"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.container_name_), _Internal::kHasBitsOffset + 21, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.container_name_), _Internal::kHasBitsOffset + 23, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string container_image = 43 [json_name = "containerImage"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.container_image_), _Internal::kHasBitsOffset + 22, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.container_image_), _Internal::kHasBitsOffset + 24, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string label = 50 [json_name = "label"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.label_), _Internal::kHasBitsOffset + 8, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.label_), _Internal::kHasBitsOffset + 10, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string tag = 51 [json_name = "tag"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tag_), _Internal::kHasBitsOffset + 9, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tag_), _Internal::kHasBitsOffset + 11, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // uint64 record_counter = 60 [json_name = "recordCounter"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.record_counter_), _Internal::kHasBitsOffset + 49, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.record_counter_), _Internal::kHasBitsOffset + 51, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint64 socket_fd = 61 [json_name = "socketFd"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.socket_fd_), _Internal::kHasBitsOffset + 50, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.socket_fd_), _Internal::kHasBitsOffset + 52, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint64 netlinker_id = 62 [json_name = "netlinkerId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.netlinker_id_), _Internal::kHasBitsOffset + 51, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.netlinker_id_), _Internal::kHasBitsOffset + 53, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // string uplink1_ifname = 100 [json_name = "uplink1Ifname"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_ifname_), _Internal::kHasBitsOffset + 23, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_ifname_), _Internal::kHasBitsOffset + 25, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink1_nic_driver = 101 [json_name = "uplink1NicDriver"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_driver_), _Internal::kHasBitsOffset + 24, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_driver_), _Internal::kHasBitsOffset + 26, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink1_nic_model = 102 [json_name = "uplink1NicModel"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_model_), _Internal::kHasBitsOffset + 25, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_model_), _Internal::kHasBitsOffset + 27, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // uint32 uplink1_nic_pci_vendor = 103 [json_name = "uplink1NicPciVendor"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_pci_vendor_), _Internal::kHasBitsOffset + 52, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_pci_vendor_), _Internal::kHasBitsOffset + 54, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 uplink1_nic_pci_device = 104 [json_name = "uplink1NicPciDevice"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_pci_device_), _Internal::kHasBitsOffset + 53, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_pci_device_), _Internal::kHasBitsOffset + 55, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // string uplink1_nic_bus_info = 105 [json_name = "uplink1NicBusInfo"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_bus_info_), _Internal::kHasBitsOffset + 26, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_bus_info_), _Internal::kHasBitsOffset + 28, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // uint32 uplink1_nic_speed_mbps = 106 [json_name = "uplink1NicSpeedMbps"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_speed_mbps_), _Internal::kHasBitsOffset + 54, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_speed_mbps_), _Internal::kHasBitsOffset + 56, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // string uplink1_nic_fw_version = 107 [json_name = "uplink1NicFwVersion"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_fw_version_), _Internal::kHasBitsOffset + 27, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_nic_fw_version_), _Internal::kHasBitsOffset + 29, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink1_lldp_chassis_name = 120 [json_name = "uplink1LldpChassisName"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_lldp_chassis_name_), _Internal::kHasBitsOffset + 28, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_lldp_chassis_name_), _Internal::kHasBitsOffset + 30, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink1_lldp_chassis_id = 121 [json_name = "uplink1LldpChassisId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_lldp_chassis_id_), _Internal::kHasBitsOffset + 29, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_lldp_chassis_id_), _Internal::kHasBitsOffset + 31, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink1_lldp_mgmt_ip = 122 [json_name = "uplink1LldpMgmtIp"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_lldp_mgmt_ip_), _Internal::kHasBitsOffset + 30, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_lldp_mgmt_ip_), _Internal::kHasBitsOffset + 32, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink1_lldp_port_id = 123 [json_name = "uplink1LldpPortId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_lldp_port_id_), _Internal::kHasBitsOffset + 31, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_lldp_port_id_), _Internal::kHasBitsOffset + 33, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink1_lldp_port_descr = 124 [json_name = "uplink1LldpPortDescr"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_lldp_port_descr_), _Internal::kHasBitsOffset + 32, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink1_lldp_port_descr_), _Internal::kHasBitsOffset + 34, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink2_ifname = 200 [json_name = "uplink2Ifname"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_ifname_), _Internal::kHasBitsOffset + 33, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_ifname_), _Internal::kHasBitsOffset + 35, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink2_nic_driver = 201 [json_name = "uplink2NicDriver"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_driver_), _Internal::kHasBitsOffset + 34, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_driver_), _Internal::kHasBitsOffset + 36, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink2_nic_model = 202 [json_name = "uplink2NicModel"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_model_), _Internal::kHasBitsOffset + 35, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_model_), _Internal::kHasBitsOffset + 37, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // uint32 uplink2_nic_pci_vendor = 203 [json_name = "uplink2NicPciVendor"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_pci_vendor_), _Internal::kHasBitsOffset + 55, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_pci_vendor_), _Internal::kHasBitsOffset + 57, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 uplink2_nic_pci_device = 204 [json_name = "uplink2NicPciDevice"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_pci_device_), _Internal::kHasBitsOffset + 56, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_pci_device_), _Internal::kHasBitsOffset + 58, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // string uplink2_nic_bus_info = 205 [json_name = "uplink2NicBusInfo"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_bus_info_), _Internal::kHasBitsOffset + 36, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_bus_info_), _Internal::kHasBitsOffset + 38, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // uint32 uplink2_nic_speed_mbps = 206 [json_name = "uplink2NicSpeedMbps"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_speed_mbps_), _Internal::kHasBitsOffset + 57, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_speed_mbps_), _Internal::kHasBitsOffset + 59, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // string uplink2_nic_fw_version = 207 [json_name = "uplink2NicFwVersion"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_fw_version_), _Internal::kHasBitsOffset + 37, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_nic_fw_version_), _Internal::kHasBitsOffset + 39, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink2_lldp_chassis_name = 220 [json_name = "uplink2LldpChassisName"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_lldp_chassis_name_), _Internal::kHasBitsOffset + 38, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_lldp_chassis_name_), _Internal::kHasBitsOffset + 40, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink2_lldp_chassis_id = 221 [json_name = "uplink2LldpChassisId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_lldp_chassis_id_), _Internal::kHasBitsOffset + 39, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_lldp_chassis_id_), _Internal::kHasBitsOffset + 41, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink2_lldp_mgmt_ip = 222 [json_name = "uplink2LldpMgmtIp"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_lldp_mgmt_ip_), _Internal::kHasBitsOffset + 40, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_lldp_mgmt_ip_), _Internal::kHasBitsOffset + 42, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink2_lldp_port_id = 223 [json_name = "uplink2LldpPortId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_lldp_port_id_), _Internal::kHasBitsOffset + 41, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_lldp_port_id_), _Internal::kHasBitsOffset + 43, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string uplink2_lldp_port_descr = 224 [json_name = "uplink2LldpPortDescr"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_lldp_port_descr_), _Internal::kHasBitsOffset + 42, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.uplink2_lldp_port_descr_), _Internal::kHasBitsOffset + 44, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // string enrich_socket_interface_name = 300 [json_name = "enrichSocketInterfaceName"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_interface_name_), _Internal::kHasBitsOffset + 43, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_interface_name_), _Internal::kHasBitsOffset + 45, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // .xtcp_flat_record.v1.XtcpFlatRecord.Locality enrich_socket_dest_locality = 310 [json_name = "enrichSocketDestLocality"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_locality_), _Internal::kHasBitsOffset + 58, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_locality_), _Internal::kHasBitsOffset + 60, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
       // uint32 enrich_socket_dest_egress_ifindex = 311 [json_name = "enrichSocketDestEgressIfindex"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_egress_ifindex_), _Internal::kHasBitsOffset + 59, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_egress_ifindex_), _Internal::kHasBitsOffset + 61, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // string enrich_socket_dest_egress_ifname = 312 [json_name = "enrichSocketDestEgressIfname"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_egress_ifname_), _Internal::kHasBitsOffset + 44, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_egress_ifname_), _Internal::kHasBitsOffset + 46, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // uint64 enrich_socket_dest_asn = 320 [json_name = "enrichSocketDestAsn"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_asn_), _Internal::kHasBitsOffset + 60, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_asn_), _Internal::kHasBitsOffset + 62, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint64 enrich_socket_dest_next_hop_asn = 321 [json_name = "enrichSocketDestNextHopAsn"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_next_hop_asn_), _Internal::kHasBitsOffset + 61, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_next_hop_asn_), _Internal::kHasBitsOffset + 63, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // string enrich_socket_dest_network_owner = 322 [json_name = "enrichSocketDestNetworkOwner"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_network_owner_), _Internal::kHasBitsOffset + 45, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.enrich_socket_dest_network_owner_), _Internal::kHasBitsOffset + 47, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // uint32 inet_diag_msg_family = 1001 [json_name = "inetDiagMsgFamily"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_family_), _Internal::kHasBitsOffset + 62, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_family_), _Internal::kHasBitsOffset + 64, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_msg_state = 1002 [json_name = "inetDiagMsgState"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_state_), _Internal::kHasBitsOffset + 63, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_state_), _Internal::kHasBitsOffset + 65, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_msg_timer = 1003 [json_name = "inetDiagMsgTimer"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_timer_), _Internal::kHasBitsOffset + 64, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_timer_), _Internal::kHasBitsOffset + 66, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_msg_retrans = 1004 [json_name = "inetDiagMsgRetrans"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_retrans_), _Internal::kHasBitsOffset + 65, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_retrans_), _Internal::kHasBitsOffset + 67, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_msg_socket_source_port = 1005 [json_name = "inetDiagMsgSocketSourcePort"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_source_port_), _Internal::kHasBitsOffset + 66, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_source_port_), _Internal::kHasBitsOffset + 68, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_msg_socket_destination_port = 1006 [json_name = "inetDiagMsgSocketDestinationPort"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_destination_port_), _Internal::kHasBitsOffset + 67, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_destination_port_), _Internal::kHasBitsOffset + 69, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // bytes inet_diag_msg_socket_source = 1007 [json_name = "inetDiagMsgSocketSource"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_source_), _Internal::kHasBitsOffset + 46, 0, (0 | ::_fl::kFcOptional | ::_fl::kBytes | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_source_), _Internal::kHasBitsOffset + 48, 0, (0 | ::_fl::kFcOptional | ::_fl::kBytes | ::_fl::kRepAString)},
       // bytes inet_diag_msg_socket_destination = 1008 [json_name = "inetDiagMsgSocketDestination"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_destination_), _Internal::kHasBitsOffset + 47, 0, (0 | ::_fl::kFcOptional | ::_fl::kBytes | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_destination_), _Internal::kHasBitsOffset + 49, 0, (0 | ::_fl::kFcOptional | ::_fl::kBytes | ::_fl::kRepAString)},
       // uint32 inet_diag_msg_socket_interface = 1009 [json_name = "inetDiagMsgSocketInterface"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_interface_), _Internal::kHasBitsOffset + 69, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_interface_), _Internal::kHasBitsOffset + 71, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint64 inet_diag_msg_socket_cookie = 1010 [json_name = "inetDiagMsgSocketCookie"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_cookie_), _Internal::kHasBitsOffset + 68, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_socket_cookie_), _Internal::kHasBitsOffset + 70, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint32 inet_diag_msg_expires = 1013 [json_name = "inetDiagMsgExpires"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_expires_), _Internal::kHasBitsOffset + 70, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_expires_), _Internal::kHasBitsOffset + 72, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_msg_rqueue = 1014 [json_name = "inetDiagMsgRqueue"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_rqueue_), _Internal::kHasBitsOffset + 71, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_rqueue_), _Internal::kHasBitsOffset + 73, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_msg_wqueue = 1015 [json_name = "inetDiagMsgWqueue"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_wqueue_), _Internal::kHasBitsOffset + 72, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_wqueue_), _Internal::kHasBitsOffset + 74, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_msg_uid = 1016 [json_name = "inetDiagMsgUid"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_uid_), _Internal::kHasBitsOffset + 73, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_uid_), _Internal::kHasBitsOffset + 75, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_msg_inode = 1017 [json_name = "inetDiagMsgInode"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_inode_), _Internal::kHasBitsOffset + 74, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_msg_inode_), _Internal::kHasBitsOffset + 76, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 mem_info_rmem = 1101 [json_name = "memInfoRmem"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.mem_info_rmem_), _Internal::kHasBitsOffset + 75, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.mem_info_rmem_), _Internal::kHasBitsOffset + 77, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 mem_info_wmem = 1102 [json_name = "memInfoWmem"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.mem_info_wmem_), _Internal::kHasBitsOffset + 76, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.mem_info_wmem_), _Internal::kHasBitsOffset + 78, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 mem_info_fmem = 1103 [json_name = "memInfoFmem"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.mem_info_fmem_), _Internal::kHasBitsOffset + 77, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.mem_info_fmem_), _Internal::kHasBitsOffset + 79, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 mem_info_tmem = 1104 [json_name = "memInfoTmem"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.mem_info_tmem_), _Internal::kHasBitsOffset + 78, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.mem_info_tmem_), _Internal::kHasBitsOffset + 80, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_state = 1201 [json_name = "tcpInfoState"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_state_), _Internal::kHasBitsOffset + 79, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_state_), _Internal::kHasBitsOffset + 81, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_ca_state = 1202 [json_name = "tcpInfoCaState"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_ca_state_), _Internal::kHasBitsOffset + 80, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_ca_state_), _Internal::kHasBitsOffset + 82, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_retransmits = 1203 [json_name = "tcpInfoRetransmits"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_retransmits_), _Internal::kHasBitsOffset + 81, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_retransmits_), _Internal::kHasBitsOffset + 83, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_probes = 1204 [json_name = "tcpInfoProbes"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_probes_), _Internal::kHasBitsOffset + 82, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_probes_), _Internal::kHasBitsOffset + 84, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_backoff = 1205 [json_name = "tcpInfoBackoff"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_backoff_), _Internal::kHasBitsOffset + 83, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_backoff_), _Internal::kHasBitsOffset + 85, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_options = 1206 [json_name = "tcpInfoOptions"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_options_), _Internal::kHasBitsOffset + 84, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_options_), _Internal::kHasBitsOffset + 86, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_snd_wscale = 1207 [json_name = "tcpInfoSndWscale"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_snd_wscale_), _Internal::kHasBitsOffset + 85, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_snd_wscale_), _Internal::kHasBitsOffset + 87, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_rcv_wscale = 1208 [json_name = "tcpInfoRcvWscale"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_wscale_), _Internal::kHasBitsOffset + 86, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_wscale_), _Internal::kHasBitsOffset + 88, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_delivery_rate_app_limited = 1209 [json_name = "tcpInfoDeliveryRateAppLimited"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivery_rate_app_limited_), _Internal::kHasBitsOffset + 87, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivery_rate_app_limited_), _Internal::kHasBitsOffset + 89, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_fastopen_client_fail = 1210 [json_name = "tcpInfoFastopenClientFail"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_fastopen_client_fail_), _Internal::kHasBitsOffset + 88, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_fastopen_client_fail_), _Internal::kHasBitsOffset + 90, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_rto = 1215 [json_name = "tcpInfoRto"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rto_), _Internal::kHasBitsOffset + 89, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rto_), _Internal::kHasBitsOffset + 91, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_ato = 1216 [json_name = "tcpInfoAto"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_ato_), _Internal::kHasBitsOffset + 90, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_ato_), _Internal::kHasBitsOffset + 92, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_snd_mss = 1217 [json_name = "tcpInfoSndMss"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_snd_mss_), _Internal::kHasBitsOffset + 91, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_snd_mss_), _Internal::kHasBitsOffset + 93, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_rcv_mss = 1218 [json_name = "tcpInfoRcvMss"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_mss_), _Internal::kHasBitsOffset + 92, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_mss_), _Internal::kHasBitsOffset + 94, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_unacked = 1219 [json_name = "tcpInfoUnacked"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_unacked_), _Internal::kHasBitsOffset + 93, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_unacked_), _Internal::kHasBitsOffset + 95, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_sacked = 1220 [json_name = "tcpInfoSacked"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_sacked_), _Internal::kHasBitsOffset + 94, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_sacked_), _Internal::kHasBitsOffset + 96, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_lost = 1221 [json_name = "tcpInfoLost"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_lost_), _Internal::kHasBitsOffset + 95, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_lost_), _Internal::kHasBitsOffset + 97, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_retrans = 1222 [json_name = "tcpInfoRetrans"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_retrans_), _Internal::kHasBitsOffset + 96, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_retrans_), _Internal::kHasBitsOffset + 98, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_fackets = 1223 [json_name = "tcpInfoFackets"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_fackets_), _Internal::kHasBitsOffset + 97, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_fackets_), _Internal::kHasBitsOffset + 99, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_last_data_sent = 1224 [json_name = "tcpInfoLastDataSent"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_last_data_sent_), _Internal::kHasBitsOffset + 98, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_last_data_sent_), _Internal::kHasBitsOffset + 100, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_last_ack_sent = 1225 [json_name = "tcpInfoLastAckSent"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_last_ack_sent_), _Internal::kHasBitsOffset + 99, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_last_ack_sent_), _Internal::kHasBitsOffset + 101, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_last_data_recv = 1226 [json_name = "tcpInfoLastDataRecv"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_last_data_recv_), _Internal::kHasBitsOffset + 100, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_last_data_recv_), _Internal::kHasBitsOffset + 102, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_last_ack_recv = 1227 [json_name = "tcpInfoLastAckRecv"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_last_ack_recv_), _Internal::kHasBitsOffset + 101, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_last_ack_recv_), _Internal::kHasBitsOffset + 103, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_pmtu = 1228 [json_name = "tcpInfoPmtu"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_pmtu_), _Internal::kHasBitsOffset + 102, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_pmtu_), _Internal::kHasBitsOffset + 104, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_rcv_ssthresh = 1229 [json_name = "tcpInfoRcvSsthresh"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_ssthresh_), _Internal::kHasBitsOffset + 103, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_ssthresh_), _Internal::kHasBitsOffset + 105, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_rtt = 1230 [json_name = "tcpInfoRtt"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rtt_), _Internal::kHasBitsOffset + 104, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rtt_), _Internal::kHasBitsOffset + 106, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_rttvar = 1231 [json_name = "tcpInfoRttvar"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rttvar_), _Internal::kHasBitsOffset + 105, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rttvar_), _Internal::kHasBitsOffset + 107, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_snd_ssthresh = 1232 [json_name = "tcpInfoSndSsthresh"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_snd_ssthresh_), _Internal::kHasBitsOffset + 106, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_snd_ssthresh_), _Internal::kHasBitsOffset + 108, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_snd_cwnd = 1233 [json_name = "tcpInfoSndCwnd"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_snd_cwnd_), _Internal::kHasBitsOffset + 107, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_snd_cwnd_), _Internal::kHasBitsOffset + 109, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_advmss = 1234 [json_name = "tcpInfoAdvmss"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_advmss_), _Internal::kHasBitsOffset + 108, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_advmss_), _Internal::kHasBitsOffset + 110, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_reordering = 1235 [json_name = "tcpInfoReordering"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_reordering_), _Internal::kHasBitsOffset + 109, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_reordering_), _Internal::kHasBitsOffset + 111, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_rcv_rtt = 1236 [json_name = "tcpInfoRcvRtt"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_rtt_), _Internal::kHasBitsOffset + 110, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_rtt_), _Internal::kHasBitsOffset + 112, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_rcv_space = 1237 [json_name = "tcpInfoRcvSpace"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_space_), _Internal::kHasBitsOffset + 111, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_space_), _Internal::kHasBitsOffset + 113, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_total_retrans = 1238 [json_name = "tcpInfoTotalRetrans"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_total_retrans_), _Internal::kHasBitsOffset + 112, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_total_retrans_), _Internal::kHasBitsOffset + 114, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint64 tcp_info_pacing_rate = 1239 [json_name = "tcpInfoPacingRate"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_pacing_rate_), _Internal::kHasBitsOffset + 113, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_pacing_rate_), _Internal::kHasBitsOffset + 115, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint64 tcp_info_max_pacing_rate = 1240 [json_name = "tcpInfoMaxPacingRate"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_max_pacing_rate_), _Internal::kHasBitsOffset + 114, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_max_pacing_rate_), _Internal::kHasBitsOffset + 116, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint64 tcp_info_bytes_acked = 1241 [json_name = "tcpInfoBytesAcked"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_bytes_acked_), _Internal::kHasBitsOffset + 115, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_bytes_acked_), _Internal::kHasBitsOffset + 117, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint64 tcp_info_bytes_received = 1242 [json_name = "tcpInfoBytesReceived"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_bytes_received_), _Internal::kHasBitsOffset + 116, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_bytes_received_), _Internal::kHasBitsOffset + 118, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint32 tcp_info_segs_out = 1243 [json_name = "tcpInfoSegsOut"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_segs_out_), _Internal::kHasBitsOffset + 117, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_segs_out_), _Internal::kHasBitsOffset + 119, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_segs_in = 1244 [json_name = "tcpInfoSegsIn"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_segs_in_), _Internal::kHasBitsOffset + 118, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_segs_in_), _Internal::kHasBitsOffset + 120, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_notsent_bytes = 1245 [json_name = "tcpInfoNotsentBytes"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_notsent_bytes_), _Internal::kHasBitsOffset + 119, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_notsent_bytes_), _Internal::kHasBitsOffset + 121, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_min_rtt = 1246 [json_name = "tcpInfoMinRtt"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_min_rtt_), _Internal::kHasBitsOffset + 120, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_min_rtt_), _Internal::kHasBitsOffset + 122, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_data_segs_in = 1247 [json_name = "tcpInfoDataSegsIn"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_data_segs_in_), _Internal::kHasBitsOffset + 121, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_data_segs_in_), _Internal::kHasBitsOffset + 123, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_data_segs_out = 1248 [json_name = "tcpInfoDataSegsOut"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_data_segs_out_), _Internal::kHasBitsOffset + 122, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_data_segs_out_), _Internal::kHasBitsOffset + 124, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint64 tcp_info_delivery_rate = 1249 [json_name = "tcpInfoDeliveryRate"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivery_rate_), _Internal::kHasBitsOffset + 123, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivery_rate_), _Internal::kHasBitsOffset + 125, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint64 tcp_info_busy_time = 1250 [json_name = "tcpInfoBusyTime"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_busy_time_), _Internal::kHasBitsOffset + 124, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_busy_time_), _Internal::kHasBitsOffset + 126, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint64 tcp_info_rwnd_limited = 1251 [json_name = "tcpInfoRwndLimited"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rwnd_limited_), _Internal::kHasBitsOffset + 125, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rwnd_limited_), _Internal::kHasBitsOffset + 127, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint64 tcp_info_sndbuf_limited = 1252 [json_name = "tcpInfoSndbufLimited"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_sndbuf_limited_), _Internal::kHasBitsOffset + 126, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_sndbuf_limited_), _Internal::kHasBitsOffset + 128, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint32 tcp_info_delivered = 1253 [json_name = "tcpInfoDelivered"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivered_), _Internal::kHasBitsOffset + 127, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivered_), _Internal::kHasBitsOffset + 129, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_delivered_ce = 1254 [json_name = "tcpInfoDeliveredCe"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivered_ce_), _Internal::kHasBitsOffset + 128, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivered_ce_), _Internal::kHasBitsOffset + 130, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint64 tcp_info_bytes_sent = 1255 [json_name = "tcpInfoBytesSent"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_bytes_sent_), _Internal::kHasBitsOffset + 129, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_bytes_sent_), _Internal::kHasBitsOffset + 131, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint64 tcp_info_bytes_retrans = 1256 [json_name = "tcpInfoBytesRetrans"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_bytes_retrans_), _Internal::kHasBitsOffset + 130, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_bytes_retrans_), _Internal::kHasBitsOffset + 132, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
       // uint32 tcp_info_dsack_dups = 1257 [json_name = "tcpInfoDsackDups"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_dsack_dups_), _Internal::kHasBitsOffset + 131, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_dsack_dups_), _Internal::kHasBitsOffset + 133, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_reord_seen = 1258 [json_name = "tcpInfoReordSeen"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_reord_seen_), _Internal::kHasBitsOffset + 132, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_reord_seen_), _Internal::kHasBitsOffset + 134, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_rcv_ooopack = 1259 [json_name = "tcpInfoRcvOoopack"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_ooopack_), _Internal::kHasBitsOffset + 133, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_ooopack_), _Internal::kHasBitsOffset + 135, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_snd_wnd = 1260 [json_name = "tcpInfoSndWnd"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_snd_wnd_), _Internal::kHasBitsOffset + 134, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_snd_wnd_), _Internal::kHasBitsOffset + 136, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_rcv_wnd = 1261 [json_name = "tcpInfoRcvWnd"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_wnd_), _Internal::kHasBitsOffset + 135, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rcv_wnd_), _Internal::kHasBitsOffset + 137, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_rehash = 1262 [json_name = "tcpInfoRehash"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rehash_), _Internal::kHasBitsOffset + 136, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_rehash_), _Internal::kHasBitsOffset + 138, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_total_rto = 1263 [json_name = "tcpInfoTotalRto"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_total_rto_), _Internal::kHasBitsOffset + 137, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_total_rto_), _Internal::kHasBitsOffset + 139, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_total_rto_recoveries = 1264 [json_name = "tcpInfoTotalRtoRecoveries"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_total_rto_recoveries_), _Internal::kHasBitsOffset + 138, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_total_rto_recoveries_), _Internal::kHasBitsOffset + 140, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_total_rto_time = 1265 [json_name = "tcpInfoTotalRtoTime"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_total_rto_time_), _Internal::kHasBitsOffset + 139, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_total_rto_time_), _Internal::kHasBitsOffset + 141, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_received_ce = 1266 [json_name = "tcpInfoReceivedCe"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_received_ce_), _Internal::kHasBitsOffset + 140, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_received_ce_), _Internal::kHasBitsOffset + 142, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_delivered_e1_bytes = 1267 [json_name = "tcpInfoDeliveredE1Bytes"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivered_e1_bytes_), _Internal::kHasBitsOffset + 141, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivered_e1_bytes_), _Internal::kHasBitsOffset + 143, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_delivered_e0_bytes = 1268 [json_name = "tcpInfoDeliveredE0Bytes"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivered_e0_bytes_), _Internal::kHasBitsOffset + 142, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivered_e0_bytes_), _Internal::kHasBitsOffset + 144, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_delivered_ce_bytes = 1269 [json_name = "tcpInfoDeliveredCeBytes"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivered_ce_bytes_), _Internal::kHasBitsOffset + 143, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_delivered_ce_bytes_), _Internal::kHasBitsOffset + 145, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_received_e1_bytes = 1270 [json_name = "tcpInfoReceivedE1Bytes"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_received_e1_bytes_), _Internal::kHasBitsOffset + 144, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_received_e1_bytes_), _Internal::kHasBitsOffset + 146, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_received_e0_bytes = 1271 [json_name = "tcpInfoReceivedE0Bytes"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_received_e0_bytes_), _Internal::kHasBitsOffset + 145, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_received_e0_bytes_), _Internal::kHasBitsOffset + 147, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_received_ce_bytes = 1272 [json_name = "tcpInfoReceivedCeBytes"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_received_ce_bytes_), _Internal::kHasBitsOffset + 146, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_received_ce_bytes_), _Internal::kHasBitsOffset + 148, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_ecn_mode = 1273 [json_name = "tcpInfoEcnMode"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_ecn_mode_), _Internal::kHasBitsOffset + 147, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_ecn_mode_), _Internal::kHasBitsOffset + 149, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_accecn_opt_seen = 1274 [json_name = "tcpInfoAccecnOptSeen"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_accecn_opt_seen_), _Internal::kHasBitsOffset + 148, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_accecn_opt_seen_), _Internal::kHasBitsOffset + 150, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_accecn_fail_mode = 1275 [json_name = "tcpInfoAccecnFailMode"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_accecn_fail_mode_), _Internal::kHasBitsOffset + 149, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_accecn_fail_mode_), _Internal::kHasBitsOffset + 151, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 tcp_info_options2 = 1276 [json_name = "tcpInfoOptions2"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_options2_), _Internal::kHasBitsOffset + 150, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.tcp_info_options2_), _Internal::kHasBitsOffset + 152, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // string inet_diag_cong = 1300 [json_name = "inetDiagCong"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_cong_), _Internal::kHasBitsOffset + 48, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_cong_), _Internal::kHasBitsOffset + 50, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
       // .xtcp_flat_record.v1.XtcpFlatRecord.CongestionAlgorithm inet_diag_cong_enum = 1301 [json_name = "inetDiagCongEnum"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_cong_enum_), _Internal::kHasBitsOffset + 151, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_cong_enum_), _Internal::kHasBitsOffset + 153, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
       // uint32 inet_diag_tos = 1401 [json_name = "inetDiagTos"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_tos_), _Internal::kHasBitsOffset + 152, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_tos_), _Internal::kHasBitsOffset + 154, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_tclass = 1402 [json_name = "inetDiagTclass"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_tclass_), _Internal::kHasBitsOffset + 153, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_tclass_), _Internal::kHasBitsOffset + 155, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 sk_mem_info_rmem_alloc = 1501 [json_name = "skMemInfoRmemAlloc"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_rmem_alloc_), _Internal::kHasBitsOffset + 154, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_rmem_alloc_), _Internal::kHasBitsOffset + 156, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 sk_mem_info_rcvbuf = 1502 [json_name = "skMemInfoRcvbuf"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_rcvbuf_), _Internal::kHasBitsOffset + 155, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_rcvbuf_), _Internal::kHasBitsOffset + 157, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 sk_mem_info_wmem_alloc = 1503 [json_name = "skMemInfoWmemAlloc"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_wmem_alloc_), _Internal::kHasBitsOffset + 156, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_wmem_alloc_), _Internal::kHasBitsOffset + 158, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 sk_mem_info_sndbuf = 1504 [json_name = "skMemInfoSndbuf"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_sndbuf_), _Internal::kHasBitsOffset + 157, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_sndbuf_), _Internal::kHasBitsOffset + 159, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 sk_mem_info_fwd_alloc = 1505 [json_name = "skMemInfoFwdAlloc"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_fwd_alloc_), _Internal::kHasBitsOffset + 158, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_fwd_alloc_), _Internal::kHasBitsOffset + 160, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 sk_mem_info_wmem_queued = 1506 [json_name = "skMemInfoWmemQueued"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_wmem_queued_), _Internal::kHasBitsOffset + 159, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_wmem_queued_), _Internal::kHasBitsOffset + 161, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 sk_mem_info_optmem = 1507 [json_name = "skMemInfoOptmem"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_optmem_), _Internal::kHasBitsOffset + 160, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_optmem_), _Internal::kHasBitsOffset + 162, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 sk_mem_info_backlog = 1508 [json_name = "skMemInfoBacklog"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_backlog_), _Internal::kHasBitsOffset + 161, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_backlog_), _Internal::kHasBitsOffset + 163, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 sk_mem_info_drops = 1509 [json_name = "skMemInfoDrops"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_drops_), _Internal::kHasBitsOffset + 162, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.sk_mem_info_drops_), _Internal::kHasBitsOffset + 164, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_shutdown = 1600 [json_name = "inetDiagShutdown"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_shutdown_), _Internal::kHasBitsOffset + 163, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_shutdown_), _Internal::kHasBitsOffset + 165, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 vegas_info_enabled = 1701 [json_name = "vegasInfoEnabled"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.vegas_info_enabled_), _Internal::kHasBitsOffset + 164, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.vegas_info_enabled_), _Internal::kHasBitsOffset + 166, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 vegas_info_rttcnt = 1702 [json_name = "vegasInfoRttcnt"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.vegas_info_rttcnt_), _Internal::kHasBitsOffset + 165, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.vegas_info_rttcnt_), _Internal::kHasBitsOffset + 167, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 vegas_info_rtt = 1703 [json_name = "vegasInfoRtt"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.vegas_info_rtt_), _Internal::kHasBitsOffset + 166, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.vegas_info_rtt_), _Internal::kHasBitsOffset + 168, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 vegas_info_minrtt = 1704 [json_name = "vegasInfoMinrtt"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.vegas_info_minrtt_), _Internal::kHasBitsOffset + 167, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.vegas_info_minrtt_), _Internal::kHasBitsOffset + 169, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 dctcp_info_enabled = 1801 [json_name = "dctcpInfoEnabled"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.dctcp_info_enabled_), _Internal::kHasBitsOffset + 168, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.dctcp_info_enabled_), _Internal::kHasBitsOffset + 170, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 dctcp_info_ce_state = 1802 [json_name = "dctcpInfoCeState"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.dctcp_info_ce_state_), _Internal::kHasBitsOffset + 169, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.dctcp_info_ce_state_), _Internal::kHasBitsOffset + 171, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 dctcp_info_alpha = 1803 [json_name = "dctcpInfoAlpha"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.dctcp_info_alpha_), _Internal::kHasBitsOffset + 170, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.dctcp_info_alpha_), _Internal::kHasBitsOffset + 172, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 dctcp_info_ab_ecn = 1804 [json_name = "dctcpInfoAbEcn"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.dctcp_info_ab_ecn_), _Internal::kHasBitsOffset + 171, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.dctcp_info_ab_ecn_), _Internal::kHasBitsOffset + 173, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 dctcp_info_ab_tot = 1805 [json_name = "dctcpInfoAbTot"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.dctcp_info_ab_tot_), _Internal::kHasBitsOffset + 172, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.dctcp_info_ab_tot_), _Internal::kHasBitsOffset + 174, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 bbr_info_bw_lo = 1901 [json_name = "bbrInfoBwLo"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.bbr_info_bw_lo_), _Internal::kHasBitsOffset + 173, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.bbr_info_bw_lo_), _Internal::kHasBitsOffset + 175, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 bbr_info_bw_hi = 1902 [json_name = "bbrInfoBwHi"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.bbr_info_bw_hi_), _Internal::kHasBitsOffset + 174, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.bbr_info_bw_hi_), _Internal::kHasBitsOffset + 176, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 bbr_info_min_rtt = 1903 [json_name = "bbrInfoMinRtt"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.bbr_info_min_rtt_), _Internal::kHasBitsOffset + 175, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.bbr_info_min_rtt_), _Internal::kHasBitsOffset + 177, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 bbr_info_pacing_gain = 1904 [json_name = "bbrInfoPacingGain"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.bbr_info_pacing_gain_), _Internal::kHasBitsOffset + 176, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.bbr_info_pacing_gain_), _Internal::kHasBitsOffset + 178, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 bbr_info_cwnd_gain = 1905 [json_name = "bbrInfoCwndGain"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.bbr_info_cwnd_gain_), _Internal::kHasBitsOffset + 177, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.bbr_info_cwnd_gain_), _Internal::kHasBitsOffset + 179, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_class_id = 2001 [json_name = "inetDiagClassId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_class_id_), _Internal::kHasBitsOffset + 178, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_class_id_), _Internal::kHasBitsOffset + 180, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint32 inet_diag_sockopt = 2002 [json_name = "inetDiagSockopt"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_sockopt_), _Internal::kHasBitsOffset + 180, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_sockopt_), _Internal::kHasBitsOffset + 182, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
       // uint64 inet_diag_cgroup_id = 2003 [json_name = "inetDiagCgroupId"];
-      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_cgroup_id_), _Internal::kHasBitsOffset + 179, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+      {PROTOBUF_FIELD_OFFSET(XtcpFlatRecord, _impl_.inet_diag_cgroup_id_), _Internal::kHasBitsOffset + 181, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
     }},
     // no aux_entries
     {{
-      "\42\0\16\0\10\10\10\14\15\0\27\0\0\0\5\0\0\0\14\21\16\17\5\3\0\0\0\16\22\21\0\0\24\0\26\31\27\24\24\27\16\22\21\0\0\24\0\26\31\27\24\24\27\34\0\0\40\0\0\40\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\16\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"
+      "\42\0\16\10\16\0\10\10\10\14\15\0\27\0\0\0\5\0\0\0\14\21\16\17\5\3\0\0\0\16\22\21\0\0\24\0\26\31\27\24\24\27\16\22\21\0\0\24\0\26\31\27\24\24\27\34\0\0\40\0\0\40\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\16\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"
       "xtcp_flat_record.v1.XtcpFlatRecord"
       "daemon_version"
+      "platform"
+      "kernel_version"
       "hostname"
       "location"
       "agent_id"
@@ -628,6 +640,12 @@ inline constexpr XtcpFlatRecord::Impl_::Impl_(
     [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
     ::_pbi::ConstantInitialized) noexcept
       : daemon_version_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
+        platform_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
+        kernel_version_(
             &::google::protobuf::internal::fixed_address_empty_string,
             ::_pbi::ConstantInitialized()),
         hostname_(
@@ -1687,9 +1705,11 @@ const ::uint32_t
         0,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::XtcpFlatRecord, _impl_._has_bits_),
-        184, // hasbit index offset
+        186, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::XtcpFlatRecord, _impl_.schema_version_),
         PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::XtcpFlatRecord, _impl_.daemon_version_),
+        PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::XtcpFlatRecord, _impl_.platform_),
+        PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::XtcpFlatRecord, _impl_.kernel_version_),
         PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::XtcpFlatRecord, _impl_.timestamp_ns_),
         PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::XtcpFlatRecord, _impl_.hostname_),
         PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::XtcpFlatRecord, _impl_.location_),
@@ -1869,41 +1889,41 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::XtcpFlatRecord, _impl_.inet_diag_class_id_),
         PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::XtcpFlatRecord, _impl_.inet_diag_sockopt_),
         PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::XtcpFlatRecord, _impl_.inet_diag_cgroup_id_),
-        11,
+        13,
         0,
-        10,
         1,
         2,
+        12,
         3,
         4,
         5,
-        14,
         6,
-        15,
-        16,
-        12,
         7,
+        16,
+        8,
         17,
         18,
-        13,
+        14,
+        9,
         19,
         20,
+        15,
         21,
         22,
-        8,
-        9,
-        49,
-        50,
-        51,
         23,
         24,
-        25,
+        10,
+        11,
+        51,
         52,
         53,
+        25,
         26,
-        54,
         27,
+        54,
+        55,
         28,
+        56,
         29,
         30,
         31,
@@ -1911,35 +1931,35 @@ const ::uint32_t
         33,
         34,
         35,
-        55,
-        56,
         36,
-        57,
         37,
+        57,
+        58,
         38,
+        59,
         39,
         40,
         41,
         42,
         43,
-        58,
-        59,
         44,
+        45,
         60,
         61,
-        45,
+        46,
         62,
         63,
+        47,
         64,
         65,
         66,
         67,
-        46,
-        47,
-        69,
         68,
-        70,
+        69,
+        48,
+        49,
         71,
+        70,
         72,
         73,
         74,
@@ -2019,9 +2039,9 @@ const ::uint32_t
         148,
         149,
         150,
-        48,
         151,
         152,
+        50,
         153,
         154,
         155,
@@ -2048,8 +2068,10 @@ const ::uint32_t
         176,
         177,
         178,
-        180,
         179,
+        180,
+        182,
+        181,
         0x000, // bitmap
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::xtcp_flat_record::v1::FlatRecordsResponse, _impl_._has_bits_),
@@ -2068,10 +2090,10 @@ static const ::_pbi::MigrationSchema
     schemas[] ABSL_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
         {0, sizeof(::xtcp_flat_record::v1::Envelope)},
         {5, sizeof(::xtcp_flat_record::v1::XtcpFlatRecord)},
-        {370, sizeof(::xtcp_flat_record::v1::FlatRecordsRequest)},
-        {371, sizeof(::xtcp_flat_record::v1::FlatRecordsResponse)},
-        {376, sizeof(::xtcp_flat_record::v1::PollFlatRecordsRequest)},
-        {377, sizeof(::xtcp_flat_record::v1::PollFlatRecordsResponse)},
+        {374, sizeof(::xtcp_flat_record::v1::FlatRecordsRequest)},
+        {375, sizeof(::xtcp_flat_record::v1::FlatRecordsResponse)},
+        {380, sizeof(::xtcp_flat_record::v1::PollFlatRecordsRequest)},
+        {381, sizeof(::xtcp_flat_record::v1::PollFlatRecordsResponse)},
 };
 static const ::_pbi::MessageGlobalsBase* PROTOBUF_NONNULL const
     file_message_globals[] = {
@@ -2087,277 +2109,278 @@ const char descriptor_table_protodef_xtcp_5fflat_5frecord_2fv1_2fxtcp_5fflat_5fr
     "\n*xtcp_flat_record/v1/xtcp_flat_record.p"
     "roto\022\023xtcp_flat_record.v1\"A\n\010Envelope\0225\n"
     "\003row\030\n \003(\0132#.xtcp_flat_record.v1.XtcpFla"
-    "tRecordR\003row\"\353L\n\016XtcpFlatRecord\022%\n\016schem"
+    "tRecordR\003row\"\256M\n\016XtcpFlatRecord\022%\n\016schem"
     "a_version\030\001 \001(\rR\rschemaVersion\022%\n\016daemon"
-    "_version\030\002 \001(\tR\rdaemonVersion\022!\n\014timesta"
-    "mp_ns\030\n \001(\003R\013timestampNs\022\032\n\010hostname\030\024 \001"
-    "(\tR\010hostname\022\032\n\010location\030\025 \001(\tR\010location"
-    "\022\031\n\010agent_id\030\026 \001(\tR\007agentId\022 \n\014host_boot"
-    "_id\030\027 \001(\tR\nhostBootId\022#\n\rcollection_id\030\030"
-    " \001(\tR\014collectionId\0228\n\030treatment_state_re"
-    "vision\030\031 \001(\004R\026treatmentStateRevision\0226\n\027"
-    "treatment_assignment_id\030\032 \001(\tR\025treatment"
-    "AssignmentId\0221\n\024treatment_generation\030\033 \001"
-    "(\004R\023treatmentGeneration\022C\n\036treatment_app"
-    "lied_timestamp_ns\030\034 \001(\003R\033treatmentApplie"
-    "dTimestampNs\022>\n\033treatment_algorithm_expo"
-    "sed\030\035 \001(\010R\031treatmentAlgorithmExposed\022\024\n\005"
-    "netns\030\036 \001(\tR\005netns\022\037\n\013netns_inode\030\037 \001(\004R"
-    "\nnetnsInode\022\022\n\004nsid\030  \001(\rR\004nsid\022#\n\rnsid_"
-    "assigned\030! \001(\010R\014nsidAssigned\022!\n\014containe"
-    "r_id\030( \001(\tR\013containerId\022+\n\021container_run"
-    "time\030) \001(\tR\020containerRuntime\022%\n\016containe"
-    "r_name\030* \001(\tR\rcontainerName\022\'\n\017container"
-    "_image\030+ \001(\tR\016containerImage\022\024\n\005label\0302 "
-    "\001(\tR\005label\022\020\n\003tag\0303 \001(\tR\003tag\022%\n\016record_c"
-    "ounter\030< \001(\004R\rrecordCounter\022\033\n\tsocket_fd"
-    "\030= \001(\004R\010socketFd\022!\n\014netlinker_id\030> \001(\004R\013"
-    "netlinkerId\022%\n\016uplink1_ifname\030d \001(\tR\rupl"
-    "ink1Ifname\022,\n\022uplink1_nic_driver\030e \001(\tR\020"
-    "uplink1NicDriver\022*\n\021uplink1_nic_model\030f "
-    "\001(\tR\017uplink1NicModel\0223\n\026uplink1_nic_pci_"
-    "vendor\030g \001(\rR\023uplink1NicPciVendor\0223\n\026upl"
-    "ink1_nic_pci_device\030h \001(\rR\023uplink1NicPci"
-    "Device\022/\n\024uplink1_nic_bus_info\030i \001(\tR\021up"
-    "link1NicBusInfo\0223\n\026uplink1_nic_speed_mbp"
-    "s\030j \001(\rR\023uplink1NicSpeedMbps\0223\n\026uplink1_"
-    "nic_fw_version\030k \001(\tR\023uplink1NicFwVersio"
-    "n\0229\n\031uplink1_lldp_chassis_name\030x \001(\tR\026up"
-    "link1LldpChassisName\0225\n\027uplink1_lldp_cha"
-    "ssis_id\030y \001(\tR\024uplink1LldpChassisId\022/\n\024u"
-    "plink1_lldp_mgmt_ip\030z \001(\tR\021uplink1LldpMg"
-    "mtIp\022/\n\024uplink1_lldp_port_id\030{ \001(\tR\021upli"
-    "nk1LldpPortId\0225\n\027uplink1_lldp_port_descr"
-    "\030| \001(\tR\024uplink1LldpPortDescr\022&\n\016uplink2_"
-    "ifname\030\310\001 \001(\tR\ruplink2Ifname\022-\n\022uplink2_"
-    "nic_driver\030\311\001 \001(\tR\020uplink2NicDriver\022+\n\021u"
-    "plink2_nic_model\030\312\001 \001(\tR\017uplink2NicModel"
-    "\0224\n\026uplink2_nic_pci_vendor\030\313\001 \001(\rR\023uplin"
-    "k2NicPciVendor\0224\n\026uplink2_nic_pci_device"
-    "\030\314\001 \001(\rR\023uplink2NicPciDevice\0220\n\024uplink2_"
-    "nic_bus_info\030\315\001 \001(\tR\021uplink2NicBusInfo\0224"
-    "\n\026uplink2_nic_speed_mbps\030\316\001 \001(\rR\023uplink2"
-    "NicSpeedMbps\0224\n\026uplink2_nic_fw_version\030\317"
-    "\001 \001(\tR\023uplink2NicFwVersion\022:\n\031uplink2_ll"
-    "dp_chassis_name\030\334\001 \001(\tR\026uplink2LldpChass"
-    "isName\0226\n\027uplink2_lldp_chassis_id\030\335\001 \001(\t"
-    "R\024uplink2LldpChassisId\0220\n\024uplink2_lldp_m"
-    "gmt_ip\030\336\001 \001(\tR\021uplink2LldpMgmtIp\0220\n\024upli"
-    "nk2_lldp_port_id\030\337\001 \001(\tR\021uplink2LldpPort"
-    "Id\0226\n\027uplink2_lldp_port_descr\030\340\001 \001(\tR\024up"
-    "link2LldpPortDescr\022@\n\034enrich_socket_inte"
-    "rface_name\030\254\002 \001(\tR\031enrichSocketInterface"
-    "Name\022l\n\033enrich_socket_dest_locality\030\266\002 \001"
-    "(\0162,.xtcp_flat_record.v1.XtcpFlatRecord."
-    "LocalityR\030enrichSocketDestLocality\022I\n!en"
-    "rich_socket_dest_egress_ifindex\030\267\002 \001(\rR\035"
-    "enrichSocketDestEgressIfindex\022G\n enrich_"
-    "socket_dest_egress_ifname\030\270\002 \001(\tR\034enrich"
-    "SocketDestEgressIfname\0224\n\026enrich_socket_"
-    "dest_asn\030\300\002 \001(\004R\023enrichSocketDestAsn\022D\n\037"
-    "enrich_socket_dest_next_hop_asn\030\301\002 \001(\004R\032"
-    "enrichSocketDestNextHopAsn\022G\n enrich_soc"
-    "ket_dest_network_owner\030\302\002 \001(\tR\034enrichSoc"
-    "ketDestNetworkOwner\0220\n\024inet_diag_msg_fam"
-    "ily\030\351\007 \001(\rR\021inetDiagMsgFamily\022.\n\023inet_di"
-    "ag_msg_state\030\352\007 \001(\rR\020inetDiagMsgState\022.\n"
-    "\023inet_diag_msg_timer\030\353\007 \001(\rR\020inetDiagMsg"
-    "Timer\0222\n\025inet_diag_msg_retrans\030\354\007 \001(\rR\022i"
-    "netDiagMsgRetrans\022F\n inet_diag_msg_socke"
-    "t_source_port\030\355\007 \001(\rR\033inetDiagMsgSocketS"
-    "ourcePort\022P\n%inet_diag_msg_socket_destin"
-    "ation_port\030\356\007 \001(\rR inetDiagMsgSocketDest"
-    "inationPort\022=\n\033inet_diag_msg_socket_sour"
-    "ce\030\357\007 \001(\014R\027inetDiagMsgSocketSource\022G\n in"
-    "et_diag_msg_socket_destination\030\360\007 \001(\014R\034i"
-    "netDiagMsgSocketDestination\022C\n\036inet_diag"
-    "_msg_socket_interface\030\361\007 \001(\rR\032inetDiagMs"
-    "gSocketInterface\022=\n\033inet_diag_msg_socket"
-    "_cookie\030\362\007 \001(\004R\027inetDiagMsgSocketCookie\022"
-    "2\n\025inet_diag_msg_expires\030\365\007 \001(\rR\022inetDia"
-    "gMsgExpires\0220\n\024inet_diag_msg_rqueue\030\366\007 \001"
-    "(\rR\021inetDiagMsgRqueue\0220\n\024inet_diag_msg_w"
-    "queue\030\367\007 \001(\rR\021inetDiagMsgWqueue\022*\n\021inet_"
-    "diag_msg_uid\030\370\007 \001(\rR\016inetDiagMsgUid\022.\n\023i"
-    "net_diag_msg_inode\030\371\007 \001(\rR\020inetDiagMsgIn"
-    "ode\022#\n\rmem_info_rmem\030\315\010 \001(\rR\013memInfoRmem"
-    "\022#\n\rmem_info_wmem\030\316\010 \001(\rR\013memInfoWmem\022#\n"
-    "\rmem_info_fmem\030\317\010 \001(\rR\013memInfoFmem\022#\n\rme"
-    "m_info_tmem\030\320\010 \001(\rR\013memInfoTmem\022%\n\016tcp_i"
-    "nfo_state\030\261\t \001(\rR\014tcpInfoState\022*\n\021tcp_in"
-    "fo_ca_state\030\262\t \001(\rR\016tcpInfoCaState\0221\n\024tc"
-    "p_info_retransmits\030\263\t \001(\rR\022tcpInfoRetran"
-    "smits\022\'\n\017tcp_info_probes\030\264\t \001(\rR\rtcpInfo"
-    "Probes\022)\n\020tcp_info_backoff\030\265\t \001(\rR\016tcpIn"
-    "foBackoff\022)\n\020tcp_info_options\030\266\t \001(\rR\016tc"
-    "pInfoOptions\022.\n\023tcp_info_snd_wscale\030\267\t \001"
-    "(\rR\020tcpInfoSndWscale\022.\n\023tcp_info_rcv_wsc"
-    "ale\030\270\t \001(\rR\020tcpInfoRcvWscale\022J\n\"tcp_info"
-    "_delivery_rate_app_limited\030\271\t \001(\rR\035tcpIn"
-    "foDeliveryRateAppLimited\022A\n\035tcp_info_fas"
-    "topen_client_fail\030\272\t \001(\rR\031tcpInfoFastope"
-    "nClientFail\022!\n\014tcp_info_rto\030\277\t \001(\rR\ntcpI"
-    "nfoRto\022!\n\014tcp_info_ato\030\300\t \001(\rR\ntcpInfoAt"
-    "o\022(\n\020tcp_info_snd_mss\030\301\t \001(\rR\rtcpInfoSnd"
-    "Mss\022(\n\020tcp_info_rcv_mss\030\302\t \001(\rR\rtcpInfoR"
-    "cvMss\022)\n\020tcp_info_unacked\030\303\t \001(\rR\016tcpInf"
-    "oUnacked\022\'\n\017tcp_info_sacked\030\304\t \001(\rR\rtcpI"
-    "nfoSacked\022#\n\rtcp_info_lost\030\305\t \001(\rR\013tcpIn"
-    "foLost\022)\n\020tcp_info_retrans\030\306\t \001(\rR\016tcpIn"
-    "foRetrans\022)\n\020tcp_info_fackets\030\307\t \001(\rR\016tc"
-    "pInfoFackets\0225\n\027tcp_info_last_data_sent\030"
-    "\310\t \001(\rR\023tcpInfoLastDataSent\0223\n\026tcp_info_"
-    "last_ack_sent\030\311\t \001(\rR\022tcpInfoLastAckSent"
-    "\0225\n\027tcp_info_last_data_recv\030\312\t \001(\rR\023tcpI"
-    "nfoLastDataRecv\0223\n\026tcp_info_last_ack_rec"
-    "v\030\313\t \001(\rR\022tcpInfoLastAckRecv\022#\n\rtcp_info"
-    "_pmtu\030\314\t \001(\rR\013tcpInfoPmtu\0222\n\025tcp_info_rc"
-    "v_ssthresh\030\315\t \001(\rR\022tcpInfoRcvSsthresh\022!\n"
-    "\014tcp_info_rtt\030\316\t \001(\rR\ntcpInfoRtt\022\'\n\017tcp_"
-    "info_rttvar\030\317\t \001(\rR\rtcpInfoRttvar\0222\n\025tcp"
-    "_info_snd_ssthresh\030\320\t \001(\rR\022tcpInfoSndSst"
-    "hresh\022*\n\021tcp_info_snd_cwnd\030\321\t \001(\rR\016tcpIn"
-    "foSndCwnd\022\'\n\017tcp_info_advmss\030\322\t \001(\rR\rtcp"
-    "InfoAdvmss\022/\n\023tcp_info_reordering\030\323\t \001(\r"
-    "R\021tcpInfoReordering\022(\n\020tcp_info_rcv_rtt\030"
-    "\324\t \001(\rR\rtcpInfoRcvRtt\022,\n\022tcp_info_rcv_sp"
-    "ace\030\325\t \001(\rR\017tcpInfoRcvSpace\0224\n\026tcp_info_"
-    "total_retrans\030\326\t \001(\rR\023tcpInfoTotalRetran"
-    "s\0220\n\024tcp_info_pacing_rate\030\327\t \001(\004R\021tcpInf"
-    "oPacingRate\0227\n\030tcp_info_max_pacing_rate\030"
-    "\330\t \001(\004R\024tcpInfoMaxPacingRate\0220\n\024tcp_info"
-    "_bytes_acked\030\331\t \001(\004R\021tcpInfoBytesAcked\0226"
-    "\n\027tcp_info_bytes_received\030\332\t \001(\004R\024tcpInf"
-    "oBytesReceived\022*\n\021tcp_info_segs_out\030\333\t \001"
-    "(\rR\016tcpInfoSegsOut\022(\n\020tcp_info_segs_in\030\334"
-    "\t \001(\rR\rtcpInfoSegsIn\0224\n\026tcp_info_notsent"
-    "_bytes\030\335\t \001(\rR\023tcpInfoNotsentBytes\022(\n\020tc"
-    "p_info_min_rtt\030\336\t \001(\rR\rtcpInfoMinRtt\0221\n\025"
-    "tcp_info_data_segs_in\030\337\t \001(\rR\021tcpInfoDat"
-    "aSegsIn\0223\n\026tcp_info_data_segs_out\030\340\t \001(\r"
-    "R\022tcpInfoDataSegsOut\0224\n\026tcp_info_deliver"
-    "y_rate\030\341\t \001(\004R\023tcpInfoDeliveryRate\022,\n\022tc"
-    "p_info_busy_time\030\342\t \001(\004R\017tcpInfoBusyTime"
-    "\0222\n\025tcp_info_rwnd_limited\030\343\t \001(\004R\022tcpInf"
-    "oRwndLimited\0226\n\027tcp_info_sndbuf_limited\030"
-    "\344\t \001(\004R\024tcpInfoSndbufLimited\022-\n\022tcp_info"
-    "_delivered\030\345\t \001(\rR\020tcpInfoDelivered\0222\n\025t"
-    "cp_info_delivered_ce\030\346\t \001(\rR\022tcpInfoDeli"
-    "veredCe\022.\n\023tcp_info_bytes_sent\030\347\t \001(\004R\020t"
-    "cpInfoBytesSent\0224\n\026tcp_info_bytes_retran"
-    "s\030\350\t \001(\004R\023tcpInfoBytesRetrans\022.\n\023tcp_inf"
-    "o_dsack_dups\030\351\t \001(\rR\020tcpInfoDsackDups\022.\n"
-    "\023tcp_info_reord_seen\030\352\t \001(\rR\020tcpInfoReor"
-    "dSeen\0220\n\024tcp_info_rcv_ooopack\030\353\t \001(\rR\021tc"
-    "pInfoRcvOoopack\022(\n\020tcp_info_snd_wnd\030\354\t \001"
-    "(\rR\rtcpInfoSndWnd\022(\n\020tcp_info_rcv_wnd\030\355\t"
-    " \001(\rR\rtcpInfoRcvWnd\022\'\n\017tcp_info_rehash\030\356"
-    "\t \001(\rR\rtcpInfoRehash\022,\n\022tcp_info_total_r"
-    "to\030\357\t \001(\rR\017tcpInfoTotalRto\022A\n\035tcp_info_t"
-    "otal_rto_recoveries\030\360\t \001(\rR\031tcpInfoTotal"
-    "RtoRecoveries\0225\n\027tcp_info_total_rto_time"
-    "\030\361\t \001(\rR\023tcpInfoTotalRtoTime\0220\n\024tcp_info"
-    "_received_ce\030\362\t \001(\rR\021tcpInfoReceivedCe\022="
-    "\n\033tcp_info_delivered_e1_bytes\030\363\t \001(\rR\027tc"
-    "pInfoDeliveredE1Bytes\022=\n\033tcp_info_delive"
-    "red_e0_bytes\030\364\t \001(\rR\027tcpInfoDeliveredE0B"
-    "ytes\022=\n\033tcp_info_delivered_ce_bytes\030\365\t \001"
-    "(\rR\027tcpInfoDeliveredCeBytes\022;\n\032tcp_info_"
-    "received_e1_bytes\030\366\t \001(\rR\026tcpInfoReceive"
-    "dE1Bytes\022;\n\032tcp_info_received_e0_bytes\030\367"
-    "\t \001(\rR\026tcpInfoReceivedE0Bytes\022;\n\032tcp_inf"
-    "o_received_ce_bytes\030\370\t \001(\rR\026tcpInfoRecei"
-    "vedCeBytes\022*\n\021tcp_info_ecn_mode\030\371\t \001(\rR\016"
-    "tcpInfoEcnMode\0227\n\030tcp_info_accecn_opt_se"
-    "en\030\372\t \001(\rR\024tcpInfoAccecnOptSeen\0229\n\031tcp_i"
-    "nfo_accecn_fail_mode\030\373\t \001(\rR\025tcpInfoAcce"
-    "cnFailMode\022+\n\021tcp_info_options2\030\374\t \001(\rR\017"
-    "tcpInfoOptions2\022%\n\016inet_diag_cong\030\224\n \001(\t"
-    "R\014inetDiagCong\022g\n\023inet_diag_cong_enum\030\225\n"
-    " \001(\01627.xtcp_flat_record.v1.XtcpFlatRecor"
-    "d.CongestionAlgorithmR\020inetDiagCongEnum\022"
-    "#\n\rinet_diag_tos\030\371\n \001(\rR\013inetDiagTos\022)\n\020"
-    "inet_diag_tclass\030\372\n \001(\rR\016inetDiagTclass\022"
-    "3\n\026sk_mem_info_rmem_alloc\030\335\013 \001(\rR\022skMemI"
-    "nfoRmemAlloc\022,\n\022sk_mem_info_rcvbuf\030\336\013 \001("
-    "\rR\017skMemInfoRcvbuf\0223\n\026sk_mem_info_wmem_a"
-    "lloc\030\337\013 \001(\rR\022skMemInfoWmemAlloc\022,\n\022sk_me"
-    "m_info_sndbuf\030\340\013 \001(\rR\017skMemInfoSndbuf\0221\n"
-    "\025sk_mem_info_fwd_alloc\030\341\013 \001(\rR\021skMemInfo"
-    "FwdAlloc\0225\n\027sk_mem_info_wmem_queued\030\342\013 \001"
-    "(\rR\023skMemInfoWmemQueued\022,\n\022sk_mem_info_o"
-    "ptmem\030\343\013 \001(\rR\017skMemInfoOptmem\022.\n\023sk_mem_"
-    "info_backlog\030\344\013 \001(\rR\020skMemInfoBacklog\022*\n"
-    "\021sk_mem_info_drops\030\345\013 \001(\rR\016skMemInfoDrop"
-    "s\022-\n\022inet_diag_shutdown\030\300\014 \001(\rR\020inetDiag"
-    "Shutdown\022-\n\022vegas_info_enabled\030\245\r \001(\rR\020v"
-    "egasInfoEnabled\022+\n\021vegas_info_rttcnt\030\246\r "
-    "\001(\rR\017vegasInfoRttcnt\022%\n\016vegas_info_rtt\030\247"
-    "\r \001(\rR\014vegasInfoRtt\022+\n\021vegas_info_minrtt"
-    "\030\250\r \001(\rR\017vegasInfoMinrtt\022-\n\022dctcp_info_e"
-    "nabled\030\211\016 \001(\rR\020dctcpInfoEnabled\022.\n\023dctcp"
-    "_info_ce_state\030\212\016 \001(\rR\020dctcpInfoCeState\022"
-    ")\n\020dctcp_info_alpha\030\213\016 \001(\rR\016dctcpInfoAlp"
-    "ha\022*\n\021dctcp_info_ab_ecn\030\214\016 \001(\rR\016dctcpInf"
-    "oAbEcn\022*\n\021dctcp_info_ab_tot\030\215\016 \001(\rR\016dctc"
-    "pInfoAbTot\022$\n\016bbr_info_bw_lo\030\355\016 \001(\rR\013bbr"
-    "InfoBwLo\022$\n\016bbr_info_bw_hi\030\356\016 \001(\rR\013bbrIn"
-    "foBwHi\022(\n\020bbr_info_min_rtt\030\357\016 \001(\rR\rbbrIn"
-    "foMinRtt\0220\n\024bbr_info_pacing_gain\030\360\016 \001(\rR"
-    "\021bbrInfoPacingGain\022,\n\022bbr_info_cwnd_gain"
-    "\030\361\016 \001(\rR\017bbrInfoCwndGain\022,\n\022inet_diag_cl"
-    "ass_id\030\321\017 \001(\rR\017inetDiagClassId\022+\n\021inet_d"
-    "iag_sockopt\030\322\017 \001(\rR\017inetDiagSockopt\022.\n\023i"
-    "net_diag_cgroup_id\030\323\017 \001(\004R\020inetDiagCgrou"
-    "pId\"g\n\010Locality\022\030\n\024LOCALITY_UNSPECIFIED\020"
-    "\000\022\021\n\rLOCALITY_SELF\020\001\022\031\n\025LOCALITY_LOCAL_S"
-    "UBNET\020\002\022\023\n\017LOCALITY_REMOTE\020\003\"\231\002\n\023Congest"
-    "ionAlgorithm\022$\n CONGESTION_ALGORITHM_UNS"
-    "PECIFIED\020\000\022\036\n\032CONGESTION_ALGORITHM_CUBIC"
-    "\020\001\022\036\n\032CONGESTION_ALGORITHM_DCTCP\020\002\022\036\n\032CO"
-    "NGESTION_ALGORITHM_VEGAS\020\003\022\037\n\033CONGESTION"
-    "_ALGORITHM_PRAGUE\020\004\022\035\n\031CONGESTION_ALGORI"
-    "THM_BBR1\020\005\022\035\n\031CONGESTION_ALGORITHM_BBR2\020"
-    "\006\022\035\n\031CONGESTION_ALGORITHM_BBR3\020\007J\006\010\255\002\020\256\002"
-    "J\006\010\256\002\020\257\002J\006\010\363\007\020\364\007J\006\010\364\007\020\365\007J\006\010\372\007\020\373\007J\006\010\373\007\020\374\007"
-    "J\006\010\267\020\020\270\020R\035inet_diag_msg_socket_dest_asnR"
-    "!inet_diag_msg_socket_next_hop_asnR\'inet"
-    "_diag_msg_socket_dest_network_ownerR\"ine"
-    "t_diag_msg_socket_dest_localityR\032enrich_"
-    "socket_next_hop_asnR\023tcp_info_send_scale"
-    "R\022tcp_info_rcv_scaleR tcp_info_fast_open"
-    "_client_failedR\020tcp_info_rtt_varR\020tcp_in"
-    "fo_adv_mssR\027tcp_info_not_sent_bytesR\023sk_"
-    "mem_info_rcv_bufR\023sk_mem_info_snd_bufR\022v"
-    "egas_info_rtt_cntR\022vegas_info_min_rttR\033c"
-    "ongestion_algorithm_stringR\031congestion_a"
-    "lgorithm_enumR\017type_of_serviceR\rtraffic_"
-    "classR\016shutdown_stateR\010class_idR\010sock_op"
-    "tR\007c_group\"\024\n\022FlatRecordsRequest\"d\n\023Flat"
-    "RecordsResponse\022M\n\020xtcp_flat_record\030\001 \001("
-    "\0132#.xtcp_flat_record.v1.XtcpFlatRecordR\016"
-    "xtcpFlatRecord\"\030\n\026PollFlatRecordsRequest"
-    "\"h\n\027PollFlatRecordsResponse\022M\n\020xtcp_flat"
-    "_record\030\001 \001(\0132#.xtcp_flat_record.v1.Xtcp"
-    "FlatRecordR\016xtcpFlatRecord2\355\001\n\025XTCPFlatR"
-    "ecordService\022b\n\013FlatRecords\022\'.xtcp_flat_"
-    "record.v1.FlatRecordsRequest\032(.xtcp_flat"
-    "_record.v1.FlatRecordsResponse0\001\022p\n\017Poll"
-    "FlatRecords\022+.xtcp_flat_record.v1.PollFl"
-    "atRecordsRequest\032,.xtcp_flat_record.v1.P"
-    "ollFlatRecordsResponse(\0010\001B\315\001\n\027com.xtcp_"
-    "flat_record.v1B\023XtcpFlatRecordProtoP\001Z8g"
-    "ithub.com/randomizedcoder/xtcp2/gen/go/x"
-    "tcp_flat_record\242\002\003XXX\252\002\021XtcpFlatRecord.V"
-    "1\312\002\021XtcpFlatRecord\\V1\342\002\035XtcpFlatRecord\\V"
-    "1\\GPBMetadata\352\002\022XtcpFlatRecord::V1b\006prot"
-    "o3"
+    "_version\030\002 \001(\tR\rdaemonVersion\022\032\n\010platfor"
+    "m\030\003 \001(\tR\010platform\022%\n\016kernel_version\030\004 \001("
+    "\tR\rkernelVersion\022!\n\014timestamp_ns\030\n \001(\003R\013"
+    "timestampNs\022\032\n\010hostname\030\024 \001(\tR\010hostname\022"
+    "\032\n\010location\030\025 \001(\tR\010location\022\031\n\010agent_id\030"
+    "\026 \001(\tR\007agentId\022 \n\014host_boot_id\030\027 \001(\tR\nho"
+    "stBootId\022#\n\rcollection_id\030\030 \001(\tR\014collect"
+    "ionId\0228\n\030treatment_state_revision\030\031 \001(\004R"
+    "\026treatmentStateRevision\0226\n\027treatment_ass"
+    "ignment_id\030\032 \001(\tR\025treatmentAssignmentId\022"
+    "1\n\024treatment_generation\030\033 \001(\004R\023treatment"
+    "Generation\022C\n\036treatment_applied_timestam"
+    "p_ns\030\034 \001(\003R\033treatmentAppliedTimestampNs\022"
+    ">\n\033treatment_algorithm_exposed\030\035 \001(\010R\031tr"
+    "eatmentAlgorithmExposed\022\024\n\005netns\030\036 \001(\tR\005"
+    "netns\022\037\n\013netns_inode\030\037 \001(\004R\nnetnsInode\022\022"
+    "\n\004nsid\030  \001(\rR\004nsid\022#\n\rnsid_assigned\030! \001("
+    "\010R\014nsidAssigned\022!\n\014container_id\030( \001(\tR\013c"
+    "ontainerId\022+\n\021container_runtime\030) \001(\tR\020c"
+    "ontainerRuntime\022%\n\016container_name\030* \001(\tR"
+    "\rcontainerName\022\'\n\017container_image\030+ \001(\tR"
+    "\016containerImage\022\024\n\005label\0302 \001(\tR\005label\022\020\n"
+    "\003tag\0303 \001(\tR\003tag\022%\n\016record_counter\030< \001(\004R"
+    "\rrecordCounter\022\033\n\tsocket_fd\030= \001(\004R\010socke"
+    "tFd\022!\n\014netlinker_id\030> \001(\004R\013netlinkerId\022%"
+    "\n\016uplink1_ifname\030d \001(\tR\ruplink1Ifname\022,\n"
+    "\022uplink1_nic_driver\030e \001(\tR\020uplink1NicDri"
+    "ver\022*\n\021uplink1_nic_model\030f \001(\tR\017uplink1N"
+    "icModel\0223\n\026uplink1_nic_pci_vendor\030g \001(\rR"
+    "\023uplink1NicPciVendor\0223\n\026uplink1_nic_pci_"
+    "device\030h \001(\rR\023uplink1NicPciDevice\022/\n\024upl"
+    "ink1_nic_bus_info\030i \001(\tR\021uplink1NicBusIn"
+    "fo\0223\n\026uplink1_nic_speed_mbps\030j \001(\rR\023upli"
+    "nk1NicSpeedMbps\0223\n\026uplink1_nic_fw_versio"
+    "n\030k \001(\tR\023uplink1NicFwVersion\0229\n\031uplink1_"
+    "lldp_chassis_name\030x \001(\tR\026uplink1LldpChas"
+    "sisName\0225\n\027uplink1_lldp_chassis_id\030y \001(\t"
+    "R\024uplink1LldpChassisId\022/\n\024uplink1_lldp_m"
+    "gmt_ip\030z \001(\tR\021uplink1LldpMgmtIp\022/\n\024uplin"
+    "k1_lldp_port_id\030{ \001(\tR\021uplink1LldpPortId"
+    "\0225\n\027uplink1_lldp_port_descr\030| \001(\tR\024uplin"
+    "k1LldpPortDescr\022&\n\016uplink2_ifname\030\310\001 \001(\t"
+    "R\ruplink2Ifname\022-\n\022uplink2_nic_driver\030\311\001"
+    " \001(\tR\020uplink2NicDriver\022+\n\021uplink2_nic_mo"
+    "del\030\312\001 \001(\tR\017uplink2NicModel\0224\n\026uplink2_n"
+    "ic_pci_vendor\030\313\001 \001(\rR\023uplink2NicPciVendo"
+    "r\0224\n\026uplink2_nic_pci_device\030\314\001 \001(\rR\023upli"
+    "nk2NicPciDevice\0220\n\024uplink2_nic_bus_info\030"
+    "\315\001 \001(\tR\021uplink2NicBusInfo\0224\n\026uplink2_nic"
+    "_speed_mbps\030\316\001 \001(\rR\023uplink2NicSpeedMbps\022"
+    "4\n\026uplink2_nic_fw_version\030\317\001 \001(\tR\023uplink"
+    "2NicFwVersion\022:\n\031uplink2_lldp_chassis_na"
+    "me\030\334\001 \001(\tR\026uplink2LldpChassisName\0226\n\027upl"
+    "ink2_lldp_chassis_id\030\335\001 \001(\tR\024uplink2Lldp"
+    "ChassisId\0220\n\024uplink2_lldp_mgmt_ip\030\336\001 \001(\t"
+    "R\021uplink2LldpMgmtIp\0220\n\024uplink2_lldp_port"
+    "_id\030\337\001 \001(\tR\021uplink2LldpPortId\0226\n\027uplink2"
+    "_lldp_port_descr\030\340\001 \001(\tR\024uplink2LldpPort"
+    "Descr\022@\n\034enrich_socket_interface_name\030\254\002"
+    " \001(\tR\031enrichSocketInterfaceName\022l\n\033enric"
+    "h_socket_dest_locality\030\266\002 \001(\0162,.xtcp_fla"
+    "t_record.v1.XtcpFlatRecord.LocalityR\030enr"
+    "ichSocketDestLocality\022I\n!enrich_socket_d"
+    "est_egress_ifindex\030\267\002 \001(\rR\035enrichSocketD"
+    "estEgressIfindex\022G\n enrich_socket_dest_e"
+    "gress_ifname\030\270\002 \001(\tR\034enrichSocketDestEgr"
+    "essIfname\0224\n\026enrich_socket_dest_asn\030\300\002 \001"
+    "(\004R\023enrichSocketDestAsn\022D\n\037enrich_socket"
+    "_dest_next_hop_asn\030\301\002 \001(\004R\032enrichSocketD"
+    "estNextHopAsn\022G\n enrich_socket_dest_netw"
+    "ork_owner\030\302\002 \001(\tR\034enrichSocketDestNetwor"
+    "kOwner\0220\n\024inet_diag_msg_family\030\351\007 \001(\rR\021i"
+    "netDiagMsgFamily\022.\n\023inet_diag_msg_state\030"
+    "\352\007 \001(\rR\020inetDiagMsgState\022.\n\023inet_diag_ms"
+    "g_timer\030\353\007 \001(\rR\020inetDiagMsgTimer\0222\n\025inet"
+    "_diag_msg_retrans\030\354\007 \001(\rR\022inetDiagMsgRet"
+    "rans\022F\n inet_diag_msg_socket_source_port"
+    "\030\355\007 \001(\rR\033inetDiagMsgSocketSourcePort\022P\n%"
+    "inet_diag_msg_socket_destination_port\030\356\007"
+    " \001(\rR inetDiagMsgSocketDestinationPort\022="
+    "\n\033inet_diag_msg_socket_source\030\357\007 \001(\014R\027in"
+    "etDiagMsgSocketSource\022G\n inet_diag_msg_s"
+    "ocket_destination\030\360\007 \001(\014R\034inetDiagMsgSoc"
+    "ketDestination\022C\n\036inet_diag_msg_socket_i"
+    "nterface\030\361\007 \001(\rR\032inetDiagMsgSocketInterf"
+    "ace\022=\n\033inet_diag_msg_socket_cookie\030\362\007 \001("
+    "\004R\027inetDiagMsgSocketCookie\0222\n\025inet_diag_"
+    "msg_expires\030\365\007 \001(\rR\022inetDiagMsgExpires\0220"
+    "\n\024inet_diag_msg_rqueue\030\366\007 \001(\rR\021inetDiagM"
+    "sgRqueue\0220\n\024inet_diag_msg_wqueue\030\367\007 \001(\rR"
+    "\021inetDiagMsgWqueue\022*\n\021inet_diag_msg_uid\030"
+    "\370\007 \001(\rR\016inetDiagMsgUid\022.\n\023inet_diag_msg_"
+    "inode\030\371\007 \001(\rR\020inetDiagMsgInode\022#\n\rmem_in"
+    "fo_rmem\030\315\010 \001(\rR\013memInfoRmem\022#\n\rmem_info_"
+    "wmem\030\316\010 \001(\rR\013memInfoWmem\022#\n\rmem_info_fme"
+    "m\030\317\010 \001(\rR\013memInfoFmem\022#\n\rmem_info_tmem\030\320"
+    "\010 \001(\rR\013memInfoTmem\022%\n\016tcp_info_state\030\261\t "
+    "\001(\rR\014tcpInfoState\022*\n\021tcp_info_ca_state\030\262"
+    "\t \001(\rR\016tcpInfoCaState\0221\n\024tcp_info_retran"
+    "smits\030\263\t \001(\rR\022tcpInfoRetransmits\022\'\n\017tcp_"
+    "info_probes\030\264\t \001(\rR\rtcpInfoProbes\022)\n\020tcp"
+    "_info_backoff\030\265\t \001(\rR\016tcpInfoBackoff\022)\n\020"
+    "tcp_info_options\030\266\t \001(\rR\016tcpInfoOptions\022"
+    ".\n\023tcp_info_snd_wscale\030\267\t \001(\rR\020tcpInfoSn"
+    "dWscale\022.\n\023tcp_info_rcv_wscale\030\270\t \001(\rR\020t"
+    "cpInfoRcvWscale\022J\n\"tcp_info_delivery_rat"
+    "e_app_limited\030\271\t \001(\rR\035tcpInfoDeliveryRat"
+    "eAppLimited\022A\n\035tcp_info_fastopen_client_"
+    "fail\030\272\t \001(\rR\031tcpInfoFastopenClientFail\022!"
+    "\n\014tcp_info_rto\030\277\t \001(\rR\ntcpInfoRto\022!\n\014tcp"
+    "_info_ato\030\300\t \001(\rR\ntcpInfoAto\022(\n\020tcp_info"
+    "_snd_mss\030\301\t \001(\rR\rtcpInfoSndMss\022(\n\020tcp_in"
+    "fo_rcv_mss\030\302\t \001(\rR\rtcpInfoRcvMss\022)\n\020tcp_"
+    "info_unacked\030\303\t \001(\rR\016tcpInfoUnacked\022\'\n\017t"
+    "cp_info_sacked\030\304\t \001(\rR\rtcpInfoSacked\022#\n\r"
+    "tcp_info_lost\030\305\t \001(\rR\013tcpInfoLost\022)\n\020tcp"
+    "_info_retrans\030\306\t \001(\rR\016tcpInfoRetrans\022)\n\020"
+    "tcp_info_fackets\030\307\t \001(\rR\016tcpInfoFackets\022"
+    "5\n\027tcp_info_last_data_sent\030\310\t \001(\rR\023tcpIn"
+    "foLastDataSent\0223\n\026tcp_info_last_ack_sent"
+    "\030\311\t \001(\rR\022tcpInfoLastAckSent\0225\n\027tcp_info_"
+    "last_data_recv\030\312\t \001(\rR\023tcpInfoLastDataRe"
+    "cv\0223\n\026tcp_info_last_ack_recv\030\313\t \001(\rR\022tcp"
+    "InfoLastAckRecv\022#\n\rtcp_info_pmtu\030\314\t \001(\rR"
+    "\013tcpInfoPmtu\0222\n\025tcp_info_rcv_ssthresh\030\315\t"
+    " \001(\rR\022tcpInfoRcvSsthresh\022!\n\014tcp_info_rtt"
+    "\030\316\t \001(\rR\ntcpInfoRtt\022\'\n\017tcp_info_rttvar\030\317"
+    "\t \001(\rR\rtcpInfoRttvar\0222\n\025tcp_info_snd_sst"
+    "hresh\030\320\t \001(\rR\022tcpInfoSndSsthresh\022*\n\021tcp_"
+    "info_snd_cwnd\030\321\t \001(\rR\016tcpInfoSndCwnd\022\'\n\017"
+    "tcp_info_advmss\030\322\t \001(\rR\rtcpInfoAdvmss\022/\n"
+    "\023tcp_info_reordering\030\323\t \001(\rR\021tcpInfoReor"
+    "dering\022(\n\020tcp_info_rcv_rtt\030\324\t \001(\rR\rtcpIn"
+    "foRcvRtt\022,\n\022tcp_info_rcv_space\030\325\t \001(\rR\017t"
+    "cpInfoRcvSpace\0224\n\026tcp_info_total_retrans"
+    "\030\326\t \001(\rR\023tcpInfoTotalRetrans\0220\n\024tcp_info"
+    "_pacing_rate\030\327\t \001(\004R\021tcpInfoPacingRate\0227"
+    "\n\030tcp_info_max_pacing_rate\030\330\t \001(\004R\024tcpIn"
+    "foMaxPacingRate\0220\n\024tcp_info_bytes_acked\030"
+    "\331\t \001(\004R\021tcpInfoBytesAcked\0226\n\027tcp_info_by"
+    "tes_received\030\332\t \001(\004R\024tcpInfoBytesReceive"
+    "d\022*\n\021tcp_info_segs_out\030\333\t \001(\rR\016tcpInfoSe"
+    "gsOut\022(\n\020tcp_info_segs_in\030\334\t \001(\rR\rtcpInf"
+    "oSegsIn\0224\n\026tcp_info_notsent_bytes\030\335\t \001(\r"
+    "R\023tcpInfoNotsentBytes\022(\n\020tcp_info_min_rt"
+    "t\030\336\t \001(\rR\rtcpInfoMinRtt\0221\n\025tcp_info_data"
+    "_segs_in\030\337\t \001(\rR\021tcpInfoDataSegsIn\0223\n\026tc"
+    "p_info_data_segs_out\030\340\t \001(\rR\022tcpInfoData"
+    "SegsOut\0224\n\026tcp_info_delivery_rate\030\341\t \001(\004"
+    "R\023tcpInfoDeliveryRate\022,\n\022tcp_info_busy_t"
+    "ime\030\342\t \001(\004R\017tcpInfoBusyTime\0222\n\025tcp_info_"
+    "rwnd_limited\030\343\t \001(\004R\022tcpInfoRwndLimited\022"
+    "6\n\027tcp_info_sndbuf_limited\030\344\t \001(\004R\024tcpIn"
+    "foSndbufLimited\022-\n\022tcp_info_delivered\030\345\t"
+    " \001(\rR\020tcpInfoDelivered\0222\n\025tcp_info_deliv"
+    "ered_ce\030\346\t \001(\rR\022tcpInfoDeliveredCe\022.\n\023tc"
+    "p_info_bytes_sent\030\347\t \001(\004R\020tcpInfoBytesSe"
+    "nt\0224\n\026tcp_info_bytes_retrans\030\350\t \001(\004R\023tcp"
+    "InfoBytesRetrans\022.\n\023tcp_info_dsack_dups\030"
+    "\351\t \001(\rR\020tcpInfoDsackDups\022.\n\023tcp_info_reo"
+    "rd_seen\030\352\t \001(\rR\020tcpInfoReordSeen\0220\n\024tcp_"
+    "info_rcv_ooopack\030\353\t \001(\rR\021tcpInfoRcvOoopa"
+    "ck\022(\n\020tcp_info_snd_wnd\030\354\t \001(\rR\rtcpInfoSn"
+    "dWnd\022(\n\020tcp_info_rcv_wnd\030\355\t \001(\rR\rtcpInfo"
+    "RcvWnd\022\'\n\017tcp_info_rehash\030\356\t \001(\rR\rtcpInf"
+    "oRehash\022,\n\022tcp_info_total_rto\030\357\t \001(\rR\017tc"
+    "pInfoTotalRto\022A\n\035tcp_info_total_rto_reco"
+    "veries\030\360\t \001(\rR\031tcpInfoTotalRtoRecoveries"
+    "\0225\n\027tcp_info_total_rto_time\030\361\t \001(\rR\023tcpI"
+    "nfoTotalRtoTime\0220\n\024tcp_info_received_ce\030"
+    "\362\t \001(\rR\021tcpInfoReceivedCe\022=\n\033tcp_info_de"
+    "livered_e1_bytes\030\363\t \001(\rR\027tcpInfoDelivere"
+    "dE1Bytes\022=\n\033tcp_info_delivered_e0_bytes\030"
+    "\364\t \001(\rR\027tcpInfoDeliveredE0Bytes\022=\n\033tcp_i"
+    "nfo_delivered_ce_bytes\030\365\t \001(\rR\027tcpInfoDe"
+    "liveredCeBytes\022;\n\032tcp_info_received_e1_b"
+    "ytes\030\366\t \001(\rR\026tcpInfoReceivedE1Bytes\022;\n\032t"
+    "cp_info_received_e0_bytes\030\367\t \001(\rR\026tcpInf"
+    "oReceivedE0Bytes\022;\n\032tcp_info_received_ce"
+    "_bytes\030\370\t \001(\rR\026tcpInfoReceivedCeBytes\022*\n"
+    "\021tcp_info_ecn_mode\030\371\t \001(\rR\016tcpInfoEcnMod"
+    "e\0227\n\030tcp_info_accecn_opt_seen\030\372\t \001(\rR\024tc"
+    "pInfoAccecnOptSeen\0229\n\031tcp_info_accecn_fa"
+    "il_mode\030\373\t \001(\rR\025tcpInfoAccecnFailMode\022+\n"
+    "\021tcp_info_options2\030\374\t \001(\rR\017tcpInfoOption"
+    "s2\022%\n\016inet_diag_cong\030\224\n \001(\tR\014inetDiagCon"
+    "g\022g\n\023inet_diag_cong_enum\030\225\n \001(\01627.xtcp_f"
+    "lat_record.v1.XtcpFlatRecord.CongestionA"
+    "lgorithmR\020inetDiagCongEnum\022#\n\rinet_diag_"
+    "tos\030\371\n \001(\rR\013inetDiagTos\022)\n\020inet_diag_tcl"
+    "ass\030\372\n \001(\rR\016inetDiagTclass\0223\n\026sk_mem_inf"
+    "o_rmem_alloc\030\335\013 \001(\rR\022skMemInfoRmemAlloc\022"
+    ",\n\022sk_mem_info_rcvbuf\030\336\013 \001(\rR\017skMemInfoR"
+    "cvbuf\0223\n\026sk_mem_info_wmem_alloc\030\337\013 \001(\rR\022"
+    "skMemInfoWmemAlloc\022,\n\022sk_mem_info_sndbuf"
+    "\030\340\013 \001(\rR\017skMemInfoSndbuf\0221\n\025sk_mem_info_"
+    "fwd_alloc\030\341\013 \001(\rR\021skMemInfoFwdAlloc\0225\n\027s"
+    "k_mem_info_wmem_queued\030\342\013 \001(\rR\023skMemInfo"
+    "WmemQueued\022,\n\022sk_mem_info_optmem\030\343\013 \001(\rR"
+    "\017skMemInfoOptmem\022.\n\023sk_mem_info_backlog\030"
+    "\344\013 \001(\rR\020skMemInfoBacklog\022*\n\021sk_mem_info_"
+    "drops\030\345\013 \001(\rR\016skMemInfoDrops\022-\n\022inet_dia"
+    "g_shutdown\030\300\014 \001(\rR\020inetDiagShutdown\022-\n\022v"
+    "egas_info_enabled\030\245\r \001(\rR\020vegasInfoEnabl"
+    "ed\022+\n\021vegas_info_rttcnt\030\246\r \001(\rR\017vegasInf"
+    "oRttcnt\022%\n\016vegas_info_rtt\030\247\r \001(\rR\014vegasI"
+    "nfoRtt\022+\n\021vegas_info_minrtt\030\250\r \001(\rR\017vega"
+    "sInfoMinrtt\022-\n\022dctcp_info_enabled\030\211\016 \001(\r"
+    "R\020dctcpInfoEnabled\022.\n\023dctcp_info_ce_stat"
+    "e\030\212\016 \001(\rR\020dctcpInfoCeState\022)\n\020dctcp_info"
+    "_alpha\030\213\016 \001(\rR\016dctcpInfoAlpha\022*\n\021dctcp_i"
+    "nfo_ab_ecn\030\214\016 \001(\rR\016dctcpInfoAbEcn\022*\n\021dct"
+    "cp_info_ab_tot\030\215\016 \001(\rR\016dctcpInfoAbTot\022$\n"
+    "\016bbr_info_bw_lo\030\355\016 \001(\rR\013bbrInfoBwLo\022$\n\016b"
+    "br_info_bw_hi\030\356\016 \001(\rR\013bbrInfoBwHi\022(\n\020bbr"
+    "_info_min_rtt\030\357\016 \001(\rR\rbbrInfoMinRtt\0220\n\024b"
+    "br_info_pacing_gain\030\360\016 \001(\rR\021bbrInfoPacin"
+    "gGain\022,\n\022bbr_info_cwnd_gain\030\361\016 \001(\rR\017bbrI"
+    "nfoCwndGain\022,\n\022inet_diag_class_id\030\321\017 \001(\r"
+    "R\017inetDiagClassId\022+\n\021inet_diag_sockopt\030\322"
+    "\017 \001(\rR\017inetDiagSockopt\022.\n\023inet_diag_cgro"
+    "up_id\030\323\017 \001(\004R\020inetDiagCgroupId\"g\n\010Locali"
+    "ty\022\030\n\024LOCALITY_UNSPECIFIED\020\000\022\021\n\rLOCALITY"
+    "_SELF\020\001\022\031\n\025LOCALITY_LOCAL_SUBNET\020\002\022\023\n\017LO"
+    "CALITY_REMOTE\020\003\"\231\002\n\023CongestionAlgorithm\022"
+    "$\n CONGESTION_ALGORITHM_UNSPECIFIED\020\000\022\036\n"
+    "\032CONGESTION_ALGORITHM_CUBIC\020\001\022\036\n\032CONGEST"
+    "ION_ALGORITHM_DCTCP\020\002\022\036\n\032CONGESTION_ALGO"
+    "RITHM_VEGAS\020\003\022\037\n\033CONGESTION_ALGORITHM_PR"
+    "AGUE\020\004\022\035\n\031CONGESTION_ALGORITHM_BBR1\020\005\022\035\n"
+    "\031CONGESTION_ALGORITHM_BBR2\020\006\022\035\n\031CONGESTI"
+    "ON_ALGORITHM_BBR3\020\007J\006\010\255\002\020\256\002J\006\010\256\002\020\257\002J\006\010\363\007"
+    "\020\364\007J\006\010\364\007\020\365\007J\006\010\372\007\020\373\007J\006\010\373\007\020\374\007J\006\010\267\020\020\270\020R\035ine"
+    "t_diag_msg_socket_dest_asnR!inet_diag_ms"
+    "g_socket_next_hop_asnR\'inet_diag_msg_soc"
+    "ket_dest_network_ownerR\"inet_diag_msg_so"
+    "cket_dest_localityR\032enrich_socket_next_h"
+    "op_asnR\023tcp_info_send_scaleR\022tcp_info_rc"
+    "v_scaleR tcp_info_fast_open_client_faile"
+    "dR\020tcp_info_rtt_varR\020tcp_info_adv_mssR\027t"
+    "cp_info_not_sent_bytesR\023sk_mem_info_rcv_"
+    "bufR\023sk_mem_info_snd_bufR\022vegas_info_rtt"
+    "_cntR\022vegas_info_min_rttR\033congestion_alg"
+    "orithm_stringR\031congestion_algorithm_enum"
+    "R\017type_of_serviceR\rtraffic_classR\016shutdo"
+    "wn_stateR\010class_idR\010sock_optR\007c_group\"\024\n"
+    "\022FlatRecordsRequest\"d\n\023FlatRecordsRespon"
+    "se\022M\n\020xtcp_flat_record\030\001 \001(\0132#.xtcp_flat"
+    "_record.v1.XtcpFlatRecordR\016xtcpFlatRecor"
+    "d\"\030\n\026PollFlatRecordsRequest\"h\n\027PollFlatR"
+    "ecordsResponse\022M\n\020xtcp_flat_record\030\001 \001(\013"
+    "2#.xtcp_flat_record.v1.XtcpFlatRecordR\016x"
+    "tcpFlatRecord2\355\001\n\025XTCPFlatRecordService\022"
+    "b\n\013FlatRecords\022\'.xtcp_flat_record.v1.Fla"
+    "tRecordsRequest\032(.xtcp_flat_record.v1.Fl"
+    "atRecordsResponse0\001\022p\n\017PollFlatRecords\022+"
+    ".xtcp_flat_record.v1.PollFlatRecordsRequ"
+    "est\032,.xtcp_flat_record.v1.PollFlatRecord"
+    "sResponse(\0010\001B\315\001\n\027com.xtcp_flat_record.v"
+    "1B\023XtcpFlatRecordProtoP\001Z8github.com/ran"
+    "domizedcoder/xtcp2/gen/go/xtcp_flat_reco"
+    "rd\242\002\003XXX\252\002\021XtcpFlatRecord.V1\312\002\021XtcpFlatR"
+    "ecord\\V1\342\002\035XtcpFlatRecord\\V1\\GPBMetadata"
+    "\352\002\022XtcpFlatRecord::V1b\006proto3"
 };
 static ::absl::once_flag descriptor_table_xtcp_5fflat_5frecord_2fv1_2fxtcp_5fflat_5frecord_2eproto_once;
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_xtcp_5fflat_5frecord_2fv1_2fxtcp_5fflat_5frecord_2eproto = {
     false,
     false,
-    10682,
+    10749,
     descriptor_table_protodef_xtcp_5fflat_5frecord_2fv1_2fxtcp_5fflat_5frecord_2eproto,
     "xtcp_flat_record/v1/xtcp_flat_record.proto",
     &descriptor_table_xtcp_5fflat_5frecord_2fv1_2fxtcp_5fflat_5frecord_2eproto_once,
@@ -2619,6 +2642,8 @@ PROTOBUF_NDEBUG_INLINE XtcpFlatRecord::Impl_::Impl_(
     [[maybe_unused]] const ::xtcp_flat_record::v1::XtcpFlatRecord& from_msg)
       : _has_bits_{from._has_bits_},
         daemon_version_(arena, from.daemon_version_),
+        platform_(arena, from.platform_),
+        kernel_version_(arena, from.kernel_version_),
         hostname_(arena, from.hostname_),
         location_(arena, from.location_),
         agent_id_(arena, from.agent_id_),
@@ -2694,6 +2719,8 @@ PROTOBUF_NDEBUG_INLINE XtcpFlatRecord::Impl_::Impl_(
     [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
     [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
       : daemon_version_(arena),
+        platform_(arena),
+        kernel_version_(arena),
         hostname_(arena),
         location_(arena),
         agent_id_(arena),
@@ -2761,6 +2788,8 @@ inline void XtcpFlatRecord::SharedDtor(MessageLite& self) {
   this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
   ABSL_DCHECK(this_.GetArena() == nullptr);
   this_._impl_.daemon_version_.Destroy();
+  this_._impl_.platform_.Destroy();
+  this_._impl_.kernel_version_.Destroy();
   this_._impl_.hostname_.Destroy();
   this_._impl_.location_.Destroy();
   this_._impl_.agent_id_.Destroy();
@@ -2841,267 +2870,275 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
       this_._impl_.daemon_version_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000002U)) {
-      this_._impl_.hostname_.ClearNonDefaultToEmpty();
+      this_._impl_.platform_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000004U)) {
-      this_._impl_.location_.ClearNonDefaultToEmpty();
+      this_._impl_.kernel_version_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000008U)) {
-      this_._impl_.agent_id_.ClearNonDefaultToEmpty();
+      this_._impl_.hostname_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000010U)) {
-      this_._impl_.host_boot_id_.ClearNonDefaultToEmpty();
+      this_._impl_.location_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000020U)) {
-      this_._impl_.collection_id_.ClearNonDefaultToEmpty();
+      this_._impl_.agent_id_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000040U)) {
-      this_._impl_.treatment_assignment_id_.ClearNonDefaultToEmpty();
+      this_._impl_.host_boot_id_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000080U)) {
-      this_._impl_.netns_.ClearNonDefaultToEmpty();
+      this_._impl_.collection_id_.ClearNonDefaultToEmpty();
     }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x00000300U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x00000f00U)) {
     if (CheckHasBit(cached_has_bits, 0x00000100U)) {
-      this_._impl_.label_.ClearNonDefaultToEmpty();
+      this_._impl_.treatment_assignment_id_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+      this_._impl_.netns_.ClearNonDefaultToEmpty();
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+      this_._impl_.label_.ClearNonDefaultToEmpty();
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       this_._impl_.tag_.ClearNonDefaultToEmpty();
     }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x0000fc00U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x0000f000U)) {
     ::memset(&this_._impl_.timestamp_ns_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.treatment_generation_) -
+                 reinterpret_cast<char*>(&this_._impl_.nsid_assigned_) -
                  reinterpret_cast<char*>(&this_._impl_.timestamp_ns_)) +
-                 sizeof(_impl_.treatment_generation_));
+                 sizeof(_impl_.nsid_assigned_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
-    ::memset(&this_._impl_.treatment_applied_timestamp_ns_, 0,
+    ::memset(&this_._impl_.treatment_state_revision_, 0,
              static_cast<::size_t>(
                  reinterpret_cast<char*>(&this_._impl_.nsid_) -
-                 reinterpret_cast<char*>(&this_._impl_.treatment_applied_timestamp_ns_)) +
+                 reinterpret_cast<char*>(&this_._impl_.treatment_state_revision_)) +
                  sizeof(_impl_.nsid_));
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       this_._impl_.container_id_.ClearNonDefaultToEmpty();
     }
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       this_._impl_.container_runtime_.ClearNonDefaultToEmpty();
     }
-    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
-      this_._impl_.container_name_.ClearNonDefaultToEmpty();
-    }
-    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
-      this_._impl_.container_image_.ClearNonDefaultToEmpty();
-    }
     if (CheckHasBit(cached_has_bits, 0x00800000U)) {
-      this_._impl_.uplink1_ifname_.ClearNonDefaultToEmpty();
+      this_._impl_.container_name_.ClearNonDefaultToEmpty();
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     if (CheckHasBit(cached_has_bits, 0x01000000U)) {
-      this_._impl_.uplink1_nic_driver_.ClearNonDefaultToEmpty();
+      this_._impl_.container_image_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x02000000U)) {
-      this_._impl_.uplink1_nic_model_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink1_ifname_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x04000000U)) {
-      this_._impl_.uplink1_nic_bus_info_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink1_nic_driver_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x08000000U)) {
-      this_._impl_.uplink1_nic_fw_version_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink1_nic_model_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x10000000U)) {
-      this_._impl_.uplink1_lldp_chassis_name_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink1_nic_bus_info_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x20000000U)) {
-      this_._impl_.uplink1_lldp_chassis_id_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink1_nic_fw_version_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x40000000U)) {
-      this_._impl_.uplink1_lldp_mgmt_ip_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink1_lldp_chassis_name_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x80000000U)) {
-      this_._impl_.uplink1_lldp_port_id_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink1_lldp_chassis_id_.ClearNonDefaultToEmpty();
     }
   }
   cached_has_bits = this_._impl_._has_bits_[1];
   if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
-      this_._impl_.uplink1_lldp_port_descr_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink1_lldp_mgmt_ip_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000002U)) {
-      this_._impl_.uplink2_ifname_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink1_lldp_port_id_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000004U)) {
-      this_._impl_.uplink2_nic_driver_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink1_lldp_port_descr_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000008U)) {
-      this_._impl_.uplink2_nic_model_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink2_ifname_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000010U)) {
-      this_._impl_.uplink2_nic_bus_info_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink2_nic_driver_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000020U)) {
-      this_._impl_.uplink2_nic_fw_version_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink2_nic_model_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000040U)) {
-      this_._impl_.uplink2_lldp_chassis_name_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink2_nic_bus_info_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000080U)) {
-      this_._impl_.uplink2_lldp_chassis_id_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink2_nic_fw_version_.ClearNonDefaultToEmpty();
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     if (CheckHasBit(cached_has_bits, 0x00000100U)) {
-      this_._impl_.uplink2_lldp_mgmt_ip_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink2_lldp_chassis_name_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000200U)) {
-      this_._impl_.uplink2_lldp_port_id_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink2_lldp_chassis_id_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000400U)) {
-      this_._impl_.uplink2_lldp_port_descr_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink2_lldp_mgmt_ip_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00000800U)) {
-      this_._impl_.enrich_socket_interface_name_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink2_lldp_port_id_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00001000U)) {
-      this_._impl_.enrich_socket_dest_egress_ifname_.ClearNonDefaultToEmpty();
+      this_._impl_.uplink2_lldp_port_descr_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00002000U)) {
-      this_._impl_.enrich_socket_dest_network_owner_.ClearNonDefaultToEmpty();
+      this_._impl_.enrich_socket_interface_name_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00004000U)) {
-      this_._impl_.inet_diag_msg_socket_source_.ClearNonDefaultToEmpty();
+      this_._impl_.enrich_socket_dest_egress_ifname_.ClearNonDefaultToEmpty();
     }
     if (CheckHasBit(cached_has_bits, 0x00008000U)) {
-      this_._impl_.inet_diag_msg_socket_destination_.ClearNonDefaultToEmpty();
+      this_._impl_.enrich_socket_dest_network_owner_.ClearNonDefaultToEmpty();
     }
   }
-  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
-    this_._impl_.inet_diag_cong_.ClearNonDefaultToEmpty();
+  if (BatchCheckHasBit(cached_has_bits, 0x00070000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+      this_._impl_.inet_diag_msg_socket_source_.ClearNonDefaultToEmpty();
+    }
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+      this_._impl_.inet_diag_msg_socket_destination_.ClearNonDefaultToEmpty();
+    }
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+      this_._impl_.inet_diag_cong_.ClearNonDefaultToEmpty();
+    }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x00fe0000U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x00f80000U)) {
     ::memset(&this_._impl_.record_counter_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.uplink2_nic_pci_vendor_) -
+                 reinterpret_cast<char*>(&this_._impl_.uplink1_nic_pci_device_) -
                  reinterpret_cast<char*>(&this_._impl_.record_counter_)) +
-                 sizeof(_impl_.uplink2_nic_pci_vendor_));
+                 sizeof(_impl_.uplink1_nic_pci_device_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
-    ::memset(&this_._impl_.uplink2_nic_pci_device_, 0,
+    ::memset(&this_._impl_.uplink1_nic_speed_mbps_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.inet_diag_msg_state_) -
-                 reinterpret_cast<char*>(&this_._impl_.uplink2_nic_pci_device_)) +
-                 sizeof(_impl_.inet_diag_msg_state_));
+                 reinterpret_cast<char*>(&this_._impl_.enrich_socket_dest_next_hop_asn_) -
+                 reinterpret_cast<char*>(&this_._impl_.uplink1_nic_speed_mbps_)) +
+                 sizeof(_impl_.enrich_socket_dest_next_hop_asn_));
   }
   cached_has_bits = this_._impl_._has_bits_[2];
   if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
-    ::memset(&this_._impl_.inet_diag_msg_timer_, 0,
+    ::memset(&this_._impl_.inet_diag_msg_family_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.inet_diag_msg_rqueue_) -
-                 reinterpret_cast<char*>(&this_._impl_.inet_diag_msg_timer_)) +
-                 sizeof(_impl_.inet_diag_msg_rqueue_));
+                 reinterpret_cast<char*>(&this_._impl_.inet_diag_msg_socket_interface_) -
+                 reinterpret_cast<char*>(&this_._impl_.inet_diag_msg_family_)) +
+                 sizeof(_impl_.inet_diag_msg_socket_interface_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
-    ::memset(&this_._impl_.inet_diag_msg_wqueue_, 0,
+    ::memset(&this_._impl_.inet_diag_msg_expires_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_state_) -
-                 reinterpret_cast<char*>(&this_._impl_.inet_diag_msg_wqueue_)) +
-                 sizeof(_impl_.tcp_info_state_));
+                 reinterpret_cast<char*>(&this_._impl_.mem_info_fmem_) -
+                 reinterpret_cast<char*>(&this_._impl_.inet_diag_msg_expires_)) +
+                 sizeof(_impl_.mem_info_fmem_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
-    ::memset(&this_._impl_.tcp_info_ca_state_, 0,
+    ::memset(&this_._impl_.mem_info_tmem_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_delivery_rate_app_limited_) -
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_ca_state_)) +
-                 sizeof(_impl_.tcp_info_delivery_rate_app_limited_));
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_snd_wscale_) -
+                 reinterpret_cast<char*>(&this_._impl_.mem_info_tmem_)) +
+                 sizeof(_impl_.tcp_info_snd_wscale_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
-    ::memset(&this_._impl_.tcp_info_fastopen_client_fail_, 0,
+    ::memset(&this_._impl_.tcp_info_rcv_wscale_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_lost_) -
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_fastopen_client_fail_)) +
-                 sizeof(_impl_.tcp_info_lost_));
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_unacked_) -
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_rcv_wscale_)) +
+                 sizeof(_impl_.tcp_info_unacked_));
   }
   cached_has_bits = this_._impl_._has_bits_[3];
   if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
-    ::memset(&this_._impl_.tcp_info_retrans_, 0,
+    ::memset(&this_._impl_.tcp_info_sacked_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_rcv_ssthresh_) -
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_retrans_)) +
-                 sizeof(_impl_.tcp_info_rcv_ssthresh_));
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_last_ack_recv_) -
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_sacked_)) +
+                 sizeof(_impl_.tcp_info_last_ack_recv_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
-    ::memset(&this_._impl_.tcp_info_rtt_, 0,
+    ::memset(&this_._impl_.tcp_info_pmtu_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_rcv_space_) -
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_rtt_)) +
-                 sizeof(_impl_.tcp_info_rcv_space_));
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_reordering_) -
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_pmtu_)) +
+                 sizeof(_impl_.tcp_info_reordering_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
-    ::memset(&this_._impl_.tcp_info_total_retrans_, 0,
+    ::memset(&this_._impl_.tcp_info_rcv_rtt_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_notsent_bytes_) -
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_total_retrans_)) +
-                 sizeof(_impl_.tcp_info_notsent_bytes_));
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_segs_out_) -
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_rcv_rtt_)) +
+                 sizeof(_impl_.tcp_info_segs_out_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
-    ::memset(&this_._impl_.tcp_info_min_rtt_, 0,
+    ::memset(&this_._impl_.tcp_info_segs_in_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_delivered_) -
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_min_rtt_)) +
-                 sizeof(_impl_.tcp_info_delivered_));
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_rwnd_limited_) -
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_segs_in_)) +
+                 sizeof(_impl_.tcp_info_rwnd_limited_));
   }
   cached_has_bits = this_._impl_._has_bits_[4];
   if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
-    ::memset(&this_._impl_.tcp_info_delivered_ce_, 0,
+    ::memset(&this_._impl_.tcp_info_sndbuf_limited_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_rcv_wnd_) -
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_delivered_ce_)) +
-                 sizeof(_impl_.tcp_info_rcv_wnd_));
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_rcv_ooopack_) -
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_sndbuf_limited_)) +
+                 sizeof(_impl_.tcp_info_rcv_ooopack_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
-    ::memset(&this_._impl_.tcp_info_rehash_, 0,
+    ::memset(&this_._impl_.tcp_info_snd_wnd_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_delivered_ce_bytes_) -
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_rehash_)) +
-                 sizeof(_impl_.tcp_info_delivered_ce_bytes_));
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_delivered_e1_bytes_) -
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_snd_wnd_)) +
+                 sizeof(_impl_.tcp_info_delivered_e1_bytes_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
-    ::memset(&this_._impl_.tcp_info_received_e1_bytes_, 0,
+    ::memset(&this_._impl_.tcp_info_delivered_e0_bytes_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.inet_diag_cong_enum_) -
-                 reinterpret_cast<char*>(&this_._impl_.tcp_info_received_e1_bytes_)) +
-                 sizeof(_impl_.inet_diag_cong_enum_));
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_accecn_fail_mode_) -
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_delivered_e0_bytes_)) +
+                 sizeof(_impl_.tcp_info_accecn_fail_mode_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
-    ::memset(&this_._impl_.inet_diag_tos_, 0,
+    ::memset(&this_._impl_.tcp_info_options2_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.sk_mem_info_wmem_queued_) -
-                 reinterpret_cast<char*>(&this_._impl_.inet_diag_tos_)) +
-                 sizeof(_impl_.sk_mem_info_wmem_queued_));
+                 reinterpret_cast<char*>(&this_._impl_.sk_mem_info_sndbuf_) -
+                 reinterpret_cast<char*>(&this_._impl_.tcp_info_options2_)) +
+                 sizeof(_impl_.sk_mem_info_sndbuf_));
   }
   cached_has_bits = this_._impl_._has_bits_[5];
   if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
-    ::memset(&this_._impl_.sk_mem_info_optmem_, 0,
+    ::memset(&this_._impl_.sk_mem_info_fwd_alloc_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.vegas_info_minrtt_) -
-                 reinterpret_cast<char*>(&this_._impl_.sk_mem_info_optmem_)) +
-                 sizeof(_impl_.vegas_info_minrtt_));
+                 reinterpret_cast<char*>(&this_._impl_.vegas_info_rttcnt_) -
+                 reinterpret_cast<char*>(&this_._impl_.sk_mem_info_fwd_alloc_)) +
+                 sizeof(_impl_.vegas_info_rttcnt_));
   }
   if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
-    ::memset(&this_._impl_.dctcp_info_enabled_, 0,
+    ::memset(&this_._impl_.vegas_info_rtt_, 0,
              static_cast<::size_t>(
-                 reinterpret_cast<char*>(&this_._impl_.bbr_info_min_rtt_) -
-                 reinterpret_cast<char*>(&this_._impl_.dctcp_info_enabled_)) +
-                 sizeof(_impl_.bbr_info_min_rtt_));
+                 reinterpret_cast<char*>(&this_._impl_.bbr_info_bw_lo_) -
+                 reinterpret_cast<char*>(&this_._impl_.vegas_info_rtt_)) +
+                 sizeof(_impl_.bbr_info_bw_lo_));
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x001f0000U)) {
-    ::memset(&this_._impl_.bbr_info_pacing_gain_, 0,
+  if (BatchCheckHasBit(cached_has_bits, 0x007f0000U)) {
+    ::memset(&this_._impl_.bbr_info_bw_hi_, 0,
              static_cast<::size_t>(
                  reinterpret_cast<char*>(&this_._impl_.inet_diag_sockopt_) -
-                 reinterpret_cast<char*>(&this_._impl_.bbr_info_pacing_gain_)) +
+                 reinterpret_cast<char*>(&this_._impl_.bbr_info_bw_hi_)) +
                  sizeof(_impl_.inet_diag_sockopt_));
   }
   _impl_._has_bits_.Clear();
@@ -3128,7 +3165,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // uint32 schema_version = 1 [json_name = "schemaVersion"];
-  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
     if (this_._internal_schema_version() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3146,8 +3183,28 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
     }
   }
 
+  // string platform = 3 [json_name = "platform"];
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (!this_._internal_platform().empty()) {
+      const ::std::string& _s = this_._internal_platform();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "xtcp_flat_record.v1.XtcpFlatRecord.platform");
+      target = stream->WriteStringMaybeAliased(3, _s, target);
+    }
+  }
+
+  // string kernel_version = 4 [json_name = "kernelVersion"];
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (!this_._internal_kernel_version().empty()) {
+      const ::std::string& _s = this_._internal_kernel_version();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "xtcp_flat_record.v1.XtcpFlatRecord.kernel_version");
+      target = stream->WriteStringMaybeAliased(4, _s, target);
+    }
+  }
+
   // int64 timestamp_ns = 10 [json_name = "timestampNs"];
-  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
     if (this_._internal_timestamp_ns() != 0) {
       target =
           ::google::protobuf::internal::WireFormatLite::WriteInt64ToArrayWithField<10>(
@@ -3156,7 +3213,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string hostname = 20 [json_name = "hostname"];
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
     if (!this_._internal_hostname().empty()) {
       const ::std::string& _s = this_._internal_hostname();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3166,7 +3223,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string location = 21 [json_name = "location"];
-  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
     if (!this_._internal_location().empty()) {
       const ::std::string& _s = this_._internal_location();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3176,7 +3233,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string agent_id = 22 [json_name = "agentId"];
-  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
     if (!this_._internal_agent_id().empty()) {
       const ::std::string& _s = this_._internal_agent_id();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3186,7 +3243,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string host_boot_id = 23 [json_name = "hostBootId"];
-  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
     if (!this_._internal_host_boot_id().empty()) {
       const ::std::string& _s = this_._internal_host_boot_id();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3196,7 +3253,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string collection_id = 24 [json_name = "collectionId"];
-  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
     if (!this_._internal_collection_id().empty()) {
       const ::std::string& _s = this_._internal_collection_id();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3206,7 +3263,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 treatment_state_revision = 25 [json_name = "treatmentStateRevision"];
-  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
     if (this_._internal_treatment_state_revision() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -3215,7 +3272,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string treatment_assignment_id = 26 [json_name = "treatmentAssignmentId"];
-  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
     if (!this_._internal_treatment_assignment_id().empty()) {
       const ::std::string& _s = this_._internal_treatment_assignment_id();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3225,7 +3282,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 treatment_generation = 27 [json_name = "treatmentGeneration"];
-  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
     if (this_._internal_treatment_generation() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -3234,7 +3291,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // int64 treatment_applied_timestamp_ns = 28 [json_name = "treatmentAppliedTimestampNs"];
-  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
     if (this_._internal_treatment_applied_timestamp_ns() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteInt64ToArray(
@@ -3243,7 +3300,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // bool treatment_algorithm_exposed = 29 [json_name = "treatmentAlgorithmExposed"];
-  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
     if (this_._internal_treatment_algorithm_exposed() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteBoolToArray(
@@ -3252,7 +3309,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string netns = 30 [json_name = "netns"];
-  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
     if (!this_._internal_netns().empty()) {
       const ::std::string& _s = this_._internal_netns();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3262,7 +3319,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 netns_inode = 31 [json_name = "netnsInode"];
-  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
     if (this_._internal_netns_inode() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -3271,7 +3328,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 nsid = 32 [json_name = "nsid"];
-  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
     if (this_._internal_nsid() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3280,7 +3337,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // bool nsid_assigned = 33 [json_name = "nsidAssigned"];
-  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
     if (this_._internal_nsid_assigned() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteBoolToArray(
@@ -3289,7 +3346,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string container_id = 40 [json_name = "containerId"];
-  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00200000U)) {
     if (!this_._internal_container_id().empty()) {
       const ::std::string& _s = this_._internal_container_id();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3299,7 +3356,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string container_runtime = 41 [json_name = "containerRuntime"];
-  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00400000U)) {
     if (!this_._internal_container_runtime().empty()) {
       const ::std::string& _s = this_._internal_container_runtime();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3309,7 +3366,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string container_name = 42 [json_name = "containerName"];
-  if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00800000U)) {
     if (!this_._internal_container_name().empty()) {
       const ::std::string& _s = this_._internal_container_name();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3319,7 +3376,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string container_image = 43 [json_name = "containerImage"];
-  if (CheckHasBit(cached_has_bits, 0x00400000U)) {
+  if (CheckHasBit(cached_has_bits, 0x01000000U)) {
     if (!this_._internal_container_image().empty()) {
       const ::std::string& _s = this_._internal_container_image();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3329,7 +3386,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string label = 50 [json_name = "label"];
-  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
     if (!this_._internal_label().empty()) {
       const ::std::string& _s = this_._internal_label();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3339,7 +3396,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string tag = 51 [json_name = "tag"];
-  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
     if (!this_._internal_tag().empty()) {
       const ::std::string& _s = this_._internal_tag();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3350,7 +3407,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[1];
   // uint64 record_counter = 60 [json_name = "recordCounter"];
-  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
     if (this_._internal_record_counter() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -3359,7 +3416,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 socket_fd = 61 [json_name = "socketFd"];
-  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
     if (this_._internal_socket_fd() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -3368,7 +3425,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 netlinker_id = 62 [json_name = "netlinkerId"];
-  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00200000U)) {
     if (this_._internal_netlinker_id() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -3378,7 +3435,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // string uplink1_ifname = 100 [json_name = "uplink1Ifname"];
-  if (CheckHasBit(cached_has_bits, 0x00800000U)) {
+  if (CheckHasBit(cached_has_bits, 0x02000000U)) {
     if (!this_._internal_uplink1_ifname().empty()) {
       const ::std::string& _s = this_._internal_uplink1_ifname();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3388,7 +3445,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink1_nic_driver = 101 [json_name = "uplink1NicDriver"];
-  if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x04000000U)) {
     if (!this_._internal_uplink1_nic_driver().empty()) {
       const ::std::string& _s = this_._internal_uplink1_nic_driver();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3398,7 +3455,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink1_nic_model = 102 [json_name = "uplink1NicModel"];
-  if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x08000000U)) {
     if (!this_._internal_uplink1_nic_model().empty()) {
       const ::std::string& _s = this_._internal_uplink1_nic_model();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3409,7 +3466,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[1];
   // uint32 uplink1_nic_pci_vendor = 103 [json_name = "uplink1NicPciVendor"];
-  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00400000U)) {
     if (this_._internal_uplink1_nic_pci_vendor() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3418,7 +3475,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 uplink1_nic_pci_device = 104 [json_name = "uplink1NicPciDevice"];
-  if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00800000U)) {
     if (this_._internal_uplink1_nic_pci_device() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3428,7 +3485,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // string uplink1_nic_bus_info = 105 [json_name = "uplink1NicBusInfo"];
-  if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x10000000U)) {
     if (!this_._internal_uplink1_nic_bus_info().empty()) {
       const ::std::string& _s = this_._internal_uplink1_nic_bus_info();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3439,7 +3496,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[1];
   // uint32 uplink1_nic_speed_mbps = 106 [json_name = "uplink1NicSpeedMbps"];
-  if (CheckHasBit(cached_has_bits, 0x00400000U)) {
+  if (CheckHasBit(cached_has_bits, 0x01000000U)) {
     if (this_._internal_uplink1_nic_speed_mbps() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3449,7 +3506,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // string uplink1_nic_fw_version = 107 [json_name = "uplink1NicFwVersion"];
-  if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x20000000U)) {
     if (!this_._internal_uplink1_nic_fw_version().empty()) {
       const ::std::string& _s = this_._internal_uplink1_nic_fw_version();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3459,7 +3516,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink1_lldp_chassis_name = 120 [json_name = "uplink1LldpChassisName"];
-  if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x40000000U)) {
     if (!this_._internal_uplink1_lldp_chassis_name().empty()) {
       const ::std::string& _s = this_._internal_uplink1_lldp_chassis_name();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3469,7 +3526,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink1_lldp_chassis_id = 121 [json_name = "uplink1LldpChassisId"];
-  if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x80000000U)) {
     if (!this_._internal_uplink1_lldp_chassis_id().empty()) {
       const ::std::string& _s = this_._internal_uplink1_lldp_chassis_id();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3478,8 +3535,9 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
     }
   }
 
+  cached_has_bits = this_._impl_._has_bits_[1];
   // string uplink1_lldp_mgmt_ip = 122 [json_name = "uplink1LldpMgmtIp"];
-  if (CheckHasBit(cached_has_bits, 0x40000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
     if (!this_._internal_uplink1_lldp_mgmt_ip().empty()) {
       const ::std::string& _s = this_._internal_uplink1_lldp_mgmt_ip();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3489,7 +3547,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink1_lldp_port_id = 123 [json_name = "uplink1LldpPortId"];
-  if (CheckHasBit(cached_has_bits, 0x80000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
     if (!this_._internal_uplink1_lldp_port_id().empty()) {
       const ::std::string& _s = this_._internal_uplink1_lldp_port_id();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3498,9 +3556,8 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
     }
   }
 
-  cached_has_bits = this_._impl_._has_bits_[1];
   // string uplink1_lldp_port_descr = 124 [json_name = "uplink1LldpPortDescr"];
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
     if (!this_._internal_uplink1_lldp_port_descr().empty()) {
       const ::std::string& _s = this_._internal_uplink1_lldp_port_descr();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3510,7 +3567,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink2_ifname = 200 [json_name = "uplink2Ifname"];
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
     if (!this_._internal_uplink2_ifname().empty()) {
       const ::std::string& _s = this_._internal_uplink2_ifname();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3520,7 +3577,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink2_nic_driver = 201 [json_name = "uplink2NicDriver"];
-  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
     if (!this_._internal_uplink2_nic_driver().empty()) {
       const ::std::string& _s = this_._internal_uplink2_nic_driver();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3530,7 +3587,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink2_nic_model = 202 [json_name = "uplink2NicModel"];
-  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
     if (!this_._internal_uplink2_nic_model().empty()) {
       const ::std::string& _s = this_._internal_uplink2_nic_model();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3540,7 +3597,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 uplink2_nic_pci_vendor = 203 [json_name = "uplink2NicPciVendor"];
-  if (CheckHasBit(cached_has_bits, 0x00800000U)) {
+  if (CheckHasBit(cached_has_bits, 0x02000000U)) {
     if (this_._internal_uplink2_nic_pci_vendor() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3549,7 +3606,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 uplink2_nic_pci_device = 204 [json_name = "uplink2NicPciDevice"];
-  if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x04000000U)) {
     if (this_._internal_uplink2_nic_pci_device() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3558,7 +3615,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink2_nic_bus_info = 205 [json_name = "uplink2NicBusInfo"];
-  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
     if (!this_._internal_uplink2_nic_bus_info().empty()) {
       const ::std::string& _s = this_._internal_uplink2_nic_bus_info();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3568,7 +3625,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 uplink2_nic_speed_mbps = 206 [json_name = "uplink2NicSpeedMbps"];
-  if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x08000000U)) {
     if (this_._internal_uplink2_nic_speed_mbps() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3577,7 +3634,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink2_nic_fw_version = 207 [json_name = "uplink2NicFwVersion"];
-  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
     if (!this_._internal_uplink2_nic_fw_version().empty()) {
       const ::std::string& _s = this_._internal_uplink2_nic_fw_version();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3587,7 +3644,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink2_lldp_chassis_name = 220 [json_name = "uplink2LldpChassisName"];
-  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
     if (!this_._internal_uplink2_lldp_chassis_name().empty()) {
       const ::std::string& _s = this_._internal_uplink2_lldp_chassis_name();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3597,7 +3654,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink2_lldp_chassis_id = 221 [json_name = "uplink2LldpChassisId"];
-  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
     if (!this_._internal_uplink2_lldp_chassis_id().empty()) {
       const ::std::string& _s = this_._internal_uplink2_lldp_chassis_id();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3607,7 +3664,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink2_lldp_mgmt_ip = 222 [json_name = "uplink2LldpMgmtIp"];
-  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
     if (!this_._internal_uplink2_lldp_mgmt_ip().empty()) {
       const ::std::string& _s = this_._internal_uplink2_lldp_mgmt_ip();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3617,7 +3674,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink2_lldp_port_id = 223 [json_name = "uplink2LldpPortId"];
-  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
     if (!this_._internal_uplink2_lldp_port_id().empty()) {
       const ::std::string& _s = this_._internal_uplink2_lldp_port_id();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3627,7 +3684,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string uplink2_lldp_port_descr = 224 [json_name = "uplink2LldpPortDescr"];
-  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
     if (!this_._internal_uplink2_lldp_port_descr().empty()) {
       const ::std::string& _s = this_._internal_uplink2_lldp_port_descr();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3637,7 +3694,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string enrich_socket_interface_name = 300 [json_name = "enrichSocketInterfaceName"];
-  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
     if (!this_._internal_enrich_socket_interface_name().empty()) {
       const ::std::string& _s = this_._internal_enrich_socket_interface_name();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3647,7 +3704,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // .xtcp_flat_record.v1.XtcpFlatRecord.Locality enrich_socket_dest_locality = 310 [json_name = "enrichSocketDestLocality"];
-  if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x10000000U)) {
     if (this_._internal_enrich_socket_dest_locality() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteEnumToArray(
@@ -3656,7 +3713,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 enrich_socket_dest_egress_ifindex = 311 [json_name = "enrichSocketDestEgressIfindex"];
-  if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x20000000U)) {
     if (this_._internal_enrich_socket_dest_egress_ifindex() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3665,7 +3722,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string enrich_socket_dest_egress_ifname = 312 [json_name = "enrichSocketDestEgressIfname"];
-  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
     if (!this_._internal_enrich_socket_dest_egress_ifname().empty()) {
       const ::std::string& _s = this_._internal_enrich_socket_dest_egress_ifname();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3675,7 +3732,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 enrich_socket_dest_asn = 320 [json_name = "enrichSocketDestAsn"];
-  if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x40000000U)) {
     if (this_._internal_enrich_socket_dest_asn() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -3684,7 +3741,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 enrich_socket_dest_next_hop_asn = 321 [json_name = "enrichSocketDestNextHopAsn"];
-  if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x80000000U)) {
     if (this_._internal_enrich_socket_dest_next_hop_asn() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -3693,7 +3750,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // string enrich_socket_dest_network_owner = 322 [json_name = "enrichSocketDestNetworkOwner"];
-  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
     if (!this_._internal_enrich_socket_dest_network_owner().empty()) {
       const ::std::string& _s = this_._internal_enrich_socket_dest_network_owner();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -3702,8 +3759,9 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
     }
   }
 
+  cached_has_bits = this_._impl_._has_bits_[2];
   // uint32 inet_diag_msg_family = 1001 [json_name = "inetDiagMsgFamily"];
-  if (CheckHasBit(cached_has_bits, 0x40000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
     if (this_._internal_inet_diag_msg_family() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3712,7 +3770,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_msg_state = 1002 [json_name = "inetDiagMsgState"];
-  if (CheckHasBit(cached_has_bits, 0x80000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
     if (this_._internal_inet_diag_msg_state() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3720,9 +3778,8 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
     }
   }
 
-  cached_has_bits = this_._impl_._has_bits_[2];
   // uint32 inet_diag_msg_timer = 1003 [json_name = "inetDiagMsgTimer"];
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
     if (this_._internal_inet_diag_msg_timer() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3731,7 +3788,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_msg_retrans = 1004 [json_name = "inetDiagMsgRetrans"];
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
     if (this_._internal_inet_diag_msg_retrans() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3740,7 +3797,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_msg_socket_source_port = 1005 [json_name = "inetDiagMsgSocketSourcePort"];
-  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
     if (this_._internal_inet_diag_msg_socket_source_port() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3749,7 +3806,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_msg_socket_destination_port = 1006 [json_name = "inetDiagMsgSocketDestinationPort"];
-  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
     if (this_._internal_inet_diag_msg_socket_destination_port() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3759,7 +3816,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[1];
   // bytes inet_diag_msg_socket_source = 1007 [json_name = "inetDiagMsgSocketSource"];
-  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
     if (!this_._internal_inet_diag_msg_socket_source().empty()) {
       const ::std::string& _s = this_._internal_inet_diag_msg_socket_source();
       target = stream->WriteBytesMaybeAliased(1007, _s, target);
@@ -3767,7 +3824,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // bytes inet_diag_msg_socket_destination = 1008 [json_name = "inetDiagMsgSocketDestination"];
-  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
     if (!this_._internal_inet_diag_msg_socket_destination().empty()) {
       const ::std::string& _s = this_._internal_inet_diag_msg_socket_destination();
       target = stream->WriteBytesMaybeAliased(1008, _s, target);
@@ -3776,7 +3833,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[2];
   // uint32 inet_diag_msg_socket_interface = 1009 [json_name = "inetDiagMsgSocketInterface"];
-  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
     if (this_._internal_inet_diag_msg_socket_interface() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3785,7 +3842,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 inet_diag_msg_socket_cookie = 1010 [json_name = "inetDiagMsgSocketCookie"];
-  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
     if (this_._internal_inet_diag_msg_socket_cookie() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -3794,7 +3851,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_msg_expires = 1013 [json_name = "inetDiagMsgExpires"];
-  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
     if (this_._internal_inet_diag_msg_expires() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3803,7 +3860,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_msg_rqueue = 1014 [json_name = "inetDiagMsgRqueue"];
-  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
     if (this_._internal_inet_diag_msg_rqueue() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3812,7 +3869,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_msg_wqueue = 1015 [json_name = "inetDiagMsgWqueue"];
-  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
     if (this_._internal_inet_diag_msg_wqueue() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3821,7 +3878,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_msg_uid = 1016 [json_name = "inetDiagMsgUid"];
-  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
     if (this_._internal_inet_diag_msg_uid() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3830,7 +3887,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_msg_inode = 1017 [json_name = "inetDiagMsgInode"];
-  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
     if (this_._internal_inet_diag_msg_inode() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3839,7 +3896,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 mem_info_rmem = 1101 [json_name = "memInfoRmem"];
-  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
     if (this_._internal_mem_info_rmem() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3848,7 +3905,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 mem_info_wmem = 1102 [json_name = "memInfoWmem"];
-  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
     if (this_._internal_mem_info_wmem() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3857,7 +3914,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 mem_info_fmem = 1103 [json_name = "memInfoFmem"];
-  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
     if (this_._internal_mem_info_fmem() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3866,7 +3923,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 mem_info_tmem = 1104 [json_name = "memInfoTmem"];
-  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
     if (this_._internal_mem_info_tmem() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3875,7 +3932,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_state = 1201 [json_name = "tcpInfoState"];
-  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
     if (this_._internal_tcp_info_state() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3884,7 +3941,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_ca_state = 1202 [json_name = "tcpInfoCaState"];
-  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
     if (this_._internal_tcp_info_ca_state() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3893,7 +3950,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_retransmits = 1203 [json_name = "tcpInfoRetransmits"];
-  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
     if (this_._internal_tcp_info_retransmits() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3902,7 +3959,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_probes = 1204 [json_name = "tcpInfoProbes"];
-  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
     if (this_._internal_tcp_info_probes() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3911,7 +3968,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_backoff = 1205 [json_name = "tcpInfoBackoff"];
-  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00200000U)) {
     if (this_._internal_tcp_info_backoff() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3920,7 +3977,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_options = 1206 [json_name = "tcpInfoOptions"];
-  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00400000U)) {
     if (this_._internal_tcp_info_options() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3929,7 +3986,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_snd_wscale = 1207 [json_name = "tcpInfoSndWscale"];
-  if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00800000U)) {
     if (this_._internal_tcp_info_snd_wscale() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3938,7 +3995,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_rcv_wscale = 1208 [json_name = "tcpInfoRcvWscale"];
-  if (CheckHasBit(cached_has_bits, 0x00400000U)) {
+  if (CheckHasBit(cached_has_bits, 0x01000000U)) {
     if (this_._internal_tcp_info_rcv_wscale() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3947,7 +4004,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_delivery_rate_app_limited = 1209 [json_name = "tcpInfoDeliveryRateAppLimited"];
-  if (CheckHasBit(cached_has_bits, 0x00800000U)) {
+  if (CheckHasBit(cached_has_bits, 0x02000000U)) {
     if (this_._internal_tcp_info_delivery_rate_app_limited() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3956,7 +4013,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_fastopen_client_fail = 1210 [json_name = "tcpInfoFastopenClientFail"];
-  if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x04000000U)) {
     if (this_._internal_tcp_info_fastopen_client_fail() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3965,7 +4022,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_rto = 1215 [json_name = "tcpInfoRto"];
-  if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x08000000U)) {
     if (this_._internal_tcp_info_rto() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3974,7 +4031,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_ato = 1216 [json_name = "tcpInfoAto"];
-  if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x10000000U)) {
     if (this_._internal_tcp_info_ato() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3983,7 +4040,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_snd_mss = 1217 [json_name = "tcpInfoSndMss"];
-  if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x20000000U)) {
     if (this_._internal_tcp_info_snd_mss() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3992,7 +4049,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_rcv_mss = 1218 [json_name = "tcpInfoRcvMss"];
-  if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x40000000U)) {
     if (this_._internal_tcp_info_rcv_mss() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4001,7 +4058,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_unacked = 1219 [json_name = "tcpInfoUnacked"];
-  if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x80000000U)) {
     if (this_._internal_tcp_info_unacked() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4009,8 +4066,9 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
     }
   }
 
+  cached_has_bits = this_._impl_._has_bits_[3];
   // uint32 tcp_info_sacked = 1220 [json_name = "tcpInfoSacked"];
-  if (CheckHasBit(cached_has_bits, 0x40000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
     if (this_._internal_tcp_info_sacked() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4019,7 +4077,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_lost = 1221 [json_name = "tcpInfoLost"];
-  if (CheckHasBit(cached_has_bits, 0x80000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
     if (this_._internal_tcp_info_lost() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4027,9 +4085,8 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
     }
   }
 
-  cached_has_bits = this_._impl_._has_bits_[3];
   // uint32 tcp_info_retrans = 1222 [json_name = "tcpInfoRetrans"];
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
     if (this_._internal_tcp_info_retrans() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4038,7 +4095,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_fackets = 1223 [json_name = "tcpInfoFackets"];
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
     if (this_._internal_tcp_info_fackets() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4047,7 +4104,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_last_data_sent = 1224 [json_name = "tcpInfoLastDataSent"];
-  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
     if (this_._internal_tcp_info_last_data_sent() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4056,7 +4113,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_last_ack_sent = 1225 [json_name = "tcpInfoLastAckSent"];
-  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
     if (this_._internal_tcp_info_last_ack_sent() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4065,7 +4122,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_last_data_recv = 1226 [json_name = "tcpInfoLastDataRecv"];
-  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
     if (this_._internal_tcp_info_last_data_recv() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4074,7 +4131,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_last_ack_recv = 1227 [json_name = "tcpInfoLastAckRecv"];
-  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
     if (this_._internal_tcp_info_last_ack_recv() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4083,7 +4140,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_pmtu = 1228 [json_name = "tcpInfoPmtu"];
-  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
     if (this_._internal_tcp_info_pmtu() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4092,7 +4149,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_rcv_ssthresh = 1229 [json_name = "tcpInfoRcvSsthresh"];
-  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
     if (this_._internal_tcp_info_rcv_ssthresh() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4101,7 +4158,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_rtt = 1230 [json_name = "tcpInfoRtt"];
-  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
     if (this_._internal_tcp_info_rtt() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4110,7 +4167,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_rttvar = 1231 [json_name = "tcpInfoRttvar"];
-  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
     if (this_._internal_tcp_info_rttvar() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4119,7 +4176,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_snd_ssthresh = 1232 [json_name = "tcpInfoSndSsthresh"];
-  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
     if (this_._internal_tcp_info_snd_ssthresh() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4128,7 +4185,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_snd_cwnd = 1233 [json_name = "tcpInfoSndCwnd"];
-  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
     if (this_._internal_tcp_info_snd_cwnd() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4137,7 +4194,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_advmss = 1234 [json_name = "tcpInfoAdvmss"];
-  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
     if (this_._internal_tcp_info_advmss() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4146,7 +4203,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_reordering = 1235 [json_name = "tcpInfoReordering"];
-  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
     if (this_._internal_tcp_info_reordering() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4155,7 +4212,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_rcv_rtt = 1236 [json_name = "tcpInfoRcvRtt"];
-  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
     if (this_._internal_tcp_info_rcv_rtt() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4164,7 +4221,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_rcv_space = 1237 [json_name = "tcpInfoRcvSpace"];
-  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
     if (this_._internal_tcp_info_rcv_space() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4173,7 +4230,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_total_retrans = 1238 [json_name = "tcpInfoTotalRetrans"];
-  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
     if (this_._internal_tcp_info_total_retrans() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4182,7 +4239,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 tcp_info_pacing_rate = 1239 [json_name = "tcpInfoPacingRate"];
-  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
     if (this_._internal_tcp_info_pacing_rate() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -4191,7 +4248,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 tcp_info_max_pacing_rate = 1240 [json_name = "tcpInfoMaxPacingRate"];
-  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
     if (this_._internal_tcp_info_max_pacing_rate() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -4200,7 +4257,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 tcp_info_bytes_acked = 1241 [json_name = "tcpInfoBytesAcked"];
-  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00200000U)) {
     if (this_._internal_tcp_info_bytes_acked() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -4209,7 +4266,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 tcp_info_bytes_received = 1242 [json_name = "tcpInfoBytesReceived"];
-  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00400000U)) {
     if (this_._internal_tcp_info_bytes_received() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -4218,7 +4275,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_segs_out = 1243 [json_name = "tcpInfoSegsOut"];
-  if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00800000U)) {
     if (this_._internal_tcp_info_segs_out() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4227,7 +4284,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_segs_in = 1244 [json_name = "tcpInfoSegsIn"];
-  if (CheckHasBit(cached_has_bits, 0x00400000U)) {
+  if (CheckHasBit(cached_has_bits, 0x01000000U)) {
     if (this_._internal_tcp_info_segs_in() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4236,7 +4293,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_notsent_bytes = 1245 [json_name = "tcpInfoNotsentBytes"];
-  if (CheckHasBit(cached_has_bits, 0x00800000U)) {
+  if (CheckHasBit(cached_has_bits, 0x02000000U)) {
     if (this_._internal_tcp_info_notsent_bytes() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4245,7 +4302,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_min_rtt = 1246 [json_name = "tcpInfoMinRtt"];
-  if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x04000000U)) {
     if (this_._internal_tcp_info_min_rtt() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4254,7 +4311,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_data_segs_in = 1247 [json_name = "tcpInfoDataSegsIn"];
-  if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x08000000U)) {
     if (this_._internal_tcp_info_data_segs_in() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4263,7 +4320,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_data_segs_out = 1248 [json_name = "tcpInfoDataSegsOut"];
-  if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x10000000U)) {
     if (this_._internal_tcp_info_data_segs_out() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4272,7 +4329,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 tcp_info_delivery_rate = 1249 [json_name = "tcpInfoDeliveryRate"];
-  if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x20000000U)) {
     if (this_._internal_tcp_info_delivery_rate() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -4281,7 +4338,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 tcp_info_busy_time = 1250 [json_name = "tcpInfoBusyTime"];
-  if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x40000000U)) {
     if (this_._internal_tcp_info_busy_time() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -4290,7 +4347,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 tcp_info_rwnd_limited = 1251 [json_name = "tcpInfoRwndLimited"];
-  if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x80000000U)) {
     if (this_._internal_tcp_info_rwnd_limited() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -4298,8 +4355,9 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
     }
   }
 
+  cached_has_bits = this_._impl_._has_bits_[4];
   // uint64 tcp_info_sndbuf_limited = 1252 [json_name = "tcpInfoSndbufLimited"];
-  if (CheckHasBit(cached_has_bits, 0x40000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
     if (this_._internal_tcp_info_sndbuf_limited() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -4308,7 +4366,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_delivered = 1253 [json_name = "tcpInfoDelivered"];
-  if (CheckHasBit(cached_has_bits, 0x80000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
     if (this_._internal_tcp_info_delivered() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4316,9 +4374,8 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
     }
   }
 
-  cached_has_bits = this_._impl_._has_bits_[4];
   // uint32 tcp_info_delivered_ce = 1254 [json_name = "tcpInfoDeliveredCe"];
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
     if (this_._internal_tcp_info_delivered_ce() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4327,7 +4384,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 tcp_info_bytes_sent = 1255 [json_name = "tcpInfoBytesSent"];
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
     if (this_._internal_tcp_info_bytes_sent() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -4336,7 +4393,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 tcp_info_bytes_retrans = 1256 [json_name = "tcpInfoBytesRetrans"];
-  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
     if (this_._internal_tcp_info_bytes_retrans() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -4345,7 +4402,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_dsack_dups = 1257 [json_name = "tcpInfoDsackDups"];
-  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
     if (this_._internal_tcp_info_dsack_dups() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4354,7 +4411,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_reord_seen = 1258 [json_name = "tcpInfoReordSeen"];
-  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
     if (this_._internal_tcp_info_reord_seen() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4363,7 +4420,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_rcv_ooopack = 1259 [json_name = "tcpInfoRcvOoopack"];
-  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
     if (this_._internal_tcp_info_rcv_ooopack() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4372,7 +4429,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_snd_wnd = 1260 [json_name = "tcpInfoSndWnd"];
-  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
     if (this_._internal_tcp_info_snd_wnd() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4381,7 +4438,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_rcv_wnd = 1261 [json_name = "tcpInfoRcvWnd"];
-  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
     if (this_._internal_tcp_info_rcv_wnd() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4390,7 +4447,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_rehash = 1262 [json_name = "tcpInfoRehash"];
-  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
     if (this_._internal_tcp_info_rehash() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4399,7 +4456,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_total_rto = 1263 [json_name = "tcpInfoTotalRto"];
-  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
     if (this_._internal_tcp_info_total_rto() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4408,7 +4465,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_total_rto_recoveries = 1264 [json_name = "tcpInfoTotalRtoRecoveries"];
-  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
     if (this_._internal_tcp_info_total_rto_recoveries() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4417,7 +4474,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_total_rto_time = 1265 [json_name = "tcpInfoTotalRtoTime"];
-  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
     if (this_._internal_tcp_info_total_rto_time() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4426,7 +4483,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_received_ce = 1266 [json_name = "tcpInfoReceivedCe"];
-  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
     if (this_._internal_tcp_info_received_ce() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4435,7 +4492,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_delivered_e1_bytes = 1267 [json_name = "tcpInfoDeliveredE1Bytes"];
-  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
     if (this_._internal_tcp_info_delivered_e1_bytes() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4444,7 +4501,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_delivered_e0_bytes = 1268 [json_name = "tcpInfoDeliveredE0Bytes"];
-  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
     if (this_._internal_tcp_info_delivered_e0_bytes() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4453,7 +4510,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_delivered_ce_bytes = 1269 [json_name = "tcpInfoDeliveredCeBytes"];
-  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
     if (this_._internal_tcp_info_delivered_ce_bytes() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4462,7 +4519,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_received_e1_bytes = 1270 [json_name = "tcpInfoReceivedE1Bytes"];
-  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
     if (this_._internal_tcp_info_received_e1_bytes() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4471,7 +4528,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_received_e0_bytes = 1271 [json_name = "tcpInfoReceivedE0Bytes"];
-  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
     if (this_._internal_tcp_info_received_e0_bytes() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4480,7 +4537,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_received_ce_bytes = 1272 [json_name = "tcpInfoReceivedCeBytes"];
-  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
     if (this_._internal_tcp_info_received_ce_bytes() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4489,7 +4546,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_ecn_mode = 1273 [json_name = "tcpInfoEcnMode"];
-  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00200000U)) {
     if (this_._internal_tcp_info_ecn_mode() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4498,7 +4555,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_accecn_opt_seen = 1274 [json_name = "tcpInfoAccecnOptSeen"];
-  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00400000U)) {
     if (this_._internal_tcp_info_accecn_opt_seen() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4507,7 +4564,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_accecn_fail_mode = 1275 [json_name = "tcpInfoAccecnFailMode"];
-  if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00800000U)) {
     if (this_._internal_tcp_info_accecn_fail_mode() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4516,7 +4573,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 tcp_info_options2 = 1276 [json_name = "tcpInfoOptions2"];
-  if (CheckHasBit(cached_has_bits, 0x00400000U)) {
+  if (CheckHasBit(cached_has_bits, 0x01000000U)) {
     if (this_._internal_tcp_info_options2() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4526,7 +4583,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[1];
   // string inet_diag_cong = 1300 [json_name = "inetDiagCong"];
-  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
     if (!this_._internal_inet_diag_cong().empty()) {
       const ::std::string& _s = this_._internal_inet_diag_cong();
       ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
@@ -4537,7 +4594,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[4];
   // .xtcp_flat_record.v1.XtcpFlatRecord.CongestionAlgorithm inet_diag_cong_enum = 1301 [json_name = "inetDiagCongEnum"];
-  if (CheckHasBit(cached_has_bits, 0x00800000U)) {
+  if (CheckHasBit(cached_has_bits, 0x02000000U)) {
     if (this_._internal_inet_diag_cong_enum() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteEnumToArray(
@@ -4546,7 +4603,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_tos = 1401 [json_name = "inetDiagTos"];
-  if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x04000000U)) {
     if (this_._internal_inet_diag_tos() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4555,7 +4612,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_tclass = 1402 [json_name = "inetDiagTclass"];
-  if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x08000000U)) {
     if (this_._internal_inet_diag_tclass() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4564,7 +4621,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 sk_mem_info_rmem_alloc = 1501 [json_name = "skMemInfoRmemAlloc"];
-  if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x10000000U)) {
     if (this_._internal_sk_mem_info_rmem_alloc() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4573,7 +4630,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 sk_mem_info_rcvbuf = 1502 [json_name = "skMemInfoRcvbuf"];
-  if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x20000000U)) {
     if (this_._internal_sk_mem_info_rcvbuf() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4582,7 +4639,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 sk_mem_info_wmem_alloc = 1503 [json_name = "skMemInfoWmemAlloc"];
-  if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x40000000U)) {
     if (this_._internal_sk_mem_info_wmem_alloc() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4591,7 +4648,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 sk_mem_info_sndbuf = 1504 [json_name = "skMemInfoSndbuf"];
-  if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x80000000U)) {
     if (this_._internal_sk_mem_info_sndbuf() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4599,8 +4656,9 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
     }
   }
 
+  cached_has_bits = this_._impl_._has_bits_[5];
   // uint32 sk_mem_info_fwd_alloc = 1505 [json_name = "skMemInfoFwdAlloc"];
-  if (CheckHasBit(cached_has_bits, 0x40000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
     if (this_._internal_sk_mem_info_fwd_alloc() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4609,7 +4667,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 sk_mem_info_wmem_queued = 1506 [json_name = "skMemInfoWmemQueued"];
-  if (CheckHasBit(cached_has_bits, 0x80000000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
     if (this_._internal_sk_mem_info_wmem_queued() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4617,9 +4675,8 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
     }
   }
 
-  cached_has_bits = this_._impl_._has_bits_[5];
   // uint32 sk_mem_info_optmem = 1507 [json_name = "skMemInfoOptmem"];
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
     if (this_._internal_sk_mem_info_optmem() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4628,7 +4685,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 sk_mem_info_backlog = 1508 [json_name = "skMemInfoBacklog"];
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
     if (this_._internal_sk_mem_info_backlog() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4637,7 +4694,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 sk_mem_info_drops = 1509 [json_name = "skMemInfoDrops"];
-  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
     if (this_._internal_sk_mem_info_drops() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4646,7 +4703,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_shutdown = 1600 [json_name = "inetDiagShutdown"];
-  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
     if (this_._internal_inet_diag_shutdown() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4655,7 +4712,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 vegas_info_enabled = 1701 [json_name = "vegasInfoEnabled"];
-  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
     if (this_._internal_vegas_info_enabled() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4664,7 +4721,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 vegas_info_rttcnt = 1702 [json_name = "vegasInfoRttcnt"];
-  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
     if (this_._internal_vegas_info_rttcnt() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4673,7 +4730,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 vegas_info_rtt = 1703 [json_name = "vegasInfoRtt"];
-  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
     if (this_._internal_vegas_info_rtt() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4682,7 +4739,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 vegas_info_minrtt = 1704 [json_name = "vegasInfoMinrtt"];
-  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
     if (this_._internal_vegas_info_minrtt() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4691,7 +4748,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 dctcp_info_enabled = 1801 [json_name = "dctcpInfoEnabled"];
-  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
     if (this_._internal_dctcp_info_enabled() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4700,7 +4757,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 dctcp_info_ce_state = 1802 [json_name = "dctcpInfoCeState"];
-  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
     if (this_._internal_dctcp_info_ce_state() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4709,7 +4766,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 dctcp_info_alpha = 1803 [json_name = "dctcpInfoAlpha"];
-  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
     if (this_._internal_dctcp_info_alpha() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4718,7 +4775,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 dctcp_info_ab_ecn = 1804 [json_name = "dctcpInfoAbEcn"];
-  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
     if (this_._internal_dctcp_info_ab_ecn() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4727,7 +4784,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 dctcp_info_ab_tot = 1805 [json_name = "dctcpInfoAbTot"];
-  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
     if (this_._internal_dctcp_info_ab_tot() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4736,7 +4793,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 bbr_info_bw_lo = 1901 [json_name = "bbrInfoBwLo"];
-  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
     if (this_._internal_bbr_info_bw_lo() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4745,7 +4802,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 bbr_info_bw_hi = 1902 [json_name = "bbrInfoBwHi"];
-  if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
     if (this_._internal_bbr_info_bw_hi() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4754,7 +4811,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 bbr_info_min_rtt = 1903 [json_name = "bbrInfoMinRtt"];
-  if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
     if (this_._internal_bbr_info_min_rtt() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4763,7 +4820,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 bbr_info_pacing_gain = 1904 [json_name = "bbrInfoPacingGain"];
-  if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
     if (this_._internal_bbr_info_pacing_gain() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4772,7 +4829,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 bbr_info_cwnd_gain = 1905 [json_name = "bbrInfoCwndGain"];
-  if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
     if (this_._internal_bbr_info_cwnd_gain() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4781,7 +4838,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_class_id = 2001 [json_name = "inetDiagClassId"];
-  if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
     if (this_._internal_inet_diag_class_id() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4790,7 +4847,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint32 inet_diag_sockopt = 2002 [json_name = "inetDiagSockopt"];
-  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00400000U)) {
     if (this_._internal_inet_diag_sockopt() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4799,7 +4856,7 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
   }
 
   // uint64 inet_diag_cgroup_id = 2003 [json_name = "inetDiagCgroupId"];
-  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+  if (CheckHasBit(cached_has_bits, 0x00200000U)) {
     if (this_._internal_inet_diag_cgroup_id() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -4838,1308 +4895,1322 @@ PROTOBUF_NOINLINE void XtcpFlatRecord::Clear() {
                                         this_._internal_daemon_version());
       }
     }
-    // string hostname = 20 [json_name = "hostname"];
+    // string platform = 3 [json_name = "platform"];
     if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (!this_._internal_platform().empty()) {
+        total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                        this_._internal_platform());
+      }
+    }
+    // string kernel_version = 4 [json_name = "kernelVersion"];
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (!this_._internal_kernel_version().empty()) {
+        total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                        this_._internal_kernel_version());
+      }
+    }
+    // string hostname = 20 [json_name = "hostname"];
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (!this_._internal_hostname().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_hostname());
       }
     }
     // string location = 21 [json_name = "location"];
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (!this_._internal_location().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_location());
       }
     }
     // string agent_id = 22 [json_name = "agentId"];
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (!this_._internal_agent_id().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_agent_id());
       }
     }
     // string host_boot_id = 23 [json_name = "hostBootId"];
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (!this_._internal_host_boot_id().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_host_boot_id());
       }
     }
     // string collection_id = 24 [json_name = "collectionId"];
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (!this_._internal_collection_id().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_collection_id());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // string treatment_assignment_id = 26 [json_name = "treatmentAssignmentId"];
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
       if (!this_._internal_treatment_assignment_id().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_treatment_assignment_id());
       }
     }
     // string netns = 30 [json_name = "netns"];
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
       if (!this_._internal_netns().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_netns());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // string label = 50 [json_name = "label"];
-    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (!this_._internal_label().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_label());
       }
     }
     // string tag = 51 [json_name = "tag"];
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (!this_._internal_tag().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_tag());
       }
     }
     // int64 timestamp_ns = 10 [json_name = "timestampNs"];
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (this_._internal_timestamp_ns() != 0) {
         total_size += ::_pbi::WireFormatLite::Int64SizePlusOne(
             this_._internal_timestamp_ns());
       }
     }
     // uint32 schema_version = 1 [json_name = "schemaVersion"];
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (this_._internal_schema_version() != 0) {
         total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
             this_._internal_schema_version());
       }
     }
     // bool treatment_algorithm_exposed = 29 [json_name = "treatmentAlgorithmExposed"];
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (this_._internal_treatment_algorithm_exposed() != 0) {
         total_size += 3;
       }
     }
     // bool nsid_assigned = 33 [json_name = "nsidAssigned"];
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (this_._internal_nsid_assigned() != 0) {
         total_size += 3;
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     // uint64 treatment_state_revision = 25 [json_name = "treatmentStateRevision"];
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
       if (this_._internal_treatment_state_revision() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_treatment_state_revision());
       }
     }
     // uint64 treatment_generation = 27 [json_name = "treatmentGeneration"];
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
       if (this_._internal_treatment_generation() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_treatment_generation());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     // int64 treatment_applied_timestamp_ns = 28 [json_name = "treatmentAppliedTimestampNs"];
-    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (this_._internal_treatment_applied_timestamp_ns() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::Int64Size(
                                         this_._internal_treatment_applied_timestamp_ns());
       }
     }
     // uint64 netns_inode = 31 [json_name = "netnsInode"];
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (this_._internal_netns_inode() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_netns_inode());
       }
     }
     // uint32 nsid = 32 [json_name = "nsid"];
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (this_._internal_nsid() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_nsid());
       }
     }
     // string container_id = 40 [json_name = "containerId"];
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (!this_._internal_container_id().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_container_id());
       }
     }
     // string container_runtime = 41 [json_name = "containerRuntime"];
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (!this_._internal_container_runtime().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_container_runtime());
       }
     }
     // string container_name = 42 [json_name = "containerName"];
-    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
       if (!this_._internal_container_name().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_container_name());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     // string container_image = 43 [json_name = "containerImage"];
-    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
+    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
       if (!this_._internal_container_image().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_container_image());
       }
     }
     // string uplink1_ifname = 100 [json_name = "uplink1Ifname"];
-    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
+    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
       if (!this_._internal_uplink1_ifname().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink1_ifname());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     // string uplink1_nic_driver = 101 [json_name = "uplink1NicDriver"];
-    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
       if (!this_._internal_uplink1_nic_driver().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink1_nic_driver());
       }
     }
     // string uplink1_nic_model = 102 [json_name = "uplink1NicModel"];
-    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
       if (!this_._internal_uplink1_nic_model().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink1_nic_model());
       }
     }
     // string uplink1_nic_bus_info = 105 [json_name = "uplink1NicBusInfo"];
-    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
       if (!this_._internal_uplink1_nic_bus_info().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink1_nic_bus_info());
       }
     }
     // string uplink1_nic_fw_version = 107 [json_name = "uplink1NicFwVersion"];
-    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
       if (!this_._internal_uplink1_nic_fw_version().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink1_nic_fw_version());
       }
     }
     // string uplink1_lldp_chassis_name = 120 [json_name = "uplink1LldpChassisName"];
-    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
       if (!this_._internal_uplink1_lldp_chassis_name().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink1_lldp_chassis_name());
       }
     }
     // string uplink1_lldp_chassis_id = 121 [json_name = "uplink1LldpChassisId"];
-    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
       if (!this_._internal_uplink1_lldp_chassis_id().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink1_lldp_chassis_id());
       }
     }
+  }
+  cached_has_bits = this_._impl_._has_bits_[1];
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // string uplink1_lldp_mgmt_ip = 122 [json_name = "uplink1LldpMgmtIp"];
-    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (!this_._internal_uplink1_lldp_mgmt_ip().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink1_lldp_mgmt_ip());
       }
     }
     // string uplink1_lldp_port_id = 123 [json_name = "uplink1LldpPortId"];
-    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (!this_._internal_uplink1_lldp_port_id().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink1_lldp_port_id());
       }
     }
-  }
-  cached_has_bits = this_._impl_._has_bits_[1];
-  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // string uplink1_lldp_port_descr = 124 [json_name = "uplink1LldpPortDescr"];
-    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (!this_._internal_uplink1_lldp_port_descr().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink1_lldp_port_descr());
       }
     }
     // string uplink2_ifname = 200 [json_name = "uplink2Ifname"];
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (!this_._internal_uplink2_ifname().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink2_ifname());
       }
     }
     // string uplink2_nic_driver = 201 [json_name = "uplink2NicDriver"];
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (!this_._internal_uplink2_nic_driver().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink2_nic_driver());
       }
     }
     // string uplink2_nic_model = 202 [json_name = "uplink2NicModel"];
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (!this_._internal_uplink2_nic_model().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink2_nic_model());
       }
     }
     // string uplink2_nic_bus_info = 205 [json_name = "uplink2NicBusInfo"];
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (!this_._internal_uplink2_nic_bus_info().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink2_nic_bus_info());
       }
     }
     // string uplink2_nic_fw_version = 207 [json_name = "uplink2NicFwVersion"];
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (!this_._internal_uplink2_nic_fw_version().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink2_nic_fw_version());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // string uplink2_lldp_chassis_name = 220 [json_name = "uplink2LldpChassisName"];
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
       if (!this_._internal_uplink2_lldp_chassis_name().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink2_lldp_chassis_name());
       }
     }
     // string uplink2_lldp_chassis_id = 221 [json_name = "uplink2LldpChassisId"];
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
       if (!this_._internal_uplink2_lldp_chassis_id().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink2_lldp_chassis_id());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // string uplink2_lldp_mgmt_ip = 222 [json_name = "uplink2LldpMgmtIp"];
-    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (!this_._internal_uplink2_lldp_mgmt_ip().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink2_lldp_mgmt_ip());
       }
     }
     // string uplink2_lldp_port_id = 223 [json_name = "uplink2LldpPortId"];
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (!this_._internal_uplink2_lldp_port_id().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink2_lldp_port_id());
       }
     }
     // string uplink2_lldp_port_descr = 224 [json_name = "uplink2LldpPortDescr"];
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (!this_._internal_uplink2_lldp_port_descr().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_uplink2_lldp_port_descr());
       }
     }
     // string enrich_socket_interface_name = 300 [json_name = "enrichSocketInterfaceName"];
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (!this_._internal_enrich_socket_interface_name().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_enrich_socket_interface_name());
       }
     }
     // string enrich_socket_dest_egress_ifname = 312 [json_name = "enrichSocketDestEgressIfname"];
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (!this_._internal_enrich_socket_dest_egress_ifname().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_enrich_socket_dest_egress_ifname());
       }
     }
     // string enrich_socket_dest_network_owner = 322 [json_name = "enrichSocketDestNetworkOwner"];
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (!this_._internal_enrich_socket_dest_network_owner().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_enrich_socket_dest_network_owner());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     // bytes inet_diag_msg_socket_source = 1007 [json_name = "inetDiagMsgSocketSource"];
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
       if (!this_._internal_inet_diag_msg_socket_source().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::BytesSize(
                                         this_._internal_inet_diag_msg_socket_source());
       }
     }
     // bytes inet_diag_msg_socket_destination = 1008 [json_name = "inetDiagMsgSocketDestination"];
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
       if (!this_._internal_inet_diag_msg_socket_destination().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::BytesSize(
                                         this_._internal_inet_diag_msg_socket_destination());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     // string inet_diag_cong = 1300 [json_name = "inetDiagCong"];
-    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (!this_._internal_inet_diag_cong().empty()) {
         total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                         this_._internal_inet_diag_cong());
       }
     }
     // uint64 record_counter = 60 [json_name = "recordCounter"];
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (this_._internal_record_counter() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_record_counter());
       }
     }
     // uint64 socket_fd = 61 [json_name = "socketFd"];
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (this_._internal_socket_fd() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_socket_fd());
       }
     }
     // uint64 netlinker_id = 62 [json_name = "netlinkerId"];
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (this_._internal_netlinker_id() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_netlinker_id());
       }
     }
     // uint32 uplink1_nic_pci_vendor = 103 [json_name = "uplink1NicPciVendor"];
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (this_._internal_uplink1_nic_pci_vendor() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_uplink1_nic_pci_vendor());
       }
     }
     // uint32 uplink1_nic_pci_device = 104 [json_name = "uplink1NicPciDevice"];
-    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
       if (this_._internal_uplink1_nic_pci_device() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_uplink1_nic_pci_device());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     // uint32 uplink1_nic_speed_mbps = 106 [json_name = "uplink1NicSpeedMbps"];
-    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
+    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
       if (this_._internal_uplink1_nic_speed_mbps() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_uplink1_nic_speed_mbps());
       }
     }
     // uint32 uplink2_nic_pci_vendor = 203 [json_name = "uplink2NicPciVendor"];
-    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
+    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
       if (this_._internal_uplink2_nic_pci_vendor() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_uplink2_nic_pci_vendor());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     // uint32 uplink2_nic_pci_device = 204 [json_name = "uplink2NicPciDevice"];
-    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
       if (this_._internal_uplink2_nic_pci_device() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_uplink2_nic_pci_device());
       }
     }
     // uint32 uplink2_nic_speed_mbps = 206 [json_name = "uplink2NicSpeedMbps"];
-    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
       if (this_._internal_uplink2_nic_speed_mbps() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_uplink2_nic_speed_mbps());
       }
     }
     // .xtcp_flat_record.v1.XtcpFlatRecord.Locality enrich_socket_dest_locality = 310 [json_name = "enrichSocketDestLocality"];
-    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
       if (this_._internal_enrich_socket_dest_locality() != 0) {
         total_size += 2 +
                       ::_pbi::WireFormatLite::EnumSize(this_._internal_enrich_socket_dest_locality());
       }
     }
     // uint32 enrich_socket_dest_egress_ifindex = 311 [json_name = "enrichSocketDestEgressIfindex"];
-    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
       if (this_._internal_enrich_socket_dest_egress_ifindex() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_enrich_socket_dest_egress_ifindex());
       }
     }
     // uint64 enrich_socket_dest_asn = 320 [json_name = "enrichSocketDestAsn"];
-    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
       if (this_._internal_enrich_socket_dest_asn() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_enrich_socket_dest_asn());
       }
     }
     // uint64 enrich_socket_dest_next_hop_asn = 321 [json_name = "enrichSocketDestNextHopAsn"];
-    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
       if (this_._internal_enrich_socket_dest_next_hop_asn() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_enrich_socket_dest_next_hop_asn());
       }
     }
+  }
+  cached_has_bits = this_._impl_._has_bits_[2];
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // uint32 inet_diag_msg_family = 1001 [json_name = "inetDiagMsgFamily"];
-    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (this_._internal_inet_diag_msg_family() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_family());
       }
     }
     // uint32 inet_diag_msg_state = 1002 [json_name = "inetDiagMsgState"];
-    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (this_._internal_inet_diag_msg_state() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_state());
       }
     }
-  }
-  cached_has_bits = this_._impl_._has_bits_[2];
-  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // uint32 inet_diag_msg_timer = 1003 [json_name = "inetDiagMsgTimer"];
-    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (this_._internal_inet_diag_msg_timer() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_timer());
       }
     }
     // uint32 inet_diag_msg_retrans = 1004 [json_name = "inetDiagMsgRetrans"];
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (this_._internal_inet_diag_msg_retrans() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_retrans());
       }
     }
     // uint32 inet_diag_msg_socket_source_port = 1005 [json_name = "inetDiagMsgSocketSourcePort"];
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (this_._internal_inet_diag_msg_socket_source_port() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_socket_source_port());
       }
     }
     // uint32 inet_diag_msg_socket_destination_port = 1006 [json_name = "inetDiagMsgSocketDestinationPort"];
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (this_._internal_inet_diag_msg_socket_destination_port() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_socket_destination_port());
       }
     }
     // uint64 inet_diag_msg_socket_cookie = 1010 [json_name = "inetDiagMsgSocketCookie"];
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (this_._internal_inet_diag_msg_socket_cookie() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_inet_diag_msg_socket_cookie());
       }
     }
     // uint32 inet_diag_msg_socket_interface = 1009 [json_name = "inetDiagMsgSocketInterface"];
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (this_._internal_inet_diag_msg_socket_interface() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_socket_interface());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // uint32 inet_diag_msg_expires = 1013 [json_name = "inetDiagMsgExpires"];
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
       if (this_._internal_inet_diag_msg_expires() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_expires());
       }
     }
     // uint32 inet_diag_msg_rqueue = 1014 [json_name = "inetDiagMsgRqueue"];
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
       if (this_._internal_inet_diag_msg_rqueue() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_rqueue());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // uint32 inet_diag_msg_wqueue = 1015 [json_name = "inetDiagMsgWqueue"];
-    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (this_._internal_inet_diag_msg_wqueue() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_wqueue());
       }
     }
     // uint32 inet_diag_msg_uid = 1016 [json_name = "inetDiagMsgUid"];
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (this_._internal_inet_diag_msg_uid() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_uid());
       }
     }
     // uint32 inet_diag_msg_inode = 1017 [json_name = "inetDiagMsgInode"];
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (this_._internal_inet_diag_msg_inode() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_msg_inode());
       }
     }
     // uint32 mem_info_rmem = 1101 [json_name = "memInfoRmem"];
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (this_._internal_mem_info_rmem() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_mem_info_rmem());
       }
     }
     // uint32 mem_info_wmem = 1102 [json_name = "memInfoWmem"];
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (this_._internal_mem_info_wmem() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_mem_info_wmem());
       }
     }
     // uint32 mem_info_fmem = 1103 [json_name = "memInfoFmem"];
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (this_._internal_mem_info_fmem() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_mem_info_fmem());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     // uint32 mem_info_tmem = 1104 [json_name = "memInfoTmem"];
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
       if (this_._internal_mem_info_tmem() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_mem_info_tmem());
       }
     }
     // uint32 tcp_info_state = 1201 [json_name = "tcpInfoState"];
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
       if (this_._internal_tcp_info_state() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_state());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     // uint32 tcp_info_ca_state = 1202 [json_name = "tcpInfoCaState"];
-    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (this_._internal_tcp_info_ca_state() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_ca_state());
       }
     }
     // uint32 tcp_info_retransmits = 1203 [json_name = "tcpInfoRetransmits"];
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (this_._internal_tcp_info_retransmits() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_retransmits());
       }
     }
     // uint32 tcp_info_probes = 1204 [json_name = "tcpInfoProbes"];
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (this_._internal_tcp_info_probes() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_probes());
       }
     }
     // uint32 tcp_info_backoff = 1205 [json_name = "tcpInfoBackoff"];
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (this_._internal_tcp_info_backoff() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_backoff());
       }
     }
     // uint32 tcp_info_options = 1206 [json_name = "tcpInfoOptions"];
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (this_._internal_tcp_info_options() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_options());
       }
     }
     // uint32 tcp_info_snd_wscale = 1207 [json_name = "tcpInfoSndWscale"];
-    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
       if (this_._internal_tcp_info_snd_wscale() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_snd_wscale());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     // uint32 tcp_info_rcv_wscale = 1208 [json_name = "tcpInfoRcvWscale"];
-    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
+    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
       if (this_._internal_tcp_info_rcv_wscale() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_rcv_wscale());
       }
     }
     // uint32 tcp_info_delivery_rate_app_limited = 1209 [json_name = "tcpInfoDeliveryRateAppLimited"];
-    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
+    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
       if (this_._internal_tcp_info_delivery_rate_app_limited() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_delivery_rate_app_limited());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     // uint32 tcp_info_fastopen_client_fail = 1210 [json_name = "tcpInfoFastopenClientFail"];
-    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
       if (this_._internal_tcp_info_fastopen_client_fail() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_fastopen_client_fail());
       }
     }
     // uint32 tcp_info_rto = 1215 [json_name = "tcpInfoRto"];
-    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
       if (this_._internal_tcp_info_rto() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_rto());
       }
     }
     // uint32 tcp_info_ato = 1216 [json_name = "tcpInfoAto"];
-    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
       if (this_._internal_tcp_info_ato() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_ato());
       }
     }
     // uint32 tcp_info_snd_mss = 1217 [json_name = "tcpInfoSndMss"];
-    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
       if (this_._internal_tcp_info_snd_mss() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_snd_mss());
       }
     }
     // uint32 tcp_info_rcv_mss = 1218 [json_name = "tcpInfoRcvMss"];
-    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
       if (this_._internal_tcp_info_rcv_mss() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_rcv_mss());
       }
     }
     // uint32 tcp_info_unacked = 1219 [json_name = "tcpInfoUnacked"];
-    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
       if (this_._internal_tcp_info_unacked() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_unacked());
       }
     }
+  }
+  cached_has_bits = this_._impl_._has_bits_[3];
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // uint32 tcp_info_sacked = 1220 [json_name = "tcpInfoSacked"];
-    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (this_._internal_tcp_info_sacked() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_sacked());
       }
     }
     // uint32 tcp_info_lost = 1221 [json_name = "tcpInfoLost"];
-    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (this_._internal_tcp_info_lost() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_lost());
       }
     }
-  }
-  cached_has_bits = this_._impl_._has_bits_[3];
-  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // uint32 tcp_info_retrans = 1222 [json_name = "tcpInfoRetrans"];
-    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (this_._internal_tcp_info_retrans() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_retrans());
       }
     }
     // uint32 tcp_info_fackets = 1223 [json_name = "tcpInfoFackets"];
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (this_._internal_tcp_info_fackets() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_fackets());
       }
     }
     // uint32 tcp_info_last_data_sent = 1224 [json_name = "tcpInfoLastDataSent"];
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (this_._internal_tcp_info_last_data_sent() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_last_data_sent());
       }
     }
     // uint32 tcp_info_last_ack_sent = 1225 [json_name = "tcpInfoLastAckSent"];
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (this_._internal_tcp_info_last_ack_sent() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_last_ack_sent());
       }
     }
     // uint32 tcp_info_last_data_recv = 1226 [json_name = "tcpInfoLastDataRecv"];
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (this_._internal_tcp_info_last_data_recv() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_last_data_recv());
       }
     }
     // uint32 tcp_info_last_ack_recv = 1227 [json_name = "tcpInfoLastAckRecv"];
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (this_._internal_tcp_info_last_ack_recv() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_last_ack_recv());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // uint32 tcp_info_pmtu = 1228 [json_name = "tcpInfoPmtu"];
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
       if (this_._internal_tcp_info_pmtu() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_pmtu());
       }
     }
     // uint32 tcp_info_rcv_ssthresh = 1229 [json_name = "tcpInfoRcvSsthresh"];
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
       if (this_._internal_tcp_info_rcv_ssthresh() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_rcv_ssthresh());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // uint32 tcp_info_rtt = 1230 [json_name = "tcpInfoRtt"];
-    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (this_._internal_tcp_info_rtt() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_rtt());
       }
     }
     // uint32 tcp_info_rttvar = 1231 [json_name = "tcpInfoRttvar"];
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (this_._internal_tcp_info_rttvar() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_rttvar());
       }
     }
     // uint32 tcp_info_snd_ssthresh = 1232 [json_name = "tcpInfoSndSsthresh"];
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (this_._internal_tcp_info_snd_ssthresh() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_snd_ssthresh());
       }
     }
     // uint32 tcp_info_snd_cwnd = 1233 [json_name = "tcpInfoSndCwnd"];
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (this_._internal_tcp_info_snd_cwnd() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_snd_cwnd());
       }
     }
     // uint32 tcp_info_advmss = 1234 [json_name = "tcpInfoAdvmss"];
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (this_._internal_tcp_info_advmss() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_advmss());
       }
     }
     // uint32 tcp_info_reordering = 1235 [json_name = "tcpInfoReordering"];
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (this_._internal_tcp_info_reordering() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_reordering());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     // uint32 tcp_info_rcv_rtt = 1236 [json_name = "tcpInfoRcvRtt"];
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
       if (this_._internal_tcp_info_rcv_rtt() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_rcv_rtt());
       }
     }
     // uint32 tcp_info_rcv_space = 1237 [json_name = "tcpInfoRcvSpace"];
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
       if (this_._internal_tcp_info_rcv_space() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_rcv_space());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     // uint32 tcp_info_total_retrans = 1238 [json_name = "tcpInfoTotalRetrans"];
-    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (this_._internal_tcp_info_total_retrans() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_total_retrans());
       }
     }
     // uint64 tcp_info_pacing_rate = 1239 [json_name = "tcpInfoPacingRate"];
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (this_._internal_tcp_info_pacing_rate() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_tcp_info_pacing_rate());
       }
     }
     // uint64 tcp_info_max_pacing_rate = 1240 [json_name = "tcpInfoMaxPacingRate"];
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (this_._internal_tcp_info_max_pacing_rate() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_tcp_info_max_pacing_rate());
       }
     }
     // uint64 tcp_info_bytes_acked = 1241 [json_name = "tcpInfoBytesAcked"];
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (this_._internal_tcp_info_bytes_acked() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_tcp_info_bytes_acked());
       }
     }
     // uint64 tcp_info_bytes_received = 1242 [json_name = "tcpInfoBytesReceived"];
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (this_._internal_tcp_info_bytes_received() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_tcp_info_bytes_received());
       }
     }
     // uint32 tcp_info_segs_out = 1243 [json_name = "tcpInfoSegsOut"];
-    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
       if (this_._internal_tcp_info_segs_out() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_segs_out());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     // uint32 tcp_info_segs_in = 1244 [json_name = "tcpInfoSegsIn"];
-    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
+    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
       if (this_._internal_tcp_info_segs_in() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_segs_in());
       }
     }
     // uint32 tcp_info_notsent_bytes = 1245 [json_name = "tcpInfoNotsentBytes"];
-    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
+    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
       if (this_._internal_tcp_info_notsent_bytes() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_notsent_bytes());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     // uint32 tcp_info_min_rtt = 1246 [json_name = "tcpInfoMinRtt"];
-    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
       if (this_._internal_tcp_info_min_rtt() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_min_rtt());
       }
     }
     // uint32 tcp_info_data_segs_in = 1247 [json_name = "tcpInfoDataSegsIn"];
-    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
       if (this_._internal_tcp_info_data_segs_in() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_data_segs_in());
       }
     }
     // uint32 tcp_info_data_segs_out = 1248 [json_name = "tcpInfoDataSegsOut"];
-    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
       if (this_._internal_tcp_info_data_segs_out() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_data_segs_out());
       }
     }
     // uint64 tcp_info_delivery_rate = 1249 [json_name = "tcpInfoDeliveryRate"];
-    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
       if (this_._internal_tcp_info_delivery_rate() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_tcp_info_delivery_rate());
       }
     }
     // uint64 tcp_info_busy_time = 1250 [json_name = "tcpInfoBusyTime"];
-    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
       if (this_._internal_tcp_info_busy_time() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_tcp_info_busy_time());
       }
     }
     // uint64 tcp_info_rwnd_limited = 1251 [json_name = "tcpInfoRwndLimited"];
-    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
       if (this_._internal_tcp_info_rwnd_limited() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_tcp_info_rwnd_limited());
       }
     }
+  }
+  cached_has_bits = this_._impl_._has_bits_[4];
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // uint64 tcp_info_sndbuf_limited = 1252 [json_name = "tcpInfoSndbufLimited"];
-    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (this_._internal_tcp_info_sndbuf_limited() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_tcp_info_sndbuf_limited());
       }
     }
     // uint32 tcp_info_delivered = 1253 [json_name = "tcpInfoDelivered"];
-    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (this_._internal_tcp_info_delivered() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_delivered());
       }
     }
-  }
-  cached_has_bits = this_._impl_._has_bits_[4];
-  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // uint32 tcp_info_delivered_ce = 1254 [json_name = "tcpInfoDeliveredCe"];
-    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (this_._internal_tcp_info_delivered_ce() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_delivered_ce());
       }
     }
     // uint64 tcp_info_bytes_sent = 1255 [json_name = "tcpInfoBytesSent"];
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (this_._internal_tcp_info_bytes_sent() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_tcp_info_bytes_sent());
       }
     }
     // uint64 tcp_info_bytes_retrans = 1256 [json_name = "tcpInfoBytesRetrans"];
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (this_._internal_tcp_info_bytes_retrans() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_tcp_info_bytes_retrans());
       }
     }
     // uint32 tcp_info_dsack_dups = 1257 [json_name = "tcpInfoDsackDups"];
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (this_._internal_tcp_info_dsack_dups() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_dsack_dups());
       }
     }
     // uint32 tcp_info_reord_seen = 1258 [json_name = "tcpInfoReordSeen"];
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (this_._internal_tcp_info_reord_seen() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_reord_seen());
       }
     }
     // uint32 tcp_info_rcv_ooopack = 1259 [json_name = "tcpInfoRcvOoopack"];
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (this_._internal_tcp_info_rcv_ooopack() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_rcv_ooopack());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // uint32 tcp_info_snd_wnd = 1260 [json_name = "tcpInfoSndWnd"];
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
       if (this_._internal_tcp_info_snd_wnd() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_snd_wnd());
       }
     }
     // uint32 tcp_info_rcv_wnd = 1261 [json_name = "tcpInfoRcvWnd"];
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
       if (this_._internal_tcp_info_rcv_wnd() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_rcv_wnd());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // uint32 tcp_info_rehash = 1262 [json_name = "tcpInfoRehash"];
-    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (this_._internal_tcp_info_rehash() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_rehash());
       }
     }
     // uint32 tcp_info_total_rto = 1263 [json_name = "tcpInfoTotalRto"];
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (this_._internal_tcp_info_total_rto() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_total_rto());
       }
     }
     // uint32 tcp_info_total_rto_recoveries = 1264 [json_name = "tcpInfoTotalRtoRecoveries"];
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (this_._internal_tcp_info_total_rto_recoveries() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_total_rto_recoveries());
       }
     }
     // uint32 tcp_info_total_rto_time = 1265 [json_name = "tcpInfoTotalRtoTime"];
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (this_._internal_tcp_info_total_rto_time() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_total_rto_time());
       }
     }
     // uint32 tcp_info_received_ce = 1266 [json_name = "tcpInfoReceivedCe"];
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (this_._internal_tcp_info_received_ce() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_received_ce());
       }
     }
     // uint32 tcp_info_delivered_e1_bytes = 1267 [json_name = "tcpInfoDeliveredE1Bytes"];
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (this_._internal_tcp_info_delivered_e1_bytes() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_delivered_e1_bytes());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     // uint32 tcp_info_delivered_e0_bytes = 1268 [json_name = "tcpInfoDeliveredE0Bytes"];
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
       if (this_._internal_tcp_info_delivered_e0_bytes() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_delivered_e0_bytes());
       }
     }
     // uint32 tcp_info_delivered_ce_bytes = 1269 [json_name = "tcpInfoDeliveredCeBytes"];
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
       if (this_._internal_tcp_info_delivered_ce_bytes() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_delivered_ce_bytes());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     // uint32 tcp_info_received_e1_bytes = 1270 [json_name = "tcpInfoReceivedE1Bytes"];
-    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (this_._internal_tcp_info_received_e1_bytes() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_received_e1_bytes());
       }
     }
     // uint32 tcp_info_received_e0_bytes = 1271 [json_name = "tcpInfoReceivedE0Bytes"];
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (this_._internal_tcp_info_received_e0_bytes() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_received_e0_bytes());
       }
     }
     // uint32 tcp_info_received_ce_bytes = 1272 [json_name = "tcpInfoReceivedCeBytes"];
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (this_._internal_tcp_info_received_ce_bytes() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_received_ce_bytes());
       }
     }
     // uint32 tcp_info_ecn_mode = 1273 [json_name = "tcpInfoEcnMode"];
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (this_._internal_tcp_info_ecn_mode() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_ecn_mode());
       }
     }
     // uint32 tcp_info_accecn_opt_seen = 1274 [json_name = "tcpInfoAccecnOptSeen"];
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (this_._internal_tcp_info_accecn_opt_seen() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_accecn_opt_seen());
       }
     }
     // uint32 tcp_info_accecn_fail_mode = 1275 [json_name = "tcpInfoAccecnFailMode"];
-    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
       if (this_._internal_tcp_info_accecn_fail_mode() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_accecn_fail_mode());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     // uint32 tcp_info_options2 = 1276 [json_name = "tcpInfoOptions2"];
-    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
+    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
       if (this_._internal_tcp_info_options2() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_tcp_info_options2());
       }
     }
     // .xtcp_flat_record.v1.XtcpFlatRecord.CongestionAlgorithm inet_diag_cong_enum = 1301 [json_name = "inetDiagCongEnum"];
-    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
+    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
       if (this_._internal_inet_diag_cong_enum() != 0) {
         total_size += 2 +
                       ::_pbi::WireFormatLite::EnumSize(this_._internal_inet_diag_cong_enum());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     // uint32 inet_diag_tos = 1401 [json_name = "inetDiagTos"];
-    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
       if (this_._internal_inet_diag_tos() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_tos());
       }
     }
     // uint32 inet_diag_tclass = 1402 [json_name = "inetDiagTclass"];
-    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
       if (this_._internal_inet_diag_tclass() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_tclass());
       }
     }
     // uint32 sk_mem_info_rmem_alloc = 1501 [json_name = "skMemInfoRmemAlloc"];
-    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
       if (this_._internal_sk_mem_info_rmem_alloc() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_sk_mem_info_rmem_alloc());
       }
     }
     // uint32 sk_mem_info_rcvbuf = 1502 [json_name = "skMemInfoRcvbuf"];
-    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
       if (this_._internal_sk_mem_info_rcvbuf() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_sk_mem_info_rcvbuf());
       }
     }
     // uint32 sk_mem_info_wmem_alloc = 1503 [json_name = "skMemInfoWmemAlloc"];
-    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
       if (this_._internal_sk_mem_info_wmem_alloc() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_sk_mem_info_wmem_alloc());
       }
     }
     // uint32 sk_mem_info_sndbuf = 1504 [json_name = "skMemInfoSndbuf"];
-    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
       if (this_._internal_sk_mem_info_sndbuf() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_sk_mem_info_sndbuf());
       }
     }
+  }
+  cached_has_bits = this_._impl_._has_bits_[5];
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // uint32 sk_mem_info_fwd_alloc = 1505 [json_name = "skMemInfoFwdAlloc"];
-    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (this_._internal_sk_mem_info_fwd_alloc() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_sk_mem_info_fwd_alloc());
       }
     }
     // uint32 sk_mem_info_wmem_queued = 1506 [json_name = "skMemInfoWmemQueued"];
-    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (this_._internal_sk_mem_info_wmem_queued() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_sk_mem_info_wmem_queued());
       }
     }
-  }
-  cached_has_bits = this_._impl_._has_bits_[5];
-  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // uint32 sk_mem_info_optmem = 1507 [json_name = "skMemInfoOptmem"];
-    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (this_._internal_sk_mem_info_optmem() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_sk_mem_info_optmem());
       }
     }
     // uint32 sk_mem_info_backlog = 1508 [json_name = "skMemInfoBacklog"];
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (this_._internal_sk_mem_info_backlog() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_sk_mem_info_backlog());
       }
     }
     // uint32 sk_mem_info_drops = 1509 [json_name = "skMemInfoDrops"];
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (this_._internal_sk_mem_info_drops() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_sk_mem_info_drops());
       }
     }
     // uint32 inet_diag_shutdown = 1600 [json_name = "inetDiagShutdown"];
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (this_._internal_inet_diag_shutdown() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_shutdown());
       }
     }
     // uint32 vegas_info_enabled = 1701 [json_name = "vegasInfoEnabled"];
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (this_._internal_vegas_info_enabled() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_vegas_info_enabled());
       }
     }
     // uint32 vegas_info_rttcnt = 1702 [json_name = "vegasInfoRttcnt"];
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (this_._internal_vegas_info_rttcnt() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_vegas_info_rttcnt());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // uint32 vegas_info_rtt = 1703 [json_name = "vegasInfoRtt"];
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
       if (this_._internal_vegas_info_rtt() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_vegas_info_rtt());
       }
     }
     // uint32 vegas_info_minrtt = 1704 [json_name = "vegasInfoMinrtt"];
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
       if (this_._internal_vegas_info_minrtt() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_vegas_info_minrtt());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     // uint32 dctcp_info_enabled = 1801 [json_name = "dctcpInfoEnabled"];
-    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (this_._internal_dctcp_info_enabled() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_dctcp_info_enabled());
       }
     }
     // uint32 dctcp_info_ce_state = 1802 [json_name = "dctcpInfoCeState"];
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (this_._internal_dctcp_info_ce_state() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_dctcp_info_ce_state());
       }
     }
     // uint32 dctcp_info_alpha = 1803 [json_name = "dctcpInfoAlpha"];
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (this_._internal_dctcp_info_alpha() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_dctcp_info_alpha());
       }
     }
     // uint32 dctcp_info_ab_ecn = 1804 [json_name = "dctcpInfoAbEcn"];
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (this_._internal_dctcp_info_ab_ecn() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_dctcp_info_ab_ecn());
       }
     }
     // uint32 dctcp_info_ab_tot = 1805 [json_name = "dctcpInfoAbTot"];
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (this_._internal_dctcp_info_ab_tot() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_dctcp_info_ab_tot());
       }
     }
     // uint32 bbr_info_bw_lo = 1901 [json_name = "bbrInfoBwLo"];
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (this_._internal_bbr_info_bw_lo() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_bbr_info_bw_lo());
       }
     }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x007f0000U)) {
     // uint32 bbr_info_bw_hi = 1902 [json_name = "bbrInfoBwHi"];
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
       if (this_._internal_bbr_info_bw_hi() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_bbr_info_bw_hi());
       }
     }
     // uint32 bbr_info_min_rtt = 1903 [json_name = "bbrInfoMinRtt"];
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
       if (this_._internal_bbr_info_min_rtt() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_bbr_info_min_rtt());
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x001f0000U)) {
     // uint32 bbr_info_pacing_gain = 1904 [json_name = "bbrInfoPacingGain"];
-    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (this_._internal_bbr_info_pacing_gain() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_bbr_info_pacing_gain());
       }
     }
     // uint32 bbr_info_cwnd_gain = 1905 [json_name = "bbrInfoCwndGain"];
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (this_._internal_bbr_info_cwnd_gain() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_bbr_info_cwnd_gain());
       }
     }
     // uint32 inet_diag_class_id = 2001 [json_name = "inetDiagClassId"];
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (this_._internal_inet_diag_class_id() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_class_id());
       }
     }
     // uint64 inet_diag_cgroup_id = 2003 [json_name = "inetDiagCgroupId"];
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (this_._internal_inet_diag_cgroup_id() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt64Size(
                                         this_._internal_inet_diag_cgroup_id());
       }
     }
     // uint32 inet_diag_sockopt = 2002 [json_name = "inetDiagSockopt"];
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (this_._internal_inet_diag_sockopt() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::UInt32Size(
                                         this_._internal_inet_diag_sockopt());
@@ -6174,6 +6245,24 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
       }
     }
     if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (!from._internal_platform().empty()) {
+        _this->_internal_set_platform(from._internal_platform());
+      } else {
+        if (_this->_impl_.platform_.IsDefault()) {
+          _this->_internal_set_platform("");
+        }
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (!from._internal_kernel_version().empty()) {
+        _this->_internal_set_kernel_version(from._internal_kernel_version());
+      } else {
+        if (_this->_impl_.kernel_version_.IsDefault()) {
+          _this->_internal_set_kernel_version("");
+        }
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (!from._internal_hostname().empty()) {
         _this->_internal_set_hostname(from._internal_hostname());
       } else {
@@ -6182,7 +6271,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (!from._internal_location().empty()) {
         _this->_internal_set_location(from._internal_location());
       } else {
@@ -6191,7 +6280,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (!from._internal_agent_id().empty()) {
         _this->_internal_set_agent_id(from._internal_agent_id());
       } else {
@@ -6200,7 +6289,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (!from._internal_host_boot_id().empty()) {
         _this->_internal_set_host_boot_id(from._internal_host_boot_id());
       } else {
@@ -6209,7 +6298,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (!from._internal_collection_id().empty()) {
         _this->_internal_set_collection_id(from._internal_collection_id());
       } else {
@@ -6218,7 +6307,9 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
       if (!from._internal_treatment_assignment_id().empty()) {
         _this->_internal_set_treatment_assignment_id(from._internal_treatment_assignment_id());
       } else {
@@ -6227,7 +6318,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
       if (!from._internal_netns().empty()) {
         _this->_internal_set_netns(from._internal_netns());
       } else {
@@ -6236,9 +6327,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
-    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (!from._internal_label().empty()) {
         _this->_internal_set_label(from._internal_label());
       } else {
@@ -6247,7 +6336,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (!from._internal_tag().empty()) {
         _this->_internal_set_tag(from._internal_tag());
       } else {
@@ -6256,54 +6345,54 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (from._internal_timestamp_ns() != 0) {
         _this->_impl_.timestamp_ns_ = from._impl_.timestamp_ns_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (from._internal_schema_version() != 0) {
         _this->_impl_.schema_version_ = from._impl_.schema_version_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (from._internal_treatment_algorithm_exposed() != 0) {
         _this->_impl_.treatment_algorithm_exposed_ = from._impl_.treatment_algorithm_exposed_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (from._internal_nsid_assigned() != 0) {
         _this->_impl_.nsid_assigned_ = from._impl_.nsid_assigned_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
-      if (from._internal_treatment_state_revision() != 0) {
-        _this->_impl_.treatment_state_revision_ = from._impl_.treatment_state_revision_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
-      if (from._internal_treatment_generation() != 0) {
-        _this->_impl_.treatment_generation_ = from._impl_.treatment_generation_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+      if (from._internal_treatment_state_revision() != 0) {
+        _this->_impl_.treatment_state_revision_ = from._impl_.treatment_state_revision_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+      if (from._internal_treatment_generation() != 0) {
+        _this->_impl_.treatment_generation_ = from._impl_.treatment_generation_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (from._internal_treatment_applied_timestamp_ns() != 0) {
         _this->_impl_.treatment_applied_timestamp_ns_ = from._impl_.treatment_applied_timestamp_ns_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (from._internal_netns_inode() != 0) {
         _this->_impl_.netns_inode_ = from._impl_.netns_inode_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (from._internal_nsid() != 0) {
         _this->_impl_.nsid_ = from._impl_.nsid_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (!from._internal_container_id().empty()) {
         _this->_internal_set_container_id(from._internal_container_id());
       } else {
@@ -6312,7 +6401,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (!from._internal_container_runtime().empty()) {
         _this->_internal_set_container_runtime(from._internal_container_runtime());
       } else {
@@ -6321,7 +6410,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
       if (!from._internal_container_name().empty()) {
         _this->_internal_set_container_name(from._internal_container_name());
       } else {
@@ -6330,7 +6419,9 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
       if (!from._internal_container_image().empty()) {
         _this->_internal_set_container_image(from._internal_container_image());
       } else {
@@ -6339,7 +6430,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
+    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
       if (!from._internal_uplink1_ifname().empty()) {
         _this->_internal_set_uplink1_ifname(from._internal_uplink1_ifname());
       } else {
@@ -6348,9 +6439,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
-    if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
       if (!from._internal_uplink1_nic_driver().empty()) {
         _this->_internal_set_uplink1_nic_driver(from._internal_uplink1_nic_driver());
       } else {
@@ -6359,7 +6448,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
       if (!from._internal_uplink1_nic_model().empty()) {
         _this->_internal_set_uplink1_nic_model(from._internal_uplink1_nic_model());
       } else {
@@ -6368,7 +6457,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
       if (!from._internal_uplink1_nic_bus_info().empty()) {
         _this->_internal_set_uplink1_nic_bus_info(from._internal_uplink1_nic_bus_info());
       } else {
@@ -6377,7 +6466,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
       if (!from._internal_uplink1_nic_fw_version().empty()) {
         _this->_internal_set_uplink1_nic_fw_version(from._internal_uplink1_nic_fw_version());
       } else {
@@ -6386,7 +6475,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
       if (!from._internal_uplink1_lldp_chassis_name().empty()) {
         _this->_internal_set_uplink1_lldp_chassis_name(from._internal_uplink1_lldp_chassis_name());
       } else {
@@ -6395,7 +6484,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
       if (!from._internal_uplink1_lldp_chassis_id().empty()) {
         _this->_internal_set_uplink1_lldp_chassis_id(from._internal_uplink1_lldp_chassis_id());
       } else {
@@ -6404,7 +6493,10 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
+  }
+  cached_has_bits = from._impl_._has_bits_[1];
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (!from._internal_uplink1_lldp_mgmt_ip().empty()) {
         _this->_internal_set_uplink1_lldp_mgmt_ip(from._internal_uplink1_lldp_mgmt_ip());
       } else {
@@ -6413,7 +6505,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (!from._internal_uplink1_lldp_port_id().empty()) {
         _this->_internal_set_uplink1_lldp_port_id(from._internal_uplink1_lldp_port_id());
       } else {
@@ -6422,10 +6514,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-  }
-  cached_has_bits = from._impl_._has_bits_[1];
-  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
-    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (!from._internal_uplink1_lldp_port_descr().empty()) {
         _this->_internal_set_uplink1_lldp_port_descr(from._internal_uplink1_lldp_port_descr());
       } else {
@@ -6434,7 +6523,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (!from._internal_uplink2_ifname().empty()) {
         _this->_internal_set_uplink2_ifname(from._internal_uplink2_ifname());
       } else {
@@ -6443,7 +6532,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (!from._internal_uplink2_nic_driver().empty()) {
         _this->_internal_set_uplink2_nic_driver(from._internal_uplink2_nic_driver());
       } else {
@@ -6452,7 +6541,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (!from._internal_uplink2_nic_model().empty()) {
         _this->_internal_set_uplink2_nic_model(from._internal_uplink2_nic_model());
       } else {
@@ -6461,7 +6550,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (!from._internal_uplink2_nic_bus_info().empty()) {
         _this->_internal_set_uplink2_nic_bus_info(from._internal_uplink2_nic_bus_info());
       } else {
@@ -6470,7 +6559,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (!from._internal_uplink2_nic_fw_version().empty()) {
         _this->_internal_set_uplink2_nic_fw_version(from._internal_uplink2_nic_fw_version());
       } else {
@@ -6479,7 +6568,9 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
       if (!from._internal_uplink2_lldp_chassis_name().empty()) {
         _this->_internal_set_uplink2_lldp_chassis_name(from._internal_uplink2_lldp_chassis_name());
       } else {
@@ -6488,7 +6579,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
       if (!from._internal_uplink2_lldp_chassis_id().empty()) {
         _this->_internal_set_uplink2_lldp_chassis_id(from._internal_uplink2_lldp_chassis_id());
       } else {
@@ -6497,9 +6588,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
-    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (!from._internal_uplink2_lldp_mgmt_ip().empty()) {
         _this->_internal_set_uplink2_lldp_mgmt_ip(from._internal_uplink2_lldp_mgmt_ip());
       } else {
@@ -6508,7 +6597,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (!from._internal_uplink2_lldp_port_id().empty()) {
         _this->_internal_set_uplink2_lldp_port_id(from._internal_uplink2_lldp_port_id());
       } else {
@@ -6517,7 +6606,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (!from._internal_uplink2_lldp_port_descr().empty()) {
         _this->_internal_set_uplink2_lldp_port_descr(from._internal_uplink2_lldp_port_descr());
       } else {
@@ -6526,7 +6615,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (!from._internal_enrich_socket_interface_name().empty()) {
         _this->_internal_set_enrich_socket_interface_name(from._internal_enrich_socket_interface_name());
       } else {
@@ -6535,7 +6624,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (!from._internal_enrich_socket_dest_egress_ifname().empty()) {
         _this->_internal_set_enrich_socket_dest_egress_ifname(from._internal_enrich_socket_dest_egress_ifname());
       } else {
@@ -6544,7 +6633,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (!from._internal_enrich_socket_dest_network_owner().empty()) {
         _this->_internal_set_enrich_socket_dest_network_owner(from._internal_enrich_socket_dest_network_owner());
       } else {
@@ -6553,7 +6642,9 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
       if (!from._internal_inet_diag_msg_socket_source().empty()) {
         _this->_internal_set_inet_diag_msg_socket_source(from._internal_inet_diag_msg_socket_source());
       } else {
@@ -6562,7 +6653,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
       if (!from._internal_inet_diag_msg_socket_destination().empty()) {
         _this->_internal_set_inet_diag_msg_socket_destination(from._internal_inet_diag_msg_socket_destination());
       } else {
@@ -6571,9 +6662,7 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
-    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (!from._internal_inet_diag_cong().empty()) {
         _this->_internal_set_inet_diag_cong(from._internal_inet_diag_cong());
       } else {
@@ -6582,698 +6671,698 @@ void XtcpFlatRecord::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (from._internal_record_counter() != 0) {
         _this->_impl_.record_counter_ = from._impl_.record_counter_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (from._internal_socket_fd() != 0) {
         _this->_impl_.socket_fd_ = from._impl_.socket_fd_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (from._internal_netlinker_id() != 0) {
         _this->_impl_.netlinker_id_ = from._impl_.netlinker_id_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (from._internal_uplink1_nic_pci_vendor() != 0) {
         _this->_impl_.uplink1_nic_pci_vendor_ = from._impl_.uplink1_nic_pci_vendor_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
       if (from._internal_uplink1_nic_pci_device() != 0) {
         _this->_impl_.uplink1_nic_pci_device_ = from._impl_.uplink1_nic_pci_device_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
-      if (from._internal_uplink1_nic_speed_mbps() != 0) {
-        _this->_impl_.uplink1_nic_speed_mbps_ = from._impl_.uplink1_nic_speed_mbps_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
-      if (from._internal_uplink2_nic_pci_vendor() != 0) {
-        _this->_impl_.uplink2_nic_pci_vendor_ = from._impl_.uplink2_nic_pci_vendor_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+      if (from._internal_uplink1_nic_speed_mbps() != 0) {
+        _this->_impl_.uplink1_nic_speed_mbps_ = from._impl_.uplink1_nic_speed_mbps_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+      if (from._internal_uplink2_nic_pci_vendor() != 0) {
+        _this->_impl_.uplink2_nic_pci_vendor_ = from._impl_.uplink2_nic_pci_vendor_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
       if (from._internal_uplink2_nic_pci_device() != 0) {
         _this->_impl_.uplink2_nic_pci_device_ = from._impl_.uplink2_nic_pci_device_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
       if (from._internal_uplink2_nic_speed_mbps() != 0) {
         _this->_impl_.uplink2_nic_speed_mbps_ = from._impl_.uplink2_nic_speed_mbps_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
       if (from._internal_enrich_socket_dest_locality() != 0) {
         _this->_impl_.enrich_socket_dest_locality_ = from._impl_.enrich_socket_dest_locality_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
       if (from._internal_enrich_socket_dest_egress_ifindex() != 0) {
         _this->_impl_.enrich_socket_dest_egress_ifindex_ = from._impl_.enrich_socket_dest_egress_ifindex_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
       if (from._internal_enrich_socket_dest_asn() != 0) {
         _this->_impl_.enrich_socket_dest_asn_ = from._impl_.enrich_socket_dest_asn_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
       if (from._internal_enrich_socket_dest_next_hop_asn() != 0) {
         _this->_impl_.enrich_socket_dest_next_hop_asn_ = from._impl_.enrich_socket_dest_next_hop_asn_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
-      if (from._internal_inet_diag_msg_family() != 0) {
-        _this->_impl_.inet_diag_msg_family_ = from._impl_.inet_diag_msg_family_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
-      if (from._internal_inet_diag_msg_state() != 0) {
-        _this->_impl_.inet_diag_msg_state_ = from._impl_.inet_diag_msg_state_;
       }
     }
   }
   cached_has_bits = from._impl_._has_bits_[2];
   if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (from._internal_inet_diag_msg_family() != 0) {
+        _this->_impl_.inet_diag_msg_family_ = from._impl_.inet_diag_msg_family_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (from._internal_inet_diag_msg_state() != 0) {
+        _this->_impl_.inet_diag_msg_state_ = from._impl_.inet_diag_msg_state_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (from._internal_inet_diag_msg_timer() != 0) {
         _this->_impl_.inet_diag_msg_timer_ = from._impl_.inet_diag_msg_timer_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (from._internal_inet_diag_msg_retrans() != 0) {
         _this->_impl_.inet_diag_msg_retrans_ = from._impl_.inet_diag_msg_retrans_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (from._internal_inet_diag_msg_socket_source_port() != 0) {
         _this->_impl_.inet_diag_msg_socket_source_port_ = from._impl_.inet_diag_msg_socket_source_port_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (from._internal_inet_diag_msg_socket_destination_port() != 0) {
         _this->_impl_.inet_diag_msg_socket_destination_port_ = from._impl_.inet_diag_msg_socket_destination_port_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (from._internal_inet_diag_msg_socket_cookie() != 0) {
         _this->_impl_.inet_diag_msg_socket_cookie_ = from._impl_.inet_diag_msg_socket_cookie_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (from._internal_inet_diag_msg_socket_interface() != 0) {
         _this->_impl_.inet_diag_msg_socket_interface_ = from._impl_.inet_diag_msg_socket_interface_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
-      if (from._internal_inet_diag_msg_expires() != 0) {
-        _this->_impl_.inet_diag_msg_expires_ = from._impl_.inet_diag_msg_expires_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
-      if (from._internal_inet_diag_msg_rqueue() != 0) {
-        _this->_impl_.inet_diag_msg_rqueue_ = from._impl_.inet_diag_msg_rqueue_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+      if (from._internal_inet_diag_msg_expires() != 0) {
+        _this->_impl_.inet_diag_msg_expires_ = from._impl_.inet_diag_msg_expires_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+      if (from._internal_inet_diag_msg_rqueue() != 0) {
+        _this->_impl_.inet_diag_msg_rqueue_ = from._impl_.inet_diag_msg_rqueue_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (from._internal_inet_diag_msg_wqueue() != 0) {
         _this->_impl_.inet_diag_msg_wqueue_ = from._impl_.inet_diag_msg_wqueue_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (from._internal_inet_diag_msg_uid() != 0) {
         _this->_impl_.inet_diag_msg_uid_ = from._impl_.inet_diag_msg_uid_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (from._internal_inet_diag_msg_inode() != 0) {
         _this->_impl_.inet_diag_msg_inode_ = from._impl_.inet_diag_msg_inode_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (from._internal_mem_info_rmem() != 0) {
         _this->_impl_.mem_info_rmem_ = from._impl_.mem_info_rmem_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (from._internal_mem_info_wmem() != 0) {
         _this->_impl_.mem_info_wmem_ = from._impl_.mem_info_wmem_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (from._internal_mem_info_fmem() != 0) {
         _this->_impl_.mem_info_fmem_ = from._impl_.mem_info_fmem_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
-      if (from._internal_mem_info_tmem() != 0) {
-        _this->_impl_.mem_info_tmem_ = from._impl_.mem_info_tmem_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
-      if (from._internal_tcp_info_state() != 0) {
-        _this->_impl_.tcp_info_state_ = from._impl_.tcp_info_state_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+      if (from._internal_mem_info_tmem() != 0) {
+        _this->_impl_.mem_info_tmem_ = from._impl_.mem_info_tmem_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+      if (from._internal_tcp_info_state() != 0) {
+        _this->_impl_.tcp_info_state_ = from._impl_.tcp_info_state_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (from._internal_tcp_info_ca_state() != 0) {
         _this->_impl_.tcp_info_ca_state_ = from._impl_.tcp_info_ca_state_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (from._internal_tcp_info_retransmits() != 0) {
         _this->_impl_.tcp_info_retransmits_ = from._impl_.tcp_info_retransmits_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (from._internal_tcp_info_probes() != 0) {
         _this->_impl_.tcp_info_probes_ = from._impl_.tcp_info_probes_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (from._internal_tcp_info_backoff() != 0) {
         _this->_impl_.tcp_info_backoff_ = from._impl_.tcp_info_backoff_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (from._internal_tcp_info_options() != 0) {
         _this->_impl_.tcp_info_options_ = from._impl_.tcp_info_options_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
       if (from._internal_tcp_info_snd_wscale() != 0) {
         _this->_impl_.tcp_info_snd_wscale_ = from._impl_.tcp_info_snd_wscale_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
-      if (from._internal_tcp_info_rcv_wscale() != 0) {
-        _this->_impl_.tcp_info_rcv_wscale_ = from._impl_.tcp_info_rcv_wscale_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
-      if (from._internal_tcp_info_delivery_rate_app_limited() != 0) {
-        _this->_impl_.tcp_info_delivery_rate_app_limited_ = from._impl_.tcp_info_delivery_rate_app_limited_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+      if (from._internal_tcp_info_rcv_wscale() != 0) {
+        _this->_impl_.tcp_info_rcv_wscale_ = from._impl_.tcp_info_rcv_wscale_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+      if (from._internal_tcp_info_delivery_rate_app_limited() != 0) {
+        _this->_impl_.tcp_info_delivery_rate_app_limited_ = from._impl_.tcp_info_delivery_rate_app_limited_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
       if (from._internal_tcp_info_fastopen_client_fail() != 0) {
         _this->_impl_.tcp_info_fastopen_client_fail_ = from._impl_.tcp_info_fastopen_client_fail_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
       if (from._internal_tcp_info_rto() != 0) {
         _this->_impl_.tcp_info_rto_ = from._impl_.tcp_info_rto_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
       if (from._internal_tcp_info_ato() != 0) {
         _this->_impl_.tcp_info_ato_ = from._impl_.tcp_info_ato_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
       if (from._internal_tcp_info_snd_mss() != 0) {
         _this->_impl_.tcp_info_snd_mss_ = from._impl_.tcp_info_snd_mss_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
       if (from._internal_tcp_info_rcv_mss() != 0) {
         _this->_impl_.tcp_info_rcv_mss_ = from._impl_.tcp_info_rcv_mss_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
       if (from._internal_tcp_info_unacked() != 0) {
         _this->_impl_.tcp_info_unacked_ = from._impl_.tcp_info_unacked_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
-      if (from._internal_tcp_info_sacked() != 0) {
-        _this->_impl_.tcp_info_sacked_ = from._impl_.tcp_info_sacked_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
-      if (from._internal_tcp_info_lost() != 0) {
-        _this->_impl_.tcp_info_lost_ = from._impl_.tcp_info_lost_;
       }
     }
   }
   cached_has_bits = from._impl_._has_bits_[3];
   if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (from._internal_tcp_info_sacked() != 0) {
+        _this->_impl_.tcp_info_sacked_ = from._impl_.tcp_info_sacked_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (from._internal_tcp_info_lost() != 0) {
+        _this->_impl_.tcp_info_lost_ = from._impl_.tcp_info_lost_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (from._internal_tcp_info_retrans() != 0) {
         _this->_impl_.tcp_info_retrans_ = from._impl_.tcp_info_retrans_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (from._internal_tcp_info_fackets() != 0) {
         _this->_impl_.tcp_info_fackets_ = from._impl_.tcp_info_fackets_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (from._internal_tcp_info_last_data_sent() != 0) {
         _this->_impl_.tcp_info_last_data_sent_ = from._impl_.tcp_info_last_data_sent_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (from._internal_tcp_info_last_ack_sent() != 0) {
         _this->_impl_.tcp_info_last_ack_sent_ = from._impl_.tcp_info_last_ack_sent_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (from._internal_tcp_info_last_data_recv() != 0) {
         _this->_impl_.tcp_info_last_data_recv_ = from._impl_.tcp_info_last_data_recv_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (from._internal_tcp_info_last_ack_recv() != 0) {
         _this->_impl_.tcp_info_last_ack_recv_ = from._impl_.tcp_info_last_ack_recv_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
-      if (from._internal_tcp_info_pmtu() != 0) {
-        _this->_impl_.tcp_info_pmtu_ = from._impl_.tcp_info_pmtu_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
-      if (from._internal_tcp_info_rcv_ssthresh() != 0) {
-        _this->_impl_.tcp_info_rcv_ssthresh_ = from._impl_.tcp_info_rcv_ssthresh_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+      if (from._internal_tcp_info_pmtu() != 0) {
+        _this->_impl_.tcp_info_pmtu_ = from._impl_.tcp_info_pmtu_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+      if (from._internal_tcp_info_rcv_ssthresh() != 0) {
+        _this->_impl_.tcp_info_rcv_ssthresh_ = from._impl_.tcp_info_rcv_ssthresh_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (from._internal_tcp_info_rtt() != 0) {
         _this->_impl_.tcp_info_rtt_ = from._impl_.tcp_info_rtt_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (from._internal_tcp_info_rttvar() != 0) {
         _this->_impl_.tcp_info_rttvar_ = from._impl_.tcp_info_rttvar_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (from._internal_tcp_info_snd_ssthresh() != 0) {
         _this->_impl_.tcp_info_snd_ssthresh_ = from._impl_.tcp_info_snd_ssthresh_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (from._internal_tcp_info_snd_cwnd() != 0) {
         _this->_impl_.tcp_info_snd_cwnd_ = from._impl_.tcp_info_snd_cwnd_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (from._internal_tcp_info_advmss() != 0) {
         _this->_impl_.tcp_info_advmss_ = from._impl_.tcp_info_advmss_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (from._internal_tcp_info_reordering() != 0) {
         _this->_impl_.tcp_info_reordering_ = from._impl_.tcp_info_reordering_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
-      if (from._internal_tcp_info_rcv_rtt() != 0) {
-        _this->_impl_.tcp_info_rcv_rtt_ = from._impl_.tcp_info_rcv_rtt_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
-      if (from._internal_tcp_info_rcv_space() != 0) {
-        _this->_impl_.tcp_info_rcv_space_ = from._impl_.tcp_info_rcv_space_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+      if (from._internal_tcp_info_rcv_rtt() != 0) {
+        _this->_impl_.tcp_info_rcv_rtt_ = from._impl_.tcp_info_rcv_rtt_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+      if (from._internal_tcp_info_rcv_space() != 0) {
+        _this->_impl_.tcp_info_rcv_space_ = from._impl_.tcp_info_rcv_space_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (from._internal_tcp_info_total_retrans() != 0) {
         _this->_impl_.tcp_info_total_retrans_ = from._impl_.tcp_info_total_retrans_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (from._internal_tcp_info_pacing_rate() != 0) {
         _this->_impl_.tcp_info_pacing_rate_ = from._impl_.tcp_info_pacing_rate_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (from._internal_tcp_info_max_pacing_rate() != 0) {
         _this->_impl_.tcp_info_max_pacing_rate_ = from._impl_.tcp_info_max_pacing_rate_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (from._internal_tcp_info_bytes_acked() != 0) {
         _this->_impl_.tcp_info_bytes_acked_ = from._impl_.tcp_info_bytes_acked_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (from._internal_tcp_info_bytes_received() != 0) {
         _this->_impl_.tcp_info_bytes_received_ = from._impl_.tcp_info_bytes_received_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
       if (from._internal_tcp_info_segs_out() != 0) {
         _this->_impl_.tcp_info_segs_out_ = from._impl_.tcp_info_segs_out_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
-      if (from._internal_tcp_info_segs_in() != 0) {
-        _this->_impl_.tcp_info_segs_in_ = from._impl_.tcp_info_segs_in_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
-      if (from._internal_tcp_info_notsent_bytes() != 0) {
-        _this->_impl_.tcp_info_notsent_bytes_ = from._impl_.tcp_info_notsent_bytes_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+      if (from._internal_tcp_info_segs_in() != 0) {
+        _this->_impl_.tcp_info_segs_in_ = from._impl_.tcp_info_segs_in_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+      if (from._internal_tcp_info_notsent_bytes() != 0) {
+        _this->_impl_.tcp_info_notsent_bytes_ = from._impl_.tcp_info_notsent_bytes_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
       if (from._internal_tcp_info_min_rtt() != 0) {
         _this->_impl_.tcp_info_min_rtt_ = from._impl_.tcp_info_min_rtt_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
       if (from._internal_tcp_info_data_segs_in() != 0) {
         _this->_impl_.tcp_info_data_segs_in_ = from._impl_.tcp_info_data_segs_in_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
       if (from._internal_tcp_info_data_segs_out() != 0) {
         _this->_impl_.tcp_info_data_segs_out_ = from._impl_.tcp_info_data_segs_out_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
       if (from._internal_tcp_info_delivery_rate() != 0) {
         _this->_impl_.tcp_info_delivery_rate_ = from._impl_.tcp_info_delivery_rate_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
       if (from._internal_tcp_info_busy_time() != 0) {
         _this->_impl_.tcp_info_busy_time_ = from._impl_.tcp_info_busy_time_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
       if (from._internal_tcp_info_rwnd_limited() != 0) {
         _this->_impl_.tcp_info_rwnd_limited_ = from._impl_.tcp_info_rwnd_limited_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
-      if (from._internal_tcp_info_sndbuf_limited() != 0) {
-        _this->_impl_.tcp_info_sndbuf_limited_ = from._impl_.tcp_info_sndbuf_limited_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
-      if (from._internal_tcp_info_delivered() != 0) {
-        _this->_impl_.tcp_info_delivered_ = from._impl_.tcp_info_delivered_;
       }
     }
   }
   cached_has_bits = from._impl_._has_bits_[4];
   if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (from._internal_tcp_info_sndbuf_limited() != 0) {
+        _this->_impl_.tcp_info_sndbuf_limited_ = from._impl_.tcp_info_sndbuf_limited_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (from._internal_tcp_info_delivered() != 0) {
+        _this->_impl_.tcp_info_delivered_ = from._impl_.tcp_info_delivered_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (from._internal_tcp_info_delivered_ce() != 0) {
         _this->_impl_.tcp_info_delivered_ce_ = from._impl_.tcp_info_delivered_ce_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (from._internal_tcp_info_bytes_sent() != 0) {
         _this->_impl_.tcp_info_bytes_sent_ = from._impl_.tcp_info_bytes_sent_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (from._internal_tcp_info_bytes_retrans() != 0) {
         _this->_impl_.tcp_info_bytes_retrans_ = from._impl_.tcp_info_bytes_retrans_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (from._internal_tcp_info_dsack_dups() != 0) {
         _this->_impl_.tcp_info_dsack_dups_ = from._impl_.tcp_info_dsack_dups_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (from._internal_tcp_info_reord_seen() != 0) {
         _this->_impl_.tcp_info_reord_seen_ = from._impl_.tcp_info_reord_seen_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (from._internal_tcp_info_rcv_ooopack() != 0) {
         _this->_impl_.tcp_info_rcv_ooopack_ = from._impl_.tcp_info_rcv_ooopack_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
-      if (from._internal_tcp_info_snd_wnd() != 0) {
-        _this->_impl_.tcp_info_snd_wnd_ = from._impl_.tcp_info_snd_wnd_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
-      if (from._internal_tcp_info_rcv_wnd() != 0) {
-        _this->_impl_.tcp_info_rcv_wnd_ = from._impl_.tcp_info_rcv_wnd_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+      if (from._internal_tcp_info_snd_wnd() != 0) {
+        _this->_impl_.tcp_info_snd_wnd_ = from._impl_.tcp_info_snd_wnd_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+      if (from._internal_tcp_info_rcv_wnd() != 0) {
+        _this->_impl_.tcp_info_rcv_wnd_ = from._impl_.tcp_info_rcv_wnd_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (from._internal_tcp_info_rehash() != 0) {
         _this->_impl_.tcp_info_rehash_ = from._impl_.tcp_info_rehash_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (from._internal_tcp_info_total_rto() != 0) {
         _this->_impl_.tcp_info_total_rto_ = from._impl_.tcp_info_total_rto_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (from._internal_tcp_info_total_rto_recoveries() != 0) {
         _this->_impl_.tcp_info_total_rto_recoveries_ = from._impl_.tcp_info_total_rto_recoveries_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (from._internal_tcp_info_total_rto_time() != 0) {
         _this->_impl_.tcp_info_total_rto_time_ = from._impl_.tcp_info_total_rto_time_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (from._internal_tcp_info_received_ce() != 0) {
         _this->_impl_.tcp_info_received_ce_ = from._impl_.tcp_info_received_ce_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (from._internal_tcp_info_delivered_e1_bytes() != 0) {
         _this->_impl_.tcp_info_delivered_e1_bytes_ = from._impl_.tcp_info_delivered_e1_bytes_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
-      if (from._internal_tcp_info_delivered_e0_bytes() != 0) {
-        _this->_impl_.tcp_info_delivered_e0_bytes_ = from._impl_.tcp_info_delivered_e0_bytes_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
-      if (from._internal_tcp_info_delivered_ce_bytes() != 0) {
-        _this->_impl_.tcp_info_delivered_ce_bytes_ = from._impl_.tcp_info_delivered_ce_bytes_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0x00ff0000U)) {
     if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+      if (from._internal_tcp_info_delivered_e0_bytes() != 0) {
+        _this->_impl_.tcp_info_delivered_e0_bytes_ = from._impl_.tcp_info_delivered_e0_bytes_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+      if (from._internal_tcp_info_delivered_ce_bytes() != 0) {
+        _this->_impl_.tcp_info_delivered_ce_bytes_ = from._impl_.tcp_info_delivered_ce_bytes_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (from._internal_tcp_info_received_e1_bytes() != 0) {
         _this->_impl_.tcp_info_received_e1_bytes_ = from._impl_.tcp_info_received_e1_bytes_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (from._internal_tcp_info_received_e0_bytes() != 0) {
         _this->_impl_.tcp_info_received_e0_bytes_ = from._impl_.tcp_info_received_e0_bytes_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (from._internal_tcp_info_received_ce_bytes() != 0) {
         _this->_impl_.tcp_info_received_ce_bytes_ = from._impl_.tcp_info_received_ce_bytes_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (from._internal_tcp_info_ecn_mode() != 0) {
         _this->_impl_.tcp_info_ecn_mode_ = from._impl_.tcp_info_ecn_mode_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (from._internal_tcp_info_accecn_opt_seen() != 0) {
         _this->_impl_.tcp_info_accecn_opt_seen_ = from._impl_.tcp_info_accecn_opt_seen_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
       if (from._internal_tcp_info_accecn_fail_mode() != 0) {
         _this->_impl_.tcp_info_accecn_fail_mode_ = from._impl_.tcp_info_accecn_fail_mode_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
-      if (from._internal_tcp_info_options2() != 0) {
-        _this->_impl_.tcp_info_options2_ = from._impl_.tcp_info_options2_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00800000U)) {
-      if (from._internal_inet_diag_cong_enum() != 0) {
-        _this->_impl_.inet_diag_cong_enum_ = from._impl_.inet_diag_cong_enum_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0xff000000U)) {
     if (CheckHasBit(cached_has_bits, 0x01000000U)) {
+      if (from._internal_tcp_info_options2() != 0) {
+        _this->_impl_.tcp_info_options2_ = from._impl_.tcp_info_options2_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+      if (from._internal_inet_diag_cong_enum() != 0) {
+        _this->_impl_.inet_diag_cong_enum_ = from._impl_.inet_diag_cong_enum_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
       if (from._internal_inet_diag_tos() != 0) {
         _this->_impl_.inet_diag_tos_ = from._impl_.inet_diag_tos_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x02000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
       if (from._internal_inet_diag_tclass() != 0) {
         _this->_impl_.inet_diag_tclass_ = from._impl_.inet_diag_tclass_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x04000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
       if (from._internal_sk_mem_info_rmem_alloc() != 0) {
         _this->_impl_.sk_mem_info_rmem_alloc_ = from._impl_.sk_mem_info_rmem_alloc_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x08000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
       if (from._internal_sk_mem_info_rcvbuf() != 0) {
         _this->_impl_.sk_mem_info_rcvbuf_ = from._impl_.sk_mem_info_rcvbuf_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x10000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
       if (from._internal_sk_mem_info_wmem_alloc() != 0) {
         _this->_impl_.sk_mem_info_wmem_alloc_ = from._impl_.sk_mem_info_wmem_alloc_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x20000000U)) {
+    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
       if (from._internal_sk_mem_info_sndbuf() != 0) {
         _this->_impl_.sk_mem_info_sndbuf_ = from._impl_.sk_mem_info_sndbuf_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x40000000U)) {
-      if (from._internal_sk_mem_info_fwd_alloc() != 0) {
-        _this->_impl_.sk_mem_info_fwd_alloc_ = from._impl_.sk_mem_info_fwd_alloc_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x80000000U)) {
-      if (from._internal_sk_mem_info_wmem_queued() != 0) {
-        _this->_impl_.sk_mem_info_wmem_queued_ = from._impl_.sk_mem_info_wmem_queued_;
       }
     }
   }
   cached_has_bits = from._impl_._has_bits_[5];
   if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (from._internal_sk_mem_info_fwd_alloc() != 0) {
+        _this->_impl_.sk_mem_info_fwd_alloc_ = from._impl_.sk_mem_info_fwd_alloc_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (from._internal_sk_mem_info_wmem_queued() != 0) {
+        _this->_impl_.sk_mem_info_wmem_queued_ = from._impl_.sk_mem_info_wmem_queued_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (from._internal_sk_mem_info_optmem() != 0) {
         _this->_impl_.sk_mem_info_optmem_ = from._impl_.sk_mem_info_optmem_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (from._internal_sk_mem_info_backlog() != 0) {
         _this->_impl_.sk_mem_info_backlog_ = from._impl_.sk_mem_info_backlog_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (from._internal_sk_mem_info_drops() != 0) {
         _this->_impl_.sk_mem_info_drops_ = from._impl_.sk_mem_info_drops_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
       if (from._internal_inet_diag_shutdown() != 0) {
         _this->_impl_.inet_diag_shutdown_ = from._impl_.inet_diag_shutdown_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       if (from._internal_vegas_info_enabled() != 0) {
         _this->_impl_.vegas_info_enabled_ = from._impl_.vegas_info_enabled_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
       if (from._internal_vegas_info_rttcnt() != 0) {
         _this->_impl_.vegas_info_rttcnt_ = from._impl_.vegas_info_rttcnt_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
-      if (from._internal_vegas_info_rtt() != 0) {
-        _this->_impl_.vegas_info_rtt_ = from._impl_.vegas_info_rtt_;
-      }
-    }
-    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
-      if (from._internal_vegas_info_minrtt() != 0) {
-        _this->_impl_.vegas_info_minrtt_ = from._impl_.vegas_info_minrtt_;
       }
     }
   }
   if (BatchCheckHasBit(cached_has_bits, 0x0000ff00U)) {
     if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+      if (from._internal_vegas_info_rtt() != 0) {
+        _this->_impl_.vegas_info_rtt_ = from._impl_.vegas_info_rtt_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+      if (from._internal_vegas_info_minrtt() != 0) {
+        _this->_impl_.vegas_info_minrtt_ = from._impl_.vegas_info_minrtt_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
       if (from._internal_dctcp_info_enabled() != 0) {
         _this->_impl_.dctcp_info_enabled_ = from._impl_.dctcp_info_enabled_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (from._internal_dctcp_info_ce_state() != 0) {
         _this->_impl_.dctcp_info_ce_state_ = from._impl_.dctcp_info_ce_state_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
       if (from._internal_dctcp_info_alpha() != 0) {
         _this->_impl_.dctcp_info_alpha_ = from._impl_.dctcp_info_alpha_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
       if (from._internal_dctcp_info_ab_ecn() != 0) {
         _this->_impl_.dctcp_info_ab_ecn_ = from._impl_.dctcp_info_ab_ecn_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
       if (from._internal_dctcp_info_ab_tot() != 0) {
         _this->_impl_.dctcp_info_ab_tot_ = from._impl_.dctcp_info_ab_tot_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
       if (from._internal_bbr_info_bw_lo() != 0) {
         _this->_impl_.bbr_info_bw_lo_ = from._impl_.bbr_info_bw_lo_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00004000U)) {
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x007f0000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
       if (from._internal_bbr_info_bw_hi() != 0) {
         _this->_impl_.bbr_info_bw_hi_ = from._impl_.bbr_info_bw_hi_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00008000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
       if (from._internal_bbr_info_min_rtt() != 0) {
         _this->_impl_.bbr_info_min_rtt_ = from._impl_.bbr_info_min_rtt_;
       }
     }
-  }
-  if (BatchCheckHasBit(cached_has_bits, 0x001f0000U)) {
-    if (CheckHasBit(cached_has_bits, 0x00010000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (from._internal_bbr_info_pacing_gain() != 0) {
         _this->_impl_.bbr_info_pacing_gain_ = from._impl_.bbr_info_pacing_gain_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00020000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (from._internal_bbr_info_cwnd_gain() != 0) {
         _this->_impl_.bbr_info_cwnd_gain_ = from._impl_.bbr_info_cwnd_gain_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00040000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
       if (from._internal_inet_diag_class_id() != 0) {
         _this->_impl_.inet_diag_class_id_ = from._impl_.inet_diag_class_id_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00200000U)) {
       if (from._internal_inet_diag_cgroup_id() != 0) {
         _this->_impl_.inet_diag_cgroup_id_ = from._impl_.inet_diag_cgroup_id_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (CheckHasBit(cached_has_bits, 0x00400000U)) {
       if (from._internal_inet_diag_sockopt() != 0) {
         _this->_impl_.inet_diag_sockopt_ = from._impl_.inet_diag_sockopt_;
       }
@@ -7304,6 +7393,8 @@ void XtcpFlatRecord::InternalSwap(XtcpFlatRecord* PROTOBUF_RESTRICT PROTOBUF_NON
   swap(_impl_._has_bits_[4], other->_impl_._has_bits_[4]);
   swap(_impl_._has_bits_[5], other->_impl_._has_bits_[5]);
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.daemon_version_, &other->_impl_.daemon_version_, arena);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.platform_, &other->_impl_.platform_, arena);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.kernel_version_, &other->_impl_.kernel_version_, arena);
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.hostname_, &other->_impl_.hostname_, arena);
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.location_, &other->_impl_.location_, arena);
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.agent_id_, &other->_impl_.agent_id_, arena);

@@ -886,6 +886,8 @@ func rowFromProto(r *xtcp_flat_record.XtcpFlatRecord) ParquetRow {
 	row := ParquetRow{
 		SchemaVersion: r.SchemaVersion,
 		DaemonVersion: r.DaemonVersion,
+		Platform:      r.Platform,
+		KernelVersion: r.KernelVersion,
 
 		TimestampNs: r.TimestampNs,
 

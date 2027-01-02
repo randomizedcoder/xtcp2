@@ -111,6 +111,8 @@ func (x *XTCP) Deserialize(ctx context.Context, d DeserializeArgs) (n uint64, er
 		// the -ldflags build string for debugging which binary produced a row.
 		xtcpRecord.SchemaVersion = XtcpFlatRecordSchemaVersion
 		xtcpRecord.DaemonVersion = x.config.DaemonVersion
+		// Record the collector OS and the kernel release read at startup.
+		xtcpRecord.Platform, xtcpRecord.KernelVersion = platformName, x.kernelVersion
 		// Constant-per-instance identity. These are set from config here (they
 		// were previously accepted into config but never stamped onto records).
 		// String assignment copies only the header, so this is cheap in the

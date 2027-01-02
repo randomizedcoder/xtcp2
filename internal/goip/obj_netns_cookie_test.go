@@ -38,6 +38,8 @@ func TestNetnsCookie(t *testing.T) {
 		cantGet  = `Cannot get cookie of network namespace "`
 	)
 	type result struct{ out, err string }
+	pastMax := "0b1" + strings.Repeat("0", 63)
+	belowMin := "-0B1" + strings.Repeat("0", 62) + "1z"
 	tests := []struct {
 		description string
 		json        bool
@@ -61,6 +63,12 @@ func TestNetnsCookie(t *testing.T) {
 			expected: result{err: cantOpen + `2147483648"` + noFile}},
 		{description: "boundary: past long, strtol's errno is the one shown", args: "cookie 9223372036854775808",
 			expected: result{err: cantOpen + `9223372036854775808": Numerical result out of range`}},
+		{description: "boundary: binary LONG_MAX plus one", args: "cookie " + pastMax,
+			expected: result{err: cantOpen + pastMax + `": Numerical result out of range`}},
+		{description: "boundary: binary LONG_MIN preserves the open error", args: "cookie -" + pastMax,
+			expected: result{err: cantOpen + "-" + pastMax + `"` + noFile}},
+		{description: "corner: binary underflow before trailing text", args: "cookie " + belowMin,
+			expected: result{err: cantOpen + belowMin + `": Numerical result out of range`}},
 		{description: "corner: so it is for an ID of digits then letters", args: "cookie 99999999999999999999ab",
 			expected: result{err: cantOpen + `99999999999999999999ab": Numerical result out of range`}},
 		{description: "corner: a name of digits is the name", args: "cookie 88", expected: result{out: "13\n"}},

@@ -3,16 +3,18 @@
 # client on its own loopback, a fixed workload on two mounts (NFSv3 over
 # AUTH_SYS, NFSv4.1 over AUTH_SYS) and tcpdump on lo. A third, short capture
 # is the NFSv3 mount again with nordirplus, which makes the client send
-# READDIR where its default is READDIRPLUS. Three more are NFSv4.1 under
-# RPCSEC_GSS (krb5i with the whole workload, krb5 and krb5p with the
-# directory steps only): the guest runs its own Kerberos KDC and the two
-# GSS daemons, so the client's tickets and the server's keytab never leave
-# it. The captures and the server's and the client's nfsstat counters come
-# back to the host on a raw virtio disk, which the launcher unpacks into the
-# evidence directory.
+# READDIR where its default is READDIRPLUS. A fourth is NFSv4.1 over
+# AUTH_SYS throughout, with sec=sys named in the mount: without it the
+# client opens its session under krb5i once the export offers GSS. Three
+# more are NFSv4.1 under RPCSEC_GSS (krb5i with the whole workload, krb5
+# and krb5p with the directory steps only): the guest runs its own Kerberos
+# KDC and the two GSS daemons, so the client's tickets and the server's
+# keytab never leave it. The captures and the server's and the client's
+# nfsstat counters come back to the host on a raw virtio disk, which the
+# launcher unpacks into the evidence directory.
 #
 #   nix run .#test-nfs-capture-vm -- --accel=kvm --keep=1
-#   evidence/captures/{nfsv3,nfsv3-readdir,nfsv41,nfsv41-krb5i,
+#   evidence/captures/{nfsv3,nfsv3-readdir,nfsv41,nfsv41-sys,nfsv41-krb5i,
 #                      nfsv41-krb5,nfsv41-krb5p}.pcap, server-nfsstat.txt,
 #
 # The kernel is built without NFS_LOCALIO, the same-host shortcut that lets
@@ -30,89 +32,7 @@ let
   version = "${mkField "VERSION"}.${mkField "PATCHLEVEL"}${mkField "EXTRAVERSION"}";
   modDirVersion = "${mkField "VERSION"}.${mkField "PATCHLEVEL"}.${mkField "SUBLEVEL"}${mkField "EXTRAVERSION"}";
 
-  kernel = (pkgs.buildLinux {
-    inherit version modDirVersion;
-    src = linuxSrc;
-    defconfig = "tinyconfig";
-    enableCommonConfig = false;
-    autoModules = false;
-    structuredExtraConfig = with lib.kernel; {
-      "64BIT" = yes;
-      # nixpkgs installs a modules tree; nothing here is built as one
-      MODULES = yes;
-      SMP = yes;
-      NR_CPUS = freeform "4";
-      PRINTK = yes;
-      PRINTK_TIME = yes;
-      LOG_BUF_SHIFT = freeform "19";
-      BUG = yes;
-      BINFMT_ELF = yes;
-      BINFMT_SCRIPT = yes;
-      MULTIUSER = yes;
-      # tinyconfig sets EXPERT, under which these gates default to n; the
-      # NFS client and server depend on FILE_LOCKING, and the server on
-      # FSNOTIFY, which only INOTIFY_USER selects; the virtio drivers depend
-      # on VIRTIO_MENU
-      FILE_LOCKING = yes;
-      INOTIFY_USER = yes;
-      VIRTIO_MENU = yes;
-      BLOCK = yes;
-      POSIX_TIMERS = yes;
-      HIGH_RES_TIMERS = yes;
-      FUTEX = yes;
-      EPOLL = yes;
-      SIGNALFD = yes;
-      TIMERFD = yes;
-      EVENTFD = yes;
-      SYSCTL = yes;
-      PROC_FS = yes;
-      SYSFS = yes;
-      TMPFS = yes;
-      SHMEM = yes;
-      DEVTMPFS = yes;
-      NET = yes;
-      UNIX = yes;
-      INET = yes;
-      IPV6 = yes;
-      # tcpdump's socket
-      PACKET = yes;
-      TTY = yes;
-      SERIAL_8250 = yes;
-      SERIAL_8250_CONSOLE = yes;
-      PCI = yes;
-      ACPI = yes;
-      # the disk the captures go back on
-      VIRTIO = yes;
-      VIRTIO_PCI = yes;
-      VIRTIO_BLK = yes;
-      # the export's filesystem: on tmpfs nfsd reports every write as
-      # already stable, and the client would never send COMMIT
-      EXT4_FS = yes;
-      BLK_DEV_INITRD = yes;
-      RD_GZIP = yes;
-      IKCONFIG = yes;
-      IKCONFIG_PROC = yes;
-      KALLSYMS = yes;
-      # the code on the wire: the client and the server, every version a
-      # stock kernel serves (NFSv3, 4.0, 4.1 and 4.2; this kernel builds 4.1
-      # with NFS_V4 and 4.2 with NFS_V4_2) and RPCSEC_GSS_KRB5, which
-      # NFSD_V4 selects and the krb5 mount uses
-      NFS_FS = yes;
-      NFS_V3 = yes;
-      NFS_V4 = yes;
-      NFS_V4_0 = yes;
-      NFS_V4_2 = yes;
-      NFSD = yes;
-      NFSD_V4 = yes;
-      # client tracking for v4 state recovery through rpc.mountd, instead of
-      # the nfsdcld upcall, which would time out on every start
-      NFSD_LEGACY_CLIENT_TRACKING = yes;
-      SUNRPC_GSS = yes;
-      RPCSEC_GSS_KRB5 = yes;
-      # NFS_LOCALIO stays off (this kernel defaults it to n)
-    };
-    extraMeta.branch = "7.4";
-  }).override { kernelPatches = [ ]; };
+  kernel = import ./nfs-stock-kernel.nix { inherit pkgs lib linuxSrc; };
 
   tools = pkgs.stdenv.mkDerivation {
     name = "nfs-capture-tools";
@@ -157,6 +77,13 @@ let
     # through /dev/kmsg, one printk record each.
     kmsg() { echo "$1" > /dev/kmsg; }
     fail() { kmsg "NFSCAPTURE_FAIL $1"; sync; reboot -f; exec sleep infinity; }
+    # The capture's phase marker: one UDP datagram to a port nothing listens
+    # on, taken by tcpdump on lo. The port is above the kernel's ephemeral
+    # range (32768 to 60999), so no other UDP socket of the guest lands on
+    # it. The workload sends one naming each of its steps, and capture() one
+    # for the mount, the workload and the unmount, so the capture itself says
+    # which step every request around a marker belongs to.
+    mark() { printf '%s' "$1" > /dev/udp/127.0.0.1/65530; }
 
     kmsg "NFSCAPTURE_BOOT"
     uname -a
@@ -359,12 +286,14 @@ let
       tcpdump -i lo -n -s 0 --immediate-mode -w "/captures/$cname.pcap" 'tcp or udp' &
       local cpid=$!
       sleep 2
+      mark mount
       if ! "$helper" "$spec" /mnt -o "$opts"; then
         kill -INT "$cpid" 2>/dev/null
         fail "mount $cname"
       fi
       kmsg "NFSCAPTURE_MOUNTED vers=$vers''${tag:+ $tag}"
       nfsstat -m > "/captures/$cname-mount.txt"
+      mark workload
       if ${lib.getExe workload} /mnt /export "$vers" "$profile"; then
         kmsg "NFSCAPTURE_WORKLOAD vers=$vers''${tag:+ $tag}"
       else
@@ -374,6 +303,7 @@ let
       fi
       # the unmount's own requests (NFSv4: DESTROY_SESSION and
       # DESTROY_CLIENTID) belong to the capture
+      mark unmount
       sleep 1
       umount /mnt || fail "umount $cname"
       sleep 2
@@ -384,6 +314,11 @@ let
     capture nfsv3 127.0.0.1:/export "${nfsUtils}/bin/mount.nfs" vers=3,proto=tcp 3
     capture nfsv41 127.0.0.1:/ "${nfsUtils}/bin/mount.nfs4" vers=4.1,proto=tcp 4.1
     capture nfsv3-readdir 127.0.0.1:/export "${nfsUtils}/bin/mount.nfs" vers=3,proto=tcp,nordirplus 3 dirs nordirplus
+    # NFSv4.1 with AUTH_SYS throughout. The nfsv41 capture above opens its
+    # session under krb5i and only then asks SECINFO_NO_NAME, so it cannot be
+    # replayed into a mount: a recorded Kerberos context is not one the client
+    # can import. This one can.
+    capture nfsv41-sys 127.0.0.1:/ "${nfsUtils}/bin/mount.nfs4" vers=4.1,proto=tcp,sec=sys 4.1 full sys
     # RPCSEC_GSS at its three protection levels, on the NFSv4.1 mount: krb5i
     # (integrity: a checksum of the payload travels with every request and
     # reply) with every step, krb5 (authentication only: the payload itself
@@ -458,6 +393,8 @@ let
       "NFSCAPTURE_WORKLOAD vers=4.1"
       "NFSCAPTURE_MOUNTED vers=3 nordirplus"
       "NFSCAPTURE_WORKLOAD vers=3 nordirplus"
+      "NFSCAPTURE_MOUNTED vers=4.1 sys"
+      "NFSCAPTURE_WORKLOAD vers=4.1 sys"
       "NFSCAPTURE_MOUNTED vers=4.1 krb5i"
       "NFSCAPTURE_WORKLOAD vers=4.1 krb5i"
       "NFSCAPTURE_MOUNTED vers=4.1 krb5"
@@ -472,14 +409,15 @@ let
       workload = lib.getExe workload;
     };
     postCheck = ''
-      for f in nfsv3.pcap nfsv3-readdir.pcap nfsv41.pcap nfsv41-krb5i.pcap nfsv41-krb5.pcap nfsv41-krb5p.pcap server-nfsstat.txt client-nfsstat.txt; do
+      pcaps="nfsv3.pcap nfsv3-readdir.pcap nfsv41.pcap nfsv41-sys.pcap nfsv41-krb5i.pcap nfsv41-krb5.pcap nfsv41-krb5p.pcap"
+      for f in $pcaps server-nfsstat.txt client-nfsstat.txt; do
         if [ ! -s "$run_dir/captures/$f" ]; then
           fail "captures/$f is missing or empty"
         fi
       done
       # the pcap file header's magic number: microsecond or nanosecond
       # timestamps, either byte order
-      for f in nfsv3.pcap nfsv3-readdir.pcap nfsv41.pcap nfsv41-krb5i.pcap nfsv41-krb5.pcap nfsv41-krb5p.pcap; do
+      for f in $pcaps; do
         magic=$(head -c 4 "$run_dir/captures/$f" | od -An -tx1 | tr -d ' \n')
         case "$magic" in
           d4c3b2a1 | a1b2c3d4 | 4d3cb2a1 | a1b23c4d) ;;

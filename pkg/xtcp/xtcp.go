@@ -127,6 +127,11 @@ type XTCP struct {
 
 	hostname string
 
+	// kernelVersion is uname's release on this host, read once by
+	// initKernelVersion ("" when uname failed). It and platformName are stamped
+	// on every record as kernel_version and platform.
+	kernelVersion string
+
 	// cgroupResolver maps a socket's cgroup id -> owning container id/runtime.
 	// nil unless config.ResolveContainerId is set. See pkg/cgroupid.
 	cgroupResolver *cgroupid.Resolver

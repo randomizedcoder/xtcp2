@@ -5,8 +5,6 @@ import (
 	"strings"
 	"sync"
 
-	"google.golang.org/protobuf/encoding/protowire"
-
 	"github.com/randomizedcoder/xtcp2/gen/go/xtcp_flat_record"
 	"github.com/randomizedcoder/xtcp2/pkg/recordfmt"
 )
@@ -42,8 +40,8 @@ const (
 // contribution, so the cap is O(1) per append instead of an
 // O(message size) proto.Size walk over the whole growing envelope.
 const (
-	EnvelopeFlushThresholdBytesCst = 768 * 1024
-	EnvelopeFlushThresholdRowsCst  = 10000
+	EnvelopeFlushThresholdBytesCst = recordfmt.EnvelopeFlushThresholdBytes
+	EnvelopeFlushThresholdRowsCst  = recordfmt.EnvelopeFlushThresholdRows
 
 	// The admin plane's ceiling on the envelope flush caps (#340): the
 	// proto rule is the single constant, these are the Go belt beside it.
@@ -61,10 +59,6 @@ const (
 	EnvelopeFlushThresholdBytesMaxCst = 64 << 20 // 67108864 — matches the proto lte
 	EnvelopeFlushThresholdRowsMaxCst  = 1000000  // matches the proto lte
 
-	// envelopeRowFieldNumber is the field number of `repeated XtcpFlatRecord
-	// row = 10` in the Envelope message. Used to compute each row's wire
-	// contribution to proto.Size(Envelope).
-	envelopeRowFieldNumber = 10
 )
 
 // envelopeRowBytes returns one row's exact contribution to
@@ -73,7 +67,7 @@ const (
 // summing this over all rows equals proto.Size(Envelope) exactly, so the
 // running total drives the byte-cap with no per-check reflection walk.
 func envelopeRowBytes(r *xtcp_flat_record.XtcpFlatRecord) int {
-	return protowire.SizeTag(envelopeRowFieldNumber) + protowire.SizeBytes(r.SizeVT())
+	return recordfmt.EnvelopeRowBytes(r)
 }
 
 var (

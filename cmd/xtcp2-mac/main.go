@@ -12,6 +12,8 @@
 //	sudo xtcp2-mac -count 0 -frequency 10s        poll until interrupted
 //	sudo xtcp2-mac -count 1 -capture pcb.bin      also keep the raw reply
 //	xtcp2-mac -replay pcb.bin -marshal summary   decode without a Mac
+//	sudo xtcp2-mac -count 0 -marshal protobuflist -dest file:poll.pb
+//	                                             the Linux daemon's records, one Envelope per poll
 //	xtcp2-mac -layout                            print the record layout
 //
 // See docs/design-macos-tcp-collection.md for the design, including how the
@@ -24,6 +26,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/randomizedcoder/xtcp2/pkg/bsdtcp"
@@ -35,6 +38,10 @@ var (
 	commit  = "none"
 	date    = "unknown"
 )
+
+// cookieRaw is the -cookie value that writes the socket's kernel address into
+// the record instead of its hash.
+const cookieRaw = "raw"
 
 // Exit codes. The privilege one is distinct so a launchd plist or script can
 // tell "needs root" from "broken" without parsing stderr.
@@ -58,6 +65,7 @@ type options struct {
 	frequency time.Duration
 	dest      string
 	marshal   string
+	cookie    string
 	capture   string
 	replay    string
 	daemon    string
@@ -87,6 +95,10 @@ type hostMeta struct {
 	BootSession   string `json:"boot_session"`
 	Hostname      string `json:"hostname"`
 	Hz            int32  `json:"hz"`
+	// UptimeMS is the kernel's tcp_now (CLOCK_UPTIME_RAW in milliseconds,
+	// truncated to 32 bits) read right after the reply arrived; 0 when
+	// unknown. It dates the TCP timer deadlines in the reply.
+	UptimeMS uint32 `json:"uptime_ms"`
 }
 
 func run(args []string, stdout, stderr io.Writer) (code int) {
@@ -124,14 +136,25 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 	// A run reads one of two things: the replay file, in full and once, or a
 	// live source, once per poll.
 	var (
-		raw  []byte
-		live liveSource
+		raw        []byte
+		live       liveSource
+		replayMeta *bsdtcp.CaptureMeta
 	)
 	switch {
 	case opts.replay != "":
 		if raw, err = os.ReadFile(opts.replay); err != nil {
 			fmt.Fprintf(stderr, "xtcp2-mac: -replay: %v\n", err)
 			return exitError
+		}
+		// The sidecar beside the capture dates the timer deadlines. Without
+		// one the records leave inet_diag_msg_expires zero rather than guess.
+		if replayMeta, err = bsdtcp.ReadCaptureMeta(opts.replay); err != nil {
+			fmt.Fprintf(stderr, "xtcp2-mac: -replay %s: %v\n", opts.replay, err)
+			return exitError
+		}
+		if replayMeta == nil {
+			fmt.Fprintf(stderr, "xtcp2-mac: no %s beside %s; inet_diag_msg_expires is 0\n",
+				bsdtcp.CaptureMetaPath(opts.replay), opts.replay)
 		}
 	case opts.daemon != "":
 		if live, err = newDaemonSource(opts.daemon); err != nil {
@@ -161,11 +184,24 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 		}
 	}()
 
-	return pollLoop(opts, raw, live, out, stderr)
+	switch opts.marshal {
+	case marshalJSONL, marshalCSV, marshalProtobufList:
+		fmt.Fprintln(stderr, "xtcp2-mac: cookie: "+cookieMode(opts.cookie))
+	}
+
+	return pollLoop(opts, raw, live, replayMeta, out, stderr)
+}
+
+// cookieMode says, for the log, which cookie the records carry.
+func cookieMode(cookie string) string {
+	if cookie == cookieRaw {
+		return "the socket's kernel address (-cookie raw)"
+	}
+	return "a hash of the socket's kernel address, salted with the boot session UUID (default)"
 }
 
 // readLive reads one reply that holds still and, when asked, saves it as
-// the -capture file.
+// the -capture file, with the sidecar that dates its timer deadlines.
 func readLive(live liveSource, capture string, stderr io.Writer) ([]byte, time.Time, hostMeta, error) {
 	raw, readAt, host, err := readStable(live, stderr)
 	if err != nil {
@@ -177,22 +213,46 @@ func readLive(live liveSource, capture string, stderr io.Writer) ([]byte, time.T
 		if err := os.WriteFile(capture, raw, 0o600); err != nil {
 			return nil, readAt, host, fmt.Errorf("-capture: %w", err)
 		}
+		meta := bsdtcp.CaptureMeta{
+			ReadTimeNS:    readAt.UnixNano(),
+			UptimeMS:      host.UptimeMS,
+			Hostname:      host.Hostname,
+			KernelVersion: host.KernelVersion,
+			OSVersion:     host.OSVersion,
+			BootSession:   host.BootSession,
+		}
+		if err := bsdtcp.WriteCaptureMeta(capture, meta); err != nil {
+			return nil, readAt, host, fmt.Errorf("-capture: %w", err)
+		}
 	}
 	return raw, readAt, host, nil
 }
 
 // pollLoop reads, decodes and writes one reply per poll. A replay is one
-// fixed reply, raw, with no live source.
-func pollLoop(opts options, raw []byte, live liveSource, out io.Writer, stderr io.Writer) int {
+// fixed reply, raw, with no live source; replayMeta is the sidecar beside
+// it, or nil when there is none.
+func pollLoop(opts options, raw []byte, live liveSource, replayMeta *bsdtcp.CaptureMeta, out io.Writer, stderr io.Writer) int {
+	var (
+		rw     *recordWriter
+		mapper *bsdtcp.Mapper
+	)
+	switch opts.marshal {
+	case marshalJSONL, marshalCSV, marshalProtobufList:
+		rw = newRecordWriter(opts.marshal)
+		mapper = &bsdtcp.Mapper{RawCookie: opts.cookie == "raw"}
+	}
+	if live == nil {
+		// A replay emits one poll and never waits for another.
+		opts.count = 1
+	}
 	for poll := 1; opts.count == 0 || poll <= opts.count; poll++ {
 		var (
 			readAt time.Time
 			host   hostMeta
 		)
-		// A replay is one fixed reply: -count repeats it verbatim, which is
-		// only useful with -frequency to exercise a consumer.
 		ts := time.Now().UTC()
-		if live != nil {
+		switch {
+		case live != nil:
 			var err error
 			if raw, readAt, host, err = readLive(live, opts.capture, stderr); err != nil {
 				fmt.Fprintf(stderr, "xtcp2-mac: poll %d: %v\n", poll, err)
@@ -201,8 +261,18 @@ func pollLoop(opts options, raw []byte, live liveSource, out io.Writer, stderr i
 			// A live poll is stamped with when the reply was read, not when
 			// this process got to it.
 			ts = readAt.UTC()
-		} else if poll > 1 && opts.count != 0 {
-			break
+		case replayMeta != nil:
+			// Older captures can supply uptime without a wall clock.
+			if replayMeta.ReadTimeNS != 0 {
+				ts = time.Unix(0, replayMeta.ReadTimeNS).UTC()
+			}
+			host = hostMeta{
+				Hostname:      replayMeta.Hostname,
+				KernelVersion: replayMeta.KernelVersion,
+				OSVersion:     replayMeta.OSVersion,
+				BootSession:   replayMeta.BootSession,
+				UptimeMS:      replayMeta.UptimeMS,
+			}
 		}
 
 		snap, err := bsdtcp.Parse(raw)
@@ -233,12 +303,26 @@ func pollLoop(opts options, raw []byte, live liveSource, out io.Writer, stderr i
 			Frequency: opts.frequency,
 		}
 		switch opts.marshal {
-		case "jsonl":
+		case "socket":
 			err = writeJSONL(out, pm, snap.Sockets)
 		case "summary":
 			err = writeSummary(out, pm, snap.Sockets)
 		default:
-			err = fmt.Errorf("unknown -marshal %q", opts.marshal)
+			mapper.Meta = bsdtcp.Meta{
+				DaemonVersion: version,
+				Hostname:      host.Hostname,
+				Platform:      "darwin",
+				KernelVersion: host.KernelVersion,
+				BootID:        host.BootSession,
+			}
+			var noTCB, unknown uint64
+			noTCB, unknown, err = rw.write(out, mapper, snap.Sockets, ts, host.UptimeMS)
+			if err == nil && noTCB > 0 {
+				fmt.Fprintf(stderr, "xtcp2-mac: poll %d: %d sockets without a TCP control block (pcblist_no_tcb)\n", poll, noTCB)
+			}
+			if err == nil && unknown > 0 {
+				fmt.Fprintf(stderr, "xtcp2-mac: poll %d: %d sockets in a state with no Linux value (state_unknown)\n", poll, unknown)
+			}
 		}
 		if err != nil {
 			fmt.Fprintf(stderr, "xtcp2-mac: %v\n", err)
@@ -269,9 +353,17 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 		return o, fmt.Errorf("-frequency must not be negative")
 	}
 	switch o.marshal {
-	case "jsonl", "summary":
+	case "socket", "summary", marshalJSONL, marshalCSV, marshalProtobufList:
 	default:
-		return o, fmt.Errorf("-marshal must be jsonl or summary")
+		return o, fmt.Errorf("-marshal must be socket, summary, jsonl, csv or protobuflist")
+	}
+	switch o.cookie {
+	case "hash", cookieRaw:
+	default:
+		return o, fmt.Errorf("-cookie must be hash or raw")
+	}
+	if o.cookie == cookieRaw && o.marshal != marshalJSONL && o.marshal != marshalCSV && o.marshal != marshalProtobufList {
+		return o, fmt.Errorf("-cookie applies to the record formats: jsonl, csv or protobuflist")
 	}
 	if o.replay != "" && o.capture != "" {
 		return o, fmt.Errorf("-capture needs a live poll, not -replay")
@@ -288,19 +380,20 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 func newFlagSet(o *options, w io.Writer) (*flag.FlagSet, func()) {
 	fs := flag.NewFlagSet("xtcp2-mac", flag.ContinueOnError)
 	fs.SetOutput(w)
-	fs.IntVar(&o.count, "count", 1, "polls to take; 0 means until interrupted")
-	fs.DurationVar(&o.frequency, "frequency", 10*time.Second, "time between polls")
-	fs.StringVar(&o.dest, "dest", "stdout", "stdout, null, or a file path (overwritten)")
-	fs.StringVar(&o.marshal, "marshal", "jsonl", "jsonl (one socket per line) or summary (a table per poll)")
+	fs.IntVar(&o.count, "count", 1, "live polls to take (0 means until interrupted)")
+	fs.DurationVar(&o.frequency, "frequency", 10*time.Second, "time between live polls")
+	fs.StringVar(&o.dest, "dest", "stdout", "stdout, null, a file path or file:<path> (overwritten)")
+	fs.StringVar(&o.marshal, "marshal", marshalJSONL, "jsonl, csv or protobuflist print XtcpFlatRecord rows; socket prints each socket's kernel fields; summary prints a netstat-like table")
+	fs.StringVar(&o.cookie, "cookie", "hash", "record cookie: hash of the socket's kernel address (default) or raw (the address itself)")
 	fs.StringVar(&o.capture, "capture", "", "also write each raw sysctl reply to this file")
-	fs.StringVar(&o.replay, "replay", "", "decode this captured reply instead of reading the sysctl")
+	fs.StringVar(&o.replay, "replay", "", "decode this captured reply once, ignoring -count and -frequency")
 	fs.StringVar(&o.daemon, "daemon", "", "fetch each reply from xtcp2-macd on this unix socket path (no root needed)")
 	fs.BoolVar(&o.layout, "layout", false, "print the record layout the decoder expects and exit")
 	fs.BoolVar(&o.verbose, "verbose", false, "log per-poll counts to stderr")
 	fs.BoolVar(&o.version, "version", false, "print the version and exit")
 	usage := func() {
 		fmt.Fprintf(w, "xtcp2-mac — macOS TCP socket collector (version %s)\n\n", version)
-		fmt.Fprintln(w, "Reads net.inet.tcp.pcblist_n and prints every TCP socket. The kernel\nhides the list from unprivileged callers on macOS 27, so a live poll\nneeds root or -daemon (xtcp2-macd, run by launchd as root, does the\nprivileged read). Decoding a capture (-replay) works as any user, on any OS.\n\nFlags:")
+		fmt.Fprintln(w, "Reads net.inet.tcp.pcblist_n and prints every TCP socket as the\nrecords the Linux xtcp2 daemon produces (docs/design-macos-record-mapping.md).\nThe kernel hides the list from unprivileged callers on macOS 27, so a live\npoll needs root or -daemon (xtcp2-macd, run by launchd as root, does the\nprivileged read). Decoding a capture (-replay) works as any user, on any OS.\n\nFlags:")
 		fs.PrintDefaults()
 	}
 	return fs, usage
@@ -309,6 +402,9 @@ func newFlagSet(o *options, w io.Writer) (*flag.FlagSet, func()) {
 // openDest binds the output stream. stdout and a file are written as each
 // poll completes; null discards.
 func openDest(dest string, stdout io.Writer) (io.Writer, func() error, error) {
+	// file:<path> is the daemon's spelling of a file destination; a bare path
+	// is kept for the scripts that already use it.
+	dest = strings.TrimPrefix(dest, "file:")
 	switch dest {
 	case "stdout":
 		return stdout, func() error { return nil }, nil

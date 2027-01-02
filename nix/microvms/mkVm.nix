@@ -970,16 +970,6 @@ let
     cp -r ${../../build/containers/clickhouse/initdb.d}/050_recreate_xtcp_xtcp_flat_records_mv.sql.sh $out/
     cp -r ${../../build/containers/clickhouse/initdb.d}/055_recreate_xtcp_xtcp_flat_records_errors_mv.sql.sh $out/
     cp -r ${../../build/containers/clickhouse/initdb.d}/sql $out/sql
-    ${lib.optionalString isClickPipeStress ''
-      # Stress flavor ONLY: shrink the records-table TTL from the canonical
-      # 1 MONTH (in sql/xtcp_xtcp_flat_records.sql, unchanged for prod) to
-      # 1 HOUR, so a 24h stress run keeps the MergeTree bounded to ~1h of
-      # data instead of growing unbounded under heavy ingest. Runs after the
-      # table is created (035) and before the MV (050). The clickhouse
-      # entrypoint executes *.sql files in the initdb dir in name order.
-      printf '%s\n' "ALTER TABLE xtcp.xtcp_flat_records MODIFY TTL toDateTime(timestamp_ns) + INTERVAL 1 HOUR DELETE;" \
-        > $out/045_stress_ttl_1h.sql
-    ''}
     # The init scripts write tracking files into out/; pre-create it
     # so they don't fail on the first run. Same as the compose flow.
     mkdir -p $out/out
@@ -1285,6 +1275,7 @@ let
       coreutils
       curl
       docker
+      gnugrep
     ];
     text = ''
       # Wait for dockerd's socket to be ready.
@@ -1299,9 +1290,8 @@ let
 
       # 1b) Named volumes — mirror the compose stack so the dirs that
       # the entrypoint chowns are docker-managed (and thus writable
-      # with the right ownership from the start). Survives container
-      # restarts inside one VM boot; gets wiped on VM reboot because
-      # /var/lib/docker is tmpfs-backed in this microvm.
+      # with the right ownership from the start). They live on the host's
+      # persistent docker disk, so they may hold data from an earlier VM boot.
       docker volume create redpanda-0  2>/dev/null || true
       docker volume create clickhouse_db 2>/dev/null || true
 
@@ -1357,8 +1347,22 @@ let
         fi
         sleep 1
       done
+      # ClickHouse reads messages within seconds, so keep 10 min, not the 7-day
+      # default. Only closed segments are deleted, hence the small 16 MiB ones.
       docker exec redpanda-0 rpk topic create ${clickPipeKafkaTopic} \
-        --partitions 1 --replicas 1 2>/dev/null || true
+        --partitions 1 --replicas 1 \
+        -c retention.ms=600000 -c segment.bytes=16777216 || true
+      # A topic left on a reused disk keeps its old config, so set it again.
+      docker exec redpanda-0 rpk topic alter-config ${clickPipeKafkaTopic} \
+        --set retention.ms=600000 --set segment.bytes=16777216 || true
+      # Read it back: alter-config can exit 0 even when it failed.
+      topic_cfg=$(docker exec redpanda-0 rpk topic describe ${clickPipeKafkaTopic} -c || true)
+      if ! grep -qE '^retention\.ms +600000 ' <<<"$topic_cfg" \
+          || ! grep -qE '^segment\.bytes +16777216 ' <<<"$topic_cfg"; then
+        echo "FATAL: redpanda topic config failed"
+        printf '%s\n' "$topic_cfg" | grep -E '^(retention|segment)\.' || true
+        exit 1
+      fi
       echo "topic ${clickPipeKafkaTopic}: ready"
 
       # Wait for the schema registry to start listening too — xtcp2's
@@ -1452,15 +1456,62 @@ let
         ${clickPipeClickhouseImage} >/dev/null
       echo "clickhouse: started"
 
-      # 6) Wait for clickhouse to accept queries (~10-20s on first boot
-      # because the initdb scripts run synchronously before HTTP comes up).
+      # 6) Wait for the last initdb object (055). SELECT 1 is not enough: it also
+      # answers mid-initdb, and after --restart on-failure brings up a server
+      # whose initdb failed partway.
+      ch_ready=0
       for _ in $(seq 1 60); do
-        if docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} -q 'SELECT 1' >/dev/null 2>&1; then
+        if docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} \
+            -q 'EXISTS VIEW xtcp.xtcp_flat_records_errors_mv' 2>/dev/null | grep -q '^1$'; then
+          ch_ready=1
           break
         fi
         sleep 1
       done
+      if [ "$ch_ready" -ne 1 ]; then
+        echo "FATAL: clickhouse initdb did not complete"
+        docker logs clickhouse 2>&1 | grep -E 'Exception|initdb' | tail -n 20 || true
+        exit 1
+      fi
       echo "clickhouse: ready"
+      ${lib.optionalString isClickPipeStress ''
+
+        # Stress flavor ONLY: shrink the records TTL from 1 MONTH (unchanged for
+        # prod) to 1 HOUR, so a 24h run stays bounded. Done here rather than in
+        # initdb, which ClickHouse skips when the disk already has a database.
+        # xtcp_flat_records is a Merge table, which takes no TTL: alter the
+        # per-version tables behind it, found with the same pattern it uses.
+        # merge_with_ttl_timeout is how often expired rows are dropped; its 4h
+        # default would keep up to ~5h of rows. alter_sync=0: do not wait for the
+        # rewrite of rows already on a reused disk.
+        set_stress_ttl() {
+          local tables table
+          tables=$(docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} \
+            -q "SELECT name FROM system.tables WHERE database = 'xtcp' AND match(name, '^xtcp_flat_records_v[0-9]+\$')") || return 1
+          [ -n "$tables" ] || return 1
+          for table in $tables; do
+            docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} \
+              -q "ALTER TABLE xtcp.$table MODIFY SETTING merge_with_ttl_timeout = 600" || return 1
+            docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} \
+              --alter_sync=0 -q "ALTER TABLE xtcp.$table MODIFY TTL toDateTime(timestamp_ns) + INTERVAL 1 HOUR DELETE" || return 1
+            echo "clickhouse: $table TTL set to 1h"
+          done
+        }
+        # Retry: the entrypoint's initdb server may still be handing over to the
+        # real one.
+        ttl_ok=0
+        for _ in $(seq 1 30); do
+          if set_stress_ttl; then
+            ttl_ok=1
+            break
+          fi
+          sleep 1
+        done
+        if [ "$ttl_ok" -ne 1 ]; then
+          echo "FATAL: clickhouse stress TTL failed"
+          exit 1
+        fi
+      ''}
 
       # All ready — exit so the next oneshot/service ordered After=us
       # can start. The monitor service tails the row count after xtcp2
@@ -1477,6 +1528,7 @@ let
     runtimeInputs = with pkgs; [
       coreutils
       docker
+      gnugrep
     ];
     text = ''
       # Wait for the table to exist (initdb runs async during clickhouse
@@ -1519,8 +1571,10 @@ let
         # Kafka consumer health: a non-zero count here means the Kafka-engine
         # consumer hit an exception (e.g. MEMORY_LIMIT_EXCEEDED) — the signal
         # that ingestion has stalled. 0 = healthy end-to-end ingest.
+        # Last 10 min only, as the array keeps old errors. "err" = the query
+        # itself failed, so the health is unknown.
         kexc=$(docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} \
-          -q 'SELECT count() FROM system.kafka_consumers WHERE length(last_exception) > 0' 2>/dev/null || echo 0)
+          -q 'SELECT count() FROM system.kafka_consumers WHERE arrayExists(t -> t > now() - INTERVAL 10 MINUTE, exceptions.time)' 2>/dev/null || echo err)
         # Rebalance-loop diagnostics. reb = cumulative consumer-group
         # rebalance revocations; if this climbs while rows stall, the
         # consumer is in the documented max.poll.interval.ms rebalance
@@ -1550,9 +1604,9 @@ let
         # stress flavor's 1h TTL legitimately shrinks the row count at steady
         # state and must not be mistaken for a stall. When it fires it dumps
         # the full consumer row (incl. the exceptions array, which keeps the
-        # last ~10 errors even after last_exception clears) + the ClickHouse
+        # last ~10 errors even after ingest recovers) + the ClickHouse
         # server-log Kafka lines (the actual reason the stream engine stops).
-        if [ "$kexc" -ne 0 ] || [ "$msgs" -le "$prev_msgs" ]; then
+        if [ "$kexc" != 0 ] || [ "$msgs" -le "$prev_msgs" ]; then
           docker exec clickhouse clickhouse-client --password ${clickPipeChPassword} -q \
             "SELECT concat('used=', toString(is_currently_used), ' msgs=', toString(num_messages_read), ' commits=', toString(num_commits), ' reb=', toString(num_rebalance_revocations), ' lastpoll=', toString(last_poll_time), ' lastcommit=', toString(last_commit_time), ' exc=[', arrayStringConcat(arrayMap(x -> replaceAll(x, '\n', ' '), exceptions.text), ' || '), ']') FROM system.kafka_consumers" 2>/dev/null \
             | sed 's/^/XTCP2_CH_CONSUMER /' || true
@@ -2789,9 +2843,9 @@ in
           # docker its own ext4 disk on the host so /var/lib/docker
           # gets real (not RAM) bytes. 16 GiB covers a 24h soak with
           # MergeTree compression (~3.6 GiB / 24h) + dockerd working
-          # set + redpanda topic data + redpanda segment log (uncapped
-          # by default). The earlier 8 GiB hit 99 % at T+22h of a 24h
-          # soak.
+          # set + redpanda topic data (kept for 10 min, see
+          # clickPipeUpScript). The earlier 8 GiB hit 99 % at T+22h of a
+          # 24h soak, when redpanda still kept everything.
           volumes =
             lib.optionals isAnyClickPipe [
               {
@@ -2800,7 +2854,7 @@ in
                 # but big enough for the 16 GiB image; if you want
                 # cross-boot persistence move this to ~/.cache or a
                 # mounted disk and add `microvm.preStart` to mkdir.
-                image = "/tmp/xtcp2-microvm-clickhouse-pipeline-docker.img";
+                image = constants.clickPipeDockerImg;
                 mountPoint = "/var/lib/docker";
                 size = 16384;
                 autoCreate = true;
