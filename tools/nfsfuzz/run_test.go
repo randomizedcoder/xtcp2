@@ -9,7 +9,9 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -34,7 +36,7 @@ func TestClassify(t *testing.T) {
 		description string
 		reply       nfsrpc.Reply
 		err         error
-		wantClass   class
+		expected    class
 		wantStatus  uint32
 	}{
 		{"the procedure ran", accepted("00000000 00000000"), nil, okNFS, 0},
@@ -47,13 +49,17 @@ func TestClassify(t *testing.T) {
 		{"negative: a reply that does not parse", nfsrpc.Reply{}, nfsrpc.ErrMessage, malformed, 0},
 		{"negative: a reply to another call", nfsrpc.Reply{}, nfsrpc.ErrMessage, malformed, 0},
 		{"negative: silence", nfsrpc.Reply{}, nfsrpc.ErrNoReply, dropped, 0},
-		{"negative: the connection closed before a reply", nfsrpc.Reply{}, io.EOF, malformed, 0},
+		{"negative: the connection closed before a reply", nfsrpc.Reply{}, io.EOF, dropped, 0},
+		{"negative: a wrapped connection close", nfsrpc.Reply{}, fmt.Errorf("read: %w", io.EOF), dropped, 0},
+		{"negative: the connection was reset", nfsrpc.Reply{}, syscall.ECONNRESET, dropped, 0},
+		{"negative: the connection closed during the write", nfsrpc.Reply{}, syscall.EPIPE, dropped, 0},
+		{"negative: a reply record was truncated", nfsrpc.Reply{}, io.ErrUnexpectedEOF, malformed, 0},
 	}
 	for _, row := range rows {
 		t.Run(row.description, func(t *testing.T) {
 			gotClass, gotStatus := classify(row.reply, row.err)
-			if gotClass != row.wantClass || gotStatus != row.wantStatus {
-				t.Errorf("classify = (%v, %d), want (%v, %d)", gotClass, gotStatus, row.wantClass, row.wantStatus)
+			if gotClass != row.expected || gotStatus != row.wantStatus {
+				t.Errorf("classify = (%v, %d), want (%v, %d)", gotClass, gotStatus, row.expected, row.wantStatus)
 			}
 		})
 	}
@@ -188,7 +194,7 @@ func TestSendAgainstFakeNfsd(t *testing.T) {
 		description string
 		reply       func(req []byte) []byte
 		silent      bool
-		want        class
+		expected    class
 		wantStatus  uint32
 	}{
 		{"the procedure ran", accepted("00000000 00000000"), false, okNFS, 0},
@@ -201,15 +207,15 @@ func TestSendAgainstFakeNfsd(t *testing.T) {
 		{"negative: a reply that does not parse", func(req []byte) []byte {
 			return append(append([]byte{}, req[:4]...), hx("00000001 00000007 00000000")...)
 		}, false, malformed, 0},
-		{"negative: the connection closes without a reply", nil, false, malformed, 0},
+		{"negative: the connection closes without a reply", nil, false, dropped, 0},
 		{"negative: the server stays silent", nil, true, dropped, 0},
 	}
 	for _, row := range rows {
 		t.Run(row.description, func(t *testing.T) {
 			s := &sender{client: &nfsrpc.Client{Network: "tcp", Addr: fakeNfsd(t, row.reply, row.silent), Timeout: 200 * time.Millisecond}}
 			cl, status := s.send(context.Background(), shapes[0].call)
-			if cl != row.want || status != row.wantStatus {
-				t.Errorf("send = (%v, %d), want (%v, %d)", cl, status, row.want, row.wantStatus)
+			if cl != row.expected || status != row.wantStatus {
+				t.Errorf("send = (%v, %d), want (%v, %d)", cl, status, row.expected, row.wantStatus)
 			}
 		})
 	}
@@ -307,6 +313,40 @@ func TestRunShapes(t *testing.T) {
 			t.Fatalf("error = %v, want v3-null unanswered", err)
 		}
 	})
+}
+
+func TestRunMutateConnectionClose(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "seed.rpc"), nfsrpc.MarshalWire(7, shapes[0].call), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	type expectation struct {
+		class class
+		fails bool
+	}
+	rows := []struct {
+		description string
+		reply       func(req []byte) []byte
+		expected    expectation
+	}{
+		{"a connection close counts as dropped and passes", nil, expectation{dropped, false}},
+		{"a malformed reply still fails", func(req []byte) []byte {
+			return append(append([]byte{}, req[:4]...), hx("00000001 00000007 00000000")...)
+		}, expectation{malformed, true}},
+	}
+	for _, row := range rows {
+		t.Run(row.description, func(t *testing.T) {
+			st := newStats()
+			s := &sender{client: client(fakeNfsd(t, row.reply, false))}
+			err := runMutate(context.Background(), s, dir, 1, 1, st)
+			if (err != nil) != row.expected.fails {
+				t.Errorf("runMutate error = %v, want failure %t", err, row.expected.fails)
+			}
+			if st.counts[row.expected.class] != 1 {
+				t.Errorf("counts = %s, want one %s", st, row.expected.class)
+			}
+		})
+	}
 }
 
 func client(addr string) *nfsrpc.Client {

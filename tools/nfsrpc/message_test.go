@@ -175,6 +175,12 @@ func TestParseReply(t *testing.T) {
 			"0a0b0c0d 00000001 00000007 00000000 00000000 00000000", Reply{}, true},
 		{"negative: a verifier that runs past the reply",
 			"0a0b0c0d 00000001 00000000 00000000 00000064 00000000", Reply{}, true},
+		{"negative: a verifier body without its three padding bytes",
+			"0a0b0c0d 00000001 00000000 00000000 00000001 ff", Reply{}, true},
+		{"negative: a verifier body with only one of its two padding bytes",
+			"0a0b0c0d 00000001 00000000 00000000 00000002 ffff00", Reply{}, true},
+		{"negative: a verifier body without its one padding byte",
+			"0a0b0c0d 00000001 00000000 00000000 00000003 ffffff", Reply{}, true},
 		{"negative: a verifier header cut short",
 			"0a0b0c0d 00000001 00000000 00000000 0000", Reply{}, true},
 		{"negative: bytes after an error status",
@@ -263,8 +269,12 @@ func TestParseCall(t *testing.T) {
 		{"negative: RPC version 3", "00000001 00000000 00000003 00000064 00000002 00000000 00000000 00000000 00000000 00000000", 0, WireCall{}, true, ""},
 		{"negative: a credential that runs past the call",
 			"00000001 00000000 00000002 00000064 00000002 00000000 00000001 00000040 00", 0, WireCall{}, true, ""},
+		{"negative: a credential body without its padding bytes",
+			"00000001 00000000 00000002 00000064 00000002 00000000 00000001 00000001 ff", 0, WireCall{}, true, ""},
 		{"negative: a verifier that runs past the call",
 			"00000001 00000000 00000002 00000064 00000002 00000000 00000000 00000000 00000001 00000008 0000", 0, WireCall{}, true, ""},
+		{"negative: a verifier body without its padding bytes",
+			"00000001 00000000 00000002 00000064 00000002 00000000 00000000 00000000 00000001 00000001 ff", 0, WireCall{}, true, ""},
 	}
 	for _, row := range rows {
 		t.Run(row.description, func(t *testing.T) {

@@ -17,11 +17,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/randomizedcoder/xtcp2/tools/nfsrpc"
@@ -65,7 +67,8 @@ func (c class) String() string {
 // alike.
 func classify(r nfsrpc.Reply, err error) (class, uint32) {
 	switch {
-	case err != nil && errors.Is(err, nfsrpc.ErrNoReply):
+	case err != nil && (errors.Is(err, nfsrpc.ErrNoReply) || errors.Is(err, io.EOF) ||
+		errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE)):
 		return dropped, 0
 	case err != nil:
 		return malformed, 0

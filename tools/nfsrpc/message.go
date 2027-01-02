@@ -234,14 +234,11 @@ func skipVerf(p []byte) (int, bool) {
 		return 0, false
 	}
 	n := uint64(be32(p[4:8]))
-	if n > uint64(len(p)-8) {
+	padded := (n + 3) &^ uint64(3)
+	if padded > uint64(len(p)-8) {
 		return 0, false
 	}
-	padded := int(n)
-	if rem := padded % 4; rem != 0 {
-		padded += 4 - rem
-	}
-	return 8 + padded, true
+	return 8 + int(padded), true
 }
 
 // WireCall is a call as the wire has it: what it asks, its credential's
