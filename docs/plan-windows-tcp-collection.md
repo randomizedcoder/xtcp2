@@ -48,7 +48,7 @@ fields in PR 3; the schema for them is created here.
 Tasks:
 
 - Three fields in `proto/xtcp_flat_record/v1/xtcp_flat_record.proto`:
-  `proc_pid` 330, `proc_name` 331, `proc_start_time_ns` 332, then
+  `proc_pid` 303, `proc_name` 304, `proc_start_time_ns` 305, then
   `nix run .#regen-protos`, which also regenerates the other languages'
   bindings under `gen/` and the two copies of the schema.
 - The Parquet schema and its conversion, and `recordfmt.AllColumns()` so CSV

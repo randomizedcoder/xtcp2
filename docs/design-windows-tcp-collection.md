@@ -249,7 +249,7 @@ machine before it is relied on.
 | `inet_diag_msg_socket_source_port`, `..._destination_port` | 1005, 1006 | `dwLocalPort`, `dwRemotePort` | Low 16 bits, network order | D |
 | `inet_diag_msg_socket_source`, `..._destination` | 1007, 1008 | the address | 16 bytes, as on Linux | D |
 | `inet_diag_msg_socket_cookie` | 1010 | | [Hashed identity](#identity-host-facts-and-the-cookie) | A |
-| `proc_pid` | 330 | `dwOwningPid` | 0 for `TIME_WAIT` and for PID 0 | D |
+| `proc_pid` | 303 | `dwOwningPid` | 0 for `TIME_WAIT` and for PID 0 | D |
 | `inet_diag_msg_uid`, `inet_diag_msg_inode` | 1016, 1017 | | Windows has neither in the table | U |
 | `inet_diag_msg_timer`, `inet_diag_msg_expires`, `inet_diag_msg_retrans` | 1003, 1013, 1004 | | No timer information | U |
 

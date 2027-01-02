@@ -36,9 +36,9 @@ application is talking to what". No collector can answer it today:
 
 | Field | # | Type | Meaning | Zero or empty means |
 |---|---|---|---|---|
-| `proc_pid` | 330 | `uint32` | The process that owns the socket, numbered as the collector's OS numbers it. | Not exported. |
-| `proc_name` | 331 | `string` | A short name for that process: Linux `comm` (at most 15 bytes), macOS `pbi_name` (at most 31 bytes), the Windows image file name. Never a path. | Not exported. |
-| `proc_start_time_ns` | 332 | `int64` | When that process started, in nanoseconds since the epoch. It tells apart two processes that had the same PID. | Not exported. |
+| `proc_pid` | 303 | `uint32` | The process that owns the socket, numbered as the collector's OS numbers it. | Not exported. |
+| `proc_name` | 304 | `string` | A short name for that process: Linux `comm` (at most 15 bytes), macOS `pbi_name` (at most 31 bytes), the Windows image file name. Never a path. | Not exported. |
+| `proc_start_time_ns` | 305 | `int64` | When that process started, in nanoseconds since the epoch. It tells apart two processes that had the same PID. | Not exported. |
 
 The three are independent. A collector may know the PID without the name, and
 then writes the PID and leaves the other two empty.
@@ -118,10 +118,11 @@ Nothing in stage 1 has to be redone for stages 2 and 3.
 
 ## Numbering and schema
 
-The record's enrichment block is the 300s, in groups of ten: 300 is the
-interface name, 310–312 the destination's locality and egress interface,
-320–322 its network owner. The process fields take the next free group,
-330–332.
+The record's enrichment block is the 300s, split by subject: 300–309
+describe the socket's own side and 310–349 its destination. Today 300 is the
+interface name, 310–312 the destination's locality and egress interface, and
+320–322 its network owner. The process that owns a socket is a fact about the
+socket, so the process fields take the next free socket-side slots, 303–305.
 
 Adding fields in free slots does not bump the schema epoch, by the rule in
 [record-versioning.md](record-versioning.md). Rows written before carry zero,
