@@ -136,15 +136,14 @@ func TestMatchKeys(t *testing.T) {
 		{"NLM lock, another file", progNLM, 4, 2, join(opaque([]byte("cook")), opaque(handleA), u32(7)), join(opaque([]byte("cook")), opaque(handleB), u32(7)), false, false},
 		{"NLM lock, another cookie", progNLM, 4, 2, join(opaque([]byte("cook")), opaque(handleA)), join(opaque([]byte("cake")), opaque(handleA)), false, true},
 		{"GETPORT has no handle", progPortmap, 2, 3, u32(progNFS), u32(progMountd), false, false},
-		{"COMPOUND, another sequence number", progNFS, 4, 1, compound(1, 5, handleA), compound(99, 5, handleA), true, true},
-		{"COMPOUND of minor version 2, another client id", progNFS, 4, 1, compoundMinor(2, 1, 5, handleA), compoundMinor(2, 1, 6, handleA), false, true},
-		{"COMPOUND of minor version 2, another file", progNFS, 4, 1, compoundMinor(2, 1, 5, handleA), compoundMinor(2, 1, 5, handleB), false, false},
-		{"COMPOUND of minor version 2, another sequence number", progNFS, 4, 1, compoundMinor(2, 1, 5, handleA), compoundMinor(2, 99, 5, handleA), true, true},
-		{"COMPOUND, another file", progNFS, 4, 1, compound(1, 5, handleA), compound(1, 5, handleB), false, false},
+		{"COMPOUND, another sequence number", progNFS, 4, 1, compound(1, handleA), compound(99, handleA), true, true},
+		{"COMPOUND of minor version 2, another file", progNFS, 4, 1, compoundMinor(2, 1, handleA), compoundMinor(2, 1, handleB), false, false},
+		{"COMPOUND of minor version 2, another sequence number", progNFS, 4, 1, compoundMinor(2, 1, handleA), compoundMinor(2, 99, handleA), true, true},
+		{"COMPOUND, another file", progNFS, 4, 1, compound(1, handleA), compound(1, handleB), false, false},
 		{"COMPOUND, another slot", progNFS, 4, 1, compoundSlot(5, 0, handleA), compoundSlot(5, 3, handleA), true, true},
 		{"COMPOUND on a slot, another file", progNFS, 4, 1, compoundSlot(5, 0, handleA), compoundSlot(5, 0, handleB), false, false},
 		{"COMPOUND of SEQUENCE alone, another slot and count", progNFS, 4, 1, loneSequence(5, 0), loneSequence(6, 2), true, true},
-		{"COMPOUND of SEQUENCE alone, another session", progNFS, 4, 1, loneSequence(5, 0), join(loneSequence(5, 0)[:4+12+8], sequence(8, 5, 0)[:16], u32(5), u32(0), u32(0), u32(0)), false, false},
+		{"COMPOUND of SEQUENCE alone, another session", progNFS, 4, 1, loneSequence(5, 0), join(loneSequence(5, 0)[:4+12+8], sequence(8, 5)[:16], u32(5), u32(0), u32(0), u32(0)), false, false},
 		{"COMPOUND without SEQUENCE", progNFS, 4, 1, join(u32(0), u32(1), u32(1), u32(opPutfh), u32(32), handleA), join(u32(0), u32(1), u32(1), u32(opPutfh), u32(32), handleB), false, false},
 		{"too short for a compound", progNFS, 4, 1, short, short, true, true},
 		{"too short for a handle", progNFS, 3, 1, short, short, true, true},
@@ -171,14 +170,14 @@ func TestMatchKeys(t *testing.T) {
 		// the device number and the lock owner's id
 		lock := join([]byte("lock id:"), u32(0x10), u32(0), u32(1))
 		otherLock := join([]byte("lock id:"), u32(0x13), u32(0), u32(1))
-		args := compoundMinor(1, 5, 0, join(open, lock, u32(7)))
+		args := compoundMinor(1, 5, join(open, lock, u32(7)))
 		a0, _ := matchKeys(progNFS, 4, 1, args)
-		b0, b1 := matchKeys(progNFS, 4, 1, compoundMinor(1, 5, 0, join(other, otherLock, u32(7))))
+		b0, b1 := matchKeys(progNFS, 4, 1, compoundMinor(1, 5, join(other, otherLock, u32(7))))
 		if a0 != b0 || b1 == "" {
 			t.Fatalf("same key0 = %v", a0 == b0)
 		}
 		// a lock owner's id is allocated per boot too
-		c0, _ := matchKeys(progNFS, 4, 1, compoundMinor(1, 5, 0, join(open, join([]byte("lock id:"), u32(0x13), u32(0), u32(2)), u32(7))))
+		c0, _ := matchKeys(progNFS, 4, 1, compoundMinor(1, 5, join(open, join([]byte("lock id:"), u32(0x13), u32(0), u32(2)), u32(7))))
 		if a0 != c0 {
 			t.Fatal("key0 keeps a lock owner's values")
 		}
@@ -187,7 +186,7 @@ func TestMatchKeys(t *testing.T) {
 		}
 	})
 	t.Run("key0 clears the sequence number", func(t *testing.T) {
-		args := compound(1, 5, handleA)
+		args := compound(1, handleA)
 		key0, _ := matchKeys(progNFS, 4, 1, args)
 		off := sequenceOffset(t, args)
 		if !bytes.Equal([]byte(key0[off:off+4]), []byte{0, 0, 0, 0}) || !bytes.Equal(args[off:off+4], u32(1)) {
@@ -218,13 +217,13 @@ func TestAdaptReply(t *testing.T) {
 		// with SEQUENCE, so its sequence number is rewritten to the request's
 		patched bool
 	}{
-		{"compound", compoundReply("tag", 7, 0), compound(42, 5, fh(32, 0xaa)), 0xdeadbeef, true},
-		{"compound with a long tag", compoundReply(longTag, 7, 0), compound(42, 5, fh(32, 0xaa)), 1, true},
+		{"compound", compoundReply("tag", 7, 0), compound(42, fh(32, 0xaa)), 0xdeadbeef, true},
+		{"compound with a long tag", compoundReply(longTag, 7, 0), compound(42, fh(32, 0xaa)), 1, true},
 		{"plain reply", replyHeader(7, u32(0)), fh(32, 0xaa), 2, false},
-		{"denied reply", deniedReply(7), compound(42, 5, fh(32, 0xaa)), 3, false},
-		{"failed compound", compoundReply("tag", 7, 10008), compound(42, 5, fh(32, 0xaa)), 4, false},
-		{"truncated reply", compoundReply("tag", 7, 0)[:30], compound(42, 5, fh(32, 0xaa)), 5, false},
-		{"garbage", fh(64, 0xff), compound(42, 5, fh(32, 0xaa)), 6, false},
+		{"denied reply", deniedReply(7), compound(42, fh(32, 0xaa)), 3, false},
+		{"failed compound", compoundReply("tag", 7, 10008), compound(42, fh(32, 0xaa)), 4, false},
+		{"truncated reply", compoundReply("tag", 7, 0)[:30], compound(42, fh(32, 0xaa)), 5, false},
+		{"garbage", fh(64, 0xff), compound(42, fh(32, 0xaa)), 6, false},
 		{"request without SEQUENCE", compoundReply("tag", 7, 0), join(u32(0), u32(1), u32(0)), 7, false},
 	}
 	for _, tc := range tests {
@@ -254,7 +253,7 @@ func TestAdaptReply(t *testing.T) {
 func TestAdaptReplyPatchesSequenceNumber(t *testing.T) {
 	tag := "a tag whose length is not a multiple of four"
 	reply := compoundReply(tag, 7, 0)
-	args := compound(42, 5, fh(32, 0xaa))
+	args := compound(42, fh(32, 0xaa))
 	// results: status, tag, number of results, SEQUENCE: opcode, status, session id, sequence number
 	off := 24 + 4 + 4 + pad4(len(tag)) + 4 + 24
 	got := adaptReply(reply, 1, args)

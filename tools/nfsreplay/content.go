@@ -174,11 +174,11 @@ func (t *table) read3Answer(req rpcMsg) ([]byte, bool) {
 // READs only, with at least one READ. It returns the handle PUTFH set
 // (nil without PUTFH) and the reads. Other compounds return false.
 func pureReadCompound(args []byte) (fh []byte, reads []readArg, ok bool) {
-	opsOff, seqArgs, minor, ok := compoundLayout(args)
+	opsOff, seqArgs, _, ok := compoundLayout(args)
 	if !ok || seqArgs < 0 {
 		return nil, nil, false
 	}
-	pos := opsOff + 4 + seqArgsLen(minor)
+	pos := opsOff + 4 + seqArgsLen
 	for pos+4 <= len(args) {
 		switch be32(args[pos : pos+4]) {
 		case opPutfh:

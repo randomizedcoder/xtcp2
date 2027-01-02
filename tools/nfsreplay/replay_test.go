@@ -359,10 +359,10 @@ func TestServeIntegrityCompoundSequenceNumber(t *testing.T) {
 	compoundRes := compoundReply("tag", 7, 0)[24:]
 	// RPCSEC_GSS integrity framing around the compound's results
 	wrapped := join(u32(1), u32(1), u32(0), u32(rpcGSS), u32(28), fh(28, 0x66), u32(0), u32(uint32(4+len(compoundRes))), u32(1), compoundRes, opaque(fh(20, 0x5c)))
-	c := recorded(rec{"mount", gssCallVersion(1, 4, 1, gssSvcIntegrity, 1, compound(7, 5, handle)), wrapped})
+	c := recorded(rec{"mount", gssCallVersion(1, 4, 1, gssSvcIntegrity, 1, compound(7, handle)), wrapped})
 	s := &server{table: newTable(c, -1), stats: newStats(), logf: func(string, ...any) {}}
 	var got []byte
-	s.handle(callHeader(9, progNFS, 4, 1, compound(42, 5, handle)), func(b []byte) error {
+	s.handle(callHeader(9, progNFS, 4, 1, compound(42, handle)), func(b []byte) error {
 		got = b
 		return nil
 	})

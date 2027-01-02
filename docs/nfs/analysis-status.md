@@ -1,6 +1,6 @@
 # NFS subsystem analysis status
 
-Last updated: 2027-01-01.
+Last updated: 2027-01-02.
 
 The design and plan live in [analysis-plan.md](analysis-plan.md). This file
 records where each task stands, the evidence for what is done, and the
@@ -416,8 +416,67 @@ sandboxed `vm-nfs-replay` and `test-nfswire` checks are green.
   kind's decoding, now one method per kind), and the gate is green over
   the whole repository.
 
+- **2027-01-02, after the merges — a false statement in the ledger, and
+  a wrong constant it led to.** N5-T03 merged as `d5bd02e77` (PR #548)
+  and N6-T01 as `6bbc52df3` (PR #555). PR #555 merged with a correction
+  to this file, which is worth more than the lines it fixed. Its subject
+  is three corrections: AUTH_SYS's credential is defined in RFC 1831's
+  Appendix A, not its section 3.4; a definition file's header counts four
+  size constants, not three; and — the one that matters — decision 2
+  of the 2027-01-01 N6 entry, as first written, said the kernel numbers
+  RPCSEC_GSS's DATA procedure and integrity service differently from RFC
+  2203. It does not. RFC 2203 section 5 gives 0 and 2; Linux uses the
+  same values. There was never a difference — it was written from memory,
+  with the RFC not open.
+
+  A citation wrong in one place is suspect in every other, so each one
+  written for the walker and the replay was checked against its source
+  (the RFCs' own text, and the kernel at the pin). Two more were wrong
+  and are corrected: RPCSEC_GSS's flavour number is assigned in RFC 2203
+  section 3, not 5.1; the mount protocol is RFC 1813's Appendix I, not
+  its section 5.2. And one check found a wrong constant, not only a
+  wrong citation. The replay tool took SEQUENCE's arguments to be 44
+  bytes in minor version 2 — "minor version 1's, then the client id and
+  the flags" — citing RFC 5661 section 2.10.1 and RFC 7862. RFC 5661
+  section 18.46.1 defines `SEQUENCE4args` as the session id and four
+  words, 32 bytes; RFC 7863 keeps that for minor version 2; the kernel's
+  `encode_sequence` writes 32 bytes and has no branch on the minor
+  version. No protocol or kernel has the longer form.
+
+  Nothing could have found it. Every capture is minor version 1, so
+  the corpus never took that branch; and the fixture `sequence42` built
+  the longer form from the same belief, so the unit rows for minor
+  version 2 passed — a fixture and the code agreeing on a number that
+  came from nowhere. A replay of an NFSv4.2 capture would have read the
+  operations of every compound twelve bytes on from where they begin:
+  its keys, its content matching and its delegation matching alike.
+
+  `seqArgsLen` is now 32 for every minor version; the fixture and the
+  test row that asserted the longer form are gone; and a new test,
+  `TestSequenceArgsLenAgainstDefinition`, walks a SEQUENCE through the
+  walker by RFC 5662's NFSv4.1 definition and an excerpt of RFC 7863's
+  NFSv4.2 definition, checking the tool's constant against both lengths.
+  On the changed tree the sandboxed `test-nfswire`, `test-nfs-docs`,
+  `lint-baseline` (no added finding in any gated tier) and `vm-nfs-replay`
+  (6 sentinels) checks are green.
+
 ## Decision log
 
+- **2027-01-02 — a citation is checked against its source, and a layout
+  constant against its definition.**
+  1. *A citation is written with its source open.* Three statements in
+     PR #555 were wrong, and one of them — in a decision of this log —
+     described a difference between the kernel and RFC 2203 that does
+     not exist. Two more wrong citations, and a wrong constant cited to
+     two RFCs, turned up in the replay and the walker when each was
+     checked. The kernel is the authority on the wire; the RFCs are the
+     authority on what they say; neither is quoted from memory.
+  2. *A hand-written layout constant is checked against the protocol's
+     definition by a test.* The replay holds constants the corpus
+     cannot check (a capture of every minor version does not exist),
+     and a fixture written beside the constant can only repeat it. The
+     walker reads the RFC's definition; where the replay must hold a
+     length by hand, a test compares the two.
 - **2027-01-01, N6-T01 — the walker follows the protocols' own
   definitions.**
   1. *Definitions in the RPC language, from their authors, over a schema

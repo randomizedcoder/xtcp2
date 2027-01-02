@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -155,5 +156,57 @@ func TestCorpusWalk(t *testing.T) {
 	// says payloads were skipped rather than walked
 	if total.walked < 1900 {
 		t.Errorf("%d payloads walked over the corpus, expected at least 1900", total.walked)
+	}
+}
+
+// TestSequenceArgsLenAgainstDefinition checks the replay's hand-written
+// layout constant against both protocol definitions: RFC 5662's NFSv4.1
+// SEQUENCE4args and RFC 7863's NFSv4.2 SEQUENCE4args. The separate v4.2
+// definition matters because the earlier fixture repeated the replay's
+// mistaken belief that v4.2 appended a client id and flags.
+func TestSequenceArgsLenAgainstDefinition(t *testing.T) {
+	schemas, err := nfsxdr.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v42XDR, err := os.ReadFile("testdata/rfc7863-sequence.x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v42 := nfsxdr.NewSpec("nfs4.2 sequence")
+	if err := v42.Parse(string(v42XDR)); err != nil {
+		t.Fatal(err)
+	}
+	rows := []struct {
+		description string
+		minor       uint32
+		definition  *nfsxdr.Spec
+		expected    int
+	}{
+		{"NFSv4.1 from RFC 5662", 1, schemas.NFS4, 32},
+		{"NFSv4.2 from RFC 7863", 2, v42, 32},
+	}
+	for _, row := range rows {
+		t.Run(row.description, func(t *testing.T) {
+			args := compoundMinor(row.minor, 5, fh(32, 0xaa))
+			_, seqArgs, _, ok := compoundLayout(args)
+			if !ok || seqArgs < 0 {
+				t.Fatal("no SEQUENCE in the compound")
+			}
+			f, err := row.definition.WalkAt("SEQUENCE4args", args, seqArgs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f.Len != row.expected || seqArgsLen != row.expected {
+				t.Errorf("SEQUENCE4args length = %d by definition, %d by replay; want %d",
+					f.Len, seqArgsLen, row.expected)
+			}
+			if next := seqArgs + f.Len; next+4 > len(args) || be32(args[next:next+4]) != opPutfh {
+				t.Error("PUTFH does not follow SEQUENCE by the definition's length")
+			}
+			if next := seqArgs + seqArgsLen; next+4 > len(args) || be32(args[next:next+4]) != opPutfh {
+				t.Error("PUTFH does not follow SEQUENCE by the replay's length")
+			}
+		})
 	}
 }
