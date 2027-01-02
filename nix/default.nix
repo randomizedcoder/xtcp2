@@ -1015,7 +1015,7 @@ let
   #                  its XTCP2_SELF_TEST_OVERALL sentinel (minutes each) —
   #                  then the verdict runners, which terminate on a verdict
   #                  of their own rather than on that sentinel.
-  #   --soak         additionally run the 7 duration-bounded runners at
+  #   --soak         additionally run the 8 duration-bounded runners at
   #                  --duration each (soak + the stress/long flavors).
   #   --duration D   per-soak duration (default 1h); ignored without --soak.
   #
@@ -1120,6 +1120,10 @@ let
           drv = microvms.clickPipeStress.x86_64.runner;
         }
         {
+          label = "nats-pipeline-stress";
+          drv = microvms.natsPipeStress.x86_64.runner;
+        }
+        {
           label = "s3parquet-long";
           drv = microvms.s3parquetLong.x86_64.runner;
         }
@@ -1179,8 +1183,9 @@ let
                 "                   goip-parity, which captures an" \
                 "                   ip/goip/ip triple per command and compares them in" \
                 "                   the guest (~5m)." \
-                "  --soak           additionally run the 7 duration-bounded runners:" \
+                "  --soak           additionally run the 8 duration-bounded runners:" \
                 "                   soak, tcp-stress, clickhouse-pipeline-stress," \
+                "                   nats-pipeline-stress," \
                 "                   s3parquet-long, s3parquet-stress," \
                 "                   s3parquet-stress-iouring, s3parquet-lowfreq." \
                 "                   Also runs tcp-controller-soak (~30m, fixed cycles)." \
@@ -1363,6 +1368,7 @@ else
         microvm-x86_64-clickhouse-http = microvms.vmsClickHttp.x86_64;
         microvm-x86_64-clickhouse-pipeline-rate = microvms.vmsClickPipeRate.x86_64;
         microvm-x86_64-clickhouse-pipeline-stress = microvms.vmsClickPipeStress.x86_64;
+        microvm-x86_64-nats-pipeline-stress = microvms.vmsNatsPipeStress.x86_64;
         microvm-x86_64-clickhouse-pipeline-parquet = microvms.vmsClickPipeParquet.x86_64;
         microvm-x86_64-s3parquet-pipeline = microvms.vmsS3Parquet.x86_64;
         microvm-x86_64-valkey = microvms.vmsValkey.x86_64;
@@ -1507,6 +1513,7 @@ else
       // nfsdFuzz.checks
       // netLeak.checks
       // {
+        clickpipe-verdict = microvms.clickPipeVerdictCheck;
         # Microvm lifecycle per arch shows up alongside the rest of the checks.
         microvm-lifecycle-x86_64 = microvms.checks.x86_64;
         # Namespace discovery on the other side of listns(2): Linux 6.18 (no
@@ -1770,13 +1777,20 @@ else
       # stack. Boots the same VM as `-clickhouse-pipeline` but wraps it in a
       # duration-bounded runner that taps the serial console, prints a live
       # ClickHouse row/netns heartbeat, and asserts records kept flowing
-      # end-to-end (rows grew, from ≥2 distinct netns_inode) with no panics
-      # and a bounded RSS/thread trend. Default 1h; pass `--duration 24h` for
+      # end-to-end (messages advanced, rows from ≥2 distinct netns_inode) with no panics
+      # and reports the RSS/thread trend. Default 1h; pass `--duration 24h` for
       # the production stress run or `--keep-alive` to poke it by hand. Not in
       # `nix flake check` — holds a KVM slot for the full duration.
       microvm-x86_64-clickhouse-pipeline-stress = {
         type = "app";
         program = "${microvms.clickPipeStress.x86_64.runner}/bin/xtcp2-clickpipe-stress-runner-x86_64";
+      };
+
+      # The same load and ClickHouse tables through NATS JetStream, with a 60 s
+      # NATS outage at 15 min and then hourly. Same options as above.
+      microvm-x86_64-nats-pipeline-stress = {
+        type = "app";
+        program = "${microvms.natsPipeStress.x86_64.runner}/bin/xtcp2-natspipe-stress-runner-x86_64";
       };
 
       # Runtime-control rate test. Boots the clickhouse-pipeline-rate VM, whose

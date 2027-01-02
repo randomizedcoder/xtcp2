@@ -15,6 +15,39 @@
 }:
 
 rec {
+  clickPipeVerdict = pkgs.writeShellApplication {
+    name = "xtcp2-clickpipe-verdict";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gnugrep
+      gawk
+    ];
+    text = ''
+      verdict=${./clickpipe-verdict.awk}
+      ${builtins.readFile ./clickpipe-verdict.sh}
+    '';
+  };
+
+  clickPipeVerdictTest = pkgs.writeShellApplication {
+    name = "xtcp2-clickpipe-verdict-test";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gnugrep
+      clickPipeVerdict
+    ];
+    text = builtins.readFile ./clickpipe-verdict-test.sh;
+  };
+
+  clickPipeVerdictCheck =
+    pkgs.runCommand "xtcp2-clickpipe-verdict-check"
+      {
+        nativeBuildInputs = [ clickPipeVerdictTest ];
+      }
+      ''
+        xtcp2-clickpipe-verdict-test
+        touch $out
+      '';
+
   # Build the tcp-stress smoke runner for a given arch. Boots the
   # docker-in-VM flavor, tails its serial console for `--duration`
   # seconds, then powers off. Reports key signals scraped from the
@@ -234,13 +267,13 @@ rec {
   # the pipeline actually moved data over time:
   #   - the redpanda/clickhouse images pulled and the stack came up
   #   - the stress containers spawned
-  #   - rows in xtcp.xtcp_flat_records grew across the run (records kept
+  #   - messages read advanced between the final two fresh samples (records kept
   #     flowing end-to-end, not just a one-shot burst)
   #   - records landed from multiple distinct netns_inode values (the
   #     Method B per-container discovery proof — under Method B there is
   #     no inotify CREATE event to grep, so ClickHouse row provenance is
   #     the discovery signal)
-  #   - no panics, and RSS/threads plateaued (leak check over the run)
+  #   - no panics. Report RSS and thread trends alongside the verdict.
   #
   # Usage:
   #   nix run .#microvm-x86_64-clickhouse-pipeline-stress                  # default 1h
@@ -251,18 +284,24 @@ rec {
     {
       arch,
       vm,
+      # "redpanda" or "nats": which bus the VM runs, and so what is checked.
+      broker ? "redpanda",
     }:
     let
       cfg = constants.architectures.${arch};
+      isNats = broker == "nats";
+      flavor = if isNats then "nats-pipeline" else "clickhouse-pipeline";
+      runnerName = if isNats then "natspipe" else "clickpipe";
     in
     pkgs.writeShellApplication {
-      name = "xtcp2-clickpipe-stress-runner-${arch}";
+      name = "xtcp2-${runnerName}-stress-runner-${arch}";
       runtimeInputs = with pkgs; [
         coreutils
         gnugrep
         gawk
         netcat-gnu
         procps
+        clickPipeVerdict
       ];
       text = ''
         set -u
@@ -272,7 +311,7 @@ rec {
                            # accumulate; 24h is the production stress run.
         KEEP_ALIVE=0
         FRESH_DISK=0
-        DOCKER_IMG=${constants.clickPipeDockerImg}
+        DOCKER_IMG=${if isNats then constants.natsPipeDockerImg else constants.clickPipeDockerImg}
         while [ $# -gt 0 ]; do
           case "$1" in
             --duration)
@@ -301,7 +340,7 @@ rec {
               echo "               up so you can 'docker exec clickhouse clickhouse-client'"
               echo "               via the serial console. Ctrl-C to terminate."
               echo "  --fresh-disk delete $DOCKER_IMG first, so ClickHouse"
-              echo "               and redpanda start empty (pulls the images again)"
+              echo "               and ${broker} start empty (pulls the images again)"
               exit 0 ;;
             *) echo "unknown arg: $1" >&2; exit 1 ;;
           esac
@@ -314,10 +353,10 @@ rec {
 
         SERIAL_PORT=${toString cfg.serialPort}
         VIRTCON_PORT=${toString cfg.virtioPort}
-        LOG=$(mktemp -t xtcp2-clickpipe-stress-XXXX.log)
+        LOG=$(mktemp -t xtcp2-${runnerName}-stress-XXXX.log)
 
         echo "================================================"
-        echo " xtcp2 clickhouse-pipeline stress — arch=${arch}"
+        echo " xtcp2 ${flavor} stress — arch=${arch}"
         echo " duration:   ''${DURATION_SEC}s"
         echo " transcript: $LOG"
         echo "================================================"
@@ -370,7 +409,7 @@ rec {
           fi
         ' EXIT
 
-        STACK_FATAL='FATAL: (docker (pull|not ready)|clickhouse (initdb|stress TTL)|redpanda topic config)'
+        STACK_FATAL='FATAL: (docker (pull|not ready)|clickhouse (initdb|stress TTL)|redpanda topic config|nats stream setup)'
 
         # Sleep $1 seconds. Until the stack is up, look for a startup FATAL
         # every 10 s and return 1 on one; afterwards the (potentially huge)
@@ -414,102 +453,23 @@ rec {
             line=$(latest_rows)
             rows=$(printf '%s' "$line" | grep -oE 'rows=[0-9]+' | cut -d= -f2 || true)
             nsc=$(printf '%s' "$line" | grep -oE 'netns=[0-9]+' | cut -d= -f2 || true)
-            kexc=$(printf '%s' "$line" | grep -oE 'kafka_exc=([0-9]+|err)' | cut -d= -f2 || true)
+            kexc=$(printf '%s' "$line" | grep -oE '(kafka|ingest)_exc=([0-9]+|err)' | cut -d= -f2 || true)
             disk=$(printf '%s' "$line" | grep -oE 'disk=[0-9]+' | cut -d= -f2 || true)
             pnc=$(grep -cE 'panic:|fatal error:' "$LOG" 2>/dev/null || true)
-            echo "  [t=$(printf %6d "$elapsed")s/$DURATION_SEC] clickhouse rows=''${rows:-?} netns=''${nsc:-?} kafka_exc=''${kexc:-?} disk=''${disk:-?}% panics=''${pnc:-0}"
+            echo "  [t=$(printf %6d "$elapsed")s/$DURATION_SEC] clickhouse rows=''${rows:-?} netns=''${nsc:-?} ingest_exc=''${kexc:-?} disk=''${disk:-?}% panics=''${pnc:-0}"
           fi
         done
 
         echo ""
         echo "================================================"
-        echo " clickhouse-pipeline stress summary"
+        echo " ${flavor} stress summary"
         echo "================================================"
 
-        stack_fatal=$(grep -cE "$STACK_FATAL" "$LOG" 2>/dev/null || true)
-        redpanda_up=$(grep -cE 'redpanda-0: started' "$LOG" 2>/dev/null || true)
-        spawned=$(grep -cE 'stress-[0-9]+: started' "$LOG" 2>/dev/null || true)
-        cfailed=$(grep -cE 'stress-[0-9]+: FAILED' "$LOG" 2>/dev/null || true)
-        panics=$(grep -cE 'panic:|fatal error:' "$LOG" 2>/dev/null || true)
-
-        first_line=$(grep -am1 'XTCP2_CLICKPIPE_ROWS' "$LOG" 2>/dev/null || true)
-        last_line=$(latest_rows)
-        rows_first=$(printf '%s' "$first_line" | grep -oE 'rows=[0-9]+' | cut -d= -f2 || true)
-        rows_last=$(printf '%s' "$last_line" | grep -oE 'rows=[0-9]+' | cut -d= -f2 || true)
-        netns_last=$(printf '%s' "$last_line" | grep -oE 'netns=[0-9]+' | cut -d= -f2 || true)
-        cid_last=$(printf '%s' "$last_line" | grep -oE 'container_id=[0-9]+' | cut -d= -f2 || true)
-        kexc_last=$(printf '%s' "$last_line" | grep -oE 'kafka_exc=([0-9]+|err)' | cut -d= -f2 || true)
-        # Peak over the whole run: each sample covers only the last 10 min, so
-        # the last one alone would miss an exception earlier in the run.
-        kexc_peak=$(grep -aoE 'kafka_exc=[0-9]+' "$LOG" 2>/dev/null | cut -d= -f2 | sort -n | tail -1 || true)
-        kexc_ok=$(grep -acE 'kafka_exc=[0-9]+' "$LOG" 2>/dev/null || true)
-        kexc_err=$(grep -acE 'kafka_exc=err' "$LOG" 2>/dev/null || true)
-        disk_last=$(printf '%s' "$last_line" | grep -oE 'disk=[0-9]+' | cut -d= -f2 || true)
-        # Peak disk seen across the whole run, not just the last sample —
-        # a saturation event can recover (TTL delete / redpanda retention)
-        # yet still have frozen ingestion earlier, so assert on the max.
-        disk_peak=$(grep -oE 'disk=[0-9]+' "$LOG" 2>/dev/null | cut -d= -f2 | sort -n | tail -1 || true)
-        rows_first=''${rows_first:-0}
-        rows_last=''${rows_last:-0}
-        netns_last=''${netns_last:-0}
-        cid_last=''${cid_last:-0}
-        kexc_last=''${kexc_last:-?}
-        kexc_peak=''${kexc_peak:-0}
-        kexc_ok=''${kexc_ok:-0}
-        kexc_err=''${kexc_err:-0}
-        disk_last=''${disk_last:-0}
-        disk_peak=''${disk_peak:-0}
-
-        echo "  redpanda/clickhouse FATAL:     $stack_fatal"
-        echo "  redpanda started:              $redpanda_up"
-        echo "  stress containers spawned:     $spawned"
-        echo "  stress containers FAILED:      $cfailed"
-        echo "  clickhouse rows first -> last: $rows_first -> $rows_last"
-        echo "  distinct netns (last sample):  $netns_last"
-        echo "  distinct container_id (last):  $cid_last"
-        echo "  kafka exceptions (last / peak): $kexc_last / $kexc_peak"
-        echo "  kafka checks ok / failed:      $kexc_ok / $kexc_err"
-        echo "  docker disk % (last / peak):    $disk_last / $disk_peak"
-        echo "  panics in transcript:          $panics"
-
-        # RSS/thread trend (leak check) — first/last XTCP2_RES_SNAPSHOT.
-        first_res=$(grep -am1 'XTCP2_RES_SNAPSHOT' "$LOG" 2>/dev/null || true)
-        last_res=$(tac "$LOG" 2>/dev/null | grep -am1 'XTCP2_RES_SNAPSHOT' || true)
-        if [ -n "$first_res" ] && [ -n "$last_res" ]; then
-          rss0=$(printf '%s' "$first_res" | grep -oE '"rss_kb":[0-9]+' | cut -d: -f2 || echo 0)
-          rss1=$(printf '%s' "$last_res"  | grep -oE '"rss_kb":[0-9]+' | cut -d: -f2 || echo 0)
-          thr0=$(printf '%s' "$first_res" | grep -oE '"threads":[0-9]+' | cut -d: -f2 || echo 0)
-          thr1=$(printf '%s' "$last_res"  | grep -oE '"threads":[0-9]+' | cut -d: -f2 || echo 0)
-          echo "  rss_kb trend:                  ''${rss0:-?} -> ''${rss1:-?}"
-          echo "  threads trend:                 ''${thr0:-?} -> ''${thr1:-?}"
-        fi
-        echo ""
-
         rc=0
-        [ "$stack_fatal" -ne 0 ] && { echo "FAIL: redpanda/clickhouse startup failed — pipeline never came up"; rc=1; }
-        [ "$stack_fatal" -ne 0 ] && [ "$DISK_REUSED" -eq 1 ] && echo "HINT: this run reused $DOCKER_IMG; if its data is the cause, retry with --fresh-disk"
-        [ "$spawned" -lt 1 ] && { echo "FAIL: no stress containers spawned"; rc=1; }
-        [ "$rows_last" -lt 1 ] && { echo "FAIL: 0 rows reached ClickHouse — no records made it end-to-end"; rc=1; }
-        [ "$rows_last" -le "$rows_first" ] && { echo "FAIL: ClickHouse rows did not grow ($rows_first -> $rows_last) — records stopped flowing"; rc=1; }
-        [ "$netns_last" -lt 2 ] && { echo "FAIL: records from only $netns_last distinct netns — per-container discovery not proven end-to-end"; rc=1; }
-        [ "$cid_last" -lt 1 ] && { echo "FAIL: 0 distinct container_id — container-id enrichment (-resolveContainerId) not proven end-to-end"; rc=1; }
-        [ "$kexc_peak" -ne 0 ] && { echo "FAIL: up to $kexc_peak kafka consumer(s) with exceptions during the run — ClickHouse ingestion stalled or was interrupted (see XTCP2_CH_CONSUMER in the transcript)"; rc=1; }
-        # An isolated failed query is only a warning: the next sample covers the
-        # same 10 min. No successful query at all means nothing was checked.
-        [ "$kexc_ok" -eq 0 ] && { echo "FAIL: no kafka exception check succeeded — consumer health unknown"; rc=1; }
-        [ "$kexc_ok" -ne 0 ] && [ "$kexc_err" -ne 0 ] && echo "WARN: $kexc_err kafka exception check(s) failed to run"
-        # Disk saturation on /var/lib/docker freezes offset commits and back-
-        # pressures the producer — ingestion plateaus while looking like a
-        # decode/consumer bug. FAIL hard at >=95%; WARN early at >=85% so a
-        # 24h soak that is trending toward full is visible before it stalls.
-        [ "$disk_peak" -ge 95 ] && { echo "FAIL: docker disk hit ''${disk_peak}% — /var/lib/docker saturated, ingestion back-pressured (grow the volume or shorten TTL/retention)"; rc=1; }
-        [ "$disk_peak" -ge 85 ] && [ "$disk_peak" -lt 95 ] && echo "WARN: docker disk peaked at ''${disk_peak}% — approaching saturation; a longer soak may stall"
-        [ "$panics" -ne 0 ] && { echo "FAIL: $panics panic(s) in transcript"; rc=1; }
-
-        if [ "$rc" -eq 0 ]; then
-          echo "PASS: pipeline moved $rows_last records to ClickHouse from $netns_last netns over ''${DURATION_SEC}s, $spawned containers, 0 panics"
+        xtcp2-clickpipe-verdict "$LOG" "$DURATION_SEC" "${broker}" --wait-for-sample || rc=$?
+        if [ "$DISK_REUSED" -eq 1 ] && grep -aqE "$STACK_FATAL" "$LOG"; then
+          echo "HINT: this run reused $DOCKER_IMG. If its data is the cause, retry with --fresh-disk"
         fi
-        echo ""
         echo "Full transcript kept at: $LOG"
 
         if [ "$KEEP_ALIVE" -eq 1 ]; then

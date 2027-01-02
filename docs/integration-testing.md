@@ -152,7 +152,7 @@ xtcp2's automated testing spans four layers; this document covers layers 2-3.
    | **Lifecycle / self-test** | `-lifecycle` (+ `-coverage`, `-coverage-iouring`), `-lifecycle-s3parquet` (+ `-iouring`) | Fast (~1 min) assertion-scraped boot; `-lifecycle` runs in `nix flake check` |
    | **Destination lifecycle** | `-lifecycle-valkey`, `-lifecycle-nats`, `-lifecycle-nsq`, `-lifecycle-clickhouse-http`, `-lifecycle-{tcp,udp,unix,unixgram}-sink`, `-lifecycle-{udp,unix}-sink-iouring` | End-to-end destination round-trips: native in-VM broker / raw-socket receiver / direct HTTP→ClickHouse insert, each asserting the records arrived downstream |
    | **Soak & long-running** | `-soak`, `-s3parquet-runner` (s3parquet-long) | Hours-long stability (churn / sustained upload). Methodology + measured results: [stability-testing.md](stability-testing.md) |
-   | **Stress (under socket load)** | `-tcp-stress`, `-clickhouse-pipeline-stress`, `-s3parquet-stress`, `-s3parquet-lowfreq` | 20 containers × 250 sockets; the `-stress` soaks run 24h |
+   | **Stress (under socket load)** | `-tcp-stress`, `-clickhouse-pipeline-stress`, `-nats-pipeline-stress`, `-s3parquet-stress`, `-s3parquet-lowfreq` | 20 containers × 250 sockets; the `-stress` soaks run 24h |
    | **S3 / Garage (parquet)** | `-s3parquet-pipeline`, `-s3parquet-runner`, `-s3parquet-stress`, `-s3parquet-lowfreq`, `-clickhouse-pipeline-parquet` | xtcp2 → Parquet → in-VM Garage, read back with duckdb / ClickHouse `s3()` |
    | **ClickHouse pipeline** | `-clickhouse-pipeline` (+ `-parquet`, `-stress`, `-rate`) | xtcp2 → Redpanda (Kafka) → ClickHouse ProtobufList ingest |
    | **Runtime control** | `-clickhouse-pipeline-rate` + self-test Checks 17-19 | Drives `xtcp2ctl` and asserts the daemon's live behaviour changes |
@@ -223,6 +223,7 @@ nix run .#microvm-x86_64-s3parquet-runner -- --duration 12h
 # Combined stress soaks (pipeline/sink under the tcp-stress load) — 1h default,
 # pass --duration 24h for the production soak. See the disk-wipe caveat below.
 nix run .#microvm-x86_64-clickhouse-pipeline-stress -- --duration 24h  # Kafka→ClickHouse
+nix run .#microvm-x86_64-nats-pipeline-stress -- --duration 12h        # NATS JetStream→ClickHouse
 nix run .#microvm-x86_64-s3parquet-stress -- --duration 24h           # Parquet→S3 (Garage)
 
 # Low-activity Parquet→S3: 1h poll + 2 sockets/container — confirms files still
@@ -318,7 +319,8 @@ Two exposure shapes:
 | `microvm-x86_64-clickhouse-pipeline` | `clickhouse-pipeline` | raw boot | 6144 | Full xtcp2 → Redpanda → ClickHouse + Prometheus + Grafana. Self-test Checks 11-12 run; inspect via Grafana/curl. |
 | `microvm-x86_64-clickhouse-pipeline-parquet` | `clickhouse-pipeline-parquet` | raw boot | 16384 | clickpipe stack **+** in-VM Garage S3 + a 2nd xtcp2 writing Parquet; ClickHouse `s3()` reads it back (Check 15). |
 | `microvm-x86_64-clickhouse-pipeline-rate-runner` | `clickhouse-pipeline-rate` | runner | 6144 | **Runtime-control rate test** — drives `xtcp2ctl` and asserts the ClickHouse ingest *rate* matches a socket-count prediction. See below. |
-| `microvm-x86_64-clickhouse-pipeline-stress` | `clickhouse-pipeline-stress` | runner | 8192 | Full pipeline **under TCP-stress load** (20 × 250) with a 1h records-table TTL — ProtobufList ingest at rate, disk/RSS guards; 24h soak. |
+| `microvm-x86_64-clickhouse-pipeline-stress` | `clickhouse-pipeline-stress` | runner | 8192 | Full pipeline **under TCP-stress load** (20 × 250) with a 1h records-table TTL — ProtobufList ingest at rate, disk guard and RSS reporting; 24h soak. |
+| `microvm-x86_64-nats-pipeline-stress` | `nats-pipeline-stress` | runner | 8192 | The same load and tables through **NATS JetStream** and ClickHouse 26.12. Stops NATS for 60 s at 15 min and then about hourly; fails if ClickHouse does not resume unaided, if messages expire unread, or if over 1% of sent messages were never stored. |
 | `microvm-x86_64-s3parquet-runner` | `s3parquet-long` | runner | 6144 | Parquet→S3 soak (64 MiB flush, 10s poll, Pyroscope); scrapes `XTCP2_S3PARQUET_HOURLY`, asserts files advanced + no leak. `--duration 12h`. |
 | `microvm-x86_64-s3parquet-stress` | `s3parquet-stress` | runner | 6144 | Parquet→S3 **under TCP-stress load** + ~1h object retention — the S3 analog of `clickhouse-pipeline-stress`; 24h soak. |
 | `microvm-x86_64-s3parquet-stress-iouring` | `s3parquet-stress` | runner | 6144 | The same under `-ioUring`; FAILs on any post-flush drop. In `integration-all --soak`. The other investigation variants (`-nl1`, `-nl4`, `-nl8`, `-cpuload`, `-cpuload-nl1`) are run directly ([investigation](investigations/envelope-post-flush-drop.md#which-vm)). |
@@ -352,7 +354,7 @@ nix run .#integration-all -- --help
 ```
 
 - **default** runs the lifecycle flavors (each self-terminates on its `XTCP2_SELF_TEST_OVERALL` sentinel; minutes each, though `clickhouse-http` can take up to ~20 min).
-- **`--soak`** additionally runs `soak`, `tcp-stress`, `clickhouse-pipeline-stress`, `s3parquet-long`, `s3parquet-stress`, `s3parquet-stress-iouring`, and `s3parquet-lowfreq` at `--duration` each (default `1h`, so ~7 h wall-clock).
+- **`--soak`** additionally runs `soak`, `tcp-stress`, `clickhouse-pipeline-stress`, `nats-pipeline-stress`, `s3parquet-long`, `s3parquet-stress`, `s3parquet-stress-iouring`, and `s3parquet-lowfreq` at `--duration` each (default `1h`, so ~8 h wall-clock).
 - The finite, non-soak runners (`clickhouse-pipeline-rate-runner`, `discovery-bench`) are **not** included — run them directly.
 
 `nix build .#integration-all` builds every VM the target drives (each is referenced by store path), so it doubles as a "does the whole harness still build" check.
@@ -650,7 +652,13 @@ and passes iff no cell reported `DISCOBENCH_ERR`.
 
 The **clickhouse-pipeline-rate** runner boots the VM, drives `xtcp2ctl` through the baseline→fast→revert→burst schedule, waits for `XTCP2_RATE_DONE` (bounded by `--timeout`, default 1800 s), and passes iff all five verdicts (`CADENCE`, `PREDICT`, `DELIVERY`, `SOCKETS`, `BURST`) are `PASS` — see the [flavor description](#clickhouse-pipeline-rate--runtime-control-rate-test) above.
 
-The **soak** / **s3parquet** / **stress** runners sleep for `--duration`, scraping a periodic sentinel (`XTCP2_S3PARQUET_HOURLY`, `XTCP2_CLICKPIPE_ROWS`, `XTCP2_RES_SNAPSHOT`, …) into the transcript, then assert no panics/restarts, forward progress (rows/files grew), a disk-usage ceiling, and a bounded RSS/thread trend.
+The soak and stress runners collect periodic console markers for the requested duration.
+
+Both ClickHouse stress runners require the message counter to advance between the last two samples. The samples must be at most 90 seconds apart and the last must be at most 45 seconds old. If the final sample is older than 45 seconds, a live runner waits for the next one up to the 90-second gap limit. Rows can decrease as the one-hour TTL expires. Any reported ingest exception fails the run. An occasional failed Kafka health query produces a warning, and a run with no successful query fails. Both runners report RSS and thread trends and warn at 85% peak disk use or fail at 95%.
+
+The NATS runner checks that every outage finishes in order and that no sample reports messages expiring unread. Accounting starts after a ten-minute monitor warm-up. For a full test, use `--duration 35m`. Runs of at least 30 minutes require positive sent and stored counts and at least one recovered outage. Short runs warn when both counters are still zero. Loss above 1% of sent messages fails the test. The summary reports the peak refused-publish count and the final redelivery count separately.
+
+NATS uses its own persistent disk at `/tmp/xtcp2-microvm-nats-pipeline-docker.img`. Each runner applies the one-hour TTL on every boot. Passing `--fresh-disk` deletes the selected broker’s disk before boot.
 
 The plain **clickhouse-pipeline** flavor has no assertion runner — boot it and inspect via Grafana / curl; the companion `xtcp2-clickpipe-monitor` emits `XTCP2_CLICKPIPE_ROWS … rows=N` lines every 30s to the journal.
 
@@ -829,7 +837,7 @@ Note: a *single* `Could not find a message` line right at container init (during
 
 **Stress containers all report `FAILED to start`, and/or `dockerd: failed to validate image signature … expected image index descriptor, got manifest.v2+json`** Almost always a **stale/corrupt docker image store on the reused persistent disk** (previous point) — a prior build's `/var/lib/docker` left half-migrated image metadata. Wipe the same disk image (`rm -f /tmp/xtcp2-microvm-clickhouse-pipeline-docker.img`) and re-run; on a fresh disk all containers start and the signature line, if it still appears, is a harmless warning (containers run regardless).
 
-**Row count plateaus with `disk` near 100% in the heartbeat** `/var/lib/docker` (the 16 GiB disk above) filled up — MergeTree parts + redpanda segment logs grow over a soak. When it saturates, the kafka_engine can't commit offsets, xtcp2's producer back-pressures, and ingestion silently plateaus (this exact failure froze a 12h run at ~18k rows and looked like a decode/consumer bug). The `clickpipe*` runner now surfaces this: each heartbeat prints `disk=N%`, the summary prints `docker disk % (last / peak)`, and it **FAILs at ≥95% / WARNs at ≥85%** (asserted on the peak, not just the final sample). **Fix:** grow the volume `size` in `nix/microvms/mkVm.nix`, or shorten the MergeTree TTL / redpanda retention. The `clickhouse-pipeline-stress` flavor already drops the records-table TTL to 1 hour for exactly this reason.
+**Row count plateaus with `disk` near 100% in the heartbeat** `/var/lib/docker` (the 16 GiB disk above) filled up — MergeTree parts + redpanda segment logs grow over a soak. When it saturates, the kafka_engine can't commit offsets, xtcp2's producer back-pressures, and ingestion silently plateaus (this exact failure froze a 12h run at ~18k rows and looked like a decode/consumer bug). The `clickpipe*` runner now surfaces this: each heartbeat prints `disk=N%`, the summary prints `docker disk peak`, and it **FAILs at ≥95% / WARNs at ≥85%** (asserted on the peak, not just the final sample). **Fix:** grow the volume `size` in `nix/microvms/mkVm.nix`, or shorten the MergeTree TTL / redpanda retention. The `clickhouse-pipeline-stress` flavor already drops the records-table TTL to 1 hour for exactly this reason.
 
 **`Pushing N rows … took 37152 ms`** in the ClickHouse log The kafka_engine → MV → MergeTree path is slow per-batch (tens of seconds for a few k rows under the mixed `clickhouse-pipeline-parquet` flavor's load). That's why ch_rows appears to "halt" between 30-min probe intervals — it's not a halt, it's a long-running flush. Confirm with `SELECT num_messages_read, assignments.current_offset[1], last_poll_time FROM system.kafka_consumers` — if `last_poll_time` is recent the consumer is alive; the slowness is downstream of the consumer. Profiling the 122-column ZSTD MergeTree insert path is a known open follow-up.
 

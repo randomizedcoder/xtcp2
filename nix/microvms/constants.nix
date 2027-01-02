@@ -18,6 +18,7 @@
   # outlives the VM, so a later boot reuses its topic and ClickHouse tables
   # unless the runner deletes it first.
   clickPipeDockerImg = "/tmp/xtcp2-microvm-clickhouse-pipeline-docker.img";
+  natsPipeDockerImg = "/tmp/xtcp2-microvm-nats-pipeline-docker.img";
 
   architectures = {
     x86_64 = {

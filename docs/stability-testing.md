@@ -163,7 +163,7 @@ read), and `disk` (percent-used of the persistent `/var/lib/docker`). A separate
 `xtcp2-resource-snapshot` service samples `rss_kb`/`threads` every 30 s for the
 leak signal. The host runner taps the serial port (`--duration <Nh>` /
 `--keep-alive`), echoes a heartbeat, and at the end **asserts**: containers
-spawned, rows grew, `kafka_exc == 0` in every sample, no panics, distinct netns ≥ 2, and — added
+spawned, messages advanced, no Kafka exceptions were observed, no panics, distinct netns ≥ 2, and — added
 after this campaign — **docker disk peak `< 95%` (WARN ≥ 85%)**. Deep-dive
 consumer + ClickHouse-Kafka-log dumps are emitted **only on trouble** (a consumer
 exception, or `msgs` not advancing between samples), so a healthy multi-hour run
@@ -182,9 +182,8 @@ Two readings that are easy to get wrong on this flavor:
 
 - **`rows` oscillating in a band (here ~1.8–3.1 M) is *not* a stall** — it is the
   1-hour TTL at steady state (delete rate ≈ ingest rate). The monotonic `msgs`
-  counter, not `rows`, is what proves ingestion is alive. The runner's
-  rows-grew assertion compares first vs. last, which still holds because the
-  band sits far above the initial 0.
+  counter must advance between the two final fresh samples, even when the
+  ending row count is lower than the initial count.
 - **A frozen row count at a suspiciously round, *identical* number across runs**
   means the persistent `/var/lib/docker` disk skipped ClickHouse initdb, so the
   edited DDL never ran (see the ProtobufList bug below and
