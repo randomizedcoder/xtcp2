@@ -34,6 +34,10 @@ type fileContent struct {
 	size uint64
 	// completeEnd distinguishes a recorded EOF from a partial capture.
 	completeEnd bool
+	// attrs are the post-operation attributes of the last READ reply the
+	// capture holds for the file: the attributes_follow flag and, when it
+	// is set, the fattr3 (NFSv3); nil when none was recorded
+	attrs []byte
 }
 
 func be64(b []byte) uint64 { return binary.BigEndian.Uint64(b) }
@@ -112,6 +116,9 @@ func (f *fileContent) read(off uint64, count int) (data []byte, eof, ok bool) {
 type readResult struct {
 	data []byte
 	eof  bool
+	// attrs are the result's post-operation attributes as recorded: the
+	// attributes_follow flag and, when it is set, the fattr3 (READ3resok)
+	attrs []byte
 }
 
 const procRead3 = 6
@@ -144,11 +151,20 @@ func read3Result(res []byte) (readResult, bool) {
 	if count != size || eof > 1 || uint64(size) > uint64(len(data)) || pad4(int(size)) != len(data) {
 		return readResult{}, false
 	}
-	return readResult{data[:size], eof == 1}, true
+	return readResult{data: data[:size], eof: eof == 1, attrs: res[4:pos]}, true
 }
 
-// read3Answer serves a non-exact READ3 from recorded data, omitting the
-// optional post-operation attributes. Never substitute another byte range.
+// read3Answer serves a non-exact READ3 from recorded data, with the
+// post-operation attributes the capture recorded for the file. Never
+// substitute another byte range.
+//
+// The attributes are not optional here. The client learns the size of a
+// READ reply's head from the first one a server gives it and sizes every
+// later request from it (fs/nfs/nfs3proc.c, read_hdrsize): a reply whose
+// head is larger than the learned one has its data where the client does
+// not take it from, and the read fails with EIO. A captured reply carries
+// the attributes, so a generated one carries them too, whichever the client
+// meets first.
 func (t *table) read3Answer(req rpcMsg) ([]byte, bool) {
 	handle, r, ok := read3Args(req.args)
 	file := t.content[string(handle)]
@@ -159,14 +175,20 @@ func (t *table) read3Answer(req rpcMsg) ([]byte, bool) {
 	if !ok {
 		return nil, false
 	}
-	out := make([]byte, 44+pad4(len(data)))
+	attrs := file.attrs
+	if len(attrs) == 0 {
+		attrs = []byte{0, 0, 0, 0} // attributes not followed
+	}
+	head := 28 + len(attrs) // the attributes_follow flag starts the attributes
+	out := make([]byte, head+12+pad4(len(data)))
 	put32(out, req.xid)
 	put32(out[4:], 1) // accepted RPC reply, null verifier
-	// NFS3_OK, absent attributes, count, eof, opaque data.
-	put32(out[32:], uint32(len(data)))
-	put32(out[36:], bool32(eof))
-	put32(out[40:], uint32(len(data)))
-	copy(out[44:], data)
+	// NFS3_OK, the attributes, count, eof, count, the opaque data.
+	copy(out[28:], attrs)
+	put32(out[head:], uint32(len(data)))
+	put32(out[head+4:], bool32(eof))
+	put32(out[head+8:], uint32(len(data)))
+	copy(out[head+12:], data)
 	return out, true
 }
 
@@ -243,7 +265,7 @@ func readResults(raw []byte, resultsOff, n int) (data []readResult, ok bool) {
 		if size > 1<<20 || len(raw) < pos+16+pad4(size) {
 			return nil, false
 		}
-		data = append(data, readResult{raw[pos+16 : pos+16+size], be32(raw[pos+8:]) == 1})
+		data = append(data, readResult{data: raw[pos+16 : pos+16+size], eof: be32(raw[pos+8:]) == 1})
 		pos += 16 + pad4(size)
 	}
 	return data, pos == len(raw)

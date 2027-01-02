@@ -127,7 +127,9 @@ func (t *table) addContent(m *message) {
 		handle, r, ok := read3Args(m.rpc.args)
 		result, valid := read3Result(m.reply.raw[m.reply.rpc.resultsOff:])
 		if ok && valid {
-			t.file(handle).add(r.off, result.data, result.eof)
+			f := t.file(handle)
+			f.add(r.off, result.data, result.eof)
+			f.attrs = result.attrs
 		}
 		return
 	}
