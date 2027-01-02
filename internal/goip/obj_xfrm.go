@@ -13,8 +13,8 @@ import (
 )
 
 // `ip xfrm` is do_xfrm (ip/ipxfrm.c): usage with no argument, then the
-// object by prefix, state (or sa), policy or monitor, and usage for help or
-// anything else. `ip xfrm state` is do_xfrm_state (ip/xfrm_state.c): with
+// object by prefix, state (or sa), policy or monitor. Help prints usage
+// and unknown objects are named. `ip xfrm state` is do_xfrm_state (ip/xfrm_state.c): with
 // no verb a list, else the verb by prefix, add, update, allocspi, delete,
 // deleteall (or delall), list (show, lst), get, flush or count.
 //
@@ -128,7 +128,10 @@ func xfrmObject(c *runCtx, args []string) error {
 	case matchesPrefix(obj, xfrmHelpCst):
 		return fmt.Errorf("%w: %s", ErrXfrmUsage, xfrmUsageCst)
 	}
-	return fmt.Errorf("%w: Object %q is unknown, try \"ip xfrm help\"", ErrXfrmUsage, args[0])
+	return &ipDiagnostic{
+		message: fmt.Sprintf(`Object "%s" is unknown, try "ip xfrm help".`, args[0]),
+		cause:   ErrXfrmUsage,
+	}
 }
 
 // xfrmStateWrites are do_xfrm_state's write verbs, matched by prefix in

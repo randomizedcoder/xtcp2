@@ -1,7 +1,18 @@
 # goip and iproute2 7.4.0: the failures and the plan
 
-**Status:** done. goip follows 7.4.0 in all nine causes and in the changes no row covered, except one l2tp change it
-cannot see ([here](#changes-no-row-covers)). The full matrix is clean (3886 of 3886).
+The full run on 2026-12-31 passed all 3,866 rows after the nine fixes.
+On 2027-01-01 the full run after step 6 passed all 3,886 rows. The one l2tp
+change goip cannot observe is [listed below](#changes-no-row-covers).
+
+Three targeted runs passed against iproute2 7.4.0. PR #552 passed all 151 `batch,xfrm` rows,
+PR #553 passed all 89 `batch,macsec,link_macsec_` rows, and PR #554 passed all 35 `l2tp` rows.
+
+The 14 new rows cover `ip netns cookie`, `addr show proto NAME` (`41fdaa42`, `f3b3f5f9`),
+the xfrm policy flag `cpu-acquire` (`00c996fa`), the error for an unknown `ip xfrm` object
+(`b738a581`), the MACsec window and address fixes (`ffa34618`, `86a349b5`, `29e8e5d6`),
+and the `l2tp del tunnel` refusal (`91f3ba52`).
+The six additional rows cover VTI and VTI6 link indices, SEG6LOCAL argument order,
+route and nexthop encapsulation sizes, and the status of `link afstats` in a batch.
 
 The parity guest's `ip` moves from 7.3.0 to 7.4.0. This lists what differed from a goip
 that copied 7.3.0, and how it was closed.

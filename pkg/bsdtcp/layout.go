@@ -35,7 +35,7 @@ const (
 	KindSocket = 0x001 // struct xsocket_n
 	KindRcvBuf = 0x002 // struct xsockbuf_n, the receive buffer
 	KindSndBuf = 0x004 // struct xsockbuf_n, the send buffer
-	KindStats  = 0x008 // struct xsockstat_n, per-traffic-class counters
+	KindStats  = 0x008 // struct xsockstat_n, socket statistics
 	KindInpcb  = 0x010 // struct xinpcb_n
 	KindTCPCB  = 0x020 // struct xtcpcb_n
 )
@@ -51,8 +51,9 @@ const (
 	SizeofXtcpcbN    = 204
 	SizeofDataStats  = 32
 	SizeofXgnHdr     = 8 // length + kind, at the start of every record
-	// Traffic classes with per-class counters in xsockstat_n (SO_TC_STATS_MAX).
+	// Number of statistics slots in xsockstat_n (SO_TC_STATS_MAX).
 	TrafficClasses = 4
+	soStatsData    = 0 // SO_STATS_DATA in XNU bsd/sys/socketvar.h
 )
 
 // Field offsets. Names follow the C struct member, so they can be checked
@@ -64,16 +65,17 @@ const (
 	offXigGen   = 8
 	offXigSogen = 16
 	// struct xsocket_n
-	offXsoLen         = 0
-	offXsoKind        = 4
-	offXsoSo          = 8
-	offSoType         = 16
-	offSoOptions      = 20
-	offSoLinger       = 24
-	offSoState        = 26
-	offSoPcb          = 28
-	offXsoProtocol    = 36
-	offXsoFamily      = 40
+	offXsoLen      = 0
+	offXsoKind     = 4
+	offXsoSo       = 8
+	offSoType      = 16
+	offSoOptions   = 20
+	offSoLinger    = 24
+	offSoState     = 26
+	offSoPcb       = 28
+	offXsoProtocol = 36
+	// OffXsoFamily is exported for the tests that build replies by hand.
+	OffXsoFamily      = 40
 	offSoQlen         = 44
 	offSoIncqlen      = 46
 	offSoQlimit       = 48
@@ -262,7 +264,7 @@ var layoutFields = []layoutField{
 	{structXsocket, "so_state", offSoState, 2},
 	{structXsocket, "so_pcb", offSoPcb, 8},
 	{structXsocket, "xso_protocol", offXsoProtocol, 4},
-	{structXsocket, "xso_family", offXsoFamily, 4},
+	{structXsocket, "xso_family", OffXsoFamily, 4},
 	{structXsocket, "so_qlen", offSoQlen, 2},
 	{structXsocket, "so_incqlen", offSoIncqlen, 2},
 	{structXsocket, "so_qlimit", offSoQlimit, 2},

@@ -63,7 +63,14 @@ func (s *darwinSource) Read() ([]byte, time.Time, hostMeta, error) {
 	if err != nil {
 		return nil, at, hostMeta{}, err
 	}
+	// The kernel clock the reply's deadlines are counted against, read
+	// now that the bytes are in.
+	uptime, err := uptimeMS()
+	if err != nil {
+		return nil, at, hostMeta{}, err
+	}
 	return raw, at, hostMeta{
+		UptimeMS:      uptime,
 		KernelVersion: s.host.KernelVersion,
 		OSVersion:     s.host.OSVersion,
 		BootSession:   s.host.BootSession,

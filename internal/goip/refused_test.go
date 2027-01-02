@@ -132,6 +132,7 @@ func TestProbe(t *testing.T) {
 		{description: "negative: an option with no render", args: "-resolve link show", expected: ErrNotImplemented},
 		{description: "negative: an unknown option is not a refusal", args: "-frob link show", served: true},
 		{description: "negative: an unknown object", args: "frob show", expected: ErrUnknownObject},
+		{description: "negative: an unknown xfrm object", args: "xfrm frob", expected: ErrXfrmUsage},
 		{description: "boundary: no arguments", args: "", expected: ErrNoObject},
 		{description: "boundary: one -s is served", args: "-s link show", expected: ErrNoReplay},
 		{description: "boundary: so are two", args: "-s -s link show", expected: ErrNoReplay},

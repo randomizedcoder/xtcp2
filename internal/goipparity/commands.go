@@ -3689,6 +3689,11 @@ var commands = slices.Concat(withArgs([]Command{
 		// linkattr/parentdev: parentdev (rc 0).
 		Floor: 4, Implemented: true, Write: true, Setup: gwWsLinkBrVrf,
 	},
+	{
+		// 7.4.0 sends the largest window (86a349b5).
+		Name: "link add link d0 ms0 type macsec port 1 replay on window 4294967295", Slug: "link_macsec_add_window_max",
+		Floor: 4, Implemented: true, Write: true, Setup: macsecDummySetup,
+	},
 	// NX2 (goip-parity-next.md): `link set … netns`, IFLA_NET_NS_FD in the
 	// keyword's place, the descriptor of the namespace netns_get_fd opened.
 	// Each side meets a new peer c1mv; ip moves d0 into it, goip writes the
@@ -3698,11 +3703,6 @@ var commands = slices.Concat(withArgs([]Command{
 	// with index on a set (linkns, and linkattr's 26 netns rows). The
 	// descriptor's number is the process's next free slot, so each row has
 	// an accepted-divergence entry.
-	{
-		// 7.4.0 sends the largest window (86a349b5).
-		Name: "link add link d0 ms0 type macsec port 1 replay on window 4294967295", Slug: "link_macsec_add_window_max",
-		Floor: 4, Implemented: true, Write: true, Setup: macsecDummySetup,
-	},
 	{
 		Name: "link set dev d0 netns c1mv", Slug: "link_netns_name",
 		// By name, under NETNS_RUN_DIR (linkns/ec-002): the lookup and the

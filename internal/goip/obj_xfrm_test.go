@@ -38,6 +38,30 @@ func xfrmRunCount(src Source, family uint8, stats int, args string) xfrmRun {
 	return xfrmRun{stdout: stdout.String(), stderr: stderr.String(), err: err}
 }
 
+func TestXfrmUnknownObject(t *testing.T) {
+	const diagnostic = "Object \"frob\" is unknown, try \"ip xfrm help\".\n"
+	for _, tc := range []struct {
+		description string
+		args        []string
+		stdin       string
+		expected    string
+	}{
+		{"unknown object", []string{"xfrm", "frob"}, "", diagnostic},
+		{"object printed verbatim", []string{"xfrm", `a\b`}, "", "Object \"a\\b\" is unknown, try \"ip xfrm help\".\n"},
+		{"force batch stops at unknown object", []string{"-force", "-batch", "-"}, "xfrm frob\nxfrm second\n", diagnostic},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			t.Setenv("GOIP_REPLAY", nexthopDumpPcap)
+			var stdout, stderr bytes.Buffer
+			rc := run(tc.args, strings.NewReader(tc.stdin), &stdout, &stderr)
+			if rc != ExitMinusOne || stdout.Len() != 0 || stderr.String() != tc.expected {
+				t.Fatalf("exit %d, stdout %q, stderr %q, want 255, empty stdout and stderr %q",
+					rc, stdout.String(), stderr.String(), tc.expected)
+			}
+		})
+	}
+}
+
 // TestXfrmStateMatchesIp replays the nine C3 state read captures, and other
 // spellings that send the same bytes. A replay answers only a request whose
 // bytes are ip's, seq aside, so every exchange replayed means goip sent

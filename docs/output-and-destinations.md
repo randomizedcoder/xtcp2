@@ -45,7 +45,7 @@ The `protobufList` format is the production wire format: it frames each Envelope
 | Scheme | Example `-dest` | Build tag | File |
 |---|---|---|---|
 | `kafka` | `kafka:127.0.0.1:9092` | `dest_kafka` | `destinations_kafka.go` |
-| `nats` | `nats:nats:8222` | `dest_nats` | `destinations_nats.go` |
+| `nats` | `nats:nats:4222` | `dest_nats` | `destinations_nats.go` |
 | `nsq` | `nsq:nsqd:4150` | `dest_nsq` | `destinations_nsq.go` |
 | `valkey` | `valkey:valkey:6379` | `dest_valkey` | `destinations_valkey.go` |
 | `s3parquet` | `s3parquet:...` | `dest_s3parquet` | `destinations_s3parquet.go` |
@@ -74,6 +74,7 @@ Notes on the stream sinks:
 - **Compression** (`-kafkaCompression`): empty/`auto` negotiates a preference list (`zstd`, `lz4`, `snappy`, `none`) with the broker; or pin one of `zstd`, `lz4`, `snappy`, `gzip`, `none`. All are decodable by Redpanda and ClickHouse's Kafka engine.
 - **Schema registry** (`-kafkaSchemaUrl`): the `xtcp_flat_record` proto can be registered with a Confluent-compatible schema registry. This is informational — ClickHouse's ProtobufList ingestion does not require it. The standalone `register_schema` binary does the registration; `-xtcpProtoFile` points at the proto used.
 - **Produce timeout** (`-produceTimeout`) bounds each produce call.
+- **Retention**: brokers keep data for 7 days by default. Set a shorter time before you deploy; see [message bus retention](message-bus-retention.md).
 
 ## S3 and Parquet
 
@@ -163,4 +164,5 @@ docker logs xtcp2            # header + humanized rows
 - [Polling & batching](polling-and-batching.md) — how Envelopes are formed before marshalling.
 - [Build flavors](build-flavors.md) — selecting which destinations are compiled in.
 - [protobufList migration](protobuflist-migration.md) — the batch wire format in depth.
+- [Message bus retention](message-bus-retention.md) — limiting what Kafka, NATS and NSQ keep on disk.
 - [Operations](operations.md) — the Kafka/Redpanda → ClickHouse pipeline.

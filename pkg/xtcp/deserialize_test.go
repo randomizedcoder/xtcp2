@@ -345,8 +345,9 @@ func TestDeserialize_stampsTimestampNs(t *testing.T) {
 }
 
 // TestDeserialize_stampsRecordProvenance asserts every emitted record carries the
-// format epoch (schema_version, unconditional so per-version routing is reliable)
-// and the daemon build provenance (daemon_version, from config).
+// format epoch (schema_version, unconditional so per-version routing is reliable),
+// the daemon build provenance (daemon_version, from config) and the host
+// provenance (platform and kernel_version).
 func TestDeserialize_stampsRecordProvenance(t *testing.T) {
 	x := newTestDeserializeXTCP(t)
 	x.config.EnvelopeFlushThresholdRows = 1_000_000
@@ -355,6 +356,12 @@ func TestDeserialize_stampsRecordProvenance(t *testing.T) {
 
 	const wantDaemonVersion = "xtcp commit:testsha\tversion:test"
 	x.config.DaemonVersion = wantDaemonVersion
+
+	const wantKernelVersion = "6.12.41-test"
+	prev := unameRelease
+	t.Cleanup(func() { unameRelease = prev })
+	unameRelease = func() (string, error) { return wantKernelVersion, nil }
+	x.initKernelVersion()
 
 	const fixture = "../xtcpnl/testdata/6_6_44/netlink_sock_diag_reply_single_packet2.pcap"
 	bs, err := os.ReadFile(fixture)
@@ -388,6 +395,12 @@ func TestDeserialize_stampsRecordProvenance(t *testing.T) {
 		}
 		if r.DaemonVersion != wantDaemonVersion {
 			t.Errorf("row %d DaemonVersion = %q, want %q", i, r.DaemonVersion, wantDaemonVersion)
+		}
+		if r.Platform != platformName {
+			t.Errorf("row %d Platform = %q, want %q", i, r.Platform, platformName)
+		}
+		if r.KernelVersion != wantKernelVersion {
+			t.Errorf("row %d KernelVersion = %q, want %q", i, r.KernelVersion, wantKernelVersion)
 		}
 	}
 }

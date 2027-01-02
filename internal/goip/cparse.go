@@ -55,6 +55,32 @@ type cStrtoulResult struct {
 	neg      bool
 }
 
+// cNumberBase returns the radix and prefix length after whitespace and sign.
+// iproute2's _GNU_SOURCE selects glibc's C23 parser, which accepts 0b and
+// 0B in base 0. Both binary and hex prefixes require a digit after them.
+func cNumberBase(s string, base int) (uint64, int) {
+	if len(s) >= 3 && s[0] == '0' {
+		switch s[1] {
+		case 'x', 'X':
+			if (base == 0 || base == 16) && cDigitVal(s[2]) < 16 {
+				return 16, 2
+			}
+		case 'b', 'B':
+			if base == 0 && cDigitVal(s[2]) < 2 {
+				return 2, 2
+			}
+		}
+	}
+	switch {
+	case base == 16:
+		return 16, 0
+	case base == 8 || (base == 0 && strings.HasPrefix(s, "0")):
+		return 8, 0
+	default:
+		return 10, 0
+	}
+}
+
 // cStrtoul is glibc's strtoul on a 64-bit long. base is 0, 8, 10 or 16;
 // any other base converts nothing (end 0), as strtoul does for a base it
 // refuses with EINVAL, so a caller's bad base fails rather than reads
@@ -74,25 +100,8 @@ func cStrtoul(s string, base int) cStrtoulResult {
 		neg = s[i] == '-'
 		i++
 	}
-	hasHexPrefix := i+1 < len(s) && s[i] == '0' && (s[i+1] == 'x' || s[i+1] == 'X') &&
-		i+2 < len(s) && cDigitVal(s[i+2]) < 16
-	switch {
-	case (base == 0 || base == 16) && hasHexPrefix:
-		base = 16
-		i += 2
-	case base == 0 && i < len(s) && s[i] == '0':
-		base = 8
-	case base == 0:
-		base = 10
-	}
-	// base is 8, 10 or 16 here.
-	ubase := uint64(10)
-	switch base {
-	case 8:
-		ubase = 8
-	case 16:
-		ubase = 16
-	}
+	ubase, prefix := cNumberBase(s[i:], base)
+	i += prefix
 
 	start := i
 	var r cStrtoulResult

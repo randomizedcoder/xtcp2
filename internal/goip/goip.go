@@ -116,8 +116,23 @@ func optionStatus(stderr io.Writer, err error) int {
 	return ExitMinusOne
 }
 
-// report prints err as every goip failure is printed.
+// ipDiagnostic carries a complete iproute2 diagnostic while retaining the
+// underlying error for exit status and usage classification.
+type ipDiagnostic struct {
+	message string
+	cause   error
+}
+
+func (d *ipDiagnostic) Error() string { return d.message }
+func (d *ipDiagnostic) Unwrap() error { return d.cause }
+
+// report prints complete iproute2 diagnostics verbatim.
 func (c *runCtx) report(err error) {
+	var diagnostic *ipDiagnostic
+	if errors.As(err, &diagnostic) {
+		fmt.Fprintln(c.errOut, diagnostic)
+		return
+	}
 	fmt.Fprintf(c.errOut, "goip: %v\n", err)
 }
 
