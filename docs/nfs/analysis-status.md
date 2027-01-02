@@ -26,7 +26,8 @@ run, with the evidence ID recorded here.
 | N5-T01..T03 capture corpus | **done** | [the N5 log](#n5-log-capture-vm), the decision log's 2026-12-31 and 2027-01-01 N5 entries, `nix/kernel/nfs-capture.nix`, `tools/nfsreplay`, [pkg/nfswire/testdata](../../pkg/nfswire/testdata/) | seven captures of the stock kernel's client (NFSv3, NFSv3 `nordirplus`, NFSv4.1 under AUTH_SYS, krb5i, krb5 and krb5p), 11 MB, with a manifest and a per-message index, checked into `pkg/nfswire/testdata/`; `tools/nfsreplay` replays `nfsv3` and `nfsv41-sys` to a client in a second guest, which mounts them and reads the capture workload's files back whole: every NFSv3 call is answered from its own record, 43 of 67 NFSv4.1 calls likewise and the rest from the record of the same file or from the bytes the capture's READ replies hold; evidence runs `20270101T030745Z` to `031350Z` on KVM (4 runs, 6 sentinels each, no failure), the sandboxed `vm-nfs-replay` and `test-nfswire` checks green |
 | N6-T01 XDR field walker | **done** | [the N6 log](#n6-log-f2-harnesses), the decision log's 2027-01-01 N6 entry, `tools/nfsxdr`, `tools/nfsxdr/xdr/`, `tools/nfsreplay/walk_test.go` | the 1,964 program payloads of the seven captures walked to their last byte; `test-nfswire` runs the walker's unit rows and the corpus walk |
 | N6-T02 raw RPC runner against nfsd | **done** | [the N6 log](#n6-log-f2-harnesses), the decision log's 2027-01-02 N6-T02 entry, `tools/nfsrpc`, `tools/nfsfuzz`, `tools/nfsreplay` `seeds`, `nix/kernel/nfsd-fuzz.nix` | the 13 hand-crafted shapes each answered as the kernel is known to answer them, 644 seeds each answered by a reply that parses, 2,000 seeded mutations with no memory error reported: evidence run `20270102T024622Z`, the `vm-nfsd-fuzz` check green with 5 sentinels |
-| N6-T03, N6-T04 F2 harnesses | not started | | |
+| N6-T03 reply-side proxy | **done** | [the N6 log](#n6-log-f2-harnesses), the decision log's 2027-01-02 N6-T03 entry, `tools/nfsmutate`, `tools/nfsreplay/mutate.go`, `nix/kernel/nfs-client-fuzz.nix` | the fuzz kernel's client reading the capture's export from the replay server with its replies changed: the controls read without an error, `short-readdir` and `status-unknown` are clean refusals the same on two runs, 24 and 14 seeded changes in the first run, each failure an I/O error; no KASAN report or oops: evidence runs `20270102T122507Z` and `20270102T135851Z`, the `vm-nfs-client-fuzz` check |
+| N6-T04 Go fuzz targets | not started | | |
 | N7-T01..T03 syzkaller | not started | | N7-T02 partially answered out of order by N0-T02 |
 | N8-T01..T02 decoder harness | not started | | |
 | N9-T01 first posting | not started | | |
@@ -563,8 +564,161 @@ sandboxed `vm-nfs-replay` and `test-nfswire` checks are green.
   connection was closed and no reply failed to parse. The counts mean
   what the entry says they mean.
 
+- **2027-01-02, N6-T03 — the reply-side proxy for the client.**
+  The client side of the wire mutation (the plan's F2): the replay server
+  (`tools/nfsreplay serve`) now changes a reply on its way out, and a
+  guest (`nix/kernel/nfs-client-fuzz.nix`) whose kernel is the fuzz
+  kernel — KASAN armed — mounts the capture's export from it and reads.
+  The mutation engine is shared with the server-side runner
+  (`tools/nfsmutate`: the choice of a field, the operators, the seeded
+  generator; `tools/nfsfuzz` now uses it too). The server offers two
+  hand-crafted shapes — `short-readdir`, a directory reply cut inside
+  its entries, and `status-unknown`, every status of a reply set to
+  0x7fffffff, each operation's in a compound, since the client reads
+  those and takes the compound's own only for a reply with no results
+  (`fs/nfs/nfs4xdr.c`, `decode_compound_hdr`) — and a seeded run, one reply in
+  four by the generator. The mutator arms at the client's first request
+  naming a token, so the mount is never made against changed replies.
+  On the corpus itself the seeded generator, applied to every reply,
+  changes 617 of the 676 NFS replies the capture holds (212 shorter,
+  56 longer), and `status-unknown` writes 2,459 statuses in 697
+  compounds.
+
+  What the client made of it (evidence run `20270102T122507Z`: PASS,
+  18 sentinels, eight cases in 50 seconds of the guest). The controls
+  read without an error on both versions — 10 of 10 operations each, 73
+  calls answered on NFSv3 (60 from an exact record, 10 from the file
+  store) and 55 on NFSv4.1 (35 exact, 8 of the same object, 10 from the
+  store) — and the only NFS call refused in either is the arm probe,
+  by design. `short-readdir` changes the three directory listings; the
+  client's request for the next page carries a cookie no record has, is
+  refused (`PROG_UNAVAIL`, which the client reports as `EPFNOSUPPORT`,
+  "Protocol family not supported" — `net/sunrpc/clnt.c`,
+  `rpc_prog_unavail`): 7 operations of 10 succeed, the same three fail,
+  on NFSv3 and on NFSv4.1, and the same in a second kept run
+  (`20270102T135851Z`). `status-unknown` changes 11 replies on NFSv3
+  and 13 on NFSv4.1 and nothing succeeds: every operation ends in an
+  I/O error or a stale handle, in both runs. The seeded run is fixed in
+  what it does to a request and not in its totals: the generator's
+  choice is a function of the request's own bytes (`TestMutatorSeeded`),
+  and the client's requests are not the same from run to run — its
+  NFSv4.1 compounds carry sequence numbers and slots that differ (54
+  calls in the first run, 59 in the second). So the seeded run changed
+  24 replies on NFSv3 in both runs, with 7 operations failing in both,
+  and 14 on NFSv4.1 in the first run and 15 in the second, with 4 and 7
+  operations failing. The serial log of each run holds no KASAN report,
+  oops or panic. This is the plan's N6 done-when for this side: each
+  known-bad shape is a clean refusal, the same on a second run.
+
+  Two defects in the replay server were found by this guest, and both
+  were in what the control did. The first: the server answered a call
+  the capture never recorded with a record of another call — by the
+  same file handle, else by the procedure — and for a LOOKUP that record
+  is another file's. The client then found an inode whose file id was
+  not the one its handle named (`fs/nfs/inode.c`, "fileid changed", once
+  per reply: 306,779 times in run `20270102T074456Z`). A request whose
+  arguments carry a name or a directory cookie is now answered from a
+  record of itself alone or not at all; the selectors are read off the
+  procedure's definition by the walker. The run after has one such line.
+
+  The second took longer, because it looked like the first. With the rule
+  in, the controls failed every read answered from a captured record
+  (runs `20270102T093413Z` to `20270102T103318Z`) and passed every read
+  answered from the file store, with nothing in the kernel's log. The
+  replay guest on the stock kernel passed through the same server, so
+  the replies were sound; the client's own tracepoints said what it
+  objected to: `nfs_readpage_done: error=-5 ... res=0` for a captured
+  reply, `error=65536 ... res=65536` for a generated one (run
+  `20270102T115043Z`). The cause is in `fs/nfs/nfs3proc.c`: the client
+  learns the size of a READ reply's head from the first one a server
+  gives it (`read_hdrsize`) and sizes every later request from it. A
+  captured READ3 reply carries post-operation attributes (a 128-byte
+  head); the server's generated ones omitted them (44 bytes), as RFC
+  1813 allows; a client that met a generated reply first could then
+  take no data from a captured one. The generated replies carry the
+  attributes the capture recorded for the file now, so every READ
+  reply the server gives has the head a captured one has. NFSv4.1 was
+  never affected: its READ result has no attributes on this wire, and
+  generated and captured replies already agreed.
+
+  What the work found besides. The first workload listed directories and
+  read files the capture had not recorded, so the control itself was
+  refused; the workload is the capture's own first-phase reads now,
+  each in the shape the capture made it, and nothing else. The capture's
+  later phases wrote files at the root and removed them: their records
+  are of a state that no longer holds, and are not asked for. The guest
+  ran its server silent, so its evidence could not say which call went
+  unanswered: the server's log of every borrowed answer and every miss
+  and a trace of each call and the reply it got (`-trace`) return with
+  each case. Three runs ended on the check's failure pattern, and the
+  next was launched each time with only the check's closing line read:
+  its 40-line excerpt of the serial log holds the shutdown, not the
+  match. The matching line, in each run's serial log, said a
+  diagnostic added to the workload had ended it under its strict mode.
+ A grep for `BUG:` in the serial log matches
+  `ODEBUG:` too: the serial log holds five reports of the object-debug
+  check in the eight cases — one at each control's unmount and three
+  more — a `timer_list` object freed while active, its hint
+  `kobject_delayed_cleanup`; it is not a memory error, the check's
+  patterns name what they look for, and the guest's header says so.
+ And the sandboxed `test-nfswire` check has
+  been red on `main` since `7c95eb33e`: a test reads a definition from
+  the tool's `testdata/`, which the check did not copy into the tree it
+  tests. It copies it now.
+
+  The sandboxed `vm-nfs-replay` guest passed on the changed server
+  before the READ change (`20270102T100013Z`, 6 sentinels, 17 captured
+  READ replies served to a stock client). On the final tree the sandboxed
+  `test-nfswire`, `test-nfs-docs`, `lint-baseline` (no added finding
+  in any gated tier) and `vm-nfsd-fuzz` (5 sentinels) are green, and so
+  is `vm-nfs-replay` (6 sentinels), which proves the stock kernel's
+  client reads the generated READ replies now. The sandboxed
+  `vm-nfs-client-fuzz` check is green with 18 sentinels, its own run of
+  the guest a third run of the eight cases.
+
+
 ## Decision log
 
+- **2027-01-02, N6-T03 — one server, one shape; a control reads
+  clean.**
+  1. *A request that names an object is answered only from its own
+     record.* The server borrows a reply by what a request is about: the
+     same arguments, the same file handle, else the same procedure. A
+     name or a directory cookie makes a request about something the
+     handle alone does not identify, and a borrowed reply hands the
+     client another file under that name. The rule rests on a selector
+     the definitions find in the arguments; arguments they cannot read
+     are matched as they were, and nothing else changed.
+  2. *A generated reply keeps the shape of the captured ones.* To the
+     client the replay server is one server, and it learns from the
+     first READ reply how large every READ reply's head is
+     (`fs/nfs/nfs3proc.c`, `read_hdrsize`). A reply that leaves out what
+     the protocol makes optional is legal and still undecodable for that
+     client once a reply with it has been met — or the other way round,
+     which is how this was found. Every reply of a procedure the server
+     gives has the capture's shape, whichever source answers. That the
+     client takes one size for all is a fragility of its own, worth a
+     note upstream; it is recorded here and not yet posted.
+  3. *The control reads without an error.* A control that is refused
+     says nothing about what a changed reply did, and three runs of
+     failed reads were traced to the workload asking for records the
+     capture never made before the server's own defect was seen. The
+     workload asks for the capture's reads in the shapes the capture
+     made them, and for nothing else.
+  4. *The evidence says which call.* The counts say how many; they do
+     not say which. The server's log of every borrowed answer and every
+     refusal, and its trace of each call with the reply it got, return
+     with each case, and the numbers in this ledger are read from them.
+  5. *A failure is read to its matched line before the next run starts.*
+     Three guest runs ended on the check's failure pattern, and the next
+     was launched each time with only the check's closing line read; the
+     excerpt it prints with a failure holds the shutdown, not the match,
+     which is in the run's serial log.
+  6. *A pattern names what it matches.* A grep for `BUG:` over the serial
+     log reported six "splats" that were `ODEBUG:` lines: the object-debug
+     check's report, printed at the controls' unmounts as well. The check's patterns
+     name KASAN's report and the oops formats; the guest's header says
+     the object-debug report is there and why it is not a failure.
 - **2027-01-02, N6-T02 — the kernel's first answer is the reference,
   and a memory error is loud.**
   1. *A shape carries the kernel's answer, and later runs are checked
@@ -1142,11 +1296,14 @@ raw RPC runner (`tools/nfsrpc`, `tools/nfsfuzz`) sends the corpus's 644
 calls, 13 hand-crafted bad requests and 2,000 seeded mutations to the fuzz
 kernel's nfsd, which answers every one of them by a reply that parses and
 reports no memory error (evidence run `20270102T024622Z`, the sandboxed
-`vm-nfsd-fuzz` check green with 5 sentinels).
-Next is **N6-T03**: the reply-side proxy for the client (the corpus's
-replies, changed, served to a kernel NFS client), then **N6-T04**, the
-Go fuzz targets of both sides with the committed seeds and a smoke-budget
-flake check. Open questions 1, 4 and
+`vm-nfsd-fuzz` check green with 5 sentinels). **N6-T03 is done**: the
+replay server changes the corpus's replies on their way to the fuzz
+kernel's client, which reads the controls without an error and takes
+each known-bad shape as a clean refusal, the same on a second run
+(evidence runs `20270102T122507Z` and `20270102T135851Z`, the sandboxed
+`vm-nfs-client-fuzz` check green with 18 sentinels).
+Next is **N6-T04**: the Go fuzz targets of both sides with the committed
+seeds and a smoke-budget flake check. Open questions 1, 4 and
 5 are still open; the netlink corpus owes itself the two kernel.json rule
 fixes the N3 log flags (`kvfree_call_rcu`, `genlmsg_multicast_netns`)
 plus the queued `kernel/inet-diag-all-netns` flake-check breakage on
