@@ -525,6 +525,44 @@ sandboxed `vm-nfs-replay` and `test-nfswire` checks are green.
   `test-nfs-docs`, `lint-baseline` (no added finding in any gated tier)
   and `vm-nfsd-fuzz` (5 sentinels) are green.
 
+- **2027-01-02, after the merges — three more statements wrong, and
+  the evidence unaffected.** PR #559 merged as `c23405bdf` and PR #562
+  as `3b06da565`, each with a correction commit.
+
+  The first is the third citation of this ledger written from memory
+  (the decision of 2027-01-02, item 1, says what to do about it, and was
+  not followed). The entry above said RFC 8881 keeps `SEQUENCE4args` for
+  minor version 2. RFC 8881's title is *NFS Version 4 Minor Version 1
+  Protocol*; minor version 2's XDR is RFC 7863 — both checked against
+  the documents' own title pages this time. The constant was right and
+  the citation wrong; the test now reads an excerpt of RFC 7863's own
+  definition (`tools/nfsreplay/testdata/rfc7863-sequence.x`) beside
+  RFC 5662's, so the 32 bytes are checked against both minor versions'
+  text.
+
+  The second is a defect in the RPC client (`tools/nfsrpc`): the parser
+  checked an opaque body's length against the bytes left but returned
+  the body rounded up to a word, so a call or a reply whose last body
+  lacked its one to three padding bytes was accepted, and the slice
+  named for it ran past the message. The check is on the padded length
+  now, with five test rows for it.
+
+  The third is a class misnamed. The runner's own comment says a closed
+  connection is the server's answer to a call whose header it cannot
+  read, and the code put that answer in `malformed` — a reply that is
+  not a reply — with a test row asserting it: the same shape as the
+  `sequence42` fixture above, a test and the code agreeing on a belief
+  neither had checked against the definition. A closed connection — EOF,
+  a wrapped EOF, a reset, a broken pipe — is `dropped` now; a truncated
+  reply record stays `malformed`; and `mutate` records a dropped
+  connection as an outcome and still fails on a malformed reply.
+
+  The N6-T02 evidence stands as recorded, for a reason worth writing:
+  under the classification at the time a closed connection counted as
+  `malformed`, and `malformed` was 0 in all three cases, so no
+  connection was closed and no reply failed to parse. The counts mean
+  what the entry says they mean.
+
 ## Decision log
 
 - **2027-01-02, N6-T02 — the kernel's first answer is the reference,
@@ -557,6 +595,12 @@ sandboxed `vm-nfs-replay` and `test-nfswire` checks are green.
      tool's own failure: the loop now passes `--modules-download-mode=mod`
      on the command line, prints any `level=error` line, and exits non-zero
      on one. The sandboxed `lint-baseline` is still the gate of record.
+  6. *A class's test rows are written from the class's definition.* The
+     row that called a closed connection malformed was copied from the
+     code it tested, as the `sequence42` fixture was built from the
+     constant it asserted. A row is written from what the class is said
+     to mean — the comment above it — and reads the definition, not the
+     implementation.
 - **2027-01-02 — a citation is checked against its source, and a layout
   constant against its definition.**
   1. *A citation is written with its source open.* Three statements in
