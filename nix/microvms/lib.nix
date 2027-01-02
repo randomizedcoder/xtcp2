@@ -1490,7 +1490,7 @@ rec {
 
         # 1800 s. The capture itself is a couple of minutes; the budget is
         # dominated by a cold microvm boot on a loaded host, and by the base64
-        # blob, which expect reads one line at a time.
+        # blob, which expect reads in pieces.
         TIMEOUT_SEC=1800
         OUT_DIR=""
         # An array rather than a string, so the unset case passes NO argument
@@ -2543,8 +2543,8 @@ rec {
 
         # 1800 s. The comparison itself is milliseconds and the captures are a
         # couple of minutes; the budget is dominated by a cold microvm boot on
-        # a loaded host, and by the base64 blob, which expect reads one line
-        # at a time.
+        # a loaded host, and by the base64 blob, which expect reads in
+        # pieces.
         TIMEOUT_SEC=1800
         OUT_DIR=""
         # Arrays rather than strings, so the unset case passes NO argument

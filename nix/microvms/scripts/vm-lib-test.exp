@@ -322,6 +322,38 @@ vmlib::must "sed() { echo spoiled; }"
 check_value "negative: fetch gives up on a piece that never arrives whole" \
     [catch {vmlib::fetch $scratch}] 1
 vmlib::must "unset -f sed; rm -f $scratch $scratch.b64 $scratch.hit $scratch.none.b64"
+
+# fetch_pack: the captures' way out, `xtcp2-nlcap pack` with its sentinels.
+vmlib::must "xtcp2-nlcap() { echo XTCP2_NLCAP_DUMP_START; eval \"\$PAYLOAD\" | base64 -w 76; echo XTCP2_NLCAP_DUMP_END; return \${PACK_RC:-0}; }"
+set sentinels {XTCP2_NLCAP_DUMP_START XTCP2_NLCAP_DUMP_END}
+foreach {description payload step expected} {
+    "positive: fetch_pack over several pieces" {printf 'abc%.0s' $(seq 400)} 3 abc*400
+    "boundary: fetch_pack of exactly one line" {printf 'abc%.0s' $(seq 19)}  1 abc*19
+    "boundary: fetch_pack of one byte"         {printf a}                    500 a*1
+} {
+    vmlib::must "PAYLOAD='[string map {' '\\''} $payload]'"
+    set rows [split [vmlib::fetch_pack $step] "\n"]
+    check_value "$description keeps the sentinels" [list [lindex $rows 0] [lindex $rows end]] $sentinels
+    check_value $description [binary decode base64 [join [lrange $rows 1 end-1] ""]] \
+        [string repeat {*}[split $expected *]]
+}
+check_value "positive: fetch_pack leaves no file in the guest" \
+    [lindex [vmlib::run_out {ls /tmp/xtcp2-nlcap-pack.* 2>/dev/null | wc -l}] 1] 0
+vmlib::must "sed() { if \[ \"\$1\" != -n \] || \[ -e $scratch.hit \]; then command sed \"\$@\"; else : > $scratch.hit; echo '\[ 1.0\] watchdog: BUG: soft lockup'; fi; }"
+check_value "corner: fetch_pack reads a spoiled piece again" [vmlib::fetch_pack] \
+    "XTCP2_NLCAP_DUMP_START\nYQ==\nXTCP2_NLCAP_DUMP_END"
+vmlib::must "unset -f sed; rm -f $scratch.hit"
+vmlib::must "wc() { if \[ -e $scratch.hit \]; then command wc \"\$@\"; else : > $scratch.hit; echo '\[ 1.0\] watchdog: BUG: soft lockup'; command wc \"\$@\"; fi; }"
+check_value "corner: fetch_pack reads a spoiled line count again" [catch {vmlib::fetch_pack}] 0
+vmlib::must "rm -f $scratch.hit; printf abc > $scratch"
+check_value "corner: fetch reads a spoiled line count again" \
+    [list [catch {vmlib::fetch $scratch} got] $got] {0 abc}
+vmlib::must "wc() { echo spoiled; }"
+check_value "negative: a line count that never arrives whole is an error" [catch {vmlib::fetch $scratch}] 1
+vmlib::must "unset -f wc; rm -f $scratch $scratch.b64 $scratch.hit"
+vmlib::must "PACK_RC=3"
+check_value "negative: a failed pack is an error" [catch {vmlib::fetch_pack}] 1
+vmlib::must "unset -f xtcp2-nlcap; unset PAYLOAD PACK_RC"
 ###############################################################################
 # summary
 ###############################################################################

@@ -341,7 +341,7 @@ namespace eval vmlib {
     #
     # Output is accumulated line by line rather than in one big `expect`
     # buffer. That is xdp2's vm-expect.exp trick and it is load-bearing here:
-    # `ip -d link show` on a populated namespace, or a base64 blob, will
+    # `ip -d link show` on a populated namespace will
     # exceed expect's default match buffer and the tail would be silently
     # discarded.
     #
@@ -504,22 +504,44 @@ namespace eval vmlib {
     }
 
     ###########################################################################
+    # line_count - a guest file's number of lines, read again if it is spoiled.
+    ###########################################################################
+    proc line_count {path} {
+        for {set try 1} {$try <= 5} {incr try} {
+            lassign [run_out "wc -l < '$path'" 60] rc out
+            set out [string trim $out]
+            if {$rc == 0 && [string is digit -strict $out]} {
+                return $out
+            }
+            log "line_count $path, try $try: rc=$rc $out"
+        }
+        error "the line count of $path did not arrive whole"
+    }
+
+    ###########################################################################
     # fetch - a guest file's bytes, read in small pieces.
+    ###########################################################################
+    proc fetch {path {step 500}} {
+        lassign [run_out "base64 -w 76 '$path' > '$path.b64'" 300] rc out
+        if {$rc != 0} {
+            error "cannot encode $path (rc=$rc): $out"
+        }
+        return [binary decode base64 [fetch_b64 $path.b64 $step]]
+    }
+
+    ###########################################################################
+    # fetch_b64 - a guest file of `base64 -w 76` output, as text.
     #
     # Each piece is checked and read again if it is spoiled. One long transfer
     # causes a soft lockup warning, which `dmesg -n 1` does not hold back.
     ###########################################################################
-    proc fetch {path {step 500}} {
-        lassign [run_out "base64 -w 76 '$path' > '$path.b64' && wc -l < '$path.b64'" 300] rc total
-        set total [string trim $total]
-        if {$rc != 0 || ![string is integer -strict $total]} {
-            error "cannot encode $path (rc=$rc): $total"
-        }
-        set b64 ""
+    proc fetch_b64 {path step} {
+        set total [line_count $path]
+        set pieces {}
         for {set from 1} {$from <= $total} {incr from $step} {
             set to [expr {min($from + $step - 1, $total)}]
             for {set try 1} {1} {incr try} {
-                lassign [run_out "sed -n '${from},${to}p' '$path.b64'" 60] rc out
+                lassign [run_out "sed -n '${from},${to}p' '$path'" 60] rc out
                 set fault [expr {$rc == 0 ? [b64_fault $out [expr {$to - $from + 1}] [expr {$to == $total}]] : "rc=$rc"}]
                 if {$fault eq ""} {
                     break
@@ -529,9 +551,23 @@ namespace eval vmlib {
                     error "lines $from-$to of $path did not arrive whole"
                 }
             }
-            append b64 $out
+            lappend pieces $out
         }
-        return [binary decode base64 $b64]
+        return [join $pieces "\n"]
+    }
+
+    ###########################################################################
+    # fetch_pack - `xtcp2-nlcap pack`'s output, sentinels included.
+    ###########################################################################
+    proc fetch_pack {{step 500}} {
+        set b64 /tmp/xtcp2-nlcap-pack.b64
+        lassign [run_out "(set -o pipefail; xtcp2-nlcap pack | grep -v '^XTCP2_' > $b64)" 600] rc out
+        if {$rc != 0} {
+            error "pack failed (rc=$rc): $out"
+        }
+        set text [fetch_b64 $b64 $step]
+        run "rm -f $b64"
+        return "XTCP2_NLCAP_DUMP_START\n$text\nXTCP2_NLCAP_DUMP_END"
     }
 
     ###########################################################################

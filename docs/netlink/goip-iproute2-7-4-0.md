@@ -147,8 +147,8 @@ that section.
 The netns cookie rows need no mask: goip and both `ip` runs read the same namespaces.
 
 Seen twice: a guest kernel message (`watchdog: BUG: soft lockup`) landed inside the capture blob on the serial
-console, so the driver could not decode it. Removing those lines by hand recovered it. The driver should quiet the
-console, or drop such lines, before the dump.
+console, so the driver could not decode it. Removing those lines by hand recovered it. The drivers now read
+the capture in pieces and read a spoiled piece again (`vmlib::fetch_pack`).
 
 ## Coverage beyond the matrix
 
