@@ -157,3 +157,34 @@ func TestCorpusWalk(t *testing.T) {
 		t.Errorf("%d payloads walked over the corpus, expected at least 1900", total.walked)
 	}
 }
+
+// TestSequenceArgsLenAgainstDefinition checks the replay's one hand-written
+// layout constant against the protocol's definition of it: SEQUENCE4args, as
+// RFC 5662 states it, walks to seqArgsLen bytes, in every minor version. An
+// earlier version of the replay — and of its fixtures — had minor version 2
+// append a client id and flags; no protocol or kernel does, and the fixtures
+// agreed with the tool because they were built by the same belief.
+func TestSequenceArgsLenAgainstDefinition(t *testing.T) {
+	schemas, err := nfsxdr.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, minor := range []uint32{1, 2} {
+		args := compoundMinor(minor, 5, fh(32, 0xaa))
+		_, seqArgs, _, ok := compoundLayout(args)
+		if !ok || seqArgs < 0 {
+			t.Fatalf("compound of minor version %d: no SEQUENCE in it", minor)
+		}
+		f, err := schemas.NFS4.WalkAt("SEQUENCE4args", args, seqArgs)
+		if err != nil {
+			t.Fatalf("minor version %d: %v", minor, err)
+		}
+		if f.Len != seqArgsLen {
+			t.Errorf("minor version %d: SEQUENCE4args is %d bytes by its definition, %d by the replay",
+				minor, f.Len, seqArgsLen)
+		}
+		if next := seqArgs + seqArgsLen; next+4 > len(args) || be32(args[next:next+4]) != opPutfh {
+			t.Errorf("minor version %d: PUTFH does not follow SEQUENCE's arguments by the replay's length", minor)
+		}
+	}
+}

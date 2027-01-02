@@ -228,11 +228,11 @@ func TestCorpusSequence(t *testing.T) {
 			if !m.rpc.call || m.rpc.prog != progNFS || m.rpc.vers != 4 || m.rpc.proc != 1 || m.reply == nil {
 				continue
 			}
-			_, seqArgs, minor, ok := compoundLayout(m.rpc.args)
+			_, seqArgs, _, ok := compoundLayout(m.rpc.args)
 			if !ok || seqArgs < 0 {
 				continue
 			}
-			next := seqArgs + seqArgsLen(minor)
+			next := seqArgs + seqArgsLen
 			if next > len(m.rpc.args) {
 				t.Errorf("%s frame %d: the compound ends inside SEQUENCE's arguments", c.name, m.Frame)
 				continue

@@ -119,7 +119,7 @@ func TestPureReadCompound(t *testing.T) {
 
 // compoundWith is a compound of SEQUENCE then each of OPS.
 func compoundWith(ops ...[]byte) []byte {
-	return join(append([][]byte{u32(0), u32(1), u32(uint32(1 + len(ops))), u32(opSequence), sequence(7, 5, 0)[:32]}, ops...)...)
+	return join(append([][]byte{u32(0), u32(1), u32(uint32(1 + len(ops))), u32(opSequence), sequence(7, 5)[:32]}, ops...)...)
 }
 
 func TestReadReplyRoundTrip(t *testing.T) {

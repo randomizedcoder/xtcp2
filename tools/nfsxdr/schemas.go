@@ -151,7 +151,7 @@ type procDef struct {
 }
 
 // The procedure tables: RFC 1813's section 3, RFC 5662's program
-// definitions, RFC 1813's section 5.2, the kernel's nlm4.x, the kernel's
+// definitions, RFC 1813's Appendix I, the kernel's nlm4.x, the kernel's
 // fs/lockd/mon.c, RFC 1833's section 3.1 and RFC 5662's callback program.
 // An entry with no name is a procedure there are no definitions for.
 

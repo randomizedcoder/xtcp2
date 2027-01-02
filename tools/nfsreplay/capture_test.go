@@ -20,7 +20,7 @@ func TestIndexCapture(t *testing.T) {
 	mntReply := replyHeader(0x22222222, join(u32(0), opaque(fh(32, 1))))
 	first, second := callHeader(0x33333333, progNFS, 3, 1, opaque(fh(32, 1))), callHeader(0x55555555, progNFS, 3, 1, opaque(fh(32, 2)))
 	enoent := replyHeader(0x33333333, u32(2))
-	callback := callHeader(0x44444444, 0x40000000, 1, 1, compound(1, 1, fh(8, 0)))
+	callback := callHeader(0x44444444, 0x40000000, 1, 1, compound(1, fh(8, 0)))
 	afterNull := uint32(1001 + len(nullCall) + 4)
 	data := [][]byte{
 		sll(udp(markerS, markerD, []byte("mount"))),                                                            // 1

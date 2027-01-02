@@ -33,7 +33,7 @@ struct authsys_parms {
 const AUTH_NONE = 0;
 const AUTH_SYS  = 1;
 
-/* The security flavour of RPCSEC_GSS, RFC 2203 section 5.1 */
+/* The security flavour of RPCSEC_GSS, RFC 2203 section 3 */
 const RPCSEC_GSS = 6;
 
 /*

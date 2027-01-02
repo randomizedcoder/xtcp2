@@ -29,11 +29,11 @@ func bitmapEnd(b []byte, pos int) (int, bool) {
 // is SEQUENCE, PUTFH, GET_DIR_DELEGATION: the request the client makes of a
 // directory's attributes when it wants a delegation.
 func dirDelegation(args []byte) (start, end int, ok bool) {
-	opsOff, seqArgs, minor, ok := compoundLayout(args)
+	opsOff, seqArgs, _, ok := compoundLayout(args)
 	if !ok || seqArgs < 0 {
 		return 0, 0, false
 	}
-	p := opsOff + 4 + seqArgsLen(minor)
+	p := opsOff + 4 + seqArgsLen
 	handle, ok := handleAt(args, p)
 	if !ok || be32(args[p:]) != opPutfh {
 		return 0, 0, false

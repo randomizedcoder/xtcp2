@@ -144,28 +144,18 @@ func fh(n int, fill byte) []byte {
 	return b
 }
 
-// sequence is SEQUENCE4args: the session id, four words, the client id and
-// the flags.
-// sequence is SEQUENCE4args of minor version 1: the session id, which is
-// 16 bytes on the wire, the sequence number, the slot, the highest slot and
+// sequence is SEQUENCE4args, in every minor version: the session id, which
+// is 16 bytes on the wire, the sequence number, the slot, the highest slot and
 // cachethis.
-func sequence(session byte, sequenceID, clientID uint32) []byte {
+func sequence(session byte, sequenceID uint32) []byte {
 	sessionID := fh(16, session)
 	return join(sessionID, u32(sequenceID), u32(0), u32(0), u32(0))
 }
 
-// sequence42 is SEQUENCE4args of minor version 2: minor version 1's, then
-// the client id and the flags.
-func sequence42(sequenceID, clientID uint32) []byte {
-	return join(sequence(7, sequenceID, 0), u32(clientID), u32(0), u32(0))
-}
-
-// compound is a COMPOUND4args of minor version MINOR: SEQUENCE, PUTFH and
-// GETATTR.
 // compoundSlot is compound with SEQUENCE on SLOT: the same shape as
-// compoundMinor(1, ...), with the slot chosen.
+// compound(…), with the slot chosen.
 func compoundSlot(sequenceID, slot uint32, handle []byte) []byte {
-	ops := join(u32(opSequence), sequence(7, sequenceID, 0)[:16], u32(sequenceID), u32(slot), u32(0), u32(0), u32(opPutfh), u32(uint32(len(handle))), handle)
+	ops := join(u32(opSequence), sequence(7, sequenceID)[:16], u32(sequenceID), u32(slot), u32(0), u32(0), u32(opPutfh), u32(uint32(len(handle))), handle)
 	if pad := pad4(len(handle)) - len(handle); pad > 0 {
 		ops = append(ops, make([]byte, pad)...)
 	}
@@ -176,14 +166,13 @@ func compoundSlot(sequenceID, slot uint32, handle []byte) []byte {
 // loneSequence is a compound of SEQUENCE alone, by which the client probes
 // a slot.
 func loneSequence(sequenceID, slot uint32) []byte {
-	return join(u32(0), u32(1), u32(1), u32(opSequence), sequence(7, sequenceID, 0)[:16], u32(sequenceID), u32(slot), u32(0), u32(0))
+	return join(u32(0), u32(1), u32(1), u32(opSequence), sequence(7, sequenceID)[:16], u32(sequenceID), u32(slot), u32(0), u32(0))
 }
 
-func compoundMinor(minor, sequenceID, clientID uint32, handle []byte) []byte {
-	seq := sequence(7, sequenceID, 0)
-	if minor >= 2 {
-		seq = sequence42(sequenceID, clientID)
-	}
+// compoundMinor is a COMPOUND4args of minor version MINOR: SEQUENCE, PUTFH and
+// GETATTR.
+func compoundMinor(minor, sequenceID uint32, handle []byte) []byte {
+	seq := sequence(7, sequenceID)
 	ops := join(u32(opSequence), seq, u32(opPutfh), u32(uint32(len(handle))), handle)
 	if pad := pad4(len(handle)) - len(handle); pad > 0 {
 		ops = append(ops, make([]byte, pad)...)
@@ -192,8 +181,9 @@ func compoundMinor(minor, sequenceID, clientID uint32, handle []byte) []byte {
 	return join(u32(3), []byte("tag\x00"), u32(minor), u32(3), ops)
 }
 
-func compound(sequenceID, clientID uint32, handle []byte) []byte {
-	return compoundMinor(1, sequenceID, clientID, handle)
+// compound is compoundMinor of minor version 1.
+func compound(sequenceID uint32, handle []byte) []byte {
+	return compoundMinor(1, sequenceID, handle)
 }
 
 // gssCall is an RPC call with RPCSEC_GSS credentials for the DATA procedure

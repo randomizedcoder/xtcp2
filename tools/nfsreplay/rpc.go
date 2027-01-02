@@ -43,17 +43,14 @@ const (
 	wrappedPrivacy   = "privacy"
 )
 
-// seqArgsLen is the length of SEQUENCE4args in a compound of minor version
-// MINOR: the session id, which is a fixed 16 bytes on the wire with no
-// length, and four words (the sequence number, the slot, the highest slot
-// and cachethis; RFC 5661 section 2.10.1), to which minor version 2 appends
-// the client id and the flags (RFC 7862 section 2.10.1).
-func seqArgsLen(minor uint32) int {
-	if minor >= 2 {
-		return 44
-	}
-	return 32
-}
+// seqArgsLen is the length of SEQUENCE4args, the same in every minor
+// version: the session id, which is a fixed 16 bytes on the wire with no
+// length, and four words — the sequence number, the slot, the highest slot
+// and cachethis (RFC 5661 section 18.46.1; RFC 8881 keeps it for minor
+// version 2, and the kernel's encode_sequence writes the same). An earlier
+// version of the replay, and its fixtures, had minor version 2 appending a
+// client id and flags; no protocol or kernel does.
+const seqArgsLen = 32
 
 // rpcMsg is one RPC message, as far as the replay needs to read it.
 type rpcMsg struct {
@@ -331,7 +328,7 @@ func compoundLayout(args []byte) (opsOff, seqArgs int, minor uint32, ok bool) {
 }
 
 func compoundKeys(args []byte) (key0, key1 string) {
-	opsOff, seqArgs, minor, ok := compoundLayout(args)
+	opsOff, seqArgs, _, ok := compoundLayout(args)
 	if !ok {
 		return string(args), string(args)
 	}
@@ -345,12 +342,12 @@ func compoundKeys(args []byte) (key0, key1 string) {
 			put32(masked[opsOff-4:opsOff], n-1)
 		}
 	}
-	if seqArgs >= 0 && seqArgs+seqArgsLen(minor) <= len(masked) {
+	if seqArgs >= 0 && seqArgs+seqArgsLen <= len(masked) {
 		// after the session id: the sequence number, the slot, the highest
 		// slot and cachethis, which the client chooses per RPC
-		copy(masked[seqArgs+16:seqArgs+32], make([]byte, 16))
+		copy(masked[seqArgs+16:seqArgs+seqArgsLen], make([]byte, seqArgsLen-16))
 	}
-	return string(masked), compoundKey1(masked, opsOff, seqArgs, minor)
+	return string(masked), compoundKey1(masked, opsOff, seqArgs)
 }
 
 // compoundKey1 is the object of a compound's arguments: from the operation
@@ -387,24 +384,24 @@ func maskOwners(args []byte) {
 	}
 }
 
-func compoundKey1(args []byte, opsOff, seqArgs int, minor uint32) string {
+func compoundKey1(args []byte, opsOff, seqArgs int) string {
 	start := opsOff
 	if seqArgs >= 0 {
-		start = seqArgs + seqArgsLen(minor)
+		start = seqArgs + seqArgsLen
 	}
 	if start > len(args) {
 		return ""
 	}
-	return string(args[start:compoundObjectEnd(args, opsOff, seqArgs, minor)])
+	return string(args[start:compoundObjectEnd(args, opsOff, seqArgs)])
 }
 
 // compoundObjectEnd is where the object of a compound's key ends: after the
 // file handle of the first operation when it is PUTFH, after that operation's
 // opcode when it is anything else.
-func compoundObjectEnd(args []byte, opsOff, seqArgs int, minor uint32) int {
+func compoundObjectEnd(args []byte, opsOff, seqArgs int) int {
 	start := opsOff
 	if seqArgs >= 0 {
-		start = seqArgs + seqArgsLen(minor)
+		start = seqArgs + seqArgsLen
 	}
 	if start+4 > len(args) {
 		return min(start, len(args))
