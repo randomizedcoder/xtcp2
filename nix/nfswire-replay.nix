@@ -48,6 +48,8 @@ let
     ${goEnvironment}
     mkdir -p build/tools/nfsreplay build/tools/nfsxdr/xdr build/tools/nfsrpc build/tools/nfsfuzz build/pkg/nfswire/testdata
     cp ${sources}/*.go build/tools/nfsreplay/
+    # the tests read definitions from testdata (RFC 7863's SEQUENCE)
+    cp -r ${sources}/testdata build/tools/nfsreplay/
     cp -r ${walker}/. build/tools/nfsxdr/
     cp ${rpc}/*.go build/tools/nfsrpc/
     cp ${fuzzer}/*.go build/tools/nfsfuzz/
