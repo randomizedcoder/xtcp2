@@ -7,9 +7,9 @@
 # by the class of its reply. The guest that runs it against the fuzz kernel
 # is nix/kernel/nfsd-fuzz.nix.
 #
-# The binary is built from three packages of the repository's module -- the
-# runner, its RPC client (tools/nfsrpc) and the walker (tools/nfsxdr), whose
-# definitions the mutations are made by -- and linked statically, with the
+# The binary is built from four packages of the repository's module -- the
+# runner, its RPC client (tools/nfsrpc), the mutation engine (tools/nfsmutate)
+# and the walker (tools/nfsxdr), whose definitions the mutations are made by -- and linked statically, with the
 # standard library alone, so the guest needs no library store path. The
 # walker's definitions are embedded in it.
 #
@@ -33,8 +33,8 @@ let
 
   bin = pkgs.runCommand "nfsfuzz" { nativeBuildInputs = [ go ]; } ''
     ${goEnvironment}
-    mkdir -p build/tools/nfsfuzz build/tools/nfsrpc build/tools/nfsxdr/xdr
-    for p in nfsfuzz nfsrpc nfsxdr; do
+    mkdir -p build/tools/nfsfuzz build/tools/nfsrpc build/tools/nfsxdr/xdr build/tools/nfsmutate
+    for p in nfsfuzz nfsrpc nfsxdr nfsmutate; do
       for f in ${src}/tools/$p/*.go; do
         case "$f" in *_test.go) ;; *) cp "$f" build/tools/$p/ ;; esac
       done
