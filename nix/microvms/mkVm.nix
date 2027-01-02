@@ -3117,11 +3117,7 @@ in
                 # cross-boot persistence move this to ~/.cache or a
                 # mounted disk and add `microvm.preStart` to mkdir.
                 # Its own file, so the two ClickHouse versions never share a data dir.
-                image =
-                  if isNatsPipeStress then
-                    constants.natsPipeDockerImg
-                  else
-                    constants.clickPipeDockerImg;
+                image = if isNatsPipeStress then constants.natsPipeDockerImg else constants.clickPipeDockerImg;
                 mountPoint = "/var/lib/docker";
                 size = 16384;
                 autoCreate = true;

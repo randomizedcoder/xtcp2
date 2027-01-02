@@ -17,22 +17,36 @@
 rec {
   clickPipeVerdict = pkgs.writeShellApplication {
     name = "xtcp2-clickpipe-verdict";
-    runtimeInputs = with pkgs; [ coreutils gnugrep gawk ];
-    text = builtins.readFile ./clickpipe-verdict.sh;
+    runtimeInputs = with pkgs; [
+      coreutils
+      gnugrep
+      gawk
+    ];
+    text = ''
+      verdict=${./clickpipe-verdict.awk}
+      ${builtins.readFile ./clickpipe-verdict.sh}
+    '';
   };
 
   clickPipeVerdictTest = pkgs.writeShellApplication {
     name = "xtcp2-clickpipe-verdict-test";
-    runtimeInputs = with pkgs; [ coreutils gnugrep clickPipeVerdict ];
+    runtimeInputs = with pkgs; [
+      coreutils
+      gnugrep
+      clickPipeVerdict
+    ];
     text = builtins.readFile ./clickpipe-verdict-test.sh;
   };
 
-  clickPipeVerdictCheck = pkgs.runCommand "xtcp2-clickpipe-verdict-check" {
-    nativeBuildInputs = [ clickPipeVerdictTest ];
-  } ''
-    xtcp2-clickpipe-verdict-test
-    touch $out
-  '';
+  clickPipeVerdictCheck =
+    pkgs.runCommand "xtcp2-clickpipe-verdict-check"
+      {
+        nativeBuildInputs = [ clickPipeVerdictTest ];
+      }
+      ''
+        xtcp2-clickpipe-verdict-test
+        touch $out
+      '';
 
   # Build the tcp-stress smoke runner for a given arch. Boots the
   # docker-in-VM flavor, tails its serial console for `--duration`
@@ -253,13 +267,13 @@ rec {
   # the pipeline actually moved data over time:
   #   - the redpanda/clickhouse images pulled and the stack came up
   #   - the stress containers spawned
-  #   - rows in xtcp.xtcp_flat_records grew across the run (records kept
+  #   - messages read advanced between the final two fresh samples (records kept
   #     flowing end-to-end, not just a one-shot burst)
   #   - records landed from multiple distinct netns_inode values (the
   #     Method B per-container discovery proof — under Method B there is
   #     no inotify CREATE event to grep, so ClickHouse row provenance is
   #     the discovery signal)
-  #   - no panics, and RSS/threads plateaued (leak check over the run)
+  #   - no panics. Report RSS and thread trends alongside the verdict.
   #
   # Usage:
   #   nix run .#microvm-x86_64-clickhouse-pipeline-stress                  # default 1h
@@ -452,7 +466,7 @@ rec {
         echo "================================================"
 
         rc=0
-        xtcp2-clickpipe-verdict "$LOG" "$DURATION_SEC" "${broker}" || rc=$?
+        xtcp2-clickpipe-verdict "$LOG" "$DURATION_SEC" "${broker}" --wait-for-sample || rc=$?
         if [ "$DISK_REUSED" -eq 1 ] && grep -aqE "$STACK_FATAL" "$LOG"; then
           echo "HINT: this run reused $DOCKER_IMG. If its data is the cause, retry with --fresh-disk"
         fi

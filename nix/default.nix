@@ -1777,8 +1777,8 @@ else
       # stack. Boots the same VM as `-clickhouse-pipeline` but wraps it in a
       # duration-bounded runner that taps the serial console, prints a live
       # ClickHouse row/netns heartbeat, and asserts records kept flowing
-      # end-to-end (rows grew, from ≥2 distinct netns_inode) with no panics
-      # and a bounded RSS/thread trend. Default 1h; pass `--duration 24h` for
+      # end-to-end (messages advanced, rows from ≥2 distinct netns_inode) with no panics
+      # and reports the RSS/thread trend. Default 1h; pass `--duration 24h` for
       # the production stress run or `--keep-alive` to poke it by hand. Not in
       # `nix flake check` — holds a KVM slot for the full duration.
       microvm-x86_64-clickhouse-pipeline-stress = {
