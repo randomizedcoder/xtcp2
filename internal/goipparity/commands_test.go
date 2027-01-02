@@ -3929,7 +3929,7 @@ func TestGenlStandInRows(t *testing.T) {
 		18, 28, 39
 	// xfrmStateRows are G7-T01's XFRM rows, after them, xfrmStateWriteRows
 	// G7-T02's, xfrmPolicyRows G7-T03's and xfrmPolicyWriteRows G7-T04's.
-	const xfrmStateRows, xfrmStateWriteRows, xfrmPolicyRows, xfrmPolicyWriteRows = 9, 17, 10, 13
+	const xfrmStateRows, xfrmStateWriteRows, xfrmPolicyRows, xfrmPolicyWriteRows = 9, 17, 11, 14
 	// w10GenlRows and w10XfrmRows are W10's reads (TestReadsMatrixRows),
 	// closing the genl and XFRM blocks.
 	const w10GenlRows, w10XfrmRows = 15, 5

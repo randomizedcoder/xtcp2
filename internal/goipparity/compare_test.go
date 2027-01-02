@@ -60,13 +60,15 @@ var genlReadbackRows = map[string]string{
 	"l2tp_session_show_opts_json": "l2tp_session_add_opts/netlink_generic_session.pcap",
 	"fou_refused":                 "fou_add_no_port/ip.pcap",
 	"ila_refused":                 "ila_add_no_loc/ip.pcap",
-	"macsec_show_json":            "macsec_show/ip.pcap",
-	"macsec_show_txsa_json":       "macsec_txsa_add/netlink_generic_macsec.pcap",
-	"macsec_show_rxsa_json":       "macsec_rxsa_add/netlink_generic_macsec.pcap",
-	"macsec_show_xpn_json":        "macsec_xpn_txsa_add/netlink_generic_macsec.pcap",
-	"macsec_show_stats":           "macsec_show/ip.pcap",
-	"macsec_show_rxsa_stats":      "macsec_rxsa_add/netlink_generic_macsec.pcap",
-	"macsec_show_txsa_stats_json": "macsec_txsa_add/netlink_generic_macsec.pcap",
+	// No corpus has 7.4.0's cpu-acquire: the same list with another filter.
+	"xfrm_policy_list_cpu_acquire": "../xfrm/policy_list_dir_in/ip.pcap",
+	"macsec_show_json":             "macsec_show/ip.pcap",
+	"macsec_show_txsa_json":        "macsec_txsa_add/netlink_generic_macsec.pcap",
+	"macsec_show_rxsa_json":        "macsec_rxsa_add/netlink_generic_macsec.pcap",
+	"macsec_show_xpn_json":         "macsec_xpn_txsa_add/netlink_generic_macsec.pcap",
+	"macsec_show_stats":            "macsec_show/ip.pcap",
+	"macsec_show_rxsa_stats":       "macsec_rxsa_add/netlink_generic_macsec.pcap",
+	"macsec_show_txsa_stats_json":  "macsec_txsa_add/netlink_generic_macsec.pcap",
 }
 
 // writeGenlReadRow lays out an implemented generic netlink or XFRM read

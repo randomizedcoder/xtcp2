@@ -159,6 +159,10 @@ func TestXfrmPolicyWritesArgs(t *testing.T) {
 			typ: xtcpnl.XfrmMsgNewPolicy, hex: "03000000 09000000 00 00 00"},
 		{description: "positive: action block and flag localok icmp", args: "policy add dir fwd action block flag " +
 			"localok icmp", typ: xtcpnl.XfrmMsgNewPolicy, hex: "00000000 00000000 02 01 03"},
+		{description: "positive: flag cpu-acquire, 7.4.0's", args: add + "flag cpu-acquire", typ: xtcpnl.XfrmMsgNewPolicy,
+			hex: "00000000 00000000 01 00 04"},
+		{description: "boundary: all three flags", args: add + "flag cpu-acquire localok icmp",
+			typ: xtcpnl.XfrmMsgNewPolicy, hex: "00000000 00000000 01 00 07"},
 		{description: "positive: flag 0x1, hex", args: add + "flag 0x1", typ: xtcpnl.XfrmMsgNewPolicy, hex: "00000000 00000000 01 00 01"},
 		{description: "positive: limit byte-soft, the first limit", args: add + "limit byte-soft 5",
 			typ: xtcpnl.XfrmMsgNewPolicy, hex: "0500000000000000 ffffffffffffffff"},

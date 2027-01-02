@@ -19,7 +19,7 @@ const batxSlugPrefixCst = "batx_"
 var batxNoCorpus = []string{"netns_list", "netns_json", "netns_identify", "vrf_identify", "rcvbuf",
 	"inside_link", "inside_addr_6", "inside_routes", "family_reset", "netns_details",
 	"refused_seg6", "netns_cookie", "netns_cookie_json", "netns_cookie_refused",
-	"addr_proto_name", "addr_proto_json", "addr_proto_refused"}
+	"addr_proto_name", "addr_proto_json", "addr_proto_refused", "xfrm_object"}
 
 // batxReplayOnly are the corpus rows the matrix leaves to TestWsBatx: no
 // request to hold, a file argument, a pipe of another shape, or (stats-bare)
@@ -84,8 +84,8 @@ func TestBatxMatrixRows(t *testing.T) {
 			t.Errorf("positive: %s is not in the matrix", s)
 		}
 	}
-	if len(dirs) != 36 || seen+len(batxNoCorpus) != len(mine) || len(mine) != 45 {
-		t.Errorf("corner: %d corpus rows, %d of them and %d others in the matrix's %d; expected 36 and 45",
+	if len(dirs) != 36 || seen+len(batxNoCorpus) != len(mine) || len(mine) != 46 {
+		t.Errorf("corner: %d corpus rows, %d of them and %d others in the matrix's %d; expected 36 and 46",
 			len(dirs), seen, len(batxNoCorpus), len(mine))
 	}
 	if gated != len(mine) {

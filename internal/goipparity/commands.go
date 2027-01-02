@@ -10958,6 +10958,8 @@ var commands = slices.Concat(withArgs([]Command{
 		Setup: xfrmPTwoSetup},
 	{Name: "xfrm policy list dir in", Slug: "xfrm_policy_list_dir_in", Floor: 2, Implemented: true,
 		Proto: ProtoXfrmCst, Setup: xfrmPTwoSetup},
+	{Name: "xfrm policy list flag cpu-acquire", Slug: "xfrm_policy_list_cpu_acquire", Floor: 2, Implemented: true,
+		Proto: ProtoXfrmCst, Setup: xfrmPFlagSetup},
 	{Name: "xfrm policy get " + xfrmP1SelCst, Slug: "xfrm_policy_get", Floor: 2, Implemented: true,
 		Proto: ProtoXfrmCst, Setup: xfrmP1Setup},
 	{Name: "xfrm policy get index 1 dir out", Slug: "xfrm_policy_get_index", Floor: 2, Implemented: true,
@@ -10981,6 +10983,8 @@ var commands = slices.Concat(withArgs([]Command{
 	// set change only the namespace each side writes in.
 	{Name: xfrmP1Cst, Slug: "xfrm_policy_add", Floor: 2, Implemented: true, Write: true, Proto: ProtoXfrmCst},
 	{Name: xfrmP2Cst, Slug: "xfrm_policy_add_v6_block", Floor: 2, Implemented: true, Write: true,
+		Proto: ProtoXfrmCst},
+	{Name: xfrmP2Cst + " flag cpu-acquire", Slug: "xfrm_policy_add_cpu_acquire", Floor: 2, Implemented: true, Write: true,
 		Proto: ProtoXfrmCst},
 	{Name: "xfrm policy a " + xfrmP1SelCst + " " + xfrmP1TmplCst, Slug: "xfrm_policy_add_dup", Floor: 2,
 		Implemented: true, Write: true, Proto: ProtoXfrmCst, Setup: xfrmP1Setup},
@@ -11284,6 +11288,8 @@ const (
 var (
 	xfrmP1Setup   = []string{xfrmP1Cst}
 	xfrmPTwoSetup = []string{xfrmP1Cst, xfrmP2Cst}
+	// xfrmPFlagSetup is xfrmPTwoSetup, policy 2 with 7.4.0's cpu-acquire.
+	xfrmPFlagSetup = []string{xfrmP1Cst, xfrmP2Cst + " flag cpu-acquire"}
 )
 
 // The write rows' preconditions, as capture-link-writes.exp spells them:

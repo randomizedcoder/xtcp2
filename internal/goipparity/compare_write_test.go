@@ -451,6 +451,10 @@ func xfrmCorpusDir(t *testing.T, slug string) string {
 	if statsxFlush(slug) {
 		return statsxCorpusDir(slug)
 	}
+	// No corpus has 7.4.0's cpu-acquire: the same add without the flag.
+	if slug == "xfrm_policy_add_cpu_acquire" {
+		slug = "xfrm_policy_add_v6_block"
+	}
 	return filepath.Join(tdXfrm, strings.TrimPrefix(slug, xfrmSlugPrefixCst))
 }
 

@@ -61,7 +61,7 @@ const (
 		"PTYPE := main | sub\n" +
 		"ACTION := allow | block\n" +
 		"FLAG-LIST := [ FLAG-LIST ] FLAG\n" +
-		"FLAG := localok | icmp\n" +
+		"FLAG := localok | icmp | cpu-acquire\n" +
 		"LIMIT-LIST := [ LIMIT-LIST ] limit LIMIT\n" +
 		"LIMIT := { time-soft | time-hard | time-use-soft | time-use-hard } SECONDS |\n" +
 		"         { byte-soft | byte-hard } SIZE | { packet-soft | packet-hard } COUNT\n" +
@@ -296,8 +296,8 @@ func xfrmPolicyNextU32(a *xfrmArgs, v *uint32, what string) error {
 }
 
 // xfrmPolicyFlagParse is xfrm_policy_flag_parse: a 0x value, get_u8 base
-// 16, which sets the flags, or a run of localok and icmp, each ORed in,
-// until another word, left as PREV_ARG leaves it.
+// 16, which sets the flags, or a run of localok, icmp and cpu-acquire, each
+// ORed in, until another word, left as PREV_ARG leaves it.
 func xfrmPolicyFlagParse(a *xfrmArgs, flags *uint8) error {
 	if v := a.cur(); len(v) > 2 && v[:2] == "0x" {
 		n, ok := getU8(v, 16)
@@ -313,6 +313,8 @@ func xfrmPolicyFlagParse(a *xfrmArgs, flags *uint8) error {
 			*flags |= 1
 		case xfrmIcmpCst:
 			*flags |= 2
+		case "cpu-acquire":
+			*flags |= 4
 		default:
 			a.i--
 			return nil
