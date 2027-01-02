@@ -186,6 +186,33 @@ Run the isolated Docker regression test with
 `go test -count=1 -timeout=15m -tags clickhouse_integration ./build/containers/clickhouse`.
 It exercises both readers with a private Redpanda broker.
 
+## Adding the process fields to epoch 2
+
+`proc_pid`, `proc_name` and `proc_start_time_ns` were added on 2027-01-02 with
+the same procedure, because a field added in a free slot does not change the
+epoch. Fresh installs already have the columns. For existing installations
+use
+[process-columns.sql](../build/containers/clickhouse/sql/migrations/process-columns.sql)
+after `platform-columns.sql`. The five steps above apply with three
+differences:
+
+- The migration adds the columns to the epoch-2 and Merge tables first, and
+  then rebuilds the Kafka table from the epoch-2 table. That keeps the Kafka
+  table's columns in field-number order, which the shipped DDL also follows.
+  The first step is safe to repeat, so a rerun continues after a failure.
+- The verification query uses the three process columns and returns nine rows:
+
+  ```sql
+  SELECT table, name, type FROM system.columns
+  WHERE database = 'xtcp' AND name IN ('proc_pid', 'proc_name', 'proc_start_time_ns')
+    AND table IN ('xtcp_flat_records', 'xtcp_flat_records_kafka', 'xtcp_flat_records_v2');
+  ```
+
+- Its staging table is `xtcp.xtcp_flat_records_kafka_process_swap`.
+
+Rows written before the migration keep zero and an empty name, which is the
+fields' meaning for "not exported".
+
 ## Adding a new epoch
 
 1. Change the record format in the proto; `nix run .#regen-protos`.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"math"
 	"net"
 	"os"
 	"testing"
@@ -183,6 +184,39 @@ func TestMapperStates(t *testing.T) {
 			}
 			if m.StateUnknown != want {
 				t.Fatalf("StateUnknown = %d, want %d", m.StateUnknown, want)
+			}
+		})
+	}
+}
+
+func TestMapperProcPid(t *testing.T) {
+	cases := []struct {
+		description string
+		epid, last  int32
+		expected    uint32
+	}{
+		{"positive: so_e_pid set is the owner", 501, 1, 501},
+		{"positive: only so_last_pid set", 0, 4242, 4242},
+		{"negative: neither set has no owner", 0, 0, 0},
+		{"negative: so_e_pid negative falls back to so_last_pid", -1, 4242, 4242},
+		{"boundary: so_last_pid is the largest PID XNU stores", 0, math.MaxInt32, math.MaxInt32},
+		{"boundary: so_e_pid is the largest PID XNU stores", math.MaxInt32, 0, math.MaxInt32},
+		{"corner: negative so_last_pid alone is no owner", 0, -1, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.description, func(t *testing.T) {
+			m := &Mapper{Meta: testMeta}
+			r, err := m.Map(one(testBase, func(s *Socket) { s.EPID, s.LastPID = tc.epid, tc.last }), testAt, 7, testNow)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := r.GetProcPid(); got != tc.expected {
+				t.Fatalf("proc_pid = %d, want %d", got, tc.expected)
+			}
+			// The macOS collector reports the PID only until the daemon resolves
+			// names, so the other two process fields stay empty.
+			if r.GetProcName() != "" || r.GetProcStartTimeNs() != 0 {
+				t.Fatalf("proc_name = %q, proc_start_time_ns = %d; want both empty", r.GetProcName(), r.GetProcStartTimeNs())
 			}
 		})
 	}

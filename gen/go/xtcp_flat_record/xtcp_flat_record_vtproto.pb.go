@@ -999,6 +999,29 @@ func (m *XtcpFlatRecord) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0xb0
 	}
+	if m.ProcStartTimeNs != 0 {
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(m.ProcStartTimeNs))
+		i--
+		dAtA[i] = 0x13
+		i--
+		dAtA[i] = 0x88
+	}
+	if len(m.ProcName) > 0 {
+		i -= len(m.ProcName)
+		copy(dAtA[i:], m.ProcName)
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(len(m.ProcName)))
+		i--
+		dAtA[i] = 0x13
+		i--
+		dAtA[i] = 0x82
+	}
+	if m.ProcPid != 0 {
+		i = protohelpers.EncodeVarint(dAtA, i, uint64(m.ProcPid))
+		i--
+		dAtA[i] = 0x12
+		i--
+		dAtA[i] = 0xf8
+	}
 	if len(m.EnrichSocketInterfaceName) > 0 {
 		i -= len(m.EnrichSocketInterfaceName)
 		copy(dAtA[i:], m.EnrichSocketInterfaceName)
@@ -1836,6 +1859,16 @@ func (m *XtcpFlatRecord) SizeVT() (n int) {
 	l = len(m.EnrichSocketInterfaceName)
 	if l > 0 {
 		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	if m.ProcPid != 0 {
+		n += 2 + protohelpers.SizeOfVarint(uint64(m.ProcPid))
+	}
+	l = len(m.ProcName)
+	if l > 0 {
+		n += 2 + l + protohelpers.SizeOfVarint(uint64(l))
+	}
+	if m.ProcStartTimeNs != 0 {
+		n += 2 + protohelpers.SizeOfVarint(uint64(m.ProcStartTimeNs))
 	}
 	if m.EnrichSocketDestLocality != 0 {
 		n += 2 + protohelpers.SizeOfVarint(uint64(m.EnrichSocketDestLocality))
@@ -3920,6 +3953,76 @@ func (m *XtcpFlatRecord) UnmarshalVT(dAtA []byte) error {
 			}
 			m.EnrichSocketInterfaceName = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
+		case 303:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ProcPid", wireType)
+			}
+			m.ProcPid = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.ProcPid |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 304:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ProcName", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return protohelpers.ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.ProcName = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 305:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ProcStartTimeNs", wireType)
+			}
+			m.ProcStartTimeNs = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return protohelpers.ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.ProcStartTimeNs |= int64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
 		case 310:
 			if wireType != 0 {
 				return fmt.Errorf("proto: wrong wireType = %d for field EnrichSocketDestLocality", wireType)

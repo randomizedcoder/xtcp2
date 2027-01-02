@@ -251,7 +251,22 @@ message XtcpFlatRecord {
 	// namespace's RTM_GETLINK dump. Empty when idiag_if is 0 (the common case —
 	// most sockets are not SO_BINDTODEVICE-bound) or the index is unknown.
 	string enrich_socket_interface_name             = 300;
-	// 301-309 free (301/302 retired, see reserved).
+	// 301-302 retired (see reserved).
+
+	// The process that owns this socket, as the collector's operating system
+	// reports it. proc_pid is the PID. proc_name is a short name (Linux comm,
+	// macOS pbi_name, the Windows image file name) and never a path.
+	// proc_start_time_ns is when that process started, which tells apart two
+	// processes that had the same PID. The three are independent: a collector
+	// may know the PID without the name. Zero/empty means not exported: no
+	// owner (a TIME_WAIT connection) or a collector that does not report it.
+	// Linux finds the owner by matching the socket inode (1017) in /proc;
+	// macOS reads the PID from the kernel's socket list (so_e_pid, else
+	// so_last_pid); Windows reads the PID from its TCP table.
+	uint32 proc_pid                                = 303;
+	string proc_name                               = 304;
+	int64 proc_start_time_ns                       = 305;
+	// 306-309 free.
 
 	// ---- enrichment: destination-side (310-349) ------------------------------
 	// Destination endpoint locality, classified from the socket's own network

@@ -92,6 +92,13 @@ Every record carries the provenance fields at the low field numbers:
 - **`platform` (field 3)** and **`kernel_version` (field 4)** identify the collector OS
   and kernel release (`uname -r`). xtcp2 stamps `linux`. The planned xtcp2-mac flat
   record output will use `darwin`. Neither field affects routing.
+- **`proc_pid` (303), `proc_name` (304) and `proc_start_time_ns` (305)** name the
+  process that owns the socket: its PID, a short name (never a path), and when
+  it started. They are independent: a collector may know the PID without the
+  name. Zero or empty means not exported. The macOS collector writes the PID
+  from the kernel's socket list; the Windows collector will write all three.
+  None of them affects routing. See
+  [design-process-fields.md](design-process-fields.md).
 
 ### Field layout policy
 
@@ -103,7 +110,7 @@ authoritative copy of this policy):
 |---|---|---|
 | 1–4 | `schema_version`, `daemon_version`, `platform`, `kernel_version` | single-byte tags |
 | 5–299 | metadata (host, netns, container, labels, bookkeeping, uplink slots 100s/200s) | numbers frozen; free sub-ranges listed in the proto |
-| 300–399 | enrichment (daemon-computed, not from the kernel) | 300 socket-side · 310–349 destination-side · 350–389 reserved for future source-side |
+| 300–399 | enrichment (daemon-computed, not from the kernel) | 300–309 socket-side (300 interface name · 303–305 process identity) · 310–349 destination-side · 350–389 reserved for future source-side |
 | 400–999 | spare | |
 | 1000+ | payload, one hundred-block per kernel subsystem | `inet_diag_msg` 1000s · `meminfo` 1100s (deprecated) · `tcp_info` 1200s · `cong` 1300s · `tos/tclass` 1400s · `skmeminfo` 1500s · `shutdown` 1600s · `vegas` 1700s · `dctcp` 1800s · `bbr` 1900s · `class_id/sockopt/cgroup_id` 2000s; next free block 2100 |
 
